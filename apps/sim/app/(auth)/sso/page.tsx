@@ -8,7 +8,7 @@ import {
 import SSOForm from '@/ee/sso/components/sso-form'
 
 export const metadata: Metadata = {
-  title: 'Single Sign-On',
+  title: 'Single sign-on',
 }
 
 export const dynamic = 'force-dynamic'

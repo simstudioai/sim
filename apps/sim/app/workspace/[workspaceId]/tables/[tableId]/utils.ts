@@ -1,13 +1,12 @@
 import { formatDateCellDisplay, normalizeDateCellValue } from '@sim/table-cells/dates'
 import { getWallClockParts } from '@sim/utils/timezone'
-import type { ColumnDefinition, JsonValue } from '@/lib/table'
+import type { ColumnDefinition, JsonValue, Predicate, TablePredicate } from '@/lib/table'
+import { getColumnId } from '@/lib/table/column-keys'
 import type { ColumnType } from '@/lib/table/column-types'
 import { columnTypeById, columnTypeOf } from '@/lib/table/column-types'
+import { COMPARISON_OPERATORS } from '@/lib/table/query-builder/constants'
 
-/**
- * Pick a fresh "untitled[_N]" name not already taken by `columns`. Used by
- * both the page-header and inline-header "New column" dropdowns.
- */
+/** Pick a fresh "untitled[_N]" name not already taken by `columns`. */
 export function generateColumnName(columns: ReadonlyArray<{ name: string }>): string {
   const existing = new Set(columns.map((c) => c.name.toLowerCase()))
   let name = 'untitled'
@@ -151,4 +150,55 @@ export function displayToStorage(display: string, timeZone?: string): string | n
     )
   }
   return normalizeDateCellValue(trimmed, { timezone: timeZone })
+}
+
+/** A chip's value text stops here, so one long value can't push the bar's controls away. */
+const FILTER_CHIP_VALUE_MAX = 32
+
+/**
+ * One applied-filter chip: a rule chip carries the filter left once its rule is gone; the
+ * compound chip has none, because it opens the Filter panel instead of removing anything.
+ */
+export type TableFilterChip =
+  { label: string; without: TablePredicate | null } | { label: string; compound: true }
+
+/**
+ * The applied filter as chips for the options bar: one per top-level rule of an AND filter,
+ * e.g. `Status equals Done`. A filter the chips can't spell rule by rule (an OR, or a nested
+ * group) is one `N filters` chip that opens the Filter panel, where it is read and edited in full.
+ */
+export function tableFilterChips(
+  filter: TablePredicate | null,
+  columns: readonly ColumnDefinition[]
+): TableFilterChip[] {
+  if (!filter) return []
+  const members = 'all' in filter ? filter.all : filter.any
+  const leaves = members.filter((node): node is Predicate => 'field' in node)
+  if ('any' in filter || leaves.length !== members.length) {
+    return [
+      { label: members.length === 1 ? '1 filter' : `${members.length} filters`, compound: true },
+    ]
+  }
+  const columnById = new Map(columns.map((column) => [getColumnId(column), column]))
+  return leaves.map((leaf, index) => {
+    const rest = leaves.filter((_, i) => i !== index)
+    return {
+      label: filterChipLabel(leaf, columnById.get(leaf.field)),
+      without: rest.length > 0 ? { all: rest } : null,
+    }
+  })
+}
+
+function filterChipLabel(leaf: Predicate, column: ColumnDefinition | undefined): string {
+  const op = COMPARISON_OPERATORS.find((o) => o.value === leaf.op)?.label ?? leaf.op
+  const name = column?.name ?? leaf.field
+  if (leaf.value === undefined || leaf.value === null) return `${name} ${op}`
+  const optionName = (id: JsonValue) =>
+    column?.options?.find((option) => option.id === id)?.name ?? String(id)
+  const text = Array.isArray(leaf.value)
+    ? leaf.value.map(optionName).join(', ')
+    : optionName(leaf.value)
+  const value =
+    text.length > FILTER_CHIP_VALUE_MAX ? `${text.slice(0, FILTER_CHIP_VALUE_MAX - 1)}…` : text
+  return `${name} ${op} ${value}`
 }

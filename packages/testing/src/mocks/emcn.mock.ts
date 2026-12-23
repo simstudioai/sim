@@ -59,9 +59,10 @@ export const emcnMockFns = {
 
 /**
  * Mock module for `@sim/emcn` covering ONLY its non-component surface: `toast`, `useToast`,
- * `ToastProvider` (renders `children`) and `cn`. Components are deliberately absent — the local
- * component shims differ per test (what each renders and which props it forwards), so a test that
- * renders emcn components spreads this object and adds its own shims.
+ * `ToastProvider` (renders `children`), `cn` and the focus-ring class strings (empty). Components
+ * are deliberately absent — the local component shims differ per test (what each renders and which
+ * props it forwards), so a test that renders emcn components spreads this object and adds its own
+ * shims.
  *
  * @example
  * ```ts
@@ -74,4 +75,7 @@ export const emcnMock = {
   useToast: emcnMockFns.mockUseToast,
   ToastProvider: ({ children }: { children?: unknown }): unknown => children ?? null,
   cn: emcnMockFns.mockCn,
+  focusRingClass: '',
+  focusRingOutsetClass: '',
+  Spinner: (): null => null,
 }

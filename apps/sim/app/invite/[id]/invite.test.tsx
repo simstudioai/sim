@@ -39,16 +39,14 @@ vi.mock('@/app/invite/components/status-card', () => ({
     description,
     details,
     title,
-    type,
   }: {
     actions?: Array<{ label: string; onClick: () => void; disabled?: boolean }>
     description?: ReactNode
     details?: ReactNode
     title: string
-    type: string
   }) => (
     <>
-      <div data-invite-status={type}>{title}</div>
+      <div>{title}</div>
       <div>{description}</div>
       {details}
       {actions.map((action) => (
@@ -253,7 +251,7 @@ describe('Invite', () => {
       await renderInvite()
 
       expect(container.textContent).toContain('Wrong account')
-      expect(container.textContent).not.toContain('We could not load how this invitation affects')
+      expect(container.textContent).not.toContain("Couldn't load how this invitation affects")
       expect(actionLabels()).not.toContain('Accept invitation')
       expect(actionLabels()).not.toContain('Refresh invitation')
       expect(mockRequestJson).not.toHaveBeenCalledWith(
@@ -349,7 +347,7 @@ describe('Invite', () => {
     membershipIntent = 'internal'
     joinPreview = null
     await renderInvite()
-    expect(container.textContent).toContain('We could not load how this invitation affects')
+    expect(container.textContent).toContain("Couldn't load how this invitation affects")
     const accept = Array.from(container.querySelectorAll('button')).find(
       (button) => button.textContent === 'Accept invitation'
     )

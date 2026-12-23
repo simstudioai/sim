@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Chip, Combobox, type ComboboxOptionGroup } from '@sim/emcn'
-import { Key, SquareArrowUpRight } from '@sim/emcn/icons'
+import { ArrowUpRight, Key } from '@sim/emcn/icons'
 import { consumeOAuthReturnContext, writeOAuthReturnContext } from '@/lib/credentials/client-state'
 import {
   getCanonicalScopesForProvider,
@@ -281,9 +281,9 @@ export function CredentialSelector({
     const baseProviderConfig = OAUTH_PROVIDERS[baseProvider]
 
     if (!baseProviderConfig) {
-      return <SquareArrowUpRight className='size-3' />
+      return <ArrowUpRight className='size-4' />
     }
-    return <BrandIcon icon={baseProviderConfig.icon} className='size-3' />
+    return <BrandIcon icon={baseProviderConfig.icon} className='size-4' />
   }, [])
 
   const getProviderName = useCallback((providerName: OAuthProvider) => {
@@ -331,7 +331,7 @@ export function CredentialSelector({
               ? `Connect another ${getProviderName(provider)} account`
               : `Connect ${getProviderName(provider)} account`,
         value: '__connect_account__',
-        iconElement: <SquareArrowUpRight className='size-3' />,
+        iconElement: <ArrowUpRight className='size-4' />,
       })
     }
 
@@ -371,7 +371,7 @@ export function CredentialSelector({
                 {
                   label: labels?.oauthConnect ?? `Connect ${getProviderName(provider)} account`,
                   value: '__connect_account__',
-                  iconElement: <SquareArrowUpRight className='size-3' />,
+                  iconElement: <ArrowUpRight className='size-4' />,
                 },
               ]
             : []),
@@ -391,7 +391,7 @@ export function CredentialSelector({
                     serviceAccountTarget?.label ??
                     `Add ${getProviderName(provider)} key`,
                   value: '__connect_service_account__',
-                  iconElement: <SquareArrowUpRight className='size-3' />,
+                  iconElement: <ArrowUpRight className='size-4' />,
                 },
               ]),
         ],
@@ -424,7 +424,7 @@ export function CredentialSelector({
       return (
         <div className='flex w-full items-center truncate'>
           <div className='mr-2 shrink-0 opacity-90'>
-            <Key className='size-3' />
+            <Key className='size-4' />
           </div>
           <span className='truncate'>
             {formatDisplayText(displayValue, { workflowSearchHighlight })}
@@ -495,7 +495,7 @@ export function CredentialSelector({
         editable={!isMergedKinds}
         filterOptions={!isMergedKinds}
         searchable={isMergedKinds}
-        searchPlaceholder='Search credentials...'
+        searchPlaceholder='Search credentials…'
         isLoading={credentialsLoading}
         overlayContent={overlayContent}
         className={overlayContent ? 'pl-7' : ''}
@@ -568,7 +568,6 @@ export function CredentialSelector({
             }
           }}
           provider={provider}
-          toolName={getProviderName(provider)}
           requiredScopes={
             dataversePolicy.applies
               ? requiredScopes

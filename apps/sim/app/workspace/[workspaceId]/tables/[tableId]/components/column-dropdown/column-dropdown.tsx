@@ -1,15 +1,12 @@
 'use client'
 
 import {
-  ChipChevronDown,
-  chipContentIconClass,
-  chipContentLabelClass,
-  chipVariants,
   cn,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  focusRingClass,
   Tooltip,
 } from '@sim/emcn'
 import { Lock, Plus, Sparkles } from '@sim/emcn/icons'
@@ -26,9 +23,6 @@ const CELL_HEADER =
 
 interface ColumnDropdownProps {
   columns: readonly ColumnDefinition[]
-  /** `'header'` renders the page-header trigger (subtle Button); `'inline-header'` renders
-   *  the in-table column-header `<th>` trigger. Same dropdown content either way. */
-  trigger: 'header' | 'inline-header'
   disabled: boolean
   onPickType: (type: ColumnDefinition['type']) => void
   onPickWorkflow: () => void
@@ -49,7 +43,7 @@ function ColumnTypeMenuItem({ option, onSelect, onHighlight }: ColumnTypeMenuIte
   const item = (
     <DropdownMenuItem
       aria-disabled={option.disabledReason ? true : undefined}
-      className={cn(option.disabledReason && 'cursor-not-allowed opacity-50 focus:bg-transparent')}
+      className={cn(option.disabledReason && 'cursor-not-allowed opacity-40 focus:bg-transparent')}
       onFocus={option.disabledReason ? undefined : onHighlight}
       onSelect={(event) => {
         if (option.disabledReason) {
@@ -59,7 +53,7 @@ function ColumnTypeMenuItem({ option, onSelect, onHighlight }: ColumnTypeMenuIte
         onSelect()
       }}
     >
-      <Icon className='size-[14px] text-[var(--text-icon)]' />
+      <Icon className='size-3.5 text-[var(--text-icon)]' />
       {option.label}
     </DropdownMenuItem>
   )
@@ -75,13 +69,12 @@ function ColumnTypeMenuItem({ option, onSelect, onHighlight }: ColumnTypeMenuIte
 }
 
 /**
- * "+ New column" dropdown — the single entry point for creating a column.
- * Lists every column type plus "Workflow" and "Enrichments"; picking a type
- * opens the right sidebar pre-seeded.
+ * "+ New column", the table's last header cell and the single entry point for creating a column.
+ * Lists every column type plus "Workflow" and "Enrichments"; picking a type opens the right
+ * sidebar pre-seeded. It renders a `<th>`, as it lives inside the header `<tr>`.
  */
 export function ColumnDropdown({
   columns,
-  trigger,
   disabled,
   onPickType,
   onPickWorkflow,
@@ -89,44 +82,30 @@ export function ColumnDropdown({
   blocked,
 }: ColumnDropdownProps) {
   const Icon = blocked ? Lock : Plus
-  const triggerButton =
-    trigger === 'header' ? (
-      <button
-        type='button'
-        className={cn(chipVariants(), blocked && 'cursor-not-allowed opacity-60')}
-        disabled={disabled}
-        aria-disabled={blocked || undefined}
-      >
-        <Icon className={chipContentIconClass} />
-        <span className={chipContentLabelClass}>New column</span>
-        <ChipChevronDown />
-      </button>
-    ) : (
-      <button
-        type='button'
-        className={cn(
-          'flex h-[20px] items-center gap-2 outline-hidden',
-          blocked ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
-        )}
-        disabled={disabled}
-        aria-disabled={blocked || undefined}
-      >
-        <Icon className='size-[14px] shrink-0 text-[var(--text-icon)]' />
-        <span className='text-small text-[var(--text-body)]'>New column</span>
-      </button>
-    )
+  const triggerButton = (
+    <button
+      type='button'
+      className={cn(
+        'flex h-5 items-center gap-2',
+        focusRingClass,
+        blocked ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'
+      )}
+      disabled={disabled}
+      aria-disabled={blocked || undefined}
+    >
+      <Icon className='size-3.5 shrink-0 text-[var(--text-icon)]' />
+      <span className='text-control text-[var(--text-primary)]'>New column</span>
+    </button>
+  )
 
   if (blocked) {
-    const lockedTrigger = (
-      <Tooltip.Root>
-        <Tooltip.Trigger asChild>{triggerButton}</Tooltip.Trigger>
-        <Tooltip.Content>{LOCK_TOOLTIPS.schema}</Tooltip.Content>
-      </Tooltip.Root>
-    )
-    return trigger === 'inline-header' ? (
-      <th className={CELL_HEADER}>{lockedTrigger}</th>
-    ) : (
-      lockedTrigger
+    return (
+      <th className={CELL_HEADER}>
+        <Tooltip.Root>
+          <Tooltip.Trigger asChild>{triggerButton}</Tooltip.Trigger>
+          <Tooltip.Content>{LOCK_TOOLTIPS.schema}</Tooltip.Content>
+        </Tooltip.Root>
+      </th>
     )
   }
 
@@ -149,14 +128,12 @@ export function ColumnDropdown({
           )
         })}
         <DropdownMenuItem onSelect={onPickEnrichment}>
-          <Sparkles className='size-[14px] text-[var(--text-icon)]' />
+          <Sparkles className='size-3.5 text-[var(--text-icon)]' />
           Enrichments
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   )
 
-  // The in-table trigger lives inside a `<tr>` so it must be a `<th>`. The
-  // header trigger lives in the page header so it sits inline.
-  return trigger === 'inline-header' ? <th className={CELL_HEADER}>{menu}</th> : menu
+  return <th className={CELL_HEADER}>{menu}</th>
 }

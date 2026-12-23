@@ -533,8 +533,8 @@ export function useDragDrop(options: UseDragDropOptions = {}) {
          */
         toast.error(
           error instanceof ReorderFailedError && error.partial
-            ? 'Only some items moved'
-            : 'Failed to move items'
+            ? "Couldn't move some items"
+            : "Couldn't move items"
         )
       }
     },
@@ -547,6 +547,20 @@ export function useDragDrop(options: UseDragDropOptions = {}) {
       getInsertIndexInRemaining,
       buildAndSubmitUpdates,
     ]
+  )
+
+  /** Files a selection at the end of `destinationFolderId` (the root when `null`), as a drop inside it would. */
+  const moveSelection = useCallback(
+    (
+      selection: { workflowIds: string[]; folderIds: string[] },
+      destinationFolderId: string | null
+    ) =>
+      handleSelectionDrop(selection, {
+        targetId: destinationFolderId ?? 'root',
+        position: 'inside',
+        folderId: destinationFolderId,
+      }),
+    [handleSelectionDrop]
   )
 
   const handleDrop = useCallback(
@@ -800,6 +814,7 @@ export function useDragDrop(options: UseDragDropOptions = {}) {
       createEdgeDropZone: createNoopDragHandlers,
       handleDragStart: noop,
       handleDragEnd: noop,
+      moveSelection: noop,
     }
   }
 
@@ -816,5 +831,6 @@ export function useDragDrop(options: UseDragDropOptions = {}) {
     createEdgeDropZone,
     handleDragStart,
     handleDragEnd,
+    moveSelection,
   }
 }

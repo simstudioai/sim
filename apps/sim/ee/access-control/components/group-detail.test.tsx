@@ -26,20 +26,23 @@ vi.mock('@/lib/auth/client', () => authClientMock)
 vi.mock('next/navigation', () => nextNavigationMock)
 vi.mock('@/providers/models', () => providersModelsMock)
 vi.mock('@/providers/utils', () => providersUtilsMock)
-vi.mock('@/app/workspace/[workspaceId]/settings/components/settings-panel', () => ({
+vi.mock('@/components/settings/settings-panel', () => ({
   SettingsPanel: ({
     children,
     actions = [],
+    search,
   }: {
     children: ReactNode
     actions?: SettingsAction[]
+    search?: { trailing?: ReactNode }
   }) => (
     <>
-      {actions.map(({ text, onSelect }) => (
-        <button key={text} type='button' onClick={onSelect}>
-          {text}
+      {actions.map(({ label, onSelect }) => (
+        <button key={label} type='button' onClick={onSelect}>
+          {label}
         </button>
       ))}
+      {search?.trailing}
       {children}
     </>
   ),
@@ -118,7 +121,7 @@ function setProviderState(provider: string, state: 'Allowed' | 'Can request' | '
   const trigger = providerControl(provider)
   if (!trigger) throw new Error(`Missing ${provider} access control`)
   act(() => trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
-  const option = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+  const option = [...document.querySelectorAll<HTMLElement>('[role^="menuitem"]')].find(
     (node) => node.textContent?.trim() === state
   )
   if (!option) throw new Error(`Missing ${state} option`)
@@ -128,7 +131,6 @@ function setProviderState(provider: string, state: 'Allowed' | 'Can request' | '
 function expectNoProviderControls() {
   for (const provider of ['openai', 'anthropic', 'google'])
     expect(providerControl(provider)).toBeNull()
-  expect(container.querySelector('input[placeholder="Search providers..."]')).toBeNull()
   expect(container.querySelector('button[aria-label="Set shown permissions to"]')).toBeNull()
 }
 
@@ -161,7 +163,7 @@ describe('permission group settings availability', () => {
         root.render(
           <QueryClientProvider client={client}>
             <NuqsTestingAdapter hasMemory searchParams='?group-id=group-1&group-tab=providers'>
-              <AccessControl organizationId='org-1' isOrganizationAdmin requestsHref='/requests' />
+              <AccessControl organizationId='org-1' isOrganizationAdmin />
             </NuqsTestingAdapter>
           </QueryClientProvider>
         )
@@ -305,7 +307,7 @@ describe('features an organization is not offered', () => {
     expect(container.querySelector('[aria-label^="Meeting Notes: "]')).toBeNull()
 
     press('button', 'Set shown permissions to')
-    press('[role="menuitem"]', 'Allowed')
+    press('[role^="menuitem"]', 'Allowed')
     press('button', 'Save')
     await settle()
     expect(saved).toEqual([

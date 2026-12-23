@@ -66,16 +66,16 @@ function StatusBarInner({
           let color: string
           let hoverBrightness: string
           if (!segment.hasExecutions) {
-            color = 'bg-gray-300/60 dark:bg-gray-500/40'
-            hoverBrightness = 'hover-hover:brightness-200'
+            color = 'bg-[var(--surface-5)]'
+            hoverBrightness = 'hover-hover:bg-[var(--surface-active)]'
           } else if (segment.successRate === 100) {
-            color = 'bg-emerald-400/90'
+            color = 'bg-[var(--badge-success-text)]'
             hoverBrightness = 'hover-hover:brightness-106'
           } else if (segment.successRate >= 95) {
-            color = 'bg-amber-400/90'
+            color = 'bg-[var(--badge-amber-text)]'
             hoverBrightness = 'hover-hover:brightness-106'
           } else {
-            color = 'bg-red-400/90'
+            color = 'bg-[var(--badge-error-text)]'
             hoverBrightness = 'hover-hover:brightness-106'
           }
 
@@ -85,9 +85,9 @@ function StatusBarInner({
               role='button'
               tabIndex={0}
               aria-pressed={isSelected}
-              className={`h-6 flex-1 rounded-[3px] ${color} ${hoverBrightness} cursor-pointer transition-all ${
+              className={`h-6 flex-1 rounded-sm ${color} ${hoverBrightness} cursor-pointer transition-all ${
                 isSelected
-                  ? 'relative z-10 scale-105 shadow-xs ring-1 ring-[var(--text-secondary)]'
+                  ? 'relative z-10 scale-105 shadow-xs ring-1 ring-[var(--text-muted)]'
                   : 'relative z-0'
               }`}
               aria-label={`Segment ${i + 1}`}
@@ -112,7 +112,7 @@ function StatusBarInner({
 
       {hoverIndex !== null && segments[hoverIndex] && (
         <div
-          className={`pointer-events-none absolute z-20 w-max -translate-x-1/2 rounded-lg border border-[var(--border-1)] bg-[var(--surface-1)] px-2 py-1.5 text-center text-xs whitespace-nowrap shadow-lg ${
+          className={`pointer-events-none absolute z-20 w-max -translate-x-1/2 rounded-xl border border-[var(--border)] bg-[var(--surface-popup)] px-2 py-1.5 text-center text-caption whitespace-nowrap shadow-medium ${
             preferBelow ? '' : '-translate-y-full'
           }`}
           style={{
@@ -124,15 +124,15 @@ function StatusBarInner({
           {segments[hoverIndex].hasExecutions ? (
             <div>
               <div className='text-[var(--text-primary)]'>{labels[hoverIndex].successLabel}</div>
-              <div className='text-[var(--text-secondary)]'>{labels[hoverIndex].countsLabel}</div>
+              <div className='text-[var(--text-muted)]'>{labels[hoverIndex].countsLabel}</div>
               {labels[hoverIndex].rangeLabel && (
-                <div className='mt-0.5 text-[var(--text-tertiary)]'>
+                <div className='mt-0.5 text-[var(--text-muted)]'>
                   {labels[hoverIndex].rangeLabel}
                 </div>
               )}
             </div>
           ) : (
-            <div className='text-[var(--text-secondary)]'>{labels[hoverIndex].rangeLabel}</div>
+            <div className='text-[var(--text-muted)]'>{labels[hoverIndex].rangeLabel}</div>
           )}
         </div>
       )}

@@ -1,5 +1,4 @@
-import { AccessRequestsLoading } from '@/components/access-requests/access-requests-loading'
-
+/** The first load renders nothing: the page appears once its data is ready. */
 export default function Loading() {
-  return <AccessRequestsLoading />
+  return null
 }

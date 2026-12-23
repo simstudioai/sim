@@ -48,10 +48,10 @@ const FILTER_DEFINITIONS: FilterDefinition[] = [
   {
     key: 'level',
     label: 'Status',
-    description: 'Filter by log level',
+    description: 'Filter by run status',
     options: [
-      { value: 'error', label: 'Error', description: 'Error logs only' },
-      { value: 'info', label: 'Info', description: 'Info logs only' },
+      { value: 'error', label: 'Failed', description: 'Failed runs' },
+      { value: 'info', label: 'Completed', description: 'Completed runs' },
     ],
   },
   {

@@ -448,9 +448,12 @@ function SingleCalendarView({
       <button
         type='button'
         onClick={goToToday}
-        className={cn(chipVariants({ variant: 'filled', fullWidth: true }), 'mt-1 justify-center')}
+        className={cn(
+          chipVariants({ variant: 'border-shadow', size: 'md', fullWidth: true }),
+          'mt-1 justify-center'
+        )}
       >
-        <span className={chipContentLabelClass}>Today</span>
+        <span className={cn(chipContentLabelClass, 'text-control')}>Today</span>
       </button>
     </div>
   )
@@ -547,14 +550,14 @@ function RangeCalendarView({
                 'relative flex h-[34px] items-center justify-center',
                 hasBand &&
                   'before:absolute before:inset-y-[2px] before:right-0 before:left-0 before:bg-[var(--surface-active)]',
-                hasBand && isStart && 'before:left-[3px] before:rounded-l-[8px]',
-                hasBand && isEnd && 'before:right-[3px] before:rounded-r-[8px]'
+                hasBand && isStart && 'before:left-[3px] before:rounded-l-lg',
+                hasBand && isEnd && 'before:right-[3px] before:rounded-r-lg'
               )}
             >
               <CalendarDayCell
                 selected={isStart || isEnd}
                 today={isSameDay(cellDate, today)}
-                className='relative z-[1]'
+                className='relative z-1'
                 onClick={() => pickDay(day)}
               >
                 {day}
@@ -577,7 +580,7 @@ function RangeCalendarView({
           Clear
         </Chip>
         <div className='flex items-center gap-2'>
-          <Chip variant='outline' onClick={() => onCancel?.()}>
+          <Chip variant='border-shadow' onClick={() => onCancel?.()}>
             Cancel
           </Chip>
           <Chip variant='primary' onClick={apply} disabled={!rangeStart}>

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { toast } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import type { OrganizationChat } from '@/app/o/[organizationId]/components/organization-sidebar/hooks/use-organization-chats'
+import { serializeOrganizationHome } from '@/app/o/[organizationId]/home/search-params'
 import { useChatSelection } from '@/app/workspace/[workspaceId]/w/components/sidebar/hooks/use-chat-selection'
 import { useFlyoutInlineRename } from '@/app/workspace/[workspaceId]/w/components/sidebar/hooks/use-flyout-inline-rename'
 import { useHoverMenu } from '@/app/workspace/[workspaceId]/w/components/sidebar/hooks/use-hover-menu'
@@ -58,7 +59,9 @@ export function useOrganizationChatActions({
       try {
         await renameChat({ chatId, title })
       } catch (error) {
-        toast.error(getErrorMessage(error, 'Failed to rename chat'))
+        toast.error("Couldn't rename chat", {
+          description: getUserFacingErrorMessage(error, ''),
+        })
         throw error
       }
     },
@@ -132,8 +135,8 @@ export function useOrganizationChatActions({
       if (current) {
         const routes = organizationRoutes(organizationId)
         router.push(
-          current.href.startsWith(`${routes.search}/`)
-            ? `${routes.search}?mode=assistant`
+          current.href.startsWith(`${routes.searchChats}/`)
+            ? serializeOrganizationHome(routes.home, { mode: 'assistant' })
             : routes.home
         )
       }
@@ -150,7 +153,9 @@ export function useOrganizationChatActions({
           setChatIdsToDelete((ids) => ids.filter((id) => !deletedIds.has(id)))
           redirectIfDeleted(error.deletedChatIds)
         }
-        toast.error(error.message)
+        toast.error(chatsToDelete.length === 1 ? "Couldn't delete chat" : "Couldn't delete chats", {
+          description: getUserFacingErrorMessage(error, ''),
+        })
       },
     }
     if (chatsToDelete.length === 1) {
@@ -178,28 +183,39 @@ export function useOrganizationChatActions({
 
   const togglePin = useCallback(() => {
     if (!chatId) return
-    pinChat({ chatId, pinned: !chatPinned }, { onError: (error) => toast.error(error.message) })
+    pinChat(
+      { chatId, pinned: !chatPinned },
+      {
+        onError: (error) =>
+          toast.error(chatPinned ? "Couldn't unpin chat" : "Couldn't pin chat", {
+            description: getUserFacingErrorMessage(error, ''),
+          }),
+      }
+    )
   }, [chatId, chatPinned, pinChat])
 
   const markRead = useCallback(() => {
-    if (chatId) readChat(chatId, { onError: (error) => toast.error(error.message) })
+    if (!chatId) return
+    readChat(chatId, {
+      onError: (error) =>
+        toast.error("Couldn't mark chat as read", {
+          description: getUserFacingErrorMessage(error, ''),
+        }),
+    })
   }, [chatId, readChat])
 
   const markUnread = useCallback(() => {
-    if (chatId) unreadChat(chatId, { onError: (error) => toast.error(error.message) })
+    if (!chatId) return
+    unreadChat(chatId, {
+      onError: (error) =>
+        toast.error("Couldn't mark chat as unread", {
+          description: getUserFacingErrorMessage(error, ''),
+        }),
+    })
   }, [chatId, unreadChat])
 
   const openInNewTab = useCallback(() => {
     if (chatHref) window.open(chatHref, '_blank', 'noopener,noreferrer')
-  }, [chatHref])
-
-  const copyLink = useCallback(async () => {
-    if (!chatHref) return
-    try {
-      await navigator.clipboard.writeText(new URL(chatHref, window.location.origin).href)
-    } catch (error) {
-      toast.error(getErrorMessage(error, 'Failed to copy link'))
-    }
   }, [chatHref])
 
   return {
@@ -224,6 +240,5 @@ export function useOrganizationChatActions({
     markRead,
     markUnread,
     openInNewTab,
-    copyLink,
   }
 }

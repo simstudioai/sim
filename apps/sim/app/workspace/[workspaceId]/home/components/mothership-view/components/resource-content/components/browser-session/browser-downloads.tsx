@@ -10,8 +10,9 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
+  Spinner,
 } from '@sim/emcn'
-import { CircleAlert, CircleCheck, Download, File, Loader } from '@sim/emcn/icons'
+import { CircleAlert, CircleCheck, Download, File } from '@sim/emcn/icons'
 import {
   loadBrowserDownloads,
   onBrowserDownloadsState,
@@ -130,39 +131,38 @@ export function BrowserDownloads({ scopeId, open, requestOpen, onClose }: Browse
         <Button
           ref={buttonRef}
           type='button'
-          variant='ghost-secondary'
-          size='sm'
+          variant='quiet'
+          size='icon'
           aria-label={label}
-          title={label}
-          className='relative size-[30px] shrink-0 overflow-hidden p-0'
+          className='relative overflow-hidden'
           onClick={() => setHasUnviewedCompletion(false)}
         >
           {hasActiveDownloads ? (
-            <Loader animate className='size-[14px] text-[var(--brand-blue)]' />
+            <Spinner />
           ) : completionAnimationVersion > 0 ? (
             <CircleCheck
               key={completionAnimationVersion}
-              className='size-[14px] animate-in text-[var(--badge-success-text)] duration-150 zoom-in-50 motion-reduce:animate-none'
+              className='size-4 animate-in text-[var(--badge-success-text)] duration-150 zoom-in-50 motion-reduce:animate-none'
             />
           ) : (
             <Download
-              className={cn('size-[14px]', hasUnviewedCompletion && 'text-[var(--brand-blue)]')}
+              className={cn('size-4', hasUnviewedCompletion && 'text-[var(--brand-blue)]')}
             />
           )}
           {hasActiveDownloads && aggregatePercent !== null && (
             <span
               aria-hidden
-              className='absolute inset-x-1.5 bottom-1 h-0.5 overflow-hidden rounded-full bg-[var(--surface-6)]'
+              className='absolute inset-x-1.5 bottom-1 h-0.5 overflow-hidden rounded-full bg-[var(--surface-5)]'
             >
               <span
-                className='block h-full rounded-full bg-[var(--brand-blue)] transition-[width] duration-150'
+                className='block h-full rounded-full bg-[var(--text-primary)] transition-[width] duration-150'
                 style={{ width: `${aggregatePercent}%` }}
               />
             </span>
           )}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align='end' sideOffset={5} className='w-[320px]'>
+      <DropdownMenuContent align='end' sideOffset={5} width='menu'>
         <DropdownMenuLabel>Downloads</DropdownMenuLabel>
         {downloads.map((download) => {
           const completed = download.state === 'completed'
@@ -172,21 +172,20 @@ export function BrowserDownloads({ scopeId, open, requestOpen, onClose }: Browse
               // A file still arriving is not unavailable, only not ready to open yet.
               disabled={!completed && download.state !== 'progressing'}
               aria-disabled={!completed}
-              className='h-auto min-h-[42px] py-2'
               onSelect={(event) => {
                 if (completed) void showBrowserDownloadInFolder(download.id, scopeId)
                 else event.preventDefault()
               }}
             >
               {download.state === 'progressing' ? (
-                <Loader animate />
+                <Spinner />
               ) : download.state === 'completed' ? (
                 <File />
               ) : (
                 <CircleAlert className='text-[var(--text-error)]' />
               )}
               <span className='min-w-0 flex-1 truncate'>{download.filename}</span>
-              <span className='ml-auto shrink-0 text-xs text-[var(--text-muted)] tabular-nums'>
+              <span className='ml-auto shrink-0 text-caption text-[var(--text-muted)] tabular-nums'>
                 {downloadMeta(download)}
               </span>
             </DropdownMenuItem>

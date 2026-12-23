@@ -26,7 +26,7 @@ export interface BulkOutcome {
  *
  * Success stays silent, matching the single-item move and delete paths.
  *
- * @param verb Past-tense verb for the failure sentence, e.g. `'moved'` or `'deleted'`.
+ * @param verb Present-tense verb for the failure title, e.g. `'move'` or `'delete'`.
  */
 export function reportBulkOutcome(outcome: BulkOutcome, verb: string): void {
   const { failed, notFound } = outcome
@@ -35,9 +35,12 @@ export function reportBulkOutcome(outcome: BulkOutcome, verb: string): void {
     const [first] = failed
     toast.error(
       failed.length === 1
-        ? `${first.name} could not be ${verb}: ${first.reason}`
-        : `${failed.length} items could not be ${verb}. ${first.name}: ${first.reason}`,
-      { duration: 5000 }
+        ? `Couldn't ${verb} "${first.name}"`
+        : `Couldn't ${verb} ${failed.length} items`,
+      {
+        description: failed.length === 1 ? first.reason : `${first.name}: ${first.reason}`,
+        duration: 5000,
+      }
     )
     return
   }
@@ -45,9 +48,13 @@ export function reportBulkOutcome(outcome: BulkOutcome, verb: string): void {
   if (notFound.length > 0) {
     toast.error(
       notFound.length === 1
-        ? `One item was no longer available and was not ${verb}.`
-        : `${notFound.length} items were no longer available and were not ${verb}.`,
-      { duration: 5000 }
+        ? `Couldn't ${verb} 1 item`
+        : `Couldn't ${verb} ${notFound.length} items`,
+      {
+        description:
+          notFound.length === 1 ? 'It is no longer available' : 'They are no longer available',
+        duration: 5000,
+      }
     )
   }
 }

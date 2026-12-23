@@ -3,7 +3,6 @@
 import { useRef, useState } from 'react'
 import {
   Chip,
-  ChipChevronDown,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -12,16 +11,18 @@ import {
   toast,
   Tooltip,
 } from '@sim/emcn'
-import { PanelLeft, Send, Settings } from '@sim/emcn/icons'
-import { getErrorMessage } from '@sim/utils/errors'
+import { PanelLeft, Settings, UserPlus } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { IdentityTile } from '@/components/identity-tile/identity-tile'
 import { getOrganizationSettingsHref } from '@/components/settings/navigation'
 import { SettingsGuardedLink } from '@/components/settings/settings-guarded-link'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { formatShortcut } from '@/lib/core/utils/platform'
 import type { OrganizationSurfaceContext } from '@/lib/organizations/surface'
 import { LOGO_ACCEPT_ATTRIBUTE } from '@/lib/uploads/client/logo-file'
 import { InviteModal } from '@/app/workspace/[workspaceId]/components/invite-modal'
 import { SidebarRenameRow } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-rename-row'
+import { SidebarTooltip } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-tooltip'
 import { SIDEBAR_RAIL_CHIP_CLASS } from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
 import { holdRowFocus } from '@/app/workspace/[workspaceId]/w/components/sidebar/utils'
 import { useRenameOrganization } from '@/hooks/queries/organization'
@@ -78,25 +79,27 @@ export function OrganizationHeader({
   if (isCollapsed) {
     return (
       <div className='min-w-0 flex-1'>
-        <Chip
-          aria-label='Expand sidebar'
-          onClick={onExpandSidebar}
-          fullWidth
-          className={SIDEBAR_RAIL_CHIP_CLASS}
-          leftAdornment={
-            <div className='relative flex size-[16px] shrink-0 items-center justify-center'>
-              <IdentityTile
-                initial={initial}
-                logoUrl={organization.logo}
-                className='group-hover:invisible'
-              />
-              <PanelLeft
-                aria-hidden
-                className='pointer-events-none invisible absolute inset-0 m-auto size-[16px] rotate-180 text-[var(--text-icon)] group-hover:visible'
-              />
-            </div>
-          }
-        />
+        <SidebarTooltip label='Expand sidebar' enabled shortcut={formatShortcut('B')}>
+          <Chip
+            aria-label='Expand sidebar'
+            onClick={onExpandSidebar}
+            fullWidth
+            className={SIDEBAR_RAIL_CHIP_CLASS}
+            leftAdornment={
+              <div className='relative flex size-4 shrink-0 items-center justify-center'>
+                <IdentityTile
+                  initial={initial}
+                  logoUrl={organization.logo}
+                  className='group-hover:invisible'
+                />
+                <PanelLeft
+                  aria-hidden
+                  className='pointer-events-none invisible absolute inset-0 m-auto size-4 rotate-180 text-[var(--text-icon)] group-hover:visible'
+                />
+              </div>
+            }
+          />
+        </SidebarTooltip>
       </div>
     )
   }
@@ -146,7 +149,10 @@ export function OrganizationHeader({
             if (!file || isUploadingLogo) return
             uploadLogo(file, {
               onSuccess: () => router.refresh(),
-              onError: (error) => toast.error(error.message),
+              onError: (error) =>
+                toast.error("Couldn't upload logo", {
+                  description: getUserFacingErrorMessage(error, ''),
+                }),
             })
           }}
         />
@@ -164,7 +170,6 @@ export function OrganizationHeader({
             aria-label='Organization menu'
             className='max-w-full min-w-0'
             leftAdornment={<IdentityTile initial={initial} logoUrl={organization.logo} />}
-            rightAdornment={<ChipChevronDown />}
           >
             {organizationName}
           </Chip>
@@ -173,11 +178,12 @@ export function OrganizationHeader({
           align='start'
           side='bottom'
           sideOffset={8}
-          className='w-64 max-w-[calc(100vw-24px)]'
+          width='menu'
+          className='max-w-[calc(100vw-24px)]'
           onPointerMoveCapture={draftName !== null ? holdRowFocus : undefined}
           onPointerOutCapture={draftName !== null ? holdRowFocus : undefined}
         >
-          <div className='flex items-center gap-2 px-2 py-1.5'>
+          <div className='flex items-center gap-2 p-2'>
             {canEditIdentity ? (
               <Tooltip.Root>
                 <Tooltip.Trigger asChild>
@@ -185,7 +191,7 @@ export function OrganizationHeader({
                     aria-label='Change organization logo'
                     aria-busy={isUploadingLogo}
                     textValue='Change organization logo'
-                    className='h-auto shrink-0 p-0 focus-visible:opacity-70 hover-hover:opacity-70'
+                    className='h-auto shrink-0 p-0'
                     disabled={isUploadingLogo}
                     onSelect={(event) => {
                       event.preventDefault()
@@ -200,7 +206,7 @@ export function OrganizationHeader({
             ) : (
               logo
             )}
-            <div className='flex min-w-0 flex-1 flex-col'>
+            <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
               {draftName !== null ? (
                 <SidebarRenameRow
                   ref={nameInputRef}
@@ -229,7 +235,7 @@ export function OrganizationHeader({
                 <DropdownMenuItem
                   aria-label='Rename organization'
                   textValue='Rename organization'
-                  className='h-auto min-w-0 p-0 focus-visible:opacity-70 hover-hover:opacity-70'
+                  className='h-auto min-w-0 p-0'
                   onSelect={(event) => {
                     event.preventDefault()
                     setDraftName(organizationName)
@@ -241,27 +247,33 @@ export function OrganizationHeader({
                 <OverflowText label={organizationName} />
               )}
               {renameOrganization.isError && (
-                <span role='alert' className='text-caption text-[var(--text-error)]'>
-                  {getErrorMessage(renameOrganization.error, 'Failed to rename organization')}
+                <span role='alert' className='text-caption leading-4.5 text-[var(--text-error)]'>
+                  {getUserFacingErrorMessage(
+                    renameOrganization.error,
+                    "Couldn't rename organization"
+                  )}
                 </span>
               )}
-              <span className='text-caption text-[var(--text-muted)]'>
-                {memberCount} {memberCount === 1 ? 'member' : 'members'}
+              <span className='text-caption leading-4.5 text-[var(--text-muted)]'>
+                {memberCount} {memberCount === 1 ? 'person' : 'people'}
               </span>
             </div>
+            {canInviteMembers && (
+              <DropdownMenuItem
+                className='h-6 shrink-0 self-center px-2'
+                onSelect={() => setIsInviteModalOpen(true)}
+              >
+                <UserPlus />
+                Invite
+              </DropdownMenuItem>
+            )}
           </div>
           <DropdownMenuItem asChild>
             <SettingsGuardedLink href={getOrganizationSettingsHref(organization.id, 'members')}>
-              <Settings className='size-[14px]' />
-              Settings
+              <Settings />
+              Organization settings
             </SettingsGuardedLink>
           </DropdownMenuItem>
-          {canInviteMembers && (
-            <DropdownMenuItem onSelect={() => setIsInviteModalOpen(true)}>
-              <Send className='size-[14px]' />
-              Invite people
-            </DropdownMenuItem>
-          )}
         </DropdownMenuContent>
       </DropdownMenu>
       {isInviteModalOpen && (

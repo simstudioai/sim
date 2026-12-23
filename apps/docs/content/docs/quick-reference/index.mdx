@@ -25,10 +25,12 @@ description: Look up workspace and workflow builder actions.
 | Select multiple workflows | `Mod` + click toggles selection; `Shift` + click selects a range. |
 | Open a workflow in a new tab | Right-click the workflow → **Open in new tab**. |
 | Rename a workflow | Right-click the workflow → **Rename**. |
+| Move a workflow | Right-click the workflow → **Move to**, then choose a folder, or drag it into the folder. |
 | Duplicate a workflow | Right-click the workflow → **Duplicate**. |
 | Export a workflow | Right-click the workflow → **Export**. Inspect literal values and configuration before sharing the export. |
 | Delete a workflow | Right-click the workflow → **Delete**, then review the confirmation. Its deployments become unavailable. |
 | Rename a folder | Right-click the folder → **Rename**. |
+| Move a folder | Right-click the folder → **Move to**, then choose a folder, or drag it. |
 | Create a workflow in a folder | Right-click the folder → **Create workflow**. |
 | Create a folder inside a folder | Right-click the folder → **Create folder**. |
 | Duplicate a folder | Right-click the folder → **Duplicate**. |
@@ -75,13 +77,13 @@ Workflow test chat runs the current workflow. The panel's **Chat** tab is where 
 | --- | --- |
 | Run a workflow | Click **Run**, or `Mod` + `Enter` outside an editable field. |
 | Stop a running workflow | Click **Stop**, or `Mod` + `Enter` while it runs. |
-| Test with chat | Click **Open chat** beside the workflow's More actions menu to open the test chat. |
+| Test with chat | Click **Open test chat** beside the workflow's More actions menu to open the test chat. |
 | Select outputs to display | In workflow test chat, open **Outputs** and choose the block and output fields. |
 | Clear test chat history | Workflow test chat → **Chat actions** (three dots) → **Clear**. |
 | Run from a block | Hover and click its run control, or right-click → **Run from block**. Run upstream blocks first to supply required outputs. Unavailable for notes and blocks inside subflows. |
 | Run until a block | Right-click → **Run until block**. Unavailable for triggers, notes, and blocks inside subflows. |
 | View execution logs | Expand **Logs** at the bottom, then select a block row to inspect its input and output. `Mod` + `L` opens the full Logs page. |
-| Filter logs | Use the workflow Logs filters, or right-click a row → **Filter by Block** or **Filter by Status**. |
+| Filter logs | Use the filters on the **Logs** page (`Mod` + `L`). |
 | Search a block's output | Select its log row → **Search in output**, or right-click inside the output → **Search**. |
 | Copy a block's output | Select its log row → **Copy output**, or right-click inside the output → **Copy Selection** or **Copy All**. |
 | Clear the workflow console | Click **Clear console**, or `Mod` + `D` outside an editable field. This clears the builder's console, not persisted run logs. |
@@ -103,7 +105,7 @@ Deploying and changing the live version require workspace Admin permission. Draf
 
 | Task | How |
 | --- | --- |
-| Add, edit, or delete a workflow variable | Workflow More actions menu → **Variables**. Click **+** to add, edit **Name**, **Type**, and **Value**, or use the variable's delete control. |
+| Add, edit, or delete a workflow variable | Click **Open variables** beside **Open test chat** in the workflow panel. Click **+** to add, edit **Name**, **Type**, and **Value**, or use the variable's delete control. |
 | Add a secret | **Settings → Secrets**. Enter a name and value in a workspace or personal row, then **Save**. See [Variables](/workflows/variables) for scope and overrides. |
 | Reference a workflow variable | Use `<variable.name>` in a block input. |
 | Reference a secret | Use `{{KEY}}` in a block input. |

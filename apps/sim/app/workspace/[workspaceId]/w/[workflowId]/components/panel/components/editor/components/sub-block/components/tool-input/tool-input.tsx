@@ -8,6 +8,7 @@ import {
   type ComboboxOption,
   type ComboboxOptionGroup,
   FieldDivider,
+  Label,
   Popover,
   PopoverContent,
   PopoverItem,
@@ -173,7 +174,6 @@ function WorkflowToolDeployBadge({
         <Badge
           variant={!isDeployed ? 'red' : 'amber'}
           className={userPermissions.canAdmin ? 'cursor-pointer' : 'cursor-not-allowed'}
-          size='sm'
           dot
           onClick={(e: React.MouseEvent) => {
             e.stopPropagation()
@@ -183,11 +183,11 @@ function WorkflowToolDeployBadge({
             }
           }}
         >
-          {isDeploying ? 'Deploying...' : !isDeployed ? 'undeployed' : 'redeploy'}
+          {isDeploying ? 'Deploying…' : !isDeployed ? 'Undeployed' : 'Redeploy'}
         </Badge>
       </Tooltip.Trigger>
       <Tooltip.Content>
-        <span className='text-sm'>
+        <span>
           {!userPermissions.canAdmin
             ? 'Only workspace admins can deploy'
             : !isDeployed
@@ -323,7 +323,7 @@ function createToolIcon(
 ) {
   return (
     <div
-      className='flex size-[16px] shrink-0 items-center justify-center overflow-hidden rounded-sm [&_img]:size-full'
+      className='flex size-4 shrink-0 items-center justify-center overflow-hidden rounded-sm [&_img]:size-full'
       style={{ background: bgColor }}
     >
       <IconComponent className={cn('size-[10px]', getTileIconColorClass(bgColor))} />
@@ -366,10 +366,10 @@ function UnsupportedToolBadge({ message }: { message: string }) {
   return (
     <Tooltip.Root>
       <Tooltip.Trigger asChild>
-        <span className='text-xs text-[var(--text-tertiary)]'>Unavailable</span>
+        <span className='text-caption text-[var(--text-muted)]'>Unavailable</span>
       </Tooltip.Trigger>
       <Tooltip.Content>
-        <span className='text-sm'>{message}</span>
+        <span>{message}</span>
       </Tooltip.Content>
     </Tooltip.Root>
   )
@@ -1174,7 +1174,7 @@ export const ToolInput = memo(function ToolInput({
       const ServerIcon = server?.managedConnectorId
         ? getManagedMcpConnectorIcon(server.managedConnectorId)
         : Server
-      const serverName = tools[0]?.serverName || server?.name || 'Unknown Server'
+      const serverName = tools[0]?.serverName || server?.name || 'Unknown server'
       const allAlreadySelected = selectedTools.some(
         (tool) =>
           tool.type === MCP_SERVER_ADVANCED_TOOL_TYPE &&
@@ -1185,7 +1185,7 @@ export const ToolInput = memo(function ToolInput({
       serverToolItems.push({
         label: 'Back',
         value: `mcp-server-back`,
-        iconElement: <ArrowLeft className='size-[14px] text-[var(--text-tertiary)]' />,
+        iconElement: <ArrowLeft className='size-3.5 text-[var(--text-muted)]' />,
         onSelect: () => {
           setMcpServerDrilldown(null)
         },
@@ -1271,7 +1271,7 @@ export const ToolInput = memo(function ToolInput({
     const actionItems: ComboboxOption[] = []
     if (canUseCustomTools) {
       actionItems.push({
-        label: 'Create Tool',
+        label: 'New custom tool',
         value: 'action-create-tool',
         icon: Wrench,
         onSelect: () => {
@@ -1305,7 +1305,7 @@ export const ToolInput = memo(function ToolInput({
 
     if (canUseCustomTools && !customUnsupported && customTools.length > 0) {
       groups.push({
-        section: 'Custom Tools',
+        section: 'Custom tools',
         items: customTools.map((customTool) => {
           const alreadySelected = isCustomToolAlreadySelected(selectedTools, customTool.id)
           return {
@@ -1340,7 +1340,7 @@ export const ToolInput = memo(function ToolInput({
         if (!server.enabled) continue
         const serverId = server.id
         const tools = mcpToolsByServer.get(serverId) ?? []
-        const serverName = tools[0]?.serverName || server?.name || 'Unknown Server'
+        const serverName = tools[0]?.serverName || server?.name || 'Unknown server'
         const toolCount = tools.length
         const ServerIcon = server.managedConnectorId
           ? getManagedMcpConnectorIcon(server.managedConnectorId)
@@ -1353,7 +1353,7 @@ export const ToolInput = memo(function ToolInput({
             getManagedMcpConnectorBgColor(server.managedConnectorId) ?? '#6366F1',
             ServerIcon
           ),
-          suffixElement: <ChevronRight className='size-[12px] text-[var(--text-tertiary)]' />,
+          suffixElement: <ChevronRight className='size-3.5 text-[var(--text-icon)]' />,
           onSelect: () => {
             setMcpServerDrilldown(serverId)
           },
@@ -1498,16 +1498,16 @@ export const ToolInput = memo(function ToolInput({
       <Combobox
         options={EMPTY_COMBOBOX_OPTIONS}
         groups={toolGroups}
-        placeholder='Add tool...'
+        placeholder='Add tool…'
         /* Every list this picker offers — blocks, operations, MCP and custom
            tools — reads as unrestricted until the permission config resolves,
            and adding a tool is a one-shot write that nothing revisits. Closed
            rather than optimistic for that beat. */
         disabled={disabled || isPermissionLoading}
         searchable
-        searchPlaceholder='Search tools...'
+        searchPlaceholder='Search tools…'
         maxHeight={240}
-        emptyMessage='No tools found'
+        emptyMessage='No matching tools'
         onOpenChange={handleComboboxOpenChange}
         onArrowLeft={mcpServerDrilldown ? () => setMcpServerDrilldown(null) : undefined}
       />
@@ -1594,7 +1594,7 @@ export const ToolInput = memo(function ToolInput({
           const toolDisplayName = isAdvancedMcpServer
             ? (mcpServers.find((server) => server.id === tool.params?.serverId)?.name ??
               'MCP server (advanced)')
-            : (resolveStoredToolName(tool, { customTools, mcpToolNamesById }) ?? 'Unknown Tool')
+            : (resolveStoredToolName(tool, { customTools, mcpToolNamesById }) ?? 'Unknown tool')
 
           /**
            * Every field this tool row renders, as `SubBlockConfig`s. A registry tool's
@@ -1633,10 +1633,10 @@ export const ToolInput = memo(function ToolInput({
             <div
               key={`${tool.customToolId || tool.toolId || toolIndex}-${toolIndex}`}
               className={cn(
-                'group relative flex flex-col overflow-hidden rounded-sm border border-[var(--border-1)] transition-all duration-200 ease-in-out',
+                'group relative flex flex-col overflow-hidden rounded-sm border border-[var(--border)] transition-all duration-200 ease-in-out',
                 draggedIndex === toolIndex ? 'scale-95 opacity-40' : '',
                 dragOverIndex === toolIndex && draggedIndex !== toolIndex && draggedIndex !== null
-                  ? 'translate-y-1 border-t-2 border-t-muted-foreground/40'
+                  ? 'translate-y-1 border-t-2 border-t-[var(--text-icon)]'
                   : '',
                 selectedTools.length > 1 && !isPreview && !disabled && 'active:cursor-grabbing'
               )}
@@ -1648,9 +1648,9 @@ export const ToolInput = memo(function ToolInput({
             >
               <div
                 className={cn(
-                  'flex items-center justify-between gap-2 rounded-t-[4px] bg-[var(--surface-4)] px-2 py-[6.5px]',
+                  'flex items-center justify-between gap-2 rounded-t-sm bg-[var(--surface-4)] px-2 py-1.5',
                   (isCustomTool || hasToolBody) && 'cursor-pointer',
-                  showToolControl && isToolDisabled && 'opacity-50 grayscale'
+                  showToolControl && isToolDisabled && 'opacity-40 grayscale'
                 )}
                 role={isCustomTool || hasToolBody ? 'button' : undefined}
                 tabIndex={isCustomTool || hasToolBody ? 0 : undefined}
@@ -1673,7 +1673,7 @@ export const ToolInput = memo(function ToolInput({
               >
                 <div className='flex min-w-0 flex-1 items-center gap-2'>
                   <div
-                    className='flex size-[16px] shrink-0 items-center justify-center rounded-sm'
+                    className='flex size-4 shrink-0 items-center justify-center rounded-sm'
                     style={{
                       backgroundColor: isCustomTool
                         ? '#3B82F6'
@@ -1703,7 +1703,7 @@ export const ToolInput = memo(function ToolInput({
                       />
                     )}
                   </div>
-                  <span className='truncate text-small text-[var(--text-primary)]'>
+                  <span className='truncate text-control text-[var(--text-primary)]'>
                     {formatDisplayText(toolDisplayName ?? '', {
                       workflowSearchHighlight: getToolTitleSearchHighlight(toolIndex),
                     })}
@@ -1720,7 +1720,6 @@ export const ToolInput = memo(function ToolInput({
                             <Badge
                               variant={getIssueBadgeVariant(issue)}
                               className='cursor-pointer'
-                              size='sm'
                               dot
                               onClick={(e: React.MouseEvent) => {
                                 e.stopPropagation()
@@ -1732,7 +1731,7 @@ export const ToolInput = memo(function ToolInput({
                             </Badge>
                           </Tooltip.Trigger>
                           <Tooltip.Content>
-                            <span className='text-sm'>{issue.message}: click to open settings</span>
+                            <span>{issue.message}: click to open settings</span>
                           </Tooltip.Content>
                         </Tooltip.Root>
                       )
@@ -1746,7 +1745,7 @@ export const ToolInput = memo(function ToolInput({
                   {isCustomTool && hasToolBody && (
                     <Button
                       variant='ghost'
-                      size='icon'
+                      size='icon-sm'
                       aria-label='Edit custom tool'
                       onClick={(event) => {
                         event.stopPropagation()
@@ -1754,7 +1753,7 @@ export const ToolInput = memo(function ToolInput({
                       }}
                       onKeyDown={(event) => event.stopPropagation()}
                     >
-                      <Pencil className='size-[14px]' />
+                      <Pencil className='size-3.5' />
                     </Button>
                   )}
                   {isMcpTool &&
@@ -1778,10 +1777,10 @@ export const ToolInput = memo(function ToolInput({
                             e.stopPropagation()
                             setMcpRemovePopoverIndex(toolIndex)
                           }}
-                          className='flex items-center justify-center text-[var(--text-tertiary)] transition-colors hover-hover:text-[var(--text-primary)]'
+                          className='flex items-center justify-center text-[var(--text-muted)] transition-colors hover-hover:text-[var(--text-primary)]'
                           aria-label='Remove tool'
                         >
-                          <X className='size-[13px]' />
+                          <X className='size-3.5' />
                         </button>
                       </PopoverTrigger>
                       <PopoverContent
@@ -1816,17 +1815,17 @@ export const ToolInput = memo(function ToolInput({
                         e.stopPropagation()
                         handleRemoveTool(toolIndex)
                       }}
-                      className='flex items-center justify-center text-[var(--text-tertiary)] transition-colors hover-hover:text-[var(--text-primary)]'
+                      className='flex items-center justify-center text-[var(--text-muted)] transition-colors hover-hover:text-[var(--text-primary)]'
                       aria-label='Remove tool'
                     >
-                      <X className='size-[13px]' />
+                      <X className='size-3.5' />
                     </button>
                   )}
                 </div>
               </div>
 
               {isExpandedForDisplay && (
-                <div className='flex flex-col gap-2.5 overflow-visible rounded-b-[4px] border-t border-[var(--border-1)] bg-[var(--surface-2)] p-2'>
+                <div className='flex flex-col gap-2.5 overflow-visible rounded-b-sm border-t border-[var(--border)] bg-[var(--surface-2)] p-2'>
                   {showToolControl && (
                     <>
                       <ToolUsageControl
@@ -1878,8 +1877,8 @@ export const ToolInput = memo(function ToolInput({
                     if (operationOptions.length === 0) return null
 
                     return (
-                      <div className='relative space-y-1.5'>
-                        <div className='text-small text-[var(--text-primary)]'>Operation</div>
+                      <div className='relative flex flex-col gap-2'>
+                        <Label className='pl-0.5'>Operation</Label>
                         <Combobox
                           options={operationOptions.map((option) => ({
                             label: option.label,

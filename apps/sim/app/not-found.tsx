@@ -1,19 +1,19 @@
-import { StatusPageContent } from '@sim/emcn'
+import { AuthStatusContent } from '@sim/auth-ui'
 import type { Metadata } from 'next'
-import { LogoShell } from '@/components/logo-shell'
-import { ReturnHomeLink } from '@/components/status-page/return-home-link'
+import { NotFoundActions } from '@/components/status-page/not-found-actions'
+import { AuthShell } from '@/app/(auth)/components'
 
 export const metadata: Metadata = {
-  title: 'Page Not Found',
+  title: 'Page not found',
   robots: { index: false, follow: true },
 }
 
 export default function NotFound() {
   return (
-    <LogoShell center theme='inherit'>
-      <StatusPageContent title='Page not found' description="It doesn't exist or has been moved.">
-        <ReturnHomeLink />
-      </StatusPageContent>
-    </LogoShell>
+    <AuthShell>
+      <AuthStatusContent title='Page not found'>
+        <NotFoundActions />
+      </AuthStatusContent>
+    </AuthShell>
   )
 }

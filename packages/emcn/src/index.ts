@@ -18,7 +18,6 @@ export {
   getCodeEditorProps,
 } from './components/code/code'
 export {
-  SCROLL_FADE_BAND_PX,
   scrollFadeAttributes,
   scrollFadeClass,
   scrollFadeXClass,
@@ -43,6 +42,7 @@ export {
   useCopyToClipboard,
   writeTextToClipboard,
 } from './hooks/use-copy-to-clipboard'
+export { isOverlayOpen, OverlayPresence, useOverlayPresence } from './hooks/use-overlay-presence'
 export { usePrefersReducedMotion } from './hooks/use-prefers-reduced-motion'
 export { useScrollEdges } from './hooks/use-scroll-edges'
 export * from './icons'

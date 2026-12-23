@@ -1,6 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
+import { Tooltip } from '@sim/emcn'
 import { FILTER_SECTION_LABEL_CLASS } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options/resource-options'
 
 interface ResourceFilterPanelProps {
@@ -14,20 +15,29 @@ export function ResourceFilterPanel({ children }: ResourceFilterPanelProps) {
 
 interface ResourceFilterSectionProps {
   label: string
+  /** Why the section's control is disabled (its options failed to load), shown as its tooltip. */
+  unavailableReason?: string
   children: ReactNode
-  /** A distinct label treatment, such as the document chunk status label. */
-  labelClassName?: string
 }
 
 export function ResourceFilterSection({
   label,
+  unavailableReason,
   children,
-  labelClassName = FILTER_SECTION_LABEL_CLASS,
 }: ResourceFilterSectionProps) {
   return (
     <div className='flex flex-col gap-1.5'>
-      <span className={labelClassName}>{label}</span>
-      {children}
+      <span className={FILTER_SECTION_LABEL_CLASS}>{label}</span>
+      {unavailableReason ? (
+        <Tooltip.Root>
+          <Tooltip.Trigger asChild tabIndex={0}>
+            <span className='flex [&>*]:pointer-events-none'>{children}</span>
+          </Tooltip.Trigger>
+          <Tooltip.Content>{unavailableReason}</Tooltip.Content>
+        </Tooltip.Root>
+      ) : (
+        children
+      )}
     </div>
   )
 }

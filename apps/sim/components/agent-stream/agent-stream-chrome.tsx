@@ -119,14 +119,14 @@ export function AgentStreamThinkingChrome({
     <div className='mb-3'>
       <button
         type='button'
-        className='flex items-center gap-1 text-sm text-[var(--text-muted)] transition-colors hover:text-[var(--text-secondary)]'
+        className='flex items-center gap-1 text-sm text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]'
         onClick={toggle}
         aria-expanded={open}
         data-testid='agent-stream-thinking-toggle'
       >
         <ChevronDown
           className={cn(
-            'size-[14px] transition-transform duration-150',
+            'size-3.5 transition-transform duration-150',
             open ? 'rotate-0' : '-rotate-90'
           )}
         />
@@ -157,7 +157,7 @@ export function AgentStreamThinkingChrome({
               data-testid='agent-stream-thinking-body'
               className={cn(
                 'max-h-40 overflow-y-auto border-l border-[var(--border)] pl-3',
-                'text-sm leading-relaxed break-words whitespace-pre-wrap',
+                'text-sm leading-body break-words whitespace-pre-wrap',
                 !isStreaming && 'text-[var(--text-muted)]'
               )}
             >
@@ -190,10 +190,10 @@ export function AgentStreamThinkingChrome({
 
 function ToolStatusIcon({ status }: { status: AgentStreamToolStatus }) {
   if (status === 'success') {
-    return <Check className='size-[14px] shrink-0' aria-hidden />
+    return <Check className='size-3.5 shrink-0' aria-hidden />
   }
   if (status === 'error') {
-    return <X className='size-[14px] shrink-0' aria-hidden />
+    return <X className='size-3.5 shrink-0' aria-hidden />
   }
   if (status === 'cancelled') {
     return <Square className='size-3 shrink-0 fill-current' aria-hidden />
@@ -216,15 +216,15 @@ export function AgentStreamToolCallsChrome({
     <div className='mb-3'>
       <button
         type='button'
-        className='flex items-center gap-1 text-sm text-[var(--text-muted)] transition-colors hover:text-[var(--text-secondary)]'
+        className='flex items-center gap-1 text-sm text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]'
         onClick={toggle}
         aria-expanded={open}
         data-testid='agent-stream-tools-toggle'
       >
         <ChevronDown
-          className={cn('size-[14px] transition-transform', open ? 'rotate-0' : '-rotate-90')}
+          className={cn('size-3.5 transition-transform', open ? 'rotate-0' : '-rotate-90')}
         />
-        <span>{isStreaming ? 'Using tools...' : 'Tools'}</span>
+        <span>{isStreaming ? 'Using tools…' : 'Tools'}</span>
       </button>
       {open && (
         <ul className='mt-2 space-y-1.5 text-sm text-[var(--text-muted)]'>
@@ -233,7 +233,7 @@ export function AgentStreamToolCallsChrome({
               <ToolStatusIcon status={tool.status} />
               <span className='truncate'>
                 {tool.displayName || humanizeToolName(tool.name)}
-                {tool.status === 'running' ? '...' : ''}
+                {tool.status === 'running' ? '…' : ''}
               </span>
             </li>
           ))}

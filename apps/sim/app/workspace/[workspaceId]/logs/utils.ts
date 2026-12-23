@@ -1,11 +1,23 @@
-import React from 'react'
-import { Badge, formatChartLatency } from '@sim/emcn'
+import React, { type ComponentType, type SVGProps } from 'react'
+import { cn, formatChartLatency } from '@sim/emcn'
+import {
+  Blimp,
+  Box,
+  Clock,
+  Code,
+  Cursor,
+  MessageSquareText,
+  Play,
+  Server,
+  Webhook,
+  Workflow,
+} from '@sim/emcn/icons'
 import { formatRelativeTime } from '@sim/utils/formatting'
 import { format } from 'date-fns'
 import { getIntegrationMetadata } from '@/lib/logs/get-trigger-options'
 import { DELETED_WORKFLOW_LABEL } from '@/lib/workflows/labels'
 import { getBlockDisplay } from '@/blocks/display'
-import { CORE_TRIGGER_TYPES } from '@/stores/logs/filters/types'
+import { CORE_TRIGGER_TYPES, type CoreTriggerType } from '@/stores/logs/filters/types'
 
 /**
  * Resolves the workflow a log row points at, or null when there is nowhere to
@@ -37,7 +49,7 @@ export function getLogWorkflowLabel(log: {
   jobTitle?: string | null
   workflow?: { id?: string; name?: string | null; archivedAt?: string | null } | null
 }): string {
-  if (log.trigger === 'mothership') return log.jobTitle || 'Untitled Job'
+  if (log.trigger === 'mothership') return log.jobTitle || 'Untitled job'
   return log.workflow?.id || log.workflowId
     ? log.workflow?.name || 'Unknown'
     : DELETED_WORKFLOW_LABEL
@@ -78,101 +90,127 @@ export function getDisplayStatus(status: string | null | undefined): LogStatus {
 export const STATUS_CONFIG: Record<
   LogStatus,
   {
-    variant: React.ComponentProps<typeof Badge>['variant']
     label: string
+    /** The status's ink, for the filter option's dot. */
     color: string
-    /** Whether this status appears as a filter option. Intermediary states (e.g. cancelling) are excluded. */
+    /** The same ink as a text class, for the status label. */
+    textClass: string
+    /**
+     * Whether this status is a filter option: only the levels `list-logs.ts` filters on, so not
+     * intermediary states (cancelling) or Cancelled.
+     */
     filterable: boolean
   }
 > = {
-  error: { variant: 'red', label: 'Error', color: 'var(--text-error)', filterable: true },
-  pending: { variant: 'amber', label: 'Pending', color: '#f59e0b', filterable: true },
-  running: { variant: 'amber', label: 'Running', color: '#f59e0b', filterable: true },
-  redacting: { variant: 'amber', label: 'Redacting', color: '#f59e0b', filterable: false },
-  cancelling: { variant: 'amber', label: 'Cancelling...', color: '#f59e0b', filterable: false },
-  cancelled: { variant: 'orange', label: 'Cancelled', color: '#f97316', filterable: true },
+  error: {
+    label: 'Failed',
+    color: 'var(--text-error)',
+    textClass: 'text-[var(--text-error)]',
+    filterable: true,
+  },
+  pending: {
+    label: 'Pending',
+    color: 'var(--warning)',
+    textClass: 'text-[var(--warning)]',
+    filterable: true,
+  },
+  running: {
+    label: 'Running',
+    color: 'var(--brand-blue)',
+    textClass: 'text-[var(--brand-blue)]',
+    filterable: true,
+  },
+  redacting: {
+    label: 'Redacting',
+    color: 'var(--text-muted)',
+    textClass: 'text-[var(--text-muted)]',
+    filterable: false,
+  },
+  cancelling: {
+    label: 'Cancelling…',
+    color: 'var(--text-muted)',
+    textClass: 'text-[var(--text-muted)]',
+    filterable: false,
+  },
+  cancelled: {
+    label: 'Cancelled',
+    color: 'var(--text-muted)',
+    textClass: 'text-[var(--text-muted)]',
+    filterable: false,
+  },
   info: {
-    variant: 'gray',
-    label: 'Info',
-    color: 'var(--terminal-status-info-color)',
+    label: 'Completed',
+    color: 'var(--text-muted)',
+    textClass: 'text-[var(--text-muted)]',
     filterable: true,
   },
 }
 
-const TRIGGER_VARIANT_MAP: Record<string, React.ComponentProps<typeof Badge>['variant']> = {
-  manual: 'gray-secondary',
-  api: 'blue',
-  schedule: 'green',
-  chat: 'purple',
-  webhook: 'orange',
-  mcp: 'cyan',
-  copilot: 'pink',
-  mothership: 'pink',
-  workflow: 'blue-secondary',
-  custom_block: 'blue-secondary',
-}
-
-interface StatusBadgeProps {
+interface RunStatusTextProps {
   status: LogStatus
+  /** Type size; the label inherits it otherwise. */
+  className?: string
 }
 
 /**
- * Renders a colored badge indicating log execution status.
- * @param props - Component props containing the status
- * @returns A Badge with dot indicator and status label
+ * A run's status as coloured text, never a badge: running in the accent, failed in error ink,
+ * pending in warning ink, and everything settled in muted ink so the exceptions stand out.
  */
-export function StatusBadge({ status }: StatusBadgeProps) {
+export function RunStatusText({ status, className }: RunStatusTextProps) {
   const config = STATUS_CONFIG[status]
   return React.createElement(
-    Badge,
-    { variant: config.variant, dot: true, size: 'sm' },
+    'span',
+    { className: cn('truncate whitespace-nowrap', config.textClass, className) },
     config.label
   )
 }
 
-interface TriggerBadgeProps {
+/** Each core trigger's glyph, so a core trigger's word lines up with an integration's brand mark. */
+const CORE_TRIGGER_ICONS: Record<CoreTriggerType, ComponentType<SVGProps<SVGSVGElement>>> = {
+  manual: Cursor,
+  api: Code,
+  schedule: Clock,
+  chat: MessageSquareText,
+  webhook: Webhook,
+  mcp: Server,
+  copilot: Blimp,
+  mothership: Blimp,
+  workflow: Workflow,
+  custom_block: Box,
+  test: Play,
+}
+
+interface TriggerLabelProps {
   trigger: string
+  /** Type size; the label inherits it otherwise. */
+  className?: string
 }
 
 /**
- * Renders a colored badge indicating the workflow trigger type.
- * Core triggers display with their designated colors; integrations show with icons.
- * @param props - Component props containing the trigger type
- * @returns A Badge with appropriate styling for the trigger type
+ * What started a run, in muted text, led by a 16px mark: an integration trigger's brand mark,
+ * or a core trigger's glyph (a pointer for manual, a clock for schedule, …).
  */
-export function TriggerBadge({ trigger }: TriggerBadgeProps) {
+export function TriggerLabel({ trigger, className }: TriggerLabelProps) {
   const metadata = getIntegrationMetadata(trigger)
-  const isIntegration = !(CORE_TRIGGER_TYPES as readonly string[]).includes(trigger)
-  const block = isIntegration ? getBlockDisplay(trigger) : null
-  const IconComponent = block?.icon
-
-  const coreVariant = TRIGGER_VARIANT_MAP[trigger]
-  if (coreVariant) {
-    return React.createElement(
-      Badge,
-      { variant: coreVariant, size: 'sm', className: 'whitespace-nowrap' },
-      metadata.label
-    )
-  }
-
-  if (IconComponent) {
-    return React.createElement(
-      Badge,
-      {
-        variant: 'gray-secondary',
-        size: 'sm',
-        icon: IconComponent,
-        className: 'whitespace-nowrap',
-      },
-      metadata.label
-    )
-  }
+  const IconComponent = isCoreTrigger(trigger)
+    ? CORE_TRIGGER_ICONS[trigger]
+    : getBlockDisplay(trigger)?.icon
 
   return React.createElement(
-    Badge,
-    { variant: 'gray-secondary', size: 'sm', className: 'whitespace-nowrap' },
-    metadata.label
+    'span',
+    {
+      className: cn(
+        'inline-flex min-w-0 items-center gap-2 whitespace-nowrap text-[var(--text-muted)]',
+        className
+      ),
+    },
+    IconComponent ? React.createElement(IconComponent, { className: 'size-4 shrink-0' }) : null,
+    React.createElement('span', { className: 'truncate' }, metadata.label)
   )
+}
+
+function isCoreTrigger(trigger: string): trigger is CoreTriggerType {
+  return (CORE_TRIGGER_TYPES as readonly string[]).includes(trigger)
 }
 
 interface LogWithDuration {
@@ -215,28 +253,8 @@ export function formatLatency(ms: number): string {
   return formatChartLatency(ms)
 }
 
-export const formatDate = (dateString: string) => {
-  const date = new Date(dateString)
-  return {
-    full: date.toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: false,
-    }),
-    time: date.toLocaleTimeString([], {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: false,
-    }),
-    formatted: format(date, 'HH:mm:ss'),
-    compact: format(date, 'MMM d HH:mm:ss'),
-    compactDate: format(date, 'MMM d').toUpperCase(),
-    compactTime: format(date, 'h:mm a'),
-    relative: formatRelativeTime(dateString),
-  }
-}
+/** A log time as the compact `MMM d HH:mm:ss` stamp and as a relative time. */
+export const formatDate = (dateString: string) => ({
+  compact: format(new Date(dateString), 'MMM d HH:mm:ss'),
+  relative: formatRelativeTime(dateString),
+})

@@ -15,7 +15,7 @@ async function renderServerModal() {
     const configuration = await server.getConfiguration()
     root.render(<ServerModal server={server} configuration={configuration} />)
   } catch {
-    root.render(<ServerModal server={server} initialError='Could not read the current server.' />)
+    root.render(<ServerModal server={server} initialError="Couldn't read the current server." />)
   }
 }
 

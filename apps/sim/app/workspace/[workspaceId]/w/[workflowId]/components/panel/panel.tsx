@@ -6,24 +6,28 @@ import {
   BubbleChatPreview,
   Button,
   Chip,
-  ChipConfirmModal,
+  ChipSwitch,
   cn,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuItemAction,
   DropdownMenuLabel,
-  DropdownMenuSeparator,
+  DropdownMenuStatus,
   DropdownMenuTrigger,
-  Duplicate,
   Layout,
+  MENU_STYLES,
+  MenuActionItems,
   MoreHorizontal,
+  PanelResizer,
+  Spinner,
   toast,
   Trash,
 } from '@sim/emcn'
-import { BubbleChatDelay, Code as CodeIcon, Download, Lock, Plus, Unlock, X } from '@sim/emcn/icons'
+import { BubbleChatDelay, Code, Download, Play, Plus, X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage, toError } from '@sim/utils/errors'
+import { toError } from '@sim/utils/errors'
+import { SOURCE_ENTRY_FILE } from '@sim/workflow-code/limits'
 import { useQueryClient } from '@tanstack/react-query'
 import { useShallow } from 'zustand/react/shallow'
 import { creditLimitTargetKind } from '@/components/access-requests/credit-limit-request-action'
@@ -32,10 +36,10 @@ import {
   REQUESTED_BY_ANOTHER_ADMIN,
 } from '@/components/access-requests/request-access-action'
 import { VariableIcon } from '@/components/icons'
-import { ThinkingLoader } from '@/components/ui'
 import { getMyAccessRequestHref } from '@/lib/access-requests/navigation'
 import { requestJson } from '@/lib/api/client/request'
 import { createWorkflowCopilotChatContract } from '@/lib/api/contracts/copilot'
+import { getWorkflowSourceContract } from '@/lib/api/contracts/workflow-source'
 import { useSession } from '@/lib/auth/client'
 import { getWorkspaceUsageLimitAction } from '@/lib/billing/workspace-permissions'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
@@ -47,7 +51,6 @@ import { captureEvent } from '@/lib/posthog/client'
 import { generateWorkflowJson } from '@/lib/workflows/operations/import-export'
 import { ConversationListItem } from '@/app/workspace/[workspaceId]/components/conversation-list-item'
 import { useResourceRouter } from '@/app/workspace/[workspaceId]/components/resource/resource-navigation'
-import { SectionPlaceholder } from '@/app/workspace/[workspaceId]/components/section-placeholder'
 import { MothershipChat } from '@/app/workspace/[workspaceId]/home/components/mothership-chat'
 import { getWorkflowCopilotUseChatOptions, useChat } from '@/app/workspace/[workspaceId]/home/hooks'
 import { useChatErrorToast } from '@/app/workspace/[workspaceId]/home/hooks/use-chat-error-toast'
@@ -58,8 +61,8 @@ import { useWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import { createCommands } from '@/app/workspace/[workspaceId]/utils/commands'
 import {
-  Code,
   Deploy,
+  DeployStatus,
   Editor,
   Toolbar,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components'
@@ -70,10 +73,7 @@ import {
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/hooks'
 import { Variables } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/variables/variables'
 import { useAutoLayout } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-auto-layout'
-import { useCurrentWorkflow } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-current-workflow'
 import { useWorkflowExecution } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-workflow-execution'
-import { getWorkflowLockToggleIds } from '@/app/workspace/[workspaceId]/w/[workflowId]/utils'
-import { useDeleteWorkflow } from '@/app/workspace/[workspaceId]/w/hooks'
 import { useDiscoverAccessRequests } from '@/hooks/queries/access-requests'
 import { useCopilotChatSelection } from '@/hooks/queries/copilot-chat-selection'
 import {
@@ -83,10 +83,8 @@ import {
   useDeleteCopilotChat,
 } from '@/hooks/queries/copilot-chats'
 import { useFolderMap } from '@/hooks/queries/folders'
-import { canDuplicateAny, isWorkflowEffectivelyLocked } from '@/hooks/queries/utils/folder-tree'
-import { fetchWorkflowSourceText } from '@/hooks/queries/workflow-source'
-import { useDuplicateWorkflowMutation, useWorkflowMap } from '@/hooks/queries/workflows'
-import { useCollaborativeWorkflow } from '@/hooks/use-collaborative-workflow'
+import { isWorkflowEffectivelyLocked } from '@/hooks/queries/utils/folder-tree'
+import { useWorkflowMap } from '@/hooks/queries/workflows'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { usePostHog } from '@/hooks/use-posthog'
 import { useSettingsNavigation } from '@/hooks/use-settings-navigation'
@@ -120,16 +118,6 @@ function copilotDraftKey(
   return workflowId ? `${workspaceId}:workflow-copilot:${workflowId}:${chatId ?? 'new'}` : undefined
 }
 
-/** Shared chrome for the panel's tab buttons: a border only while active or hovered. */
-function tabButtonClass(isActive: boolean): string {
-  return cn(
-    'h-[28px] rounded-md border py-[5px] text-[12.5px]',
-    isActive
-      ? 'border-[var(--border)]'
-      : 'border-transparent hover-hover:border-[var(--border)] hover-hover:bg-[var(--surface-5)]'
-  )
-}
-
 /**
  * Panel component with resizable width and tab navigation that persists across page refreshes.
  *
@@ -142,11 +130,27 @@ function tabButtonClass(isActive: boolean): string {
  *
  * This ensures server and client render identical HTML, preventing hydration errors and visual flash.
  *
- * Tabs stay mounted once shown, hidden while inactive. Code mounts on first open (hasOpenedCode);
- * Copilot only when isCopilotTabAvailable.
+ * Tabs stay mounted once shown, hidden while inactive. Copilot mounts only when
+ * isCopilotTabAvailable.
  *
  * @returns Panel on the right side of the workflow
  */
+/** The panel's left-edge resize handle, apart so a width change re-renders only the handle. */
+function PanelWidthResizer() {
+  const { handlePointerDown, handleStep, width, minWidth, maxWidth } = usePanelResize()
+  return (
+    <PanelResizer
+      aria-label='Resize panel'
+      value={width}
+      aria-valuemin={minWidth}
+      aria-valuemax={Math.round(maxWidth)}
+      onStep={handleStep}
+      onPointerDown={handlePointerDown}
+      className='absolute top-0 bottom-0 -left-1 z-20 hidden w-2 md:block'
+    />
+  )
+}
+
 export const Panel = memo(function Panel() {
   const router = useResourceRouter()
   const { workspaceId, workflowId: scopedWorkflowId } = useWorkflowScope()
@@ -183,8 +187,6 @@ export const Panel = memo(function Panel() {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [isAutoLayouting, setIsAutoLayouting] = useState(false)
   const [isExporting, setIsExporting] = useState(false)
-  const [isDuplicating, setIsDuplicating] = useState(false)
-  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
 
   useEffect(() => () => setIsMobilePanelOpen(false), [setIsMobilePanelOpen])
 
@@ -201,13 +203,6 @@ export const Panel = memo(function Panel() {
   const isCopilotTabAvailable = chatEnabled && isCapabilityAllowed('copilot.use')
   const activeTab: PanelTab =
     storedActiveTab === 'copilot' && !isCopilotTabAvailable ? 'toolbar' : storedActiveTab
-  /**
-   * The Code tab mounts the first time it opens and stays mounted: its draft subscriptions then
-   * keep the source fresh while hidden, and a session that never opens it pays for none of them.
-   */
-  const [hasOpenedCode, setHasOpenedCode] = useState(false)
-  if (activeTab === 'code' && !hasOpenedCode) setHasOpenedCode(true)
-  const duplicateWorkflowMutation = useDuplicateWorkflowMutation()
   const { data: workflows = {} } = useWorkflowMap(workspaceId)
   const { data: folders = {} } = useFolderMap(workspaceId)
   const activeWorkflowId = useWorkflowRegistry((state) => state.activeWorkflowId)
@@ -218,23 +213,7 @@ export const Panel = memo(function Panel() {
     Object.values(state.blocks).some((block) => block.locked)
   )
 
-  const allBlocksLocked = useWorkflowStore((state) => {
-    const blockList = Object.values(state.blocks)
-    return blockList.length > 0 && blockList.every((block) => block.locked)
-  })
-
-  const hasBlocks = useWorkflowStore((state) => Object.keys(state.blocks).length > 0)
-
-  const { collaborativeBatchToggleLocked } = useCollaborativeWorkflow()
   const { navigateToSettings } = useSettingsNavigation()
-
-  // Delete workflow hook
-  const { isDeleting, handleDeleteWorkflow } = useDeleteWorkflow({
-    workspaceId,
-    workflowIds: activeWorkflowId || '',
-    isActive: true,
-    onSuccess: () => setIsDeleteModalOpen(false),
-  })
 
   // Usage limits hook
   const {
@@ -267,9 +246,6 @@ export const Panel = memo(function Panel() {
   // Workflow execution hook
   const { handleRunWorkflow, handleCancelExecution, isExecuting } = useWorkflowExecution()
 
-  // Panel resize hook
-  const { handlePointerDown } = usePanelResize()
-
   /**
    * Opens subscription settings modal
    */
@@ -293,7 +269,7 @@ export const Panel = memo(function Panel() {
     if (usageExceeded) {
       if (creditLimitTarget) {
         if (creditLimitTarget.pendingRequestByAnother) {
-          toast.error(REQUESTED_BY_ANOTHER_ADMIN)
+          toast.error("Couldn't run workflow", { description: REQUESTED_BY_ANOTHER_ADMIN })
         } else if (creditLimitTarget.pendingRequestId) {
           router.push(
             getMyAccessRequestHref(
@@ -313,7 +289,7 @@ export const Panel = memo(function Panel() {
       if (action.type === 'manage-billing') {
         openSubscriptionSettings()
       } else {
-        toast.error(action.message)
+        toast.error("Couldn't run workflow", { description: action.message })
       }
       return
     }
@@ -334,17 +310,19 @@ export const Panel = memo(function Panel() {
     }))
   )
 
-  const hasCanvasOverlay = isChatOpen || isVariablesOpen
   const isSearchOpen = useWorkflowSearchReplaceStore((state) => state.isOpen)
   const isSearchingEditor = isSearchOpen && activeTab === 'editor'
 
   const currentWorkflow = activeWorkflowId ? workflows[activeWorkflowId] : null
   const workflowLocked = isWorkflowEffectivelyLocked(currentWorkflow, folders)
   const canMutateWorkflow = userPermissions.canEdit && !workflowLocked
-  const isInLockedFolder = Boolean(
-    currentWorkflow && !canDuplicateAny([currentWorkflow], [], folders)
-  )
-  const { isSnapshotView } = useCurrentWorkflow()
+  const autoLayoutBlockedReason =
+    userPermissions.editPausedReason ??
+    (hasLockedBlocks
+      ? 'Unlock blocks to use auto layout'
+      : isExecuting
+        ? 'Workflow is running'
+        : undefined)
 
   const {
     chatId: copilotChatId,
@@ -393,6 +371,7 @@ export const Panel = memo(function Panel() {
   const {
     messages: copilotMessages,
     retryChatHistory: retryCopilotChatHistory,
+    isRetryingChatHistory: isRetryingCopilotChatHistory,
     error: copilotError,
     isSending: copilotIsSending,
     sendMessage: copilotSendMessage,
@@ -571,15 +550,11 @@ export const Panel = memo(function Panel() {
   /**
    * Handles tab click events
    */
-  const handleTabClick = (tab: PanelTab) => {
-    if (tab === 'code' && activeTab !== 'code' && scopedWorkflowId) {
-      captureEvent(posthogRef.current, 'code_tab_opened', {
-        workflow_id: scopedWorkflowId,
-        workspace_id: workspaceId,
-      })
-    }
-    setActiveTab(tab)
-  }
+  const panelTabOptions: { value: PanelTab; label: string }[] = [
+    ...(isCopilotTabAvailable ? [{ value: 'copilot' as const, label: 'Chat' }] : []),
+    { value: 'toolbar', label: 'Toolbar' },
+    { value: 'editor', label: 'Editor' },
+  ]
 
   /**
    * Downloads a file with the given content
@@ -612,7 +587,7 @@ export const Panel = memo(function Panel() {
     try {
       const result = await autoLayoutWithFitView()
       if (!result.success && result.error) {
-        toast({ message: result.error })
+        toast.error("Couldn't auto layout workflow", { description: result.error })
       }
     } finally {
       setIsAutoLayouting(false)
@@ -657,83 +632,47 @@ export const Panel = memo(function Panel() {
       logger.info('Workflow exported as JSON')
     } catch (error) {
       logger.error('Failed to export workflow as JSON:', error)
-      toast.error('Failed to export workflow')
+      toast.error("Couldn't export workflow")
     } finally {
       setIsExporting(false)
       setIsMenuOpen(false)
     }
   }, [currentWorkflow, activeWorkflowId, downloadFile])
 
-  /** Downloads the draft as the TypeScript the Code tab shows, with function code inline. */
+  /** Downloads the draft as one TypeScript file, function code inline. */
   const handleDownloadSource = useCallback(async () => {
     if (!currentWorkflow || !activeWorkflowId) return
 
     setIsExporting(true)
     try {
-      const source = await fetchWorkflowSourceText(queryClient, activeWorkflowId)
+      const { data } = await requestJson(getWorkflowSourceContract, {
+        params: { id: activeWorkflowId },
+        query: { functionCode: 'inline' },
+      })
       const filename = `${currentWorkflow.name.replace(/[^a-z0-9]/gi, '-')}.ts`
-      downloadFile(source, filename, 'text/typescript')
+      downloadFile(data.files[SOURCE_ENTRY_FILE] ?? '', filename, 'text/typescript')
     } catch (error) {
       logger.error('Failed to download workflow source', { error })
-      toast.error('Failed to download code')
+      toast.error("Couldn't download code")
     } finally {
       setIsExporting(false)
       setIsMenuOpen(false)
     }
-  }, [currentWorkflow, activeWorkflowId, queryClient, downloadFile])
+  }, [currentWorkflow, activeWorkflowId, downloadFile])
 
   /**
-   * Handles duplicating the current workflow
+   * An editor run sends the draft, which the server accepts only from someone who can edit, so
+   * the run controls show by role and pause, with a reason, while the connection is down.
    */
-  const handleDuplicateWorkflow = useCallback(async () => {
-    if (!activeWorkflowId || !userPermissions.canEdit || isDuplicating) {
-      return
-    }
-
-    const sourceWorkflow = workflows[activeWorkflowId]
-    if (!sourceWorkflow) return
-
-    setIsDuplicating(true)
-    try {
-      const result = await duplicateWorkflowMutation.mutateAsync({
-        workspaceId,
-        sourceId: activeWorkflowId,
-        name: `${sourceWorkflow.name} (Copy)`,
-        description: sourceWorkflow.description,
-        folderId: sourceWorkflow.folderId,
-      })
-      if (result?.id) {
-        router.push(`/workspace/${workspaceId}/w/${result.id}`)
-      }
-    } catch (error) {
-      logger.error('Error duplicating workflow:', error)
-      toast.error(`Failed to duplicate "${sourceWorkflow.name}"`, {
-        description: getErrorMessage(error, 'Try again.'),
-      })
-    } finally {
-      setIsDuplicating(false)
-      setIsMenuOpen(false)
-    }
-  }, [activeWorkflowId, userPermissions.canEdit, isDuplicating, workflows, router, workspaceId])
-
-  /**
-   * Toggles the locked state of all blocks in the workflow
-   */
-  const handleToggleWorkflowLock = useCallback(() => {
-    const blocks = useWorkflowStore.getState().blocks
-    const allLocked = Object.values(blocks).every((b) => b.locked)
-    const ids = getWorkflowLockToggleIds(blocks, !allLocked)
-    if (ids.length > 0) collaborativeBatchToggleLocked(ids)
-    setIsMenuOpen(false)
-  }, [collaborativeBatchToggleLocked])
-
-  const canRun = userPermissions.canRead
-  const isButtonDisabled = !isExecuting && (isUsageGateLoading || !canRun)
+  const canRun = userPermissions.hasEditRole
+  const runPausedReason = userPermissions.editPausedReason
+  /** The test chat renders only for someone who can run, whatever its stored open state. */
+  const hasCanvasOverlay = (canRun && isChatOpen) || isVariablesOpen
 
   /**
    * Register global keyboard shortcuts using the central commands registry.
    *
-   * - Mod+Enter: Run / cancel workflow (matches the Run button behavior)
+   * - Mod+Enter: Run / cancel workflow (matches the Run button, so a reader gets neither)
    * - Mod+F: Focus Toolbar tab and search input
    */
   useRegisterGlobalCommands(() =>
@@ -741,9 +680,10 @@ export const Panel = memo(function Panel() {
       {
         id: 'run-workflow',
         handler: () => {
+          if (!canRun) return
           if (isExecuting) {
             void cancelWorkflow()
-          } else {
+          } else if (!runPausedReason) {
             void runWorkflow()
           }
         },
@@ -811,16 +751,15 @@ export const Panel = memo(function Panel() {
               isSearchingEditor && 'max-md:hidden'
             )}
           >
-            <span className='text-sm text-[var(--text-body)]'>Workflow</span>
+            <span className='text-sm text-[var(--text-primary)]'>Workflow</span>
             <Button
               variant='ghost'
               size='icon'
               mobileCompact
-              aria-label='Back to canvas'
-              className='size-[30px]'
+              aria-label='Close'
               onClick={() => setIsMobilePanelOpen(false)}
             >
-              <X className='size-[14px]' />
+              <X className='size-3.5' />
             </Button>
           </div>
           {/* Header */}
@@ -830,136 +769,108 @@ export const Panel = memo(function Panel() {
               isSearchingEditor && 'max-md:hidden'
             )}
           >
-            {/* More and Chat */}
+            {/* More, Chat and Variables */}
             <div className='flex gap-1.5'>
               <DropdownMenu open={isMenuOpen} onOpenChange={setIsMenuOpen}>
                 <DropdownMenuTrigger asChild>
-                  <Button mobileCompact aria-label='Workflow actions' className='size-[30px]'>
-                    <MoreHorizontal className='size-[14px]' />
+                  <Button variant='quiet' size='icon' mobileCompact aria-label='Workflow actions'>
+                    <MoreHorizontal className='size-3.5' />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align='start' side='bottom' sideOffset={8}>
-                  <DropdownMenuItem
-                    onSelect={handleAutoLayout}
-                    disabled={
-                      isExecuting || !canMutateWorkflow || isAutoLayouting || hasLockedBlocks
-                    }
-                    title={hasLockedBlocks ? 'Unlock blocks to use auto-layout' : undefined}
-                  >
-                    <Layout animate={isAutoLayouting} variant='clockwise' />
-                    Auto layout
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onSelect={() => {
-                      setVariablesOpen(!isVariablesOpen)
-                      setIsMobilePanelOpen(false)
-                    }}
-                  >
-                    <VariableIcon />
-                    Variables
-                  </DropdownMenuItem>
-                  {userPermissions.canAdmin && !isSnapshotView && (
-                    <DropdownMenuItem
-                      onSelect={handleToggleWorkflowLock}
-                      disabled={!hasBlocks || workflowLocked}
-                      title={
-                        workflowLocked
-                          ? 'Workflow is locked. Unlock it from the workflow notification or folder menu.'
-                          : undefined
-                      }
-                    >
-                      {allBlocksLocked ? <Unlock /> : <Lock />}
-                      {allBlocksLocked ? 'Unlock workflow' : 'Lock workflow'}
-                    </DropdownMenuItem>
-                  )}
-                  <DropdownMenuItem
-                    onSelect={handleExportJson}
-                    disabled={!userPermissions.canEdit || isExporting || !currentWorkflow}
-                  >
-                    <Download />
-                    Export workflow
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onSelect={handleDownloadSource}
-                    disabled={isExporting || !currentWorkflow}
-                  >
-                    <CodeIcon />
-                    Download as code
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onSelect={handleDuplicateWorkflow}
-                    disabled={!userPermissions.canEdit || isDuplicating || isInLockedFolder}
-                    title={
-                      isInLockedFolder ? 'Unlock the containing folder to duplicate' : undefined
-                    }
-                    className='data-[disabled]:pointer-events-auto data-[disabled]:cursor-default'
-                  >
-                    <Duplicate />
-                    Duplicate workflow
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onSelect={() => {
-                      setIsDeleteModalOpen(true)
-                    }}
-                    disabled={!canMutateWorkflow || Object.keys(workflows).length <= 1}
-                  >
-                    <Trash />
-                    Delete workflow
-                  </DropdownMenuItem>
+                <DropdownMenuContent align='start' side='bottom' sideOffset={8} width='menu'>
+                  <MenuActionItems
+                    actions={() => [
+                      userPermissions.hasEditRole &&
+                        !workflowLocked && {
+                          label: 'Auto layout',
+                          icon: Layout,
+                          onSelect: handleAutoLayout,
+                          disabled: Boolean(autoLayoutBlockedReason) || isAutoLayouting,
+                          disabledReason: autoLayoutBlockedReason,
+                        },
+                      {
+                        label: 'Export',
+                        icon: Download,
+                        onSelect: handleExportJson,
+                        disabled: isExporting || !currentWorkflow,
+                      },
+                      {
+                        label: 'Download as code',
+                        icon: Code,
+                        onSelect: handleDownloadSource,
+                        disabled: isExporting || !currentWorkflow,
+                      },
+                    ]}
+                  />
                 </DropdownMenuContent>
               </DropdownMenu>
+              {canRun && (
+                <Button
+                  size='icon'
+                  mobileCompact
+                  aria-label={isChatOpen ? 'Close test chat' : 'Open test chat'}
+                  variant={isChatOpen ? 'active' : 'quiet'}
+                  disabled={!isChatOpen && Boolean(runPausedReason)}
+                  disabledReason={isChatOpen ? undefined : runPausedReason}
+                  onClick={() => {
+                    setIsChatOpen(!isChatOpen)
+                    setIsMobilePanelOpen(false)
+                  }}
+                >
+                  {isChatOpen ? <BubbleChatClose /> : <BubbleChatPreview />}
+                </Button>
+              )}
               <Button
+                size='icon'
                 mobileCompact
-                aria-label={isChatOpen ? 'Close chat' : 'Open chat'}
-                className='size-[30px]'
-                variant={isChatOpen ? 'active' : 'default'}
+                aria-label={isVariablesOpen ? 'Close variables' : 'Open variables'}
+                variant={isVariablesOpen ? 'active' : 'quiet'}
                 onClick={() => {
-                  setIsChatOpen(!isChatOpen)
+                  setVariablesOpen(!isVariablesOpen)
                   setIsMobilePanelOpen(false)
                 }}
               >
-                {isChatOpen ? <BubbleChatClose /> : <BubbleChatPreview />}
+                <VariableIcon className='size-3.5' />
               </Button>
             </div>
 
             {/* Deploy and Run */}
             <div className='flex gap-1.5'>
-              <Deploy
-                activeWorkflowId={activeWorkflowId}
-                userPermissions={userPermissions}
-                disabled={workflowLocked}
-              />
-              <Chip
-                mobileCompact
-                variant={isExecuting ? undefined : 'primary'}
-                active={isExecuting}
-                onClick={isExecuting ? cancelWorkflow : () => runWorkflow()}
-                disabled={!isExecuting && isButtonDisabled}
-                aria-label={isExecuting ? 'Stop' : 'Run'}
-                leftAdornment={
-                  <span
-                    aria-hidden='true'
-                    className='inline-flex size-5 shrink-0 items-center justify-center overflow-visible'
-                  >
-                    <ThinkingLoader
-                      variant={isExecuting ? undefined : 'play'}
-                      startVariant='play'
-                      startHoldMs={140}
-                      size={20}
-                      morphDurationMs={isExecuting ? 650 : 180}
-                      tone='inherit'
-                    />
+              {userPermissions.hasAdminRole ? (
+                <Deploy
+                  activeWorkflowId={activeWorkflowId}
+                  disabled={workflowLocked}
+                  pausedReason={userPermissions.editPausedReason}
+                />
+              ) : (
+                <DeployStatus activeWorkflowId={activeWorkflowId} />
+              )}
+              {canRun && (
+                <Chip
+                  mobileCompact
+                  variant={isExecuting ? undefined : 'primary'}
+                  active={isExecuting}
+                  onClick={isExecuting ? cancelWorkflow : () => runWorkflow()}
+                  disabled={!isExecuting && (isUsageGateLoading || Boolean(runPausedReason))}
+                  disabledReason={isExecuting ? undefined : runPausedReason}
+                  aria-label={isExecuting ? 'Stop' : 'Run'}
+                  leftAdornment={
+                    <span
+                      aria-hidden='true'
+                      className='inline-flex size-5 shrink-0 items-center justify-center overflow-visible'
+                    >
+                      {isExecuting ? <Spinner /> : <Play className='size-2.5' />}
+                    </span>
+                  }
+                >
+                  <span className='inline-grid'>
+                    <span aria-hidden='true' className='invisible col-start-1 row-start-1'>
+                      Stop
+                    </span>
+                    <span className='col-start-1 row-start-1'>{isExecuting ? 'Stop' : 'Run'}</span>
                   </span>
-                }
-              >
-                <span className='inline-grid'>
-                  <span aria-hidden='true' className='invisible col-start-1 row-start-1'>
-                    Stop
-                  </span>
-                  <span className='col-start-1 row-start-1'>{isExecuting ? 'Stop' : 'Run'}</span>
-                </span>
-              </Chip>
+                </Chip>
+              )}
             </div>
           </div>
 
@@ -970,50 +881,20 @@ export const Panel = memo(function Panel() {
               isSearchingEditor && 'max-md:hidden'
             )}
           >
-            <div className='flex gap-1'>
-              {isCopilotTabAvailable && (
-                <Button
-                  className={cn(
-                    tabButtonClass(_hasHydrated && activeTab === 'copilot'),
-                    'truncate'
-                  )}
-                  variant={_hasHydrated && activeTab === 'copilot' ? 'active' : 'ghost'}
-                  onClick={() => handleTabClick('copilot')}
-                  data-tab-button='copilot'
-                >
-                  Chat
-                </Button>
-              )}
-              <Button
-                className={tabButtonClass(_hasHydrated && activeTab === 'toolbar')}
-                variant={_hasHydrated && activeTab === 'toolbar' ? 'active' : 'ghost'}
-                onClick={() => handleTabClick('toolbar')}
-                data-tab-button='toolbar'
-              >
-                Toolbar
-              </Button>
-              <Button
-                className={tabButtonClass(_hasHydrated && activeTab === 'editor')}
-                variant={_hasHydrated && activeTab === 'editor' ? 'active' : 'ghost'}
-                onClick={() => handleTabClick('editor')}
-                data-tab-button='editor'
-              >
-                Editor
-              </Button>
-              <Button
-                className={tabButtonClass(_hasHydrated && activeTab === 'code')}
-                variant={_hasHydrated && activeTab === 'code' ? 'active' : 'ghost'}
-                onClick={() => handleTabClick('code')}
-                data-tab-button='code'
-              >
-                Code
-              </Button>
+            {/* `data-panel-tabs` lets the pre-hydration CSS paint the persisted tab. */}
+            <div data-panel-tabs className='min-w-0'>
+              <ChipSwitch
+                aria-label='Panel view'
+                options={panelTabOptions}
+                value={activeTab}
+                onChange={setActiveTab}
+              />
             </div>
           </div>
 
           {/*
-            Tabs stay mounted once shown, hidden while inactive. Code mounts on first open
-            (hasOpenedCode); Copilot only when isCopilotTabAvailable.
+            Tabs stay mounted once shown, hidden while inactive. Copilot mounts only when
+            isCopilotTabAvailable.
           */}
           <div className={cn('flex-1 overflow-hidden pt-3', isSearchingEditor && 'max-md:pt-0')}>
             {isCopilotTabAvailable && (
@@ -1030,16 +911,16 @@ export const Panel = memo(function Panel() {
                 {/* Copilot Header */}
                 <div className='mx-[-1px] flex shrink-0 items-center justify-between gap-2 border border-[var(--border)] bg-[var(--surface-4)] px-3 py-1.5'>
                   <h2 className='min-w-0 flex-1 truncate text-sm text-[var(--text-primary)]'>
-                    {copilotChatTitle || 'New Chat'}
+                    {copilotChatTitle || 'New chat'}
                   </h2>
-                  <div className='flex items-center gap-2'>
+                  <div className='flex items-center gap-0.5'>
                     <Button
-                      aria-label='New Chat'
-                      variant='ghost'
-                      className='p-0'
+                      aria-label='New chat'
+                      variant='quiet'
+                      size='icon-sm'
                       onClick={handleCopilotNewChat}
                     >
-                      <Plus className='size-[14px]' />
+                      <Plus className='size-3.5' />
                     </Button>
                     <DropdownMenu
                       open={isCopilotHistoryOpen}
@@ -1049,53 +930,53 @@ export const Panel = memo(function Panel() {
                       }}
                     >
                       <DropdownMenuTrigger asChild>
-                        <Button variant='ghost' className='p-0' aria-label='Chat history'>
-                          <BubbleChatDelay className='size-[14px]' />
+                        <Button variant='quiet' size='icon-sm' aria-label='Chat history'>
+                          <BubbleChatDelay className='size-3.5' />
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent
                         align='end'
                         side='bottom'
                         sideOffset={8}
-                        className='max-h-[280px] w-[220px]'
+                        width='menu'
+                        className='max-h-[280px]'
                       >
-                        {isCopilotChatListLoading ? (
-                          <DropdownMenuItem disabled>Loading chats…</DropdownMenuItem>
-                        ) : copilotChatList.length === 0 ? (
-                          <SectionPlaceholder
-                            noun='chats'
-                            failed={isCopilotChatListFailed}
-                            onRetry={refetchCopilotChatList}
-                            inMenu
-                          />
-                        ) : (
-                          <>
-                            <DropdownMenuLabel>Recent</DropdownMenuLabel>
-                            {copilotChatList.map((chat) => (
-                              <DropdownMenuItem
-                                key={chat.id}
-                                active={copilotChatId === chat.id}
-                                actionOpen={copilotChatId === chat.id}
-                                onSelect={() => handleCopilotSelectChat(chat)}
-                                action={
-                                  <DropdownMenuItemAction
-                                    aria-label='Delete chat'
-                                    disabled={isDeletingCopilotChat}
-                                    onClick={() => handleCopilotDeleteChat(chat.id)}
-                                  >
-                                    <Trash />
-                                  </DropdownMenuItemAction>
-                                }
-                              >
-                                <ConversationListItem
-                                  title={chat.title || 'New Chat'}
-                                  isActive={Boolean(chat.activeStreamId)}
-                                  titleClassName='text-small'
-                                />
-                              </DropdownMenuItem>
-                            ))}
-                          </>
-                        )}
+                        <DropdownMenuStatus
+                          loading={isCopilotChatListLoading}
+                          error={isCopilotChatListFailed ? "Couldn't load chats" : null}
+                          onRetry={refetchCopilotChatList}
+                        >
+                          {copilotChatList.length === 0 ? (
+                            <div className={MENU_STYLES.empty}>No chats yet</div>
+                          ) : (
+                            <>
+                              <DropdownMenuLabel>Recent</DropdownMenuLabel>
+                              {copilotChatList.map((chat) => (
+                                <DropdownMenuItem
+                                  key={chat.id}
+                                  active={copilotChatId === chat.id}
+                                  actionOpen={copilotChatId === chat.id}
+                                  onSelect={() => handleCopilotSelectChat(chat)}
+                                  action={
+                                    <DropdownMenuItemAction
+                                      aria-label={`Delete ${chat.title || 'New chat'}`}
+                                      disabled={isDeletingCopilotChat}
+                                      onClick={() => handleCopilotDeleteChat(chat.id)}
+                                    >
+                                      <Trash />
+                                    </DropdownMenuItemAction>
+                                  }
+                                >
+                                  <ConversationListItem
+                                    title={chat.title || 'New chat'}
+                                    isActive={Boolean(chat.activeStreamId)}
+                                    titleClassName='text-control'
+                                  />
+                                </DropdownMenuItem>
+                              ))}
+                            </>
+                          )}
+                        </DropdownMenuStatus>
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </div>
@@ -1107,6 +988,7 @@ export const Panel = memo(function Panel() {
                   messages={copilotMessages}
                   isSending={copilotIsSending}
                   onRetryLoad={retryCopilotChatHistory}
+                  isRetryingLoad={isRetryingCopilotChatHistory}
                   onSubmit={handleCopilotSubmit}
                   onStopGeneration={handleCopilotStopGeneration}
                   messageQueue={copilotMessageQueue}
@@ -1145,59 +1027,20 @@ export const Panel = memo(function Panel() {
               }
               data-tab-content='toolbar'
             >
-              <Toolbar ref={toolbarRef} isActive={activeTab === 'toolbar'} />
+              <Toolbar
+                ref={toolbarRef}
+                isActive={activeTab === 'toolbar'}
+                canAddBlocks={canMutateWorkflow}
+              />
             </div>
-            {hasOpenedCode && (
-              <div
-                className={_hasHydrated && activeTab === 'code' ? 'h-full' : 'hidden'}
-                data-tab-content='code'
-              >
-                <Code
-                  isActive={_hasHydrated && activeTab === 'code'}
-                  workflowName={currentWorkflow?.name}
-                />
-              </div>
-            )}
           </div>
         </div>
 
-        {/* Resize Handle */}
-        <div
-          className='absolute top-0 bottom-0 left-[-4px] z-20 hidden w-[8px] cursor-ew-resize md:block'
-          onPointerDown={handlePointerDown}
-          role='separator'
-          aria-orientation='vertical'
-          aria-label='Resize panel'
-        />
+        <PanelWidthResizer />
       </aside>
 
-      {/* Delete Confirmation Modal */}
-      <ChipConfirmModal
-        open={isDeleteModalOpen}
-        onOpenChange={setIsDeleteModalOpen}
-        srTitle='Delete workflow'
-        title='Delete workflow'
-        defaultAction='dismiss'
-        text={[
-          'Delete ',
-          { text: currentWorkflow?.name ?? 'this workflow', bold: true },
-          '? ',
-          {
-            text: 'Its API, chat, schedules, and triggers will stop working.',
-            error: true,
-          },
-          ' Past runs stay in Logs. You can restore it from Recently deleted in Settings, but must redeploy it.',
-        ]}
-        confirm={{
-          label: 'Delete',
-          onClick: handleDeleteWorkflow,
-          pending: isDeleting,
-          pendingLabel: 'Deleting...',
-        }}
-      />
-
       {/* Floating Variables Modal */}
-      <Variables readOnly={workflowLocked} />
+      <Variables readOnly={!canMutateWorkflow} />
     </>
   )
 })

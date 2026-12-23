@@ -9,7 +9,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { Chip, ChipInput, ChipTextarea, cn } from '@sim/emcn'
+import { Chip, ChipInput, ChipTextarea, cn, focusRingOutsetClass, Spinner } from '@sim/emcn'
 import { ShieldCheck } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import { omit } from '@sim/utils/object'
@@ -19,7 +19,7 @@ import {
   assistantActionFieldPresentation,
   assistantActionPresentation,
 } from '@/components/assistant-actions/presentation'
-import { ActivityStatus } from '@/components/ui/activity-status'
+import { ACTIVITY_ROW_CLASS, ActivityStatus } from '@/components/ui/activity-status'
 import type {
   AssistantActionReceiptsResponse,
   AssistantActionsResponse,
@@ -279,7 +279,7 @@ export function AssistantActionReviewProvider({
                     ...current.errors,
                     [action.toolCallId]: {
                       proposalVersion: action.proposalVersion,
-                      message: getErrorMessage(error, 'Failed to save this review'),
+                      message: getErrorMessage(error, "Couldn't save review"),
                     },
                   },
                 }
@@ -478,7 +478,7 @@ export function AssistantActionReviewMessage({
           role='group'
           aria-label='Conversation turn'
           tabIndex={-1}
-          className='min-w-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--selection)]'
+          className={cn('min-w-0', focusRingOutsetClass)}
         >
           {children}
           {ownsReview &&
@@ -486,7 +486,7 @@ export function AssistantActionReviewMessage({
             review.recoveryActions.length === 0 &&
             review.query.isError && (
               <div className='pt-4'>
-                <ReviewAvailability label='Could not load action review' query={review.query} />
+                <ReviewAvailability label="Couldn't load action review" query={review.query} />
               </div>
             )}
           {recoveryItems.length > 0 && (
@@ -508,30 +508,30 @@ export function AssistantActionReviewMessage({
           )}
           {missingRecovery.length > 0 && (
             <div className='flex items-center gap-2 pb-3'>
-              <ActivityStatus
-                label={
-                  missingRecovery.some(({ query }) => query.isLoading)
-                    ? 'Loading action history'
-                    : 'Action details unavailable'
-                }
-                isActive={missingRecovery.some(({ query }) => query.isFetching)}
-              />
+              {missingRecovery.some(({ query }) => query.isLoading) ? (
+                <ReviewLoading label='Loading action history' />
+              ) : (
+                <ActivityStatus
+                  label='Action details unavailable'
+                  isActive={missingRecovery.some(({ query }) => query.isFetching)}
+                />
+              )}
               {missingRecovery.some(({ query }) => query.isError) && (
                 <Chip
                   onClick={() => {
                     for (const { query } of missingRecovery) void query.refetch()
                   }}
                 >
-                  Retry
+                  Try again
                 </Chip>
               )}
             </div>
           )}
           {ownsReceipts && receiptQuery.isError && (
             <div className='flex items-center gap-2 pb-3'>
-              <ActivityStatus label='Could not load action history' isActive={false} />
+              <ActivityStatus label="Couldn't load action history" isActive={false} />
               <Chip disabled={receiptQuery.isFetching} onClick={() => void receiptQuery.refetch()}>
-                Retry
+                Try again
               </Chip>
             </div>
           )}
@@ -577,7 +577,7 @@ export function AssistantActionReviewStatus({
   const batch = message?.receiptQueries.get(toolCallId)
   if (!awaitingApproval && !batch) return fallback
   if (review.query.isPending || message?.receiptQuery.isLoading || batch?.isPending)
-    return <ReviewAvailability label='Loading action review' />
+    return <ReviewLoading label='Loading action review' />
   if (
     message?.streamId === review.streamId &&
     !review.query.isError &&
@@ -585,11 +585,11 @@ export function AssistantActionReviewStatus({
   )
     return <ReviewAvailability label='Review the current batch first' />
   if (review.query.isError)
-    return <ReviewAvailability label='Could not load action review' query={review.query} />
+    return <ReviewAvailability label="Couldn't load action review" query={review.query} />
   if (batch?.isError)
-    return <ReviewAvailability label='Could not load action history' query={batch} />
+    return <ReviewAvailability label="Couldn't load action history" query={batch} />
   if (message?.receiptQuery.isError && !batch?.isSuccess)
-    return <ReviewAvailability label='Could not load action history' query={message.receiptQuery} />
+    return <ReviewAvailability label="Couldn't load action history" query={message.receiptQuery} />
   if (!awaitingApproval) return fallback
   return <ActivityStatus label={`${title} · No longer waiting for review`} isActive={false} />
 }
@@ -599,13 +599,27 @@ interface ReviewAvailabilityProps {
   query?: { isFetching: boolean; refetch: () => Promise<unknown> }
 }
 
+interface ReviewLoadingProps {
+  label: string
+}
+
+/** A review still loading: one unworded spinner, its label for screen readers only. */
+function ReviewLoading({ label }: ReviewLoadingProps) {
+  return (
+    <span role='status' className={ACTIVITY_ROW_CLASS}>
+      <Spinner />
+      <span className='sr-only'>{label}</span>
+    </span>
+  )
+}
+
 function ReviewAvailability({ label, query }: ReviewAvailabilityProps) {
   return (
     <div className='flex flex-wrap items-center gap-2'>
       <ActivityStatus label={label} isActive={false} icon={<ShieldCheck className='size-full' />} />
       {query && (
         <Chip disabled={query.isFetching} onClick={() => void query.refetch()}>
-          Retry
+          Try again
         </Chip>
       )}
     </div>
@@ -637,12 +651,13 @@ function ActionReview({ action, review }: ActionReviewProps) {
   return (
     <section aria-label={`Review ${title}`} aria-busy={review.submitting} className='min-w-0'>
       <InteractionCard
+        className='gap-3'
         title={
           <span className='flex min-w-0 items-center gap-2'>
             {display?.icon ? (
-              <BrandIcon icon={display.icon} className='size-[14px] shrink-0' />
+              <BrandIcon icon={display.icon} className='size-4 shrink-0' />
             ) : (
-              <ShieldCheck className='size-[14px] shrink-0 text-[var(--text-icon)]' />
+              <ShieldCheck className='size-4 shrink-0 text-[var(--text-icon)]' />
             )}
             <span className='min-w-0 break-words'>{title}</span>
           </span>
@@ -655,11 +670,13 @@ function ActionReview({ action, review }: ActionReviewProps) {
           ) : undefined
         }
       >
-        <div className='flex flex-col gap-2 px-2 pb-2'>
+        <div className='flex flex-col gap-3'>
           {editing ? (
             <div className='grid gap-3 sm:grid-cols-2'>
-              <p className='col-span-full text-small break-words text-[var(--text-body)]'>
-                <span className='mr-3 text-caption text-[var(--text-muted)]'>Account</span>
+              <p className='col-span-full text-sm break-words text-[var(--text-primary)]'>
+                <span className='mr-3 text-caption leading-4.5 text-[var(--text-muted)]'>
+                  Account
+                </span>
                 {action.account?.displayName ?? 'Account unavailable'}
               </p>
               {action.fields
@@ -688,31 +705,30 @@ function ActionReview({ action, review }: ActionReviewProps) {
             />
           )}
           {!action.account?.active && (
-            <p className='text-small text-[var(--text-muted)]'>
-              This account is no longer available.
-            </p>
+            <p className='text-sm text-[var(--text-muted)]'>This account is no longer available</p>
           )}
           {review.query.isError && (
-            <ReviewAvailability label='Could not refresh action review' query={review.query} />
+            <ReviewAvailability label="Couldn't refresh action review" query={review.query} />
           )}
           {error?.proposalVersion === action.proposalVersion && (
-            <p role='alert' className='text-caption text-[var(--text-error)]'>
+            <p role='alert' className='text-caption leading-4.5 text-[var(--text-error)]'>
               {error.message}
             </p>
           )}
-          <div className='flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-2'>
+          <div className='flex flex-wrap items-center gap-2'>
             <Chip
               variant='primary'
               disabled={disabled || !action.account?.active}
               onClick={(event) => message?.submit([action], 'allow', event.currentTarget)}
             >
-              {pendingDecision === 'allow' ? 'Saving...' : 'Allow'}
+              {pendingDecision === 'allow' ? 'Saving…' : 'Allow'}
             </Chip>
             <Chip
+              size='md'
               disabled={disabled}
               onClick={(event) => message?.submit([action], 'skip', event.currentTarget)}
             >
-              {pendingDecision === 'skip' ? 'Saving...' : 'Cancel'}
+              {pendingDecision === 'skip' ? 'Saving…' : 'Cancel'}
             </Chip>
           </div>
         </div>
@@ -752,7 +768,9 @@ function ReviewBatchActions({ review }: ReviewBatchActionsProps) {
         <ActivityStatus label='Saving review' isActive />
       ) : (
         hasMore && (
-          <p className='text-caption text-[var(--text-muted)]'>More actions are waiting.</p>
+          <p className='text-caption leading-4.5 text-[var(--text-muted)]'>
+            More actions are waiting
+          </p>
         )
       )}
     </div>
@@ -771,8 +789,8 @@ function ActionReviewField({ field, actionId, value, disabled, onEdit }: ActionR
   const id = `assistant-action-${actionId}-${field.name}`
   const display = assistantActionFieldPresentation({ ...field, value })
   return field.editable ? (
-    <div className='col-span-full flex flex-col gap-[9px]'>
-      <label htmlFor={id} className='text-small text-[var(--text-muted)]'>
+    <div className='col-span-full flex flex-col gap-2'>
+      <label htmlFor={id} className='text-sm text-[var(--text-muted)]'>
         {display.label}
       </label>
       {field.format === 'text' ? (
@@ -796,9 +814,9 @@ function ActionReviewField({ field, actionId, value, disabled, onEdit }: ActionR
       )}
     </div>
   ) : (
-    <dl className={cn('flex min-w-0 flex-col gap-1', field.format !== 'text' && 'col-span-full')}>
-      <dt className='text-small text-[var(--text-muted)]'>{display.label}</dt>
-      <dd className='text-small break-words whitespace-pre-wrap text-[var(--text-body)]'>
+    <dl className={cn('flex min-w-0 flex-col gap-0.5', field.format !== 'text' && 'col-span-full')}>
+      <dt className='text-sm text-[var(--text-muted)]'>{display.label}</dt>
+      <dd className='text-sm break-words whitespace-pre-wrap text-[var(--text-primary)]'>
         {display.value}
       </dd>
     </dl>

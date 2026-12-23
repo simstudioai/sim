@@ -1,9 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { Chip } from '@sim/emcn'
 import type { GleanImport, GleanImportReport } from '@/lib/api/contracts/glean-import'
-import { countLabel } from '@/lib/core/utils/count-label'
 import {
   ContentList,
   KeepImporting,
@@ -16,6 +14,22 @@ import {
 } from '@/app/o/[organizationId]/settings/components/glean-import/screen'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 
+/**
+ * What the first import would bring over: the items ticked in the types that can import, and
+ * whether a type whose new items come over gives a reason to start with nothing ticked.
+ */
+export function firstImportChoice(state: GleanImport, report: GleanImportReport) {
+  const shown = sectionsOf(state)
+  const open = report.sections.filter(({ section }) => {
+    const imported = shown.find((name) => name === section)
+    return imported !== undefined && blockedReason(state, imported) === null
+  })
+  return {
+    total: open.reduce((sum, { selected }) => sum + selected, 0),
+    takesNew: state.keepImporting && open.some(({ mode }) => mode === 'all_except_excluded'),
+  }
+}
+
 interface ChooseViewProps {
   organizationId: string
   state: GleanImport
@@ -23,30 +37,11 @@ interface ChooseViewProps {
   asOf: string
   /** The way out of Glean, beside the list's heading. */
   account: ReactNode
-  isStarting: boolean
-  canStart: boolean
-  onImport: () => void
 }
 
-/** What Sim found, to choose from before the first import. */
-export function ChooseView({
-  organizationId,
-  state,
-  report,
-  asOf,
-  account,
-  isStarting,
-  canStart,
-  onImport,
-}: ChooseViewProps) {
+/** What Sim found, to choose from before the first import. Importing is the header's action. */
+export function ChooseView({ organizationId, state, report, asOf, account }: ChooseViewProps) {
   const shown = sectionsOf(state)
-  const open = report.sections.filter(({ section }) => {
-    const imported = shown.find((name) => name === section)
-    return imported !== undefined && blockedReason(state, imported) === null
-  })
-  const total = open.reduce((sum, { selected }) => sum + selected, 0)
-  /** With nothing ticked there can still be a reason to start: a type whose new items come over. */
-  const takesNew = state.keepImporting && open.some(({ mode }) => mode === 'all_except_excluded')
 
   return (
     <>
@@ -54,25 +49,8 @@ export function ChooseView({
       <SettingsSection label='Choose what to import' action={account}>
         <ContentList organizationId={organizationId} state={state} report={report} asOf={asOf} />
       </SettingsSection>
-      <KeepImporting organizationId={organizationId} state={state} />
-      <div className='flex flex-wrap items-center justify-between gap-3'>
-        <p className='min-w-0 flex-1 basis-[220px] text-caption text-pretty text-[var(--text-muted)]'>
-          {describePrivacy(shown)} Nothing in Glean changes.
-        </p>
-        <Chip
-          variant='primary'
-          disabled={!canStart || (total === 0 && !takesNew)}
-          onClick={onImport}
-        >
-          {isStarting
-            ? 'Starting...'
-            : total > 0
-              ? `Import ${countLabel(total, 'item')}`
-              : takesNew
-                ? 'Import only new items'
-                : 'Import'}
-        </Chip>
-      </div>
+      <KeepImporting organizationId={organizationId} state={state} report={report} />
+      <p className='text-caption text-pretty text-[var(--text-muted)]'>{describePrivacy(shown)}</p>
     </>
   )
 }

@@ -4,10 +4,12 @@ import {
   type DragEvent,
   memo,
   type ReactNode,
+  type Ref,
   type RefObject,
   useCallback,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -23,7 +25,12 @@ import {
   chipDropTargetSurfaceClass,
   chipHoverSurfaceClass,
   cn,
-  Loader,
+  EmptyLine,
+  focusRingClass,
+  scrollFadeAttributes,
+  scrollFadeClass,
+  Spinner,
+  Tooltip,
 } from '@sim/emcn'
 import { ChevronLeft, ChevronRight, MoreHorizontal, Pin } from '@sim/emcn/icons'
 import { useVirtualizer } from '@tanstack/react-virtual'
@@ -32,6 +39,10 @@ import { FloatingOverflowText } from '@/app/workspace/[workspaceId]/components/r
 import type { BreadcrumbDropConfig } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
 import { ResourceHeader } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
 import { ResourceOptions } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
+import {
+  READING_COLUMN_CLASS,
+  READING_SCROLL_BODY_CLASS,
+} from '@/app/workspace/[workspaceId]/components/resource/reading-column'
 import { SearchHighlight } from '@/app/workspace/[workspaceId]/components/search-highlight/search-highlight'
 import { useLoadMoreSentinel } from '@/hooks/use-load-more-sentinel'
 
@@ -39,6 +50,13 @@ export interface ResourceColumn {
   id: string
   header: string
   widthMultiplier?: number
+  /**
+   * When the column gives way as the table narrows: lower drops first, and columns sharing an
+   * order drop together. A column without one never drops, and neither does the first.
+   */
+  dropOrder?: number
+  /** `end` right-aligns the header and cells; Logs uses it for its duration, cost and date. */
+  align?: 'end'
 }
 
 interface ResourceCellEditing {
@@ -94,6 +112,21 @@ export interface SelectableConfig {
   onSelectAll: (checked: boolean) => void
   isAllSelected: boolean
   disabled?: boolean
+  /** Why the checkboxes are disabled, shown on hover; only with `disabled`. */
+  disabledReason?: string
+}
+
+/** A disabled checkbox takes no hover, so a wrapper carries its reason. */
+function withDisabledReason(checkbox: ReactNode, reason: string | undefined): ReactNode {
+  if (!reason) return checkbox
+  return (
+    <Tooltip.Root>
+      <Tooltip.Trigger asChild>
+        <span className='inline-flex'>{checkbox}</span>
+      </Tooltip.Trigger>
+      <Tooltip.Content>{reason}</Tooltip.Content>
+    </Tooltip.Root>
+  )
 }
 
 /**
@@ -135,17 +168,47 @@ export interface PaginationConfig {
 export const EMPTY_CELL_PLACEHOLDER = '—'
 
 /**
- * Seed height (px) for each virtualized row before it is measured. Every
- * consumer renders single-line `py-2.5` cells, so this matches the resting row
- * height closely; `measureElement` then corrects each row to its exact pixel
+ * Seed height (px) for each virtualized row before it is measured: the 40px row every
+ * single-line cell renders. `measureElement` then corrects each row to its exact pixel
  * height after mount, so the estimate only affects pre-measure scroll math.
  */
-const ROW_HEIGHT_ESTIMATE = 41 as const
+const ROW_HEIGHT_ESTIMATE = 40 as const
 
 /** Rows rendered above/below the viewport to avoid blank flashes on fast scroll. */
 const ROW_OVERSCAN = 8 as const
 
-const CHECKBOX_COLUMN_WIDTH = '52px'
+const CHECKBOX_COLUMN_WIDTH = 16
+
+/**
+ * The table's inset from the pane edge. Rows carry `px-2` of their own, so cell text lands on
+ * the page gutter while the hover fill reaches 8px past it, as in the design.
+ */
+const TABLE_INSET_CLASS = 'px-2 md:px-[calc(var(--spacing-page-inline)-0.5rem)]'
+
+/**
+ * The narrowest a column gets, so a cell keeps enough room to end in an ellipsis rather than a
+ * clipped glyph. Once the columns can't all clear their floors, the table drops columns by
+ * {@link ResourceColumn.dropOrder} instead of squashing them.
+ */
+const TABLE_FIRST_COLUMN_FLOOR = 180
+const TABLE_COLUMN_FLOOR = 104
+/** `gap-x-4` and `px-2` of {@link GRID_ROW_CLASS} in rem, which the floors have to clear too. */
+const TABLE_COLUMN_GAP_REM = 1
+const TABLE_ROW_INSET_REM = 0.5
+const NO_DROPPED_COLUMNS: readonly string[] = []
+
+/** One row of the shared grid: the row inset and the column gap, header and body alike. */
+const GRID_ROW_CLASS = 'grid gap-x-4 px-2'
+
+/**
+ * At touch widths a row with a menu ends in a 44px ⋯ lane. The table sets this track only under
+ * the media query (see {@link ROW_ACTIONS_LANE_CLASS}), so on desktop the template has no lane.
+ */
+const ROW_ACTIONS_TRACK = 'var(--resource-row-actions-track,)'
+const ROW_ACTIONS_LANE_CLASS =
+  'max-md:[--resource-row-actions-track:2.75rem] pointer-coarse:[--resource-row-actions-track:2.75rem]'
+const ROW_ACTIONS_LANE_WIDTH = 44
+const ROW_ACTIONS_LANE_QUERY = '(width < 768px), (pointer: coarse)'
 
 /**
  * Builds the shared CSS grid track list for the header and every body row from
@@ -155,17 +218,113 @@ const CHECKBOX_COLUMN_WIDTH = '52px'
  */
 function buildGridTemplateColumns(
   columns: readonly ResourceColumn[],
-  hasCheckbox: boolean
+  hasCheckbox: boolean,
+  hasRowActions: boolean
 ): string {
   const weights = columns.map(
     (col, colIdx) => (colIdx === 0 ? 2.5 : 1.0) * (col.widthMultiplier ?? 1)
   )
   const tracks = columns.map((_, colIdx) => {
-    const track = `minmax(0, ${weights[colIdx]}fr)`
-    return colIdx === 0 ? `var(--resource-table-name-width, ${track})` : track
+    const floor = colIdx === 0 ? TABLE_FIRST_COLUMN_FLOOR : TABLE_COLUMN_FLOOR
+    return `minmax(${floor}px, ${weights[colIdx]}fr)`
   })
-  return hasCheckbox ? `${CHECKBOX_COLUMN_WIDTH} ${tracks.join(' ')}` : tracks.join(' ')
+  if (hasCheckbox) tracks.unshift(`${CHECKBOX_COLUMN_WIDTH}px`)
+  if (hasRowActions) tracks.push(ROW_ACTIONS_TRACK)
+  return tracks.join(' ')
 }
+
+/** The lanes a row has besides its columns: the leading checkbox and the trailing ⋯. */
+interface RowLanes {
+  checkbox: boolean
+  actions: boolean
+}
+
+/** The width a row needs for `columns` at their floors, with its gaps, inset and lanes. */
+function floorRowWidth(columns: readonly ResourceColumn[], lanes: RowLanes, rem: number) {
+  const tracks = columns.length + (lanes.checkbox ? 1 : 0) + (lanes.actions ? 1 : 0)
+  const floors =
+    TABLE_FIRST_COLUMN_FLOOR +
+    (columns.length - 1) * TABLE_COLUMN_FLOOR +
+    (lanes.checkbox ? CHECKBOX_COLUMN_WIDTH : 0) +
+    (lanes.actions ? ROW_ACTIONS_LANE_WIDTH : 0)
+  return floors + (tracks - 1) * TABLE_COLUMN_GAP_REM * rem + 2 * TABLE_ROW_INSET_REM * rem
+}
+
+/** The ids a row `room` wide drops: whole drop orders, lowest first, until the rest fit. */
+function droppedColumnIds(
+  columns: readonly ResourceColumn[],
+  lanes: RowLanes,
+  room: number,
+  rem: number
+): readonly string[] {
+  const orders = [...new Set(columns.slice(1).flatMap((column) => column.dropOrder ?? []))].sort(
+    (left, right) => left - right
+  )
+  let shown = columns
+  for (const order of orders) {
+    if (floorRowWidth(shown, lanes, rem) <= room) break
+    shown = shown.filter((column, index) => index === 0 || column.dropOrder !== order)
+  }
+  if (shown.length === columns.length) return NO_DROPPED_COLUMNS
+  return columns.filter((column) => !shown.includes(column)).map((column) => column.id)
+}
+
+/**
+ * The columns that fit the scroll container's width, measured before the first paint and again
+ * as it resizes. A render follows only when the dropped set changes, never per resized pixel.
+ */
+function useVisibleColumns(
+  scrollRef: RefObject<HTMLDivElement | null>,
+  tableRef: RefObject<HTMLDivElement | null>,
+  columns: readonly ResourceColumn[],
+  hasCheckbox: boolean,
+  hasRowActions: boolean
+): readonly ResourceColumn[] {
+  const [dropped, setDropped] = useState(NO_DROPPED_COLUMNS)
+
+  useLayoutEffect(() => {
+    const scroller = scrollRef.current
+    const table = tableRef.current
+    const droppable = columns.slice(1).some((column) => column.dropOrder !== undefined)
+    if (!droppable || !scroller || !table || typeof ResizeObserver === 'undefined') {
+      setDropped(NO_DROPPED_COLUMNS)
+      return
+    }
+    const measure = (width: number) => {
+      const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+      const tableStyle = getComputedStyle(table)
+      const inset =
+        Number.parseFloat(tableStyle.paddingLeft) + Number.parseFloat(tableStyle.paddingRight)
+      const lanes = {
+        checkbox: hasCheckbox,
+        actions: hasRowActions && window.matchMedia(ROW_ACTIONS_LANE_QUERY).matches,
+      }
+      const next = droppedColumnIds(columns, lanes, width - inset, rem)
+      setDropped((current) => (current.join(' ') === next.join(' ') ? current : next))
+    }
+    measure(scroller.clientWidth)
+    const observer = new ResizeObserver(([entry]) => measure(entry.contentRect.width))
+    observer.observe(scroller)
+    return () => observer.disconnect()
+  }, [scrollRef, tableRef, columns, hasCheckbox, hasRowActions])
+
+  return useMemo(
+    () =>
+      dropped.length === 0 ? columns : columns.filter((column) => !dropped.includes(column.id)),
+    [columns, dropped]
+  )
+}
+
+/**
+ * Caps the page's content (title, options and rows) at 1600px on a very wide window, by growing
+ * the page gutter, so a row never stretches across a 2560px screen. The gutter grows instead of the
+ * column narrowing, so the scroll region (its wheel area and scrollbar) and the panels that slide in
+ * from the edge still span the page. `100%` resolves where the gutter is read, against that
+ * element's containing block, so anything narrower than the cap (a side panel) keeps the plain 3rem
+ * gutter.
+ */
+const RESOURCE_MAX_CONTENT_GUTTER_CLASS =
+  '[--spacing-page-inline:max(3rem,calc((100%_-_100rem)/2))]'
 
 interface ResourceProps {
   children: ReactNode
@@ -179,7 +338,7 @@ interface ResourceProps {
  *
  * - `Resource.Header` — required, the top bar (title/breadcrumbs + action chips)
  * - `Resource.Options` — required, the search/filter/sort toolbar
- * - `Resource.Table` — optional; swap for any custom body (dashboard, grid, …)
+ * - `Resource.Table` — optional; or `Resource.Body` for any custom body (list, chart, document)
  *
  * Invariant: the shell renders identically for every consumer. Consumers supply
  * content (columns, rows, cells) and behavior (handlers, configs) only — no
@@ -193,7 +352,10 @@ interface ResourceProps {
 function ResourceRoot({ children, onContextMenu }: ResourceProps) {
   return (
     <div
-      className='relative flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-[var(--bg)]'
+      className={cn(
+        'relative flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-[var(--bg)]',
+        RESOURCE_MAX_CONTENT_GUTTER_CLASS
+      )}
       onContextMenu={onContextMenu}
     >
       {children}
@@ -224,7 +386,7 @@ interface ResourceTableProps {
    * full-DOM path. Row drag-and-drop works windowed: a drop target is only ever a
    * row under the pointer, and the drag's teardown never depends on its source row
    * staying mounted (`useDragTeardown`). Enable it only for unbounded, accumulating
-   * lists (logs, files).
+   * lists (logs, files, tables, knowledge bases).
    */
   virtualized?: boolean
   selectable?: SelectableConfig
@@ -255,14 +417,11 @@ interface ResourceTableProps {
    */
   overlay?: ReactNode
   /**
-   * Sanctioned empty slot. Rendered below the column headers when `rows` is
-   * empty, filling the otherwise blank scroll area. It never replaces the table
-   * region or the headers — the chrome guarantee holds — so a consumer can show
-   * a zero-data graphic without the list losing its structure.
-   *
-   * The table gives the slot a flex column that fills the remaining scroll area, so
-   * the node decides how to sit in it rather than depending on the scroll container's
-   * own layout.
+   * Sanctioned empty slot: one muted line where the first row would be, on the content edge
+   * (an empty list draws no select-all, so there is no checkbox lane to clear), rendered below
+   * the column headers when `rows` is empty. It never replaces the table region or the
+   * headers — the chrome guarantee holds. Pass the copy
+   * ("No tables yet"), a `ResourceNoResults`, or a `ResourceLoadError`.
    */
   emptyState?: ReactNode
 }
@@ -282,7 +441,8 @@ interface ResourceTableProps {
  * the rows use CSS grid for column alignment, and `display: grid` on a native
  * `<table>` strips its implicit table semantics, so the roles are declared
  * directly. Column widths come from a shared grid track list (see
- * {@link buildGridTemplateColumns}) reproducing the legacy `<colgroup>` ratios.
+ * {@link buildGridTemplateColumns}) reproducing the legacy `<colgroup>` ratios;
+ * columns that no longer clear their floors drop by `dropOrder` rather than scroll sideways.
  * When `virtualized`, the body windows with `@tanstack/react-virtual` so only
  * the visible row slice is in the DOM, bounding DOM size and memory on lists
  * that accumulate many pages.
@@ -361,9 +521,12 @@ const ResourceTable = memo(function ResourceTable({
     [selectable]
   )
 
+  const tableRef = useRef<HTMLDivElement>(null)
+  const hasRowActions = onRowContextMenu != null
+  const visibleColumns = useVisibleColumns(scrollRef, tableRef, columns, hasCheckbox, hasRowActions)
   const gridTemplateColumns = useMemo(
-    () => buildGridTemplateColumns(columns, hasCheckbox),
-    [columns, hasCheckbox]
+    () => buildGridTemplateColumns(visibleColumns, hasCheckbox, hasRowActions),
+    [visibleColumns, hasCheckbox, hasRowActions]
   )
 
   /**
@@ -398,49 +561,46 @@ const ResourceTable = memo(function ResourceTable({
     <div className='relative flex min-h-0 flex-1 flex-col overflow-hidden'>
       <div
         ref={scrollRef}
-        className={cn(
-          '@container/resource-table min-h-0 flex-1 overflow-auto overscroll-none',
-          showEmptyState && 'flex flex-col'
-        )}
+        data-scroll-region=''
+        className='min-h-0 flex-1 overflow-y-auto overscroll-none'
         onDragOver={bodyDrop?.onDragOver}
         onDragLeave={bodyDrop?.onDragLeave}
         onDrop={bodyDrop?.onDrop}
       >
         <div
+          ref={tableRef}
           role='table'
-          className='grid w-full min-w-[var(--resource-table-min-width)] text-small max-md:[--resource-table-name-width:calc(100cqw_-_var(--resource-table-selection-width))] md:min-w-0'
-          style={
-            {
-              '--resource-table-min-width': `calc(100cqw + ${Math.max(0, columns.length - 1) * 136}px)`,
-              '--resource-table-selection-width': hasCheckbox ? CHECKBOX_COLUMN_WIDTH : '0px',
-            } as CSSProperties
-          }
+          className={cn(
+            'grid w-full text-control',
+            TABLE_INSET_CLASS,
+            hasRowActions && ROW_ACTIONS_LANE_CLASS
+          )}
         >
-          <div
-            role='rowgroup'
-            className='sticky top-0 z-10 grid border-b border-[var(--border)] bg-[var(--bg)]'
-          >
-            <div role='row' className='grid' style={{ gridTemplateColumns }}>
+          <div role='rowgroup' className='sticky top-0 z-10 grid bg-[var(--bg)]'>
+            <div role='row' className={GRID_ROW_CLASS} style={{ gridTemplateColumns }}>
               {hasCheckbox && (
-                <div
-                  role='columnheader'
-                  className='flex h-10 items-center py-1.5 pr-0 pl-5 text-left max-md:h-11'
-                >
-                  <Checkbox
-                    size='sm'
-                    checked={selectable.isAllSelected}
-                    onCheckedChange={handleSelectAll}
-                    disabled={selectable.disabled}
-                    aria-label='Select all'
-                    className='max-md:before:inset-[-15px]'
-                  />
+                <div role='columnheader' className='flex h-8 items-center max-md:h-11'>
+                  {withDisabledReason(
+                    <Checkbox
+                      size='sm'
+                      checked={rows.length > 0 && selectable.isAllSelected}
+                      onCheckedChange={handleSelectAll}
+                      disabled={selectable.disabled || rows.length === 0}
+                      aria-label='Select all'
+                      className='max-md:before:inset-[-15px]'
+                    />,
+                    selectable.disabled ? selectable.disabledReason : undefined
+                  )}
                 </div>
               )}
-              {columns.map((col) => (
+              {visibleColumns.map((col) => (
                 <div
                   key={col.id}
                   role='columnheader'
-                  className='flex h-10 min-w-0 items-center px-3 py-1.5 text-left text-small font-normal text-[var(--text-muted)] max-md:h-11 md:px-6'
+                  className={cn(
+                    'flex h-8 min-w-0 items-center text-left text-caption font-normal text-[var(--text-muted)] max-md:h-11',
+                    col.align === 'end' && 'justify-end text-right'
+                  )}
                 >
                   <span className='min-w-0 truncate'>{col.header}</span>
                 </div>
@@ -463,7 +623,7 @@ const ResourceTable = memo(function ResourceTable({
                       translateY={virtualRow.start}
                       gridTemplateColumns={gridTemplateColumns}
                       row={row}
-                      columns={columns}
+                      columns={visibleColumns}
                       selectedRowId={selectedRowId}
                       selectable={selectable}
                       rowDragDrop={rowDragDrop}
@@ -480,7 +640,7 @@ const ResourceTable = memo(function ResourceTable({
                     key={row.id}
                     gridTemplateColumns={gridTemplateColumns}
                     row={row}
-                    columns={columns}
+                    columns={visibleColumns}
                     selectedRowId={selectedRowId}
                     selectable={selectable}
                     rowDragDrop={rowDragDrop}
@@ -493,19 +653,17 @@ const ResourceTable = memo(function ResourceTable({
                 ))}
           </div>
         </div>
-        {showEmptyState ? <div className='flex min-h-0 flex-1 flex-col'>{emptyState}</div> : null}
+        {showEmptyState ? <EmptyLine inset='page'>{emptyState}</EmptyLine> : null}
         {hasMore && (
           <div ref={loadMoreRef} className='flex items-center justify-center py-3'>
-            {isLoadingMore && (
-              <Loader className='size-[16px] text-[var(--text-secondary)]' animate />
-            )}
+            {isLoadingMore && <Spinner />}
           </div>
         )}
       </div>
       {bodyDrop?.isActive && (
         /**
          * A soft tint over the whole list region, not a line around it. This is the workflow
-         * sidebar's own drop-inside affordance (`bg-[var(--text-subtle)] opacity-10`), and it
+         * sidebar's own drop-inside affordance (`bg-[var(--text-muted)] opacity-10`), and it
          * is the right weight here: a hairline stretched around the entire pane reads as a
          * window border rather than a drop target, and being painted at the scrollport edge it
          * also got its corners shaved by the parent's `overflow-hidden`. A fill has no corners
@@ -513,7 +671,7 @@ const ResourceTable = memo(function ResourceTable({
          */
         <div
           aria-hidden
-          className='pointer-events-none absolute inset-0 bg-[var(--text-subtle)] opacity-10'
+          className='pointer-events-none absolute inset-0 bg-[var(--text-muted)] opacity-10'
         />
       )}
       {overlay}
@@ -538,15 +696,16 @@ const Pagination = memo(function Pagination({
   onPageChange: (page: number) => void
 }) {
   return (
-    <div className='flex items-center justify-center border-t border-[var(--border)] bg-[var(--bg)] px-4 py-2.5'>
+    <div className='flex items-center justify-center bg-[var(--bg)] px-4 py-2.5'>
       <div className='flex items-center gap-1'>
         <Button
           aria-label='Previous page'
-          variant='ghost'
+          variant='quiet'
+          size='icon'
           onClick={() => onPageChange(currentPage - 1)}
           disabled={currentPage <= 1}
         >
-          <ChevronLeft className='size-3.5' />
+          <ChevronLeft className='size-4' />
         </Button>
         <div className='mx-3 flex items-center gap-4'>
           {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
@@ -568,8 +727,8 @@ const Pagination = memo(function Pagination({
                 variant='ghost'
                 onClick={() => onPageChange(page)}
                 className={cn(
-                  'h-auto p-0 text-sm hover-hover:bg-transparent hover-hover:text-[var(--text-body)]',
-                  page === currentPage ? 'text-[var(--text-body)]' : ''
+                  'h-auto p-0 text-sm hover-hover:bg-transparent hover-hover:text-[var(--text-primary)]',
+                  page === currentPage ? 'text-[var(--text-primary)]' : ''
                 )}
               >
                 {page}
@@ -579,11 +738,12 @@ const Pagination = memo(function Pagination({
         </div>
         <Button
           aria-label='Next page'
-          variant='ghost'
+          variant='quiet'
+          size='icon'
           onClick={() => onPageChange(currentPage + 1)}
           disabled={currentPage >= totalPages}
         >
-          <ChevronRight className='size-3.5' />
+          <ChevronRight className='size-4' />
         </Button>
       </div>
     </div>
@@ -598,6 +758,8 @@ interface CellContentProps {
   editing?: ResourceCellEditing
   pinned?: boolean
   highlight?: string
+  /** Every column after the first reads in muted ink, so the row's name leads. */
+  muted?: boolean
 }
 
 const CellContent = memo(function CellContent({
@@ -607,6 +769,7 @@ const CellContent = memo(function CellContent({
   editing,
   pinned,
   highlight,
+  muted = false,
 }: CellContentProps) {
   if (editing) {
     return (
@@ -626,15 +789,19 @@ const CellContent = memo(function CellContent({
   return (
     <span className={cn('flex min-w-0 items-center', chipContentGap)}>
       {icon && <span className={cellIconNodeClass}>{icon}</span>}
-      <FloatingOverflowText label={label} className={cn('block', chipContentLabelClass)}>
+      <FloatingOverflowText
+        label={label}
+        className={cn(
+          'block',
+          chipContentLabelClass,
+          'text-control',
+          muted && 'text-[var(--text-muted)]'
+        )}
+      >
         {highlight ? <SearchHighlight text={label} searchQuery={highlight} /> : undefined}
       </FloatingOverflowText>
       {pinned && (
-        <Pin
-          className='size-[12px] shrink-0 text-[var(--text-icon)]'
-          role='img'
-          aria-label='Pinned'
-        />
+        <Pin className='size-3.5 shrink-0 text-[var(--text-icon)]' role='img' aria-label='Pinned' />
       )}
     </span>
   )
@@ -690,6 +857,7 @@ const DataRow = memo(function DataRow({
   const hasActiveSelection = (selectable?.selectedIds.size ?? 0) > 0
   /** Hover and active are mutually exclusive, so a selected row holds its surface through hover. */
   const isRowActive = selectedRowId === row.id || isSelected || isContextMenuTarget
+  const rowName = row.cells[columns[0]?.id]?.label
 
   const handleClick = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
@@ -706,6 +874,33 @@ const DataRow = memo(function DataRow({
     },
     [hasActiveSelection, isSelected, onRowClick, row.id, selectable]
   )
+
+  /** Enter on the focused row does what a plain click does; a focused control inside keeps its own keys. */
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.target !== e.currentTarget) return
+    if (onRowContextMenu && (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10'))) {
+      // macOS has no key that fires `contextmenu`, so the row raises one under itself; the menu
+      // then opens through the same handler a right-click uses.
+      e.preventDefault()
+      const bounds = e.currentTarget.getBoundingClientRect()
+      e.currentTarget.dispatchEvent(
+        new MouseEvent('contextmenu', {
+          bubbles: true,
+          cancelable: true,
+          clientX: bounds.left,
+          clientY: bounds.bottom,
+        })
+      )
+      return
+    }
+    if (e.key !== 'Enter') return
+    e.preventDefault()
+    if (selectable && !selectable.disabled && hasActiveSelection) {
+      selectable.onSelectRow(row.id, !isSelected, false)
+      return
+    }
+    onRowClick?.(row.id)
+  }
 
   const handleMouseEnter = useCallback(() => {
     onRowHover?.(row.id)
@@ -766,7 +961,9 @@ const DataRow = memo(function DataRow({
       data-resource-row
       data-row-id={row.id}
       className={cn(
-        'grid w-full transition-colors',
+        GRID_ROW_CLASS,
+        'w-full rounded-md transition-colors',
+        onRowClick && focusRingClass,
         isWindowed && 'absolute top-0 left-0',
         !isAnyDragActive && !isRowActive && chipHoverSurfaceClass,
         onRowClick && 'cursor-pointer',
@@ -778,7 +975,10 @@ const DataRow = memo(function DataRow({
       )}
       style={rowStyle}
       draggable={isDraggable}
+      tabIndex={onRowClick ? 0 : undefined}
+      aria-keyshortcuts={onRowClick && onRowContextMenu ? 'Shift+F10' : undefined}
       onClick={onRowClick || selectable ? handleClick : undefined}
+      onKeyDown={onRowClick ? handleKeyDown : undefined}
       onMouseEnter={handleMouseEnter}
       onContextMenu={onRowContextMenu ? handleContextMenu : undefined}
       onDragStart={isDraggable ? handleDragStart : undefined}
@@ -788,16 +988,19 @@ const DataRow = memo(function DataRow({
       onDragEnd={isDraggable ? handleDragEnd : undefined}
     >
       {hasCheckbox && selectable && (
-        <div role='cell' className='flex items-center py-2.5 pr-0 pl-5'>
-          <Checkbox
-            size='sm'
-            checked={isSelected}
-            onCheckedChange={handleSelectRow}
-            disabled={selectable.disabled}
-            aria-label='Select row'
-            className='max-md:before:inset-[-15px]'
-            onClick={handleSelectRowClick}
-          />
+        <div role='cell' className='flex items-center'>
+          {withDisabledReason(
+            <Checkbox
+              size='sm'
+              checked={isSelected}
+              onCheckedChange={handleSelectRow}
+              disabled={selectable.disabled}
+              aria-label={`Select ${rowName || 'row'}`}
+              className='max-md:before:inset-[-15px]'
+              onClick={handleSelectRowClick}
+            />,
+            selectable.disabled ? selectable.disabledReason : undefined
+          )}
         </div>
       )}
       {columns.map((col, index) => {
@@ -806,9 +1009,13 @@ const DataRow = memo(function DataRow({
           <div
             key={col.id}
             role='cell'
-            className='flex min-h-11 min-w-0 items-center gap-1 px-3 py-0 md:min-h-0 md:px-6 md:py-2.5 pointer-coarse:py-0'
+            className={cn(
+              'flex min-h-11 min-w-0 items-center gap-1 md:min-h-10 md:py-2.5 pointer-coarse:py-0',
+              col.align === 'end' && 'justify-end'
+            )}
           >
             <CellContent
+              muted={index > 0}
               icon={cell?.icon}
               label={cell?.label || EMPTY_CELL_PLACEHOLDER}
               content={cell?.content}
@@ -816,26 +1023,90 @@ const DataRow = memo(function DataRow({
               pinned={cell?.pinned}
               highlight={cell?.highlight}
             />
-            {index === 0 && onRowContextMenu && (
-              <div className='ml-auto hidden shrink-0 max-md:flex pointer-coarse:flex'>
-                <Chip
-                  leftIcon={MoreHorizontal}
-                  mobileIconOnly
-                  aria-label={cell?.label ? `Actions for ${cell.label}` : 'Row actions'}
-                  className='size-11 justify-center'
-                  onClick={(event) => {
-                    event.stopPropagation()
-                    onRowContextMenu(event, row.id)
-                  }}
-                />
-              </div>
-            )}
           </div>
         )
       })}
+      {onRowContextMenu && (
+        <div role='cell' className='hidden items-center max-md:flex pointer-coarse:flex'>
+          <Chip
+            leftIcon={MoreHorizontal}
+            mobileIconOnly
+            aria-label={rowName ? `Actions for ${rowName}` : 'Row actions'}
+            className='size-11 justify-center'
+            onClick={(event) => {
+              event.stopPropagation()
+              onRowContextMenu(event, row.id)
+            }}
+          />
+        </div>
+      )}
     </div>
   )
 })
+
+const RESOURCE_SCROLL_BODY_CLASS =
+  'min-h-0 flex-1 overflow-y-auto px-4 pb-[env(safe-area-inset-bottom)] md:[scrollbar-gutter:stable] md:px-page-inline'
+
+const RESOURCE_BODY_WIDTH_CLASS = {
+  full: '',
+  page: 'mx-auto max-w-page',
+  reading: READING_COLUMN_CLASS,
+} as const
+
+interface ResourceBodyProps {
+  children: ReactNode
+  /** Lays the body out as a column with this gap, e.g. `gap-8` between a list and its notice. */
+  className?: string
+  /**
+   * `full` spans the page gutter; `page` centres a detail page's column at `max-w-page`;
+   * `reading` centres the 768px reading column and reserves the scrollbar lane on both edges, as
+   * the header does.
+   */
+  width?: keyof typeof RESOURCE_BODY_WIDTH_CLASS
+  /** The scrolling element, for a page that restores or measures its scroll. */
+  ref?: Ref<HTMLDivElement>
+  /** Extra classes on the scrolling element, such as a container-query name. */
+  scrollClassName?: string
+  /** Fades the scrolling element's top and bottom edges while they hide content. */
+  scrollEdges?: { top: boolean; bottom: boolean }
+}
+
+/**
+ * The scrolling body of a resource page that has no table (a list, a chart, a document). It
+ * holds content on the page gutter, the same edge as the title and the search field, and keeps
+ * the bottom page padding, so a custom body lines up with every table page.
+ */
+function ResourceBody({
+  children,
+  className,
+  width = 'full',
+  ref,
+  scrollClassName,
+  scrollEdges,
+}: ResourceBodyProps) {
+  return (
+    <div
+      ref={ref}
+      data-scroll-region=''
+      className={cn(
+        width === 'reading' ? READING_SCROLL_BODY_CLASS : RESOURCE_SCROLL_BODY_CLASS,
+        scrollEdges && scrollFadeClass,
+        scrollClassName
+      )}
+      {...(scrollEdges ? scrollFadeAttributes(scrollEdges) : undefined)}
+    >
+      <div
+        className={cn(
+          'flex w-full flex-col pb-page-block',
+          RESOURCE_BODY_WIDTH_CLASS[width],
+          className
+        )}
+      >
+        {children}
+      </div>
+    </div>
+  )
+}
 
 /**
  * The single public entry point. `Resource` is the layout shell; its compound
@@ -846,4 +1117,5 @@ export const Resource = Object.assign(ResourceRoot, {
   Header: ResourceHeader,
   Options: ResourceOptions,
   Table: ResourceTable,
+  Body: ResourceBody,
 })

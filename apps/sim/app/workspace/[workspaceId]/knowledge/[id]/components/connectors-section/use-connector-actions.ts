@@ -1,8 +1,11 @@
 'use client'
 
 import { useState } from 'react'
+import type { MenuIcon } from '@sim/emcn'
+import { CirclePause, Play, RefreshCw, Settings } from '@sim/emcn/icons'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import type { ConnectorData } from '@/lib/api/contracts/knowledge/connectors'
+import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { getConnectorSyncState } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/connector-sync-state'
 import {
   useDeleteConnector,
@@ -69,28 +72,39 @@ export function useConnectorActions({
     if (!open) setDeleteDocuments(false)
   }
 
-  const actions: SettingsAction[] = canEdit
+  /** Every connection action carries its mark: they also render as `⋯` menu rows. */
+  const actions: (SettingsAction & { icon: MenuIcon })[] = canEdit
     ? [
         ...(canSync
           ? [
               {
                 id: 'sync',
-                text: state.syncLabel,
+                label: state.syncLabel,
+                icon: RefreshCw,
                 variant: primarySync ? ('primary' as const) : undefined,
                 disabled: state.syncDisabled || actionsDisabled,
-                tooltip: state.syncTooltip,
+                disabledReason: state.syncTooltip,
                 onSelect: () => triggerSync(),
               },
             ]
           : []),
         ...(onEdit
-          ? [{ id: 'settings', text: 'Settings', disabled: actionsDisabled, onSelect: onEdit }]
+          ? [
+              {
+                id: 'settings',
+                label: 'Settings',
+                icon: Settings,
+                disabled: actionsDisabled,
+                onSelect: onEdit,
+              },
+            ]
           : []),
         {
           id: 'pause',
-          text: state.canResume ? 'Resume syncing' : 'Pause syncing',
+          label: state.canResume ? 'Resume syncing' : 'Pause syncing',
+          icon: state.canResume ? Play : CirclePause,
           disabled: pauseDisabled,
-          tooltip: syncRunning ? 'Wait for the current sync to finish' : undefined,
+          disabledReason: syncRunning ? 'Wait for the current sync to finish' : undefined,
           onSelect: () => {
             if (!canEdit || pauseDisabled) return
             resetErrors()
@@ -101,16 +115,14 @@ export function useConnectorActions({
             })
           },
         },
-        {
-          id: 'delete',
-          text: 'Remove connection',
-          disabled: actionsDisabled,
-          onSelect: () => {
+        deleteAction(
+          () => {
             if (actionsDisabled) return
             resetErrors()
             setRemoveOpen(true)
           },
-        },
+          { label: 'Remove connection', disabled: actionsDisabled }
+        ),
       ]
     : []
 

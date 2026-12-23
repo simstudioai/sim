@@ -2,7 +2,7 @@ import { Suspense } from 'react'
 import {
   AuthButton as Chip,
   AuthLinkButton as ChipLink,
-  AuthResourceRow as SettingsResourceRow,
+  AuthResourceRow,
   AuthSection as SettingsSection,
 } from '@sim/auth-ui'
 import type { Metadata } from 'next'
@@ -92,7 +92,7 @@ function EnrollmentLinkProblem({
       return (
         <WrongAccount
           token={token}
-          description={`You’re signed in as ${signedInEmail}. This link is for ${outcome.maskedEmail}.`}
+          description={`You're signed in as ${signedInEmail}. This link is for ${outcome.maskedEmail}.`}
           callbackUrl={callbackUrl}
           slackHref={slackHref}
         />
@@ -110,7 +110,7 @@ function EnrollmentLinkProblem({
         <UnavailableInvitation
           token={token}
           title='Connections paused'
-          message={`${outcome.organizationName || 'Your organization'} isn’t collecting account connections right now.`}
+          message={`${outcome.organizationName || 'Your organization'} isn't collecting account connections right now.`}
           slackHref={slackHref}
         />
       )
@@ -171,7 +171,7 @@ function UnavailableSearchConnection({
       <SourceCompletion kind='enrollment' id={token} error='unavailable' />
       <AuthHeader
         title='Connection unavailable'
-        description='Ask an admin to check this source’s connected account settings, then start a new connection.'
+        description="Ask an admin to check this source's connected account settings, then start a new connection."
       />
       <CredentialGroupLinkActions
         slackHref={slackHref}
@@ -189,7 +189,7 @@ const OAUTH_MESSAGES = {
   denied: 'Authorization was canceled. Nothing was connected.',
   configuration_changed: 'This connection changed. Reload the page and try again.',
   unavailable: 'Account authorization is temporarily unavailable. Try again.',
-  failed: 'Failed to connect your account. Try again.',
+  failed: "Couldn't connect your account. Try again.",
   other_option: 'This link only connects the account shown here.',
 } as const
 
@@ -412,7 +412,7 @@ export default async function CredentialGroupEnrollmentPage({
                 (connection) => connection.status !== 'revoked'
               )
               return (
-                <SettingsResourceRow
+                <AuthResourceRow
                   key={option.id}
                   icon={<ProviderIcon />}
                   title={option.label}
@@ -447,7 +447,7 @@ export default async function CredentialGroupEnrollmentPage({
               enrollment.mcpServers.map((server) => {
                 const ConnectorIcon = getManagedMcpConnectorIcon(server.managedConnectorId)
                 return (
-                  <SettingsResourceRow
+                  <AuthResourceRow
                     key={server.id}
                     icon={<ConnectorIcon />}
                     title={server.name}

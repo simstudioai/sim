@@ -10,7 +10,6 @@ import { authorizeOrganizationSettingsSection } from '@/lib/settings/application
 import { buildAuthCrossLink } from '@/app/(auth)/auth-redirect'
 import { serializeOrganizationPeople } from '@/app/o/[organizationId]/settings/components/integrations/search-params'
 import { OrganizationProviderDetail } from '@/app/o/[organizationId]/settings/integrations/providers/[connectorType]/provider-detail'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 
 interface OrganizationProviderPageProps {
   params: Promise<{ organizationId: string; connectorType: string }>
@@ -71,9 +70,7 @@ export default async function OrganizationProviderPage({
     )
   }
   return (
-    <Suspense
-      fallback={<SettingsEmptyState variant='inline'>Loading integration</SettingsEmptyState>}
-    >
+    <Suspense fallback={null}>
       <OrganizationProviderDetail connectorType={connectorType} />
     </Suspense>
   )

@@ -1,29 +1,36 @@
 import type { ReactNode } from 'react'
+import { cn } from '@sim/emcn'
 
 export interface EmptyStateProps {
   title: string
   description?: string
-  graphic?: ReactNode
   action?: ReactNode
+  /**
+   * The gutter it sits on: `resource` (default) inside a resource view, `page` under a page title,
+   * `panel` in a side panel, `none` when its container already pads.
+   */
+  inset?: 'resource' | 'page' | 'panel' | 'none'
 }
 
+const INSET_CLASSES = {
+  resource: 'px-3 md:px-6',
+  page: 'px-4 md:px-page-inline',
+  panel: 'px-4',
+  none: '',
+} as const
+
 /**
- * Shared platform empty-state frame with a visual, concise guidance, and an optional action.
- *
- * The frame owns the action row's layout so every empty state's chips sit identically —
- * callers pass the chips themselves, not a wrapper.
+ * A view-level notice (a gate, a missing item, a failed or empty view): a title line in text ink,
+ * an optional muted line under it, and optional chips, on the content edge where the view's first
+ * line would be. No illustration and no centred box. A list that is merely empty uses its own
+ * muted `empty` line instead.
  */
-export function EmptyState({ title, description, graphic, action }: EmptyStateProps) {
+export function EmptyState({ title, description, action, inset = 'resource' }: EmptyStateProps) {
   return (
-    <div className='flex min-h-0 flex-1 flex-col items-center justify-center px-6 py-8 text-center'>
-      {graphic ? <div className='mb-6 flex items-center justify-center'>{graphic}</div> : null}
-      <p className='text-small font-medium text-[var(--text-primary)]'>{title}</p>
-      {description ? (
-        <p className='mt-1 max-w-[240px] text-small leading-5 text-[var(--text-muted)]'>
-          {description}
-        </p>
-      ) : null}
-      {action ? <div className='mt-4 flex items-center justify-center gap-2'>{action}</div> : null}
+    <div className={cn('flex flex-col items-start py-2.5 text-left text-sm', INSET_CLASSES[inset])}>
+      <p className='text-[var(--text-primary)]'>{title}</p>
+      {description ? <p className='mt-0.5 text-[var(--text-muted)]'>{description}</p> : null}
+      {action ? <div className='mt-3 flex items-center gap-2'>{action}</div> : null}
     </div>
   )
 }

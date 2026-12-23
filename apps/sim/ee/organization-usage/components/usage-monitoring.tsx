@@ -1,28 +1,20 @@
 'use client'
 
-import type { ReactNode } from 'react'
 import { useState } from 'react'
-import {
-  Calendar,
-  ChipCombobox,
-  ChipModalTabs,
-  Popover,
-  PopoverAnchor,
-  PopoverContent,
-  toast,
-} from '@sim/emcn'
-import { ArrowLeft, Download } from '@sim/emcn/icons'
+import { ChipTabs, toast } from '@sim/emcn'
+import { ArrowUpRight, Credit, Download, List, SlidersHorizontal } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
+import { SettingsPanel } from '@/components/settings/settings-panel'
 import {
   MAX_CUSTOM_RANGE_DAYS,
   type UsageBreakdownDimension,
 } from '@/lib/api/contracts/organization-usage'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
+import { DateRangeFilter } from '@/app/workspace/[workspaceId]/settings/components/date-range-filter'
 import {
   ManageCreditsModal,
   type ManageCreditsTarget,
 } from '@/app/workspace/[workspaceId]/settings/components/manage-credits-modal'
-import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { serializeAuditLogFilters } from '@/ee/audit-logs/search-params'
 import { ActivityPanel } from '@/ee/organization-usage/components/activity-panel'
@@ -44,7 +36,6 @@ import {
   USAGE_SECTION_LABELS,
   USAGE_TAB_LABELS,
   USAGE_TAB_ORDER,
-  type UsageTab,
 } from '@/ee/organization-usage/constants'
 import { useUsageWindow } from '@/ee/organization-usage/hooks/use-usage-window'
 import { serializeOrganizationUsageParams } from '@/ee/organization-usage/search-params'
@@ -57,23 +48,8 @@ const TABS = USAGE_TAB_ORDER.map((tab) => ({ value: tab, label: USAGE_TAB_LABELS
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-function UsageSection({
-  dimension,
-  unit,
-  children,
-}: {
-  dimension: UsageBreakdownDimension
-  unit: 'credits' | 'tokens'
-  children: ReactNode
-}) {
-  return (
-    <SettingsSection
-      label={USAGE_SECTION_LABELS[dimension]}
-      action={<span className='text-small text-[var(--text-muted)]'>{unit}</span>}
-    >
-      {children}
-    </SettingsSection>
-  )
+function unitLabel(unit: 'credits' | 'tokens') {
+  return <span className='text-caption text-[var(--text-muted)]'>{unit}</span>
 }
 
 interface UsageMonitoringProps {
@@ -94,9 +70,8 @@ export function UsageMonitoring({
 }: UsageMonitoringProps) {
   const router = useRouter()
   const { hosted, features } = useDeploymentShape()
-  const { window, tab, workspace, expanded, preset, startDate, endDate, periodLabel, setState } =
+  const { window, tab, workspace, expanded, preset, startDate, endDate, setState } =
     useUsageWindow()
-  const [datePickerOpen, setDatePickerOpen] = useState(false)
   const [isExporting, setIsExporting] = useState(false)
   const [creditsTarget, setCreditsTarget] = useState<ManageCreditsTarget | null>(null)
   const [defaultLimitOpen, setDefaultLimitOpen] = useState(false)
@@ -164,16 +139,10 @@ export function UsageMonitoring({
   })
 
   const handlePeriodChange = (value: string) => {
-    if (value === 'custom') {
-      setDatePickerOpen(true)
-      return
-    }
     void setState({
       preset: value as typeof preset,
       startDate: null,
       endDate: null,
-      activityPage: 0,
-      adoptionPage: 0,
     })
   }
 
@@ -182,17 +151,16 @@ export function UsageMonitoring({
       (new Date(nextEnd).getTime() - new Date(nextStart).getTime()) / DAY_MS
     )
     if (spanDays + 1 > MAX_CUSTOM_RANGE_DAYS) {
-      toast.error(`Select a range of ${MAX_CUSTOM_RANGE_DAYS} days or fewer`)
+      toast.error("Couldn't apply range", {
+        description: `Select ${MAX_CUSTOM_RANGE_DAYS} days or fewer`,
+      })
       return
     }
     void setState({
       preset: 'custom',
       startDate: nextStart,
       endDate: nextEnd,
-      activityPage: 0,
-      adoptionPage: 0,
     })
-    setDatePickerOpen(false)
   }
 
   const handleExport = async () => {
@@ -212,15 +180,15 @@ export function UsageMonitoring({
         `/api/organizations/${organizationId}/usage/${isAdoption ? 'adoption/' : ''}export?${params.toString()}`
       )
       if (!response.ok) {
-        toast.error('Failed to export usage')
+        toast.error("Couldn't export usage")
         return
       }
       if (response.headers.get('X-Export-Truncated') === '1') {
-        toast.info(
-          isAdoption
-            ? 'Export cut short. It includes the most active members.'
-            : 'Export cut short. Narrow the date range to get everything.'
-        )
+        toast.info('Export cut short', {
+          description: isAdoption
+            ? 'It includes the most active members'
+            : 'Narrow the date range to get everything',
+        })
       }
 
       const blob = await response.blob()
@@ -233,7 +201,7 @@ export function UsageMonitoring({
       link.remove()
       URL.revokeObjectURL(url)
     } catch {
-      toast.error('Failed to export usage')
+      toast.error("Couldn't export usage")
     } finally {
       setIsExporting(false)
     }
@@ -243,18 +211,15 @@ export function UsageMonitoring({
     return (
       <SettingsPanel
         /** Replace when leaving a detail opened with push. */
-        back={{
-          text: 'Workspaces',
-          icon: ArrowLeft,
-          onSelect: () => void setState({ workspace: null, expanded: null }),
-        }}
+        back={{ onSelect: () => void setState({ workspace: null, expanded: null }) }}
         title={workspaceName ?? 'Workspace usage'}
         actions={
           auditLogsHref
             ? [
                 {
                   /** Organization admins may lack workspace membership, so link to organization audit logs. */
-                  text: 'Open logs',
+                  label: 'Open logs',
+                  icon: ArrowUpRight,
                   onSelect: () => router.push(auditLogsHref),
                   onPrefetch: () => router.prefetch(auditLogsHref),
                 },
@@ -266,30 +231,33 @@ export function UsageMonitoring({
           <WorkspaceBudgetSection organizationId={organizationId} workspaceId={workspace} />
         )}
         {/** The server withholds the organization allowance from a single workspace. */}
-        <SettingsSection label={periodLabel}>
-          <UsageCredits
-            overview={workspaceOverview.data}
-            isLoading={workspaceOverview.isLoading}
-            isError={workspaceOverview.isError}
-            isPlaceholderData={workspaceOverview.isPlaceholderData}
-            onRetry={() => void workspaceOverview.refetch()}
-          />
-        </SettingsSection>
+        {!workspaceOverview.isLoading && (
+          <SettingsSection label='Credits'>
+            <UsageCredits
+              overview={workspaceOverview.data}
+              error={workspaceOverview.error}
+              isRetrying={workspaceOverview.isFetching}
+              isPlaceholderData={workspaceOverview.isPlaceholderData}
+              onRetry={() => void workspaceOverview.refetch()}
+            />
+          </SettingsSection>
+        )}
         <UsageCalendar
           organizationId={organizationId}
           timezone={window.timezone}
           workspaceId={workspace}
         />
-        <UsageSection dimension='workflow' unit='credits'>
-          <UsageConsumers
-            dimension='workflow'
-            breakdown={breakdown.data}
-            isLoading={breakdown.isLoading}
-            isError={breakdown.isError}
-            isPlaceholderData={breakdown.isPlaceholderData}
-            onExpandOther={expandOtherFor('workflow')}
-          />
-        </UsageSection>
+        <UsageConsumers
+          dimension='workflow'
+          title={USAGE_SECTION_LABELS.workflow}
+          actions={unitLabel('credits')}
+          breakdown={breakdown.data}
+          error={breakdown.error}
+          isRetrying={breakdown.isFetching}
+          onRetry={() => void breakdown.refetch()}
+          isPlaceholderData={breakdown.isPlaceholderData}
+          onExpandOther={expandOtherFor('workflow')}
+        />
         <OrganizationActivityOverview
           organizationId={organizationId}
           window={window}
@@ -304,15 +272,22 @@ export function UsageMonitoring({
       <SettingsPanel
         actions={[
           ...(hosted
-            ? [{ text: 'Default member limit', onSelect: () => setDefaultLimitOpen(true) }]
+            ? [
+                {
+                  label: 'Default member limit',
+                  icon: SlidersHorizontal,
+                  onSelect: () => setDefaultLimitOpen(true),
+                },
+              ]
             : []),
           {
-            text: 'All events',
+            label: 'All events',
+            icon: List,
             onSelect: () => router.push(eventsHref),
             onPrefetch: () => router.prefetch(eventsHref),
           },
           {
-            text: 'Export',
+            label: 'Export',
             icon: Download,
             onSelect: () => void handleExport(),
             disabled: isExporting,
@@ -321,78 +296,60 @@ export function UsageMonitoring({
       >
         <div className='flex flex-wrap items-center justify-between gap-2'>
           <div className='max-w-full overflow-x-auto'>
-            <ChipModalTabs
+            <ChipTabs
               aria-label='Insights views'
-              tabs={TABS}
+              options={TABS}
               value={tab}
               onChange={(value) =>
                 void setState({
-                  tab: value as UsageTab,
+                  tab: value,
                   workspace: null,
                   expanded: null,
-                  activityPage: 0,
-                  adoptionPage: 0,
                 })
               }
             />
           </div>
-          <div className='relative shrink-0'>
-            {/** A non-modal picker lets the calendar open without a competing focus lock. */}
-            <ChipCombobox
-              options={PERIOD_OPTIONS}
-              value={preset}
-              onChange={handlePeriodChange}
-              overlayLabel={periodLabel}
-              overlayContent={periodLabel}
-              align='end'
-            />
-            <Popover
-              open={datePickerOpen}
-              onOpenChange={(isOpen) => {
-                if (!isOpen) setDatePickerOpen(false)
-              }}
-            >
-              <PopoverAnchor className='pointer-events-none absolute inset-0' />
-              <PopoverContent align='end' sideOffset={4} className='w-auto p-0'>
-                {/** Calendar-day bounds stay date-only; the server makes the end exclusive. */}
-                <Calendar
-                  mode='range'
-                  startDate={startDate ?? undefined}
-                  endDate={endDate ?? undefined}
-                  onRangeChange={handleDateRangeApply}
-                  onCancel={() => setDatePickerOpen(false)}
-                />
-              </PopoverContent>
-            </Popover>
-          </div>
+          {/** Calendar-day bounds stay date-only; the server makes the end exclusive. */}
+          <DateRangeFilter
+            options={PERIOD_OPTIONS}
+            customValue='custom'
+            value={preset}
+            variant='ghost'
+            startDate={startDate ?? undefined}
+            endDate={endDate ?? undefined}
+            align='end'
+            onPresetChange={handlePeriodChange}
+            onRangeChange={handleDateRangeApply}
+          />
         </div>
 
         {isOverview ? (
           <>
-            <SettingsSection label={periodLabel}>
-              <UsageCredits
-                overview={overview.data}
-                isLoading={overview.isLoading}
-                isError={overview.isError}
-                isPlaceholderData={overview.isPlaceholderData}
-                onRetry={() => void overview.refetch()}
-              />
-            </SettingsSection>
+            {!overview.isLoading && (
+              <SettingsSection label='Credits'>
+                <UsageCredits
+                  overview={overview.data}
+                  error={overview.error}
+                  isRetrying={overview.isFetching}
+                  isPlaceholderData={overview.isPlaceholderData}
+                  onRetry={() => void overview.refetch()}
+                />
+              </SettingsSection>
+            )}
             <UsageCalendar organizationId={organizationId} timezone={window.timezone} />
             <UsageTopCards
               organizationId={organizationId}
               window={window}
               overview={overview.data}
-              isOverviewLoading={overview.isLoading}
-              isOverviewError={overview.isError}
+              overviewError={overview.error}
+              isOverviewFetching={overview.isFetching}
+              onOverviewRetry={() => void overview.refetch()}
               isOverviewPlaceholderData={overview.isPlaceholderData}
               onViewAll={(target) =>
                 void setState({
                   tab: target,
                   workspace: null,
                   expanded: null,
-                  activityPage: 0,
-                  adoptionPage: 0,
                 })
               }
             />
@@ -408,33 +365,35 @@ export function UsageMonitoring({
         ) : tab === 'search' ? (
           <SearchRequestsPanel organizationId={organizationId} />
         ) : (
-          <UsageSection dimension={dimension} unit={dimension === 'byok' ? 'tokens' : 'credits'}>
-            <UsageConsumers
-              dimension={dimension}
-              breakdown={breakdown.data}
-              isLoading={breakdown.isLoading}
-              isError={breakdown.isError}
-              isPlaceholderData={breakdown.isPlaceholderData}
-              onExpandOther={expandOtherFor(dimension)}
-              {...(tab === 'workspace'
-                ? {
-                    /** Push detail navigation so Back returns to this list. */
-                    onSelectRow: (row) =>
-                      void setState({ workspace: row.id, expanded: null }, { history: 'push' }),
-                  }
-                : {})}
-              {...(canManageCredits
-                ? {
-                    rowActions: (row) => [
-                      {
-                        label: 'Manage credits',
-                        onSelect: () => setCreditsTarget({ userId: row.id, name: row.label }),
-                      },
-                    ],
-                  }
-                : {})}
-            />
-          </UsageSection>
+          <UsageConsumers
+            dimension={dimension}
+            title={USAGE_SECTION_LABELS[dimension]}
+            actions={unitLabel(dimension === 'byok' ? 'tokens' : 'credits')}
+            breakdown={breakdown.data}
+            error={breakdown.error}
+            isRetrying={breakdown.isFetching}
+            onRetry={() => void breakdown.refetch()}
+            isPlaceholderData={breakdown.isPlaceholderData}
+            onExpandOther={expandOtherFor(dimension)}
+            {...(tab === 'workspace'
+              ? {
+                  /** Push detail navigation so Back returns to this list. */
+                  onSelectRow: (row) =>
+                    void setState({ workspace: row.id, expanded: null }, { history: 'push' }),
+                }
+              : {})}
+            {...(canManageCredits
+              ? {
+                  rowActions: (row) => [
+                    {
+                      label: 'Manage credits',
+                      icon: Credit,
+                      onSelect: () => setCreditsTarget({ userId: row.id, name: row.label }),
+                    },
+                  ],
+                }
+              : {})}
+          />
         )}
       </SettingsPanel>
       {/** Keep the modal outside the panel’s content-spacing layout. */}

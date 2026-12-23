@@ -21,8 +21,6 @@ import type {
   BrowserDownloadInfo,
   BrowserDownloadsState,
   BrowserPageReference,
-  DesktopAppearanceTheme,
-  DesktopZoomPercent,
 } from '@sim/desktop-bridge'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -646,9 +644,6 @@ let browserSessionPersistence: BrowserSessionPersistence | null = null
 let browserDownloadSettings: BrowserDownloadSettings | null = null
 /** Raw Sim preference; `system` remains dynamic as the OS theme changes. */
 let browserTheme: BrowserTheme = 'system'
-let browserAppTheme: BrowserTheme = 'system'
-let browserAppearanceTheme: DesktopAppearanceTheme = 'app'
-let browserDefaultZoom: DesktopZoomPercent = 100
 type TrackedBrowserDownload = BrowserDownloadInfo & {
   /** Holds the user's account data, so the agent may not save it into the workspace. */
   accountData?: boolean
@@ -1338,9 +1333,6 @@ function resetSessionState(): void {
   browserSessionPersistence = null
   browserDownloadSettings = null
   browserTheme = 'system'
-  browserAppTheme = 'system'
-  browserAppearanceTheme = 'app'
-  browserDefaultZoom = 100
   browserDownloadsByScope.clear()
   cancelActiveBrowserDownloads()
   tabRestoreGeneration += 1
@@ -3097,9 +3089,9 @@ function createFreshTabView(appSession: BrowserAppSession | undefined): WebConte
       ...AGENT_TAB_WEB_PREFERENCES,
       // Off elsewhere: Chromium would download Hunspell dictionaries.
       spellcheck: process.platform === 'darwin',
-      // The default every origin this tab visits starts at; a per-origin zoom
+      // The zoom every origin this tab visits starts at; a per-origin zoom
       // the user sets from the page menu still wins and still persists.
-      zoomFactor: getBrowserDefaultZoomFactor(),
+      zoomFactor: BASE_ZOOM_FACTOR,
     },
   })
 }
@@ -3158,7 +3150,6 @@ function initializeTabView(
       withBrowserScope(scopeId, () =>
         openTabWithUrl(contents, googleSearchUrl(query), { agentOwned: false })
       ),
-    defaultZoomFactor: getBrowserDefaultZoomFactor,
     history: () =>
       withBrowserScope(scopeId, () => ({
         canGoBack: contents.navigationHistory.canGoBack(),
@@ -3666,7 +3657,7 @@ function clearAutomationIndicatorsForTab(tabId: string): void {
 }
 
 /** Applies Sim's raw appearance preference to every current and future tab's `prefers-color-scheme`. */
-function setBrowserTheme(theme: BrowserTheme): void {
+export function setBrowserAppTheme(theme: BrowserTheme): void {
   if (browserTheme === theme) return
   browserTheme = theme
   for (const scopeId of browserScopeStates.keys()) {
@@ -3674,44 +3665,6 @@ function setBrowserTheme(theme: BrowserTheme): void {
       for (const tab of tabs) {
         if (!isViewClosed(tab.view)) {
           events?.onTabThemeChanged(tab.view.webContents, theme)
-        }
-      }
-    })
-  }
-}
-
-/** Records Sim's theme and applies it only while the browser is set to follow Sim. */
-export function setBrowserAppTheme(theme: BrowserTheme): void {
-  browserAppTheme = theme
-  if (browserAppearanceTheme === 'app') setBrowserTheme(theme)
-}
-
-/** Resolves the persisted browser choice against the latest theme reported by Sim. */
-export function setBrowserAppearanceTheme(theme: DesktopAppearanceTheme): void {
-  browserAppearanceTheme = theme
-  setBrowserTheme(theme === 'app' ? browserAppTheme : theme)
-}
-
-/** Converts the user-facing percentage into Chromium's panel-relative factor. */
-export function getBrowserDefaultZoomFactor(): number {
-  return BASE_ZOOM_FACTOR * (browserDefaultZoom / 100)
-}
-
-/**
- * Retains the default zoom for future tabs and moves current tabs still at the old default; a
- * zoom the user set on a page stays, as in Chrome.
- */
-export function setBrowserDefaultZoom(zoom: DesktopZoomPercent): void {
-  const previousFactor = getBrowserDefaultZoomFactor()
-  browserDefaultZoom = zoom
-  const factor = getBrowserDefaultZoomFactor()
-  for (const scopeId of browserScopeStates.keys()) {
-    withBrowserScope(scopeId, () => {
-      for (const tab of tabs) {
-        const contents = tab.view.webContents
-        if (contents.isDestroyed()) continue
-        if (Math.abs(contents.getZoomFactor() - previousFactor) < 0.001) {
-          contents.setZoomFactor(factor)
         }
       }
     })
@@ -4695,7 +4648,7 @@ export function handleFocusedShortcut(
   const contents = shortcutTab.view.webContents
   const factor =
     zoomAction === 'reset'
-      ? getBrowserDefaultZoomFactor()
+      ? BASE_ZOOM_FACTOR
       : steppedZoomFactor(contents.getZoomFactor(), zoomAction === 'in' ? 1 : -1)
   contents.setZoomFactor(factor)
   return true

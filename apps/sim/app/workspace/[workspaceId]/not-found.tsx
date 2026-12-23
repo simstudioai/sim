@@ -1,7 +1,6 @@
 'use client'
 
 import { Chip, ChipLink } from '@sim/emcn'
-import { ArrowLeft, Compass, Home } from '@sim/emcn/icons'
 import { useParams, useRouter } from 'next/navigation'
 import { ErrorShell } from '@/app/workspace/[workspaceId]/components/error'
 
@@ -11,15 +10,11 @@ export default function WorkspaceNotFound() {
   const homeHref = workspaceId ? `/workspace/${workspaceId}` : '/'
 
   return (
-    <ErrorShell
-      title='Page not found'
-      description="This page doesn't exist or has been moved."
-      icon={<Compass className='size-[22px]' />}
-    >
-      <Chip leftIcon={ArrowLeft} onClick={() => router.back()}>
-        Go back
+    <ErrorShell headingLevel='h1' title='Page not found'>
+      <Chip variant='border-shadow' onClick={() => router.back()}>
+        Back
       </Chip>
-      <ChipLink href={homeHref} variant='primary' leftIcon={Home}>
+      <ChipLink href={homeHref} variant='primary'>
         Return home
       </ChipLink>
     </ErrorShell>

@@ -1,3 +1,6 @@
+/** An organization member's role. */
+export type OrgRole = 'admin' | 'member'
+
 /** Role assignable to a member of a shared resource (credential, skill). */
 export type MemberRole = 'member' | 'admin'
 
@@ -15,7 +18,7 @@ export const MEMBER_ROLE_OPTIONS: readonly MemberRoleOption[] = [
   { value: 'admin', label: 'Admin' },
 ] as const
 
-export type SkillEditorRole = 'editor'
+type SkillEditorRole = 'editor'
 
 /**
  * Skill membership is binary — a user either edits the skill or does not, and

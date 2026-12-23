@@ -1,6 +1,6 @@
 ---
 name: you-might-not-need-a-memo
-description: Analyze and fix useMemo/React.memo anti-patterns in your code
+description: Find and fix needless useMemo and React.memo (cheap work, unstable deps, state that should move down or content that should lift up). Use when reviewing React components, or as the memo pass of `/cleanup`.
 argument-hint: "[scope] [fix=true|false]"
 ---
 
@@ -29,7 +29,7 @@ Read before analyzing:
 
 ## Patterns that ARE correct — do not flag
 
-- A `useMemo` that builds a lookup `Map`/`Set` or a single-pass partition for list rendering (`.claude/rules/sim-components.md` "List-render performance").
+- A `useMemo` that builds a lookup `Map`/`Set` or a single-pass partition for list rendering (`.claude/rules/sim-react-performance.md` "Pre-index with Map/Set for repeated lookups").
 
 ## Steps
 

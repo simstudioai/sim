@@ -6,15 +6,15 @@ import {
   cn,
   Code,
   getCodeEditorProps,
-  highlight,
-  languages,
   Textarea,
   Tooltip,
 } from '@sim/emcn'
 import { ChevronDown, ChevronsUpDown, ChevronUp, Plus, Trash } from '@sim/emcn/icons'
+import { highlight, languages } from '@sim/emcn/prism'
 import { createLogger } from '@sim/logger'
 import { isElseConditionTitle } from '@sim/workflow-types/workflow'
 import Editor from 'react-simple-code-editor'
+import { LoadingStatus } from '@/components/ui'
 import {
   isLikelyReferenceSegment,
   splitReferenceSegment,
@@ -526,7 +526,7 @@ export function ConditionInput({
         numbers.push(
           <div
             key={`${blockId}-${lineNumber}-${i}`}
-            className={cn('text-xs leading-[21px] text-muted-foreground', i > 0 && 'invisible')}
+            className={cn('text-xs leading-5.25 text-[var(--text-muted)]', i > 0 && 'invisible')}
           >
             {lineNumber}
           </div>
@@ -879,8 +879,8 @@ export function ConditionInput({
   // Show loading or empty state if not ready or no blocks
   if (!isReady || conditionalBlocks.length === 0) {
     return (
-      <div className='flex min-h-[150px] items-center justify-center text-muted-foreground'>
-        Loading conditions...
+      <div className='flex min-h-[150px]'>
+        <LoadingStatus>Loading conditions…</LoadingStatus>
       </div>
     )
   }
@@ -897,19 +897,19 @@ export function ConditionInput({
         return (
           <div
             key={block.id}
-            className='group relative overflow-visible rounded-sm border border-[var(--border-1)] bg-[var(--surface-3)] dark:bg-[var(--code-bg)]'
+            className='group relative overflow-visible rounded-sm border border-[var(--border)] bg-[var(--surface-3)] dark:bg-[var(--code-bg)]'
           >
             <div
               className={cn(
-                'flex items-center justify-between overflow-hidden bg-transparent px-2.5 py-[5px]',
+                'flex items-center justify-between overflow-hidden bg-transparent px-2.5 py-1.25',
                 isRouterMode
-                  ? 'rounded-t-[4px] border-b border-[var(--border-1)]'
+                  ? 'rounded-t-sm border-b border-[var(--border)]'
                   : isElseConditionTitle(block.title)
                     ? 'rounded-sm border-0'
-                    : 'rounded-t-[4px] border-b border-[var(--border-1)]'
+                    : 'rounded-t-sm border-b border-[var(--border)]'
               )}
             >
-              <span className='text-sm text-[var(--text-tertiary)]'>
+              <span className='text-sm text-[var(--text-muted)]'>
                 {isRouterMode ? `Route ${index + 1}` : block.title}
               </span>
               <div className='flex items-center gap-2'>
@@ -925,7 +925,7 @@ export function ConditionInput({
                       }
                       className='h-auto p-0'
                     >
-                      <Plus className='size-[14px]' />
+                      <Plus className='size-3.5' />
                       <span className='sr-only'>
                         {isRouterMode ? 'Add route' : 'Add condition'}
                       </span>
@@ -947,7 +947,7 @@ export function ConditionInput({
                       }
                       className='h-auto p-0'
                     >
-                      <ChevronUp className='size-[14px]' />
+                      <ChevronUp className='size-3.5' />
                       <span className='sr-only'>Move up</span>
                     </Button>
                   </Tooltip.Trigger>
@@ -969,7 +969,7 @@ export function ConditionInput({
                       }
                       className='h-auto p-0'
                     >
-                      <ChevronDown className='size-[14px]' />
+                      <ChevronDown className='size-3.5' />
                       <span className='sr-only'>Move down</span>
                     </Button>
                   </Tooltip.Trigger>
@@ -986,7 +986,7 @@ export function ConditionInput({
                       }
                       className='h-auto p-0 text-[var(--text-error)] hover-hover:text-[var(--text-error)]'
                     >
-                      <Trash className='size-[14px]' />
+                      <Trash className='size-3.5' />
                       <span className='sr-only'>
                         {isRouterMode ? 'Delete route' : 'Delete condition'}
                       </span>
@@ -1061,9 +1061,9 @@ export function ConditionInput({
                       overlay.scrollLeft = e.currentTarget.scrollLeft
                     }
                   }}
-                  placeholder='Describe when this route should be taken...'
+                  placeholder='Describe when this route should be taken…'
                   disabled={disabled || isPreview}
-                  className='min-h-[100px] resize-none rounded-none border-0 px-3 py-2 text-sm [letter-spacing:inherit] text-transparent caret-foreground placeholder:text-muted-foreground/50 focus-visible:ring-0 focus-visible:ring-offset-0'
+                  className='min-h-[100px] resize-none rounded-none border-0 px-3 py-2 text-sm [letter-spacing:inherit] text-transparent caret-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus-visible:ring-0 focus-visible:ring-offset-0'
                   rows={4}
                   style={{ height: `${getRouterHeight(block.id)}px` }}
                 />
@@ -1077,7 +1077,7 @@ export function ConditionInput({
                   }}
                   className={cn(
                     'pointer-events-none absolute inset-0 box-border overflow-auto border border-transparent bg-transparent px-3 py-2 font-sans text-sm break-words whitespace-pre-wrap',
-                    (isPreview || disabled) && 'opacity-50'
+                    (isPreview || disabled) && 'opacity-40'
                   )}
                   style={{
                     fontFamily: 'inherit',
@@ -1097,7 +1097,7 @@ export function ConditionInput({
                   <div
                     role='separator'
                     aria-orientation='horizontal'
-                    className='absolute right-1 bottom-1 flex size-4 cursor-ns-resize items-center justify-center rounded-sm border border-[var(--border-1)] bg-[var(--surface-5)] dark:bg-[var(--surface-5)]'
+                    className='absolute right-1 bottom-1 flex size-4 cursor-ns-resize items-center justify-center rounded-sm border border-[var(--border)] bg-[var(--surface-5)]'
                     onMouseDown={(e) => startRouterResize(e, block.id)}
                     onDragStart={(e) => {
                       e.preventDefault()

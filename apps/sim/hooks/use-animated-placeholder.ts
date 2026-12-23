@@ -3,12 +3,16 @@ import { useEffect, useRef, useState } from 'react'
 const PLACEHOLDER = {
   prefix: 'Ask Sim to ',
   suffixes: [
-    'respond to my emails...',
-    'find and track leads...',
-    'DM me Linear updates on Slack...',
-    'track GitHub commits...',
+    'respond to my emails…',
+    'find and track leads…',
+    'DM me Linear updates on Slack…',
+    'track GitHub commits…',
   ],
 } as const
+
+/** An empty chat's composer where the typing animation doesn't run: Home's prompt, held still. */
+export const COMPOSER_PROMPT_PLACEHOLDER = `${PLACEHOLDER.prefix}…`
+
 const TYPE_SPEED_MS = 60
 const DELETE_SPEED_MS = 35
 const PAUSE_AFTER_TYPING_MS = 2000
@@ -27,6 +31,10 @@ export function useAnimatedPlaceholder(enabled = true): string {
     stateRef.current = { suffixIndex: 0, charIndex: 0, phase: 'typing' }
     setText(prefix)
     if (!enabled) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setText(prefix + suffixes[0])
+      return
+    }
 
     const tick = () => {
       const s = stateRef.current

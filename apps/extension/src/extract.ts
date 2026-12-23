@@ -7,13 +7,13 @@ export function extractPageText(
   const startedAt = performance.now()
   const source = new URL(location.href)
   if (!['http:', 'https:'].includes(source.protocol) || source.username || source.password) {
-    return { error: 'This page cannot be attached.' }
+    return { error: "This page can't be attached." }
   }
   source.search = ''
   source.hash = ''
   if (kind === 'selection' && document.activeElement?.matches('iframe,frame'))
     return {
-      error: 'The selection could not be read from an embedded frame. Open it in its own tab.',
+      error: "Couldn't read the selection from an embedded frame. Open it in its own tab.",
     }
   const active = document.activeElement
   if (
@@ -48,11 +48,11 @@ export function extractPageText(
   let ancestor = root.nodeType === Node.ELEMENT_NODE ? (root as Element) : root.parentElement
   while (ancestor) {
     if (performance.now() - startedAt > 150)
-      return { error: 'The selection could not be read in time. Select a smaller section.' }
+      return { error: "Couldn't read the selection in time. Select a smaller section." }
     if (++visited > 15_000)
-      return { error: 'The selection could not be read safely. Select a smaller section.' }
+      return { error: "Couldn't read the selection safely. Select a smaller section." }
     if (hidden(ancestor))
-      return { error: 'The selection could not be read from an editable or hidden field.' }
+      return { error: "Couldn't read the selection from an editable or hidden field." }
     ancestor = ancestor.parentElement
   }
 

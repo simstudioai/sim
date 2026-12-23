@@ -7,10 +7,12 @@ import {
   type SetStateAction,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react'
+import type { PanelResizerKey } from '@sim/emcn'
 import { useQueryState, useQueryStates } from 'nuqs'
 import {
   getChatResourceSelectionId,
@@ -37,8 +39,20 @@ import { MOTHERSHIP_WIDTH } from '@/stores/constants'
 /** Narrowest chat area that holds the conversation and the panel at their own minimum widths. */
 const SIDE_BY_SIDE_MIN_WIDTH = MOTHERSHIP_WIDTH.CHAT_MIN + MOTHERSHIP_WIDTH.MIN
 
+interface ResourcePanelControllerOptions {
+  /**
+   * Whether this panel's selection lives in `?resource=`. A conversation mounted out of view
+   * (organization Home keeps Agent and Assistant both mounted) keeps its selection in memory, so
+   * it never reads or rewrites the visible conversation's URL; it hands its selection to the URL
+   * when it comes back into view.
+   */
+  ownsUrl?: boolean
+}
+
 /** URL selection and event attention are installed before the chat starts streaming. */
-export function useResourcePanelController() {
+export function useResourcePanelController({
+  ownsUrl = true,
+}: ResourcePanelControllerOptions = {}) {
   const isCompactLayout = useIsMobile()
   /**
    * URL is the single source of truth for the selected resource. `Home` renders
@@ -48,13 +62,37 @@ export function useResourcePanelController() {
    * `window.history.replaceState` param-mutation effect. The page wraps `Home`
    * in Suspense for the `useSearchParams` requirement.
    */
-  const [activeResourceParam, setResourceParam] = useQueryState(resourceParam.key, {
+  const [urlResourceParam, setResourceParam] = useQueryState(resourceParam.key, {
     ...resourceParam.parser,
     ...resourceUrlKeys,
   })
   const [, setTableParams] = useQueryStates(tableDetailParsers, tableDetailUrlKeys)
+  const [localResourceParam, setLocalResourceParam] = useState(urlResourceParam)
+  /**
+   * Out of view, keep the URL's selection; back in view, put this panel's selection in the URL.
+   * Until that write lands the URL still holds the other conversation's resource, so the panel
+   * keeps showing its own.
+   */
+  const [ownedUrl, setOwnedUrl] = useState(ownsUrl)
+  const [handOffPending, setHandOffPending] = useState(false)
+  if (ownedUrl !== ownsUrl) {
+    setOwnedUrl(ownsUrl)
+    setHandOffPending(ownsUrl)
+    if (!ownsUrl) setLocalResourceParam(urlResourceParam)
+  }
+  const readsUrl = ownsUrl && !handOffPending
+  const activeResourceParam = readsUrl ? urlResourceParam : localResourceParam
   const activeResourceParamRef = useRef(activeResourceParam)
-  activeResourceParamRef.current = activeResourceParam
+  const ownsUrlRef = useRef(readsUrl)
+  useLayoutEffect(() => {
+    activeResourceParamRef.current = activeResourceParam
+    ownsUrlRef.current = readsUrl
+  })
+  useEffect(() => {
+    if (!handOffPending) return
+    void setResourceParam(localResourceParam)
+    setHandOffPending(false)
+  }, [handOffPending, localResourceParam, setResourceParam])
   /**
    * Strips any leftover URL fragment on selection change, preserving the old
    * effect's `url.hash = ''` (the only hash usage on this surface) without a
@@ -69,6 +107,10 @@ export function useResourcePanelController() {
     (action) => {
       const nextResourceId = resolveResourceSelectionUpdate(activeResourceParamRef.current, action)
       activeResourceParamRef.current = nextResourceId
+      if (!ownsUrlRef.current) {
+        setLocalResourceParam(nextResourceId)
+        return
+      }
       if (typeof window !== 'undefined' && window.location.hash) {
         const { pathname, search } = window.location
         window.history.replaceState(window.history.state, '', `${pathname}${search}`)
@@ -137,7 +179,7 @@ export function useResourcePanelController() {
           return next
         })
       }
-      if (presentation.activateResource && options?.tableViewId) {
+      if (presentation.activateResource && options?.tableViewId && ownsUrlRef.current) {
         /** A live view request replaces the host URL's previous table selection. */
         void setTableParams({ view: options.tableViewId, sort: null, dir: null })
       }
@@ -229,7 +271,7 @@ export function useChatResourcePanel(
     panelFitsRef,
     onDesktopTabEvent,
   } = controller
-  const { mothershipRef, handleResizePointerDown, handleResizeKeyDown, handleResizeFocus } =
+  const { mothershipRef, handleResizePointerDown, handleResizeStep, handleResizeFocus } =
     useMothershipResize(desktopScopeId, { userId, collapsed: isResourceCollapsed })
   effectiveActiveResourceIdRef.current = activeResourceId
   const resourceAttentionChatIdRef = useRef(resolvedChatId)
@@ -308,12 +350,12 @@ export function useChatResourcePanel(
     [handleResizePointerDown]
   )
 
-  const handleResourceResizeKeyDown = useCallback(
-    (event: KeyboardEvent<HTMLDivElement>) => {
-      handleResizeKeyDown(event)
-      if (event.defaultPrevented) resourceSelectionOwnedByUserRef.current = true
+  const handleResourceResizeStep = useCallback(
+    (key: PanelResizerKey, event: KeyboardEvent<HTMLDivElement>) => {
+      handleResizeStep(key, event)
+      resourceSelectionOwnedByUserRef.current = true
     },
-    [handleResizeKeyDown]
+    [handleResizeStep]
   )
 
   const handleResourceInteraction = useCallback(() => {
@@ -396,7 +438,7 @@ export function useChatResourcePanel(
     selectResourceFromUser,
     addResourceFromUser,
     handleResourceResizePointerDown,
-    handleResourceResizeKeyDown,
+    handleResourceResizeStep,
     handleResourceResizeFocus: handleResizeFocus,
     handleResourceInteraction,
     prepareResourceViewForAgentTurn,

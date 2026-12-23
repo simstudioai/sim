@@ -1,16 +1,9 @@
 'use client'
 
 import { useState } from 'react'
-import {
-  Chip,
-  chipFieldSurfaceClass,
-  ChipModalField,
-  ChipSelect,
-  Code,
-  useCopyToClipboard,
-} from '@sim/emcn'
-import { Check, Duplicate } from '@sim/emcn/icons'
+import { EmptyLine } from '@sim/emcn'
 import { isOAuthAppOrigin, isOAuthRedirectAllowed } from '@/lib/permission-groups/oauth-apps'
+import { ConnectClientSection } from '@/app/workspace/[workspaceId]/settings/components/connect-client'
 
 interface ClientOption {
   value: string
@@ -33,7 +26,7 @@ function webApp(value: string, label: string, ...callbacks: string[]): ClientOpt
     value,
     label,
     callbacks,
-    hint: `In ${label}, add a custom MCP connector with this URL, then sign in to Sim.`,
+    hint: `In ${label}, add a custom MCP connector with this URL, then sign in to Sim`,
   }
 }
 
@@ -59,13 +52,13 @@ const CLIENTS: readonly ClientOption[] = [
     value: 'claude',
     label: 'Claude',
     callbacks: ['https://claude.ai/api/mcp/auth_callback'],
-    hint: 'In Claude web or Desktop, add a custom connector with this URL, then sign in to Sim. On Team or Enterprise, an owner adds the connector first.',
+    hint: 'In Claude web or Desktop, add a custom connector with this URL, then sign in to Sim. On Team or Enterprise, an owner adds the connector first',
   },
   {
     value: 'chatgpt',
     label: 'ChatGPT',
     callbacks: ['https://chatgpt.com/connector_platform_oauth_redirect'],
-    hint: 'In ChatGPT, add a custom app with this URL and choose OAuth, then sign in to Sim. On Business or Enterprise, a workspace admin allows custom apps first.',
+    hint: 'In ChatGPT, add a custom app with this URL and choose OAuth, then sign in to Sim. On Business or Enterprise, a workspace admin allows custom apps first',
   },
   webApp(
     'gemini',
@@ -92,7 +85,7 @@ const CLIENTS: readonly ClientOption[] = [
     ],
     /** Unverified: Grok's hosted client metadata names it, but no registration from it has been seen. */
     clientName: 'Grok',
-    hint: 'In Grok, add a custom MCP connector with this URL, then sign in to Sim.',
+    hint: 'In Grok, add a custom MCP connector with this URL, then sign in to Sim',
   },
   webApp('mistral', 'Mistral', 'https://callback.mistral.ai/v1/integrations_auth/oauth2_callback'),
   commandLineApp(
@@ -100,14 +93,14 @@ const CLIENTS: readonly ClientOption[] = [
     'Codex',
     'Codex',
     (endpoint) => `codex mcp add sim-search --url ${endpoint}`,
-    'Run this command and sign in to Sim in the browser. To reconnect, run codex mcp login sim-search.'
+    'Run this command and sign in to Sim in the browser. To reconnect, run codex mcp login sim-search'
   ),
   commandLineApp(
     'claude-code',
     'Claude Code',
     'Claude Code (sim-search)',
     (endpoint) => `claude mcp add --transport http sim-search ${endpoint}`,
-    'Run this command, then open /mcp in Claude Code to connect and sign in to Sim.'
+    'Run this command, then open /mcp in Claude Code to connect and sign in to Sim'
   ),
   {
     value: 'cursor',
@@ -118,7 +111,7 @@ const CLIENTS: readonly ClientOption[] = [
       'http://localhost:8787/callback',
     ],
     clientName: 'Cursor',
-    hint: 'Add sim-search to mcpServers in ~/.cursor/mcp.json, then connect Sim Search in Cursor and sign in to Sim.',
+    hint: 'Add sim-search to mcpServers in ~/.cursor/mcp.json, then connect Sim Search in Cursor and sign in to Sim',
     config: (endpoint) => ({ mcpServers: { 'sim-search': { url: endpoint } } }),
   },
   {
@@ -130,7 +123,7 @@ const CLIENTS: readonly ClientOption[] = [
       DEVICE_CALLBACK,
     ],
     clientName: 'Visual Studio Code',
-    hint: 'Add sim-search to servers in .vscode/mcp.json, then start it in VS Code and sign in to Sim.',
+    hint: 'Add sim-search to servers in .vscode/mcp.json, then start it in VS Code and sign in to Sim',
     config: (endpoint) => ({ servers: { 'sim-search': { type: 'http', url: endpoint } } }),
   },
   commandLineApp(
@@ -138,47 +131,47 @@ const CLIENTS: readonly ClientOption[] = [
     'Gemini CLI',
     'Gemini CLI MCP Client',
     (endpoint) => `gemini mcp add --transport http sim-search ${endpoint}`,
-    'Run this command, then run /mcp auth sim-search in Gemini CLI to sign in to Sim.'
+    'Run this command, then run /mcp auth sim-search in Gemini CLI to sign in to Sim'
   ),
   commandLineApp(
     'copilot-cli',
     'GitHub Copilot CLI',
     'GitHub Copilot CLI',
     (endpoint) => `copilot mcp add --transport http sim-search ${endpoint}`,
-    'Run this command, then run /mcp auth sim-search in GitHub Copilot CLI to sign in to Sim.'
+    'Run this command, then run /mcp auth sim-search in GitHub Copilot CLI to sign in to Sim'
   ),
   commandLineApp(
     'opencode',
     'OpenCode',
     'opencode',
     (endpoint) => `opencode mcp add sim-search --url ${endpoint}`,
-    'Run this command, then run opencode mcp auth sim-search to sign in to Sim.'
+    'Run this command, then run opencode mcp auth sim-search to sign in to Sim'
   ),
   commandLineApp(
     'kiro-cli',
     'Kiro CLI',
     'Kiro',
     (endpoint) => `kiro-cli mcp add --name sim-search --url ${endpoint}`,
-    'Run this command, then start Kiro CLI and sign in to Sim in the browser.'
+    'Run this command, then start Kiro CLI and sign in to Sim in the browser'
   ),
   {
     value: 'devin',
     label: 'Devin',
     callbacks: ['https://api.devin.ai/mcp/oauth/callback'],
-    hint: 'In Devin, open Customize → MCPs and add a custom MCP with this URL. Choose HTTP, OAuth, and Personal access, then select Connect and sign in to Sim.',
+    hint: 'In Devin, open Customize → MCPs and add a custom MCP with this URL. Choose HTTP, OAuth, and Personal access, then select Connect and sign in to Sim',
   },
   commandLineApp(
     'devin-cli',
     'Devin CLI',
     'Devin CLI',
     (endpoint) => `devin mcp add sim-search ${endpoint}`,
-    'Run this command, then run devin mcp login sim-search to sign in to Sim.'
+    'Run this command, then run devin mcp login sim-search to sign in to Sim'
   ),
   {
     value: 'antigravity',
     label: 'Antigravity',
     callbacks: ['https://antigravity.google/oauth-callback'],
-    hint: 'Add sim-search to mcpServers in ~/.gemini/config/mcp_config.json, then authenticate it in Antigravity.',
+    hint: 'Add sim-search to mcpServers in ~/.gemini/config/mcp_config.json, then authenticate it in Antigravity',
     config: (endpoint) => ({ mcpServers: { 'sim-search': { serverUrl: endpoint } } }),
   },
   webApp('notion', 'Notion', 'https://app.notion.com/workflows/mcp/oauth/callback'),
@@ -191,13 +184,13 @@ const CLIENTS: readonly ClientOption[] = [
     value: 'databricks',
     label: 'Databricks',
     callbacks: [],
-    hint: 'In Databricks, create a Unity Catalog HTTP connection that uses Dynamic Client Registration with this URL, then sign in to Sim.',
+    hint: 'In Databricks, create a Unity Catalog HTTP connection that uses Dynamic Client Registration with this URL, then sign in to Sim',
   },
   {
     value: 'other',
     label: 'Other',
     callbacks: [],
-    hint: 'Add this URL in an app that supports remote MCP with OAuth. Choose Streamable HTTP if asked, then sign in to Sim.',
+    hint: 'Add this URL in an app that supports remote MCP with OAuth. Choose Streamable HTTP if asked, then sign in to Sim',
   },
 ]
 
@@ -247,11 +240,7 @@ export function SearchMcpConnection({ endpoint, allowedApps }: SearchMcpConnecti
   const [selected, setSelected] = useState('claude')
   const option = clients.find(({ value }) => value === selected) ?? clients[0]
   if (!option) {
-    return (
-      <p className='text-sm text-[var(--text-muted)]'>
-        Your organization doesn’t allow any of these apps. Contact an organization admin to add one.
-      </p>
-    )
+    return <EmptyLine>Your organization allows none of these apps</EmptyLine>
   }
   const client = option.value
   const quotedEndpoint = `'${endpoint.replace(/'/g, "'\\''")}'`
@@ -259,75 +248,23 @@ export function SearchMcpConnection({ endpoint, allowedApps }: SearchMcpConnecti
   const configuration = option.config && JSON.stringify(option.config(endpoint), null, 2)
 
   return (
-    <>
-      <ChipModalField type='custom' title='App' flush>
-        <div className='w-[240px] shrink-0'>
-          <ChipSelect
-            value={client}
-            onChange={(value) => {
-              const next = clients.find((item) => item.value === value)
-              if (next) setSelected(next.value)
-            }}
-            options={clients.map(({ value, label }) => ({ value, label }))}
-            aria-label={`MCP app: ${option.label}`}
-            align='start'
-            fullWidth
-            dropdownWidth='trigger'
-          />
-        </div>
-      </ChipModalField>
-      {!configuration ? (
-        <ChipModalField
-          key={`${client}:${endpoint}`}
-          type='copy'
-          title={command ? 'Terminal command' : 'Server URL'}
-          value={command ?? endpoint}
-          copyLabel={command ? 'Copy command' : 'Copy MCP server URL'}
-          flush
-          hint={option.hint}
-        />
-      ) : (
-        <ChipModalField type='custom' title='Configuration' flush hint={option.hint}>
-          {(aria) => (
-            <>
-              <Code.Viewer
-                code={configuration}
-                language='json'
-                density='compact'
-                wrapText
-                className={chipFieldSurfaceClass}
-              />
-              <CopyConfiguration
-                key={`${client}:${endpoint}`}
-                code={configuration}
-                label='Copy configuration'
-                descriptionId={aria['aria-describedby']}
-              />
-            </>
-          )}
-        </ChipModalField>
-      )}
-    </>
-  )
-}
-
-interface CopyConfigurationProps {
-  code: string
-  label: string
-  descriptionId?: string
-}
-
-function CopyConfiguration({ code, label, descriptionId }: CopyConfigurationProps) {
-  const { copied, copy } = useCopyToClipboard()
-
-  return (
-    <Chip
-      className='self-start'
-      leftIcon={copied ? Check : Duplicate}
-      onClick={() => void copy(code)}
-      aria-describedby={descriptionId}
-    >
-      {label}
-    </Chip>
+    <ConnectClientSection
+      clients={clients}
+      value={client}
+      onChange={(next) => {
+        if (clients.some((item) => item.value === next)) setSelected(next)
+      }}
+      config={
+        configuration
+          ? { kind: 'code', code: configuration, language: 'json' }
+          : {
+              kind: 'value',
+              title: command ? 'Terminal command' : 'Server URL',
+              value: command ?? endpoint,
+              copyLabel: command ? 'Copy command' : 'Copy MCP server URL',
+            }
+      }
+      hint={option.hint}
+    />
   )
 }

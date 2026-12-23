@@ -1,12 +1,6 @@
 'use client'
 
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  Upload,
-} from '@sim/emcn'
+import { PositionedMenu, Upload } from '@sim/emcn'
 import { FolderPlus, Plus } from '@sim/emcn/icons'
 
 interface TablesListContextMenuProps {
@@ -33,48 +27,30 @@ export function TablesListContextMenu({
   disableUpload = false,
 }: TablesListContextMenuProps) {
   return (
-    <DropdownMenu open={isOpen} onOpenChange={(open) => !open && onClose()} modal={false}>
-      <DropdownMenuTrigger asChild>
-        <div
-          style={{
-            position: 'fixed',
-            left: `${position.x}px`,
-            top: `${position.y}px`,
-            width: '1px',
-            height: '1px',
-            pointerEvents: 'none',
-          }}
-          tabIndex={-1}
-          aria-hidden
-        />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align='start'
-        side='bottom'
-        sideOffset={4}
-        onCloseAutoFocus={(e) => e.preventDefault()}
-      >
-        {/* Import CSV, New folder, New table — the order the page header presents
-            them once `orderHeaderActions` has pinned the primary action last. */}
-        {onUploadCsv && (
-          <DropdownMenuItem disabled={disableUpload} onSelect={onUploadCsv}>
-            <Upload />
-            Import CSV
-          </DropdownMenuItem>
-        )}
-        {onCreateFolder && (
-          <DropdownMenuItem disabled={disableCreateFolder} onSelect={onCreateFolder}>
-            <FolderPlus />
-            New folder
-          </DropdownMenuItem>
-        )}
-        {onCreateTable && (
-          <DropdownMenuItem disabled={disableCreate} onSelect={onCreateTable}>
-            <Plus />
-            New table
-          </DropdownMenuItem>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <PositionedMenu
+      open={isOpen}
+      position={position}
+      onClose={onClose}
+      actions={() => [
+        onUploadCsv && {
+          label: 'Import CSV',
+          icon: Upload,
+          disabled: disableUpload,
+          onSelect: onUploadCsv,
+        },
+        onCreateFolder && {
+          label: 'New folder',
+          icon: FolderPlus,
+          disabled: disableCreateFolder,
+          onSelect: onCreateFolder,
+        },
+        onCreateTable && {
+          label: 'New table',
+          icon: Plus,
+          disabled: disableCreate,
+          onSelect: onCreateTable,
+        },
+      ]}
+    />
   )
 }

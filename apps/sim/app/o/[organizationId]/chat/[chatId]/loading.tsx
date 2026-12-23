@@ -1,12 +1,9 @@
-import { MothershipChatSkeleton } from '@/app/workspace/[workspaceId]/home/components/mothership-chat/components/mothership-chat-skeleton'
+import { LoadingStatus } from '@/components/ui'
 
-/** Keep the transcript shape while the saved conversation is loading. */
 export default function OrganizationChatLoading() {
   return (
     <div className='flex h-full min-h-0 flex-col bg-[var(--bg)]'>
-      <div className='mt-[var(--workspace-content-title-bar-inset)] min-h-0 flex-1 [scrollbar-gutter:stable_both-edges] overflow-hidden px-6 pt-4'>
-        <MothershipChatSkeleton />
-      </div>
+      <LoadingStatus>Loading chat…</LoadingStatus>
     </div>
   )
 }

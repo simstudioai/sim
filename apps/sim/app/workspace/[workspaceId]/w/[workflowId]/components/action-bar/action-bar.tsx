@@ -9,6 +9,7 @@ import {
   DropdownMenuTrigger,
   Duplicate,
   PlayOutline,
+  Spinner,
   toast,
   Tooltip,
   Trash,
@@ -37,7 +38,7 @@ import { useWorkflowStore } from '@/stores/workflows/workflow/store'
 const DEFAULT_DUPLICATE_OFFSET = { x: 50, y: 50 }
 
 const ACTION_BUTTON_STYLES = [
-  'size-[24px] rounded-md p-0',
+  'size-6 rounded-md p-0',
   'border-none bg-transparent text-[var(--text-icon)]',
   'hover-hover:bg-[var(--surface-5)] hover-hover:text-[var(--text-primary)]!',
   'dark:hover-hover:bg-[var(--surface-4)]',
@@ -93,8 +94,7 @@ const RUNNING_FILL =
   'bg-[repeating-linear-gradient(75deg,var(--surface-2)_11.59px_22.805px,transparent_23.555px_24.735px,var(--surface-2)_25.485px_36.7px)]'
 
 /** Left edge of the fill: clears the run/stop button, which stays live mid-run. */
-const RUNNING_FILL_INSET_SWELL = 'left-[42px]'
-const RUNNING_FILL_INSET_PLAIN = 'left-[26px]'
+const RUNNING_FILL_INSET = 'left-[42px]'
 
 /**
  * Trims the fill to the swell's tapered end.
@@ -114,7 +114,7 @@ const RUNNING_FILL_INSET_PLAIN = 'left-[26px]'
  */
 const RUNNING_FILL_END_TAPER = '[clip-path:polygon(0_0,calc(100%_-_20px)_0,100%_100%,0_100%)]'
 
-const ICON_SIZE = 'size-[14px]'
+const ICON_SIZE = 'size-3.5'
 
 type ActionId = 'run' | 'enabled' | 'lock' | 'duplicate' | 'remove' | 'delete' | 'color'
 
@@ -129,26 +129,15 @@ type ActionId = 'run' | 'enabled' | 'lock' | 'duplicate' | 'remove' | 'delete' |
 function RunningActionIcon() {
   return (
     <span
-      className='relative grid size-[14px] translate-x-[8px] translate-y-px place-items-center'
+      className='relative grid size-3.5 translate-x-2 translate-y-px place-items-center'
       role='status'
     >
       <span className='sr-only'>Block running</span>
       <span
         aria-hidden='true'
-        className='col-start-1 row-start-1 opacity-100 transition-opacity duration-100 group-hover/run:opacity-0 group-focus-visible/run:opacity-0 motion-safe:animate-spin motion-reduce:transition-none'
+        className='col-start-1 row-start-1 opacity-100 transition-opacity duration-100 group-hover/run:opacity-0 group-focus-visible/run:opacity-0 motion-reduce:transition-none'
       >
-        <svg className='size-[14px]' viewBox='0 0 24 24' fill='none'>
-          <circle cx='12' cy='12' r='10' stroke='currentColor' strokeWidth='2' opacity='0.25' />
-          <circle
-            cx='12'
-            cy='12'
-            r='10'
-            stroke='currentColor'
-            strokeWidth='2'
-            strokeLinecap='round'
-            strokeDasharray='18 45'
-          />
-        </svg>
+        <Spinner className='text-current' />
       </span>
       <span
         aria-hidden='true'
@@ -168,10 +157,6 @@ interface ActionBarProps {
   blockId: string
   /** Type of the block */
   blockType: string
-  /** Whether the action bar is disabled */
-  disabled?: boolean
-  /** Places the actions inside the workflow card's border swell. */
-  variant?: 'floating' | 'swell'
   /** Whether this block is currently executing. */
   isRunning?: boolean
   /** Whether any block in the current workflow is executing. */
@@ -184,7 +169,9 @@ interface ActionBarProps {
 
 /**
  * ActionBar component displays action buttons for workflow blocks
- * Provides controls for enabling/disabling, duplicating, removing, and toggling block handles
+ * Provides controls for enabling/disabling, duplicating, removing, and toggling block handles.
+ * Render it only for someone whose role can edit an unlocked workflow; a reader gets no bar.
+ * While the connection is down every edit action stays, disabled with the reason.
  *
  * @component
  */
@@ -192,8 +179,6 @@ export const ActionBar = memo(
   function ActionBar({
     blockId,
     blockType,
-    disabled = false,
-    variant = 'floating',
     isRunning = false,
     isWorkflowRunning = false,
     noteColor = DEFAULT_NOTE_COLOR,
@@ -218,7 +203,7 @@ export const ActionBar = memo(
       const blocks = Object.values(pasteData.blocks)
       const validation = validateTriggerPaste(blocks, existingBlocks, 'duplicate')
       if (!validation.isValid) {
-        toast.error(validation.message!)
+        toast.error("Couldn't duplicate", { description: validation.message })
         return
       }
 
@@ -263,17 +248,16 @@ export const ActionBar = memo(
     const canRunFromBlock =
       dependenciesSatisfied && !isNoteBlock && !isInsideSubflow && !isWorkflowRunning
     /*
-     * One rule per action, shared by the button's `disabled` and its handler —
-     * previously the handler cancelled unconditionally while `disabled` only
-     * applied to Run, so a locked or read-only workflow still offered a Stop
-     * the server answers with 403. Cancelling is gated on `disabled` alone:
-     * that is `!canEditWorkflow`, which mirrors the route's `write` check,
-     * while a per-block lock has no bearing on stopping the whole run.
+     * One rule per action, shared by the button's `disabled` and its handler.
+     * The bar renders only for someone who can edit an unlocked workflow (the
+     * route's `write` check), so Stop needs nothing more; a per-block lock has
+     * no bearing on stopping the whole run.
      */
-    const canStopWorkflow = isWorkflowRunning && !disabled
+    const canStopWorkflow = isWorkflowRunning
+    /** Set while the connection is down: every edit action stays shown, disabled with this reason. */
+    const pausedReason = userPermissions.editPausedReason
     const canRunBlock =
-      !isWorkflowRunning && canRunFromBlock && !disabled && !isLocked && !isParentLocked
-    const isSwell = variant === 'swell'
+      !isWorkflowRunning && canRunFromBlock && !isLocked && !isParentLocked && !pausedReason
     const firstActionId: ActionId = isNoteBlock
       ? 'color'
       : !isInsideSubflow || isWorkflowRunning
@@ -306,11 +290,9 @@ export const ActionBar = memo(
      */
     const actionButtonStyles = cn(
       ACTION_BUTTON_STYLES,
-      isSwell && [
-        'group-data-[node-selected]:text-[var(--surface-2)]',
-        'hover-hover:group-data-[node-selected]:bg-[var(--surface-2)]',
-        'hover-hover:group-data-[node-selected]:text-[var(--text-primary)]!',
-      ]
+      'group-data-[node-selected]:text-[var(--surface-2)]',
+      'hover-hover:group-data-[node-selected]:bg-[var(--surface-2)]',
+      'hover-hover:group-data-[node-selected]:text-[var(--text-primary)]!'
     )
     /*
      * End-button silhouettes: a straight diagonal edge running parallel to
@@ -320,7 +302,7 @@ export const ActionBar = memo(
      * the outer corners keep a modest r4. The right (delete) shape is the
      * exact mirror of the left (first action) shape. Width is 40px — outer
      * diagonal pushed out so the glyph has room before the cut; inner side
-     * stays tight against neighboring actions. The row is right-[24px] to
+     * stays tight against neighboring actions. The row is right-6 to
      * match the swell anchor inset (right-aligned on the card). Glyphs shift
      * away from the outer cut (+6 / -6). Play gets an extra +2px because the
      * triangle’s optical center sits left of its viewBox center; the Note
@@ -344,16 +326,13 @@ export const ActionBar = memo(
             'focus-visible:bg-[var(--white)]! focus-visible:text-[var(--surface-inverted)]!',
             'dark:focus-visible:bg-[var(--surface-4)]! dark:focus-visible:text-[var(--text-primary)]!',
           ],
-        isSwell &&
-          actionId === firstActionId &&
+        actionId === firstActionId &&
           "w-[40px]! [clip-path:path('M23.75_0A8_8_0_0_0_17.6_2.88L3.41_19.9A2.5_2.5_0_0_0_5.34_24L36_24A4_4_0_0_0_40_20L40_4A4_4_0_0_0_36_0Z')] [&>svg]:translate-y-px",
-        isSwell &&
-          actionId === firstActionId &&
+        actionId === firstActionId &&
           (actionId === 'run' || actionId === 'color'
-            ? '[&>svg]:translate-x-[8px]'
+            ? '[&>svg]:translate-x-2'
             : '[&>svg]:translate-x-[6px]'),
-        isSwell &&
-          actionId === 'delete' &&
+        actionId === 'delete' &&
           "w-[40px]! [clip-path:path('M16.25_0A8_8_0_0_1_22.4_2.88L36.59_19.9A2.5_2.5_0_0_1_34.66_24L4_24A4_4_0_0_1_0_20L0_4A4_4_0_0_1_4_0Z')] [&_svg]:-translate-x-[6px] [&_svg]:translate-y-px",
         /*
          * A bystander card's actions dim mid-run because they are not available
@@ -387,46 +366,16 @@ export const ActionBar = memo(
       handleRunFromBlock(blockId, activeWorkflowId)
     }, [blockId, activeWorkflowId, canRunFromBlock, handleRunFromBlock])
 
-    /**
-     * Get appropriate tooltip message based on disabled state
-     *
-     * @param defaultMessage - The default message to show when not disabled
-     * @returns The tooltip message
-     */
-    const getTooltipMessage = (defaultMessage: string) => {
-      if (disabled) {
-        return userPermissions.isOfflineMode
-          ? 'Connection lost. Refresh the page.'
-          : 'Read-only mode'
-      }
-      return defaultMessage
-    }
-
     return (
       <div
-        data-workflow-action-bar-swell={isSwell ? '' : undefined}
-        className={cn(
-          'absolute rounded-lg',
-          isSwell
-            ? [
-                // Above RF handles (`z-30`) so icons stay clickable when a top edge crosses.
-                '-top-[28px] right-[24px] z-[40] h-[28px] w-fit overflow-hidden px-[0.2rem] py-0.5',
-                'pointer-events-auto',
-              ]
-            : [
-                'pointer-events-auto -top-[40px] right-0 flex flex-row items-center gap-[2px] p-[3px]',
-                'border-[1.5px] border-[var(--border-1)] bg-[var(--surface-2)]',
-                'opacity-0 transition-opacity duration-[150ms] group-hover:opacity-100',
-              ]
-        )}
+        data-workflow-action-bar-swell=''
+        // Above RF handles (`z-30`) so icons stay clickable when a top edge crosses.
+        className='pointer-events-auto absolute -top-7 right-6 z-40 h-7 w-fit overflow-hidden rounded-lg px-[0.2rem] py-0.5'
       >
         <div
           className={cn(
-            'relative flex flex-row items-center gap-[2px]',
-            isSwell && [
-              'pointer-events-none h-full opacity-0 transition-opacity [transition-timing-function:cubic-bezier(0.23,1,0.32,1)]',
-              'group-data-[action-menu-ready]:pointer-events-auto group-data-[action-menu-ready]:opacity-100 group-data-[action-menu-ready]:duration-100',
-            ]
+            'pointer-events-none relative flex h-full flex-row items-center gap-0.5 opacity-0 transition-opacity [transition-timing-function:cubic-bezier(0.23,1,0.32,1)]',
+            'group-data-[action-menu-ready]:pointer-events-auto group-data-[action-menu-ready]:opacity-100 group-data-[action-menu-ready]:duration-100'
           )}
         >
           {/*
@@ -444,8 +393,8 @@ export const ActionBar = memo(
                    the swell on every side, since the row already sits inside
                    the container's own inset. */
                 'pointer-events-none absolute inset-y-0 right-0 overflow-hidden',
-                isSwell ? RUNNING_FILL_INSET_SWELL : RUNNING_FILL_INSET_PLAIN,
-                isSwell && RUNNING_FILL_END_TAPER
+                RUNNING_FILL_INSET,
+                RUNNING_FILL_END_TAPER
               )}
             >
               <span
@@ -495,9 +444,9 @@ export const ActionBar = memo(
               </Tooltip.Trigger>
               <Tooltip.Content side='top'>
                 {(() => {
-                  if (isWorkflowRunning) return getTooltipMessage('Stop')
+                  if (isWorkflowRunning) return 'Stop'
+                  if (pausedReason) return pausedReason
                   if (isLocked || isParentLocked) return 'Block is locked'
-                  if (disabled) return getTooltipMessage('Run')
                   if (!dependenciesSatisfied) return 'Run previous blocks first'
                   return 'Run'
                 })()}
@@ -515,16 +464,16 @@ export const ActionBar = memo(
                     onClick={(e) => {
                       e.stopPropagation()
                       const cantEnable = !isEnabled && isParentDisabled
-                      if (!disabled && !isLocked && !isParentLocked && !cantEnable) {
+                      if (!isLocked && !isParentLocked && !cantEnable && !pausedReason) {
                         collaborativeBatchToggleBlockEnabled([blockId])
                       }
                     }}
                     className={getActionButtonStyles('enabled')}
                     disabled={
                       isWorkflowRunning ||
-                      disabled ||
                       isLocked ||
                       isParentLocked ||
+                      Boolean(pausedReason) ||
                       (!isEnabled && isParentDisabled)
                     }
                   >
@@ -534,11 +483,15 @@ export const ActionBar = memo(
               </Tooltip.Trigger>
               {!isWorkflowRunning && (
                 <Tooltip.Content side='top'>
-                  {isLocked || isParentLocked
-                    ? 'Block is locked'
-                    : !isEnabled && isParentDisabled
-                      ? 'Parent is disabled'
-                      : getTooltipMessage(isEnabled ? 'Disable' : 'Enable')}
+                  {pausedReason
+                    ? pausedReason
+                    : isLocked || isParentLocked
+                      ? 'Block is locked'
+                      : !isEnabled && isParentDisabled
+                        ? 'Parent is disabled'
+                        : isEnabled
+                          ? 'Disable'
+                          : 'Enable'}
                 </Tooltip.Content>
               )}
             </Tooltip.Root>
@@ -558,9 +511,9 @@ export const ActionBar = memo(
                       className={getActionButtonStyles('color')}
                       disabled={
                         isWorkflowRunning ||
-                        disabled ||
                         isLocked ||
                         isParentLocked ||
+                        Boolean(pausedReason) ||
                         !onNoteColorChange
                       }
                       aria-label='Note color'
@@ -570,7 +523,9 @@ export const ActionBar = memo(
                     </Button>
                   </DropdownMenuTrigger>
                 </Tooltip.Trigger>
-                {!isWorkflowRunning && <Tooltip.Content side='top'>Color</Tooltip.Content>}
+                {!isWorkflowRunning && (
+                  <Tooltip.Content side='top'>{pausedReason ?? 'Color'}</Tooltip.Content>
+                )}
               </Tooltip.Root>
               <DropdownMenuContent
                 align='center'
@@ -590,11 +545,11 @@ export const ActionBar = memo(
                       key={option.id}
                       value={option.id}
                       aria-label={option.label}
-                      className='size-[28px] cursor-pointer justify-center rounded-full p-0 [&>span:first-child]:hidden'
+                      className='size-7 cursor-pointer justify-center rounded-full p-0 [&>span:first-child]:hidden'
                     >
                       <span
                         className={cn(
-                          'size-[16px] rounded-full border border-black/15',
+                          'size-4 rounded-full border border-black/15',
                           option.swatchClassName,
                           option.id === noteColor &&
                             'ring-2 ring-[var(--text-primary)] ring-offset-1 ring-offset-[var(--bg)]'
@@ -607,7 +562,7 @@ export const ActionBar = memo(
             </DropdownMenu>
           )}
 
-          {userPermissions.canAdmin && (
+          {userPermissions.hasAdminRole && (
             <Tooltip.Root preferAbove>
               <Tooltip.Trigger asChild>
                 <span className='inline-flex'>
@@ -616,12 +571,14 @@ export const ActionBar = memo(
                     variant='ghost'
                     onClick={(e) => {
                       e.stopPropagation()
-                      if (!disabled && !(isLocked && isParentLocked)) {
+                      if (!(isLocked && isParentLocked) && !pausedReason) {
                         collaborativeBatchToggleLocked([blockId])
                       }
                     }}
                     className={getActionButtonStyles('lock')}
-                    disabled={isWorkflowRunning || disabled || (isLocked && isParentLocked)}
+                    disabled={
+                      isWorkflowRunning || (isLocked && isParentLocked) || Boolean(pausedReason)
+                    }
                   >
                     {isLocked ? <Lock className={ICON_SIZE} /> : <Unlock className={ICON_SIZE} />}
                   </Button>
@@ -629,7 +586,12 @@ export const ActionBar = memo(
               </Tooltip.Trigger>
               {!isWorkflowRunning && (
                 <Tooltip.Content side='top'>
-                  {isLocked && isParentLocked ? 'Parent is locked' : isLocked ? 'Unlock' : 'Lock'}
+                  {pausedReason ??
+                    (isLocked && isParentLocked
+                      ? 'Parent is locked'
+                      : isLocked
+                        ? 'Unlock'
+                        : 'Lock')}
                 </Tooltip.Content>
               )}
             </Tooltip.Root>
@@ -644,12 +606,14 @@ export const ActionBar = memo(
                     variant='ghost'
                     onClick={(e) => {
                       e.stopPropagation()
-                      if (!disabled && !isLocked && !isParentLocked) {
+                      if (!isLocked && !isParentLocked && !pausedReason) {
                         handleDuplicateBlock()
                       }
                     }}
                     className={getActionButtonStyles('duplicate')}
-                    disabled={isWorkflowRunning || disabled || isLocked || isParentLocked}
+                    disabled={
+                      isWorkflowRunning || isLocked || isParentLocked || Boolean(pausedReason)
+                    }
                   >
                     <Duplicate className={ICON_SIZE} />
                   </Button>
@@ -657,7 +621,7 @@ export const ActionBar = memo(
               </Tooltip.Trigger>
               {!isWorkflowRunning && (
                 <Tooltip.Content side='top'>
-                  {isLocked || isParentLocked ? 'Block is locked' : getTooltipMessage('Duplicate')}
+                  {pausedReason ?? (isLocked || isParentLocked ? 'Block is locked' : 'Duplicate')}
                 </Tooltip.Content>
               )}
             </Tooltip.Root>
@@ -672,7 +636,7 @@ export const ActionBar = memo(
                     variant='ghost'
                     onClick={(e) => {
                       e.stopPropagation()
-                      if (!disabled && userPermissions.canEdit && !isLocked && !isParentLocked) {
+                      if (!isLocked && !isParentLocked && !pausedReason) {
                         window.dispatchEvent(
                           new CustomEvent('remove-from-subflow', {
                             detail: { blockIds: [blockId] },
@@ -682,11 +646,7 @@ export const ActionBar = memo(
                     }}
                     className={getActionButtonStyles('remove')}
                     disabled={
-                      isWorkflowRunning ||
-                      disabled ||
-                      !userPermissions.canEdit ||
-                      isLocked ||
-                      isParentLocked
+                      isWorkflowRunning || isLocked || isParentLocked || Boolean(pausedReason)
                     }
                   >
                     <LogOut className={ICON_SIZE} />
@@ -695,9 +655,8 @@ export const ActionBar = memo(
               </Tooltip.Trigger>
               {!isWorkflowRunning && (
                 <Tooltip.Content side='top'>
-                  {isLocked || isParentLocked
-                    ? 'Block is locked'
-                    : getTooltipMessage('Remove from subflow')}
+                  {pausedReason ??
+                    (isLocked || isParentLocked ? 'Block is locked' : 'Remove from subflow')}
                 </Tooltip.Content>
               )}
             </Tooltip.Root>
@@ -711,12 +670,14 @@ export const ActionBar = memo(
                   variant='ghost'
                   onClick={(e) => {
                     e.stopPropagation()
-                    if (!disabled && !isLocked && !isParentLocked) {
+                    if (!isLocked && !isParentLocked && !pausedReason) {
                       collaborativeBatchRemoveBlocks([blockId])
                     }
                   }}
                   className={getActionButtonStyles('delete')}
-                  disabled={isWorkflowRunning || disabled || isLocked || isParentLocked}
+                  disabled={
+                    isWorkflowRunning || isLocked || isParentLocked || Boolean(pausedReason)
+                  }
                 >
                   <Trash className={ICON_SIZE} />
                 </Button>
@@ -724,7 +685,7 @@ export const ActionBar = memo(
             </Tooltip.Trigger>
             {!isWorkflowRunning && (
               <Tooltip.Content side='top'>
-                {isLocked || isParentLocked ? 'Block is locked' : getTooltipMessage('Delete')}
+                {pausedReason ?? (isLocked || isParentLocked ? 'Block is locked' : 'Delete')}
               </Tooltip.Content>
             )}
           </Tooltip.Root>
@@ -744,8 +705,6 @@ export const ActionBar = memo(
     return (
       prevProps.blockId === nextProps.blockId &&
       prevProps.blockType === nextProps.blockType &&
-      prevProps.disabled === nextProps.disabled &&
-      prevProps.variant === nextProps.variant &&
       prevProps.isRunning === nextProps.isRunning &&
       prevProps.isWorkflowRunning === nextProps.isWorkflowRunning &&
       prevProps.noteColor === nextProps.noteColor &&

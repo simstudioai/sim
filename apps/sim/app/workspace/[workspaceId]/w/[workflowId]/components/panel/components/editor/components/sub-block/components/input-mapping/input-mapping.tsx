@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Badge, cn, CollapsibleCard, Input, Label } from '@sim/emcn'
+import { Badge, cn, CollapsibleCard, EmptyLine, Input, Label, Spinner } from '@sim/emcn'
 import { extractInputFieldsFromBlocks } from '@/lib/workflows/input-format'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
 import { TagDropdown } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/tag-dropdown/tag-dropdown'
@@ -132,37 +132,21 @@ export function InputMapping({
 
   if (!selectedWorkflowId) {
     return (
-      <div className='flex h-32 items-center justify-center rounded-sm border border-dashed border-[var(--border-1)] bg-[var(--surface-3)] dark:bg-[var(--code-bg)]'>
-        <p className='text-sm text-[var(--text-secondary)]'>
-          Select a workflow to configure inputs
-        </p>
-      </div>
+      <p className='text-sm text-[var(--text-muted)]'>Select a workflow to configure its inputs</p>
     )
   }
 
   if (isLoading) {
     return (
-      <div className='space-y-2'>
-        <InputMappingField
-          key='loading'
-          fieldName='loading...'
-          value=''
-          onChange={() => {}}
-          blockId={blockId}
-          disabled={true}
-          accessiblePrefixes={accessiblePrefixes}
-          inputController={inputController}
-          inputRefs={inputRefs}
-          overlayRefs={overlayRefs}
-          collapsed={false}
-          onToggleCollapse={() => {}}
-        />
-      </div>
+      <p role='status'>
+        <Spinner />
+        <span className='sr-only'>Loading inputs…</span>
+      </p>
     )
   }
 
   if (!childInputFields || childInputFields.length === 0) {
-    return <p className='text-sm text-[var(--text-muted)]'>No inputs available</p>
+    return <EmptyLine>This workflow has no inputs</EmptyLine>
   }
 
   return (
@@ -235,18 +219,12 @@ function InputMappingField({
   return (
     <CollapsibleCard
       title={fieldName}
-      badge={
-        fieldType ? (
-          <Badge variant='type' size='sm'>
-            {fieldType}
-          </Badge>
-        ) : undefined
-      }
+      badge={fieldType ? <Badge>{fieldType}</Badge> : undefined}
       collapsed={collapsed}
       onToggleCollapse={onToggleCollapse}
     >
       <div className='flex flex-col gap-1.5'>
-        <Label>Value</Label>
+        <Label className='text-control'>Value</Label>
         <div className='relative'>
           <Input
             ref={(el) => {
@@ -266,11 +244,10 @@ function InputMappingField({
                 input && handleScroll({ currentTarget: input } as any)
               }, 0)
             }
-            placeholder='Enter value or reference'
             disabled={disabled}
             autoComplete='off'
             className={cn(
-              'allow-scroll w-full overflow-auto [letter-spacing:inherit] text-transparent caret-foreground'
+              'allow-scroll w-full overflow-auto [letter-spacing:inherit] text-transparent caret-[var(--text-primary)]'
             )}
             style={{ overflowX: 'auto' }}
           />

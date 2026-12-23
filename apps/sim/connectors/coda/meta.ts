@@ -17,8 +17,6 @@ export const codaConnectorMeta: ConnectorMeta = {
     adminCredentialType: 'service_account',
   },
   mirrorsSourceAcls: true,
-  adminSetupHint:
-    'Use a Coda API token that can read the documents and their sharing permissions. Direct shares match verified Sim email addresses. An Enterprise org-admin token and organization ID are needed for organization-wide discovery and group, workspace, or domain grants. Link-only shares do not grant search access.',
   rehydrateOnFullSync: true,
   configFields: [
     {

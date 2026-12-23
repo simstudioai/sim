@@ -7,7 +7,7 @@ export {
   useOrganizationInvitationActions,
   useWorkspaceInvitationActions,
   WORKSPACE_ROLE_OPTIONS,
+  workspaceAccessRemovalLockReason,
   WorkspaceRoleControl,
 } from './role-controls'
-export { TeamSeatsOverview } from './team-seats-overview'
 export { TransferOwnershipDialog } from './transfer-ownership-dialog'

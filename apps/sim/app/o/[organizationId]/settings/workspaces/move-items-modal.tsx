@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import {
-  Checkbox,
+  CheckboxRow,
   ChipCombobox,
   ChipModal,
   ChipModalBody,
@@ -65,7 +65,7 @@ function workflowMissingText(missing: RetiredItemBlocker['missing']): string {
       ? `Uses ${named(others)}. Move ${others.length === 1 ? 'it' : 'them'} too`
       : null,
     secrets.length > 0
-      ? `Add ${secrets.map(({ name }) => name).join(', ')} to the destination’s secrets`
+      ? `Add ${secrets.map(({ name }) => name).join(', ')} to the destination's secrets`
       : null,
     accounts.length > 0
       ? `Uses ${accounts.map(({ name }) => name).join(', ')}, connected in this workspace`
@@ -84,7 +84,7 @@ function blockerText({ kind, reason, missing }: RetiredItemBlocker): string {
         return `A column runs ${names}. Move ${missing.length === 1 ? 'it' : 'them'} too`
       if (kind === 'workflow') return workflowMissingText(missing)
       return missing.some(({ kind }) => kind === 'credential')
-        ? `Its connector uses ${names}, an account that can’t be moved`
+        ? `Its connector uses ${names}, an account that can't be moved`
         : `Shows ${names}. Move ${missing.length === 1 ? 'that' : 'those'} too`
     }
     case 'not_found':
@@ -93,14 +93,14 @@ function blockerText({ kind, reason, missing }: RetiredItemBlocker): string {
       return 'Already moved to another workspace'
     case 'busy':
       return kind === 'workflow'
-        ? 'It’s still running. Try again later'
+        ? "It's still running. Try again later"
         : kind === 'table'
-          ? 'It’s still importing, exporting or running. Try again later'
+          ? "It's still importing, exporting or running. Try again later"
           : 'Its documents are still being synced, imported or indexed. Try again later'
     case 'search_index':
-      return 'The workspace’s search index can’t be moved'
+      return "The workspace's search index can't be moved"
     case 'source_permissions':
-      return 'Its access follows the connected source, which can’t be moved'
+      return "Its access follows the connected source, which can't be moved"
     case 'too_large':
       return kind === 'workflow'
         ? 'Too many values to check what it uses. Transfer the workspace instead'
@@ -184,13 +184,13 @@ export function MoveItemsModal({
           hint={
             [
               items.some((item) => item.kind === 'file')
-                ? 'Public links to the files stop working.'
+                ? 'Public links to the files stop working'
                 : null,
               items.some((item) => item.kind === 'workflow')
-                ? 'Workflows arrive undeployed. Files from past runs won’t be available.'
+                ? "Workflows arrive undeployed. Files from past runs won't be available"
                 : null,
               items.some((item) => item.startsWorkflows)
-                ? 'Workflows left behind no longer start when the tables change.'
+                ? 'Workflows left behind no longer start when the tables change'
                 : null,
             ]
               .filter(Boolean)
@@ -224,13 +224,13 @@ export function MoveItemsModal({
               searchMode='server'
               searchMaxLength={200}
               onSearchChange={setSearch}
-              searchPlaceholder='Search workspaces'
+              searchPlaceholder='Search workspaces…'
               isLoading={waiting || team.isPending || member.isPending}
               hasMore={loading.hasNextPage && !waiting}
               isLoadingMore={loading.isFetchingNextPage}
               onLoadMore={() => void loading.fetchNextPage()}
               error={(team.error ?? member.error)?.message}
-              emptyMessage={term ? 'No workspaces found' : 'No workspaces'}
+              emptyMessage={term ? 'No matching workspaces' : 'No workspaces'}
               disabled={move.isPending}
               dropdownWidth='trigger'
               align='start'
@@ -244,7 +244,7 @@ export function MoveItemsModal({
               <ul className='flex flex-col gap-2'>
                 {blockers.map((blocker) => (
                   <li key={`${blocker.kind}:${blocker.id}`} className='flex flex-col text-sm'>
-                    <span className='break-words text-[var(--text-body)]'>
+                    <span className='break-words text-[var(--text-primary)]'>
                       {blocker.name ?? items.find((item) => item.id === blocker.id)?.name}
                     </span>
                     <span className='text-caption break-words text-[var(--text-muted)]'>
@@ -254,27 +254,27 @@ export function MoveItemsModal({
                   </li>
                 ))}
               </ul>
-              <div className='flex items-start gap-2 text-sm'>
-                <Checkbox
-                  id='move-clear-credentials'
-                  size='sm'
-                  checked={clearCredentials}
-                  disabled={move.isPending}
-                  onCheckedChange={(checked) => setClearCredentials(checked === true)}
-                />
-                <label htmlFor='move-clear-credentials' className='text-[var(--text-body)]'>
-                  Move without these accounts. They’re removed from the items, and the destination
+              <CheckboxRow
+                id='move-clear-credentials'
+                size='sm'
+                alignStart
+                checked={clearCredentials}
+                disabled={move.isPending}
+                onCheckedChange={(checked) => setClearCredentials(checked === true)}
+              >
+                <span className='text-sm text-[var(--text-primary)]'>
+                  Move without these accounts. They're removed from the items, and the destination
                   connects its own.
-                </label>
-              </div>
+                </span>
+              </CheckboxRow>
             </div>
           </ChipModalField>
         ) : blockers ? (
-          <ChipModalField type='custom' title='Can’t be moved' submitOnEnter={false}>
+          <ChipModalField type='custom' title="Can't be moved" submitOnEnter={false}>
             <ul className='flex flex-col gap-2'>
               {blockers.map((blocker) => (
                 <li key={`${blocker.kind}:${blocker.id}`} className='flex flex-col text-sm'>
-                  <span className='break-words text-[var(--text-body)]'>
+                  <span className='break-words text-[var(--text-primary)]'>
                     {blocker.name ?? items.find((item) => item.id === blocker.id)?.name}
                   </span>
                   <span className='text-caption break-words text-[var(--text-muted)]'>
@@ -292,7 +292,7 @@ export function MoveItemsModal({
         onCancel={close}
         cancelDisabled={move.isPending}
         primaryAction={{
-          label: move.isPending ? 'Moving...' : 'Move',
+          label: move.isPending ? 'Moving…' : 'Move',
           disabled: move.isPending || !target || (clearable && !clearCredentials),
           onClick: () => {
             if (!target) return

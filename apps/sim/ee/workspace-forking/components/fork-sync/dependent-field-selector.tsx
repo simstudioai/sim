@@ -93,7 +93,7 @@ export function DependentFieldSelector({
       onChange={(next) => onChange(next)}
       searchable
       onSearchChange={setSearchTerm}
-      searchPlaceholder={`Search ${noun}...`}
+      searchPlaceholder={`Search ${noun}…`}
       placeholder={`Select ${noun}`}
       disabled={!enabled}
       isLoading={enabled && (isLoading || isLoadingSelectedOption)}
@@ -103,7 +103,7 @@ export function DependentFieldSelector({
       truncated={truncated}
       onLoadMore={loadMore}
       onLoadAll={loadAll}
-      emptyMessage={`No ${noun} found`}
+      emptyMessage={`No matching ${noun}`}
     />
   )
 }

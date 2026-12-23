@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react'
 import { chipFieldSurfaceClass, ChipInput, ChipTextarea, cn, Tooltip } from '@sim/emcn'
 import dynamic from 'next/dynamic'
-import { DetailSection } from '@/app/workspace/[workspaceId]/components/credential-detail'
+import { DetailSection } from '@/app/workspace/[workspaceId]/components/credential-detail/components/detail-section'
 import {
   SKILL_CONTENT_PLACEHOLDER,
   SKILL_DESCRIPTION_MAX_LENGTH,
@@ -78,7 +78,7 @@ function FieldMessage({ error, hint }: { error?: string; hint?: string }) {
   return (
     <p
       className={cn(
-        'mt-[9px] text-caption',
+        'mt-2 text-caption',
         error ? 'text-[var(--text-error)]' : 'text-[var(--text-muted)]'
       )}
     >

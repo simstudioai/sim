@@ -1,8 +1,6 @@
 import { type MouseEvent as ReactMouseEvent, useState } from 'react'
 import {
   Chip,
-  chipVariants,
-  cn,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -12,10 +10,11 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
-  Loader,
+  MenuLoadingRow,
   OverflowText,
+  Tooltip,
 } from '@sim/emcn'
-import { MoreHorizontal, Pencil, Pin, Plus, SquareArrowUpRight } from '@sim/emcn/icons'
+import { ArrowUpRight, MoreHorizontal, Pencil, Pin, Plus } from '@sim/emcn/icons'
 import Link from 'next/link'
 import { ConversationListItem } from '@/app/workspace/[workspaceId]/components/conversation-list-item'
 import type { FlyoutEntry } from '@/app/workspace/[workspaceId]/components/folders'
@@ -24,6 +23,7 @@ import {
   SidebarNavChip,
   type SidebarNavItemData,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-nav-chip'
+import { SidebarRenameRow } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-rename-row'
 import {
   SIDEBAR_NO_MOTION_CLASS,
   SIDEBAR_RAIL_CHIP_CLASS,
@@ -35,6 +35,27 @@ import {
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/utils'
 import type { FolderTreeNode } from '@/stores/folders/types'
 import type { WorkflowMetadata } from '@/stores/workflows/registry/types'
+
+interface ReasonTooltipProps {
+  reason?: string
+  children: React.ReactElement
+}
+
+/**
+ * A disabled menu row sets `pointer-events: none`, so it can't take the hover its own tooltip
+ * needs; a wrapper carries the reason instead. Renders the row untouched when nothing blocks it.
+ */
+function ReasonTooltip({ reason, children }: ReasonTooltipProps) {
+  if (!reason) return children
+  return (
+    <Tooltip.Root>
+      <Tooltip.Trigger asChild>
+        <div>{children}</div>
+      </Tooltip.Trigger>
+      <Tooltip.Content>{reason}</Tooltip.Content>
+    </Tooltip.Root>
+  )
+}
 
 interface CollapsedResourceFlyoutProps {
   entries: FlyoutEntry[]
@@ -78,14 +99,7 @@ export function CollapsedResourceFlyout({
   lazyFolders,
   footer,
 }: CollapsedResourceFlyoutProps) {
-  if (isLoading) {
-    return (
-      <DropdownMenuItem disabled>
-        <Loader className='size-[14px]' animate />
-        Loading...
-      </DropdownMenuItem>
-    )
-  }
+  if (isLoading) return <MenuLoadingRow />
   if (entries.length === 0) {
     return <DropdownMenuItem disabled>{emptyLabel}</DropdownMenuItem>
   }
@@ -107,9 +121,7 @@ export function CollapsedResourceFlyout({
  * is an action on the row's own menu, not something a jump list offers.
  */
 function PinnedGlyph() {
-  return (
-    <Pin className='size-[12px] shrink-0 text-[var(--text-icon)]' role='img' aria-label='Pinned' />
-  )
+  return <Pin className='size-4 shrink-0 text-[var(--text-icon)]' role='img' aria-label='Pinned' />
 }
 
 function CollapsedFlyoutRows({
@@ -217,13 +229,11 @@ interface CollapsedWorkflowFlyoutItemProps {
   onEditBlur?: () => void
   onOpenInNewTab?: () => void
   onRename?: () => void
+  /** Whether the viewer's role can rename; without it Rename is left out. */
   canRename?: boolean
+  /** Why Rename is disabled while the connection is down. */
+  renameDisabledReason?: string
 }
-
-const EDIT_ROW_CLASS = cn(
-  chipVariants({ active: true, fullWidth: true }),
-  'min-w-0 cursor-default text-small select-none'
-)
 
 /**
  * Radix's menu trigger swallows Enter to toggle the menu, which would leave a rail nav chip
@@ -286,7 +296,8 @@ export function CollapsedSidebarMenu({
       <DropdownMenuContent
         side='right'
         align='start'
-        className={cn('w-[220px]', SIDEBAR_NO_MOTION_CLASS)}
+        width='menu'
+        className={SIDEBAR_NO_MOTION_CLASS}
         sideOffset={8}
         {...hover.contentProps}
         onPointerMoveCapture={isEditing ? holdRowFocus : undefined}
@@ -295,7 +306,7 @@ export function CollapsedSidebarMenu({
         {primaryAction && (
           <>
             <DropdownMenuItem onSelect={primaryAction.onSelect}>
-              <Plus className='size-[14px]' />
+              <Plus />
               {primaryAction.label}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
@@ -328,30 +339,16 @@ export function CollapsedChatFlyoutItem({
 
   if (isEditing) {
     return (
-      <div className={EDIT_ROW_CLASS}>
-        <input
-          aria-label={`Rename chat ${chat.name}`}
-          ref={inputRef}
-          value={editValue ?? chat.name}
-          onChange={(e) => onEditValueChange?.(e.target.value)}
-          onKeyDown={(e) => {
-            e.stopPropagation()
-            onEditKeyDown?.(e)
-          }}
-          onBlur={onEditBlur}
-          className='w-full min-w-0 border-0 bg-transparent p-0 text-small text-[var(--text-body)] outline-hidden focus:ring-0 focus:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-hidden'
-          maxLength={100}
-          disabled={isRenaming}
-          onClick={(e) => {
-            e.preventDefault()
-            e.stopPropagation()
-          }}
-          autoComplete='off'
-          autoCorrect='off'
-          autoCapitalize='off'
-          spellCheck='false'
-        />
-      </div>
+      <SidebarRenameRow
+        aria-label={`Rename chat ${chat.name}`}
+        ref={inputRef}
+        value={editValue ?? chat.name}
+        onChange={(e) => onEditValueChange?.(e.target.value)}
+        onKeyDown={onEditKeyDown}
+        onBlur={onEditBlur}
+        disabled={isRenaming}
+        onClick={(e) => e.preventDefault()}
+      />
     )
   }
 
@@ -363,7 +360,7 @@ export function CollapsedChatFlyoutItem({
       action={
         showActions ? (
           <DropdownMenuItemAction
-            aria-label='Chat options'
+            aria-label={`Actions for ${chat.name}`}
             onPointerDown={onMorePointerDown}
             onClick={(e) => onMoreClick?.(e, chat.id)}
           >
@@ -405,36 +402,23 @@ export function CollapsedWorkflowFlyoutItem({
   onOpenInNewTab,
   onRename,
   canRename = true,
+  renameDisabledReason,
 }: CollapsedWorkflowFlyoutItemProps) {
   const hasActions = !!onOpenInNewTab || !!onRename
   const [actionsOpen, setActionsOpen] = useState(false)
 
   if (isEditing) {
     return (
-      <div className={EDIT_ROW_CLASS}>
-        <input
-          aria-label={`Rename workflow ${workflow.name}`}
-          ref={inputRef}
-          value={editValue ?? workflow.name}
-          onChange={(e) => onEditValueChange?.(e.target.value)}
-          onKeyDown={(e) => {
-            e.stopPropagation()
-            onEditKeyDown?.(e)
-          }}
-          onBlur={onEditBlur}
-          className='w-full min-w-0 border-0 bg-transparent p-0 text-small text-[var(--text-body)] outline-hidden focus:ring-0 focus:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-hidden'
-          maxLength={100}
-          disabled={isRenaming}
-          onClick={(e) => {
-            e.preventDefault()
-            e.stopPropagation()
-          }}
-          autoComplete='off'
-          autoCorrect='off'
-          autoCapitalize='off'
-          spellCheck='false'
-        />
-      </div>
+      <SidebarRenameRow
+        aria-label={`Rename workflow ${workflow.name}`}
+        ref={inputRef}
+        value={editValue ?? workflow.name}
+        onChange={(e) => onEditValueChange?.(e.target.value)}
+        onKeyDown={onEditKeyDown}
+        onBlur={onEditBlur}
+        disabled={isRenaming}
+        onClick={(e) => e.preventDefault()}
+      />
     )
   }
 
@@ -455,7 +439,7 @@ export function CollapsedWorkflowFlyoutItem({
           >
             <DropdownMenuSubTrigger asChild>
               <DropdownMenuItemAction
-                aria-label='Workflow options'
+                aria-label={`Actions for ${workflow.name}`}
                 onClick={() => setActionsOpen((prev) => !prev)}
               >
                 <MoreHorizontal />
@@ -464,22 +448,27 @@ export function CollapsedWorkflowFlyoutItem({
             <DropdownMenuSubContent className={SIDEBAR_NO_MOTION_CLASS}>
               {onOpenInNewTab && (
                 <DropdownMenuItem onSelect={onOpenInNewTab}>
-                  <SquareArrowUpRight className='size-[14px]' />
+                  <ArrowUpRight />
                   Open in new tab
                 </DropdownMenuItem>
               )}
-              {onRename && (
-                <DropdownMenuItem
-                  disabled={!canRename}
-                  onSelect={(e) => {
-                    e.preventDefault()
-                    setActionsOpen(false)
-                    onRename()
-                  }}
-                >
-                  <Pencil className='size-[14px]' />
-                  Rename
-                </DropdownMenuItem>
+              {onRename && canRename && (
+                <ReasonTooltip reason={renameDisabledReason}>
+                  <DropdownMenuItem
+                    disabled={Boolean(renameDisabledReason)}
+                    aria-label={
+                      renameDisabledReason ? `Rename — ${renameDisabledReason}` : undefined
+                    }
+                    onSelect={(e) => {
+                      e.preventDefault()
+                      setActionsOpen(false)
+                      onRename()
+                    }}
+                  >
+                    <Pencil />
+                    Rename
+                  </DropdownMenuItem>
+                </ReasonTooltip>
               )}
             </DropdownMenuSubContent>
           </DropdownMenuSub>
@@ -518,6 +507,7 @@ interface CollapsedFolderItemsProps {
   onWorkflowOpenInNewTab?: (workflow: WorkflowMetadata) => void
   onWorkflowRename?: (workflow: WorkflowMetadata) => void
   canRenameWorkflow?: boolean
+  renameWorkflowDisabledReason?: string
 }
 
 /**
@@ -542,6 +532,7 @@ export function CollapsedFolderItems(props: CollapsedFolderItemsProps) {
     onWorkflowOpenInNewTab,
     onWorkflowRename,
     canRenameWorkflow,
+    renameWorkflowDisabledReason,
   } = props
 
   return (
@@ -587,6 +578,7 @@ export function CollapsedFolderItems(props: CollapsedFolderItemsProps) {
                     }
                     onRename={onWorkflowRename ? () => onWorkflowRename(child.workflow) : undefined}
                     canRename={canRenameWorkflow}
+                    renameDisabledReason={renameWorkflowDisabledReason}
                   />
                 )
               )}

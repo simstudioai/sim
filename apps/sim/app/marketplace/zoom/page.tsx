@@ -27,7 +27,7 @@ export default async function ZoomMarketplacePage() {
       <AuthShell>
         <AuthHeader
           title='Zoom Search is unavailable'
-          description='Ask your organization admin to enable Sim Search. If you’re using the wrong account, sign out of Sim and open this link again.'
+          description="Ask your organization admin to enable Sim Search. If you're using the wrong account, sign out of Sim and open this link again."
         />
       </AuthShell>
     )

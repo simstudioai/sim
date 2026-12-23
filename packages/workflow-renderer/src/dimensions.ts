@@ -28,7 +28,7 @@ export const BLOCK_DIMENSIONS = {
   WORKFLOW_CONTENT_GAP: 8,
   /** The error-output row: a short gray bar sized to its 20px switch. */
   WORKFLOW_ERROR_ROW_HEIGHT: 24,
-  /** Chips row: the 20px ChipTag itself — the gap to the next section is
+  /** Chips row: the 20px Badge itself — the gap to the next section is
    * added by WORKFLOW_CONTENT_GAP, not baked in here. */
   WORKFLOW_CHIPS_ROW_HEIGHT: 20,
   /** Natural-language summary line height (text-sm with inline value chips). */

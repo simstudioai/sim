@@ -1,20 +1,7 @@
 'use client'
 
-import { type ComponentType, useId, useState } from 'react'
-import {
-  Avatar,
-  Button,
-  cn,
-  disclosureChevronClass,
-  FloatingTooltip,
-  formatChartCompactNumber,
-  OverflowText,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-  useFloatingTooltip,
-} from '@sim/emcn'
-import { ArrowRight, ChevronDown, CircleInfo } from '@sim/emcn/icons'
+import type { ComponentType, ReactNode } from 'react'
+import { ActivityRow, Avatar, cn, formatChartCompactNumber } from '@sim/emcn'
 import {
   AnthropicIcon,
   AzureIcon,
@@ -48,6 +35,7 @@ import { MiniMaxIcon } from '@/components/icons/minimax'
 import { NebiusIcon } from '@/components/icons/nebius'
 import { QwenIcon } from '@/components/icons/qwen'
 import { ThinkingMachinesIcon } from '@/components/icons/thinking-machines'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type {
   OrganizationUsageBreakdown,
   OrganizationUsageBreakdownRow,
@@ -55,10 +43,10 @@ import type {
 } from '@/lib/api/contracts/organization-usage'
 import {
   type RowAction,
-  RowActionsMenu,
+  SettingsRowActions,
 } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { RESOURCE_ROW_ARROW_CLASSES } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { USAGE_TAB_EMPTY_COPY } from '@/ee/organization-usage/constants'
 
 /**
@@ -71,8 +59,7 @@ import { USAGE_TAB_EMPTY_COPY } from '@/ee/organization-usage/constants'
  *
  * It must list every provider the registry defines, or a model resolving to a
  * missing one renders an unexplained blank where every neighbouring row has a mark
- * — which is how `zai` (GLM) shipped iconless. `usage-consumers.test.ts` fails when
- * the two drift, so the coverage is checked rather than remembered.
+ * — which is how `zai` (GLM) shipped iconless.
  */
 const PROVIDER_ICONS: Readonly<Record<string, ComponentType<{ className?: string }>>> = {
   alibaba: QwenIcon,
@@ -112,147 +99,45 @@ const PROVIDER_ICONS: Readonly<Record<string, ComponentType<{ className?: string
   'sim-auto': SimAutoIcon,
 }
 
-interface UsageConsumerRowProps {
-  row: OrganizationUsageBreakdownRow
-  info?: string
-  /** Member rows lead with the member's avatar where other rows show a provider mark. */
-  isMember: boolean
-  /** BYOK rows carry no cost, so tokens are the only usage they can show. */
-  showTokensOnly: boolean
-  onSelect?: (row: OrganizationUsageBreakdownRow) => void
-  actions?: RowAction[]
-  /**
-   * Width of the affordance some other row in this list carries, reserved here so
-   * every figure stays in one column — including when the only row that carries one
-   * is `Other`.
-   */
-  reservedTrailing?: string
+interface UsageFigureProps {
+  /** Omitted on the `Other` row, which keeps the bar's width so the figures stay in one column. */
+  share?: number
+  value: string
 }
 
-/**
- * Width of each trailing affordance, so a list that carries one can reserve the
- * same slot on its `Other` row and keep every figure in one column.
- */
-const TRAILING_SLOT_CLASSES = {
-  arrow: 'size-4',
-  /** `RowActionsMenu`'s trigger: a 14px glyph in a `chipVariants()` pill. */
-  menu: 'size-[30px]',
-  /** The disclosure chevron on an expandable `Other` row, at the default icon size. */
-  disclosure: 'size-[14px]',
-} as const
-
-/**
- * Geometry of the bespoke tabular usage row — the sanctioned exception to
- * `SettingsResourceRow` in `sim-settings-pages.md`. One definition, so the breakdown
- * rows, the `Other` row, and the events ledger cannot drift apart.
- */
-const USAGE_ROW_CLASSES = 'flex w-full items-center gap-2.5 rounded-lg p-2 text-left'
-
-interface UsageInfoProps {
-  label: string
-  info: string
-}
-
-function UsageInfo({ label, info }: UsageInfoProps) {
-  const [open, setOpen] = useState(false)
-  const tooltipId = useId()
-  const tooltip = useFloatingTooltip(() => !open, { revalidateKey: open })
-
+/** The row's figure beside a bar of its share of the total. */
+function UsageFigure({ share, value }: UsageFigureProps) {
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          variant='quiet'
-          size='icon'
-          aria-label={label}
-          aria-describedby={!open && tooltip.state.visible ? tooltipId : undefined}
-          {...tooltip.handlers}
-        >
-          <CircleInfo className='size-[14px]' />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent appearance='tooltip' aria-label={label}>
-        {info}
-      </PopoverContent>
-      {!open && (
-        <FloatingTooltip id={tooltipId} role='tooltip' label={info} state={tooltip.state} />
-      )}
-    </Popover>
-  )
-}
-
-/**
- * A tabular row, not `SettingsResourceRow` — tabular columns are the sanctioned
- * exception in `sim-settings-pages.md`, alongside billing invoices and credit usage.
- */
-function UsageConsumerRow({
-  row,
-  info,
-  isMember,
-  showTokensOnly,
-  onSelect,
-  actions,
-  reservedTrailing,
-}: UsageConsumerRowProps) {
-  const ProviderIcon = row.providerId ? PROVIDER_ICONS[row.providerId] : undefined
-  const Row = onSelect ? 'button' : 'div'
-
-  return (
-    <Row
-      {...(onSelect
-        ? {
-            type: 'button' as const,
-            onClick: () => onSelect(row),
-            'aria-label': `Open ${row.label}`,
-          }
-        : {})}
-      className={cn(
-        USAGE_ROW_CLASSES,
-        onSelect && 'transition-colors hover-hover:bg-[var(--surface-active)]'
-      )}
-    >
-      {isMember ? (
-        <Avatar size='xs' name={row.label} src={row.image} aria-hidden />
+    <>
+      {share === undefined ? (
+        <span className='w-16 shrink-0' aria-hidden='true' />
       ) : (
-        ProviderIcon && <ProviderIcon className='size-[14px] shrink-0 text-[var(--text-icon)]' />
+        <span
+          className='h-1 w-16 shrink-0 overflow-hidden rounded-full bg-[var(--border)]'
+          aria-hidden='true'
+        >
+          <span
+            className='block h-full rounded-full bg-[var(--brand-blue)]'
+            style={{ width: `${Math.max(2, Math.round(share * 100))}%` }}
+          />
+        </span>
       )}
-      <div className='flex min-w-0 flex-1 items-center gap-1'>
-        <OverflowText
-          label={row.label}
-          className='text-sm text-[var(--text-body)]'
-          focusTarget={onSelect ? 'nearest-interactive' : undefined}
-        />
-        {info && <UsageInfo label={`About ${row.label.toLowerCase()}`} info={info} />}
-      </div>
-      <div
-        className='h-[4px] w-[64px] shrink-0 overflow-hidden rounded-full bg-[var(--border)]'
-        aria-hidden='true'
-      >
-        <div
-          className='h-full rounded-full bg-[var(--brand-blue)]'
-          style={{ width: `${Math.max(2, Math.round(row.share * 100))}%` }}
-        />
-      </div>
-      <span className='w-[72px] shrink-0 text-right text-caption text-[var(--text-muted)] tabular-nums'>
-        {showTokensOnly ? formatChartCompactNumber(row.tokens ?? 0) : row.credits.toLocaleString()}
-      </span>
-      {/* An arrow or a menu, never both — `sim-settings-pages.md`. */}
-      {onSelect ? (
-        <ArrowRight className={RESOURCE_ROW_ARROW_CLASSES} />
-      ) : actions?.length ? (
-        <RowActionsMenu label={`${row.label} actions`} actions={actions} />
-      ) : reservedTrailing ? (
-        <span className={cn(reservedTrailing, 'shrink-0')} aria-hidden='true' />
-      ) : null}
-    </Row>
+      <span className='w-18 shrink-0 text-right tabular-nums'>{value}</span>
+    </>
   )
 }
 
 interface UsageConsumersProps {
   dimension: UsageBreakdownDimension
+  /** The list's title, such as `Members` or `Top models`. */
+  title: string
+  /** Quiet content on the title's line, such as the unit or `View all`. */
+  actions?: ReactNode
+  /** Undefined while the first read is in flight, when the list renders nothing. */
   breakdown?: OrganizationUsageBreakdown
-  isLoading: boolean
-  isError: boolean
+  error: Error | null
+  isRetrying: boolean
+  onRetry: () => void
   /** Dims the list while a re-keyed fetch resolves, rather than blanking it. */
   isPlaceholderData?: boolean
   /** Set on Workspaces, where a row drills into that workspace's workflows. */
@@ -266,110 +151,106 @@ interface UsageConsumersProps {
   onExpandOther?: () => void
 }
 
+/** A ranking of who or what used credits (or BYOK tokens), with the tail folded into `Other`. */
 export function UsageConsumers({
   dimension,
+  title,
+  actions,
   breakdown,
-  isLoading,
-  isError,
+  error,
+  isRetrying,
+  onRetry,
   isPlaceholderData,
   onSelectRow,
   rowActions,
   onExpandOther,
 }: UsageConsumersProps) {
-  if (isError) {
-    return <SettingsEmptyState variant='inline'>Failed to load usage</SettingsEmptyState>
-  }
-  if (isLoading || !breakdown) {
-    return <SettingsEmptyState variant='inline'>Loading...</SettingsEmptyState>
-  }
-  if (breakdown.rows.length === 0) {
-    return (
-      <SettingsEmptyState variant='inline'>{USAGE_TAB_EMPTY_COPY[dimension]}</SettingsEmptyState>
-    )
-  }
+  if (!breakdown && !error) return null
+
+  const loadBlocked = isBlockingQueryError({ isError: Boolean(error), error, data: breakdown })
+  const shown = loadBlocked ? undefined : breakdown
+  const loadError = error && (
+    <SettingsQueryErrorState
+      error={error}
+      fallback="Couldn't load usage"
+      isRetrying={isRetrying}
+      onRetry={onRetry}
+    />
+  )
 
   const showTokensOnly = dimension === 'byok'
-  const trailingSlot = onSelectRow
-    ? TRAILING_SLOT_CLASSES.arrow
-    : rowActions
-      ? TRAILING_SLOT_CLASSES.menu
-      : onExpandOther
-        ? TRAILING_SLOT_CLASSES.disclosure
-        : null
+  const figure = (row: { share?: number; credits: number; tokens?: number }) => (
+    <UsageFigure
+      share={row.share}
+      value={
+        showTokensOnly ? formatChartCompactNumber(row.tokens ?? 0) : row.credits.toLocaleString()
+      }
+    />
+  )
 
   return (
-    <div
-      className={cn(
-        '-mx-2 flex flex-col gap-y-0.5',
-        isPlaceholderData && 'opacity-50 transition-opacity'
-      )}
-    >
-      {breakdown.rows.map((row) => (
-        <UsageConsumerRow
-          key={`${dimension}-${row.id}`}
-          row={row}
-          info={
-            dimension === 'workspace' && !row.id
-              ? 'Includes organization-wide activity and charges from deleted workspaces.'
-              : undefined
+    <div className={cn(isPlaceholderData && 'opacity-50 transition-opacity')}>
+      {!loadBlocked && loadError}
+      <SettingsList
+        title={title}
+        actions={actions}
+        empty={USAGE_TAB_EMPTY_COPY[dimension]}
+        status={loadBlocked ? loadError : undefined}
+      >
+        {shown?.rows.map((row) => {
+          const ProviderIcon = row.providerId ? PROVIDER_ICONS[row.providerId] : undefined
+          const shared = {
+            leading:
+              dimension === 'member' ? (
+                <Avatar size='sm' name={row.label} src={row.image} aria-hidden />
+              ) : ProviderIcon ? (
+                <ProviderIcon className='text-[var(--text-icon)]' />
+              ) : undefined,
+            title: row.label,
+            detail:
+              dimension === 'workspace' && !row.id
+                ? 'Organization-wide activity and deleted workspaces'
+                : undefined,
+            textMetadata: figure(row),
           }
-          isMember={dimension === 'member'}
-          showTokensOnly={showTokensOnly}
-          {...(trailingSlot ? { reservedTrailing: trailingSlot } : {})}
-          {...(onSelectRow && row.id ? { onSelect: onSelectRow } : {})}
-          {...(rowActions && row.id ? { actions: rowActions(row) } : {})}
-        />
-      ))}
-      {/*
-        The truncated tail, named rather than dropped: a ranked list that does not add
-        up to the headline figure is how "the numbers are wrong" reports start.
-
-        A button when there is more the API can return, so the tail opens in place.
-        Past the API's ceiling it stays a plain row — a control that cannot change
-        what you see is worse than no control.
-      */}
-      {breakdown.other.rowCount > 0 &&
-        (() => {
-          const OtherRow = onExpandOther ? 'button' : 'div'
+          const key = `${dimension}-${row.id}`
+          if (onSelectRow && row.id)
+            return <ActivityRow key={key} {...shared} onOpen={() => onSelectRow(row)} />
+          const rowActionList = rowActions && row.id ? rowActions(row) : []
           return (
-            <OtherRow
-              {...(onExpandOther
-                ? {
-                    type: 'button' as const,
-                    onClick: onExpandOther,
-                    'aria-label': `Show the remaining ${breakdown.other.rowCount}`,
-                  }
-                : {})}
-              className={cn(
-                USAGE_ROW_CLASSES,
-                onExpandOther && 'transition-colors hover-hover:bg-[var(--surface-active)]'
-              )}
-            >
-              <span className='min-w-0 flex-1 truncate text-sm text-[var(--text-muted)]'>
-                {`Other (${breakdown.other.rowCount} more)`}
-              </span>
-              <span className='w-[72px] shrink-0 text-right text-caption text-[var(--text-muted)] tabular-nums'>
-                {showTokensOnly
-                  ? formatChartCompactNumber(breakdown.other.tokens)
-                  : breakdown.other.credits.toLocaleString()}
-              </span>
-              {/*
-                Centred in the slot the rows above reserve rather than sized to the
-                glyph: with a navigable or action-bearing list the reserved slot is
-                wider than the chevron, and drawing it bare pulled this row's figure
-                out of the column.
-              */}
-              {trailingSlot && (
-                <span
-                  className={cn(trailingSlot, 'flex shrink-0 items-center justify-center')}
-                  aria-hidden='true'
-                >
-                  {onExpandOther && <ChevronDown className={disclosureChevronClass} />}
-                </span>
-              )}
-            </OtherRow>
+            <ActivityRow
+              key={key}
+              {...shared}
+              readOnly
+              actions={
+                rowActionList.length > 0 ? (
+                  <SettingsRowActions actions={rowActionList} subject={row.label} />
+                ) : undefined
+              }
+            />
           )
-        })()}
+        })}
+        {/*
+          The truncated tail, named rather than dropped: a ranked list that does not add up to
+          the headline figure is how "the numbers are wrong" reports start. It opens in place
+          while the API can return more, and is plain past its ceiling.
+        */}
+        {shown &&
+          shown.other.rowCount > 0 &&
+          (onExpandOther ? (
+            <ActivityRow
+              title={`Other (${shown.other.rowCount} more)`}
+              textMetadata={figure(shown.other)}
+              onOpen={onExpandOther}
+            />
+          ) : (
+            <ActivityRow
+              readOnly
+              title={`Other (${shown.other.rowCount} more)`}
+              textMetadata={figure(shown.other)}
+            />
+          ))}
+      </SettingsList>
     </div>
   )
 }

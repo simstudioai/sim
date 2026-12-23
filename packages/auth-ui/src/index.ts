@@ -37,7 +37,6 @@ export {
   AuthLabel,
   AuthLinkButton,
   AuthLoader,
-  AuthSkeleton,
   AuthTag,
   AuthTextLink,
 } from './primitives'

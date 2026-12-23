@@ -14,28 +14,11 @@ Server-evaluated code (RSC pages/layouts, `prefetch.ts`, route handlers, block d
 
 ## The app/worker runtime boundary
 
-Server code runs in two runtimes with **different environments**. The app container loads the
-full env from `SIM_ENV_SECRET_ID` (Secrets Manager). Trigger.dev workers — which execute
-workflows, so every block handler and every tool call — get their env from the Trigger.dev
-dashboard; `trigger.config.ts` additionally syncs `DB_APP_NAME`, `TRIGGER_DEV_ENABLED`, and the
-`FUNCTION_EXECUTION_ENV` vars. The repo cannot see what the dashboard holds.
+Server code runs in two runtimes with **different environments**. The app container loads the full env from `SIM_ENV_SECRET_ID` (Secrets Manager). Trigger.dev workers, which execute workflows (every block handler and tool call), get their env from the Trigger.dev environment. At deploy, `trigger.config.ts` mirrors the app's env-vars secret into each environment listed in `TRIGGER_ENV_SYNC_TARGETS`, minus the worker-owned keys (`TRIGGER_OWNED_KEYS` in `packages/runtime-secrets/src/trigger-env.ts`, such as `REDIS_URL` and `INTERNAL_API_BASE_URL`), plus `TRIGGER_CONSTANT_VARS` (`DB_APP_NAME`, `SIM_DB_ROLE`); any other environment gets only those constants and the function execution vars, and the rest is set in the dashboard, which the repo cannot see.
 
-So before replacing a worker's HTTP call to our own API with an in-process call, ask what env
-that work reads *on the app side*. Anything gated by a `require*Capability` helper is the sharp
-case: those **throw** when the variable is absent (`requireOAuthClientCapability` →
-`EnvCapabilityConfigurationError`), and the throw may be caught and reported as something
-unrelated — an in-worker OAuth refresh missing a provider's client pair reports every expired
-credential as `Failed to refresh access token`, while a still-valid token hides the bug until it
-lapses. The required step before such a conversion is verifying the dashboard env holds every
-variable the moved code reads (for OAuth refresh: the `OAUTH_CLIENT_CAPABILITIES` key pairs in
-`packages/deployment-config/src/env-capabilities.ts`).
+Before replacing a worker's HTTP call to our own API with an in-process call, verify the worker env holds every variable the moved code reads on the app side (a worker-owned key, or any key in an unsynced environment, lives only in the dashboard). `require*Capability` helpers **throw** when a variable is absent (`requireOAuthClientCapability` → `EnvCapabilityConfigurationError`), and the throw may surface as something unrelated: an in-worker OAuth refresh missing a provider's client pair reports every expired credential as `Failed to refresh access token`, and a still-valid token hides it until it lapses. For OAuth refresh, check the `OAUTH_CLIENT_CAPABILITIES` key pairs in `packages/deployment-config/src/env-capabilities.ts`.
 
-An in-process conversion is safe when the same work already runs in that runtime (the agent
-block has always called `executeProviderRequest` in-process, so router and evaluator joining it
-is proven; connector sync refreshing OAuth tokens in-worker is what proved credential-token
-resolution could move in-process), or when the caller and the callee are both the app (a route
-calling a lib module, an RSC prefetch reading the data layer). It is not safe on reasoning
-alone — verify the env, then convert.
+A conversion needs no env check when the same work already runs in that runtime (the agent block calls `executeProviderRequest` in-process; connector sync refreshes OAuth tokens in-worker), or when caller and callee are both the app (a route calling a lib module, an RSC prefetch reading the data layer).
 
 ## Feature Organization
 

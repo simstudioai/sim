@@ -86,7 +86,7 @@ export function useWorkspaceLogoUpload({
         setPreviewUrl(serverUrl)
         onUploadRef.current?.(serverUrl)
       } catch (error) {
-        const errorMessage = getErrorMessage(error, 'Failed to upload workspace logo')
+        const errorMessage = getErrorMessage(error, "Couldn't upload workspace logo")
         onErrorRef.current?.(errorMessage)
         URL.revokeObjectURL(newPreviewUrl)
         previewRef.current = null

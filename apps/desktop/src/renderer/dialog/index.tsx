@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import {
-  ChipModalBody,
   ChipModalDescription,
   ChipModalFooter,
   ChipModalHeader,
@@ -41,13 +40,13 @@ function ShellDialog({ configuration }: ShellDialogProps) {
     >
       <ChipModalHeader
         onClose={close}
-        className='[-webkit-app-region:drag] [&_button]:[-webkit-app-region:no-drag]'
+        className='pb-6 [-webkit-app-region:drag] [&_button]:[-webkit-app-region:no-drag]'
+        description={
+          text ? <ChipModalDescription id='dialog-message'>{text}</ChipModalDescription> : null
+        }
       >
         <span id='dialog-title'>{configuration.title}</span>
       </ChipModalHeader>
-      <ChipModalBody>
-        {text ? <ChipModalDescription id='dialog-message'>{text}</ChipModalDescription> : null}
-      </ChipModalBody>
       <ChipModalFooter
         defaultAction={defaultId === primaryId ? 'primary' : 'dismiss'}
         {...(buttons.length > 1

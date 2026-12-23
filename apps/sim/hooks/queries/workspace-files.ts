@@ -1,7 +1,6 @@
 import { useCallback, useMemo, useRef, useSyncExternalStore } from 'react'
 import { toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
-import { toError } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
 import { backoffWithJitter } from '@sim/utils/retry'
 import {
@@ -17,7 +16,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import { isApiClientError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import { fileStorageStatusContract } from '@/lib/api/contracts/storage-transfer'
 import {
@@ -567,11 +566,13 @@ export function useWorkspaceFileAtPath(
   workspaceId: string,
   path: string | undefined,
   options?: { enabled?: boolean }
-): { file: WorkspaceFileRecord | undefined; isFetching: boolean } {
+) {
   const lookup = useWorkspaceFileLookup(workspaceId, 'reference', path, options)
   return {
     file: findWorkspaceFileByPath(lookup.data ? [lookup.data] : undefined, path),
     isFetching: lookup.isFetching,
+    error: lookup.error,
+    refetch: lookup.refetch,
   }
 }
 
@@ -1294,7 +1295,8 @@ export function useUploadWorkspaceFile() {
       if (variables.signal?.aborted) return
       logger.error('Failed to upload file:', error)
       if (!variables.skipToast) {
-        toast.error(`Failed to upload "${variables.file.name}": ${error.message}`, {
+        toast.error(`Couldn't upload "${variables.file.name}"`, {
+          description: getUserFacingErrorMessage(error, ''),
           duration: 5000,
         })
       }
@@ -1526,7 +1528,12 @@ export function useRenameWorkspaceFile() {
     },
     onError: (error, variables, context) => {
       if (context) restoreWorkspaceFileReads(queryClient, context.previous)
-      if (!variables.quiet) toast.error(error.message, { duration: 5000 })
+      if (!variables.quiet) {
+        toast.error("Couldn't rename file", {
+          description: getUserFacingErrorMessage(error, ''),
+          duration: 5000,
+        })
+      }
     },
     onSettled: (_data, error, { workspaceId }) =>
       error
@@ -1559,8 +1566,7 @@ export function useDeleteWorkspaceFile() {
     },
     onError: (error, _variables, context) => {
       if (context) restoreWorkspaceFileReads(queryClient, context.previous)
-      logger.error('Failed to delete file')
-      toast.error(toError(error).message)
+      logger.error('Failed to delete file', { error })
     },
     onSuccess: () => {
       toast.success('File moved to trash')
@@ -1586,7 +1592,7 @@ export function useRestoreWorkspaceFile() {
       toast.success('File restored')
     },
     onError: (err) => {
-      toast.error(toError(err).message)
+      toast.error("Couldn't restore file", { description: getUserFacingErrorMessage(err, '') })
     },
     onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({ queryKey: recentlyDeletedKeys.lists() })

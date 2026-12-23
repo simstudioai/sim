@@ -23,7 +23,7 @@ export function ViewInvitationsMenuItem({ onOpen }: ViewInvitationsMenuItemProps
 
   return (
     <DropdownMenuItem size='lg' onSelect={onOpen}>
-      <Mail className='size-[14px]' />
+      <Mail />
       View invitations
     </DropdownMenuItem>
   )

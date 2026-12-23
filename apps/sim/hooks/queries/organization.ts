@@ -1,5 +1,4 @@
 import { toast } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
 import {
   hashKey,
   type InfiniteData,
@@ -12,6 +11,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import type { ContractBodyInput, ContractJsonResponse } from '@/lib/api/contracts'
 import {
@@ -387,7 +387,9 @@ export function useUpdateOrganizationMember() {
       })
     },
     onError: (error) => {
-      toast.error('Failed to update member', { description: getErrorMessage(error, 'Try again.') })
+      toast.error("Couldn't update member", {
+        description: getUserFacingErrorMessage(error, ''),
+      })
     },
     onSettled: (_data, _error, variables) => {
       if (variables.seatClass !== undefined) {
@@ -574,8 +576,8 @@ export function useUpdateInvitation() {
       })
     },
     onError: (error) => {
-      toast.error('Failed to update invitation', {
-        description: getErrorMessage(error, 'Try again.'),
+      toast.error("Couldn't update invitation", {
+        description: getUserFacingErrorMessage(error, ''),
       })
     },
     onSettled: (_data, _error, variables) => {
@@ -612,8 +614,8 @@ export function useCancelInvitation() {
       })
     },
     onError: (error) => {
-      toast.error('Failed to revoke invitation', {
-        description: getErrorMessage(error, 'Try again.'),
+      toast.error("Couldn't revoke invitation", {
+        description: getUserFacingErrorMessage(error, ''),
       })
     },
     onSettled: (_data, _error, variables) => {
@@ -650,8 +652,8 @@ export function useResendInvitation() {
       })
     },
     onError: (error) => {
-      toast.error('Failed to resend invitation', {
-        description: getErrorMessage(error, 'Try again.'),
+      toast.error("Couldn't resend invitation", {
+        description: getUserFacingErrorMessage(error, ''),
       })
     },
     onSettled: (_data, _error, variables) => {

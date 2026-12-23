@@ -1,10 +1,11 @@
 import {
   Badge,
   Button,
-  cn,
+  CollapsibleCardBody,
+  CollapsibleCardHeader,
+  CollapsibleCardRoot,
   Combobox,
   type ComboboxOption,
-  handleKeyboardActivation,
   Label,
   Trash,
 } from '@sim/emcn'
@@ -12,6 +13,7 @@ import { Plus } from '@sim/emcn/icons'
 import type { SortRule } from '@/lib/table/query-builder/constants'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
 import { getWorkflowSearchLabelHighlight } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
+import { useRowActions } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-row-actions'
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
 
 interface SortRuleRowProps {
@@ -20,6 +22,7 @@ interface SortRuleRowProps {
   columns: ComboboxOption[]
   directionOptions: ComboboxOption[]
   isReadOnly: boolean
+  isPreview: boolean
   blockId: string
   subBlockId: string
   onAdd: () => void
@@ -34,6 +37,7 @@ export function SortRuleRow({
   columns,
   directionOptions,
   isReadOnly,
+  isPreview,
   blockId,
   subBlockId,
   onAdd,
@@ -41,6 +45,7 @@ export function SortRuleRow({
   onUpdate,
   onToggleCollapse,
 }: SortRuleRowProps) {
+  const rowActions = useRowActions(isPreview, isReadOnly)
   const activeSearchTarget = useActiveSearchTarget()
   const getDirectionLabel = (value: string) => {
     const option = directionOptions.find((dir) => dir.value === value)
@@ -62,61 +67,61 @@ export function SortRuleRow({
     })
 
   const renderHeader = () => (
-    <div
-      role='group'
+    <CollapsibleCardHeader
+      collapsed={rule.collapsed}
       aria-label={`Sort ${index + 1}`}
-      className='flex cursor-pointer items-center justify-between rounded-t-[4px] bg-[var(--surface-4)] px-2.5 py-[5px]'
-      onClick={() => onToggleCollapse(rule.id)}
-      onKeyDown={(event) => {
-        if (event.target !== event.currentTarget) return
-        handleKeyboardActivation(event, () => onToggleCollapse(rule.id))
-      }}
+      onToggle={() => onToggleCollapse(rule.id)}
+      actions={
+        rowActions.hidden ? undefined : (
+          <>
+            <Button
+              variant='ghost'
+              disabled={Boolean(rowActions.blockedReason)}
+              disabledReason={rowActions.blockedReason}
+              onClick={onAdd}
+              className='h-auto p-0'
+            >
+              <Plus className='size-3.5' />
+              <span className='sr-only'>Add sort</span>
+            </Button>
+            <Button
+              variant='ghost'
+              disabled={Boolean(rowActions.blockedReason)}
+              disabledReason={rowActions.blockedReason}
+              onClick={() => onRemove(rule.id)}
+              className='h-auto p-0 text-[var(--text-error)] hover-hover:text-[var(--text-error)]'
+            >
+              <Trash className='size-3.5' />
+              <span className='sr-only'>Delete sort</span>
+            </Button>
+          </>
+        )
+      }
     >
-      <div className='flex min-w-0 flex-1 items-center gap-2'>
-        <span className='block truncate text-sm text-[var(--text-tertiary)]'>
-          {rule.collapsed && rule.column
-            ? formatDisplayText(getColumnLabel(rule.column), {
-                workflowSearchHighlight: getLabelHighlight('column', getColumnLabel(rule.column)),
-              })
-            : `Sort ${index + 1}`}
-        </span>
-        {rule.collapsed && rule.column && (
-          <Badge variant='type' size='sm'>
-            {formatDisplayText(getDirectionLabel(rule.direction), {
-              workflowSearchHighlight: getLabelHighlight(
-                'direction',
-                getDirectionLabel(rule.direction)
-              ),
-            })}
-          </Badge>
-        )}
-      </div>
-      <div
-        role='presentation'
-        className='flex items-center gap-2 pl-2'
-        onClick={(e) => e.stopPropagation()}
-      >
-        <Button variant='ghost' onClick={onAdd} disabled={isReadOnly} className='h-auto p-0'>
-          <Plus className='size-[14px]' />
-          <span className='sr-only'>Add sort</span>
-        </Button>
-        <Button
-          variant='ghost'
-          onClick={() => onRemove(rule.id)}
-          disabled={isReadOnly}
-          className='h-auto p-0 text-[var(--text-error)] hover-hover:text-[var(--text-error)]'
-        >
-          <Trash className='size-[14px]' />
-          <span className='sr-only'>Delete sort</span>
-        </Button>
-      </div>
-    </div>
+      <span className='block truncate text-sm text-[var(--text-muted)]'>
+        {rule.collapsed && rule.column
+          ? formatDisplayText(getColumnLabel(rule.column), {
+              workflowSearchHighlight: getLabelHighlight('column', getColumnLabel(rule.column)),
+            })
+          : `Sort ${index + 1}`}
+      </span>
+      {rule.collapsed && rule.column && (
+        <Badge>
+          {formatDisplayText(getDirectionLabel(rule.direction), {
+            workflowSearchHighlight: getLabelHighlight(
+              'direction',
+              getDirectionLabel(rule.direction)
+            ),
+          })}
+        </Badge>
+      )}
+    </CollapsibleCardHeader>
   )
 
   const renderContent = () => (
-    <div className='flex flex-col gap-2 rounded-b-[4px] border-t border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
+    <CollapsibleCardBody>
       <div className='flex flex-col gap-1.5'>
-        <Label className='text-small'>Column</Label>
+        <Label className='text-control'>Column</Label>
         <Combobox
           options={columns}
           value={rule.column}
@@ -136,7 +141,7 @@ export function SortRuleRow({
       </div>
 
       <div className='flex flex-col gap-1.5'>
-        <Label className='text-small'>Direction</Label>
+        <Label className='text-control'>Direction</Label>
         <Combobox
           options={directionOptions}
           value={rule.direction}
@@ -157,19 +162,13 @@ export function SortRuleRow({
           }
         />
       </div>
-    </div>
+    </CollapsibleCardBody>
   )
 
   return (
-    <div
-      data-sort-id={rule.id}
-      className={cn(
-        'rounded-sm border border-[var(--border-1)]',
-        rule.collapsed ? 'overflow-hidden' : 'overflow-visible'
-      )}
-    >
+    <CollapsibleCardRoot data-sort-id={rule.id} collapsed={rule.collapsed}>
       {renderHeader()}
       {!rule.collapsed && renderContent()}
-    </div>
+    </CollapsibleCardRoot>
   )
 }

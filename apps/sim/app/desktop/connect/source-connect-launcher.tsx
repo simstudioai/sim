@@ -20,13 +20,13 @@ export function SourceConnectLauncher({ requestId, state, port }: SourceConnectL
     if (started.current) return
     started.current = true
     void startDesktopSourceBrowser(requestId, state, port).catch((failure) => {
-      setError(getErrorMessage(failure, 'Failed to start this connection. Try again from Sim.'))
+      setError(getErrorMessage(failure, "Couldn't start this connection. Try again from Sim."))
     })
   }, [requestId, state, port])
   return (
     <DesktopHandoffShell
-      title={error ? 'Failed to connect' : 'Connecting your account'}
-      description={error ?? 'Continue here. You’ll return to the Sim desktop app when you’re done.'}
+      title={error ? "Couldn't connect" : 'Connecting your account'}
+      description={error ?? "Continue here. You'll return to the Sim desktop app when you're done."}
     >
       {error && (
         <Chip

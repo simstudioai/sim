@@ -106,12 +106,14 @@ export function SelectorCombobox({
   const {
     data: options = [],
     isLoading,
+    isFetching,
     isFetchingMore,
     isLoadingAll,
     hasMore,
     truncated,
     loadMore,
     loadAll,
+    refetch,
     error,
   } = useSelectorOptions(selectorKey, {
     context: selectorContext,
@@ -240,7 +242,7 @@ export function SelectorCombobox({
           disabled={disabled || readOnly}
           editable={allowSearch}
           filterOptions={allowSearch}
-          isLoading={isLoading || isLoadingDetails}
+          isLoading={isLoading || isLoadingDetails || (Boolean(error) && isFetching)}
           isLoadingMore={isFetchingMore}
           isLoadingAll={isLoadingAll}
           hasMore={hasMore}
@@ -249,15 +251,16 @@ export function SelectorCombobox({
           onLoadMore={loadMore}
           onLoadAll={loadAll}
           error={error instanceof Error ? error.message : null}
+          onRetry={() => void refetch()}
         />
         {selectedValues.length > 0 && (
           <div className='mt-2 space-y-2'>
             {selectedValues.map((id) => (
               <div
                 key={id}
-                className='flex items-center justify-between gap-2 rounded-sm border border-[var(--border-1)] bg-[var(--surface-4)] px-2.5 py-[5px]'
+                className='flex items-center justify-between gap-2 rounded-lg border border-[var(--border-control)] bg-[var(--surface-2)] px-2 py-1.5'
               >
-                <span className='block min-w-0 flex-1 truncate text-sm text-[var(--text-tertiary)]'>
+                <span className='block min-w-0 flex-1 truncate text-sm text-[var(--text-primary)]'>
                   {optionMap.get(id)?.label ?? id}
                 </span>
                 <Button
@@ -268,7 +271,7 @@ export function SelectorCombobox({
                   aria-label={`Remove ${optionMap.get(id)?.label ?? id}`}
                   onClick={() => handleMultiChange(selectedValues.filter((v) => v !== id))}
                 >
-                  <X className='size-[14px] text-[var(--text-icon)]' />
+                  <X className='size-3.5 text-[var(--text-icon)]' />
                 </Button>
               </div>
             ))}
@@ -318,7 +321,7 @@ export function SelectorCombobox({
                 onDragOver: onDragOver as (e: React.DragEvent<HTMLInputElement>) => void,
                 className: showClearButton ? 'pr-[60px]' : undefined,
               }}
-              isLoading={isLoading || isLoadingDetails}
+              isLoading={isLoading || isLoadingDetails || (Boolean(error) && isFetching)}
               isLoadingMore={isFetchingMore}
               isLoadingAll={isLoadingAll}
               hasMore={hasMore}
@@ -327,6 +330,7 @@ export function SelectorCombobox({
               onLoadMore={loadMore}
               onLoadAll={loadAll}
               error={error instanceof Error ? error.message : null}
+              onRetry={() => void refetch()}
               overlayContent={
                 workflowSearchHighlight ? (
                   <span className='block truncate'>
@@ -340,10 +344,11 @@ export function SelectorCombobox({
                 aria-label='Clear selection'
                 type='button'
                 variant='ghost'
-                className='absolute top-1/2 right-[28px] z-10 size-6 -translate-y-1/2 p-0'
+                size='icon-sm'
+                className='absolute top-1/2 right-7 z-10 -translate-y-1/2'
                 onClick={handleClear}
               >
-                <X className='size-4 opacity-50 hover-hover:opacity-100' />
+                <X className='size-3.5' />
               </Button>
             )}
           </div>

@@ -8,6 +8,7 @@
  * level, which the pure-function tests cannot reach.
  */
 import { act } from 'react'
+import { Trash } from '@sim/emcn/icons'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
@@ -36,7 +37,7 @@ function renderHeader(actions: SettingsAction[]) {
     root.render(
       <SettingsHeaderProvider>
         <SettingsHeaderShell>
-          <SettingsPanel back={{ text: 'Back', onSelect: vi.fn() }} title='Thing' actions={actions}>
+          <SettingsPanel back={{ onSelect: vi.fn() }} title='Thing' actions={actions}>
             <div />
           </SettingsPanel>
         </SettingsHeaderShell>
@@ -69,11 +70,11 @@ describe('SettingsHeaderShell action routing', () => {
     const onDelete = vi.fn()
 
     renderHeader([
+      { id: 'delete', label: 'Delete', icon: Trash, onSelect: onDelete },
       ...saveDiscardActions({ dirty: true, saving: false, onSave, onDiscard }),
-      { id: 'delete', text: 'Delete', onSelect: onDelete },
     ])
 
-    // Delete renders first but lives at source index 2.
+    // Delete renders last (destructive goes after Save) but lives at source index 0.
     clickChip('Delete')
     expect(onDelete).toHaveBeenCalledTimes(1)
     expect(onSave).not.toHaveBeenCalled()
@@ -85,13 +86,13 @@ describe('SettingsHeaderShell action routing', () => {
   })
 
   it('stays correctly bound when a conditional action shifts every index', () => {
-    // Sandboxes: Discard only exists while dirty, so Delete moves 2 -> 1.
+    // Sandboxes: Discard only exists while dirty, so Save moves 2 -> 1.
     const onSave = vi.fn()
     const onDelete = vi.fn()
 
     renderHeader([
+      { id: 'delete', label: 'Delete', icon: Trash, onSelect: onDelete },
       ...saveDiscardActions({ dirty: false, saving: false, onSave, onDiscard: vi.fn() }),
-      { id: 'delete', text: 'Delete', onSelect: onDelete },
     ])
 
     clickChip('Delete')

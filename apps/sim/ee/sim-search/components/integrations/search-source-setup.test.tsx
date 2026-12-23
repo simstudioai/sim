@@ -318,6 +318,24 @@ async function chooseCombo(currentLabel: string, nextLabel: string) {
   await act(async () => option?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })))
 }
 
+/** A ChipDropdown trigger (a menu button), found by the label it shows. */
+function dropdown(currentLabel: string): HTMLButtonElement {
+  const trigger = Array.from(
+    document.querySelectorAll<HTMLButtonElement>('button[aria-haspopup="menu"]')
+  ).find((node) => node.textContent?.includes(currentLabel))
+  if (!trigger) throw new Error(`Dropdown ${currentLabel} not found`)
+  return trigger
+}
+
+async function chooseDropdown(currentLabel: string, nextLabel: string) {
+  await act(async () => {
+    dropdown(currentLabel).dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
+    )
+  })
+  await click(menuItem(nextLabel))
+}
+
 function connector(overrides: Partial<ConnectorData> = {}): ConnectorData {
   return {
     id: 'connector-1',
@@ -450,11 +468,8 @@ describe('member content credentials in real add and edit dialogs', () => {
       sourceConfig: { excludeChannels: 'legal' },
     })
     await click(button('Choose another source'))
-    await fill('Search sources...', 'gitlab')
-    const card = Array.from(document.querySelectorAll('button')).find(
-      (node) => node.getAttribute('aria-label') === 'GitLab'
-    )
-    await click(card!)
+    await fill('Search sources…', 'gitlab')
+    await click(button('GitLab'))
     expect(document.body.textContent).not.toContain('Connected members')
     expect(document.body.textContent).not.toContain('Administrator token')
     expect(document.body.textContent).toContain('Everyone in this workspace')
@@ -628,12 +643,10 @@ describe('administrator source prerequisites in real connector dialogs', () => {
       />
     )
     await render(modal)
-    await chooseCombo('Last 6 months', 'All time')
+    await chooseDropdown('Last 6 months', 'All time')
     await render(cloneElement(modal))
     expect(document.body.textContent).toContain('All time')
     expect(document.body.textContent).not.toContain('Last 6 months')
-    await click(button('More options'))
-    await click(button('More options'))
     await click(button('Create and invite'))
     expect(mocks.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -831,7 +844,7 @@ describe('administrator source prerequisites in real connector dialogs', () => {
     await fill(folderPlaceholder, 'draft-folder')
     await click(button('Service account'))
     expect(document.body.textContent).toContain(
-      'Set Crawl as and save before changing the connection method.'
+      'Set Crawl as and save before changing the connection method'
     )
     expect(button('Apply connection method')).toBeDisabled()
     expect(button('Save')).toBeDisabled()
@@ -873,7 +886,7 @@ describe('administrator source prerequisites in real connector dialogs', () => {
       />
     )
     await click(button('Service account'))
-    await chooseCombo('Select the account to sync as', driveCredential.name)
+    await chooseCombo('Select Google Drive account', driveCredential.name)
     expect(button('Apply connection method')).toBeEnabled()
     await click(button('Apply connection method'))
     expect(mocks.applyAccess).toHaveBeenCalledExactlyOnceWith(
@@ -933,7 +946,7 @@ describe('administrator source prerequisites in real connector dialogs', () => {
     )
     await render(modal)
     await click(button('Service account'))
-    await chooseCombo('Select the account to sync as', 'Confluence indexing account')
+    await chooseCombo('Select Confluence account', 'Confluence indexing account')
     expect(button('Apply connection method')).toBeEnabled()
     mocks.features.knowledgeMemberAccess = false
     await render(cloneElement(modal))
@@ -975,11 +988,7 @@ describe('administrator source prerequisites in real connector dialogs', () => {
       )
       expect(document.querySelector(`input[placeholder="${adminEmailPlaceholder}"]`)).toBeDisabled()
       expect(button('Switch Folders to manual input')).toBeDisabled()
-      if (phase === 'creating') await click(button('More options'))
-      const dropdown = Array.from(document.querySelectorAll('[role="combobox"]')).find((node) =>
-        node.textContent?.includes('Select file type')
-      )
-      expect(dropdown).toHaveAttribute('aria-disabled', 'true')
+      expect(dropdown('Select file type')).toBeDisabled()
       const folders = Array.from(document.querySelectorAll('[role="combobox"]')).find((node) =>
         node.textContent?.includes('Select one or more folders (optional)')
       )
@@ -1011,13 +1020,11 @@ describe('canonical Search connector safety', () => {
         'Slack',
         'Airtable',
         'Google Chat',
-      ].some((name) => node.getAttribute('aria-label') === name)
+      ].some((name) => node.textContent?.trim() === name)
     )
-    expect(sourceButtons.map((node) => node.getAttribute('aria-label'))).toHaveLength(8)
-    expect(sourceButtons.some((node) => node.getAttribute('aria-label') === 'Airtable')).toBe(false)
-    expect(sourceButtons.some((node) => node.getAttribute('aria-label') === 'Google Chat')).toBe(
-      false
-    )
+    expect(sourceButtons.map((node) => node.textContent?.trim())).toHaveLength(8)
+    expect(sourceButtons.some((node) => node.textContent?.trim() === 'Airtable')).toBe(false)
+    expect(sourceButtons.some((node) => node.textContent?.trim() === 'Google Chat')).toBe(false)
   })
 
   it('keeps an existing Search member source out of workspace-wide mode', async () => {
@@ -1065,7 +1072,6 @@ describe('resuming Search source setup', () => {
       />
     )
     await render(form)
-    await click(button('More options'))
     await chooseCombo('Connected members', 'Indexing account')
     await fill('e.g. hr, legal, C01ABC23DEF', 'legal')
     mocks.credentialGroup = null
@@ -1100,7 +1106,6 @@ describe('resuming Search source setup', () => {
       ],
     }
     await render(form)
-    await click(button('More options'))
     expect(
       document.querySelector<HTMLInputElement>('input[placeholder="e.g. hr, legal, C01ABC23DEF"]')
         ?.value
@@ -1176,7 +1181,7 @@ describe('adding several GitLab groups at once', () => {
     )
     await fill('Enter your GitLab PAT', 'admin-pat')
     await fill('gitlab.example.com', 'gitlab.example.test')
-    await chooseCombo('Project', 'Group')
+    await chooseDropdown('Project', 'Group')
   }
 
   function groupsField() {

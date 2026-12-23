@@ -1,12 +1,12 @@
 'use client'
 
 import { Chip } from '@sim/emcn'
+import { ArrowUpRight } from '@sim/emcn/icons'
 import {
   ORGANIZATION_USAGE_OVERVIEW_ROW_LIMIT,
   type OrganizationUsageBreakdown,
   type OrganizationUsageOverview,
 } from '@/lib/api/contracts/organization-usage'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { UsageConsumers } from '@/ee/organization-usage/components/usage-consumers'
 import type { UsageTab } from '@/ee/organization-usage/constants'
 import { useOrganizationUsageBreakdown } from '@/hooks/queries/organization-usage'
@@ -40,15 +40,16 @@ interface UsageTopCardsProps {
   organizationId: string
   window: OrganizationUsageWindowKey
   overview?: OrganizationUsageOverview
-  isOverviewLoading: boolean
-  isOverviewError: boolean
+  overviewError: Error | null
+  isOverviewFetching: boolean
+  onOverviewRetry: () => void
   /** Dims the member ranking with the rest of the overview while a new period loads. */
   isOverviewPlaceholderData: boolean
   onViewAll: (tab: UsageTab) => void
 }
 
 /**
- * The top models and members, side by side.
+ * The top models and members, one card each.
  *
  * Members arrive with the overview; models are the Models tab's own read, trimmed
  * here, so each card loads without holding up the other or the chart above.
@@ -57,43 +58,48 @@ export function UsageTopCards({
   organizationId,
   window,
   overview,
-  isOverviewLoading,
-  isOverviewError,
+  overviewError,
+  isOverviewFetching,
+  onOverviewRetry,
   isOverviewPlaceholderData,
   onViewAll,
 }: UsageTopCardsProps) {
   const models = useOrganizationUsageBreakdown(organizationId, window, 'model')
 
   return (
-    <div className='grid grid-cols-1 gap-7 md:grid-cols-2 md:gap-x-8'>
-      <SettingsSection
-        label='Top models'
-        action={<Chip onClick={() => onViewAll('model')}>View all</Chip>}
-      >
-        <UsageConsumers
-          dimension='model'
-          breakdown={
-            models.data
-              ? truncateBreakdown(models.data, ORGANIZATION_USAGE_OVERVIEW_ROW_LIMIT)
-              : undefined
-          }
-          isLoading={models.isLoading}
-          isError={models.isError}
-          isPlaceholderData={models.isPlaceholderData}
-        />
-      </SettingsSection>
-      <SettingsSection
-        label='Top members'
-        action={<Chip onClick={() => onViewAll('member')}>View all</Chip>}
-      >
-        <UsageConsumers
-          dimension='member'
-          breakdown={overview?.members}
-          isLoading={isOverviewLoading}
-          isError={isOverviewError}
-          isPlaceholderData={isOverviewPlaceholderData}
-        />
-      </SettingsSection>
-    </div>
+    <>
+      <UsageConsumers
+        dimension='model'
+        title='Top models'
+        actions={
+          <Chip leftIcon={ArrowUpRight} onClick={() => onViewAll('model')}>
+            View all
+          </Chip>
+        }
+        breakdown={
+          models.data
+            ? truncateBreakdown(models.data, ORGANIZATION_USAGE_OVERVIEW_ROW_LIMIT)
+            : undefined
+        }
+        error={models.error}
+        isRetrying={models.isFetching}
+        onRetry={() => void models.refetch()}
+        isPlaceholderData={models.isPlaceholderData}
+      />
+      <UsageConsumers
+        dimension='member'
+        title='Top members'
+        actions={
+          <Chip leftIcon={ArrowUpRight} onClick={() => onViewAll('member')}>
+            View all
+          </Chip>
+        }
+        breakdown={overview?.members}
+        error={overviewError}
+        isRetrying={isOverviewFetching}
+        onRetry={onOverviewRetry}
+        isPlaceholderData={isOverviewPlaceholderData}
+      />
+    </>
   )
 }

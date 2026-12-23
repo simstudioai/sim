@@ -1,21 +1,10 @@
 'use client'
 
 import { memo } from 'react'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-  Duplicate,
-  Eye,
-  Link,
-  ListFilter,
-  Redo,
-  SquareArrowUpRight,
-  X,
-} from '@sim/emcn'
+import { PositionedMenu, Redo } from '@sim/emcn'
+import { Square } from '@sim/emcn/icons'
 import type { WorkflowLogSummary } from '@/lib/api/contracts/logs'
+import { copyLinkAction, openAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { resolveLogWorkflowId } from '@/app/workspace/[workspaceId]/logs/utils'
 
 interface LogRowContextMenuProps {
@@ -23,45 +12,34 @@ interface LogRowContextMenuProps {
   position: { x: number; y: number }
   onClose: () => void
   log: WorkflowLogSummary | null
-  onCopyExecutionId: () => void
   onCopyLink: () => void
   onOpenWorkflow: () => void
-  onOpenPreview: () => void
-  onToggleWorkflowFilter: () => void
-  onClearAllFilters: () => void
   onCancelExecution: () => void
   onRetryExecution: () => void
-  canCancelExecution: boolean
+  /** Whether the viewer can edit the workspace: Stop run and Run again need it. */
+  canEdit: boolean
   isCancelPending?: boolean
   cancelPendingExecutionId?: string
   isRetryPending?: boolean
-  isFilteredByThisWorkflow: boolean
-  hasActiveFilters: boolean
 }
 
 /**
- * Context menu for log rows.
- * Provides quick actions for copying data, navigation, and filtering.
+ * Context menu for log rows: actions on the right-clicked run. Page-wide filtering lives in
+ * the filter bar.
  */
 export const LogRowContextMenu = memo(function LogRowContextMenu({
   isOpen,
   position,
   onClose,
   log,
-  onCopyExecutionId,
   onCopyLink,
   onOpenWorkflow,
-  onOpenPreview,
-  onToggleWorkflowFilter,
-  onClearAllFilters,
   onCancelExecution,
   onRetryExecution,
-  canCancelExecution,
+  canEdit,
   isCancelPending = false,
   cancelPendingExecutionId,
   isRetryPending = false,
-  isFilteredByThisWorkflow,
-  hasActiveFilters,
 }: LogRowContextMenuProps) {
   const hasExecutionId = Boolean(log?.executionId)
   const hasWorkflow = Boolean(log?.workflow?.id || log?.workflowId)
@@ -76,77 +54,38 @@ export const LogRowContextMenu = memo(function LogRowContextMenu({
   const isStopping =
     log?.status === 'cancelling' ||
     (isCancelPending && cancelPendingExecutionId === log?.executionId)
-  const showCancelAction =
-    canCancelExecution && hasExecutionId && hasWorkflow && (isCancellable || isStopping)
-  const isRetryable = log?.status === 'failed' && hasWorkflow && log?.trigger !== 'mothership'
+  const showCancelAction = canEdit && hasExecutionId && hasWorkflow && (isCancellable || isStopping)
+  const isRetryable =
+    canEdit && log?.status === 'failed' && hasWorkflow && log?.trigger !== 'mothership'
 
   return (
-    <DropdownMenu open={isOpen} onOpenChange={(open) => !open && onClose()} modal={false}>
-      <DropdownMenuTrigger asChild>
-        <div
-          style={{
-            position: 'fixed',
-            left: `${position.x}px`,
-            top: `${position.y}px`,
-            width: '1px',
-            height: '1px',
-            pointerEvents: 'none',
-          }}
-          tabIndex={-1}
-          aria-hidden
-        />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align='start'
-        side='bottom'
-        sideOffset={4}
-        onCloseAutoFocus={(e) => e.preventDefault()}
-      >
-        {isRetryable && (
-          <DropdownMenuItem onSelect={onRetryExecution} disabled={isRetryPending}>
-            <Redo />
-            {isRetryPending ? 'Retrying...' : 'Retry'}
-          </DropdownMenuItem>
-        )}
-        {showCancelAction && (
-          <DropdownMenuItem onSelect={onCancelExecution} disabled={isStopping}>
-            <X />
-            {isStopping ? 'Stopping...' : 'Cancel run'}
-          </DropdownMenuItem>
-        )}
-        {(isRetryable || showCancelAction) && <DropdownMenuSeparator />}
-        <DropdownMenuItem disabled={!hasExecutionId} onSelect={onCopyExecutionId}>
-          <Duplicate />
-          Copy run ID
-        </DropdownMenuItem>
-        <DropdownMenuItem disabled={!hasExecutionId} onSelect={onCopyLink}>
-          <Link />
-          Copy link
-        </DropdownMenuItem>
-        <DropdownMenuItem disabled={!hasOpenableWorkflow} onSelect={onOpenWorkflow}>
-          <SquareArrowUpRight />
-          Open workflow
-        </DropdownMenuItem>
-        <DropdownMenuItem disabled={!hasExecutionId} onSelect={onOpenPreview}>
-          <Eye />
-          Open snapshot
-        </DropdownMenuItem>
-        {/* Stops acting on this run and starts acting on the page's filters — the
-            second of the two scope changes this menu has. */}
-        {(!isFilteredByThisWorkflow || hasActiveFilters) && <DropdownMenuSeparator />}
-        {!isFilteredByThisWorkflow && (
-          <DropdownMenuItem disabled={!hasWorkflow} onSelect={onToggleWorkflowFilter}>
-            <ListFilter />
-            Filter by workflow
-          </DropdownMenuItem>
-        )}
-        {hasActiveFilters && (
-          <DropdownMenuItem onSelect={onClearAllFilters}>
-            <X />
-            Clear filters
-          </DropdownMenuItem>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <PositionedMenu
+      open={isOpen}
+      position={position}
+      onClose={onClose}
+      actions={() => [
+        openAction(onOpenWorkflow, 'Open workflow', {
+          disabled: !hasOpenableWorkflow,
+          disabledReason: hasOpenableWorkflow ? undefined : 'This run has no workflow',
+        }),
+        copyLinkAction(onCopyLink, {
+          disabled: !hasExecutionId,
+          disabledReason: hasExecutionId ? undefined : 'This run has no link yet',
+        }),
+        isRetryable && {
+          label: isRetryPending ? 'Starting…' : 'Run again',
+          icon: Redo,
+          disabled: isRetryPending,
+          onSelect: onRetryExecution,
+        },
+        showCancelAction && {
+          label: isStopping ? 'Stopping…' : 'Stop run',
+          icon: Square,
+          destructive: true,
+          disabled: isStopping,
+          onSelect: onCancelExecution,
+        },
+      ]}
+    />
   )
 })

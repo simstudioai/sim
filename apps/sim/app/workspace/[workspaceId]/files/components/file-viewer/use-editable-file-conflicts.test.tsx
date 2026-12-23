@@ -482,4 +482,126 @@ describe('stored text encoding', () => {
     await advance()
     expect(latest.content).toBe('{"a":1}')
   })
+
+  describe('a file only its own reader changed', () => {
+    it('opens clean when the stored draft already reached the file', async () => {
+      mocks.readDraft.mockResolvedValue({ content: 'original', savedContent: 'before the save' })
+      await render()
+      await advance(0)
+      expect(latest.hasConflict).toBe(false)
+      expect(latest.isDirty).toBe(false)
+      expect(mocks.deleteDraft).toHaveBeenCalled()
+    })
+
+    it('restores a draft typed while the save that reached the file was in flight', async () => {
+      mocks.readDraft.mockResolvedValue({
+        content: 'original and more',
+        savedContent: 'before the save',
+        submittedContent: 'original',
+      })
+      await render()
+      await advance(0)
+      expect(latest.hasConflict).toBe(false)
+      expect(latest.content).toBe('original and more')
+      expect(latest.isDirty).toBe(true)
+    })
+
+    it('stores the draft against the latest save when typing outlives it', async () => {
+      let resolveSave: (result: { success: boolean; file: WorkspaceFileRecord }) => void = () => {}
+      mocks.save.mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveSave = resolve
+        })
+      )
+      await render()
+      await edit('first')
+      let saving: Promise<void> | undefined
+      act(() => {
+        saving = latest.saveImmediately()
+      })
+      await edit('first and more')
+      await advance(400)
+      await act(async () => {
+        resolveSave({ success: true, file: { ...FILE, contentUpdatedAt: new Date(V2) } })
+        await saving
+      })
+      await advance(400)
+      expect(mocks.writeDraft).toHaveBeenLastCalledWith(
+        expect.any(String),
+        expect.objectContaining({ content: 'first and more', savedContent: 'first' })
+      )
+    })
+
+    it('settles when the save it flushed on leaving arrives after the draft is restored', async () => {
+      mocks.readDraft.mockResolvedValue({ content: 'my edit', savedContent: 'original' })
+      await render()
+      await advance(0)
+      expect(latest.content).toBe('my edit')
+      file = { ...FILE, key: 'immutable-v2', contentUpdatedAt: new Date(V2) }
+      mocks.query.content = 'my edit'
+      await render()
+      expect(latest.hasConflict).toBe(false)
+      expect(latest.isDirty).toBe(false)
+    })
+
+    it('settles a refused save once the file turns out to hold the same text', async () => {
+      mocks.save.mockRejectedValueOnce(
+        new ApiClientError({ status: 409, message: 'File changed', body: {} })
+      )
+      await render()
+      await edit('my edit')
+      await act(async () => latest.saveImmediately())
+      expect(latest.hasConflict).toBe(true)
+      file = { ...FILE, key: 'immutable-v2', contentUpdatedAt: new Date(V2) }
+      mocks.query.content = 'my edit'
+      await render()
+      await advance(5000)
+      expect(latest.hasConflict).toBe(false)
+      expect(latest.isDirty).toBe(false)
+      expect(latest.saveStatus).toBe('idle')
+      expect(mocks.save).toHaveBeenCalledTimes(1)
+    })
+
+    it('saves again when a refused save only met a newer version of the text it started from', async () => {
+      mocks.save.mockRejectedValueOnce(
+        new ApiClientError({ status: 409, message: 'File changed', body: {} })
+      )
+      await render()
+      await edit('my edit')
+      await act(async () => latest.saveImmediately())
+      expect(latest.hasConflict).toBe(true)
+      file = { ...FILE, key: 'immutable-v2', contentUpdatedAt: new Date(V2) }
+      await render()
+      expect(latest.hasConflict).toBe(false)
+      await advance(5000)
+      expect(mocks.save).toHaveBeenLastCalledWith(
+        expect.objectContaining({ content: 'my edit', expectedUpdatedAt: V2 })
+      )
+    })
+
+    it('keeps typing when the saved bytes come back in their normalized form', async () => {
+      await render()
+      await edit('* item')
+      await act(async () => latest.saveImmediately())
+      await edit('* item two')
+      file = { ...FILE, key: 'immutable-v2', contentUpdatedAt: new Date(V2) }
+      mocks.query.content = '- item'
+      await render()
+      expect(latest.hasConflict).toBe(false)
+      expect(latest.content).toBe('* item two')
+    })
+  })
+
+  it('keeps a recovered draft in conflict when the newer file is written again unchanged', async () => {
+    mocks.readDraft.mockResolvedValue({ content: 'my draft', savedContent: 'long gone' })
+    await render()
+    await advance(0)
+    expect(latest.hasConflict).toBe(true)
+    file = { ...FILE, key: 'immutable-v2', contentUpdatedAt: new Date(V2) }
+    await render()
+    await advance(5000)
+    expect(latest.hasConflict).toBe(true)
+    expect(latest.content).toBe('my draft')
+    expect(mocks.save).not.toHaveBeenCalled()
+  })
 })

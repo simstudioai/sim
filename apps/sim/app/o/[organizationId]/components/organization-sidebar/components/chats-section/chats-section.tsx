@@ -9,7 +9,7 @@ import {
   OverflowText,
   RowActions,
   rowActionsGroupClass,
-  Tooltip,
+  Section,
 } from '@sim/emcn'
 import { MoreHorizontal, Search, Task, X } from '@sim/emcn/icons'
 import { CHAT_SEARCH_QUERY_MAX_LENGTH } from '@/lib/api/contracts/mothership-chats'
@@ -26,7 +26,6 @@ import {
   ChatNavigationLink,
   CollapsedChatFlyoutItem,
   CollapsedSidebarMenu,
-  SidebarSection,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/components'
 import { SidebarRenameRow } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-rename-row'
 import { SidebarRowAction } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-row-actions'
@@ -37,6 +36,7 @@ import {
   SIDEBAR_SECTION_GAP_CLASS,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
 import { useDebounce } from '@/hooks/use-debounce'
+import { useSidebarSectionCollapse } from '@/hooks/use-sidebar-section-collapse'
 
 interface ChatRowProps {
   chat: OrganizationChat
@@ -71,7 +71,7 @@ function ChatRow({
       onContextMenu={(e) => onContextMenu(e, chat.id)}
       onSelectChat={onSelectChat}
     >
-      <OverflowText label={chat.name} className='flex-1 text-[var(--text-body)]' />
+      <OverflowText label={chat.name} className='flex-1' />
       <RowActions
         open={isMenuOpen}
         indicator={chatStatusIndicator({
@@ -81,7 +81,7 @@ function ChatRow({
         })}
       >
         <SidebarRowAction
-          aria-label='Chat options'
+          aria-label={`Actions for ${chat.name}`}
           onPointerDown={onMorePointerDown}
           onClick={(e) => {
             e.preventDefault()
@@ -89,7 +89,7 @@ function ChatRow({
             onMoreClick(e, chat.id)
           }}
         >
-          <MoreHorizontal className='size-[14px] text-[var(--text-icon)]' />
+          <MoreHorizontal className='size-4 text-[var(--text-icon)]' />
         </SidebarRowAction>
       </RowActions>
     </ChatNavigationLink>
@@ -122,6 +122,7 @@ export function ChatsSection({
   const { menu, hover, rename, selectedChat, selectedChats, menuOpenChatId } = actions
   /** Not URL state: opening a result navigates, which would drop the param and close the search. */
   const [isSearchOpen, setIsSearchOpen] = useState(false)
+  const collapse = useSidebarSectionCollapse(isCollapsed)('Chats')
   const [searchQuery, setSearchQuery] = useState('')
   const query = searchQuery.trim()
   const debouncedQuery = useDebounce(query, SEARCH_DEBOUNCE_MS)
@@ -143,47 +144,40 @@ export function ChatsSection({
 
   return (
     <>
-      <SidebarSection
-        title='Chats'
-        railCollapsed={isCollapsed}
+      <Section
+        label='Chats'
+        labelClassName='sidebar-collapse-hide'
+        empty={null}
+        collapse={collapse}
         className={cn(SIDEBAR_SECTION_GAP_CLASS, 'chats-section shrink-0')}
-        action={
-          isCollapsed
-            ? undefined
-            : ({ expanded, expand }) => (
-                <Tooltip.Root>
-                  <Tooltip.Trigger asChild>
-                    <Button
-                      ref={searchToggleRef}
-                      aria-label='Search chats'
-                      aria-pressed={isSearchOpen && expanded}
-                      variant='quiet'
-                      size='icon'
-                      onMouseDown={(event) => {
-                        if (isSearchOpen) event.preventDefault()
-                      }}
-                      onClick={() => {
-                        if (isSearchOpen && expanded) closeSearch()
-                        else {
-                          expand()
-                          setIsSearchOpen(true)
-                        }
-                      }}
-                    >
-                      <Search className='size-[14px]' />
-                    </Button>
-                  </Tooltip.Trigger>
-                  <Tooltip.Content>
-                    <p>Search chats</p>
-                  </Tooltip.Content>
-                </Tooltip.Root>
-              )
+        actions={
+          isCollapsed ? undefined : (
+            <Button
+              ref={searchToggleRef}
+              aria-label='Search chats'
+              aria-pressed={isSearchOpen && collapse.open}
+              variant='quiet'
+              size='icon-sm'
+              onMouseDown={(event) => {
+                if (isSearchOpen) event.preventDefault()
+              }}
+              onClick={() => {
+                if (isSearchOpen && collapse.open) closeSearch()
+                else {
+                  collapse.onOpenChange(true)
+                  setIsSearchOpen(true)
+                }
+              }}
+            >
+              <Search className='size-4' />
+            </Button>
+          )
         }
       >
         {isCollapsed ? (
           <div className='px-2'>
             <CollapsedSidebarMenu
-              icon={<Task className='size-[16px] shrink-0 text-[var(--text-icon)]' />}
+              icon={<Task className='size-4 shrink-0 text-[var(--text-icon)]' />}
               hover={hover}
               ariaLabel='Chats'
               isEditing={rename.editingId !== null}
@@ -221,7 +215,7 @@ export function ChatsSection({
                 ref={searchInputRef}
                 autoFocus
                 maxLength={CHAT_SEARCH_QUERY_MAX_LENGTH}
-                placeholder='Search chats'
+                placeholder='Search chats…'
                 aria-label='Search chats'
                 leadingAdornment={<Search className={chipContentIconClass} />}
                 trailingAdornment={
@@ -230,7 +224,7 @@ export function ChatsSection({
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={dismissSearch}
                   >
-                    <X className='size-[14px] text-[var(--text-icon)]' />
+                    <X className='size-4 text-[var(--text-icon)]' />
                   </SidebarRowAction>
                 }
                 value={searchQuery}
@@ -296,14 +290,13 @@ export function ChatsSection({
             )}
           </div>
         )}
-      </SidebarSection>
+      </Section>
       <ContextMenu
         isOpen={menu.isOpen}
         position={menu.position}
         menuRef={menu.menuRef}
         onClose={menu.closeMenu}
         onOpenInNewTab={actions.openInNewTab}
-        onCopyLink={selectedChat ? actions.copyLink : undefined}
         onRename={actions.startRename}
         renameInputRef={rename.inputRef}
         onTogglePin={actions.togglePin}

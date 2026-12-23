@@ -74,11 +74,11 @@ export function useWorkspaceImports(
         // and a failed backfill leaves cells unfilled; the user should know why.
         const fallback =
           table.jobType === 'delete'
-            ? `Failed to delete rows from "${table.name}"`
+            ? `Couldn't delete rows from "${table.name}"`
             : table.jobType === 'backfill'
-              ? `Failed to fill a column in "${table.name}"`
-              : `Failed to import into "${table.name}"`
-        toast.error(table.jobError || fallback)
+              ? `Couldn't fill a column in "${table.name}"`
+              : `Couldn't import into "${table.name}"`
+        toast.error(fallback, { description: table.jobError || undefined })
         if (table.jobType === 'import') store.notify(table.id)
       }
       if (now !== 'running' && store.isCanceled(table.id)) store.consumeCanceled(table.id)

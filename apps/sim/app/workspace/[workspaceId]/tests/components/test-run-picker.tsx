@@ -52,20 +52,10 @@ export function TestRunPicker({ workspaceId, name, detail }: TestRunPickerProps)
             <DropdownMenuItemLabel label={runLabel(run, run.id === latestId)} />
             <span className='ml-auto flex shrink-0 items-center gap-1.5'>
               <span className='text-caption text-[var(--text-muted)]'>{runResult(run)}</span>
-              {run.version === 'draft' && (
-                <Badge variant='gray-secondary' size='sm'>
-                  Draft
-                </Badge>
-              )}
-              {!run.current && (
-                <Badge variant='amber' size='sm'>
-                  Out of date
-                </Badge>
-              )}
+              {run.version === 'draft' && <Badge>Draft</Badge>}
+              {!run.current && <Badge variant='amber'>Out of date</Badge>}
             </span>
-            {run.id === shownId && (
-              <Check className='size-[14px] shrink-0 text-[var(--text-icon)]' />
-            )}
+            {run.id === shownId && <Check className='size-3.5 shrink-0 text-[var(--text-icon)]' />}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>
@@ -82,7 +72,7 @@ function runResult(run: Run): string {
   if (run.status === 'passed' || run.status === 'failed') {
     return `${run.passed}/${run.passed + run.failed}`
   }
-  return run.status === 'error' ? 'Didn’t finish' : 'Running'
+  return run.status === 'error' ? "Didn't finish" : 'Running'
 }
 
 const RUN_DOT: Record<Run['status'], string> = {
@@ -97,7 +87,5 @@ interface RunDotProps {
 }
 
 function RunDot({ run }: RunDotProps) {
-  return (
-    <span aria-hidden className={cn('size-[6px] shrink-0 rounded-full', RUN_DOT[run.status])} />
-  )
+  return <span aria-hidden className={cn('size-2 shrink-0 rounded-full', RUN_DOT[run.status])} />
 }

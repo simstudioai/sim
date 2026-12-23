@@ -3,6 +3,7 @@
 import { type Dispatch, type SetStateAction, useCallback, useMemo, useState } from 'react'
 import { toast } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type {
   ForkClearedRef,
   ForkCopyableUnmapped,
@@ -694,16 +695,14 @@ export function useForkSync(params: {
   // names ITS obstacle (an unmapped credential/secret is a required-mapping failure, not a
   // cleared-ref blocker; see `pendingRequiredKinds`).
   const syncDisabledReason = dataError
-    ? 'Failed to load sync details. Reload the page.'
+    ? "Couldn't load sync details. Reload the page."
     : syncBlocked
       ? 'Resolve every blocking reference first: map it, copy it, or fix it in the source'
       : !requiredComplete
         ? `Map all required ${forkRequiredKindsLabel(pendingRequiredKinds)} first`
         : !reconfigComplete
           ? 'Reconfigure all required fields first'
-          : dataPending
-            ? 'Loading sync details...'
-            : undefined
+          : undefined
 
   const workflowChanges = useMemo<ForkWorkflowChange[]>(() => {
     const order: Record<ForkWorkflowChange['action'], number> = { update: 0, create: 1, archive: 2 }
@@ -828,7 +827,10 @@ export function useForkSync(params: {
           setReconfig((current) => (current === submittedReconfig ? {} : current))
           toast.success('Mapping saved')
         },
-        onError: (error) => toast.error(getErrorMessage(error, 'Failed to save mapping')),
+        onError: (error) =>
+          toast.error("Couldn't save mapping", {
+            description: getUserFacingErrorMessage(error, ''),
+          }),
       }
     )
   }
@@ -998,9 +1000,9 @@ export function useForkSync(params: {
           // between the preview and Sync). The mutation's settled invalidation refetches the
           // diff, so the refreshed blocker list is already on its way in.
           const count = result.blockers.length
-          toast.error(
-            `Sync blocked: ${count} reference${count === 1 ? '' : 's'} would break in the target. Review the updated list and try again.`
-          )
+          toast.error("Couldn't sync", {
+            description: `${count} reference${count === 1 ? '' : 's'} would break in the target. Review the updated list`,
+          })
           return
         }
         if (result.unmappedRequired.length > 0) {
@@ -1008,10 +1010,12 @@ export function useForkSync(params: {
           // blocks on required REFERENCES (credentials and/or secrets); required dependents are
           // gated client-side before this runs (see the Sync chip's disabled tooltip).
           const kinds = new Set(result.unmappedRequired.map((reference) => reference.kind))
-          toast.error(`Map all required ${forkRequiredKindsLabel(kinds)} first`)
+          toast.error("Couldn't sync", {
+            description: `Map all required ${forkRequiredKindsLabel(kinds)} first`,
+          })
           return
         }
-        toast.error('Sync did not complete')
+        toast.error("Couldn't sync")
         return
       }
 
@@ -1038,28 +1042,30 @@ export function useForkSync(params: {
       const dropped = result.droppedReferences.length
       // Naming the dropped count is the point of making the drop explicit: the fields really are
       // blank in the target now, and the server reports only the acknowledgments it honoured.
-      const droppedSuffix =
-        dropped > 0 ? ` ${dropped} deleted reference${dropped === 1 ? '' : 's'} dropped.` : ''
+      const droppedNote =
+        dropped > 0 ? `${dropped} deleted reference${dropped === 1 ? '' : 's'} dropped` : ''
       // A dead webhook URL fails silently and externally - nothing in the app breaks - so the one
       // moment the user can act on it is right after the sync that killed it.
       const deadUrls = result.triggerUrlChanges.length
-      const urlSuffix =
+      const urlNote =
         deadUrls > 0
-          ? ` ${deadUrls} webhook URL${deadUrls === 1 ? '' : 's'} stopped working. Re-register ${deadUrls === 1 ? 'it' : 'them'}.`
+          ? `${deadUrls} webhook URL${deadUrls === 1 ? '' : 's'} stopped working. Re-register ${deadUrls === 1 ? 'it' : 'them'}`
           : ''
-      const suffix = `${droppedSuffix}${urlSuffix}`
+      const notes = [droppedNote, urlNote].filter(Boolean)
       if (result.deployFailed > 0) {
         const n = result.deployFailed
-        toast.warning(
-          `${label}, but ${n} workflow${n === 1 ? '' : 's'} failed to deploy. Open and redeploy ${n === 1 ? 'it' : 'them'}.${suffix}`
-        )
-      } else if (suffix !== '') {
-        toast.warning(`${label}.${suffix}`)
+        toast.warning(`${label}, but ${n} workflow${n === 1 ? '' : 's'} failed to deploy`, {
+          description: [`Open and redeploy ${n === 1 ? 'it' : 'them'}`, ...notes].join('. '),
+        })
+      } else if (notes.length > 0) {
+        toast.warning(label, { description: notes.join('. ') })
       } else {
         toast.success(label)
       }
     } catch (error) {
-      toast.error(getErrorMessage(error, 'Sync failed'))
+      toast.error("Couldn't sync", {
+        description: getUserFacingErrorMessage(error, ''),
+      })
     }
   }
 
@@ -1070,9 +1076,9 @@ export function useForkSync(params: {
       direction === 'push' ? otherWorkspaceName : workspaceName || 'this workspace',
     isLoading: enabled && mapping.isLoading,
     isError: mapping.isError,
-    errorMessage: mapping.isError ? getErrorMessage(mapping.error, 'Failed to load mapping') : null,
+    errorMessage: mapping.isError ? getErrorMessage(mapping.error, "Couldn't load mapping") : null,
     diffErrorMessage: diff.isError
-      ? getErrorMessage(diff.error, 'Failed to load sync details. Reload the page.')
+      ? getErrorMessage(diff.error, "Couldn't load sync details. Reload the page.")
       : null,
     hasDiff: Boolean(diff.data),
     comparisonReady,

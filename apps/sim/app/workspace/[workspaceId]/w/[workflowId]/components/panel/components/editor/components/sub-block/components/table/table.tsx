@@ -181,7 +181,7 @@ function TableCell({
     <td
       className={cn(
         'relative bg-transparent p-0',
-        cellIndex < columnsCount - 1 && 'border-r border-[var(--border-1)]'
+        cellIndex < columnsCount - 1 && 'border-r border-[var(--border)]'
       )}
     >
       <div className='relative w-full'>
@@ -208,7 +208,7 @@ function TableCell({
           autoCorrect='off'
           autoCapitalize='off'
           spellCheck='false'
-          className='w-full bg-transparent px-2.5 py-2 text-sm leading-[21px] [letter-spacing:inherit] text-transparent caret-[var(--text-primary)] outline-hidden placeholder:text-[var(--text-muted)] disabled:cursor-not-allowed disabled:opacity-50'
+          className='w-full bg-transparent px-2.5 py-2 text-sm leading-5.25 [letter-spacing:inherit] text-transparent caret-[var(--text-primary)] outline-hidden placeholder:text-[var(--text-muted)] disabled:cursor-not-allowed disabled:opacity-40'
         />
         <div
           ref={(el) => {
@@ -218,7 +218,7 @@ function TableCell({
           data-overlay={cellKey}
           className='scrollbar-hide pointer-events-none absolute top-0 right-[10px] bottom-0 left-[10px] overflow-x-auto overflow-y-hidden bg-transparent'
         >
-          <div className='py-2 text-sm leading-[21px] whitespace-pre text-[var(--text-primary)]'>
+          <div className='py-2 text-sm leading-5.25 whitespace-pre text-[var(--text-primary)]'>
             {shouldMask
               ? displayValue
               : formatDisplayText(cellValue, {
@@ -388,7 +388,7 @@ export function Table({
 
   const renderHeader = () => (
     <thead className='bg-transparent'>
-      <tr className='border-b border-[var(--border-1)] bg-transparent'>
+      <tr className='border-b border-[var(--border)] bg-transparent'>
         {columns.map((column, index) => {
           const workflowSearchHighlight = getWorkflowSearchLabelHighlight({
             activeSearchTarget,
@@ -401,8 +401,8 @@ export function Table({
             <th
               key={column}
               className={cn(
-                'bg-transparent px-2.5 py-[5px] text-left text-sm text-[var(--text-tertiary)]',
-                index < columns.length - 1 && 'border-r border-[var(--border-1)]'
+                'bg-transparent px-2.5 py-1.25 text-left text-sm text-[var(--text-muted)]',
+                index < columns.length - 1 && 'border-r border-[var(--border)]'
               )}
             >
               {formatDisplayText(column, { workflowSearchHighlight })}
@@ -424,21 +424,21 @@ export function Table({
           className='absolute top-1/2 right-[8px] -translate-y-1/2 opacity-0 transition-opacity group-hover:opacity-100'
           onClick={() => handleDeleteRow(rowIndex)}
         >
-          <Trash className='size-[14px]' />
+          <Trash className='size-3.5' />
         </Button>
       </td>
     )
 
   return (
     <div className='relative'>
-      <div className='overflow-visible rounded-sm border border-[var(--border-1)] bg-[var(--surface-2)] dark:bg-[var(--code-bg)]'>
+      <div className='overflow-visible rounded-sm border border-[var(--border)] bg-[var(--surface-2)] dark:bg-[var(--code-bg)]'>
         <table className='w-full bg-transparent'>
           {renderHeader()}
           <tbody className='bg-transparent'>
             {rows.map((row, rowIndex) => (
               <tr
                 key={row.id}
-                className='group relative border-t border-[var(--border-1)] bg-transparent'
+                className='group relative border-t border-[var(--border)] bg-transparent'
               >
                 {columns.map((column, cellIndex) => (
                   <TableCell

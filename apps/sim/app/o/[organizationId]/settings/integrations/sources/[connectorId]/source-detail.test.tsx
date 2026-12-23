@@ -29,7 +29,7 @@ vi.mock('next/navigation', () => nextNavigationMock)
 vi.mock('@/app/o/[organizationId]/providers/organization-provider', () => organizationProviderMock)
 vi.mock('@/hooks/use-oauth-return', () => ({ useOAuthReturnForKBConnectors: vi.fn() }))
 vi.mock('@/hooks/queries/kb/connectors', () => kbConnectorsQueriesMock)
-vi.mock('@/ee/sim-search/hooks/search-integrations', () => ({
+vi.mock('@/hooks/queries/search-integrations', () => ({
   useSearchIntegrations: mocks.integrations,
 }))
 vi.mock('@/connectors/registry', () => ({
@@ -123,13 +123,13 @@ describe('organization source detail navigation', () => {
       actions: [
         {
           id: 'sync',
-          text: 'Sync now',
+          label: 'Sync now',
           variant: options.primarySync ? 'primary' : undefined,
           disabled: options.disabled,
           onSelect: vi.fn(),
         },
-        { id: 'pause', text: 'Pause syncing', disabled: options.disabled, onSelect: vi.fn() },
-        { id: 'delete', text: 'Remove connection', disabled: options.disabled, onSelect: vi.fn() },
+        { id: 'pause', label: 'Pause syncing', disabled: options.disabled, onSelect: vi.fn() },
+        { id: 'delete', label: 'Remove connection', disabled: options.disabled, onSelect: vi.fn() },
       ],
     }))
     mocks.form.mockImplementation(() => ({

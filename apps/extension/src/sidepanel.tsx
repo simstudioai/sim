@@ -270,7 +270,7 @@ function SidePanel({ origin }: SidePanelProps) {
           }
         } else await capture(intent.kind, intent)
       } catch {
-        if (!disposed) setStatus('Could not attach the page. Try again.')
+        if (!disposed) setStatus("Couldn't attach the page. Try again.")
       } finally {
         processingManual = false
         consumingIntent = false
@@ -405,9 +405,7 @@ function SidePanel({ origin }: SidePanelProps) {
   return (
     <main className='flex h-dvh flex-col bg-[var(--bg)] text-[var(--text-primary)]'>
       <div
-        className={
-          status ? 'shrink-0 px-3 py-2 text-caption text-[var(--text-secondary)]' : 'sr-only'
-        }
+        className={status ? 'shrink-0 px-3 py-2 text-caption text-[var(--text-muted)]' : 'sr-only'}
         role='status'
       >
         {status instanceof SiteAccessRequiredError ? (

@@ -184,7 +184,7 @@ export function useKnowledgeUpload(options: UseKnowledgeUploadOptions = {}) {
 
     if (failed.length > 0) {
       throw new KnowledgeUploadError(
-        `Failed to upload ${failed.length} of ${files.length} files: ${failed
+        `Couldn't upload ${failed.length} of ${files.length} files: ${failed
           .map(({ file, error }) => `${file.name} (${error.message})`)
           .join(', ')}`,
         succeeded.length > 0 ? 'PARTIAL_UPLOAD_FAILURE' : 'UPLOAD_FAILED',
@@ -244,7 +244,7 @@ export function useKnowledgeUpload(options: UseKnowledgeUploadOptions = {}) {
             ? { message: err.message, code: err.code, timestamp: Date.now() }
             : err instanceof Error
               ? { message: err.message, timestamp: Date.now() }
-              : { message: 'Unknown error occurred during upload', timestamp: Date.now() }
+              : { message: "Couldn't upload files. Try again.", timestamp: Date.now() }
 
       setUploadError(error)
       options.onError?.(error)

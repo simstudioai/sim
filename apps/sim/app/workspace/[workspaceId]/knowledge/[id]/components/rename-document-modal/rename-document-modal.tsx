@@ -68,7 +68,7 @@ export function RenameDocumentModal({
       onOpenChange(false)
     } catch (err) {
       logger.error('Error renaming document:', err)
-      setError(getErrorMessage(err, 'Failed to rename document'))
+      setError(getErrorMessage(err, "Couldn't rename document. Try again."))
     } finally {
       setIsSubmitting(false)
     }
@@ -86,7 +86,6 @@ export function RenameDocumentModal({
             setName(value)
             setError(null)
           }}
-          placeholder='Enter document name'
           maxLength={255}
           autoComplete='off'
           disabled={isSubmitting}
@@ -98,7 +97,7 @@ export function RenameDocumentModal({
         onCancel={() => onOpenChange(false)}
         cancelDisabled={isSubmitting}
         primaryAction={{
-          label: isSubmitting ? 'Renaming...' : 'Rename',
+          label: isSubmitting ? 'Renaming…' : 'Rename',
           onClick: () => void handleSubmit(),
           disabled: isSubmitting || !name?.trim() || name.trim() === initialName,
         }}

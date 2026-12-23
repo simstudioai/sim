@@ -58,6 +58,7 @@ import { connectCredentialGroupInPopup } from '@/lib/credential-groups/oauth-pop
 import { isDesktopApp } from '@/lib/desktop'
 import { connectDesktopSource } from '@/lib/desktop/source-connect'
 import { assistantActionKeys } from '@/hooks/queries/assistant-actions'
+import { clearRefusedHomeReads } from '@/hooks/queries/organization-home'
 import { personalCredentialKeys } from '@/hooks/queries/personal-credentials'
 import { gleanImportKeys } from '@/hooks/queries/utils/glean-import-keys'
 import { knowledgeKeys } from '@/hooks/queries/utils/knowledge-keys'
@@ -66,6 +67,7 @@ import {
   ORGANIZATION_ACCOUNTS_STALE_TIME,
   organizationAccountsKeys,
 } from '@/hooks/queries/utils/organization-accounts-keys'
+import { organizationHomeKeys } from '@/hooks/queries/utils/organization-home-keys'
 import { personalSearchIntegrationKeys } from '@/hooks/queries/utils/personal-search-integration-keys'
 import { resetOrganizationSearchAccess } from '@/hooks/queries/utils/reset-organization-search-access'
 import { searchSourceKeys } from '@/hooks/queries/utils/search-source-keys'
@@ -184,6 +186,11 @@ export function useDisconnectPersonalOrganizationAccount() {
         params: { credentialId },
       }),
     onSuccess: async (_data, { organizationId }) => {
+      // The Home widgets' provider reads take up to 20s; the button doesn't wait for them.
+      clearRefusedHomeReads(queryClient, organizationHomeKeys.organization(organizationId))
+      void queryClient.invalidateQueries({
+        queryKey: organizationHomeKeys.organization(organizationId),
+      })
       await Promise.all([
         resetOrganizationSearchAccess(queryClient, organizationId),
         queryClient.invalidateQueries({ queryKey: personalCredentialKeys.lists() }),
@@ -331,8 +338,13 @@ export function useUpdateOrganizationAccounts() {
   })
 }
 
-/** Everything a newly connected account changes, including what Search can now reach. */
+/**
+ * Everything a newly connected account changes, including what Search can now reach. The Home
+ * widgets refetch without being awaited: their provider reads can take up to 20s.
+ */
 export async function refreshConnectedAccounts(client: ReturnType<typeof useQueryClient>) {
+  clearRefusedHomeReads(client, organizationHomeKeys.all)
+  void client.invalidateQueries({ queryKey: organizationHomeKeys.all })
   await Promise.all([
     client.invalidateQueries({ queryKey: organizationAccountsKeys.all }),
     client.invalidateQueries({ queryKey: assistantActionKeys.permissions() }),

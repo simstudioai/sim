@@ -1,12 +1,12 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { ChipLink } from '@sim/emcn'
-import { ArrowLeft } from '@sim/emcn/icons'
+import { activityListClass, ActivityRow, ChipLink, EmptyLine } from '@sim/emcn'
+import { ArrowLeft, Integration } from '@sim/emcn/icons'
 import { useQueryStates } from 'nuqs'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import { memberIntegrationEntries } from '@/lib/credential-groups/member-integrations'
 import { organizationRoutes } from '@/lib/navigation/paths'
-import { OrganizationPage } from '@/app/o/[organizationId]/components/organization-page'
 import { IntegrationDetail } from '@/app/o/[organizationId]/integrations/integration-detail'
 import {
   integrationViewParsers,
@@ -14,36 +14,35 @@ import {
 } from '@/app/o/[organizationId]/integrations/search-params'
 import { memberIntegrationStatus } from '@/app/o/[organizationId]/integrations/utils'
 import {
-  GenericSecretSourceIcon,
+  GENERIC_SECRETS_META,
+  genericSecretSourceDetail,
   GenericSecretSourceRow,
 } from '@/app/o/[organizationId]/settings/components/integrations/generic-secret-source'
 import { CredentialDetailLayout } from '@/app/workspace/[workspaceId]/components/credential-detail'
-import { IntegrationTile } from '@/app/workspace/[workspaceId]/integrations/components/integrations-showcase'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import { useSearchIntegrations } from '@/ee/sim-search/hooks/search-integrations'
+import { READING_FRAME_CLASS } from '@/app/workspace/[workspaceId]/components/resource/reading-column'
+import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
+import { BrandIcon } from '@/blocks/brand-icon'
 import { useOrganizationAccounts } from '@/hooks/queries/organization-accounts'
 import { useOrganizationSecretSource } from '@/hooks/queries/organization-secrets'
+import { useSearchIntegrations } from '@/hooks/queries/search-integrations'
 
 interface LiveMemberIntegrationsProps {
   organizationId: string
   search: string
   navigationSearch: string
+  onSearchChange: (value: string) => void
   intro?: ReactNode
   action?: ReactNode
 }
 
-/** Member integrations share one inventory and the platform's list/detail layout. */
+/** A member's connected accounts, one row per integration, and each integration's detail. */
 export function LiveMemberIntegrations({
   organizationId,
   search,
   navigationSearch,
+  onSearchChange,
   intro,
   action,
 }: LiveMemberIntegrationsProps) {
@@ -58,39 +57,37 @@ export function LiveMemberIntegrations({
       integration: selected,
       account: selectedAccount,
     })
-  const entries = inventory.data
-    ? memberIntegrationEntries(inventory.data, policies.isSuccess ? policies.data : undefined)
-    : []
+  const accounts = isBlockingQueryError(inventory) ? undefined : inventory.data
+  const policyList = isBlockingQueryError(policies) ? undefined : policies.data
+  const secretSource = isBlockingQueryError(secrets) ? undefined : secrets.data?.source
+  const entries = accounts ? memberIntegrationEntries(accounts, policyList) : []
   const selected = entries.find((entry) => entry.id === integration)
-  const status = inventory.error ? (
+  const inventoryError = inventory.error && (
     <SettingsQueryErrorState
       error={inventory.error}
-      fallback='Failed to load your connections'
+      fallback="Couldn't load your connections"
       isRetrying={inventory.isFetching}
       onRetry={() => void inventory.refetch()}
-      variant='inline'
     />
-  ) : !inventory.data ? (
-    <SettingsEmptyState variant='inline'>Loading your connections...</SettingsEmptyState>
-  ) : null
+  )
+  const status = isBlockingQueryError(inventory) ? inventoryError : null
   const errors = (
     <>
+      {!status && inventoryError}
       {policies.error && (
         <SettingsQueryErrorState
           error={policies.error}
-          fallback='Failed to load Search connections'
+          fallback="Couldn't load Search connections"
           isRetrying={policies.isFetching}
           onRetry={() => void policies.refetch()}
-          variant='inline'
         />
       )}
       {secrets.error && (
         <SettingsQueryErrorState
           error={secrets.error}
-          fallback='Failed to load secret connections'
+          fallback="Couldn't load secret connections"
           isRetrying={secrets.isFetching}
           onRetry={() => void secrets.refetch()}
-          variant='inline'
         />
       )}
     </>
@@ -98,7 +95,7 @@ export function LiveMemberIntegrations({
   if (integration) {
     const back = (
       <ChipLink href={href(account ? integration : null)} leftIcon={ArrowLeft}>
-        {account ? (selected?.name ?? 'Integration') : 'Integrations'}
+        Back
       </ChipLink>
     )
     if (selected && !status) {
@@ -121,24 +118,15 @@ export function LiveMemberIntegrations({
           <>
             {errors}
             {integration === 'secrets' ? (
-              secrets.data?.source ? (
-                <GenericSecretSourceRow
-                  organizationId={organizationId}
-                  source={secrets.data.source}
-                />
-              ) : (
-                <SettingsEmptyState variant='inline'>
-                  {secrets.isPending
-                    ? 'Loading connection...'
-                    : 'This integration is no longer available.'}
-                </SettingsEmptyState>
+              secretSource ? (
+                <ul className={activityListClass}>
+                  <GenericSecretSourceRow organizationId={organizationId} source={secretSource} />
+                </ul>
+              ) : secrets.isPending || secrets.isError ? null : (
+                <EmptyLine>Integration not found</EmptyLine>
               )
-            ) : (
-              <SettingsEmptyState variant='inline'>
-                {policies.isPending
-                  ? 'Loading connection...'
-                  : 'This integration is no longer available.'}
-              </SettingsEmptyState>
+            ) : policies.isPending || policies.isError || inventory.isPending ? null : (
+              <EmptyLine>Integration not found</EmptyLine>
             )}
           </>
         )}
@@ -152,56 +140,58 @@ export function LiveMemberIntegrations({
       .toLowerCase()
       .includes(query)
   )
-  const showSecrets = secrets.data?.source && 'generic secrets'.includes(query)
+  const showSecrets = secretSource && 'generic secrets'.includes(query)
   return (
-    <OrganizationPage
-      title='Integrations'
-      searchMode='expanded'
-      searchPlaceholder='Search integrations'
-      action={action}
-    >
-      {intro}
-      {status ?? (
-        <div className={RESOURCE_LIST_STACK}>
-          {errors}
-          {showSecrets && (
-            <SettingsResourceRow
-              iconVariant='custom'
-              icon={<GenericSecretSourceIcon />}
-              title='Generic Secrets'
-              description={
-                secrets.data?.source?.mode === 'organization'
-                  ? 'Organization managed'
-                  : 'Personal secrets'
-              }
-              href={
-                secrets.data?.source?.mode === 'member'
-                  ? serializeIntegrationView(routes.memberSecrets, { q: navigationSearch })
-                  : href('secrets')
-              }
-              clickLabel='Open Generic Secrets integration'
-              navigable
-            />
-          )}
-          {visible.map((entry) => (
-            <SettingsResourceRow
-              key={entry.id}
-              iconVariant='custom'
-              icon={<IntegrationTile blockType={entry.provider} icon={entry.icon} />}
-              title={entry.name}
-              description={memberIntegrationStatus(entry)}
-              href={href(entry.id)}
-              clickLabel={`Open ${entry.name} integration`}
-              navigable
-            />
-          ))}
-          {!visible.length && !showSecrets && policies.isSuccess && secrets.isSuccess && (
-            <SettingsEmptyState variant='inline'>
-              {query ? 'No integrations found' : 'No integrations available'}
-            </SettingsEmptyState>
-          )}
-        </div>
-      )}
-    </OrganizationPage>
+    <Resource>
+      <div className={READING_FRAME_CLASS}>
+        <Resource.Header reading icon={Integration} title='Connect' aside={action} />
+        <Resource.Options
+          search={{
+            value: navigationSearch,
+            onChange: onSearchChange,
+            onClearAll: () => onSearchChange(''),
+            placeholder: 'Search connections…',
+          }}
+        />
+      </div>
+      <Resource.Body width='reading' className='gap-8'>
+        {intro}
+        {errors}
+        {status}
+        {!status && accounts && !policies.isPending && !secrets.isPending && (
+          <SettingsList
+            empty={
+              policies.isSuccess && secrets.isSuccess
+                ? query
+                  ? 'No matching connections'
+                  : 'No connections available'
+                : undefined
+            }
+          >
+            {showSecrets && (
+              <ActivityRow
+                leading={<BrandIcon icon={GENERIC_SECRETS_META.icon} />}
+                title={GENERIC_SECRETS_META.name}
+                detail={genericSecretSourceDetail(secretSource.mode, false)}
+                href={
+                  secretSource.mode === 'member'
+                    ? serializeIntegrationView(routes.memberSecrets, { q: navigationSearch })
+                    : href('secrets')
+                }
+              />
+            )}
+            {visible.map((entry) => (
+              <ActivityRow
+                key={entry.id}
+                leading={<BrandIcon icon={entry.icon} />}
+                title={entry.name}
+                detail={memberIntegrationStatus(entry)}
+                href={href(entry.id)}
+              />
+            ))}
+          </SettingsList>
+        )}
+      </Resource.Body>
+    </Resource>
   )
 }

@@ -2,7 +2,7 @@
 
 ## Complete Example
 
-The block config only. The same file must also export `ServiceBlockMeta` (SKILL.md → BlockMeta),
+The block config only. The same file must also export `ServiceBlockMeta` (SKILL.md step 7),
 or `check-block-registry` fails a visible integration block with no BlockMeta.
 
 ```typescript
@@ -28,10 +28,10 @@ export const ServiceBlock: BlockConfig = {
     defaultTitle: 'Create Resource',
     sentences: {
       byOperation: {
-        create: [{ text: 'Create resource', field: 'name', core: true }],
-        read: [{ text: 'Read resource', field: 'resourceId', core: true }],
-        update: [{ text: 'Update resource', field: 'resourceId', core: true }],
-        delete: [{ text: 'Delete resource', field: 'resourceId', core: true }],
+        service_create: [{ text: 'Create resource', field: 'name', core: true }],
+        service_read: [{ text: 'Read resource', field: 'resourceId', core: true }],
+        service_update: [{ text: 'Update resource', field: 'resourceId', core: true }],
+        service_delete: [{ text: 'Delete resource', field: 'resourceId', core: true }],
       },
     },
   },
@@ -42,16 +42,16 @@ export const ServiceBlock: BlockConfig = {
       title: 'Operation',
       type: 'dropdown',
       options: [
-        { label: 'Create', id: 'create' },
-        { label: 'Read', id: 'read' },
-        { label: 'Update', id: 'update' },
-        { label: 'Delete', id: 'delete' },
+        { label: 'Create', id: 'service_create' },
+        { label: 'Read', id: 'service_read' },
+        { label: 'Update', id: 'service_update' },
+        { label: 'Delete', id: 'service_delete' },
       ],
-      value: () => 'create',
+      value: () => 'service_create',
     },
     {
       id: 'credential',
-      title: 'Service Account',
+      title: 'Account',
       type: 'oauth-input',
       canonicalParamId: 'oauthCredential',
       serviceId: 'service',
@@ -64,23 +64,23 @@ export const ServiceBlock: BlockConfig = {
       title: 'Resource ID',
       type: 'short-input',
       placeholder: 'Enter resource ID',
-      condition: { field: 'operation', value: ['read', 'update', 'delete'] },
-      required: { field: 'operation', value: ['read', 'update', 'delete'] },
+      condition: { field: 'operation', value: ['service_read', 'service_update', 'service_delete'] },
+      required: { field: 'operation', value: ['service_read', 'service_update', 'service_delete'] },
     },
     {
       id: 'name',
       title: 'Name',
       type: 'short-input',
       placeholder: 'Resource name',
-      condition: { field: 'operation', value: ['create', 'update'] },
-      required: { field: 'operation', value: 'create' },
+      condition: { field: 'operation', value: ['service_create', 'service_update'] },
+      required: { field: 'operation', value: 'service_create' },
     },
   ],
 
   tools: {
     access: ['service_create', 'service_read', 'service_update', 'service_delete'],
     config: {
-      tool: (params) => `service_${params.operation}`,
+      tool: (params) => params.operation,
     },
   },
 
@@ -100,8 +100,6 @@ export const ServiceBlock: BlockConfig = {
 ```
 
 ## Connecting Blocks with Triggers
-
-If the service supports webhooks, connect the block to its triggers.
 
 ```typescript
 import { getTrigger } from '@/triggers'
@@ -125,5 +123,3 @@ export const ServiceBlock: BlockConfig = {
   ],
 }
 ```
-
-See the `/add-trigger` skill for creating triggers.

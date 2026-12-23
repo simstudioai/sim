@@ -5,14 +5,12 @@ import { Chip } from '@sim/emcn'
 import { useParams, useRouter } from 'next/navigation'
 import { RequestAccessAction } from '@/components/access-requests/request-access-action'
 import { EmptyState } from '@/components/empty-state/empty-state'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import { isApiClientError } from '@/lib/api/client/errors'
 import {
   type BooleanPermissionGroupConfigKey,
   pageAccessConfig,
 } from '@/lib/permission-groups/features'
-import { FilesEmptyState } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state/files-empty-state'
-import { KnowledgeEmptyState } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state/knowledge-empty-state'
-import { TablesEmptyState } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state/tables-empty-state'
 import { useDiscoverAccessRequests } from '@/hooks/queries/access-requests'
 import { useUserPermissionConfig } from '@/hooks/queries/permission-groups'
 import { workspaceFeatureDiscoveryQuery } from '@/hooks/queries/utils/access-request-keys'
@@ -77,30 +75,16 @@ export function PermissionAccessBoundary({
     ) : (
       action || navigationAction
     )
-  const ResourceEmptyState =
-    configKey === 'hideTablesTab'
-      ? TablesEmptyState
-      : configKey === 'hideKnowledgeBaseTab'
-        ? KnowledgeEmptyState
-        : configKey === 'hideFilesTab'
-          ? FilesEmptyState
-          : EmptyState
 
   if (policy.isPending) {
-    return (
-      <EmptyState
-        title='Checking access'
-        description='Loading your permissions...'
-        action={navigationAction}
-      />
-    )
+    return <LoadingStatus>Checking access…</LoadingStatus>
   }
   const transientPolicyError =
     !isApiClientError(policy.error) || (policy.error.status >= 500 && policy.error.status < 600)
   if (policy.isError && (!policy.data || !transientPolicyError)) {
     return (
       <EmptyState
-        title='Unable to check access'
+        title="Couldn't check access"
         description={policy.error.message}
         action={withNavigationAction(<Chip onClick={() => void policy.refetch()}>Try again</Chip>)}
       />
@@ -111,25 +95,18 @@ export function PermissionAccessBoundary({
       children ?? (
         <EmptyState
           title='Access updated'
-          description='Reload to open this page.'
           action={withNavigationAction(<Chip onClick={() => router.refresh()}>Reload page</Chip>)}
         />
       )
     )
   }
   if (discovery.isPending) {
-    return (
-      <EmptyState
-        title='Checking access'
-        description='Loading your permissions...'
-        action={navigationAction}
-      />
-    )
+    return <LoadingStatus>Checking access…</LoadingStatus>
   }
   if (discovery.isError) {
     return (
       <EmptyState
-        title='Unable to check access'
+        title="Couldn't check access"
         description={discovery.error.message}
         action={withNavigationAction(
           <Chip onClick={() => void discovery.refetch()}>Try again</Chip>
@@ -141,11 +118,7 @@ export function PermissionAccessBoundary({
     return (
       <EmptyState
         title='Access updated'
-        description={
-          policy.isFetching
-            ? 'Refreshing your permissions...'
-            : 'Refresh to load your latest permissions.'
-        }
+        description={policy.isFetching ? 'Refreshing your permissions…' : undefined}
         action={withNavigationAction(
           <Chip onClick={() => void policy.refetch()}>Refresh access</Chip>
         )}
@@ -153,16 +126,16 @@ export function PermissionAccessBoundary({
     )
   }
   return (
-    <ResourceEmptyState
+    <EmptyState
       title='Access required'
       description={
         discovery.data.enabled && entry?.state === 'requestable'
           ? entry.pendingRequestId
-            ? 'Your request is pending.'
-            : 'Ask an admin for access.'
+            ? 'Your request is pending'
+            : undefined
           : entry?.state === 'requestable' && !discovery.data.enabled
-            ? 'Access requests are paused for your organization.'
-            : (entry?.reason ?? 'Your organization restricts this feature.')
+            ? 'Access requests are paused for your organization'
+            : (entry?.reason ?? 'Your organization restricts this feature')
       }
       action={withNavigationAction(
         discovery.data.enabled && entry?.state === 'requestable' ? (

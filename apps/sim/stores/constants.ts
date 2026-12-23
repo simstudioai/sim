@@ -19,9 +19,9 @@ export const CONTENT_WINDOW_GAP = 0
 
 /** Sidebar width constraints */
 export const SIDEBAR_WIDTH = {
-  DEFAULT: 224,
+  DEFAULT: 280,
   /** Default and narrowest expanded rail width across every surface. */
-  MIN: 224,
+  MIN: 280,
   /** Width when sidebar is collapsed to icon-only mode */
   COLLAPSED: 48,
   /**

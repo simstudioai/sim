@@ -4,7 +4,7 @@ import { getOrganizationSettingsFeatures } from '@/components/settings/navigatio
 import { organizationSurfaceSettingsNavigation } from '@/app/o/[organizationId]/settings/navigation'
 
 describe('organization surface settings navigation', () => {
-  it('lists personal API keys under Account for a member', () => {
+  it('lists personal API keys under Personal for a member', () => {
     const items = organizationSurfaceSettingsNavigation(
       false,
       getOrganizationSettingsFeatures(

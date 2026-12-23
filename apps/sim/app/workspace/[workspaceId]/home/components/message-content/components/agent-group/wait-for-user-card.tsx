@@ -39,7 +39,7 @@ export function WaitForUserCard({ toolCallId, reason, waiting, output }: WaitFor
       await answerWaitForUser(toolCallId, { answer: 'done' })
     } catch (error) {
       logger.warn('Failed to finish the wait for the user', { toolCallId, error })
-      toast.error('Failed to tell Sim you are done. Try again.')
+      toast.error("Couldn't tell Sim you're done")
       setSending(false)
     }
   }

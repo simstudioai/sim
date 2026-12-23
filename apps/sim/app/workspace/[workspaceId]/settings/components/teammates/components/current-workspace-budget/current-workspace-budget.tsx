@@ -4,15 +4,13 @@ import dynamic from 'next/dynamic'
 import { CreditLimitRequestAction } from '@/components/access-requests/credit-limit-request-action'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useWorkspaceBudget } from '@/hooks/queries/workspace-budgets'
 
 /** Loaded only for a workspace that has a budget, which only an Enterprise organization sets. */
-const WorkspaceBudgetMeter = dynamic(
+const BudgetSection = dynamic(
   () =>
-    import('@/ee/organization-usage/components/workspace-budget-meter').then(
-      (m) => m.WorkspaceBudgetMeter
+    import('@/ee/organization-usage/components/workspace-budget-section').then(
+      (m) => m.BudgetSection
     ),
   { loading: () => null }
 )
@@ -30,45 +28,23 @@ export function CurrentWorkspaceBudget({ workspaceId }: CurrentWorkspaceBudgetPr
     enabled: hosted,
   })
   if (!hosted) return null
-  if (!data && isError) {
-    return (
-      <SettingsSection label='Workspace budget'>
-        <SettingsQueryErrorState
-          variant='inline'
-          error={error}
-          fallback='Failed to load the budget'
-          isRetrying={isFetching}
-          onRetry={() => void refetch()}
-        />
-      </SettingsSection>
-    )
-  }
-  if (!data || data.creditLimit === null) return null
+  if (data ? data.creditLimit === null : !isError) return null
 
   return (
-    <SettingsSection
+    <BudgetSection
       label='Workspace budget'
       action={
-        canAdmin ? (
+        data && canAdmin ? (
           <CreditLimitRequestAction
             scope={{ kind: 'workspace', workspaceId }}
             targetKind='workspace_usage_limit'
           />
         ) : null
       }
-    >
-      <div className='flex flex-col gap-3'>
-        {isError ? (
-          <SettingsQueryErrorState
-            variant='inline'
-            error={error}
-            fallback='Failed to refresh the budget'
-            isRetrying={isFetching}
-            onRetry={() => void refetch()}
-          />
-        ) : null}
-        <WorkspaceBudgetMeter budget={{ ...data, creditLimit: data.creditLimit }} />
-      </div>
-    </SettingsSection>
+      budget={data}
+      error={isError ? error : null}
+      isRetrying={isFetching}
+      onRetry={() => void refetch()}
+    />
   )
 }

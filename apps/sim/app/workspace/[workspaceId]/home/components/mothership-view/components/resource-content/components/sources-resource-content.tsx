@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef } from 'react'
-import { cn, scrollFadeAttributes, scrollFadeClass, useScrollEdges } from '@sim/emcn'
+import { cn, scrollFadeAttributes, scrollFadeClass, Spinner, useScrollEdges } from '@sim/emcn'
 import { toDisplayMessage } from '@/lib/mothership/chat/display-message'
 import type { MothershipResource } from '@/lib/mothership/resources/types'
 import { SourceCard } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-card'
@@ -32,12 +32,12 @@ export function SourcesResourceContent({ resource, chatId }: SourcesResourceCont
   return (
     <div
       ref={scrollRef}
-      className={cn('h-full overflow-y-auto p-2', scrollFadeClass)}
+      className={cn('h-full overflow-y-auto px-12 py-4', scrollFadeClass)}
       {...scrollFadeAttributes(edges)}
       aria-label='Cited sources'
     >
       <div>
-        <h2 className='px-2 py-2 text-small text-[var(--text-body)]'>
+        <h2 className='px-2 pb-2 text-caption leading-4.5 text-[var(--text-muted)]'>
           Sources
           <span className='text-[var(--text-muted)]'>
             {sources.length ? ` · ${sources.length}` : ''}
@@ -45,14 +45,17 @@ export function SourcesResourceContent({ resource, chatId }: SourcesResourceCont
         </h2>
         {sources.length ? (
           sources.map((source) => <SourceCard key={source.url} source={source} />)
+        ) : history.isPending ||
+          (!persisted && history.data?.olderCursor && !history.data.olderMessagesFailed) ? (
+          <p role='status' className='px-2 py-1.5'>
+            <Spinner />
+            <span className='sr-only'>Loading sources…</span>
+          </p>
         ) : (
-          <p className='px-2 py-2 text-small text-[var(--text-muted)]'>
-            {history.isPending ||
-            (!persisted && history.data?.olderCursor && !history.data.olderMessagesFailed)
-              ? 'Loading sources'
-              : history.isError || (!persisted && history.data?.olderMessagesFailed)
-                ? 'Failed to load sources. Reopen this chat to try again.'
-                : 'No sources for this response'}
+          <p className='px-2 py-1.5 text-sm text-[var(--text-muted)]'>
+            {history.isError || (!persisted && history.data?.olderMessagesFailed)
+              ? "Couldn't load sources. Reopen this chat to try again"
+              : 'No sources for this response'}
           </p>
         )}
       </div>

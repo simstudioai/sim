@@ -1,6 +1,6 @@
 'use client'
 
-import { ChipConfirmModal, ChipModalError } from '@sim/emcn'
+import { ChipConfirmModal } from '@sim/emcn'
 import type { MeetingListItem } from '@/lib/api/contracts/meetings'
 import { useDeleteMeeting } from '@/hooks/queries/meetings'
 
@@ -8,7 +8,7 @@ interface DeleteMeetingModalProps {
   organizationId: string
   meeting: Pick<MeetingListItem, 'id' | 'title'>
   onClose: () => void
-  /** After the meeting is deleted, in place of closing. */
+  /** After the meeting is deleted, before the modal closes. */
   onDeleted?: () => void
 }
 
@@ -17,26 +17,26 @@ export function DeleteMeetingModal({
   organizationId,
   meeting,
   onClose,
-  onDeleted = onClose,
+  onDeleted,
 }: DeleteMeetingModalProps) {
   const remove = useDeleteMeeting(organizationId, meeting.id)
   return (
     <ChipConfirmModal
       open
-      onOpenChange={(open) => !open && !remove.isPending && onClose()}
+      onOpenChange={(open) => !open && onClose()}
       title='Delete meeting'
       text={[
         { text: meeting.title, bold: true },
-        ' will move to Recently deleted, where you can restore it. People you shared it with will lose access.',
+        ' moves to Recently deleted, where you can restore it. People you shared it with lose access',
       ]}
       confirm={{
         label: 'Delete',
-        pendingLabel: 'Deleting...',
-        pending: remove.isPending,
-        onClick: () => remove.mutate(undefined, { onSuccess: onDeleted }),
+        pendingLabel: 'Deleting…',
+        onClick: async () => {
+          await remove.mutateAsync()
+          onDeleted?.()
+        },
       }}
-    >
-      <ChipModalError>{remove.error?.message}</ChipModalError>
-    </ChipConfirmModal>
+    />
   )
 }

@@ -1,13 +1,10 @@
 'use client'
 
-import { ChipTag } from '@sim/emcn'
+import { ActivityRow, Badge } from '@sim/emcn'
+import { Plus } from '@sim/emcn/icons'
+import { SettingsPanel } from '@/components/settings/settings-panel'
 import type { SsoProviderView } from '@/lib/api/contracts/auth'
-import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 
 interface SsoProviderListProps {
   providers: SsoProviderView[]
@@ -42,33 +39,31 @@ export function SsoProviderList({
       {active && (
         <SettingsPanel
           docsLink={docsLink}
-          actions={[{ text: 'Add identity provider', variant: 'primary', onSelect: onAdd }]}
+          actions={[
+            { label: 'Add identity provider', icon: Plus, variant: 'primary', onSelect: onAdd },
+          ]}
         />
       )}
 
-      <SettingsSection label='Identity providers'>
-        <div className={RESOURCE_LIST_STACK}>
-          {providers.map((provider) => {
-            const providerId = provider.providerId ?? ''
-            return (
-              <SettingsResourceRow
-                key={provider.id ?? providerId}
-                title={providerId}
-                description={`${(provider.providerType ?? 'oidc').toUpperCase()} · ${provider.domain ?? 'no domain'}`}
-                badge={
-                  provider.isPrimary &&
-                  (providerCountByDomain.get(provider.domainKey ?? '') ?? 0) > 1 ? (
-                    <ChipTag variant='gray'>Primary</ChipTag>
-                  ) : undefined
-                }
-                onClick={() => onOpen(providerId)}
-                clickLabel={`Open ${providerId}`}
-                navigable
-              />
-            )
-          })}
-        </div>
-      </SettingsSection>
+      <SettingsList title='Identity providers'>
+        {providers.map((provider) => {
+          const providerId = provider.providerId ?? ''
+          return (
+            <ActivityRow
+              key={provider.id ?? providerId}
+              title={providerId}
+              detail={`${(provider.providerType ?? 'oidc').toUpperCase()} · ${provider.domain ?? 'no domain'}`}
+              textMetadata={
+                provider.isPrimary &&
+                (providerCountByDomain.get(provider.domainKey ?? '') ?? 0) > 1 ? (
+                  <Badge>Primary</Badge>
+                ) : undefined
+              }
+              onOpen={() => onOpen(providerId)}
+            />
+          )
+        })}
+      </SettingsList>
     </>
   )
 }

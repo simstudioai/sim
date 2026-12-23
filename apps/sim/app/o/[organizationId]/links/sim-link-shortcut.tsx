@@ -42,12 +42,12 @@ function useNestedSimLinkCreator(url: string, title: string): SimLinkCreator {
 /** The first link that already opens `url`, and a copy of its address. */
 function useExistingSimLink(organizationId: string, url: string) {
   const { data, isPending, isError } = useSimLinksForUrl(organizationId, url)
-  const { copied, copy } = useCopyToClipboard({ resetMs: 1500 })
+  const { copied, copy } = useCopyToClipboard()
   const existing = data?.at(0)
   const copyExisting = async () => {
     if (!existing) return false
     const done = await copy(simLinkUrl(window.location.origin, existing.name))
-    if (!done) toast.error('Failed to copy link')
+    if (!done) toast.error("Couldn't copy link")
     return done
   }
   return { existing, isPending, isError, copied, copyExisting }
@@ -71,17 +71,17 @@ export function SimLinkMenuItem({ organizationId, url, onCreate }: SimLinkShortc
     return (
       <DropdownMenuItem
         onSelect={async () => {
-          if (await copyExisting()) toast.success(`Copied sim/${existing.name}`)
+          if (await copyExisting()) toast.success('Link copied')
         }}
       >
-        <Link className='size-[14px]' />
+        <Link />
         Copy sim/{existing.name}
       </DropdownMenuItem>
     )
   }
   return (
     <DropdownMenuItem disabled={isPending} onSelect={onCreate}>
-      <Plus className='size-[14px]' />
+      <Plus />
       Create link
     </DropdownMenuItem>
   )
@@ -96,7 +96,7 @@ function ShortcutChip({ organizationId, url, onCreate }: SimLinkShortcutProps) {
   if (existing) {
     return (
       <Chip leftIcon={copied ? Check : Link} onClick={() => void copyExisting()}>
-        {copied ? 'Copied!' : `Copy sim/${existing.name}`}
+        {copied ? 'Copied' : `Copy sim/${existing.name}`}
       </Chip>
     )
   }

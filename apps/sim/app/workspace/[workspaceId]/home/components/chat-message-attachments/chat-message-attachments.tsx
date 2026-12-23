@@ -1,16 +1,15 @@
-import { ChipTag, cn, Lightbox, OverflowText } from '@sim/emcn'
+import { cn, focusRingClass, Lightbox } from '@sim/emcn'
+import {
+  ATTACHMENT_CARD_CLASS,
+  AttachmentCardContent,
+  describeAttachment,
+} from '@/components/chat/attachment-card'
 import { getDocumentIcon } from '@/components/icons/document-icons'
 import type { ChatMessageAttachment } from '@/app/workspace/[workspaceId]/home/types'
 
-function FileAttachmentPill(props: { mediaType: string; filename: string }) {
-  const Icon = getDocumentIcon(props.mediaType, props.filename)
-  return (
-    <ChipTag variant='mono' leftIcon={Icon} className='max-w-[140px]'>
-      <OverflowText label={props.filename} />
-    </ChipTag>
-  )
-}
+const PREVIEW_MEDIA_CLASS = 'absolute inset-0 size-full object-cover'
 
+/** A sent message's attachments, as the same cards the composer shows before sending. */
 export function ChatMessageAttachments(props: {
   attachments: ChatMessageAttachment[]
   align?: 'start' | 'end'
@@ -23,34 +22,38 @@ export function ChatMessageAttachments(props: {
   return (
     <div
       className={cn(
-        'flex flex-wrap gap-[6px]',
+        'flex flex-wrap gap-2',
         align === 'end' ? 'justify-end' : 'justify-start',
         className
       )}
     >
       {attachments.map((att) => {
+        const card = {
+          icon: getDocumentIcon(att.media_type, att.filename),
+          name: att.filename,
+          meta: describeAttachment(att.filename, att.size),
+        }
         if (!att.previewUrl) {
           return (
-            <FileAttachmentPill key={att.id} mediaType={att.media_type} filename={att.filename} />
+            <div key={att.id} className={ATTACHMENT_CARD_CLASS}>
+              <AttachmentCardContent {...card} />
+            </div>
           )
         }
-        const isVideo = att.media_type.startsWith('video/')
-        if (isVideo) {
-          const Icon = getDocumentIcon(att.media_type, att.filename)
+        if (att.media_type.startsWith('video/')) {
           return (
-            <div
-              key={att.id}
-              className='relative size-[56px] overflow-hidden rounded-lg bg-[var(--surface-5)]'
-            >
-              <div className='absolute inset-0 flex items-center justify-center text-[var(--text-icon)]'>
-                <Icon className='size-[18px]' />
-              </div>
-              <video
-                src={att.previewUrl}
-                muted
-                playsInline
-                preload='metadata'
-                className='relative size-full object-cover'
+            <div key={att.id} className={ATTACHMENT_CARD_CLASS}>
+              <AttachmentCardContent
+                {...card}
+                preview={
+                  <video
+                    src={att.previewUrl}
+                    muted
+                    playsInline
+                    preload='metadata'
+                    className={PREVIEW_MEDIA_CLASS}
+                  />
+                }
               />
             </div>
           )
@@ -60,9 +63,16 @@ export function ChatMessageAttachments(props: {
             <button
               type='button'
               aria-label={`Preview ${att.filename}`}
-              className='size-[56px] cursor-pointer overflow-hidden rounded-lg'
+              className={cn(
+                ATTACHMENT_CARD_CLASS,
+                'cursor-pointer hover-hover:tint-hover',
+                focusRingClass
+              )}
             >
-              <img src={att.previewUrl} alt={att.filename} className='size-full object-cover' />
+              <AttachmentCardContent
+                {...card}
+                preview={<img src={att.previewUrl} alt='' className={PREVIEW_MEDIA_CLASS} />}
+              />
             </button>
           </Lightbox>
         )

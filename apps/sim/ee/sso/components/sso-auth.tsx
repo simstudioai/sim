@@ -82,7 +82,7 @@ export default function SSOAuth({ identifier }: SSOAuthProps) {
         return
       }
       logger.error('SSO authentication error:', error)
-      setEmailErrors(['Failed to sign in. Try again.'])
+      setEmailErrors(["Couldn't sign in. Try again."])
       setShowEmailValidationError(true)
       setIsLoading(false)
     }
@@ -91,7 +91,7 @@ export default function SSOAuth({ identifier }: SSOAuthProps) {
   return (
     <AuthShell>
       <AuthStack>
-        <AuthHeader title='Sign in with SSO' description='This chat requires single sign-on.' />
+        <AuthHeader title='SSO required' />
         <form
           onSubmit={(event) => {
             event.preventDefault()
@@ -109,14 +109,13 @@ export default function SSOAuth({ identifier }: SSOAuthProps) {
               name='email'
               required
               type='email'
-              placeholder='Enter your work email'
               value={email}
               onChange={handleEmailChange}
               disabled={isLoading}
               error={showEmailValidationError && emailErrors.length > 0}
             />
           </AuthField>
-          <AuthSubmitButton loading={isLoading} loadingLabel='Redirecting to SSO...'>
+          <AuthSubmitButton loading={isLoading} loadingLabel='Redirecting to SSO…'>
             Continue with SSO
           </AuthSubmitButton>
         </form>

@@ -1,19 +1,20 @@
 'use client'
 
-import { type ComponentType, useRef } from 'react'
+import { useRef } from 'react'
 import {
+  Badge,
   Chip,
   chipContentIconClass,
-  ChipTag,
   chipVariants,
   cn,
   OverflowText,
   scrollFadeAttributes,
   scrollFadeClass,
+  Section,
   SimWordmark,
   useScrollEdges,
 } from '@sim/emcn'
-import { ArrowUpRight, ChevronLeft } from '@sim/emcn/icons'
+import { ChevronLeft } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import {
   SETTINGS_PLANE_CHROME,
@@ -23,9 +24,9 @@ import {
 } from '@/components/settings/navigation'
 import { SettingsIntentLink } from '@/components/settings/settings-intent-link'
 import { usePendingSettingsSelection } from '@/components/settings/use-pending-settings-selection'
+import { useScrollActiveIntoView } from '@/components/settings/use-scroll-active-into-view'
 import { APP_ENTRY_PATH, LANDING_HREF } from '@/lib/navigation/paths'
 import { popSettingsReturnUrl } from '@/lib/navigation/settings-return'
-import { SidebarSection } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-section'
 import { SidebarTooltip } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-tooltip'
 import {
   SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
@@ -34,6 +35,7 @@ import {
   SIDEBAR_RAIL_CHIP_CLASS,
   SIDEBAR_SECTION_GAP_CLASS,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
+import { useSidebarSectionCollapse } from '@/hooks/use-sidebar-section-collapse'
 import { useSettingsDirtyStore } from '@/stores/settings/dirty/store'
 
 interface SettingsNavigationGroup {
@@ -42,53 +44,46 @@ interface SettingsNavigationGroup {
 }
 
 interface SidebarSettingsItem<
-  Section extends SettingsSection,
-> extends SettingsNavigationItem<Section> {
+  SectionKey extends SettingsSection,
+> extends SettingsNavigationItem<SectionKey> {
   locked?: boolean
 }
 
-/**
- * A row that leads out of these settings rather than to a section of them —
- * drawn like the workspace sidebar's Organization row, with the up-right arrow.
- * Rendered after its group's sections.
- */
-interface SettingsSidebarOutboundLink {
-  id: string
-  group: string
-  label: string
-  icon: ComponentType<{ className?: string }>
-}
-
-interface SettingsSidebarProps<Section extends SettingsSection> {
+interface SettingsSidebarProps<SectionKey extends SettingsSection> {
   activeSection: string
   plane: StandaloneSettingsPlane
   groups: readonly SettingsNavigationGroup[]
-  hrefForSection: (section: Section) => string
-  onSectionIntent?: (section: Section) => void
-  items: readonly SidebarSettingsItem<Section>[]
-  outboundLinks?: readonly SettingsSidebarOutboundLink[]
+  hrefForSection: (section: SectionKey) => string
+  onSectionIntent?: (section: SectionKey) => void
+  items: readonly SidebarSettingsItem<SectionKey>[]
   isCollapsed?: boolean
   showCollapsedTooltips?: boolean
   backHref?: string
 }
 
-export function SettingsSidebar<Section extends SettingsSection>({
+export function SettingsSidebar<SectionKey extends SettingsSection>({
   activeSection,
   plane,
   groups,
   hrefForSection,
   onSectionIntent,
   items,
-  outboundLinks = [],
   isCollapsed = false,
   showCollapsedTooltips = false,
   backHref = APP_ENTRY_PATH,
-}: SettingsSidebarProps<Section>) {
+}: SettingsSidebarProps<SectionKey>) {
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   const scrollContentRef = useRef<HTMLDivElement>(null)
   const router = useRouter()
   const { activeSection: selectedSection, navigateToSection } =
     usePendingSettingsSelection(activeSection)
+  const selectedGroupKey = items.find((item) => item.id === selectedSection)?.group
+  const selectedGroupTitle = groups.find((group) => group.key === selectedGroupKey)?.title
+  const sectionCollapse = useSidebarSectionCollapse(
+    isCollapsed,
+    'settings',
+    selectedGroupTitle ? { id: selectedSection, title: selectedGroupTitle } : null
+  )
 
   const requestLeave = useSettingsDirtyStore((state) => state.requestLeave)
   const scrollEdges = useScrollEdges(scrollContainerRef, {
@@ -96,18 +91,16 @@ export function SettingsSidebar<Section extends SettingsSection>({
     enabled: !isCollapsed,
   })
 
+  useScrollActiveIntoView(scrollContainerRef, selectedSection)
+
   return (
     <>
-      {/* The divider is the pinned block's bottom rule, not the scroll region's top one:
-          the region's edge fade masks its own first pixels, which would erase a rule
-          drawn there exactly when it should show. Same construction as the footer. */}
       <div
         className={cn(
           plane === 'organization' && SIDEBAR_SECTION_GAP_CLASS,
           SIDEBAR_ITEM_GAP_CLASS,
           SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
-          'flex shrink-0 flex-col border-b px-2 transition-colors duration-150',
-          !scrollEdges.top && 'border-transparent'
+          'flex shrink-0 flex-col px-2'
         )}
       >
         {/* Both stay buttons, not Links: leaving settings must run the unsaved-changes guard. */}
@@ -116,7 +109,7 @@ export function SettingsSidebar<Section extends SettingsSection>({
             type='button'
             aria-label='Sim home'
             onClick={() => requestLeave(() => window.location.assign(LANDING_HREF))}
-            className='flex h-[30px] shrink-0 items-center px-2 transition-opacity hover:opacity-70'
+            className='flex h-7.5 shrink-0 items-center rounded-md px-2 transition-colors hover-hover:bg-[var(--surface-hover)]'
           >
             <SimWordmark />
           </button>
@@ -140,23 +133,25 @@ export function SettingsSidebar<Section extends SettingsSection>({
           SIDEBAR_DIVIDER_PAD_BELOW_CLASS,
           SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
           scrollFadeClass,
-          'flex flex-1 flex-col overflow-x-hidden overflow-y-auto'
+          'flex flex-1 scroll-py-4 flex-col overflow-x-hidden overflow-y-auto'
         )}
         {...scrollFadeAttributes(scrollEdges)}
       >
-        <div ref={scrollContentRef} className='flex flex-col'>
+        {/* The extra bottom padding outlasts the 16px edge fade, so the last item clears the footer. */}
+        <div ref={scrollContentRef} className='flex flex-col pb-2'>
           {groups
             .map((group) => ({
               ...group,
               items: items.filter((item) => item.group === group.key),
-              links: outboundLinks.filter((link) => link.group === group.key),
             }))
-            .filter((group) => group.items.length > 0 || group.links.length > 0)
+            .filter((group) => group.items.length > 0)
             .map((group, index) => (
-              <SidebarSection
+              <Section
                 key={group.key}
-                title={group.title}
-                railCollapsed={isCollapsed}
+                label={group.title}
+                labelClassName='sidebar-collapse-hide'
+                empty={null}
+                collapse={sectionCollapse(group.title)}
                 className={cn(index > 0 && SIDEBAR_SECTION_GAP_CLASS, 'shrink-0')}
               >
                 <div className={cn(SIDEBAR_ITEM_GAP_CLASS, 'flex flex-col px-2')}>
@@ -200,48 +195,23 @@ export function SettingsSidebar<Section extends SettingsSection>({
                           <Icon className={chipContentIconClass} />
                           <OverflowText
                             label={item.label}
-                            className='sidebar-collapse-hide text-[var(--text-body)]'
+                            className='sidebar-collapse-hide'
                             tooltipEnabled={!showCollapsedTooltips}
                           />
                           {item.locked && (
-                            <ChipTag
+                            <Badge
                               variant='mono'
                               className='sidebar-collapse-hide ml-auto shrink-0'
                             >
                               Plan
-                            </ChipTag>
+                            </Badge>
                           )}
                         </SettingsIntentLink>
                       </SidebarTooltip>
                     )
                   })}
-                  {group.links.map((link) => {
-                    const Icon = link.icon
-                    return (
-                      <SidebarTooltip
-                        key={link.id}
-                        label={link.label}
-                        enabled={showCollapsedTooltips}
-                      >
-                        <button
-                          type='button'
-                          className={cn(chipVariants({ fullWidth: true }), SIDEBAR_RAIL_CHIP_CLASS)}
-                        >
-                          <Icon className={chipContentIconClass} />
-                          <OverflowText
-                            label={link.label}
-                            className='sidebar-collapse-hide text-[var(--text-body)]'
-                            tooltipEnabled={!showCollapsedTooltips}
-                          />
-                          <ArrowUpRight
-                            className={cn('sidebar-collapse-hide ml-auto', chipContentIconClass)}
-                          />
-                        </button>
-                      </SidebarTooltip>
-                    )
-                  })}
                 </div>
-              </SidebarSection>
+              </Section>
             ))}
         </div>
       </div>

@@ -2,13 +2,12 @@
 
 import { useState } from 'react'
 import {
-  ChipButtonGroup,
-  ChipButtonGroupItem,
   ChipModal,
   ChipModalBody,
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
+  ChipSwitch,
   Tooltip,
 } from '@sim/emcn'
 import { CircleInfo, Lock } from '@sim/emcn/icons'
@@ -107,7 +106,7 @@ export function LockSettingsModal({
                     aria-label={`About ${field.label.toLowerCase()}`}
                     className='inline-flex cursor-help'
                   >
-                    <CircleInfo className='size-[14px] text-[var(--text-icon)]' />
+                    <CircleInfo className='size-3.5 text-[var(--text-icon)]' />
                   </Tooltip.Trigger>
                   <Tooltip.Content>
                     <p>{field.hint}</p>
@@ -116,18 +115,19 @@ export function LockSettingsModal({
               </span>
             }
           >
-            <ChipButtonGroup
+            <ChipSwitch
               aria-label={field.label}
               className='shrink-0'
               value={(overrides[field.key] ?? locks[field.key]) ? 'deny' : 'allow'}
               disabled={updateLocks.isPending}
-              onValueChange={(value) =>
+              onChange={(value) =>
                 setOverrides((prev) => ({ ...prev, [field.key]: value === 'deny' }))
               }
-            >
-              <ChipButtonGroupItem value='deny'>Deny</ChipButtonGroupItem>
-              <ChipButtonGroupItem value='allow'>Allow</ChipButtonGroupItem>
-            </ChipButtonGroup>
+              options={[
+                { value: 'deny', label: 'Deny' },
+                { value: 'allow', label: 'Allow' },
+              ]}
+            />
           </ChipModalField>
         ))}
       </ChipModalBody>
@@ -135,8 +135,8 @@ export function LockSettingsModal({
         onCancel={onClose}
         cancelDisabled={updateLocks.isPending}
         primaryAction={{
-          label: updateLocks.isPending ? 'Saving...' : 'Save',
-          onClick: handleSave,
+          label: updateLocks.isPending ? 'Saving…' : 'Save',
+          onClick: () => void handleSave(),
           disabled: !dirty || updateLocks.isPending,
         }}
       />

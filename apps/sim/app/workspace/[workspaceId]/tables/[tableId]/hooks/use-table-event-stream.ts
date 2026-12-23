@@ -345,13 +345,15 @@ export function useTableEventStream({
         void queryClient.invalidateQueries({ queryKey: tableKeys.exportJobs(workspaceId) })
         if (status === 'ready' && jobId && consumeInitiatedExport(jobId)) {
           void downloadExportResult(workspaceId, jobId)
-            .then(() => toast.success('Export ready — downloading'))
+            .then(() => toast.success('Downloading export'))
             .catch((err) => {
               logger.error('Export download failed', { tableId, jobId, err })
-              toast.error('Export finished but the download failed — try again from the table menu')
+              toast.error("Couldn't download export", {
+                description: 'Try again from the table menu',
+              })
             })
         } else if (status === 'failed' && jobId && consumeInitiatedExport(jobId)) {
-          toast.error(error || 'Export failed')
+          toast.error("Couldn't export table", { description: error || undefined })
         }
         return
       }

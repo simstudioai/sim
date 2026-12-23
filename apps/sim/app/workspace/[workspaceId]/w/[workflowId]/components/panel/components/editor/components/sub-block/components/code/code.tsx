@@ -2,16 +2,13 @@ import type { ReactElement } from 'react'
 import { memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import {
   calculateGutterWidth,
-  Chip,
   cn,
   Code as CodeEditor,
   CODE_LINE_HEIGHT_PX,
-  Duplicate,
+  CopyButton,
   getCodeEditorProps,
-  highlight,
-  languages,
 } from '@sim/emcn'
-import { Check } from '@sim/emcn/icons'
+import { highlight, languages } from '@sim/emcn/prism'
 import { createLogger } from '@sim/logger'
 import Editor from 'react-simple-code-editor'
 import { CodeLanguage } from '@/lib/execution/languages'
@@ -259,7 +256,7 @@ interface CodeProps {
 export const Code = memo(function Code({
   blockId,
   subBlockId,
-  placeholder = 'Write JavaScript...',
+  placeholder = 'Write JavaScript…',
   password = false,
   language = 'javascript',
   generationType = 'javascript-function-body',
@@ -286,7 +283,6 @@ export const Code = memo(function Code({
   const [activeSourceBlockId, setActiveSourceBlockId] = useState<string | null>(null)
   const [visualLineHeights, setVisualLineHeights] = useState<number[]>([])
   const [activeLineNumber, setActiveLineNumber] = useState(1)
-  const [copied, setCopied] = useState(false)
   const [isFocused, setIsFocused] = useState(false)
 
   const editorRef = useRef<HTMLDivElement>(null)
@@ -337,21 +333,21 @@ export const Code = memo(function Code({
   const aiPromptPlaceholder = useMemo(() => {
     switch (generationType) {
       case 'json-schema':
-        return 'Describe the JSON schema to generate...'
+        return 'Describe the JSON schema to generate…'
       case 'json-object':
       case 'table-schema':
-        return 'Describe the JSON object to generate...'
+        return 'Describe the JSON object to generate…'
       default:
-        return 'Describe the JavaScript code to generate...'
+        return 'Describe the JavaScript code to generate…'
     }
   }, [generationType])
 
   const dynamicPlaceholder = useMemo(() => {
     if (languageValue === CodeLanguage.Python) {
-      return 'Write Python...'
+      return 'Write Python…'
     }
     if (languageValue === CodeLanguage.Shell) {
-      return 'Write shell commands...'
+      return 'Write shell commands…'
     }
     return placeholder
   }, [languageValue, placeholder])
@@ -361,14 +357,14 @@ export const Code = memo(function Code({
       return {
         ...wandConfig,
         prompt: PYTHON_AI_PROMPT,
-        placeholder: 'Describe the Python script you want to create...',
+        placeholder: 'Describe the Python script you want to create…',
       }
     }
     if (languageValue === CodeLanguage.Shell) {
       return {
         ...wandConfig,
         prompt: SHELL_AI_PROMPT,
-        placeholder: 'Describe the shell commands you want to run...',
+        placeholder: 'Describe the shell commands you want to run…',
       }
     }
     return wandConfig
@@ -670,18 +666,6 @@ export const Code = memo(function Code({
   }
 
   /**
-   * Handles copying the code to the clipboard.
-   */
-  const handleCopy = () => {
-    const textToCopy = code
-    if (textToCopy) {
-      navigator.clipboard.writeText(textToCopy)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    }
-  }
-
-  /**
    * Determines whether a `<...>` segment should be highlighted as a reference.
    * @param part - The code segment to check
    * @returns True if the segment should be highlighted as a reference
@@ -840,7 +824,7 @@ export const Code = memo(function Code({
         <div
           key={`${lineNumber}-0`}
           className={cn(
-            'text-right text-xs leading-[21px] tabular-nums',
+            'text-right text-xs leading-5.25 tabular-nums',
             isActive
               ? 'text-[var(--text-primary)] dark:text-[var(--code-foreground)]'
               : 'text-[var(--text-muted)] dark:text-[var(--code-line-number)]'
@@ -853,7 +837,7 @@ export const Code = memo(function Code({
         numbers.push(
           <div
             key={`${lineNumber}-${i}`}
-            className={cn('invisible text-right text-xs leading-[21px] tabular-nums')}
+            className={cn('invisible text-right text-xs leading-5.25 tabular-nums')}
           >
             {lineNumber}
           </div>
@@ -867,7 +851,7 @@ export const Code = memo(function Code({
         <div
           key={'1-0'}
           className={cn(
-            'text-right text-xs leading-[21px] tabular-nums',
+            'text-right text-xs leading-5.25 tabular-nums',
             'text-[var(--text-muted)] dark:text-[var(--code-line-number)]'
           )}
         >
@@ -881,14 +865,7 @@ export const Code = memo(function Code({
 
   return (
     <>
-      {showCopyButton && code && (
-        <Chip
-          onClick={handleCopy}
-          disabled={!code}
-          leftIcon={copied ? Check : Duplicate}
-          aria-label='Copy code'
-        />
-      )}
+      {showCopyButton && code && <CopyButton value={code} label='Copy code' />}
       {!hideInternalWand && (
         <WandPromptBar
           isVisible={isPromptVisible}

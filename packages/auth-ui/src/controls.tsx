@@ -72,24 +72,13 @@ export function AuthNotification({ children, type }: AuthNotificationProps) {
 interface AuthInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> {
   error?: boolean
   icon?: ComponentType<{ className?: string }>
-  startAdornment?: ReactNode
   endAdornment?: ReactNode
   inputClassName?: string
 }
 /** Forwards native input props and ref inside the Auth control and mobile touch lane.
  * With error and id supplied, associates the `${id}-errors` region from AuthField. */
 export const AuthInput = forwardRef<HTMLInputElement, AuthInputProps>(function AuthInput(
-  {
-    className,
-    inputClassName,
-    error,
-    icon: Icon,
-    startAdornment,
-    endAdornment,
-    disabled,
-    id,
-    ...props
-  },
+  { className, inputClassName, error, icon: Icon, endAdornment, disabled, id, ...props },
   ref
 ) {
   const lane = useRef<HTMLDivElement>(null)
@@ -128,7 +117,7 @@ export const AuthInput = forwardRef<HTMLInputElement, AuthInputProps>(function A
       }}
     >
       <div className={styles.inputSurface}>
-        {startAdornment ?? (Icon && <Icon className={styles.icon} />)}
+        {Icon && <Icon className={styles.icon} />}
         <input
           {...props}
           id={id}
@@ -153,7 +142,7 @@ export const AuthEmailInput = forwardRef<HTMLInputElement, AuthInputProps>(
         autoCapitalize='none'
         autoComplete='email'
         autoCorrect='off'
-        placeholder='Enter your email'
+        placeholder='you@company.com'
         {...props}
         ref={ref}
       />
@@ -163,16 +152,11 @@ export const AuthEmailInput = forwardRef<HTMLInputElement, AuthInputProps>(
 
 interface PasswordInputProps extends Omit<AuthInputProps, 'type' | 'icon' | 'endAdornment'> {}
 /** Keeps password visibility local; forwards field identity, validation, and autocomplete props. */
-export function PasswordInput({
-  disabled,
-  placeholder = 'Enter your password',
-  ...props
-}: PasswordInputProps) {
+export function PasswordInput({ disabled, ...props }: PasswordInputProps) {
   const [visible, setVisible] = useState(false)
   return (
     <AuthInput
       {...props}
-      placeholder={placeholder}
       disabled={disabled}
       type={visible ? 'text' : 'password'}
       endAdornment={
@@ -251,7 +235,7 @@ export function AuthReadonlyInput({
         {status === 'copied'
           ? 'Copied'
           : status === 'failed'
-            ? 'Could not copy. Select the code and copy it manually.'
+            ? "Couldn't copy. Select the code and copy it manually."
             : null}
       </p>
     </div>
@@ -337,7 +321,7 @@ export function AuthSelect({
   placeholder = 'Select an option',
   displayLabel,
   searchable,
-  searchPlaceholder = 'Search',
+  searchPlaceholder = 'Search…',
   className,
   id,
   'aria-label': ariaLabel,

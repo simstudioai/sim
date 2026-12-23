@@ -1,9 +1,11 @@
 import { forwardRef, type HTMLAttributes } from 'react'
 import { cva, type VariantProps } from 'class-variance-authority'
-import { Check, Loader, Square, TriangleAlert, X } from '../../icons'
+import { Check, Square, TriangleAlert, X } from '../../icons'
 import { cn } from '../../lib/cn'
+import { Spinner } from '../spinner/spinner'
+import { Tooltip } from '../tooltip/tooltip'
 
-const progressItemVariants = cva('flex items-start gap-2.5 px-3 py-3 text-[12px]', {
+const progressItemVariants = cva('flex items-start gap-2 px-3 py-3 text-caption', {
   variants: {
     status: {
       pending: '',
@@ -16,14 +18,14 @@ const progressItemVariants = cva('flex items-start gap-2.5 px-3 py-3 text-[12px]
 
 type ProgressStatus = NonNullable<VariantProps<typeof progressItemVariants>['status']>
 
-const ICON_CLASS = 'mt-px size-[14px] shrink-0'
+const ICON_CLASS = 'mt-px size-3.5 shrink-0'
 
 function StatusIcon({ status }: { status: ProgressStatus }) {
   if (status === 'success')
     return <Check className={cn(ICON_CLASS, 'text-[var(--badge-success-text)]')} />
   if (status === 'error')
     return <TriangleAlert className={cn(ICON_CLASS, 'text-[var(--text-error)]')} />
-  return <Loader animate className={cn(ICON_CLASS, 'text-[var(--text-icon)]')} />
+  return <Spinner className='mt-px' />
 }
 
 interface ProgressItemProps
@@ -84,15 +86,19 @@ const ProgressItem = forwardRef<HTMLDivElement, ProgressItemProps>(function Prog
         )}
       </div>
       {trailingAction && (
-        <button
-          type='button'
-          onClick={trailingAction}
-          aria-label={trailingLabel}
-          title={trailingLabel}
-          className='-mr-1 shrink-0 rounded-[4px] p-1 text-[var(--text-muted)] transition-colors hover-hover:text-[var(--text-primary)]'
-        >
-          {onCancel ? <Square className='size-[12px]' /> : <X className='size-[14px]' />}
-        </button>
+        <Tooltip.Root>
+          <Tooltip.Trigger asChild>
+            <button
+              type='button'
+              onClick={trailingAction}
+              aria-label={trailingLabel}
+              className='-mr-1 shrink-0 rounded-sm p-1 text-[var(--text-muted)] transition-colors hover-hover:text-[var(--text-primary)]'
+            >
+              {onCancel ? <Square className='size-3' /> : <X className='size-3.5' />}
+            </button>
+          </Tooltip.Trigger>
+          <Tooltip.Content>{trailingLabel}</Tooltip.Content>
+        </Tooltip.Root>
       )}
     </div>
   )

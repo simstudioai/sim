@@ -181,7 +181,7 @@ afterEach(async () => {
 
 describe('custom block unsaved changes', () => {
   it.each([
-    { selector: 'input[placeholder="Invoice Parser"]', saved: savedBlock.name, separator: ' ' },
+    { selector: 'input#custom-block-name', saved: savedBlock.name, separator: ' ' },
     { selector: 'textarea', saved: savedBlock.description ?? '', separator: '\n' },
   ])(
     'preserves a typed separator while appending text in $selector',
@@ -221,7 +221,7 @@ describe('custom block unsaved changes', () => {
         }
       })
       expectNavigation(true)
-      clickButton('Custom blocks')
+      clickButton('Back')
       expect(departures).toBe(1)
     }
   )
@@ -239,13 +239,13 @@ describe('custom block unsaved changes', () => {
 
   it('keeps a real edit and its baseline across a refresh, and becomes clean on revert', async () => {
     await render()
-    edit('input[placeholder="Invoice Parser"]', 'My draft')
+    edit('input#custom-block-name', 'My draft')
     await refresh(() =>
       setBlock({ ...savedBlock, name: 'Server draft', description: 'Server update' })
     )
-    expect(field<HTMLInputElement>('input[placeholder="Invoice Parser"]').value).toBe('My draft')
+    expect(field<HTMLInputElement>('input#custom-block-name').value).toBe('My draft')
     expectNavigation(false)
-    edit('input[placeholder="Invoice Parser"]', savedBlock.name)
+    edit('input#custom-block-name', savedBlock.name)
     expectNavigation(true)
     expect(field<HTMLTextAreaElement>('textarea').value).toBe('Server update')
   })
@@ -264,7 +264,7 @@ describe('custom block unsaved changes', () => {
     await refresh(() =>
       setDeployment([...savedBlock.inputFields, { id: 'input-b', name: 'second', type: 'string' }])
     )
-    const row = Array.from(container.querySelectorAll<HTMLElement>('[role="button"]')).find(
+    const row = Array.from(container.querySelectorAll<HTMLElement>('button[aria-expanded]')).find(
       (element) => element.textContent?.includes('second')
     )
     if (!row) throw new Error('Missing input row')
@@ -332,7 +332,7 @@ describe('custom block unsaved changes', () => {
       return jsonResponse({ enabled: true, customBlocks: [savedBlock] })
     })
     await render()
-    edit('input[placeholder="Invoice Parser"]', 'My draft')
+    edit('input#custom-block-name', 'My draft')
     await refresh(() => setBlock({ ...savedBlock, iconUrl: '/api/files/serve/refreshed-icon' }))
     clickButton('Save')
     await act(async () => {
@@ -357,16 +357,14 @@ describe('custom block unsaved changes', () => {
         : Promise.resolve(jsonResponse({ enabled: true, customBlocks: [savedBlock] }))
     )
     await render()
-    edit('input[placeholder="Invoice Parser"]', 'Submitted name')
+    edit('input#custom-block-name', 'Submitted name')
     clickButton('Save')
     await act(async () => {
       await flushMicrotasks(10)
       await vi.advanceTimersByTimeAsync(50)
     })
-    edit('input[placeholder="Invoice Parser"]', 'Later name')
-    expect(field<HTMLInputElement>('input[placeholder="Invoice Parser"]').value).toBe(
-      'Submitted name'
-    )
+    edit('input#custom-block-name', 'Later name')
+    expect(field<HTMLInputElement>('input#custom-block-name').value).toBe('Submitted name')
     await act(async () => {
       request.resolve(jsonResponse({ success: true }))
       await flushMicrotasks(10)
@@ -382,14 +380,14 @@ describe('custom block unsaved changes', () => {
         : jsonResponse({ enabled: true, customBlocks: [savedBlock] })
     )
     await render()
-    edit('input[placeholder="Invoice Parser"]', 'My draft')
+    edit('input#custom-block-name', 'My draft')
     clickButton('Save')
     await act(async () => {
       await flushMicrotasks(10)
       await vi.runOnlyPendingTimersAsync()
     })
     expect(departures).toBe(0)
-    expect(field<HTMLInputElement>('input[placeholder="Invoice Parser"]').value).toBe('My draft')
+    expect(field<HTMLInputElement>('input#custom-block-name').value).toBe('My draft')
     expectNavigation(false)
   })
 
@@ -422,7 +420,7 @@ describe('custom block unsaved changes', () => {
       field<HTMLButtonElement>('button[aria-label="Change icon"]').dispatchEvent(secondDrop)
     })
     expect(secondDrop.defaultPrevented).toBe(true)
-    clickButton('Custom blocks')
+    clickButton('Back')
     expect(departures).toBe(0)
     act(() => {
       useSettingsDirtyStore.getState().requestLeave(() => {

@@ -55,7 +55,34 @@ vi.mock('nuqs', () => ({
 }))
 
 vi.mock('@sim/emcn', () => ({
-  ChipTag: ({ children }: { children: ReactNode }) => <span>{children}</span>,
+  Badge: ({ children }: { children: ReactNode }) => <span>{children}</span>,
+  EmptyLine: ({ children }: { children: ReactNode }) => <p>{children}</p>,
+  ChipTabs: ({
+    options,
+    value,
+    onChange,
+  }: {
+    options: ReadonlyArray<{ value: string; label: string }>
+    value: string
+    onChange: (value: string) => void
+  }) => (
+    <nav>
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type='button'
+          aria-current={option.value === value ? 'page' : undefined}
+          onClick={() => onChange(option.value)}
+        >
+          {option.label}
+        </button>
+      ))}
+    </nav>
+  ),
+}))
+
+vi.mock('@/app/workspace/[workspaceId]/settings/components/settings-query-error', () => ({
+  SettingsQueryErrorState: ({ fallback }: { fallback: string }) => <p role='alert'>{fallback}</p>,
 }))
 
 vi.mock('@/components/settings/navigation', () => ({
@@ -78,7 +105,7 @@ vi.mock('@/app/workspace/[workspaceId]/settings/components/use-settings-search',
   useSettingsSearch: () => ['', vi.fn()],
 }))
 
-vi.mock('@/app/workspace/[workspaceId]/settings/components/settings-panel', () => ({
+vi.mock('@/components/settings/settings-panel', () => ({
   SettingsPanel: ({
     children,
     actions,
@@ -86,7 +113,7 @@ vi.mock('@/app/workspace/[workspaceId]/settings/components/settings-panel', () =
     children: ReactNode
     actions?: Array<{
       id: string
-      text: string
+      label: string
       active?: boolean
       disabled?: boolean
       onSelect: () => void
@@ -102,7 +129,7 @@ vi.mock('@/app/workspace/[workspaceId]/settings/components/settings-panel', () =
             disabled={action.disabled}
             onClick={action.onSelect}
           >
-            {action.text}
+            {action.label}
           </button>
         ))}
       </header>
@@ -116,7 +143,6 @@ vi.mock('@/app/workspace/[workspaceId]/settings/components/byok/byok-key-manager
     providers,
     keysByProvider,
     capabilities,
-    description,
     keyUsageDescription,
   }: {
     providers: Array<{ id: string; name: string; badge?: ReactNode }>
@@ -125,14 +151,12 @@ vi.mock('@/app/workspace/[workspaceId]/settings/components/byok/byok-key-manager
       Array<{ id: string; name: string | null; maskedKey: string }>
     >
     capabilities: { add: boolean; update: boolean; delete: boolean }
-    description?: string
     keyUsageDescription?: string | ((providerId: string) => string | undefined)
   }) => (
     <section
       aria-label='BYOK manager'
       data-capabilities={`${capabilities.add}:${capabilities.update}:${capabilities.delete}`}
     >
-      {description && <p>{description}</p>}
       {keyUsageDescription && (
         <p>
           {typeof keyUsageDescription === 'function'
@@ -180,6 +204,11 @@ vi.mock('@/hooks/queries/byok-keys', () => ({
   useInheritedBYOKStatus: () => ({
     data: { inheritedProviderIds: ['anthropic'] },
     isError: mocks.inheritedStatusError.current,
+    error: mocks.inheritedStatusError.current
+      ? new ApiClientError({ status: 403, message: 'Forbidden', body: null })
+      : null,
+    isFetching: false,
+    refetch: vi.fn(),
   }),
   useUpsertBYOKKey: mocks.mutation,
   useDeleteBYOKKey: mocks.mutation,
@@ -187,6 +216,7 @@ vi.mock('@/hooks/queries/byok-keys', () => ({
   useDeleteOrganizationBYOKKey: mocks.mutation,
 }))
 
+import { ApiClientError } from '@/lib/api/client/errors'
 import { BYOK } from '@/app/workspace/[workspaceId]/settings/components/byok/byok'
 
 nextNavigationMockFns.mockUseParams.mockReturnValue({ workspaceId: 'workspace-1' })
@@ -267,9 +297,7 @@ describe('BYOK scope access', () => {
     mocks.inheritedStatusError.current = true
     act(() => root.render(<BYOK />))
 
-    expect(container.textContent).toContain(
-      'Inherited key status unavailable. Refresh to try again.'
-    )
+    expect(container.querySelector('[role="alert"]')).not.toBeNull()
     expect(container.textContent).not.toContain('Inherited from organization')
     expect(container.querySelector('[aria-label="BYOK manager"]')).toHaveAttribute(
       'data-capabilities',

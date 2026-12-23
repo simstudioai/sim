@@ -1,8 +1,8 @@
 'use client'
 
-import { ArrowLeft } from '@sim/emcn/icons'
 import { useParams, useRouter } from 'next/navigation'
-import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
+import { SettingsPanel } from '@/components/settings/settings-panel'
+import { leaveToSettingsPage } from '@/components/settings/use-settings-browser-navigation'
 
 interface CreditUsageLoadingProps {
   backHref: string
@@ -16,13 +16,8 @@ export function CreditUsageLoading({ backHref }: CreditUsageLoadingProps) {
 
   return (
     <SettingsPanel
-      back={{
-        text: 'Subscription',
-        icon: ArrowLeft,
-        onSelect: () => router.push(backHref),
-      }}
+      back={{ onSelect: () => leaveToSettingsPage(router, backHref) }}
       title='Credit usage'
-      description='Each event that used credits.'
     />
   )
 }

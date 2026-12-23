@@ -25,7 +25,7 @@ export const ToggleButton = memo(function ToggleButton({ isExpanded, onClick }: 
     >
       <ChevronDown
         className={cn(
-          'size-[14px] shrink-0 transition-transform duration-100 motion-reduce:transition-none',
+          'size-3.5 shrink-0 transition-transform duration-100 motion-reduce:transition-none',
           !isExpanded && 'rotate-180'
         )}
       />

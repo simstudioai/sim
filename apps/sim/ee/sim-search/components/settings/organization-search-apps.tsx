@@ -1,24 +1,18 @@
 'use client'
 
 import { useState } from 'react'
-import { ChipConfirmModal, OverflowText, toast } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
+import { ActivityRow, ChipConfirmModal, OverflowText, toast } from '@sim/emcn'
 import { formatRelativeTime } from '@sim/utils/formatting'
+import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import {
   ORGANIZATION_SEARCH_APP_ACTIVITY_DAYS,
   ORGANIZATION_SEARCH_APP_CLIENTS_MAX,
   type OrganizationSearchApp,
 } from '@/lib/api/contracts/organization-search-apps'
-import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
+import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import {
   useOrganizationSearchApps,
   useRevokeOrganizationSearchApp,
@@ -49,11 +43,7 @@ function AppDescription({ app }: AppDescriptionProps) {
   return (
     <span className='flex min-w-0'>
       {otherNames.length > 0 && (
-        <OverflowText
-          label={`Registered as ${otherNames.join(', ')}`}
-          className='min-w-0'
-          focusTarget='nearest-interactive'
-        />
+        <OverflowText label={`Registered as ${otherNames.join(', ')}`} className='min-w-0' />
       )}
       <span className='shrink-0 whitespace-pre'>
         {otherNames.length > 0 ? ` · ${counts}` : counts}
@@ -77,7 +67,7 @@ export function OrganizationSearchApps({ organizationId }: OrganizationSearchApp
   // A snapshot, so a refetch can't change what the open dialog promises.
   const [pending, setPending] = useState<OrganizationSearchApp | null>(null)
 
-  const list = apps.data?.apps ?? []
+  const data = isBlockingQueryError(apps) ? undefined : apps.data
 
   const confirmRevoke = () => {
     if (!pending) return
@@ -85,77 +75,65 @@ export function OrganizationSearchApps({ organizationId }: OrganizationSearchApp
     revoke.mutate(key, {
       onSuccess: ({ revokedMembers }) =>
         toast.success(`Revoked ${label} for ${plural(revokedMembers, 'member')}`),
-      onError: (error) => toast.error(getErrorMessage(error, 'Failed to revoke access')),
+      onError: (error) =>
+        toast.error("Couldn't revoke access", {
+          description: getUserFacingErrorMessage(error, ''),
+        }),
       onSettled: () => setPending(null),
     })
   }
 
   return (
-    <SettingsSection label='Connected apps'>
-      {apps.isError && apps.data === undefined ? (
+    <>
+      {apps.error && (
         <SettingsQueryErrorState
-          variant='inline'
           error={apps.error}
-          fallback='Failed to load connected apps'
+          fallback="Couldn't load connected apps"
           isRetrying={apps.isFetching}
           onRetry={() => void apps.refetch()}
         />
-      ) : apps.isPending ? (
-        <SettingsEmptyState variant='inline'>Loading connected apps…</SettingsEmptyState>
-      ) : (
-        <div className={RESOURCE_LIST_STACK}>
-          {apps.isError && (
-            <SettingsQueryErrorState
-              variant='inline'
-              error={apps.error}
-              fallback='Failed to refresh connected apps'
-              isRetrying={apps.isFetching}
-              onRetry={() => void apps.refetch()}
-            />
-          )}
-          {apps.data?.truncated && (
+      )}
+      {!data ? null : (
+        <>
+          <SettingsList title='Connected apps' empty='No connected apps yet'>
+            {data.apps.map((app) => (
+              <ActivityRow
+                key={app.key}
+                readOnly
+                title={app.label}
+                detail={<AppDescription app={app} />}
+                textMetadata={
+                  app.lastUsedAt ? (
+                    <span className='whitespace-nowrap'>
+                      {`Used ${formatRelativeTime(app.lastUsedAt)}`}
+                    </span>
+                  ) : undefined
+                }
+                actions={
+                  app.connectedMembers > 0 ? (
+                    <SettingsRowActions
+                      subject={app.label}
+                      actions={[deleteAction(() => setPending(app), { label: 'Revoke' })]}
+                    />
+                  ) : undefined
+                }
+              />
+            ))}
+          </SettingsList>
+          {data.truncated && (
             <p className='text-caption text-[var(--text-muted)]'>
               {`Showing apps from the ${ORGANIZATION_SEARCH_APP_CLIENTS_MAX.toLocaleString('en-US')} most recently used connections. Some apps or members may be missing.`}
             </p>
           )}
-          {list.length === 0 ? (
-            <SettingsEmptyState variant='inline'>No member has connected an app</SettingsEmptyState>
-          ) : (
-            list.map((app) => (
-              <SettingsResourceRow
-                key={app.key}
-                title={app.label}
-                description={<AppDescription app={app} />}
-                badge={
-                  app.lastUsedAt && (
-                    <span className='text-caption whitespace-nowrap text-[var(--text-muted)]'>
-                      {`used ${formatRelativeTime(app.lastUsedAt)}`}
-                    </span>
-                  )
-                }
-                trailing={
-                  <span className={app.connectedMembers > 0 ? undefined : 'invisible'}>
-                    <RowActionsMenu
-                      label={`${app.label} actions`}
-                      actions={[
-                        { label: 'Revoke', destructive: true, onSelect: () => setPending(app) },
-                      ]}
-                    />
-                  </span>
-                }
-              />
-            ))
-          )}
-        </div>
+        </>
       )}
 
       <ChipConfirmModal
         open={pending !== null}
         onOpenChange={(open) => {
-          if (!open) setPending(null)
+          if (!open && !revoke.isPending) setPending(null)
         }}
         defaultAction='none'
-        srTitle='Revoke access'
         title='Revoke access'
         text={[
           'Revoking ',
@@ -163,17 +141,16 @@ export function OrganizationSearchApps({ organizationId }: OrganizationSearchApp
           ' ',
           {
             text: 'immediately signs it out for every member who connected it, everywhere in Sim, not only Sim Search.',
-            error: true,
           },
-          ' Members can reconnect it unless OAuth App Access in the default permission group blocks it and none of their grants allows it.',
+          ' Members can reconnect it unless OAuth App Access in the default permission group blocks it and none of their grants allows it',
         ]}
         confirm={{
           label: 'Revoke',
           onClick: confirmRevoke,
           pending: revoke.isPending,
-          pendingLabel: 'Revoking...',
+          pendingLabel: 'Revoking…',
         }}
       />
-    </SettingsSection>
+    </>
   )
 }

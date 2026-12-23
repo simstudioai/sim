@@ -41,9 +41,9 @@ export function SegmentedMeter({ used, total, segments, className }: SegmentedMe
           <div
             key={index}
             className={cn(
-              'h-[6px] flex-1 rounded-full transition-colors',
+              'h-1.5 flex-1 rounded-full transition-colors',
               isOverage
-                ? 'bg-[var(--badge-amber-text)]'
+                ? 'bg-[var(--warning)]'
                 : isFilled
                   ? 'bg-[var(--indicator-seat-filled)]'
                   : 'bg-[var(--border)]'

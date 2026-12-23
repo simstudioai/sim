@@ -1,20 +1,21 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Badge, Button, ChipModalTabs, cn, DetailsPanel, X } from '@sim/emcn'
+import { Badge, Button, ChipSwitch, cn, DetailsPanel, EmptyLine, X } from '@sim/emcn'
 import { formatDuration } from '@sim/utils/formatting'
+import { ResourceLoadError } from '@/components/resource-states'
+import { LoadingStatus } from '@/components/ui/loading-status'
+import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { formatDayTime } from '@/lib/core/utils/date-display'
 import type { EnrichmentProviderOutcome, EnrichmentRunDetail } from '@/lib/table'
 import {
   adjustBgForContrast,
   getBlockIconAndColor,
 } from '@/app/workspace/[workspaceId]/logs/components/log-details/utils'
 import { useLogDetailsResize } from '@/app/workspace/[workspaceId]/logs/hooks'
-import { formatDate } from '@/app/workspace/[workspaceId]/logs/utils'
 import { getTileIconColorClass } from '@/blocks/icon-color'
 import { useEnrichmentDetail } from '@/hooks/queries/tables'
 import { formatCost } from '@/providers/utils'
-import { useLogDetailsUIStore } from '@/stores/logs/store'
-import { MAX_LOG_DETAILS_WIDTH_RATIO, MIN_LOG_DETAILS_WIDTH } from '@/stores/logs/utils'
 
 type EnrichmentDetailsTab = 'result' | 'cascade'
 
@@ -98,9 +99,9 @@ interface DetailRowProps {
 
 function DetailRow({ label, children }: DetailRowProps) {
   return (
-    <div className='flex h-10 items-center justify-between gap-4 px-3 transition-colors hover-hover:bg-[var(--surface-2)]'>
-      <span className='shrink-0 text-caption text-[var(--text-tertiary)]'>{label}</span>
-      <span className='min-w-0 truncate text-right text-caption text-[var(--text-secondary)] tabular-nums'>
+    <div className='flex h-10 items-center justify-between gap-4 px-3 transition-colors hover-hover:bg-[var(--surface-hover)]'>
+      <span className='shrink-0 text-caption text-[var(--text-muted)]'>{label}</span>
+      <span className='min-w-0 truncate text-right text-caption text-[var(--text-muted)] tabular-nums'>
         {children}
       </span>
     </div>
@@ -131,9 +132,11 @@ function EnrichmentDetailsContent({
     setActiveTab('result')
   }
 
-  const { data: detail, isLoading } = useEnrichmentDetail(tableId, rowId, groupId, {
+  const detailQuery = useEnrichmentDetail(tableId, rowId, groupId, {
     enabled: isOpen,
   })
+  const { isLoading, error, isFetching, refetch } = detailQuery
+  const detail = isBlockingQueryError(detailQuery) ? undefined : detailQuery.data
 
   const matchedLabel = detail?.matchedProvider
     ? (detail.providers.find((p) => p.id === detail.matchedProvider)?.label ??
@@ -143,40 +146,48 @@ function EnrichmentDetailsContent({
   const lastError = detail
     ? [...detail.providers].reverse().find((p) => p.status === 'error')?.error
     : null
-  const timestamp = detail ? formatDate(detail.completedAt) : null
 
   return (
     <div className='mt-4 flex min-h-0 flex-1 flex-col'>
-      <ChipModalTabs
-        tabs={[
+      <ChipSwitch
+        className='shrink-0'
+        options={[
           { value: 'result', label: 'Result' },
           { value: 'cascade', label: 'Cascade' },
         ]}
         value={activeTab}
-        onChange={(v) => setActiveTab(v as EnrichmentDetailsTab)}
+        onChange={setActiveTab}
+        aria-label='Enrichment details view'
       />
 
+      {error && (
+        <ResourceLoadError
+          message={getUserFacingErrorMessage(error, "Couldn't load run details")}
+          isRetrying={isFetching}
+          onRetry={() => void refetch()}
+        />
+      )}
       {isLoading ? (
-        <div className='flex h-full items-center justify-center px-4 text-center'>
-          <span className='text-sm text-[var(--text-tertiary)]'>Loading...</span>
+        <div className='flex h-full'>
+          <LoadingStatus>Loading details…</LoadingStatus>
         </div>
       ) : !detail ? (
-        <div className='flex h-full items-center justify-center px-4 text-center'>
-          <span className='text-sm text-[var(--text-tertiary)]'>No details for this run</span>
-        </div>
+        error ? null : (
+          <EmptyLine className='mt-4'>No details for this run</EmptyLine>
+        )
       ) : activeTab === 'result' ? (
         <div className='mt-4 min-h-0 flex-1 overflow-y-auto'>
           <div className='flex flex-col gap-2.5 pb-4'>
             <div className='grid grid-cols-2 gap-x-3 pb-0.5'>
               <div className='flex min-w-0 flex-col gap-0.5'>
-                <span className='text-caption text-[var(--text-tertiary)]'>Timestamp</span>
-                <span className='text-sm text-[var(--text-secondary)] tabular-nums'>
-                  {timestamp ? `${timestamp.compactDate} ${timestamp.compactTime}` : '—'}
+                <span className='text-caption text-[var(--text-muted)]'>Timestamp</span>
+                <span className='text-sm text-[var(--text-muted)] tabular-nums'>
+                  {detail ? formatDayTime(detail.completedAt) : '—'}
                 </span>
               </div>
               <div className='flex min-w-0 flex-col gap-0.5'>
-                <span className='text-caption text-[var(--text-tertiary)]'>Enrichment</span>
-                <span className='min-w-0 truncate text-sm text-[var(--text-secondary)]'>
+                <span className='text-caption text-[var(--text-muted)]'>Enrichment</span>
+                <span className='min-w-0 truncate text-sm text-[var(--text-muted)]'>
                   {groupName || 'Enrichment'}
                 </span>
               </div>
@@ -184,11 +195,7 @@ function EnrichmentDetailsContent({
 
             <div className='divide-y divide-[var(--border)] overflow-hidden rounded-md border border-[var(--border)] bg-[var(--surface-2)] dark:bg-transparent'>
               <DetailRow label='Status'>
-                <Badge
-                  variant={RESULT_STATUS_CONFIG[deriveResultStatus(detail)].variant}
-                  dot
-                  size='sm'
-                >
+                <Badge variant={RESULT_STATUS_CONFIG[deriveResultStatus(detail)].variant} dot>
                   {RESULT_STATUS_CONFIG[deriveResultStatus(detail)].label}
                 </Badge>
               </DetailRow>
@@ -203,7 +210,7 @@ function EnrichmentDetailsContent({
             {lastError && (
               <div className='flex flex-col gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-2 dark:bg-transparent'>
                 <span className='text-caption text-[var(--text-error)]'>Error</span>
-                <p className='text-caption break-words text-[var(--text-secondary)]'>{lastError}</p>
+                <p className='text-caption break-words text-[var(--text-muted)]'>{lastError}</p>
               </div>
             )}
           </div>
@@ -211,18 +218,18 @@ function EnrichmentDetailsContent({
       ) : (
         <div className='mt-4 min-h-0 flex-1 overflow-y-auto'>
           {/* Summary strip — mirrors the trace header */}
-          <div className='mb-2 flex items-center gap-2 px-[2px]'>
-            <Badge variant={RESULT_STATUS_CONFIG[deriveResultStatus(detail)].variant} dot size='sm'>
+          <div className='mb-2 flex items-center gap-2 px-0.5'>
+            <Badge variant={RESULT_STATUS_CONFIG[deriveResultStatus(detail)].variant} dot>
               {RESULT_STATUS_CONFIG[deriveResultStatus(detail)].label}
             </Badge>
-            <span className='text-caption text-[var(--text-secondary)] tabular-nums'>
+            <span className='text-caption text-[var(--text-muted)] tabular-nums'>
               {formatDuration(detail.durationMs, { precision: 2 }) || '—'}
             </span>
-            <span className='text-caption text-[var(--text-tertiary)]'>
+            <span className='text-caption text-[var(--text-muted)]'>
               {ranCount} {ranCount === 1 ? 'provider' : 'providers'}
             </span>
             {detail.totalCost > 0 && (
-              <span className='text-caption text-[var(--text-tertiary)] tabular-nums'>
+              <span className='text-caption text-[var(--text-muted)] tabular-nums'>
                 {formatCost(detail.totalCost)}
               </span>
             )}
@@ -244,13 +251,13 @@ function EnrichmentDetailsContent({
                     'relative flex min-w-0 flex-col rounded-md transition-colors',
                     outcome.status === 'matched'
                       ? 'bg-[var(--surface-2)]'
-                      : 'hover-hover:bg-[var(--surface-2)]',
+                      : 'hover-hover:bg-[var(--surface-hover)]',
                     !ran && 'opacity-60'
                   )}
                 >
                   <div className='flex min-w-0 items-center gap-1.5 px-2 pt-1.5'>
                     <div
-                      className='flex size-[16px] shrink-0 items-center justify-center overflow-hidden rounded-sm'
+                      className='flex size-4 shrink-0 items-center justify-center overflow-hidden rounded-sm'
                       style={{ background: bgColor }}
                     >
                       {ProviderIcon && (
@@ -259,19 +266,19 @@ function EnrichmentDetailsContent({
                         />
                       )}
                     </div>
-                    <span className='min-w-0 flex-1 truncate text-caption text-[var(--text-secondary)]'>
+                    <span className='min-w-0 flex-1 truncate text-caption text-[var(--text-muted)]'>
                       {outcome.label}
                     </span>
-                    <span className='shrink-0 text-caption text-[var(--text-tertiary)]'>
+                    <span className='shrink-0 text-caption text-[var(--text-muted)]'>
                       {PROVIDER_STATUS_LABEL[outcome.status]}
                     </span>
                     {outcome.cost > 0 && (
-                      <span className='shrink-0 text-xs text-[var(--text-tertiary)] tabular-nums'>
+                      <span className='shrink-0 text-caption text-[var(--text-muted)] tabular-nums'>
                         {formatCost(outcome.cost)}
                       </span>
                     )}
                     {ran && (
-                      <span className='shrink-0 text-caption text-[var(--text-tertiary)] tabular-nums'>
+                      <span className='shrink-0 text-caption text-[var(--text-muted)] tabular-nums'>
                         {formatDuration(outcome.durationMs, { precision: 2 }) || '—'}
                       </span>
                     )}
@@ -280,14 +287,14 @@ function EnrichmentDetailsContent({
                     <div className='relative h-[3px] w-full overflow-hidden rounded-full bg-[var(--border)]'>
                       {widthPct > 0 && (
                         <div
-                          className='absolute h-full rounded-full bg-[var(--text-tertiary)]'
+                          className='absolute h-full rounded-full bg-[var(--text-muted)]'
                           style={{ left: `${offsetPct}%`, width: `${widthPct}%` }}
                         />
                       )}
                     </div>
                   </div>
                   {outcome.error && (
-                    <p className='px-2 pb-1.5 text-xs break-words text-[var(--text-tertiary)]'>
+                    <p className='px-2 pb-1.5 text-caption break-words text-[var(--text-muted)]'>
                       {outcome.error}
                     </p>
                   )}
@@ -324,11 +331,7 @@ export function EnrichmentDetails({
   isOpen,
   onClose,
 }: EnrichmentDetailsProps) {
-  const panelWidth = useLogDetailsUIStore((state) => state.panelWidth)
-  const { handleMouseDown } = useLogDetailsResize()
-
-  const maxVw = `${MAX_LOG_DETAILS_WIDTH_RATIO * 100}vw`
-  const effectiveWidth = `clamp(min(${MIN_LOG_DETAILS_WIDTH}px, ${maxVw}), ${panelWidth}px, ${maxVw})`
+  const { width, resize } = useLogDetailsResize()
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -341,17 +344,16 @@ export function EnrichmentDetails({
   return (
     <DetailsPanel
       open={isOpen}
-      width={effectiveWidth}
-      onResizeStart={handleMouseDown}
-      resizeLabel='Resize enrichment details panel'
+      width={width}
+      resize={{ ...resize, label: 'Resize enrichment details panel' }}
       aria-label='Enrichment details sidebar'
     >
       {rowId && groupId && (
         <div className='flex h-full flex-col px-3.5 pt-3'>
           <div className='flex items-center justify-between'>
             <h2 className='text-sm text-[var(--text-primary)]'>Enrichment details</h2>
-            <Button variant='ghost' iconPadding='sm' onClick={onClose} aria-label='Close'>
-              <X className='size-[14px]' />
+            <Button variant='ghost' size='icon-sm' onClick={onClose} aria-label='Close'>
+              <X className='size-3.5' />
             </Button>
           </div>
 

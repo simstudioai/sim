@@ -47,6 +47,9 @@ vi.mock('@sim/emcn', () => ({
   cn: (...classes: unknown[]) => classes.filter(Boolean).join(' '),
   Duplicate: () => null,
   getCodeEditorProps: () => ({}),
+}))
+
+vi.mock('@sim/emcn/prism', () => ({
   highlight: (code: string) => code,
   languages: { javascript: {}, python: {}, bash: {} },
 }))

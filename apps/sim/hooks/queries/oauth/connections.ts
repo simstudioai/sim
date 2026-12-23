@@ -126,14 +126,19 @@ async function fetchOAuthConnections(signal?: AbortSignal): Promise<ServiceInfo[
   }
 }
 
+interface UseOAuthConnectionsOptions {
+  enabled?: boolean
+}
+
 /**
  * Fetches all OAuth service connections with their status.
  * Returns service definitions merged with connection data.
  */
-export function useOAuthConnections() {
+export function useOAuthConnections({ enabled = true }: UseOAuthConnectionsOptions = {}) {
   return useQuery({
     queryKey: oauthConnectionsKeys.connections(),
     queryFn: ({ signal }) => fetchOAuthConnections(signal),
+    enabled,
     staleTime: OAUTH_CONNECTIONS_STALE_TIME,
     retry: false,
   })
@@ -210,11 +215,17 @@ export function useConnectOAuthService() {
       }
 
       const scopes = getPerRequestOAuthLinkScopes(providerId)
-      await client.oauth2.link({
+      // Better Auth answers a refused link (an untrusted origin, a disabled provider) with `error`
+      // instead of throwing, which would otherwise close the caller's dialog with no message.
+      const { error } = await client.oauth2.link({
         providerId,
         callbackURL: stateCallbackUrl.toString(),
         ...(scopes && { scopes }),
       })
+      if (error) {
+        logger.warn('OAuth link refused', { providerId, reason: error.message })
+        throw new Error("Couldn't start connecting this account")
+      }
 
       return { success: true }
     },

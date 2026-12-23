@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { highlight, languages } from '@sim/emcn'
+import { highlight, languages } from '@sim/emcn/prism'
 import {
   isLikelyReferenceSegment,
   splitReferenceSegment,
@@ -26,10 +26,10 @@ import type { BlockState } from '@/stores/workflows/workflow/types'
 const SUBFLOW_CONFIG = {
   loop: {
     typeLabels: {
-      for: 'For Loop',
-      forEach: 'For Each',
-      while: 'While Loop',
-      doWhile: 'Do While Loop',
+      for: 'For loop',
+      forEach: 'For each',
+      while: 'While loop',
+      doWhile: 'Do while loop',
     },
     typeKey: 'loopType' as const,
     storeKey: 'loops' as const,
@@ -40,7 +40,7 @@ const SUBFLOW_CONFIG = {
     } as any,
   },
   parallel: {
-    typeLabels: { count: 'Parallel Count', collection: 'Parallel Each' },
+    typeLabels: { count: 'Parallel count', collection: 'Parallel each' },
     typeKey: 'parallelType' as const,
     storeKey: 'parallels' as const,
     configKeys: {

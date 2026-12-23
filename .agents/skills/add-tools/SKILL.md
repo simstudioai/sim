@@ -1,23 +1,16 @@
 ---
 name: add-tools
-description: Create tool configurations for a Sim integration by reading API docs
+description: Create or update the tool configurations under `apps/sim/tools/{service}/` for a Sim integration from the service's API docs. Use when adding a tool or changing a tool's params, request, outputs, or effect.
 argument-hint: <service-name> [api-docs-url]
 ---
 
-# Add Tools Skill
+# Add Tools
 
-Read the service's API documentation (Context7 or WebFetch), then create the tools directory and properly typed tool configurations.
+Read the service's API documentation (Context7 or WebFetch), then create the tools directory and typed tool configurations.
 
 ## Hard Rule: No Guessed Response Schemas
 
-If the docs do not clearly show the response JSON for a tool, you MUST tell the user exactly which outputs are unknown and stop short of guessing.
-
-- Do NOT invent response field names
-- Do NOT infer nested paths from nearby endpoints
-- Do NOT guess array item shapes
-- Do NOT write `transformResponse` against unverified payloads
-
-If the response shape is unknown, do one of these instead:
+If the docs do not clearly show a tool's response JSON, tell the user exactly which outputs are unknown. Never invent field names, infer nested paths or array item shapes from nearby endpoints, or write `transformResponse` against an unverified payload. Instead:
 1. Ask the user for sample responses
 2. Ask the user for test credentials so you can verify live responses
 3. Implement only the endpoints whose outputs are documented
@@ -186,35 +179,10 @@ search that returns no email or phone, and an email verifier.
   `read`, fails the audit unless the `effect` line carries `// tool-effect: <reason>` on one of the
   two lines above it; use it only for a genuine exception such as a GET that writes in `postProcess`.
 - A factory that builds tools from definitions takes `effect` per definition and passes it through.
-- Prove the labels with a dry run, against a test account or test resource (a `read` runs for real,
-  so a write mislabelled `read` is sent): put the block in a workflow and run
-  `sim workflows run <workflowId> --dry --input '{…}'`. Each `write` call must appear in the result's
-  `sideEffects.stubbed` with the request you expect (an HTTP tool's `method`, `url` and `body`, or an
-  in-process operation's input, credentials redacted), and each `read` must run for real and return
-  live data; a read listed there is labelled `write`, unless its entry has `reason: "placeholder"`
-  (it would have sent a stubbed write's placeholder id, so give it a real id). A write missing
-  from `stubbed` may not have been reached (an untaken branch, or a block answered by `--mock`),
-  so first confirm its block ran in the trace: a reached write is absent only when its block was
-  `--allow`ed and sent it for real, so a reached, unallowed write missing from `stubbed` is
-  labelled `read`. `stubbed` keeps at most
-  50 entries and counts the rest in `sideEffects.omitted.stubbed`, so a write past the cap is
-  counted, not missing: test one tool per run, or few enough to fit. An entry's `request` is `null`
-  when the run cannot vouch that no secret remains in it, or cannot build it once secrets are
-  masked (a URL that is wholly a secret); then check the tool label alone and compare the request
-  fields only on entries that carry one.
-- A dry run answers a `write` with a sample of its `outputs`. When downstream blocks read output the
-  request alone determines (a table write's `row.data`, a file write's requested name), declare a
-  pure `dryRunOutput(params)` returning just those fields; it gets params with secrets masked. It is
-  laid over the sample by the declared schema: field by field where an output declares `properties`,
-  item by item where an array declares `items` (undeclared fields are dropped), and whole anywhere
-  else, so return an undeclared shape (a `json` row) complete, with placeholders for what the request
-  cannot know. Never guess at what the provider or stored state would add (a collision suffix on a
-  file name, an id, a key resolved to an id, a default the provider picks): an id it would assign is
-  `dryRunId(kind, n)` from `@/tools/dry-run` (`dry_run_record_1`), and anything else is left out so
-  the sample stands. When the request builder normalises a param (parses a JSON string, builds rows
-  from objects), move that into a named helper the `body`/`operation.input` and the hook both call
-  (`appendSheetRows`, `parseHubSpotProperties`); never re-derive the request in the hook. Echoing a
-  secret is safe only because params arrive masked: never read credentials from anywhere else.
+- Prove the labels with a dry run against a test account (`sim workflows run <workflowId> --dry`;
+  a `read` runs for real, so a write mislabelled `read` is sent), and declare
+  `dryRunOutput` on a write whose downstream blocks read request-determined output: read
+  `references/dry-run.md` for how to read `sideEffects.stubbed` and the `dryRunOutput` rules.
 
 ## Critical Rules for Parameters
 
@@ -238,9 +206,7 @@ A declared `timeout` param is an ordinary tool input — put it in the request b
 - `'file'` - Single file
 - `'file[]'` - Multiple files
 
-### Required vs Optional
-- Always explicitly set `required: true` or `required: false`
-- Optional params should have `required: false`
+Always set `required: true` or `required: false` explicitly.
 
 ## Resolved Secrets and Provenance Boundaries
 
@@ -311,14 +277,12 @@ Create `types.ts` with interfaces for all params and responses:
 ```typescript
 import type { ToolResponse } from '@/tools/types'
 
-// Parameter interfaces
 export interface {Service}{Action}Params {
   accessToken: string
   requiredField: string
   optionalField?: string
 }
 
-// Response interfaces (extend ToolResponse)
 export interface {Service}{Action}Response extends ToolResponse {
   output: {
     field1: string
@@ -333,7 +297,6 @@ Each response interface is imported by its tool's config: `ToolConfig<Params, Re
 ## Index.ts Barrel Export Pattern
 
 ```typescript
-// Export all tools
 export { serviceTool1 } from './{action1}'
 export { serviceTool2 } from './{action2}'
 
@@ -368,7 +331,7 @@ these are regenerated — and CI fails on stale artifacts. Commit the result. Se
 
 ## Wiring Tools into the Block (Required)
 
-After registering in `tools/registry.ts`, also update the block definition at `apps/sim/blocks/blocks/{service}.ts`: a tool is usable from the UI only once the block wires it. Read `references/block-wiring.md` and follow its seven steps and checklist (`tools.access`, operation dropdown, subBlocks, `tools.config.tool`, `tools.config.params`, outputs, inputs). Name each subBlock (or its `canonicalParamId`) exactly after the tool param it fills: a required `user-only` param renamed only in `tools.config.params` fails `bun run apps/sim/scripts/check-block-registry.ts origin/staging`.
+After registering in `tools/registry.ts`, also update the block definition at `apps/sim/blocks/blocks/{service}.ts`: a tool is usable from the UI only once the block wires it. Read `references/block-wiring.md` and follow its seven steps (`tools.access`, operation dropdown, subBlocks, `tools.config.tool`, `tools.config.params`, outputs, inputs). Name each subBlock after the tool param it fills (`add-block` → "4. Tools").
 
 ## V2 Tool Pattern
 
@@ -378,53 +341,19 @@ If creating V2 tools (API-aligned outputs), use `_v2` suffix:
 - Version: `'2.0.0'`
 - Outputs: Flat, API-aligned (no content/metadata wrapper)
 
-## Checklist Before Finishing
+## Before Finishing
 
-- [ ] All tool IDs use snake_case
-- [ ] Every tool declares `effect`, classified by the rules in Declaring the effect, and
-      `bun run check:tool-effects` passes
-- [ ] Chose exactly one boundary: registered `InternalToolConfig.operation` or absolute external
-      HTTP(S) `ToolConfig.request`
-- [ ] No tool request points to `/api/...`, constructs a URL back to Sim, or declares
-      `request.internal`
-- [ ] No tool declares `directExecution`; in-process work uses a registered operation
-- [ ] All params have explicit `required: true` or `required: false`
-- [ ] All params have appropriate `visibility`
-- [ ] All nullable response fields use `?? null`
-- [ ] `T | null` outputs have `nullable: true`; only fields the response may omit have `optional: true`
+Re-read each tool file against the API docs, then confirm:
+
+- [ ] Tool IDs are snake_case and match the barrel export; shared types in `types.ts` match every tool using them
+- [ ] Every tool declares `effect` per Declaring the effect, and `bun run check:tool-effects` passes
+- [ ] Exactly one boundary: a registered `InternalToolConfig.operation` whose `operation.input` matches the handler schema (no HTTP fallback), or an absolute external HTTP(S) `ToolConfig.request`; no `/api/...` URL, URL back to Sim, `request.internal`, or `directExecution`
+- [ ] External request URL, method, headers, and body match the provider API spec
+- [ ] Every param has explicit `required` matching the API, the API's type, and the right `visibility`
+- [ ] Every output field and JSON path is backed by docs or a live-verified sample, with nothing the API returns missing and nothing extra; nullable fields use `?? null` and `nullable: true`; only fields the response may omit have `optional: true`; no raw JSON dumps
 - [ ] `errorExtractor` matches the API's error body
-- [ ] No raw JSON dumps in outputs
-- [ ] Types file has all interfaces
-- [ ] Index.ts exports all tools and re-exports types (`export * from './types'`)
-- [ ] Tools registered in `tools/registry.ts`
-- [ ] `bun run generate:tool-metadata` run and the regenerated artifacts committed
-- [ ] `bun run generate:docs` run and the refreshed docs committed — the integration's
-      docs page is rendered from each tool's description, params, and outputs, and CI's
-      `bun run check:docs` fails on stale pages
-- [ ] Block wired: `tools.access`, dropdown options, subBlocks, `tools.config`, outputs, inputs
-- [ ] Model, durable-storage, and internal-execution boundaries use the shared provenance mechanisms
-      only where a concrete Sim `{{...}}` resolution path requires them
-- [ ] Ordinary third-party inputs/results remain unchanged and private metadata never leaves Sim
-
-## Final Validation (Required)
-
-Before finishing, validate each tool file against the API docs:
-
-1. **Re-read each tool file** you created
-2. **Cross-reference with the API docs** to verify:
-   - All required params are marked `required: true`
-   - All optional params are marked `required: false`
-   - Param types match the API (string, number, boolean, json)
-   - For external tools, request URL, method, headers, and body match the provider API spec
-   - For internal tools, `operation.input` matches the handler schema and the handler is registered
-     with no HTTP fallback
-   - `transformResponse` extracts the correct fields from the API response
-   - All output fields match what the API actually returns
-   - No fields are missing from outputs that the API provides
-   - No extra fields are defined in outputs that the API doesn't return
-   - Every output field and JSON path is backed by docs or live-verified sample responses
-3. **Verify consistency** across tools:
-   - Shared types in `types.ts` match all tools that use them
-   - Tool IDs in the barrel export match the tool file definitions
-   - Error handling is consistent (error checks, meaningful messages)
-4. **If any response schema is still unknown**, explicitly tell the user instead of guessing
+- [ ] Index.ts exports all tools and re-exports types (`export * from './types'`); tools registered in `tools/registry.ts`
+- [ ] `bun run generate:tool-metadata` and `bun run generate:docs` run and the results committed (the integration's docs page renders from each tool's description, params, and outputs; CI's `bun run check:docs` fails on stale pages)
+- [ ] Block wired per `references/block-wiring.md`
+- [ ] Provenance mechanisms used only where a concrete Sim `{{...}}` resolution path requires them; ordinary third-party inputs/results unchanged and private metadata never leaves Sim
+- [ ] Any response schema still unknown is reported to the user, not guessed

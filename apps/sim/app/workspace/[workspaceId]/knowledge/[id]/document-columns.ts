@@ -2,10 +2,10 @@ import type { ResourceColumn } from '@/app/workspace/[workspaceId]/components'
 
 export const DOCUMENT_COLUMNS: ResourceColumn[] = [
   { id: 'name', header: 'Name', widthMultiplier: 0.8 },
-  { id: 'size', header: 'Size', widthMultiplier: 0.75 },
-  { id: 'tokens', header: 'Tokens', widthMultiplier: 0.75 },
-  { id: 'chunks', header: 'Chunks', widthMultiplier: 0.75 },
-  { id: 'uploaded', header: 'Uploaded' },
+  { id: 'size', header: 'Size', widthMultiplier: 0.75, dropOrder: 4 },
+  { id: 'tokens', header: 'Tokens', widthMultiplier: 0.75, dropOrder: 2 },
+  { id: 'chunks', header: 'Chunks', widthMultiplier: 0.75, dropOrder: 3 },
+  { id: 'uploaded', header: 'Uploaded', dropOrder: 1 },
   { id: 'status', header: 'Status' },
-  { id: 'tags', header: 'Tags' },
+  { id: 'tags', header: 'Tags', dropOrder: 5 },
 ]

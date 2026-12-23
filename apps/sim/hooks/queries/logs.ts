@@ -14,9 +14,7 @@ import { isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import {
   type DashboardStatsResponse,
-  type ExecutionSnapshotData,
   getDashboardStatsContract,
-  getExecutionSnapshotContract,
   getLogByExecutionIdContract,
   getLogDetailContract,
   listLogsContract,
@@ -45,7 +43,6 @@ const LOG_SNAPSHOT_UPDATES_STALE_TIME = 60 * 1000
 const LOG_DETAIL_STALE_TIME = 30 * 1000
 const LOG_BY_EXECUTION_STALE_TIME = 30 * 1000
 const LOG_DASHBOARD_STATS_STALE_TIME = 30 * 1000
-const EXECUTION_SNAPSHOT_STALE_TIME = 5 * 60 * 1000
 const CANCELLATION_POLL_INTERVAL_MS = 750
 const CANCELLATION_POLL_ATTEMPTS = 20
 
@@ -83,9 +80,6 @@ export const logKeys = {
   stats: () => [...logKeys.all, 'stats'] as const,
   stat: (workspaceId: string | undefined, filters: object) =>
     [...logKeys.stats(), workspaceId ?? '', filters] as const,
-  executionSnapshots: () => [...logKeys.all, 'executionSnapshot'] as const,
-  executionSnapshot: (executionId: string | undefined) =>
-    [...logKeys.executionSnapshots(), executionId ?? ''] as const,
 }
 
 export interface LogFilters {
@@ -376,16 +370,14 @@ export function useLogDetail(
 const ACTIVE_RUN_DETAIL_REFRESH_MS = 3_000
 
 /** Reads a log's detail again every few seconds while the read itself says the run is live. */
-export function refetchWhileRunning(query: {
-  state: { data?: WorkflowLogDetail }
-}): number | false {
+function refetchWhileRunning(query: { state: { data?: WorkflowLogDetail } }): number | false {
   return isLiveWorkflowExecutionStatus(query.state.data?.status)
     ? ACTIVE_RUN_DETAIL_REFRESH_MS
     : false
 }
 
 /** The detail with its trace span content, for a view that shows the spans whole. */
-export function useFullLogDetail(
+function useFullLogDetail(
   logId: string | undefined,
   workspaceId: string | undefined,
   options?: UseLogDetailOptions
@@ -404,8 +396,7 @@ export function useFullLogDetail(
 
 /**
  * The logs panel's detail: the outline while the panel shows no trace span content, and the full
- * detail while it does (`showsTraceContent`) or while a run preview is open on the same log
- * (`previewLogId`), so the panel and the preview share one read and one poll.
+ * detail while it does (`showsTraceContent`).
  * Only the read in use is enabled, so a running run is polled by one request at a time. The panel
  * shows whichever read is newer, and a read taking over from a newer one reads again rather than
  * step back to its own older copy.
@@ -413,11 +404,16 @@ export function useFullLogDetail(
 export function useLogPanelDetail(
   logId: string | undefined,
   workspaceId: string | undefined,
-  options: { enabled: boolean; showsTraceContent: boolean; previewLogId?: string | null }
-): { data: WorkflowLogDetail | undefined; refetch: () => Promise<unknown> } {
+  options: { enabled: boolean; showsTraceContent: boolean }
+): {
+  data: WorkflowLogDetail | undefined
+  error: unknown
+  isError: boolean
+  isFetching: boolean
+  refetch: () => Promise<unknown>
+} {
   const queryClient = useQueryClient()
-  const readsFull =
-    options.showsTraceContent || (logId !== undefined && options.previewLogId === logId)
+  const readsFull = options.showsTraceContent
   const outlineReadAt =
     queryClient.getQueryState(logKeys.detail(workspaceId, logId))?.dataUpdatedAt ?? 0
   const fullReadAt =
@@ -434,13 +430,19 @@ export function useLogPanelDetail(
   })
   const active = readsFull ? full : outline
   const newest = full.dataUpdatedAt > outline.dataUpdatedAt ? full : outline
-  return { data: newest.data ?? active.data, refetch: active.refetch }
+  return {
+    data: newest.data ?? active.data,
+    error: active.error,
+    isError: active.isError,
+    isFetching: active.isFetching,
+    refetch: active.refetch,
+  }
 }
 
 export type LogTraceSpansState =
   | { status: 'ready'; traceSpans: WorkflowLogTraceSpans | undefined }
   | { status: 'loading' }
-  | { status: 'error'; error: Error; retry: () => void }
+  | { status: 'error'; error: Error; retry: () => void; isRetrying: boolean }
 
 /**
  * A log's trace spans with their content, for a view that shows it (`enabled`). Unless the log's
@@ -480,8 +482,13 @@ export function useLogTraceSpans(
   if (query.data && query.dataUpdatedAt >= outlineReadAt) {
     return { status: 'ready', traceSpans: query.data.executionData?.traceSpans }
   }
-  if (query.error && !query.isFetching) {
-    return { status: 'error', error: toError(query.error), retry: () => void query.refetch() }
+  if (query.error) {
+    return {
+      status: 'error',
+      error: toError(query.error),
+      retry: () => void query.refetch(),
+      isRetrying: query.isFetching,
+    }
   }
   return { status: 'loading' }
 }
@@ -624,32 +631,6 @@ export function useDashboardStats(
     refetchInterval: options?.refetchInterval ?? false,
     staleTime: LOG_DASHBOARD_STATS_STALE_TIME,
     placeholderData: keepPreviousData,
-  })
-}
-
-export type { ExecutionSnapshotData }
-
-async function fetchExecutionSnapshot(
-  executionId: string,
-  signal?: AbortSignal
-): Promise<ExecutionSnapshotData> {
-  const data = await requestJson(getExecutionSnapshotContract, {
-    params: { executionId },
-    signal,
-  })
-  if (!data) {
-    throw new Error('No execution snapshot data returned')
-  }
-
-  return data
-}
-
-export function useExecutionSnapshot(executionId: string | undefined) {
-  return useQuery({
-    queryKey: logKeys.executionSnapshot(executionId),
-    queryFn: ({ signal }) => fetchExecutionSnapshot(executionId as string, signal),
-    enabled: Boolean(executionId),
-    staleTime: EXECUTION_SNAPSHOT_STALE_TIME,
   })
 }
 

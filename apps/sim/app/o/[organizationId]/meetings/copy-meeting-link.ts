@@ -13,6 +13,6 @@ export async function copyMeetingLink(organizationId: string, meetingId: string)
     toast.success('Link copied')
   } catch (error) {
     logger.error('Failed to copy meeting link', { error })
-    toast.error('Failed to copy link')
+    toast.error("Couldn't copy link")
   }
 }

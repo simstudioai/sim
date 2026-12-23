@@ -55,7 +55,7 @@ export function PublicFileSSOAuth({ token }: PublicFileSSOAuthProps) {
   }
 
   return (
-    <PublicFileAuthShell title='SSO required' subtitle='Sign in with SSO to view this file'>
+    <PublicFileAuthShell title='SSO required'>
       <form
         onSubmit={(e) => {
           e.preventDefault()
@@ -69,7 +69,6 @@ export function PublicFileSSOAuth({ token }: PublicFileSSOAuthProps) {
             name='email'
             required
             type='email'
-            placeholder='Enter your work email'
             value={email}
             onChange={(e) => {
               setEmail(e.target.value)
@@ -83,7 +82,7 @@ export function PublicFileSSOAuth({ token }: PublicFileSSOAuthProps) {
         <AuthSubmitButton
           disabled={!email.trim()}
           loading={isLoading}
-          loadingLabel='Redirecting to SSO...'
+          loadingLabel='Redirecting to SSO…'
         >
           Continue with SSO
         </AuthSubmitButton>

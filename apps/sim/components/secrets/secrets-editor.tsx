@@ -1,14 +1,15 @@
 'use client'
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
-import { ChipInput, cn, toast } from '@sim/emcn'
-import { ArrowLeft } from '@sim/emcn/icons'
+import { ChipInput, cn, EmptyLine, type MenuAction, RowActionsMenu, toast } from '@sim/emcn'
+import { Eye } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { countPasteRows } from '@sim/utils/paste'
 import { useRouter } from 'next/navigation'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
+import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { setRecordValue } from '@/lib/core/utils/records'
 import {
   clearPendingCredentialCreateRequest,
@@ -17,27 +18,38 @@ import {
   readPendingCredentialCreateRequest,
 } from '@/lib/credentials/client-state'
 import type { SecretChanges } from '@/lib/organization-secrets/validation'
-import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
-import { SecretValueField } from '@/app/workspace/[workspaceId]/settings/components/secrets/components/secret-value-field'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
+import { copyIdAction, deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
+import {
+  LOCKED_SECRET_FIELD,
+  SecretValueField,
+} from '@/app/workspace/[workspaceId]/settings/components/secrets/components/secret-value-field'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { isValidEnvVarName } from '@/executor/constants'
 
 const logger = createLogger('SecretsManager')
 
-const GRID_COLS = 'grid grid-cols-[minmax(0,1fr)_8px_minmax(0,1fr)_auto] items-center'
-const COL_SPAN_ALL = 'col-span-4'
+/**
+ * One lane layout for every scope's grid, so names, values and menus line up between cards: a
+ * 240px name, the value in the rest, and one fixed 32px menu slot. Below 520px the name stacks
+ * over the value, 4px apart, and each pair sits 16px from the next (the grid's -12px top margin
+ * cancels the first name's).
+ */
+const GRID_COLS =
+  'grid grid-cols-[15rem_minmax(0,1fr)_2rem] items-center gap-x-3 gap-y-2 @max-[32.5rem]/section:-mt-3 @max-[32.5rem]/section:grid-cols-[minmax(0,1fr)_2rem] @max-[32.5rem]/section:gap-y-1'
+const NAME_CELL = 'font-mono @max-[32.5rem]/section:col-span-2 @max-[32.5rem]/section:mt-3'
+const ROW_MESSAGE = 'col-span-full -mt-1 text-caption leading-tight text-[var(--text-error)]'
 const MAX_ENV_PASTE_ROWS = 10_000
 
 /** Copies a secret's name and confirms with a toast. */
 function copyName(key: string) {
   void navigator.clipboard.writeText(key)
-  toast.success('Copied name to clipboard')
+  toast.success('Name copied')
 }
 
 interface SecretRowMenuProps {
+  /** The secret's name, for the menu's accessible label. */
+  name: string
   /** Copies the secret's name. */
   onCopyName: () => void
   /** Opens credential details; omit when the row has no backing credential. */
@@ -46,21 +58,17 @@ interface SecretRowMenuProps {
   onDelete?: () => void
 }
 
-/**
- * Trailing `...` actions menu for a secret row. Mirrors the Teammates /
- * Organization member menu so the settings experience is consistent.
- */
-function SecretRowMenu({ onCopyName, onViewDetails, onDelete }: SecretRowMenuProps) {
+/** A secret row's one `⋯` menu, in the grid's fixed action slot. */
+function SecretRowMenu({ name, onCopyName, onViewDetails, onDelete }: SecretRowMenuProps) {
+  const actions: MenuAction[] = [
+    ...(onViewDetails ? [{ label: 'View details', icon: Eye, onSelect: onViewDetails }] : []),
+    copyIdAction(onCopyName, 'Copy name'),
+    ...(onDelete ? [deleteAction(onDelete)] : []),
+  ]
   return (
-    <RowActionsMenu
-      label='Secret actions'
-      triggerClassName='ml-2'
-      actions={[
-        ...(onViewDetails ? [{ label: 'View details', onSelect: onViewDetails }] : []),
-        { label: 'Copy name', onSelect: onCopyName },
-        ...(onDelete ? [{ label: 'Delete', destructive: true, onSelect: onDelete }] : []),
-      ]}
-    />
+    <div className='flex justify-center'>
+      <RowActionsMenu label={`Actions for ${name || 'secret'}`} actions={actions} />
+    </div>
   )
 }
 
@@ -238,7 +246,12 @@ function WorkspaceVariableRow({
   return (
     <div className='contents'>
       <ChipInput
-        className={cn(!canRename && 'cursor-text')}
+        className={cn(
+          NAME_CELL,
+          !canRename && 'cursor-text',
+          !canEdit && LOCKED_SECRET_FIELD.field
+        )}
+        inputClassName={canEdit ? undefined : LOCKED_SECRET_FIELD.text}
         value={renamingKey === envKey ? pendingKeyValue : envKey}
         onChange={(e) => {
           if (renamingKey !== envKey) onRenameStart(envKey)
@@ -254,15 +267,16 @@ function WorkspaceVariableRow({
           if (canRename) e.target.removeAttribute('readOnly')
         }}
       />
-      <div />
       <SecretValueField
         value={value}
         onChange={(next) => onValueChange(envKey, next)}
         canEdit={canEdit}
         canReveal={canReveal}
         name={`workspace_env_value_${envKey}_${autofillSalt}`}
+        className='font-mono'
       />
       <SecretRowMenu
+        name={envKey}
         onCopyName={() => copyName(envKey)}
         onViewDetails={hasCredential && onViewDetails ? () => onViewDetails(envKey) : undefined}
         onDelete={canEdit ? () => onDelete(envKey) : undefined}
@@ -300,6 +314,7 @@ function NewWorkspaceVariableRow({
     <div className='contents'>
       <ChipInput
         data-input-type='key'
+        className={NAME_CELL}
         error={Boolean(keyError)}
         value={envVar.key}
         onChange={(e) => onUpdate(index, 'key', e.target.value)}
@@ -312,7 +327,6 @@ function NewWorkspaceVariableRow({
         readOnly
         onFocus={(e) => e.target.removeAttribute('readOnly')}
       />
-      <div />
       <SecretValueField
         data-input-type='value'
         value={envVar.value}
@@ -320,10 +334,11 @@ function NewWorkspaceVariableRow({
         onPaste={onPaste ? (e) => onPaste(e, index) : undefined}
         placeholder='Enter value'
         name={`new_workspace_value_${envVar.id || index}_${autofillSalt}`}
-        className='ml-0'
+        className='font-mono'
       />
       {hasContent ? (
         <SecretRowMenu
+          name={envVar.key}
           onCopyName={() => copyName(envVar.key)}
           onDelete={() => {
             onUpdate(index, 'key', '')
@@ -333,16 +348,7 @@ function NewWorkspaceVariableRow({
       ) : (
         <div />
       )}
-      {keyError && (
-        <div
-          className={cn(
-            COL_SPAN_ALL,
-            'mt-[-4px] text-caption leading-tight text-[var(--text-error)]'
-          )}
-        >
-          {keyError}
-        </div>
-      )}
+      {keyError && <div className={ROW_MESSAGE}>{keyError}</div>}
     </div>
   )
 }
@@ -355,7 +361,7 @@ export interface SecretRowAccess {
 }
 
 interface SecretsEditorProps {
-  back?: { text: string; href: string }
+  back?: { href: string }
   sectionLabel: string
   variables?: Record<string, string>
   canCreate: boolean
@@ -365,7 +371,6 @@ interface SecretsEditorProps {
     save: (variables: Record<string, string>) => Promise<unknown>
   }
   save: (changes: SecretChanges) => Promise<unknown>
-  isLoading: boolean
   isSaving: boolean
   /** Supports the existing workspace credential-picker deep link. */
   workspaceId?: string
@@ -379,7 +384,6 @@ export function SecretsEditor({
   rowAccess,
   personal,
   save,
-  isLoading,
   isSaving: isListSaving,
   workspaceId,
 }: SecretsEditorProps) {
@@ -387,6 +391,12 @@ export function SecretsEditor({
   const router = useRouter()
   const personalEnvData = personal?.variables
   const hasPersonal = Boolean(personal)
+  /**
+   * Both reads have succeeded. Until then nothing renders and Save is refused: a personal save
+   * replaces the whole stored map, so saving over a read that never arrived would delete every
+   * secret the editor never saw.
+   */
+  const isLoaded = variables !== undefined && (!hasPersonal || personalEnvData !== undefined)
   const [envVars, setEnvVars] = useState<UIEnvironmentVariable[]>([])
   const [workspaceDraft, setWorkspaceDraft] = useState<{
     variables: Record<string, string>
@@ -604,7 +614,7 @@ export function SecretsEditor({
     setRenamingKey(null)
     if (!newKey || newKey === currentKey) return
     if (validateEnvVarKey(newKey) || Object.hasOwn(workspaceVars, newKey)) {
-      toast.error('Use a valid, unique secret name')
+      toast.error("Couldn't rename secret", { description: 'Use a valid, unique name' })
       return
     }
 
@@ -674,7 +684,7 @@ export function SecretsEditor({
     if (countPasteRows(text, MAX_ENV_PASTE_ROWS) > MAX_ENV_PASTE_ROWS) {
       e.preventDefault()
       toast.warning('Paste has too many secrets', {
-        description: `Add up to ${MAX_ENV_PASTE_ROWS.toLocaleString()} rows at once.`,
+        description: `Keep this under ${MAX_ENV_PASTE_ROWS.toLocaleString()} rows`,
       })
       return
     }
@@ -717,7 +727,7 @@ export function SecretsEditor({
     if (countPasteRows(text, MAX_ENV_PASTE_ROWS) > MAX_ENV_PASTE_ROWS) {
       e.preventDefault()
       toast.warning('Paste has too many secrets', {
-        description: `Add up to ${MAX_ENV_PASTE_ROWS.toLocaleString()} rows at once.`,
+        description: `Keep this under ${MAX_ENV_PASTE_ROWS.toLocaleString()} rows`,
       })
       return
     }
@@ -756,7 +766,7 @@ export function SecretsEditor({
   }
 
   const handleSave = async () => {
-    if (isListSaving || hasIncompleteRows || hasConflicts || hasInvalidKeys) return
+    if (!isLoaded || isListSaving || hasIncompleteRows || hasConflicts || hasInvalidKeys) return
 
     const mutations: Promise<unknown>[] = []
 
@@ -885,7 +895,9 @@ export function SecretsEditor({
       }
     } catch (error) {
       logger.error('Failed to save environment variables:', error)
-      toast.error(getErrorMessage(error, 'Failed to save secrets'))
+      toast.error("Couldn't save secrets", {
+        description: getUserFacingErrorMessage(error, ''),
+      })
     }
   }
 
@@ -899,6 +911,7 @@ export function SecretsEditor({
       <div className='contents'>
         <ChipInput
           data-input-type='key'
+          className={NAME_CELL}
           error={Boolean(isConflicted || keyError)}
           value={envVar.key}
           onChange={(e) => updateEnvVar(originalIndex, 'key', e.target.value)}
@@ -911,7 +924,6 @@ export function SecretsEditor({
           readOnly
           onFocus={(e) => e.target.removeAttribute('readOnly')}
         />
-        <div />
         <SecretValueField
           data-input-type='value'
           value={envVar.value}
@@ -921,33 +933,20 @@ export function SecretsEditor({
           readOnly={isConflicted}
           placeholder={isConflicted ? 'Overridden by workspace' : 'Enter value'}
           name={`env_variable_value_${envVar.id || originalIndex}_${autofillSalt}`}
-          className={cn(isConflicted && 'cursor-not-allowed opacity-50')}
+          className={cn('font-mono', isConflicted && 'cursor-not-allowed')}
         />
         {hasContent ? (
           <SecretRowMenu
+            name={envVar.key}
             onCopyName={() => copyName(envVar.key)}
             onDelete={() => removeEnvVar(originalIndex)}
           />
         ) : (
           <div />
         )}
-        {keyError && (
-          <div
-            className={cn(
-              COL_SPAN_ALL,
-              'mt-[-4px] text-caption leading-tight text-[var(--text-error)]'
-            )}
-          >
-            {keyError}
-          </div>
-        )}
+        {keyError && <div className={ROW_MESSAGE}>{keyError}</div>}
         {isConflicted && !keyError && (
-          <div
-            className={cn(
-              COL_SPAN_ALL,
-              'mt-[-4px] text-caption leading-tight text-[var(--text-error)]'
-            )}
-          >
+          <div className={ROW_MESSAGE}>
             A workspace secret with the same name overrides this. Rename yours to use it.
           </div>
         )}
@@ -987,26 +986,22 @@ export function SecretsEditor({
       <SettingsPanel
         {...(back
           ? {
-              title: 'Generic Secrets',
-              back: {
-                text: back.text,
-                icon: ArrowLeft,
-                onSelect: () => guard.guardBack(() => router.push(back.href)),
-              },
+              title: 'Generic secrets',
+              back: { onSelect: () => guard.guardBack(() => router.push(back.href)) },
             }
           : { title: undefined, back: undefined })}
         scrollContainerRef={scrollContainerRef}
         search={{
           value: searchTerm,
           onChange: setSearchTerm,
-          placeholder: 'Search secrets...',
+          placeholder: 'Search secrets…',
         }}
         actions={saveDiscardActions({
           dirty: hasChanges,
           saving: isListSaving,
           onSave: handleSave,
           onDiscard: resetToSaved,
-          saveDisabled: hasConflicts || hasInvalidKeys || hasIncompleteRows || isLoading,
+          saveDisabled: !isLoaded || hasConflicts || hasInvalidKeys || hasIncompleteRows,
           saveTooltip: hasConflicts
             ? 'Resolve all conflicts before saving'
             : hasInvalidKeys
@@ -1016,13 +1011,13 @@ export function SecretsEditor({
                 : undefined,
         })}
       >
-        {!isLoading && (
-          <div className='flex flex-col gap-7'>
+        {isLoaded && (
+          <>
             {(!searchTerm.trim() ||
               filteredWorkspaceEntries.length > 0 ||
               filteredNewWorkspaceRows.length > 0) && (
               <SettingsSection label={sectionLabel}>
-                <div className={`${GRID_COLS} gap-y-2`}>
+                <div className={GRID_COLS}>
                   {(searchTerm.trim()
                     ? filteredWorkspaceEntries
                     : Object.entries(workspaceVars)
@@ -1069,7 +1064,7 @@ export function SecretsEditor({
 
             {personal && (!searchTerm.trim() || filteredEnvVars.length > 0) && (
               <SettingsSection label='Personal'>
-                <div className={`${GRID_COLS} gap-y-2`}>
+                <div className={GRID_COLS}>
                   {filteredEnvVars.map(({ envVar, originalIndex }) => (
                     <div key={envVar.id || originalIndex} className='contents'>
                       {renderEnvVarRow(envVar, originalIndex)}
@@ -1084,10 +1079,8 @@ export function SecretsEditor({
               filteredNewWorkspaceRows.length === 0 &&
               (envVars.length > 0 ||
                 Object.keys(workspaceVars).length > 0 ||
-                newWorkspaceRows.length > 0) && (
-                <SettingsEmptyState variant='inline'>No secrets found</SettingsEmptyState>
-              )}
-          </div>
+                newWorkspaceRows.length > 0) && <EmptyLine>No matching secrets</EmptyLine>}
+          </>
         )}
       </SettingsPanel>
     </>

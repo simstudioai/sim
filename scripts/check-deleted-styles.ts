@@ -1,0 +1,273 @@
+#!/usr/bin/env bun
+/**
+ * Fails when code uses a class or CSS custom property that the platform styles do not define.
+ *
+ * The type scale has no `text-small` (13px) or `text-base` (15px), there is no card shadow, and
+ * `globals.css` declares none of the shadcn-style colour tokens (`--background`,
+ * `--muted-foreground`, …), the cyan/pink/teal badge families or the other names listed here.
+ * None of them fails a build when it is used: a Tailwind class whose theme key does not exist
+ * emits no CSS, and a `var(--undefined)` resolves to nothing, so the element silently loses its
+ * size, colour or shadow. Code written against an older branch or copied from one ships that way.
+ *
+ * Three rules, over every tracked `apps/*` and `packages/*` source and stylesheet except the docs
+ * site (`apps/docs`, which keeps its own scale):
+ * - `deleted-class`: a class from {@link DELETED_CLASSES}, with or without variants (`md:text-base`).
+ * - `deleted-token`: a read (`var(--x)`, `bg-(--x)`) of a custom property from
+ *   {@link DELETED_TOKENS}. A file that declares the property itself (`--text-small: 13px`)
+ *   scopes its own copy and is not counted.
+ * - `canvas-token`: a read of a canvas-palette name ({@link CANVAS_TOKEN_HINTS}: `--text-secondary`,
+ *   `--text-body`, `--brand-accent`, …) outside the workflow canvas and the packages that draw it
+ *   ({@link CANVAS_PATHS}). App code uses the replacement each one names
+ *   (`.claude/rules/sim-styling.md` → "Color Tokens").
+ *
+ * Fix a finding by moving to the replacement it names, never by adding the name back to
+ * `globals.css` or widening the lists here. The current tokens are in
+ * `apps/sim/app/_styles/globals.css` and `.claude/rules/sim-styling.md`.
+ *
+ * Run: `bun run check:deleted-styles`
+ */
+import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+
+const ROOT = path.resolve(import.meta.dir, '..')
+const SOURCE_FILE = /\.(?:[cm]?[jt]sx?|css)$/
+const EXCLUDED_PREFIXES = ['apps/docs/']
+
+/** Deleted classes and what replaces each. */
+const DELETED_CLASSES: Record<string, string> = {
+  'text-small': '`text-control` (13/18) for control type, `text-sm` for body',
+  'text-base': '`text-sm` (14px), or `text-md` (16px) for the iOS input floor',
+  'shadow-card': 'no shadow: a card is a `--border` edge',
+  'text-quaternary': '`text-[var(--text-muted)]`',
+  'leading-[18px]': '`text-control`, which carries the 18px leading',
+  'tracking-[-0.02em]': '`tracking-title`',
+  'font-[500]': '`font-medium`',
+}
+
+/**
+ * Custom properties that nothing declares. Tailwind's stock palette colours (`--color-gray-500`,
+ * …) are not listed: Tailwind defines those.
+ */
+const DELETED_TOKENS = [
+  'accent',
+  'accent-foreground',
+  'background',
+  'badge-blue-secondary-bg',
+  'badge-blue-secondary-text',
+  'badge-cyan-bg',
+  'badge-cyan-text',
+  'badge-pink-bg',
+  'badge-pink-text',
+  'badge-teal-bg',
+  'badge-teal-text',
+  'base-muted-foreground',
+  'border-1',
+  'border-muted',
+  'brand-accent-hover',
+  'brand-knowledge',
+  'card',
+  'card-background',
+  'card-border',
+  'card-foreground',
+  'card-hover',
+  'card-text',
+  'color-accent',
+  'color-accent-foreground',
+  'color-background',
+  'color-border',
+  'color-card',
+  'color-card-foreground',
+  'color-chart-1',
+  'color-chart-2',
+  'color-chart-3',
+  'color-chart-4',
+  'color-chart-5',
+  'color-cool-gray-500',
+  'color-destructive',
+  'color-destructive-foreground',
+  'color-foreground',
+  'color-input',
+  'color-muted',
+  'color-muted-foreground',
+  'color-popover',
+  'color-popover-foreground',
+  'color-primary',
+  'color-primary-foreground',
+  'color-ring',
+  'color-secondary',
+  'color-secondary-foreground',
+  'destructive',
+  'destructive-foreground',
+  'error',
+  'error-emphasis',
+  'error-muted',
+  'font-body',
+  'font-season',
+  'foreground',
+  'indicator-online',
+  'input',
+  'input-background',
+  'muted',
+  'muted-foreground',
+  'popover',
+  'popover-foreground',
+  'primary',
+  'primary-foreground',
+  'radius',
+  'ring',
+  'scrollbar-thumb',
+  'scrollbar-thumb-hover',
+  'scrollbar-track',
+  'secondary',
+  'secondary-foreground',
+  'selection-dark',
+  'shadow-card',
+  'success',
+  'terminal-status-info-bg',
+  'terminal-status-info-border',
+  'terminal-status-info-color',
+  'terminal-status-warning-bg',
+  'terminal-status-warning-border',
+  'terminal-status-warning-color',
+  'text-base',
+  'text-quaternary',
+  'text-small',
+  'text-success',
+  'thinking-ink-current',
+  'thinking-ink-glow',
+  'thinking-ink-inner',
+  'thinking-ink-outer',
+  'workflow-background',
+  'workspace-content-gap',
+]
+
+/** Replacements for the deleted tokens most likely to come back; the rest map by name in sim-styling.md. */
+const TOKEN_HINTS: Record<string, string> = {
+  'selection-dark': '`--selection-bg`',
+  'text-small': '`text-control`',
+  'text-base': '`text-sm`',
+  'shadow-card': 'nothing (a card has no shadow)',
+  'text-quaternary': '`--text-muted`',
+  'base-muted-foreground': '`--text-muted`',
+  'muted-foreground': '`--text-muted`',
+  foreground: '`--text-primary`',
+  background: '`--bg`',
+  'border-1': '`--border`',
+  'border-muted': '`--border`',
+  error: '`--text-error`',
+  success: '`--brand-blue`',
+  'text-success': '`--brand-blue`',
+}
+
+/** Canvas-palette names app code never writes, each with the app token to use instead. */
+const CANVAS_TOKEN_HINTS: Record<string, string> = {
+  'text-secondary': '`--text-muted`',
+  'text-tertiary': '`--text-muted`',
+  'text-subtle': '`--text-muted`',
+  'text-body': '`--text-primary`',
+  'brand-secondary': '`--brand-blue`',
+  'brand-accent': '`--brand-blue`',
+}
+const CANVAS_TOKENS = Object.keys(CANVAS_TOKEN_HINTS)
+
+/**
+ * Where the canvas palette is read: the canvas, its preview's canvas and diff, and the packages
+ * drawing it. The preview's editor and chrome are app UI and read app tokens.
+ */
+const CANVAS_PATHS = [
+  'apps/sim/app/_styles/globals.css',
+  'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/workflow.tsx',
+  'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/workflow-constants.ts',
+  'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/utils/block-ring.ts',
+  'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/action-bar/',
+  'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/command-list/',
+  'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/connection-block-selector/',
+  'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/diff-controls/',
+  'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/workflow-block/',
+  'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/workflow-edge/',
+  'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/note-block/',
+  'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/subflows/',
+  'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/cursors/',
+  'apps/sim/app/workspace/[workspaceId]/w/components/preview/components/preview-workflow/',
+  'apps/sim/app/workspace/[workspaceId]/w/components/workflow-diff/',
+  'packages/workflow-renderer/',
+  'packages/emcn/',
+  // The collaborator palette, shared with the canvas's live cursors.
+  'apps/sim/lib/workspaces/colors.ts',
+]
+
+const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+const CLASS_PATTERN = new RegExp(
+  `(?<![\\w-])(?:[\\w-]+:)*!?(${Object.keys(DELETED_CLASSES).map(escape).join('|')})(?![\\w-])`,
+  'g'
+)
+/** A read of the property: `var(--x)`, or Tailwind's `bg-(--x)` shorthand. CLI flags (`--input`) are not reads. */
+const tokenPattern = (names: string[]) =>
+  new RegExp(`(?:\\bvar\\(\\s*|-\\()--(${names.map(escape).join('|')})(?![\\w-])`, 'g')
+const TOKEN_PATTERN = tokenPattern(DELETED_TOKENS)
+const CANVAS_TOKEN_PATTERN = tokenPattern(CANVAS_TOKENS)
+
+interface Finding {
+  file: string
+  line: number
+  message: string
+}
+
+function trackedSources(): string[] {
+  return execFileSync('git', ['ls-files', '-z', '--', 'apps', 'packages'], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  })
+    .split('\0')
+    .filter(
+      (file) =>
+        SOURCE_FILE.test(file) && !EXCLUDED_PREFIXES.some((prefix) => file.startsWith(prefix))
+    )
+}
+
+/** Properties the file declares itself (`--name:`), which then scope its own copy. */
+function declaredTokens(source: string): Set<string> {
+  return new Set(Array.from(source.matchAll(/(?<![\w-])--([\w-]+)\s*:/g), (match) => match[1]))
+}
+
+function auditFile(file: string, source: string): Finding[] {
+  const findings: Finding[] = []
+  const declared = declaredTokens(source)
+  const inCanvas = CANVAS_PATHS.some((prefix) => file.startsWith(prefix))
+  source.split('\n').forEach((text, index) => {
+    const at = (message: string) => findings.push({ file, line: index + 1, message })
+    for (const match of text.matchAll(CLASS_PATTERN)) {
+      at(`deleted-class \`${match[1]}\`: use ${DELETED_CLASSES[match[1]]}`)
+    }
+    for (const match of text.matchAll(TOKEN_PATTERN)) {
+      if (declared.has(match[1])) continue
+      const hint = TOKEN_HINTS[match[1]] ?? 'the current token in sim-styling.md'
+      at(`deleted-token \`--${match[1]}\`: use ${hint}`)
+    }
+    if (inCanvas) return
+    for (const match of text.matchAll(CANVAS_TOKEN_PATTERN)) {
+      if (declared.has(match[1])) continue
+      at(`canvas-token \`--${match[1]}\` outside the canvas: use ${CANVAS_TOKEN_HINTS[match[1]]}`)
+    }
+  })
+  return findings
+}
+
+function main(): void {
+  const findings = trackedSources().flatMap((file) =>
+    auditFile(file, readFileSync(path.join(ROOT, file), 'utf8'))
+  )
+  if (findings.length > 0) {
+    console.error(
+      `✗ ${findings.length} use(s) of deleted styles (see scripts/check-deleted-styles.ts):`
+    )
+    for (const { file, line, message } of findings) console.error(`  ${file}:${line} ${message}`)
+    process.exit(1)
+  }
+  console.log('✓ no deleted classes or tokens in use')
+}
+
+if (import.meta.main) main()

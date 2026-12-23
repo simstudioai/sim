@@ -270,7 +270,7 @@ export const DataRow = React.memo(function DataRow({
           >
             <span
               className={cn(
-                'text-xs text-[var(--text-tertiary)] tabular-nums',
+                'text-caption text-[var(--text-muted)] tabular-nums',
                 isRowSelected ? 'hidden' : 'block group-hover/checkbox:hidden'
               )}
             >
@@ -289,10 +289,9 @@ export const DataRow = React.memo(function DataRow({
             <Button
               type='button'
               variant='ghost'
-              size='sm'
+              size='icon-sm'
+              className='size-5'
               aria-label={runningCount > 0 ? `Stop ${runningCount} running` : 'Run row'}
-              title={runningCount > 0 ? `Stop ${runningCount} running` : 'Run row'}
-              className='size-[20px] shrink-0 p-0 text-[var(--text-primary)] hover-hover:bg-[var(--surface-2)]'
               onClick={() => {
                 if (runningCount > 0) {
                   onStopRow(row.id)
@@ -302,9 +301,9 @@ export const DataRow = React.memo(function DataRow({
               }}
             >
               {runningCount > 0 ? (
-                <Square className='size-[12px]' />
+                <Square className='size-3.5' />
               ) : (
-                <PlayOutline className='size-[12px]' />
+                <PlayOutline className='size-3.5' />
               )}
             </Button>
           )}
@@ -346,7 +345,7 @@ export const DataRow = React.memo(function DataRow({
             className={cn(
               CELL,
               (isHighlighted || isAnchor || isEditing || isFindMatch) && 'relative',
-              isPinnedCell && 'z-[6] bg-[var(--bg)]',
+              isPinnedCell && 'z-6 bg-[var(--bg)]',
               isPinnedSeparator && '[box-shadow:2px_0_0_0_var(--border)]'
             )}
             style={isPinnedCell ? { position: 'sticky', left: pinnedLeft } : undefined}
@@ -401,7 +400,7 @@ export const DataRow = React.memo(function DataRow({
               <div
                 className={cn(
                   CELL_OVERLAY_INSET,
-                  'z-[4]',
+                  'z-4',
                   colIndex === 0 ? 'left-0' : '-left-px',
                   SELECTION_TINT_BG,
                   isFirstRow && isTopEdge && 'top-0',

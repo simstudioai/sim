@@ -1,17 +1,24 @@
 'use client'
 
 import { useCallback, useMemo } from 'react'
+import { toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import type { AddPeopleTarget } from '@/components/permissions'
+import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import type { SkillEditor } from '@/lib/api/contracts'
 import { useRemoveSkillMember, useSkillMembers, useUpsertSkillMember } from '@/hooks/queries/skills'
 
 const logger = createLogger('SkillEditorsController')
 
+const NO_EDITORS: SkillEditor[] = []
+
 export interface SkillEditorsController {
   editors: SkillEditor[]
   editorsLoading: boolean
-  editorsError: boolean
+  /** The roster read's last failure; the roster stays on screen unless the read was refused. */
+  editorsError: unknown
+  editorsFetching: boolean
+  refetchEditors: () => void
   /** Lowercased emails already on the roster (incl. workspace admins) — feeds the Add People modal. */
   existingEditorEmails: Set<string>
   addEditor: (target: AddPeopleTarget) => Promise<unknown>
@@ -36,11 +43,10 @@ export function useSkillEditorsController({
   workspaceId,
   enabled = true,
 }: UseSkillEditorsControllerParams): SkillEditorsController {
-  const {
-    data: editors = [],
-    isPending: editorsLoading,
-    isError: editorsError,
-  } = useSkillMembers(skillId, { enabled })
+  const membersQuery = useSkillMembers(skillId, { enabled })
+  const { isPending: editorsLoading, error, isFetching: editorsFetching, refetch } = membersQuery
+  const data = isBlockingQueryError(membersQuery) ? undefined : membersQuery.data
+  const editors = data ?? NO_EDITORS
   const { mutateAsync: upsertEditorAsync } = useUpsertSkillMember()
   const { mutateAsync: removeEditorAsync } = useRemoveSkillMember()
 
@@ -60,6 +66,9 @@ export function useSkillEditorsController({
         await removeEditorAsync({ skillId, workspaceId, userId })
       } catch (error) {
         logger.error('Failed to remove skill editor', error)
+        toast.error("Couldn't remove editor", {
+          description: getUserFacingErrorMessage(error, ''),
+        })
       }
     },
     [removeEditorAsync, skillId, workspaceId]
@@ -68,7 +77,9 @@ export function useSkillEditorsController({
   return {
     editors,
     editorsLoading,
-    editorsError,
+    editorsError: error,
+    editorsFetching,
+    refetchEditors: () => void refetch(),
     existingEditorEmails,
     addEditor,
     removeEditor,

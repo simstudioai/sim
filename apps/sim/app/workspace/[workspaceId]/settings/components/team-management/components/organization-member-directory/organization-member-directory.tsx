@@ -1,7 +1,7 @@
 'use client'
 
 import type { ComponentProps } from 'react'
-import { Avatar, ChipTag } from '@sim/emcn'
+import { Badge, EmptyLine } from '@sim/emcn'
 import { isSearchOnlySeat } from '@sim/platform-authz/predicates'
 import type {
   OrganizationRoster,
@@ -9,17 +9,9 @@ import type {
   RosterPendingInvitation,
 } from '@/lib/api/contracts/organization'
 import { countLabel } from '@/lib/core/utils/count-label'
-import {
-  type RowAction,
-  RowActionsMenu,
-} from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { MemberRow } from '@/app/workspace/[workspaceId]/settings/components/member-row'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   InvitationRoleControl,
   OrganizationRoleControl,
@@ -77,102 +69,79 @@ export function OrganizationMemberDirectory({
 
   const members = roster?.members ?? []
   const invitations = roster?.pendingInvitations ?? []
-  const rowCount = (roster?.memberTotal ?? members.length) + invitations.length
   const isActiveSearch = query.trim().length > 0
   const hasTeamWorkspaces = roster?.workspaces.some((workspace) => workspace.team) === true
 
   const renderMemberRow = (member: RosterMember) => {
-    const displayName = member.name || member.email
-    const row = {
-      iconVariant: 'custom' as const,
-      icon: <Avatar size='xs' name={displayName} src={member.image} aria-hidden />,
-      title: displayName,
-      description: member.email,
-      badge: (
-        <span className='flex items-center gap-2'>
-          {member.suspendedAt && <ChipTag variant='gray'>Deactivated</ChipTag>}
-          {isSearchOnlySeat(member.seatClass) && <ChipTag variant='gray'>Search-only</ChipTag>}
-          {canManage && !isSearchOnlySeat(member.seatClass) && (
-            <span className='text-caption whitespace-nowrap text-[var(--text-muted)]'>
-              {describeWorkspaces(member, hasTeamWorkspaces)}
-            </span>
-          )}
-        </span>
-      ),
-      trailing: (
-        <OrganizationRoleControl
-          organizationId={organizationId}
-          member={member}
-          canManage={canManage}
-          isSelf={member.userId === currentUserId}
-        />
-      ),
-    }
-    if (!memberHref) return <SettingsResourceRow key={member.memberId} {...row} />
+    const href = memberHref?.(member.userId)
+    const searchOnly = isSearchOnlySeat(member.seatClass)
+    /** A row that opens the person's page leaves role changes to that page. */
+    const roleEditable = canManage && href === undefined
     return (
-      <SettingsResourceRow
+      <MemberRow
         key={member.memberId}
-        {...row}
-        href={memberHref(member.userId)}
-        prefetch={false}
-        clickLabel={`Open ${displayName}`}
-        navigable
+        name={member.name}
+        email={member.email}
+        image={member.image}
+        badges={
+          (member.suspendedAt || searchOnly) && (
+            <>
+              {member.suspendedAt && <Badge>Deactivated</Badge>}
+              {searchOnly && <Badge>Search-only</Badge>}
+            </>
+          )
+        }
+        status={canManage && !searchOnly ? describeWorkspaces(member, hasTeamWorkspaces) : null}
+        role={
+          <OrganizationRoleControl
+            organizationId={organizationId}
+            member={member}
+            canManage={roleEditable}
+            isSelf={member.userId === currentUserId}
+          />
+        }
+        href={href}
+        reserveActionsLane={canManage && invitations.length > 0}
       />
     )
   }
 
-  const renderInviteRow = (invitation: RosterPendingInvitation) => {
-    const displayName = invitation.inviteeName ?? invitation.email
-    const actions: RowAction[] = [
-      { label: 'Copy email', onSelect: () => void navigator.clipboard.writeText(invitation.email) },
-      ...(canManage ? invitationActions(invitation.id) : []),
-    ]
-
-    return (
-      <SettingsResourceRow
-        key={`invite-${invitation.id}`}
-        iconVariant='custom'
-        icon={<Avatar size='xs' name={displayName} src={invitation.inviteeImage} aria-hidden />}
-        title={displayName}
-        description={invitation.inviteeName ? invitation.email : undefined}
-        badge={
-          <span className='text-caption whitespace-nowrap text-[var(--text-muted)]'>
-            {invitation.workspaces.length > 0
-              ? `Invite pending · ${describeGrants(invitation.workspaces)}`
-              : isSearchOnlySeat(invitation.seatClass)
-                ? 'Invite pending · Search-only'
-                : 'Invite pending'}
-          </span>
-        }
-        trailing={
-          <span className='flex items-center gap-2'>
-            <InvitationRoleControl
-              organizationId={organizationId}
-              invitation={invitation}
-              canManage={canManage}
-            />
-            <RowActionsMenu label={`Actions for ${displayName}`} actions={actions} />
-          </span>
-        }
-      />
-    )
-  }
+  const renderInviteRow = (invitation: RosterPendingInvitation) => (
+    <MemberRow
+      key={`invite-${invitation.id}`}
+      name={invitation.inviteeName}
+      email={invitation.email}
+      image={invitation.inviteeImage}
+      status={
+        invitation.workspaces.length > 0
+          ? `Invite pending · ${describeGrants(invitation.workspaces)}`
+          : isSearchOnlySeat(invitation.seatClass)
+            ? 'Invite pending · Search-only'
+            : 'Invite pending'
+      }
+      role={
+        <InvitationRoleControl
+          organizationId={organizationId}
+          invitation={invitation}
+          canManage={canManage}
+        />
+      }
+      actions={canManage ? invitationActions.actions(invitation.id, invitation.email) : undefined}
+    />
+  )
 
   return (
     <>
-      <SettingsSection label={`Members (${rowCount})`}>
-        {members.length + invitations.length === 0 ? (
-          <SettingsEmptyState variant='inline'>
-            {isActiveSearch ? `No members matching “${query}”` : 'No members yet'}
-          </SettingsEmptyState>
-        ) : (
-          <div className={RESOURCE_LIST_STACK}>
-            {members.map(renderMemberRow)}
-            {invitations.map(renderInviteRow)}
-          </div>
-        )}
-      </SettingsSection>
-      <SettingsListPagination {...pagination} fallback='Could not load more members' />
+      {members.length + invitations.length === 0 && isActiveSearch ? (
+        <EmptyLine>No matching members</EmptyLine>
+      ) : (
+        <SettingsList title='People' empty='No members yet'>
+          {members.map(renderMemberRow)}
+          {invitations.map(renderInviteRow)}
+        </SettingsList>
+      )}
+      <SettingsListPagination {...pagination} fallback="Couldn't load more members" />
+      {invitationActions.dialog}
     </>
   )
 }

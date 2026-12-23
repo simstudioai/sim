@@ -14,7 +14,7 @@ export function Options({ items, onSelect }: OptionsProps) {
       {items.map((item) => (
         <Chip
           key={item.id}
-          variant='border'
+          variant='border-shadow'
           shape='round'
           onClick={() => onSelect?.(item.id)}
           className='max-w-full'

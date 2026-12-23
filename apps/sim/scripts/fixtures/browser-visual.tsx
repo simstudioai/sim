@@ -73,7 +73,7 @@ function Composer() {
   return (
     <div
       id='composer'
-      className='rounded-2xl border border-[var(--border-1)] bg-[var(--white)] px-2.5 py-2 dark:bg-[var(--surface-4)]'
+      className='rounded-2xl border border-[var(--border)] bg-[var(--white)] px-2.5 py-2 dark:bg-[var(--surface-4)]'
     >
       <PromptEditor editor={editor} placeholder='Ask Sim' className='max-h-[200px]' />
     </div>
@@ -111,7 +111,7 @@ function BrowserTabStrip() {
       (tabs ?? []).map((tab) => ({
         id: tab.tabId,
         title: browserTabTitle(tab).trim() || 'Browser',
-        icon: <BrowserTabIcon tabId={tab.tabId} scopeId={SCOPE} className='size-[16px] shrink-0' />,
+        icon: <BrowserTabIcon tabId={tab.tabId} scopeId={SCOPE} className='size-4 shrink-0' />,
         active: tab.tabId === activeTabId,
       })),
     [tabs, activeTabId]
@@ -120,6 +120,7 @@ function BrowserTabStrip() {
     <TabStrip
       tabs={items}
       variant='floating'
+      dividers={false}
       className={RESOURCE_HEADER_CLASSES.stripGeometry}
       onSelect={(tabId) => sendBrowserPanelAction('switch-tab', { tabId, claim: false }, SCOPE)}
       onClose={(tabId) => sendBrowserPanelAction('close-tab', { tabId }, SCOPE)}
@@ -145,7 +146,7 @@ function Fixture() {
         label='resource view'
         onToggle={() => undefined}
         onResize={panel.handleResizePointerDown}
-        onResizeKeyDown={panel.handleResizeKeyDown}
+        onResizeStep={panel.handleResizeStep}
         onResizeFocus={panel.handleResizeFocus}
         panel={
           <ChatPanelContent ref={panel.mothershipRef} collapsed={false}>

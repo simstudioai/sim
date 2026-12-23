@@ -17,16 +17,23 @@ import {
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { MENU_STYLES } from '#menu-styles'
-import { Check, ChevronDown, Loader, Search } from '../../icons'
+import { Check, ChevronDown, Search } from '../../icons'
 import { cn } from '../../lib/cn'
 import { Button } from '../button/button'
-import { chipActiveSurfaceClass, chipHoverSurfaceClass } from '../chip/chrome'
+import {
+  chipActiveSurfaceClass,
+  chipHoverSurfaceClass,
+  fieldOutlineClass,
+  forcedColorsCursorClass,
+} from '../chip/chrome'
+import { MenuErrorLine, MenuLoadingRow, MenuRetryRow } from '../dropdown-menu/menu-status'
 import { Input } from '../input/input'
 import { OverflowText } from '../overflow-text/overflow-text'
 import { Popover, PopoverAnchor, PopoverContent, PopoverScrollArea } from '../popover/popover'
+import { Spinner } from '../spinner/spinner'
 
 const comboboxVariants = cva(
-  'flex w-full rounded-sm border border-[var(--border-1)] bg-[var(--surface-5)] px-2 font-sans text-[var(--text-primary)] outline-hidden placeholder:text-[var(--text-muted)] disabled:cursor-not-allowed disabled:opacity-50 max-md:pointer-coarse:min-h-11',
+  `flex w-full rounded-lg border border-[var(--border-control)] bg-[var(--surface-2)] px-2 font-sans text-[var(--text-primary)] ${fieldOutlineClass} placeholder:text-[var(--text-muted)] disabled:cursor-not-allowed disabled:opacity-40 max-md:pointer-coarse:min-h-11`,
   {
     variants: {
       variant: {
@@ -147,10 +154,12 @@ export interface ComboboxProps
   selectedValue?: string
   /** Enable multi-select mode */
   multiSelect?: boolean
-  /** Loading state */
+  /** The options are being read: the list shows one unworded spinner row. */
   isLoading?: boolean
-  /** Error message to display */
+  /** Why the options could not be read: shown over a `Try again` row when `onRetry` is given. */
   error?: string | null
+  /** Re-reads the options after `error`. */
+  onRetry?: () => void
   /** Callback when popover open state changes */
   onOpenChange?: (open: boolean) => void
   /** Callback when ArrowLeft is pressed while dropdown is open (for folder back-navigation) */
@@ -225,7 +234,7 @@ const Combobox = memo(
         multiSelectValues,
         onChange,
         onMultiSelectChange,
-        placeholder = 'Select...',
+        placeholder = 'Select…',
         disabled,
         editable = false,
         overlayContent,
@@ -237,12 +246,13 @@ const Combobox = memo(
         multiSelect = false,
         isLoading = false,
         error = null,
+        onRetry,
         onOpenChange,
         onArrowLeft,
         searchable = false,
         searchMode = 'local',
         onSearchChange,
-        searchPlaceholder = 'Search...',
+        searchPlaceholder = 'Search…',
         searchMaxLength,
         align = 'start',
         dropdownWidth = 'trigger',
@@ -483,7 +493,6 @@ const Combobox = memo(
       const searchAll = hasActiveSearch && Boolean(onLoadAll)
       const continuationAction = searchAll ? onLoadAll : onLoadMore
       const continuationLabel = searchAll ? 'Search all options' : 'Load more'
-      const continuationLoadingLabel = searchAll ? 'Searching options...' : 'Loading options...'
 
       /**
        * Handles selection of an option. In editable mode the input is blurred on
@@ -751,17 +760,21 @@ const Combobox = memo(
             : hasMore
               ? 'No options loaded'
               : emptyMessage ||
-                (searchQuery || (editable && value)
-                  ? 'No matching options found'
-                  : 'No options available')
+                (searchQuery || (editable && value) ? 'No matching options' : 'No options')
       const continuationFooter =
-        hasMore && continuationAction ? (
+        error && onRetry && filteredOptions.length > 0 ? (
+          <div className='pt-1'>
+            <MenuErrorLine>{error}</MenuErrorLine>
+            <MenuRetryRow onRetry={onRetry} />
+          </div>
+        ) : hasMore && continuationAction ? (
           <Button
             type='button'
-            variant='ghost-secondary'
+            variant='ghost'
             size='sm'
             className='w-full'
             disabled={isLoadingContinuation}
+            aria-busy={isLoadingContinuation}
             onMouseDown={(event) => {
               event.preventDefault()
               event.stopPropagation()
@@ -771,14 +784,16 @@ const Combobox = memo(
               continuationAction()
             }}
           >
-            {isLoadingContinuation && (
-              <Loader className='mr-1.5 size-[14px] text-[var(--text-icon)]' animate />
+            {isLoadingContinuation ? (
+              <>
+                <Spinner />
+                <span className='sr-only'>Loading</span>
+              </>
+            ) : error ? (
+              'Try again'
+            ) : (
+              continuationLabel
             )}
-            {isLoadingContinuation
-              ? continuationLoadingLabel
-              : error
-                ? 'Try again'
-                : continuationLabel}
           </Button>
         ) : truncated && filteredOptions.length > 0 ? (
           <div className='py-2 text-center text-caption text-[var(--text-muted)]'>
@@ -813,15 +828,15 @@ const Combobox = memo(
               MENU_STYLES.rowLayout,
               'relative cursor-pointer text-[var(--text-body)] select-none',
               MENU_STYLES.sizes[size ?? 'md'].className,
-              isSelected ? chipActiveSurfaceClass : isHighlighted && 'bg-[var(--surface-hover)]',
-              option.disabled && 'cursor-not-allowed opacity-50'
+              isSelected
+                ? chipActiveSurfaceClass
+                : isHighlighted && `bg-[var(--surface-hover)] ${forcedColorsCursorClass}`,
+              option.disabled && 'cursor-not-allowed opacity-40'
             )}
           >
             {option.iconElement
               ? option.iconElement
-              : OptionIcon && (
-                  <OptionIcon className='size-[14px] shrink-0 text-[var(--text-icon)]' />
-                )}
+              : OptionIcon && <OptionIcon className='size-4 shrink-0 text-[var(--text-icon)]' />}
             <OverflowText label={option.label} className='flex-1 text-[var(--text-body)]' />
             {option.detail && <OptionDetail detail={option.detail} />}
             {option.suffixElement}
@@ -858,9 +873,10 @@ const Combobox = memo(
                       {...inputProps}
                       className={cn(
                         'w-full pr-10 transition-colors',
-                        (overlayContent || SelectedIcon) && 'text-transparent caret-foreground',
+                        (overlayContent || SelectedIcon) &&
+                          'text-transparent caret-[var(--text-primary)]',
                         SelectedIcon && !overlayContent && 'pl-7',
-                        open && 'focus-visible:border-[var(--border-1)]',
+                        open && 'focus-visible:border-[var(--border)]',
                         className,
                         inputProps?.className
                       )}
@@ -879,7 +895,7 @@ const Combobox = memo(
                       <div
                         className={cn(
                           'pointer-events-none absolute top-0 right-[42px] bottom-0 left-0 flex items-center bg-transparent px-2 py-1.5 font-sans text-sm max-md:pointer-coarse:text-md',
-                          disabled && 'opacity-50'
+                          disabled && 'opacity-40'
                         )}
                       >
                         {overlayContent ? (
@@ -933,7 +949,7 @@ const Combobox = memo(
                     className={cn(
                       comboboxVariants({ variant, size }),
                       'relative cursor-pointer items-center justify-between',
-                      disabled && 'cursor-not-allowed opacity-50',
+                      disabled && 'cursor-not-allowed opacity-40',
                       className
                     )}
                     onClick={handleToggle}
@@ -1002,7 +1018,7 @@ const Combobox = memo(
             >
               {searchable && (
                 <div className={cn(MENU_STYLES.search, 'mx-1 mt-1.5')}>
-                  <Search className='size-[14px] shrink-0 text-[var(--text-muted)]' />
+                  <Search className='size-4 shrink-0 text-[var(--text-muted)]' />
                   <input
                     ref={searchInputRef}
                     className={MENU_STYLES.searchInput}
@@ -1056,16 +1072,12 @@ const Combobox = memo(
               >
                 <div ref={dropdownRef} role='listbox' id={listboxId}>
                   {isLoading ? (
-                    <div className='flex items-center justify-center py-3.5'>
-                      <Loader className='size-[16px] text-[var(--text-muted)]' animate />
-                      <span className='ml-2 text-caption text-[var(--text-muted)]'>
-                        Loading options...
-                      </span>
-                    </div>
+                    <MenuLoadingRow />
                   ) : error && filteredOptions.length === 0 ? (
-                    <div className='px-1.5 py-3.5 text-center text-caption text-[var(--text-error)]'>
-                      {error}
-                    </div>
+                    <>
+                      <MenuErrorLine>{error}</MenuErrorLine>
+                      {onRetry && <MenuRetryRow onRetry={onRetry} />}
+                    </>
                   ) : filteredOptions.length === 0 ? (
                     <div className='py-3.5 text-center text-caption text-[var(--text-muted)]'>
                       {resolvedEmptyMessage}
@@ -1125,14 +1137,15 @@ const Combobox = memo(
                                   */
                                   isSelected
                                     ? chipActiveSurfaceClass
-                                    : isHighlighted && 'bg-[var(--surface-hover)]',
-                                  option.disabled && 'cursor-not-allowed opacity-50'
+                                    : isHighlighted &&
+                                        `bg-[var(--surface-hover)] ${forcedColorsCursorClass}`,
+                                  option.disabled && 'cursor-not-allowed opacity-40'
                                 )}
                               >
                                 {option.iconElement
                                   ? option.iconElement
                                   : OptionIcon && (
-                                      <OptionIcon className='size-[14px] shrink-0 text-[var(--text-icon)]' />
+                                      <OptionIcon className='size-4 shrink-0 text-[var(--text-icon)]' />
                                     )}
                                 <OverflowText
                                   label={option.label}

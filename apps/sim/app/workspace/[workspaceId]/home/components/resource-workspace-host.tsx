@@ -1,7 +1,8 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { Skeleton } from '@sim/emcn'
+import { Spinner } from '@sim/emcn'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import { BlockVisibilityLoader } from '@/app/workspace/[workspaceId]/providers/block-visibility-loader'
 import { CustomBlocksLoader } from '@/app/workspace/[workspaceId]/providers/custom-blocks-loader'
 import { ProviderModelsLoader } from '@/app/workspace/[workspaceId]/providers/provider-models-loader'
@@ -20,6 +21,8 @@ interface ResourceWorkspaceHostProps {
   workflowId?: string
   isFileViewer?: boolean
   inline?: boolean
+  /** Renders nothing until the host loads, and nothing if it fails: for a header's actions, beside a body that already reports both. */
+  silent?: boolean
   children: ReactNode
 }
 
@@ -40,25 +43,32 @@ function LoadedResourceWorkspaceHost({
   workflowId,
   isFileViewer,
   inline,
+  silent,
   children,
 }: ResourceWorkspaceHostProps) {
   const { data, isPending, error } = useWorkspaceHostContextQuery(workspaceId)
-  if (isPending)
-    return inline ? (
-      <span role='status'>Loading resource</span>
-    ) : (
-      <Skeleton className='m-4 h-24 flex-1' />
-    )
-  if (
+  const unavailable =
     error ||
     !data ||
     data.workspace.id !== workspaceId ||
     (organizationId && data.hostOrganizationId !== organizationId)
-  ) {
+  if (silent && unavailable) return null
+  if (isPending)
+    return inline ? (
+      <span role='status' className='inline-flex'>
+        <Spinner />
+        <span className='sr-only'>Loading resource…</span>
+      </span>
+    ) : (
+      <div className='flex h-full'>
+        <LoadingStatus>Loading resource…</LoadingStatus>
+      </div>
+    )
+  if (unavailable || !data) {
     const Tag = inline ? 'span' : 'div'
     return (
       <Tag role='status' className='text-sm text-[var(--text-muted)]'>
-        This resource is unavailable or you no longer have access.
+        This resource is unavailable or you no longer have access
       </Tag>
     )
   }

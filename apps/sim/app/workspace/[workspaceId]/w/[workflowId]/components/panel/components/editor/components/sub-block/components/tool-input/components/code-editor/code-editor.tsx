@@ -7,9 +7,8 @@ import {
   Code,
   CODE_LINE_HEIGHT_PX,
   getCodeEditorProps,
-  highlight,
-  languages,
 } from '@sim/emcn'
+import { highlight, languages } from '@sim/emcn/prism'
 import { escapeRegExp } from '@sim/utils/string'
 import Editor from 'react-simple-code-editor'
 import type { SchemaParameter } from '@/app/workspace/[workspaceId]/components/custom-tool-editor/custom-tool-schema'

@@ -1,14 +1,9 @@
 'use client'
 
-import { ChipSwitch, Label, toast } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
+import { Switch, toast } from '@sim/emcn'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { useUpdateForkSyncDefault } from '@/ee/workspace-forking/hooks/workspace-fork'
-
-/** Both outcomes named, so "off" does not have to be inferred from the label. */
-const FORK_SYNC_DEFAULT_OPTIONS = [
-  { value: 'sync', label: 'Sync' },
-  { value: 'exclude', label: "Don't sync" },
-] as const
 
 interface ForkSyncDefaultToggleProps {
   workspaceId: string
@@ -30,29 +25,27 @@ export function ForkSyncDefaultToggle({
   const updateDefault = useUpdateForkSyncDefault()
 
   return (
-    <div className='flex items-center justify-between'>
-      <div className='flex flex-col gap-1'>
-        {/* No `htmlFor`: `ChipSwitch` is a radio group that takes no id; it carries its own `aria-label`. */}
-        <Label>Sync new workflows by default</Label>
-        <p className='text-caption text-[var(--text-muted)]'>
-          Applies to this workspace and every workspace connected to it by forking.
-        </p>
-      </div>
-      <ChipSwitch
-        aria-label='Sync new workflows by default'
-        options={FORK_SYNC_DEFAULT_OPTIONS}
-        value={excludeNewWorkflows ? 'exclude' : 'sync'}
+    <SettingsRow
+      label='Sync new workflows by default'
+      htmlFor='fork-sync-new-workflows'
+      description='Applies to this workspace and every connected fork'
+    >
+      <Switch
+        id='fork-sync-new-workflows'
+        checked={!excludeNewWorkflows}
         disabled={updateDefault.isPending}
-        onChange={(value) =>
+        onCheckedChange={(sync) =>
           updateDefault.mutate(
-            { workspaceId, body: { excludeNewWorkflows: value === 'exclude' } },
+            { workspaceId, body: { excludeNewWorkflows: !sync } },
             {
               onError: (error) =>
-                toast.error(getErrorMessage(error, 'Failed to update the fork sync default')),
+                toast.error("Couldn't update the fork sync default", {
+                  description: getUserFacingErrorMessage(error, ''),
+                }),
             }
           )
         }
       />
-    </div>
+    </SettingsRow>
   )
 }

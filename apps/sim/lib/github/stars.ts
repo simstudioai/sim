@@ -1,4 +1,6 @@
 import { createLogger } from '@sim/logger'
+import { getErrorMessage } from '@sim/utils/errors'
+import { LRUCache } from 'lru-cache'
 import { env } from '@/lib/core/config/env'
 
 const logger = createLogger('GitHubStars')
@@ -19,37 +21,54 @@ function formatStarCount(num: number): string {
   return formatted.endsWith('.0') ? `${formatted.slice(0, -2)}k` : `${formatted}k`
 }
 
+const STARS_TTL_MS = 60 * 60 * 1000
+/** A slow GitHub must not hold up the page that streams the count in. */
+const STARS_TIMEOUT_MS = 5000
+
 /**
- * Fetches the Sim repository's GitHub star count, formatted for display.
- *
- * Server-only. The upstream fetch is cached for 1 hour via Next.js fetch
- * caching, so every caller, including the `/api/stars` route, shares one
- * cached value. Falls back to a static count on failure —
- * never throws.
+ * One hour per process, independent of Next.js fetch caching: a `force-dynamic` page (the deployed
+ * chat) makes every `fetch` uncached, which would otherwise ask GitHub on every page view.
+ */
+const starsCache = new LRUCache<'stars', string>({
+  max: 1,
+  ttl: STARS_TTL_MS,
+  fetchMethod: () => fetchGitHubStars(),
+})
+
+/**
+ * The Sim repository's GitHub star count, formatted for display. Server-only; cached for an hour,
+ * with concurrent misses sharing one request. A failed fetch is not cached: it falls back to a
+ * static count and the next call asks GitHub again. Never throws.
  */
 export async function getGitHubStars(): Promise<string> {
   try {
-    const token = env.GITHUB_TOKEN
-    const response = await fetch('https://api.github.com/repos/simstudioai/sim', {
-      headers: {
-        Accept: 'application/vnd.github+json',
-        'X-GitHub-Api-Version': '2022-11-28',
-        'User-Agent': 'Sim/1.0',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      next: { revalidate: 3600 },
-      cache: 'force-cache',
-    })
-
-    if (!response.ok) {
-      logger.warn('GitHub API request failed:', response.status)
-      return formatStarCount(FALLBACK_STAR_COUNT)
-    }
-
-    const data = await response.json()
-    return formatStarCount(Number(data?.stargazers_count ?? FALLBACK_STAR_COUNT))
+    return (await starsCache.fetch('stars')) ?? formatStarCount(FALLBACK_STAR_COUNT)
   } catch (error) {
-    logger.warn('Error fetching GitHub stars:', error)
+    logger.warn('Failed to fetch GitHub stars', { error: getErrorMessage(error) })
     return formatStarCount(FALLBACK_STAR_COUNT)
   }
+}
+
+async function fetchGitHubStars(): Promise<string> {
+  const token = env.GITHUB_TOKEN
+  const response = await fetch('https://api.github.com/repos/simstudioai/sim', {
+    headers: {
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      'User-Agent': 'Sim/1.0',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    next: { revalidate: 3600 },
+    cache: 'force-cache',
+    signal: AbortSignal.timeout(STARS_TIMEOUT_MS),
+  })
+
+  if (!response.ok) {
+    throw new Error(`GitHub API responded ${response.status}`)
+  }
+
+  const data = await response.json()
+  const count = Number(data?.stargazers_count)
+  if (!Number.isFinite(count)) throw new Error('GitHub API returned no star count')
+  return formatStarCount(count)
 }

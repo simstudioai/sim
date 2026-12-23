@@ -11,7 +11,7 @@ const logger = createLogger('DesktopTray')
 
 /** Chat status dot colors. A native menu cannot animate the sidebar's loading ring. */
 const ACTIVE_DOT_COLOR = { r: 0xea, g: 0xb3, b: 0x08 } // yellow: stream in progress
-const UNREAD_DOT_COLOR = { r: 0x33, g: 0xc4, b: 0x82 } // green: finished, not yet seen
+const UNREAD_DOT_COLOR = { r: 0x00, g: 0x66, b: 0xcc } // accent blue: finished, not yet seen
 
 /** Chats shown inline at the top of the menu. */
 const RECENT_CHATS_INLINE = 5

@@ -1,5 +1,5 @@
 import { CodeEditor } from '@/components/code-editor/code-editor'
-import { languageOverride } from '@/app/workspace/[workspaceId]/files/components/file-viewer/source-language'
+import { sourceLanguage } from '@/app/workspace/[workspaceId]/files/components/file-viewer/source-language'
 
 interface ReadOnlySourceProps {
   content: string
@@ -11,14 +11,17 @@ interface ReadOnlySourceProps {
 
 /** A text file's source, highlighted and virtualized, with no way to edit it. */
 export function ReadOnlySource({ content, name, type, autoFocus }: ReadOnlySourceProps) {
+  const language = sourceLanguage({ name, type })
   return (
     <div className='min-h-0 w-full flex-1'>
       <CodeEditor
+        key={language}
         value={content}
         fileName={name}
-        language={languageOverride({ name, type })}
+        language={language}
         readOnly
         autoFocus={autoFocus}
+        pageGutter
       />
     </div>
   )

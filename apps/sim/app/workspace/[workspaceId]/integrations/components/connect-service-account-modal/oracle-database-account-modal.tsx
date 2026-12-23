@@ -18,6 +18,7 @@ import {
   resourceScopeKey,
 } from '@/lib/core/resource-scope'
 import { ORACLE_DATABASE_SERVICE_ACCOUNT_PROVIDER_ID } from '@/lib/oauth/types'
+import { SECRET_TEXTAREA_CLASS } from '@/app/workspace/[workspaceId]/integrations/components/connect-service-account-modal/styles'
 import { withBrandIcon } from '@/blocks/brand-icon'
 import {
   useCreateScopedCredential,
@@ -150,7 +151,7 @@ function OracleDatabaseAccountForm({
       setError(
         isApiClientError(error) && error.code === 'duplicate_display_name'
           ? 'A credential with that name already exists. Choose a different display name.'
-          : 'Failed to verify the Oracle Database connection. Check the connection details, network access, and database permissions.'
+          : "Couldn't verify the Oracle Database connection. Check the connection details, network access, and database permissions."
       )
     }
   }
@@ -195,8 +196,8 @@ function OracleDatabaseAccountForm({
           required
           hint={
             values.protocol === 'tcp'
-              ? 'TCP sends database traffic without TLS.'
-              : 'TCPS verifies the server certificate and hostname.'
+              ? 'TCP sends database traffic without TLS'
+              : 'TCPS verifies the server certificate and hostname'
           }
         />
         <ChipModalField
@@ -245,7 +246,6 @@ function OracleDatabaseAccountForm({
               {...aria}
               value={values.password}
               onChange={(value) => setField('password', value)}
-              placeholder='Enter the database password'
               autoComplete='new-password'
               data-lpignore='true'
             />
@@ -256,15 +256,14 @@ function OracleDatabaseAccountForm({
             <ChipModalField
               type='custom'
               title='PEM wallet'
-              hint='Optional ewallet.pem content for mutual TLS; up to 1 MiB.'
+              hint='ewallet.pem content for mutual TLS, up to 1 MiB'
             >
               {(aria) => (
                 <ChipTextarea
                   {...aria}
                   value={values.walletContent}
                   onChange={(event) => setField('walletContent', event.target.value)}
-                  placeholder='Paste ewallet.pem content'
-                  className='min-h-[120px]'
+                  className={SECRET_TEXTAREA_CLASS}
                   spellCheck={false}
                   autoComplete='off'
                   autoCorrect='off'
@@ -302,7 +301,6 @@ function OracleDatabaseAccountForm({
           title='Description'
           value={description}
           onChange={setDescription}
-          placeholder='Optional description'
           maxLength={500}
           minHeight={80}
         />
@@ -322,8 +320,8 @@ function OracleDatabaseAccountForm({
           },
         ]}
         primaryAction={{
-          label: isPending ? 'Verifying...' : `${action} connection`,
-          onClick: submit,
+          label: isPending ? 'Verifying…' : `${action} connection`,
+          onClick: () => void submit(),
           disabled,
         }}
       />

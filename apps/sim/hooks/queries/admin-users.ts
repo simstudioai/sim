@@ -1,7 +1,15 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isValidUuid } from '@sim/utils/id'
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  type InfiniteData,
+  keepPreviousData,
+  type QueryClient,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import { forgetPasswordContract } from '@/lib/api/contracts'
 import { client } from '@/lib/auth/client'
@@ -14,8 +22,8 @@ const ADMIN_USER_LIST_STALE_TIME = 30 * 1000
 const adminUserKeys = {
   all: ['adminUsers'] as const,
   lists: () => [...adminUserKeys.all, 'list'] as const,
-  list: (offset: number, limit: number, searchQuery: string) =>
-    [...adminUserKeys.lists(), offset, limit, searchQuery] as const,
+  list: (limit: number, searchQuery: string) =>
+    [...adminUserKeys.lists(), limit, searchQuery] as const,
   byEmails: (emails: string[]) => [...adminUserKeys.lists(), 'byEmails', emails] as const,
 }
 
@@ -121,7 +129,7 @@ async function fetchAdminUsers(
       { query: { id: searchQuery.trim() } },
       { signal }
     )
-    if (error) throw new Error(error.message ?? 'Failed to fetch user')
+    if (error) throw new Error(error.message ?? 'Failed to fetch user', { cause: error })
     if (!data) return { users: [], total: 0 }
     return { users: [mapUser(data)], total: 1 }
   }
@@ -138,7 +146,7 @@ async function fetchAdminUsers(
     },
     { signal }
   )
-  if (error) throw new Error(error.message ?? 'Failed to fetch users')
+  if (error) throw new Error(error.message ?? 'Failed to fetch users', { cause: error })
   return {
     users: (data?.users ?? []).map(mapUser),
     total: data?.total ?? 0,
@@ -162,7 +170,7 @@ async function fetchAdminUsersByEmails(
         },
         { signal }
       )
-      if (error) throw new Error(error.message ?? 'Failed to fetch user')
+      if (error) throw new Error(error.message ?? 'Failed to fetch user', { cause: error })
       const user = (data?.users ?? [])[0]
       return user ? mapUser(user) : null
     })
@@ -180,21 +188,58 @@ export function useAdminUsersByEmails(emails: string[]) {
   })
 }
 
-export function useAdminUsers(offset: number, limit: number, searchQuery: string) {
-  return useQuery({
-    queryKey: adminUserKeys.list(offset, limit, searchQuery),
-    queryFn: ({ signal }) => fetchAdminUsers(offset, limit, searchQuery, signal),
+/** Users matching a search, a page at a time: the next page starts after the rows already loaded. */
+export function useAdminUsers(limit: number, searchQuery: string) {
+  return useInfiniteQuery({
+    queryKey: adminUserKeys.list(limit, searchQuery),
+    queryFn: ({ pageParam, signal }) => fetchAdminUsers(pageParam, limit, searchQuery, signal),
+    initialPageParam: 0,
+    getNextPageParam: (lastPage, pages) => {
+      const loaded = pages.reduce((count, page) => count + page.users.length, 0)
+      return lastPage.users.length > 0 && loaded < lastPage.total ? loaded : undefined
+    },
     enabled: searchQuery.length > 0,
     staleTime: ADMIN_USER_LIST_STALE_TIME,
     placeholderData: keepPreviousData,
   })
 }
 
+type AdminUserListCache = InfiniteData<AdminUserListData, number> | AdminUser[]
+
+/**
+ * Writes one user's changed fields into every cached list. Invalidating instead would make each
+ * infinite search list refetch every page it has loaded, one request per page, after every action.
+ */
+function patchCachedUser(queryClient: QueryClient, userId: string, patch: Partial<AdminUser>) {
+  const patchUser = (user: AdminUser) => (user.id === userId ? { ...user, ...patch } : user)
+  queryClient.setQueriesData<AdminUserListCache>({ queryKey: adminUserKeys.lists() }, (data) => {
+    if (!data) return data
+    if (Array.isArray(data)) return data.map(patchUser)
+    return {
+      ...data,
+      pages: data.pages.map((page) => ({ ...page, users: page.users.map(patchUser) })),
+    }
+  })
+}
+
+/**
+ * A new user can land on any page of a search, so each search list keeps only its first page
+ * before the refetch: one request per list instead of one per loaded page.
+ */
+function refetchFirstPages(queryClient: QueryClient) {
+  queryClient.setQueriesData<AdminUserListCache>({ queryKey: adminUserKeys.lists() }, (data) =>
+    !data || Array.isArray(data)
+      ? data
+      : { pages: data.pages.slice(0, 1), pageParams: data.pageParams.slice(0, 1) }
+  )
+  return queryClient.invalidateQueries({ queryKey: adminUserKeys.lists() })
+}
+
 export function useAddUser() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: addUser,
-    onSettled: () => queryClient.invalidateQueries({ queryKey: adminUserKeys.lists() }),
+    onSuccess: () => refetchFirstPages(queryClient),
     onError: (error) => {
       logger.error('Failed to add user', error)
     },
@@ -216,17 +261,15 @@ export function useSendPasswordReset() {
 
 /**
  * Removes a user's two-factor enrollment and signs them out, for someone who lost both their
- * authenticator and their backup codes. The user row changes, so the list is refetched.
+ * authenticator and their backup codes. No listed field changes, so the cache is left alone.
  */
 export function useResetUserTwoFactor() {
-  const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async ({ userId }: { userId: string; email: string }) => {
       const result = await client.admin.resetTwoFactor({ userId })
       if (result.error) throw new Error(result.error.message ?? 'Failed to reset two-factor')
       return result.data
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: adminUserKeys.lists() }),
     onError: (err) => {
       logger.error('Failed to reset two-factor authentication', err)
     },
@@ -238,9 +281,10 @@ export function useSetUserRole() {
   return useMutation({
     mutationFn: async ({ userId, role }: { userId: string; role: 'user' | 'admin' }) => {
       const result = await client.admin.setRole({ userId, role })
+      if (result.error) throw new Error(result.error.message ?? 'Failed to change role')
       return result
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: adminUserKeys.lists() }),
+    onSuccess: (_result, { userId, role }) => patchCachedUser(queryClient, userId, { role }),
     onError: (err) => {
       logger.error('Failed to set user role', err)
     },
@@ -255,9 +299,11 @@ export function useBanUser() {
         userId,
         ...(banReason ? { banReason } : {}),
       })
+      if (result.error) throw new Error(result.error.message ?? 'Failed to ban user')
       return result
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: adminUserKeys.lists() }),
+    onSuccess: (_result, { userId, banReason }) =>
+      patchCachedUser(queryClient, userId, { banned: true, banReason: banReason ?? null }),
     onError: (err) => {
       logger.error('Failed to ban user', err)
     },
@@ -269,9 +315,11 @@ export function useUnbanUser() {
   return useMutation({
     mutationFn: async ({ userId }: { userId: string }) => {
       const result = await client.admin.unbanUser({ userId })
+      if (result.error) throw new Error(result.error.message ?? 'Failed to unban user')
       return result
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: adminUserKeys.lists() }),
+    onSuccess: (_result, { userId }) =>
+      patchCachedUser(queryClient, userId, { banned: false, banReason: null }),
     onError: (err) => {
       logger.error('Failed to unban user', err)
     },

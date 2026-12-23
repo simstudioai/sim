@@ -1,6 +1,6 @@
 'use client'
 
-import { ChipSwitch } from '@sim/emcn'
+import { ChipTabs } from '@sim/emcn'
 import { Mic } from '@sim/emcn/icons'
 import { noop } from '@sim/utils/helpers'
 import { useQueryStates } from 'nuqs'
@@ -11,10 +11,7 @@ import {
 import type { BreadcrumbItem } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 
-const BREADCRUMBS: BreadcrumbItem[] = [
-  { label: 'Meetings', onClick: noop },
-  { label: '…', terminal: true },
-]
+const BREADCRUMBS: BreadcrumbItem[] = [{ label: 'Meetings', onClick: noop }, { label: '…' }]
 
 /**
  * The meeting page's header and tabs while the meeting loads; its actions depend on the meeting.
@@ -25,15 +22,18 @@ export default function MeetingLoading() {
   return (
     <div inert aria-busy className='contents'>
       <Resource>
-        <Resource.Header icon={Mic} breadcrumbs={BREADCRUMBS} />
-        <div className='flex shrink-0 px-4 py-2'>
-          <ChipSwitch
-            aria-label='Meeting view'
-            value={tab ?? 'summary'}
-            options={MEETING_TABS}
-            onChange={noop}
-          />
-        </div>
+        <Resource.Header
+          icon={Mic}
+          breadcrumbs={BREADCRUMBS}
+          tabs={
+            <ChipTabs
+              aria-label='Meeting view'
+              value={tab ?? 'summary'}
+              options={MEETING_TABS}
+              onChange={noop}
+            />
+          }
+        />
       </Resource>
     </div>
   )

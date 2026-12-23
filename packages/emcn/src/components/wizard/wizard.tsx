@@ -92,24 +92,10 @@ interface WizardProps {
    * (e.g. `h-[580px]`) to keep the modal a stable size across steps.
    */
   height?: string
-  /**
-   * Called when the user clicks Done on the final step. Fires before the
-   * modal closes; the wizard will close the modal itself after.
-   */
-  onComplete?: () => void
   /** One or more `<Wizard.Step>` elements. Non-step children are ignored. */
   children: React.ReactNode
-  /** Label for the Back button. @default 'Back' */
-  backLabel?: string
-  /** Label for the Next button. @default 'Next' */
-  nextLabel?: string
   /** Label for the Done button on the final step. @default 'Done' */
   doneLabel?: string
-  /**
-   * Accessible description for the wizard dialog, surfaced to screen readers.
-   * If omitted, a generic sr-only description is rendered automatically.
-   */
-  description?: string
   /**
    * Optional persistent header title shown (with `icon`) instead of the active
    * step's title, for a stable branded header across steps.
@@ -126,12 +112,8 @@ const WizardRoot: React.FC<WizardProps> = ({
   onStepChange,
   size = 'lg',
   height,
-  onComplete,
   children,
-  backLabel = 'Back',
-  nextLabel = 'Next',
   doneLabel = 'Done',
-  description,
   title,
   icon: Icon,
 }) => {
@@ -151,9 +133,8 @@ const WizardRoot: React.FC<WizardProps> = ({
   }, [clamped, total, onStepChange])
 
   const handleDone = React.useCallback(() => {
-    onComplete?.()
     onOpenChange(false)
-  }, [onComplete, onOpenChange])
+  }, [onOpenChange])
 
   if (total === 0) return null
 
@@ -162,7 +143,7 @@ const WizardRoot: React.FC<WizardProps> = ({
       open={open}
       onOpenChange={onOpenChange}
       size={size}
-      srTitle={title ?? activeStep?.props.title ?? description ?? 'Multi-step wizard'}
+      srTitle={title ?? activeStep?.props.title ?? 'Multi-step wizard'}
       // A fixed `height` sizes the whole dialog (matching the legacy Modal). The
       // scoped `[&>div]` variants stretch ChipModal's inner content column so the
       // body fills the fixed height instead of leaving a gap; only applied when a
@@ -174,20 +155,18 @@ const WizardRoot: React.FC<WizardProps> = ({
       </ChipModalHeader>
 
       <ChipModalBody>
-        <ModalDescription className='sr-only'>
-          {description ?? 'Multi-step wizard'}
-        </ModalDescription>
+        <ModalDescription className='sr-only'>Multi-step wizard</ModalDescription>
         {activeStep}
       </ChipModalBody>
 
       <ChipModalFooter
         onCancel={() => onOpenChange(false)}
         hideCancel
-        primaryAdjacentAction={{ label: backLabel, onClick: handleBack, disabled: clamped === 0 }}
+        primaryAdjacentAction={{ label: 'Back', onClick: handleBack, disabled: clamped === 0 }}
         primaryAction={
           isLast
             ? { label: doneLabel, onClick: handleDone }
-            : { label: nextLabel, onClick: handleNext, disabled: !canAdvance }
+            : { label: 'Next', onClick: handleNext, disabled: !canAdvance }
         }
       />
     </ChipModal>

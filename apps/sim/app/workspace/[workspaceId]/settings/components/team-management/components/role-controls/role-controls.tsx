@@ -1,24 +1,29 @@
 'use client'
 
 import { useState } from 'react'
-import { ChipConfirmModal, ChipDropdown, ChipTag } from '@sim/emcn'
+import { Badge, ChipConfirmModal, ChipDropdown, toast } from '@sim/emcn'
+import { Send } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { isOrgAdminRole, isSearchOnlySeat } from '@sim/platform-authz/predicates'
 import {
   organizationRoleLockReason,
   type OrgRole,
-  type PermissionType,
   RoleLockTooltip,
   SEAT_CLASS_LABELS,
   SEAT_CLASS_OPTIONS,
+  workspaceMemberRemovalLockReason,
   workspaceRoleLockReason,
 } from '@/components/permissions'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type {
   RosterMember,
   RosterPendingInvitation,
   RosterWorkspaceAccess,
 } from '@/lib/api/contracts/organization'
+import type { PermissionType } from '@/lib/workspaces/permissions/utils'
+import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import type { RowAction } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
+import { RoleSelect } from '@/app/workspace/[workspaceId]/settings/components/team-management/components/role-select/role-select'
 import {
   useCancelWorkspaceInvitation,
   useResendWorkspaceInvitation,
@@ -44,12 +49,12 @@ export const WORKSPACE_ROLE_OPTIONS = [
   { value: 'admin', label: 'Admin' },
 ] as const
 
-const ORG_ROLE_LABELS: Record<RosterMember['role'], string> = {
-  owner: 'Owner',
-  admin: 'Admin',
-  member: 'Member',
-  external: 'External',
-}
+const ORG_ROLE_LABEL_OPTIONS = [
+  { value: 'owner', label: 'Owner' },
+  { value: 'admin', label: 'Admin' },
+  { value: 'member', label: 'Member' },
+  { value: 'external', label: 'External' },
+] as const satisfies ReadonlyArray<{ value: RosterMember['role']; label: string }>
 
 interface OrganizationRoleControlProps {
   organizationId: string
@@ -69,27 +74,25 @@ export function OrganizationRoleControl({
   isSelf,
 }: OrganizationRoleControlProps) {
   const updateMember = useUpdateOrganizationMember()
-  if (!canManage || isSelf || member.role === 'owner' || member.role === 'external')
-    return <ChipTag variant='mono'>{ORG_ROLE_LABELS[member.role]}</ChipTag>
-
-  const lockReason =
-    organizationRoleLockReason(member.isRoleDirectoryManaged) ??
-    (isSearchOnlySeat(member.seatClass) ? 'Admins need Platform access' : null)
+  const editable = canManage && !isSelf && member.role !== 'owner' && member.role !== 'external'
+  const lockReason = editable
+    ? (organizationRoleLockReason(member.isRoleDirectoryManaged) ??
+      (isSearchOnlySeat(member.seatClass) ? 'Admins need Platform access' : null))
+    : null
   return (
-    <RoleLockTooltip reason={lockReason}>
-      <ChipDropdown
-        value={member.role}
-        onChange={(role) =>
-          updateMember
-            .mutateAsync({ orgId: organizationId, userId: member.userId, role: role as OrgRole })
-            .catch((error) => logger.error('Failed to update member role', { error }))
-        }
-        options={ORG_ROLE_OPTIONS}
-        matchTriggerWidth={false}
-        aria-label='Organization role'
-        disabled={updateMember.isPending || lockReason !== null}
-      />
-    </RoleLockTooltip>
+    <RoleSelect
+      value={member.role}
+      options={editable ? ORG_ROLE_OPTIONS : ORG_ROLE_LABEL_OPTIONS}
+      editable={editable}
+      lockReason={lockReason}
+      pending={updateMember.isPending}
+      onChange={(role) =>
+        updateMember
+          .mutateAsync({ orgId: organizationId, userId: member.userId, role: role as OrgRole })
+          .catch((error) => logger.error('Failed to update member role', { error }))
+      }
+      aria-label='Organization role'
+    />
   )
 }
 
@@ -107,7 +110,7 @@ export function SeatClassControl({ organizationId, member, canManage }: SeatClas
   const updateMember = useUpdateOrganizationMember()
   const [isConfirming, setIsConfirming] = useState(false)
   const seatClass = member.seatClass ?? 'platform'
-  if (!canManage) return <ChipTag variant='mono'>{SEAT_CLASS_LABELS[seatClass]}</ChipTag>
+  if (!canManage) return <Badge>{SEAT_CLASS_LABELS[seatClass]}</Badge>
 
   const isAdmin = isOrgAdminRole(member.role)
   const changeTo = (next: keyof typeof SEAT_CLASS_LABELS) =>
@@ -139,11 +142,11 @@ export function SeatClassControl({ organizationId, member, canManage }: SeatClas
         title='Make Search-only'
         text={[
           { text: member.name || member.email, bold: true },
-          ' will lose access to every workspace and to Meetings, and their seat is freed. Shared work they own goes to the organization owner. Their member workspace is kept and comes back with Platform access.',
+          ' loses access to every workspace and to Meetings, and their seat is freed. Shared work they own goes to the organization owner. Their member workspace is kept and comes back with Platform access',
         ]}
         confirm={{
           label: 'Make Search-only',
-          pendingLabel: 'Saving...',
+          pendingLabel: 'Saving…',
           pending: updateMember.isPending,
           disabled: updateMember.isPending,
           onClick: () => changeTo('search'),
@@ -151,6 +154,23 @@ export function SeatClassControl({ organizationId, member, canManage }: SeatClas
       />
     </>
   )
+}
+
+/**
+ * Why a person cannot be removed from one workspace, or `null`: their own member workspace goes
+ * with the organization membership, and a derived admin stays until its source changes.
+ */
+export function workspaceAccessRemovalLockReason(
+  access: RosterWorkspaceAccess,
+  isTeamWorkspaceAdmin: boolean | undefined
+): string | null {
+  if (access.isOwnMemberWorkspace) {
+    return 'Their own member workspace: remove them from the organization instead'
+  }
+  return workspaceMemberRemovalLockReason({
+    isOrgAdmin: isTeamWorkspaceAdmin === true,
+    isBilledAccount: access.isBilledAccount,
+  })
 }
 
 interface WorkspaceRoleControlProps {
@@ -179,26 +199,23 @@ export function WorkspaceRoleControl({
   const wouldDemoteSelf = isSelf && access.permission === 'admin'
 
   return (
-    <RoleLockTooltip reason={lockReason}>
-      <ChipDropdown
-        value={access.permission}
-        onChange={(permission) =>
-          updatePermissions
-            .mutateAsync({
-              workspaceId: access.workspaceId,
-              organizationId,
-              updates: [{ userId, permissions: permission as PermissionType }],
-            })
-            .catch((error) => logger.error('Failed to update workspace permission', { error }))
-        }
-        options={WORKSPACE_ROLE_OPTIONS}
-        matchTriggerWidth={false}
-        aria-label={`Role in ${access.workspaceName}`}
-        disabled={
-          !canManage || lockReason !== null || wouldDemoteSelf || updatePermissions.isPending
-        }
-      />
-    </RoleLockTooltip>
+    <RoleSelect
+      value={access.permission}
+      options={WORKSPACE_ROLE_OPTIONS}
+      editable={canManage && !wouldDemoteSelf}
+      lockReason={lockReason}
+      pending={updatePermissions.isPending}
+      onChange={(permission) =>
+        updatePermissions
+          .mutateAsync({
+            workspaceId: access.workspaceId,
+            organizationId,
+            updates: [{ userId, permissions: permission as PermissionType }],
+          })
+          .catch((error) => logger.error('Failed to update workspace permission', { error }))
+      }
+      aria-label={`Role in ${access.workspaceName}`}
+    />
   )
 }
 
@@ -223,17 +240,17 @@ export function InvitationRoleControl({
   const updateInvitation = useUpdateInvitation()
   const isExternal = invitation.membershipIntent === 'external'
   const role = invitation.role === 'admin' ? 'admin' : 'member'
-  if (
-    isExternal ||
-    invitation.kind === 'workspace' ||
-    isSearchOnlySeat(invitation.seatClass) ||
-    !canManage
-  )
-    return <ChipTag variant='mono'>{isExternal ? 'External' : ORG_ROLE_LABELS[role]}</ChipTag>
-
   return (
-    <ChipDropdown
-      value={role}
+    <RoleSelect
+      value={isExternal ? 'external' : role}
+      options={isExternal ? ORG_ROLE_LABEL_OPTIONS : ORG_ROLE_OPTIONS}
+      editable={
+        canManage &&
+        !isExternal &&
+        invitation.kind !== 'workspace' &&
+        !isSearchOnlySeat(invitation.seatClass)
+      }
+      pending={updateInvitation.isPending}
       onChange={(next) =>
         updateInvitation
           .mutateAsync({
@@ -243,10 +260,7 @@ export function InvitationRoleControl({
           })
           .catch((error) => logger.error('Failed to update invitation role', { error }))
       }
-      options={ORG_ROLE_OPTIONS}
-      matchTriggerWidth={false}
       aria-label='Invited role'
-      disabled={updateInvitation.isPending}
     />
   )
 }
@@ -267,8 +281,11 @@ export function InvitationGrantControl({
 }: InvitationGrantControlProps) {
   const updateInvitation = useUpdateInvitation()
   return (
-    <ChipDropdown
+    <RoleSelect
       value={grant.permission}
+      options={WORKSPACE_ROLE_OPTIONS}
+      editable={canManage}
+      pending={updateInvitation.isPending}
       onChange={(permission) =>
         updateInvitation
           .mutateAsync({
@@ -278,59 +295,123 @@ export function InvitationGrantControl({
           })
           .catch((error) => logger.error('Failed to update invitation grant', { error }))
       }
-      options={WORKSPACE_ROLE_OPTIONS}
-      matchTriggerWidth={false}
       aria-label='Invited role'
-      disabled={!canManage || updateInvitation.isPending}
     />
   )
 }
 
-/**
- * Resend and withdraw for one workspace's grant of an invitation, as row menu actions. Withdrawing
- * removes only this workspace, unlike revoking the whole invitation.
- */
-export function useWorkspaceInvitationActions(organizationId: string) {
-  const resendInvitation = useResendWorkspaceInvitation()
-  const withdrawInvitation = useCancelWorkspaceInvitation()
-  return (invitationId: string, workspaceId: string): RowAction[] => [
-    {
-      label: 'Resend invite',
-      onSelect: () =>
-        resendInvitation
-          .mutateAsync({ invitationId, workspaceId })
-          .catch((error) => logger.error('Failed to resend invitation', { error })),
-    },
-    {
-      label: 'Withdraw invite',
-      destructive: true,
-      onSelect: () =>
-        withdrawInvitation
-          .mutateAsync({ invitationId, workspaceId, organizationId })
-          .catch((error) => logger.error('Failed to withdraw invitation', { error })),
-    },
-  ]
+interface PendingInvitationRemoval {
+  invitationId: string
+  email: string
+  workspaceId?: string
 }
 
-/** Resend and revoke for an organization invitation, as row menu actions. */
+/**
+ * Resend (the row's primary) and withdraw for one workspace's grant of an invitation, as row
+ * actions, plus the confirm dialog Withdraw opens (render `dialog` once beside the list).
+ * Withdrawing removes only this workspace, unlike revoking the whole invitation. Every people list
+ * of a workspace shares this set; a workspace outside an organization passes `null`.
+ */
+export function useWorkspaceInvitationActions(organizationId: string | null) {
+  const resendInvitation = useResendWorkspaceInvitation()
+  const withdrawInvitation = useCancelWorkspaceInvitation()
+  const [pending, setPending] = useState<PendingInvitationRemoval | null>(null)
+  const actions = (invitationId: string, workspaceId: string, email: string): RowAction[] => [
+    {
+      label: 'Resend invite',
+      icon: Send,
+      primary: true,
+      disabled: resendInvitation.isPending,
+      onSelect: () =>
+        resendInvitation.mutateAsync({ invitationId, workspaceId }).catch((error) => {
+          logger.error('Failed to resend invitation', { error })
+          toast.error("Couldn't resend invite", {
+            description: getUserFacingErrorMessage(error, ''),
+          })
+        }),
+    },
+    deleteAction(() => setPending({ invitationId, workspaceId, email }), {
+      label: 'Revoke invite',
+    }),
+  ]
+  const dialog = (
+    <ChipConfirmModal
+      open={pending !== null}
+      onOpenChange={(open) => {
+        if (!open) setPending(null)
+      }}
+      title='Revoke invite'
+      text={[
+        'The invite for ',
+        { text: pending?.email ?? 'this person', bold: true },
+        organizationId
+          ? ' to this workspace is revoked'
+          : ' is revoked. The link in their email stops working',
+      ]}
+      confirm={{
+        label: 'Revoke',
+        pendingLabel: 'Revoking…',
+        onClick: () =>
+          pending?.workspaceId &&
+          withdrawInvitation.mutateAsync({
+            invitationId: pending.invitationId,
+            workspaceId: pending.workspaceId,
+            organizationId,
+          }),
+      }}
+    />
+  )
+  return { actions, dialog }
+}
+
+/**
+ * Resend (the row's primary) and revoke for an organization invitation, as row actions, plus the confirm dialog Revoke
+ * opens (render `dialog` once beside the list).
+ */
 export function useOrganizationInvitationActions(organizationId: string) {
   const resendInvitation = useResendInvitation()
   const cancelInvitation = useCancelInvitation()
-  return (invitationId: string): RowAction[] => [
+  const [pending, setPending] = useState<PendingInvitationRemoval | null>(null)
+  const actions = (invitationId: string, email: string): RowAction[] => [
     {
       label: 'Resend invite',
+      icon: Send,
+      primary: true,
+      disabled: resendInvitation.isPending,
       onSelect: () =>
-        resendInvitation
-          .mutateAsync({ invitationId, orgId: organizationId })
-          .catch((error) => logger.error('Failed to resend invitation', { error })),
+        resendInvitation.mutateAsync({ invitationId, orgId: organizationId }).catch((error) => {
+          logger.error('Failed to resend invitation', { error })
+        }),
     },
-    {
-      label: 'Revoke invite',
-      destructive: true,
-      onSelect: () =>
-        cancelInvitation
-          .mutateAsync({ invitationId, orgId: organizationId })
-          .catch((error) => logger.error('Failed to revoke invitation', { error })),
-    },
+    deleteAction(() => setPending({ invitationId, email }), { label: 'Revoke invite' }),
   ]
+  const dialog = (
+    <ChipConfirmModal
+      open={pending !== null}
+      onOpenChange={(open) => {
+        if (!open && !cancelInvitation.isPending) setPending(null)
+      }}
+      title='Revoke invite'
+      text={[
+        'The invite for ',
+        { text: pending?.email ?? 'this person', bold: true },
+        ' is revoked. The link in their email stops working',
+      ]}
+      confirm={{
+        label: 'Revoke',
+        pending: cancelInvitation.isPending,
+        pendingLabel: 'Revoking…',
+        onClick: () => {
+          if (!pending) return
+          cancelInvitation
+            .mutateAsync({ invitationId: pending.invitationId, orgId: organizationId })
+            .then(() => setPending(null))
+            .catch((error) => {
+              logger.error('Failed to revoke invitation', { error })
+            })
+        },
+      }}
+    />
+  )
+  return { actions, dialog }
 }

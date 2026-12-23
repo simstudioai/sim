@@ -8,7 +8,6 @@ import { readOrganizationSecretSource } from '@/lib/organization-secrets/applica
 import type { SecretSourceMode } from '@/lib/organization-secrets/validation'
 import { getOrganizationSurfaceContext } from '@/lib/organizations/surface'
 import { buildAuthCrossLink } from '@/app/(auth)/auth-redirect'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 
 interface OrganizationSecretsPageProps {
   organizationId: string
@@ -40,10 +39,8 @@ export async function OrganizationSecretsPage({
     redirect(mode === 'organization' ? routes.settingsSection('integrations') : routes.integrations)
   return (
     <SettingsHeaderProvider>
-      <SettingsHeaderShell meta={{ title: 'Generic Secrets' }}>
-        <Suspense
-          fallback={<SettingsEmptyState variant='inline'>Loading secrets...</SettingsEmptyState>}
-        >
+      <SettingsHeaderShell meta={{ title: 'Generic secrets' }} divider={mode === 'organization'}>
+        <Suspense fallback={null}>
           <OrganizationSecretsEditor mode={mode} backHref={backHref} />
         </Suspense>
       </SettingsHeaderShell>

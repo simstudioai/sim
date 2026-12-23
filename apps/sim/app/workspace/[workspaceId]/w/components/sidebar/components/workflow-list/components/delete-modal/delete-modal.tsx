@@ -82,80 +82,44 @@ export function DeleteModal({
   } else if (itemType === 'task') {
     title = isMultiple ? 'Delete chats' : 'Delete chat'
   } else if (itemType === 'mixed') {
-    title = 'Delete items'
+    title = 'Delete selected'
   } else {
     title = 'Delete workspace'
   }
 
-  const buildDescriptionSegments = (): ChipConfirmTextSegment[] => {
+  const names = displayNames.length > 0 ? { text: displayNames.join(', '), bold: true } : null
+
+  /** Only the consequence: the title already asks the question. */
+  const buildConsequence = (): ChipConfirmTextSegment[] => {
     if (itemType === 'workflow') {
-      const warning = {
-        text: isMultiple
-          ? 'Their APIs, chats, schedules, and triggers will stop working.'
-          : 'Its API, chat, schedules, and triggers will stop working.',
-        error: true,
-      }
-      if (isMultiple) {
-        return ['Delete ', { text: displayNames.join(', '), bold: true }, '? ', warning]
-      }
-      if (isSingle && displayNames.length > 0) {
-        return ['Delete ', { text: displayNames[0], bold: true }, '? ', warning]
-      }
-      return ['Delete this workflow? ', warning]
+      if (!names) return ['Its API, chat, schedules, and triggers stop working']
+      return isMultiple
+        ? ['The APIs, chats, schedules, and triggers of ', names, ' stop working']
+        : [names, "'s API, chat, schedules, and triggers stop working"]
     }
-
     if (itemType === 'folder') {
-      if (isMultiple) {
-        return [
-          'Delete ',
-          { text: displayNames.join(', '), bold: true },
-          '? ',
-          {
-            text: 'Everything inside these folders will be deleted too.',
-            error: true,
-          },
-        ]
-      }
-      const warning = {
-        text: 'Everything inside will be deleted too.',
-        error: true,
-      }
-      if (isSingle && displayNames.length > 0) {
-        return ['Delete ', { text: displayNames[0], bold: true }, '? ', warning]
-      }
-      return ['Delete this folder? ', warning]
+      return names
+        ? ['Everything inside ', names, ' is deleted too']
+        : ['Everything inside is deleted too']
     }
-
+    if (itemType === 'mixed') {
+      return names
+        ? [names, ' are deleted, along with everything inside the selected folders']
+        : ['Everything inside the selected folders is deleted too']
+    }
     if (itemType === 'task') {
       if (isMultiple) {
-        return ['Delete ', { text: `${displayNames.length} chats`, bold: true }, '?']
+        return [{ text: `${displayNames.length} chats`, bold: true }, ' are deleted']
       }
-      if (isSingle && displayNames.length > 0) {
-        return ['Delete ', { text: displayNames[0], bold: true }, '?']
-      }
-      return ['Delete this chat?']
+      return names ? [names, ' is deleted'] : []
     }
-
-    if (itemType === 'mixed') {
-      const warning = {
-        text: 'Everything inside the selected folders will be deleted too.',
-        error: true,
-      }
-      if (displayNames.length > 0) {
-        return ['Delete ', { text: displayNames.join(', '), bold: true }, '? ', warning]
-      }
-      return ['Delete the selected items? ', warning]
+    if (itemType === 'workspace') {
+      return ['All its workflows, tables, files, logs, and knowledge bases are permanently deleted']
     }
-
-    const workspaceWarning = {
-      text: 'All its workflows, tables, files, logs, and knowledge bases will be permanently deleted.',
-      error: true,
-    }
-    if (isSingle && displayNames.length > 0) {
-      return ['Delete ', { text: displayNames[0], bold: true }, '? ', workspaceWarning]
-    }
-    return ['Delete this workspace? ', workspaceWarning]
+    return []
   }
+
+  const consequence = buildConsequence()
 
   const handleClose = () => {
     setConfirmationText('')
@@ -166,21 +130,22 @@ export function DeleteModal({
     <ChipConfirmModal
       open={isOpen}
       onOpenChange={handleClose}
-      srTitle={title}
       title={title}
       defaultAction={defaultAction}
       text={[
-        ...buildDescriptionSegments(),
-        ' ',
+        ...consequence,
+        ...(consequence.length > 0 ? ['. '] : []),
         RESTORABLE_TYPES.has(itemType)
-          ? `You can restore ${isMultiple || itemType === 'mixed' ? 'them' : 'it'} from Recently deleted in Settings${itemType === 'workflow' ? ', then redeploy' : ''}.`
-          : 'This cannot be undone.',
+          ? `You can restore ${isMultiple || itemType === 'mixed' ? 'them' : 'it'} from Recently deleted in Settings${itemType === 'workflow' ? ', then redeploy' : ''}`
+          : 'This cannot be undone',
       ]}
       confirm={{
         label: 'Delete',
-        onClick: onConfirm,
+        onClick: () => {
+          onConfirm()
+        },
         pending: isDeleting,
-        pendingLabel: 'Deleting...',
+        pendingLabel: 'Deleting…',
         disabled: !isConfirmed,
       }}
     >

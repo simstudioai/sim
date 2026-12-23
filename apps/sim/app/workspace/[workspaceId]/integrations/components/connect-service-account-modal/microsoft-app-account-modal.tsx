@@ -7,6 +7,7 @@ import {
   type MicrosoftCloudId,
 } from '@sim/deployment-config/microsoft-clouds'
 import {
+  type ChipDropdownOption,
   ChipModal,
   ChipModalBody,
   ChipModalError,
@@ -40,7 +41,7 @@ interface MicrosoftAppAccountModalProps {
 type MicrosoftAuthType = 'federated' | 'client_secret' | 'certificate'
 
 const AUTH_TYPE_HINTS: Partial<Record<MicrosoftAuthType, string>> = {
-  federated: 'No secret is stored.',
+  federated: 'No secret is stored',
 }
 
 const DOCS_URL = 'https://docs.sim.ai/integrations/microsoft-app-credentials'
@@ -49,6 +50,13 @@ const CLOUD_OPTIONS = MICROSOFT_CLOUD_IDS.map((id) => ({
   value: id,
   label: MICROSOFT_CLOUDS[id].label,
 }))
+
+/** Every sign-in method; the keyless one shows only when Sim's OIDC issuer is available. */
+const AUTH_OPTIONS: ChipDropdownOption<MicrosoftAuthType>[] = [
+  { value: 'federated', label: 'Federated credential (keyless, via Sim OIDC)' },
+  { value: 'client_secret', label: 'Client secret' },
+  { value: 'certificate', label: 'Certificate' },
+]
 
 /** Saved Microsoft app credentials share the standard credential create/reconnect lifecycle. */
 export function MicrosoftAppAccountModal(props: MicrosoftAppAccountModalProps) {
@@ -140,13 +148,9 @@ function MicrosoftAppAccountForm({
   }
 
   const action = credentialId ? 'Reconnect' : 'Add'
-  const authOptions = [
-    ...(keyless.available
-      ? [{ value: 'federated', label: 'Federated credential (keyless, via Sim OIDC)' }]
-      : []),
-    { value: 'client_secret', label: 'Client secret' },
-    { value: 'certificate', label: 'Certificate' },
-  ]
+  const authOptions = keyless.available
+    ? AUTH_OPTIONS
+    : AUTH_OPTIONS.filter((option) => option.value !== 'federated')
 
   return (
     <ChipModal
@@ -163,7 +167,7 @@ function MicrosoftAppAccountForm({
           title='Authentication'
           value={authType}
           onChange={(value) => {
-            setSelectedAuthType(value as MicrosoftAuthType)
+            setSelectedAuthType(value)
             clearError()
           }}
           options={authOptions}
@@ -176,13 +180,13 @@ function MicrosoftAppAccountForm({
           title='Cloud'
           value={cloud}
           onChange={(value) => {
-            setSelectedCloud(value as MicrosoftCloudId)
+            setSelectedCloud(value)
             clearError()
           }}
           options={CLOUD_OPTIONS}
-          placeholder='Choose the app’s cloud'
+          placeholder="Choose the app's cloud"
           required
-          hint='Where the app is registered. Azure AD, SharePoint and Intune need the deployment’s cloud; Power BI and Dataverse need Global; Azure Data Explorer accepts any.'
+          hint="Where the app is registered. Azure AD, SharePoint and Intune need the deployment's cloud; Power BI and Dataverse need Global; Azure Data Explorer accepts any"
         />
         <ChipModalField
           type='input'
@@ -210,7 +214,7 @@ function MicrosoftAppAccountForm({
             onChange={edit(setEnvironmentUrl)}
             placeholder='https://contoso.crm.dynamics.com'
             autoComplete='off'
-            hint='Needed for Dataverse and Dynamics 365. The app must be an application user there.'
+            hint='Needed for Dataverse and Dynamics 365. The app must be an application user there'
           />
         )}
 
@@ -221,7 +225,7 @@ function MicrosoftAppAccountForm({
                 {...aria}
                 value={clientSecret}
                 onChange={edit(setClientSecret)}
-                placeholder='The secret’s Value from Certificates & secrets'
+                placeholder="The secret's Value from Certificates & secrets"
                 autoComplete='new-password'
                 data-lpignore='true'
               />
@@ -239,7 +243,6 @@ function MicrosoftAppAccountForm({
               placeholder='-----BEGIN CERTIFICATE-----'
               required
               minHeight={100}
-              hint='The certificate uploaded to the app registration.'
             />
             <ChipModalField
               type='textarea'
@@ -249,7 +252,7 @@ function MicrosoftAppAccountForm({
               placeholder='-----BEGIN PRIVATE KEY-----'
               required
               minHeight={100}
-              hint='Unencrypted PEM RSA key for that certificate. Stored encrypted.'
+              hint='Unencrypted PEM RSA key for that certificate. Stored encrypted'
             />
           </>
         )}
@@ -258,7 +261,7 @@ function MicrosoftAppAccountForm({
           <KeylessTrustFields
             setup={keyless}
             pasteHint='In the app registration, open Certificates & secrets → Federated credentials → Add credential → Other issuer, and paste these values.'
-            audienceHint='The federated credential’s Audience must match it.'
+            audienceHint="The federated credential's Audience must match it."
           />
         )}
 
@@ -267,14 +270,13 @@ function MicrosoftAppAccountForm({
           title='Display name'
           value={displayName}
           onChange={setDisplayName}
-          placeholder='Defaults to the app’s name'
+          placeholder="Defaults to the app's name"
         />
         <ChipModalField
           type='textarea'
           title='Description'
           value={description}
           onChange={setDescription}
-          placeholder='Optional description'
           maxLength={500}
           minHeight={80}
         />
@@ -289,7 +291,7 @@ function MicrosoftAppAccountForm({
           },
         ]}
         primaryAction={{
-          label: isPending ? 'Verifying...' : `${action} credential`,
+          label: isPending ? 'Verifying…' : `${action} credential`,
           onClick: () => {
             if (!disabled && cloud) {
               void submit({ config: buildConfig(cloud), displayName, description })

@@ -1,10 +1,15 @@
 'use client'
 
-import { useState } from 'react'
-import { cn } from '@sim/emcn'
+import { useCallback, useDeferredValue, useEffect, useRef, useState } from 'react'
+import { Chip, chipIconSlotClass, Spinner, toast, writeTextToClipboard } from '@sim/emcn'
+import { HelpCircle, Link, RefreshCw, Settings, Sparkles } from '@sim/emcn/icons'
+import { createLogger } from '@sim/logger'
 import { Command } from 'cmdk'
 import { useRouter } from 'next/navigation'
 import { CHAT_SEARCH_QUERY_MAX_LENGTH } from '@/lib/api/contracts/mothership-chats'
+import { MothershipHandoffStorage } from '@/lib/core/utils/browser-storage'
+import { sendMothershipMessage } from '@/lib/mothership/events'
+import { organizationRoutes } from '@/lib/navigation/paths'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { ChatSearchSnippet } from '@/app/o/[organizationId]/components/organization-sidebar/components/chats-section/chat-search-results'
 import {
@@ -12,6 +17,13 @@ import {
   useOrganizationChats,
 } from '@/app/o/[organizationId]/components/organization-sidebar/hooks'
 import { useOrganizationWorkspaces } from '@/app/o/[organizationId]/components/organization-sidebar/hooks/use-organization-workspaces'
+import { serializeOrganizationHome } from '@/app/o/[organizationId]/home/search-params'
+import {
+  groupResultsByDocument,
+  toSource,
+} from '@/app/workspace/[workspaceId]/home/components/knowledge-search-results/utils'
+import { SourceIcon } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-chip'
+import type { SourceTagData } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags'
 import {
   SearchDialog,
   type SidebarNavItemData,
@@ -26,52 +38,93 @@ import {
   GROUP_HEADING_CLASSNAME,
   scoreSectionItems,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/utils'
+import { useWorkspaceKnowledgeSearch } from '@/hooks/queries/kb/knowledge'
 import { useOrganizationChatSearch } from '@/hooks/queries/mothership-chats'
 import { useDebounce } from '@/hooks/use-debounce'
 import { useSearchModalStore } from '@/stores/modals/search/store'
 import { useSettingsDirtyStore } from '@/stores/settings/dirty/store'
 
+const logger = createLogger('OrganizationSearchResults')
+
 const RECENT_CHAT_LIMIT = 8
+const SEARCH_RESULT_LIMIT = 20
+/** Marks a Sim Search row's cmdk value apart from the palette's own rows. */
+const RESULT_PREFIX = 'result-'
+const SETTINGS_ID = 'settings'
+const HELP_ID = 'help'
+
+interface SearchRow {
+  id: string
+  title: string
+  source: SourceTagData
+}
 
 interface OrganizationSearchResultsProps {
   organizationId: string
   canSearchChats: boolean
+  /** Sim Search: the viewer can search the organization's connected apps. */
+  canSearch: boolean
+  /** Summarize hands a link to Assistant, which needs chat. */
+  canSummarize: boolean
   pages: SidebarNavItemData[]
+  /** Opens the Help modal, as the sidebar's footer does. */
+  onOpenHelp: () => void
 }
 
-/** Supply the shared command palette only with destinations available from this organization. */
+/**
+ * The organization's command palette: Navigation (the sidebar's destinations, Home first and
+ * Settings last), workspaces, then chats. Tab switches it to Sim Search, which searches the text at once, as
+ * Enter does on text nothing matches; the highlighted link offers Copy link and Summarize.
+ */
 export function OrganizationSearchResults({
   organizationId,
   canSearchChats,
+  canSearch,
+  canSummarize,
   pages,
+  onOpenHelp,
 }: OrganizationSearchResultsProps) {
   const router = useRouter()
+  const routes = organizationRoutes(organizationId)
   const setOpen = useSearchModalStore((state) => state.setOpen)
   const [value, setValue] = useState('')
+  const [submitted, setSubmitted] = useState('')
   const query = value.trim()
+  /** Ranking trails typing, so a keystroke never waits on scoring every workspace. */
+  const rankedQuery = useDeferredValue(query)
   const debounced = useDebounce(query, SEARCH_DEBOUNCE_MS)
   const {
     workspaces,
     isLoading,
-    isFailed: workspacesFailed,
+    isFailed,
     refetch: refetchWorkspaces,
   } = useOrganizationWorkspaces(organizationId)
   const {
     chats,
     isLoading: loadingChats,
-    isFailed: recentFailed,
-    refetch: refetchRecent,
+    isFailed: chatsFailed,
+    refetch: refetchRecentChats,
   } = useOrganizationChats(organizationId, canSearchChats && !query)
   /** Blank while typing, so Enter never opens a match for an earlier query. */
   const search = useOrganizationChatSearch(
     organizationId,
     canSearchChats && query === debounced ? query : ''
   )
+  const scope = { kind: 'organization' as const, organizationId }
+  /** An empty query never enables the read, so nothing searches before the first submit. */
+  const simSearch = useWorkspaceKnowledgeSearch(
+    scope,
+    canSearch ? submitted : '',
+    undefined,
+    SEARCH_RESULT_LIMIT
+  )
   const waiting = canSearchChats && (query ? search.isPending : loadingChats)
-  const chatsFailed = canSearchChats && (query ? search.isLoadingError : recentFailed)
+  const hasMoreChats = canSearchChats && Boolean(query) && search.hasNextPage
+  const searchFailed = canSearchChats && (query ? search.isLoadingError : chatsFailed)
+  const failed = isFailed || searchFailed
   const results = search.data?.pages.flatMap((page) => page.chats) ?? []
   /** Stays after the last page: the palette jumps to its top when the selected row unmounts. */
-  const showMoreRow = search.hasNextPage || (search.data?.pages.length ?? 0) > 1
+  const showMoreRow = hasMoreChats || (search.data?.pages.length ?? 0) > 1
   const matches = !canSearchChats
     ? []
     : query
@@ -82,56 +135,209 @@ export function OrganizationSearchResults({
           snippet: match.snippet,
         }))
       : chats.slice(0, RECENT_CHAT_LIMIT).map((chat) => ({ ...chat, snippet: undefined }))
-  const workspaceResults = scoreSectionItems('workspaces', workspaces, (item) => item.name, query)
-  const pageResults = scoreSectionItems('pages', pages, (item) => item.label, query)
+  const workspaceResults = scoreSectionItems(
+    'workspaces',
+    workspaces,
+    (item) => item.name,
+    rankedQuery
+  )
+  const pageResults = scoreSectionItems(
+    'pages',
+    [
+      ...pages,
+      { id: HELP_ID, label: 'Help', icon: HelpCircle },
+      { id: SETTINGS_ID, label: 'Settings', icon: Settings, href: routes.settings },
+    ],
+    (item) => item.label,
+    rankedQuery
+  )
+  /** Refetches whichever read failed: the workspaces, the chat search, or the recent chats. */
+  const retry = () => {
+    if (isFailed) void refetchWorkspaces()
+    if (searchFailed) void (query ? search.refetch() : refetchRecentChats())
+  }
+  /** Screen-reader label for the unworded spinner while chats or workspaces load. */
+  const pendingLabel = failed
+    ? undefined
+    : waiting
+      ? 'Searching chats'
+      : isLoading
+        ? 'Searching'
+        : undefined
+
+  const searchRows: SearchRow[] = groupResultsByDocument(simSearch.data?.results ?? []).map(
+    (result) => ({
+      id: result.documentId,
+      title: result.documentName ?? 'Untitled',
+      source: toSource(result, submitted, scope),
+    })
+  )
+  const searching = Boolean(submitted) && simSearch.isPending && simSearch.isFetching
+  const noSources = simSearch.data?.live?.accounts.length === 0
+  const searchEmpty = !submitted
+    ? undefined
+    : searching
+      ? 'Searching'
+      : simSearch.isError
+        ? "Couldn't search"
+        : noSources
+          ? 'No connected apps to search'
+          : 'No matching results'
+
+  const close = () => setOpen(false)
   const navigate = (href: string) => {
-    setOpen(false)
+    close()
     useSettingsDirtyStore.getState().requestLeave(() => router.push(href))
   }
+  const copyLink = (row: SearchRow) => {
+    writeTextToClipboard(row.source.url)
+      .then(() => toast.success('Link copied'))
+      .catch((error) => {
+        logger.error('Failed to copy search link', { error })
+        toast.error("Couldn't copy link")
+      })
+  }
+  /** A new Assistant turn bound to this one document: on Home when it is open, else on arrival. */
+  const summarize = (row: SearchRow) => {
+    const message = `Summarize "${row.title}"`
+    const turn = { requestMode: 'assistant' as const, assistantSearch: { documentIds: [row.id] } }
+    close()
+    if (sendMothershipMessage({ content: message, ...turn })) return
+    if (!MothershipHandoffStorage.store({ message, ...turn }, { organizationId })) return
+    router.push(serializeOrganizationHome(routes.home, { mode: 'assistant' }))
+  }
+  const resultActions = (selected: string) => {
+    const row = searchRows.find((entry) => `${RESULT_PREFIX}${entry.id}` === selected)
+    if (!row) return null
+    return (
+      <>
+        <Chip
+          size='sm'
+          leftIcon={Link}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => copyLink(row)}
+        >
+          Copy link
+        </Chip>
+        {canSummarize && (
+          <Chip
+            size='sm'
+            leftIcon={Sparkles}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => summarize(row)}
+          >
+            Summarize
+          </Chip>
+        )}
+      </>
+    )
+  }
+
+  const navigation = [
+    ...pageResults.filter(({ item }) => item.id !== SETTINGS_ID),
+    ...pageResults.filter(({ item }) => item.id === SETTINGS_ID),
+  ].filter(({ item }) => item.href || item.id === HELP_ID)
+
+  /** What each row does, by its cmdk value, so every row shares one stable `onSelect`. */
+  const rowActions = new Map<string, () => void>()
+  for (const { item } of navigation) {
+    const href = item.href
+    rowActions.set(
+      `page-${item.id}`,
+      href
+        ? () => navigate(href)
+        : () => {
+            close()
+            onOpenHelp()
+          }
+    )
+  }
+  for (const { item } of workspaceResults) {
+    rowActions.set(`workspace-${item.id}`, () => navigate(`/workspace/${item.id}`))
+  }
+  for (const chat of matches) rowActions.set(`chat-${chat.id}`, () => navigate(chat.href))
+  if (failed) rowActions.set('retry', retry)
+  const rowActionsRef = useRef(rowActions)
+  useEffect(() => {
+    rowActionsRef.current = rowActions
+  })
+  const selectRow = useCallback((rowValue: string) => rowActionsRef.current.get(rowValue)?.(), [])
+
+  const navigationGroup = navigation.length > 0 && (
+    <Command.Group heading='Navigation' className={GROUP_HEADING_CLASSNAME}>
+      {navigation.map(({ item }) => (
+        <MemoizedPageItem
+          key={item.id}
+          value={`page-${item.id}`}
+          name={item.label}
+          icon={item.icon}
+          onSelect={selectRow}
+        />
+      ))}
+    </Command.Group>
+  )
+
   return (
     <SearchDialog
       onOpenChange={setOpen}
       search={value}
       onSearchChange={(text) => setValue(text.slice(0, CHAT_SEARCH_QUERY_MAX_LENGTH))}
-      selectionKey={`${query}:${matches[0]?.id ?? ''}`}
-      emptyMessage={waiting ? 'Searching chats…' : isLoading ? 'Searching…' : undefined}
+      selectionKey={`${rankedQuery}:${matches[0]?.id ?? ''}`}
+      emptyMessage={pendingLabel}
+      busy={Boolean(pendingLabel)}
+      alternate={
+        canSearch
+          ? {
+              label: 'Search',
+              placeholder: 'Search your sources…',
+              onSubmit: setSubmitted,
+              submitted,
+              emptyMessage: searchEmpty,
+              busy: searching,
+              actions: resultActions,
+              children: !searching && searchRows.length > 0 && (
+                <Command.Group heading='Results' className={GROUP_HEADING_CLASSNAME}>
+                  {searchRows.map((row) => (
+                    <Command.Item
+                      key={row.id}
+                      value={`${RESULT_PREFIX}${row.id}`}
+                      className={COMMAND_ITEM_CLASSNAME}
+                      onSelect={() => window.open(row.source.url, '_blank', 'noopener,noreferrer')}
+                    >
+                      <span className={chipIconSlotClass}>
+                        <SourceIcon source={row.source} />
+                      </span>
+                      <span className='min-w-0 flex-1 truncate text-[var(--text-primary)]'>
+                        {row.title}
+                      </span>
+                    </Command.Item>
+                  ))}
+                </Command.Group>
+              ),
+            }
+          : undefined
+      }
     >
-      {waiting && (workspaceResults.length > 0 || pageResults.length > 0) && (
-        <div role='status' className='px-2 py-1 text-small text-[var(--text-muted)]'>
-          Searching chats…
-        </div>
+      {failed ? (
+        <>
+          <div role='status' className='px-3 py-2 text-sm text-[var(--text-muted)]'>
+            Couldn't load some results
+          </div>
+          <MemoizedPageItem value='retry' name='Try again' icon={RefreshCw} onSelect={selectRow} />
+        </>
+      ) : (
+        waiting &&
+        (workspaceResults.length > 0 ||
+          pageResults.length > 0 ||
+          matches.length > 0 ||
+          showMoreRow) && (
+          <div role='status' className='px-3 py-2 text-sm text-[var(--text-muted)]'>
+            <Spinner />
+            <span className='sr-only'>Searching chats</span>
+          </div>
+        )
       )}
-      {(matches.length > 0 || showMoreRow) && (
-        <Command.Group heading='Chats' className={GROUP_HEADING_CLASSNAME}>
-          {matches.map((chat) => (
-            <MemoizedTaskItem
-              key={chat.id}
-              value={`chat-${chat.id}`}
-              name={chat.name}
-              onSelect={() => navigate(chat.href)}
-            >
-              {chat.snippet && <ChatSearchSnippet snippet={chat.snippet} />}
-            </MemoizedTaskItem>
-          ))}
-          {showMoreRow && (
-            <Command.Item
-              className={cn(COMMAND_ITEM_CLASSNAME, 'text-[var(--text-body)]')}
-              value='more-chats'
-              onSelect={() => {
-                if (search.hasNextPage && !search.isFetchingNextPage) void search.fetchNextPage()
-              }}
-            >
-              {search.isFetchingNextPage
-                ? 'Loading…'
-                : search.isFetchNextPageError
-                  ? 'Could not load more. Retry'
-                  : search.hasNextPage
-                    ? 'More chats'
-                    : 'No more chats'}
-            </Command.Item>
-          )}
-        </Command.Group>
-      )}
+      {navigationGroup}
       {workspaceResults.length > 0 && (
         <Command.Group heading='Workspaces' className={GROUP_HEADING_CLASSNAME}>
           {workspaceResults.map(({ item }) => (
@@ -140,38 +346,47 @@ export function OrganizationSearchResults({
               value={`workspace-${item.id}`}
               name={item.name}
               logoUrl={item.logoUrl}
-              onSelect={() => navigate(`/workspace/${item.id}`)}
+              onSelect={selectRow}
             />
           ))}
         </Command.Group>
       )}
-      {pageResults.length > 0 && (
-        <Command.Group heading='Pages' className={GROUP_HEADING_CLASSNAME}>
-          {pageResults.map(
-            ({ item }) =>
-              item.href && (
-                <MemoizedPageItem
-                  key={item.id}
-                  value={`page-${item.id}`}
-                  name={item.label}
-                  icon={item.icon}
-                  onSelect={() => item.href && navigate(item.href)}
-                />
-              )
+      {(matches.length > 0 || showMoreRow) && (
+        <Command.Group heading='Chats' className={GROUP_HEADING_CLASSNAME}>
+          {matches.map((chat) => (
+            <MemoizedTaskItem
+              key={chat.id}
+              value={`chat-${chat.id}`}
+              name={chat.name}
+              onSelect={selectRow}
+            >
+              {chat.snippet && <ChatSearchSnippet snippet={chat.snippet} />}
+            </MemoizedTaskItem>
+          ))}
+          {showMoreRow && (
+            <Command.Item
+              className={COMMAND_ITEM_CLASSNAME}
+              value='more-chats'
+              onSelect={() => {
+                if (hasMoreChats && !search.isFetchingNextPage) void search.fetchNextPage()
+              }}
+            >
+              <span aria-hidden className='size-4 shrink-0' />
+              {search.isFetchingNextPage ? (
+                <span role='status'>
+                  <Spinner />
+                  <span className='sr-only'>Loading</span>
+                </span>
+              ) : search.isFetchNextPageError ? (
+                "Couldn't load chats. Try again"
+              ) : hasMoreChats ? (
+                'More chats'
+              ) : (
+                'No more chats'
+              )}
+            </Command.Item>
           )}
         </Command.Group>
-      )}
-      {(workspacesFailed || chatsFailed) && (
-        <Command.Item
-          className={cn(COMMAND_ITEM_CLASSNAME, 'text-[var(--text-body)]')}
-          value='retry'
-          onSelect={() => {
-            if (workspacesFailed) void refetchWorkspaces()
-            if (chatsFailed) void (query ? search.refetch() : refetchRecent())
-          }}
-        >
-          Could not load all results. Retry
-        </Command.Item>
       )}
     </SearchDialog>
   )

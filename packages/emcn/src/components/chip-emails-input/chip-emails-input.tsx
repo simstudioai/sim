@@ -40,7 +40,7 @@ export interface ChipEmailsInputProps {
    * @default false
    */
   allowDomains?: boolean
-  /** Placeholder shown when no chips exist. Defaults to `'Enter emails'`. */
+  /** Placeholder shown when no chips exist. */
   placeholder?: string
   /**
    * Placeholder shown once at least one chip exists. Defaults to a singularized
@@ -59,6 +59,11 @@ export interface ChipEmailsInputProps {
   autoFocus?: boolean
   /** HTML `id` for the inner input, for label association. */
   id?: string
+  /**
+   * The typed text not yet a chip, on every keystroke and `''` once it commits, so a form can
+   * count a typed address before Enter or blur turns it into one.
+   */
+  onDraftChange?: (draft: string) => void
 }
 
 /**
@@ -76,12 +81,13 @@ export function ChipEmailsInput({
   onChange,
   validate,
   allowDomains = false,
-  placeholder = 'Enter emails',
+  placeholder,
   placeholderWithTags,
   variant = 'block',
   disabled,
   autoFocus,
   id,
+  onDraftChange,
 }: ChipEmailsInputProps) {
   const [items, setItems] = React.useState<TagItem[]>(() =>
     value.map((v) => ({ value: v, isValid: true }))
@@ -161,7 +167,10 @@ export function ChipEmailsInput({
     return results
   }
 
-  const handleAdd = (raw: string): boolean => addValues([raw])[0] ?? false
+  const handleAdd = (raw: string): boolean => {
+    onDraftChange?.('')
+    return addValues([raw])[0] ?? false
+  }
 
   const handleAddMany = (rawValues: string[]) => {
     addValues(rawValues)
@@ -187,8 +196,11 @@ export function ChipEmailsInput({
       onAdd={handleAdd}
       onAddMany={handleAddMany}
       onRemove={handleRemove}
+      onInputChange={onDraftChange}
       placeholder={placeholder}
-      placeholderWithTags={placeholderWithTags ?? derivePlaceholderWithTags(placeholder)}
+      placeholderWithTags={
+        placeholderWithTags ?? (placeholder ? derivePlaceholderWithTags(placeholder) : undefined)
+      }
       disabled={disabled}
       autoFocus={autoFocus}
       id={id}

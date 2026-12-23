@@ -1,7 +1,8 @@
 'use client'
 
-import { ChipSelect, Label } from '@sim/emcn'
+import { ChipDropdown } from '@sim/emcn'
 import { isMacPlatform } from '@/lib/core/utils/platform'
+import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 
 const OFF = 'off'
 
@@ -27,6 +28,7 @@ function shortcutLabel(shortcut: string): string {
 
 interface ShortcutRowProps<Shortcut extends string> {
   label: string
+  description: string
   value: Shortcut | null
   options: readonly Shortcut[]
   /** False when another app already holds the shortcut. */
@@ -38,6 +40,7 @@ interface ShortcutRowProps<Shortcut extends string> {
 /** Picks a desktop-wide shortcut, or turns it off. */
 export function ShortcutRow<Shortcut extends string>({
   label,
+  description,
   value,
   options,
   available = true,
@@ -45,21 +48,15 @@ export function ShortcutRow<Shortcut extends string>({
   onChange,
 }: ShortcutRowProps<Shortcut>) {
   return (
-    <div className='flex items-center justify-between gap-4'>
-      <div className='flex min-w-0 flex-col gap-1'>
-        <Label>{label}</Label>
-        {value && !available && (
-          <p className='text-caption text-[var(--text-muted)]'>
-            Another app is using this shortcut
-          </p>
-        )}
-      </div>
-      <div className='w-[240px] max-w-[55%] shrink-0 md:max-w-none'>
-        <ChipSelect
-          aria-label={label}
+    <SettingsRow
+      label={label}
+      description={value && !available ? 'Another app is using this shortcut' : description}
+    >
+      <div className='w-45'>
+        <ChipDropdown
+          aria-label={`${label}: ${value ? shortcutLabel(value) : 'Off'}`}
           align='start'
           fullWidth
-          dropdownWidth='trigger'
           value={value ?? OFF}
           onChange={(next) => onChange(options.find((option) => option === next) ?? null)}
           disabled={disabled}
@@ -69,6 +66,6 @@ export function ShortcutRow<Shortcut extends string>({
           ]}
         />
       </div>
-    </div>
+    </SettingsRow>
   )
 }

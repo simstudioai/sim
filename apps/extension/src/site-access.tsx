@@ -41,7 +41,7 @@ export function PageAccessButton({ allowed, onAccessGranted }: PageAccessButtonP
       </Chip>
       {status === 'error' && (
         <span role='status' className='text-caption text-[var(--text-error)]'>
-          Could not enable page access. Try again.
+          Couldn't enable page access. Try again.
         </span>
       )}
     </span>
@@ -107,7 +107,7 @@ function MeetSpeakersSwitch() {
       </div>
       {failed && (
         <span role='status' className='text-caption text-[var(--text-error)]'>
-          Could not change this setting. Try again.
+          Couldn't change this setting. Try again.
         </span>
       )}
     </div>
@@ -170,7 +170,7 @@ export function SiteAccessDialog({ onClose, onAccessGranted }: SiteAccessDialogP
           <span id='page-access-title'>Page access</span>
         </ChipModalHeader>
         <ChipModalBody>
-          <p className='text-small text-[var(--text-muted)]'>
+          <p className='text-control text-[var(--text-muted)]'>
             {allowed
               ? 'Allowed across websites.'
               : 'Sim reads pages only when you attach them or send with Reference current page on.'}

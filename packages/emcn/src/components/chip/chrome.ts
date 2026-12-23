@@ -1,33 +1,99 @@
-/** The filled FILL (surface only, no border) — used by the borderless `filled` chip variant. */
-export const chipFilledFillTokens = 'bg-[var(--surface-5)] dark:bg-[var(--surface-4)]'
 /**
- * The filled surface WITH a `--border-1` border, for chip FIELDS ({@link ChipInput},
- * {@link ChipTextarea}). The `filled` chip variant itself is borderless
- * ({@link chipFilledFillTokens}); pill triggers (`ChipDropdown`/`ChipSelect`/
- * `ChipDatePicker`) opt into the border via `TRIGGER_BORDER_CLASS`.
+ * The quiet tint fill (`--surface-5` light / `--surface-4` dark), surface only: a
+ * segmented control's track, a source chip, the adaptive bulk-action button.
  */
-const chipFilledSurfaceTokens = `border border-[var(--border-1)] ${chipFilledFillTokens}`
+export const chipFilledFillTokens = 'bg-[var(--surface-tint)]'
 /**
- * The primary (inverse) chip fill at rest — dark fill, inverse text, mirrored in
- * dark mode. `chipVariants`' `primary` variant composes this with its hover
- * states; static chip-aligned highlights (e.g. calendar day-number pills) use it
- * directly. Like every token in this module, never re-derive the literal.
+ * A field's fill: the reading surface (white light, `#1c1c1c` dark). The `filled`
+ * chip variant (dropdown and date triggers) uses it alone; the trigger adds the
+ * control edge through `TRIGGER_BORDER_CLASS`.
  */
-export const chipPrimaryFillTokens =
-  'bg-[var(--text-primary)] text-[var(--text-inverse)] dark:bg-white dark:text-[var(--bg)]'
-/** The default chip corner radius. `chipVariants`' `shape: 'round'` swaps it for `rounded-full`. */
+export const chipFieldFillTokens = 'bg-[var(--surface-2)]'
+/**
+ * A field's surface WITH its control edge (`--border-control`), for chip FIELDS
+ * ({@link ChipInput}, {@link ChipTextarea}).
+ */
+const chipFieldSurfaceTokens = `border border-[var(--border-control)] ${chipFieldFillTokens}`
+/**
+ * The primary chip fill at rest — the solid `--surface-primary` ink with inverse
+ * text; the token mirrors itself in dark mode. `chipVariants`' `primary` variant
+ * composes this with its hover state; static chip-aligned highlights (e.g.
+ * calendar day-number pills) use it directly. Like every token in this module,
+ * never re-derive the literal.
+ */
+export const chipPrimaryFillTokens = 'bg-[var(--surface-primary)] text-[var(--text-inverse)]'
+/**
+ * The one keyboard focus ring: a 2px `--focus-ring` outline (46% ink light, the
+ * accent dark) drawn inside the control's box, shown only for keyboard focus.
+ * Every button-like control (Chip, Button, tabs, segments, rows, a badge's remove
+ * button) uses it; text fields mark focus with their caret instead.
+ */
+export const focusRingClass =
+  'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus-ring)]'
+/**
+ * Repaints {@link focusRingClass} in `--text-inverse` on a control filled with the
+ * primary or destructive ink. The ring is drawn inside the box, on the fill, where the
+ * usual `--focus-ring` falls under 3:1; the inverse ink is the fill's own text colour.
+ */
+export const focusRingOnFillClass = '[--focus-ring:var(--text-inverse)]'
+/**
+ * {@link focusRingClass} drawn outside the box, for controls too small to hold an
+ * inset ring: a switch, a checkbox, a slider thumb, an inline info glyph.
+ *
+ * The ring reaches 4px past the box, so `scroll-m-2` keeps that much room when
+ * keyboard focus scrolls the control into view; without it a control at the edge
+ * of a scroll container lands flush with the edge and its ring is clipped.
+ */
+export const focusRingOutsetClass =
+  'scroll-m-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]'
+/**
+ * The selected state under `forced-colors: active` (Windows high contrast). The OS
+ * drops box-shadows and background images and repaints author colours, so a
+ * selection drawn as a fill alone vanishes. This repaints it in the system
+ * `Highlight` pair, the way native lists mark selection. The element opts out of
+ * forced colours so every descendant takes `HighlightText` instead of a forced
+ * `CanvasText` that can be unreadable on `Highlight`, and its keyboard ring is
+ * set to `HighlightText` because opting out also stops the OS recolouring it.
+ * The fill and ink are `!important` so a consumer's `hover:…!` surface cannot
+ * paint over them. Selected rows, the current nav item, the active tab and the
+ * chosen segment all compose it.
+ */
+export const forcedColorsSelectedClass =
+  'forced-colors:forced-color-adjust-none forced-colors:bg-[Highlight]! forced-colors:text-[HighlightText]! forced-colors:outline-[HighlightText] forced-colors:**:text-[HighlightText]!'
+/**
+ * A real 1px `ButtonText` border under `forced-colors: active`, for a control whose
+ * edge is otherwise a fill or a box-shadow (both dropped there): solid primary and
+ * destructive buttons, the raised `border-shadow` chip, a slider track.
+ */
+export const forcedColorsEdgeClass = 'forced-colors:border forced-colors:border-[ButtonText]'
+/**
+ * A list's keyboard cursor (the highlighted menu or combobox row) under
+ * `forced-colors: active`: a 2px inset `Highlight` outline, so it reads as focus
+ * and stays distinct from the {@link forcedColorsSelectedClass} fill.
+ */
+export const forcedColorsCursorClass =
+  'forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2 forced-colors:outline-[Highlight]'
+/**
+ * A text field's outline: none at rest, and under `forced-colors: active` a 2px inset
+ * `Highlight` outline while focused. Tailwind's `outline-hidden` draws a transparent 2px
+ * outline that forced colours paint as a permanent second ring, so fields use this instead.
+ */
+export const fieldOutlineClass =
+  'outline-none forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-solid forced-colors:focus-visible:-outline-offset-2 forced-colors:focus-visible:outline-[Highlight]'
+/** The default chip corner radius, the control's 8px. `chipVariants`' `shape: 'round'` swaps it for `rounded-full`. */
 export const chipRadiusClass = 'rounded-lg'
-/** Filled surface shared by the chip text fields ({@link ChipInput}, {@link ChipTextarea}) — aligned with `Chip` / `ChipDropdown`. */
-export const chipFieldSurfaceClass = `${chipRadiusClass} ${chipFilledSurfaceTokens} transition-colors`
+/** The field surface shared by the chip text fields ({@link ChipInput}, {@link ChipTextarea}) — aligned with `Chip` / `ChipDropdown`. */
+export const chipFieldSurfaceClass = `${chipRadiusClass} ${chipFieldSurfaceTokens} transition-colors`
 /**
- * The raised "border + drop shadow" ring of the `border-shadow` chip variant: a
- * 1px hairline ring plus a soft drop shadow, in both light and dark. Single
- * source for the variant ({@link chipVariants}) and for any non-chip surface
- * that must read as the same raised card — compose
- * it with `rounded-lg` + a fill rather than re-deriving the shadow literal.
+ * The raised "border + drop shadow" ring of the `border-shadow` chip variant: the
+ * control edge drawn as a ring (so it follows `--border-width` and `--border-control`) plus
+ * the `--shadow-subtle` lift, in both light and dark. Single source for the
+ * variant ({@link chipVariants}), the chosen segment of a segmented control, and
+ * any non-chip surface that must read as the same raised card — compose it with
+ * `rounded-lg` + a fill rather than re-deriving the shadow literal. Forced colours
+ * drop box-shadows, so there it becomes a real 1px `ButtonText` border.
  */
-export const chipBorderShadowRing =
-  'shadow-[0_0_0_1px_rgba(28,40,64,0.08),0_1px_3px_0_rgba(28,40,64,0.1)] dark:shadow-[0_0_0_1px_var(--border-1),0_1px_3px_0_rgba(0,0,0,0.3)]'
+export const chipBorderShadowRing = `shadow-[0_0_0_var(--border-width)_var(--border-control),var(--shadow-subtle)] ${forcedColorsEdgeClass}`
 /**
  * Typography shared by the chip text fields — normal weight, `--text-body`, muted
  * placeholder, no focus outline.
@@ -38,12 +104,11 @@ export const chipBorderShadowRing =
  * its mirror by the inherited tracking on every character — so the caret drifts
  * further from the visible text the longer the value. Matches `Input`/`Textarea`.
  */
-export const chipFieldTextClass =
-  'text-[var(--text-body)] text-sm [letter-spacing:inherit] outline-hidden placeholder:text-[var(--text-muted)] max-md:pointer-coarse:text-md'
+export const chipFieldTextClass = `text-[var(--text-body)] text-sm [letter-spacing:inherit] ${fieldOutlineClass} placeholder:text-[var(--text-muted)] max-md:pointer-coarse:text-md`
 
 /**
- * Icon↔label gap of the canonical chip-content row — the icon↔label pair inside
- * a chip pill. Single source for `chipVariants`' base gap and for any non-chip
+ * Icon↔label gap of the canonical chip-content row (6px) — the icon↔label pair
+ * inside a chip pill. Single source for `chipVariants`' base gap and for any non-chip
  * surface that must visually match chip content (e.g. resource table cells).
  * Like every token in this module, never re-derive the literal; import it.
  */
@@ -51,11 +116,12 @@ export const chipContentGap = 'gap-1.5'
 
 /**
  * Chip pill geometry minus its corner radius — height, centering, gap, padding,
- * text size. `chipVariants` composes this with its `shape` variant so a raw
+ * text size. The height is 30px unless a surface sets `--chip-height` (the settings column sets
+ * 32px, the settings control). `chipVariants` composes this with its `shape` variant so a raw
  * (non-`cn`) consumer never emits two competing radii; everything else reads
  * {@link chipGeometryClass}, which adds the default radius back.
  */
-export const chipGeometryUnroundedClass = `h-[30px] items-center ${chipContentGap} px-2 text-left text-sm`
+export const chipGeometryUnroundedClass = `h-[var(--chip-height,30px)] items-center ${chipContentGap} px-2 text-left text-sm`
 /**
  * Chip pill geometry — height, centering, gap, radius, padding, text size — with
  * NO interactivity (no `cursor-pointer`, no hover). `chipVariants` composes this
@@ -65,7 +131,7 @@ export const chipGeometryUnroundedClass = `h-[30px] items-center ${chipContentGa
  */
 export const chipGeometryClass = `${chipGeometryUnroundedClass} ${chipRadiusClass}`
 /** Chip-content icon (non-inverse): 16px, non-shrinking, `--text-icon`. Inverse chip variants override the color to `currentColor`. */
-export const chipContentIconClass = 'size-[16px] shrink-0 text-[var(--text-icon)]'
+export const chipContentIconClass = 'size-4 shrink-0 text-[var(--text-icon)]'
 /** Fade-free single-line fallback for rich chip content. Plain text labels should render through `OverflowText`. */
 export const chipContentLabelClass =
   'min-w-0 overflow-hidden text-clip whitespace-nowrap text-[var(--text-body)] text-sm'
@@ -81,8 +147,8 @@ export const chipContentLabelClass =
  * rather than restating the literals.
  */
 export const chipHoverSurfaceClass = 'hover-hover:bg-[var(--surface-hover)]'
-/** @see {@link chipHoverSurfaceClass} — the selected half of the same pair. */
-export const chipActiveSurfaceClass = 'bg-[var(--surface-active)]'
+/** @see {@link chipHoverSurfaceClass} — the selected half of the same pair, `Highlight` in forced colours. */
+export const chipActiveSurfaceClass = `bg-[var(--surface-active)] ${forcedColorsSelectedClass}`
 /**
  * The third row surface: a drag is over this row and releasing would file into it.
  *
@@ -108,14 +174,14 @@ export const chipDropTargetSurfaceClass = `${chipActiveSurfaceClass} outline out
  * migrating them onto this token is the remaining half of the consolidation.
  */
 export const disclosureChevronClass =
-  'size-[14px] shrink-0 text-[var(--text-icon)] transition-[opacity,transform] duration-150'
+  'size-3.5 shrink-0 text-[var(--text-icon)] transition-[opacity,transform] duration-150'
 /** The 16px square a chip-row icon or chevron centers in, so every row's label starts on the same baseline. */
-export const chipIconSlotClass = 'inline-flex size-[16px] shrink-0 items-center justify-center'
+export const chipIconSlotClass = 'inline-flex size-4 shrink-0 items-center justify-center'
 /**
  * Force-sizes a PRE-RENDERED icon node (`<svg>`/`<img>`/`<span>` avatar) to the
- * 14px resource-row standard + `--text-icon` color — regardless of the size the
- * consumer passed — so every table-row icon across every consumer matches (the
- * resource rows run the app's default 14px icons, not the 16px chip-pill icon).
+ * 16px icon standard + `--text-icon` color — regardless of the size the
+ * consumer passed — so every table-row icon across every consumer matches the
+ * chip-pill icon.
  * Element-type child selectors out-specify the node's own `size-*`, so it wins
  * without editing any consumer cell builder.
  *
@@ -126,4 +192,11 @@ export const chipIconSlotClass = 'inline-flex size-[16px] shrink-0 items-center 
  * chrome — do not relocate it to a table-specific module.
  */
 export const cellIconNodeClass =
-  'inline-flex shrink-0 items-center text-[var(--text-icon)] [&>svg]:size-[14px] [&>img]:size-[14px] [&>span]:size-[14px]'
+  'inline-flex shrink-0 items-center text-[var(--text-icon)] [&>svg]:size-4 [&>img]:size-4 [&>span]:size-4'
+
+/**
+ * A destructive action that rests quiet and turns red only on hover: the error tint under
+ * `--text-error` ink. `Chip` and `Button` apply it through their `destructiveHover` prop.
+ */
+export const destructiveHoverClass =
+  'hover-hover:bg-error-tint hover-hover:text-[var(--text-error)]'

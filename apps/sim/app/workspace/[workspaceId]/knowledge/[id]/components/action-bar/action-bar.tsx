@@ -1,6 +1,8 @@
-import { BulkActionButton, cn, Tooltip } from '@sim/emcn'
-import { Ban, Circle, Trash } from '@sim/emcn/icons'
-import { domAnimation, LazyMotion, m } from 'framer-motion'
+'use client'
+
+import { cn, focusRingOutsetClass } from '@sim/emcn'
+import { Ban, Circle } from '@sim/emcn/icons'
+import { ResourceActionBar } from '@/app/workspace/[workspaceId]/components/resource/components/action-bar'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 
 interface ActionBarProps {
@@ -35,92 +37,60 @@ export function ActionBar({
   onClearSelectAll,
 }: ActionBarProps) {
   const userPermissions = useUserPermissionsContext()
-
-  if (selectedCount === 0 && !isAllSelected) return null
-
   const canEdit = userPermissions.canEdit
-  const showEnableButton = disabledCount > 0 && onEnable && canEdit
-  const showDisableButton = enabledCount > 0 && onDisable && canEdit
   const showSelectAllOption =
     isAllPageSelected && !isAllSelected && totalCount > selectedCount && onSelectAll
+  const count = isAllSelected ? totalCount : selectedCount
 
   return (
-    <LazyMotion features={domAnimation}>
-      <m.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: 10 }}
-        transition={{ duration: 0.2 }}
-        className={cn(
-          'fixed bottom-[max(1.5rem,env(safe-area-inset-bottom))] left-1/2 z-[var(--z-dropdown)] -translate-x-1/2 max-md:max-w-[calc(100%-2rem)]',
-          className
-        )}
-      >
-        <div className='flex items-center gap-2 rounded-[10px] border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1.5'>
-          <span className='px-1 text-small text-[var(--text-secondary)]'>
-            {isAllSelected ? totalCount : selectedCount} selected
-            {showSelectAllOption && (
-              <>
-                {' · '}
-                <button
-                  type='button'
-                  onClick={onSelectAll}
-                  className='text-[var(--brand-secondary)] hover-hover:underline'
-                >
-                  Select all
-                </button>
-              </>
-            )}
-            {isAllSelected && onClearSelectAll && (
-              <>
-                {' · '}
-                <button
-                  type='button'
-                  onClick={onClearSelectAll}
-                  className='text-[var(--brand-secondary)] hover-hover:underline'
-                >
-                  Clear
-                </button>
-              </>
-            )}
-          </span>
-
-          <div className='flex shrink-0 items-center gap-[5px]'>
-            {showEnableButton && (
-              <Tooltip.Root>
-                <Tooltip.Trigger asChild>
-                  <BulkActionButton aria-label='Enable' onClick={onEnable} disabled={isLoading}>
-                    <Circle className='size-[12px]' />
-                  </BulkActionButton>
-                </Tooltip.Trigger>
-                <Tooltip.Content side='top'>Enable</Tooltip.Content>
-              </Tooltip.Root>
-            )}
-
-            {showDisableButton && (
-              <Tooltip.Root>
-                <Tooltip.Trigger asChild>
-                  <BulkActionButton aria-label='Disable' onClick={onDisable} disabled={isLoading}>
-                    <Ban className='size-[12px]' />
-                  </BulkActionButton>
-                </Tooltip.Trigger>
-                <Tooltip.Content side='top'>Disable</Tooltip.Content>
-              </Tooltip.Root>
-            )}
-
-            {onDelete && canEdit && (
-              <Tooltip.Root>
-                <Tooltip.Trigger asChild>
-                  <BulkActionButton aria-label='Delete' onClick={onDelete} disabled={isLoading}>
-                    <Trash className='size-[12px]' />
-                  </BulkActionButton>
-                </Tooltip.Trigger>
-                <Tooltip.Content side='top'>Delete</Tooltip.Content>
-              </Tooltip.Root>
-            )}
-          </div>
-        </div>
-      </m.div>
-    </LazyMotion>
+    <ResourceActionBar
+      className={className}
+      selectedCount={count}
+      isLoading={isLoading}
+      label={
+        <>
+          {count.toLocaleString()} selected
+          {showSelectAllOption && (
+            <>
+              {' · '}
+              <button
+                type='button'
+                onClick={onSelectAll}
+                className={cn(
+                  'rounded-sm text-[var(--brand-blue)] hover-hover:underline',
+                  focusRingOutsetClass
+                )}
+              >
+                Select all
+              </button>
+            </>
+          )}
+          {isAllSelected && onClearSelectAll && (
+            <>
+              {' · '}
+              <button
+                type='button'
+                onClick={onClearSelectAll}
+                className={cn(
+                  'rounded-sm text-[var(--brand-blue)] hover-hover:underline',
+                  focusRingOutsetClass
+                )}
+              >
+                Clear
+              </button>
+            </>
+          )}
+        </>
+      }
+      actions={[
+        ...(disabledCount > 0 && onEnable && canEdit
+          ? [{ id: 'enable', icon: Circle, label: 'Enable', onClick: onEnable }]
+          : []),
+        ...(enabledCount > 0 && onDisable && canEdit
+          ? [{ id: 'disable', icon: Ban, label: 'Disable', onClick: onDisable }]
+          : []),
+      ]}
+      onDelete={canEdit ? onDelete : undefined}
+    />
   )
 }

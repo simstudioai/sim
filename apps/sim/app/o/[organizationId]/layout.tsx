@@ -2,6 +2,7 @@ import { createLogger } from '@sim/logger'
 import { dehydrate, HydrationBoundary } from '@tanstack/react-query'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
+import { LoadFailureNotices } from '@/components/resource-states'
 import { SettingsNavigationProvider } from '@/components/settings/settings-navigation-provider'
 import { getSession } from '@/lib/auth'
 import { getActiveOrganizationId } from '@/lib/auth/session-response'
@@ -110,27 +111,30 @@ export default async function OrganizationLayout({
           'mothership-plan-mode': planEnabled,
           'mothership-memory-spaces': planEnabled,
           projects: projectsEnabled,
+          people: peopleEnabled,
         }}
       >
         <OrganizationProvider context={context}>
           <SimLinkOrganizationProvider organizationId={simLinkOrganizationId}>
             <GlobalCommandsProvider>
-              <WorkspaceViewport className='workspace-root'>
+              <WorkspaceViewport>
                 <ImpersonationBanner />
                 <SessionExpired />
                 <SettingsNavigationProvider>
-                  <WorkspaceChrome
-                    sidebar={
-                      <OrganizationSidebar
-                        simLinksEnabled={simLinksEnabled}
-                        peopleEnabled={peopleEnabled}
-                        meetingsEnabled={context.meetingsAvailable}
-                      />
-                    }
-                    initialSidebarCollapsed={initialSidebarCollapsed}
-                  >
-                    {children}
-                  </WorkspaceChrome>
+                  <LoadFailureNotices>
+                    <WorkspaceChrome
+                      sidebar={
+                        <OrganizationSidebar
+                          simLinksEnabled={simLinksEnabled}
+                          peopleEnabled={peopleEnabled}
+                          meetingsEnabled={context.meetingsAvailable}
+                        />
+                      }
+                      initialSidebarCollapsed={initialSidebarCollapsed}
+                    >
+                      {children}
+                    </WorkspaceChrome>
+                  </LoadFailureNotices>
                 </SettingsNavigationProvider>
               </WorkspaceViewport>
             </GlobalCommandsProvider>

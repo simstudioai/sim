@@ -1,35 +1,16 @@
 'use client'
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  Button,
-  cn,
-  Code,
-  Input,
-  Popover,
-  PopoverContent,
-  PopoverItem,
-  PopoverTrigger,
-  Tooltip,
-} from '@sim/emcn'
-import {
-  ArrowDown,
-  ArrowUp,
-  Check,
-  ChevronLeft,
-  Clipboard,
-  Download,
-  MoreHorizontal,
-  Search,
-  Trash,
-  X,
-} from '@sim/emcn/icons'
+import { Button, cn, Code, PanelResizer } from '@sim/emcn'
+import { Check, ChevronLeft, Duplicate, Search, X } from '@sim/emcn/icons'
 import { AgentStreamThinkingChrome } from '@/components/agent-stream/agent-stream-chrome'
+import { FindBar } from '@/app/workspace/[workspaceId]/components/find-bar'
 import {
   OutputContextMenu,
   StructuredOutput,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/terminal/components/output-panel/components'
 import { ToggleButton } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/terminal/components/toggle-button'
+import { useOutputPanelResize } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/terminal/hooks'
 import { useCodeViewerFeatures } from '@/hooks/use-code-viewer'
 import { useContextMenu } from '@/hooks/use-context-menu'
 import type { ConsoleEntry } from '@/stores/terminal'
@@ -79,15 +60,30 @@ const OutputCodeContent = React.memo(function OutputCodeContent({
   )
 })
 
+/** The output panel's left-edge resize handle. */
+function OutputPanelResizer() {
+  const { handlePointerDown, handleStep, width, minWidth, getMaxWidth } = useOutputPanelResize()
+  const maxWidth = getMaxWidth()
+  return (
+    <PanelResizer
+      aria-label='Resize output panel'
+      value={width}
+      aria-valuemin={minWidth}
+      aria-valuemax={maxWidth === null ? undefined : Math.round(maxWidth)}
+      onStep={handleStep}
+      onPointerDown={handlePointerDown}
+      className='absolute top-0 bottom-0 left-0 z-20 -ml-1 hidden w-2 md:block'
+    />
+  )
+}
+
 /**
- * Props for the OutputPanel component
- * Store-backed settings (wrapText, openOnRun, structuredView)
- * are accessed directly from useTerminalStore to reduce prop drilling.
+ * Props for the OutputPanel component. Store-backed display settings (`wrapText`,
+ * `structuredView`) are read from `useTerminalStore` directly.
  */
 export interface OutputPanelProps {
   onBackToLogs: () => void
   selectedEntry: ConsoleEntry
-  handleOutputPanelResizePointerDown: (e: React.PointerEvent<HTMLElement>) => void
   handleHeaderClick: () => void
   isExpanded: boolean
   expandToLastHeight: () => void
@@ -96,12 +92,10 @@ export interface OutputPanelProps {
   hasInputData: boolean
   showCopySuccess: boolean
   handleCopy: () => void
-  hasEntries: boolean
-  handleExportConsole: (e: React.MouseEvent) => void
-  handleClearConsole: (e: React.MouseEvent) => void
+  /** The terminal's Clear button and `⋯` menu, shared with the log list header. */
+  actions: React.ReactNode
   shouldShowCodeDisplay: boolean
   outputData: unknown
-  handleClearConsoleFromMenu: () => void
 }
 
 /**
@@ -111,7 +105,6 @@ export interface OutputPanelProps {
 export const OutputPanel = React.memo(function OutputPanel({
   onBackToLogs,
   selectedEntry,
-  handleOutputPanelResizePointerDown,
   handleHeaderClick,
   isExpanded,
   expandToLastHeight,
@@ -120,23 +113,15 @@ export const OutputPanel = React.memo(function OutputPanel({
   hasInputData,
   showCopySuccess,
   handleCopy,
-  hasEntries,
-  handleExportConsole,
-  handleClearConsole,
+  actions,
   shouldShowCodeDisplay,
   outputData,
-  handleClearConsoleFromMenu,
 }: OutputPanelProps) {
-  // Access store-backed settings directly to reduce prop drilling
   const wrapText = useTerminalStore((state) => state.wrapText)
   const setWrapText = useTerminalStore((state) => state.setWrapText)
-  const openOnRun = useTerminalStore((state) => state.openOnRun)
-  const setOpenOnRun = useTerminalStore((state) => state.setOpenOnRun)
   const structuredView = useTerminalStore((state) => state.structuredView)
-  const setStructuredView = useTerminalStore((state) => state.setStructuredView)
 
   const outputContentRef = useRef<HTMLDivElement>(null)
-  const [outputOptionsOpen, setOutputOptionsOpen] = useState(false)
   const {
     isSearchActive: isOutputSearchActive,
     searchQuery: outputSearchQuery,
@@ -182,19 +167,6 @@ export const OutputPanel = React.memo(function OutputPanel({
       navigator.clipboard.writeText(storedSelectionText)
     }
   }, [storedSelectionText])
-
-  // Memoized callbacks to avoid inline arrow functions
-  const handleToggleStructuredView = useCallback(() => {
-    setStructuredView(!structuredView)
-  }, [structuredView, setStructuredView])
-
-  const handleToggleWrapText = useCallback(() => {
-    setWrapText(!wrapText)
-  }, [wrapText, setWrapText])
-
-  const handleToggleOpenOnRun = useCallback(() => {
-    setOpenOnRun(!openOnRun)
-  }, [openOnRun, setOpenOnRun])
 
   const handleCopyClick = useCallback(
     (e: React.MouseEvent) => {
@@ -292,37 +264,30 @@ export const OutputPanel = React.memo(function OutputPanel({
         className='absolute top-0 right-0 bottom-0 flex flex-col border-l border-[var(--border)] bg-[var(--bg)] max-md:w-full!'
         style={{ width: 'var(--output-panel-width)' }}
       >
-        {/* Horizontal Resize Handle */}
-        <div
-          className='absolute top-0 bottom-0 left-0 z-20 -ml-1 hidden w-[8px] cursor-ew-resize md:block'
-          onPointerDown={handleOutputPanelResizePointerDown}
-          role='separator'
-          aria-label='Resize output panel'
-          aria-orientation='vertical'
-        />
+        <OutputPanelResizer />
 
         {/* Header */}
         <div
-          className='group flex h-11 shrink-0 cursor-pointer items-center justify-between bg-[var(--bg)] pr-4 pl-2.5 md:h-[30px]'
+          className='group flex h-11 shrink-0 cursor-pointer items-center justify-between bg-[var(--bg)] pr-4 pl-2.5 md:h-7.5'
           onClick={handleHeaderClick}
         >
           <div className='flex items-center'>
             <Button
               variant='ghost'
-              size='icon'
-              aria-label='Back to logs'
+              size='icon-sm'
+              aria-label='Back'
               className='size-11 md:hidden'
               onClick={(event) => {
                 event.stopPropagation()
                 onBackToLogs()
               }}
             >
-              <ChevronLeft className='size-[14px]' />
+              <ChevronLeft className='size-3.5' />
             </Button>
             <Button
               variant='ghost'
               className={cn(
-                'text-small',
+                'text-control',
                 !showInput ? 'text-[var(--text-primary)]!' : 'text-[var(--text-icon)]!'
               )}
               onClick={handleOutputButtonClick}
@@ -334,7 +299,7 @@ export const OutputPanel = React.memo(function OutputPanel({
               <Button
                 variant='ghost'
                 className={cn(
-                  'text-small',
+                  'text-control',
                   showInput ? 'text-[var(--text-primary)]!' : 'text-[var(--text-icon)]!'
                 )}
                 onClick={handleInputButtonClick}
@@ -346,194 +311,66 @@ export const OutputPanel = React.memo(function OutputPanel({
           </div>
           <div className='flex shrink-0 items-center gap-2'>
             {isOutputSearchActive ? (
-              <Tooltip.Root>
-                <Tooltip.Trigger asChild>
-                  <Button
-                    variant='ghost'
-                    onClick={handleCloseSearchClick}
-                    aria-label='Close search'
-                    iconPadding='md'
-                    className='-m-1.5'
-                  >
-                    <X className='size-[14px]' />
-                  </Button>
-                </Tooltip.Trigger>
-                <Tooltip.Content>
-                  <span>Close search</span>
-                </Tooltip.Content>
-              </Tooltip.Root>
+              <Button
+                variant='ghost'
+                onClick={handleCloseSearchClick}
+                aria-label='Close search'
+                iconPadding='md'
+                className='-m-1.5'
+              >
+                <X className='size-3.5' />
+              </Button>
             ) : (
-              <Tooltip.Root>
-                <Tooltip.Trigger asChild>
-                  <Button
-                    variant='ghost'
-                    onClick={handleSearchClick}
-                    aria-label='Search in output'
-                    iconPadding='md'
-                    className='-m-1.5'
-                  >
-                    <Search className='size-[14px]' />
-                  </Button>
-                </Tooltip.Trigger>
-                <Tooltip.Content>
-                  <span>Search</span>
-                </Tooltip.Content>
-              </Tooltip.Root>
+              <Button
+                variant='ghost'
+                onClick={handleSearchClick}
+                aria-label='Search in output'
+                iconPadding='md'
+                className='-m-1.5'
+              >
+                <Search className='size-3.5' />
+              </Button>
             )}
 
-            <Tooltip.Root>
-              <Tooltip.Trigger asChild>
-                <Button
-                  variant='ghost'
-                  onClick={handleCopyClick}
-                  aria-label='Copy output'
-                  iconPadding='md'
-                  className='-m-1.5'
-                >
-                  {showCopySuccess ? (
-                    <Check className='size-[14px]' />
-                  ) : (
-                    <Clipboard className='size-[14px]' />
-                  )}
-                </Button>
-              </Tooltip.Trigger>
-              <Tooltip.Content>
-                <span>{showCopySuccess ? 'Copied' : 'Copy output'}</span>
-              </Tooltip.Content>
-            </Tooltip.Root>
-            {hasEntries && (
-              <div className='hidden items-center gap-2 md:flex'>
-                <Tooltip.Root>
-                  <Tooltip.Trigger asChild>
-                    <Button
-                      variant='ghost'
-                      onClick={handleExportConsole}
-                      aria-label='Export console CSV'
-                      iconPadding='md'
-                      className='-m-1.5'
-                    >
-                      <Download className='size-[14px]' />
-                    </Button>
-                  </Tooltip.Trigger>
-                  <Tooltip.Content>
-                    <span>Export CSV</span>
-                  </Tooltip.Content>
-                </Tooltip.Root>
-                <Tooltip.Root>
-                  <Tooltip.Trigger asChild>
-                    <Button
-                      variant='ghost'
-                      onClick={handleClearConsole}
-                      aria-label='Clear console'
-                      iconPadding='md'
-                      className='-m-1.5'
-                    >
-                      <Trash className='size-[14px]' />
-                    </Button>
-                  </Tooltip.Trigger>
-                  <Tooltip.Content>
-                    <Tooltip.Shortcut keys='⌘D'>Clear console</Tooltip.Shortcut>
-                  </Tooltip.Content>
-                </Tooltip.Root>
-              </div>
-            )}
-            <Popover open={outputOptionsOpen} onOpenChange={setOutputOptionsOpen} size='sm'>
-              <PopoverTrigger asChild>
-                <Button
-                  variant='ghost'
-                  onClick={(e) => e.stopPropagation()}
-                  aria-label='Terminal options'
-                  iconPadding='md'
-                  className='-m-1.5'
-                >
-                  <MoreHorizontal className='size-[14px]' />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent
-                side='bottom'
-                align='end'
-                sideOffset={4}
-                collisionPadding={0}
-                onClick={(e) => e.stopPropagation()}
-                style={{ minWidth: '140px', maxWidth: '160px' }}
-                className='gap-0.5'
-              >
-                <PopoverItem
-                  active={structuredView}
-                  showCheck={structuredView}
-                  onClick={handleToggleStructuredView}
-                >
-                  <span>Structured view</span>
-                </PopoverItem>
-                <PopoverItem active={wrapText} showCheck={wrapText} onClick={handleToggleWrapText}>
-                  <span>Wrap text</span>
-                </PopoverItem>
-                <PopoverItem
-                  active={openOnRun}
-                  showCheck={openOnRun}
-                  onClick={handleToggleOpenOnRun}
-                >
-                  <span>Open on run</span>
-                </PopoverItem>
-              </PopoverContent>
-            </Popover>
+            <Button
+              variant='ghost'
+              onClick={handleCopyClick}
+              aria-label={showCopySuccess ? 'Copied' : 'Copy output'}
+              iconPadding='md'
+              className='-m-1.5'
+            >
+              {showCopySuccess ? (
+                <Check className='size-3.5' />
+              ) : (
+                <Duplicate className='size-3.5' />
+              )}
+            </Button>
+            {actions}
             <ToggleButton isExpanded={isExpanded} onClick={handleToggleButtonClick} />
           </div>
         </div>
 
-        {/* Search Overlay */}
         {isOutputSearchActive && (
           <div
-            className='absolute top-11 right-[8px] z-30 flex h-[34px] items-center gap-1.5 rounded-b-[4px] border border-t-0 border-[var(--border)] bg-[var(--bg)] px-1.5 shadow-xs md:top-[30px]'
+            role='presentation'
+            className='absolute inset-x-0 top-9 md:top-[22px]'
             onClick={(e) => e.stopPropagation()}
             data-toolbar-root
             data-search-active='true'
           >
-            <Input
-              ref={outputSearchInputRef}
-              type='text'
-              value={outputSearchQuery}
-              onChange={(e) => setOutputSearchQuery(e.target.value)}
-              placeholder='Search...'
-              className='mr-0.5 h-[23px] w-[94px] text-caption'
+            <FindBar
+              ariaLabel='Search in output'
+              query={outputSearchQuery}
+              onQueryChange={setOutputSearchQuery}
+              onNext={goToNextMatch}
+              onPrev={goToPreviousMatch}
+              onClose={closeOutputSearch}
+              count={matchCount}
+              currentIndex={currentMatchIndex}
+              truncated={false}
+              isLoading={false}
+              inputRef={outputSearchInputRef}
             />
-            <span
-              className={cn(
-                'w-[58px] text-xs',
-                matchCount > 0 ? 'text-[var(--text-secondary)]' : 'text-[var(--text-tertiary)]'
-              )}
-            >
-              {matchCount > 0 ? `${currentMatchIndex + 1}/${matchCount}` : 'No results'}
-            </span>
-            <Button
-              variant='ghost'
-              onClick={goToPreviousMatch}
-              aria-label='Previous match'
-              iconPadding='md'
-              className='-m-1.5'
-              disabled={matchCount === 0}
-            >
-              <ArrowUp className='size-[14px]' />
-            </Button>
-            <Button
-              variant='ghost'
-              onClick={goToNextMatch}
-              aria-label='Next match'
-              iconPadding='md'
-              className='-m-1.5'
-              disabled={matchCount === 0}
-            >
-              <ArrowDown className='size-[14px]' />
-            </Button>
-            <Button
-              variant='ghost'
-              onClick={closeOutputSearch}
-              aria-label='Close search'
-              iconPadding='md'
-              className='-m-1.5'
-            >
-              <X className='size-[14px]' />
-            </Button>
           </div>
         )}
 
@@ -595,13 +432,6 @@ export const OutputPanel = React.memo(function OutputPanel({
         onCopySelection={handleCopySelection}
         onCopyAll={handleCopy}
         onSearch={activateOutputSearch}
-        structuredView={structuredView}
-        onToggleStructuredView={handleToggleStructuredView}
-        wrapText={wrapText}
-        onToggleWrap={handleToggleWrapText}
-        openOnRun={openOnRun}
-        onToggleOpenOnRun={handleToggleOpenOnRun}
-        onClearConsole={handleClearConsoleFromMenu}
         hasSelection={hasSelection}
       />
     </>

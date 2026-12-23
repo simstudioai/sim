@@ -1,8 +1,8 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { Badge, Chip, OverflowText } from '@sim/emcn'
-import { Loader } from '@sim/emcn/icons'
+import { Badge, Chip, OverflowText, Spinner } from '@sim/emcn'
+import { RefreshCw } from '@sim/emcn/icons'
 import type { GleanImport, GleanImportReport } from '@/lib/api/contracts/glean-import'
 import { formatMoment } from '@/lib/core/utils/date-display'
 import { AgentSteps } from '@/app/o/[organizationId]/settings/components/glean-import/agent-steps'
@@ -25,7 +25,6 @@ import {
   blockedReason,
   sectionsOf,
 } from '@/app/o/[organizationId]/settings/components/glean-import/screen'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { isRunGoing, useGleanImportItems } from '@/hooks/queries/glean-import'
@@ -104,9 +103,7 @@ function ProblemItems({
             isRetrying={list.isFetching}
             onRetry={() => void list.refetch()}
           />
-        ) : (
-          <SettingsEmptyState variant='inline'>Loading</SettingsEmptyState>
-        )}
+        ) : null}
       </li>
     )
   }
@@ -117,11 +114,11 @@ function ProblemItems({
           key={item.id}
           className='flex items-start gap-x-3 gap-y-1 py-1.5 text-sm max-sm:flex-wrap'
         >
-          <Badge variant={problem.variant} size='sm' className='mt-0.5 w-[58px] justify-center'>
+          <Badge variant={problem.variant} className='mt-0.5 w-[58px] justify-center'>
             {problem.label}
           </Badge>
           <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
-            <OverflowText label={item.title || 'Untitled'} className='text-[var(--text-body)]' />
+            <OverflowText label={item.title || 'Untitled'} className='text-[var(--text-primary)]' />
             <span className='text-caption text-pretty text-[var(--text-muted)]'>
               {'reason' in problem ? problem.reason : describeOutcome(item, filter === KEPT.filter)}
             </span>
@@ -130,8 +127,14 @@ function ProblemItems({
             <GleanSourceLink item={item} />
             {/* A tick shows before the server has worked out what it changes. */}
             {item.selected && item.retryable && onRetry && (
-              <Chip onClick={() => onRetry(item.id)} disabled={!canRetry}>
-                Retry
+              <Chip
+                variant='border-shadow'
+                leftIcon={RefreshCw}
+                onClick={() => onRetry(item.id)}
+                disabled={!canRetry}
+                aria-label={`Try again: ${item.title || 'Untitled'}`}
+              >
+                Try again
               </Chip>
             )}
           </div>
@@ -188,7 +191,7 @@ export function ReportView({
   /** Retries everything, so it sits on a section whose rows it retries, and on one only. */
   const retryAll = onRetry && retryable > 1 && (
     <Chip onClick={() => onRetry()} disabled={!canRetry}>
-      Retry all
+      Try all again
     </Chip>
   )
   const retryAllOn =
@@ -225,8 +228,8 @@ export function ReportView({
   const activity =
     run && isRunGoing(run) && run.status !== 'paused'
       ? run.trigger === 'retry'
-        ? 'Trying again'
-        : 'Syncing with Glean'
+        ? 'Trying again…'
+        : 'Syncing with Glean…'
       : null
 
   return (
@@ -236,12 +239,12 @@ export function ReportView({
         label='Contents'
         action={
           <span
-            className='flex items-center gap-2 text-small text-[var(--text-muted)]'
+            className='flex items-center gap-2 text-caption text-[var(--text-muted)]'
             role='status'
           >
             {activity ? (
               <>
-                <Loader animate className='size-[12px]' />
+                <Spinner />
                 {activity}
               </>
             ) : (
@@ -253,7 +256,7 @@ export function ReportView({
         <div className='flex flex-col gap-2'>
           <ContentList organizationId={organizationId} state={state} report={report} asOf={asOf} />
           {notSynced > 0 && !activity && state.enabled && (
-            <p className='text-caption text-pretty text-[var(--text-body)]' role='status'>
+            <p className='text-caption text-pretty text-[var(--text-primary)]' role='status'>
               {notSynced === 1
                 ? "1 selected item hasn't come over yet. Sync to bring it in."
                 : `${notSynced.toLocaleString()} selected items haven't come over yet. Sync to bring them in.`}
@@ -309,7 +312,7 @@ export function ReportView({
         </SettingsSection>
       )}
 
-      <KeepImporting organizationId={organizationId} state={state} />
+      <KeepImporting organizationId={organizationId} state={state} report={report} />
       <div className='flex flex-wrap items-start justify-between gap-x-4 gap-y-2'>
         <p className='min-w-0 flex-1 basis-[220px] text-caption text-pretty text-[var(--text-muted)]'>
           {report.whatsLeft.some(({ action }) => action === 'share_again') &&

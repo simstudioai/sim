@@ -1,5 +1,6 @@
 'use client'
 
+import type React from 'react'
 import { memo, useMemo, useState } from 'react'
 import {
   Chip,
@@ -10,9 +11,11 @@ import {
   DropdownMenuItemLabel,
   DropdownMenuTrigger,
 } from '@sim/emcn'
-import { Columns3, Eye, EyeOff } from '@sim/emcn/icons'
+import { Check, Columns3, Workflow } from '@sim/emcn/icons'
 import type { ColumnDefinition, WorkflowGroup } from '@/lib/table'
 import { getColumnId } from '@/lib/table/column-keys'
+import { columnTypeById } from '@/lib/table/column-types'
+import { getEnrichment } from '@/enrichments/registry'
 
 interface ColumnsMenuProps {
   columns: ColumnDefinition[]
@@ -22,11 +25,19 @@ interface ColumnsMenuProps {
   onChange: (hiddenColumns: string[]) => void
 }
 
+type IconComponent = React.ComponentType<{ className?: string }>
+
+/** A group's mark as its header draws it: the enrichment's icon, else the workflow mark. */
+function groupIcon(group: WorkflowGroup | undefined): IconComponent {
+  const enrichment = group?.type === 'enrichment' ? getEnrichment(group.enrichmentId) : undefined
+  return enrichment?.icon ?? Workflow
+}
+
 /**
- * Show/hide picker for grid columns. Workflow output columns nest under their
- * group with a parent toggle that flips all of its children at once — the
- * group's spanning header is derived from whichever children stay visible, so
- * hiding them all removes the header too.
+ * Show/hide picker for grid columns, each row led by its column's type mark and checked
+ * while it shows. Workflow output columns nest under their group with a parent toggle
+ * that flips all of its children at once — the group's spanning header is derived from
+ * whichever children stay visible, so hiding them all removes the header too.
  */
 export const ColumnsMenu = memo(function ColumnsMenu({
   columns,
@@ -52,11 +63,15 @@ export const ColumnsMenu = memo(function ColumnsMenu({
     const groupById = new Map(workflowGroups.map((group) => [group.id, group]))
     return {
       plain: plainColumns,
-      groups: [...byGroup.entries()].map(([groupId, children]) => ({
-        groupId,
-        name: groupById.get(groupId)?.name ?? 'Workflow',
-        children,
-      })),
+      groups: [...byGroup.entries()].map(([groupId, children]) => {
+        const group = groupById.get(groupId)
+        return {
+          groupId,
+          name: group?.name ?? 'Workflow',
+          icon: groupIcon(group),
+          children,
+        }
+      }),
     }
   }, [columns, workflowGroups])
 
@@ -95,6 +110,7 @@ export const ColumnsMenu = memo(function ColumnsMenu({
             return (
               <ColumnToggleRow
                 key={id}
+                icon={columnTypeById(col.type).icon}
                 label={col.name}
                 visible={!hiddenSet.has(id)}
                 onToggle={(nextVisible) => toggle([id], !nextVisible)}
@@ -110,6 +126,7 @@ export const ColumnsMenu = memo(function ColumnsMenu({
                     not-yet-visible and one click reveals the rest rather than
                     hiding what is still showing. */}
                 <ColumnToggleRow
+                  icon={group.icon}
                   label={group.name}
                   visible={visibleCount === childIds.length}
                   partial={visibleCount > 0 && visibleCount < childIds.length}
@@ -120,6 +137,7 @@ export const ColumnsMenu = memo(function ColumnsMenu({
                   return (
                     <ColumnToggleRow
                       key={id}
+                      icon={columnTypeById(col.type).icon}
                       label={col.name}
                       visible={!hiddenSet.has(id)}
                       indented
@@ -137,6 +155,7 @@ export const ColumnsMenu = memo(function ColumnsMenu({
 })
 
 interface ColumnToggleRowProps {
+  icon: IconComponent
   label: string
   visible: boolean
   /** Group parent whose children are only partly visible. */
@@ -145,32 +164,27 @@ interface ColumnToggleRowProps {
   onToggle: (nextVisible: boolean) => void
 }
 
-function ColumnToggleRow({ label, visible, partial, indented, onToggle }: ColumnToggleRowProps) {
-  // A partial group still has something on screen, so it keeps the "shown" icon
-  // at reduced strength rather than flipping to the hidden one.
-  const showing = visible || partial
-  const Icon = showing ? Eye : EyeOff
+function ColumnToggleRow({
+  icon: Icon,
+  label,
+  visible,
+  partial,
+  indented,
+  onToggle,
+}: ColumnToggleRowProps) {
   return (
     <DropdownMenuItem
+      role='menuitemcheckbox'
+      aria-checked={partial ? 'mixed' : visible}
       onSelect={(event) => {
         event.preventDefault()
         onToggle(!visible)
       }}
-      className={cn(indented && 'pl-7')}
+      className={cn(indented && 'pl-8')}
     >
-      <span className='flex size-[14px] shrink-0 items-center justify-center'>
-        <Icon
-          className={cn(
-            'size-[14px]',
-            showing ? 'text-[var(--text-icon)]' : 'text-[var(--text-muted)]',
-            partial && 'opacity-60'
-          )}
-        />
-      </span>
-      <DropdownMenuItemLabel
-        label={label}
-        className={cn('text-left', !showing && 'text-[var(--text-muted)]')}
-      />
+      <Icon className='size-4 shrink-0 text-[var(--text-icon)]' />
+      <DropdownMenuItemLabel label={label} className='text-left' />
+      {(visible || partial) && <Check className={cn('ml-auto!', partial && 'opacity-60')} />}
     </DropdownMenuItem>
   )
 }

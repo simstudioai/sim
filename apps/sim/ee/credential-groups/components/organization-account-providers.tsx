@@ -2,20 +2,18 @@
 
 import { useState } from 'react'
 import {
+  ActivityRow,
   Badge,
-  Chip,
   ChipConfirmModal,
-  ChipModal,
-  ChipModalBody,
-  ChipModalError,
-  ChipModalFooter,
-  ChipModalHeader,
+  EmptyLine,
   toast,
   writeTextToClipboard,
 } from '@sim/emcn'
-import { Plus } from '@sim/emcn/icons'
+import { Plus, RefreshCw } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryState } from 'nuqs'
+import type { SettingsAction } from '@/components/settings/settings-header'
+import { SettingsPanel } from '@/components/settings/settings-panel'
 import type { OrganizationAccountsSettings } from '@/lib/api/contracts/organization-accounts'
 import { buildCredentialGroupConnectUrl } from '@/lib/credential-groups/connect-url'
 import { getManagedMcpConnectorIcon } from '@/lib/credential-groups/managed-mcp-connector-icons'
@@ -29,19 +27,16 @@ import {
   getCredentialGroupProviderId,
   getCredentialGroupProviderService,
 } from '@/lib/credential-groups/providers'
+import { copyLinkAction, deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import {
   credentialGroupProviderSearchParam,
   credentialGroupProviderSearchUrlKeys,
 } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
-import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
-import { CredentialGroupProviderTile } from '@/ee/credential-groups/components/credential-group-provider-tile'
+  type RowAction,
+  SettingsRowActions,
+} from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { DatabricksMcpConnectorModal } from '@/ee/credential-groups/components/databricks-mcp-connector-modal'
 import { HexMcpConnectorModal } from '@/ee/credential-groups/components/hex-mcp-connector-modal'
 import {
@@ -65,11 +60,8 @@ function copyConnectLink(publicId: string, provider: CredentialGroupProvider) {
   void writeTextToClipboard(
     buildCredentialGroupConnectUrl({ publicId, provider: getCredentialGroupProviderId(provider) })
   ).then(
-    () =>
-      toast.success('Link copied', {
-        description: 'Works for organization members and people you’ve asked to connect.',
-      }),
-    () => toast.error('Could not copy the link')
+    () => toast.success('Link copied'),
+    () => toast.error("Couldn't copy link")
   )
 }
 
@@ -105,17 +97,9 @@ export function OrganizationAccountProviders({
   const removeMcp = useRemoveOrganizationAccountMcpProvider()
   const pending = update.isPending || addMcp.isPending || removeMcp.isPending
   const options = getOrganizationAccountUpdateOptions(group)
-  const reapplyConfiguration = () => {
-    if (pending) return
-    update.mutate(
-      { organizationId, groupId: group.id, update: { options } },
-      {
-        onSuccess: () => {
-          setReapplyOpen(false)
-          toast.success('App configuration re-applied')
-        },
-      }
-    )
+  const reapplyConfiguration = async () => {
+    await update.mutateAsync({ organizationId, groupId: group.id, update: { options } })
+    toast.success('App configuration re-applied')
   }
   const addProvider = (choice: OrganizationAccountProviderAddChoice) => {
     if (choice.kind === 'mcp') {
@@ -161,24 +145,18 @@ export function OrganizationAccountProviders({
       }
     )
   }
-  const removeProvider = () => {
-    if (!removing || pending) return
-    const onSuccess = () => {
-      setRemoving(null)
-      toast.success('Integration removed')
-    }
+  const removeProvider = async () => {
+    if (!removing) return
     if (removing.kind === 'mcp') {
-      removeMcp.mutate({ organizationId, connectorId: removing.connectorId }, { onSuccess })
+      await removeMcp.mutateAsync({ organizationId, connectorId: removing.connectorId })
     } else {
-      update.mutate(
-        {
-          organizationId,
-          groupId: group.id,
-          update: { options: options.filter((option) => option.provider !== removing.provider) },
-        },
-        { onSuccess }
-      )
+      await update.mutateAsync({
+        organizationId,
+        groupId: group.id,
+        update: { options: options.filter((option) => option.provider !== removing.provider) },
+      })
     }
+    toast.success('Integration removed')
   }
   const rows = [
     ...group.options.map((option) => {
@@ -223,103 +201,71 @@ export function OrganizationAccountProviders({
       : MANAGED_MCP_CONNECTORS[removing.connectorId].name
     : ''
 
+  const panelActions: SettingsAction[] = [
+    ...(options.length > 0
+      ? [
+          {
+            label: 'Re-apply app configuration',
+            icon: RefreshCw,
+            disabled: pending,
+            onSelect: () => setReapplyOpen(true),
+          },
+        ]
+      : []),
+    {
+      label: 'Add integration',
+      icon: Plus,
+      variant: 'primary',
+      disabled: pending,
+      onSelect: () => {
+        update.reset()
+        addMcp.reset()
+        removeMcp.reset()
+        setCatalogOpen(true)
+      },
+    },
+  ]
+
   return (
     <SettingsPanel
-      search={{ value: searchTerm, onChange: setSearchTerm, placeholder: 'Search integrations...' }}
+      search={{ value: searchTerm, onChange: setSearchTerm, placeholder: 'Search integrations…' }}
+      actions={panelActions}
     >
-      <SettingsSection
-        label='Integrations'
-        action={
-          <div className='flex flex-wrap items-center gap-2'>
-            <Chip
-              leftAdornment={<Plus className='size-[14px]' />}
-              disabled={pending}
-              onClick={() => {
-                update.reset()
-                addMcp.reset()
-                removeMcp.reset()
-                setCatalogOpen(true)
-              }}
-            >
-              Add integration
-            </Chip>
-            {options.length > 0 && (
-              <RowActionsMenu
-                label='Integration actions'
-                actions={[
-                  {
-                    label: 'Re-apply app configuration',
-                    disabled: pending,
-                    onSelect: () => {
-                      update.reset()
-                      setReapplyOpen(true)
-                    },
-                  },
-                ]}
-              />
-            )}
-          </div>
-        }
-      >
-        <div className={RESOURCE_LIST_STACK}>
+      {normalizedSearch && visibleRows.length === 0 ? (
+        <EmptyLine>No matching integrations</EmptyLine>
+      ) : (
+        <SettingsList empty='No integrations yet'>
           {visibleRows.map(({ id, name, icon: Icon, configure, copyLink, choice }) => {
             const reconnectCount = needsReconnectCounts?.[id] ?? 0
-            return (
-              <SettingsResourceRow
+            const rowActions: RowAction[] = [
+              deleteAction(() => setRemoving(choice), { label: 'Remove', disabled: pending }),
+              ...(copyLink ? [copyLinkAction(copyLink)] : []),
+            ]
+            const shared = {
+              leading: <Icon />,
+              title: name,
+              textMetadata:
+                reconnectCount > 0 ? (
+                  <Badge variant='amber' dot>
+                    {reconnectCount} {reconnectCount === 1 ? 'needs' : 'need'} reconnect
+                  </Badge>
+                ) : undefined,
+              actions: <SettingsRowActions subject={name} actions={rowActions} />,
+            }
+            return configure ? (
+              <ActivityRow
                 key={id}
-                iconVariant='custom'
-                icon={
-                  <CredentialGroupProviderTile
-                    provider={choice.kind === 'oauth' ? choice.provider : choice.connectorId}
-                    icon={Icon}
-                  />
-                }
-                title={name}
-                badge={
-                  reconnectCount > 0 ? (
-                    <Badge variant='amber' size='sm' dot>
-                      {reconnectCount} {reconnectCount === 1 ? 'needs' : 'need'} reconnect
-                    </Badge>
-                  ) : undefined
-                }
-                trailing={
-                  <div className='flex items-center gap-2'>
-                    {configure && (
-                      <Chip disabled={pending} onClick={configure}>
-                        Configure
-                      </Chip>
-                    )}
-                    <RowActionsMenu
-                      label={`${name} actions`}
-                      actions={[
-                        ...(copyLink ? [{ label: 'Copy connect link', onSelect: copyLink }] : []),
-                        {
-                          label: 'Remove',
-                          destructive: true,
-                          disabled: pending,
-                          onSelect: () => {
-                            update.reset()
-                            addMcp.reset()
-                            removeMcp.reset()
-                            setRemoving(choice)
-                          },
-                        },
-                      ]}
-                    />
-                  </div>
-                }
+                {...shared}
+                onOpen={() => {
+                  if (!pending) configure()
+                }}
               />
+            ) : (
+              <ActivityRow key={id} readOnly {...shared} />
             )
           })}
-          {!visibleRows.length && (
-            <SettingsEmptyState variant='inline'>
-              {normalizedSearch
-                ? 'No integrations match your search'
-                : 'Add an integration to start connecting accounts.'}
-            </SettingsEmptyState>
-          )}
-        </div>
-      </SettingsSection>
+        </SettingsList>
+      )}
       {catalogOpen && (
         <OrganizationAccountProviderCatalog
           group={group}
@@ -369,52 +315,33 @@ export function OrganizationAccountProviders({
         <ChipConfirmModal
           open
           onOpenChange={(open) => {
-            if (!open && !update.isPending) setReapplyOpen(false)
+            if (!open) setReapplyOpen(false)
           }}
           title='Re-apply app configuration'
-          text='This updates every integration. Some accounts may need to reconnect.'
+          text='This updates every integration. Some accounts may need to reconnect'
           confirm={{
             label: 'Re-apply',
             pendingLabel: 'Re-applying…',
-            pending: update.isPending,
             variant: 'primary',
             onClick: reapplyConfiguration,
           }}
-        >
-          <ChipModalError>{update.error ? getErrorMessage(update.error) : null}</ChipModalError>
-        </ChipConfirmModal>
+        />
       )}
       {removing && (
-        <ChipModal
+        <ChipConfirmModal
           open
-          size='sm'
-          srTitle={`Remove ${removingName}`}
-          dismissDisabled={pending}
           onOpenChange={(open) => {
-            if (!open && !pending) setRemoving(null)
+            if (!open) setRemoving(null)
           }}
-        >
-          <ChipModalHeader onClose={() => setRemoving(null)} closeDisabled={pending}>
-            Remove {removingName}
-          </ChipModalHeader>
-          <ChipModalBody>
-            <p className='px-2 text-sm text-[var(--text-body)]'>
-              Remove this integration and its connected accounts from the organization?
-            </p>
-            <ChipModalError>{error ? getErrorMessage(error) : null}</ChipModalError>
-          </ChipModalBody>
-          <ChipModalFooter
-            defaultAction='none'
-            onCancel={() => setRemoving(null)}
-            cancelDisabled={pending}
-            primaryAction={{
-              label: pending ? 'Removing…' : 'Remove',
-              variant: 'destructive',
-              disabled: pending,
-              onClick: removeProvider,
-            }}
-          />
-        </ChipModal>
+          title={`Remove ${removingName}`}
+          text='This removes its connected accounts from the organization'
+          defaultAction='none'
+          confirm={{
+            label: 'Remove',
+            pendingLabel: 'Removing…',
+            onClick: removeProvider,
+          }}
+        />
       )}
     </SettingsPanel>
   )

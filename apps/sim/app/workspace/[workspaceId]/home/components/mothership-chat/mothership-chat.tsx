@@ -16,9 +16,11 @@ import {
   Chip,
   type ClipboardContent,
   cn,
+  focusRingOutsetClass,
   overflowFadeSizeClass,
   scrollFadeAttributes,
   scrollFadeClass,
+  Tooltip,
   useScrollEdges,
 } from '@sim/emcn'
 import { Calendar, Clock, TextQuote } from '@sim/emcn/icons'
@@ -29,14 +31,15 @@ import {
   AssistantActionReviewMessage,
   useHasAssistantActionReview,
 } from '@/components/assistant-actions'
+import { THREAD_USER_BUBBLE_CLASS } from '@/components/chat/thread-classes'
+import { ResourceLoadError } from '@/components/resource-states'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import { SMOOTH_CHASE_RATE } from '@/lib/core/utils/smooth-bottom-chase'
 import { parseAutomatedTurn } from '@/lib/mothership/chat/automated-turn'
 import { isLiveAssistantMessageId } from '@/lib/mothership/chat/live-message-id'
 import type { TurnOrigin } from '@/lib/mothership/generated/protocol'
-import { inter } from '@/app/_styles/fonts/inter/inter'
 import { FindBar } from '@/app/workspace/[workspaceId]/components/find-bar'
 import { MessageActions } from '@/app/workspace/[workspaceId]/components/message-actions'
-import { ResourceLoadError } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
 import { ChatMessageAttachments } from '@/app/workspace/[workspaceId]/home/components/chat-message-attachments'
 import { ChatSurfaceProvider } from '@/app/workspace/[workspaceId]/home/components/chat-surface-context'
 import { ComposerScrollArea } from '@/app/workspace/[workspaceId]/home/components/composer-scroll-area'
@@ -56,10 +59,7 @@ import {
 } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags'
 import type { SearchIntegrationConnectionProps } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags/search-integration-connection'
 import { watchLabel } from '@/app/workspace/[workspaceId]/home/components/message-content/components/watch-activity/watch-activity'
-import {
-  JumpToLatest,
-  MothershipChatSkeleton,
-} from '@/app/workspace/[workspaceId]/home/components/mothership-chat/components'
+import { JumpToLatest } from '@/app/workspace/[workspaceId]/home/components/mothership-chat/components'
 import {
   prepareCopyableMarkdown,
   toCopyableMarkdown,
@@ -90,6 +90,7 @@ import type {
 } from '@/app/workspace/[workspaceId]/home/types'
 import { useOptionalWorkspacePermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import { useCustomBlockOverlayVersion } from '@/blocks/custom/client-overlay'
+import { COMPOSER_PROMPT_PLACEHOLDER } from '@/hooks/use-animated-placeholder'
 import { useAutoScroll } from '@/hooks/use-auto-scroll'
 import type { ChatContext } from '@/stores/panel'
 import { shouldShowAssistantMessageActions } from './message-actions-visibility'
@@ -105,6 +106,7 @@ interface MothershipChatProps {
   isSending: boolean
   /** Set when the transcript failed to load, which shows a retry in place of messages and composer. */
   onRetryLoad?: () => void
+  isRetryingLoad?: boolean
   isLoading?: boolean
   /** Returning false synchronously preserves the composer draft. */
   onComposerSubmit?: MothershipChatProps['onSubmit']
@@ -142,6 +144,12 @@ interface MothershipChatProps {
   layout?: 'mothership-view' | 'copilot-view'
   reserveResourceHeader?: boolean
   initialScrollBlocked?: boolean
+  /**
+   * False while the chat is kept mounted but hidden (`display: none`), as Home keeps the other
+   * mode's conversation. Rows then keep their last measured heights instead of measuring 0, so
+   * showing the chat again does not jump.
+   */
+  active?: boolean
   animateInput?: boolean
   onInputAnimationEnd?: () => void
   className?: string
@@ -155,7 +163,7 @@ interface MothershipChatProps {
  * blended number would over/under-shoot both and drift the scrollbar more.
  */
 const ROW_HEIGHT_ESTIMATE = {
-  'mothership-view': { user: 64, assistant: 280 },
+  'mothership-view': { user: 72, assistant: 280 },
   'copilot-view': { user: 48, assistant: 180 },
 } as const
 
@@ -183,25 +191,25 @@ const UNSCROLLED = Symbol('unscrolled')
 const LAYOUT_STYLES = {
   'mothership-view': {
     scrollContainer:
-      'mt-[var(--workspace-content-title-bar-inset)] min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 pt-4 pb-2 md:px-6 [overflow-anchor:none] [scrollbar-gutter:stable_both-edges]',
-    sizer: 'relative mx-auto w-full max-w-chat',
+      'mt-[var(--workspace-content-title-bar-inset)] min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 md:px-6 [overflow-anchor:none] [scrollbar-gutter:stable_both-edges]',
+    sizer: 'relative mx-auto w-full max-w-thread',
     rowGap: 'pb-6',
-    userRow: 'flex flex-col items-end gap-[6px] pt-3',
-    attachmentWidth: 'max-w-[85%] md:max-w-[70%]',
-    userBubble:
-      'max-w-[85%] md:max-w-[70%] overflow-hidden rounded-[16px] bg-[var(--surface-5)] px-3.5 py-2',
+    userRow: 'flex flex-col items-end gap-2',
+    attachmentWidth: 'max-w-message',
+    userBubble: THREAD_USER_BUBBLE_CLASS,
     assistantRow: 'group/msg',
-    footer: 'px-3 pb-[max(12px,env(safe-area-inset-bottom))] md:px-[24px] md:pb-[16px]',
-    footerInner: 'mx-auto max-w-chat',
+    footer:
+      'px-4 pb-[max(12px,env(safe-area-inset-bottom))] max-md:[@media(max-height:500px)]:pb-[max(8px,env(safe-area-inset-bottom))] md:px-6 md:pb-[max(28px,env(safe-area-inset-bottom))]',
+    footerInner: 'mx-auto max-w-thread',
   },
   'copilot-view': {
     scrollContainer:
       'min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 pt-2 pb-4 [overflow-anchor:none]',
     sizer: 'relative w-full',
     rowGap: 'pb-4',
-    userRow: 'flex flex-col items-end gap-[6px] pt-2',
-    attachmentWidth: 'max-w-[85%]',
-    userBubble: 'max-w-[85%] overflow-hidden rounded-[16px] bg-[var(--surface-5)] px-3 py-2',
+    userRow: 'flex flex-col items-end gap-2 pt-2',
+    attachmentWidth: 'max-w-[80%]',
+    userBubble: cn(THREAD_USER_BUBBLE_CLASS, 'max-w-[80%]'),
     assistantRow: 'group/msg',
     footer: 'px-3 pb-3',
     footerInner: '',
@@ -278,13 +286,24 @@ const AutomatedTurnRow = memo(function AutomatedTurnRow({
   const Icon = origin === 'task' ? Clock : Calendar
   return (
     <div className={rowClassName}>
-      <div className='flex items-center gap-1.5 text-caption text-[var(--text-muted)]'>
-        <Icon className='size-[12px] text-[var(--text-icon)]' />
+      <div className='flex items-center gap-2 text-caption leading-4.5 text-[var(--text-muted)]'>
+        <Icon className='size-3.5 text-[var(--text-icon)]' />
         {label}
       </div>
-      <div className={bubbleClassName} title={note}>
-        <UserMessageContent content={text} />
-      </div>
+      {note ? (
+        <Tooltip.Root>
+          <Tooltip.Trigger asChild>
+            <div className={bubbleClassName}>
+              <UserMessageContent content={text} />
+            </div>
+          </Tooltip.Trigger>
+          <Tooltip.Content>{note}</Tooltip.Content>
+        </Tooltip.Root>
+      ) : (
+        <div className={bubbleClassName}>
+          <UserMessageContent content={text} />
+        </div>
+      )}
     </div>
   )
 })
@@ -312,12 +331,13 @@ const UserMessageRow = memo(function UserMessageRow({
             disabled={!canShowSource}
             onClick={() => onQuoteSelect(quote.sourceMessageId)}
             className={cn(
-              'flex min-w-0 items-start gap-1.5 text-left text-caption text-[var(--text-muted)] transition-colors',
-              canShowSource && 'cursor-pointer hover-hover:text-[var(--text-body)]',
+              'flex min-w-0 items-start gap-2 rounded-sm text-left text-caption leading-4.5 text-[var(--text-muted)] transition-colors',
+              focusRingOutsetClass,
+              canShowSource && 'cursor-pointer hover-hover:text-[var(--text-primary)]',
               attachmentWidthClassName
             )}
           >
-            <TextQuote className='mt-[3px] size-[12px] shrink-0 text-[var(--text-icon)]' />
+            <TextQuote className='mt-0.5 size-3.5 shrink-0 text-[var(--text-icon)]' />
             <span className='line-clamp-2 min-w-0 break-words'>{quote.text}</span>
           </button>
         )
@@ -471,6 +491,7 @@ export function MothershipChat({
   messages: messagesProp,
   isSending,
   onRetryLoad,
+  isRetryingLoad = false,
   isLoading = false,
   onSubmit,
   onComposerSubmit,
@@ -496,6 +517,7 @@ export function MothershipChat({
   layout = 'mothership-view',
   reserveResourceHeader = true,
   initialScrollBlocked = false,
+  active = true,
   animateInput = false,
   onInputAnimationEnd,
   className,
@@ -824,6 +846,7 @@ export function MothershipChat({
     // open — and each synchronous re-measure writes scrollTop and copies the
     // size cache mid-callback, so the frame re-lays-out once per visible row.
     useAnimationFrameWithResizeObserver: true,
+    useCachedMeasurements: !active,
   })
 
   const find = useChatFind({
@@ -1054,11 +1077,11 @@ export function MothershipChat({
         onKeyDown={find.onKeyDown}
         tabIndex={-1}
         className={cn(
-          'relative flex h-full min-h-0 min-w-0 flex-col [&::highlight(chat-find)]:bg-[var(--highlight-match-bg)] [&::highlight(chat-find)]:text-[var(--highlight-match-text)] [&::highlight(chat-find-active)]:bg-[var(--brand-secondary)] [&::highlight(chat-find-active)]:text-[var(--color-black)]',
+          'relative flex h-full min-h-0 min-w-0 flex-col [&::highlight(chat-find)]:bg-[var(--highlight-search)] [&::highlight(chat-find)]:text-[var(--text-primary)] [&::highlight(chat-find-active)]:bg-[var(--highlight-search-active)] [&::highlight(chat-find-active)]:text-[var(--text-primary)] [&::highlight(chat-find-active)]:underline [&::highlight(chat-find-active)]:decoration-[var(--warning)] [&::highlight(chat-find-active)]:decoration-2',
+          layout === 'mothership-view' && 'max-md:h-auto max-md:flex-1',
           layout === 'mothership-view' &&
             reserveResourceHeader &&
-            'max-md:mt-[var(--resource-header-controls-height)] max-md:h-auto max-md:flex-1',
-          inter.className,
+            'max-md:mt-[var(--resource-header-controls-height)]',
           className
         )}
       >
@@ -1080,14 +1103,33 @@ export function MothershipChat({
         )}
         <div
           ref={setScrollElement}
-          className={cn(styles.scrollContainer, scrollFadeClass, overflowFadeSizeClass)}
-          {...scrollFadeAttributes(scrollEdges)}
+          className={cn(
+            styles.scrollContainer,
+            /* Clears the floating panel toggle when no header row sits above the thread. */
+            layout === 'mothership-view' && (reserveResourceHeader ? 'pt-12' : 'pt-6'),
+            /* A landscape phone keeps the thread its height: the header row already clears it. */
+            layout === 'mothership-view' && 'max-md:[@media(max-height:500px)]:pt-2',
+            scrollFadeClass,
+            overflowFadeSizeClass
+          )}
+          /* Under a header row the thread clips at the header and fades only at the composer. */
+          {...scrollFadeAttributes(
+            layout === 'mothership-view' && !reserveResourceHeader
+              ? { ...scrollEdges, top: false }
+              : scrollEdges
+          )}
           onCopy={handleCopy}
         >
           {isLoading && !hasMessages ? (
-            <MothershipChatSkeleton layout={layout} />
+            <div className='flex h-full'>
+              <LoadingStatus>Loading chat…</LoadingStatus>
+            </div>
           ) : onRetryLoad && showsLoadError ? (
-            <ResourceLoadError message='Could not load this chat' onRetry={onRetryLoad} />
+            <ResourceLoadError
+              message="Couldn't load this chat"
+              onRetry={onRetryLoad}
+              isRetrying={isRetryingLoad}
+            />
           ) : (
             <div
               ref={sizerRef}
@@ -1229,6 +1271,7 @@ export function MothershipChat({
                   isSending={isSending}
                   onStopGeneration={onStopGeneration}
                   isInitialView={false}
+                  placeholder={hasMessages ? undefined : COMPOSER_PROMPT_PLACEHOLDER}
                   onSendQueuedHead={handleSendQueuedHead}
                   onEditQueuedTail={handleEditQueuedTail}
                   draftScopeKey={draftScopeKey}

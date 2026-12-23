@@ -52,45 +52,29 @@ export function ScheduleInfo({ blockId, isPreview = false }: ScheduleInfoProps) 
         <div className='space-y-1'>
           <div className='flex flex-wrap items-center gap-2'>
             {isAutoDisabled ? (
-              <Badge
-                variant='outline'
-                className='cursor-pointer'
-                style={{
-                  borderColor: 'var(--warning)',
-                  color: 'var(--warning)',
-                }}
-                onClick={handleRedeploy}
-              >
-                {redeployMutation.isPending ? 'redeploying...' : 'disabled'}
+              <Badge variant='orange' className='cursor-pointer' onClick={handleRedeploy}>
+                {redeployMutation.isPending ? 'Redeploying…' : 'Disabled'}
               </Badge>
             ) : failedCount > 0 ? (
-              <Badge
-                variant='outline'
-                style={{
-                  borderColor: 'var(--warning)',
-                  color: 'var(--warning)',
-                }}
-              >
-                {failedCount} failed
-              </Badge>
+              <Badge variant='orange'>{failedCount} failed</Badge>
             ) : null}
           </div>
           {isAutoDisabled && (
-            <p className='text-caption text-[var(--text-tertiary)]'>
+            <p className='text-caption text-[var(--text-muted)]'>
               {disabledReason
                 ? describeScheduleDisable(disabledReason)
-                : `Turned off by Sim after ${MAX_CONSECUTIVE_FAILURES} consecutive failures.`}
+                : `Turned off by Sim after ${MAX_CONSECUTIVE_FAILURES} consecutive failures`}
             </p>
           )}
           {redeployMutation.isError && (
-            <p className='text-caption text-[var(--text-error)]'>Failed to redeploy. Try again.</p>
+            <p className='text-caption text-[var(--text-error)]'>Couldn't redeploy. Try again.</p>
           )}
         </div>
       )}
 
       {/* Schedule info - only show when active */}
       {!isDisabled && (
-        <div className='text-caption text-[var(--text-tertiary)]'>
+        <div className='text-caption text-[var(--text-muted)]'>
           {schedule?.cronExpression && (
             <span>{parseCronToHumanReadable(schedule.cronExpression, timezone)}</span>
           )}

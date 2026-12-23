@@ -1,25 +1,17 @@
 'use client'
 
 import { useState } from 'react'
-import { ChipConfirmModal, ChipTag, toast } from '@sim/emcn'
+import { EmptyLine, toast } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
-import { getErrorMessage } from '@sim/utils/errors'
-import type { OrganizationApiKey } from '@/lib/api/contracts/api-keys'
+import { SettingsPanel } from '@/components/settings/settings-panel'
+import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import {
   CreateOrganizationApiKeyModal,
   ORGANIZATION_API_KEY_SCOPE_LABELS,
 } from '@/app/o/[organizationId]/settings/components/organization-api-keys/create-organization-api-key-modal'
-import { formatApiKeyCaption } from '@/app/workspace/[workspaceId]/settings/components/api-keys/utils'
-import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { KeysList } from '@/app/workspace/[workspaceId]/settings/components/keys'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
+import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import {
   useDeleteOrganizationApiKey,
   useOrganizationApiKeys,
@@ -31,79 +23,65 @@ interface OrganizationApiKeysProps {
 
 export function OrganizationApiKeys({ organizationId }: OrganizationApiKeysProps) {
   const keys = useOrganizationApiKeys(organizationId)
+  const data = isBlockingQueryError(keys) ? undefined : keys.data
   const deleteKey = useDeleteOrganizationApiKey()
   const [isCreateOpen, setIsCreateOpen] = useState(false)
-  const [pendingDelete, setPendingDelete] = useState<OrganizationApiKey | null>(null)
+  const [searchTerm, setSearchTerm] = useSettingsSearch()
+  const term = searchTerm.trim().toLowerCase()
+  const matching = (data ?? []).filter((apiKey) => apiKey.name.toLowerCase().includes(term))
 
   return (
     <>
       <SettingsPanel
-        actions={[
-          {
-            text: 'Create API key',
-            icon: Plus,
-            variant: 'primary',
-            onSelect: () => setIsCreateOpen(true),
-            disabled: keys.data === undefined,
-          },
-        ]}
+        search={{ value: searchTerm, onChange: setSearchTerm, placeholder: 'Search API keys…' }}
+        actions={
+          data === undefined
+            ? []
+            : [
+                {
+                  label: 'New API key',
+                  icon: Plus,
+                  variant: 'primary',
+                  onSelect: () => setIsCreateOpen(true),
+                },
+              ]
+        }
       >
-        {keys.isError && keys.data === undefined ? (
+        {keys.isError && data === undefined ? (
           <SettingsQueryErrorState
             error={keys.error}
-            fallback='Failed to load API keys'
+            fallback="Couldn't load API keys"
             isRetrying={keys.isFetching}
             onRetry={() => void keys.refetch()}
           />
-        ) : !keys.data ? null : (
+        ) : !data ? null : (
           <>
             {keys.isError && (
               <SettingsQueryErrorState
-                variant='inline'
                 error={keys.error}
-                fallback='Failed to refresh API keys'
+                fallback="Couldn't refresh API keys"
                 isRetrying={keys.isFetching}
                 onRetry={() => void keys.refetch()}
               />
             )}
-            {keys.data.length === 0 ? (
-              <SettingsEmptyState>No API keys yet</SettingsEmptyState>
+            {term && matching.length === 0 ? (
+              <EmptyLine>No matching API keys</EmptyLine>
             ) : (
-              <div className={RESOURCE_LIST_STACK}>
-                {keys.data.map((apiKey) => (
-                  <SettingsResourceRow
-                    key={apiKey.id}
-                    title={apiKey.name}
-                    description={apiKey.displayKey}
-                    badge={
-                      <span className='flex items-center gap-2'>
-                        {apiKey.scopes.map((scope) => (
-                          <ChipTag key={scope} variant='gray'>
-                            {ORGANIZATION_API_KEY_SCOPE_LABELS[scope]}
-                          </ChipTag>
-                        ))}
-                        <span className='text-caption whitespace-nowrap text-[var(--text-muted)]'>
-                          {formatApiKeyCaption(apiKey)}
-                        </span>
-                      </span>
-                    }
-                    trailing={
-                      <div className='shrink-0'>
-                        <RowActionsMenu
-                          label='API key actions'
-                          actions={[
-                            {
-                              label: 'Delete',
-                              destructive: true,
-                              onSelect: () => setPendingDelete(apiKey),
-                            },
-                          ]}
-                        />
-                      </div>
-                    }
-                  />
-                ))}
-              </div>
+              <KeysList
+                noun='API key'
+                empty='No API keys yet'
+                keys={matching.map((apiKey) => ({
+                  ...apiKey,
+                  tags: apiKey.scopes.map((scope) => ORGANIZATION_API_KEY_SCOPE_LABELS[scope]),
+                }))}
+                onRevoke={(apiKey) =>
+                  deleteKey.mutateAsync({ organizationId, keyId: apiKey.id }).catch((error) =>
+                    toast.error("Couldn't revoke API key", {
+                      description: getUserFacingErrorMessage(error, ''),
+                    })
+                  )
+                }
+              />
             )}
           </>
         )}
@@ -113,38 +91,6 @@ export function OrganizationApiKeys({ organizationId }: OrganizationApiKeysProps
         organizationId={organizationId}
         open={isCreateOpen}
         onOpenChange={setIsCreateOpen}
-      />
-
-      <ChipConfirmModal
-        open={pendingDelete !== null}
-        onOpenChange={(open) => {
-          if (!open) setPendingDelete(null)
-        }}
-        srTitle='Delete API key'
-        title='Delete API key'
-        text={[
-          'Deleting ',
-          { text: pendingDelete?.name ?? 'this key', bold: true },
-          ' ',
-          { text: 'will immediately revoke access for any automation using it.', error: true },
-          ' This cannot be undone.',
-        ]}
-        confirm={{
-          label: 'Delete',
-          onClick: () => {
-            if (!pendingDelete) return
-            deleteKey.mutate(
-              { organizationId, keyId: pendingDelete.id },
-              {
-                onError: (error) =>
-                  toast.error(getErrorMessage(error, "Couldn't delete the API key")),
-                onSettled: () => setPendingDelete(null),
-              }
-            )
-          },
-          pending: deleteKey.isPending,
-          pendingLabel: 'Deleting...',
-        }}
       />
     </>
   )

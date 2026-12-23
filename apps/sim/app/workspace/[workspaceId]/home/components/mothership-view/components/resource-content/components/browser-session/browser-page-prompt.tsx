@@ -14,17 +14,18 @@ import {
   Checkbox,
   Chip,
   ChipConfirmModal,
+  ChipDropdown,
+  type ChipDropdownOption,
   ChipModal,
   ChipModalBody,
   ChipModalDescription,
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  ChipSelect,
-  type ChipSelectOption,
   Label,
 } from '@sim/emcn'
 import { X } from '@sim/emcn/icons'
+import { formatDate } from '@sim/utils/formatting'
 import { BrowserNotice } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/browser-notice'
 
 /** Keeps a click or keystroke aimed at the page from answering a prompt as it appears. */
@@ -84,7 +85,6 @@ function HttpAuthPromptModal({ prompt, open, onRespond }: PromptModalProps<Brows
         <ChipModalField
           type='input'
           title='Username'
-          placeholder='Enter username'
           value={username}
           onChange={setUsername}
           autoComplete='username'
@@ -94,12 +94,11 @@ function HttpAuthPromptModal({ prompt, open, onRespond }: PromptModalProps<Brows
           type='input'
           inputType='password'
           title='Password'
-          placeholder='Enter password'
           value={password}
           onChange={setPassword}
           autoComplete='current-password'
           maxLength={1024}
-          error={prompt.retry ? 'Incorrect username or password.' : undefined}
+          error={prompt.retry ? 'Incorrect username or password' : undefined}
         />
       </ChipModalBody>
       <ChipModalFooter
@@ -121,7 +120,7 @@ interface ChoicePromptModalProps {
   description: string
   fieldTitle: string
   placeholder: string
-  options: ChipSelectOption[]
+  options: ChipDropdownOption[]
   hintFor?: (choiceId: string) => string | undefined
   cancelLabel?: string
   onCancel: () => void
@@ -167,13 +166,12 @@ function ChoicePromptModal({
           hint={choiceId ? hintFor?.(choiceId) : undefined}
           submitOnEnter={false}
         >
-          <ChipSelect
+          <ChipDropdown
             options={options}
             value={choiceId || undefined}
             onChange={setChoiceId}
             placeholder={placeholder}
             fullWidth
-            dropdownWidth='trigger'
             align='start'
           />
         </ChipModalField>
@@ -226,7 +224,7 @@ function ClientCertificatePromptModal({
   const hintFor = (choiceId: string) => {
     const chosen = prompt.certificates.find((certificate) => certificate.id === choiceId)
     if (!chosen) return undefined
-    return `Issued by ${chosen.issuer || 'unknown issuer'} · Expires ${new Date(chosen.expiresAt).toLocaleDateString()}`
+    return `Issued by ${chosen.issuer || 'unknown issuer'} · Expires ${formatDate(new Date(chosen.expiresAt))}`
   }
   return (
     <ChoicePromptModal
@@ -262,8 +260,8 @@ function ExternalAppPromptModal({
     <ChipConfirmModal
       open={open}
       onOpenChange={(next) => !next && onRespond(prompt.requestId, { allowed: false })}
-      title={`Open ${prompt.appName}?`}
-      text={[{ text: prompt.origin, bold: true }, ' wants to open this app.']}
+      title={`Open ${prompt.appName}`}
+      text={[{ text: prompt.origin, bold: true }, ' wants to open this app']}
       defaultAction='dismiss'
       confirm={{
         label: 'Open',
@@ -355,6 +353,7 @@ export function BrowserAppLaunchNoticeBar({ notice, onRespond }: BrowserAppLaunc
             Open
           </Chip>
           <Chip
+            iconOnly
             leftIcon={X}
             aria-label={`Don't open ${notice.appName}`}
             onClick={() => onRespond(notice.requestId, { allowed: false })}

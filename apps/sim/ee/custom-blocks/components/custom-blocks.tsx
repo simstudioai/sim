@@ -1,24 +1,17 @@
 'use client'
 
-import { useMemo, useState } from 'react'
-import { ChipTag } from '@sim/emcn'
+import { useMemo } from 'react'
+import { ActivityRow, Badge, EmptyLine } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
-import { getErrorMessage } from '@sim/utils/errors'
 import { useParams } from 'next/navigation'
-import { useQueryState } from 'nuqs'
 import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
+import { SettingsPanel } from '@/components/settings/settings-panel'
+import { useSettingsSubview } from '@/components/settings/use-settings-subview'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
-import {
-  customBlockIdParam,
-  customBlockIdUrlKeys,
-} from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+import { customBlockIdParam } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { getCustomBlockIcon } from '@/blocks/custom/custom-block-icon'
 import { CustomBlockDetail } from '@/ee/custom-blocks/components/custom-block-detail'
@@ -31,12 +24,11 @@ export function CustomBlocks() {
   const workspacePermissions = useUserPermissionsContext()
   const canAdmin = canMutateWorkspaceSettingsSection('custom-blocks', workspacePermissions)
 
-  const {
-    data: canManage,
-    isLoading,
-    error: entitlementError,
-  } = useCanPublishCustomBlock(workspaceId)
-  const { data: blocks = [] } = useCustomBlocks(workspaceId)
+  const entitlement = useCanPublishCustomBlock(workspaceId)
+  const { isPending, failureReason, error: entitlementError, isFetching, refetch } = entitlement
+  const canManage = isBlockingQueryError(entitlement) ? undefined : entitlement.data
+  const blocksQuery = useCustomBlocks(workspaceId)
+  const blocks = (isBlockingQueryError(blocksQuery) ? undefined : blocksQuery.data) ?? []
   const { data: workspaces = [] } = useWorkspacesQuery()
 
   /** Publishing requires admin on a source workspace; viewing remains workspace-scoped. */
@@ -53,40 +45,58 @@ export function CustomBlocks() {
   )
 
   const [searchTerm, setSearchTerm] = useSettingsSearch()
-  const [selectedBlockId, setSelectedBlockId] = useQueryState(customBlockIdParam.key, {
-    ...customBlockIdParam.parser,
-    ...customBlockIdUrlKeys,
+  const subview = useSettingsSubview({
+    idParam: customBlockIdParam.key,
+    createParam: 'createBlock',
   })
-  /** The create flow has no entity id and is not deep-linkable — stays local. */
-  const [isCreating, setIsCreating] = useState(false)
+  const isCreating = subview.creating && canCreate
 
+  const query = searchTerm.trim()
   const filtered = useMemo(() => {
-    if (!searchTerm.trim()) return blocks
-    const q = searchTerm.toLowerCase()
+    if (!query) return blocks
+    const q = query.toLowerCase()
     return blocks.filter((b) => b.name.toLowerCase().includes(q))
-  }, [blocks, searchTerm])
+  }, [blocks, query])
 
   /** Open the detail only once the deep-linked id resolves to a loaded block. */
-  const selectedBlock = selectedBlockId ? blocks.find((b) => b.id === selectedBlockId) : undefined
+  const selectedBlock = subview.id ? blocks.find((b) => b.id === subview.id) : undefined
 
   /**
-   * Hold the first paint while the blocks query (`isLoading`, shared with
-   * `useCanPublishCustomBlock`) loads, so a valid deep link never flashes the
-   * list before jumping to it. A dead id still falls back to the list.
+   * The entitlement and the blocks come from one list query. Hold the first paint only for its
+   * first attempt, so a valid deep link never flashes the list. Once an attempt fails, its
+   * retries (seconds of backoff) show the error instead of a blank page.
    */
-  if (isLoading) return null
+  const loadError = entitlementError ?? failureReason
+  if (workspaceId && isPending && !loadError) return null
 
-  if (entitlementError && canManage === undefined) {
+  if (loadError && canManage === undefined) {
     return (
-      <SettingsEmptyState>
-        {getErrorMessage(entitlementError, 'Failed to load custom block access')}
-      </SettingsEmptyState>
+      <SettingsPanel>
+        <SettingsQueryErrorState
+          error={loadError}
+          fallback="Couldn't load custom blocks"
+          isRetrying={isFetching}
+          onRetry={() => void refetch()}
+        />
+      </SettingsPanel>
     )
   }
 
+  const refreshErrorState = entitlementError && (
+    <SettingsQueryErrorState
+      error={entitlementError}
+      fallback="Couldn't load custom blocks"
+      isRetrying={isFetching}
+      onRetry={() => void refetch()}
+    />
+  )
+
   if (!canManage) {
     return (
-      <SettingsEmptyState>Custom blocks aren’t enabled for your organization.</SettingsEmptyState>
+      <SettingsPanel>
+        {refreshErrorState}
+        <EmptyLine>Custom blocks aren't enabled for your organization</EmptyLine>
+      </SettingsPanel>
     )
   }
 
@@ -96,10 +106,7 @@ export function CustomBlocks() {
         key={isCreating ? 'new' : selectedBlock?.id}
         blockId={isCreating ? null : (selectedBlock?.id ?? null)}
         workspaceId={workspaceId}
-        onBack={() => {
-          setIsCreating(false)
-          void setSelectedBlockId(null, { history: 'replace' })
-        }}
+        onBack={subview.close}
       />
     )
   }
@@ -109,49 +116,42 @@ export function CustomBlocks() {
       search={{
         value: searchTerm,
         onChange: setSearchTerm,
-        placeholder: 'Search custom blocks...',
+        placeholder: 'Search custom blocks…',
       }}
       actions={
         canCreate
           ? [
               {
-                text: 'Create block',
+                label: 'New block',
                 icon: Plus,
                 variant: 'primary',
-                onSelect: () => setIsCreating(true),
+                onSelect: subview.create,
               },
             ]
           : []
       }
     >
-      <SettingsSection label={`Blocks (${blocks.length})`}>
-        {blocks.length === 0 ? (
-          <SettingsEmptyState variant='inline'>No custom blocks yet</SettingsEmptyState>
-        ) : filtered.length === 0 ? (
-          <SettingsEmptyState variant='inline'>
-            No blocks found matching "{searchTerm}"
-          </SettingsEmptyState>
-        ) : (
-          <div className={RESOURCE_LIST_STACK}>
-            {filtered.map((cb) => {
-              const Icon = getCustomBlockIcon(cb.iconUrl)
-              return (
-                <SettingsResourceRow
-                  key={cb.id}
-                  icon={<Icon />}
-                  iconFill
-                  title={cb.name}
-                  description={cb.description || undefined}
-                  onClick={canAdmin ? () => void setSelectedBlockId(cb.id) : undefined}
-                  clickLabel={`Open ${cb.name}`}
-                  navigable={canAdmin}
-                  badge={!cb.enabled ? <ChipTag variant='gray'>Disabled</ChipTag> : undefined}
-                />
-              )
-            })}
-          </div>
-        )}
-      </SettingsSection>
+      {refreshErrorState}
+      {query && filtered.length === 0 && blocks.length > 0 ? (
+        <EmptyLine>No matching blocks</EmptyLine>
+      ) : (
+        <SettingsList empty='No custom blocks yet'>
+          {filtered.map((cb) => {
+            const Icon = getCustomBlockIcon(cb.iconUrl)
+            const rowProps = {
+              leading: <Icon />,
+              title: cb.name,
+              detail: cb.description || undefined,
+              textMetadata: !cb.enabled ? <Badge>Disabled</Badge> : undefined,
+            }
+            return canAdmin ? (
+              <ActivityRow key={cb.id} {...rowProps} onOpen={() => subview.open(cb.id)} />
+            ) : (
+              <ActivityRow key={cb.id} {...rowProps} readOnly />
+            )
+          })}
+        </SettingsList>
+      )}
     </SettingsPanel>
   )
 }

@@ -1,10 +1,10 @@
-import { DashboardLoading } from '@/components/dashboards/dashboard-loading'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 
 export default function DashboardsLoading() {
   return (
     <Resource>
-      <DashboardLoading />
+      <LoadingStatus>Loading dashboard…</LoadingStatus>
     </Resource>
   )
 }

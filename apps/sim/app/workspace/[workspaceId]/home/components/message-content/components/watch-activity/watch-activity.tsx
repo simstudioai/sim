@@ -1,3 +1,4 @@
+import { Tooltip } from '@sim/emcn'
 import { useParams } from 'next/navigation'
 import { ActivityStatus } from '@/components/ui/activity-status'
 import type { TaskBlockInfo } from '@/lib/mothership/request/types'
@@ -48,13 +49,17 @@ export function WatchActivity({ task: recorded }: WatchActivityProps) {
       ? { ...recorded, status: data.status, summary: data.summary ?? undefined }
       : recorded
   const pending = task.status === undefined || task.status === 'pending'
-  return (
-    <div
-      data-chat-activity
-      aria-busy={pending}
-      title={[task.summary, task.note].filter(Boolean).join('\n')}
-    >
+  const detail = [task.summary, task.note].filter(Boolean).join('\n')
+  const activity = (
+    <div data-chat-activity aria-busy={pending}>
       <ActivityStatus label={watchLabel(task, params?.workspaceId)} isActive={pending} />
     </div>
+  )
+  if (!detail) return activity
+  return (
+    <Tooltip.Root>
+      <Tooltip.Trigger asChild>{activity}</Tooltip.Trigger>
+      <Tooltip.Content className='whitespace-pre-line'>{detail}</Tooltip.Content>
+    </Tooltip.Root>
   )
 }

@@ -13,14 +13,14 @@ export {
   scopeFolderedItems,
 } from './folder-search-scope'
 export { FOLDERED_RESOURCE_HEADERS, folderedResourceListHref } from './foldered-resources'
+export { FoldersLoadError } from './folders-load-error'
 export type { MoveOptionNode } from './move-options'
 export {
   buildDescendantIndex,
   buildMoveOptions,
   buildMoveOptionsExcludingSubtrees,
+  moveDestinationActions,
   parseMoveOptionValue,
-  renderMoveOption,
-  renderMoveOptions,
 } from './move-options'
 export type { SortableResource } from './resource-sort'
 export { compareSortableResources, sortResources } from './resource-sort'

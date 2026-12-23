@@ -1,6 +1,6 @@
 'use client'
 
-import { Chip, ChipModalField, ChipModalTabs } from '@sim/emcn'
+import { Chip, ChipModalField, ChipSwitch } from '@sim/emcn'
 import type { GitLabCsvKind } from '@/connectors/gitlab/permission-config/types'
 import type { GitLabPermissionForm } from '@/connectors/gitlab/permission-config/use-permission-form'
 import { type DiscoveryWait, useDiscoveryProgress } from '@/hooks/queries/kb/connectors'
@@ -30,8 +30,9 @@ interface GitLabPermissionFieldsProps {
 export function GitLabPermissionTabs({ form, disabled }: GitLabPermissionFieldsProps) {
   return (
     <fieldset disabled={disabled} className='mx-2 border-0 p-0'>
-      <ChipModalTabs
-        tabs={TABS}
+      <ChipSwitch
+        className='shrink-0'
+        options={TABS}
         value={form.mode}
         aria-label='GitLab token type'
         onChange={(value) => {

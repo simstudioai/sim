@@ -1,11 +1,11 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { ChipConfirmModal, toast } from '@sim/emcn'
-import { ArrowLeft } from '@sim/emcn/icons'
+import { ChipConfirmModal } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
+import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import {
   CUSTOM_TOOL_DELETE_CONFIRM_TEXT,
@@ -20,7 +20,7 @@ import {
   useSchemaGeneration,
   validateCustomToolSchema,
 } from '@/app/workspace/[workspaceId]/components/custom-tool-editor'
-import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
+import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import type { CustomToolDefinition } from '@/hooks/queries/custom-tools'
 import {
@@ -185,7 +185,7 @@ export function CustomToolDetail({
       }
     } catch (error) {
       logger.error('Failed to save custom tool', error)
-      const message = getErrorMessage(error, 'Failed to save custom tool')
+      const message = getErrorMessage(error, "Couldn't save tool. Try again.")
       setSchemaError(
         message.includes('Cannot change function name') ? FUNCTION_NAME_LOCKED : message
       )
@@ -194,28 +194,16 @@ export function CustomToolDetail({
 
   const handleConfirmDelete = async () => {
     if (!tool) return
-    setShowDeleteConfirm(false)
-    try {
-      await deleteTool.mutateAsync({ workspaceId, toolId: tool.id })
-      onBack()
-    } catch (error) {
-      logger.error('Failed to delete custom tool', error)
-      toast.error("Couldn't delete tool", {
-        description: getErrorMessage(error, 'Try again in a moment.'),
-      })
-    }
+    await deleteTool.mutateAsync({ workspaceId, toolId: tool.id })
+    onBack()
   }
 
   return (
     <>
       <SettingsPanel
-        back={{ text: 'Custom tools', icon: ArrowLeft, onSelect: () => guard.guardBack(onBack) }}
+        back={{ onSelect: () => guard.guardBack(onBack) }}
         title={identity.name || tool?.title || 'New tool'}
-        description={
-          identity.description ||
-          tool?.schema.function.description ||
-          'Define the JSON schema your agents call, and the code that runs.'
-        }
+        meta={identity.description || tool?.schema.function.description}
         actions={[
           ...(readOnly
             ? []
@@ -229,90 +217,82 @@ export function CustomToolDetail({
               })),
           ...(tool && !readOnly
             ? [
-                {
-                  id: 'delete',
-                  text: deleteTool.isPending ? 'Deleting...' : 'Delete',
-                  onSelect: () => setShowDeleteConfirm(true),
+                deleteAction(() => setShowDeleteConfirm(true), {
+                  label: deleteTool.isPending ? 'Deleting…' : 'Delete',
                   disabled: deleteTool.isPending,
-                },
+                }),
               ]
             : []),
         ]}
       >
-        <div className='flex flex-col gap-7'>
-          <SettingsSection
-            label='Schema'
-            headerAccessory={
-              schemaError ? <FieldErrorText>{schemaError}</FieldErrorText> : undefined
-            }
-            action={
-              controlsDisabled ? undefined : (
-                <GeneratePromptControl
-                  isLoading={schemaGeneration.isLoading}
-                  isStreaming={schemaGeneration.isStreaming}
-                  onSubmit={(prompt) => {
-                    if (!controlsDisabled) schemaGeneration.generateStream({ prompt })
-                  }}
-                />
-              )
-            }
-          >
-            <CustomToolSchemaField
-              value={jsonSchema}
-              onChange={(value) => {
-                if (controlsDisabled) return
-                setJsonSchema(value)
-                setSchemaError(value.trim() ? validateCustomToolSchema(value).error : null)
-              }}
-              error={!!schemaError}
-              generation={schemaGeneration}
-              disabled={controlsDisabled}
-            />
-          </SettingsSection>
+        <SettingsSection
+          label='Schema'
+          headerAccessory={schemaError ? <FieldErrorText>{schemaError}</FieldErrorText> : undefined}
+          action={
+            controlsDisabled ? undefined : (
+              <GeneratePromptControl
+                isLoading={schemaGeneration.isLoading}
+                isStreaming={schemaGeneration.isStreaming}
+                onSubmit={(prompt) => {
+                  if (!controlsDisabled) schemaGeneration.generateStream({ prompt })
+                }}
+              />
+            )
+          }
+        >
+          <CustomToolSchemaField
+            value={jsonSchema}
+            onChange={(value) => {
+              if (controlsDisabled) return
+              setJsonSchema(value)
+              setSchemaError(value.trim() ? validateCustomToolSchema(value).error : null)
+            }}
+            error={!!schemaError}
+            generation={schemaGeneration}
+            disabled={controlsDisabled}
+          />
+        </SettingsSection>
 
-          <SettingsSection
-            label='Code'
-            headerAccessory={codeError ? <FieldErrorText>{codeError}</FieldErrorText> : undefined}
-            action={
-              controlsDisabled ? undefined : (
-                <GeneratePromptControl
-                  isLoading={codeGeneration.isLoading}
-                  isStreaming={codeGeneration.isStreaming}
-                  onSubmit={(prompt) => {
-                    if (!controlsDisabled) codeGeneration.generateStream({ prompt })
-                  }}
-                />
-              )
-            }
-          >
-            <CustomToolCodeField
-              value={functionCode}
-              onChange={(value) => {
-                if (controlsDisabled) return
-                setFunctionCode(value)
-                if (codeError) setCodeError(null)
-              }}
-              error={!!codeError}
-              generation={codeGeneration}
-              schemaParameters={schemaParameters}
-              workspaceId={workspaceId}
-              disabled={controlsDisabled}
-            />
-          </SettingsSection>
-        </div>
+        <SettingsSection
+          label='Code'
+          headerAccessory={codeError ? <FieldErrorText>{codeError}</FieldErrorText> : undefined}
+          action={
+            controlsDisabled ? undefined : (
+              <GeneratePromptControl
+                isLoading={codeGeneration.isLoading}
+                isStreaming={codeGeneration.isStreaming}
+                onSubmit={(prompt) => {
+                  if (!controlsDisabled) codeGeneration.generateStream({ prompt })
+                }}
+              />
+            )
+          }
+        >
+          <CustomToolCodeField
+            value={functionCode}
+            onChange={(value) => {
+              if (controlsDisabled) return
+              setFunctionCode(value)
+              if (codeError) setCodeError(null)
+            }}
+            error={!!codeError}
+            generation={codeGeneration}
+            schemaParameters={schemaParameters}
+            workspaceId={workspaceId}
+            disabled={controlsDisabled}
+          />
+        </SettingsSection>
       </SettingsPanel>
 
       <ChipConfirmModal
         open={showDeleteConfirm}
         onOpenChange={setShowDeleteConfirm}
-        srTitle='Delete custom tool'
         title='Delete custom tool'
         text={CUSTOM_TOOL_DELETE_CONFIRM_TEXT}
         confirm={{
           label: 'Delete',
           onClick: handleConfirmDelete,
-          pending: deleteTool.isPending,
-          pendingLabel: 'Deleting...',
+          pendingLabel: 'Deleting…',
         }}
       />
     </>

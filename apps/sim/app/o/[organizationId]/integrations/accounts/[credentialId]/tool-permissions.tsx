@@ -1,8 +1,10 @@
 'use client'
 
-import { ChipInput, ChipLink, ChipSelect, ChipSwitch, Info, toast } from '@sim/emcn'
-import { ArrowLeft, Search } from '@sim/emcn/icons'
+import { ChipDropdown, ChipLink, ChipSwitch, EmptyLine, Info, SearchField, toast } from '@sim/emcn'
+import { ArrowLeft } from '@sim/emcn/icons'
 import { useQueryStates } from 'nuqs'
+import { LoadingStatus } from '@/components/ui'
+import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import type {
   AssistantToolPermissionsResponse,
   UpdateAssistantToolPermissionsBody,
@@ -14,12 +16,9 @@ import {
   CredentialDetailHeading,
   CredentialDetailLayout,
 } from '@/app/workspace/[workspaceId]/components/credential-detail'
-import { IntegrationTile } from '@/app/workspace/[workspaceId]/integrations/components/integrations-showcase'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+import { BrandIcon } from '@/blocks/brand-icon'
 import {
   useAssistantToolPermissions,
   useUpdateAssistantToolPermissions,
@@ -49,7 +48,7 @@ export function AccountToolPermissions({
     <CredentialDetailLayout
       back={
         <ChipLink href={organizationRoutes(organizationId).integrations} leftIcon={ArrowLeft}>
-          Integrations
+          Connect
         </ChipLink>
       }
     >
@@ -77,7 +76,7 @@ export function AccountToolPermissionsContent({
   const setSearch = useDebouncedSearchSetter((value, options) =>
     setParams({ tools: value }, options)
   )
-  const data = query.data
+  const data = isBlockingQueryError(query) ? undefined : query.data
   const display = data
     ? resolveCredentialDisplay({ ...data.account, type: 'managed_oauth' })
     : undefined
@@ -85,22 +84,27 @@ export function AccountToolPermissionsContent({
     if (!data || update.isPending) return
     update.mutate(
       { revision: data.revision, change },
-      { onError: (error) => toast.error(error.message) }
+      {
+        onError: (error) =>
+          toast.error("Couldn't save tool permissions", {
+            description: getUserFacingErrorMessage(error, ''),
+          }),
+      }
     )
   }
 
   return (
     <>
-      {query.error ? (
+      {query.error && (
         <SettingsQueryErrorState
           error={query.error}
-          fallback='Failed to load tool permissions'
+          fallback="Couldn't load tool permissions"
           isRetrying={query.isFetching}
           onRetry={() => void query.refetch()}
-          variant='inline'
         />
-      ) : !data ? (
-        <SettingsEmptyState variant='inline'>Loading tool permissions...</SettingsEmptyState>
+      )}
+      {!data ? (
+        !query.error && showHeading && <LoadingStatus>Loading tool permissions…</LoadingStatus>
       ) : (
         <div className='flex flex-col gap-7'>
           {(showHeading || !data.canAutoApprove || !data.account.active) && (
@@ -111,31 +115,25 @@ export function AccountToolPermissionsContent({
                   subtitle={data.account.displayName}
                   leading={
                     display?.icon ? (
-                      <IntegrationTile blockType={display.blockType} icon={display.icon} />
+                      <BrandIcon icon={display.icon} className='size-8 shrink-0' />
                     ) : undefined
                   }
                 />
               )}
               {!data.canAutoApprove && (
-                <p className='text-small text-[var(--text-muted)]'>
-                  Your organization requires approval before tools run.
+                <p className='text-caption text-[var(--text-muted)]'>
+                  Your organization requires approval before tools run
                 </p>
               )}
               {!data.account.active && (
-                <p className='text-small text-[var(--text-muted)]'>
+                <p className='text-caption text-[var(--text-muted)]'>
                   This account is disconnected or paused. Reconnect it to allow tools automatically.
                 </p>
               )}
             </div>
           )}
           {data.tools.length > 0 && (
-            <ChipInput
-              icon={Search}
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder='Search tools'
-              aria-label='Search tools'
-            />
+            <SearchField value={search} onChange={setSearch} placeholder='Search tools…' />
           )}
           {TOOL_GROUPS.map((group) => (
             <ToolPermissionGroup
@@ -147,9 +145,7 @@ export function AccountToolPermissionsContent({
               onChange={save}
             />
           ))}
-          {data.tools.length === 0 && (
-            <SettingsEmptyState variant='inline'>No Assistant tools available</SettingsEmptyState>
-          )}
+          {data.tools.length === 0 && <EmptyLine>No Assistant tools available</EmptyLine>}
         </div>
       )}
     </>
@@ -190,7 +186,7 @@ function ToolPermissionGroup({
     <SettingsSection
       label={`${label} (${tools.length})`}
       action={
-        <ChipSelect
+        <ChipDropdown
           options={options}
           value={groupValue}
           placeholder='Mixed'
@@ -200,6 +196,7 @@ function ToolPermissionGroup({
             const option = POLICY_OPTIONS.find((entry) => entry.value === value)
             if (option) onChange({ kind: 'group', effect, policy: option.value })
           }}
+          matchTriggerWidth={false}
         />
       }
     >
@@ -209,7 +206,7 @@ function ToolPermissionGroup({
           className='flex flex-col items-start gap-3 py-3 sm:flex-row sm:items-center sm:justify-between'
         >
           <div className='flex min-w-0 flex-1 items-center gap-2'>
-            <span className='text-small text-[var(--text-body)]'>{tool.name}</span>
+            <span className='text-sm text-[var(--text-primary)]'>{tool.name}</span>
             {tool.description && (
               <Info side='top' className='shrink-0'>
                 {tool.description}
@@ -226,7 +223,7 @@ function ToolPermissionGroup({
           />
         </div>
       ))}
-      {!visible.length && <SettingsEmptyState variant='inline'>No tools found</SettingsEmptyState>}
+      {!visible.length && <EmptyLine>No matching tools</EmptyLine>}
     </SettingsSection>
   )
 }

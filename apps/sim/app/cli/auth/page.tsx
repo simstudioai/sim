@@ -2,13 +2,13 @@ import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import type { SearchParams } from 'nuqs/server'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import { getSession } from '@/lib/auth'
 import { isSelfServeRegistrationClosed } from '@/lib/core/config/env-flags'
 import { buildAuthCrossLink } from '@/app/(auth)/auth-redirect'
 import { AuthShell } from '@/app/(auth)/components'
 import { resolveCliAuthRequest } from '@/app/cli/auth/cli-auth-request'
 import { CliAuthView } from '@/app/cli/auth/cli-auth-view'
-import { CliAuthLoading } from '@/app/cli/auth/loading'
 import {
   cliAuthSearchParamsCache,
   serializeCliAuthSearchParams,
@@ -63,7 +63,7 @@ export default async function CliAuthPage({
 
   return (
     <AuthShell>
-      <Suspense fallback={<CliAuthLoading />}>
+      <Suspense fallback={<LoadingStatus>Loading…</LoadingStatus>}>
         <CliAuthView />
       </Suspense>
     </AuthShell>

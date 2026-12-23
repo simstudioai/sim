@@ -1,17 +1,7 @@
 'use client'
 
 import { type ComponentType, useCallback, useMemo, useRef, useState } from 'react'
-import {
-  Badge,
-  ChevronDown,
-  ChipInput,
-  chipVariants,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  Search,
-} from '@sim/emcn'
+import { ActivityRow, Badge, ChipDropdown, EmptyLine } from '@sim/emcn'
 import { Lock } from '@sim/emcn/icons'
 import { useParams } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
@@ -20,6 +10,8 @@ import {
   useWorkspaceAccessRequestFeatures,
 } from '@/components/access-requests/permission-access-boundary'
 import { RequestAccessModal } from '@/components/access-requests/request-access-action'
+import { ResourceNoResults } from '@/components/resource-states'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import {
   blockTypeToIconMap,
   formatIntegrationType,
@@ -29,8 +21,10 @@ import {
 } from '@/lib/integrations'
 import { isIntegrationPermitted } from '@/lib/integrations/access'
 import { IntegrationTabsHeader } from '@/app/workspace/[workspaceId]/components/integration-tabs-header'
+import { ResourceOptions } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
+import { READING_OPTIONS_CLASS } from '@/app/workspace/[workspaceId]/components/resource/reading-column'
+import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { IntegrationSection } from '@/app/workspace/[workspaceId]/integrations/components/integration-section'
-import { IntegrationTile } from '@/app/workspace/[workspaceId]/integrations/components/integrations-showcase'
 import { ShowcaseWithExplore } from '@/app/workspace/[workspaceId]/integrations/components/showcase-with-explore'
 import { useSavedTokenExpiryLabel } from '@/app/workspace/[workspaceId]/integrations/hooks/use-saved-token-expiry-label'
 import { useScrollRestoration } from '@/app/workspace/[workspaceId]/integrations/hooks/use-scroll-restoration'
@@ -41,11 +35,8 @@ import {
   integrationsParsers,
   integrationsUrlKeys,
 } from '@/app/workspace/[workspaceId]/integrations/search-params'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
+import { BrandIcon } from '@/blocks/brand-icon'
 import { useWorkspaceCredentials, type WorkspaceCredential } from '@/hooks/queries/credentials'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
 import { useIntegrationAccess } from '@/hooks/use-integration-access'
@@ -75,7 +66,6 @@ const ALL_CATEGORY_SECTIONS: readonly { label: string; integrations: Integration
 })()
 
 interface IntegrationItemProps {
-  blockType: string
   slug: string
   workspaceId: string
   name: string
@@ -88,7 +78,6 @@ interface IntegrationItemProps {
 }
 
 function IntegrationItem({
-  blockType,
   slug,
   workspaceId,
   name,
@@ -98,27 +87,21 @@ function IntegrationItem({
   restricted = false,
   onRequestAccess,
 }: IntegrationItemProps) {
-  return (
-    <SettingsResourceRow
-      iconVariant='custom'
-      icon={<IntegrationTile blockType={blockType} icon={Icon} />}
-      title={name}
-      description={
-        unavailable
-          ? 'Unavailable in this deployment. Contact your admin.'
-          : description || undefined
-      }
-      badge={
-        restricted ? (
-          <Lock className='size-[14px] text-[var(--text-icon)]' aria-hidden />
-        ) : undefined
-      }
-      href={onRequestAccess ? undefined : `/workspace/${workspaceId}/integrations/${slug}`}
-      onClick={onRequestAccess}
-      clickLabel={onRequestAccess ? `Request access to ${name}` : `Open ${name}`}
-      navigable={!unavailable && !restricted}
-      disabled={unavailable}
-    />
+  const row = {
+    leading: <BrandIcon icon={Icon} />,
+    title: name,
+    detail: unavailable
+      ? 'Unavailable in this deployment. Ask your admin'
+      : description || undefined,
+    textMetadata: restricted ? (
+      <Lock className='size-3.5 text-[var(--text-icon)]' aria-hidden />
+    ) : undefined,
+    disabled: unavailable,
+  } as const
+  return onRequestAccess ? (
+    <ActivityRow {...row} onOpen={onRequestAccess} aria-label={`Request access to ${name}`} />
+  ) : (
+    <ActivityRow {...row} href={`/workspace/${workspaceId}/integrations/${slug}`} />
   )
 }
 
@@ -133,14 +116,12 @@ interface ConnectedDisplayItem {
    */
   searchText: string
   integrationType: string | null
-  blockType: string
   slug: string
   icon: ComponentType<{ className?: string }>
 }
 
 interface ConnectedItemProps {
   href: string
-  blockType: string
   name: string
   description: string
   icon: ComponentType<{ className?: string }>
@@ -152,7 +133,6 @@ interface ConnectedItemProps {
 
 function ConnectedItem({
   href,
-  blockType,
   name,
   description,
   icon: Icon,
@@ -161,25 +141,20 @@ function ConnectedItem({
 }: ConnectedItemProps) {
   const expiryLabel = useSavedTokenExpiryLabel(expiresAt)
   return (
-    <SettingsResourceRow
-      iconVariant='custom'
-      icon={<IntegrationTile blockType={blockType} icon={Icon} />}
+    <ActivityRow
+      leading={<BrandIcon icon={Icon} />}
       title={name}
-      description={description}
-      badge={
+      detail={description}
+      textMetadata={
         needsReconnect ? (
-          <Badge variant='amber' size='sm' dot>
+          <Badge variant='amber' dot>
             Reconnect needed
           </Badge>
-        ) : expiryLabel ? (
-          <span className='text-caption whitespace-nowrap text-[var(--text-muted)]'>
-            {expiryLabel}
-          </span>
-        ) : undefined
+        ) : (
+          expiryLabel || undefined
+        )
       }
       href={href}
-      clickLabel={`Open ${name}`}
-      navigable
     />
   )
 }
@@ -221,10 +196,18 @@ function IntegrationsContent() {
     setIntegrationFilters({ search: value }, options)
   )
 
-  const { data: credentials = [], isPending: credentialsLoading } = useWorkspaceCredentials({
+  const credentialsQuery = useWorkspaceCredentials({
     workspaceId,
     enabled: Boolean(workspaceId),
   })
+  const {
+    isPending: credentialsLoading,
+    error: credentialsError,
+    isFetching: isCredentialsFetching,
+    refetch: refetchCredentials,
+  } = credentialsQuery
+  const credentials =
+    (isBlockingQueryError(credentialsQuery) ? undefined : credentialsQuery.data) ?? []
 
   useScrollRestoration(scrollContainerRef, { ready: !credentialsLoading })
 
@@ -265,7 +248,6 @@ function IntegrationsContent() {
             .filter(Boolean)
             .join(' '),
           integrationType: display.integration?.integrationType ?? null,
-          blockType: display.blockType,
           slug: display.integration?.slug ?? '',
           icon: display.icon,
         },
@@ -418,104 +400,107 @@ function IntegrationsContent() {
           onClose={() => setRequestedIntegration(null)}
         />
       )}
-      <div
-        ref={scrollContainerRef}
-        className='min-h-0 flex-1 [scrollbar-gutter:stable_both-edges] overflow-y-auto px-6'
-      >
-        <div className='mx-auto flex max-w-[48rem] flex-col gap-7 pb-3'>
-          <ShowcaseWithExplore prompt='Explain the integrations in Sim and what I should connect.' />
-          <div className='flex items-center gap-2'>
-            <ChipInput
-              icon={Search}
-              className='min-w-0 flex-1'
-              placeholder='Search integrations...'
-              value={urlSearchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              disabled={credentialsLoading}
-            />
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button type='button' className={chipVariants({ variant: 'filled' })}>
-                  <span className='text-[var(--text-body)]'>
-                    {selectedCategory === ALL_CATEGORY
-                      ? selectedCategory
-                      : formatIntegrationType(selectedCategory)}
-                  </span>
-                  <ChevronDown className='size-[14px] text-[var(--text-icon)]' />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align='end' className='min-w-[160px]'>
-                {categoryOptions.map((category) => (
-                  <DropdownMenuItem key={category} onSelect={() => setSelectedCategory(category)}>
-                    {category === ALL_CATEGORY ? category : formatIntegrationType(category)}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-
-          <div className='flex flex-col gap-7'>
-            {visibleConnectedItems.length > 0 && (
-              <IntegrationSection label={CONNECTED_LABEL}>
-                {visibleConnectedItems.map((item) => (
-                  <ConnectedItem
-                    key={item.credential.id}
-                    href={`/workspace/${workspaceId}/integrations/connected/${item.credential.id}`}
-                    blockType={item.blockType}
-                    name={item.name}
-                    description={item.description}
-                    icon={item.icon}
-                    expiresAt={item.credential.expiresAt}
-                    needsReconnect={item.credential.needsReconnect}
-                  />
-                ))}
-              </IntegrationSection>
-            )}
-
-            {availabilityError && (
-              <SettingsQueryErrorState
-                variant='inline'
-                error={availabilityError}
-                fallback='Failed to load integrations'
-                isRetrying={isAvailabilityFetching}
-                onRetry={() => void refetchAvailability()}
+      <Resource.Body width='reading' ref={scrollContainerRef} className='gap-6 pt-4'>
+        <ShowcaseWithExplore prompt='Explain the integrations in Sim and what I should connect.' />
+        <div className={READING_OPTIONS_CLASS}>
+          <ResourceOptions
+            inset={false}
+            search={{
+              value: urlSearchTerm,
+              onChange: setSearchTerm,
+              placeholder: 'Search integrations…',
+            }}
+            asideEnd={
+              <ChipDropdown
+                variant='ghost'
+                align='end'
+                options={(categoryOptions.includes(selectedCategory)
+                  ? categoryOptions
+                  : [...categoryOptions, selectedCategory]
+                ).map((category) => ({
+                  value: category,
+                  label: category === ALL_CATEGORY ? category : formatIntegrationType(category),
+                }))}
+                value={selectedCategory}
+                onChange={setSelectedCategory}
               />
-            )}
-
-            {filteredCategorySections.map((section) => (
-              <IntegrationSection key={section.label} label={formatIntegrationType(section.label)}>
-                {section.integrations.map((integration) => {
-                  const Icon = blockTypeToIconMap[integration.type]
-                  if (!Icon) return null
-                  const access = getAccess(integration.type)
-                  return (
-                    <IntegrationItem
-                      key={integration.type}
-                      blockType={integration.type}
-                      slug={integration.slug}
-                      workspaceId={workspaceId}
-                      name={integration.name}
-                      description={integration.description}
-                      icon={Icon}
-                      unavailable={access === 'unconfigured'}
-                      restricted={access === 'requestable'}
-                      onRequestAccess={
-                        access === 'requestable' && accessRequestsEnabled
-                          ? () => setRequestedIntegration(integration)
-                          : undefined
-                      }
-                    />
-                  )
-                })}
-              </IntegrationSection>
-            ))}
-
-            {showNoResults && (
-              <SettingsEmptyState variant='inline'>No integrations found</SettingsEmptyState>
-            )}
-          </div>
+            }
+          />
         </div>
-      </div>
+        <div className='flex flex-col gap-8'>
+          {visibleConnectedItems.length > 0 && (
+            <IntegrationSection label={CONNECTED_LABEL}>
+              {visibleConnectedItems.map((item) => (
+                <ConnectedItem
+                  key={item.credential.id}
+                  href={`/workspace/${workspaceId}/integrations/connected/${item.credential.id}`}
+                  name={item.name}
+                  description={item.description}
+                  icon={item.icon}
+                  expiresAt={item.credential.expiresAt}
+                  needsReconnect={item.credential.needsReconnect}
+                />
+              ))}
+            </IntegrationSection>
+          )}
+
+          {credentialsError && (
+            <SettingsQueryErrorState
+              error={credentialsError}
+              fallback="Couldn't load connected accounts"
+              isRetrying={isCredentialsFetching}
+              onRetry={() => void refetchCredentials()}
+            />
+          )}
+
+          {availabilityError && (
+            <SettingsQueryErrorState
+              error={availabilityError}
+              fallback="Couldn't load integrations"
+              isRetrying={isAvailabilityFetching}
+              onRetry={() => void refetchAvailability()}
+            />
+          )}
+
+          {filteredCategorySections.map((section) => (
+            <IntegrationSection key={section.label} label={formatIntegrationType(section.label)}>
+              {section.integrations.map((integration) => {
+                const Icon = blockTypeToIconMap[integration.type]
+                if (!Icon) return null
+                const access = getAccess(integration.type)
+                return (
+                  <IntegrationItem
+                    key={integration.type}
+                    slug={integration.slug}
+                    workspaceId={workspaceId}
+                    name={integration.name}
+                    description={integration.description}
+                    icon={Icon}
+                    unavailable={access === 'unconfigured'}
+                    restricted={access === 'requestable'}
+                    onRequestAccess={
+                      access === 'requestable' && accessRequestsEnabled
+                        ? () => setRequestedIntegration(integration)
+                        : undefined
+                    }
+                  />
+                )
+              })}
+            </IntegrationSection>
+          ))}
+
+          {showNoResults && (
+            <EmptyLine>
+              <ResourceNoResults
+                noun='integrations'
+                search={urlSearchTerm}
+                filterCount={isAllCategorySelected ? 0 : 1}
+                onClear={() => void setIntegrationFilters({ search: '', category: ALL_CATEGORY })}
+              />
+            </EmptyLine>
+          )}
+        </div>
+      </Resource.Body>
     </div>
   )
 }

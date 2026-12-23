@@ -7,10 +7,14 @@ import { useSettingsDirtyStore } from '@/stores/settings/dirty/store'
 const HISTORY_INDEX = '__simSettingsIndex'
 const HISTORY_GENERATION = '__simSettingsGeneration'
 const TRACKER_INSTALLED = Symbol.for('sim.settings.historyTracker')
+const BACK_WITHOUT_PROMPT = Symbol.for('sim.settings.backWithoutPrompt')
+/** A same-document back lands within a frame or two; this only catches one that never does. */
+const QUIET_BACK_TIMEOUT_MS = 1000
 const logger = createLogger('SettingsBrowserNavigation')
 
 interface TrackedHistory extends History {
   [TRACKER_INSTALLED]?: boolean
+  [BACK_WITHOUT_PROMPT]?: (accept: (previous: URL) => boolean) => boolean
 }
 
 /**
@@ -41,6 +45,13 @@ function installBrowserNavigationGuard() {
   let restoring = false
   let pendingDelta = 0
   let allowTraversal = false
+  let quietBack = false
+  /** Ends a quiet back whose popstate never came, so it cannot skip the next back's guard. */
+  let quietBackTimeout: ReturnType<typeof setTimeout> | undefined
+  const endQuietBack = () => {
+    quietBack = false
+    clearTimeout(quietBackTimeout)
+  }
   let warnedUnindexed = false
   let currentUrl = new URL(window.location.href)
   const trackedRoutes = new Map<number, string>()
@@ -53,6 +64,7 @@ function installBrowserNavigationGuard() {
       : data
   }
   const cancelPendingTraversal = () => {
+    endQuietBack()
     allowTraversal = false
     restoring = false
     pendingDelta = 0
@@ -123,6 +135,21 @@ function installBrowserNavigationGuard() {
   }
   history.back = () => history.go(-1)
   history.forward = () => history.go(1)
+  history[BACK_WITHOUT_PROMPT] = (accept) => {
+    /** A quiet back already in flight: a second one would step past the sub-view's parent. */
+    if (quietBack) return true
+    const index = entryIndex(history.state)
+    if (index === null) return false
+    const previous = navigation
+      ? navigation.entries().find((entry) => entry.index === index - 1 && entry.sameDocument)?.url
+      : trackedRoutes.get(index - 1)
+    if (!previous || !accept(new URL(previous, window.location.origin))) return false
+    cancelPendingTraversal()
+    quietBack = true
+    quietBackTimeout = setTimeout(endQuietBack, QUIET_BACK_TIMEOUT_MS)
+    originalGo.call(history, -1)
+    return true
+  }
 
   window.addEventListener(
     'popstate',
@@ -130,6 +157,12 @@ function installBrowserNavigationGuard() {
       const index = entryIndex(event.state)
       const destinationUrl = new URL(window.location.href)
       if (index !== null) trackedRoutes.set(index, route(destinationUrl))
+      if (quietBack) {
+        endQuietBack()
+        currentIndex = index
+        currentUrl = destinationUrl
+        return
+      }
       if (!restoring && route(destinationUrl) === route(currentUrl)) {
         currentIndex = index
         currentUrl = destinationUrl
@@ -195,6 +228,27 @@ function installBrowserNavigationGuard() {
     },
     true
   )
+}
+
+/**
+ * Goes back one history entry when `accept` takes the entry behind, without the unsaved-changes
+ * prompt or a discard, for a caller that has already guarded the leave (a sub-view's header Back).
+ * Returns false, having done nothing, when it is refused or cannot be known.
+ */
+export function backWithoutPromptIf(accept: (previous: URL) => boolean): boolean {
+  const history: TrackedHistory = window.history
+  return history[BACK_WITHOUT_PROMPT]?.(accept) ?? false
+}
+
+/**
+ * A route detail page's Back: after the unsaved-changes prompt, steps back when the entry behind
+ * is `href`, so the page left never stacks a second copy of it, and otherwise replaces this entry
+ * with `href`.
+ */
+export function leaveToSettingsPage(router: { replace: (href: string) => void }, href: string) {
+  useSettingsDirtyStore.getState().requestLeave(() => {
+    if (!backWithoutPromptIf((previous) => previous.pathname === href)) router.replace(href)
+  })
 }
 
 /**

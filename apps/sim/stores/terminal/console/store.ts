@@ -13,9 +13,7 @@ import { redactApiKeys } from '@/lib/core/security/redaction'
 import { formatCsvValue, toCsvRow } from '@/lib/core/utils/csv'
 import { sendMothershipMessage } from '@/lib/mothership/events'
 import { saveBlob } from '@/lib/uploads/client/download'
-import { getQueryClient } from '@/app/_shell/providers/query-provider'
 import type { NormalizedBlockOutput } from '@/executor/types'
-import { type GeneralSettings, generalSettingsKeys } from '@/hooks/queries/current-user-data'
 import { useExecutionStore } from '@/stores/execution'
 import {
   CONSOLE_STORAGE_VERSION,
@@ -295,14 +293,9 @@ const notifyBlockError = ({
   executionId,
   logContext,
 }: NotifyBlockErrorParams) => {
-  const settings = getQueryClient().getQueryData<GeneralSettings>(generalSettingsKeys.settings())
-  const isErrorNotificationsEnabled = settings?.errorNotificationsEnabled ?? true
-
-  if (!isErrorNotificationsEnabled) return
-
   try {
     const errorMessage = normalizeConsoleError(error) ?? String(error)
-    const displayName = blockName || 'Unknown Block'
+    const displayName = blockName || 'Unknown block'
     const copilotMessage = `${errorMessage}\n\nError in ${displayName}.\n\nPlease fix this.`
 
     const now = Date.now()
@@ -382,7 +375,7 @@ export const useTerminalConsoleStore = create<ConsoleStore>()(
       if (createdEntry.error && createdEntry.blockType !== 'cancelled') {
         notifyBlockError({
           error: createdEntry.error,
-          blockName: createdEntry.blockName || 'Unknown Block',
+          blockName: createdEntry.blockName || 'Unknown block',
           blockId: createdEntry.blockId,
           executionId: createdEntry.executionId,
           logContext: { entryId: createdEntry.id },
@@ -680,7 +673,7 @@ export const useTerminalConsoleStore = create<ConsoleStore>()(
           .find((entry) => matchesEntryForUpdate(entry, blockId, executionId, update))
         notifyBlockError({
           error: update.error,
-          blockName: update.blockName || matchingEntry?.blockName || 'Unknown Block',
+          blockName: update.blockName || matchingEntry?.blockName || 'Unknown block',
           blockId,
           executionId,
           logContext: { blockId },

@@ -1,14 +1,10 @@
 'use client'
 
-import { Chip, ChipDropdown } from '@sim/emcn'
+import { Chip, ChipDropdown, EmptyLine } from '@sim/emcn'
 import { ArrowLeft } from '@sim/emcn/icons'
-import { isApiClientError } from '@/lib/api/client/errors'
-import {
-  ACTIVITY_MAX_PAGE,
-  type ActivityDimension,
-  type ActivitySort,
-} from '@/lib/billing/core/organization-activity'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { isApiClientError, isBlockingQueryError } from '@/lib/api/client/errors'
+import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { ActivitySummary } from '@/ee/organization-usage/components/activity-summary'
 import { ActivityTable } from '@/ee/organization-usage/components/activity-table'
@@ -35,8 +31,7 @@ interface ActivityPanelProps {
 }
 
 export function ActivityPanel({ organizationId }: ActivityPanelProps) {
-  const { window, workspace, activityDimension, activitySort, activityPage, setState } =
-    useUsageWindow()
+  const { window, workspace, activityDimension, activitySort, setState } = useUsageWindow()
   const options = { workspaceId: workspace ?? undefined }
   const sort = activityDimension === 'member' ? 'runs' : activitySort
   const summary = useOrganizationActivitySummary(organizationId, window, options)
@@ -45,59 +40,57 @@ export function ActivityPanel({ organizationId }: ActivityPanelProps) {
     window,
     activityDimension,
     sort,
-    activityPage,
     options
   )
-  if (workspace && isApiClientError(summary.error) && summary.error.status === 404) {
+  const breakdownBlocked = isBlockingQueryError(breakdown)
+  const rows = breakdownBlocked ? undefined : breakdown.data?.pages.flatMap((page) => page.rows)
+  const missing = isApiClientError(summary.error) && summary.error.status === 404
+  const backRow = workspace ? (
+    <div className='flex flex-wrap items-center gap-2'>
+      <Chip
+        leftIcon={ArrowLeft}
+        onClick={() => void setState({ workspace: null, activityDimension: 'workspace' })}
+      >
+        All workspaces
+      </Chip>
+      {!missing && (
+        <span className='text-sm text-[var(--text-primary)]'>
+          {summary.data?.workspace?.name ?? 'Workspace activity'}
+        </span>
+      )}
+    </div>
+  ) : null
+  if (workspace && missing) {
     return (
-      <SettingsEmptyState variant='inline'>
-        Workspace unavailable.
-        <Chip
-          onClick={() =>
-            void setState({ workspace: null, activityDimension: 'workspace', activityPage: 0 })
-          }
-        >
-          All workspaces
-        </Chip>
-      </SettingsEmptyState>
+      <>
+        {backRow}
+        <EmptyLine>Workspace unavailable</EmptyLine>
+      </>
     )
   }
   return (
     <>
-      {workspace && (
-        <div className='flex flex-wrap items-center gap-2'>
-          <Chip
-            leftIcon={ArrowLeft}
-            onClick={() =>
-              void setState({ workspace: null, activityDimension: 'workspace', activityPage: 0 })
-            }
-          >
-            All workspaces
-          </Chip>
-          <span className='text-small text-[var(--text-body)]'>
-            {summary.data?.workspace?.name ?? 'Workspace activity'}
-          </span>
-        </div>
+      {backRow}
+      {!summary.isLoading && (
+        <SettingsSection label='Activity'>
+          <ActivitySummary
+            summary={summary.data}
+            loading={summary.isPending}
+            error={summary.error}
+            isRetrying={summary.isFetching}
+            onRetry={() => void summary.refetch()}
+          />
+        </SettingsSection>
       )}
-      <SettingsSection label='Activity'>
-        <ActivitySummary
-          summary={summary.data}
-          loading={summary.isPending}
-          error={summary.isError}
-          onRetry={() => void summary.refetch()}
-        />
-      </SettingsSection>
       <SettingsSection label='Breakdown'>
         <div className='flex flex-col gap-3'>
-          <div className='flex flex-wrap items-center justify-between gap-2'>
+          <div className='flex flex-wrap items-center gap-2'>
             <ChipDropdown
               matchTriggerWidth={false}
               className='max-w-full'
               options={DIMENSIONS}
               value={activityDimension}
-              onChange={(value) =>
-                void setState({ activityDimension: value as ActivityDimension, activityPage: 0 })
-              }
+              onChange={(value) => void setState({ activityDimension: value })}
               aria-label='Group activity by'
             />
             {activityDimension !== 'member' && (
@@ -106,63 +99,40 @@ export function ActivityPanel({ organizationId }: ActivityPanelProps) {
                 className='max-w-full'
                 options={SORTS}
                 value={sort}
-                onChange={(value) =>
-                  void setState({ activitySort: value as ActivitySort, activityPage: 0 })
-                }
+                onChange={(value) => void setState({ activitySort: value })}
                 aria-label='Sort activity by'
-                align='end'
               />
             )}
           </div>
-          {breakdown.isError ? (
-            <SettingsEmptyState variant='inline'>
-              Failed to load the breakdown.{' '}
-              <Chip onClick={() => void breakdown.refetch()}>Retry</Chip>
-            </SettingsEmptyState>
-          ) : !breakdown.data ? (
-            <SettingsEmptyState variant='inline'>Loading breakdown...</SettingsEmptyState>
-          ) : breakdown.data.rows.length === 0 ? (
-            <SettingsEmptyState variant='inline'>No activity in this period.</SettingsEmptyState>
+          {breakdown.error && (breakdownBlocked || !breakdown.isFetchNextPageError) && (
+            <SettingsQueryErrorState
+              error={breakdown.error}
+              fallback="Couldn't load the breakdown"
+              isRetrying={breakdown.isFetching}
+              onRetry={() => void breakdown.refetch()}
+            />
+          )}
+          {!rows ? null : rows.length === 0 ? (
+            <EmptyLine>No activity in this period</EmptyLine>
           ) : (
             <ActivityTable
-              rows={breakdown.data.rows}
+              rows={rows}
               dimension={activityDimension}
               onSelectWorkspace={(id) =>
-                void setState(
-                  { workspace: id, activityDimension: 'workflow', activityPage: 0 },
-                  { history: 'push' }
-                )
+                void setState({ workspace: id, activityDimension: 'workflow' }, { history: 'push' })
               }
             />
           )}
-          <div className='flex flex-wrap items-center justify-between gap-2'>
-            {(activityPage > 0 || breakdown.data?.hasMore) && (
-              <div className='flex shrink-0 items-center gap-1'>
-                <Chip
-                  disabled={activityPage === 0 || breakdown.isLoading}
-                  onClick={() => void setState({ activityPage: activityPage - 1 })}
-                >
-                  Previous
-                </Chip>
-                <span
-                  className='text-caption text-[var(--text-muted)] tabular-nums'
-                  aria-live='polite'
-                >
-                  {activityPage + 1}
-                </span>
-                <Chip
-                  disabled={
-                    !breakdown.data?.hasMore ||
-                    breakdown.isLoading ||
-                    activityPage >= ACTIVITY_MAX_PAGE
-                  }
-                  onClick={() => void setState({ activityPage: activityPage + 1 })}
-                >
-                  Next
-                </Chip>
-              </div>
-            )}
-          </div>
+          {!breakdownBlocked && (
+            <SettingsListPagination
+              hasNextPage={breakdown.hasNextPage}
+              isFetchingNextPage={breakdown.isFetchingNextPage}
+              isFetchNextPageError={breakdown.isFetchNextPageError}
+              error={breakdown.error}
+              fetchNextPage={breakdown.fetchNextPage}
+              fallback="Couldn't load more activity"
+            />
+          )}
         </div>
       </SettingsSection>
     </>

@@ -15,18 +15,14 @@ export function WorkspaceBudgetMeter({ budget }: WorkspaceBudgetMeterProps) {
   return (
     <div className='flex flex-col gap-1.5'>
       <div className='flex flex-wrap items-baseline gap-x-2 gap-y-1'>
-        <span className='text-sm whitespace-nowrap text-[var(--text-body)] tabular-nums'>
+        <span className='text-sm whitespace-nowrap text-[var(--text-primary)] tabular-nums'>
           {`${creditsUsed.toLocaleString()} of ${formatCreditsLabel(creditLimit)}`}
         </span>
-        {reached && (
-          <Badge variant='red' size='sm'>
-            Budget reached
-          </Badge>
-        )}
+        {reached && <Badge variant='red'>Budget reached</Badge>}
       </div>
       <div className='flex items-center gap-2'>
         <div
-          className='h-[4px] w-[120px] overflow-hidden rounded-full bg-[var(--border)]'
+          className='h-1 w-30 overflow-hidden rounded-full bg-[var(--border)]'
           role='meter'
           aria-label='Share of the monthly budget used'
           aria-valuemin={0}

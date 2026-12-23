@@ -8,13 +8,14 @@ import {
   DropdownMenuItem,
   DropdownMenuItemLabel,
   DropdownMenuSearchInput,
+  DropdownMenuStatus,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
+  MenuLoadingRow,
   NATIVE_SURFACE_OCCLUSION_PREPARE_EVENT,
   TabStripAction,
-  Tooltip,
 } from '@sim/emcn'
 import { Folder, Plus } from '@sim/emcn/icons'
 import { IdentityTile } from '@/components/identity-tile/identity-tile'
@@ -105,7 +106,7 @@ function ResourceFolderTreeItems({
         ) : (
           <DropdownMenuSub key={node.id}>
             <DropdownMenuSubTrigger>
-              <Folder className='size-[14px]' />
+              <Folder className='size-4' />
               <DropdownMenuItemLabel label={node.name} />
             </DropdownMenuSubTrigger>
             <DropdownMenuSubContent className={subContentClassName}>
@@ -113,7 +114,7 @@ function ResourceFolderTreeItems({
                 <DropdownMenuItem
                   onClick={() => onSelect({ type: folderType, id: node.id, title: node.name })}
                 >
-                  <Folder className='size-[14px]' />
+                  <Folder className='size-4' />
                   <DropdownMenuItemLabel label={node.name} />
                 </DropdownMenuItem>
               )}
@@ -257,7 +258,7 @@ export function ResourceMenuSections({
           const item = items[0]
           return (
             <DropdownMenuItem key={type} onClick={() => onSelect(resourceFromItem(type, item))}>
-              <Icon className='size-[14px]' />
+              <Icon className='size-4' />
               <DropdownMenuItemLabel label={config.label} />
             </DropdownMenuItem>
           )
@@ -266,7 +267,7 @@ export function ResourceMenuSections({
         return (
           <DropdownMenuSub key={type}>
             <DropdownMenuSubTrigger>
-              <Icon className='size-[14px]' />
+              <Icon className='size-4' />
               <DropdownMenuItemLabel label={config.label} />
             </DropdownMenuSubTrigger>
             <DropdownMenuSubContent className={subContentClassName}>
@@ -286,7 +287,7 @@ export function ResourceMenuSections({
                   >
                     {config.renderDropdownItem({ item })}
                     {typeof item.workspaceName === 'string' && (
-                      <span className='ml-auto text-xs text-[var(--text-muted)]'>
+                      <span className='ml-auto text-caption text-[var(--text-muted)]'>
                         {item.workspaceName}
                       </span>
                     )}
@@ -355,7 +356,7 @@ function ResourceMenuSearch({
   return (
     <>
       <DropdownMenuSearchInput
-        placeholder='Search resources'
+        placeholder='Search resources…'
         value={search}
         onChange={(e) => {
           setSearch(e.target.value)
@@ -380,16 +381,18 @@ function ResourceMenuSearch({
                 >
                   {config.renderDropdownItem({ item })}
                   {typeof item.workspaceName === 'string' && (
-                    <span className='ml-auto text-xs text-[var(--text-muted)]'>
+                    <span className='ml-auto text-caption text-[var(--text-muted)]'>
                       {item.workspaceName}
                     </span>
                   )}
                 </DropdownMenuItem>
               )
             })
+          ) : isHydrating ? (
+            <MenuLoadingRow />
           ) : (
-            <div className='px-2 py-1.5 text-center text-caption text-[var(--text-tertiary)]'>
-              {isHydrating ? 'Loading resources' : 'No results'}
+            <div className='px-2 py-1.5 text-center text-sm text-[var(--text-muted)]'>
+              No matching resources
             </div>
           )
         ) : (
@@ -421,11 +424,10 @@ function WorkspaceResourceMenuContent({
   subContentClassName,
 }: WorkspaceResourceMenuContentProps) {
   const [search, setSearch] = useState('')
-  const { groups, structureFolders, isHydrating } = useAvailableResources(workspaceId, {
-    enabled,
-    excludeTypes,
-    fileSearch: search,
-  })
+  const { groups, structureFolders, isHydrating, isError, retry } = useAvailableResources(
+    workspaceId,
+    { enabled, excludeTypes, fileSearch: search }
+  )
   const sections = useResourceTreeSections({ groups, structureFolders, selectFolders })
   const select = (resource: MothershipResource) =>
     onSelect(
@@ -442,7 +444,11 @@ function WorkspaceResourceMenuContent({
         onSelect={select}
         subContentClassName={subContentClassName}
       />
-      {isHydrating && <DropdownMenuItem disabled>Loading resources</DropdownMenuItem>}
+      {isHydrating ? (
+        <MenuLoadingRow />
+      ) : (
+        isError && <DropdownMenuStatus error="Couldn't load resources" onRetry={retry} />
+      )}
     </>
   )
   return searchable ? (
@@ -497,7 +503,7 @@ export function WorkspaceResourceSubmenu({
         <DropdownMenuItemLabel label={workspace.name} />
       </DropdownMenuSubTrigger>
       <DropdownMenuSubContent
-        className={cn('flex w-[320px] flex-col overflow-hidden', subContentClassName)}
+        className={cn('flex w-60 flex-col overflow-hidden', subContentClassName)}
       >
         {onSelectWorkspace && (
           <DropdownMenuItem onClick={() => onSelectWorkspace(workspace)}>
@@ -590,23 +596,17 @@ export function AddResourceDropdown({
 
   return (
     <DropdownMenu open={open} onOpenChange={handleOpenChange} modal={false}>
-      <Tooltip.Root>
-        <Tooltip.Trigger asChild>
-          <DropdownMenuTrigger asChild>
-            <TabStripAction variant='subtle' aria-label='Add resource tab'>
-              <Plus className={RESOURCE_TAB_ICON_CLASS} />
-            </TabStripAction>
-          </DropdownMenuTrigger>
-        </Tooltip.Trigger>
-        <Tooltip.Content side='bottom'>
-          <p>Add resource</p>
-        </Tooltip.Content>
-      </Tooltip.Root>
+      <DropdownMenuTrigger asChild>
+        <TabStripAction aria-label='Add resource'>
+          <Plus className={RESOURCE_TAB_ICON_CLASS} />
+        </TabStripAction>
+      </DropdownMenuTrigger>
       <DropdownMenuContent
         ref={contentRef}
         align='start'
         sideOffset={8}
-        className='flex w-[320px] flex-col overflow-hidden'
+        width='menu'
+        className='flex flex-col overflow-hidden'
         onCloseAutoFocus={(e) => e.preventDefault()}
       >
         {suppliedWorkspaceId ? (

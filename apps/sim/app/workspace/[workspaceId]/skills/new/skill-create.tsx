@@ -1,19 +1,19 @@
 'use client'
 
 import { useState } from 'react'
-import { ChipLink, toast } from '@sim/emcn'
+import { ChipLink, EmptyLine, toast } from '@sim/emcn'
 import { ArrowLeft } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
 import { SaveDiscardChips } from '@/components/settings/save-discard-actions'
-import {
-  CredentialDetailHeading,
-  CredentialDetailLayout,
-  UnsavedChangesModal,
-  useUnsavedChangesGuard,
-} from '@/app/workspace/[workspaceId]/components/credential-detail'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { CredentialDetailHeading } from '@/app/workspace/[workspaceId]/components/credential-detail/components/credential-detail-heading'
+import { CredentialDetailLayout } from '@/app/workspace/[workspaceId]/components/credential-detail/components/credential-detail-layout'
+import { useUnsavedChangesGuard } from '@/app/workspace/[workspaceId]/components/credential-detail/hooks/use-unsaved-changes-guard'
 import { SkillTile } from '@/app/workspace/[workspaceId]/components/skill-tile'
+import { UnsavedChangesModal } from '@/app/workspace/[workspaceId]/components/unsaved-changes-modal'
+import { useWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
 import {
   type SkillFieldErrors,
   SkillFields,
@@ -26,6 +26,7 @@ import {
   validateSkillName,
 } from '@/app/workspace/[workspaceId]/skills/components/utils'
 import { useCreateSkill } from '@/hooks/queries/skills'
+import { useUserPermissions } from '@/hooks/use-user-permissions'
 
 const logger = createLogger('SkillCreate')
 
@@ -41,6 +42,8 @@ interface SkillCreateProps {
 export function SkillCreate({ workspaceId }: SkillCreateProps) {
   const router = useRouter()
   const skillsHref = `/workspace/${workspaceId}/skills`
+  /** The list hides New skill from read-only members; a direct link gets the reason, not a form that fails. */
+  const { canEdit } = useUserPermissions(useWorkspaceHostContext().viewer.permission)
 
   const createSkill = useCreateSkill()
 
@@ -81,10 +84,10 @@ export function SkillCreate({ workspaceId }: SkillCreateProps) {
       router.replace(created ? `${skillsHref}/${created.id}` : skillsHref)
     } catch (error) {
       if (isSkillNameConflictError(error)) {
-        setErrors({ name: getErrorMessage(error, 'This skill name is already taken.') })
+        setErrors({ name: getErrorMessage(error, 'This skill name is already taken') })
       } else {
-        toast.error('Failed to create skill', {
-          description: getErrorMessage(error, 'Try again.'),
+        toast.error("Couldn't create skill", {
+          description: getUserFacingErrorMessage(error, ''),
         })
       }
       logger.error('Failed to create skill', error)
@@ -114,9 +117,17 @@ export function SkillCreate({ workspaceId }: SkillCreateProps) {
 
   const back = (
     <ChipLink href={skillsHref} onClick={guard.handleBackClick} leftIcon={ArrowLeft}>
-      Skills
+      Back
     </ChipLink>
   )
+
+  if (!canEdit) {
+    return (
+      <CredentialDetailLayout back={back}>
+        <EmptyLine>Creating skills needs write access. Ask your admin</EmptyLine>
+      </CredentialDetailLayout>
+    )
+  }
 
   const handleDiscard = () => seedDrafts({ name: '', description: '', content: '' })
 
@@ -136,11 +147,7 @@ export function SkillCreate({ workspaceId }: SkillCreateProps) {
   return (
     <>
       <CredentialDetailLayout back={back} actions={actions}>
-        <CredentialDetailHeading
-          leading={<SkillTile />}
-          title='New skill'
-          subtitle='Write a skill, or import an existing SKILL.md'
-        />
+        <CredentialDetailHeading leading={<SkillTile />} title='New skill' />
 
         <SkillFields
           name={nameDraft}

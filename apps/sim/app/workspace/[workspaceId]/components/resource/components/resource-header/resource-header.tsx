@@ -1,7 +1,6 @@
 'use client'
 
 import {
-  type ComponentType,
   type DragEvent,
   forwardRef,
   Fragment,
@@ -13,21 +12,17 @@ import {
 } from 'react'
 import {
   Chip,
-  ChipChevronDown,
   chipContentIconClass,
   chipDropTargetSurfaceClass,
   chipGeometryClass,
   chipVariants,
   cn,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
   FloatingTooltip,
   MENU_STYLES,
   OverflowText,
   overflowTextClipClass,
   overflowTextFadeClass,
+  pageHeadingClassName,
   Popover,
   POPOVER_ANIMATION_CLASSES,
   PopoverAnchor,
@@ -39,17 +34,14 @@ import {
 } from '@sim/emcn'
 import { ArrowUpLeft } from '@sim/emcn/icons'
 import { createPortal } from 'react-dom'
-import { HEADER_ACTION_CLUSTER, TITLE_BAR_LANE_PT } from '@/components/page-header-bar'
-import { orderHeaderActions, SettingsActionChip } from '@/components/settings/settings-header'
+import { HEADER_ACTION_CLUSTER, PAGE_HEADER_BAR } from '@/components/page-header-bar'
+import {
+  orderHeaderActions,
+  type SettingsAction,
+  SettingsActionChip,
+} from '@/components/settings/settings-header'
 import { InlineRenameInput } from '@/app/workspace/[workspaceId]/components/inline-rename-input'
 import { isMobileViewport } from '@/hooks/use-is-mobile'
-
-export interface DropdownOption {
-  label: string
-  icon?: React.ElementType
-  onClick: () => void
-  disabled?: boolean
-}
 
 export interface BreadcrumbEditing {
   isEditing: boolean
@@ -76,39 +68,7 @@ export interface BreadcrumbItem {
   folderId?: string | null
   icon?: React.ElementType
   onClick?: () => void
-  dropdownItems?: DropdownOption[]
   editing?: BreadcrumbEditing
-  /**
-   * Marks a non-navigable trailing crumb (e.g. "New Chunk", "Loading...") so the
-   * header sizes it as the terminal segment rather than the current resource.
-   */
-  terminal?: boolean
-}
-
-/**
- * The single, strict contract for a top-right header action. Every action renders
- * as a {@link Chip} — consumers describe intent through these fields and nothing
- * else, so the action row looks identical on every page and cannot drift. Omit
- * `variant` for the default chip; use `primary`/`destructive` for emphasis. Express
- * a selected/toggle state with `active` (e.g. the Logs/Dashboard view toggle).
- */
-export interface ResourceAction {
-  /**
-   * Stable render identity, and the action's slot in the row. `'delete'` and
-   * `'discard'` are ordered by {@link orderHeaderActions} rather than by where the
-   * caller listed them; any other id is just a key. Falls back to `text`, which
-   * remounts the chip whenever the label flips (Delete → Deleting...).
-   */
-  id?: string
-  icon?: ComponentType<{ className?: string }>
-  text: string
-  variant?: 'primary' | 'destructive'
-  active?: boolean
-  onSelect: () => void
-  /** Runs on hover or focus, to start loading what `onSelect` opens before the press. */
-  onPrefetch?: () => void
-  disabled?: boolean
-  tooltip?: string
 }
 
 /**
@@ -128,204 +88,205 @@ interface ResourceHeaderProps {
   icon?: React.ElementType
   title?: string
   breadcrumbs?: BreadcrumbItem[]
-  /** Strict top-right action chips. List pages use ONLY this. */
-  actions?: ResourceAction[]
+  /**
+   * The open record's own commands (Rename, Tags, Share, Security, then Delete), as quiet chips
+   * right after the last crumb. Only on a nested page, and only once the record has loaded: a
+   * pending leaf (`'…'`) hides them.
+   */
+  trailActions?: SettingsAction[]
+  /** Strict top-right action chips: the page's make/add actions. */
+  actions?: SettingsAction[]
   /**
    * Supplementary right-aligned content rendered before `actions` — custom
-   * widgets that cannot collapse into the strict {@link ResourceAction} chip
+   * widgets that cannot collapse into the strict {@link SettingsAction} chip
    * contract, e.g. the table editor's run/stop control, an import-progress
-   * menu, or a create dropdown. Anything that fits the chip contract belongs
+   * menu, or presence avatars. Anything that fits the chip contract belongs
    * in `actions`; never stuff primary actions in here.
    */
   aside?: ReactNode
+  /**
+   * The page's view switch (`ChipTabs` or `ChipLink`s), under the header. Every page puts its view
+   * tabs here, so the same control sits in the same place everywhere; never in `aside`.
+   */
+  tabs?: ReactNode
   breadcrumbDrop?: BreadcrumbDropConfig
+  /**
+   * Framed on a reading column: the top lane takes the page gutter too, so its actions end on the
+   * column's edge with the title, search and rows rather than overhanging it.
+   */
+  reading?: boolean
 }
 
+/**
+ * The page header every resource page wears: a borderless top lane (the path on the left, the
+ * page's make/add actions on the right, as on settings).
+ *
+ * A single crumb, or none, is a root page: the lane holds only the actions and a title at the page
+ * heading size names the page (on a phone, the top bar names it instead). On a nested page (an
+ * open record or folder) there is no title: the lane carries the whole trail, the last crumb names
+ * the record (its rename field replaces it in place), and the record's own commands follow it as
+ * `trailActions`.
+ */
 export const ResourceHeader = memo(function ResourceHeader({
   icon: Icon,
   title,
   breadcrumbs,
+  trailActions,
   actions,
   aside,
+  tabs,
   breadcrumbDrop,
+  reading = false,
 }: ResourceHeaderProps) {
   const headerRef = useRef<HTMLDivElement>(null)
-  /**
-   * Breadcrumb mode is reserved for nested pages (length > 1). A single-crumb
-   * "breadcrumb" is just the current page, so it falls through to the static
-   * title below — keeping the top-left non-interactive and hover-free,
-   * identical to a title-only page (e.g. the Files root matches the Tables root).
-   */
   const hasBreadcrumbs = breadcrumbs != null && breadcrumbs.length > 1
-  const rootCrumb = breadcrumbs?.length === 1 ? breadcrumbs[0] : undefined
-  const TitleIcon = Icon ?? rootCrumb?.icon
-  const titleLabel = title ?? rootCrumb?.label
-  const terminalBreadcrumbIndex =
-    hasBreadcrumbs && breadcrumbs[breadcrumbs.length - 1].terminal ? breadcrumbs.length - 1 : -1
-  const currentResourceIndex =
-    terminalBreadcrumbIndex > -1
-      ? terminalBreadcrumbIndex - 1
-      : hasBreadcrumbs && breadcrumbs.length > 2
-        ? breadcrumbs.length - 1
-        : -1
+  const leaf = breadcrumbs ? breadcrumbs[breadcrumbs.length - 1] : undefined
+  const leafPending = leaf?.label === PENDING_LEAF_LABEL
+  /** A pending leaf is held back, so the trail lands in one piece once the record is read. */
+  const trail = hasBreadcrumbs ? (leafPending ? breadcrumbs.slice(0, -1) : breadcrumbs) : []
+  /** With a path popover on the first crumb, a phone shows only it and the leaf. */
+  const collapseMiddleOnMobile = (trail[0]?.icon ?? Icon) != null
+  const hasActions = Boolean(aside) || (actions != null && actions.length > 0)
+  const showTrailActions = hasBreadcrumbs && !leafPending && trailActions && trailActions.length > 0
+
+  /**
+   * Only a crumb that names a folder is a destination; a trailing detail segment has no
+   * `folderId` and stays inert.
+   */
+  const dragFor = (crumb: BreadcrumbItem, index: number) =>
+    breadcrumbDrop && crumb.folderId !== undefined
+      ? {
+          isActive: breadcrumbDrop.activeIndex === index,
+          onDragOver: (e: DragEvent<HTMLElement>) =>
+            breadcrumbDrop.onDragOver(e, crumb.folderId as string | null, index),
+          onDragLeave: (e: DragEvent<HTMLElement>) => breadcrumbDrop.onDragLeave(e, index),
+          onDrop: (e: DragEvent<HTMLElement>) =>
+            breadcrumbDrop.onDrop(e, crumb.folderId as string | null),
+        }
+      : undefined
 
   return (
     <div
       ref={headerRef}
-      className={cn(
-        'flex min-h-[48px] items-center border-b border-[var(--border)] px-4 pb-[8.5px]',
-        TITLE_BAR_LANE_PT
-      )}
+      className={cn('flex shrink-0 flex-col', hasBreadcrumbs || tabs ? 'pb-2' : 'pb-6')}
     >
-      <div className='flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2 md:flex-nowrap md:gap-3'>
-        <div
-          className={cn(
-            'flex min-w-0 flex-1 items-center gap-2 overflow-hidden max-md:min-w-min',
-            hasBreadcrumbs && 'max-md:min-w-full'
+      <div
+        className={cn(
+          PAGE_HEADER_BAR,
+          'justify-between gap-x-2',
+          reading && 'md:px-page-inline',
+          // A phone's top bar names the page, so a bar with nothing else to hold leaves no blank row.
+          !hasBreadcrumbs && !hasActions && 'max-md:hidden'
+        )}
+      >
+        <div className='flex min-w-0 flex-1 items-center gap-1 overflow-hidden'>
+          {hasBreadcrumbs && (
+            <nav aria-label='Location' className='flex min-w-0 items-center gap-0.5'>
+              {trail.map((crumb, i) => {
+                const isLeaf = !leafPending && i === trail.length - 1
+                const LocationIcon = i === 0 ? (crumb.icon ?? Icon) : undefined
+                const hideOnMobile = collapseMiddleOnMobile && i > 0 && !isLeaf
+                const segmentClassName = cn(
+                  i === 0 ? 'shrink-0' : 'max-w-[min(20rem,40vw)] min-w-0 flex-[0_1_auto]',
+                  hideOnMobile && 'hidden md:inline-flex'
+                )
+                const crumbDrag = dragFor(crumb, i)
+                return (
+                  <Fragment key={`${crumb.label}-${i}`}>
+                    {i > 0 && (
+                      <span
+                        className={cn(
+                          'shrink-0 text-sm text-[var(--text-icon)] select-none',
+                          hideOnMobile && 'hidden md:inline'
+                        )}
+                      >
+                        /
+                      </span>
+                    )}
+                    {LocationIcon ? (
+                      <BreadcrumbLocationPopover
+                        icon={LocationIcon}
+                        breadcrumbs={breadcrumbs}
+                        className={segmentClassName}
+                        veilBoundaryRef={headerRef}
+                        drag={crumbDrag}
+                      />
+                    ) : (
+                      <BreadcrumbSegment
+                        icon={crumb.icon}
+                        label={crumb.label}
+                        onClick={isLeaf ? undefined : crumb.onClick}
+                        editing={crumb.editing}
+                        current={isLeaf}
+                        className={segmentClassName}
+                        drag={crumbDrag}
+                      />
+                    )}
+                  </Fragment>
+                )
+              })}
+            </nav>
           )}
-        >
-          {hasBreadcrumbs ? (
-            breadcrumbs.map((crumb, i) => {
-              const hideAncestorOnMobile =
-                (breadcrumbs[0].icon ?? Icon) != null &&
-                i > 0 &&
-                i < breadcrumbs.length - 1 &&
-                i !== currentResourceIndex
-              const segmentClassName = cn(
-                getBreadcrumbSegmentClassName(
-                  i,
-                  breadcrumbs.length,
-                  currentResourceIndex,
-                  terminalBreadcrumbIndex
-                ),
-                hideAncestorOnMobile && 'hidden md:inline-flex'
-              )
-              const LocationIcon = i === 0 ? (crumb.icon ?? Icon) : undefined
-              /**
-               * The first crumb on a nested page opens the hover "path" popover
-               * (back-navigation). Single-crumb roots never reach here — they
-               * render as the static title above.
-               */
-              const showLocationPopover = LocationIcon != null
-
-              /**
-               * Only a crumb that names a folder is a destination; a trailing detail segment
-               * has no `folderId` and stays inert.
-               */
-              const crumbDrag =
-                breadcrumbDrop && crumb.folderId !== undefined
-                  ? {
-                      isActive: breadcrumbDrop.activeIndex === i,
-                      onDragOver: (e: DragEvent<HTMLElement>) =>
-                        breadcrumbDrop.onDragOver(e, crumb.folderId as string | null, i),
-                      onDragLeave: (e: DragEvent<HTMLElement>) => breadcrumbDrop.onDragLeave(e, i),
-                      onDrop: (e: DragEvent<HTMLElement>) =>
-                        breadcrumbDrop.onDrop(e, crumb.folderId as string | null),
-                    }
-                  : undefined
-
-              return (
-                <Fragment key={`${crumb.label}-${i}`}>
-                  {i > 0 && (
-                    <span
-                      className={cn(
-                        'mx-0.5 shrink-0 text-sm text-[var(--text-icon)] select-none',
-                        hideAncestorOnMobile && 'hidden md:inline'
-                      )}
-                    >
-                      /
-                    </span>
-                  )}
-                  {showLocationPopover ? (
-                    <BreadcrumbLocationPopover
-                      icon={LocationIcon}
-                      breadcrumbs={breadcrumbs}
-                      className={segmentClassName}
-                      veilBoundaryRef={headerRef}
-                      drag={crumbDrag}
-                    />
-                  ) : (
-                    <BreadcrumbSegment
-                      icon={LocationIcon ?? crumb.icon}
-                      label={crumb.label}
-                      onClick={crumb.onClick}
-                      dropdownItems={crumb.dropdownItems}
-                      editing={crumb.editing}
-                      className={segmentClassName}
-                      drag={crumbDrag}
-                    />
-                  )}
-                </Fragment>
-              )
-            })
-          ) : (
-            /**
-             * Root titles are short static labels ("Tables", "Files"), so the
-             * span is non-shrinkable and the label never truncates — matching
-             * the `shrink-0` guarantee the breadcrumb root crumb gets from
-             * {@link getBreadcrumbSegmentClassName}. Without this, the
-             * `flex-1` left column collapses during transient initial-load
-             * layout (the JS-driven `--sidebar-width` settling) and the title
-             * CSS-truncates to "T…" while the `shrink-0` actions hold width.
-             */
-            <span className={cn(chipGeometryClass, 'inline-flex shrink-0 cursor-default')}>
-              {TitleIcon && <TitleIcon className={chipContentIconClass} />}
-              {titleLabel && (
-                <span className='block text-sm whitespace-nowrap text-[var(--text-body)]'>
-                  {titleLabel}
-                </span>
-              )}
-            </span>
+          {showTrailActions && (
+            <div className='flex shrink-0 items-center gap-1'>
+              {orderHeaderActions(trailActions).map(({ action }) => (
+                <SettingsActionChip
+                  key={action.id ?? action.label}
+                  action={action}
+                  mobileIconOnly
+                />
+              ))}
+            </div>
           )}
         </div>
-        {(aside || (actions && actions.length > 0)) && (
-          <div className={cn(HEADER_ACTION_CLUSTER, 'ml-auto max-w-full shrink-0')}>
-            {aside}
-            {orderHeaderActions(actions).map(({ action }) => (
-              <SettingsActionChip key={action.id ?? action.text} action={action} mobileIconOnly />
-            ))}
-          </div>
-        )}
+        <div className={cn(HEADER_ACTION_CLUSTER, 'ml-auto max-w-full shrink-0')}>
+          {hasActions && (
+            <>
+              {aside}
+              {orderHeaderActions(actions).map(({ action }) => (
+                <SettingsActionChip
+                  key={action.id ?? action.label}
+                  action={action}
+                  mobileIconOnly
+                />
+              ))}
+            </>
+          )}
+        </div>
       </div>
+      {hasBreadcrumbs ? (
+        !leafPending && <h1 className='sr-only'>{leaf?.label}</h1>
+      ) : (
+        // A phone's top bar already names the page, so the title there is for assistive tech only.
+        <div className='flex h-8 min-w-0 items-center px-4 max-md:sr-only md:px-page-inline'>
+          <h1 className={TITLE_TEXT_CLASS}>{title ?? leaf?.label ?? ''}</h1>
+        </div>
+      )}
+      {tabs && (
+        <div className='mt-4 flex h-11 min-w-0 items-center overflow-x-auto px-4 md:px-page-inline'>
+          {tabs}
+        </div>
+      )}
     </div>
   )
 })
 
-function getBreadcrumbSegmentClassName(
-  index: number,
-  total: number,
-  currentResourceIndex: number,
-  terminalBreadcrumbIndex: number
-): string {
-  if (index === terminalBreadcrumbIndex) {
-    return 'shrink-0 max-w-[10rem]'
-  }
+/**
+ * The leaf a page passes while its record is still loading. The lane shows the ancestors only,
+ * with no leaf and no record commands, until the read lands.
+ */
+const PENDING_LEAF_LABEL = '…'
 
-  if (index === 0) {
-    return 'shrink-0'
-  }
-
-  if (currentResourceIndex > -1) {
-    if (index === currentResourceIndex) {
-      return 'min-w-0 flex-[0_1_auto] max-w-[56%]'
-    }
-
-    return 'min-w-0 flex-[0_1_auto] max-w-[34%]'
-  }
-
-  if (total > 2) {
-    return 'min-w-0 flex-[0_1_auto] max-w-[42%]'
-  }
-
-  return 'min-w-0 flex-[0_1_auto] max-w-[min(32rem,55vw)]'
-}
+/** `text-nowrap` after `truncate`: the heading's `text-balance` would otherwise wrap the title. */
+const TITLE_TEXT_CLASS = cn(pageHeadingClassName, 'min-w-0 truncate text-nowrap')
 
 interface BreadcrumbSegmentProps {
   icon?: React.ElementType
   label: string
   onClick?: () => void
-  dropdownItems?: DropdownOption[]
   editing?: BreadcrumbEditing
+  /** The open record or folder: marked `aria-current`. */
+  current?: boolean
   className?: string
   /** Drag handlers plus the active flag, when this crumb is a drag destination. */
   drag?: {
@@ -340,8 +301,8 @@ const BreadcrumbSegment = memo(function BreadcrumbSegment({
   icon: Icon,
   label,
   onClick,
-  dropdownItems,
   editing,
+  current,
   className,
   drag,
 }: BreadcrumbSegmentProps) {
@@ -378,44 +339,6 @@ const BreadcrumbSegment = memo(function BreadcrumbSegment({
    */
   const triggerClassName = cn(chipVariants(), 'group max-w-full min-w-0 justify-start')
 
-  if (dropdownItems && dropdownItems.length > 0) {
-    return (
-      <>
-        <DropdownMenu>
-          <FloatingTooltip label={label} state={tooltipState} />
-          <DropdownMenuTrigger asChild>
-            <button
-              type='button'
-              className={cn(
-                triggerClassName,
-                className,
-                drag?.isActive && chipDropTargetSurfaceClass
-              )}
-              onDragOver={drag?.onDragOver}
-              onDragLeave={drag?.onDragLeave}
-              onDrop={drag?.onDrop}
-              {...tooltipHandlers}
-            >
-              {content}
-              <ChipChevronDown className='ml-auto' />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align='start'>
-            {dropdownItems.map((item) => {
-              const ItemIcon = item.icon
-              return (
-                <DropdownMenuItem key={item.label} onClick={item.onClick} disabled={item.disabled}>
-                  {ItemIcon && <ItemIcon className='size-[14px]' />}
-                  {item.label}
-                </DropdownMenuItem>
-              )
-            })}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </>
-    )
-  }
-
   if (onClick) {
     return (
       <>
@@ -445,6 +368,7 @@ const BreadcrumbSegment = memo(function BreadcrumbSegment({
           className,
           drag?.isActive && chipDropTargetSurfaceClass
         )}
+        aria-current={current ? 'page' : undefined}
         onDragOver={drag?.onDragOver}
         onDragLeave={drag?.onDragLeave}
         onDrop={drag?.onDrop}
@@ -565,9 +489,9 @@ function BreadcrumbLocationPopover({
               drag?.isActive && chipDropTargetSurfaceClass
             )}
             leftAdornment={
-              <span className='relative inline-grid size-[16px] shrink-0 place-items-center'>
-                <Icon className='col-start-1 row-start-1 size-[16px] text-[var(--text-icon)] opacity-100 blur-none transition-[opacity,filter,transform] duration-200 ease-in-out group-hover:scale-[0.25] group-hover:opacity-0 group-hover:blur-[2px] group-focus-visible:scale-[0.25] group-focus-visible:opacity-0 group-focus-visible:blur-[2px] motion-reduce:transition-none' />
-                <ArrowUpLeft className='col-start-1 row-start-1 size-[16px] scale-[0.25] text-[var(--text-icon)] opacity-0 blur-[2px] transition-[opacity,filter,transform] duration-200 ease-in-out group-hover:scale-100 group-hover:opacity-100 group-hover:blur-none group-focus-visible:scale-100 group-focus-visible:opacity-100 group-focus-visible:blur-none motion-reduce:transition-none' />
+              <span className='relative inline-grid size-4 shrink-0 place-items-center'>
+                <Icon className='col-start-1 row-start-1 size-4 text-[var(--text-icon)] opacity-100 blur-none transition-[opacity,filter,transform] duration-200 ease-in-out group-hover:scale-[0.25] group-hover:opacity-0 group-hover:blur-[2px] group-focus-visible:scale-[0.25] group-focus-visible:opacity-0 group-focus-visible:blur-[2px] motion-reduce:transition-none' />
+                <ArrowUpLeft className='col-start-1 row-start-1 size-4 scale-[0.25] text-[var(--text-icon)] opacity-0 blur-[2px] transition-[opacity,filter,transform] duration-200 ease-in-out group-hover:scale-100 group-hover:opacity-100 group-hover:blur-none group-focus-visible:scale-100 group-focus-visible:opacity-100 group-focus-visible:blur-none motion-reduce:transition-none' />
               </span>
             }
           >
@@ -687,7 +611,7 @@ function BreadcrumbLocationItem({
     <>
       <span className='flex size-[18px] shrink-0 items-center justify-center'>
         {Icon ? (
-          <Icon className='size-[14px] text-[var(--text-icon)]' />
+          <Icon className='size-3.5 text-[var(--text-icon)]' />
         ) : (
           <span className='size-1.5 rounded-full bg-[var(--text-muted)]' />
         )}
@@ -709,7 +633,7 @@ function BreadcrumbLocationItem({
       className={cn(
         MENU_STYLES.rowLayout,
         MENU_STYLES.sizes.md.className,
-        'text-[var(--text-body)]',
+        'text-[var(--text-primary)]',
         active && 'bg-[var(--surface-active)]'
       )}
     >
@@ -728,7 +652,7 @@ const BreadcrumbLabel = memo(
         ref={ref}
         className={cn(
           overflowTextClipClass,
-          'text-[var(--text-body)]',
+          'text-[var(--text-primary)]',
           isOverflowing && overflowTextFadeClass
         )}
       >

@@ -3,11 +3,12 @@
 import { forwardRef, useContext, useState } from 'react'
 import * as PopoverPrimitive from '@radix-ui/react-popover'
 import { MENU_STYLES } from '#menu-styles'
-import { ChevronDown } from '../../icons'
+import { OverlayPresence } from '../../hooks/use-overlay-presence'
 import { cn } from '../../lib/cn'
 import { Calendar, formatDateLabel, formatDateRangeLabel } from '../calendar/calendar'
+import { ChipChevronDown } from '../chip/chevron'
 import { chipVariants, TRIGGER_BORDER_CLASS } from '../chip/chip'
-import { chipContentLabelClass, chipIconSlotClass } from '../chip/chrome'
+import { chipContentLabelClass } from '../chip/chrome'
 import { InsideModalContext } from '../modal/modal'
 import { OverflowText } from '../overflow-text/overflow-text'
 import { POPOVER_ANIMATION_CLASSES } from '../popover/animation'
@@ -34,6 +35,9 @@ interface ChipDatePickerBaseProps {
   fullWidth?: boolean
   /** Forwarded class for the trigger button. */
   className?: string
+  /** Controls the calendar popover, such as to open it when a filter's "Custom range" is chosen. */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
 }
 
 interface ChipDatePickerSingleProps extends ChipDatePickerBaseProps {
@@ -104,7 +108,19 @@ const ChipDatePicker = forwardRef<HTMLButtonElement, ChipDatePickerProps>(
      * and cannot be clicked. Outside dialogs it stays non-modal.
      */
     const insideModal = useContext(InsideModalContext)
-    const [open, setOpen] = useState(false)
+    const [uncontrolledOpen, setUncontrolledOpen] = useState(false)
+    const open = props.open ?? uncontrolledOpen
+    const setOpen = (next: boolean) => {
+      setUncontrolledOpen(next)
+      props.onOpenChange?.(next)
+    }
+
+    /**
+     * A filter menu that opens this calendar ("Custom range") returns focus to its own trigger as it
+     * closes, after the calendar has opened; that focus move must not dismiss it. A click outside
+     * or Escape still does.
+     */
+    const keepOpenOnFocusReturn = (event: Event) => event.preventDefault()
 
     const triggerText =
       label ??
@@ -135,11 +151,7 @@ const ChipDatePicker = forwardRef<HTMLButtonElement, ChipDatePickerProps>(
               )}
               focusTarget='nearest-interactive'
             />
-            {variant === 'filled' && (
-              <span aria-hidden className={cn(chipIconSlotClass, 'text-[var(--text-icon)]')}>
-                <ChevronDown className='size-[14px]' />
-              </span>
-            )}
+            {variant === 'filled' && <ChipChevronDown />}
           </button>
         </PopoverPrimitive.Trigger>
         <PopoverPrimitive.Portal>
@@ -147,6 +159,7 @@ const ChipDatePicker = forwardRef<HTMLButtonElement, ChipDatePickerProps>(
             align={align}
             sideOffset={6}
             collisionPadding={8}
+            onFocusOutside={keepOpenOnFocusReturn}
             data-native-surface-overlay=''
             className={cn(
               POPOVER_ANIMATION_CLASSES,
@@ -154,6 +167,7 @@ const ChipDatePicker = forwardRef<HTMLButtonElement, ChipDatePickerProps>(
               'z-[var(--z-popover)] origin-[--radix-popover-content-transform-origin]'
             )}
           >
+            <OverlayPresence />
             {props.mode === 'range' ? (
               <Calendar
                 mode='range'

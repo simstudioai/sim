@@ -22,6 +22,6 @@ describe('browserPageIssueCopy', () => {
         description: '<script>alert(1)</script>',
         url: 'not a valid URL',
       })
-    ).toMatchObject({ detail: 'The site could not be reached.', code: 'ERR_FAILED' })
+    ).toMatchObject({ detail: "The site couldn't be reached.", code: 'ERR_FAILED' })
   })
 })

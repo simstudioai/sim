@@ -12,23 +12,11 @@ const logger = createLogger('ErrorBoundary')
 /** Keeps a runaway stack out of the event payload without losing the top frames. */
 const MAX_REPORTED_COMPONENT_STACK = 2000
 
-/**
- * Shared Error UI Component
- */
-interface ErrorUIProps {
-  title?: string
-  message?: string
-  onReset?: () => void
-}
-
-export function ErrorUI({
-  title = 'Something went wrong',
-  message = 'Try again or refresh the page.',
-  onReset,
-}: ErrorUIProps) {
+/** A render crash in the editor: the one full-canvas shell, offering a reload. */
+function ErrorUI() {
   return (
-    <ErrorShell title={title} description={message}>
-      <Chip variant='primary' onClick={onReset ?? (() => window.location.reload())}>
+    <ErrorShell title='Something went wrong'>
+      <Chip variant='primary' onClick={() => window.location.reload()}>
         Try again
       </Chip>
     </ErrorShell>

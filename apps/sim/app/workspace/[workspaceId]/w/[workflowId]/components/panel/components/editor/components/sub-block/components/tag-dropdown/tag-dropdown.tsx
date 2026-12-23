@@ -796,7 +796,7 @@ const TagDropdownBackButton: React.FC<{ setSelectedIndex: (index: number) => voi
       }}
       onMouseEnter={handleMouseEnter}
     >
-      <ChevronLeft className={cn('shrink-0', size === 'sm' ? 'size-3' : 'size-3.5')} />
+      <ChevronLeft className={cn('shrink-0', size === 'sm' ? 'size-3.5' : 'size-4')} />
       <span className='shrink-0'>Back</span>
     </PopoverItem>
   )
@@ -1521,7 +1521,7 @@ export const TagDropdown: React.FC<TagDropdownProps> = ({
             <TagDropdownBackButton setSelectedIndex={setSelectedIndex} />
             {flatTagList.length === 0 ? (
               <div className='px-1.5 py-2 text-caption text-[color-mix(in_srgb,var(--white)_60%,transparent)]'>
-                No tags found
+                No matching tags
               </div>
             ) : (
               <>

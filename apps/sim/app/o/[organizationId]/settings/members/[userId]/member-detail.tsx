@@ -1,43 +1,53 @@
 'use client'
 
 import { useState } from 'react'
-import { Chip, ChipLink, ChipTag, toast } from '@sim/emcn'
-import { ArrowLeft, Plus } from '@sim/emcn/icons'
+import {
+  ActivityRow,
+  Badge,
+  Chip,
+  ChipConfirmModal,
+  ChipLink,
+  EmptyLine,
+  OverflowText,
+  toast,
+} from '@sim/emcn'
+import { ArrowUpRight, Credit, Eye, Plus, ShieldCheck } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { isSearchOnlySeat } from '@sim/platform-authz/predicates'
-import { getErrorMessage } from '@sim/utils/errors'
 import { formatDate } from '@sim/utils/formatting'
 import dynamic from 'next/dynamic'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { workspaceMemberRemovalLockReason } from '@/components/permissions'
 import {
   getOrganizationSettingsHref,
   isOrganizationSettingsSectionAvailable,
 } from '@/components/settings/navigation'
 import type { SettingsAction, SettingsBackAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { isApiClientError } from '@/lib/api/client/errors'
+import { leaveToSettingsPage } from '@/components/settings/use-settings-browser-navigation'
+import {
+  getUserFacingErrorMessage,
+  isApiClientError,
+  isBlockingQueryError,
+} from '@/lib/api/client/errors'
 import type { RosterMemberDetail } from '@/lib/api/contracts/organization'
 import { useSession } from '@/lib/auth/client'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { AddToWorkspaceModal } from '@/app/o/[organizationId]/settings/members/[userId]/add-to-workspace-modal'
+import { deleteAction, openLinkAction } from '@/app/workspace/[workspaceId]/components/row-actions'
+import { useFeatureFlag } from '@/app/workspace/[workspaceId]/providers/feature-flags-provider'
 import { ManageCreditsModal } from '@/app/workspace/[workspaceId]/settings/components/manage-credits-modal'
-import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsField } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
+import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   MemberRemovalDialog,
   OrganizationRoleControl,
   SeatClassControl,
+  workspaceAccessRemovalLockReason,
   WorkspaceRoleControl,
 } from '@/app/workspace/[workspaceId]/settings/components/team-management/components'
 import { useAccessGrants } from '@/hooks/queries/access-grants'
@@ -63,30 +73,21 @@ export function OrganizationMemberDetail({ userId }: OrganizationMemberDetailPro
   const router = useRouter()
   const query = useOrganizationRosterMember(organization.id, userId)
   const membersHref = organizationRoutes(organization.id).settingsSection('members')
-  const back: SettingsBackAction = {
-    text: 'Members',
-    icon: ArrowLeft,
-    onSelect: () => router.push(membersHref),
-  }
+  const back: SettingsBackAction = { onSelect: () => leaveToSettingsPage(router, membersHref) }
 
   if (!query.data) {
     return (
       <SettingsPanel back={back} title='Member'>
         {isApiClientError(query.error) && query.error.status === 404 ? (
-          <SettingsEmptyState variant='inline'>
-            This person isn't in your organization.
-          </SettingsEmptyState>
+          <EmptyLine>Member not found</EmptyLine>
         ) : query.error ? (
           <SettingsQueryErrorState
             error={query.error}
-            fallback='Failed to load member'
+            fallback="Couldn't load member"
             isRetrying={query.isFetching}
             onRetry={() => void query.refetch()}
-            variant='inline'
           />
-        ) : (
-          <SettingsEmptyState variant='inline'>Loading member...</SettingsEmptyState>
-        )}
+        ) : null}
       </SettingsPanel>
     )
   }
@@ -110,6 +111,7 @@ function MemberDetailContent({ detail, back, membersHref }: MemberDetailContentP
   const isSelf = member.userId === session?.user?.id
   const isExternal = member.role === 'external'
   const canManage = viewer.isAdmin
+  const canViewProfile = useFeatureFlag('people') && canManage && !isExternal
   const canViewAccess =
     canManage && !isExternal && isOrganizationSettingsSectionAvailable('grants', settingsFeatures)
   const addableWorkspaces = teamWorkspaces.filter(
@@ -119,37 +121,45 @@ function MemberDetailContent({ detail, back, membersHref }: MemberDetailContentP
   const [dialog, setDialog] = useState<'credits' | 'remove' | 'add-workspace' | null>(null)
   const closeDialog = () => setDialog(null)
   const removeFromWorkspace = useRemoveWorkspaceMember()
+  const [removingFrom, setRemovingFrom] = useState<{
+    workspaceId: string
+    workspaceName: string
+  } | null>(null)
   const lookUpMemberWorkspace = useMemberWorkspaceLookup(organizationId)
 
   const openMemberWorkspace = async () => {
     try {
       const workspaceId = await lookUpMemberWorkspace(member.userId)
       if (workspaceId) router.push(`/workspace/${workspaceId}`)
-      else toast.error(`${displayName} has no member workspace`)
+      else
+        toast.error("Couldn't open workspace", {
+          description: `${displayName} has no member workspace`,
+        })
     } catch (error) {
       logger.error('Failed to find member workspace', { error })
       toast.error("Couldn't open member workspace", {
-        description: getErrorMessage(error, 'Try again in a moment.'),
+        description: getUserFacingErrorMessage(error, ''),
       })
     }
   }
 
-  const accessHref = (workspaceId?: string) =>
-    getOrganizationSettingsHref(
-      organizationId,
-      'grants',
-      new URLSearchParams({
-        'access-user': member.userId,
-        ...(workspaceId ? { 'access-workspace': workspaceId } : {}),
-      })
-    )
+  const accessHref = getOrganizationSettingsHref(
+    organizationId,
+    'grants',
+    new URLSearchParams({ 'access-user': member.userId })
+  )
 
   const actions: SettingsAction[] = [
-    {
-      id: 'copy-email',
-      text: 'Copy email',
-      onSelect: () => void navigator.clipboard.writeText(member.email),
-    },
+    ...(canViewProfile
+      ? [
+          {
+            id: 'view-profile',
+            label: 'View profile',
+            icon: Eye,
+            onSelect: () => router.push(routes.person(member.memberId)),
+          },
+        ]
+      : []),
     ...(canManage &&
     organization.hasActiveMemberWorkspaces &&
     !isExternal &&
@@ -157,62 +167,68 @@ function MemberDetailContent({ detail, back, membersHref }: MemberDetailContentP
       ? [
           {
             id: 'open-member-workspace',
-            text: 'Open member workspace',
+            label: 'Open member workspace',
+            icon: ArrowUpRight,
             onSelect: () => void openMemberWorkspace(),
           },
         ]
       : []),
     ...(canManage
-      ? [{ id: 'manage-credits', text: 'Manage credits', onSelect: () => setDialog('credits') }]
+      ? [
+          {
+            id: 'manage-credits',
+            label: 'Manage credits',
+            icon: Credit,
+            onSelect: () => setDialog('credits'),
+          },
+        ]
       : []),
     ...(canManage && !isSelf && member.role !== 'owner'
-      ? [{ id: 'delete', text: 'Remove', onSelect: () => setDialog('remove') }]
+      ? [deleteAction(() => setDialog('remove'), { label: 'Remove' })]
       : []),
   ]
 
   return (
     <>
-      <SettingsPanel back={back} title={displayName} description={member.email} actions={actions}>
+      <SettingsPanel back={back} title={displayName} meta={member.email} actions={actions}>
         <SettingsSection label='Organization'>
-          <div className='grid grid-cols-1 gap-x-6 gap-y-3.5 sm:grid-cols-2'>
-            <SettingsField label='Role'>
-              <div className='flex'>
-                <OrganizationRoleControl
-                  organizationId={organizationId}
-                  member={member}
-                  canManage={canManage}
-                  isSelf={isSelf}
-                />
-              </div>
-            </SettingsField>
-            {!isExternal && (
-              <SettingsField label='Access'>
-                <div className='flex'>
-                  <SeatClassControl
-                    organizationId={organizationId}
-                    member={member}
-                    canManage={canManage}
-                  />
-                </div>
-              </SettingsField>
-            )}
-            <SettingsField label={isExternal ? 'First access' : 'Joined'}>
+          <SettingsRow label='Role'>
+            <OrganizationRoleControl
+              organizationId={organizationId}
+              member={member}
+              canManage={canManage}
+              isSelf={isSelf}
+            />
+          </SettingsRow>
+          {!isExternal && (
+            <SettingsRow
+              label='Access'
+              description='Whether their seat covers the platform or only Search'
+            >
+              <SeatClassControl
+                organizationId={organizationId}
+                member={member}
+                canManage={canManage}
+              />
+            </SettingsRow>
+          )}
+          <SettingsRow label={isExternal ? 'First access' : 'Joined'}>
+            <span className='text-sm text-[var(--text-primary)]'>
               {formatDate(new Date(member.createdAt))}
-            </SettingsField>
-            {member.suspendedAt && (
-              <SettingsField label='Status'>
-                <div className='flex'>
-                  <ChipTag variant='gray'>Deactivated by your directory</ChipTag>
-                </div>
-              </SettingsField>
-            )}
-          </div>
+            </span>
+          </SettingsRow>
+          {member.suspendedAt && (
+            <SettingsRow label='Status' description='Managed by your identity provider'>
+              <Badge>Deactivated</Badge>
+            </SettingsRow>
+          )}
         </SettingsSection>
 
         {canManage && (
-          <SettingsSection
-            label={`Workspaces (${workspaces.length})`}
-            action={
+          <SettingsList
+            title='Workspaces'
+            empty='No workspaces yet'
+            actions={
               viewer.canInviteMembers &&
               member.role === 'member' &&
               !isSearchOnlySeat(member.seatClass) &&
@@ -223,96 +239,71 @@ function MemberDetailContent({ detail, back, membersHref }: MemberDetailContentP
               ) : undefined
             }
           >
-            {workspaces.length === 0 ? (
-              <SettingsEmptyState variant='inline'>No workspaces</SettingsEmptyState>
-            ) : (
-              <div className={RESOURCE_LIST_STACK}>
-                {workspaces.map((access) => {
-                  const removalLock = access.isOwnMemberWorkspace
-                    ? 'Their own member workspace: remove them from the organization instead'
-                    : workspaceMemberRemovalLockReason({
-                        isOrgAdmin: member.isTeamWorkspaceAdmin === true,
-                        isBilledAccount: access.isBilledAccount,
-                      })
-                  return (
-                    <SettingsResourceRow
-                      key={access.workspaceId}
-                      title={access.workspaceName}
-                      trailing={
-                        <span className='flex items-center gap-2'>
-                          <WorkspaceRoleControl
-                            organizationId={organizationId}
-                            userId={member.userId}
-                            access={access}
-                            canManage={canManage}
-                            isSelf={isSelf}
-                          />
-                          <RowActionsMenu
-                            label={`Actions for ${access.workspaceName}`}
-                            actions={[
-                              {
-                                label: 'Open workspace',
-                                onSelect: () => router.push(`/workspace/${access.workspaceId}`),
-                              },
-                              {
-                                label: 'View people',
-                                onSelect: () =>
-                                  router.push(routes.workspacePeople(access.workspaceId)),
-                              },
-                              ...(canViewAccess
-                                ? [
-                                    {
-                                      label: 'Check access here',
-                                      onSelect: () => router.push(accessHref(access.workspaceId)),
-                                    },
-                                  ]
-                                : []),
-                              ...(isSelf
-                                ? []
-                                : [
-                                    {
-                                      label: 'Remove from workspace',
-                                      destructive: true,
-                                      disabled:
-                                        removalLock !== null || removeFromWorkspace.isPending,
-                                      tooltip: removalLock ?? undefined,
-                                      onSelect: () =>
-                                        removeFromWorkspace
-                                          .mutateAsync({
-                                            userId: member.userId,
-                                            workspaceId: access.workspaceId,
-                                            organizationId,
-                                          })
-                                          .catch((error) => {
-                                            logger.error('Failed to remove workspace member', {
-                                              error,
-                                            })
-                                            toast.error("Couldn't remove from workspace", {
-                                              description: getErrorMessage(
-                                                error,
-                                                'Try again in a moment.'
-                                              ),
-                                            })
-                                          }),
-                                    },
-                                  ]),
-                            ]}
-                          />
-                        </span>
-                      }
-                    />
-                  )
-                })}
-              </div>
-            )}
-          </SettingsSection>
+            {workspaces.map((access) => {
+              const removalLock = workspaceAccessRemovalLockReason(
+                access,
+                member.isTeamWorkspaceAdmin
+              )
+              return (
+                <ActivityRow
+                  key={access.workspaceId}
+                  readOnly
+                  title={
+                    <Link
+                      href={routes.workspacePeople(access.workspaceId)}
+                      prefetch={false}
+                      className='block min-w-0 hover:underline focus-visible:underline'
+                    >
+                      <OverflowText
+                        label={access.workspaceName}
+                        focusTarget='nearest-interactive'
+                      />
+                    </Link>
+                  }
+                  actions={
+                    <>
+                      <WorkspaceRoleControl
+                        organizationId={organizationId}
+                        userId={member.userId}
+                        access={access}
+                        canManage={canManage}
+                        isSelf={isSelf}
+                      />
+                      <SettingsRowActions
+                        subject={access.workspaceName}
+                        actions={[
+                          openLinkAction(`/workspace/${access.workspaceId}`, 'Open workspace'),
+                          ...(isSelf
+                            ? []
+                            : [
+                                deleteAction(
+                                  () =>
+                                    setRemovingFrom({
+                                      workspaceId: access.workspaceId,
+                                      workspaceName: access.workspaceName,
+                                    }),
+                                  {
+                                    label: 'Remove',
+                                    disabled: removalLock !== null || removeFromWorkspace.isPending,
+                                    disabledReason: removalLock ?? undefined,
+                                  }
+                                ),
+                              ]),
+                        ]}
+                      />
+                    </>
+                  }
+                />
+              )
+            })}
+          </SettingsList>
         )}
 
         {canViewAccess && (
           <PersonalGrants
             organizationId={organizationId}
             userId={member.userId}
-            accessHref={accessHref()}
+            accessHref={accessHref}
           />
         )}
       </SettingsPanel>
@@ -335,6 +326,29 @@ function MemberDetailContent({ detail, back, membersHref }: MemberDetailContentP
           workspaces={addableWorkspaces}
         />
       )}
+      <ChipConfirmModal
+        open={removingFrom !== null}
+        onOpenChange={(open) => {
+          if (!open) setRemovingFrom(null)
+        }}
+        title='Remove from workspace'
+        text={[
+          { text: displayName, bold: true },
+          ' loses access to ',
+          { text: removingFrom?.workspaceName ?? 'this workspace', bold: true },
+        ]}
+        confirm={{
+          label: 'Remove',
+          pendingLabel: 'Removing…',
+          onClick: () =>
+            removingFrom &&
+            removeFromWorkspace.mutateAsync({
+              userId: member.userId,
+              workspaceId: removingFrom.workspaceId,
+              organizationId,
+            }),
+        }}
+      />
       <MemberRemovalDialog
         organizationId={organizationId}
         open={dialog === 'remove'}
@@ -356,37 +370,45 @@ interface PersonalGrantsProps {
 function PersonalGrants({ organizationId, userId, accessHref }: PersonalGrantsProps) {
   const router = useRouter()
   const grants = useAccessGrants(organizationId, userId)
+  if (grants.isPending) return null
+  const blocked = isBlockingQueryError(grants)
+  const rows = blocked ? undefined : grants.data
+  const loadError = grants.isError && (
+    <SettingsQueryErrorState
+      error={grants.error}
+      fallback="Couldn't load personal grants"
+      isRetrying={grants.isFetching}
+      onRetry={() => void grants.refetch()}
+    />
+  )
   return (
-    <SettingsSection
-      label={grants.data ? `Personal grants (${grants.data.length})` : 'Personal grants'}
-      action={<ChipLink href={accessHref}>Check access</ChipLink>}
-    >
-      {grants.isError ? (
-        <SettingsQueryErrorState
-          error={grants.error}
-          fallback='Failed to load personal grants'
-          isRetrying={grants.isFetching}
-          onRetry={() => void grants.refetch()}
-          variant='inline'
-        />
-      ) : !grants.data ? (
-        <SettingsEmptyState variant='inline'>Loading personal grants...</SettingsEmptyState>
-      ) : grants.data.length === 0 ? (
-        <SettingsEmptyState variant='inline'>No personal grants</SettingsEmptyState>
-      ) : (
-        <GrantRows
-          grants={grants.data}
-          onOpen={(grantId) =>
-            router.push(
-              getOrganizationSettingsHref(
-                organizationId,
-                'grants',
-                new URLSearchParams({ grant: grantId })
+    <>
+      {!blocked && loadError}
+      <SettingsList
+        title='Personal grants'
+        empty={rows ? 'No personal grants yet' : undefined}
+        actions={
+          <ChipLink href={accessHref} leftIcon={ShieldCheck}>
+            Check access
+          </ChipLink>
+        }
+        status={blocked ? loadError : undefined}
+      >
+        {rows && rows.length > 0 && (
+          <GrantRows
+            grants={rows}
+            onOpen={(grantId) =>
+              router.push(
+                getOrganizationSettingsHref(
+                  organizationId,
+                  'grants',
+                  new URLSearchParams({ grant: grantId })
+                )
               )
-            )
-          }
-        />
-      )}
-    </SettingsSection>
+            }
+          />
+        )}
+      </SettingsList>
+    </>
   )
 }

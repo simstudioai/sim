@@ -5,8 +5,10 @@ import {
   Badge,
   cn,
   DashboardMetric,
+  EmptyLine,
   scrollFadeAttributes,
   scrollFadeClass,
+  Spinner,
   Table,
   TableBody,
   TableCell,
@@ -15,9 +17,12 @@ import {
   TableRow,
   useScrollEdges,
 } from '@sim/emcn'
-import { Loader } from '@sim/emcn/icons'
 import { formatDuration, formatRelativeTime } from '@sim/utils/formatting'
+import { useRouter } from 'next/navigation'
+import { ResourceLoadError } from '@/components/resource-states'
+import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import type { WorkflowTestDetail } from '@/lib/api/contracts/workflow-tests'
+import { workflowEditorPath } from '@/app/workspace/[workspaceId]/logs/utils'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { TestRunPicker } from '@/app/workspace/[workspaceId]/tests/components/test-run-picker'
 import { useWorkflowTestRun } from '@/hooks/queries/workflow-tests'
@@ -26,12 +31,6 @@ import { testRunSelectionKey, useTestRunSelectionStore } from '@/stores/workflow
 const WorkflowVersionPreview = lazy(() =>
   import('@/app/workspace/[workspaceId]/tests/components/workflow-version-preview').then(
     (module) => ({ default: module.WorkflowVersionPreview })
-  )
-)
-
-const ExecutionSnapshot = lazy(() =>
-  import('@/app/workspace/[workspaceId]/logs/components/log-details/components/execution-snapshot/execution-snapshot').then(
-    (module) => ({ default: module.ExecutionSnapshot })
   )
 )
 
@@ -71,7 +70,10 @@ export function TestDashboard({ workspaceId, name, detail }: TestDashboardProps)
   const latestRunning = detail.latestRun?.status === 'running'
   const viewedRunId = latestRunning ? null : selectedRunId
   const selected = useWorkflowTestRun(workspaceId, name, viewedRunId)
-  const run = viewedRunId ? (selected.data ?? null) : detail.latestRun
+  const selectedBlocked = isBlockingQueryError(selected)
+  const run = viewedRunId
+    ? ((selectedBlocked ? undefined : selected.data) ?? null)
+    : detail.latestRun
   const running = run?.status === 'running'
 
   const progress = run?.progress ?? {}
@@ -130,11 +132,20 @@ export function TestDashboard({ workspaceId, name, detail }: TestDashboardProps)
               />
             </div>
           )}
-          <Freshness run={run} loading={Boolean(viewedRunId) && selected.isPending} />
+          {viewedRunId && selected.error && (
+            <ResourceLoadError
+              message={getUserFacingErrorMessage(selected.error, "Couldn't load this run")}
+              isRetrying={selected.isFetching}
+              onRetry={() => void selected.refetch()}
+            />
+          )}
+          {!(viewedRunId && selectedBlocked) && (
+            <Freshness run={run} loading={Boolean(viewedRunId) && selected.isPending} />
+          )}
         </div>
 
         {cases.length === 0 ? (
-          <p className='text-small text-[var(--text-muted)]'>No tests yet</p>
+          <EmptyLine>No tests yet</EmptyLine>
         ) : (
           <Table>
             <TableHeader>
@@ -156,7 +167,7 @@ export function TestDashboard({ workspaceId, name, detail }: TestDashboardProps)
                     )}
                   </TableCell>
                   <TableCell className='align-top'>
-                    <Badge variant={CASE_STATE[testCase.state].variant} dot size='sm'>
+                    <Badge variant={CASE_STATE[testCase.state].variant} dot>
                       {CASE_STATE[testCase.state].label}
                     </Badge>
                   </TableCell>
@@ -170,7 +181,7 @@ export function TestDashboard({ workspaceId, name, detail }: TestDashboardProps)
         )}
 
         {!running && run && run.ranAgainst.length > 0 && (
-          <WorkflowsSection workflows={run.ranAgainst} />
+          <WorkflowsSection workspaceId={workspaceId} workflows={run.ranAgainst} />
         )}
       </div>
     </div>
@@ -184,15 +195,17 @@ interface FreshnessProps {
 
 /** Says what is off about the run on screen; a finished, current run needs no line. */
 function Freshness({ run, loading }: FreshnessProps) {
-  const line = loading
-    ? {
-        lead: <Loader animate className='size-[14px] text-[var(--text-icon)]' />,
-        text: 'Loading run...',
-      }
-    : freshnessLine(run)
+  if (loading)
+    return (
+      <p role='status'>
+        <Spinner />
+        <span className='sr-only'>Loading run…</span>
+      </p>
+    )
+  const line = freshnessLine(run)
   if (!line) return null
   return (
-    <p className='flex flex-wrap items-center gap-x-2 gap-y-1 text-small text-[var(--text-muted)]'>
+    <p className='flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[var(--text-muted)]'>
       {line.lead}
       <span>{line.text}</span>
     </p>
@@ -204,7 +217,7 @@ function freshnessLine(run: RunDetail | null): { lead: ReactNode; text: string }
   if (run.status === 'running') {
     return {
       lead: (
-        <Badge variant='amber' dot size='sm'>
+        <Badge variant='amber' dot>
           Running
         </Badge>
       ),
@@ -214,11 +227,7 @@ function freshnessLine(run: RunDetail | null): { lead: ReactNode; text: string }
   const when = formatRelativeTime(run.completedAt ?? run.startedAt)
   if (run.status === 'error') {
     return {
-      lead: (
-        <Badge variant='red' size='sm'>
-          Didn’t finish
-        </Badge>
-      ),
+      lead: <Badge variant='red'>Didn't finish</Badge>,
       text: `${when}: ${run.error ?? 'the run failed'}`,
     }
   }
@@ -227,11 +236,7 @@ function freshnessLine(run: RunDetail | null): { lead: ReactNode; text: string }
       .filter((workflow) => workflow.stale)
       .map((workflow) => workflow.name ?? 'A deleted workflow')
     return {
-      lead: (
-        <Badge variant='amber' size='sm'>
-          Out of date
-        </Badge>
-      ),
+      lead: <Badge variant='amber'>Out of date</Badge>,
       text:
         changed.length > 0
           ? `${changed.join(', ')} changed after this run ${when}`
@@ -242,18 +247,22 @@ function freshnessLine(run: RunDetail | null): { lead: ReactNode; text: string }
 }
 
 interface WorkflowsSectionProps {
+  workspaceId: string
   workflows: RunDetail['ranAgainst']
 }
 
-type Previewing =
-  | { kind: 'version'; workflowId: string; version: number; title: string }
-  | { kind: 'snapshot'; executionId: string }
+interface Previewing {
+  workflowId: string
+  version: number
+  title: string
+}
 
 /**
  * Each workflow the run executed and the version it ran, marked when that version is no longer
- * live. A deployed version opens on a read-only canvas; a draft opens as it was when the run used it.
+ * live. A deployed version opens on a read-only canvas; a draft opens the workflow's editor.
  */
-function WorkflowsSection({ workflows }: WorkflowsSectionProps) {
+function WorkflowsSection({ workspaceId, workflows }: WorkflowsSectionProps) {
+  const router = useRouter()
   const [previewing, setPreviewing] = useState<Previewing | null>(null)
   return (
     <SettingsSection label='Ran against'>
@@ -261,18 +270,15 @@ function WorkflowsSection({ workflows }: WorkflowsSectionProps) {
         <TableBody>
           {workflows.map((workflow) => {
             const name = workflow.name ?? 'Deleted workflow'
-            const { executionId, version } = workflow
+            const { version } = workflow
             const preview =
               workflow.name === null
                 ? undefined
                 : workflow.draft
-                  ? executionId === null
-                    ? undefined
-                    : () => setPreviewing({ kind: 'snapshot', executionId })
+                  ? () => router.push(workflowEditorPath(workspaceId, workflow.workflowId))
                   : version !== null
                     ? () =>
                         setPreviewing({
-                          kind: 'version',
                           workflowId: workflow.workflowId,
                           version,
                           title: `${name} · v${version}`,
@@ -290,16 +296,15 @@ function WorkflowsSection({ workflows }: WorkflowsSectionProps) {
                   }
                 }}
                 className={cn(
-                  preview && 'cursor-pointer transition-colors hover:bg-[var(--surface-active)]'
+                  preview &&
+                    'cursor-pointer transition-colors hover-hover:bg-[var(--surface-hover)]'
                 )}
               >
                 <TableCell>
                   <span className='flex items-center gap-2'>
                     {name}
                     {workflow.draft ? (
-                      <Badge variant='gray-secondary' size='sm'>
-                        Draft
-                      </Badge>
+                      <Badge>Draft</Badge>
                     ) : (
                       version !== null && (
                         <span className='text-[var(--text-muted)]'>v{version}</span>
@@ -308,33 +313,19 @@ function WorkflowsSection({ workflows }: WorkflowsSectionProps) {
                   </span>
                 </TableCell>
                 <TableCell className='text-right'>
-                  {workflow.stale && (
-                    <Badge variant='amber' size='sm'>
-                      Out of date
-                    </Badge>
-                  )}
+                  {workflow.stale && <Badge variant='amber'>Out of date</Badge>}
                 </TableCell>
               </TableRow>
             )
           })}
         </TableBody>
       </Table>
-      {previewing?.kind === 'version' && (
+      {previewing && (
         <Suspense fallback={null}>
           <WorkflowVersionPreview
             workflowId={previewing.workflowId}
             version={previewing.version}
             title={previewing.title}
-            onClose={() => setPreviewing(null)}
-          />
-        </Suspense>
-      )}
-      {previewing?.kind === 'snapshot' && (
-        <Suspense fallback={null}>
-          <ExecutionSnapshot
-            executionId={previewing.executionId}
-            isModal
-            isOpen
             onClose={() => setPreviewing(null)}
           />
         </Suspense>

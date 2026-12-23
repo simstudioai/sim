@@ -1,11 +1,12 @@
 'use client'
 
-import { Badge, ChipLink, OverflowText } from '@sim/emcn'
+import { ActivityRow, Badge, OverflowText } from '@sim/emcn'
 import { IdentityTile } from '@/components/identity-tile/identity-tile'
 import type { GleanImport, GleanImportReport } from '@/lib/api/contracts/glean-import'
 import { getWorkspaceInitial } from '@/lib/workspaces/initials'
 import { folderedResourceListHref } from '@/app/workspace/[workspaceId]/components/folders'
-import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row/settings-resource-row'
+import { openLinkAction } from '@/app/workspace/[workspaceId]/components/row-actions'
+import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useWorkspacesQuery } from '@/hooks/queries/workspace'
 
@@ -31,37 +32,41 @@ export function DestinationCard({ state, report, stage }: DestinationCardProps) 
 
   return (
     <SettingsSection label={isAfter ? 'Imported to' : 'Imports to'}>
-      <SettingsResourceRow
+      <ActivityRow
+        readOnly
         flush
-        iconVariant='custom'
-        icon={
-          <IdentityTile
-            size='lg'
-            initial={getWorkspaceInitial(workspace.name)}
-            logoUrl={workspace.logoUrl}
-          />
+        leading={
+          <IdentityTile initial={getWorkspaceInitial(workspace.name)} logoUrl={workspace.logoUrl} />
         }
         title={
           <span className='flex min-w-0 items-center gap-2'>
-            <OverflowText label={workspace.name} className='text-sm text-[var(--text-body)]' />
-            <Badge variant='gray' size='sm'>
-              Personal
-            </Badge>
+            <OverflowText label={workspace.name} className='text-sm text-[var(--text-primary)]' />
+            <Badge>Personal</Badge>
           </span>
         }
-        description={
+        detail={
           isAfter
             ? folder && 'Documents, chats and agents are in its “From Glean” folder.'
             : 'Documents, chats and agents go in its “From Glean” folder.'
         }
-        trailing={
-          isAfter && folder ? (
-            <ChipLink href={folderedResourceListHref('file', folder.workspaceId, folder.id)}>
-              Open folder
-            </ChipLink>
-          ) : (
-            <ChipLink href={`/workspace/${workspace.id}`}>Open workspace</ChipLink>
-          )
+        actions={
+          <SettingsRowActions
+            subject={workspace.name}
+            actions={[
+              isAfter && folder
+                ? {
+                    ...openLinkAction(
+                      folderedResourceListHref('file', folder.workspaceId, folder.id),
+                      'Open folder'
+                    ),
+                    primary: true,
+                  }
+                : {
+                    ...openLinkAction(`/workspace/${workspace.id}`, 'Open workspace'),
+                    primary: true,
+                  },
+            ]}
+          />
         }
       />
     </SettingsSection>

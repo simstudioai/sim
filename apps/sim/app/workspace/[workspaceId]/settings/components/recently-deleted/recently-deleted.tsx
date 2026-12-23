@@ -1,12 +1,11 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { Chip, ChipInput, ChipModalTabs, cn } from '@sim/emcn'
-import { Search } from '@sim/emcn/icons'
-import { formatDate } from '@sim/utils/formatting'
+import { toast } from '@sim/emcn'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
+import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import type { ServedFolderResourceType } from '@/lib/api/contracts/folders'
 import {
   RECENTLY_DELETED_TYPES_BY_FILTER,
@@ -14,27 +13,17 @@ import {
 } from '@/lib/api/contracts/recently-deleted'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { folderedResourceListHref } from '@/app/workspace/[workspaceId]/components/folders'
-import {
-  type ColumnOption,
-  SortDropdown,
-} from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
-import { RESOURCE_REGISTRY } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-registry'
-import type { MothershipResourceType } from '@/app/workspace/[workspaceId]/home/types'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import {
+  DeletedItemsList,
+  type DeletedResource,
+  type DeletedResourceType,
+} from '@/app/workspace/[workspaceId]/settings/components/recently-deleted/deleted-items-list'
 import {
   recentlyDeletedParsers,
   recentlyDeletedSortParams,
   recentlyDeletedUrlKeys,
 } from '@/app/workspace/[workspaceId]/settings/components/recently-deleted/search-params'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { useFolders, useRestoreFolder } from '@/hooks/queries/folders'
 import { useRestoreKnowledgeBase } from '@/hooks/queries/kb/knowledge'
@@ -44,29 +33,12 @@ import { useRestoreTable } from '@/hooks/queries/tables'
 import { useRestoreWorkflow } from '@/hooks/queries/workflows'
 import { useRestoreWorkspaceFileFolder } from '@/hooks/queries/workspace-file-folders'
 import { useRestoreWorkspaceFile } from '@/hooks/queries/workspace-files'
-import { useLoadMoreSentinel } from '@/hooks/use-load-more-sentinel'
 import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 import { useUrlSort } from '@/hooks/use-url-sort'
 import { useFolderStore } from '@/stores/folders/store'
 import type { WorkflowFolder } from '@/stores/folders/types'
 
-type ResourceType =
-  | 'all'
-  | 'workflow'
-  | 'table'
-  | 'knowledge'
-  | 'file'
-  | 'folder'
-  | 'workspace_folder'
-  | 'knowledge_folder'
-  | 'table_folder'
-  | 'chat'
-
-function getResourceHref(
-  workspaceId: string,
-  type: Exclude<ResourceType, 'all'>,
-  id: string
-): string {
+function getResourceHref(workspaceId: string, type: DeletedResourceType, id: string): string {
   const base = `/workspace/${workspaceId}`
   switch (type) {
     case 'workflow':
@@ -90,70 +62,9 @@ function getResourceHref(
   }
 }
 
-const SORT_OPTIONS: ColumnOption[] = [
-  { id: 'deleted', label: 'Deleted' },
-  { id: 'name', label: 'Name' },
-  { id: 'type', label: 'Type' },
-]
-
-const ICON_CLASS = 'size-5 shrink-0'
-
-const RESOURCE_TYPE_TO_MOTHERSHIP: Record<Exclude<ResourceType, 'all'>, MothershipResourceType> = {
-  workflow: 'workflow',
-  folder: 'folder',
-  workspace_folder: 'filefolder',
-  knowledge_folder: 'folder',
-  table_folder: 'folder',
-  table: 'table',
-  knowledge: 'knowledgebase',
-  file: 'file',
-  chat: 'task',
-}
-
-interface DeletedResource {
-  id: string
-  name: string
-  type: Exclude<ResourceType, 'all'>
-  deletedAt: Date
-  /** The parent folder, for a folder row. */
-  parentId: string | null
-}
-
 interface RestoredResourceEntry {
   resource: DeletedResource
   displayIndex: number
-}
-
-/** Labels for {@link RECENTLY_DELETED_FILTERS}, which owns the order. */
-const TABS: { id: ResourceType; label: string }[] = [
-  { id: 'all', label: 'All' },
-  { id: 'chat', label: 'Chats' },
-  { id: 'table', label: 'Tables' },
-  { id: 'file', label: 'Files' },
-  { id: 'knowledge', label: 'Knowledge bases' },
-  { id: 'workflow', label: 'Workflows' },
-  { id: 'folder', label: 'Folders' },
-]
-
-const TYPE_LABEL: Record<Exclude<ResourceType, 'all'>, string> = {
-  workflow: 'Workflow',
-  folder: 'Folder',
-  workspace_folder: 'File folder',
-  knowledge_folder: 'Knowledge folder',
-  table_folder: 'Table folder',
-  table: 'Table',
-  knowledge: 'Knowledge base',
-  file: 'File',
-  chat: 'Chat',
-}
-
-function ResourceIcon({ resource }: { resource: DeletedResource }) {
-  const mothershipType = RESOURCE_TYPE_TO_MOTHERSHIP[resource.type]
-  const config = RESOURCE_REGISTRY[mothershipType]
-  return config.renderTabIcon(
-    { type: mothershipType, id: resource.id, title: resource.name },
-    ICON_CLASS
-  )
 }
 
 /**
@@ -164,22 +75,9 @@ const FOLDERED_RESOURCE_TREES = [
   { type: 'knowledge_folder', resourceType: 'knowledge_base' },
   { type: 'table_folder', resourceType: 'table' },
 ] as const satisfies readonly {
-  type: Exclude<ResourceType, 'all'>
+  type: DeletedResourceType
   resourceType: ServedFolderResourceType
 }[]
-
-/**
- * Restore brings a workflow back but deliberately does NOT re-enable its schedules, webhooks,
- * or chats. Archive overwrites their enabled state without recording what it was, so restoring
- * to a constant would re-enable something the user had deliberately switched off — and a
- * deliberately-disabled schedule or webhook is a common state, not an edge case, so that would
- * be wrong more often than right.
- *
- * Leaving it off is the safe choice; leaving it UNSAID is not. Restoring anything that carries
- * automations says so at the moment of restore, so re-enabling is a known step rather than a
- * silent surprise.
- */
-const PAUSED_AUTOMATION_TYPES = new Set<ResourceType>(['workflow', 'folder'])
 
 function matchesActiveTab(resource: DeletedResource, activeTab: RecentlyDeletedFilter): boolean {
   return RECENTLY_DELETED_TYPES_BY_FILTER[activeTab].includes(resource.type)
@@ -243,11 +141,7 @@ export function RecentlyDeleted() {
     isPlaceholderData,
     error,
   } = deletedQuery
-
-  const loadMoreRef = useLoadMoreSentinel({
-    onLoadMore: fetchNextPage,
-    enabled: hasNextPage && !isFetchingNextPage && !isFetchNextPageError && !isPlaceholderData,
-  })
+  const loadBlocked = isBlockingQueryError(deletedQuery)
 
   const filtered = useMemo(() => {
     const items: DeletedResource[] = (deletedQuery.data?.pages ?? []).flatMap((page) =>
@@ -275,6 +169,7 @@ export function RecentlyDeleted() {
   }, [deletedQuery.data, debouncedSearch, activeTab, restoredItems])
 
   const showNoResults = debouncedSearch !== '' && filtered.length === 0
+  const restoredIdSet = useMemo(() => new Set(restoredItems.keys()), [restoredItems])
 
   function handleView(resource: DeletedResource) {
     if (resource.type === 'folder') {
@@ -300,26 +195,27 @@ export function RecentlyDeleted() {
       filtered.findIndex((item) => item.id === resource.id)
     )
     setRestoringIds((prev) => new Set(prev).add(resource.id))
+    /** Table, file and file-folder restores toast their own failures; the rest report here. */
+    const reportFailure = {
+      onError: (error: unknown) =>
+        toast.error(`Couldn't restore ${resource.name}`, {
+          description: getUserFacingErrorMessage(error, ''),
+        }),
+    }
 
     try {
       switch (resource.type) {
         case 'workflow':
-          await restoreWorkflow.mutateAsync({
-            workflowId: resource.id,
-            workspaceId,
-          })
+          await restoreWorkflow.mutateAsync({ workflowId: resource.id, workspaceId }, reportFailure)
           break
         case 'folder':
-          await restoreFolder.mutateAsync({
-            folderId: resource.id,
-            workspaceId,
-          })
+          await restoreFolder.mutateAsync({ folderId: resource.id, workspaceId }, reportFailure)
           break
         case 'table':
           await restoreTable.mutateAsync(resource.id)
           break
         case 'knowledge':
-          await restoreKnowledgeBase.mutateAsync(resource.id)
+          await restoreKnowledgeBase.mutateAsync(resource.id, reportFailure)
           break
         case 'file':
           await restoreWorkspaceFile.mutateAsync({
@@ -337,15 +233,14 @@ export function RecentlyDeleted() {
         case 'table_folder': {
           const tree = FOLDERED_RESOURCE_TREES.find((entry) => entry.type === resource.type)
           if (!tree) break
-          await restoreFolder.mutateAsync({
-            folderId: resource.id,
-            workspaceId,
-            resourceType: tree.resourceType,
-          })
+          await restoreFolder.mutateAsync(
+            { folderId: resource.id, workspaceId, resourceType: tree.resourceType },
+            reportFailure
+          )
           break
         }
         case 'chat':
-          await restoreChat.mutateAsync(resource.id)
+          await restoreChat.mutateAsync(resource.id, reportFailure)
           break
       }
 
@@ -362,114 +257,37 @@ export function RecentlyDeleted() {
   }
 
   return (
-    <SettingsPanel>
-      <div className='flex items-center gap-2'>
-        <ChipInput
-          icon={Search}
-          placeholder='Search deleted items...'
-          value={urlSearchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          className='min-w-0 flex-1'
-        />
-        <SortDropdown
-          config={{
-            options: SORT_OPTIONS,
-            active: activeSort,
-            onSort,
-            onClear,
-          }}
-        />
-      </div>
-
-      <ChipModalTabs
-        tabs={TABS.map((tab) => ({ value: tab.id, label: tab.label }))}
-        value={activeTab}
-        onChange={(v) => setRecentlyDeletedFilters({ tab: v as RecentlyDeletedFilter })}
-      />
-
-      {error && !deletedQuery.data ? (
-        <SettingsQueryErrorState
-          error={error}
-          fallback='Failed to load deleted items'
-          isRetrying={deletedQuery.isFetching}
-          onRetry={() => void deletedQuery.refetch()}
-        />
-      ) : isLoading && filtered.length === 0 ? null : filtered.length === 0 ? (
-        showNoResults ? (
-          <SettingsEmptyState variant='inline'>
-            {`No items found matching \u201c${debouncedSearch}\u201d`}
-          </SettingsEmptyState>
-        ) : (
-          <SettingsEmptyState>No deleted items</SettingsEmptyState>
-        )
-      ) : (
-        <div
-          className={cn(RESOURCE_LIST_STACK, isPlaceholderData && 'opacity-50 transition-opacity')}
-        >
-          {filtered.map((resource) => {
-            const isRestoring = restoringIds.has(resource.id)
-            const isRestored = restoredItems.has(resource.id)
-            // Chats are per-user (the archived list and restore are scoped to the
-            // viewer's own rows), so chat restore skips the workspace edit gate —
-            // mirroring that any member can delete their own chats.
-            const canRestore = resource.type === 'chat' || canEdit
-
-            return (
-              <SettingsResourceRow
-                key={resource.id}
-                icon={<ResourceIcon resource={resource} />}
-                title={resource.name}
-                description={
-                  <>
-                    {TYPE_LABEL[resource.type]}
-                    {' \u00b7 '}
-                    Deleted {formatDate(resource.deletedAt)}
-                  </>
-                }
-                badge={
-                  canRestore && isRestored ? (
-                    <span className='text-caption text-[var(--text-muted)]'>
-                      {PAUSED_AUTOMATION_TYPES.has(resource.type)
-                        ? 'Restored \u00b7 schedules and webhooks stay paused'
-                        : 'Restored'}
-                    </span>
-                  ) : undefined
-                }
-                trailing={
-                  !canRestore ? null : isRestoring ? (
-                    <Chip variant='primary' disabled>
-                      Restoring...
-                    </Chip>
-                  ) : isRestored ? (
-                    <Chip variant='primary' onClick={() => handleView(resource)}>
-                      View
-                    </Chip>
-                  ) : (
-                    <Chip
-                      variant='primary'
-                      disabled={isPlaceholderData}
-                      onClick={() => void handleRestore(resource)}
-                    >
-                      Restore
-                    </Chip>
-                  )
-                }
-              />
-            )
-          })}
-          {isFetchNextPageError ? (
-            <SettingsQueryErrorState
-              error={error}
-              fallback='Failed to load more deleted items'
-              isRetrying={isFetchingNextPage}
-              onRetry={() => void fetchNextPage()}
-              variant='inline'
-            />
-          ) : (
-            <div ref={loadMoreRef} aria-hidden />
-          )}
-        </div>
-      )}
-    </SettingsPanel>
+    <DeletedItemsList
+      search={{
+        value: urlSearchTerm,
+        onChange: setSearchTerm,
+        placeholder: 'Search deleted items…',
+      }}
+      sort={{ active: activeSort, onSort, onClear }}
+      tabs={{ value: activeTab, onChange: (tab) => setRecentlyDeletedFilters({ tab }) }}
+      items={filtered}
+      isLoading={isLoading}
+      isPlaceholderData={isPlaceholderData}
+      loadError={isFetchNextPageError && !loadBlocked ? null : error}
+      loadBlocked={loadBlocked}
+      isRetrying={deletedQuery.isFetching}
+      onRetry={() => void deletedQuery.refetch()}
+      showNoResults={showNoResults}
+      pagination={{
+        hasNextPage: hasNextPage && !isPlaceholderData,
+        isFetchingNextPage,
+        isFetchNextPageError,
+        error,
+        fetchNextPage,
+      }}
+      restoringIds={restoringIds}
+      restoredIds={restoredIdSet}
+      // Chats are per-user (the archived list and restore are scoped to the viewer's own rows),
+      // so chat restore skips the workspace edit gate — mirroring that any member can delete
+      // their own chats.
+      canRestore={(resource) => resource.type === 'chat' || canEdit}
+      onRestore={(resource) => void handleRestore(resource)}
+      onView={handleView}
+    />
   )
 }

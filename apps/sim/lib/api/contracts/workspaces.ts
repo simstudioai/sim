@@ -117,7 +117,6 @@ export const updateWorkspaceBodySchema = z.object({
     })
     .nullable()
     .optional(),
-  allowPersonalApiKeys: z.boolean().optional(),
 })
 
 export const deleteWorkspaceBodySchema = z.object({})

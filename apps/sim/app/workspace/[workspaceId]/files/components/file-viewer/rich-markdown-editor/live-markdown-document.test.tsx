@@ -88,7 +88,7 @@ describe('a live document whose connection drops', () => {
       relay.isSyncing = false
       await draw()
       await act(() => vi.advanceTimersByTimeAsync(FILE_DOC_TIMEOUTS.readinessDeadlineMs + 100))
-      expect(notice()).toBe('Reconnecting...')
+      expect(notice()).toBe('Reconnecting…')
       expect(canWrite()).toBe(false)
     } finally {
       vi.useRealTimers()

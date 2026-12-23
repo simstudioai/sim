@@ -19,7 +19,7 @@ Authenticate API requests with a Sim API key, or an OAuth access token when your
 
 A personal key identifies the acting member; it does not choose who pays. Hosted workspace usage is billed to the workspace's organization or personal billing account. In an organization, usage attributed to a member counts toward that member's cap. See [Credits, billing and limits](/platform/costs).
 
-Workspace Admins can turn off **Allow personal API keys**. The workspace policy also blocks delegated OAuth access to that workspace. Permission groups can restrict personal-key and OAuth access further. Workspace keys do not inherit their creator's role or permission group; each endpoint's workspace-key policy determines whether they can call it.
+To stop personal keys working in a workspace, restrict **Personal API Keys** in a [permission group](/platform/enterprise/access-control). A workspace that already refuses personal keys keeps refusing them, and also blocks delegated OAuth access to that workspace. Workspace keys do not inherit their creator's role or permission group; each endpoint's workspace-key policy determines whether they can call it.
 
 ## Create and store a key [#generating-api-keys]
 
@@ -122,7 +122,7 @@ Send one credential scheme per request.
 
 Scopes limit the application's actions; your current workspace membership, role, credential access, and permission policies still apply. Each endpoint declares its required scope. Some GET endpoints that perform external discovery require `api:write`, so HTTP method alone does not determine access.
 
-Manage grants in **Settings → General → Authorized apps**. Revoking an application revokes all its logins for your account. For an OAuth login, `sim logout` revokes the current login and removes it locally; the CLI reports if server revocation fails. Removing a locally stored API key does not revoke that key on the server.
+Manage grants in **Settings → Preferences → Authorized apps**. Revoking an application revokes all its logins for your account. For an OAuth login, `sim logout` revokes the current login and removes it locally; the CLI reports if server revocation fails. Removing a locally stored API key does not revoke that key on the server.
 
 ## Protect credentials [#security]
 

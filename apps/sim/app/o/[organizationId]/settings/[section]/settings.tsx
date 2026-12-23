@@ -22,9 +22,9 @@ const OrganizationRecentlyDeleted = dynamic(() =>
   )
 )
 
-const OrganizationIntegrationsSettings = dynamic(() =>
-  import('@/app/o/[organizationId]/settings/components/integrations/organization-integrations-settings').then(
-    (m) => m.OrganizationIntegrationsSettings
+const LiveSearchSettings = dynamic(() =>
+  import('@/ee/sim-search/components/integrations/live-search-settings').then(
+    (m) => m.LiveSearchSettings
   )
 )
 const OrganizationSearchMcp = dynamic(() =>
@@ -116,7 +116,7 @@ export function OrganizationSettings({ section }: OrganizationSettingsProps) {
         <OrganizationRecentlyDeleted key={organizationId} organizationId={organizationId} />
       )}
       {section === 'knowledge-graphs' && <KnowledgeGraphs organizationId={organizationId} />}
-      {section === 'integrations' && <OrganizationIntegrationsSettings />}
+      {section === 'integrations' && <LiveSearchSettings />}
       {section === 'connected-accounts' && (
         <OrganizationConnectedAccounts organizationId={organizationId} />
       )}
@@ -137,11 +137,7 @@ export function OrganizationSettings({ section }: OrganizationSettingsProps) {
       {section === 'workspaces' && <OrganizationWorkspaces organizationId={organizationId} />}
       {section === 'billing' && <Billing scope='organization' organizationId={organizationId} />}
       {section === 'access-control' && (
-        <AccessControl
-          organizationId={organizationId}
-          isOrganizationAdmin={viewer.isAdmin}
-          requestsHref={getOrganizationSettingsHref(organizationId, 'requests')}
-        />
+        <AccessControl organizationId={organizationId} isOrganizationAdmin={viewer.isAdmin} />
       )}
       {section === 'grants' && <AccessGrants organizationId={organizationId} />}
       {section === 'requests' && (

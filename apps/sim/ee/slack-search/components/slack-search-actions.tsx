@@ -32,23 +32,15 @@ export function SlackSearchActions({ organizationId, token, userId }: SlackSearc
     <div className='flex flex-wrap items-center gap-1.5'>
       {!retried &&
         (data.status === 'ready' ? (
-          <Chip
-            variant='primary'
-            disabled={retry.isPending}
-            onClick={() => retry.mutate({ token })}
-          >
-            {retry.isPending ? 'Queuing' : 'Retry question in Slack'}
+          <Chip disabled={retry.isPending} onClick={() => retry.mutate({ token })}>
+            {retry.isPending ? 'Queuing…' : 'Retry question in Slack'}
           </Chip>
         ) : (
           <Chip disabled={status.isFetching} onClick={() => void status.refetch()}>
-            {status.isFetching ? 'Checking' : 'Check connection'}
+            {status.isFetching ? 'Checking…' : 'Check connection'}
           </Chip>
         ))}
-      <ChipLink
-        variant={retried ? 'primary' : undefined}
-        href={data.slackUrl}
-        referrerPolicy='no-referrer'
-      >
+      <ChipLink href={data.slackUrl} referrerPolicy='no-referrer'>
         Return to Slack
       </ChipLink>
       {retry.isError && (

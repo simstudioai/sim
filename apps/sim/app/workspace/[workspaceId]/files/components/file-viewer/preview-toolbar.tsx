@@ -1,5 +1,11 @@
+'use client'
+
 import { Chip, cn } from '@sim/emcn'
 import { ChevronLeft, ChevronRight, RefreshCw, ZoomIn, ZoomOut } from '@sim/emcn/icons'
+import {
+  FileControls,
+  useFileControlsHosted,
+} from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-controls'
 
 interface PreviewNavigationControls {
   current: number
@@ -26,7 +32,17 @@ interface PreviewToolbarProps {
   className?: string
 }
 
+/** The file's page and zoom controls: in the host's bar when it has one, else a line of their own. */
 export function PreviewToolbar({ navigation, zoom, className }: PreviewToolbarProps) {
+  const hosted = useFileControlsHosted()
+  if (hosted) {
+    return (
+      <FileControls>
+        {navigation && <PreviewNavigationControls {...navigation} />}
+        {zoom && <PreviewZoomControls {...zoom} />}
+      </FileControls>
+    )
+  }
   return (
     <div
       className={cn(
@@ -61,7 +77,7 @@ function PreviewNavigationControls({
         disabled={!canPrevious}
         aria-label={`Previous ${label}`}
       />
-      <span className='min-w-[4.5rem] text-center text-sm text-[var(--text-body)]'>
+      <span className='min-w-[4.5rem] text-center text-sm text-[var(--text-primary)]'>
         {total > 0 ? `${current} / ${total}` : '0 / 0'}
       </span>
       <Chip
@@ -90,7 +106,9 @@ function PreviewZoomControls({
         </Chip>
       )}
       <Chip leftIcon={ZoomOut} onClick={onZoomOut} disabled={!canZoomOut} aria-label='Zoom out' />
-      <span className='min-w-[3.25rem] text-center text-sm text-[var(--text-body)]'>{label}</span>
+      <span className='min-w-[3.25rem] text-center text-sm text-[var(--text-primary)]'>
+        {label}
+      </span>
       <Chip leftIcon={ZoomIn} onClick={onZoomIn} disabled={!canZoomIn} aria-label='Zoom in' />
     </>
   )

@@ -1,4 +1,5 @@
 import { startSlackCredentialGroupConfigurationContract } from '@/lib/api/contracts/credential-groups'
+import { createCredentialGroupInternalErrorPolicy } from '@/lib/api/server/credential-group-routes'
 import {
   defineInternalJsonRoute,
   extendInternalErrorPolicy,
@@ -9,7 +10,6 @@ import {
 import { credentialGroupOperations } from '@/lib/credential-groups/application/operations'
 import { startSlackCredentialGroupConfiguration } from '@/lib/credential-groups/application/slack-managed-users'
 import { SlackManagedUsersError } from '@/lib/credential-groups/slack-managed-users'
-import { createCredentialGroupInternalErrorPolicy } from '@/app/api/workspaces/[id]/credential-groups/error-policy'
 
 const errorPolicy = extendInternalErrorPolicy(
   createCredentialGroupInternalErrorPolicy('Failed to configure Slack for Credential Group'),

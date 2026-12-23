@@ -47,7 +47,7 @@ export function CreateWorkspaceModal({
     try {
       await onConfirm(trimmed)
     } catch (err) {
-      setError(getErrorMessage(err, 'Failed to create workspace'))
+      setError(getErrorMessage(err, "Couldn't create workspace"))
     }
   }
 
@@ -65,7 +65,6 @@ export function CreateWorkspaceModal({
           title='Name'
           value={name}
           onChange={handleNameChange}
-          placeholder='Workspace name'
           maxLength={100}
           autoComplete='off'
           disabled={isCreating}
@@ -77,7 +76,7 @@ export function CreateWorkspaceModal({
         onCancel={() => onOpenChange(false)}
         cancelDisabled={isCreating}
         primaryAction={{
-          label: isCreating ? 'Creating...' : 'Create',
+          label: isCreating ? 'Creating…' : 'Create',
           onClick: () => void handleSubmit(),
           disabled: !name.trim() || isCreating,
         }}

@@ -13,7 +13,7 @@ export interface ScrollEdgesX {
 }
 
 /** Default scroll-edge fade size in pixels, before an explicit override. */
-export const SCROLL_FADE_BAND_PX = 12
+export const SCROLL_FADE_BAND_PX = 16
 
 /**
  * The canonical scroll-edge fade. Put this class on the scrolling element and

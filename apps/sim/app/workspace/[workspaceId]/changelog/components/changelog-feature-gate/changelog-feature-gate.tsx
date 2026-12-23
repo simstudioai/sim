@@ -13,7 +13,7 @@ export function ChangelogFeatureGate({ children }: ChangelogFeatureGateProps) {
     children
   ) : (
     <div role='alert' className='p-6 text-[var(--text-muted)]'>
-      The changelog is not enabled
+      Changelog isn't enabled
     </div>
   )
 }

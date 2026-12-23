@@ -22,7 +22,7 @@ export function WandPromptBar({
   onSubmit,
   onCancel,
   onChange,
-  placeholder = 'Describe what you want to generate...',
+  placeholder = 'Describe what you want to generate…',
   className,
 }: WandPromptBarProps) {
   const promptBarRef = useRef<HTMLDivElement>(null)
@@ -78,7 +78,7 @@ export function WandPromptBar({
       ref={promptBarRef}
       className={cn(
         'absolute right-0 bottom-full left-0 -translate-y-3 gap-2',
-        'rounded-lg border bg-background shadow-lg',
+        'rounded-lg border bg-[var(--surface-2)] shadow-lg',
         'transition-all duration-150',
         isExiting ? 'opacity-0' : 'opacity-100',
         className
@@ -90,7 +90,7 @@ export function WandPromptBar({
         <div className='relative flex-1'>
           <input
             type='text'
-            value={isStreaming ? 'Generating...' : promptValue}
+            value={isStreaming ? 'Generating…' : promptValue}
             onChange={(e) => !isStreaming && onChange(e.target.value)}
             placeholder={placeholder}
             autoComplete='off'
@@ -98,8 +98,8 @@ export function WandPromptBar({
             autoCapitalize='off'
             spellCheck='false'
             className={cn(
-              'bg-input-background flex h-10 w-full rounded-xl px-3 py-2 text-sm text-foreground outline-hidden placeholder:text-muted-foreground/50 disabled:cursor-not-allowed disabled:opacity-50',
-              isStreaming && 'text-foreground/70',
+              'flex h-10 w-full rounded-xl bg-[var(--surface-5)] px-3 py-2 text-sm text-[var(--text-primary)] outline-hidden placeholder:text-[var(--text-muted)] disabled:cursor-not-allowed disabled:opacity-40',
+              isStreaming && 'text-[var(--text-muted)]',
               (isLoading || isStreaming) && 'loading-placeholder'
             )}
             onKeyDown={(e) => {

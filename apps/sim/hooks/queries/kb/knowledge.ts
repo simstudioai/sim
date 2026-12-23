@@ -1,8 +1,7 @@
 import { toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ApiClientError } from '@/lib/api/client/errors'
+import { ApiClientError, getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { contractUrl, requestJson } from '@/lib/api/client/request'
 import {
   type BulkChunkOperationData,
@@ -630,8 +629,8 @@ export function useBulkDocumentOperation() {
   return useMutation({
     mutationFn: bulkDocumentOperation,
     onError: (error, { operation }) => {
-      toast.error(`Failed to ${operation} documents`, {
-        description: getErrorMessage(error, 'Try again.'),
+      toast.error(`Couldn't ${operation} documents`, {
+        description: getUserFacingErrorMessage(error, ''),
       })
     },
     onSettled: (_data, _error, { knowledgeBaseId, operation }) => {
@@ -729,7 +728,10 @@ export function useUpdateKnowledgeBase() {
       for (const [key, data] of context?.previous ?? []) {
         queryClient.setQueryData(key, data)
       }
-      toast.error(error.message, { duration: 5000 })
+      toast.error("Couldn't move knowledge base", {
+        description: getUserFacingErrorMessage(error, ''),
+        duration: 5000,
+      })
     },
     onSettled: (_data, _error, { knowledgeBaseId }) => {
       queryClient.invalidateQueries({
@@ -1120,7 +1122,10 @@ export function useBulkMoveKnowledgeBases(workspaceId: string) {
       return result.data
     },
     onError: (error) => {
-      toast.error(error.message, { duration: 5000 })
+      toast.error("Couldn't move items", {
+        description: getUserFacingErrorMessage(error, ''),
+        duration: 5000,
+      })
     },
     onSettled: (_data, _error, { knowledgeBaseIds = [] }) => {
       queryClient.invalidateQueries({ queryKey: knowledgeKeys.lists() })
@@ -1159,9 +1164,6 @@ export function useBulkDeleteKnowledgeBases(workspaceId: string) {
         body: { workspaceId, knowledgeBaseIds, folderIds },
       })
       return result.data
-    },
-    onError: (error) => {
-      toast.error(error.message, { duration: 5000 })
     },
     onSettled: (_data, _error, { knowledgeBaseIds = [] }) => {
       queryClient.invalidateQueries({ queryKey: knowledgeKeys.lists() })

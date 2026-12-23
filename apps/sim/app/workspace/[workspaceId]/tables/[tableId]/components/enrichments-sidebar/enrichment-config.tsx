@@ -3,24 +3,26 @@
 import { useState } from 'react'
 import {
   Badge,
-  Button,
+  Chip,
   ChipCombobox,
   ChipInput,
   CollapsibleCard,
+  EmptyLine,
   FieldDivider,
   Label,
-  OverflowText,
   Switch,
   toast,
 } from '@sim/emcn'
-import { ArrowLeft, X } from '@sim/emcn/icons'
-import { toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { AddWorkflowGroupBodyInput } from '@/lib/api/contracts/tables'
 import type { ColumnDefinition, WorkflowGroup, WorkflowGroupOutput } from '@/lib/table'
 import { columnMatchesRef, getColumnId } from '@/lib/table/column-keys'
 import { deriveOutputColumnName } from '@/lib/table/column-naming'
-import { FieldError } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/sidebar-fields'
+import {
+  FieldError,
+  SidebarHeader,
+} from '@/app/workspace/[workspaceId]/tables/[tableId]/components/sidebar-fields'
 import type { EnrichmentConfig as EnrichmentDef } from '@/enrichments/types'
 import {
   useAddWorkflowGroup,
@@ -71,7 +73,6 @@ export function EnrichmentConfig({
   const addWorkflowGroup = useAddWorkflowGroup({ workspaceId, tableId })
   const updateWorkflowGroup = useUpdateWorkflowGroup({ workspaceId, tableId })
   const updateColumn = useUpdateColumn({ workspaceId, tableId })
-  const isEditing = Boolean(existingGroup)
 
   /** Output's column (edit mode). Persisted `columnName` refs hold a stable
    *  column id (name for legacy groups), so resolve id-or-name to the column. */
@@ -184,10 +185,12 @@ export function EnrichmentConfig({
             })
           }
         }
-        toast.success(`Updated "${enrichment.name}"`)
+        toast.success(`Saved "${enrichment.name}"`)
         onClose()
       } catch (err) {
-        toast.error(toError(err).message)
+        toast.error("Couldn't save enrichment", {
+          description: getUserFacingErrorMessage(err, ''),
+        })
       }
       return
     }
@@ -226,63 +229,37 @@ export function EnrichmentConfig({
       toast.success(`Added "${enrichment.name}"`)
       onClose()
     } catch (err) {
-      toast.error(toError(err).message)
+      toast.error("Couldn't add enrichment", {
+        description: getUserFacingErrorMessage(err, ''),
+      })
     }
   }
 
   return (
     <div className='flex h-full flex-col'>
-      <div className='flex min-h-[48px] items-center justify-between border-b border-[var(--border)] px-3 py-[8.5px] max-md:pointer-coarse:py-0.5'>
-        <div className='flex min-w-0 items-center gap-1.5'>
-          <Button
-            variant='ghost'
-            size='sm'
-            onClick={onBack}
-            iconPadding='sm'
-            className='size-7 flex-none max-md:pointer-coarse:size-11'
-            aria-label='Back to enrichments'
-          >
-            <ArrowLeft className='size-[14px]' />
-          </Button>
-          <OverflowText label={enrichment.name} className='text-small text-[var(--text-primary)]' />
-        </div>
-        <Button
-          variant='ghost'
-          size='sm'
-          onClick={onClose}
-          iconPadding='sm'
-          className='size-7 flex-none max-md:pointer-coarse:size-11'
-          aria-label='Close'
-        >
-          <X className='size-[14px]' />
-        </Button>
-      </div>
+      <SidebarHeader title={enrichment.name} onBack={onBack} onClose={onClose} />
 
       <div className='flex-1 overflow-x-hidden overflow-y-auto px-2 pt-3 pb-2 [overflow-anchor:none]'>
-        <div className='flex flex-col gap-[9.5px]'>
+        <div className='flex flex-col gap-2'>
           <Label className='flex items-baseline gap-1.5 pl-0.5 whitespace-nowrap'>Inputs</Label>
           {enrichment.inputs.length === 0 ? (
-            <p className='pl-0.5 text-caption text-[var(--text-tertiary)]'>No inputs needed</p>
+            <EmptyLine>No inputs</EmptyLine>
           ) : (
             <div className='flex flex-col gap-2'>
               {enrichment.inputs.map((input) => (
                 <CollapsibleCard
                   key={input.id}
                   title={input.required ? `${input.name} *` : input.name}
-                  badge={
-                    <Badge variant='type' size='sm'>
-                      {input.type}
-                    </Badge>
-                  }
+                  badge={<Badge>{input.type}</Badge>}
                   collapsed={collapsed[input.id] ?? false}
                   onToggleCollapse={() =>
                     setCollapsed((prev) => ({ ...prev, [input.id]: !prev[input.id] }))
                   }
                 >
-                  <Label className='text-small'>Column</Label>
+                  <Label className='text-sm'>Column</Label>
                   <ChipCombobox
                     searchable
-                    searchPlaceholder='Search columns...'
+                    searchPlaceholder='Search columns…'
                     className='w-full'
                     dropdownWidth='trigger'
                     maxHeight={240}
@@ -306,7 +283,7 @@ export function EnrichmentConfig({
 
         <FieldDivider />
 
-        <div className='flex flex-col gap-[9.5px]'>
+        <div className='flex flex-col gap-2'>
           <Label className='pl-0.5'>Output columns</Label>
           <div className='flex flex-col gap-2'>
             {enrichment.outputs.map((output) => {
@@ -315,11 +292,7 @@ export function EnrichmentConfig({
                 <CollapsibleCard
                   key={output.id}
                   title={output.name}
-                  badge={
-                    <Badge variant='type' size='sm'>
-                      {output.type}
-                    </Badge>
-                  }
+                  badge={<Badge>{output.type}</Badge>}
                   collapsed={collapsed[`out:${output.id}`] ?? false}
                   onToggleCollapse={() =>
                     setCollapsed((prev) => ({
@@ -328,7 +301,7 @@ export function EnrichmentConfig({
                     }))
                   }
                 >
-                  <Label className='text-small'>Column name</Label>
+                  <Label className='text-sm'>Column name</Label>
                   <ChipInput
                     value={outputNames[output.id] ?? ''}
                     onChange={(e) =>
@@ -369,23 +342,21 @@ export function EnrichmentConfig({
       </div>
 
       <div className='flex items-center justify-end gap-2 border-t border-[var(--border)] px-2 py-3'>
-        <Button
-          variant='default'
-          size='sm'
+        <Chip
+          size='md'
           onClick={onClose}
           className='max-md:pointer-coarse:min-h-11 max-md:pointer-coarse:min-w-11'
         >
           Cancel
-        </Button>
-        <Button
+        </Chip>
+        <Chip
           variant='primary'
-          size='sm'
           onClick={handleSave}
           disabled={saveDisabled}
           className='max-md:pointer-coarse:min-h-11 max-md:pointer-coarse:min-w-11'
         >
-          {isEditing ? 'Update' : 'Save'}
-        </Button>
+          Save
+        </Chip>
       </div>
     </div>
   )

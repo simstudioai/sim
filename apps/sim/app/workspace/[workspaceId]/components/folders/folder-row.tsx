@@ -6,7 +6,7 @@ import type {
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import type { WorkflowFolder } from '@/stores/folders/types'
 
-const FOLDER_ICON = <Folder className='size-[14px]' />
+const FOLDER_ICON = <Folder className='size-3.5' />
 
 export interface FolderRowOptions {
   /**

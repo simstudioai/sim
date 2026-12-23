@@ -7,8 +7,7 @@ export default function SettingsSectionError({ error, reset }: ErrorBoundaryProp
     <ErrorState
       error={error}
       reset={reset}
-      title='Something went wrong'
-      description='An unexpected error occurred. Try again or refresh the page.'
+      title="Couldn't load settings"
       loggerName='SettingsSectionError'
     />
   )

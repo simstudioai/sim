@@ -51,7 +51,7 @@ export function ChartPreview({ content, workspaceId, isStreaming = false }: Char
   const error =
     parseError ??
     (tableSource && (rowsQuery.isError || tableQuery.isError)
-      ? getErrorMessage(rowsQuery.error ?? tableQuery.error, 'Failed to read table')
+      ? getErrorMessage(rowsQuery.error ?? tableQuery.error, "Couldn't read table")
       : null)
   if (error)
     return (
@@ -59,7 +59,7 @@ export function ChartPreview({ content, workspaceId, isStreaming = false }: Char
         <p role='alert' className='mb-3 text-caption text-[var(--text-error)]'>
           {error}
         </p>
-        <pre className='overflow-auto font-mono text-small whitespace-pre-wrap text-[var(--text-body)]'>
+        <pre className='overflow-auto font-mono text-control whitespace-pre-wrap text-[var(--text-primary)]'>
           {content}
         </pre>
       </div>

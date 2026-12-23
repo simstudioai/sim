@@ -1,6 +1,6 @@
 'use client'
 
-import { ChipModalField, ChipTag, cn } from '@sim/emcn'
+import { Badge, ChipModalField, cn } from '@sim/emcn'
 import { ArrowRight } from '@sim/emcn/icons'
 import { formatValueForDisplay, resolveFieldLabel } from '@/lib/workflows/comparison/resolve-values'
 import { StructuredValueDiff } from '@/app/workspace/[workspaceId]/w/components/workflow-diff/components/change-list/structured-value-diff'
@@ -135,12 +135,12 @@ export function FieldChangeRow({
         <StructuredValueDiff before={before} after={after} config={config} label={label} />
       )}
       {kind === 'secret' && (
-        <span className='text-small text-[var(--text-secondary)]'>
+        <span className='text-control text-[var(--text-secondary)]'>
           {isBlankValue(oldValue) ? 'Set' : isBlankValue(newValue) ? 'Cleared' : 'Value changed'}
         </span>
       )}
       {sameDisplayValue && (
-        <span className='text-small text-[var(--text-secondary)]'>Value changed</span>
+        <span className='text-control text-[var(--text-secondary)]'>Value changed</span>
       )}
       {emptyTextChange && (
         <OldNewPair
@@ -181,13 +181,13 @@ function ValueChip({ tone, text }: ValueChipProps) {
     <div className='flex min-w-0 items-start gap-1.5'>
       <span
         className={cn(
-          'shrink-0 font-mono text-small',
+          'shrink-0 font-mono text-control',
           tone === 'added' ? 'text-[var(--badge-success-text)]' : 'text-[var(--badge-error-text)]'
         )}
       >
         {tone === 'added' ? '+' : '−'}
       </span>
-      <ChipTag variant='mono'>{text}</ChipTag>
+      <Badge variant='mono'>{text}</Badge>
     </div>
   )
 }
@@ -201,7 +201,7 @@ function OldNewPair({ oldText, newText }: OldNewPairProps) {
   return (
     <div className='flex min-w-0 flex-wrap items-center gap-2'>
       <ValueChip tone='removed' text={oldText} />
-      <ArrowRight className='size-[12px] shrink-0 text-[var(--text-icon)]' />
+      <ArrowRight className='size-3.5 shrink-0 text-[var(--text-icon)]' />
       <ValueChip tone='added' text={newText} />
     </div>
   )

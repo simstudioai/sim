@@ -148,7 +148,7 @@ describe('authorizeWorkspaceSettingsSection', () => {
     mocks.isAccessRequestEnabled.mockResolvedValue(false)
     mocks.canOpenOrganizationSettingsSection.mockResolvedValue(true)
     mocks.resolveVerifiedUserAccessControlContext.mockResolvedValue({ config: {} })
-    mocks.resolveWorkspaceNavigation.mockReturnValue([{ id: 'secrets' }])
+    mocks.resolveWorkspaceNavigation.mockReturnValue(['secrets'])
   })
 
   it('conceals missing and inaccessible workspaces before section-specific reads', async () => {

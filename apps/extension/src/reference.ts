@@ -104,7 +104,7 @@ export function createReferenceCapture({
       publishPreference(false)
     }
     const write = chrome.storage.local.set({ [REFERENCE_PAGE_KEY]: next }).catch(() => {
-      showStatus('Could not save the page reference setting.')
+      showStatus("Couldn't save the page reference setting.")
     })
     preferenceWrite = write
     await write

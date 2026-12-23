@@ -1,26 +1,25 @@
 'use client'
 
 import { useState } from 'react'
-import { Plus, toast } from '@sim/emcn'
+import { toast } from '@sim/emcn'
+import { ArrowLeftRight, LogOut, UserPlus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { isOrgAdminRole } from '@sim/platform-authz/predicates'
 import { getErrorMessage } from '@sim/utils/errors'
+import { SettingsPanel } from '@/components/settings/settings-panel'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import { useSession } from '@/lib/auth/client'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { InviteModal } from '@/app/workspace/[workspaceId]/components/invite-modal'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
+import { SeatsSection } from '@/app/workspace/[workspaceId]/settings/components/seats-section'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import {
   MemberRemovalDialog,
   type MemberRemovalTarget,
   OrganizationMemberDirectory,
-  TeamSeatsOverview,
   TransferOwnershipDialog,
 } from '@/app/workspace/[workspaceId]/settings/components/team-management/components'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
@@ -58,21 +57,23 @@ export function TeamManagement({
     canInviteMembers === undefined ? isInvitationsDisabled : !canInviteMembers
   const [memberQuery, setMemberQuery] = useSettingsSearch()
 
+  const organizationQuery = useOrganization(organizationId)
   const {
-    data: organization,
     isLoading,
     error: orgError,
     isFetchedAfterMount: isOrganizationFetchedAfterMount,
     isFetching: isOrganizationFetching,
     refetch: refetchOrganization,
-  } = useOrganization(organizationId)
+  } = organizationQuery
+  const organization = isBlockingQueryError(organizationQuery) ? undefined : organizationQuery.data
 
   const rosterQuery = useOrganizationRoster(
     organizationId,
     useSearchFilterValue(memberQuery, SEARCH_DEBOUNCE_MS).trim()
   )
+  const rosterBlocked = isBlockingQueryError(rosterQuery)
+  const roster = rosterBlocked ? undefined : rosterQuery.data
   const {
-    data: roster,
     isLoading: isLoadingRoster,
     error: rosterError,
     isFetchedAfterMount: isRosterFetchedAfterMount,
@@ -89,9 +90,10 @@ export function TeamManagement({
     refetchOnMount: 'always',
   })
   // Fetched on this mount, so the identity-scoped role belongs to the current session.
-  const summaryRole = organizationSummary.isFetchedAfterMount
-    ? organizationSummary.data?.userRole
-    : undefined
+  const summaryRole =
+    organizationSummary.isFetchedAfterMount && !isBlockingQueryError(organizationSummary)
+      ? organizationSummary.data?.userRole
+      : undefined
   const confirmedRole = rosterRole ?? summaryRole
   const adminOrOwner = isOrgAdminRole(
     confirmedRole ??
@@ -99,15 +101,24 @@ export function TeamManagement({
       'member'
   )
   const canLeave = confirmedRole !== undefined && confirmedRole !== 'owner'
+  /** Ownership can only pass to another member, so a lone owner is offered no transfer. */
+  const isSoleMember =
+    organization !== undefined &&
+    !organization.members.some((member) => member.user.email !== session?.user?.email)
 
+  const organizationBillingQuery = useOrganizationPlanSeats(organizationId, {
+    enabled: billingEnabled && adminOrOwner,
+  })
+  const organizationBillingData = isBlockingQueryError(organizationBillingQuery)
+    ? undefined
+    : organizationBillingQuery.data
   const {
-    data: organizationBillingData,
     isLoading: isOrgBillingLoading,
     error: organizationBillingError,
     isFetchedAfterMount: isOrganizationBillingFetchedAfterMount,
     isFetching: isOrganizationBillingFetching,
     refetch: refetchOrganizationBilling,
-  } = useOrganizationPlanSeats(organizationId, { enabled: billingEnabled && adminOrOwner })
+  } = organizationBillingQuery
 
   const transferOwnershipMutation = useTransferOwnership()
   const openBillingPortal = useOpenBillingPortal()
@@ -163,22 +174,15 @@ export function TeamManagement({
   }
 
   const handleConfirmTransfer = async (newOwnerUserId: string) => {
-    try {
-      const result = await transferOwnershipMutation.mutateAsync({
-        orgId: organizationId,
-        newOwnerUserId,
-        alsoLeave: true,
-      })
-
-      setTransferDialogOpen(false)
-
-      if (result.left) {
-        window.location.href = APP_ENTRY_PATH
-      } else if (result.warning) {
-        toast.warning(`Ownership transferred. ${result.warning}`)
-      }
-    } catch (error) {
-      logger.error('Failed to transfer ownership', error)
+    const result = await transferOwnershipMutation.mutateAsync({
+      orgId: organizationId,
+      newOwnerUserId,
+      alsoLeave: true,
+    })
+    if (result.left) {
+      window.location.href = APP_ENTRY_PATH
+    } else if (result.warning) {
+      toast.warning('Ownership transferred', { description: result.warning })
     }
   }
 
@@ -203,7 +207,7 @@ export function TeamManagement({
           portalWindow?.close()
           logger.error('Failed to open billing portal from transfer dialog', { error })
           setTransferPortalError(
-            getErrorMessage(error, 'Failed to open the Stripe billing portal. Try again.')
+            getErrorMessage(error, "Couldn't open the Stripe billing portal. Try again.")
           )
         },
       }
@@ -216,7 +220,7 @@ export function TeamManagement({
       <SettingsPanel>
         <SettingsQueryErrorState
           error={orgError}
-          fallback='Failed to load organization'
+          fallback="Couldn't load organization"
           isRetrying={isOrganizationFetching}
           onRetry={() => void refetchOrganization()}
         />
@@ -230,79 +234,91 @@ export function TeamManagement({
         search={{
           value: memberQuery,
           onChange: setMemberQuery,
-          placeholder: 'Search members...',
+          placeholder: 'Search members…',
         }}
         actions={[
-          ...(confirmedRole === 'owner'
+          ...(confirmedRole === 'owner' && !isSoleMember
             ? [
                 {
                   id: 'transfer-ownership',
-                  text: 'Transfer ownership',
+                  label: 'Transfer ownership',
+                  icon: ArrowLeftRight,
                   onSelect: handleOpenTransferDialog,
+                  disabled: roster === undefined,
+                  disabledReason: roster === undefined ? "Members haven't loaded" : undefined,
                 },
               ]
             : []),
           ...(canLeave
             ? [
                 {
-                  id: 'leave-organization',
-                  text: 'Leave organization',
-                  variant: 'destructive' as const,
+                  id: 'delete',
+                  label: 'Leave organization',
+                  icon: LogOut,
                   onSelect: handleLeave,
                 },
               ]
             : []),
-          ...(adminOrOwner
+          ...(adminOrOwner && roster !== undefined
             ? [
                 {
                   id: 'invite',
-                  text: 'Invite',
-                  icon: Plus,
+                  label: 'Invite',
+                  icon: UserPlus,
                   variant: 'primary' as const,
                   onSelect: () => setInviteModalOpen(true),
                   disabled: invitationsDisabled,
-                  tooltip: invitationsDisabled ? 'Invitations are disabled' : undefined,
+                  disabledReason: invitationsDisabled ? 'Invitations are disabled' : undefined,
                 },
               ]
             : []),
         ]}
       >
+        {orgError && (
+          <SettingsQueryErrorState
+            error={orgError}
+            fallback="Couldn't load organization"
+            isRetrying={isOrganizationFetching}
+            onRetry={() => void refetchOrganization()}
+          />
+        )}
+        {billingEnabled && adminOrOwner && organizationBillingError && (
+          <SettingsQueryErrorState
+            error={organizationBillingError}
+            fallback="Couldn't load seat information"
+            isRetrying={isOrganizationBillingFetching}
+            onRetry={() => void refetchOrganizationBilling()}
+          />
+        )}
         {billingEnabled &&
           adminOrOwner &&
           ((organizationBillingError ||
             (isOrganizationBillingFetching && isOrganizationBillingFetchedAfterMount)) &&
-          organizationBillingData === undefined ? (
-            <SettingsQueryErrorState
-              error={organizationBillingError}
-              fallback='Failed to load seat information'
-              isRetrying={isOrganizationBillingFetching}
-              onRetry={() => void refetchOrganizationBilling()}
-              variant='inline'
-            />
-          ) : (
-            <TeamSeatsOverview
-              billingHref={billingHref}
-              subscriptionData={orgSubscription}
-              isLoadingSubscription={isOrgBillingLoading}
-              totalSeats={totalSeats}
-              usedSeats={usedSeats}
-              pendingSeats={pendingSeats}
-              seatsAreBaseline={organizationBillingData?.data?.seatCapKind === 'baseline'}
+          organizationBillingData === undefined ? null : (
+            <SeatsSection
+              usage={{
+                billingHref,
+                subscription: orgSubscription,
+                isLoadingSubscription: isOrgBillingLoading,
+                totalSeats,
+                usedSeats,
+                pendingSeats,
+                seatsAreBaseline: organizationBillingData?.data?.seatCapKind === 'baseline',
+              }}
             />
           ))}
 
-        {isLoadingRoster && !isRosterFetchedAfterMount ? (
-          <SettingsEmptyState variant='inline'>Loading members…</SettingsEmptyState>
-        ) : (rosterError || (isRosterFetching && isRosterFetchedAfterMount)) &&
-          roster === undefined ? (
+        {rosterError && (rosterBlocked || !rosterQuery.isFetchNextPageError) && (
           <SettingsQueryErrorState
             error={rosterError}
-            fallback='Failed to load organization members'
+            fallback="Couldn't load organization members"
             isRetrying={isRosterFetching}
             onRetry={() => void refetchRoster()}
-            variant='inline'
           />
-        ) : (
+        )}
+        {isLoadingRoster && !isRosterFetchedAfterMount ? null : (rosterError ||
+            (isRosterFetching && isRosterFetchedAfterMount)) &&
+          roster === undefined ? null : (
           <OrganizationMemberDirectory
             canManage={adminOrOwner}
             memberHref={memberHref}
@@ -331,8 +347,6 @@ export function TeamManagement({
         organizationId={organization.id}
         staysAsAdmin={roster?.viewer?.isRoleDirectoryManaged === true}
         currentUserId={session?.user?.id ?? ''}
-        isSubmitting={transferOwnershipMutation.isPending}
-        error={transferOwnershipMutation.error}
         portalError={transferPortalError}
         hasPaidSubscription={Boolean(orgSubscription)}
         isOpeningBillingPortal={openBillingPortal.isPending}

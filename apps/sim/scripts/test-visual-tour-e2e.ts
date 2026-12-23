@@ -1,0 +1,3865 @@
+import assert from 'node:assert/strict'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { dirname, resolve } from 'node:path'
+import {
+  type Browser,
+  type BrowserContext,
+  chromium,
+  expect as browserExpect,
+  type Locator,
+  type Page,
+  type Request,
+  request as playwrightRequest,
+} from '@playwright/test'
+import { assertDisposableTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
+import { createLogger } from '@sim/logger'
+import { sha256Hex } from '@sim/security/hash'
+import { getErrorMessage } from '@sim/utils/errors'
+import { generateId, generateShortId } from '@sim/utils/id'
+import { toRecord } from '@sim/utils/object'
+import { truncate } from '@sim/utils/string'
+import { makeSignature } from 'better-auth/crypto'
+import Redis from 'ioredis'
+import postgres from 'postgres'
+import { searchWorkspaceKnowledgeContract } from '@/lib/api/contracts/knowledge/search'
+import { discoverMcpToolsContract } from '@/lib/api/contracts/mcp'
+import { configureSecretSourceContract } from '@/lib/api/contracts/organization-secrets'
+import {
+  v2ApplyWorkflowOperationsContract,
+  v2CreateWorkflowContract,
+} from '@/lib/api/contracts/v2/workflows'
+import { createWorkspaceFileContract } from '@/lib/api/contracts/workspace-files'
+import { nKeysBetween } from '@/lib/table/order-key'
+import { LIGHT_MODE_SEGMENTS } from '@/app/_shell/providers/theme-provider'
+import { TABLE_LIST_STALE_TIME } from '@/hooks/queries/utils/table-keys'
+import { requestOnOwnConnection } from '@/scripts/e2e-api-request'
+
+/**
+ * A screenshot tour of every major surface, in light and dark, for visual review, and a smoke test
+ * that each one renders: no error boundary, no 5xx response and no uncaught page error. It seeds one
+ * organization with a workspace whose lists are not empty, signs in as its owner (also a workspace
+ * admin and a platform admin, so Admin shows), and writes `<area>-<page>-<theme>-<width>.png` beside
+ * the report. The public pages are required too: a deployed chat, a shared file and an invite signed
+ * out, and a paused run's resume page and the meeting window signed in. A page the deployment does
+ * not offer is recorded as skipped, with the reason. The auth and public pages are required in dark
+ * as well: each must render the lane's theme, except the chat, file and resume pages, which
+ * `ThemeProvider` pins light.
+ *
+ * Every capture waits for the loaded page: the app shell mounted with no full-screen splash, no
+ * loading line, skeleton or busy region left, the network quiet, fonts loaded and the DOM still.
+ * A signed-in page must also hold its realtime connection, with no "Reconnecting…" notification,
+ * so the tour refills each person's socket-token bucket in Redis before every page load.
+ * A page that never gets there fails with what it was still showing. The run exits non-zero when a
+ * required page fails, breaks, or is skipped because the time budget ran out; an optional page the
+ * deployment does not offer is a skip with its reason.
+ *
+ *   VISUAL_TOUR_E2E_BASE_URL=http://127.0.0.1:3034 \
+ *   VISUAL_TOUR_E2E_DATABASE_URL=postgres://…/sim_test \
+ *   VISUAL_TOUR_E2E_AUTH_SECRET=… \
+ *   VISUAL_TOUR_E2E_REDIS_URL=redis://127.0.0.1:6379 \
+ *   VISUAL_TOUR_E2E_REPORT_PATH=/tmp/visual-tour-ui-report.json \
+ *   bun --no-env-file scripts/test-visual-tour-e2e.ts
+ *
+ * The pages tour also captures every list page empty, as the owner of an organization and a
+ * workspace with nothing in them, and the record pages (a knowledge base, a document with and
+ * without chunks, a table without rows, a Files folder with and without a file, a meeting),
+ * account settings, and the Desktop and Browser settings in a lane that opens every page as Sim
+ * Desktop does. Captures are named `<area>-<page>-<state>-<theme>-<width>`.
+ *
+ * VISUAL_TOUR_E2E_BUDGET_MS (default 9 minutes, 10 for the stress tour) bounds the tour; pages past
+ * it are skipped, which fails the run for a required page.
+ *
+ * VISUAL_TOUR_E2E_SUITE=stress runs the stress tour instead: the core pages at 390, 768 and 2560 px,
+ * at 200% zoom and in forced colors; a "lots of data" workspace (250 logs, 150 tables, knowledge
+ * bases, files, chats and secrets, 120 teammates, members and API keys, a 300-row table, a
+ * 200-document knowledge base and a 200-chunk document) at 390, 768, 1440 and 2560 px, with awkward
+ * names (an 80-character word, emoji, Arabic and Hebrew, HTML-like text, an empty name); each page's
+ * main read failing (the load-failure notification shows and no "No … yet" line paints) and held
+ * open (its loading state); the empty pages on a phone; a huge answer and a 40-turn chat; a
+ * read-only workspace member, a plain organization member and a person in no organization; every
+ * dialog, a toast stack, menus, a long searchable dropdown, a date picker, a tooltip, and keyboard
+ * focus in the settings card frame. Captures are named with the variant after the width.
+ */
+const logger = createLogger('VisualTourE2E')
+const expect = browserExpect.configure({ timeout: 30_000 })
+const startedAt = new Date().toISOString()
+
+function requiredEnvironment(name: string): string {
+  const value = process.env[name]
+  assert(value, `${name} must be explicitly provided`)
+  return value
+}
+
+const baseUrl = new URL(requiredEnvironment('VISUAL_TOUR_E2E_BASE_URL'))
+assert(['localhost', '127.0.0.1', '[::1]'].includes(baseUrl.hostname), 'Use a local app')
+assert.equal(baseUrl.protocol, 'http:')
+assert.equal(baseUrl.pathname, '/')
+assert(!baseUrl.username && !baseUrl.password, 'The app URL must not contain credentials')
+const databaseUrl = assertDisposableTestDatabaseUrl(
+  requiredEnvironment('VISUAL_TOUR_E2E_DATABASE_URL')
+)
+const authSecret = requiredEnvironment('VISUAL_TOUR_E2E_AUTH_SECRET')
+assert(authSecret.length >= 32, 'Use a local auth secret of at least 32 characters')
+/** The app's Redis, where the tour refills the socket-token buckets it would otherwise drain. */
+const redisUrl = new URL(requiredEnvironment('VISUAL_TOUR_E2E_REDIS_URL'))
+assert(['localhost', '127.0.0.1', '[::1]'].includes(redisUrl.hostname), 'Use a local Redis')
+assert(['redis:', 'rediss:'].includes(redisUrl.protocol), 'Expected a Redis URL')
+const reportPath = resolve(requiredEnvironment('VISUAL_TOUR_E2E_REPORT_PATH'))
+const artifactDirectory = `${reportPath}.artifacts`
+const suite = process.env.VISUAL_TOUR_E2E_SUITE ?? 'pages'
+assert(suite === 'pages' || suite === 'stress', 'VISUAL_TOUR_E2E_SUITE must be pages or stress')
+const budgetMs = Number(
+  process.env.VISUAL_TOUR_E2E_BUDGET_MS ?? (suite === 'stress' ? 10 : 9) * 60_000
+)
+assert(Number.isFinite(budgetMs) && budgetMs > 0, 'VISUAL_TOUR_E2E_BUDGET_MS must be positive')
+const deadline = Date.now() + budgetMs
+
+const sql = postgres(databaseUrl.toString(), { max: 4 })
+const redis = new Redis(redisUrl.toString(), { maxRetriesPerRequest: 2 })
+const ownerId = generateId()
+const teammateIds = [generateId(), generateId()]
+const organizationId = generateId()
+const workspaceId = generateId()
+const workflowIds = [generateId(), generateId(), generateId()]
+const snapshotId = generateId()
+const tableIds = [generateId(), generateId()]
+const knowledgeBaseId = generateId()
+/** A second knowledge base, with a tag and a tagged document, for the two tag modals. */
+const taggedKnowledgeBaseId = generateId()
+const workspaceChatId = generateId()
+const markdownChatId = generateId()
+const organizationAgentChatId = generateId()
+const organizationAssistantChatId = generateId()
+const sessionToken = generateShortId()
+/** Keeps the organization slug and fixture emails unique per run, in the domain only. */
+const organizationSlug = `northwind-${generateShortId(6, 'abcdefghijklmnopqrstuvwxyz0123456789')}`
+const fixtureDomain = `${organizationSlug}.test`
+/** A pending invite to the workspace, so Teammates has a row to Revoke. */
+const pendingInviteEmail = `pending.invite@${fixtureDomain}`
+const personalKey = `sk-sim-visual-tour-${generateId()}`
+const workspaceKeyName = 'Production deploys'
+const LONG_NAME =
+  'Quarterly revenue reconciliation across every regional subsidiary and its intercompany ledgers, with a deliberately long name'
+const ws = `/workspace/${workspaceId}`
+const org = `/o/${organizationId}`
+const teammateMemberIds = [generateId(), generateId()]
+const ownerMemberId = generateId()
+/** A connected MCP server whose tools {@link routeMcpDiscovery} answers for. */
+const MCP_SERVER = {
+  id: generateId(),
+  name: 'Northwind tracker',
+  tools: ['create_issue', 'search_issues', 'update_issue'],
+}
+/** One row each on Recently deleted, Published MCP servers, Sandboxes and Forks marks them loaded. */
+const DELETED_WORKFLOW_NAME = 'Legacy invoice sync'
+/** The organization's Recently deleted lists only its own chats, so it gets one of those. */
+const DELETED_ORGANIZATION_CHAT_TITLE = 'Vendor shortlist'
+const PUBLISHED_MCP_SERVER_NAME = 'Support tools'
+const SANDBOX_NAME = 'data-science'
+const FORK_NAME = 'Northwind operations staging'
+const publicChatIdentifier = `visual-tour-${generateId()}`
+const publicChatWelcome = 'Hi, I can answer questions about Northwind orders.'
+const fileShareToken = generateShortId()
+/** A plain-text file the pages tour opens in the source editor, set once seeding creates it. */
+let textFileId: string | undefined
+const textFileName = 'rollout-notes.txt'
+const meetingId = generateId()
+const pausedExecutionId = generateId()
+const invitationId = generateId()
+/** The other organization whose invitation the owner opens. */
+const invitingOrganizationId = generateId()
+/** Contoso's owner, who sent the invitation: a user belongs to one organization, so not a teammate. */
+const inviterId = generateId()
+const invitationToken = generateShortId()
+/** The shared markdown file, uploaded through the app in {@link seedThroughApp}. */
+let sharedFileId: string | undefined
+
+const LONG_ANSWER = [
+  '## Launch readiness summary',
+  '',
+  'Here is where each workstream stands, with owners and the next step for each.',
+  '',
+  '### Engineering',
+  '',
+  '- **API**: load tests passed at 3x expected peak; the p99 stays under 180 ms.',
+  '- **Web**: the new onboarding flow is behind a flag and rolls out to 10% on Monday.',
+  '- **Mobile**: the release candidate is in review with both app stores.',
+  '',
+  '### Go to market',
+  '',
+  '1. Pricing page copy is final and approved by legal.',
+  '2. The launch email is scheduled for Tuesday at 9:00 AM Pacific.',
+  '3. Sales enablement sessions are booked for every region.',
+  '',
+  '| Workstream | Owner | Status | Next milestone |',
+  '| --- | --- | --- | --- |',
+  '| Engineering | Priya Raman | On track | Flag rollout to 10% |',
+  '| Marketing | Jordan Lee | On track | Launch email |',
+  '| Support | Sam Okafor | At risk | Help center articles |',
+  '',
+  '```ts',
+  "export const rollout = { flag: 'new-onboarding', percent: 10, regions: ['us', 'eu'] }",
+  '```',
+  '',
+  `A deliberately long reference to check wrapping: https://example.test/${'reference-'.repeat(20)}end`,
+  '',
+  '> Support is the one risk: three help center articles still need review before launch.',
+  '',
+  ...Array.from(
+    { length: 8 },
+    (_, index) =>
+      `Paragraph ${index + 1}. The team reviewed the checklist again and confirmed the owners, dates and dependencies for every remaining item, so nothing is waiting on an unassigned decision.`
+  ),
+].join('\n')
+
+/**
+ * Every element the shared prose stylesheet types, in one answer and one shared file: the chat,
+ * the Files viewer and the public file page each render it. The raw HTML checks the sanitized
+ * raw pipeline the chats share. Images are left out so no capture waits on a remote fetch.
+ */
+const MARKDOWN_SAMPLE = [
+  '# Release notes',
+  '',
+  'Body text with **bold**, *italic*, ~~struck~~, `inline code` and a [link](https://example.test/docs).',
+  '',
+  '## Lists',
+  '',
+  '- Bulleted item',
+  '  - Nested item',
+  '- Second item',
+  '',
+  '1. Numbered step',
+  '2. Second step',
+  '',
+  '- [x] Done task',
+  '- [ ] Open task',
+  '',
+  '### Quote, code and table',
+  '',
+  '> A quote in primary ink, with no auto quotes.',
+  '',
+  '```ts',
+  "export const rollout = { flag: 'new-onboarding', percent: 10 }",
+  '```',
+  '',
+  '```py',
+  'def rollout(percent: int) -> str:',
+  "    return f'{percent}%'",
+  '```',
+  '',
+  '| Workstream | Owner | Status |',
+  '| --- | --- | --- |',
+  '| Engineering | Priya Raman | On track |',
+  '| Support | Sam Okafor | At risk |',
+  '',
+  '---',
+  '',
+  'Raw HTML: <b>bold</b> and a line<br>break.',
+  '',
+  'Markdown sample complete.',
+].join('\n')
+const MARKDOWN_SAMPLE_END = 'Markdown sample complete.'
+/** The sample's last two paragraphs, whose gap shows the prose block rhythm survived the cascade. */
+const MARKDOWN_SAMPLE_PARAGRAPHS = ['Raw HTML:', MARKDOWN_SAMPLE_END] as const
+
+/** A meeting summary shared with the member, who reads it rendered rather than in the editor. */
+const MEETING_SUMMARY_BODY = [
+  '## Decisions',
+  '',
+  'The rollout starts on Monday at 10% and reaches everyone by Friday.',
+  '',
+  'Support owns the refund policy, due on Friday.',
+  '',
+  '## Next steps',
+  '',
+  '- Ann sends the draft to legal today.',
+].join('\n')
+
+/** One 80-character word, no spaces: it can only wrap by breaking. */
+const ONE_WORD = 'Antidisestablishmentarianism'.repeat(3).slice(0, 80)
+/** Names that stress wrapping, emoji, right-to-left text and escaping. */
+const AWKWARD_NAMES = [
+  ONE_WORD,
+  '🚀 Launch crew 🎉🧪',
+  'فريق العمليات والفوترة',
+  'צוות התפעול והחיובים',
+  '<b>x</b>',
+]
+
+const readerId = generateId()
+const memberId = generateId()
+const namelessId = generateId()
+/** Owns an organization and a workspace with nothing in them: every list's empty state. */
+const emptyOwnerId = generateId()
+const emptyOrganizationId = generateId()
+const emptyWorkspaceId = generateId()
+const emptyWs = `/workspace/${emptyWorkspaceId}`
+const emptyOrg = `/o/${emptyOrganizationId}`
+/** Belongs to no organization: a personal workspace, as people outside an organization see it. */
+const soloId = generateId()
+const soloWorkspaceId = generateId()
+const soloWs = `/workspace/${soloWorkspaceId}`
+/** Signed in for both suites: the empty owner and the person outside any organization. */
+const personTokens = { emptyOwner: generateShortId(), solo: generateShortId() }
+type Person = keyof typeof personTokens
+/** A table with columns and no rows, and a document with no chunks: the record pages' empty states. */
+const emptyTableId = generateId()
+/** A Files folder holding one file, and one holding none. */
+const filesFolderId = generateId()
+const emptyFolderId = generateId()
+const taggedDocumentId = generateId()
+const emptyDocumentId = generateId()
+/** The stress fixture's record pages with hundreds of rows, documents and chunks. */
+const crowdedTableId = generateId()
+const crowdedKnowledgeBaseId = generateId()
+const crowdedDocumentId = generateId()
+const crowdIds = Array.from({ length: 120 }, () => generateId())
+const stressWorkflowIds = Array.from({ length: 60 }, () => generateId())
+const hugeChatId = generateId()
+const longChatId = generateId()
+const stressTokens = {
+  reader: generateShortId(),
+  member: generateShortId(),
+  nameless: generateShortId(),
+}
+type StressPerson = keyof typeof stressTokens
+
+/** About 4,000 characters of prose, a 300-row table and one 200-character line of code. */
+const HUGE_ANSWER = [
+  '## Account review',
+  '',
+  ...Array.from(
+    { length: 16 },
+    (_, index) =>
+      `Finding ${index + 1}. Renewal risk concentrates in accounts whose usage fell for two months in a row, so each owner confirms the next step, the date and the decision maker before Friday's review.`
+  ),
+  '',
+  '| # | Account | Region | ARR | Owner | Status |',
+  '| --- | --- | --- | --- | --- | --- |',
+  ...Array.from(
+    { length: 300 },
+    (_, index) =>
+      `| ${index + 1} | ACCT-${String(index + 1).padStart(4, '0')} | ${['North America', 'Europe', 'Asia Pacific'][index % 3]} | $${(index + 1) * 1250} | ${['Priya Raman', 'Jordan Lee', 'Sam Okafor'][index % 3]} | ${index % 7 === 0 ? 'At risk' : 'On track'} |`
+  ),
+  '',
+  '```ts',
+  `export const accounts = [${Array.from({ length: 60 }, (_, index) => `'a${index}'`).join(', ')}]`.slice(
+    0,
+    200
+  ),
+  '```',
+].join('\n')
+
+type Theme = 'light' | 'dark'
+type ShotStatus = 'captured' | 'skipped' | 'failed'
+
+interface PageEvents {
+  consoleErrors: string[]
+  pageErrors: string[]
+  serverErrors: string[]
+  failedRequests: string[]
+}
+
+interface ShotResult extends PageEvents {
+  name: string
+  area: string
+  page: string
+  state?: string
+  optional: boolean
+  theme: Theme
+  width: number
+  /** The lane's variant beyond theme and width, such as `zoom200` or `forced-colors`. */
+  variant?: string
+  path: string
+  finalPath?: string
+  status: ShotStatus
+  reason?: string
+  /** A failure that means the page broke, rather than that the tour could not reach a state. */
+  breakage?: boolean
+  file?: string
+  durationMs: number
+}
+
+interface Step {
+  area: string
+  page: string
+  /** The page's state (`data`, `empty`, `lots`, `error`, `loading`, a role), named after the page. */
+  state?: string
+  path: string
+  /** A page the deployment may not offer: a 404 or a redirect away is a skip, not a failure. */
+  optional?: boolean
+  /** Signed out: the auth pages and the public pages anyone with the link opens. */
+  signedOut?: boolean
+  /** Signed in, outside the app shell (the resume page, the meeting window): no sidebar to wait for. */
+  bare?: boolean
+  /** The step expects the not-found page. */
+  notFound?: boolean
+  /** Why the CI deployment cannot offer this optional page, reported when it redirects away. */
+  unavailableReason?: string
+  /** Waits for the page's own content before the step acts or captures. */
+  ready?: (page: Page) => Promise<void>
+  /** Puts the page into the state under review. */
+  act?: (page: Page) => Promise<void>
+  /** Runs before navigation, to route the page's requests (a failing or a slow list load). */
+  setup?: (page: Page) => Promise<unknown>
+  /** The capture is of the loading state, so the step does not wait for it to finish. */
+  loading?: boolean
+  /** 5xx responses the step causes on purpose, by path. */
+  expectedServerErrors?: RegExp
+  /** Captures wherever the signed-in person lands, a redirect or the not-found page included. */
+  landAnywhere?: boolean
+}
+
+/** One browser context: a theme, a viewport and the media it emulates, signed in or out. */
+interface Lane {
+  theme: Theme
+  width: number
+  cookie: string | null
+  variant?: string
+  height?: number
+  deviceScaleFactor?: number
+  /** Defaults to a width under 768. */
+  mobile?: boolean
+  forcedColors?: 'active' | 'none'
+  /** Opens every page as Sim Desktop does, with {@link installDesktopBridge}. */
+  desktop?: boolean
+}
+
+class SkipError extends Error {}
+class BreakageError extends Error {}
+
+const results: ShotResult[] = []
+const seedingNotes: string[] = []
+const discovered: { workspaceSettings: string[]; organizationSettings: string[] } = {
+  workspaceSettings: [],
+  organizationSettings: [],
+}
+let browser: Browser | undefined
+/** Uploaded files' storage keys: deleting their rows leaves the bytes, so cleanup deletes them too. */
+const uploadedFileKeys: string[] = []
+
+/** A redirect replaced the document while a poll was reading it. */
+const NAVIGATION_RACE = /Execution context was destroyed/
+
+/** Messages Next.js raises on purpose for redirects and not-found pages, not breakage. */
+const HANDLED_PAGE_ERROR = /NEXT_REDIRECT|NEXT_HTTP_ERROR_FALLBACK|NEXT_NOT_FOUND|#419/
+/** Console errors that mean the page broke, as opposed to a logged 4xx. */
+const BREAKING_CONSOLE_ERROR =
+  /hydration|did not match|ChunkLoadError|Loading chunk .* failed|Uncaught|Maximum update depth/i
+const ERROR_BOUNDARY_TEXT = /^(Something went wrong|Couldn't load settings|Application error.*)$/
+
+function emptyEvents(): PageEvents {
+  return { consoleErrors: [], pageErrors: [], serverErrors: [], failedRequests: [] }
+}
+
+/** The events of the step under way, its number, and the app requests still in flight. */
+interface StepObserver {
+  events: PageEvents
+  step: number
+  inflight: Set<Request>
+}
+
+/** Long-lived streams that never finish, so they never count against a quiet network. */
+const STREAMING_RESOURCE_TYPES = new Set(['websocket', 'eventsource'])
+
+/**
+ * Collects each page's console errors, uncaught errors, 5xx responses and failed requests. A
+ * response or failure counts only against the step its request started in, so a slow request
+ * from the previous page cannot fail the next one.
+ */
+function observe(page: Page): StepObserver {
+  const holder: StepObserver = { events: emptyEvents(), step: 0, inflight: new Set() }
+  const requestSteps = new WeakMap<Request, number>()
+  const startedThisStep = (request: Request) => requestSteps.get(request) === holder.step
+  page.on('request', (request) => {
+    requestSteps.set(request, holder.step)
+    if (
+      new URL(request.url()).origin === baseUrl.origin &&
+      !STREAMING_RESOURCE_TYPES.has(request.resourceType())
+    ) {
+      holder.inflight.add(request)
+    }
+  })
+  page.on('requestfinished', (request) => {
+    holder.inflight.delete(request)
+  })
+  page.on('console', (message) => {
+    if (message.type() === 'error' && holder.events.consoleErrors.length < 20) {
+      holder.events.consoleErrors.push(truncate(message.text(), 500))
+    }
+  })
+  page.on('pageerror', (error) => {
+    if (holder.events.pageErrors.length < 20) {
+      holder.events.pageErrors.push(truncate(`${error.name}: ${error.message}`, 500))
+    }
+  })
+  page.on('response', (response) => {
+    const url = new URL(response.url())
+    if (
+      url.origin === baseUrl.origin &&
+      startedThisStep(response.request()) &&
+      response.status() >= 500
+    ) {
+      holder.events.serverErrors.push(`${response.status()} ${url.pathname}`)
+    }
+  })
+  page.on('requestfailed', (failed) => {
+    holder.inflight.delete(failed)
+    const url = new URL(failed.url())
+    const reason = failed.failure()?.errorText ?? ''
+    if (
+      url.origin === baseUrl.origin &&
+      startedThisStep(failed) &&
+      !reason.includes('ERR_ABORTED')
+    ) {
+      holder.events.failedRequests.push(`${reason} ${url.pathname}`)
+    }
+  })
+  return holder
+}
+
+/** The full-screen "sim" splash (`ApplicationLoading`) shown while the app shell loads. */
+const SPLASH = '[role="status"][aria-label="Loading Sim"]'
+/** The sidebar every signed-in workspace and organization page mounts beside its content. */
+const SIDEBAR = 'aside[aria-label="Workspace sidebar"], aside[aria-label="Organization sidebar"]'
+
+/**
+ * The app shell mounted: content pane and sidebar present, and the splash gone. At a tablet width
+ * the sidebar docks off behind the top bar's navigation toggle, whatever the saved collapse.
+ */
+async function appShellReady(page: Page, mobile: boolean, tablet = false) {
+  await expect(
+    page.locator('.workspace-content-shell').filter({ visible: true }).first()
+  ).toBeVisible({ timeout: 60_000 })
+  if (!mobile) await expect(page.locator(SIDEBAR).first()).toBeAttached()
+  if (tablet && !new URL(page.url()).pathname.endsWith('/upgrade')) {
+    await expect(page.locator(SIDEBAR).first()).toBeHidden()
+    await expect(page.getByRole('button', { name: 'Open navigation' })).toBeVisible()
+  }
+  await expect(page.locator(SPLASH)).toHaveCount(0, { timeout: 60_000 })
+}
+
+/**
+ * The expanded workspace sidebar lists the open workflow rather than claiming the workspace has
+ * none. Skipped where the sidebar is docked away (mobile and tablet widths).
+ */
+async function expectSidebarListsWorkflow(page: Page, workflowId: string) {
+  const sidebar = page.locator('aside[aria-label="Workspace sidebar"]').filter({ visible: true })
+  if ((await sidebar.count()) === 0) return
+  await expect(sidebar.locator(`a[href="${ws}/w/${workflowId}"]`).first()).toBeAttached()
+  await expect(sidebar.getByText('No workflows yet', { exact: true })).toHaveCount(0)
+}
+
+/**
+ * Names what the page still shows as loading: the splash, a `[role="status"]` loading line (a
+ * spinner or "Loading…" text), a skeleton or an `aria-busy` region, each only while visible.
+ */
+async function busyIndicators(page: Page): Promise<string[]> {
+  const found = await readPage(page, () => {
+    const shown = (element: Element) => {
+      const box = element.getBoundingClientRect()
+      const style = getComputedStyle(element)
+      return box.width > 2 && box.height > 2 && style.visibility !== 'hidden'
+    }
+    const found: string[] = []
+    for (const status of document.querySelectorAll('[role="status"]')) {
+      if (!shown(status)) continue
+      const label = status.getAttribute('aria-label') ?? ''
+      const text = (status.textContent ?? '').trim()
+      if (/^loading/i.test(label) || /^(loading|checking|searching)\b/i.test(text)) {
+        found.push(`loading line "${label || text.slice(0, 60)}"`)
+      } else if (status.querySelector('.animate-spin')) {
+        found.push(`spinner "${text.slice(0, 60)}"`)
+      }
+    }
+    for (const busy of document.querySelectorAll('[aria-busy="true"]')) {
+      if (shown(busy)) found.push('aria-busy region')
+    }
+    const skeletons = [...document.querySelectorAll('.animate-pulse')].filter(shown).length
+    if (skeletons) found.push(`${skeletons} skeleton(s)`)
+    return found
+  })
+  return found ?? ['a navigation in progress']
+}
+
+/**
+ * Reads the page, or returns null when a redirect replaces the document mid-read: the caller's
+ * poll then reads again once the new document has loaded.
+ */
+async function readPage<T>(page: Page, read: () => T): Promise<T | null> {
+  try {
+    return await page.evaluate(read)
+  } catch (error) {
+    if (!NAVIGATION_RACE.test(getErrorMessage(error))) throw error
+    await page.waitForLoadState('domcontentloaded')
+    return null
+  }
+}
+
+/** Waits until nothing reads as loading; returns what still does when `timeoutMs` runs out. */
+async function waitForNoBusyIndicators(page: Page, timeoutMs: number): Promise<string[]> {
+  let busy: string[] = []
+  await expect
+    .poll(
+      async () => {
+        busy = await busyIndicators(page)
+        return busy
+      },
+      { timeout: timeoutMs, intervals: [200] }
+    )
+    .toEqual([])
+    .catch(() => {})
+  return busy
+}
+
+/**
+ * Waits until no app request has been in flight for `quietMs`, or `timeoutMs` passes: a page
+ * holding a stream open still gets its capture, once everything else has answered.
+ */
+async function waitForQuietNetwork(holder: StepObserver, quietMs = 500, timeoutMs = 8_000) {
+  let quietSince = 0
+  await expect
+    .poll(
+      () => {
+        if (holder.inflight.size > 0) quietSince = 0
+        else quietSince ||= Date.now()
+        return quietSince > 0 && Date.now() - quietSince >= quietMs
+      },
+      { timeout: timeoutMs, intervals: [50] }
+    )
+    .toBe(true)
+    .catch(() => {})
+}
+
+/** Waits until the page's text and element count hold still for `stableMs`. */
+async function waitForStableDom(page: Page, stableMs = 400, timeoutMs = 5_000) {
+  let last = ''
+  let stableSince = Date.now()
+  await expect
+    .poll(
+      async () => {
+        const signature = await readPage(
+          page,
+          () => `${document.body.innerText.length}:${document.getElementsByTagName('*').length}`
+        )
+        if (signature === null || signature !== last) {
+          last = signature ?? ''
+          stableSince = Date.now()
+          return false
+        }
+        return Date.now() - stableSince >= stableMs
+      },
+      { timeout: timeoutMs, intervals: [100] }
+    )
+    .toBe(true)
+    .catch(() => {})
+}
+
+/**
+ * Holds Home's typing placeholder ("Ask Sim to …") on a whole suggestion. The hook cycles it on
+ * timers that ignore reduced motion, so this waits for a finished suggestion and pins it there.
+ */
+async function freezeAnimatedPlaceholders(page: Page) {
+  await page.evaluate(async () => {
+    const typing = [...document.querySelectorAll('textarea')].filter((area) =>
+      area.placeholder.startsWith('Ask Sim to ')
+    )
+    for (const area of typing) {
+      const until = performance.now() + 12_000
+      while (!/(\.\.\.|…)$/.test(area.placeholder) && performance.now() < until) {
+        await new Promise((done) => setTimeout(done, 50))
+      }
+      const frozen = area.placeholder
+      Object.defineProperty(area, 'placeholder', {
+        configurable: true,
+        get: () => frozen,
+        set: () => {},
+      })
+      const setAttribute = area.setAttribute.bind(area)
+      area.setAttribute = (name: string, value: string) => {
+        if (name !== 'placeholder') setAttribute(name, value)
+      }
+    }
+  })
+}
+
+/** Fonts loaded and two frames painted, so the capture shows settled layout. */
+async function paintSettled(page: Page) {
+  await page.evaluate(async () => {
+    await document.fonts.ready
+    await new Promise<void>((done) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => done()))
+    )
+  })
+}
+
+/** Lets streamed content, fonts and transitions finish. */
+async function settle(page: Page, holder?: StepObserver) {
+  if (holder) await waitForQuietNetwork(holder)
+  else await page.waitForLoadState('networkidle', { timeout: 3_000 }).catch(() => {})
+  await paintSettled(page)
+}
+
+/** Every first message of a seeded chat, user turn and the end of the answer, has rendered. */
+async function chatReady(page: Page) {
+  await expect(
+    page.getByText('Where does the launch stand, and what is still at risk?').first()
+  ).toBeAttached({ timeout: 60_000 })
+  await expect(page.getByText(/Paragraph 8\./).first()).toBeAttached()
+}
+
+/** A page whose list must show `text`, as rendered text or a field's value, before capture. */
+function shows(text: string) {
+  return async (page: Page) => {
+    await expect
+      .poll(
+        () =>
+          page.evaluate(
+            (wanted) =>
+              document.body.innerText.includes(wanted) ||
+              [...document.querySelectorAll('input, textarea')].some(
+                (field) => (field as HTMLInputElement).value === wanted
+              ),
+            text
+          ),
+        { timeout: 60_000, message: `the page never showed "${text}"` }
+      )
+      .toBe(true)
+  }
+}
+
+function sessionCookie(value: string) {
+  return [
+    {
+      name: 'better-auth.session_token',
+      value,
+      domain: baseUrl.hostname,
+      path: '/',
+      expires: -1,
+      httpOnly: true,
+      secure: false,
+      sameSite: 'Lax' as const,
+    },
+    {
+      name: 'sidebar_collapsed',
+      value: '0',
+      domain: baseUrl.hostname,
+      path: '/',
+      expires: -1,
+      httpOnly: false,
+      secure: false,
+      sameSite: 'Lax' as const,
+    },
+  ]
+}
+
+function isMobile(lane: Lane) {
+  return lane.mobile ?? lane.width < 768
+}
+
+async function newContext(lane: Lane) {
+  assert(browser, 'The browser must be launched first')
+  const { theme, width, cookie } = lane
+  const mobile = isMobile(lane)
+  const context = await browser.newContext({
+    baseURL: baseUrl.origin,
+    viewport: { width, height: lane.height ?? (mobile ? 844 : 900) },
+    deviceScaleFactor: lane.deviceScaleFactor,
+    isMobile: mobile,
+    hasTouch: mobile,
+    colorScheme: theme,
+    reducedMotion: 'reduce',
+    forcedColors: lane.forcedColors,
+    storageState: {
+      cookies: cookie ? sessionCookie(cookie) : [],
+      origins: [{ origin: baseUrl.origin, localStorage: [{ name: 'sim-theme', value: 'system' }] }],
+    },
+  })
+  context.setDefaultTimeout(30_000)
+  await routeSearch(context)
+  await routeMcpDiscovery(context)
+  if (lane.desktop) await installDesktopBridge(context)
+  return context
+}
+
+/**
+ * Org Search reads connected apps the fixture cannot connect, so its results come from this
+ * stand-in: a query with "Launch" finds two documents, any other finds none.
+ */
+async function routeSearch(context: BrowserContext) {
+  await context.route('**/api/knowledge/search', async (route) => {
+    const body = toRecord(route.request().postDataJSON())
+    const query = String(body.query ?? '')
+    const results = query.includes('Launch')
+      ? [
+          {
+            documentId: 'launch-brief',
+            documentName: 'Launch brief',
+            connectorType: 'google_drive',
+            knowledgeBaseName: 'Google Drive',
+            sourceUrl: 'https://docs.example.test/launch',
+            content: 'The launch checklist is complete. Final owner sign-off is due Friday.',
+          },
+          {
+            documentId: 'launch-readiness',
+            documentName: 'Launch readiness',
+            connectorType: 'confluence',
+            knowledgeBaseName: 'Confluence',
+            sourceUrl: 'https://wiki.example.test/launch',
+            content: 'Engineering validation is complete. The support handoff is in progress.',
+          },
+        ].map((sample) => ({
+          ...sample,
+          knowledgeBaseId: 'visual-tour-source',
+          author: 'Priya Raman',
+          sourceModifiedAt: '2026-11-28T18:30:00.000Z',
+          chunkIndex: 0,
+          similarity: 0.9,
+        }))
+      : []
+    await route.fulfill({
+      json: searchWorkspaceKnowledgeContract.response.schema.parse({
+        success: true,
+        data: { query, results, retrieval: { status: 'complete', timedOutLegs: [] } },
+      }),
+    })
+  })
+}
+
+/**
+ * MCP tool discovery connects to each seeded server, which CI cannot reach, so the connected
+ * server's tools come from this stand-in.
+ */
+async function routeMcpDiscovery(context: BrowserContext) {
+  await context.route(appPath(/^\/api\/mcp\/tools\/discover$/), async (route) => {
+    const serverId = new URL(route.request().url()).searchParams.get('serverId') ?? ''
+    const tools =
+      serverId === MCP_SERVER.id
+        ? MCP_SERVER.tools.map((name) => ({
+            name,
+            description: `Runs ${name.replaceAll('_', ' ')} in ${MCP_SERVER.name}.`,
+            inputSchema: { type: 'object', properties: {} },
+            serverId,
+            serverName: MCP_SERVER.name,
+          }))
+        : []
+    await route.fulfill({
+      json: discoverMcpToolsContract.response.schema.parse({
+        success: true,
+        data: { tools, totalCount: tools.length, byServer: { [serverId]: tools.length } },
+      }),
+    })
+  })
+}
+
+/** A signed-out or public page renders the lane's theme, unless its segment is pinned light. */
+async function assertRenderedTheme(page: Page, theme: Theme, path: string) {
+  const expected = LIGHT_MODE_SEGMENTS.has(path.split('/')[1]) ? 'light' : theme
+  const rendered = await page.evaluate(() =>
+    document.documentElement.classList.contains('dark') ? 'dark' : 'light'
+  )
+  if (rendered !== expected) {
+    throw new BreakageError(`Rendered ${rendered} where ${expected} was expected`)
+  }
+}
+
+/**
+ * Fails unless two consecutive blocks of a prose root sit `gap` pixels apart: a utility on the
+ * root (Streamdown's `space-y-*`) once zeroed every gap but the last while the page still rendered.
+ */
+async function assertProseGap(page: Page, [before, after]: readonly [string, string], gap: number) {
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          ([before, after]) => {
+            for (const root of document.querySelectorAll('.sim-prose')) {
+              const blocks = [...root.children].filter((block) => block.getClientRects().length)
+              const first = blocks.findIndex((block) => block.textContent?.includes(before))
+              const second = blocks.findIndex((block) => block.textContent?.includes(after))
+              if (first === -1 || second <= first) continue
+              const top = blocks[second].getBoundingClientRect().top
+              return Math.round(top - blocks[second - 1].getBoundingClientRect().bottom)
+            }
+            return null
+          },
+          [before, after]
+        ),
+      { message: `the gap between "${before}" and "${after}"` }
+    )
+    .toBe(gap)
+}
+
+/**
+ * The socket-token buckets of everyone the tour signs in. The app mints a token per page load and
+ * allows each person 30 a minute (`app/api/auth/socket-token/route.ts`); the parallel lanes load
+ * pages faster than that, and a refused mint leaves the page under "Reconnecting…".
+ */
+function socketTokenBuckets() {
+  return [ownerId, emptyOwnerId, soloId, readerId, memberId, namelessId].map(
+    (userId) => `ratelimit:tb:route:socket-token:user:${userId}`
+  )
+}
+
+/** The realtime toast a page shows while its socket is down, which no capture should carry. */
+const RECONNECTING = 'Reconnecting…'
+
+async function shoot(page: Page, holder: StepObserver, lane: Lane, step: Step) {
+  const { theme, width, variant } = lane
+  const state = step.state ? `-${step.state}` : ''
+  const name = `${step.area}-${step.page}${state}-${theme}-${width}${variant ? `-${variant}` : ''}`
+  const started = performance.now()
+  holder.events = emptyEvents()
+  holder.inflight.clear()
+  holder.step += 1
+  const result: ShotResult = {
+    name,
+    area: step.area,
+    page: step.page,
+    state: step.state,
+    optional: Boolean(step.optional),
+    theme,
+    width,
+    variant,
+    path: step.path,
+    status: 'captured',
+    durationMs: 0,
+    ...holder.events,
+  }
+  try {
+    if (Date.now() > deadline) throw new SkipError('time budget reached')
+    if (step.setup) await step.setup(page)
+    if (!step.signedOut) await redis.del(...socketTokenBuckets())
+    const response = await page.goto(step.path, { waitUntil: 'domcontentloaded', timeout: 90_000 })
+    const status = response?.status() ?? 0
+    const finalPath = new URL(page.url()).pathname
+    result.finalPath = finalPath
+    if (!step.signedOut && finalPath.startsWith('/login')) {
+      throw new BreakageError('The session was rejected: redirected to sign-in')
+    }
+    if (step.notFound) {
+      await expect(page.getByText('Page not found', { exact: true }).first()).toBeVisible()
+    } else if (step.landAnywhere) {
+      if (status === 404) {
+        await expect(page.getByText('Page not found', { exact: true }).first()).toBeVisible()
+      }
+    } else if (status === 404) {
+      if (step.optional) throw new SkipError('not offered here: 404')
+      throw new BreakageError(`${step.path} answered 404`)
+    } else {
+      assertOffered(step, finalPath)
+    }
+    const notFound = step.notFound || (step.landAnywhere && status === 404)
+    if (!step.signedOut && !step.bare && !notFound) {
+      await appShellReady(page, isMobile(lane), lane.width >= 768 && lane.width < 1024)
+    }
+    if (step.ready) {
+      await step.ready(page).catch((error: unknown) => {
+        assertOffered(step, new URL(page.url()).pathname)
+        throw error
+      })
+    }
+    if (!step.loading) {
+      const busy = await waitForNoBusyIndicators(page, 30_000)
+      if (busy.length) throw new Error(`The page never finished loading: ${busy.join(', ')}`)
+      await waitForQuietNetwork(holder)
+    }
+    await waitForStableDom(page)
+    // A section the server turns away redirects on the client, after the first response.
+    result.finalPath = new URL(page.url()).pathname
+    if (!notFound && !step.landAnywhere) assertOffered(step, result.finalPath)
+    if (step.signedOut || step.area === 'public') {
+      await assertRenderedTheme(page, theme, result.finalPath)
+    }
+    if (step.act) await step.act(page)
+    if (step.loading) await paintSettled(page)
+    else await settle(page, holder)
+    await freezeAnimatedPlaceholders(page)
+    await paintSettled(page)
+    if ((await page.getByText(ERROR_BOUNDARY_TEXT).count()) > 0) {
+      throw new BreakageError('An error boundary rendered')
+    }
+    if (!step.signedOut) {
+      await expect(page.getByText(RECONNECTING, { exact: true }), {
+        message: 'the realtime connection never settled',
+      }).toHaveCount(0, { timeout: 15_000 })
+    }
+    const { events } = holder
+    const serverErrors = events.serverErrors.filter(
+      (error) => !step.expectedServerErrors?.test(error)
+    )
+    if (serverErrors.length) {
+      throw new BreakageError(`Server errors: ${serverErrors.join(', ')}`)
+    }
+    const breaking = [
+      ...(notFound ? [] : events.pageErrors.filter((e) => !HANDLED_PAGE_ERROR.test(e))),
+      ...events.consoleErrors.filter((e) => BREAKING_CONSOLE_ERROR.test(e)),
+    ]
+    if (breaking.length) throw new BreakageError(`Page errors: ${breaking.join(' | ')}`)
+    const file = resolve(artifactDirectory, `${name}.png`)
+    await page.screenshot({
+      path: file,
+      animations: 'disabled',
+      caret: 'hide',
+      style: 'nextjs-portal { display: none; }',
+      timeout: 15_000,
+    })
+    result.file = file
+    logger.info(`Captured ${name}`)
+  } catch (error) {
+    if (error instanceof SkipError) {
+      result.status = 'skipped'
+      result.reason = error.message
+      logger.info(`Skipped ${name}`, { reason: error.message })
+    } else {
+      result.status = 'failed'
+      result.breakage = error instanceof BreakageError
+      result.reason = truncate(getErrorMessage(error), 2000)
+      const file = resolve(artifactDirectory, `${name}-failure.png`)
+      await page.screenshot({ path: file, timeout: 10_000 }).catch(() => {})
+      result.file = file
+      logger.error(`Failed ${name}`, { reason: result.reason })
+    }
+  } finally {
+    if (step.setup) await page.unrouteAll({ behavior: 'ignoreErrors' }).catch(() => {})
+    Object.assign(result, holder.events, {
+      durationMs: Math.round(performance.now() - started),
+    })
+    results.push(result)
+  }
+}
+
+/** An optional step that landed somewhere else is a skip, with the gate's reason when known. */
+function assertOffered(step: Step, finalPath: string) {
+  if (!step.optional || finalPath === new URL(step.path, baseUrl).pathname) return
+  const reason = step.unavailableReason ? `; ${step.unavailableReason}` : ''
+  throw new SkipError(`not offered here: redirected to ${finalPath}${reason}`)
+}
+
+async function runSteps(lane: Lane, steps: Step[]) {
+  const context = await newContext(lane)
+  try {
+    const page = await context.newPage()
+    const holder = observe(page)
+    for (const step of steps) {
+      await shoot(page, holder, lane, step)
+    }
+  } finally {
+    await context.close()
+  }
+}
+
+/**
+ * Gives `target` keyboard focus, so its `:focus-visible` ring shows: focus it, step back with
+ * Shift+Tab and forward again with Tab. Falls back to tabbing from the top of the page.
+ */
+async function tabTo(page: Page, target: Locator) {
+  const focused = () => target.evaluate((element) => element === document.activeElement)
+  await target.focus()
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Tab')
+  if (await focused()) return
+  await page.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+  })
+  for (let presses = 0; presses < 60; presses++) {
+    await page.keyboard.press('Tab')
+    if (await focused()) return
+  }
+  throw new Error('Keyboard focus never reached the target')
+}
+
+async function openCreateApiKey(page: Page) {
+  await page.getByRole('button', { name: 'New API key', exact: true }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+}
+
+/**
+ * Opens the page as Sim Desktop's meeting window does, recording the seeded meeting: the window
+ * reads its recording from this bridge, and without one it sends the reader to the meeting's page.
+ */
+async function installMeetingWindowBridge(page: Page) {
+  await page.addInitScript(
+    ({ organizationId, meetingId }) => {
+      const recording = {
+        organizationId,
+        meetingId,
+        title: 'Launch review',
+        phase: 'recording',
+        startedAt: new Date().toISOString(),
+        elapsedMs: 0,
+        capture: 1,
+        tracks: { me: 'live', others: 'live' },
+        connection: 'online',
+        unsentLines: 0,
+        notice: null,
+        prompt: null,
+        resumableUntil: null,
+      }
+      const silent = () => () => {}
+      Object.assign(window, {
+        simMeetingWindow: {
+          meetings: {
+            getRecording: async () => recording,
+            onRecording: silent,
+            onTranscript: silent,
+            flush: async () => {},
+          },
+          isDocked: async () => false,
+          minimize() {},
+          setDocked() {},
+          answerArrived() {},
+          openMeeting() {},
+        },
+      })
+    },
+    { organizationId, meetingId }
+  )
+}
+
+/** A saved password's username on the Browser settings' Passwords list, which marks it loaded. */
+const SAVED_LOGIN = 'averyc-github'
+
+/**
+ * Opens every page as a current Sim Desktop on a Mac does: the Desktop and Browser settings read
+ * the device's preferences, saved passwords and allowed folders from `window.simDesktop`, and send
+ * a browser without it to General. The agent browser and terminal, which no settings page opens,
+ * answer each subscription with an unsubscribe and every call with nothing.
+ */
+async function installDesktopBridge(context: BrowserContext) {
+  await context.addInitScript((savedLogin) => {
+    let preferences = {
+      fullFileAccess: false,
+      notificationsEnabled: true,
+      notificationSounds: true,
+      notificationsOnlyWhenUnfocused: false,
+      launchAtLogin: true,
+      autoDownloadUpdates: true,
+      trayEnabled: true,
+      browserEnabled: true,
+      browserSearchSuggestionsEnabled: true,
+      terminalEnabled: true,
+      preventSleepWhileRunning: true,
+      quickChatShortcut: 'Alt+Space',
+      quickChatShortcutAvailable: true,
+      meetingShortcuts: {
+        record: { shortcut: 'Control+Alt+R', available: true },
+        hide: { shortcut: null, available: true },
+      },
+      meetingSpeakerNames: { enabled: true, allowed: true },
+      browserDownloadDirectory: '/Users/avery/Downloads',
+    }
+    const update = async (change: Partial<typeof preferences>) => {
+      preferences = { ...preferences, ...change }
+      return preferences
+    }
+    const credentials = [
+      'https://github.com',
+      'https://linear.app',
+      'https://accounts.google.com',
+    ].map((origin, index) => ({
+      id: `saved-login-${index}`,
+      origin,
+      username: index === 0 ? savedLogin : 'avery@northwind.example',
+      createdAt: '2026-11-02T17:00:00.000Z',
+      updatedAt: '2026-11-02T17:00:00.000Z',
+      source: 'chrome',
+    }))
+    const unsubscribe = () => () => {}
+    const inert = new Proxy(
+      {},
+      {
+        get: (_target, key) =>
+          typeof key === 'string' && key.startsWith('on') ? unsubscribe : async () => undefined,
+      }
+    )
+    Object.assign(window, {
+      simDesktop: {
+        version: '1.4.0',
+        platform: 'darwin',
+        openExternal: async () => true,
+        beginOAuthConnect: async () => false,
+        onOAuthConnectComplete: unsubscribe,
+        offlineRetry() {},
+        localFilesystem: async () => ({
+          ok: true,
+          data: {
+            mounts: [
+              {
+                id: 'mount-projects',
+                name: 'Projects',
+                uri: 'sim-local://mount-projects/',
+                remembered: true,
+              },
+              {
+                id: 'mount-contracts',
+                name: 'Contracts',
+                uri: 'sim-local://mount-contracts/',
+                remembered: true,
+              },
+            ],
+            unavailableMounts: [],
+          },
+        }),
+        onCommand: unsubscribe,
+        windowState: {
+          getState: async () => ({ isFullScreen: false }),
+          onStateChange: unsubscribe,
+        },
+        settings: {
+          getPreferences: async () => preferences,
+          setPreference: async (key: string, value: unknown) => update({ [key]: value }),
+          setBrowserSearchSuggestionsEnabled: async (enabled: boolean) =>
+            update({ browserSearchSuggestionsEnabled: enabled }),
+          setPreventSleepWhileRunning: async (enabled: boolean) =>
+            update({ preventSleepWhileRunning: enabled }),
+          setQuickChatShortcut: async (shortcut: string | null) =>
+            update({ quickChatShortcut: shortcut ?? undefined }),
+          setMeetingSpeakerNames: async (enabled: boolean) =>
+            update({ meetingSpeakerNames: { enabled, allowed: true } }),
+          setFullFileAccess: async (enabled: boolean) => update({ fullFileAccess: enabled }),
+          onFullFileAccessChanged: unsubscribe,
+          notify: async () => true,
+          chooseBrowserDownloadDirectory: async () => null,
+        },
+        updates: {
+          getState: async () => ({ status: 'idle' }),
+          check() {},
+          install() {},
+          onState: unsubscribe,
+        },
+        browserAgent: inert,
+        browserCredentials: {
+          isAvailable: async () => true,
+          list: async () => credentials,
+          forget: async () => credentials,
+          forgetAll: async () => credentials,
+          reveal: async () => null,
+          showChooser: async () => false,
+          listFillOptions: async () => [],
+          fill: async () => false,
+          onFillAvailability: unsubscribe,
+        },
+        terminal: inert,
+      },
+    })
+  }, SAVED_LOGIN)
+}
+
+/** Opens ⌘K, as the keyboard does everywhere, and waits for its first row to be highlighted. */
+async function openCommandPalette(page: Page) {
+  await page.keyboard.press('ControlOrMeta+k')
+  const palette = page.getByRole('dialog', { name: 'Search' })
+  await expect(palette.getByRole('combobox'))
+    .toBeFocused()
+    .catch(async (error: unknown) => {
+      const holder = await page.evaluate(() => {
+        const active = document.activeElement
+        if (!active) return 'none'
+        const role = active.getAttribute('role') ?? ''
+        const label = active.getAttribute('aria-label') ?? ''
+        return `<${active.tagName.toLowerCase()}> role="${role}" aria-label="${label}"`
+      })
+      throw new Error(
+        `The palette's field never took focus; focus is on ${holder}. ${getErrorMessage(error)}`
+      )
+    })
+  await expect(palette.getByRole('option').first()).toHaveAttribute('aria-selected', 'true')
+}
+
+async function seedDatabase(): Promise<string> {
+  const ownerEmail = `avery.chen@${fixtureDomain}`
+  await sql.begin(async (tx) => {
+    await tx`insert into "user" (id, name, email, normalized_email, email_verified, role, created_at, updated_at)
+      values (${ownerId}, 'Avery Chen', ${ownerEmail}, ${ownerEmail}, true, 'admin', now(), now())`
+    await tx`insert into user_stats (id, user_id) values (${generateId()}, ${ownerId})`
+    await tx`insert into settings (id, user_id, theme, super_user_mode_enabled)
+      values (${ownerId}, ${ownerId}, 'system', true)`
+    await tx`insert into organization (id, name, slug, created_at)
+      values (${organizationId}, 'Northwind Labs', ${organizationSlug}, now())`
+    await tx`insert into member (id, user_id, organization_id, role)
+      values (${ownerMemberId}, ${ownerId}, ${organizationId}, 'owner')`
+    for (const [index, id] of teammateIds.entries()) {
+      const email = `${index === 0 ? 'jordan.lee' : 'maximiliana.theodora'}@${fixtureDomain}`
+      const name = index === 0 ? 'Jordan Lee' : `Maximiliana Theodora ${LONG_NAME}`
+      await tx`insert into "user" (id, name, email, normalized_email, email_verified, created_at, updated_at)
+        values (${id}, ${name}, ${email}, ${email}, true, now(), now())`
+      await tx`insert into member (id, user_id, organization_id, role)
+        values (${teammateMemberIds[index]}, ${id}, ${organizationId}, ${index === 0 ? 'admin' : 'member'})`
+    }
+    await tx`insert into project (id, name, owner_id, organization_id)
+      values (${workspaceId}, 'Northwind operations', ${ownerId}, ${organizationId})`
+    await tx`insert into workspace (id, project_id, name, owner_id, billed_account_user_id, organization_id)
+      values (${workspaceId}, ${workspaceId}, 'Northwind operations', ${ownerId}, ${ownerId}, ${organizationId})`
+    await tx`insert into permissions (id, user_id, entity_type, entity_id, permission_type)
+      values (${generateId()}, ${ownerId}, 'workspace', ${workspaceId}, 'admin'),
+             (${generateId()}, ${teammateIds[0]}, 'workspace', ${workspaceId}, 'write'),
+             (${generateId()}, ${teammateIds[1]}, 'workspace', ${workspaceId}, 'read')`
+    const pendingInvitationId = generateId()
+    await tx`insert into invitation (id, kind, email, inviter_id, organization_id, role, token, expires_at)
+      values (${pendingInvitationId}, 'organization', ${pendingInviteEmail}, ${ownerId}, ${organizationId},
+        'member', ${generateShortId()}, now() + interval '7 days')`
+    await tx`insert into invitation_workspace_grant (id, invitation_id, workspace_id, permission)
+      values (${generateId()}, ${pendingInvitationId}, ${workspaceId}, 'write')`
+    await tx`insert into session (id, token, user_id, expires_at, created_at, updated_at)
+      values (${generateId()}, ${sessionToken}, ${ownerId}, now() + interval '1 day', now(), now())`
+    await tx`insert into api_key (id, user_id, name, key, key_hash, type)
+      values (${generateId()}, ${ownerId}, 'Visual tour fixture', ${personalKey}, ${sha256Hex(personalKey)}, 'personal')`
+    for (const [index, name] of ['Customer onboarding', 'Weekly report', LONG_NAME].entries()) {
+      await tx`insert into workflow (id, user_id, workspace_id, name, last_synced, created_at, updated_at)
+        values (${workflowIds[index]}, ${ownerId}, ${workspaceId}, ${name}, now(), now(), now())`
+    }
+    await tx`insert into workflow_execution_snapshots (id, workflow_id, state_hash, state_data)
+      values (${snapshotId}, ${workflowIds[0]}, ${snapshotId}, ${tx.json({ blocks: {}, edges: [], loops: {}, parallels: {}, variables: {} })})`
+    for (const [index, [status, level, trigger]] of (
+      [
+        ['completed', 'info', 'manual'],
+        ['failed', 'error', 'api'],
+        ['completed', 'info', 'schedule'],
+        ['completed', 'info', 'webhook'],
+      ] as const
+    ).entries()) {
+      await tx`insert into workflow_execution_logs
+        (id, workflow_id, workspace_id, execution_id, state_snapshot_id, level, status, trigger, started_at, ended_at, total_duration_ms, execution_data)
+        values (${generateId()}, ${workflowIds[index % 2]}, ${workspaceId}, ${generateId()}, ${snapshotId}, ${level}, ${status}, ${trigger},
+          now() - ${`${index + 1} hours`}::interval, now() - ${`${index + 1} hours`}::interval + interval '2 seconds', 2000,
+          ${tx.json({ finalOutput: { result: 'Visual tour run' }, workflowInput: {}, traceSpans: [] })})`
+    }
+    for (const [index, name] of ['Customer accounts', LONG_NAME].entries()) {
+      await tx`insert into user_table_definitions (id, workspace_id, name, schema, created_by)
+        values (${tableIds[index]}, ${workspaceId}, ${name},
+          ${tx.json({
+            columns: [
+              { id: 'col_company', name: 'Company', type: 'string' },
+              { id: 'col_seats', name: 'Seats', type: 'number' },
+            ],
+          })}, ${ownerId})`
+    }
+    for (const [company, seats] of [
+      ['Acme Corporation', 120],
+      ['Globex', 45],
+      ['Initech', 8],
+    ] as const) {
+      await tx`insert into user_table_rows (id, table_id, workspace_id, data, created_by)
+        values (${generateId()}, ${tableIds[0]}, ${workspaceId}, ${tx.json({ col_company: company, col_seats: seats })}, ${ownerId})`
+    }
+    await tx`insert into knowledge_base (id, user_id, workspace_id, name, description)
+      values (${knowledgeBaseId}, ${ownerId}, ${workspaceId}, 'Product handbook', 'Policies, pricing and onboarding guides'),
+             (${taggedKnowledgeBaseId}, ${ownerId}, ${workspaceId}, 'Support playbook', 'Refunds and escalations')`
+    await tx`insert into knowledge_base_tag_definitions (id, knowledge_base_id, tag_slot, display_name)
+      values (${generateId()}, ${taggedKnowledgeBaseId}, 'tag1', 'Region')`
+    await tx`insert into copilot_chats (id, user_id, workspace_id, type, title)
+      values (${workspaceChatId}, ${ownerId}, ${workspaceId}, 'mothership', 'Launch readiness summary'),
+             (${markdownChatId}, ${ownerId}, ${workspaceId}, 'mothership', 'Release notes')`
+    await tx`insert into copilot_chats (id, user_id, organization_id, type, title, config)
+      values (${organizationAgentChatId}, ${ownerId}, ${organizationId}, 'mothership', 'Prepare launch checklist', ${tx.json({ conversationMode: 'agent' })}),
+             (${organizationAssistantChatId}, ${ownerId}, ${organizationId}, 'mothership', 'Launch readiness', ${tx.json({ conversationMode: 'assistant' })})`
+    for (const [chatId, answer] of [
+      [workspaceChatId, LONG_ANSWER],
+      [organizationAgentChatId, LONG_ANSWER],
+      [organizationAssistantChatId, LONG_ANSWER],
+      [markdownChatId, MARKDOWN_SAMPLE],
+    ] as const) {
+      for (const [seq, role, content] of [
+        [1, 'user', 'Where does the launch stand, and what is still at risk?'],
+        [2, 'assistant', answer],
+      ] as const) {
+        const messageId = generateId()
+        await tx`insert into copilot_messages (id, chat_id, message_id, role, content, seq)
+          values (${generateId()}, ${chatId}, ${messageId}, ${role},
+            ${tx.json({ id: messageId, role, content, timestamp: new Date().toISOString() })}, ${seq})`
+      }
+    }
+    await tx`insert into member_profile (member_id, title, department, location, manager_member_id)
+      values (${ownerMemberId}, 'Chief Executive Officer', 'Leadership', 'San Francisco', null),
+             (${teammateMemberIds[0]}, 'Head of Operations', 'Operations', 'New York', ${ownerMemberId}),
+             (${teammateMemberIds[1]}, 'Support Specialist', 'Support', 'Lisbon', ${teammateMemberIds[0]})`
+    await seedMeeting(tx)
+    await seedLinks(tx)
+    await seedRecords(tx)
+    await seedSettingsLists(tx)
+    await seedOutsiders(tx)
+    if (suite === 'stress') await seedStress(tx)
+    else await seedPublicPages(tx, ownerEmail)
+  })
+  return signedCookie(sessionToken)
+}
+
+/**
+ * A finished meeting with its transcript and summary, seeded for both suites: the pages tour's
+ * meeting window follows it, and the stress tour's member, who is shared it, reads the summary.
+ */
+async function seedMeeting(tx: postgres.TransactionSql) {
+  await tx`insert into meeting (id, owner_user_id, organization_id, title, status, started_at, ended_at,
+      time_zone, recorder_device_id, stt_model, last_heartbeat_at)
+    values (${meetingId}, ${ownerId}, ${organizationId}, 'Launch review', 'ready',
+      now() - interval '1 hour', now() - interval '30 minutes', 'UTC', ${generateId()}, 'test', now())`
+  for (const [seq, text] of [
+    'We are on track for the Monday rollout.',
+    'Support needs the refund policy by Friday.',
+    'Ann will send the draft to legal today.',
+  ].entries()) {
+    await tx`insert into meeting_segment (meeting_id, seq, capture, kind, track, text, start_ms, end_ms)
+      values (${meetingId}, ${seq}, 1, 'speech', 'me', ${text}, ${seq * 5_000}, ${seq * 5_000 + 4_000})`
+  }
+  await tx`insert into meeting_summary (meeting_id, gist, body, generated_at)
+    values (${meetingId}, 'The launch is on track for Monday.', ${MEETING_SUMMARY_BODY}, now())`
+}
+
+/** The organization's Links list: a short link, and one whose name and destination truncate. */
+async function seedLinks(tx: postgres.TransactionSql) {
+  const longName = 'quarterly-planning-handbook-for-the-whole-operations-team'
+  const longUrl = `https://docs.example.com/operations/planning/${'handbook-section-'.repeat(8)}overview`
+  await tx`insert into sim_link (id, organization_id, name, normalized_name, url, description, visit_count, created_by)
+    values (${generateId()}, ${organizationId}, 'roadmap', 'roadmap',
+      'https://docs.example.com/roadmap', 'The product roadmap', 42, ${ownerId}),
+      (${generateId()}, ${organizationId}, ${longName}, ${longName.replace(/-/g, '')},
+      ${longUrl}, null, 3, ${ownerId})`
+}
+
+/**
+ * The record pages' states: a document with chunks, a document with none, a table with columns
+ * and no rows, and a Files folder with a file and one without, beside the seeded knowledge base
+ * that has no documents. The folder's file is a row only, never opened, so it has no bytes.
+ */
+async function seedRecords(tx: postgres.TransactionSql) {
+  await tx`insert into document (id, knowledge_base_id, filename, file_url, file_size, mime_type,
+      processing_status, chunk_count, tag1)
+    values (${taggedDocumentId}, ${taggedKnowledgeBaseId}, 'refund-policy.md',
+        'https://example.test/refund-policy.md', 2048, 'text/markdown', 'completed', 3, 'EMEA'),
+      (${emptyDocumentId}, ${taggedKnowledgeBaseId}, 'escalation-notes.md',
+        'https://example.test/escalation-notes.md', 0, 'text/markdown', 'completed', 0, null)`
+  await insertChunks(tx, taggedKnowledgeBaseId, taggedDocumentId, [
+    'Refunds over $500 need a manager to approve them before they are sent.',
+    'Customers in the EMEA region are refunded in their own currency.',
+    `A refund note can run long: ${LONG_NAME}.`,
+  ])
+  await tx`insert into folder (id, resource_type, name, user_id, workspace_id)
+    values (${filesFolderId}, 'file', 'Contracts', ${ownerId}, ${workspaceId}),
+           (${emptyFolderId}, 'file', 'Archive', ${ownerId}, ${workspaceId})`
+  const contractId = generateId()
+  await tx`insert into workspace_files (id, key, user_id, workspace_id, folder_id, context,
+      original_name, content_type, size_bytes)
+    values (${contractId}, ${`workspace/${workspaceId}/visual-tour-${contractId}.pdf`},
+      ${ownerId}, ${workspaceId}, ${filesFolderId}, 'workspace', 'acme-master-agreement.pdf',
+      'application/pdf', 182044)`
+  await tx`insert into user_table_definitions (id, workspace_id, name, schema, created_by)
+    values (${emptyTableId}, ${workspaceId}, 'Renewals pipeline',
+      ${tx.json({
+        columns: [
+          { id: 'col_account', name: 'Account', type: 'string' },
+          { id: 'col_renews', name: 'Renews', type: 'number' },
+        ],
+      })}, ${ownerId})`
+}
+
+/**
+ * A row on each settings list the rest of the fixture leaves empty: one of every kind of deleted
+ * item and a deleted organization chat, a connected MCP server and one awaiting authorization, a
+ * published MCP server with two workflows, two sandboxes and a fork. Sandboxes build nothing under
+ * CI's runtime strategy, and {@link routeMcpDiscovery} answers for the connected server, so nothing
+ * here leaves the app.
+ */
+async function seedSettingsLists(tx: postgres.TransactionSql) {
+  const deletedAt = new Date(Date.now() - 2 * 86_400_000)
+  await tx`insert into workflow (id, user_id, workspace_id, name, last_synced, created_at, updated_at, archived_at)
+    values (${generateId()}, ${ownerId}, ${workspaceId}, ${DELETED_WORKFLOW_NAME}, now(), now(), now(), ${deletedAt})`
+  await tx`insert into user_table_definitions (id, workspace_id, name, schema, created_by, archived_at)
+    values (${generateId()}, ${workspaceId}, 'Q3 forecast',
+      ${tx.json({ columns: [{ id: 'col_region', name: 'Region', type: 'string' }] })}, ${ownerId}, ${deletedAt})`
+  await tx`insert into knowledge_base (id, user_id, workspace_id, name, description, deleted_at)
+    values (${generateId()}, ${ownerId}, ${workspaceId}, 'Old onboarding guide', 'Replaced by the product handbook', ${deletedAt})`
+  const deletedFileId = generateId()
+  await tx`insert into workspace_files (id, key, user_id, workspace_id, context, original_name,
+      content_type, size_bytes, deleted_at)
+    values (${deletedFileId}, ${`workspace/${workspaceId}/visual-tour-${deletedFileId}.pdf`},
+      ${ownerId}, ${workspaceId}, 'workspace', 'draft-pricing.pdf', 'application/pdf', 48213, ${deletedAt})`
+  await tx`insert into copilot_chats (id, user_id, workspace_id, type, title, deleted_at)
+    values (${generateId()}, ${ownerId}, ${workspaceId}, 'mothership', 'Pricing brainstorm', ${deletedAt})`
+  await tx`insert into copilot_chats (id, user_id, organization_id, type, title, deleted_at)
+    values (${generateId()}, ${ownerId}, ${organizationId}, 'mothership', ${DELETED_ORGANIZATION_CHAT_TITLE}, ${deletedAt})`
+
+  await tx`insert into mcp_servers (id, workspace_id, created_by, name, description, transport, url,
+      auth_type, connection_status, last_connected, tool_count, last_tools_refresh)
+    values (${MCP_SERVER.id}, ${workspaceId}, ${ownerId}, ${MCP_SERVER.name}, 'Issues and projects',
+        'streamable-http', 'https://mcp.northwind.example/mcp', 'headers', 'connected', now(),
+        ${MCP_SERVER.tools.length}, now()),
+      (${generateId()}, ${workspaceId}, ${ownerId}, 'Northwind wiki', null,
+        'streamable-http', 'https://wiki.northwind.example/mcp', 'oauth', 'disconnected', null, 0, null)`
+
+  const publishedServerId = generateId()
+  await tx`insert into workflow_mcp_server (id, workspace_id, created_by, name, description)
+    values (${publishedServerId}, ${workspaceId}, ${ownerId}, ${PUBLISHED_MCP_SERVER_NAME},
+      'Workflows the support team calls from their assistants')`
+  await tx`insert into workflow_mcp_tool (id, server_id, workflow_id, tool_name, tool_description)
+    values (${generateId()}, ${publishedServerId}, ${workflowIds[0]}, 'customer_onboarding', 'Onboards a new customer'),
+           (${generateId()}, ${publishedServerId}, ${workflowIds[1]}, 'weekly_report', 'Builds the weekly report')`
+
+  await tx`insert into workspace_sandbox ${tx(
+    (
+      [
+        [SANDBOX_NAME, 'python', ['pandas==2.2.3', 'numpy==2.1.3', 'scikit-learn==1.5.2']],
+        ['web-scraper', 'javascript', ['cheerio@1.0.0', 'undici@6.21.0']],
+      ] as const
+    ).map(([name, language, dependencies]) => ({
+      id: generateId(),
+      workspace_id: workspaceId,
+      name,
+      language,
+      dependencies: tx.json([...dependencies]),
+      spec_hash: sha256Hex(`${workspaceId}:${name}`),
+      created_by: ownerId,
+    }))
+  )}`
+
+  const forkId = generateId()
+  await tx`insert into workspace (id, project_id, name, owner_id, billed_account_user_id, organization_id,
+      forked_from_workspace_id)
+    values (${forkId}, ${workspaceId}, ${FORK_NAME}, ${ownerId}, ${ownerId}, ${organizationId}, ${workspaceId})`
+  await tx`insert into permissions (id, user_id, entity_type, entity_id, permission_type)
+    values (${generateId()}, ${ownerId}, 'workspace', ${forkId}, 'admin')`
+}
+
+/**
+ * Chunks for a document, as processing stores them. Each needs exactly one embedding width, so
+ * each gets a distinct one-hot vector at the knowledge base's default 1536 dimensions; nothing
+ * searches them.
+ */
+async function insertChunks(
+  tx: postgres.TransactionSql,
+  knowledgeBaseId: string,
+  documentId: string,
+  contents: string[]
+) {
+  for (const [index, content] of contents.entries()) {
+    const vector = `[${Array.from({ length: 1536 }, (_, slot) => (slot === index % 1536 ? 1 : 0)).join(',')}]`
+    await tx`insert into embedding (id, knowledge_base_id, document_id, chunk_index, chunk_hash,
+        content, content_length, token_count, start_offset, end_offset, embedding)
+      values (${generateId()}, ${knowledgeBaseId}, ${documentId}, ${index},
+        ${sha256Hex(`${documentId}:${index}`)}, ${content}, ${content.length},
+        ${Math.ceil(content.length / 4)}, ${index * 100}, ${index * 100 + content.length},
+        ${vector}::vector)`
+  }
+}
+
+/**
+ * Two people outside Northwind, signed in for both suites: Emery owns Empty Co and its one
+ * workspace, both with nothing in them, and Sasha belongs to no organization and has a personal
+ * workspace with one workflow.
+ */
+async function seedOutsiders(tx: postgres.TransactionSql) {
+  const emeryEmail = `emery@empty-${fixtureDomain}`
+  const sashaEmail = `sasha@solo-${fixtureDomain}`
+  await tx`insert into "user" (id, name, email, normalized_email, email_verified, created_at, updated_at)
+    values (${emptyOwnerId}, 'Emery Empty', ${emeryEmail}, ${emeryEmail}, true, now(), now()),
+           (${soloId}, 'Sasha Solo', ${sashaEmail}, ${sashaEmail}, true, now(), now())`
+  await tx`insert into organization (id, name, slug, created_at)
+    values (${emptyOrganizationId}, 'Empty Co', ${`empty-${organizationSlug}`}, now())`
+  await tx`insert into member (id, user_id, organization_id, role)
+    values (${generateId()}, ${emptyOwnerId}, ${emptyOrganizationId}, 'owner')`
+  for (const [id, name, owner, organization] of [
+    [emptyWorkspaceId, 'Empty workspace', emptyOwnerId, emptyOrganizationId],
+    [soloWorkspaceId, 'Sasha’s workspace', soloId, null],
+  ] as const) {
+    await tx`insert into project (id, name, owner_id, organization_id)
+      values (${id}, ${name}, ${owner}, ${organization})`
+    await tx`insert into workspace (id, project_id, name, owner_id, billed_account_user_id, organization_id)
+      values (${id}, ${id}, ${name}, ${owner}, ${owner}, ${organization})`
+    await tx`insert into permissions (id, user_id, entity_type, entity_id, permission_type)
+      values (${generateId()}, ${owner}, 'workspace', ${id}, 'admin')`
+  }
+  await tx`insert into workflow (id, user_id, workspace_id, name, last_synced, created_at, updated_at)
+    values (${generateId()}, ${soloId}, ${soloWorkspaceId}, 'Personal digest', now(), now(), now())`
+  const sessionUsers: Record<Person, string> = { emptyOwner: emptyOwnerId, solo: soloId }
+  for (const who of Object.keys(personTokens) as Person[]) {
+    await tx`insert into session (id, token, user_id, expires_at, created_at, updated_at)
+      values (${generateId()}, ${personTokens[who]}, ${sessionUsers[who]}, now() + interval '1 day', now(), now())`
+  }
+}
+
+/**
+ * What the public pages show: a deployed chat, a run paused at a human step for the resume page,
+ * with the reviewer's fields as a scrubbed pause stores them, and another organization's pending
+ * invitation to the owner. The shared file is uploaded through the app, in {@link seedThroughApp}.
+ */
+async function seedPublicPages(tx: postgres.TransactionSql, ownerEmail: string) {
+  await tx`insert into organization (id, name, slug, created_at)
+    values (${invitingOrganizationId}, 'Contoso', ${`contoso-${organizationSlug}`}, now())`
+  const inviterEmail = `dana.ortiz@${fixtureDomain}`
+  await tx`insert into "user" (id, name, email, normalized_email, email_verified, created_at, updated_at)
+    values (${inviterId}, 'Dana Ortiz', ${inviterEmail}, ${inviterEmail}, true, now(), now())`
+  await tx`insert into member (id, user_id, organization_id, role)
+    values (${generateId()}, ${inviterId}, ${invitingOrganizationId}, 'owner')`
+  await tx`insert into invitation (id, kind, email, inviter_id, organization_id, role, token, expires_at)
+    values (${invitationId}, 'organization', ${ownerEmail}, ${inviterId}, ${invitingOrganizationId},
+      'member', ${invitationToken}, now() + interval '7 days')`
+  await tx`insert into chat (id, workflow_id, user_id, identifier, title, customizations)
+    values (${generateId()}, ${workflowIds[0]}, ${ownerId}, ${publicChatIdentifier}, 'Northwind support',
+      ${tx.json({ welcomeMessage: publicChatWelcome })})`
+  const contextId = 'approval'
+  await tx`insert into paused_executions (id, workflow_id, execution_id, execution_snapshot, pause_points, total_pause_count)
+    values (${generateId()}, ${workflowIds[0]}, ${pausedExecutionId}, ${tx.json({})},
+      ${tx.json({
+        [contextId]: {
+          contextId,
+          blockId: contextId,
+          blockName: 'Approve refund',
+          response: { data: { operation: 'human' } },
+          registeredAt: new Date().toISOString(),
+          resumeStatus: 'paused',
+          snapshotReady: true,
+          pauseKind: 'human',
+          displayScrubbed: true,
+          display: {
+            responseStructure: [
+              { name: 'customer', type: 'string', value: 'Acme Corporation' },
+              { name: 'amount', type: 'string', value: '$1,240.00' },
+            ],
+          },
+          inputFields: [
+            { name: 'approved', label: 'Approve the refund', type: 'boolean', required: true },
+            { name: 'note', label: 'Note for the customer', type: 'string', required: false },
+          ],
+        },
+      })}, 1)`
+}
+
+async function signedCookie(token: string) {
+  return encodeURIComponent(`${token}.${await makeSignature(token, authSecret)}`)
+}
+
+/**
+ * The stress fixture: 250 logs over 60 more workflows, 150 tables and 120 more teammates, with
+ * awkward names among each; a huge answer and a 40-turn chat; a read-only workspace member, a plain
+ * organization member and a person with no name, each signed in; and an organization with nothing
+ * in it but its owner.
+ */
+async function seedStress(tx: postgres.TransactionSql) {
+  const now = new Date()
+  const person = (id: string, name: string, email: string) => ({
+    id,
+    name,
+    email,
+    normalized_email: email,
+    email_verified: true,
+    created_at: now,
+    updated_at: now,
+  })
+  const people = [
+    ...crowdIds.map((id, index) =>
+      person(
+        id,
+        AWKWARD_NAMES[index] ?? `Teammate ${String(index + 1).padStart(3, '0')}`,
+        `crowd-${index + 1}@${fixtureDomain}`
+      )
+    ),
+    person(readerId, 'Riley Reader', `riley.reader@${fixtureDomain}`),
+    person(memberId, 'Morgan Member', `morgan.member@${fixtureDomain}`),
+    person(namelessId, '', `nameless@${fixtureDomain}`),
+  ]
+  await tx`insert into "user" ${tx(people)}`
+  await tx`insert into meeting_share (meeting_id, user_id) values (${meetingId}, ${memberId})`
+  const crowdMemberIds = crowdIds.map(() => generateId())
+  await tx`insert into member ${tx(
+    [
+      ...crowdIds.map((userId, index) => [crowdMemberIds[index], userId]),
+      ...[readerId, memberId, namelessId].map((userId) => [generateId(), userId]),
+    ].map(([id, user_id]) => ({ id, user_id, organization_id: organizationId, role: 'member' }))
+  )}`
+  /**
+   * A crowded org chart: the first 20 of the crowd, the awkward names among them, report to the
+   * owner as team leads, and the other 100 report to them, so every person has a profile.
+   */
+  const departments = ['Engineering', 'Sales', 'Support', 'Marketing', 'Finance', 'Operations']
+  const locations = ['New York', 'London', 'Singapore', 'São Paulo']
+  const LEADS = 20
+  await tx`insert into member_profile ${tx(
+    crowdMemberIds.map((member_id, index) => ({
+      member_id,
+      title: index < LEADS ? 'Team lead' : 'Specialist',
+      department: departments[(index % LEADS) % departments.length],
+      location: locations[index % locations.length],
+      manager_member_id: index < LEADS ? ownerMemberId : crowdMemberIds[index % LEADS],
+    }))
+  )}`
+  const grants: [string, string][] = [
+    ...crowdIds.map((id, index): [string, string] => [id, index % 3 === 0 ? 'read' : 'write']),
+    [readerId, 'read'],
+    [memberId, 'write'],
+    [namelessId, 'write'],
+  ]
+  await tx`insert into permissions ${tx(
+    grants.map(([user_id, permission_type]) => ({
+      id: generateId(),
+      user_id,
+      entity_type: 'workspace',
+      entity_id: workspaceId,
+      permission_type,
+    }))
+  )}`
+  const sessionUsers: Record<StressPerson, string> = {
+    reader: readerId,
+    member: memberId,
+    nameless: namelessId,
+  }
+  await tx`insert into session ${tx(
+    (Object.keys(stressTokens) as StressPerson[]).map((who) => ({
+      id: generateId(),
+      token: stressTokens[who],
+      user_id: sessionUsers[who],
+      expires_at: new Date(now.getTime() + 86_400_000),
+      created_at: now,
+      updated_at: now,
+    }))
+  )}`
+
+  await tx`insert into workflow ${tx(
+    stressWorkflowIds.map((id, index) => ({
+      id,
+      user_id: ownerId,
+      workspace_id: workspaceId,
+      name: AWKWARD_NAMES[index] ?? `Pipeline ${String(index + 1).padStart(2, '0')}`,
+      last_synced: now,
+      created_at: now,
+      updated_at: now,
+    }))
+  )}`
+  const outcomes = [
+    ['completed', 'info', 'manual'],
+    ['failed', 'error', 'api'],
+    ['completed', 'info', 'schedule'],
+    ['running', 'info', 'webhook'],
+    ['completed', 'info', 'chat'],
+  ] as const
+  await tx`insert into workflow_execution_logs ${tx(
+    Array.from({ length: 250 }, (_, index) => {
+      const [status, level, trigger] = outcomes[index % outcomes.length]
+      const started = new Date(now.getTime() - (index + 5) * 17 * 60_000)
+      const durationMs = status === 'running' ? null : (index % 9) * 1_300
+      return {
+        id: generateId(),
+        workflow_id: stressWorkflowIds[index % stressWorkflowIds.length],
+        workspace_id: workspaceId,
+        execution_id: generateId(),
+        state_snapshot_id: snapshotId,
+        level,
+        status,
+        trigger,
+        started_at: started,
+        ended_at: durationMs === null ? null : new Date(started.getTime() + durationMs),
+        total_duration_ms: durationMs,
+        execution_data: tx.json({ finalOutput: {}, workflowInput: {}, traceSpans: [] }),
+      }
+    })
+  )}`
+  await tx`insert into user_table_definitions ${tx(
+    Array.from({ length: 150 }, (_, index) => ({
+      id: generateId(),
+      workspace_id: workspaceId,
+      name: AWKWARD_NAMES[index] ?? `Ledger ${String(index + 1).padStart(3, '0')}`,
+      schema: tx.json({ columns: [{ id: 'col_name', name: 'Name', type: 'string' }] }),
+      created_by: ownerId,
+    }))
+  )}`
+
+  await seedCrowdedLists(tx)
+
+  await tx`insert into copilot_chats (id, user_id, workspace_id, type, title)
+    values (${hugeChatId}, ${ownerId}, ${workspaceId}, 'mothership', 'Account review'),
+           (${longChatId}, ${ownerId}, ${workspaceId}, 'mothership', ${ONE_WORD})`
+  const turns: [string, 'user' | 'assistant', string][] = [
+    [hugeChatId, 'user', 'Review every account and flag the renewal risks.'],
+    [hugeChatId, 'assistant', HUGE_ANSWER],
+    ...Array.from({ length: 40 }, (_, index): [string, 'user' | 'assistant', string][] => [
+      [longChatId, 'user', `Question ${index + 1}: what changed since the last update?`],
+      [longChatId, 'assistant', `Answer ${index + 1}. Two owners confirmed their dates.`],
+    ]).flat(),
+  ]
+  await tx`insert into copilot_messages ${tx(
+    turns.map(([chat_id, role, content], index) => {
+      const messageId = generateId()
+      return {
+        id: generateId(),
+        chat_id,
+        message_id: messageId,
+        role,
+        seq: chat_id === hugeChatId ? index + 1 : index - 1,
+        content: tx.json({ id: messageId, role, content, timestamp: now.toISOString() }),
+      }
+    })
+  )}`
+}
+
+/** A name for the `index`th row of a crowded list: the awkward names first, then numbered ones. */
+function crowdedName(index: number, noun: string) {
+  if (index === AWKWARD_NAMES.length) return LONG_NAME
+  return AWKWARD_NAMES[index] ?? `${noun} ${String(index + 1).padStart(3, '0')}`
+}
+
+/**
+ * The rest of the "lots of data" workspace: 150 knowledge bases, files and chats, 120 workspace
+ * API keys, a table with 300 rows, and a knowledge base with 200 documents, one of them with
+ * 200 chunks. The files are rows only, never opened, so they have no bytes to clean up.
+ */
+async function seedCrowdedLists(tx: postgres.TransactionSql) {
+  const now = new Date()
+  await tx`insert into knowledge_base ${tx(
+    Array.from({ length: 150 }, (_, index) => ({
+      id: index === 0 ? crowdedKnowledgeBaseId : generateId(),
+      user_id: ownerId,
+      workspace_id: workspaceId,
+      name: index === 0 ? 'Support archive' : crowdedName(index, 'Handbook'),
+      description: index % 4 === 0 ? LONG_NAME : 'Policies and guides',
+    }))
+  )}`
+  await tx`insert into workspace_files ${tx(
+    Array.from({ length: 150 }, (_, index) => {
+      const id = generateId()
+      return {
+        id,
+        key: `workspace/${workspaceId}/visual-tour-crowd-${id}.md`,
+        user_id: ownerId,
+        workspace_id: workspaceId,
+        context: 'workspace',
+        original_name: `${crowdedName(index, 'report')}.md`,
+        content_type: 'text/markdown',
+        size_bytes: 1_024 * (index + 1),
+        uploaded_at: new Date(now.getTime() - index * 60_000),
+      }
+    })
+  )}`
+  await tx`insert into api_key ${tx(
+    Array.from({ length: 120 }, (_, index) => {
+      const key = `sk-sim-visual-tour-crowd-${generateId()}`
+      return {
+        id: generateId(),
+        user_id: ownerId,
+        workspace_id: workspaceId,
+        created_by: ownerId,
+        name: crowdedName(index, 'Deploy key'),
+        key,
+        key_hash: sha256Hex(key),
+        type: 'workspace',
+      }
+    })
+  )}`
+  await tx`insert into copilot_chats ${tx(
+    Array.from({ length: 150 }, (_, index) => ({
+      id: generateId(),
+      user_id: ownerId,
+      workspace_id: workspaceId,
+      type: 'mothership',
+      title: crowdedName(index, 'Planning thread'),
+      updated_at: new Date(now.getTime() - (index + 10) * 3_600_000),
+    }))
+  )}`
+  await tx`insert into user_table_definitions (id, workspace_id, name, schema, created_by)
+    values (${crowdedTableId}, ${workspaceId}, 'Accounts 300',
+      ${tx.json({
+        columns: [
+          { id: 'col_account', name: 'Account', type: 'string' },
+          { id: 'col_region', name: 'Region', type: 'string' },
+          { id: 'col_arr', name: 'ARR', type: 'number' },
+        ],
+      })}, ${ownerId})`
+  const crowdedRowOrderKeys = nKeysBetween(null, null, 300)
+  await tx`insert into user_table_rows ${tx(
+    Array.from({ length: 300 }, (_, index) => ({
+      id: generateId(),
+      table_id: crowdedTableId,
+      workspace_id: workspaceId,
+      created_by: ownerId,
+      position: index,
+      order_key: crowdedRowOrderKeys[index],
+      data: tx.json({
+        col_account: index === 3 ? LONG_NAME : `ACCT-${String(index + 1).padStart(4, '0')}`,
+        col_region: ['North America', 'Europe', 'Asia Pacific'][index % 3],
+        col_arr: (index + 1) * 1250,
+      }),
+    }))
+  )}`
+  await tx`insert into document ${tx(
+    Array.from({ length: 200 }, (_, index) => ({
+      id: index === 0 ? crowdedDocumentId : generateId(),
+      knowledge_base_id: crowdedKnowledgeBaseId,
+      filename: `${crowdedName(index, 'ticket')}.md`,
+      file_url: `https://example.test/ticket-${index + 1}.md`,
+      file_size: 2_048,
+      mime_type: 'text/markdown',
+      processing_status: 'completed',
+      chunk_count: index === 0 ? 200 : 1,
+    }))
+  )}`
+  await insertChunks(
+    tx,
+    crowdedKnowledgeBaseId,
+    crowdedDocumentId,
+    Array.from(
+      { length: 200 },
+      (_, index) =>
+        `Chunk ${index + 1}. The customer asked about a refund for an order that shipped late, and support confirmed the credit within two business days.`
+    )
+  )
+}
+
+/** 150 workspace secrets for the stress tour, one with an 80-character name. */
+const CROWDED_SECRETS = Object.fromEntries(
+  Array.from({ length: 150 }, (_, index) => [
+    index === 0
+      ? `REGIONAL_SUBSIDIARY_${'LEDGER_'.repeat(14)}KEY`.slice(0, 80)
+      : `SERVICE_TOKEN_${String(index).padStart(3, '0')}`,
+    `visual-tour-${index}`,
+  ])
+)
+
+/** Records an uploaded file's storage key for cleanup. */
+async function rememberStorageKey(fileId: string) {
+  const [stored] = await sql<
+    { key: string }[]
+  >`select key from workspace_files where id = ${fileId}`
+  if (stored) uploadedFileKeys.push(stored.key)
+}
+
+/** Data the app stores encrypted or builds itself goes through its own routes. */
+async function seedThroughApp(cookie: string): Promise<string | undefined> {
+  const context = await newContext({ theme: 'light', width: 1440, cookie })
+  const api = await playwrightRequest.newContext({
+    baseURL: baseUrl.origin,
+    extraHTTPHeaders: { 'x-api-key': personalKey, 'x-forwarded-for': '127.0.0.1' },
+  })
+  let editorWorkflowId: string | undefined
+  try {
+    const page = await context.newPage()
+    const headers = { origin: baseUrl.origin }
+    for (const [label, url, method, data] of [
+      [
+        'workspace secrets',
+        `/api/workspaces/${workspaceId}/environment`,
+        'PUT',
+        {
+          variables: {
+            OPENAI_API_KEY: 'sk-visual-tour',
+            SLACK_BOT_TOKEN: 'xoxb-visual-tour',
+            ...(suite === 'stress' ? CROWDED_SECRETS : {}),
+          },
+        },
+      ],
+      [
+        'personal secrets',
+        '/api/environment',
+        'POST',
+        { variables: { GITHUB_TOKEN: 'ghp-visual-tour' } },
+      ],
+      [
+        'workspace API key',
+        `/api/workspaces/${workspaceId}/api-keys`,
+        'POST',
+        { name: workspaceKeyName, source: 'settings' },
+      ],
+      ['personal API key', '/api/users/me/api-keys', 'POST', { name: 'Local development' }],
+      [
+        'custom tools',
+        '/api/tools/custom',
+        'POST',
+        {
+          workspaceId,
+          source: 'settings',
+          tools: [
+            ['Look up customer', 'lookupCustomer', 'Find a customer account by company name.'],
+            ['Create invoice', 'createInvoice', 'Draft an invoice for a customer account.'],
+          ].map(([title, name, description]) => ({
+            title,
+            schema: {
+              type: 'function',
+              function: {
+                name,
+                description,
+                parameters: {
+                  type: 'object',
+                  properties: { company: { type: 'string', description: 'Company name' } },
+                  required: ['company'],
+                },
+              },
+            },
+            code: 'return { company }',
+          })),
+        },
+      ],
+    ] as const) {
+      try {
+        const response = await requestOnOwnConnection(page.request, `${baseUrl.origin}${url}`, {
+          method,
+          data,
+          headers,
+        })
+        if (!response.ok()) seedingNotes.push(`${label}: ${response.status()}`)
+      } catch (error) {
+        seedingNotes.push(`${label}: ${getErrorMessage(error)}`)
+      }
+    }
+    try {
+      const secretSourceUrl = `${baseUrl.origin}/api/organizations/${organizationId}/secret-source`
+      const configured = await requestOnOwnConnection(page.request, secretSourceUrl, {
+        method: 'PUT',
+        data: { sourceId: null, mode: 'member' },
+        headers,
+      })
+      assert(configured.ok(), `${configured.status()} ${await configured.text()}`)
+      const { source } = configureSecretSourceContract.response.schema.parse(
+        await configured.json()
+      )
+      const saved = await requestOnOwnConnection(page.request, `${secretSourceUrl}/secrets`, {
+        method: 'PATCH',
+        data: {
+          sourceId: source.id,
+          mode: 'member',
+          upsert: { NOTION_TOKEN: 'secret-visual-tour', LINEAR_API_KEY: 'lin-visual-tour' },
+          remove: [],
+        },
+        headers,
+      })
+      assert(saved.ok(), `${saved.status()} ${await saved.text()}`)
+    } catch (error) {
+      seedingNotes.push(`organization secrets: ${truncate(getErrorMessage(error), 500)}`)
+    }
+    if (suite === 'pages') {
+      try {
+        const created = await requestOnOwnConnection(
+          page.request,
+          `${baseUrl.origin}/api/workspaces/${workspaceId}/files`,
+          {
+            method: 'POST',
+            data: {
+              name: 'launch-brief.md',
+              content: `The rollout starts on Monday at 10% and reaches everyone by Friday.\n\n${MARKDOWN_SAMPLE}\n`,
+              contentType: 'text/markdown',
+            },
+            headers,
+          }
+        )
+        assert(created.ok(), `${created.status()} ${await created.text()}`)
+        const { file } = createWorkspaceFileContract.response.schema.parse(await created.json())
+        sharedFileId = file.id
+        await rememberStorageKey(file.id)
+        await sql`insert into public_share (id, resource_type, resource_id, entity_type, entity_id, workspace_id, created_by, token)
+          values (${generateId()}, 'file', ${file.id}, 'workspace', ${workspaceId}, ${workspaceId}, ${ownerId}, ${fileShareToken})`
+      } catch (error) {
+        seedingNotes.push(`public file: ${truncate(getErrorMessage(error), 500)}`)
+      }
+      try {
+        const created = await requestOnOwnConnection(
+          page.request,
+          `${baseUrl.origin}/api/workspaces/${workspaceId}/files`,
+          {
+            method: 'POST',
+            data: {
+              name: textFileName,
+              content: 'Monday: 10% of workspaces\nWednesday: 50%\nFriday: everyone\n',
+              contentType: 'text/plain',
+            },
+            headers,
+          }
+        )
+        assert(created.ok(), `${created.status()} ${await created.text()}`)
+        textFileId = createWorkspaceFileContract.response.schema.parse(await created.json()).file.id
+        await rememberStorageKey(textFileId)
+      } catch (error) {
+        seedingNotes.push(`text file: ${truncate(getErrorMessage(error), 500)}`)
+      }
+    }
+    try {
+      const createResponse = await api.post('/api/v2/workflows', {
+        data: { workspaceId, name: 'Support triage' },
+        headers: { connection: 'close' },
+      })
+      assert.equal(createResponse.status(), 201, await createResponse.text())
+      const created = v2CreateWorkflowContract.response.schema.parse(
+        await createResponse.json()
+      ).data
+      const start = created.blocks[0]
+      assert(start, 'The new workflow starts with a start block')
+      const scoreId = generateId()
+      const formatId = generateId()
+      const operationsResponse = await api.post(`/api/v2/workflows/${created.id}/operations`, {
+        data: {
+          operations: [
+            {
+              operation_type: 'add',
+              block_id: scoreId,
+              params: { type: 'function', name: 'Score ticket', inputs: { code: 'return 40 + 2' } },
+            },
+            {
+              operation_type: 'add',
+              block_id: formatId,
+              params: { type: 'function', name: 'Format reply', inputs: { code: 'return "ok"' } },
+            },
+            {
+              operation_type: 'edit',
+              block_id: start.id,
+              params: { connections: { success: scoreId } },
+            },
+            {
+              operation_type: 'edit',
+              block_id: scoreId,
+              params: { connections: { success: formatId } },
+            },
+          ],
+          atomic: true,
+        },
+        headers: { connection: 'close' },
+      })
+      assert.equal(operationsResponse.status(), 200, await operationsResponse.text())
+      v2ApplyWorkflowOperationsContract.response.schema.parse(await operationsResponse.json())
+      editorWorkflowId = created.id
+    } catch (error) {
+      seedingNotes.push(`editor workflow: ${truncate(getErrorMessage(error), 500)}`)
+    }
+
+    // Every settings section the signed-in owner can open, as their sidebars link them.
+    for (const [path, prefix, into] of suite === 'stress'
+      ? []
+      : ([
+          [`${ws}/settings/general`, `${ws}/settings/`, discovered.workspaceSettings],
+          [`${org}/settings`, `${org}/settings/`, discovered.organizationSettings],
+        ] as const)) {
+      try {
+        await page.goto(path, { waitUntil: 'domcontentloaded', timeout: 90_000 })
+        await appShellReady(page, false)
+        await waitForNoBusyIndicators(page, 30_000)
+        await settle(page)
+        const hrefs = await page
+          .locator(`a[href^="${prefix}"]`)
+          .evaluateAll((links) => links.map((link) => link.getAttribute('href') ?? ''))
+        for (const href of hrefs) {
+          const clean = href.split(/[?#]/)[0]
+          if (clean && !into.includes(clean)) into.push(clean)
+        }
+      } catch (error) {
+        seedingNotes.push(`discover ${path}: ${getErrorMessage(error)}`)
+      }
+    }
+  } finally {
+    await api.dispose()
+    await context.close()
+  }
+  return editorWorkflowId
+}
+
+/** Settings sections from the catalog, so one the sidebar hides is still tried and reported. */
+const WORKSPACE_SECTIONS = [
+  'general',
+  'requests',
+  'access-control',
+  'audit-logs',
+  'forks',
+  'billing',
+  'teammates',
+  'organization',
+  'usage',
+  'secrets',
+  'connected-accounts',
+  'custom-tools',
+  'mcp',
+  'apikeys',
+  'workflow-mcp-servers',
+  'byok',
+  'sandboxes',
+  'inbox',
+  'recently-deleted',
+  'sso',
+  'security',
+  'data-retention',
+  'data-drains',
+  'custom-blocks',
+  'admin',
+]
+
+/**
+ * Sections CI cannot offer, with the reason: http-e2e.sh turns on every other gated section.
+ * Billing needs BILLING_ENABLED and Stripe, and with billing on every enterprise section would
+ * need a paid plan instead of its flag. Desktop and Browser, offered only in the desktop app, are
+ * the desktop lane's.
+ */
+const UNAVAILABLE_SECTIONS: Record<string, string> = {
+  billing: 'billing needs BILLING_ENABLED and Stripe, which CI does not run',
+}
+
+/** What a settings page's list must show before its capture, by its path after `settings/`. */
+const SETTINGS_CONTENT: Record<string, string> = {
+  teammates: 'Jordan Lee',
+  'recently-deleted': DELETED_WORKFLOW_NAME,
+  mcp: MCP_SERVER.name,
+  'workflow-mcp-servers': PUBLISHED_MCP_SERVER_NAME,
+  sandboxes: SANDBOX_NAME,
+  forks: FORK_NAME,
+  secrets: 'OPENAI_API_KEY',
+  apikeys: workspaceKeyName,
+  'custom-tools': 'Look up customer',
+  'custom-blocks': 'No custom blocks yet',
+  members: 'Jordan Lee',
+  [`members/${teammateIds[0]}`]: 'Jordan Lee',
+  [`workspaces/${workspaceId}`]: 'Jordan Lee',
+}
+
+function slug(path: string, prefix: string) {
+  return (
+    path
+      .slice(prefix.length)
+      .replace(/[^a-z0-9]+/gi, '-')
+      .replace(/^-|-$/g, '') || 'index'
+  )
+}
+
+/** {@link SETTINGS_CONTENT} for organization settings, whose Recently deleted lists only chats. */
+const ORGANIZATION_SETTINGS_CONTENT: Record<string, string> = {
+  ...SETTINGS_CONTENT,
+  'recently-deleted': DELETED_ORGANIZATION_CHAT_TITLE,
+}
+
+function settingsStep(
+  area: string,
+  path: string,
+  prefix: string,
+  contentBySection = SETTINGS_CONTENT
+): Step {
+  const section = path.slice(prefix.length)
+  const content = contentBySection[section]
+  return {
+    area,
+    page: slug(path, prefix),
+    path,
+    optional: true,
+    unavailableReason: UNAVAILABLE_SECTIONS[section],
+    ready: content ? shows(content) : undefined,
+  }
+}
+
+/** Each list or record page's main browser read, by pathname, for its error and loading states. */
+const READS = {
+  logs: /^\/api\/logs$/,
+  chat: /^\/api\/mothership\/chats\/[^/]+$/,
+  tableRows: /^\/api\/table\/[^/]+\/rows$/,
+  chunks: /^\/api\/knowledge\/[^/]+\/documents\/[^/]+\/chunks$/,
+  skills: /^\/api\/skills$/,
+  teammates: /^\/api\/workspaces\/[^/]+\/permissions$/,
+  secrets: /^\/api\/workspaces\/[^/]+\/environment$/,
+  apiKeys: /^\/api\/workspaces\/[^/]+\/api-keys$/,
+  customTools: /^\/api\/tools\/custom$/,
+  mcp: /^\/api\/mcp\/servers$/,
+  recentlyDeleted: /^\/api\/workspaces\/[^/]+\/recently-deleted$/,
+  peopleChart: /^\/api\/organizations\/[^/]+\/people\/chart$/,
+  person: /^\/api\/organizations\/[^/]+\/people\/[^/]+$/,
+  meetings: /^\/api\/organizations\/[^/]+\/meetings$/,
+  links: /^\/api\/organizations\/[^/]+\/sim-links$/,
+  members: /^\/api\/organizations\/[^/]+\/roster$/,
+  orgWorkspaces: /^\/api\/organizations\/[^/]+\/workspaces\/directory$/,
+  personalApiKeys: /^\/api\/users\/me\/api-keys$/,
+}
+
+/** Sets every step's state, for steps shared across states. */
+function inState(state: string, steps: Step[]): Step[] {
+  return steps.map((step) => ({ ...step, state }))
+}
+
+/**
+ * Every workspace and organization list page in a workspace and organization with nothing in
+ * them, as their owner sees them. Where the empty line is certain, the capture waits for it.
+ */
+function emptySteps(): Step[] {
+  const workspacePages: [string, string, string?][] = [
+    ['home', 'home'],
+    ['logs', 'logs'],
+    ['tables', 'tables', 'No tables yet'],
+    ['knowledge', 'knowledge', 'No knowledge bases yet'],
+    ['files', 'files', 'No files yet'],
+    ['integrations', 'integrations'],
+    ['skills', 'skills'],
+  ]
+  const settingsPages: [string, string?][] = [
+    ['general'],
+    ['teammates'],
+    ['secrets'],
+    ['apikeys', 'No workspace API keys yet'],
+    ['custom-tools', 'No custom tools yet'],
+    ['mcp', 'No MCP servers yet'],
+    ['recently-deleted'],
+  ]
+  const organizationPages = [
+    'home',
+    'people',
+    'meetings',
+    'links',
+    'integrations',
+    'settings/members',
+    'settings/workspaces',
+  ]
+  return inState('empty', [
+    ...workspacePages.map(([page, section, line]) => ({
+      area: 'workspace',
+      page,
+      path: `${emptyWs}/${section}`,
+      ready: line ? shows(line) : undefined,
+    })),
+    ...settingsPages.map(([section, line]) => ({
+      area: 'settings',
+      page: section,
+      path: `${emptyWs}/settings/${section}`,
+      ready: line ? shows(line) : undefined,
+    })),
+    ...organizationPages.map((section) => ({
+      area: section.startsWith('settings/') ? 'orgsettings' : 'org',
+      page: section.replace('settings/', ''),
+      path: `${emptyOrg}/${section}`,
+    })),
+  ])
+}
+
+async function composerReady(page: Page) {
+  await expect(page.getByRole('textbox').filter({ visible: true }).first()).toBeVisible()
+}
+
+function buildSteps(editorWorkflowId: string | undefined) {
+  const workspace: Step[] = [
+    {
+      area: 'workspace',
+      page: 'home',
+      path: `${ws}/home`,
+      ready: async (page) => {
+        await expect(page.getByRole('textbox', { name: 'Message', exact: true })).toBeVisible()
+      },
+    },
+    { area: 'workspace', page: 'chat', path: `${ws}/chat/${workspaceChatId}`, ready: chatReady },
+    {
+      area: 'workspace',
+      page: 'workflow-editor',
+      path: `${ws}/w/${editorWorkflowId ?? workflowIds[0]}`,
+      ready: async (page) => {
+        await expect(
+          page.getByRole('complementary', { name: 'Workflow panel', exact: true })
+        ).toBeVisible({ timeout: 90_000 })
+        if (editorWorkflowId) await expect(page.locator('.react-flow__node').first()).toBeVisible()
+        await expectSidebarListsWorkflow(page, editorWorkflowId ?? workflowIds[0])
+      },
+    },
+    { area: 'workspace', page: 'logs', path: `${ws}/logs`, ready: shows('Customer onboarding') },
+    { area: 'workspace', page: 'tables', path: `${ws}/tables`, ready: shows('Customer accounts') },
+    {
+      area: 'workspace',
+      page: 'table',
+      path: `${ws}/tables/${tableIds[0]}`,
+      ready: shows('Acme Corporation'),
+    },
+    {
+      area: 'workspace',
+      page: 'knowledge',
+      path: `${ws}/knowledge`,
+      ready: shows('Product handbook'),
+    },
+    { area: 'workspace', page: 'files', path: `${ws}/files` },
+    {
+      area: 'workspace',
+      page: 'file-markdown',
+      path: `${ws}/files/${sharedFileId ?? 'not-seeded'}`,
+      ready: shows(MARKDOWN_SAMPLE_END),
+      act: (page) => assertProseGap(page, MARKDOWN_SAMPLE_PARAGRAPHS, 16),
+    },
+    {
+      area: 'workspace',
+      page: 'chat-markdown',
+      path: `${ws}/chat/${markdownChatId}`,
+      ready: shows(MARKDOWN_SAMPLE_END),
+      act: (page) => assertProseGap(page, MARKDOWN_SAMPLE_PARAGRAPHS, 12),
+    },
+    { area: 'workspace', page: 'integrations', path: `${ws}/integrations` },
+    { area: 'workspace', page: 'skills', path: `${ws}/skills` },
+  ]
+
+  const settings: Step[] = [
+    ...discovered.workspaceSettings,
+    ...WORKSPACE_SECTIONS.map((section) => `${ws}/settings/${section}`).filter(
+      (path) => !discovered.workspaceSettings.includes(path)
+    ),
+  ].map((path) => settingsStep('settings', path, `${ws}/settings/`))
+
+  const organization: Step[] = [
+    { area: 'org', page: 'home-agent', path: `${org}/home`, ready: composerReady },
+    {
+      area: 'org',
+      page: 'home-assistant',
+      path: `${org}/home?mode=assistant`,
+      ready: composerReady,
+    },
+    { area: 'org', page: 'home-search', path: `${org}/home?mode=search`, ready: composerReady },
+    {
+      area: 'org',
+      page: 'search-results',
+      path: `${org}/home?q=Launch%20readiness`,
+      ready: async (page) => {
+        await expect(page.getByText('Launch brief', { exact: true }).first()).toBeVisible()
+      },
+    },
+    {
+      area: 'org',
+      page: 'agent-chat',
+      path: `${org}/chat/${organizationAgentChatId}`,
+      ready: chatReady,
+    },
+    {
+      area: 'org',
+      page: 'assistant-chat',
+      path: `${org}/search/chat/${organizationAssistantChatId}`,
+      ready: chatReady,
+    },
+    { area: 'org', page: 'connections', path: `${org}/integrations` },
+    {
+      area: 'org',
+      page: 'secrets',
+      path: `${org}/integrations/secrets`,
+      ready: shows('NOTION_TOKEN'),
+    },
+    { area: 'org', page: 'people', path: `${org}/people`, ready: shows('Jordan Lee') },
+    {
+      area: 'org',
+      page: 'people-directory',
+      path: `${org}/people?view=directory`,
+      ready: shows('Head of Operations'),
+    },
+    {
+      area: 'org',
+      page: 'person',
+      path: `${org}/people/${teammateMemberIds[0]}`,
+      ready: shows('Jordan Lee'),
+    },
+    { area: 'org', page: 'meetings', path: `${org}/meetings`, ready: shows('Launch review') },
+    { area: 'org', page: 'links', path: `${org}/links`, ready: shows('roadmap') },
+  ]
+
+  const organizationSettings: Step[] = [
+    ...discovered.organizationSettings,
+    `${org}/settings/members/${teammateIds[0]}`,
+    `${org}/settings/workspaces/${workspaceId}`,
+  ]
+    .filter((path, index, all) => all.indexOf(path) === index)
+    .map((path) =>
+      settingsStep('orgsettings', path, `${org}/settings/`, ORGANIZATION_SETTINGS_CONTENT)
+    )
+
+  const states: Step[] = [
+    { area: 'state', page: 'empty-list', path: `${ws}/knowledge/${knowledgeBaseId}` },
+    {
+      area: 'state',
+      page: 'dialog-document-tags',
+      path: `${ws}/knowledge/${taggedKnowledgeBaseId}`,
+      ready: shows('refund-policy.md'),
+      act: async (page) => {
+        await page
+          .getByRole('row')
+          .filter({ hasText: 'refund-policy.md' })
+          .click({ button: 'right' })
+        await chooseMenuItem(page, 'Tags')
+        await expect(page.getByRole('dialog', { name: 'Document tags' })).toContainText('Region')
+      },
+    },
+    {
+      area: 'state',
+      page: 'dialog-base-tags',
+      path: `${ws}/knowledge`,
+      ready: shows('Support playbook'),
+      act: async (page) => {
+        await page
+          .getByRole('row')
+          .filter({ hasText: 'Support playbook' })
+          .click({ button: 'right' })
+        await chooseMenuItem(page, 'Tags')
+        await expect(page.getByRole('dialog', { name: 'Tags' })).toContainText('Region')
+      },
+    },
+    {
+      area: 'state',
+      page: 'search-no-results',
+      path: `${ws}/integrations`,
+      act: async (page) => {
+        await page.getByPlaceholder(/^Search integrations/).fill('zzqx no match')
+      },
+    },
+    {
+      area: 'state',
+      page: 'org-search-no-results',
+      path: `${org}/home?q=zzqx%20no%20match`,
+      ready: shows('No matching results'),
+    },
+    {
+      area: 'state',
+      page: 'command-palette-workspace',
+      path: `${ws}/tables`,
+      ready: shows('Customer accounts'),
+      act: openCommandPalette,
+    },
+    {
+      area: 'state',
+      page: 'command-palette-org',
+      path: `${org}/home`,
+      ready: composerReady,
+      act: openCommandPalette,
+    },
+    {
+      area: 'state',
+      page: 'dropdown-open',
+      path: `${ws}/settings/general`,
+      act: async (page) => {
+        await page.getByRole('button', { name: /^Theme: / }).click()
+        await expect(page.getByRole('menu').filter({ visible: true }).first()).toBeVisible()
+      },
+    },
+    {
+      area: 'state',
+      page: 'disabled-button',
+      path: `${ws}/settings/apikeys`,
+      ready: shows(workspaceKeyName),
+      act: async (page) => {
+        await openCreateApiKey(page)
+        await expect(
+          page.getByRole('dialog').getByRole('button', { name: 'Create', exact: true })
+        ).toBeDisabled()
+      },
+    },
+    {
+      area: 'state',
+      page: 'modal-create-api-key',
+      path: `${ws}/settings/apikeys`,
+      ready: shows(workspaceKeyName),
+      act: async (page) => {
+        await openCreateApiKey(page)
+        await page
+          .getByRole('dialog')
+          .getByRole('textbox', { name: 'Name', exact: true })
+          .fill('Staging deploys')
+      },
+    },
+    {
+      area: 'state',
+      page: 'confirm-dialog',
+      path: `${ws}/settings/apikeys`,
+      ready: shows(workspaceKeyName),
+      act: async (page) => {
+        await page
+          .getByRole('button', { name: `Actions for ${workspaceKeyName}`, exact: true })
+          .click()
+        await page.getByRole('menuitem', { name: 'Revoke', exact: true }).click()
+        await expect(page.getByRole('dialog')).toBeVisible()
+      },
+    },
+    {
+      area: 'state',
+      page: 'confirm-remove-teammate',
+      path: `${ws}/settings/teammates`,
+      ready: shows('Jordan Lee'),
+      act: async (page) => {
+        await page
+          .getByRole('button', {
+            name: `Actions for maximiliana.theodora@${fixtureDomain}`,
+            exact: true,
+          })
+          .click()
+        await page.getByRole('menuitem', { name: 'Remove', exact: true }).click()
+        const dialog = page.getByRole('dialog', { name: 'Remove teammate' })
+        await expect(dialog).toBeVisible()
+        await expect(dialog).toContainText('Maximiliana Theodora')
+      },
+    },
+    {
+      area: 'state',
+      page: 'confirm-revoke-invite',
+      path: `${ws}/settings/teammates`,
+      ready: shows(pendingInviteEmail),
+      act: async (page) => {
+        await page
+          .getByRole('button', { name: `Actions for ${pendingInviteEmail}`, exact: true })
+          .click()
+        await page.getByRole('menuitem', { name: 'Revoke invite', exact: true }).click()
+        const dialog = page.getByRole('dialog', { name: 'Revoke invite' })
+        await expect(dialog).toBeVisible()
+        await expect(dialog).toContainText(pendingInviteEmail)
+      },
+    },
+    {
+      area: 'state',
+      page: 'focus-ring-row',
+      path: `${ws}/settings/custom-tools`,
+      ready: shows('Look up customer'),
+      act: (page) =>
+        tabTo(
+          page,
+          page.getByRole('listitem').filter({ hasText: 'Look up customer' }).getByRole('button')
+        ),
+    },
+    ...(textFileId ? fileSteps(textFileId) : []),
+    {
+      area: 'state',
+      page: 'command-palette-canvas-navigation',
+      path: `${ws}/w/${editorWorkflowId ?? workflowIds[0]}`,
+      ready: async (page) => {
+        await expect(
+          page.getByRole('complementary', { name: 'Workflow panel', exact: true })
+        ).toBeVisible({ timeout: 90_000 })
+        if (editorWorkflowId) await expect(page.locator('.react-flow__node').first()).toBeVisible()
+      },
+      act: async (page) => {
+        // The canvas owns Enter and the arrow keys, so ⌘K over it must still move through and open
+        // a Navigation row from the keyboard.
+        await page.locator('.react-flow__pane').click({ position: { x: 24, y: 24 } })
+        await openCommandPalette(page)
+        const palette = page.getByRole('dialog', { name: 'Search' })
+        const navigation = palette.getByRole('group', { name: 'Navigation', exact: true })
+        await expect(navigation.getByRole('option').first()).toHaveAttribute(
+          'aria-selected',
+          'true'
+        )
+        const logs = navigation.getByRole('option', { name: /^Logs/ })
+        for (let step = 0; step < 15; step++) {
+          if ((await logs.getAttribute('aria-selected')) === 'true') break
+          await page.keyboard.press('ArrowDown')
+        }
+        await expect(logs).toHaveAttribute('aria-selected', 'true')
+        await page.keyboard.press('Enter')
+        await expect(page).toHaveURL(new RegExp(`${ws}/logs`))
+        await expect(palette).toBeHidden()
+      },
+    },
+    {
+      area: 'state',
+      page: 'long-name-tables',
+      path: `${ws}/tables`,
+      ready: shows('Customer accounts'),
+    },
+    {
+      area: 'state',
+      page: 'long-name-teammates',
+      path: `${ws}/settings/teammates`,
+      ready: shows('Jordan Lee'),
+    },
+  ]
+
+  /** Record pages, account settings and the pages the first tour missed, with their data. */
+  const records: Step[] = [
+    {
+      area: 'workspace',
+      page: 'knowledge-base',
+      state: 'data',
+      path: `${ws}/knowledge/${taggedKnowledgeBaseId}`,
+      ready: shows('refund-policy'),
+    },
+    {
+      area: 'workspace',
+      page: 'document',
+      state: 'data',
+      path: `${ws}/knowledge/${taggedKnowledgeBaseId}/${taggedDocumentId}`,
+      ready: shows('refund-policy'),
+    },
+    {
+      area: 'workspace',
+      page: 'document',
+      state: 'empty',
+      path: `${ws}/knowledge/${taggedKnowledgeBaseId}/${emptyDocumentId}`,
+      ready: shows('escalation-notes'),
+    },
+    {
+      area: 'workspace',
+      page: 'table',
+      state: 'empty',
+      path: `${ws}/tables/${emptyTableId}`,
+      ready: shows('Renewals pipeline'),
+    },
+    {
+      area: 'workspace',
+      page: 'files-folder',
+      state: 'data',
+      path: `${ws}/files?folderId=${filesFolderId}`,
+      ready: shows('acme-master-agreement'),
+    },
+    {
+      area: 'workspace',
+      page: 'files-folder',
+      state: 'empty',
+      path: `${ws}/files?folderId=${emptyFolderId}`,
+    },
+    {
+      area: 'workspace',
+      page: 'integration',
+      state: 'data',
+      path: `${ws}/integrations/slack`,
+    },
+    {
+      area: 'org',
+      page: 'meeting',
+      state: 'data',
+      path: `${org}/meetings/${meetingId}`,
+      ready: shows('Launch review'),
+    },
+    {
+      area: 'account',
+      page: 'general',
+      state: 'data',
+      path: '/account/settings/general',
+      bare: true,
+      ready: shows('Avery Chen'),
+    },
+    {
+      area: 'account',
+      page: 'personal-api-keys',
+      state: 'data',
+      path: '/account/settings/personal-api-keys',
+      bare: true,
+      ready: shows('Local development'),
+    },
+    { area: 'account', page: 'admin', state: 'data', path: '/account/settings/admin', bare: true },
+  ]
+
+  const errors: Step[] = [
+    { area: 'error', page: 'workspace-404', path: `${ws}/visual-tour-missing`, notFound: true },
+    { area: 'error', page: 'root-404', path: '/visual-tour-missing', notFound: true },
+  ]
+
+  const mobile: Step[] = [
+    workspace[0],
+    workspace[1],
+    { area: 'settings', page: 'general', path: `${ws}/settings/general` },
+    organization[0],
+  ]
+
+  const signedOut: Step[] = [
+    { area: 'auth', page: 'sign-in', path: '/login', signedOut: true },
+    { area: 'auth', page: 'sign-up', path: '/signup', signedOut: true },
+    {
+      area: 'public',
+      page: 'chat',
+      path: `/chat/${publicChatIdentifier}`,
+      signedOut: true,
+      ready: shows(publicChatWelcome),
+    },
+    {
+      area: 'public',
+      page: 'chat-markdown',
+      path: `/chat/${publicChatIdentifier}`,
+      signedOut: true,
+      ready: shows(publicChatWelcome),
+      setup: answerDeployedChat,
+      act: async (page) => {
+        await page.getByRole('textbox', { name: 'Message' }).fill('Show the release notes')
+        await page.keyboard.press('Enter')
+        await shows(MARKDOWN_SAMPLE_END)(page)
+        await assertProseGap(page, MARKDOWN_SAMPLE_PARAGRAPHS, 12)
+      },
+    },
+    {
+      area: 'public',
+      page: 'file',
+      path: `/f/${fileShareToken}`,
+      signedOut: true,
+      ready: shows(MARKDOWN_SAMPLE_END),
+      act: (page) => assertProseGap(page, MARKDOWN_SAMPLE_PARAGRAPHS, 16),
+    },
+  ]
+
+  /** The settings only Sim Desktop offers, in a lane that opens every page as the desktop app. */
+  const desktop: Step[] = inState('data', [
+    {
+      area: 'settings',
+      page: 'desktop',
+      path: `${ws}/settings/desktop`,
+      ready: shows('Launch at login'),
+    },
+    {
+      area: 'settings',
+      page: 'browser',
+      path: `${ws}/settings/browser`,
+      ready: shows('Web browsing'),
+    },
+    {
+      area: 'settings',
+      page: 'browser-passwords',
+      path: `${ws}/settings/browser?browserView=passwords`,
+      ready: shows(SAVED_LOGIN),
+    },
+  ])
+
+  /** The meeting window runs last: its desktop bridge stays installed in the lane's page. */
+  const standalone: Step[] = [
+    /** Signed in: the proxy sends a signed-out invite visit to /login. */
+    {
+      area: 'public',
+      page: 'invite',
+      path: `/invite/${invitationId}?token=${invitationToken}`,
+      bare: true,
+      ready: shows("You've been invited"),
+    },
+    {
+      area: 'public',
+      page: 'resume',
+      path: `/resume/${workflowIds[0]}/${pausedExecutionId}`,
+      bare: true,
+      ready: shows('Note for the customer'),
+    },
+    {
+      area: 'public',
+      page: 'meeting-window',
+      path: `${org}/meetings/${meetingId}/live`,
+      bare: true,
+      setup: installMeetingWindowBridge,
+      ready: shows('Launch review'),
+      act: async (page) => {
+        await page.getByRole('button', { name: 'Transcript', exact: true }).click()
+        await expect(page.getByText('Support needs the refund policy by Friday.')).toBeVisible()
+      },
+    },
+  ]
+
+  return {
+    pages: [...inState('data', [...workspace, ...organization]), ...states, ...errors],
+    settings: inState('data', [...settings, ...organizationSettings]),
+    records,
+    empty: emptySteps(),
+    mobile,
+    signedOut,
+    standalone,
+    desktop,
+  }
+}
+
+/**
+ * The file detail's own commands on its trail and the source editor's context menu, on the seeded
+ * text file. The commands follow the file's crumb; Download ends the control bar.
+ */
+function fileSteps(fileId: string): Step[] {
+  const path = `${ws}/files/${fileId}`
+  const leafCrumb = (page: Page) =>
+    page.getByRole('navigation', { name: 'Location' }).getByText(textFileName, { exact: true })
+  const ready = async (page: Page) => {
+    await expect(leafCrumb(page)).toBeVisible({ timeout: 60_000 })
+    await expect(page.getByText('Wednesday: 50%').first()).toBeVisible()
+  }
+  return [
+    {
+      area: 'state',
+      page: 'file-trail-actions',
+      path,
+      ready,
+      act: async (page) => {
+        for (const name of ['Rename', 'Delete', 'Download']) {
+          await expect(page.getByRole('button', { name, exact: true })).toBeVisible()
+        }
+        await expect(page.getByRole('button', { name: 'Copy link', exact: true })).toHaveCount(0)
+        await page.getByRole('button', { name: 'Rename', exact: true }).click()
+        await expect(page.locator('input:focus')).toHaveValue(textFileName)
+        await page.keyboard.press('Escape')
+        await expect(leafCrumb(page)).toBeVisible()
+      },
+    },
+    {
+      area: 'state',
+      page: 'file-editor-context-menu',
+      path,
+      ready,
+      act: async (page) => {
+        await page
+          .locator('[data-paste-projects-text-result="true"]')
+          .click({ button: 'right', position: { x: 120, y: 40 } })
+        const menu = page.getByRole('menu').filter({ visible: true }).first()
+        await expect(menu).toBeVisible()
+        for (const name of ['Add to chat', 'Cut', 'Copy', 'Copy all', 'Paste', 'Select all']) {
+          await expect(menu.getByRole('menuitem', { name, exact: true })).toBeVisible()
+        }
+        await page.keyboard.press('Escape')
+        await expect(menu).toBeHidden()
+        await page
+          .locator('[data-paste-projects-text-result="true"]')
+          .click({ button: 'right', position: { x: 120, y: 40 } })
+        await expect(page.getByRole('menu').filter({ visible: true }).first()).toBeVisible()
+      },
+    },
+  ]
+}
+
+/**
+ * Scrolls the page's tallest scrolling region `fraction` of the way down, to show its fades. The
+ * sidebar is skipped: with the stress fixture's chats and workflows it outgrows the page. A
+ * virtualized list has no height until its rows mount, and a list that refetches can briefly drop
+ * them, so this retries until a region is long enough to scroll.
+ */
+async function scrollLongestList(page: Page, fraction = 0.5) {
+  const scrollOnce = () =>
+    page.evaluate((share) => {
+      const scrollers = [...document.querySelectorAll<HTMLElement>('*')].filter((element) => {
+        const { overflowY } = getComputedStyle(element)
+        return (
+          !element.closest('aside') &&
+          (overflowY === 'auto' || overflowY === 'scroll') &&
+          element.scrollHeight > element.clientHeight + 40
+        )
+      })
+      const longest = scrollers.sort((a, b) => b.scrollHeight - a.scrollHeight)[0]
+      if (!longest) return false
+      longest.scrollTop = (longest.scrollHeight - longest.clientHeight) * share
+      return true
+    }, fraction)
+  await expect
+    .poll(scrollOnce, { message: 'The page has no list long enough to scroll', timeout: 30_000 })
+    .toBe(true)
+}
+
+/** Matches app requests whose path passes `test`. */
+function appPath(test: RegExp) {
+  return (url: URL) => url.origin === baseUrl.origin && test.test(url.pathname)
+}
+
+/** Answers matching requests with a 500, so the page shows its load error. */
+function failing(path: RegExp, method = 'GET') {
+  return (page: Page) =>
+    page.route(appPath(path), (route) =>
+      route.request().method() === method
+        ? route.fulfill({ status: 500, json: { error: 'Visual tour forced failure' } })
+        : route.fallback()
+    )
+}
+
+/**
+ * Answers the deployed chat with the markdown sample, as one streamed chunk and the run's end: CI
+ * runs no model, and a canned reply is what puts the sample through the public chat's renderer.
+ */
+function answerDeployedChat(page: Page) {
+  return page.route(`${baseUrl.origin}/api/chat/${publicChatIdentifier}`, (route) => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    const frames = [
+      { blockId: 'agent', chunk: MARKDOWN_SAMPLE },
+      { event: 'final', data: { success: true, output: {} } },
+    ]
+    return route.fulfill({
+      contentType: 'text/event-stream',
+      body: frames.map((frame) => `data: ${JSON.stringify(frame)}\n\n`).join(''),
+    })
+  })
+}
+
+/** Pages whose stalled request the app has sent, so a loading capture knows it is mid-load. */
+const stalledRequestSent = new WeakSet<Page>()
+
+/** Holds matching requests unanswered, so the page stays on its loading state. */
+function stalled(path: RegExp) {
+  return (page: Page) => {
+    stalledRequestSent.delete(page)
+    return page.route(appPath(path), () => {
+      stalledRequestSent.add(page)
+      return new Promise<void>(() => {})
+    })
+  }
+}
+
+/** Waits until the page has sent the request `stalled` holds open, so it is showing its load. */
+async function stalledRequestPending(page: Page) {
+  await expect
+    .poll(() => stalledRequestSent.has(page), {
+      message: 'the page never sent the request the step holds open',
+    })
+    .toBe(true)
+}
+
+/** Matches the observer's `<status> <path>` server-error lines for a pathname pattern. */
+function serverErrorsOn(read: RegExp) {
+  return new RegExp(`^5\\d\\d ${read.source.replace(/^\^/, '')}`)
+}
+
+/** Visible "No … yet" lines outside the sidebars: a list claiming to be empty. */
+async function emptyLinesShown(page: Page) {
+  return page.evaluate(() =>
+    [...document.querySelectorAll('body *')]
+      .filter(
+        (element) =>
+          element.children.length === 0 &&
+          !element.closest('aside') &&
+          element.getClientRects().length > 0 &&
+          /^No .+ yet\.?$/.test((element.textContent ?? '').trim())
+      )
+      .map((element) => (element.textContent ?? '').trim())
+  )
+}
+
+/**
+ * The page's main read answers 500 on both tries: the shell's load-failure notification must
+ * show its own "Couldn't load …" text (never the server's 500 body), and the list must not paint
+ * an empty line that reads as "you have none".
+ */
+function loadFails(read: RegExp): Pick<Step, 'setup' | 'expectedServerErrors' | 'ready'> {
+  return {
+    setup: failing(read),
+    expectedServerErrors: serverErrorsOn(read),
+    ready: async (page) => {
+      await expect(
+        page
+          .getByRole('list', { name: 'Notifications' })
+          .getByRole('listitem')
+          .filter({ hasText: /Couldn't load/ })
+          .first()
+      ).toBeVisible({ timeout: 60_000 })
+      const misleading = await emptyLinesShown(page)
+      if (misleading.length) {
+        throw new BreakageError(`A failed load painted an empty line: ${misleading.join(', ')}`)
+      }
+    },
+  }
+}
+
+/** The page's main read is held unanswered, so the capture shows its loading state. */
+function loadHeld(read: RegExp): Pick<Step, 'setup' | 'loading' | 'ready'> {
+  return { setup: stalled(read), loading: true, ready: stalledRequestPending }
+}
+
+/**
+ * Opens the first row's menu and waits for it to sit beside the row. Under the stress lane's load
+ * its failure captures show the pointer left over the sidebar, where an item of a menu opened at
+ * the window's top-left corner sits, so the click missed the menu once it moved to the row.
+ */
+async function rightClickFirstRow(page: Page) {
+  const row = page.getByRole('row').nth(1)
+  await row.click({ button: 'right' })
+  const menu = page.getByRole('menu').filter({ visible: true }).first()
+  await expect(menu).toBeVisible()
+  const rowTop = (await row.boundingBox())?.y ?? 0
+  await expect
+    .poll(async () => (await menu.boundingBox())?.y ?? 0, {
+      message: 'the row menu never moved to the row it opened on',
+    })
+    .toBeGreaterThanOrEqual(rowTop)
+}
+
+async function chooseMenuItem(page: Page, name: string) {
+  await page.getByRole('menuitem', { name, exact: true }).filter({ visible: true }).click()
+}
+
+/** Opens one of the Logs toolbar's labelled dropdowns (`Time range`, `Workflow`, `Status`). */
+async function openLogsFilter(page: Page, name: string) {
+  await page.getByRole('button', { name, exact: true }).click()
+  await expect(page.getByRole('menu').filter({ visible: true }).first()).toBeVisible()
+}
+
+interface LaneRun {
+  lane: Lane
+  steps: Step[]
+}
+
+/**
+ * The stress tour as queues: each runs its lanes in order, and the queues run at once, four per
+ * theme. `cookies` signs in the owner and each seeded person.
+ */
+function buildStressQueues(
+  editorWorkflowId: string | undefined,
+  cookies: Record<'owner' | StressPerson | Person, string>
+): LaneRun[][] {
+  const homeReady = async (page: Page) => {
+    await expect(page.getByRole('textbox', { name: 'Message', exact: true })).toBeVisible()
+  }
+  const logsReady = shows('Pipeline 06')
+  /**
+   * The tables and knowledge lists virtualize their rows, and the crowded workspace sorts any
+   * one seeded name out of view, so this waits for rows rather than one name.
+   */
+  const rowsReady = async (page: Page) => {
+    await expect.poll(() => page.getByRole('row').count(), { timeout: 60_000 }).toBeGreaterThan(5)
+  }
+  const core: Step[] = [
+    { area: 'width', page: 'home', path: `${ws}/home`, ready: homeReady },
+    { area: 'width', page: 'chat', path: `${ws}/chat/${workspaceChatId}`, ready: chatReady },
+    { area: 'width', page: 'settings-general', path: `${ws}/settings/general` },
+    { area: 'width', page: 'logs', path: `${ws}/logs`, ready: logsReady },
+    { area: 'width', page: 'org-home', path: `${org}/home`, ready: composerReady },
+    {
+      area: 'width',
+      page: 'command-palette',
+      path: `${ws}/home`,
+      ready: homeReady,
+      act: openCommandPalette,
+    },
+  ]
+  const settingsMenu: Step = {
+    area: 'media',
+    page: 'menu-theme',
+    path: `${ws}/settings/general`,
+    act: async (page) => {
+      await page.getByRole('button', { name: /^Theme: / }).click()
+      await expect(page.getByRole('menu').filter({ visible: true }).first()).toBeVisible()
+    },
+  }
+  const media: Step[] = [
+    { area: 'media', page: 'home', path: `${ws}/home`, ready: homeReady },
+    { area: 'media', page: 'settings-general', path: `${ws}/settings/general` },
+  ]
+
+  /**
+   * The "lots of data" workspace's lists, each with hundreds of rows and the awkward names among
+   * them, captured at every width. Tables, knowledge and files are server-rendered populated, so
+   * the shell's settled state is their ready; the client-read lists wait for a seeded name.
+   */
+  const lots: Step[] = inState('lots', [
+    { area: 'workspace', page: 'logs', path: `${ws}/logs`, ready: logsReady },
+    { area: 'workspace', page: 'tables', path: `${ws}/tables` },
+    { area: 'workspace', page: 'knowledge', path: `${ws}/knowledge` },
+    { area: 'workspace', page: 'files', path: `${ws}/files` },
+    { area: 'workspace', page: 'chats', path: `${ws}/home`, ready: homeReady },
+    {
+      area: 'settings',
+      page: 'teammates',
+      path: `${ws}/settings/teammates`,
+      ready: shows('Jordan Lee'),
+    },
+    {
+      area: 'settings',
+      page: 'apikeys',
+      path: `${ws}/settings/apikeys`,
+      ready: shows('Deploy key'),
+    },
+    {
+      area: 'settings',
+      page: 'secrets',
+      path: `${ws}/settings/secrets`,
+      ready: shows('SERVICE_TOKEN_001'),
+    },
+    { area: 'org', page: 'people', path: `${org}/people`, ready: shows('Teammate 006') },
+    {
+      area: 'org',
+      page: 'people-directory',
+      path: `${org}/people?view=directory`,
+      ready: shows('Teammate 006'),
+    },
+    // The member list pages, so the seeded crowd's addresses mark it loaded, not one name.
+    {
+      area: 'orgsettings',
+      page: 'members',
+      path: `${org}/settings/members`,
+      ready: shows('crowd-'),
+    },
+  ])
+  /** The crowded lists scrolled halfway, to show their fades, and the crowded record pages. */
+  const lotsDesktop: Step[] = [
+    ...[lots[0], { ...lots[1], ready: rowsReady }, lots[5]].map((step) => ({
+      ...step,
+      state: 'lots-scrolled',
+      act: (page: Page) => scrollLongestList(page),
+    })),
+    ...inState('lots', [
+      {
+        area: 'workspace',
+        page: 'table',
+        path: `${ws}/tables/${crowdedTableId}`,
+        ready: shows('ACCT-0001'),
+      },
+      {
+        area: 'workspace',
+        page: 'knowledge-base',
+        path: `${ws}/knowledge/${crowdedKnowledgeBaseId}`,
+        ready: shows('Support archive'),
+      },
+      {
+        area: 'workspace',
+        page: 'document',
+        path: `${ws}/knowledge/${crowdedKnowledgeBaseId}/${crowdedDocumentId}`,
+        ready: shows('Chunk 1.'),
+      },
+    ]),
+  ]
+  const data: Step[] = [
+    {
+      area: 'data',
+      page: 'workflow-html-name',
+      path: `${ws}/w/${stressWorkflowIds[4]}`,
+      ready: shows('<b>x</b>'),
+    },
+    {
+      area: 'data',
+      page: 'workflow-one-word-name',
+      path: `${ws}/w/${stressWorkflowIds[0]}`,
+      ready: shows(ONE_WORD),
+    },
+    {
+      area: 'data',
+      page: 'chat-huge-answer',
+      path: `${ws}/chat/${hugeChatId}`,
+      ready: shows('ACCT-0300'),
+    },
+    {
+      area: 'data',
+      page: 'chat-huge-answer-table',
+      path: `${ws}/chat/${hugeChatId}`,
+      ready: shows('ACCT-0300'),
+      act: async (page) => {
+        await page.getByText('ACCT-0150', { exact: true }).first().scrollIntoViewIfNeeded()
+      },
+    },
+    {
+      area: 'data',
+      page: 'chat-40-turns',
+      path: `${ws}/chat/${longChatId}`,
+      ready: shows('Answer 40.'),
+    },
+  ]
+  const nameless: Step[] = [
+    { area: 'data', page: 'nameless-home', path: `${ws}/home`, ready: homeReady },
+    { area: 'data', page: 'nameless-settings', path: `${ws}/settings/general` },
+  ]
+  /** The empty workspace and organization on a phone; the pages tour has them at 1440. */
+  const emptyPhone = emptySteps().filter(
+    (step) =>
+      ['workspace', 'org'].includes(step.area) &&
+      ['home', 'logs', 'tables', 'knowledge', 'files'].includes(step.page)
+  )
+
+  /** Sasha's personal workspace: the pages as someone outside any organization sees them. */
+  const solo: Step[] = inState('no-org', [
+    { area: 'workspace', page: 'home', path: `${soloWs}/home`, ready: homeReady },
+    { area: 'workspace', page: 'logs', path: `${soloWs}/logs` },
+    { area: 'workspace', page: 'tables', path: `${soloWs}/tables` },
+    { area: 'settings', page: 'general', path: `${soloWs}/settings/general` },
+    { area: 'settings', page: 'teammates', path: `${soloWs}/settings/teammates` },
+    { area: 'settings', page: 'apikeys', path: `${soloWs}/settings/apikeys` },
+    {
+      area: 'settings',
+      page: 'organization',
+      path: `${soloWs}/settings/organization`,
+      landAnywhere: true,
+    },
+  ])
+
+  const reader: Step[] = [
+    { area: 'read-only', page: 'home', path: `${ws}/home`, ready: composerReady },
+    { area: 'read-only', page: 'settings-general', path: `${ws}/settings/general` },
+    {
+      area: 'read-only',
+      page: 'settings-teammates',
+      path: `${ws}/settings/teammates`,
+      landAnywhere: true,
+    },
+    {
+      area: 'read-only',
+      page: 'workflow',
+      path: `${ws}/w/${editorWorkflowId ?? workflowIds[0]}`,
+      ready: async (page) => {
+        await expect(
+          page.getByRole('complementary', { name: 'Workflow panel', exact: true })
+        ).toBeVisible({ timeout: 90_000 })
+        if (editorWorkflowId) {
+          await expect(page.locator('.react-flow__node').first()).toBeVisible({ timeout: 60_000 })
+        }
+      },
+    },
+    { area: 'read-only', page: 'tables', path: `${ws}/tables`, ready: rowsReady },
+    { area: 'read-only', page: 'logs', path: `${ws}/logs`, ready: logsReady },
+    { area: 'read-only', page: 'knowledge', path: `${ws}/knowledge` },
+    { area: 'read-only', page: 'files', path: `${ws}/files` },
+    {
+      area: 'read-only',
+      page: 'settings-apikeys',
+      path: `${ws}/settings/apikeys`,
+      landAnywhere: true,
+    },
+    {
+      area: 'read-only',
+      page: 'settings-secrets',
+      path: `${ws}/settings/secrets`,
+      landAnywhere: true,
+    },
+    {
+      area: 'read-only',
+      page: 'settings-custom-tools',
+      path: `${ws}/settings/custom-tools`,
+      landAnywhere: true,
+    },
+  ]
+  const member: Step[] = [
+    { area: 'org-member', page: 'home', path: `${org}/home`, ready: composerReady },
+    {
+      area: 'org-member',
+      page: 'meeting-summary',
+      path: `${org}/meetings/${meetingId}`,
+      ready: shows('Support owns the refund policy'),
+      act: (page) =>
+        assertProseGap(page, ['The rollout starts', 'Support owns the refund policy'], 16),
+    },
+    ...['settings', 'settings/members', 'people', 'integrations'].map((section) => ({
+      area: 'org-member',
+      page: section.replace('/', '-'),
+      path: `${org}/${section}`,
+      landAnywhere: true,
+    })),
+    { area: 'org-member', page: 'workspace-settings', path: `${ws}/settings/general` },
+  ]
+
+  const states: Step[] = [
+    {
+      area: 'state',
+      page: 'dialog-create-api-key',
+      path: `${ws}/settings/apikeys`,
+      ready: shows(workspaceKeyName),
+      act: openCreateApiKey,
+    },
+    {
+      area: 'state',
+      page: 'dialog-invite-teammate',
+      path: `${ws}/settings/teammates`,
+      ready: shows('Jordan Lee'),
+      act: async (page) => {
+        await page.getByRole('button', { name: 'Invite', exact: true }).click()
+        await expect(page.getByRole('dialog', { name: /^Invite teammates/ })).toBeVisible()
+        await page.getByLabel('Emails', { exact: true }).fill(`new.teammate@${fixtureDomain}`)
+        // A typed address counts before Enter or blur turns it into a tag.
+        await expect(page.getByRole('button', { name: 'Send invites' })).toBeEnabled()
+      },
+    },
+    {
+      area: 'state',
+      page: 'dialog-delete-table',
+      path: `${ws}/tables`,
+      ready: rowsReady,
+      act: async (page) => {
+        await rightClickFirstRow(page)
+        await chooseMenuItem(page, 'Delete')
+        await expect(page.getByRole('dialog')).toBeVisible()
+      },
+    },
+    {
+      area: 'state',
+      page: 'rename-table-inline',
+      path: `${ws}/tables`,
+      ready: rowsReady,
+      act: async (page) => {
+        await rightClickFirstRow(page)
+        await chooseMenuItem(page, 'Rename')
+        // Two conditions, so a failure says whether the field never opened or opened and lost focus.
+        const field = page.locator('input[maxlength="100"]')
+        await expect(field).toBeVisible()
+        await expect(field).toBeFocused()
+      },
+    },
+    {
+      area: 'state',
+      page: 'dialog-edit-knowledge-base',
+      path: `${ws}/knowledge`,
+      ready: rowsReady,
+      act: async (page) => {
+        await rightClickFirstRow(page)
+        await chooseMenuItem(page, 'Rename')
+        await expect(page.getByRole('dialog', { name: 'Edit knowledge base' })).toBeVisible()
+      },
+    },
+    {
+      area: 'state',
+      page: 'dialog-create-knowledge-base',
+      path: `${ws}/knowledge`,
+      ready: rowsReady,
+      act: async (page) => {
+        await page.getByRole('button', { name: 'New knowledge base', exact: true }).click()
+        await expect(page.getByRole('dialog', { name: 'Create knowledge base' })).toBeVisible()
+      },
+    },
+    {
+      area: 'state',
+      page: 'menu-workflow-section',
+      path: `${ws}/home`,
+      ready: homeReady,
+      act: async (page) => {
+        await page.getByRole('button', { name: 'Add workflows', exact: true }).click()
+        await expect(page.getByRole('menu').filter({ visible: true }).first()).toBeVisible()
+      },
+    },
+    {
+      area: 'state',
+      page: 'context-menu-table',
+      path: `${ws}/tables`,
+      ready: rowsReady,
+      act: rightClickFirstRow,
+    },
+    {
+      area: 'state',
+      page: 'toast-stack',
+      path: `${ws}/tables`,
+      ready: rowsReady,
+      setup: failing(/^\/api\/folders$/, 'POST'),
+      expectedServerErrors: /\/api\/folders$/,
+      act: async (page) => {
+        const toasts = page.getByRole('list', { name: 'Notifications' }).getByRole('listitem')
+        for (let attempt = 1; attempt <= 3; attempt++) {
+          await page.getByRole('button', { name: 'New folder', exact: true }).click()
+          await expect(toasts).toHaveCount(1)
+        }
+        await expect(toasts).toHaveText(/Couldn't create folder/)
+      },
+    },
+    {
+      area: 'state',
+      page: 'dropdown-60-workflows',
+      path: `${ws}/logs`,
+      ready: logsReady,
+      act: (page) => openLogsFilter(page, 'Workflow'),
+    },
+    {
+      area: 'state',
+      page: 'dropdown-60-workflows-search',
+      path: `${ws}/logs`,
+      ready: logsReady,
+      act: async (page) => {
+        await openLogsFilter(page, 'Workflow')
+        await page.getByPlaceholder('Search workflows…').fill('Pipeline 1')
+      },
+    },
+    {
+      area: 'state',
+      page: 'date-picker',
+      path: `${ws}/logs`,
+      ready: logsReady,
+      act: async (page) => {
+        await openLogsFilter(page, 'Time range')
+        await page.getByRole('menuitemradio', { name: 'Custom range' }).click()
+        await expect(page.getByRole('button', { name: 'Previous month' })).toBeVisible()
+      },
+    },
+    {
+      area: 'state',
+      page: 'tooltip',
+      path: `${ws}/home`,
+      ready: homeReady,
+      act: async (page) => {
+        await page.getByRole('button', { name: 'Search', exact: true }).first().hover()
+        await expect(page.getByRole('tooltip')).toBeVisible()
+      },
+    },
+    {
+      area: 'state',
+      page: 'error-tables-list',
+      path: `${ws}/tables`,
+      /* The server seeds the list, so only a refresh reaches the failing route: once the seeded
+         list is stale, a reconnect refetches it and the load error shows. Reconnect until the
+         list is asked for again. */
+      ready: async (page) => {
+        let refetched = false
+        const onRequest = (request: Request) => {
+          if (new URL(request.url()).pathname === '/api/table') refetched = true
+        }
+        page.on('request', onRequest)
+        try {
+          await expect
+            .poll(
+              async () => {
+                try {
+                  await page.context().setOffline(true)
+                } finally {
+                  await page.context().setOffline(false)
+                }
+                return refetched
+              },
+              {
+                message: 'a reconnect never refetched the stale tables list',
+                timeout: TABLE_LIST_STALE_TIME + 30_000,
+                intervals: [2_000],
+              }
+            )
+            .toBe(true)
+        } finally {
+          page.off('request', onRequest)
+        }
+        await shows("Couldn't load")(page)
+      },
+      setup: failing(/^\/api\/table$/),
+      expectedServerErrors: /\/api\/table$/,
+    },
+    {
+      area: 'state',
+      page: 'error-file',
+      path: `${ws}/files/visual-tour-missing-file`,
+      setup: failing(/^\/api\/workspaces\/[^/]+\/files\/.+/),
+      expectedServerErrors: /\/api\/workspaces\/[^/]+\/files\//,
+      ready: async (page) => {
+        await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible({
+          timeout: 60_000,
+        })
+      },
+    },
+    {
+      area: 'state',
+      page: 'slow-chat',
+      path: `${ws}/chat/${hugeChatId}`,
+      setup: stalled(new RegExp(`^/api/mothership/chats/${hugeChatId}`)),
+      loading: true,
+      ready: async (page) => {
+        await expect
+          .poll(async () => (await busyIndicators(page)).length, {
+            message: 'the stalled chat never showed a loading state',
+          })
+          .toBeGreaterThan(0)
+      },
+    },
+    {
+      area: 'state',
+      // The tables list renders from the server's prefetch and never asks GET /api/table on
+      // load; a table's rows are what a page waits on in the browser.
+      page: 'slow-table-rows',
+      path: `${ws}/tables/${tableIds[0]}`,
+      setup: stalled(new RegExp(`^/api/table/${tableIds[0]}/rows$`)),
+      loading: true,
+      ready: stalledRequestPending,
+    },
+    {
+      area: 'state',
+      page: 'command-palette-no-results',
+      path: `${ws}/home`,
+      ready: homeReady,
+      act: async (page) => {
+        await openCommandPalette(page)
+        await page
+          .getByRole('dialog', { name: 'Search' })
+          .getByRole('combobox')
+          .fill('zzqx no match')
+        await expect(page.getByText('No matching results', { exact: true })).toBeVisible()
+      },
+    },
+    {
+      area: 'state',
+      page: 'command-palette-ask-mode',
+      path: `${ws}/home`,
+      ready: homeReady,
+      act: async (page) => {
+        await openCommandPalette(page)
+        await page.keyboard.press('Tab')
+        await expect(page.getByPlaceholder('Ask Sim anything…')).toBeVisible()
+      },
+    },
+    {
+      area: 'state',
+      page: 'command-palette-org-search-mode',
+      path: `${org}/home`,
+      ready: composerReady,
+      act: async (page) => {
+        await openCommandPalette(page)
+        await page.keyboard.press('Tab')
+        await expect(
+          page.getByRole('dialog', { name: 'Search' }).getByPlaceholder('Search your sources…')
+        ).toBeVisible()
+      },
+    },
+  ]
+  /** Each page whose main read the browser sends, failing: the notification, no empty line. */
+  const failed = (area: string, page: string, path: string, read: RegExp): Step => ({
+    area,
+    page,
+    state: 'error',
+    path,
+    ...loadFails(read),
+  })
+  const documentPath = `${ws}/knowledge/${taggedKnowledgeBaseId}/${taggedDocumentId}`
+  const errorsPhone: Step[] = [
+    failed('workspace', 'logs', `${ws}/logs`, READS.logs),
+    failed('settings', 'teammates', `${ws}/settings/teammates`, READS.teammates),
+    failed('orgsettings', 'members', `${org}/settings/members`, READS.members),
+    failed('org', 'meetings', `${org}/meetings`, READS.meetings),
+  ]
+  const errors: Step[] = [
+    ...errorsPhone,
+    failed('workspace', 'chat', `${ws}/chat/${workspaceChatId}`, READS.chat),
+    failed('workspace', 'document', documentPath, READS.chunks),
+    failed('workspace', 'skills', `${ws}/skills`, READS.skills),
+    failed('settings', 'secrets', `${ws}/settings/secrets`, READS.secrets),
+    failed('settings', 'apikeys', `${ws}/settings/apikeys`, READS.apiKeys),
+    failed('settings', 'custom-tools', `${ws}/settings/custom-tools`, READS.customTools),
+    failed('settings', 'mcp', `${ws}/settings/mcp`, READS.mcp),
+    failed(
+      'settings',
+      'recently-deleted',
+      `${ws}/settings/recently-deleted`,
+      READS.recentlyDeleted
+    ),
+    failed('org', 'people', `${org}/people`, READS.peopleChart),
+    failed('org', 'person', `${org}/people/${teammateMemberIds[0]}`, READS.person),
+    failed('org', 'links', `${org}/links`, READS.links),
+    failed('orgsettings', 'workspaces', `${org}/settings/workspaces`, READS.orgWorkspaces),
+    {
+      ...failed(
+        'account',
+        'personal-api-keys',
+        '/account/settings/personal-api-keys',
+        READS.personalApiKeys
+      ),
+      bare: true,
+    },
+    {
+      // The grid paints its own failed-rows cell, not the shell's notification.
+      area: 'workspace',
+      page: 'table',
+      state: 'error',
+      path: `${ws}/tables/${tableIds[0]}`,
+      setup: failing(READS.tableRows),
+      expectedServerErrors: serverErrorsOn(READS.tableRows),
+      ready: async (page) => {
+        await expect(page.getByRole('alert').filter({ visible: true }).first()).toBeVisible({
+          timeout: 60_000,
+        })
+      },
+    },
+  ]
+  /** Each page's main read held open, so the capture shows what it paints while loading. */
+  const held = (area: string, page: string, path: string, read: RegExp): Step => ({
+    area,
+    page,
+    state: 'loading',
+    path,
+    ...loadHeld(read),
+  })
+  const loading: Step[] = [
+    held('workspace', 'logs', `${ws}/logs`, READS.logs),
+    held('workspace', 'document', documentPath, READS.chunks),
+    held('settings', 'teammates', `${ws}/settings/teammates`, READS.teammates),
+    held('settings', 'apikeys', `${ws}/settings/apikeys`, READS.apiKeys),
+    held('org', 'people', `${org}/people`, READS.peopleChart),
+    held('org', 'meetings', `${org}/meetings`, READS.meetings),
+    held('orgsettings', 'members', `${org}/settings/members`, READS.members),
+  ]
+
+  const keyboard: Step[] = [
+    {
+      area: 'keyboard',
+      page: 'focus-switch',
+      path: `${ws}/settings/general`,
+      act: (page) => tabTo(page, page.getByRole('switch', { name: 'Auto-connect on drop' })),
+    },
+    {
+      area: 'keyboard',
+      page: 'focus-button',
+      path: `${ws}/settings/general`,
+      act: (page) => tabTo(page, page.getByRole('button', { name: /^Edit name: / })),
+    },
+    {
+      area: 'keyboard',
+      page: 'focus-row',
+      path: `${ws}/settings/custom-tools`,
+      ready: shows('Look up customer'),
+      act: (page) =>
+        tabTo(
+          page,
+          page.getByRole('listitem').filter({ hasText: 'Look up customer' }).getByRole('button')
+        ),
+    },
+  ]
+
+  const height = (width: number) => (width === 2560 ? 1440 : undefined)
+  return (['light', 'dark'] as const).flatMap((theme): LaneRun[][] => {
+    const owner = cookies.owner
+    const at = (width: number, steps: Step[], cookie = owner): LaneRun => ({
+      lane: { theme, width, height: height(width), cookie },
+      steps,
+    })
+    return [
+      [
+        ...[390, 768, 2560].map((width) => at(width, core)),
+        at(390, lots),
+        at(390, emptyPhone, cookies.emptyOwner),
+        at(1440, member, cookies.member),
+      ],
+      [
+        at(768, lots),
+        at(2560, lots),
+        {
+          lane: {
+            theme,
+            width: 720,
+            height: 450,
+            deviceScaleFactor: 2,
+            mobile: false,
+            cookie: owner,
+            variant: 'zoom200',
+          },
+          steps: media.map((step) => ({ ...step, area: 'zoom' })),
+        },
+        {
+          lane: {
+            theme,
+            width: 1440,
+            cookie: owner,
+            forcedColors: 'active',
+            variant: 'forced-colors',
+          },
+          steps: [...media, settingsMenu],
+        },
+        at(1440, nameless, cookies.nameless),
+        at(1440, reader, cookies.reader),
+        at(390, errorsPhone),
+      ],
+      [
+        at(1440, [...lots, ...lotsDesktop, ...data, ...keyboard, ...loading]),
+        at(1440, solo, cookies.solo),
+      ],
+      [at(1440, [...states, ...errors])],
+    ]
+  })
+}
+
+/**
+ * The page tour: every surface with its data and empty, in light and dark at 1440, plus a phone
+ * pass over the core pages. Three lanes run per theme, so the tour fits its budget.
+ */
+async function runPagesTour(
+  cookie: string,
+  emptyOwnerCookie: string,
+  editorWorkflowId: string | undefined
+) {
+  const steps = buildSteps(editorWorkflowId)
+  await Promise.all(
+    (['light', 'dark'] as const).flatMap((theme) => [
+      (async () => {
+        await runSteps({ theme, width: 1440, cookie }, steps.pages)
+        await runSteps({ theme, width: 390, cookie }, steps.mobile)
+        await runSteps({ theme, width: 1440, cookie: null }, steps.signedOut)
+      })(),
+      (async () => {
+        await runSteps({ theme, width: 1440, cookie }, steps.settings)
+        await runSteps({ theme, width: 1440, cookie, desktop: true }, steps.desktop)
+      })(),
+      (async () => {
+        await runSteps({ theme, width: 1440, cookie: emptyOwnerCookie }, steps.empty)
+        await runSteps({ theme, width: 1440, cookie }, [...steps.records, ...steps.standalone])
+      })(),
+    ])
+  )
+}
+
+let fatal: string | undefined
+try {
+  await mkdir(artifactDirectory, { recursive: true })
+  const cookie = await seedDatabase()
+  browser = await chromium.launch()
+  const editorWorkflowId = await seedThroughApp(cookie)
+  const emptyOwnerCookie = await signedCookie(personTokens.emptyOwner)
+  if (suite === 'stress') {
+    const cookies = {
+      owner: cookie,
+      reader: await signedCookie(stressTokens.reader),
+      member: await signedCookie(stressTokens.member),
+      nameless: await signedCookie(stressTokens.nameless),
+      emptyOwner: emptyOwnerCookie,
+      solo: await signedCookie(personTokens.solo),
+    }
+    await Promise.all(
+      buildStressQueues(editorWorkflowId, cookies).map(async (queue) => {
+        for (const { lane, steps } of queue) await runSteps(lane, steps)
+      })
+    )
+  } else {
+    await runPagesTour(cookie, emptyOwnerCookie, editorWorkflowId)
+  }
+} catch (error) {
+  fatal = getErrorMessage(error)
+  logger.error('Visual tour crashed', { error: fatal })
+} finally {
+  for (const [label, cleanup] of [
+    ['browser', async () => browser?.close()],
+    [
+      'uploaded file bytes',
+      async () => {
+        const { deleteFile } = await import('@/lib/uploads/core/storage-service')
+        for (const key of uploadedFileKeys) await deleteFile({ key, context: 'workspace' })
+      },
+    ],
+    [
+      'fixtures',
+      () => {
+        const organizationIds = [organizationId, emptyOrganizationId, invitingOrganizationId]
+        const userIds = [
+          ownerId,
+          ...teammateIds,
+          inviterId,
+          ...crowdIds,
+          readerId,
+          memberId,
+          namelessId,
+          emptyOwnerId,
+          soloId,
+        ]
+        // Projects restrict deletes of their organization and owner, and workspaces of their
+        // project; the stress lanes create more of each, so delete by owner and organization.
+        return sql.begin(async (tx) => {
+          await tx`delete from workspace where id = ${workspaceId}
+            or organization_id in ${tx(organizationIds)} or owner_id in ${tx(userIds)}`
+          await tx`delete from project where organization_id in ${tx(organizationIds)}
+            or owner_id in ${tx(userIds)}`
+          await tx`delete from organization where id in ${tx(organizationIds)}`
+          await tx`delete from "user" where id in ${tx(userIds)}`
+        })
+      },
+    ],
+    ['database connection', () => sql.end({ timeout: 5 })],
+    ['socket-token buckets', () => redis.del(...socketTokenBuckets())],
+    ['Redis connection', async () => redis.disconnect()],
+  ] as const) {
+    try {
+      await cleanup()
+    } catch (error) {
+      seedingNotes.push(`cleanup ${label}: ${getErrorMessage(error)}`)
+    }
+  }
+  const summary = {
+    captured: results.filter((result) => result.status === 'captured').length,
+    skipped: results.filter((result) => result.status === 'skipped').length,
+    failed: results.filter((result) => result.status === 'failed').length,
+    broken: results.filter((result) => result.breakage).length,
+    failedPages: results
+      .filter((result) => result.status === 'failed' && !result.optional)
+      .map((result) => `${result.name}: ${truncate(result.reason ?? '', 300)}`),
+    failedOptionalPages: results
+      .filter((result) => result.status === 'failed' && result.optional)
+      .map((result) => `${result.name}: ${truncate(result.reason ?? '', 300)}`),
+    skippedRequiredPages: results
+      .filter((result) => result.status === 'skipped' && !result.optional)
+      .map((result) => `${result.name}: ${result.reason ?? ''}`),
+  }
+  await mkdir(dirname(reportPath), { recursive: true })
+  await writeFile(
+    reportPath,
+    JSON.stringify(
+      {
+        startedAt,
+        finishedAt: new Date().toISOString(),
+        fatal,
+        summary,
+        seedingNotes,
+        discovered,
+        artifactDirectory,
+        results,
+      },
+      null,
+      2
+    )
+  )
+  logger.info('Visual tour finished', {
+    captured: summary.captured,
+    skipped: summary.skipped,
+    failed: summary.failed,
+    broken: summary.broken,
+  })
+  if (summary.failedPages.length) {
+    logger.error('Failed pages', { count: summary.failedPages.length, pages: summary.failedPages })
+  }
+  if (summary.failedOptionalPages.length) {
+    logger.warn('Failed optional pages', {
+      count: summary.failedOptionalPages.length,
+      pages: summary.failedOptionalPages,
+    })
+  }
+  if (summary.skippedRequiredPages.length) {
+    logger.error('Skipped required pages', {
+      count: summary.skippedRequiredPages.length,
+      pages: summary.skippedRequiredPages,
+    })
+  }
+  if (
+    fatal ||
+    summary.broken ||
+    summary.failedPages.length ||
+    summary.skippedRequiredPages.length
+  ) {
+    process.exitCode = 1
+  }
+}

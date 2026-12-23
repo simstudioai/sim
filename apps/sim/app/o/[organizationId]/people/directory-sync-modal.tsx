@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import {
+  activityListClass,
+  ActivityRow,
   Badge,
   Chip,
   ChipConfirmModal,
@@ -11,6 +13,9 @@ import {
   ChipModalFooter,
   ChipModalHeader,
 } from '@sim/emcn'
+import { ResourceLoadError } from '@/components/resource-states'
+import { LoadingStatus } from '@/components/ui'
+import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import type { PeopleSyncConfig, PeopleSyncStatus } from '@/lib/api/contracts/people-sync'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { countLabel } from '@/lib/core/utils/count-label'
@@ -18,15 +23,7 @@ import { DirectorySyncForm } from '@/app/o/[organizationId]/people/directory-syn
 import { DirectorySyncWarnings } from '@/app/o/[organizationId]/people/directory-sync-warnings'
 import { IMPORT_SOURCES } from '@/app/o/[organizationId]/people/import-source'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import {
-  isDirectorySyncAccessError,
-  usePeopleSyncActions,
-  usePeopleSyncStatus,
-} from '@/hooks/queries/people-sync'
+import { usePeopleSyncActions, usePeopleSyncStatus } from '@/hooks/queries/people-sync'
 
 const SOURCES = {
   okta: IMPORT_SOURCES.okta,
@@ -116,7 +113,7 @@ function SyncStatus({ sync, onOpenWarnings }: SyncStatusProps) {
       <ChipModalField type='custom' title='Connection'>
         {() => (
           <div className='flex flex-wrap items-center justify-between gap-2'>
-            <span className='min-w-0 text-small break-words text-[var(--text-body)]'>
+            <span className='min-w-0 text-sm break-words text-[var(--text-primary)]'>
               {SOURCES[sync.source].name}
               {sync.domain && ` · ${sync.domain}`}
             </span>
@@ -132,15 +129,16 @@ function SyncStatus({ sync, onOpenWarnings }: SyncStatusProps) {
         <ChipModalField type='custom' title='Last sync'>
           {() =>
             summary.issues.length ? (
-              <SettingsResourceRow
-                title={summary.title}
-                description={summary.issues.join(' · ')}
-                onClick={onOpenWarnings}
-                clickLabel='Review sync warnings'
-                navigable
-              />
+              <ul className={activityListClass}>
+                <ActivityRow
+                  title={summary.title}
+                  detail={summary.issues.join(' · ')}
+                  onOpen={onOpenWarnings}
+                  aria-label='Review sync warnings'
+                />
+              </ul>
             ) : (
-              <p className='text-small text-[var(--text-body)]'>{summary.title}</p>
+              <p className='text-sm text-[var(--text-primary)]'>{summary.title}</p>
             )
           }
         </ChipModalField>
@@ -148,22 +146,22 @@ function SyncStatus({ sync, onOpenWarnings }: SyncStatusProps) {
       {progress && !paused && (
         <ChipModalField type='custom' title='Current refresh'>
           {() => (
-            <div aria-live='polite' className='flex flex-col gap-1 text-small'>
-              <p className='text-[var(--text-body)]'>
+            <div aria-live='polite' className='flex flex-col gap-1 text-sm'>
+              <p className='text-[var(--text-primary)]'>
                 {PHASE_LABELS[progress.phase]} · {progress.usersRead.toLocaleString()} users read
               </p>
-              <p className='text-[var(--text-muted)]'>The chart updates when the sync finishes.</p>
+              <p className='text-[var(--text-muted)]'>The chart updates when the sync finishes</p>
             </div>
           )}
         </ChipModalField>
       )}
       <ChipModalField type='custom' title='Activity'>
         {() => (
-          <dl className='flex flex-col gap-2 text-small'>
+          <dl className='flex flex-col gap-2 text-sm'>
             {dates.map(([label, value]) => (
               <div className='flex flex-wrap justify-between gap-x-3 gap-y-1' key={label}>
                 <dt className='text-[var(--text-muted)]'>{label}</dt>
-                <dd className='text-[var(--text-body)]'>
+                <dd className='text-[var(--text-primary)]'>
                   {value ? <time dateTime={value}>{dateFormat.format(new Date(value))}</time> : '—'}
                 </dd>
               </div>
@@ -190,7 +188,7 @@ export function DirectorySyncModal({ organizationId, onClose }: DirectorySyncMod
   const [mode, setMode] = useState<PeopleSyncConfig['source'] | 'disconnect' | 'warnings' | null>(
     null
   )
-  const status = isDirectorySyncAccessError(query.error) ? undefined : query.data
+  const status = isBlockingQueryError(query) ? undefined : query.data
   const sync = status?.sync ?? null
   const activeMode = status ? mode : null
   const goBack = () => {
@@ -203,11 +201,11 @@ export function DirectorySyncModal({ organizationId, onClose }: DirectorySyncMod
         open
         onOpenChange={(open) => !open && goBack()}
         title='Disconnect directory'
-        text='Disconnecting removes the profile details and reporting lines supplied by this directory. Organization memberships and manually recorded profiles are kept.'
+        text='Disconnecting removes the profile details and reporting lines supplied by this directory. Organization memberships and manually recorded profiles are kept'
         confirm={{
           label: 'Disconnect',
           pending: actions.pending,
-          pendingLabel: 'Disconnecting...',
+          pendingLabel: 'Disconnecting…',
           onClick: () => actions.disconnect(goBack),
         }}
       >
@@ -244,18 +242,18 @@ export function DirectorySyncModal({ organizationId, onClose }: DirectorySyncMod
     <ChipModal open onOpenChange={(open) => !open && onClose()} srTitle={title}>
       <ChipModalHeader onClose={onClose}>{title}</ChipModalHeader>
       <ChipModalBody>
+        {query.error && (
+          <div className='px-2'>
+            <ResourceLoadError
+              message={getUserFacingErrorMessage(query.error, "Couldn't load directory connection")}
+              isRetrying={query.isFetching}
+              onRetry={() => void query.refetch()}
+            />
+          </div>
+        )}
         {query.isPending ? (
-          <ChipModalDescription>Loading directory connection...</ChipModalDescription>
-        ) : query.isError && !status ? (
-          <>
-            <ChipModalError>{query.error.message}</ChipModalError>
-            <div className='px-2'>
-              <Chip disabled={query.isFetching} onClick={() => void query.refetch()}>
-                Retry connection
-              </Chip>
-            </div>
-          </>
-        ) : sync ? (
+          <LoadingStatus>Loading directory connection…</LoadingStatus>
+        ) : !status ? null : sync ? (
           <>
             {paused && (
               <ChipModalDescription>
@@ -288,7 +286,7 @@ export function DirectorySyncModal({ organizationId, onClose }: DirectorySyncMod
             </div>
             {actions.action === 'run' && !paused && (
               <ChipModalDescription>
-                Sync is running. You can close this window.
+                Sync is running; you can close this window
               </ChipModalDescription>
             )}
             <ChipModalError>{actions.error?.message}</ChipModalError>
@@ -297,29 +295,28 @@ export function DirectorySyncModal({ organizationId, onClose }: DirectorySyncMod
           <>
             <ChipModalField type='custom' title='Source'>
               {() => (
-                <div className={RESOURCE_LIST_STACK}>
+                <ul className={activityListClass}>
                   {(['okta', 'entra', 'scim'] as const).map((source) => {
                     if (source === 'scim' && !canProvision) return null
                     const { name, icon: Icon } = SOURCES[source]
                     return (
-                      <SettingsResourceRow
+                      <ActivityRow
                         key={source}
                         title={name}
-                        description={
+                        detail={
                           source === 'okta'
                             ? 'Connect with an API token'
                             : source === 'entra'
                               ? 'Connect with an app registration'
                               : 'Use your active provisioning connection'
                         }
-                        icon={<Icon aria-hidden />}
-                        clickLabel={`Connect ${name}`}
-                        onClick={() => setMode(source)}
-                        navigable
+                        leading={<Icon aria-hidden />}
+                        onOpen={() => setMode(source)}
+                        aria-label={`Connect ${name}`}
                       />
                     )
                   })}
-                </div>
+                </ul>
               )}
             </ChipModalField>
           </>
@@ -335,7 +332,7 @@ export function DirectorySyncModal({ organizationId, onClose }: DirectorySyncMod
                 label: paused
                   ? 'Sync paused'
                   : syncing
-                    ? 'Syncing...'
+                    ? 'Syncing…'
                     : waitingToRetry
                       ? 'Waiting to retry'
                       : sync.state === 'failed'

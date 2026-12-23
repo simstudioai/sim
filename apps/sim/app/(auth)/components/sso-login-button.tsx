@@ -24,7 +24,7 @@ export function SSOLoginButton({
 
   return (
     <Chip
-      variant={variant === 'primary' ? 'primary' : undefined}
+      variant={variant === 'primary' ? 'primary' : 'provider'}
       fullWidth
       disabled={disabled}
       onClick={handleSSOClick}

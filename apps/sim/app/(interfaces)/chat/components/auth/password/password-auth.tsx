@@ -44,7 +44,7 @@ export default function PasswordAuth({ identifier }: PasswordAuthProps) {
   return (
     <AuthShell>
       <AuthStack>
-        <AuthHeader title='Password required' description='This chat is password-protected' />
+        <AuthHeader title='Password required' />
         <form
           onSubmit={(event) => {
             event.preventDefault()
@@ -60,7 +60,6 @@ export default function PasswordAuth({ identifier }: PasswordAuthProps) {
               autoComplete='current-password'
               autoCapitalize='none'
               autoCorrect='off'
-              placeholder='Enter password'
               value={password}
               disabled={authenticate.isPending}
               error={hasPasswordError}
@@ -70,7 +69,7 @@ export default function PasswordAuth({ identifier }: PasswordAuthProps) {
           <AuthSubmitButton
             disabled={!password.trim()}
             loading={authenticate.isPending}
-            loadingLabel='Authenticating...'
+            loadingLabel='Authenticating…'
           >
             Continue
           </AuthSubmitButton>

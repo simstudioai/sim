@@ -1,6 +1,6 @@
 'use client'
 
-import { Database, FileText, Plus } from '@sim/emcn/icons'
+import { FileText, Plus } from '@sim/emcn/icons'
 import { noop } from '@sim/utils/helpers'
 import { FOLDERED_RESOURCE_HEADERS } from '@/app/workspace/[workspaceId]/components/folders/foldered-resources'
 import {
@@ -13,17 +13,17 @@ const KNOWLEDGE_HEADER = FOLDERED_RESOURCE_HEADERS.knowledge_base
 
 const COLUMNS = [
   { id: 'content', header: 'Content' },
-  { id: 'index', header: 'Index', widthMultiplier: 0.6 },
-  { id: 'tokens', header: 'Tokens', widthMultiplier: 0.6 },
+  { id: 'index', header: 'Index', widthMultiplier: 0.6, dropOrder: 1 },
+  { id: 'tokens', header: 'Tokens', widthMultiplier: 0.6, dropOrder: 2 },
   { id: 'status', header: 'Status', widthMultiplier: 0.75 },
 ]
 
-const ACTIONS: ChromeActionSpec[] = [{ text: 'New chunk', icon: Plus, variant: 'primary' }]
+const ACTIONS: ChromeActionSpec[] = [{ label: 'New chunk', icon: Plus }]
 
 const BREADCRUMBS: BreadcrumbItem[] = [
-  { label: KNOWLEDGE_HEADER.rootLabel, icon: Database, onClick: noop },
-  { label: '…', icon: Database },
-  { label: '…', terminal: true },
+  { label: KNOWLEDGE_HEADER.rootLabel, icon: KNOWLEDGE_HEADER.rootIcon, onClick: noop },
+  { label: '…' },
+  { label: '…' },
 ]
 
 export default function DocumentLoading() {
@@ -33,7 +33,7 @@ export default function DocumentLoading() {
       breadcrumbs={BREADCRUMBS}
       columns={COLUMNS}
       actions={ACTIONS}
-      searchPlaceholder='Search chunks...'
+      searchPlaceholder='Search chunks…'
       hasSort
       hasFilter
     />

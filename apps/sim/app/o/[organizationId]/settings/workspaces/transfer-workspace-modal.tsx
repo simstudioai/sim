@@ -94,13 +94,13 @@ export function TransferWorkspaceModal({
               searchMaxLength={200}
               onSearchChange={setSearch}
               onOpenChange={setOpen}
-              searchPlaceholder='Search members'
+              searchPlaceholder='Search members…'
               isLoading={waiting || (members.isFetching && !members.isFetchingNextPage)}
               hasMore={members.hasNextPage && !waiting}
               isLoadingMore={members.isFetchingNextPage}
               onLoadMore={() => void members.fetchNextPage()}
               error={members.error?.message}
-              emptyMessage={term ? 'No members found' : 'No members'}
+              emptyMessage={term ? 'No matching members' : 'No members'}
               disabled={transfer.isPending}
               dropdownWidth='trigger'
               align='start'
@@ -114,7 +114,7 @@ export function TransferWorkspaceModal({
         onCancel={close}
         cancelDisabled={transfer.isPending}
         primaryAction={{
-          label: transfer.isPending ? 'Transferring...' : 'Transfer',
+          label: transfer.isPending ? 'Transferring…' : 'Transfer',
           disabled: transfer.isPending || !recipient,
           onClick: () => {
             if (!recipient) return

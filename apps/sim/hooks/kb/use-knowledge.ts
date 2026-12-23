@@ -1,6 +1,10 @@
 import { useCallback } from 'react'
-import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryClient } from '@tanstack/react-query'
+import {
+  getUserFacingErrorMessage,
+  isBlockingQueryError,
+  isNotFoundRead,
+} from '@/lib/api/client/errors'
 import type { DocumentSortField, SortOrder } from '@/lib/knowledge/documents/types'
 import type { ChunkData, DocumentData } from '@/lib/knowledge/types'
 import {
@@ -33,11 +37,14 @@ export function useKnowledgeBase(id: string) {
     })
   }, [queryClient, id])
 
+  const blocked = isBlockingQueryError(query)
+
   return {
-    knowledgeBase: query.data ?? null,
+    knowledgeBase: (blocked ? undefined : query.data) ?? null,
     isLoading: query.isLoading,
     isFetching: query.isFetching,
-    error: query.error ? getErrorMessage(query.error) : null,
+    error: query.error,
+    isNotFound: isNotFoundRead(query),
     refresh,
   }
 }
@@ -48,12 +55,15 @@ export function useKnowledgeBase(id: string) {
  */
 export function useDocument(knowledgeBaseId: string, documentId: string) {
   const query = useDocumentQuery(knowledgeBaseId, documentId)
+  const blocked = isBlockingQueryError(query)
 
   return {
-    document: query.data ?? null,
+    document: (blocked ? undefined : query.data) ?? null,
     isLoading: query.isLoading,
     isFetching: query.isFetching,
-    error: query.error ? getErrorMessage(query.error) : null,
+    error: query.error,
+    isNotFound: isNotFoundRead(query),
+    refetch: query.refetch,
   }
 }
 
@@ -136,8 +146,10 @@ export function useKnowledgeBaseDocuments(
     }
   )
 
-  const documents = query.data?.documents ?? EMPTY_DOCUMENTS
-  const pagination = query.data?.pagination ?? {
+  const blocked = isBlockingQueryError(query)
+  const data = blocked ? undefined : query.data
+  const documents = data?.documents ?? EMPTY_DOCUMENTS
+  const pagination = data?.pagination ?? {
     total: 0,
     limit: requestLimit,
     offset: requestOffset,
@@ -171,7 +183,8 @@ export function useKnowledgeBaseDocuments(
     isLoading: query.isLoading,
     isFetching: query.isFetching,
     isPlaceholderData: query.isPlaceholderData,
-    error: query.error ? getErrorMessage(query.error) : null,
+    error: query.error,
+    isBlocked: blocked,
     refreshDocuments,
     updateDocument,
   }
@@ -183,13 +196,18 @@ export function useKnowledgeBaseDocuments(
  */
 export function useKnowledgeBasesList(workspaceId?: string, options?: { includeCounts?: boolean }) {
   const query = useKnowledgeBasesQuery(workspaceId, options)
+  const blocked = isBlockingQueryError(query)
 
   return {
-    knowledgeBases: query.data ?? [],
+    knowledgeBases: (blocked ? undefined : query.data) ?? [],
+    isBlocked: blocked,
     isLoading: query.isLoading,
     isFetching: query.isFetching,
     isPlaceholderData: query.isPlaceholderData,
-    error: query.error ? getErrorMessage(query.error) : null,
+    error: query.error
+      ? getUserFacingErrorMessage(query.error, "Couldn't load knowledge bases")
+      : null,
+    refetch: query.refetch,
   }
 }
 
@@ -227,8 +245,10 @@ export function useDocumentChunks(
     }
   )
 
-  const chunks = chunkQuery.data?.chunks ?? []
-  const pagination = chunkQuery.data?.pagination ?? {
+  const chunksBlocked = isBlockingQueryError(chunkQuery)
+  const chunkData = chunksBlocked ? undefined : chunkQuery.data
+  const chunks = chunkData?.chunks ?? []
+  const pagination = chunkData?.pagination ?? {
     total: 0,
     limit: DEFAULT_PAGE_SIZE,
     offset: 0,
@@ -269,8 +289,11 @@ export function useDocumentChunks(
   return {
     chunks,
     isLoading: chunkQuery.isLoading,
+    isPlaceholderData: chunkQuery.isPlaceholderData,
     isFetching: chunkQuery.isFetching,
-    error: chunkQuery.error ? getErrorMessage(chunkQuery.error) : null,
+    error: chunkQuery.error,
+    isBlocked: chunksBlocked,
+    refetch: chunkQuery.refetch,
     currentPage,
     totalPages,
     hasNextPage,

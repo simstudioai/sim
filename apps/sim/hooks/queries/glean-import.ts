@@ -1,7 +1,6 @@
 import { useCallback } from 'react'
 import { SOURCE_IMPORT_UNFINISHED_RUN_STATUSES } from '@sim/db/constants'
 import { toast } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
 import {
   keepPreviousData,
   type QueryClient,
@@ -12,6 +11,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import {
   getGleanImportAdoptionContract,
@@ -318,7 +318,7 @@ export function useUpdateGleanImportSelection(organizationId: string) {
     },
     // Here, not where it is called: a caller hears only of its latest change, and any can fail.
     onError: (error, variables, snapshot) => {
-      toast.error(getErrorMessage(error, "Couldn't save your choice"))
+      toast.error("Couldn't save choice", { description: getUserFacingErrorMessage(error, '') })
       // With more waiting, the reading that follows them puts a type back instead.
       if (snapshot && client.isMutating({ mutationKey }) === 1) {
         for (const [key, data] of [...snapshot.reports, ...snapshot.items]) {
@@ -357,7 +357,8 @@ export function useUpdateGleanImportItem(organizationId: string) {
     scope: { id: selectionKey.join(':') },
     mutationFn: ({ itemId, ...body }: { itemId: string } & UpdateGleanImportItemBody) =>
       requestJson(updateGleanImportItemContract, { params: { id: organizationId, itemId }, body }),
-    onError: (error) => toast.error(getErrorMessage(error, "Couldn't save that")),
+    onError: (error) =>
+      toast.error("Couldn't save choice", { description: getUserFacingErrorMessage(error, '') }),
     // After a failure too, since those saved before it left the reading to the last.
     onSettled: async () => {
       if (client.isMutating({ mutationKey }) > 1) return

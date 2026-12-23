@@ -1,6 +1,7 @@
 'use client'
 
 import {
+  activityListClass,
   Avatar,
   Chip,
   OverflowText,
@@ -32,7 +33,7 @@ const DIMENSION_LABELS: Record<ActivityDimension, string> = {
 export function ActivityTable({ rows, dimension, onSelectWorkspace }: ActivityTableProps) {
   const isMember = dimension === 'member'
   return (
-    <div className='-mx-2'>
+    <div className={activityListClass}>
       <Table variant='list'>
         <TableHeader>
           <TableRow>
@@ -67,7 +68,7 @@ export function ActivityTable({ rows, dimension, onSelectWorkspace }: ActivityTa
         <TableBody>
           {rows.map((row) => (
             <TableRow key={row.id}>
-              <TableCell className='max-w-[220px]'>
+              <TableCell className='max-w-55'>
                 {dimension === 'workspace' && row.workspaceId ? (
                   <Chip
                     onClick={() => {
@@ -78,9 +79,12 @@ export function ActivityTable({ rows, dimension, onSelectWorkspace }: ActivityTa
                     {row.label}
                   </Chip>
                 ) : (
-                  <div className='flex min-w-0 items-center gap-2.5'>
+                  <div className='flex min-w-0 items-center gap-2'>
                     {isMember && <Avatar size='xs' name={row.label} src={row.image} aria-hidden />}
-                    <OverflowText label={row.label} className='text-sm text-[var(--text-body)]' />
+                    <OverflowText
+                      label={row.label}
+                      className='text-sm text-[var(--text-primary)]'
+                    />
                   </div>
                 )}
                 {dimension === 'workflow' && row.workspaceName && (

@@ -1,7 +1,6 @@
-import { ChipLink, StatusPageContent } from '@sim/emcn'
+import { AuthLinkButton, AuthStatusContent } from '@sim/auth-ui'
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
-import { LogoShell } from '@/components/logo-shell'
 import { getSession } from '@/lib/auth'
 import { recordSearchRequest } from '@/lib/billing/search-requests/record'
 import { searchRequester } from '@/lib/billing/search-requests/track'
@@ -14,6 +13,7 @@ import {
 } from '@/lib/sim-links/application/use-cases'
 import { parseTypedSimLink, simLinkNameSchema } from '@/lib/sim-links/validation'
 import { buildAuthCrossLink } from '@/app/(auth)/auth-redirect'
+import { AuthShell } from '@/app/(auth)/components'
 import { serializeSimLinkView } from '@/app/o/[organizationId]/links/search-params'
 
 export const metadata: Metadata = {
@@ -86,11 +86,13 @@ export default async function SimLinkPage({ params, searchParams }: SimLinkPageP
   const organizationId = await resolveSimLinkOrganization(principal)
   if (!organizationId) {
     return (
-      <LogoShell center theme='inherit'>
-        <StatusPageContent title='Links' description="Links aren't available for your account.">
-          <ChipLink href={APP_ENTRY_PATH}>Open Sim</ChipLink>
-        </StatusPageContent>
-      </LogoShell>
+      <AuthShell>
+        <AuthStatusContent title='Links' description="Links aren't available for your account.">
+          <AuthLinkButton variant='primary' href={APP_ENTRY_PATH}>
+            Open Sim
+          </AuthLinkButton>
+        </AuthStatusContent>
+      </AuthShell>
     )
   }
   const library = organizationRoutes(organizationId).simLinks
@@ -128,23 +130,23 @@ export default async function SimLinkPage({ params, searchParams }: SimLinkPageP
         .catch(() => [])
     : []
   return (
-    <LogoShell center theme='inherit'>
-      <StatusPageContent
+    <AuthShell>
+      <AuthStatusContent
         title={validName ? name : 'Link'}
         description={describeUnresolved(result, validName, name)}
       >
         {creatable && (
-          <ChipLink variant='primary' href={serializeSimLinkView(library, { create: name })}>
+          <AuthLinkButton variant='primary' href={serializeSimLinkView(library, { create: name })}>
             Create link
-          </ChipLink>
+          </AuthLinkButton>
         )}
         {similar.map((link) => (
-          <ChipLink key={link.name} href={simLinkPath(link.name)}>
+          <AuthLinkButton key={link.name} href={simLinkPath(link.name)}>
             {link.name}
-          </ChipLink>
+          </AuthLinkButton>
         ))}
-        <ChipLink href={library}>All links</ChipLink>
-      </StatusPageContent>
-    </LogoShell>
+        <AuthLinkButton href={library}>All links</AuthLinkButton>
+      </AuthStatusContent>
+    </AuthShell>
   )
 }

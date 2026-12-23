@@ -1,13 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import {
-  ChipModal,
-  ChipModalBody,
-  ChipModalFooter,
-  ChipModalHeader,
-  ChipModalTabs,
-} from '@sim/emcn'
+import { ChipModal, ChipModalBody, ChipModalFooter, ChipModalHeader, ChipSwitch } from '@sim/emcn'
 import type { ConnectorDocumentFilter } from '@/lib/api/contracts/knowledge/connectors'
 import type { ResourceScope } from '@/lib/core/resource-scope'
 import {
@@ -62,8 +56,9 @@ export function EditConnectorModal({
       </ChipModalHeader>
       <ChipModalBody>
         <div className='mx-2 flex shrink-0 items-center justify-between gap-2'>
-          <ChipModalTabs
-            tabs={[
+          <ChipSwitch
+            className='shrink-0'
+            options={[
               { value: 'settings', label: 'Settings' },
               { value: 'documents', label: 'Documents' },
             ]}
@@ -105,10 +100,10 @@ export function EditConnectorModal({
               : undefined
           }
           primaryAction={{
-            label: form.saving ? 'Saving...' : 'Save',
+            label: form.saving ? 'Saving…' : 'Save',
             onClick: form.save,
             disabled: !form.canSave,
-            disabledTooltip: form.saveBlockedReason,
+            disabledReason: form.saveBlockedReason,
           }}
         />
       )}

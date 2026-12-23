@@ -80,12 +80,12 @@ export const USAGE_SECTION_LABELS: Record<UsageBreakdownDimension, string> = {
 
 /** Empty-state copy per view, so a quiet dimension says which one it means. */
 export const USAGE_TAB_EMPTY_COPY: Record<UsageBreakdownDimension, string> = {
-  member: 'No member used credits in this period.',
-  workspace: 'No workspace used credits in this period.',
-  workflow: 'No workflow ran in this workspace in this period.',
-  model: 'No models ran in this period.',
-  byok: 'No usage on your own provider keys in this period.',
-  source: 'Nothing consumed credits in this period.',
+  member: 'No member used credits in this period',
+  workspace: 'No workspace used credits in this period',
+  workflow: 'No workflow ran in this workspace in this period',
+  model: 'No models ran in this period',
+  byok: 'No usage on your own provider keys in this period',
+  source: 'Nothing consumed credits in this period',
 }
 
 /**
@@ -127,7 +127,7 @@ export const USAGE_SOURCE_CATEGORIES = [
   { id: 'workflow', label: 'Workflows', color: 'var(--usage-workflow)' },
   { id: 'chat', label: 'Sim Chat', color: USAGE_CHAT_COLOR },
   { id: 'enrichment', label: 'Enrichment', color: 'var(--usage-enrichment)' },
-  { id: 'knowledge', label: 'Knowledge Base', color: 'var(--usage-knowledge)' },
+  { id: 'knowledge', label: 'Knowledge base', color: 'var(--usage-knowledge)' },
   { id: 'agent', label: 'Agent block', color: 'var(--usage-agent)' },
   { id: 'other', label: 'Other', color: USAGE_OTHER_COLOR },
 ] as const

@@ -11,17 +11,17 @@ const KNOWLEDGE_HEADER = FOLDERED_RESOURCE_HEADERS.knowledge_base
 
 const COLUMNS = [
   { id: 'name', header: 'Name' },
-  { id: 'documents', header: 'Documents', widthMultiplier: 0.6 },
-  { id: 'tokens', header: 'Tokens', widthMultiplier: 0.6 },
-  { id: 'connectors', header: 'Connectors', widthMultiplier: 0.7 },
-  { id: 'created', header: 'Created' },
-  { id: 'owner', header: 'Owner' },
-  { id: 'updated', header: 'Last updated' },
+  { id: 'documents', header: 'Documents', dropOrder: 6 },
+  { id: 'tokens', header: 'Tokens', dropOrder: 3 },
+  { id: 'connectors', header: 'Connectors', dropOrder: 5 },
+  { id: 'created', header: 'Created', dropOrder: 1 },
+  { id: 'owner', header: 'Owner', dropOrder: 2 },
+  { id: 'updated', header: 'Last updated', dropOrder: 7 },
 ]
 
 const ACTIONS: ChromeActionSpec[] = [
-  { text: 'New folder', icon: FolderPlus },
-  { text: 'New base', icon: Plus, variant: 'primary' },
+  { label: 'New folder', icon: FolderPlus },
+  { label: 'New knowledge base', icon: Plus },
 ]
 
 export default function KnowledgeLoading() {
@@ -31,7 +31,7 @@ export default function KnowledgeLoading() {
       title={KNOWLEDGE_HEADER.rootLabel}
       columns={COLUMNS}
       actions={ACTIONS}
-      searchPlaceholder='Search knowledge bases...'
+      searchPlaceholder='Search knowledge bases…'
       hasSort
       hasFilter
     />

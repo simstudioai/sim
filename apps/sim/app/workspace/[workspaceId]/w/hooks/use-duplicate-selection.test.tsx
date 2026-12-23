@@ -54,7 +54,7 @@ describe('duplicating a selection', () => {
     await act(() => duplicate(['locked', 'open'], []))
 
     expect(duplicated).toEqual(['open'])
-    expect(emcnMockFns.mockToast.error).toHaveBeenCalledWith('Failed to duplicate 1 of 2 items', {
+    expect(emcnMockFns.mockToast.error).toHaveBeenCalledWith("Couldn't duplicate 1 of 2 items", {
       description: 'Locked flow: Folder is locked',
     })
     act(() => root.unmount())

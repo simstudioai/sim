@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Badge, ChipCombobox, CollapsibleCard, Label } from '@sim/emcn'
+import { Badge, ChipCombobox, CollapsibleCard, EmptyLine, Label } from '@sim/emcn'
 import type { ColumnDefinition } from '@/lib/table'
 import { getColumnId } from '@/lib/table/column-keys'
 import type { InputFormatField } from '@/lib/workflows/types'
@@ -37,34 +37,26 @@ export function InputMappingSection({
   const toggle = (name: string) => setCollapsed((prev) => ({ ...prev, [name]: !prev[name] }))
 
   return (
-    <div className='flex flex-col gap-[9.5px]'>
+    <div className='flex flex-col gap-2'>
       <Label className='flex items-baseline gap-1.5 pl-0.5 whitespace-nowrap'>
         Workflow inputs
       </Label>
       {namedFields.length === 0 ? (
-        <p className='pl-0.5 text-caption text-[var(--text-tertiary)]'>
-          This workflow has no inputs.
-        </p>
+        <EmptyLine>No inputs</EmptyLine>
       ) : (
         <div className='flex flex-col gap-2'>
           {namedFields.map((field) => (
             <CollapsibleCard
               key={field.name}
               title={field.name}
-              badge={
-                field.type ? (
-                  <Badge variant='type' size='sm'>
-                    {field.type}
-                  </Badge>
-                ) : undefined
-              }
+              badge={field.type ? <Badge>{field.type}</Badge> : undefined}
               collapsed={collapsed[field.name] ?? false}
               onToggleCollapse={() => toggle(field.name)}
             >
-              <Label className='text-small'>Column</Label>
+              <Label className='text-sm'>Column</Label>
               <ChipCombobox
                 searchable
-                searchPlaceholder='Search columns...'
+                searchPlaceholder='Search columns…'
                 className='w-full'
                 dropdownWidth='trigger'
                 maxHeight={240}

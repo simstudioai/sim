@@ -1,9 +1,10 @@
 'use client'
 
-import { cn } from '@sim/emcn'
-import { Loader } from '@sim/emcn/icons'
+import { DetailsPanel } from '@sim/emcn'
 import dynamic from 'next/dynamic'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import type { ColumnDefinition, WorkflowGroup } from '@/lib/table'
+import { useLogDetailsResize } from '@/app/workspace/[workspaceId]/logs/hooks'
 import type { WorkflowMetadata } from '@/stores/workflows/registry/types'
 
 /**
@@ -63,8 +64,8 @@ const WorkflowSidebarBody = dynamic(
   () => loadWorkflowSidebarBody().then((m) => m.WorkflowSidebarBody),
   {
     loading: () => (
-      <div className='flex h-full items-center justify-center'>
-        <Loader className='size-5 animate-spin text-[var(--text-tertiary)]' />
+      <div className='flex h-full'>
+        <LoadingStatus>Loading workflow…</LoadingStatus>
       </div>
     ),
   }
@@ -93,20 +94,34 @@ export function prefetchWorkflowSidebarBody(): void {
  */
 export function WorkflowSidebar(props: WorkflowSidebarProps) {
   const open = props.config !== null
+  const { width, resize } = useLogDetailsResize()
   return (
-    <aside
+    <DetailsPanel
+      open={open}
+      width={width}
+      resize={{ ...resize, label: 'Resize workflow panel' }}
       role='dialog'
-      aria-label='Configure workflow'
-      className={cn(
-        'absolute top-0 right-0 bottom-0 z-[var(--z-modal)] flex w-full flex-col overflow-hidden border-l border-[var(--border)] bg-[var(--bg)] transition-transform duration-200 ease-out motion-reduce:transition-none md:w-[400px]',
-        open ? 'translate-x-0 shadow-overlay' : 'translate-x-full'
-      )}
+      aria-label={props.config ? workflowSidebarTitle(props.config) : 'Configure workflow'}
+      className='flex flex-col'
     >
       {props.config && (
         <WorkflowSidebarBody key={configKey(props.config)} {...props} config={props.config} />
       )}
-    </aside>
+    </DetailsPanel>
   )
+}
+
+const TITLE_BY_MODE = {
+  create: 'Add workflow',
+  'edit-group': 'Edit workflow',
+  'edit-output': 'Edit output column',
+} as const
+
+/** The panel's heading, which also names the dialog. */
+export function workflowSidebarTitle(config: WorkflowConfig): string {
+  return config.mode === 'create' && config.kind === 'enrichment' && config.enrichmentName
+    ? config.enrichmentName
+    : TITLE_BY_MODE[config.mode]
 }
 
 function configKey(config: WorkflowConfig): string {

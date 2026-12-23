@@ -9,7 +9,7 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  ChipModalTabs,
+  ChipSwitch,
   cn,
 } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -142,9 +142,9 @@ export function SkillModal({
       onSave()
     } catch (error) {
       if (isSkillNameConflictError(error)) {
-        setErrors({ name: getErrorMessage(error, 'This skill name is already taken.') })
+        setErrors({ name: getErrorMessage(error, 'This skill name is already taken') })
       } else {
-        setErrors({ general: 'Failed to save skill. Try again.' })
+        setErrors({ general: "Couldn't save skill. Try again." })
       }
     }
   }
@@ -179,25 +179,28 @@ export function SkillModal({
   /** New skills are created by the actor (who becomes an editor); existing ones require editor access. */
   const canEditSkill = !initialValues || initialValues.canEdit
   const readOnly = isBuiltin || (isEditing && !canEditSkill)
-  const showFooter = activeTab === 'create'
+  /** A skill the viewer can't change (built-in, or read-only to them) gets no Save or Cancel. */
+  const showFooter = activeTab === 'create' && !readOnly
 
   return (
     <ChipModal
       open={open}
       onOpenChange={onOpenChange}
-      srTitle={isEditing ? 'Edit skill' : 'Add skill'}
+      srTitle={isEditing ? 'Edit skill' : 'Create skill'}
       size='lg'
     >
       <ChipModalHeader onClose={() => onOpenChange(false)}>
-        {isEditing ? 'Edit skill' : 'Add skill'}
+        {isEditing ? 'Edit skill' : 'Create skill'}
       </ChipModalHeader>
 
       <ChipModalBody>
         {!isEditing && (
-          <ChipModalTabs
-            tabs={CREATE_TABS}
+          <ChipSwitch
+            className='shrink-0'
+            options={CREATE_TABS}
+            aria-label='Add skill by'
             value={activeTab}
-            onChange={(value) => setActiveTab(value as TabValue)}
+            onChange={setActiveTab}
           />
         )}
 
@@ -264,11 +267,10 @@ export function SkillModal({
       {showFooter && (
         <ChipModalFooter
           onCancel={() => onOpenChange(false)}
-          cancelDisabled={isBuiltin}
           primaryAction={{
-            label: saving ? 'Saving...' : isEditing ? 'Update' : 'Create',
-            onClick: handleSave,
-            disabled: readOnly || saving || !hasChanges,
+            label: saving ? 'Saving…' : isEditing ? 'Save' : 'Create',
+            onClick: () => void handleSave(),
+            disabled: saving || !hasChanges,
           }}
         />
       )}

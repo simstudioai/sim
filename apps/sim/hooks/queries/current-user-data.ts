@@ -38,11 +38,7 @@ export interface GeneralSettings {
   /** The organization turned browser telemetry off, so members cannot turn it on. */
   telemetryManagedByOrganization: boolean
   billingUsageNotificationsEnabled: boolean
-  errorNotificationsEnabled: boolean
   snapToGridSize: number
-  showActionBar: boolean
-  /** Whether clicking a block on the canvas animates the camera to center it. */
-  autoFocusOnClick: boolean
   /** Copilot tool ids the user picked "always allow" for. */
   copilotAutoAllowedTools: string[]
   /** Saved IANA timezone, or `null` when unset (the app falls back to the browser zone). */
@@ -58,10 +54,7 @@ export function mapGeneralSettingsResponse(data: CurrentUserSettingsApi): Genera
     telemetryEnabled: data.telemetryEnabled,
     telemetryManagedByOrganization: data.telemetryManagedByOrganization,
     billingUsageNotificationsEnabled: data.billingUsageNotificationsEnabled,
-    errorNotificationsEnabled: data.errorNotificationsEnabled,
     snapToGridSize: data.snapToGridSize,
-    showActionBar: data.showActionBar,
-    autoFocusOnClick: data.autoFocusOnClick,
     copilotAutoAllowedTools: data.copilotAutoAllowedTools ?? [],
     timezone: data.timezone ?? null,
   }

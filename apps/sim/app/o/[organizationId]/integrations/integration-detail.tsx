@@ -1,7 +1,8 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
-import { Chip, toast } from '@sim/emcn'
+import { activityListClass, ActivityRow, Chip, EmptyLine, toast } from '@sim/emcn'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { MemberIntegration } from '@/lib/credential-groups/member-integrations'
 import {
   credentialGroupGrantSpansSites,
@@ -14,15 +15,10 @@ import {
   CredentialDetailHeading,
   CredentialDetailLayout,
 } from '@/app/workspace/[workspaceId]/components/credential-detail'
-import { IntegrationTile } from '@/app/workspace/[workspaceId]/integrations/components/integrations-showcase'
 import { SavedSearchCredentialModal } from '@/app/workspace/[workspaceId]/integrations/components/saved-search-credential-modal'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsField } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+import { BrandIcon } from '@/blocks/brand-icon'
 import {
   useConnectOrganizationAccount,
   useReconnectPersonalOrganizationAccount,
@@ -79,7 +75,8 @@ export function IntegrationDetail({
 }: IntegrationDetailProps) {
   const connect = useConnectOrganizationAccount()
   const reconnect = useReconnectPersonalOrganizationAccount()
-  const onError = (error: Error) => toast.error(error.message)
+  const onError = (error: Error) =>
+    toast.error("Couldn't connect account", { description: getUserFacingErrorMessage(error, '') })
   const selected = accountId
     ? integration.accounts.find((account) => account.credentialId === accountId)
     : integration.accounts.length === 1
@@ -147,35 +144,25 @@ export function IntegrationDetail({
       {children}
       <CredentialDetailHeading
         title={integration.name}
-        subtitle={unavailableReason ? undefined : integration.description}
-        leading={<IntegrationTile blockType={integration.provider} icon={integration.icon} />}
+        leading={<BrandIcon icon={integration.icon} className='size-8 shrink-0' />}
       />
       {integration.managed ? (
-        <SettingsEmptyState variant='inline'>Organization managed</SettingsEmptyState>
+        <EmptyLine>Organization managed</EmptyLine>
       ) : (
         <SettingsSection
           label={accountId ? 'Account' : 'Accounts'}
           action={
-            target && !empty && !accountId ? (
+            !accountId && (empty || target) ? (
               <Chip disabled={!canConnect} onClick={handleConnect}>
-                Add account
+                {empty ? `Connect ${integration.name}` : 'Add account'}
               </Chip>
             ) : undefined
           }
         >
           {accountId && !selected ? (
-            <SettingsEmptyState variant='inline'>
-              This account is no longer connected.
-            </SettingsEmptyState>
+            <EmptyLine>This account is no longer connected</EmptyLine>
           ) : empty ? (
-            <SettingsEmptyState variant='inline'>
-              <div className='flex flex-col items-center gap-2'>
-                <span>{unavailableReason ?? 'No account connected'}</span>
-                <Chip variant='primary' disabled={!canConnect} onClick={handleConnect}>
-                  {`Connect ${integration.name}`}
-                </Chip>
-              </div>
-            </SettingsEmptyState>
+            <EmptyLine>{unavailableReason ?? 'No account connected'}</EmptyLine>
           ) : selected ? (
             <div className='flex flex-col gap-4'>
               <div className='flex flex-wrap items-center justify-between gap-3'>
@@ -191,7 +178,7 @@ export function IntegrationDetail({
                 <SettingsField label='Sites'>
                   <ul className='flex flex-col gap-1'>
                     {sitesOf(selected).map((site) => (
-                      <li key={site.url} className='text-sm break-all text-[var(--text-body)]'>
+                      <li key={site.url} className='text-sm break-all text-[var(--text-primary)]'>
                         {site.name}{' '}
                         <span className='text-[var(--text-muted)]'>{siteHost(site.url)}</span>
                       </li>
@@ -201,19 +188,17 @@ export function IntegrationDetail({
               )}
             </div>
           ) : (
-            <div className={RESOURCE_LIST_STACK}>
+            <ul className={activityListClass}>
               {integration.accounts.map((account) => (
-                <SettingsResourceRow
+                <ActivityRow
                   key={account.credentialId}
                   title={account.displayName}
-                  description={accountSummary(account)}
-                  trailing={accountActions(account)}
+                  detail={accountSummary(account)}
                   href={accountHref(account.credentialId)}
-                  clickLabel={`Open ${account.displayName} account`}
-                  navigable
+                  aria-label={`Open ${account.displayName} account`}
                 />
               ))}
-            </div>
+            </ul>
           )}
         </SettingsSection>
       )}

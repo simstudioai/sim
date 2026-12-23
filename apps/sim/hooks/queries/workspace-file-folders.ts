@@ -1,6 +1,6 @@
 import { toast } from '@sim/emcn'
-import { toError } from '@sim/utils/errors'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import {
   bulkArchiveWorkspaceFileItemsContract,
@@ -110,9 +110,6 @@ export function useExtractWorkspaceFile() {
     onSuccess: (data, variables) => {
       toast.success(`Unzipped "${variables.fileName}" into "${data.folderName}"`)
     },
-    onError: (error) => {
-      toast.error(toError(error).message)
-    },
     onSettled: (_data, _error, variables) => {
       invalidateWorkspaceFileBrowsers(queryClient, variables.workspaceId)
     },
@@ -179,7 +176,7 @@ export function useUpdateWorkspaceFileFolder() {
           context.previous
         )
       }
-      toast.error(toError(err).message)
+      toast.error("Couldn't update folder", { description: getUserFacingErrorMessage(err, '') })
     },
     onSettled: (_data, _error, variables) => {
       invalidateWorkspaceFileBrowsers(queryClient, variables.workspaceId)
@@ -212,7 +209,7 @@ export function useMoveWorkspaceFileItems() {
       )
     },
     onError: (error) => {
-      toast.error(toError(error).message)
+      toast.error("Couldn't move items", { description: getUserFacingErrorMessage(error, '') })
     },
     onSettled: (_data, _error, variables) => {
       invalidateWorkspaceFileBrowsers(queryClient, variables.workspaceId)
@@ -237,9 +234,6 @@ export function useBulkArchiveWorkspaceFileItems() {
       const total = variables.fileIds.length + variables.folderIds.length
       toast.success(`Moved ${total} item${total === 1 ? '' : 's'} to trash`)
     },
-    onError: (error) => {
-      toast.error(toError(error).message)
-    },
     onSettled: (_data, _error, variables) => {
       invalidateWorkspaceFileBrowsers(queryClient, variables.workspaceId)
     },
@@ -257,7 +251,7 @@ export function useRestoreWorkspaceFileFolder() {
       toast.success('Folder restored')
     },
     onError: (err) => {
-      toast.error(toError(err).message)
+      toast.error("Couldn't restore folder", { description: getUserFacingErrorMessage(err, '') })
     },
     onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({ queryKey: recentlyDeletedKeys.lists() })

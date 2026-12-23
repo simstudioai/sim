@@ -39,27 +39,26 @@
 'use client'
 
 import * as React from 'react'
-import { Eye, EyeOff, Loader, X } from '../../icons'
+import { Eye, EyeOff, X } from '../../icons'
 import { cn } from '../../lib/cn'
 import { Button } from '../button/button'
 import { ChipCopyInput } from '../chip-copy-input/chip-copy-input'
 import { ChipDropdown, type ChipDropdownOption } from '../chip-dropdown/chip-dropdown'
 import { ChipEmailsInput, type ChipEmailsInputProps } from '../chip-emails-input/chip-emails-input'
 import { ChipInput } from '../chip-input/chip-input'
-import { ChipSwitch } from '../chip-switch/chip-switch'
 import { ChipTextarea } from '../chip-textarea/chip-textarea'
 import { Chip, type ChipProps } from '../chip/chip'
-import { chipContentIconClass, chipContentLabelClass } from '../chip/chrome'
+import { chipContentIconClass, chipContentLabelClass, focusRingClass } from '../chip/chrome'
 import { Label } from '../label/label'
 import { focusFirstTextInputIn, isElementVisible } from '../modal/auto-focus'
 import { Modal, ModalContent, useModalDismissDisabled } from '../modal/modal'
 import { OverflowText } from '../overflow-text/overflow-text'
-import { Tooltip } from '../tooltip/tooltip'
+import { Spinner } from '../spinner/spinner'
 
 /**
- * The modal's hairline divider — used by the header and footer edges, and
- * exported so body sections (e.g. a settings band below a prompt) can draw the
- * same line instead of re-deriving the `h-px bg-[var(--border)]` string.
+ * The modal's hairline divider, for body sections (e.g. a settings band below a
+ * prompt) instead of re-deriving the `h-px bg-[var(--border)]` string. The
+ * header and footer draw no line: 24px of space separates them from the body.
  */
 export function ChipModalSeparator({ className }: { className?: string }) {
   return <div className={cn('h-px bg-[var(--border)]', className)} />
@@ -68,11 +67,16 @@ export function ChipModalSeparator({ className }: { className?: string }) {
 /**
  * Canonical class string for field-level inline errors rendered inside a
  * {@link ChipModalField}. Horizontal alignment comes from the field wrapper's
- * `px-2`; vertical spacing from its `gap-[9px]` flex layout — no extra margin
+ * `px-2`; vertical spacing from its `gap-2` flex layout — no extra margin
  * or padding needed here. Standalone submit errors ({@link ChipModalError})
  * sit outside any field and therefore manage their own `mt-1 px-2`.
  */
 const CHIP_MODAL_FIELD_ERROR_CLASS = 'text-[var(--text-error)] text-caption'
+/** A dialog title: 18/28 at the medium weight, tracked -0.01em. */
+const CHIP_MODAL_TITLE_CLASS = 'text-lg leading-7 font-medium tracking-title'
+
+/** The footer's primary and confirm action: at least 96px wide, its label centred. */
+const MODAL_PRIMARY_CLASS = 'min-w-24 justify-center'
 
 const CHIP_MODAL_DEFAULT_ACTION_SELECTOR =
   '[data-chip-modal-default-action]:not([disabled]):not([aria-disabled="true"])'
@@ -205,7 +209,7 @@ interface ChipModalProps {
   'aria-describedby'?: string
   /**
    * Panel width preset. Matches the underlying `Modal` widths exactly:
-   * `sm` 440 · `md` 500 · `lg` 600 · `xl` 800 · `full` 1200 (px max, `w-[90vw]`
+   * `sm` 440 · `md` 560 · `lg` 760 · `xl` 800 · `full` 1200 (px max, `w-[90vw]`
    * on smaller viewports). Defaults to `'md'`.
    * @default 'md'
    */
@@ -242,7 +246,7 @@ export const ChipModalSurface = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      'flex min-h-0 w-full flex-col rounded-xl border border-[var(--border-muted)] bg-[var(--surface-4)] p-[3px] text-small dark:bg-[var(--surface-5)]',
+      'flex min-h-0 w-full flex-col rounded-2xl border border-[var(--border-control)] bg-[var(--surface-popup)] text-control shadow-overlay',
       className
     )}
     onKeyDown={(event) => {
@@ -251,9 +255,7 @@ export const ChipModalSurface = React.forwardRef<
     }}
     {...props}
   >
-    <div className='flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-[var(--border-1)] bg-[var(--bg)]'>
-      {children}
-    </div>
+    <div className='flex min-h-0 flex-1 flex-col overflow-hidden rounded-[inherit]'>{children}</div>
   </div>
 ))
 
@@ -264,14 +266,31 @@ export interface ChipModalDescriptionProps {
   children?: React.ReactNode
 }
 
-/** Canonical message copy shared by web confirmations and native dialog hosts. */
+/** Canonical message copy shared by web confirmations and native dialog hosts: 14/22 in the muted ink. */
 export function ChipModalDescription({ id, children }: ChipModalDescriptionProps) {
   return (
-    <p id={id} className='px-2 text-sm break-words whitespace-pre-wrap text-[var(--text-primary)]'>
+    <p
+      id={id}
+      className='px-2 text-sm leading-body break-words whitespace-pre-wrap text-[var(--text-muted)]'
+    >
       {children}
     </p>
   )
 }
+
+/**
+ * What a {@link ChipModalFooter} needs from its modal to own a returned promise: closing it,
+ * locking every dismiss path while the work runs, and the open session a late settle checks.
+ */
+interface ChipModalControl {
+  open: boolean
+  close: () => void
+  setBusy: (busy: boolean) => void
+  /** Bumped on close, so work that settles after the dialog closed (or reopened) is ignored. */
+  session: React.RefObject<number>
+}
+
+const ChipModalControlContext = React.createContext<ChipModalControl | null>(null)
 
 /**
  * Root component. Wraps the Radix dialog and renders the panel chrome.
@@ -291,18 +310,29 @@ function ChipModal({
   children,
   'aria-describedby': ariaDescribedBy,
 }: ChipModalProps) {
+  const [busy, setBusy] = React.useState(false)
+  const session = React.useRef(0)
+  React.useEffect(() => {
+    if (!open) session.current += 1
+  }, [open])
+  if (!open && busy) setBusy(false)
+  const control = React.useMemo<ChipModalControl>(
+    () => ({ open, close: () => onOpenChange(false), setBusy, session }),
+    [open, onOpenChange]
+  )
+
   return (
     <Modal open={open} onOpenChange={onOpenChange}>
       <ModalContent
-        bare
-        showClose={false}
         srTitle={srTitle}
         size={size}
-        dismissDisabled={dismissDisabled}
+        dismissDisabled={dismissDisabled || busy}
         onOpenAutoFocus={focusOnOpen ? focusChipModalDefaultAction : keepFocusOnOpen}
         aria-describedby={ariaDescribedBy}
       >
-        <ChipModalSurface className={className}>{children}</ChipModalSurface>
+        <ChipModalControlContext.Provider value={control}>
+          <ChipModalSurface className={className}>{children}</ChipModalSurface>
+        </ChipModalControlContext.Provider>
       </ModalContent>
     </Modal>
   )
@@ -321,123 +351,56 @@ interface ChipModalHeaderProps extends React.HTMLAttributes<HTMLDivElement> {
    * outside-click — prefer that for an in-flight operation.
    */
   closeDisabled?: boolean
-  /** Accessible label for the close button. */
-  closeAriaLabel?: string
+  /**
+   * The dialog's message, a {@link ChipModalDescription}, stacked 6px under the title. A dialog
+   * with no body after it passes `className='pb-6'` so the footer keeps its 24px.
+   */
+  description?: React.ReactNode
 }
 
 /**
- * Header row with optional leading icon, title, and a trailing close button.
- * Always renders an inset divider below the title to match the panel's rhythm.
+ * Header row with optional leading icon, title, and a trailing close button, on
+ * the dialog's 24px inset, with an optional message under the title.
  */
 const ChipModalHeader = React.forwardRef<HTMLDivElement, ChipModalHeaderProps>(
   (
-    {
-      className,
-      children,
-      icon: Icon = null,
-      onClose,
-      closeDisabled,
-      closeAriaLabel = 'Close',
-      ...props
-    },
+    { className, children, icon: Icon = null, onClose, closeDisabled, description, ...props },
     ref
   ) => {
     const dismissDisabled = useModalDismissDisabled()
     return (
       <div ref={ref} className={cn('flex flex-col', className)} {...props}>
-        <div className='flex min-w-0 items-center justify-between gap-2 px-4 pt-3'>
+        <div className='flex min-w-0 items-center justify-between gap-4 px-6 pt-6'>
           <div className='flex min-w-0 items-center gap-2'>
             {Icon ? <Icon className={chipContentIconClass} /> : null}
             {typeof children === 'string' || typeof children === 'number' ? (
-              <OverflowText label={String(children)} className={chipContentLabelClass} />
+              <OverflowText
+                label={String(children)}
+                className={cn(chipContentLabelClass, CHIP_MODAL_TITLE_CLASS)}
+              />
             ) : (
-              <span className={chipContentLabelClass}>{children}</span>
+              <span className={cn(chipContentLabelClass, CHIP_MODAL_TITLE_CLASS)}>{children}</span>
             )}
           </div>
           <Button
             type='button'
-            variant='ghost'
+            aria-label='Close'
+            variant='quiet'
+            size='icon'
             onClick={onClose}
             disabled={closeDisabled || dismissDisabled}
-            className='relative size-[14px] shrink-0 p-0 before:absolute before:inset-[-14px] before:content-[""]'
+            className='-my-1 -mr-1.5'
           >
-            <X className='size-[14px] text-[var(--text-icon)]' />
-            <span className='sr-only'>{closeAriaLabel}</span>
+            <X className='size-4' />
           </Button>
         </div>
-        <ChipModalSeparator className='mt-3' />
+        {description ? <div className='px-4 pt-1.5'>{description}</div> : null}
       </div>
     )
   }
 )
 
 ChipModalHeader.displayName = 'ChipModalHeader'
-
-/** Tab entry for {@link ChipModalTabs}. */
-interface ChipModalTab {
-  /** Stable value used to track the active tab. */
-  value: string
-  /** Visible tab label. */
-  label: React.ReactNode
-  /** Optional leading icon rendered before the label. */
-  icon?: React.ComponentType<{ className?: string }>
-}
-
-interface ChipModalTabsProps {
-  /** Tab definitions in display order. */
-  tabs: ReadonlyArray<ChipModalTab>
-  /** Currently-active tab value. */
-  value: string
-  /** Called with the next tab value when a tab is selected. */
-  onChange: (value: string) => void
-  /** Optional accessible label for the underlying radio group. */
-  'aria-label'?: string
-  /** Forwarded to the switch container. */
-  className?: string
-}
-
-/**
- * Tab switcher for tabbed modals, rendered as a {@link ChipSwitch} segmented
- * control so the chrome reads as a single pill — `--surface` trough with the
- * active tab a clean lifted surface — instead of loose floating chips. Render
- * it at the top of a `ChipModalBody`; the consumer renders the active tab's
- * content conditionally below.
- *
- * Reusing `ChipSwitch` keeps every tabbed modal visually identical to the
- * segmented toggles elsewhere in the app (e.g. the billing-period switch),
- * including the `w-fit` trough that hugs its tabs in a flex column.
- *
- * @example
- * ```tsx
- * <ChipModalBody>
- *   <ChipModalTabs
- *     tabs={[{ value: 'settings', label: 'Settings' }, { value: 'documents', label: 'Documents' }]}
- *     value={tab}
- *     onChange={setTab}
- *   />
- *   {tab === 'settings' ? <SettingsFields /> : <DocumentsList />}
- * </ChipModalBody>
- * ```
- */
-function ChipModalTabs({
-  tabs,
-  value,
-  onChange,
-  'aria-label': ariaLabel,
-  className,
-}: ChipModalTabsProps) {
-  return (
-    <ChipSwitch
-      value={value}
-      onChange={onChange}
-      aria-label={ariaLabel}
-      options={tabs.map((tab) => ({ value: tab.value, label: tab.label, icon: tab.icon }))}
-      className={cn('shrink-0', className)}
-    />
-  )
-}
-
-ChipModalTabs.displayName = 'ChipModalTabs'
 
 /**
  * Body container. Applies the panel's standard vertical spacing between
@@ -457,7 +420,9 @@ const ChipModalBody = React.forwardRef<HTMLDivElement, ChipModalBodyProps>(
       data-chip-modal-body=''
       className={cn(
         'flex min-h-0 flex-1 flex-col',
-        fullBleed ? 'overflow-hidden' : 'gap-4 overflow-x-hidden overflow-y-auto px-2 pt-4 pb-4.5',
+        fullBleed
+          ? 'mt-6 overflow-hidden'
+          : 'gap-5 overflow-x-hidden overflow-y-auto px-4 pt-6 pb-6',
         className
       )}
       {...props}
@@ -472,7 +437,7 @@ ChipModalBody.displayName = 'ChipModalBody'
  * canonical {@link ChipDropdownOption} so the modal dropdown stays in lockstep
  * with `ChipDropdown` (gains the optional leading `icon`).
  */
-type ChipModalDropdownOption = ChipDropdownOption
+type ChipModalDropdownOption<T extends string = string> = ChipDropdownOption<T>
 
 /**
  * Props shared by every {@link ChipModalField} branch.
@@ -483,8 +448,8 @@ interface ChipModalFieldBaseProps {
   /** Optional field actions beside the title, outside its label. */
   titleActions?: React.ReactNode
   /**
-   * Renders a `*` marker after the title and sets `aria-required` on the
-   * underlying control.
+   * Renders a `*` marker after the title, in the label's ink as every required label in the app
+   * does, and sets `aria-required` on the underlying control.
    * @default false
    */
   required?: boolean
@@ -619,11 +584,11 @@ interface ChipModalCopyFieldProps extends ChipModalFieldBaseProps {
   copyLabel?: string
 }
 
-interface ChipModalDropdownFieldProps extends ChipModalFieldBaseProps {
+interface ChipModalDropdownFieldProps<T extends string = string> extends ChipModalFieldBaseProps {
   type: 'dropdown'
-  value: string | undefined
-  onChange: (value: string) => void
-  options: ReadonlyArray<ChipModalDropdownOption>
+  value: T | undefined
+  onChange: (value: T) => void
+  options: ReadonlyArray<ChipModalDropdownOption<T>>
   placeholder?: string
   align?: 'start' | 'center' | 'end'
 }
@@ -685,6 +650,12 @@ export interface ChipModalFieldAria {
   'aria-describedby'?: string
 }
 
+/**
+ * A custom field's {@link ChipModalFieldAria} plus `aria-labelledby`, the id of the field's
+ * title: a custom control has no `id` for the label to point at, so it names itself from it.
+ */
+type ChipModalCustomFieldAria = ChipModalFieldAria & { 'aria-labelledby': string }
+
 interface ChipModalCustomFieldProps extends ChipModalFieldBaseProps {
   type: 'custom'
   /**
@@ -695,7 +666,8 @@ interface ChipModalCustomFieldProps extends ChipModalFieldBaseProps {
    */
   submitOnEnter?: boolean
   /**
-   * Arbitrary JSX, or a function receiving the field's {@link ChipModalFieldAria}.
+   * Arbitrary JSX, or a function receiving the field's {@link ChipModalFieldAria} and the
+   * title's id as `aria-labelledby`.
    *
    * The owned control types wire this ARIA themselves, but a custom field can
    * hold anything — a bare input, or a wrapper several levels above one — so
@@ -703,15 +675,15 @@ interface ChipModalCustomFieldProps extends ChipModalFieldBaseProps {
    * whenever the child renders a focusable control, or its `hint`/`error` text
    * is rendered but never announced.
    */
-  children: React.ReactNode | ((aria: ChipModalFieldAria) => React.ReactNode)
+  children: React.ReactNode | ((aria: ChipModalCustomFieldAria) => React.ReactNode)
 }
 
-type ChipModalFieldProps =
+type ChipModalFieldProps<T extends string = string> =
   | ChipModalInputFieldProps
   | ChipModalEmailFieldProps
   | ChipModalTextareaFieldProps
   | ChipModalCopyFieldProps
-  | ChipModalDropdownFieldProps
+  | ChipModalDropdownFieldProps<T>
   | ChipModalFileFieldProps
   | ChipModalEmailsFieldProps
   | ChipModalCustomFieldProps
@@ -728,10 +700,11 @@ type ChipModalFieldProps =
  * `type='emails'` over a `type='custom'` `TagInput` wrapper — it internalizes
  * chip rendering, dedupe, format validation, paste, and Backspace handling.
  */
-function ChipModalField(props: ChipModalFieldProps) {
+function ChipModalField<T extends string = string>(props: ChipModalFieldProps<T>) {
   const id = React.useId()
   const errorId = `${id}-error`
   const hintId = `${id}-hint`
+  const labelId = `${id}-label`
   const { title, titleActions, required, error, hint, flush = false, className } = props
   const associatesLabel =
     props.type === 'input' ||
@@ -741,10 +714,14 @@ function ChipModalField(props: ChipModalFieldProps) {
     props.type === 'file' ||
     props.type === 'emails'
   const label = (
-    <Label htmlFor={associatesLabel ? id : undefined} className='pl-0.5 text-[var(--text-muted)]'>
+    <Label
+      id={labelId}
+      htmlFor={associatesLabel ? id : undefined}
+      className='text-control font-medium'
+    >
       {title}
       {required && (
-        <span aria-hidden className='ml-0.5 text-[var(--text-error)]'>
+        <span aria-hidden className='ml-0.5'>
           *
         </span>
       )}
@@ -753,7 +730,7 @@ function ChipModalField(props: ChipModalFieldProps) {
 
   return (
     <div
-      className={cn('flex flex-col gap-[9px]', flush ? 'px-0' : 'px-2', className)}
+      className={cn('flex flex-col gap-2', flush ? 'px-0' : 'px-2', className)}
       data-chip-modal-enter-owner={
         props.type === 'custom' && props.submitOnEnter === false ? '' : undefined
       }
@@ -766,7 +743,7 @@ function ChipModalField(props: ChipModalFieldProps) {
       ) : (
         label
       )}
-      {renderChipModalControl(props, id, errorId, hintId)}
+      {renderChipModalControl(props, id, errorId, hintId, labelId)}
       {error && props.type !== 'emails' ? (
         <p id={errorId} role='alert' className={CHIP_MODAL_FIELD_ERROR_CLASS}>
           {error}
@@ -787,11 +764,12 @@ ChipModalField.displayName = 'ChipModalField'
  * `type` discriminator. Each branch reads only the props valid for that type
  * (TypeScript narrows automatically inside the `switch`).
  */
-function renderChipModalControl(
-  props: ChipModalFieldProps,
+function renderChipModalControl<T extends string>(
+  props: ChipModalFieldProps<T>,
   id: string,
   errorId: string,
-  hintId: string
+  hintId: string,
+  labelId: string
 ): React.ReactNode {
   const aria = {
     'aria-required': props.required || undefined,
@@ -884,7 +862,9 @@ function renderChipModalControl(
     case 'emails':
       return <ChipModalEmailsControl {...props} id={id} errorId={errorId} />
     case 'custom':
-      return typeof props.children === 'function' ? props.children(aria) : props.children
+      return typeof props.children === 'function'
+        ? props.children({ ...aria, 'aria-labelledby': labelId })
+        : props.children
   }
 }
 
@@ -989,16 +969,16 @@ function ChipModalPasswordControl({
           <Button
             type='button'
             variant='ghost'
+            size='icon-sm'
             disabled={disabled}
             // Keep focus on the input: letting the button take it would fire the
             // blur re-mask first, so the click would toggle back from `false`
             // and "Hide" would leave a focused password on screen.
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => setRevealed((current) => !current)}
-            className='size-6 shrink-0 p-0 text-[var(--text-muted)] hover:text-[var(--text-primary)]'
             aria-label={revealed ? 'Hide password' : 'Show password'}
           >
-            {revealed ? <EyeOff className='size-[14px]' /> : <Eye className='size-[14px]' />}
+            {revealed ? <EyeOff className='size-4' /> : <Eye className='size-4' />}
           </Button>
         ) : undefined
       }
@@ -1023,6 +1003,7 @@ function ChipModalEmailsControl({
   placeholderWithTags,
   autoFocus,
   disabled,
+  onDraftChange,
   error,
   errorId,
   id,
@@ -1039,6 +1020,7 @@ function ChipModalEmailsControl({
         placeholderWithTags={placeholderWithTags}
         autoFocus={autoFocus}
         disabled={disabled}
+        onDraftChange={onDraftChange}
       />
       {error && (
         <p id={errorId} role='alert' className={CHIP_MODAL_FIELD_ERROR_CLASS}>
@@ -1051,10 +1033,10 @@ function ChipModalEmailsControl({
 
 /**
  * Internal renderer for {@link ChipModalField} `type='file'`. A dashed-border
- * drop zone that mirrors the chip text-field chrome (same `--surface-5`/`4`
- * fill, `--border-1` border, `rounded-lg`) so it stacks as a visual peer with
- * `input` / `textarea` fields — the dashed border is the only thing marking it
- * as an upload target. Owns the click-to-browse proxy, drag-and-drop, and the
+ * drop zone on the field chrome (the `--surface-2` reading surface, the
+ * `--border-control` edge, `rounded-lg`) so it stacks as a visual peer with
+ * `input` / `textarea` fields — the dashed edge is the only thing marking it
+ * as an upload target. Being a button, it shows the keyboard focus ring. Owns the click-to-browse proxy, drag-and-drop, and the
  * drag-active highlight; lifts the chosen files up via `onChange`. The native
  * input is reset after each pick so selecting the same file again still fires.
  */
@@ -1115,8 +1097,9 @@ function ChipModalFileControl({
         if (isInteractive) emitFiles(event.dataTransfer.files)
       }}
       className={cn(
-        'flex w-full min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg border border-dashed border-[var(--border-1)] bg-[var(--surface-5)] px-2 py-2.5 text-center outline-hidden transition-colors disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[var(--surface-4)] hover-hover:border-[var(--surface-7)]',
-        isDragging && 'border-[var(--surface-7)]'
+        'flex w-full min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg border border-dashed border-[var(--border-control)] bg-[var(--surface-2)] px-2 py-2.5 text-center transition-colors disabled:cursor-not-allowed disabled:opacity-40 hover-hover:bg-[var(--surface-hover)]',
+        focusRingClass,
+        isDragging && 'bg-[var(--surface-hover)]'
       )}
     >
       <input
@@ -1132,14 +1115,14 @@ function ChipModalFileControl({
           event.target.value = ''
         }}
       />
-      {loading ? <Loader animate className='size-[14px] text-[var(--text-tertiary)]' /> : null}
+      {loading ? <Spinner /> : null}
       <OverflowText
         label={isDragging ? 'Drop files here' : label}
         focusTarget='nearest-interactive'
         className='max-w-full text-caption text-[var(--text-primary)]'
       />
       {description ? (
-        <span className='text-xs text-[var(--text-tertiary)]'>{description}</span>
+        <span className='text-caption text-[var(--text-muted)]'>{description}</span>
       ) : null}
     </button>
   )
@@ -1148,8 +1131,10 @@ function ChipModalFileControl({
 /**
  * A single footer action button. Rendered internally as a {@link Chip} so every
  * modal footer stays visually identical — callers describe intent (label,
- * activation, optional variant), never JSX or chrome. Encode pending state in
- * the `label` and `disabled` (e.g. `saving ? 'Saving...' : 'Save'`).
+ * activation, optional variant), never JSX or chrome. A primary `onClick` that
+ * returns the work's promise lets the footer own pending, close and failure
+ * (see {@link ChipModalFooterAction}); otherwise encode pending state in the
+ * `label` and `disabled` (e.g. `saving ? 'Saving…' : 'Save'`).
  */
 interface ChipModalFooterActionBase {
   /** Button label. */
@@ -1163,7 +1148,7 @@ interface ChipModalFooterActionBase {
    * while `disabled` is true. Ignored when the action is enabled. Honored on
    * `primaryAction` only.
    */
-  disabledTooltip?: string
+  disabledReason?: string
   /**
    * Chip variant, restricted to the footer-appropriate options so a
    * footer can never drift from the design system.
@@ -1175,8 +1160,22 @@ interface ChipModalFooterActionBase {
 /** A footer action activated either directly or through an associated native form. */
 export type ChipModalFooterAction = ChipModalFooterActionBase &
   (
-    | { type?: 'button'; onClick: () => void; form?: never }
-    | { type: 'submit'; form: string; onClick?: never }
+    | {
+        type?: 'button'
+        /**
+         * On `primaryAction`, return the work's promise (`() => mutation.mutateAsync(…)`) and the
+         * footer owns the rest, as {@link ChipConfirmModal} does: pending (both buttons and every
+         * dismiss path locked, `pendingLabel` shown) until it settles, the modal closed through its
+         * `onOpenChange(false)` on resolve, and on reject the error shown above the buttons.
+         */
+        onClick: () => unknown
+        /** Label while a returned promise runs (e.g. `'Saving…'`). Falls back to `label`. */
+        pendingLabel?: React.ReactNode
+        /** The error shown when the promise rejects with no message written for people. */
+        errorFallback?: string
+        form?: never
+      }
+    | { type: 'submit'; form: string; onClick?: never; pendingLabel?: never; errorFallback?: never }
   )
 
 /**
@@ -1274,8 +1273,57 @@ type ChipModalFooterProps = ChipModalFooterCommonProps &
       }
   )
 
+/** `Couldn't <action>` with the action lower-cased: the fallback for a failure with no detail. */
+function couldNot(action: string): string {
+  return `Couldn't ${action.charAt(0).toLowerCase()}${action.slice(1)}`
+}
+
 /**
- * Shared footer chrome — the inset separator plus the tinted `--surface-3` bar
+ * Runs a footer's confirming work. A returned promise keeps the action pending and locks the
+ * modal's dismiss paths until it settles, closes the modal on resolve, and on reject leaves it
+ * open with the error (`fallback` when the failure has no message written for people). Work that
+ * settles after the modal closed or reopened is ignored. A sync handler leaves all of that to the
+ * caller. Outside a {@link ChipModal} a promise drives only pending and the error.
+ */
+function useModalOwnedAction() {
+  const control = React.useContext(ChipModalControlContext)
+  const [running, setRunning] = React.useState(false)
+  const [error, setError] = React.useState<string | null>(null)
+  if (control && !control.open && (error !== null || running)) {
+    setError(null)
+    setRunning(false)
+  }
+
+  const run = (onClick: () => unknown, fallback: string) => {
+    if (running) return
+    setError(null)
+    const result = onClick()
+    if (!(result instanceof Promise)) return
+    const started = control?.session.current
+    const current = () => started === control?.session.current
+    setRunning(true)
+    control?.setBusy(true)
+    result.then(
+      () => {
+        if (!current()) return
+        setRunning(false)
+        control?.setBusy(false)
+        control?.close()
+      },
+      (failure: unknown) => {
+        if (!current()) return
+        setRunning(false)
+        control?.setBusy(false)
+        setError(getConfirmErrorMessage(failure, fallback))
+      }
+    )
+  }
+
+  return { run, running, error }
+}
+
+/**
+ * Shared footer chrome — the inset separator plus the `--surface-popup` bar
  * with the standard gutter. Single source of truth so {@link ChipModalFooter}
  * and {@link ChipConfirmModal} render an identical footer surface. `leftSlot`
  * docks to the far-left (opposite the right-anchored button cluster); when
@@ -1284,18 +1332,21 @@ type ChipModalFooterProps = ChipModalFooterCommonProps &
 function ChipModalFooterShell({
   defaultAction,
   leftSlot,
+  error,
   children,
 }: {
   defaultAction: ChipModalFooterDefaultAction | ChipConfirmDefaultAction
   leftSlot?: React.ReactNode
+  /** Why the primary action's work failed, above the buttons. */
+  error?: string | null
   children: React.ReactNode
 }) {
   return (
     <div className='flex flex-col' data-chip-modal-default-policy={defaultAction}>
-      <ChipModalSeparator />
+      <ChipModalError className='mt-0 px-8 pb-3'>{error}</ChipModalError>
       <div
         className={cn(
-          'flex items-center gap-x-2 gap-y-1.5 bg-[var(--surface-3)] px-4 pt-2 pb-2',
+          'flex items-center gap-x-2 gap-y-1.5 bg-[var(--surface-popup)] px-6 pb-6',
           leftSlot ? 'justify-between' : 'justify-end'
         )}
       >
@@ -1318,6 +1369,7 @@ function renderFooterSlotAction(action: ChipModalFooterSlotAction): React.ReactN
       type={action.type ?? 'button'}
       form={action.type === 'submit' ? action.form : undefined}
       variant={action.variant}
+      size='md'
       leftAdornment={action.leftAdornment}
       onClick={action.type === 'submit' ? undefined : action.onClick}
       disabled={action.disabled}
@@ -1347,7 +1399,13 @@ function ChipModalFooter({
   leadingContent,
 }: ChipModalFooterProps) {
   const dismissDisabled = useModalDismissDisabled()
-  const showsDisabledTooltip = Boolean(primaryAction?.disabled && primaryAction.disabledTooltip)
+  const { run, running, error } = useModalOwnedAction()
+
+  const runPrimary = () => {
+    if (!primaryAction || primaryAction.type === 'submit') return
+    const label = typeof primaryAction.label === 'string' ? primaryAction.label : 'save'
+    run(primaryAction.onClick, primaryAction.errorFallback ?? couldNot(label))
+  }
 
   const primaryChip = primaryAction ? (
     <Chip
@@ -1355,19 +1413,21 @@ function ChipModalFooter({
       form={primaryAction.type === 'submit' ? primaryAction.form : undefined}
       variant={primaryAction.variant ?? 'primary'}
       leftAdornment={primaryAction.leftAdornment}
-      onClick={primaryAction.type === 'submit' ? undefined : primaryAction.onClick}
-      disabled={primaryAction.disabled}
-      className={cn(showsDisabledTooltip && 'pointer-events-none')}
+      onClick={primaryAction.type === 'submit' ? undefined : runPrimary}
+      disabled={primaryAction.disabled || running}
+      disabledReason={running ? undefined : primaryAction.disabledReason}
+      className={MODAL_PRIMARY_CLASS}
       data-chip-modal-submit-action={defaultAction === 'primary' ? '' : undefined}
       data-chip-modal-default-action={defaultAction === 'primary' ? '' : undefined}
     >
-      {primaryAction.label}
+      {running ? (primaryAction.pendingLabel ?? primaryAction.label) : primaryAction.label}
     </Chip>
   ) : null
 
   return (
     <ChipModalFooterShell
       defaultAction={defaultAction}
+      error={error}
       leftSlot={
         leadingContent != null || (secondaryActions && secondaryActions.length > 0) ? (
           <div className='flex min-w-0 flex-wrap items-center gap-2'>
@@ -1381,6 +1441,7 @@ function ChipModalFooter({
     >
       {hideCancel ? null : (
         <Chip
+          size='md'
           onClick={onCancel}
           disabled={cancelDisabled || dismissDisabled}
           data-chip-modal-dismiss-action=''
@@ -1390,16 +1451,7 @@ function ChipModalFooter({
         </Chip>
       )}
       {primaryAdjacentAction ? renderFooterSlotAction(primaryAdjacentAction) : null}
-      {showsDisabledTooltip && primaryAction ? (
-        <Tooltip.Root>
-          <Tooltip.Trigger asChild tabIndex={0}>
-            <span className='inline-flex cursor-not-allowed'>{primaryChip}</span>
-          </Tooltip.Trigger>
-          <Tooltip.Content>{primaryAction.disabledTooltip}</Tooltip.Content>
-        </Tooltip.Root>
-      ) : (
-        primaryChip
-      )}
+      {primaryChip}
     </ChipModalFooterShell>
   )
 }
@@ -1408,15 +1460,21 @@ ChipModalFooter.displayName = 'ChipModalFooter'
 
 /**
  * The confirming action of a {@link ChipConfirmModal}. Unlike a
- * {@link ChipModalFooterAction}, pending state is first-class: set `pending`
- * while the async action runs and the primitive disables BOTH buttons (so the
- * dismiss can't be clicked mid-mutation) and swaps in `pendingLabel`.
+ * {@link ChipModalFooterAction}, pending state is first-class: while the
+ * action runs the primitive disables BOTH buttons, locks every dismiss path,
+ * and swaps in `pendingLabel`.
  */
 interface ChipConfirmAction {
   /** Resting button label (e.g. `'Delete'`). */
   label: string
-  /** Invoked when the user confirms. */
-  onClick: () => void
+  /**
+   * Invoked when the user confirms. Return the work's promise
+   * (`() => mutation.mutateAsync(…)`) and the modal owns the rest: it is
+   * pending until the promise settles, closes through `onOpenChange(false)` on
+   * resolve, and on reject stays open with the error shown inline. A sync
+   * handler leaves pending and closing to the caller.
+   */
+  onClick: () => unknown
   /**
    * Chip variant. Confirmations are usually destructive, so this defaults to
    * `'destructive'`; use `'primary'` for a non-destructive confirm (e.g.
@@ -1425,12 +1483,11 @@ interface ChipConfirmAction {
    */
   variant?: Extract<ChipProps['variant'], 'primary' | 'destructive'>
   /**
-   * Marks the action in-flight: disables both the confirm and dismiss buttons
-   * and, when {@link ChipConfirmAction.pendingLabel} is set, shows it in place
-   * of `label`.
+   * Marks the action in-flight for a sync `onClick` whose work the caller
+   * tracks. A returned promise sets this on its own.
    */
   pending?: boolean
-  /** Label shown while `pending` (e.g. `'Deleting...'`). Falls back to `label`. */
+  /** Label shown while pending (e.g. `'Deleting…'`). Falls back to `label`. */
   pendingLabel?: string
   /** Additional disable condition independent of `pending` (e.g. an unmet "type to confirm"). */
   disabled?: boolean
@@ -1439,7 +1496,7 @@ interface ChipConfirmAction {
    * while `disabled` is true, so a blocked confirmation states its own remedy
    * instead of looking inert. Ignored while the action is enabled or `pending`.
    */
-  disabledTooltip?: string
+  disabledReason?: string
 }
 
 /**
@@ -1466,8 +1523,6 @@ export type ChipConfirmTextSegment =
       text: string
       /** Emphasizes the run (a `font-medium` `<strong>`). */
       bold?: boolean
-      /** Renders the run in `--text-error`. */
-      error?: boolean
     }
   | false
   | null
@@ -1476,7 +1531,7 @@ export type ChipConfirmTextSegment =
 /**
  * Confirmation copy for {@link ChipConfirmModal}: a plain string for
  * single-style sentences, or an ordered run of {@link ChipConfirmTextSegment}s
- * when parts need emphasis or error coloring.
+ * when parts need emphasis.
  */
 type ChipConfirmText = string | readonly ChipConfirmTextSegment[]
 
@@ -1502,19 +1557,9 @@ function renderChipConfirmText(text: ChipConfirmText): React.ReactNode {
     }
     if (segment.bold) {
       return (
-        <strong
-          key={index}
-          className={cn('font-medium', segment.error && 'text-[var(--text-error)]')}
-        >
+        <strong key={index} className='font-medium'>
           {segment.text}
         </strong>
-      )
-    }
-    if (segment.error) {
-      return (
-        <span key={index} className='text-[var(--text-error)]'>
-          {segment.text}
-        </span>
       )
     }
     return <React.Fragment key={index}>{segment.text}</React.Fragment>
@@ -1537,7 +1582,7 @@ interface ChipConfirmModalProps {
   icon?: React.ComponentType<{ className?: string }> | null
   /**
    * Confirmation copy. A plain string, or a segment array when parts of the
-   * sentence need emphasis (`bold`) or consequence coloring (`error`).
+   * sentence need emphasis (`bold`).
    * Rendered in `--text-primary` at `text-sm`; the modal owns all chrome —
    * there is no className passthrough.
    *
@@ -1576,68 +1621,78 @@ interface ChipConfirmModalProps {
   srTitle?: string
 }
 
-/**
- * The confirm chip, wrapped in a tooltip only when it is disabled and the action
- * explained why. A disabled `<button>` is not a hit-test target, so the wrapping
- * span carries `pointer-events-none` off the chip for the tooltip to fire.
- */
+/** The confirm chip; a disabled confirm states its reason through `disabledReason`. */
 function renderChipConfirmButton(
   confirm: ChipConfirmAction,
   confirmLabel: string,
-  defaultAction: ChipConfirmDefaultAction
+  defaultAction: ChipConfirmDefaultAction,
+  pending: boolean,
+  onConfirm: () => void
 ) {
-  const disabled = Boolean(confirm.disabled || confirm.pending)
-  const chip = (
+  return (
     <Chip
       variant={confirm.variant ?? 'destructive'}
-      onClick={confirm.onClick}
-      disabled={disabled}
-      className={cn(confirm.disabledTooltip && disabled && 'pointer-events-none')}
+      onClick={onConfirm}
+      disabled={Boolean(confirm.disabled || pending)}
+      disabledReason={pending ? undefined : confirm.disabledReason}
+      className={MODAL_PRIMARY_CLASS}
       data-chip-modal-submit-action={defaultAction === 'confirm' ? '' : undefined}
       data-chip-modal-default-action={defaultAction === 'confirm' ? '' : undefined}
     >
       {confirmLabel}
     </Chip>
   )
-  if (!confirm.disabledTooltip || !disabled) return chip
-  return (
-    <Tooltip.Root>
-      <Tooltip.Trigger asChild tabIndex={0}>
-        <span className='inline-flex'>{chip}</span>
-      </Tooltip.Trigger>
-      <Tooltip.Content>{confirm.disabledTooltip}</Tooltip.Content>
-    </Tooltip.Root>
-  )
 }
 
 interface ChipConfirmModalFooterProps {
   confirm: ChipConfirmAction
-  confirmLabel: string
   defaultAction: ChipConfirmDefaultAction
   dismiss: () => void
   dismissLabel: string
+  /** The failure message when the work's error has none written for people. */
+  errorFallback: string
 }
 
+/** Rendered inside the confirm's {@link ChipModal}, so it owns the confirm's returned promise. */
 function ChipConfirmModalFooter({
   confirm,
-  confirmLabel,
   defaultAction,
   dismiss,
   dismissLabel,
+  errorFallback,
 }: ChipConfirmModalFooterProps) {
+  const { run, running, error } = useModalOwnedAction()
+  const pending = running || Boolean(confirm.pending)
+  const confirmLabel = pending ? (confirm.pendingLabel ?? confirm.label) : confirm.label
+  const onConfirm = () => {
+    if (!pending) run(confirm.onClick, errorFallback)
+  }
   return (
-    <ChipModalFooterShell defaultAction={defaultAction}>
+    <ChipModalFooterShell defaultAction={defaultAction} error={error}>
       <Chip
         onClick={dismiss}
-        disabled={confirm.pending}
+        disabled={pending}
         data-chip-modal-dismiss-action=''
         data-chip-modal-default-action={defaultAction === 'dismiss' ? '' : undefined}
       >
         {dismissLabel}
       </Chip>
-      {renderChipConfirmButton(confirm, confirmLabel, defaultAction)}
+      {renderChipConfirmButton(confirm, confirmLabel, defaultAction, pending, onConfirm)}
     </ChipModalFooterShell>
   )
+}
+
+/**
+ * The message for a rejected confirm: a client error's own message (a name
+ * already taken, a limit reached), and `fallback` for a server fault or a
+ * dropped connection, whose text is not written for people.
+ */
+function getConfirmErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof TypeError) return fallback
+  const status =
+    typeof error === 'object' && error !== null && 'status' in error ? error.status : undefined
+  if (typeof status === 'number' && status >= 500) return fallback
+  return error instanceof Error && error.message ? error.message : fallback
 }
 
 /**
@@ -1647,9 +1702,10 @@ function ChipConfirmModalFooter({
  *
  * The primitive owns the safety rails that every hand-rolled confirm modal had
  * to remember: a single dismiss path shared by the header X / dismiss button /
- * Escape (so teardown can't desync), and disabling dismiss while the confirm is
- * in flight. Drop richer body content (a "type to confirm" field) in as
- * `children`.
+ * Escape (so teardown can't desync), disabling dismiss while the confirm is
+ * in flight, and — when `confirm.onClick` returns a promise — pending, close on
+ * success, and the error inline on failure. Drop richer body content (a "type
+ * to confirm" field) in as `children`.
  *
  * @example
  * ```tsx
@@ -1658,12 +1714,10 @@ function ChipConfirmModalFooter({
  *   onOpenChange={(next) => { if (!next) setTarget(null); setOpen(next) }}
  *   title='Delete API key'
  *   text={[
- *     'Deleting ',
- *     { text: target?.name ?? 'this key', bold: true },
- *     { text: ' will immediately revoke access.', error: true },
- *     ' This action cannot be undone.',
+ *     { text: target?.name ?? 'This key', bold: true },
+ *     ' stops working at once. This cannot be undone',
  *   ]}
- *   confirm={{ label: 'Delete', onClick: handleDelete, pending: isDeleting, pendingLabel: 'Deleting...' }}
+ *   confirm={{ label: 'Delete', onClick: () => deleteKey.mutateAsync(target.id), pendingLabel: 'Deleting…' }}
  * />
  * ```
  */
@@ -1681,7 +1735,6 @@ function ChipConfirmModal({
   srTitle,
 }: ChipConfirmModalProps) {
   const dismiss = () => onOpenChange(false)
-  const confirmLabel = confirm.pending ? (confirm.pendingLabel ?? confirm.label) : confirm.label
   const descriptionId = React.useId()
   const hasText = hasChipConfirmText(text)
 
@@ -1691,26 +1744,30 @@ function ChipConfirmModal({
       onOpenChange={onOpenChange}
       size={size}
       srTitle={srTitle ?? (typeof title === 'string' ? title : 'Confirm')}
-      dismissDisabled={confirm.pending}
+      dismissDisabled={Boolean(confirm.pending)}
       aria-describedby={hasText ? descriptionId : undefined}
     >
-      <ChipModalHeader icon={icon} onClose={dismiss}>
+      <ChipModalHeader
+        icon={icon}
+        onClose={dismiss}
+        className='pb-6'
+        description={
+          hasText ? (
+            <ChipModalDescription id={descriptionId}>
+              {renderChipConfirmText(text)}
+            </ChipModalDescription>
+          ) : null
+        }
+      >
         {title}
       </ChipModalHeader>
-      <ChipModalBody>
-        {hasText ? (
-          <ChipModalDescription id={descriptionId}>
-            {renderChipConfirmText(text)}
-          </ChipModalDescription>
-        ) : null}
-        {children}
-      </ChipModalBody>
+      {children ? <ChipModalBody className='pt-0 empty:hidden'>{children}</ChipModalBody> : null}
       <ChipConfirmModalFooter
         confirm={confirm}
-        confirmLabel={confirmLabel}
         defaultAction={defaultAction}
         dismiss={dismiss}
         dismissLabel={dismissLabel}
+        errorFallback={couldNot(typeof title === 'string' ? title : confirm.label)}
       />
     </ChipModal>
   )
@@ -1762,5 +1819,4 @@ export {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  ChipModalTabs,
 }

@@ -14,11 +14,10 @@ import {
   useRef,
   useState,
 } from 'react'
-import { cn, toast, writeTextToClipboard } from '@sim/emcn'
+import { cn, PanelResizer, type PanelResizerKey, toast, writeTextToClipboard } from '@sim/emcn'
 import { formatPasteLimit, PASTE_LIMITS } from '@sim/utils/paste'
 import { CodeEditor, type CodeEditorHandle } from '@/components/code-editor/code-editor'
 import { formatShortcut } from '@/lib/core/utils/platform'
-import { readSeparatorKey } from '@/lib/core/utils/separator-keys'
 import {
   buildFileSelectionLabel,
   truncateSelectionText,
@@ -34,14 +33,14 @@ import {
   resolvePreviewType,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-capabilities'
 import { FileEncodingNotice } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-encoding-notice'
-import { FileSaveConflict } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-save-conflict'
 import { PreviewPanel } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-panel'
 import {
   FILE_LOAD_FAILED,
   PreviewError,
   PreviewLoadingFrame,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-shared'
-import { languageOverride } from '@/app/workspace/[workspaceId]/files/components/file-viewer/source-language'
+import { SaveConflictNotice } from '@/app/workspace/[workspaceId]/files/components/file-viewer/save-conflict-notice'
+import { sourceLanguage } from '@/app/workspace/[workspaceId]/files/components/file-viewer/source-language'
 import { assessTextEditorPaste } from '@/app/workspace/[workspaceId]/files/components/file-viewer/text-editor-paste'
 import { useEditableFileContent } from '@/app/workspace/[workspaceId]/files/components/file-viewer/use-editable-file-content'
 import { useSelectionCopyBridge } from '@/app/workspace/[workspaceId]/files/components/file-viewer/use-selection-copy-bridge'
@@ -210,11 +209,7 @@ export const TextEditor = memo(function TextEditor({
     }
   }, [isResizing, sourceSide])
 
-  const handleSplitKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    const key = readSeparatorKey(event)
-    if (!key) return
-    event.preventDefault()
-    event.stopPropagation()
+  const handleSplitStep = (key: PanelResizerKey) => {
     if (key === 'min' || key === 'max') {
       setSplitPct(key === 'min' ? SPLIT_MIN_PCT : SPLIT_MAX_PCT)
       return
@@ -259,8 +254,8 @@ export const TextEditor = memo(function TextEditor({
       multiCursorPaste: 'full',
     })
     if (admission.accepted) return true
-    toast.warning('Paste would make this file too large to edit', {
-      description: `You can edit files up to ${formatPasteLimit(PASTE_LIMITS.TEXT_EDITOR_BYTES)}. For larger content, import or replace the file.`,
+    toast.warning('Paste is too large', {
+      description: `Keep this under ${formatPasteLimit(PASTE_LIMITS.TEXT_EDITOR_BYTES)}`,
     })
     return false
   }
@@ -272,14 +267,14 @@ export const TextEditor = memo(function TextEditor({
    */
   const runClipboardCommand = (command: 'cut' | 'copy') => {
     editorRef.current?.focus()
-    if (!document.execCommand(command)) toast.error(`Failed to ${command}`)
+    if (!document.execCommand(command)) toast.error(`Couldn't ${command}`)
   }
 
   const copyAll = async () => {
     try {
       await writeTextToClipboard(editorRef.current?.getText() ?? '')
     } catch {
-      toast.error('Failed to copy')
+      toast.error("Couldn't copy")
     }
   }
 
@@ -289,7 +284,7 @@ export const TextEditor = memo(function TextEditor({
       text = await navigator.clipboard.readText()
     } catch {
       editorRef.current?.focus()
-      toast.error(`Failed to paste. Press ${formatShortcut('V')} to paste.`)
+      toast.error("Couldn't paste", { description: `Press ${formatShortcut('V')} to paste` })
       return
     }
     if (!text || !admitsPaste(text)) return
@@ -339,6 +334,7 @@ export const TextEditor = memo(function TextEditor({
       : previewMode
   const showEditor = effectiveMode !== 'preview'
   const showPreviewPane = effectiveMode !== 'editor'
+  const language = sourceLanguage(file)
 
   if (isContentLoading) return <PreviewLoadingFrame className='flex flex-1 flex-col' />
 
@@ -352,7 +348,9 @@ export const TextEditor = memo(function TextEditor({
     <div className='flex min-h-0 flex-1 flex-col overflow-hidden'>
       {canEdit && isUnsupportedEncoding && <FileEncodingNotice />}
       {hasConflict && (
-        <FileSaveConflict
+        <SaveConflictNotice
+          fileId={file.id}
+          fileName={file.name}
           isReloading={isReloading}
           reloadLatestContent={reloadLatestContent}
           downloadDraft={downloadDraft}
@@ -381,15 +379,16 @@ export const TextEditor = memo(function TextEditor({
             )}
           >
             <CodeEditor
-              key={file.id}
+              key={`${file.id}:${language}`}
               ref={editorRef}
               value={content}
               fileName={file.name}
-              language={languageOverride(file)}
+              language={language}
               readOnly={isEditorReadOnly}
               onChange={handleEditorChange}
               autoFocus={autoFocus}
               followOutput={isStreaming && !disableStreamingAutoScroll}
+              pageGutter
             />
           </div>
         )}
@@ -398,18 +397,15 @@ export const TextEditor = memo(function TextEditor({
             {showEditor && (
               <div className='relative shrink-0'>
                 <div className='h-full w-px bg-[var(--border)]' />
-                <div
-                  className='absolute top-0 -left-[3px] z-10 h-full w-[6px] cursor-col-resize focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--selection)]'
+                <PanelResizer
+                  className='absolute top-0 -left-[3px] z-10 h-full w-[6px]'
                   onMouseDown={() => setIsResizing(true)}
-                  onKeyDown={handleSplitKeyDown}
-                  tabIndex={0}
-                  role='separator'
-                  aria-orientation='vertical'
+                  onStep={handleSplitStep}
                   aria-label='Resize split'
                   aria-controls={sourcePaneId}
                   aria-valuemin={SPLIT_MIN_PCT}
                   aria-valuemax={SPLIT_MAX_PCT}
-                  aria-valuenow={splitPct}
+                  value={splitPct}
                   aria-valuetext={`${Math.round(splitPct)}% source, ${Math.round(100 - splitPct)}% preview`}
                 />
                 {isResizing && (

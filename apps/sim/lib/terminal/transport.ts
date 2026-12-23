@@ -5,12 +5,11 @@
  * The shell processes live in the Electron main process; the renderer paints
  * their bytes with xterm.js and forwards keystrokes back, so the user and the
  * agent share the same terminals. Availability of this bridge, plus the device
- * switch on the Terminal settings page, is what gates advertising
+ * switch in Settings → Desktop → Terminal, is what gates advertising
  * `terminalCapable` to the copilot — in a regular web browser there is no
  * bridge and the terminal tools are never offered.
  */
 import {
-  type DesktopZoomPercent,
   isPendingDesktopScopeId,
   type SimDesktopTerminalApi,
   type TerminalPasteResult,
@@ -187,13 +186,6 @@ export function onTerminalShortcutCommand(
       callback(command)
     }) ?? (() => {})
   )
-}
-
-/** Subscribes to device-wide terminal default-zoom changes. */
-export function onTerminalDefaultZoomChanged(
-  callback: (zoom: DesktopZoomPercent) => void
-): () => void {
-  return bridge()?.onDefaultZoomChanged(callback) ?? (() => {})
 }
 
 /** Tells a waiting handoff that the user is done in the terminal. */

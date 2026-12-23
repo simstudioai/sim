@@ -1,13 +1,7 @@
 'use client'
 
-import type {
-  FocusEventHandler,
-  KeyboardEventHandler,
-  PointerEventHandler,
-  ReactNode,
-  Ref,
-} from 'react'
-import { Button, cn } from '@sim/emcn'
+import type { FocusEventHandler, PointerEventHandler, ReactNode, Ref } from 'react'
+import { Button, cn, PanelResizer, type PanelResizerProps } from '@sim/emcn'
 import { ArrowLeft, PanelLeft } from '@sim/emcn/icons'
 import { RESOURCE_HEADER_CLASSES } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-tabs/resource-tab-controls'
 
@@ -18,11 +12,13 @@ interface ChatPanelLayoutProps {
   header?: ReactNode
   panel: ReactNode
   collapsed: boolean
+  /** The panel holds nothing; on a phone, where the navigation toggle already sits above, its own toggle hides. */
+  empty?: boolean
   label: string
   activityCount?: number
   onToggle: () => void
   onResize: PointerEventHandler<HTMLDivElement>
-  onResizeKeyDown: KeyboardEventHandler<HTMLDivElement>
+  onResizeStep: PanelResizerProps['onStep']
   /** Reports the panel's current width and bounds on the divider's `aria-value*`. */
   onResizeFocus: FocusEventHandler<HTMLDivElement>
 }
@@ -39,11 +35,12 @@ export function ChatPanelLayout({
   header,
   panel,
   collapsed,
+  empty = false,
   label,
   activityCount = 0,
   onToggle,
   onResize,
-  onResizeKeyDown,
+  onResizeStep,
   onResizeFocus,
 }: ChatPanelLayoutProps) {
   const toggleLabel = `${collapsed ? 'Expand' : 'Collapse'} ${label}${
@@ -70,14 +67,11 @@ export function ChatPanelLayout({
       </div>
       {!collapsed && (
         <div className='relative z-20 w-0 flex-none max-md:hidden'>
-          <div
-            className='absolute inset-y-0 -left-[var(--chat-panel-divider-reach)] w-[calc(var(--chat-panel-divider-reach)*2)] cursor-ew-resize touch-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--selection)]'
-            role='separator'
-            tabIndex={0}
-            aria-orientation='vertical'
+          <PanelResizer
+            className='absolute inset-y-0 -left-[var(--chat-panel-divider-reach)] w-[calc(var(--chat-panel-divider-reach)*2)]'
             aria-label={`Resize ${label}`}
             onPointerDown={onResize}
-            onKeyDown={onResizeKeyDown}
+            onStep={onResizeStep}
             onFocus={onResizeFocus}
           />
         </div>
@@ -87,32 +81,33 @@ export function ChatPanelLayout({
         className={cn(
           'z-30 max-md:w-[var(--resource-header-toggle-hit-size)] max-md:justify-center',
           RESOURCE_HEADER_CLASSES.overlay,
-          RESOURCE_HEADER_CLASSES.endPosition
+          RESOURCE_HEADER_CLASSES.endPosition,
+          collapsed && empty && 'max-md:hidden'
         )}
       >
         <Button
-          variant='ghost'
-          size={null}
+          variant='quiet'
+          size='icon'
           type='button'
           onClick={onToggle}
-          className="relative size-[var(--resource-header-toggle-size)] rounded-[8px] after:absolute after:top-1/2 after:left-1/2 after:size-[var(--resource-header-toggle-hit-size)] after:-translate-x-1/2 after:-translate-y-1/2 after:content-[''] hover-hover:bg-[var(--surface-active)]"
+          className="relative after:absolute after:top-1/2 after:left-1/2 after:size-[var(--resource-header-toggle-hit-size)] after:-translate-x-1/2 after:-translate-y-1/2 after:content-['']"
         >
           <span className={cn('sr-only', !collapsed && 'max-md:hidden')}>{toggleLabel}</span>
-          {!collapsed && <span className='sr-only hidden max-md:block'>Back to chat</span>}
+          {!collapsed && <span className='sr-only hidden max-md:block'>Back</span>}
           <span className='relative'>
             {!collapsed && (
-              <ArrowLeft className='hidden size-[16px] text-[var(--text-icon)] max-md:block' />
+              <ArrowLeft className='hidden size-4 text-[var(--text-icon)] max-md:block' />
             )}
             <PanelLeft
               className={cn(
-                'size-[16px] -scale-x-100 text-[var(--text-icon)]',
+                'size-4 -scale-x-100 text-[var(--text-icon)]',
                 !collapsed && 'max-md:hidden'
               )}
             />
             {collapsed && activityCount > 0 && (
               <span
                 aria-hidden='true'
-                className='absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-[var(--brand-blue)]'
+                className='absolute -top-0.5 -right-0.5 size-2 rounded-full bg-[var(--brand-blue)]'
               />
             )}
           </span>

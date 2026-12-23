@@ -9,10 +9,10 @@ export function toastFailedItems(
 ): void {
   if (failed.length === 0) return
   if (total === 1) {
-    toast.error(`Failed to ${action} "${failed[0].name}"`, { description: failed[0].reason })
+    toast.error(`Couldn't ${action} "${failed[0].name}"`, { description: failed[0].reason })
     return
   }
-  toast.error(`Failed to ${action} ${failed.length} of ${total} items`, {
+  toast.error(`Couldn't ${action} ${failed.length} of ${total} items`, {
     description: failed.map(({ name, reason }) => `${name}: ${reason}`).join('; '),
   })
 }

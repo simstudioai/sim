@@ -19,9 +19,6 @@ vi.mock(
   '@/app/o/[organizationId]/settings/integrations/providers/[connectorType]/provider-detail',
   () => ({ OrganizationProviderDetail: () => null })
 )
-vi.mock('@/app/workspace/[workspaceId]/settings/components/settings-empty-state', () => ({
-  SettingsEmptyState: () => null,
-}))
 
 import OrganizationProviderPage from '@/app/o/[organizationId]/settings/integrations/providers/[connectorType]/page'
 

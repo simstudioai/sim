@@ -14,7 +14,7 @@
  *   contract sources, so it cannot use the app's aliases.
  * - `text-size-literal` (`.claude/rules/sim-styling.md` "Tailwind" 3): an `apps/sim` string or
  *   template literal sets type size with `text-[Npx]` where the documented text scale has a token
- *   for that size (`text-[13px]` → `text-small`). The literal also drops the token's line-height.
+ *   for that size (`text-[13px]` → `text-control`). The literal also drops the token's line-height.
  *   Sizes the scale does not cover (display headings such as `text-[32px]`) are a design-system
  *   gap, not a rename, so they are not counted. Comments are not code and are not counted.
  * - `static-inline-style` (`sim-styling.md` "Tailwind" 1): a JSX `style={{ … }}` whose every
@@ -59,6 +59,12 @@
  *   `route.ts` or a helper beside it) calls `recordAudit(…)`. Semantic audit belongs to the
  *   application use case that performs the mutation, so every surface (internal API, v2, Copilot)
  *   records it the same way.
+ * - `ascii-ellipsis` (`.claude/rules/sim-ui-copy.md`): a string, template or JSX text literal in an
+ *   `apps/sim` UI module (`app/` outside `app/api/`, `components/`, `ee/` outside a feature's server
+ *   folders) writes three dots where the copy means `…`: dots that trail a word (`Loading...`) or
+ *   open an interpolation. Dots that run into a name or a bracket (`...rest`, `[...a]`)
+ *   are spread or rest syntax, and dots inside a sample's quotes, brackets, path or token (`"..."`,
+ *   `{ ... }`, `https://...`) are placeholders; neither is counted.
  * - `workspace-query-fanout` (`.claude/rules/sim-react-performance.md` "One request per org, not per
  *   workspace"): an `apps/sim` module calls `useQueries` or `useSuspenseQueries` with `queries`
  *   mapped inline over a workspace roster (`workspaces`, `(workspaceIds ?? [])`,
@@ -101,6 +107,7 @@ const RULES = [
   'route-audit',
   'workspace-query-fanout',
   'inline-props',
+  'ascii-ellipsis',
 ] as const
 
 export type Rule = (typeof RULES)[number]
@@ -143,6 +150,8 @@ const HOW_TO_FIX: Record<Rule, string> = {
     'Delete the re-export and import the symbol from the module that declares it; only a barrel index.ts re-exports (.claude/rules/sim-imports.md "No Re-exports").',
   'route-audit':
     'Record the audit from the application use case the route calls: its `projectAudit` returns the entries from the committed result (`migrate-application-operation` skill). Surface adapters never record semantic audit (CLAUDE.md "Application Operation Boundary").',
+  'ascii-ellipsis':
+    'Write the ellipsis character `…` in UI copy, never three dots (.claude/rules/sim-ui-copy.md).',
   'workspace-query-fanout':
     'Read across workspaces with one org-scoped request, or fetch only the picked workspace on intent (.claude/rules/sim-react-performance.md "One request per org, not per workspace").',
   'inline-props':
@@ -157,12 +166,23 @@ const TEXT_SIZE_TOKENS: Record<string, string> = {
   '10': 'text-micro',
   '11': 'text-xs',
   '12': 'text-caption',
-  '13': 'text-small',
+  '13': 'text-control',
   '14': 'text-sm',
-  '15': 'text-base',
   '16': 'text-md',
   '18': 'text-lg',
 }
+/**
+ * Three dots that trail a word or open an interpolation: copy. Dots that run into a name or a
+ * bracket (`...rest`, `[...a]`), or that sit inside a sample's quotes, brackets, path or token
+ * (`"..."`, `{ ... }`, `https://...`, `xoxb-...`), are code and stay ASCII.
+ */
+const ASCII_ELLIPSIS = /(?<![[{("'/:\-\s.])\.\.\.(?![\w$[{(.\]})"'])/g
+/**
+ * The modules that render product UI. `app/api/` is the server, and so are an `ee/` feature's
+ * `lib/`, `application/`, `api/`, `internal/` and `live/` folders.
+ */
+const UI_MODULE =
+  /^apps\/sim\/(?:app\/(?!api\/)|components\/|ee\/(?![^/]+\/(?:lib|application|api|internal|live)\/))/
 /** Imports that mean the file renders without the app stylesheet, so inline style is the only option. */
 const NO_TAILWIND_RENDERERS = /^(?:@react-email\/|next\/og$)/
 /** Wrappers that leave the wrapped expression's value unchanged. */
@@ -369,6 +389,22 @@ function findTextSizeLiterals(file: string, program: Node): Violation[] {
     }
   }
   return violations
+}
+
+function findAsciiEllipses(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  const texts = stringChunks(program)
+  walk(program, (node) => {
+    if (node.type === 'JSXText') texts.push({ text: node.value as string, line: lineOf(node) })
+  })
+  for (const { text, line } of texts) {
+    for (const match of text.matchAll(ASCII_ELLIPSIS)) {
+      const linesBefore = text.slice(0, match.index).split('\n').length - 1
+      const lineText = text.split('\n')[linesBefore].trim()
+      violations.push({ rule: 'ascii-ellipsis', file, line: line + linesBefore, detail: lineText })
+    }
+  }
+  return violations.sort((a, b) => a.line - b.line)
 }
 
 /** A value that is the same on every render and is not a CSS variable reference. */
@@ -1133,6 +1169,7 @@ export function findViolations(file: string, source: string): Violation[] {
   const wantsFanout = inSim && !test && /\buse(?:Suspense)?Queries\b/.test(source)
   // Components and hooks take too many declaration forms for a reliable text gate.
   const wantsInlineProps = inSim && !test
+  const wantsEllipsis = UI_MODULE.test(file) && !test && source.includes('...')
   if (!(
     wantsRelative ||
     wantsTextSize ||
@@ -1145,7 +1182,8 @@ export function findViolations(file: string, source: string): Violation[] {
     wantsReExport ||
     wantsRouteAudit ||
     wantsFanout ||
-    wantsInlineProps
+    wantsInlineProps ||
+    wantsEllipsis
   )) {
     return []
   }
@@ -1164,6 +1202,7 @@ export function findViolations(file: string, source: string): Violation[] {
     ...(wantsRouteAudit ? findRouteAudits(file, program) : []),
     ...(wantsFanout ? findWorkspaceQueryFanouts(file, program) : []),
     ...(wantsInlineProps ? findInlineProps(file, program) : []),
+    ...(wantsEllipsis ? findAsciiEllipses(file, program) : []),
   ]
 }
 

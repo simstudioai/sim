@@ -1,15 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { type PanelResizerKey, stepPanelSize } from '@sim/emcn'
 import { useShallow } from 'zustand/react/shallow'
+import { EDITOR_CONNECTIONS_HEIGHT } from '@/stores/constants'
 import { usePanelEditorStore } from '@/stores/panel'
 
-/**
- * Minimum height for the connections section (header only)
- */
-const MIN_CONNECTIONS_HEIGHT = 30
-/**
- * Maximum height for the connections section
- */
-const MAX_CONNECTIONS_HEIGHT = 300
+const { MIN: MIN_CONNECTIONS_HEIGHT, MAX: MAX_CONNECTIONS_HEIGHT } = EDITOR_CONNECTIONS_HEIGHT
 
 /**
  * Props for the useConnectionsResize hook
@@ -25,7 +20,7 @@ interface UseConnectionsResizeProps {
  *
  * @param props - Configuration object containing section refs
  * @param props.subBlocksRef - Reference to the subblocks section for boundary calculations
- * @returns Object containing resize handler
+ * @returns The handle's mouse-down and arrow-key handlers, and whether a drag is live
  */
 export function useConnectionsResize({ subBlocksRef }: UseConnectionsResizeProps) {
   const { connectionsHeight, setConnectionsHeight } = usePanelEditorStore(
@@ -88,8 +83,23 @@ export function useConnectionsResize({ subBlocksRef }: UseConnectionsResizeProps
     }
   }, [isResizing, subBlocksRef, setConnectionsHeight])
 
+  /** The handle sits on the section's top edge, so moving it up makes the section taller. */
+  const handleStep = useCallback(
+    (key: PanelResizerKey) => {
+      setConnectionsHeight(
+        stepPanelSize(key, usePanelEditorStore.getState().connectionsHeight, {
+          min: MIN_CONNECTIONS_HEIGHT,
+          max: MAX_CONNECTIONS_HEIGHT,
+          grows: 'up',
+        })
+      )
+    },
+    [setConnectionsHeight]
+  )
+
   return {
     handleMouseDown,
+    handleStep,
     isResizing,
   }
 }

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import type { DesktopUpdateState } from '@sim/desktop-bridge'
-import { Chip, useNativeSurfaceOcclusionReady } from '@sim/emcn'
+import { Chip, pageHeadingClassName, useNativeSurfaceOcclusionReady } from '@sim/emcn'
 import type { DesktopUpdatePlatform } from '@/lib/api/contracts/desktop-update'
 import {
   getDesktopBridge,
@@ -51,11 +51,11 @@ function gateActionFor(state: DesktopUpdateState): GateAction | null {
   }
   switch (state.status) {
     case 'checking':
-      return { label: 'Checking for updates...', disabled: true, onClick: () => {} }
+      return { label: 'Checking for updates…', disabled: true, onClick: () => {} }
     case 'downloading':
       return {
         label:
-          state.percent !== undefined ? `Downloading ${state.percent}%` : 'Downloading update...',
+          state.percent !== undefined ? `Downloading ${state.percent}%` : 'Downloading update…',
         disabled: true,
         onClick: () => {},
       }
@@ -104,8 +104,8 @@ export function DesktopUpdateGate() {
       data-native-surface-occlusion='takeover'
     >
       <div className='flex max-w-sm flex-col gap-2'>
-        <h1 className='text-lg text-[var(--text-primary)]'>Update Sim to continue</h1>
-        <p className='text-sm text-[var(--text-secondary)]'>
+        <h1 className={pageHeadingClassName}>Update Sim to continue</h1>
+        <p className='text-sm text-[var(--text-muted)]'>
           This version of the Sim desktop app is no longer supported.
         </p>
       </div>
@@ -114,13 +114,13 @@ export function DesktopUpdateGate() {
           {action.label}
         </Chip>
       ) : (
-        <p className='text-sm text-[var(--text-secondary)]'>
+        <p className='text-sm text-[var(--text-muted)]'>
           Your organization manages Sim updates. Ask your IT team for the newest version.
         </p>
       )}
       {updateState.status === 'error' && (
         <p className='text-xs text-[var(--text-error)]'>
-          Failed to download the update. Check your connection and try again.
+          Couldn't download the update. Check your connection and try again.
         </p>
       )}
     </div>

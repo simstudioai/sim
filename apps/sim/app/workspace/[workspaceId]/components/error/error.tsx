@@ -2,8 +2,8 @@
 
 import { type ReactNode, useEffect } from 'react'
 import { Chip, pageHeadingClassName } from '@sim/emcn'
-import { TriangleAlert } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
+import { HEADER_ACTION_CLUSTER, PAGE_HEADER_BAR } from '@/components/page-header-bar'
 import { useReportBoundaryError } from '@/hooks/use-report-boundary-error'
 
 /** Props shape required by Next.js error boundary files (`error.tsx`). */
@@ -14,42 +14,47 @@ export interface ErrorBoundaryProps {
 
 export interface ErrorStateProps extends ErrorBoundaryProps {
   title: string
-  description: string
+  description?: string
   loggerName: string
-  /** Optional glyph for the framed mark. Defaults to `TriangleAlert`. */
-  icon?: ReactNode
   /** Extra action buttons rendered before the default "Try again". */
   children?: ReactNode
 }
 
 interface ErrorShellProps {
   title: string
-  description: string
-  icon?: ReactNode
-  children: ReactNode
+  description?: string
+  /** `h1` when this state is the whole page (access denied, not found); `h2` inside a page. */
+  headingLevel?: 'h1' | 'h2'
+  /** Action chips. Omit for a state the reader cannot act on. */
+  children?: ReactNode
 }
 
 /**
- * Centered layout shared by the workspace error boundary and not-found page.
- * Renders a framed glyph, brand headline, supporting paragraph, and a row of
- * action buttons.
+ * The one whole-page state: error boundaries, not-found pages, a missing
+ * resource and denied access all render it. A page heading, a muted line, and
+ * an optional row of action chips, left-aligned in the page column under an
+ * empty header bar, so the title lines up with every other page title.
  */
-export function ErrorShell({ title, description, icon, children }: ErrorShellProps) {
+export function ErrorShell({
+  title,
+  description,
+  headingLevel: Heading = 'h2',
+  children,
+}: ErrorShellProps) {
   return (
-    <div className='flex h-full flex-1 items-center justify-center bg-[var(--bg)] px-6 py-12'>
-      <div className='flex w-full max-w-[420px] flex-col items-center gap-5 text-center'>
-        <div className='size-[52px] shrink-0 rounded-2xl border border-[var(--border-muted)] bg-[var(--surface-4)] p-[3px] shadow-xs dark:bg-[var(--surface-5)]'>
-          <div className='flex size-full items-center justify-center rounded-[11px] border border-[var(--border-1)] bg-[var(--bg)] text-[var(--text-icon)]'>
-            {icon ?? <TriangleAlert className='size-[22px]' />}
+    <div className='flex h-full flex-1 flex-col bg-[var(--bg)]'>
+      {/* An empty header bar, so the title sits on the same line as every page title below its bar. */}
+      <div className={PAGE_HEADER_BAR} aria-hidden='true'>
+        <div className={HEADER_ACTION_CLUSTER} />
+      </div>
+      <div className='px-4 pb-page-block md:px-page-inline'>
+        <div className='mx-auto flex w-full max-w-page flex-col items-start gap-4'>
+          <div className='flex max-w-md flex-col gap-0.5'>
+            <Heading className={pageHeadingClassName}>{title}</Heading>
+            {description && <p className='text-sm text-[var(--text-muted)]'>{description}</p>}
           </div>
+          {children && <div className='flex flex-wrap items-center gap-2'>{children}</div>}
         </div>
-        <div className='flex flex-col items-center gap-2'>
-          <h2 className={pageHeadingClassName}>{title}</h2>
-          <p className='max-w-[340px] text-[14px] leading-[1.55] text-[var(--text-tertiary)]'>
-            {description}
-          </p>
-        </div>
-        <div className='flex flex-wrap items-center justify-center gap-2 pt-1'>{children}</div>
       </div>
     </div>
   )
@@ -66,7 +71,6 @@ export function ErrorState({
   title,
   description,
   loggerName,
-  icon,
   children,
 }: ErrorStateProps) {
   useEffect(() => {
@@ -78,7 +82,7 @@ export function ErrorState({
   useReportBoundaryError({ error, boundary: loggerName })
 
   return (
-    <ErrorShell title={title} description={description} icon={icon}>
+    <ErrorShell title={title} description={description}>
       {children}
       <Chip variant='primary' onClick={reset}>
         Try again

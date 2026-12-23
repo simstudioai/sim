@@ -59,7 +59,7 @@ export function CustomBlockInputField({
         value={value}
         onChange={onChange}
         multiline={multiline}
-        placeholder={multiline ? `Enter ${field.title} as JSON` : `Enter ${field.title}`}
+        placeholder={multiline ? 'JSON' : undefined}
         workspaceId={targetWorkspaceId}
         blockId={field.targetBlockId}
         aria-label={field.title}

@@ -2,7 +2,15 @@
 
 import type React from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Button, cn, OverflowText, Tooltip } from '@sim/emcn'
+import {
+  Chip,
+  chipGeometryClass,
+  cn,
+  OverflowText,
+  PanelResizer,
+  stepPanelSize,
+  Tooltip,
+} from '@sim/emcn'
 import { ArrowLeft } from '@sim/emcn/icons'
 import { redactApiKeys } from '@/lib/core/security/redaction'
 import { PreviewEditor } from '@/app/workspace/[workspaceId]/w/components/preview/components/preview-editor'
@@ -246,7 +254,7 @@ export function Preview({
     const workflowName =
       childWorkflowState.metadata?.name ||
       (blockExecution?.output as { childWorkflowName?: string } | undefined)?.childWorkflowName ||
-      'Nested Workflow'
+      'Nested workflow'
 
     setWorkflowStack((prev) => [
       ...prev,
@@ -297,23 +305,20 @@ export function Preview({
           <div className='absolute top-3 left-[12px] z-20 flex items-center gap-1.5'>
             <Tooltip.Root>
               <Tooltip.Trigger asChild>
-                <Button
-                  variant='ghost'
-                  onClick={handleGoBack}
-                  className='flex h-[28px] gap-[5px] rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2.5 shadow-xs hover-hover:bg-[var(--surface-4)]'
-                >
-                  <ArrowLeft className='size-[12px]' />
-                  <span className='text-caption'>Back</span>
-                </Button>
+                <Chip variant='border-shadow' leftIcon={ArrowLeft} onClick={handleGoBack}>
+                  Back
+                </Chip>
               </Tooltip.Trigger>
               <Tooltip.Content side='bottom'>Go back to parent workflow</Tooltip.Content>
             </Tooltip.Root>
             {currentWorkflowName && (
-              <div className='flex h-[28px] max-w-[200px] items-center rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2.5 shadow-xs'>
-                <OverflowText
-                  label={currentWorkflowName}
-                  className='text-caption text-[var(--text-secondary)]'
-                />
+              <div
+                className={cn(
+                  chipGeometryClass,
+                  'flex max-w-[200px] border border-[var(--border)] bg-[var(--surface-2)] shadow-subtle'
+                )}
+              >
+                <OverflowText label={currentWorkflowName} className='text-[var(--text-muted)]' />
               </div>
             )}
           </div>
@@ -336,12 +341,22 @@ export function Preview({
 
         {pinnedBlockId && workflowState.blocks[pinnedBlockId] && (
           <div style={{ width: panelWidth }} className='relative h-full shrink-0'>
-            {/* Left-edge resize handle */}
-            <div
-              role='separator'
-              aria-orientation='vertical'
-              className='absolute top-0 bottom-0 left-0 z-10 w-1 cursor-ew-resize transition-colors hover-hover:bg-[var(--border-1)]'
+            <PanelResizer
+              aria-label='Resize block details'
+              value={panelWidth}
+              aria-valuemin={MIN_PANEL_WIDTH}
+              aria-valuemax={MAX_PANEL_WIDTH}
+              onStep={(key) =>
+                setPanelWidth((width) =>
+                  stepPanelSize(key, width, {
+                    min: MIN_PANEL_WIDTH,
+                    max: MAX_PANEL_WIDTH,
+                    grows: 'left',
+                  })
+                )
+              }
               onMouseDown={handleResizeMouseDown}
+              className='absolute top-0 bottom-0 left-0 z-10 w-1 transition-colors hover-hover:bg-[var(--border)]'
             />
             <PreviewEditor
               block={workflowState.blocks[pinnedBlockId]}

@@ -131,11 +131,11 @@ describe('text-size-literal', () => {
       "const d = cn('text-[13.0px]')",
     ].join('\n')
     expect(hits(FILE, source, 'text-size-literal')).toEqual([
-      'text-[13px] → text-small',
+      'text-[13px] → text-control',
       'text-[14px] → text-sm',
       'text-[10px] → text-micro',
       'text-[12px] → text-caption',
-      'text-[13.0px] → text-small',
+      'text-[13.0px] → text-control',
     ])
   })
 
@@ -147,7 +147,7 @@ describe('text-size-literal', () => {
   it('skips sizes the scale has no token for, colors, variables and comments', () => {
     const source = [
       "const a = <h1 className='text-[32px] text-[13.5px] text-[#fff] text-[var(--x)] max-text-[13px]' />",
-      '// Replace text-[13px] with text-small',
+      '// Replace text-[13px] with text-control',
       '/* text-[14px] */',
     ].join('\n')
     expect(hits(FILE, source, 'text-size-literal')).toEqual([])
@@ -665,6 +665,46 @@ describe('inline-props', () => {
   })
 })
 
+describe('ascii-ellipsis', () => {
+  const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/files/files.tsx'
+
+  it('flags three dots that trail copy, in strings, templates and JSX text', () => {
+    const source = [
+      "const label = 'Loading...'",
+      `const title = \`Saving \${name}...\``,
+      `const clipped = \`...\${tail}\``,
+      'const el = <span>Uploading...</span>',
+      "const more = count > 20 ? ',...' : ''",
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'ascii-ellipsis')).toEqual([1, 2, 3, 4, 5])
+  })
+
+  it('leaves spread and rest syntax and code-sample placeholders alone', () => {
+    const source = [
+      "const sample = 'const all = [...items, ...rest]'",
+      `const json = '{ "url": "https://...", "key": "..." }'`,
+      "const body = 'async function(params) {...}'",
+      "const token = 'xoxb-...'",
+      "const cert = '-----BEGIN-----\\n...\\n-----END-----'",
+      "const done = 'Saved…'",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'ascii-ellipsis')).toEqual([])
+  })
+
+  it('covers UI modules only: not app/api, lib, ee server folders or tests', () => {
+    const copy = "const label = 'Loading...'"
+    expect(hits('apps/sim/app/api/files/route.ts', copy, 'ascii-ellipsis')).toEqual([])
+    expect(hits('apps/sim/lib/files/upload.ts', copy, 'ascii-ellipsis')).toEqual([])
+    expect(hits('apps/sim/app/workspace/files.test.tsx', copy, 'ascii-ellipsis')).toEqual([])
+    expect(
+      hits('apps/sim/ee/data-drains/lib/destinations/bigquery.ts', copy, 'ascii-ellipsis')
+    ).toEqual([])
+    expect(hits('apps/sim/ee/sim-search/application/search.ts', copy, 'ascii-ellipsis')).toEqual([])
+    expect(hits('apps/sim/ee/sso/components/form.tsx', copy, 'ascii-ellipsis')).toHaveLength(1)
+    expect(hits('apps/sim/components/ui/field.tsx', copy, 'ascii-ellipsis')).toHaveLength(1)
+  })
+})
+
 describe('baseline ratchet', () => {
   const EMPTY: CurrentCounts = {
     'relative-import': {},
@@ -679,6 +719,7 @@ describe('baseline ratchet', () => {
     'route-audit': {},
     'workspace-query-fanout': {},
     'inline-props': {},
+    'ascii-ellipsis': {},
   }
   const counts = (partial: Partial<CurrentCounts>): CurrentCounts => ({ ...EMPTY, ...partial })
   const BASELINE: Baseline = { ...EMPTY, 'relative-import': { 'a.ts': 2, 'b.ts': 1 } }
@@ -780,7 +821,7 @@ describe('baseline ratchet', () => {
   it('rejects an --init-rule that names no rule', () => {
     expect(nextBaseline(BASELINE, EMPTY, ['no-such-rule'])).toEqual({
       errors: [
-        '--init-rule no-such-rule: not a rule in this script (relative-import, text-size-literal, static-inline-style, api-db-import, bare-route-handler, log-message-tag, lru-cache-ceiling, v2-raw-response, non-barrel-reexport, route-audit, workspace-query-fanout, inline-props)',
+        '--init-rule no-such-rule: not a rule in this script (relative-import, text-size-literal, static-inline-style, api-db-import, bare-route-handler, log-message-tag, lru-cache-ceiling, v2-raw-response, non-barrel-reexport, route-audit, workspace-query-fanout, inline-props, ascii-ellipsis)',
       ],
     })
   })

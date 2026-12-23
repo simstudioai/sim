@@ -1,9 +1,11 @@
 'use client'
 
-import { Chip, cn } from '@sim/emcn'
-import { ArrowLeft } from '@sim/emcn/icons'
+import { Badge, cn, EmptyLine } from '@sim/emcn'
 import { formatDateTime } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
+import { SettingsPanel } from '@/components/settings/settings-panel'
+import { leaveToSettingsPage } from '@/components/settings/use-settings-browser-navigation'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { OrganizationUsageEvent } from '@/lib/api/contracts/organization-usage'
 import { formatApportionedCreditCost } from '@/lib/billing/credits/conversion'
 import {
@@ -11,36 +13,18 @@ import {
   type InternalUsageLogSource,
   toBillingUsageLogSource,
 } from '@/lib/billing/usage-sources'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
+import { ActivityLog } from '@/app/workspace/[workspaceId]/settings/components/activity-log'
+import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
+import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useUsageWindow } from '@/ee/organization-usage/hooks/use-usage-window'
 import { useOrganizationUsageEvents } from '@/hooks/queries/organization-usage'
 
-/** A workflow row names its workflow; everything else reads as its product surface. */
-function eventLabel(event: OrganizationUsageEvent): string {
-  if (event.source === 'workflow' && event.workflowName) return `Workflow: ${event.workflowName}`
+/** The product surface an event was charged to. */
+function sourceLabel(event: OrganizationUsageEvent): string {
   return BILLING_USAGE_LOG_SOURCE_LABELS[
     toBillingUsageLogSource(event.source as InternalUsageLogSource)
   ]
-}
-
-function UsageEventRow({ event }: { event: OrganizationUsageEvent }) {
-  return (
-    <div className='flex items-center gap-2.5 rounded-lg p-2 text-left'>
-      <span className='w-[150px] shrink-0 text-caption text-[var(--text-muted)]'>
-        {formatDateTime(new Date(event.createdAt))}
-      </span>
-      <span className='min-w-0 flex-1 truncate text-sm text-[var(--text-body)]'>
-        {eventLabel(event)}
-      </span>
-      <span className='max-w-[180px] min-w-0 shrink truncate text-caption text-[var(--text-muted)]'>
-        {event.description}
-      </span>
-      <span className='w-[92px] shrink-0 text-right text-caption text-[var(--text-muted)] tabular-nums'>
-        {formatApportionedCreditCost(event.credits, event.hasCost)}
-      </span>
-    </div>
-  )
 }
 
 interface UsageEventsViewProps {
@@ -58,53 +42,71 @@ interface UsageEventsViewProps {
 export function UsageEventsView({ organizationId, backHref }: UsageEventsViewProps) {
   const router = useRouter()
   const { window } = useUsageWindow()
+  const usageEvents = useOrganizationUsageEvents(organizationId, window)
   const {
-    data,
+    error,
     isLoading,
-    isError,
+    isFetching,
     isPlaceholderData,
     hasNextPage,
     isFetchingNextPage,
+    isFetchNextPageError,
     fetchNextPage,
-  } = useOrganizationUsageEvents(organizationId, window)
+    refetch,
+  } = usageEvents
+  const loadBlocked = isBlockingQueryError(usageEvents)
+  const data = loadBlocked ? undefined : usageEvents.data
 
   const events = data?.pages.flatMap((page) => page.events) ?? []
 
   return (
     <SettingsPanel
-      back={{ text: 'Insights', icon: ArrowLeft, onSelect: () => router.push(backHref) }}
+      back={{ onSelect: () => leaveToSettingsPage(router, backHref) }}
       title='Usage events'
     >
-      <div
-        className={cn(
-          '-mx-2 flex flex-col gap-y-0.5',
-          isPlaceholderData && 'opacity-50 transition-opacity'
-        )}
-      >
-        {isLoading ? (
-          <SettingsEmptyState variant='inline'>Loading usage...</SettingsEmptyState>
-        ) : isError ? (
-          <SettingsEmptyState variant='inline'>Failed to load usage events</SettingsEmptyState>
-        ) : events.length === 0 ? (
-          <SettingsEmptyState variant='inline'>No usage in this period.</SettingsEmptyState>
-        ) : (
-          <>
-            {events.map((event) => (
-              <UsageEventRow key={event.id} event={event} />
-            ))}
-            {hasNextPage && (
-              <Chip
-                fullWidth
-                onClick={() => fetchNextPage()}
-                disabled={isFetchingNextPage}
-                aria-label='Load more usage events'
-              >
-                {isFetchingNextPage ? 'Loading...' : 'Load more'}
-              </Chip>
-            )}
-          </>
-        )}
-      </div>
+      {error && (loadBlocked || !isFetchNextPageError) && (
+        <SettingsQueryErrorState
+          error={error}
+          fallback="Couldn't load usage events"
+          isRetrying={isFetching}
+          onRetry={() => void refetch()}
+        />
+      )}
+      {isLoading || loadBlocked ? null : (
+        <div
+          className={cn(
+            'flex flex-col gap-2',
+            isPlaceholderData && 'opacity-50 transition-opacity'
+          )}
+        >
+          <SettingsSection label='Events'>
+            <ActivityLog
+              entries={events.map((event) => ({
+                id: event.id,
+                timestamp: formatDateTime(new Date(event.createdAt)),
+                event: <Badge>{sourceLabel(event)}</Badge>,
+                /** The badge names the source; a workflow row adds which workflow. */
+                description: [
+                  event.source === 'workflow' ? event.workflowName : null,
+                  event.description,
+                ]
+                  .filter(Boolean)
+                  .join(' · '),
+                actor: formatApportionedCreditCost(event.credits, event.hasCost),
+              }))}
+              emptyState={<EmptyLine>No usage in this period</EmptyLine>}
+            />
+          </SettingsSection>
+          <SettingsListPagination
+            hasNextPage={hasNextPage}
+            isFetchingNextPage={isFetchingNextPage}
+            isFetchNextPageError={isFetchNextPageError}
+            error={error}
+            fetchNextPage={fetchNextPage}
+            fallback="Couldn't load more usage events"
+          />
+        </div>
+      )}
     </SettingsPanel>
   )
 }

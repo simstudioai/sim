@@ -410,7 +410,7 @@ describe('CredentialDisplay link tag', () => {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
     const copyButton = (container: HTMLElement) =>
       Array.from(container.querySelectorAll('button')).find(
-        (button) => button.textContent === 'Copy to clipboard'
+        (button) => button.getAttribute('aria-label') === 'Copy'
       )
 
     const liveView = renderCredentialLink(tagData(live))

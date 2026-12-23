@@ -1,7 +1,7 @@
 'use client'
 
 import { type MouseEvent, type RefObject, useEffect, useRef, useState } from 'react'
-import { Chip, Tooltip } from '@sim/emcn'
+import { Chip } from '@sim/emcn'
 import { ArrowDown } from '@sim/emcn/icons'
 
 const LABEL = 'Jump to latest'
@@ -114,20 +114,15 @@ function JumpToLatestControl({
 
   return (
     <div className='relative h-0 shrink-0'>
-      <div className='absolute bottom-6 left-1/2 -translate-x-1/2 animate-in duration-150 ease-out fade-in-0 motion-reduce:animate-none'>
-        <Tooltip.Root>
-          <Tooltip.Trigger asChild>
-            <Chip
-              variant='border-shadow'
-              shape='round'
-              mobileIconOnly
-              aria-label={LABEL}
-              leftAdornment={<ArrowDown className='size-[14px] shrink-0 text-[var(--text-icon)]' />}
-              onClick={handleClick}
-            />
-          </Tooltip.Trigger>
-          <Tooltip.Content side='top'>{LABEL}</Tooltip.Content>
-        </Tooltip.Root>
+      <div className='absolute bottom-3 left-1/2 -translate-x-1/2 animate-in duration-150 ease-out fade-in-0 motion-reduce:animate-none'>
+        <Chip
+          variant='border-shadow'
+          shape='round'
+          mobileIconOnly
+          aria-label={LABEL}
+          leftAdornment={<ArrowDown className='size-4 shrink-0 text-[var(--text-icon)]' />}
+          onClick={handleClick}
+        />
       </div>
     </div>
   )

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Chip, ChipCombobox, ChipModalError, ChipModalField } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import type { Credential } from '@/lib/oauth'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 
 interface GitHubInstallationConnectionFieldProps {
   installations: Credential[]
@@ -58,7 +58,6 @@ export function GitHubInstallationConnectionField({
           fallback='Could not load GitHub connections'
           isRetrying={isFetching}
           onRetry={onRetry}
-          variant='inline'
         />
       ) : installations.length > 0 ? (
         <ChipCombobox
@@ -82,7 +81,7 @@ export function GitHubInstallationConnectionField({
         />
       ) : (
         <Chip disabled={disabled || isLoading} onClick={onConnect}>
-          {isLoading ? 'Loading GitHub…' : 'Connect GitHub'}
+          Connect GitHub
         </Chip>
       )}
       <ChipModalError>{connectionError}</ChipModalError>

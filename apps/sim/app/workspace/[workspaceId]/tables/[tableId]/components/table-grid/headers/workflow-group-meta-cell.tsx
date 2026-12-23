@@ -12,7 +12,7 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
-  Tooltip,
+  PositionedMenu,
 } from '@sim/emcn'
 import {
   ArrowDown,
@@ -29,8 +29,10 @@ import {
   Workflow,
   X,
 } from '@sim/emcn/icons'
+import { formatCount } from '@sim/utils/formatting'
 import type { RunLimit, RunMode } from '@/lib/api/contracts/tables'
 import type { SortDirection, WorkflowGroupType } from '@/lib/table'
+import { LockedMenuRow } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/locked-menu-row'
 import { HeaderLabel } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/table-grid/headers/header-label'
 import { prefetchWorkflowSidebarBody } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/workflow-sidebar'
 import { getEnrichment } from '@/enrichments/registry'
@@ -57,7 +59,7 @@ function runMenuLabels(hasActiveFilter: boolean) {
   return {
     all: `Run all ${rows}`,
     incomplete: `Run empty ${rows}`,
-    limited: (max: number) => `Run ${max.toLocaleString()} empty ${rows}`,
+    limited: (max: number) => `Run ${formatCount(max)} empty ${rows}`,
   }
 }
 
@@ -115,24 +117,6 @@ interface ColumnOptionsMenuProps {
 }
 
 /**
- * A menu row a lock disables. A disabled `DropdownMenuItem` sets
- * `pointer-events: none`, so it can never receive the hover its own tooltip
- * would need — the trigger wraps it instead (same shape as the folder menu).
- * Renders the row untouched when nothing blocks it.
- */
-function MenuRow({ reason, children }: { reason?: string; children: React.ReactElement }) {
-  if (!reason) return children
-  return (
-    <Tooltip.Root>
-      <Tooltip.Trigger asChild>
-        <div>{children}</div>
-      </Tooltip.Trigger>
-      <Tooltip.Content>{reason}</Tooltip.Content>
-    </Tooltip.Root>
-  )
-}
-
-/**
  * Shared column-options dropdown rendered next to the column header chevron
  * AND on right-click of the workflow group meta cell. Anchors to a fixed
  * position passed in (so callers can place it under the chevron, or at the
@@ -172,139 +156,122 @@ export function ColumnOptionsMenu({
   const showRunSelected = Boolean(onRunColumnSelected) && selectedRowCount > 0
   const runLabels = runMenuLabels(hasActiveFilter)
   return (
-    <DropdownMenu open={open} onOpenChange={onOpenChange}>
-      <DropdownMenuTrigger asChild>
-        <div
-          style={{
-            position: 'fixed',
-            left: `${position.x}px`,
-            top: `${position.y}px`,
-            width: '1px',
-            height: '1px',
-            pointerEvents: 'none',
-          }}
-          tabIndex={-1}
-          aria-hidden='true'
-        />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align='start'
-        side='bottom'
-        sideOffset={4}
-        className='md:max-h-none'
-        onCloseAutoFocus={(e) => e.preventDefault()}
-      >
-        {showRunActions && (
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger>
-              <PlayOutline />
-              Run
-            </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent>
-              {showRunSelected && (
-                <DropdownMenuItem onSelect={() => onRunColumnSelected?.()}>
-                  {`Run ${selectedRowCount} selected ${selectedRowCount === 1 ? 'row' : 'rows'}`}
+    <PositionedMenu
+      open={open}
+      position={position}
+      onClose={() => onOpenChange(false)}
+      modal
+      className='md:max-h-none'
+    >
+      {showRunActions && (
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger>
+            <PlayOutline />
+            Run
+          </DropdownMenuSubTrigger>
+          <DropdownMenuSubContent>
+            {showRunSelected && (
+              <DropdownMenuItem onSelect={() => onRunColumnSelected?.()}>
+                {`Run ${formatCount(selectedRowCount)} selected ${selectedRowCount === 1 ? 'row' : 'rows'}`}
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuItem onSelect={() => onRunColumnIncomplete?.()}>
+              {runLabels.incomplete}
+            </DropdownMenuItem>
+            {onRunColumnLimited &&
+              LIMITED_RUN_PRESETS.map((max) => (
+                <DropdownMenuItem key={max} onSelect={() => onRunColumnLimited(max)}>
+                  {runLabels.limited(max)}
                 </DropdownMenuItem>
-              )}
-              <DropdownMenuItem onSelect={() => onRunColumnIncomplete?.()}>
-                {runLabels.incomplete}
-              </DropdownMenuItem>
-              {onRunColumnLimited &&
-                LIMITED_RUN_PRESETS.map((max) => (
-                  <DropdownMenuItem key={max} onSelect={() => onRunColumnLimited(max)}>
-                    {runLabels.limited(max)}
-                  </DropdownMenuItem>
-                ))}
-              <DropdownMenuItem onSelect={() => onRunColumnAll?.()}>
-                {runLabels.all}
-              </DropdownMenuItem>
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
-        )}
-        {/* Sort leads the column-scoped block: the options bar reads Filter ·
+              ))}
+            <DropdownMenuItem onSelect={() => onRunColumnAll?.()}>{runLabels.all}</DropdownMenuItem>
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+      )}
+      {/* Sort leads the column-scoped block: the options bar reads Filter ·
             Sort · Columns, and this menu carries no Filter item, so Sort is the
             first of that set to appear — a column-scoped Filter item added later
             belongs ABOVE it. Direction words, not "A to Z": the same items sort
             dates and numbers, and the options-bar Sort menu already speaks
             ascending/descending. */}
-        {onSortColumn && (
-          <>
-            {sortDirection && onClearSort && (
-              <DropdownMenuItem onSelect={onClearSort}>
-                <X />
-                Clear sort
-              </DropdownMenuItem>
-            )}
-            <DropdownMenuItem
-              active={sortDirection === 'asc'}
-              onSelect={() => onSortColumn(column.key, 'asc')}
-            >
-              <ArrowUp />
-              Sort ascending
+      {onSortColumn && (
+        <>
+          {sortDirection && onClearSort && (
+            <DropdownMenuItem onSelect={onClearSort}>
+              <X />
+              Clear sort
             </DropdownMenuItem>
-            <DropdownMenuItem
-              active={sortDirection === 'desc'}
-              onSelect={() => onSortColumn(column.key, 'desc')}
-            >
-              <ArrowDown />
-              Sort descending
-            </DropdownMenuItem>
-          </>
-        )}
-        {onViewWorkflow && (
-          <DropdownMenuItem onSelect={() => onViewWorkflow()}>
-            <Eye />
-            View workflow
-          </DropdownMenuItem>
-        )}
-        <MenuRow reason={schemaLockedReason}>
+          )}
           <DropdownMenuItem
-            disabled={Boolean(schemaLockedReason)}
-            onSelect={() => onOpenConfig(column.key)}
+            active={sortDirection === 'asc'}
+            onSelect={() => onSortColumn(column.key, 'asc')}
           >
-            <Pencil />
-            Edit column
+            <ArrowUp />
+            Sort ascending
           </DropdownMenuItem>
-        </MenuRow>
-        {onPinToggle && (
-          <DropdownMenuItem onSelect={() => onPinToggle(column.key)}>
-            {isPinned ? <PinOff /> : <Pin />}
-            {isPinned ? 'Unpin column' : 'Pin column'}
+          <DropdownMenuItem
+            active={sortDirection === 'desc'}
+            onSelect={() => onSortColumn(column.key, 'desc')}
+          >
+            <ArrowDown />
+            Sort descending
           </DropdownMenuItem>
-        )}
-        {/* Stops acting on this column and starts creating siblings — `Edit column`
+        </>
+      )}
+      {onViewWorkflow && (
+        <DropdownMenuItem onSelect={() => onViewWorkflow()}>
+          <Eye />
+          View workflow
+        </DropdownMenuItem>
+      )}
+      <LockedMenuRow reason={schemaLockedReason}>
+        <DropdownMenuItem
+          disabled={Boolean(schemaLockedReason)}
+          onSelect={() => onOpenConfig(column.key)}
+        >
+          <Pencil />
+          Edit column
+        </DropdownMenuItem>
+      </LockedMenuRow>
+      {onPinToggle && (
+        <DropdownMenuItem onSelect={() => onPinToggle(column.key)}>
+          {isPinned ? <PinOff /> : <Pin />}
+          {isPinned ? 'Unpin column' : 'Pin column'}
+        </DropdownMenuItem>
+      )}
+      {/* Stops acting on this column and starts creating siblings — `Edit column`
             above always renders (disabled or not), so the rule is always backed. */}
-        <DropdownMenuSeparator />
-        <MenuRow reason={schemaLockedReason}>
-          <DropdownMenuItem
-            disabled={Boolean(schemaLockedReason)}
-            onSelect={() => onInsertLeft(column.key)}
-          >
-            <ArrowLeft />
-            Insert column left
-          </DropdownMenuItem>
-        </MenuRow>
-        <MenuRow reason={schemaLockedReason}>
-          <DropdownMenuItem
-            disabled={Boolean(schemaLockedReason)}
-            onSelect={() => onInsertRight(column.key)}
-          >
-            <ArrowRight />
-            Insert column right
-          </DropdownMenuItem>
-        </MenuRow>
-        <DropdownMenuSeparator />
-        <MenuRow reason={destructiveReason}>
-          <DropdownMenuItem
-            disabled={Boolean(destructiveReason)}
-            onSelect={() => (onDeleteGroup ? onDeleteGroup() : onDeleteColumn(column.key))}
-          >
-            {deleteLabel === 'Hide column' ? <EyeOff /> : <Trash />}
-            {deleteLabel ?? 'Delete column'}
-          </DropdownMenuItem>
-        </MenuRow>
-      </DropdownMenuContent>
-    </DropdownMenu>
+      <DropdownMenuSeparator />
+      <LockedMenuRow reason={schemaLockedReason}>
+        <DropdownMenuItem
+          disabled={Boolean(schemaLockedReason)}
+          onSelect={() => onInsertLeft(column.key)}
+        >
+          <ArrowLeft />
+          Insert column left
+        </DropdownMenuItem>
+      </LockedMenuRow>
+      <LockedMenuRow reason={schemaLockedReason}>
+        <DropdownMenuItem
+          disabled={Boolean(schemaLockedReason)}
+          onSelect={() => onInsertRight(column.key)}
+        >
+          <ArrowRight />
+          Insert column right
+        </DropdownMenuItem>
+      </LockedMenuRow>
+      <DropdownMenuSeparator />
+      <LockedMenuRow reason={destructiveReason}>
+        <DropdownMenuItem
+          variant={deleteLabel === 'Hide column' ? undefined : 'destructive'}
+          disabled={Boolean(destructiveReason)}
+          onSelect={() => (onDeleteGroup ? onDeleteGroup() : onDeleteColumn(column.key))}
+        >
+          {deleteLabel === 'Hide column' ? <EyeOff /> : <Trash />}
+          {deleteLabel ?? 'Delete column'}
+        </DropdownMenuItem>
+      </LockedMenuRow>
+    </PositionedMenu>
   )
 }
 
@@ -474,7 +441,7 @@ export function WorkflowGroupMetaCell({
 
     const ghost = document.createElement('div')
     ghost.textContent = name
-    ghost.className = 'text-xs'
+    ghost.className = 'text-caption'
     ghost.style.cssText =
       'position:absolute;top:-9999px;padding:4px 8px;background:var(--bg);border:1px solid var(--border);border-radius:4px;white-space:nowrap;color:var(--text-primary)'
     document.body.appendChild(ghost)
@@ -529,7 +496,7 @@ export function WorkflowGroupMetaCell({
       onDrop={isDraggable ? handleDrop : undefined}
       className={cn(
         'group relative cursor-pointer border-r border-b border-[var(--border)] bg-[var(--bg)] px-2 py-[5px] text-left align-middle before:pointer-events-none before:absolute before:top-0 before:bottom-0 before:left-[-1px] before:w-px before:bg-[var(--border)] before:content-[""]',
-        stickyLeft !== undefined && 'z-[11]',
+        stickyLeft !== undefined && 'z-11',
         isLastPinned && '[box-shadow:2px_0_0_0_var(--border)]'
       )}
       style={stickyLeft !== undefined ? { position: 'sticky', left: stickyLeft } : undefined}
@@ -544,33 +511,33 @@ export function WorkflowGroupMetaCell({
       )}
       <div className='flex h-[18px] min-w-0 items-center gap-1.5'>
         {isEnrichment && EnrichmentIcon ? (
-          <EnrichmentIcon className='size-[12px] shrink-0 text-[var(--text-icon)]' />
+          <EnrichmentIcon className='size-3.5 shrink-0 text-[var(--text-icon)]' />
         ) : (
-          <Workflow className='size-[12px] shrink-0 text-[var(--text-icon)]' />
+          <Workflow className='size-3.5 shrink-0 text-[var(--text-icon)]' />
         )}
-        <HeaderLabel label={name} className='text-xs text-[var(--text-secondary)]' />
+        <HeaderLabel label={name} className='text-caption text-[var(--text-muted)]' />
         {onRunColumn && (
           <DropdownMenu open={runMenuOpen} onOpenChange={setRunMenuOpen}>
             <DropdownMenuTrigger asChild>
               <button
                 type='button'
-                className='flex size-[16px] shrink-0 cursor-pointer items-center justify-center rounded-sm text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-2)] hover:text-[var(--text-primary)]'
+                className='flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm text-[var(--text-muted)] transition-colors hover-hover:bg-[var(--surface-hover)]'
                 onClick={(e) => e.stopPropagation()}
                 aria-label='Run group'
-                title='Run group'
               >
-                <PlayOutline className='size-[10px]' />
+                <PlayOutline className='size-2.5' />
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent
               align='start'
               side='bottom'
               sideOffset={4}
+              width='menu'
               onCloseAutoFocus={(e) => e.preventDefault()}
             >
               {selectedCount > 0 && (
                 <DropdownMenuItem onSelect={handleRunSelected}>
-                  {`Run ${selectedCount} selected ${selectedCount === 1 ? 'row' : 'rows'}`}
+                  {`Run ${formatCount(selectedCount)} selected ${selectedCount === 1 ? 'row' : 'rows'}`}
                 </DropdownMenuItem>
               )}
               <DropdownMenuItem onSelect={handleRunIncomplete}>

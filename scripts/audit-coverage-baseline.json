@@ -1,6 +1,5 @@
 [
   "DELETE /api/[[...segments]]",
-  "DELETE /api/admin/mothership",
   "DELETE /api/mcp",
   "DELETE /api/mcp/copilot",
   "DELETE /api/mcp/serve/[serverId]",
@@ -13,7 +12,6 @@
   "PATCH /api/v2/[[...segments]]",
   "PATCH /api/webhooks/trigger/[path]",
   "POST /api/[[...segments]]",
-  "POST /api/admin/mothership",
   "POST /api/auth/sso/resolve",
   "POST /api/billing/update-cost",
   "POST /api/chat/[identifier]",

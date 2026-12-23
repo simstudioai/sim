@@ -6,10 +6,6 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GeneratedPasswordInput } from '@/components/ui/generated-password-input'
 
-const { mockCopy } = vi.hoisted(() => ({
-  mockCopy: vi.fn(async () => true),
-}))
-
 vi.mock('@sim/emcn', () => ({
   Button: ({
     children,
@@ -32,13 +28,15 @@ vi.mock('@sim/emcn', () => ({
       {endAdornment}
     </div>
   ),
-  Loader: () => <span data-testid='loader' />,
+  CopyButton: ({ label, disabled }: { label: string; disabled?: boolean }) => (
+    <button type='button' aria-label={label} disabled={disabled} />
+  ),
+  Spinner: () => <span data-testid='spinner' />,
   Tooltip: {
     Root: ({ children }: { children?: ReactNode }) => children,
     Trigger: ({ children }: { children?: ReactNode }) => children,
     Content: () => null,
   },
-  useCopyToClipboard: () => ({ copied: false, copy: mockCopy }),
 }))
 
 let container: HTMLDivElement

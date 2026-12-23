@@ -29,10 +29,22 @@ export function ConnectorDocumentStatusFilter({
       }}
       matchTriggerWidth={false}
       options={[
-        { value: 'active', label: isLoading ? 'Included' : `Included (${counts.active})` },
-        { value: 'excluded', label: isLoading ? 'Excluded' : `Excluded (${counts.excluded})` },
-        { value: 'failed', label: isLoading ? 'Failed' : `Failed (${counts.failed})` },
-        { value: 'skipped', label: isLoading ? 'Skipped' : `Skipped (${counts.skipped})` },
+        {
+          value: 'active',
+          label: isLoading ? 'Included' : `Included (${counts.active.toLocaleString()})`,
+        },
+        {
+          value: 'excluded',
+          label: isLoading ? 'Excluded' : `Excluded (${counts.excluded.toLocaleString()})`,
+        },
+        {
+          value: 'failed',
+          label: isLoading ? 'Failed' : `Failed (${counts.failed.toLocaleString()})`,
+        },
+        {
+          value: 'skipped',
+          label: isLoading ? 'Skipped' : `Skipped (${counts.skipped.toLocaleString()})`,
+        },
       ]}
     />
   )

@@ -2,6 +2,7 @@
 
 import { createContext, type RefObject, useContext, useMemo } from 'react'
 import { noop } from '@sim/utils/helpers'
+import type { MoveOptionNode } from '@/app/workspace/[workspaceId]/components/folders/move-options'
 
 interface SidebarListContextValue {
   /** Whether any drag operation is currently in progress */
@@ -22,6 +23,13 @@ interface SidebarListContextValue {
   onItemDragStart: (parentFolderId: string | null) => void
   /** Notifies the list that an item drag ended */
   onItemDragEnd: () => void
+  /** The Move to destinations for a selection, leaving out the selected folders and their subtrees */
+  getMoveOptions: (excludeFolderIds: readonly string[]) => MoveOptionNode[]
+  /** Moves a selection into a folder, or to the root when `null` */
+  onMoveSelection: (
+    selection: { workflowIds: string[]; folderIds: string[] },
+    destinationFolderId: string | null
+  ) => void
 }
 
 const noopActiveWorkflowIdRef: RefObject<string | undefined> = { current: undefined }
@@ -39,6 +47,8 @@ export const SidebarListContext = createContext<SidebarListContextValue>({
   onFolderClick: noop,
   onItemDragStart: noop,
   onItemDragEnd: noop,
+  getMoveOptions: () => [],
+  onMoveSelection: noop,
 })
 
 /**
@@ -68,6 +78,8 @@ export function useSidebarListContextValue(
     onFolderClick,
     onItemDragStart,
     onItemDragEnd,
+    getMoveOptions,
+    onMoveSelection,
   } = value
 
   return useMemo(
@@ -79,6 +91,8 @@ export function useSidebarListContextValue(
       onFolderClick,
       onItemDragStart,
       onItemDragEnd,
+      getMoveOptions,
+      onMoveSelection,
     }),
     [
       isAnyDragActive,
@@ -88,6 +102,8 @@ export function useSidebarListContextValue(
       onFolderClick,
       onItemDragStart,
       onItemDragEnd,
+      getMoveOptions,
+      onMoveSelection,
     ]
   )
 }

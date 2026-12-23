@@ -1,5 +1,5 @@
 'use client'
-import { Check, Chip, ChipTag, chipVariants, cn, Credit, Info, RefreshCw } from '@sim/emcn'
+import { Badge, Check, Chip, cn, Credit, Info, pageHeadingClassName, RefreshCw } from '@sim/emcn'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 
 /**
@@ -14,8 +14,6 @@ export interface UpgradePlanCardProps {
   priceSubtext?: string
   /** Optional discount pill rendered next to the price, e.g. `"20% off"`. */
   discountLabel?: string
-  /** Short description below the plan name, e.g. `"For growing teams"`. */
-  segmentLabel: string
   /**
    * Monthly credit allocation shown prominently under the CTA, e.g. `"6,000 credits/mo"` or `"Custom"`.
    * When omitted the credits/refresh block is not rendered.
@@ -46,8 +44,7 @@ export interface UpgradePlanCardProps {
 
 /**
  * Vertical pricing card styled with workspace surface, border, and text tokens.
- * CTA reuses {@link chipVariants} so it picks up the platform's standard 30px
- * pill chrome (primary filled when highlighted, neutral filled otherwise).
+ * The CTA is a full-width `Chip`: primary when highlighted, outline otherwise.
  *
  * When `credits` is supplied, a prominent stats block using the same `Credit`
  * icon as the home-page chip is rendered directly below the CTA, followed by a
@@ -60,7 +57,6 @@ export function UpgradePlanCard({
   price,
   priceSubtext,
   discountLabel,
-  segmentLabel,
   credits,
   refresh,
   features,
@@ -75,38 +71,33 @@ export function UpgradePlanCard({
   return (
     <article
       className={cn(
-        'flex h-full flex-col gap-4 rounded-xl border border-[var(--border-1)] bg-[var(--surface-2)] p-5',
+        'flex h-full flex-col gap-4 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-4',
         className
       )}
     >
       <div className='flex flex-col gap-4'>
         <div className='flex items-start justify-between gap-2'>
-          <h3 className='text-[24px] text-[var(--text-primary)]'>{name}</h3>
-          {bannerText && <ChipTag variant='gray'>{bannerText}</ChipTag>}
+          <h3 className={pageHeadingClassName}>{name}</h3>
+          {bannerText && <Badge>{bannerText}</Badge>}
         </div>
 
         <div className='flex flex-col'>
           <div className='flex items-center gap-2'>
-            <span className='text-[20px] text-[var(--text-primary)] tabular-nums'>{price}</span>
-            {discountLabel && <ChipTag variant='mono'>{discountLabel}</ChipTag>}
+            <span className='text-lg text-[var(--text-primary)] tabular-nums'>{price}</span>
+            {discountLabel && <Badge variant='mono'>{discountLabel}</Badge>}
           </div>
-          <p className='text-base text-[var(--text-muted)]'>{priceSubtext ?? '\u00A0'}</p>
+          <p className='text-sm text-[var(--text-muted)]'>{priceSubtext ?? '\u00A0'}</p>
         </div>
 
-        <button
-          type='button'
+        <Chip
+          variant={highlighted ? 'primary' : 'border-shadow'}
+          fullWidth
+          className='justify-center'
           onClick={onButtonClick}
           disabled={buttonDisabled}
-          className={cn(
-            chipVariants({
-              variant: highlighted ? 'primary' : 'border-shadow',
-              fullWidth: true,
-            }),
-            'w-full justify-center'
-          )}
         >
           {buttonText}
-        </button>
+        </Chip>
 
         {secondaryAction && (
           <Chip fullWidth className='justify-center' onClick={secondaryAction.onClick}>
@@ -116,28 +107,28 @@ export function UpgradePlanCard({
 
         {/* Credits + refresh stats block — omitted on plans without a fixed credit amount */}
         {credits && (
-          <div className='flex flex-col gap-1.5'>
-            <div className='flex items-center gap-1.5'>
-              <Credit className='size-[14px] shrink-0 text-[var(--text-icon)]' />
-              <span className='text-sm text-[var(--text-body)]'>{credits}</span>
+          <div className='flex flex-col gap-0.5'>
+            <div className='flex items-center gap-2'>
+              <Credit className='size-4 shrink-0 text-[var(--text-icon)]' />
+              <span className='text-sm text-[var(--text-primary)]'>{credits}</span>
               <Info>1 workflow run = 1 credit. Inference usage consumes credits separately.</Info>
             </div>
             {refresh && (
-              <div className='flex items-center gap-1.5'>
-                <RefreshCw className='size-[14px] shrink-0 text-[var(--text-icon)]' />
-                <span className='text-sm text-[var(--text-body)]'>{refresh}</span>
+              <div className='flex items-center gap-2'>
+                <RefreshCw className='size-4 shrink-0 text-[var(--text-icon)]' />
+                <span className='text-sm text-[var(--text-primary)]'>{refresh}</span>
               </div>
             )}
           </div>
         )}
       </div>
 
-      <SettingsSection label={segmentLabel}>
+      <SettingsSection label='Includes'>
         <ul className='flex flex-col gap-2'>
           {features.map((feature) => (
             <li key={feature} className='flex items-center gap-2'>
-              <Check className='size-[16px] shrink-0 text-[var(--text-icon)]' />
-              <span className='text-sm text-[var(--text-body)]'>{feature}</span>
+              <Check className='size-4 shrink-0 text-[var(--text-icon)]' />
+              <span className='text-sm text-[var(--text-primary)]'>{feature}</span>
             </li>
           ))}
         </ul>

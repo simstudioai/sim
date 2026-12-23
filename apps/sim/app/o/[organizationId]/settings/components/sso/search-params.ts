@@ -1,12 +1,10 @@
-import { createSerializer, parseAsBoolean, parseAsString, parseAsStringLiteral } from 'nuqs/server'
+import { createSerializer, parseAsStringLiteral } from 'nuqs/server'
 
 const SSO_SETTINGS_TABS = ['sign-in', 'domains', 'provisioning'] as const
 
+/** The SSO page's tab. The open provider is its `provider` sub-view (`useSettingsSubview`). */
 export const ssoSettingsParsers = {
   tab: parseAsStringLiteral(SSO_SETTINGS_TABS).withDefault('sign-in'),
-  /** Provider id being viewed or edited on the sign-in tab; absent shows the list. */
-  provider: parseAsString,
-  createProvider: parseAsBoolean.withDefault(false),
 }
 
 export const ssoSettingsUrlKeys = { history: 'push', clearOnDefault: true } as const

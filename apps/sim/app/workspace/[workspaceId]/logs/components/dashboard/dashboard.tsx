@@ -1,8 +1,11 @@
 'use client'
 
-import { memo, useCallback, useMemo, useRef, useState } from 'react'
-import { LineChart, Loader } from '@sim/emcn'
+import { type ComponentProps, memo, useCallback, useMemo, useRef, useState } from 'react'
+import { LineChart, Spinner } from '@sim/emcn'
+import { formatCount } from '@sim/utils/formatting'
 import { useParams } from 'next/navigation'
+import { ResourceLoadError } from '@/components/resource-states/resource-load-error'
+import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import {
   DashboardSegmentsContext,
   type SegmentSelectionMode,
@@ -34,10 +37,42 @@ function DashboardFallback() {
   return <div className='mt-6 flex min-h-0 flex-1 flex-col bg-[var(--bg)] pb-6' />
 }
 
+interface MetricCardProps {
+  title: string
+  figure?: string | number
+  data?: ComponentProps<typeof LineChart>['data']
+  color: string
+  unit?: string
+}
+
+function MetricCard({ title, figure, data, color, unit = '' }: MetricCardProps) {
+  return (
+    <div className='flex flex-col overflow-hidden rounded-md bg-[var(--surface-2)]'>
+      <div className='flex min-w-0 items-center justify-between gap-2 bg-[var(--surface-3)] px-4 py-2'>
+        <span className='min-w-0 text-sm text-[var(--text-primary)]'>{title}</span>
+        {figure !== undefined && (
+          <span className='shrink-0 text-sm text-[var(--text-muted)]'>{figure}</span>
+        )}
+      </div>
+      <div className='flex-1 overflow-y-auto rounded-t-md bg-[var(--surface-1)] px-3.5 py-2.5'>
+        {data ? (
+          <LineChart data={data} label='' color={color} unit={unit} />
+        ) : (
+          <div className='flex h-[166px] items-center justify-center'>
+            <Spinner />
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
 interface DashboardProps {
   stats?: DashboardStatsResponse
   isLoading: boolean
   error?: Error | null
+  onRetry: () => void
+  isRetrying: boolean
   /**
    * Debounced search term. Comes pre-debounced from the parent (same value the
    * dashboard stats query uses) so the in-memory workflow list filtering and the
@@ -66,7 +101,14 @@ function toWorkflowExecution(wf: WorkflowStats): WorkflowExecution {
   }
 }
 
-function DashboardInner({ stats, isLoading, error, searchQuery }: DashboardProps) {
+function DashboardInner({
+  stats,
+  isLoading,
+  error,
+  onRetry,
+  isRetrying,
+  searchQuery,
+}: DashboardProps) {
   const [selectedSegments, setSelectedSegments] = useState<Record<string, number[]>>({})
   const [lastAnchorIndices, setLastAnchorIndices] = useState<Record<string, number>>({})
   const lastAnchorIndicesRef = useRef<Record<string, number>>({})
@@ -74,7 +116,11 @@ function DashboardInner({ stats, isLoading, error, searchQuery }: DashboardProps
   const { workflowIds, toggleWorkflowId, timeRange } = useLogFilters()
 
   const { workspaceId } = useParams<{ workspaceId: string }>()
-  const { data: allWorkflowList = [], isPending: isWorkflowsPending } = useWorkflows(workspaceId)
+  const {
+    data: allWorkflowList = [],
+    isPending: isWorkflowsPending,
+    isError: isWorkflowsError,
+  } = useWorkflows(workspaceId)
 
   const expandedWorkflowId = workflowIds.length === 1 ? workflowIds[0] : null
 
@@ -373,106 +419,51 @@ function DashboardInner({ stats, isLoading, error, searchQuery }: DashboardProps
     return <DashboardFallback />
   }
 
-  if (error) {
-    return (
-      <div className='mt-6 flex flex-1 items-center justify-center'>
-        <div className='text-[var(--text-error)]'>
-          <p className='text-small'>Failed to load dashboard</p>
-          <p className='text-caption'>{error.message}</p>
-        </div>
-      </div>
-    )
+  const loadError = error ? (
+    <ResourceLoadError
+      message={getUserFacingErrorMessage(error, "Couldn't load dashboard")}
+      onRetry={onRetry}
+      isRetrying={isRetrying}
+    />
+  ) : null
+
+  if (isBlockingQueryError({ isError: Boolean(error), error, data: stats })) {
+    return loadError
   }
 
-  if (!isWorkflowsPending && allWorkflowList.length === 0) {
+  if (!isWorkflowsPending && !isWorkflowsError && allWorkflowList.length === 0) {
     return (
-      <div className='mt-6 flex flex-1 items-center justify-center'>
-        <div className='text-center text-[var(--text-secondary)]'>
-          <p className='text-small'>No workflows yet</p>
-          <p className='mt-1 text-caption'>Create a workflow to see its runs here</p>
-        </div>
-      </div>
+      <>
+        {loadError}
+        <p className='mt-6 text-sm text-[var(--text-muted)]'>No workflows yet</p>
+      </>
     )
   }
 
   return (
     <div className='mt-6 flex min-h-0 flex-1 flex-col pb-6'>
+      {loadError}
       <div className='mb-4 shrink-0'>
         <div className='grid grid-cols-1 gap-4 md:grid-cols-3'>
-          <div className='flex flex-col overflow-hidden rounded-md bg-[var(--surface-2)] dark:bg-[var(--surface-2)]'>
-            <div className='flex min-w-0 items-center justify-between gap-2 bg-[var(--surface-3)] px-4 py-[9px] dark:bg-[var(--surface-3)]'>
-              <span className='min-w-0 text-sm text-[var(--text-primary)]'>Runs</span>
-              {globalDetails && (
-                <span className='shrink-0 text-sm text-[var(--text-secondary)]'>
-                  {globalDetails.totalRuns}
-                </span>
-              )}
-            </div>
-            <div className='flex-1 overflow-y-auto rounded-t-[6px] bg-[var(--surface-2)] px-3.5 py-2.5 dark:bg-[var(--surface-1)]'>
-              {globalDetails ? (
-                <LineChart
-                  data={globalDetails.executionCounts}
-                  label=''
-                  color='var(--success)'
-                  unit=''
-                />
-              ) : (
-                <div className='flex h-[166px] items-center justify-center'>
-                  <Loader className='size-[16px] text-[var(--text-secondary)]' animate />
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className='flex flex-col overflow-hidden rounded-md bg-[var(--surface-2)] dark:bg-[var(--surface-2)]'>
-            <div className='flex min-w-0 items-center justify-between gap-2 bg-[var(--surface-3)] px-4 py-[9px] dark:bg-[var(--surface-3)]'>
-              <span className='min-w-0 text-sm text-[var(--text-primary)]'>Errors</span>
-              {globalDetails && (
-                <span className='shrink-0 text-sm text-[var(--text-secondary)]'>
-                  {globalDetails.totalErrors}
-                </span>
-              )}
-            </div>
-            <div className='flex-1 overflow-y-auto rounded-t-[6px] bg-[var(--surface-2)] px-3.5 py-2.5 dark:bg-[var(--surface-1)]'>
-              {globalDetails ? (
-                <LineChart
-                  data={globalDetails.failureCounts}
-                  label=''
-                  color='var(--text-error)'
-                  unit=''
-                />
-              ) : (
-                <div className='flex h-[166px] items-center justify-center'>
-                  <Loader className='size-[16px] text-[var(--text-secondary)]' animate />
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className='flex flex-col overflow-hidden rounded-md bg-[var(--surface-2)] dark:bg-[var(--surface-2)]'>
-            <div className='flex min-w-0 items-center justify-between gap-2 bg-[var(--surface-3)] px-4 py-[9px] dark:bg-[var(--surface-3)]'>
-              <span className='min-w-0 text-sm text-[var(--text-primary)]'>Latency</span>
-              {globalDetails && (
-                <span className='shrink-0 text-sm text-[var(--text-secondary)]'>
-                  {formatLatency(globalDetails.avgLatency)}
-                </span>
-              )}
-            </div>
-            <div className='flex-1 overflow-y-auto rounded-t-[6px] bg-[var(--surface-2)] px-3.5 py-2.5 dark:bg-[var(--surface-1)]'>
-              {globalDetails ? (
-                <LineChart
-                  data={globalDetails.latencies}
-                  label=''
-                  color='var(--caution)'
-                  unit='latency'
-                />
-              ) : (
-                <div className='flex h-[166px] items-center justify-center'>
-                  <Loader className='size-[16px] text-[var(--text-secondary)]' animate />
-                </div>
-              )}
-            </div>
-          </div>
+          <MetricCard
+            title='Runs'
+            figure={globalDetails ? formatCount(globalDetails.totalRuns) : undefined}
+            data={globalDetails?.executionCounts}
+            color='var(--brand-blue)'
+          />
+          <MetricCard
+            title='Errors'
+            figure={globalDetails ? formatCount(globalDetails.totalErrors) : undefined}
+            data={globalDetails?.failureCounts}
+            color='var(--text-error)'
+          />
+          <MetricCard
+            title='Latency'
+            figure={globalDetails ? formatLatency(globalDetails.avgLatency) : undefined}
+            data={globalDetails?.latencies}
+            color='var(--caution)'
+            unit='latency'
+          />
         </div>
       </div>
 

@@ -1,7 +1,15 @@
 'use client'
 
 import { type FocusEvent, type MouseEvent, useMemo } from 'react'
-import { Avatar, cn, OverflowText, Tooltip } from '@sim/emcn'
+import {
+  Avatar,
+  chipHoverSurfaceClass,
+  cn,
+  focusRingClass,
+  focusRingOutsetClass,
+  OverflowText,
+  Tooltip,
+} from '@sim/emcn'
 import { ArrowUpRight, ChevronRight, Minus, Plus } from '@sim/emcn/icons'
 import {
   BLOCK_DIMENSIONS,
@@ -104,23 +112,23 @@ function PersonCard({ data, positionAbsoluteX, positionAbsoluteY }: NodeProps<Ca
         bodyFill='var(--person-card-fill)'
         cursorSwellEnabled={false}
       />
-      <span className='relative flex flex-1 items-center gap-2.5 px-3'>
-        <Avatar size='md' name={person.name} src={person.image} aria-hidden />
+      <span className='relative flex flex-1 items-center gap-2 px-3'>
+        <Avatar size='md' name={person.name || person.email} src={person.image} aria-hidden />
         <span className={cn('flex min-w-0 flex-col gap-0.5', !focused && 'pr-5')}>
           <OverflowText
-            label={person.name}
+            label={person.name || person.email}
             focusTarget='nearest-interactive'
-            className='text-base font-medium text-[var(--text-primary)]'
+            className='text-sm text-[var(--text-primary)]'
           />
           <OverflowText
             label={person.title || person.email}
-            className='text-small text-[var(--text-secondary)]'
+            className='text-sm text-[var(--text-muted)]'
           />
         </span>
       </span>
-      <span className='relative mx-3 flex h-8 min-w-0 shrink-0 items-center justify-between gap-2 border-t border-[var(--border)] text-caption text-[var(--text-secondary)]'>
+      <span className='relative mx-3 flex h-8 min-w-0 shrink-0 items-center justify-between gap-2 border-t border-[var(--border)] text-caption text-[var(--text-muted)]'>
         <OverflowText label={label} />
-        <span className='flex shrink-0 items-center gap-1 text-[var(--text-body)]'>
+        <span className='flex shrink-0 items-center gap-1 text-[var(--text-primary)]'>
           {focused ? (
             <>
               View profile
@@ -138,8 +146,7 @@ function PersonCard({ data, positionAbsoluteX, positionAbsoluteY }: NodeProps<Ca
       </span>
     </>
   )
-  const actionClass =
-    'nodrag pointer-events-auto relative flex size-full cursor-pointer flex-col rounded-2xl bg-[var(--person-card-fill)] text-left outline-offset-2 [--person-card-fill:var(--surface-2)] hover-hover:[--person-card-fill:var(--surface-1)] focus-visible:outline-2 focus-visible:outline-[var(--brand-secondary)] [&_[data-workflow-block-border]_path]:pointer-events-none'
+  const actionClass = `nodrag pointer-events-auto relative flex size-full cursor-pointer flex-col rounded-2xl bg-[var(--person-card-fill)] text-left [--person-card-fill:var(--surface-2)] hover-hover:[--person-card-fill:var(--surface-3)] ${focusRingOutsetClass} [&_[data-workflow-block-border]_path]:pointer-events-none`
   return (
     <>
       {ports.map((port) => (
@@ -175,12 +182,16 @@ function PersonCard({ data, positionAbsoluteX, positionAbsoluteY }: NodeProps<Ca
             <Tooltip.Trigger asChild>
               <Link
                 href={profileUrl}
-                className='nodrag pointer-events-auto absolute top-2 right-2 flex size-6 items-center justify-center rounded-sm text-[var(--text-icon)] hover:bg-[var(--surface-hover)] focus-visible:outline-2 focus-visible:outline-[var(--brand-secondary)] pointer-coarse:size-11'
+                className={cn(
+                  'nodrag pointer-events-auto absolute top-2 right-2 flex size-6 items-center justify-center rounded-full text-[var(--text-icon)] transition-colors pointer-coarse:size-11',
+                  chipHoverSurfaceClass,
+                  focusRingClass
+                )}
                 prefetch={false}
                 onFocus={reveal}
-                aria-label={`Open ${person.name}’s profile`}
+                aria-label={`Open ${person.name}'s profile`}
               >
-                <ArrowUpRight className='size-[14px]' />
+                <ArrowUpRight className='size-3.5' />
               </Link>
             </Tooltip.Trigger>
             <Tooltip.Content side='top'>View profile</Tooltip.Content>
@@ -194,13 +205,13 @@ function PersonCard({ data, positionAbsoluteX, positionAbsoluteY }: NodeProps<Ca
 /** The frame around a person's direct reports, which one reporting line joins to the person. */
 function TeamFrame({ data }: NodeProps<TeamNode>) {
   return (
-    <div className='pointer-events-none size-full rounded-3xl border border-[var(--border)] bg-[var(--surface-1)]'>
+    <div className='pointer-events-none size-full rounded-2xl border border-[var(--border)] bg-[var(--surface-1)]'>
       <Handle
         type='target'
         position={Position.Top}
         className='pointer-events-none size-0! min-h-0! min-w-0! border-0! opacity-0'
       />
-      <div className='flex h-8 items-center px-4 text-caption text-[var(--text-secondary)]'>
+      <div className='flex h-8 items-center px-4 text-caption text-[var(--text-muted)]'>
         {data.label}
       </div>
     </div>

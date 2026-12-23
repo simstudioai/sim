@@ -1,10 +1,12 @@
 'use client'
 
 import { type MouseEvent, useCallback, useMemo, useState } from 'react'
-import { Avatar, ChipConfirmModal, ChipModalError, toast, writeTextToClipboard } from '@sim/emcn'
+import { Avatar, ChipConfirmModal, toast, writeTextToClipboard } from '@sim/emcn'
 import { Link } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { useQueryStates } from 'nuqs'
+import { ResourceLoadError, ResourceNoResults } from '@/components/resource-states'
+import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import type { SimLink } from '@/lib/api/contracts/sim-links'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { SIM_FOR_CHROME_URL } from '@/lib/navigation/browser-extension'
@@ -25,11 +27,6 @@ import {
 import { SimLinkContextMenu } from '@/app/o/[organizationId]/links/sim-link-context-menu'
 import { SimLinkIcon } from '@/app/o/[organizationId]/links/sim-link-icon'
 import { SimLinkModal } from '@/app/o/[organizationId]/links/sim-link-modal'
-import {
-  ResourceLoadError,
-  ResourceNoResults,
-  SimLinksEmptyState,
-} from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
 import type {
   SearchConfig,
   SortConfig,
@@ -68,7 +65,7 @@ async function copyLink(name: string) {
     toast.success('Link copied')
   } catch (error) {
     logger.error('Failed to copy Sim link', { error })
-    toast.error('Failed to copy link')
+    toast.error("Couldn't copy link")
   }
 }
 
@@ -93,7 +90,9 @@ export function SimLinks({ organizationId }: SimLinksProps) {
   const [editing, setEditing] = useState<SimLink | null>(null)
   const [deleting, setDeleting] = useState<SimLink | null>(null)
 
-  const loaded = useMemo(() => links.data?.pages.flatMap((page) => page.links) ?? [], [links.data])
+  const loadBlocked = isBlockingQueryError(links)
+  const data = loadBlocked ? undefined : links.data
+  const loaded = useMemo(() => data?.pages.flatMap((page) => page.links) ?? [], [data])
   const linksById = useMemo(() => new Map(loaded.map((link) => [link.id, link])), [loaded])
   const menuLink = menuLinkId ? linksById.get(menuLinkId) : undefined
   // A row can leave the results while its menu is open; forgetting it keeps the menu from
@@ -157,7 +156,7 @@ export function SimLinks({ organizationId }: SimLinksProps) {
   )
   const loadMore = useCallback(() => void fetchNextPage(), [fetchNextPage])
 
-  const showEmptyState = Boolean(links.data || links.isLoadingError)
+  const showEmptyState = Boolean(data) && !links.error
 
   return (
     <Resource>
@@ -173,10 +172,17 @@ export function SimLinks({ organizationId }: SimLinksProps) {
                 },
               ]
             : []),
-          { ...NEW_SIM_LINK_ACTION, id: 'create', onSelect: startCreate },
+          ...(loadBlocked ? [] : [{ ...NEW_SIM_LINK_ACTION, id: 'create', onSelect: startCreate }]),
         ]}
       />
       <Resource.Options search={searchConfig} sort={sortConfig} />
+      {links.error && (loadBlocked || !links.isFetchNextPageError) && (
+        <ResourceLoadError
+          message={getUserFacingErrorMessage(links.error, "Couldn't load links")}
+          onRetry={() => void links.refetch()}
+          isRetrying={links.isFetching}
+        />
+      )}
       <Resource.Table
         columns={SIM_LINK_COLUMNS}
         rows={rows}
@@ -190,17 +196,15 @@ export function SimLinks({ organizationId }: SimLinksProps) {
         loadMoreFailed={links.isFetchNextPageError}
         emptyState={
           showEmptyState &&
-          (links.isLoadingError ? (
-            <ResourceLoadError message={links.error.message} onRetry={() => void links.refetch()} />
-          ) : query ? (
+          (query ? (
             <ResourceNoResults
+              noun='links'
               search={query}
               filterCount={0}
-              searchScope='Searched every link you can see.'
               onClear={() => setSearch('')}
             />
           ) : (
-            <SimLinksEmptyState onCreate={startCreate} />
+            'No links yet'
           ))
         }
       />
@@ -209,17 +213,9 @@ export function SimLinks({ organizationId }: SimLinksProps) {
           isOpen={contextMenu.isOpen}
           position={contextMenu.position}
           onClose={contextMenu.closeMenu}
-          onOpen={() => openLink(menuLink.name)}
           onCopyLink={() => void copyLink(menuLink.name)}
           onEdit={menuLink.canEdit ? () => setEditing(menuLink) : undefined}
-          onDelete={
-            menuLink.canEdit
-              ? () => {
-                  remove.reset()
-                  setDeleting(menuLink)
-                }
-              : undefined
-          }
+          onDelete={menuLink.canEdit ? () => setDeleting(menuLink) : undefined}
         />
       )}
       {create !== null && (
@@ -241,22 +237,16 @@ export function SimLinks({ organizationId }: SimLinksProps) {
       <ChipConfirmModal
         open={Boolean(deleting)}
         onOpenChange={(open) => {
-          if (!open && !remove.isPending) setDeleting(null)
+          if (!open) setDeleting(null)
         }}
         title='Delete link'
-        text={`${deleting?.name ?? 'This link'} will stop working for everyone in your organization.`}
+        text={`${deleting?.name ?? 'This link'} stops working for everyone in your organization`}
         confirm={{
           label: 'Delete',
-          pendingLabel: 'Deleting',
-          pending: remove.isPending,
-          disabled: remove.isPending,
-          onClick: () => {
-            if (deleting) remove.mutate(deleting.id, { onSuccess: () => setDeleting(null) })
-          },
+          pendingLabel: 'Deleting…',
+          onClick: () => deleting && remove.mutateAsync(deleting.id),
         }}
-      >
-        <ChipModalError>{remove.error?.message}</ChipModalError>
-      </ChipConfirmModal>
+      />
     </Resource>
   )
 }

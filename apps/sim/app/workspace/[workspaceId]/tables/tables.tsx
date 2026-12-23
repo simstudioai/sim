@@ -1,14 +1,26 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { ComboboxOption } from '@sim/emcn'
-import { Avatar, ChipCombobox, ChipConfirmModal, Plus, toast, Upload } from '@sim/emcn'
-import { Columns3, FolderPlus, Pencil, Rows3, Table as TableIcon, Trash } from '@sim/emcn/icons'
+import {
+  Avatar,
+  Chip,
+  ChipConfirmModal,
+  ChipDropdown,
+  type ChipDropdownOption,
+  Plus,
+  toast,
+  Upload,
+  useCopyToClipboard,
+} from '@sim/emcn'
+import { FolderPlus, Pencil, Table as TableIcon, Trash } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
+import { formatCount } from '@sim/utils/formatting'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { PermissionAccessBoundary } from '@/components/access-requests/permission-access-boundary'
+import { ResourceLoadError, ResourceNoResults } from '@/components/resource-states'
+import type { SettingsAction } from '@/components/settings/settings-header'
+import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import type { TableDefinition } from '@/lib/table'
 import { generateUniqueTableName, MAX_TABLE_BATCH_ITEMS } from '@/lib/table/constants'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
@@ -25,9 +37,11 @@ import {
   folderBreadcrumbItems,
   FolderContextMenu,
   FOLDERED_RESOURCE_HEADERS,
+  folderedResourceListHref,
   folderLocationLabel,
   folderRow,
   folderRowId,
+  FoldersLoadError,
   isSearchingResources,
   nextUntitledFolderName,
   parseFolderedRowId,
@@ -41,14 +55,6 @@ import {
 import { reportBulkOutcome } from '@/app/workspace/[workspaceId]/components/resource/bulk-outcome'
 import { ResourceActionBar } from '@/app/workspace/[workspaceId]/components/resource/components/action-bar'
 import { ownerCell } from '@/app/workspace/[workspaceId]/components/resource/components/owner-cell'
-import {
-  ResourceNoResults,
-  TablesEmptyState,
-} from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
-import type {
-  DropdownOption,
-  ResourceAction,
-} from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
 import type {
   FilterTag,
   SearchConfig,
@@ -59,7 +65,6 @@ import {
   ResourceFilterSection,
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
 import { timeCell } from '@/app/workspace/[workspaceId]/components/resource/components/time-cell'
-import { resourceListState } from '@/app/workspace/[workspaceId]/components/resource/is-resource-list-empty'
 import type {
   ResourceColumn,
   ResourceRow,
@@ -68,11 +73,13 @@ import {
   EMPTY_CELL_PLACEHOLDER,
   Resource,
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
+import { resourceListState } from '@/app/workspace/[workspaceId]/components/resource/resource-list-state'
 import { selectionLabel } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
 import { useResourceRowSelection } from '@/app/workspace/[workspaceId]/components/resource/use-resource-row-selection'
 import { useRegisterGlobalCommands } from '@/app/workspace/[workspaceId]/providers/global-commands-provider'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import {
+  DeleteTableModal,
   ImportCsvDialog,
   ImportProgressMenu,
   TablesListContextMenu,
@@ -117,11 +124,11 @@ const logger = createLogger('Tables')
 
 const COLUMNS: ResourceColumn[] = [
   { id: 'name', header: 'Name' },
-  { id: 'columns', header: 'Columns' },
-  { id: 'rows', header: 'Rows' },
-  { id: 'created', header: 'Created' },
-  { id: 'owner', header: 'Owner' },
-  { id: 'updated', header: 'Last updated' },
+  { id: 'columns', header: 'Columns', dropOrder: 3 },
+  { id: 'rows', header: 'Rows', dropOrder: 5 },
+  { id: 'created', header: 'Created', dropOrder: 1 },
+  { id: 'owner', header: 'Owner', dropOrder: 2 },
+  { id: 'updated', header: 'Last updated', dropOrder: 6 },
 ]
 
 const SEARCH_COLUMNS: ResourceColumn[] = [...COLUMNS, FOLDER_LOCATION_COLUMN]
@@ -158,18 +165,22 @@ function TablesContent() {
 
   const userPermissions = useUserPermissionsContext()
   const canEdit = userPermissions.canEdit === true
+  const { copy: copyToClipboard } = useCopyToClipboard()
+  const copyId = (id: string) =>
+    void copyToClipboard(id).then((copied) => {
+      if (copied) toast.success('ID copied')
+      else toast.error("Couldn't copy ID")
+    })
 
   // Joined for the live tables list: a `workspace-tables-changed` broadcast (fanned out by the table
   // mutation service) invalidates the list so this view refetches without waiting for staleness.
   useWorkspaceTablesRoom(workspaceId)
 
-  const {
-    data: tables = EMPTY_TABLES,
-    isLoading,
-    isPlaceholderData,
-    error,
-  } = useTablesList(workspaceId)
-  const { data: members } = useWorkspaceMembersQuery(workspaceId)
+  const tablesQuery = useTablesList(workspaceId)
+  const { isLoading, isPlaceholderData, isFetching, error, refetch } = tablesQuery
+  const tablesBlocked = isBlockingQueryError(tablesQuery)
+  const tables = (tablesBlocked ? undefined : tablesQuery.data) ?? EMPTY_TABLES
+  const { data: members, isError: membersFailed } = useWorkspaceMembersQuery(workspaceId)
   const pinnedTableIds = usePinnedIds(workspaceId, 'table')
   // Folder pins live in their own `resourceType` namespace, so a page listing
   // folders alongside tables resolves two sets.
@@ -185,6 +196,8 @@ function TablesContent() {
     folders,
     folderById,
     foldersResolved,
+    foldersSettled,
+    foldersRead,
   } = useFolderNavigation({
     resourceType: 'table',
     workspaceId,
@@ -235,7 +248,10 @@ function TablesContent() {
             updates: { name },
           })
           .catch((err: unknown) => {
-            toast.error(getErrorMessage(err, 'Failed to rename folder'), { duration: 5000 })
+            toast.error("Couldn't rename folder", {
+              description: getUserFacingErrorMessage(err, ''),
+              duration: 5000,
+            })
             throw err
           })
       }
@@ -248,7 +264,10 @@ function TablesContent() {
       updateFolder
         .mutateAsync({ workspaceId, resourceType: 'table', id: folderId, updates: { name } })
         .catch((err: unknown) => {
-          toast.error(getErrorMessage(err, 'Failed to rename folder'), { duration: 5000 })
+          toast.error("Couldn't rename folder", {
+            description: getUserFacingErrorMessage(err, ''),
+            duration: 5000,
+          })
           throw err
         }),
   })
@@ -508,18 +527,12 @@ function TablesContent() {
           id: table.id,
           cells: {
             name: {
-              icon: <TableIcon className='size-[14px]' />,
+              icon: <TableIcon className='size-3.5' />,
               label: table.name,
               pinned,
             },
-            columns: {
-              icon: <Columns3 className='size-[14px]' />,
-              label: String(table.schema.columns.length),
-            },
-            rows: {
-              icon: <Rows3 className='size-[14px]' />,
-              label: String(table.rowCount),
-            },
+            columns: { label: String(table.schema.columns.length) },
+            rows: { label: formatCount(table.rowCount) },
             created: timeCell(table.createdAt),
             owner: ownerCell(table.createdBy, membersById),
             updated: timeCell(table.updatedAt),
@@ -607,26 +620,26 @@ function TablesContent() {
     return selectionLabel(count, firstName)
   }, [selectedTableIds, selectedFolderIds, tables, folderById])
 
-  const currentFolderActions: DropdownOption[] | undefined = useMemo(() => {
-    if (!currentFolderId) return undefined
+  const openFolderActions: SettingsAction[] | undefined = useMemo(() => {
+    if (!currentFolderId || !canEdit) return undefined
     const folder = folderById.get(currentFolderId)
     if (!folder) return undefined
     return [
       {
         label: 'Rename',
         icon: Pencil,
-        disabled: !canEdit,
-        onClick: () => breadcrumbRename.startRename(folder.id, folder.name),
+        onSelect: () => breadcrumbRename.startRename(folder.id, folder.name),
       },
       {
+        id: 'delete',
         label: 'Delete',
         icon: Trash,
-        disabled: !canEdit,
+        variant: 'destructive',
         /**
          * The only way to delete the folder you are inside — its own row is not in the list.
          * This is what makes the step-out in `handleDeleteFolder` reachable.
          */
-        onClick: () => {
+        onSelect: () => {
           setActiveFolder(folder)
           setIsDeleteFolderDialogOpen(true)
         },
@@ -661,10 +674,10 @@ function TablesContent() {
         rootLabel: ROOT_LABEL,
         rootIcon: FOLDERED_RESOURCE_HEADERS.table.rootIcon,
         onNavigate: openFolder,
-        currentFolderActions,
+        pending: currentFolderId != null && !foldersSettled,
         currentFolderEditing,
       }),
-    [folderChain, openFolder, currentFolderActions, currentFolderEditing]
+    [folderChain, currentFolderId, foldersSettled, openFolder, currentFolderEditing]
   )
 
   const searchConfig: SearchConfig = useMemo(
@@ -672,7 +685,7 @@ function TablesContent() {
       value: urlSearchTerm,
       onChange: setSearchTerm,
       onClearAll: () => setSearchTerm(''),
-      placeholder: 'Search tables...',
+      placeholder: 'Search tables…',
     }),
     [urlSearchTerm, setSearchTerm]
   )
@@ -713,7 +726,7 @@ function TablesContent() {
     return `${ownerFilter.length} members`
   }, [ownerFilter, membersById])
 
-  const memberOptions: ComboboxOption[] = useMemo(
+  const memberOptions: ChipDropdownOption[] = useMemo(
     () =>
       (members ?? []).map((m) => ({
         value: m.userId,
@@ -729,47 +742,46 @@ function TablesContent() {
     () => (
       <ResourceFilterPanel>
         <ResourceFilterSection label='Row count'>
-          <ChipCombobox
+          <ChipDropdown
+            aria-label='Row count'
             options={[
               { value: 'empty', label: 'Empty' },
               { value: 'small', label: 'Small (1–100 rows)' },
               { value: 'large', label: 'Large (101+ rows)' },
             ]}
-            multiSelect
-            multiSelectValues={rowCountFilter}
-            onMultiSelectChange={setRowCountFilter}
-            overlayLabel={rowCountDisplayLabel}
-            overlayContent={rowCountDisplayLabel}
-            showAllOption
-            allOptionLabel='All'
-            className='w-full'
+            multiple
+            value={rowCountFilter}
+            onChange={setRowCountFilter}
+            displayLabel={rowCountDisplayLabel}
+            allLabel='All'
+            align='start'
+            fullWidth
           />
         </ResourceFilterSection>
-        {memberOptions.length > 0 && (
-          <ResourceFilterSection label='Owner'>
-            <ChipCombobox
+        {(memberOptions.length > 0 || membersFailed) && (
+          <ResourceFilterSection
+            label='Owner'
+            unavailableReason={membersFailed ? "Couldn't load members" : undefined}
+          >
+            <ChipDropdown
+              aria-label='Owner'
+              disabled={membersFailed}
               options={memberOptions}
-              multiSelect
-              multiSelectValues={ownerFilter}
-              onMultiSelectChange={setOwnerFilter}
-              overlayLabel={ownerDisplayLabel}
-              overlayContent={ownerDisplayLabel}
+              multiple
+              value={ownerFilter}
+              onChange={setOwnerFilter}
+              displayLabel={ownerDisplayLabel}
               searchable
-              searchPlaceholder='Search members...'
-              showAllOption
-              allOptionLabel='All'
-              className='w-full'
+              searchPlaceholder='Search members…'
+              align='start'
+              fullWidth
             />
           </ResourceFilterSection>
         )}
         {hasActiveFilters && (
-          <button
-            type='button'
-            onClick={clearTableFilters}
-            className='flex h-[32px] w-full items-center justify-center rounded-md text-caption text-[var(--text-secondary)] transition-colors hover-hover:bg-[var(--surface-active)]'
-          >
-            Clear all filters
-          </button>
+          <Chip fullWidth className='justify-center' onClick={clearTableFilters}>
+            Clear filters
+          </Chip>
         )}
       </ResourceFilterPanel>
     ),
@@ -792,8 +804,8 @@ function TablesContent() {
       const rowLabels: Record<string, string> = { empty: 'Empty', small: 'Small', large: 'Large' }
       const label =
         rowCountFilter.length === 1
-          ? `Rows: ${rowLabels[rowCountFilter[0]]}`
-          : `Rows: ${rowCountFilter.length} selected`
+          ? `Row count: ${rowLabels[rowCountFilter[0]]}`
+          : `Row count: ${rowCountFilter.length} selected`
       tags.push({ label, onRemove: () => setRowCountFilter([]) })
     }
     if (ownerFilter.length > 0) {
@@ -813,7 +825,6 @@ function TablesContent() {
     error,
     search: debouncedSearchTerm,
     filterCount: filterTags.length,
-    folderId: currentFolderId,
     foldersResolved,
   })
 
@@ -826,6 +837,7 @@ function TablesContent() {
     (e: React.MouseEvent) => {
       const target = e.target as HTMLElement
       if (
+        !canEdit ||
         target.closest('[data-resource-row]') ||
         target.closest('button, input, a, [role="button"]')
       ) {
@@ -833,7 +845,7 @@ function TablesContent() {
       }
       handleListContextMenu(e)
     },
-    [handleListContextMenu]
+    [canEdit, handleListContextMenu]
   )
 
   const handleRowClick = useCallback(
@@ -947,7 +959,10 @@ function TablesContent() {
         { workspaceId, resourceType: 'table', id: folderId, updates: { parentId } },
         {
           onError: (err) =>
-            toast.error(getErrorMessage(err, 'Failed to move folder'), { duration: 5000 }),
+            toast.error("Couldn't move folder", {
+              description: getUserFacingErrorMessage(err, ''),
+              duration: 5000,
+            }),
         }
       )
     },
@@ -976,7 +991,9 @@ function TablesContent() {
     (rows: { tableIds: string[]; folderIds: string[] }, targetFolderId: string | null) => {
       if (rows.tableIds.length === 0 && rows.folderIds.length === 0) return
       if (rows.tableIds.length + rows.folderIds.length > MAX_TABLE_BATCH_ITEMS) {
-        toast.error(`Select ${MAX_TABLE_BATCH_ITEMS} or fewer items to move at once`)
+        toast.error("Couldn't move items", {
+          description: `Select ${MAX_TABLE_BATCH_ITEMS} or fewer at once`,
+        })
         return
       }
       bulkMoveTables.mutate(
@@ -984,7 +1001,7 @@ function TablesContent() {
         {
           onSuccess: (result) => {
             clearSelection()
-            reportBulkOutcome(result, 'moved')
+            reportBulkOutcome(result, 'move')
           },
         }
       )
@@ -1013,25 +1030,21 @@ function TablesContent() {
   const handleBulkDelete = useCallback(() => {
     if (selectedTableIds.length === 0 && selectedFolderIds.length === 0) return
     if (exceedsBatchCap) {
-      toast.error(`Select ${MAX_TABLE_BATCH_ITEMS} or fewer items to delete at once`)
+      toast.error("Couldn't delete items", {
+        description: `Select ${MAX_TABLE_BATCH_ITEMS} or fewer at once`,
+      })
       return
     }
     setIsBulkDeleteDialogOpen(true)
   }, [selectedTableIds, selectedFolderIds, exceedsBatchCap])
 
   const confirmBulkDelete = useCallback(async () => {
-    try {
-      const result = await bulkDeleteTables.mutateAsync({
-        tableIds: selectedTableIds,
-        folderIds: selectedFolderIds,
-      })
-      setIsBulkDeleteDialogOpen(false)
-      clearSelection()
-      reportBulkOutcome(result, 'deleted')
-    } catch (err) {
-      // The mutation toasts the request failure itself; the modal stays open to allow a retry.
-      logger.error('Failed to delete selected items:', err)
-    }
+    const result = await bulkDeleteTables.mutateAsync({
+      tableIds: selectedTableIds,
+      folderIds: selectedFolderIds,
+    })
+    clearSelection()
+    reportBulkOutcome(result, 'delete')
     // mutation objects are unstable; mutateAsync is stable in v5
   }, [selectedTableIds, selectedFolderIds, clearSelection])
 
@@ -1136,24 +1149,17 @@ function TablesContent() {
 
   const handleDeleteFolder = async () => {
     if (!activeFolder) return
-    try {
-      await deleteFolder.mutateAsync({
-        workspaceId,
-        resourceType: 'table',
-        id: activeFolder.id,
-      })
-      // The open folder just disappeared — fall back to its parent rather than
-      // leaving a `?folderId=` pointing at an archived folder. Not `openFolder`:
-      // this is a forced correction, so it must neither clear an active search nor
-      // push a back-stack entry aimed at the folder that was just deleted.
-      if (currentFolderId === activeFolder.id) {
-        setCurrentFolderId(activeFolder.parentId, { history: 'replace' })
-      }
-      setIsDeleteFolderDialogOpen(false)
-      setActiveFolder(null)
-    } catch (err) {
-      logger.error('Failed to delete folder:', err)
-      toast.error(getErrorMessage(err, 'Failed to delete folder'), { duration: 5000 })
+    await deleteFolder.mutateAsync({
+      workspaceId,
+      resourceType: 'table',
+      id: activeFolder.id,
+    })
+    // The open folder just disappeared — fall back to its parent rather than
+    // leaving a `?folderId=` pointing at an archived folder. Not `openFolder`:
+    // this is a forced correction, so it must neither clear an active search nor
+    // push a back-stack entry aimed at the folder that was just deleted.
+    if (currentFolderId === activeFolder.id) {
+      setCurrentFolderId(activeFolder.parentId, { history: 'replace' })
     }
   }
 
@@ -1167,7 +1173,7 @@ function TablesContent() {
     })
 
     if (csvFiles.length === 0) {
-      toast.error('No CSV or TSV files selected')
+      toast.error("Couldn't import files", { description: 'Select CSV or TSV files' })
       if (csvInputRef.current) csvInputRef.current.value = ''
       return
     }
@@ -1208,7 +1214,7 @@ function TablesContent() {
       }
     } catch (err) {
       logger.error('Error uploading CSV:', err)
-      toast.error('Failed to import CSV')
+      toast.error("Couldn't import CSV")
     } finally {
       releaseUpload()
       setUploadProgress({ completed: 0, total: 0 })
@@ -1270,7 +1276,10 @@ function TablesContent() {
       startFolderRename(folder)
     } catch (err) {
       logger.error('Failed to create folder:', err)
-      toast.error(getErrorMessage(err, 'Failed to create folder'), { duration: 5000 })
+      toast.error("Couldn't create folder", {
+        description: getUserFacingErrorMessage(err, ''),
+        duration: 5000,
+      })
     }
   }, [workspaceId, folders, currentFolderId, createFolderAsync, setSearchTerm, startFolderRename])
 
@@ -1285,38 +1294,42 @@ function TablesContent() {
     },
   ])
 
-  const headerActions: ResourceAction[] = useMemo(
+  const headerActions: SettingsAction[] = useMemo(
     () => [
-      ...(canCreateTable
+      ...(canEdit && canCreateTable && !tablesBlocked
         ? [
             {
-              text: uploadButtonLabel,
+              label: uploadButtonLabel,
               icon: Upload,
               onSelect: () => csvInputRef.current?.click(),
-              disabled: uploading || !canEdit,
+              disabled: uploading,
             },
           ]
         : []),
-      {
-        text: 'New folder',
-        icon: FolderPlus,
-        onSelect: handleCreateFolder,
-        disabled: !canEdit || createFolder.isPending,
-      },
-      ...(canCreateTable
+      ...(canEdit
         ? [
             {
-              text: 'New table',
+              label: 'New folder',
+              icon: FolderPlus,
+              onSelect: handleCreateFolder,
+              disabled: createFolder.isPending,
+            },
+          ]
+        : []),
+      ...(canEdit && canCreateTable && !tablesBlocked
+        ? [
+            {
+              label: 'New table',
               icon: Plus,
               onSelect: handleCreateTable,
-              disabled: uploading || !canEdit || createTable.isPending,
-              variant: 'primary' as const,
+              disabled: uploading || createTable.isPending,
             },
           ]
         : []),
     ],
     [
       canCreateTable,
+      tablesBlocked,
       uploadButtonLabel,
       uploading,
       canEdit,
@@ -1361,7 +1374,7 @@ function TablesContent() {
       if (status === 'processing') toast.success('Export started')
     } catch (err) {
       logger.error('Failed to export table:', err)
-      toast.error('Failed to export table')
+      toast.error("Couldn't export table")
     }
   }
 
@@ -1374,6 +1387,7 @@ function TablesContent() {
           icon={FOLDERED_RESOURCE_HEADERS.table.rootIcon}
           title={ROOT_LABEL}
           breadcrumbs={breadcrumbs}
+          trailActions={openFolderActions}
           actions={headerActions}
           aside={headerAside}
           breadcrumbDrop={rowDragDropConfig.breadcrumb}
@@ -1384,17 +1398,31 @@ function TablesContent() {
           filterTags={filterTags}
           filter={filterConfig}
         />
+        {error && (
+          <ResourceLoadError
+            message={getUserFacingErrorMessage(
+              error,
+              tablesBlocked ? "Couldn't load tables" : "Couldn't load the latest tables"
+            )}
+            isRetrying={isFetching}
+            onRetry={() => void refetch()}
+          />
+        )}
+        <FoldersLoadError read={foldersRead} />
         <Resource.Table
+          virtualized
           columns={isSearching ? SEARCH_COLUMNS : COLUMNS}
           rows={rows}
           emptyState={
             listState === 'empty' ? (
-              <TablesEmptyState
-                onCreate={canCreateTable ? handleCreateTable : undefined}
-                createDisabled={uploading || !canEdit || createTable.isPending}
-              />
+              currentFolderId ? (
+                'This folder is empty'
+              ) : (
+                'No tables yet'
+              )
             ) : listState === 'no-results' ? (
               <ResourceNoResults
+                noun='tables'
                 search={debouncedSearchTerm}
                 filterCount={filterTags.length}
                 onClear={clearSearchAndFilters}
@@ -1423,34 +1451,39 @@ function TablesContent() {
         isOpen={isListContextMenuOpen}
         position={listContextMenuPosition}
         onClose={closeListContextMenu}
-        onCreateTable={canCreateTable ? handleCreateTable : undefined}
+        onCreateTable={canCreateTable && !tablesBlocked ? handleCreateTable : undefined}
         onCreateFolder={handleCreateFolder}
-        onUploadCsv={canCreateTable ? handleListUploadCsv : undefined}
-        disableCreate={!canEdit || createTable.isPending}
-        disableCreateFolder={!canEdit || createFolder.isPending}
-        disableUpload={uploading || !canEdit}
+        onUploadCsv={canCreateTable && !tablesBlocked ? handleListUploadCsv : undefined}
+        disableCreate={createTable.isPending}
+        disableCreateFolder={createFolder.isPending}
+        disableUpload={uploading}
       />
 
       <TableContextMenu
         isOpen={isRowContextMenuOpen && contextMenuKind === 'table'}
         position={rowContextMenuPosition}
         onClose={closeRowContextMenu}
+        onOpenInNewTab={() => {
+          if (activeTable)
+            window.open(`/workspace/${workspaceId}/tables/${activeTable.id}`, '_blank')
+        }}
         onCopyId={() => {
-          if (activeTable) navigator.clipboard.writeText(activeTable.id)
+          if (activeTable) copyId(activeTable.id)
         }}
-        onDelete={handleDeleteTableFromMenu}
-        onRename={() => {
-          if (activeTable) listRename.startRename(activeTable.id, activeTable.name)
-        }}
-        onImportCsv={() => setIsImportDialogOpen(true)}
+        onDelete={canEdit ? handleDeleteTableFromMenu : undefined}
+        onRename={
+          canEdit
+            ? () => {
+                if (activeTable) listRename.startRename(activeTable.id, activeTable.name)
+              }
+            : undefined
+        }
+        onImportCsv={canEdit ? () => setIsImportDialogOpen(true) : undefined}
         onExportCsv={canExportTable ? handleExportTableFromMenu : undefined}
         onTogglePin={handleTogglePin}
         pinned={activeTable ? pinnedTableIds.has(activeTable.id) : false}
         onMove={canEdit ? handleMoveTableFromMenu : undefined}
         moveOptions={canEdit ? activeMoveOptions : undefined}
-        disableDelete={!canEdit}
-        disableRename={!canEdit}
-        disableImport={!canEdit}
         selectedCount={selectedRowIds.size}
       />
 
@@ -1458,15 +1491,16 @@ function TablesContent() {
         isOpen={isRowContextMenuOpen && contextMenuKind === 'folder'}
         position={rowContextMenuPosition}
         onClose={closeRowContextMenu}
-        onOpen={() => {
-          if (activeFolder) openFolder(activeFolder.id)
-          closeRowContextMenu()
+        onOpenInNewTab={() => {
+          if (activeFolder) {
+            window.open(folderedResourceListHref('table', workspaceId, activeFolder.id), '_blank')
+          }
         }}
         onRename={() => {
           if (activeFolder) startFolderRename(activeFolder)
         }}
         onCopyId={() => {
-          if (activeFolder) navigator.clipboard.writeText(activeFolder.id)
+          if (activeFolder) copyId(activeFolder.id)
         }}
         onDelete={handleDeleteFolderFromMenu}
         onTogglePin={handleTogglePin}
@@ -1489,27 +1523,19 @@ function TablesContent() {
         />
       )}
 
-      <ChipConfirmModal
+      <DeleteTableModal
         open={isDeleteDialogOpen}
         onOpenChange={(open) => {
           setIsDeleteDialogOpen(open)
           if (!open) setActiveTable(null)
         }}
-        srTitle='Delete table'
-        title='Delete table'
-        defaultAction='dismiss'
-        text={[
-          'Delete ',
-          { text: activeTable?.name ?? 'this table', bold: true },
-          '? ',
-          { text: `All ${activeTable?.rowCount ?? 0} rows will be removed.`, error: true },
-          ' You can restore it from Recently deleted in Settings.',
-        ]}
+        name={activeTable?.name}
+        rowCount={activeTable?.rowCount ?? 0}
         confirm={{
           label: 'Delete',
-          onClick: handleDelete,
+          onClick: () => void handleDelete(),
           pending: deleteTable.isPending,
-          pendingLabel: 'Deleting...',
+          pendingLabel: 'Deleting…',
         }}
       />
 
@@ -1519,46 +1545,34 @@ function TablesContent() {
           setIsDeleteFolderDialogOpen(open)
           if (!open) setActiveFolder(null)
         }}
-        srTitle='Delete folder'
         title='Delete folder'
         text={[
-          'Delete ',
-          { text: activeFolder?.name ?? 'this folder', bold: true },
-          '? ',
-          { text: 'Every table and subfolder inside it will be deleted too.', error: true },
-          ' You can restore the tables from Recently deleted in Settings.',
+          { text: activeFolder?.name ?? 'This folder', bold: true },
+          ' and everything inside it are deleted. You can restore them from Recently deleted in Settings',
         ]}
         confirm={{
           label: 'Delete',
           onClick: handleDeleteFolder,
-          pending: deleteFolder.isPending,
-          pendingLabel: 'Deleting...',
+          pendingLabel: 'Deleting…',
         }}
       />
 
       <ChipConfirmModal
         open={isBulkDeleteDialogOpen}
         onOpenChange={setIsBulkDeleteDialogOpen}
-        srTitle='Delete selected'
         title='Delete selected'
         text={[
-          'Delete ',
           { text: bulkDeleteLabel, bold: true },
-          '? ',
-          {
-            text:
-              selectedFolderIds.length > 0
-                ? 'Every table and subfolder inside the selected folders will be deleted too.'
-                : 'All of their rows will be removed.',
-            error: true,
-          },
-          ' You can restore the tables from Recently deleted in Settings.',
+          selectedFolderIds.length > 0
+            ? ' and everything inside the selected folders are deleted. You can restore them from Recently deleted in Settings'
+            : selectedTableIds.length === 1
+              ? ' and all its rows are deleted. You can restore it from Recently deleted in Settings'
+              : ' and all their rows are deleted. You can restore them from Recently deleted in Settings',
         ]}
         confirm={{
           label: 'Delete',
           onClick: confirmBulkDelete,
-          pending: bulkDeleteTables.isPending,
-          pendingLabel: 'Deleting...',
+          pendingLabel: 'Deleting…',
         }}
       />
     </>

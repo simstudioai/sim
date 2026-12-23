@@ -25,7 +25,7 @@ export const ServiceV2Block: BlockConfig = {
   hideFromToolbar: false,       // Visible
   subBlocks: ServiceBlock.subBlocks,  // Reuse UI
   tools: {
-    access: ServiceBlock.tools?.access?.map(id => `${id}_v2`) || [],
+    access: [...(ServiceBlock.tools?.access || []).map((toolId) => `${toolId}_v2`)],
     config: {
       tool: createVersionedToolSelector({
         baseToolSelector: (params) => ServiceBlock.tools.config?.tool(params) ?? 'service_default',

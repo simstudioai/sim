@@ -718,7 +718,7 @@ export function stopRunToolExecutions(toolCallIds: ReadonlySet<string>): void {
       workflowId,
       blockId: 'cancelled',
       executionId: execution.id,
-      blockName: 'Run Cancelled',
+      blockName: 'Run cancelled',
       blockType: 'cancelled',
     })
     if (clearVisibleExecution(workflowId, execution.id)) clearExecutionPointer(workflowId)

@@ -1,18 +1,45 @@
 import type { ReactNode } from 'react'
-import { cn, pageHeadingClassName } from '@sim/emcn'
+import { cn } from '@sim/emcn'
+import { HomeHeader } from '@/components/home/home-header'
+import { RESOURCE_HEADER_CLASSES } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-tabs/resource-tab-controls'
 
 interface OrganizationLandingProps {
-  heading: string
+  /** A fixed heading; without one the page greets the viewer as Home does. */
+  heading?: string
+  firstName?: string
+  /** One control on the heading's right, such as Customize Home. */
+  action?: ReactNode
+  /** Home's top bar: the mode tabs and New chat or New search. */
+  header?: ReactNode
   children: ReactNode
 }
 
-/** Keeps the Home and Search composers centered independently of the shortcuts below them. */
-export function OrganizationLanding({ heading, children }: OrganizationLandingProps) {
+/**
+ * Home's one frame, for every mode, for Search results and for workspace Home: the top bar, then the header over a
+ * full-width composer, top-aligned in the page column. The greeting sits 12px under the top bar,
+ * or 68px down without one, where workspace Home's does. On desktop the greeting insets 8px from
+ * the composer's edge, the same inset as every row's label below it.
+ */
+export function OrganizationLanding({
+  heading,
+  firstName,
+  action,
+  header,
+  children,
+}: OrganizationLandingProps) {
   return (
-    <div className='min-h-0 flex-1 [scrollbar-gutter:stable_both-edges] overflow-y-auto'>
-      <div className='flex min-h-full flex-col items-center justify-center px-3 pt-14 pb-8 md:px-6 md:pt-[2vh] md:pb-[22vh]'>
-        <h1 className={cn(pageHeadingClassName, 'mb-7 max-w-chat')}>{heading}</h1>
-        <div className='relative w-full max-w-chat'>{children}</div>
+    <div className={cn('flex min-h-0 flex-1 flex-col', RESOURCE_HEADER_CLASSES.layout)}>
+      {header && <div className={RESOURCE_HEADER_CLASSES.content}>{header}</div>}
+      <div
+        className={cn(
+          'min-h-0 flex-1 [scrollbar-gutter:stable] overflow-y-auto px-4 pb-8 md:px-page-inline md:pb-page-block',
+          header ? 'pt-3' : 'pt-14 md:pt-17'
+        )}
+      >
+        <div className='mx-auto flex w-full max-w-home flex-col'>
+          <HomeHeader heading={heading} firstName={firstName} action={action} />
+          <div className='relative w-full *:max-w-none'>{children}</div>
+        </div>
       </div>
     </div>
   )

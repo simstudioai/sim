@@ -1,19 +1,26 @@
 'use client'
 
 import { type ReactNode, useEffect, useRef, useState } from 'react'
-import { Chip, ChipModalTabs, toast } from '@sim/emcn'
-import { CircleAlert, CirclePause } from '@sim/emcn/icons'
-import { getErrorMessage } from '@sim/utils/errors'
+import { Chip, ChipTabs, EmptyLine, toast } from '@sim/emcn'
+import { CircleAlert, CirclePause, Plus, RefreshCw, Search, Upload } from '@sim/emcn/icons'
 import { useQueryState } from 'nuqs'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { isApiClientError } from '@/lib/api/client/errors'
+import {
+  getUserFacingErrorMessage,
+  isApiClientError,
+  isBlockingQueryError,
+} from '@/lib/api/client/errors'
 import type {
   GleanImport as GleanImportState,
   StartGleanImportRunBody,
 } from '@/lib/api/contracts/glean-import'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
-import { ChooseView } from '@/app/o/[organizationId]/settings/components/glean-import/choose-view'
+import {
+  ChooseView,
+  firstImportChoice,
+} from '@/app/o/[organizationId]/settings/components/glean-import/choose-view'
 import { ConnectModal } from '@/app/o/[organizationId]/settings/components/glean-import/connect-modal'
 import { ConnectView } from '@/app/o/[organizationId]/settings/components/glean-import/connect-view'
 import { describeRunError } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
@@ -35,7 +42,7 @@ import {
 } from '@/app/o/[organizationId]/settings/components/glean-import/screen'
 import { gleanImportViewParam } from '@/app/o/[organizationId]/settings/components/glean-import/search-params'
 import { SetupView } from '@/app/o/[organizationId]/settings/components/glean-import/setup-view'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   isRunGoing,
   itemsAsOf,
@@ -66,9 +73,9 @@ export function GleanImport({ organizationId }: GleanImportProps) {
   const [view, setView] = useQueryState(gleanImportViewParam.key, gleanImportViewParam.parser)
   const isSetup = viewer.isAdmin && view === 'setup'
   const tabs = viewer.isAdmin && (
-    <ChipModalTabs
+    <ChipTabs
       aria-label='Import'
-      tabs={ADMIN_TABS}
+      options={ADMIN_TABS}
       value={isSetup ? 'setup' : 'import'}
       onChange={(value) => void setView(value === 'setup' ? 'setup' : null)}
     />
@@ -105,9 +112,7 @@ function OwnImport({ organizationId, tabs }: OwnImportProps) {
           isRetrying={query.isFetching}
           onRetry={() => void query.refetch()}
         />
-      ) : (
-        <SettingsEmptyState variant='inline'>Loading your import</SettingsEmptyState>
-      )}
+      ) : null}
     </SettingsPanel>
   )
 }
@@ -156,7 +161,8 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
     ...(showsReport ? [reportQuery] : []),
   ]
   /** The page's whole content, so this is the one thing to say about what did not load. */
-  const isReportMissing = showsReport && reportQuery.isError && !reportQuery.data
+  const isReportMissing = showsReport && isBlockingQueryError(reportQuery)
+  const report = isBlockingQueryError(reportQuery) ? undefined : reportQuery.data
   const isGoing = isRunGoing(run)
   /** On, and registered: what is missing is at most the person's own sign-in. */
   const canConnect = state.enabled && state.connection !== 'not_registered'
@@ -178,12 +184,10 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
     start.mutate(body, {
       onError: (error) =>
         toast.error(
-          getErrorMessage(
-            error,
-            body.action === 'preview'
-              ? "Couldn't look through your Glean"
-              : "Couldn't start the import"
-          )
+          body.action === 'preview'
+            ? "Couldn't look through your Glean"
+            : "Couldn't start the import",
+          { description: getUserFacingErrorMessage(error, '') }
         ),
     })
   const lookThrough = () => startRun({ action: 'preview' })
@@ -200,11 +204,14 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
       if (own) await reconnect.mutateAsync(own.credentialId)
       else await connectNew.mutateAsync({ organizationId, mcpServerId: server.id })
     } catch (error) {
-      const message = getErrorMessage(error, "Glean didn't connect")
       // Glean may have let them in just before.
       if (isOver()) void refresh()
-      else if (isConnectOpenRef.current) setConnectError(message)
-      else toast.error(message)
+      else if (isConnectOpenRef.current)
+        setConnectError(getUserFacingErrorMessage(error, "Couldn't connect Glean"))
+      else
+        toast.error("Couldn't connect Glean", {
+          description: getUserFacingErrorMessage(error, ''),
+        })
       return
     }
     if (!isOver()) {
@@ -264,7 +271,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
     <>
       {!isReportMissing && <RefreshFailed queries={loads} />}
       {!state.enabled && screen !== 'off' && (
-        <Notice tone='neutral' icon={CirclePause}>
+        <Notice icon={CirclePause}>
           {isGoing
             ? 'Importing from Glean is turned off for your organization. Yours carries on from here if an admin turns it back on.'
             : 'Importing from Glean is turned off for your organization, so nothing new comes over. What you imported stays in Sim.'}
@@ -272,10 +279,9 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
       )}
       {canConnect && screen !== 'connect' && (isRefused || state.connection !== 'connected') && (
         <Notice
-          tone='warning'
           icon={CircleAlert}
           action={
-            <Chip variant='border' onClick={openConnect} disabled={!server}>
+            <Chip variant='border-shadow' onClick={openConnect} disabled={!server}>
               {reconnects ? 'Reconnect Glean' : 'Connect Glean'}
             </Chip>
           }
@@ -289,14 +295,15 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
       )}
       {runError && state.enabled && (
         <Notice
-          tone='error'
+          isError
           icon={CircleAlert}
           action={
             canStart &&
             /** On the report, only another run finds out whether this is the right person now. */
             (run?.error !== 'different_glean_person' || screen === 'report') && (
               <Chip
-                variant='border'
+                variant='border-shadow'
+                leftIcon={RefreshCw}
                 onClick={() =>
                   run?.trigger === 'preview' ? lookThrough() : startRun({ action: 'import' })
                 }
@@ -310,12 +317,12 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
         </Notice>
       )}
       {screen === 'report' && state.enabled && state.connection === 'not_registered' && (
-        <Notice tone='warning' icon={CircleAlert}>
+        <Notice icon={CircleAlert}>
           Glean isn't set up for your organization right now, so nothing new is coming over.
         </Notice>
       )}
       {isConnectingWithheld && canConnect && (
-        <Notice tone='warning' icon={CircleAlert}>
+        <Notice icon={CircleAlert}>
           Your organization doesn't let you connect accounts, so you can't connect or disconnect
           Glean. An admin can change this in Permission groups.
         </Notice>
@@ -325,95 +332,112 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
         !isConnectingWithheld &&
         canConnect &&
         !isReportMissing && (
-          <Notice
-            tone='error'
-            icon={CircleAlert}
-            action={
-              <Chip
-                variant='border'
-                onClick={() => void accounts.refetch()}
-                disabled={accounts.isFetching}
-              >
-                Try again
-              </Chip>
-            }
-          >
-            Couldn't load your Glean connection, so you can't connect or disconnect right now.
-          </Notice>
+          <LoadFailed
+            message="Couldn't load your Glean connection"
+            isRetrying={accounts.isFetching}
+            onRetry={() => void accounts.refetch()}
+          />
         )}
     </>
   )
 
-  const actions: SettingsAction[] = !canConnect
-    ? []
-    : screen === 'choose'
-      ? [
-          {
-            id: 'look-again',
-            text: 'Look again',
-            onSelect: lookThrough,
-            disabled: !canStart,
-            tooltip: 'Check Glean for anything new to choose from',
-          },
-        ]
-      : screen === 'report'
+  const firstImport = screen === 'choose' && report ? firstImportChoice(state, report) : null
+  const actions: SettingsAction[] = [
+    ...(!canConnect
+      ? []
+      : screen === 'choose'
         ? [
             {
-              text: 'Sync',
-              variant: 'primary',
-              onSelect: () => startRun({ action: 'import' }),
+              id: 'look-again',
+              label: 'Look again',
+              icon: RefreshCw,
+              onSelect: lookThrough,
               disabled: !canStart,
             },
           ]
-        : []
+        : screen === 'report'
+          ? [
+              {
+                label: 'Sync',
+                icon: RefreshCw,
+                variant: 'primary' as const,
+                onSelect: () => startRun({ action: 'import' }),
+                disabled: !canStart,
+              },
+            ]
+          : []),
+    ...(screen === 'connect'
+      ? [
+          {
+            label: state.connection === 'needs_reauth' ? 'Reconnect Glean' : 'Connect Glean',
+            icon: state.connection === 'needs_reauth' ? RefreshCw : Plus,
+            variant: 'primary' as const,
+            onSelect: openConnect,
+            disabled: !server,
+            disabledReason: !server && accounts.data ? 'Ask your admin to set up Glean' : undefined,
+          },
+        ]
+      : screen === 'start'
+        ? [
+            {
+              id: 'look-through',
+              label: 'Look through my Glean',
+              icon: Search,
+              variant: 'primary' as const,
+              onSelect: lookThrough,
+              disabled: !canStart,
+            },
+          ]
+        : []),
+    ...(firstImport
+      ? [
+          {
+            id: 'import',
+            label:
+              start.isPending && start.variables.action === 'import'
+                ? 'Starting…'
+                : firstImport.total > 0
+                  ? `Import ${countLabel(firstImport.total, 'item')}`
+                  : firstImport.takesNew
+                    ? 'Import only new items'
+                    : 'Import',
+            icon: Upload,
+            variant: 'primary' as const,
+            onSelect: () => startRun({ action: 'import' }),
+            disabled: !canStart || (firstImport.total === 0 && !firstImport.takesNew),
+          },
+        ]
+      : []),
+  ]
 
   const body = () => {
     if (screen === 'unavailable') {
-      return (
-        <SettingsEmptyState variant='inline'>
-          Importing from Glean isn't set up for your organization yet.
-        </SettingsEmptyState>
-      )
+      return <EmptyLine>Importing from Glean isn't set up for your organization yet</EmptyLine>
     }
     if (screen === 'off') {
-      return (
-        <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2'>
-          <p className='min-w-0 flex-1 basis-[220px] text-sm text-pretty text-[var(--text-muted)]'>
-            Importing from Glean is turned off for your organization. An admin can turn it on.
-          </p>
-          {account}
-        </div>
+      const off = (
+        <EmptyLine>
+          Importing from Glean is off
+          {tabs ? ' — turn it on in Setup' : ' — an admin can turn it on'}
+        </EmptyLine>
+      )
+      return account ? (
+        <SettingsSection label='Your import' action={account}>
+          {off}
+        </SettingsSection>
+      ) : (
+        off
       )
     }
     if (screen === 'connect') {
-      return (
-        <ConnectView
-          sections={sections}
-          action={{
-            label: state.connection === 'needs_reauth' ? 'Reconnect Glean' : 'Connect Glean',
-            onSelect: openConnect,
-            disabled: !server,
-          }}
-          account={account}
-        />
-      )
+      return <ConnectView sections={sections} account={account} />
     }
     if (screen === 'start') {
-      return (
-        <ConnectView
-          sections={sections}
-          action={{
-            label: 'Look through my Glean',
-            onSelect: lookThrough,
-            disabled: !canStart,
-          }}
-          account={account}
-        />
-      )
+      return <ConnectView sections={sections} account={account} />
     }
     if (screen === 'scanning' && run)
       return <ScanningView run={run} sections={sections} account={account} />
-    if (!reportQuery.data) {
+    if (!report) {
       return reportQuery.isError ? (
         <LoadFailed
           message="Couldn't load your items"
@@ -422,26 +446,19 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
             for (const load of loads) if (load.isError) void load.refetch()
           }}
         />
-      ) : (
-        <SettingsEmptyState variant='inline'>Loading your items</SettingsEmptyState>
-      )
+      ) : null
     }
     if (screen === 'importing' && run) {
-      return (
-        <ImportingView run={run} sections={sections} report={reportQuery.data} account={account} />
-      )
+      return <ImportingView run={run} sections={sections} report={report} account={account} />
     }
     if (screen === 'choose') {
       return (
         <ChooseView
           organizationId={organizationId}
           state={state}
-          report={reportQuery.data}
+          report={report}
           asOf={asOf}
           account={account}
-          isStarting={start.isPending && start.variables.action === 'import'}
-          canStart={canStart}
-          onImport={() => startRun({ action: 'import' })}
         />
       )
     }
@@ -449,7 +466,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
       <ReportView
         organizationId={organizationId}
         state={state}
-        report={reportQuery.data}
+        report={report}
         asOf={asOf}
         account={account}
         onRetry={canReadGlean ? (ids) => startRun({ action: 'retry', itemIds: ids }) : null}

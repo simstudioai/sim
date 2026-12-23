@@ -5,6 +5,7 @@ import { cn } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import type { EChartsType } from 'echarts'
 import { useTheme } from 'next-themes'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import { applyChartAnnotations, type ChartAnnotations } from '@/lib/charts/annotations'
 import { installBarRowHighlight } from '@/lib/charts/bar-row-highlight'
 import { chartSummaryExtension } from '@/lib/charts/summary'
@@ -72,7 +73,7 @@ export function EChartsView({
     } catch (error) {
       controllerRef.current?.dispose()
       controllerRef.current = null
-      setStatus({ theme: resolvedTheme, error: getErrorMessage(error, 'Failed to load chart') })
+      setStatus({ theme: resolvedTheme, error: getErrorMessage(error, "Couldn't load chart") })
     }
   })
   const onChartReady = useEffectEvent((chart: EChartsType) => applyOption(chart, optionKey))
@@ -108,7 +109,7 @@ export function EChartsView({
           chartRef.current = null
           setStatus({
             theme: resolvedTheme,
-            error: getErrorMessage(error, 'Failed to load chart'),
+            error: getErrorMessage(error, "Couldn't load chart"),
           })
         }
       })
@@ -134,14 +135,11 @@ export function EChartsView({
         ref={containerRef}
         role='img'
         aria-label={label}
-        className='h-full min-h-[220px] w-full [&_canvas]:tracking-normal'
+        className='h-full min-h-55 w-full [&_canvas]:tracking-normal'
       />
       {!current && (
-        <div
-          role='status'
-          className='absolute inset-0 grid place-items-center bg-[var(--bg)] text-caption text-[var(--text-muted)]'
-        >
-          Loading chart...
+        <div className='absolute inset-0 grid place-items-center bg-[var(--bg)]'>
+          <LoadingStatus>Loading chart…</LoadingStatus>
         </div>
       )}
       {current?.error && (

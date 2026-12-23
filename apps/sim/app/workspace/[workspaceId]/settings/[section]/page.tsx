@@ -3,11 +3,11 @@ import { dehydrate, HydrationBoundary } from '@tanstack/react-query'
 import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import { PermissionAccessBoundary } from '@/components/access-requests/permission-access-boundary'
-import { EmptyState } from '@/components/empty-state/empty-state'
 import {
   getOrganizationSettingsHref,
   UNIFIED_TO_ORGANIZATION_SECTION,
 } from '@/components/settings/navigation'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import { getLegacyAccessRequestsQuery } from '@/lib/access-requests/navigation'
 import { getSession } from '@/lib/auth'
 import { authorizeWorkspaceSettingsSection } from '@/lib/settings/application/workspace-section-access'
@@ -61,14 +61,7 @@ export default async function WorkspaceSettingsSectionPage({
     if (access.disposition === 'not-found') notFound()
     if (access.disposition === 'request-access') {
       return (
-        <Suspense
-          fallback={
-            <EmptyState
-              title='Checking access'
-              description='Loading your organization access policy.'
-            />
-          }
-        >
+        <Suspense fallback={<LoadingStatus>Checking access…</LoadingStatus>}>
           <PermissionAccessBoundary configKey={access.configKey} />
         </Suspense>
       )

@@ -2,9 +2,7 @@
 
 import { useMemo, useRef, useState } from 'react'
 import {
-  Button,
-  ChipButtonGroup,
-  ChipButtonGroupItem,
+  Chip,
   ChipCombobox,
   ChipModal,
   ChipModalBody,
@@ -12,6 +10,7 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
+  ChipSwitch,
   type ComboboxOption,
   Table,
   TableBody,
@@ -23,6 +22,7 @@ import {
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { formatCount } from '@sim/utils/formatting'
 import { truncate } from '@sim/utils/string'
 import {
   buildAutoMapping,
@@ -32,6 +32,7 @@ import {
   parseCsvBuffer,
 } from '@/lib/table/import'
 import type { TableDefinition } from '@/lib/table/types'
+import { LOCK_TOOLTIPS } from '@/app/workspace/[workspaceId]/tables/[tableId]/lock-copy'
 import { type CsvImportMode, useImportCsvIntoTable } from '@/hooks/queries/tables'
 import { trackUpload } from '@/stores/in-flight-uploads/store'
 import { useImportTrayStore } from '@/stores/table/import-tray/store'
@@ -76,7 +77,7 @@ function summarizeImportError(message: string): string {
       .join(', ')
     const extra = values.length - MAX_EXAMPLES_IN_ERROR
     const suffix = extra > 0 ? `, +${extra} more` : ''
-    return `${values.length} row${values.length === 1 ? '' : 's'} conflict on unique column "${column}" (${preview}${suffix})`
+    return `${formatCount(values.length)} row${values.length === 1 ? '' : 's'} conflict on unique column "${column}" (${preview}${suffix})`
   }
 
   const requiredMatch = message.match(/missing required columns?:\s*(.+)/i)
@@ -207,7 +208,7 @@ export function ImportCsvDialog({
       })
       setMapping(autoMapping)
     } catch (err) {
-      const message = getErrorMessage(err, 'Failed to parse CSV')
+      const message = getErrorMessage(err, "Couldn't parse CSV")
       logger.error('CSV parse failed', err)
       setParseError(message)
     } finally {
@@ -255,10 +256,10 @@ export function ImportCsvDialog({
     })
   }
 
-  function handleModeChange(value: string) {
+  function handleModeChange(value: CsvImportMode) {
     setSubmitError(null)
     if (value === 'replace' && !canReplace) return
-    setMode(value as CsvImportMode)
+    setMode(value)
   }
 
   const { missingRequired, duplicateTargets, mappedCount, skipCount, createCount } = useMemo(() => {
@@ -370,54 +371,63 @@ export function ImportCsvDialog({
         {!parsed ? (
           <ChipModalField
             type='file'
-            title='Import CSV'
+            title='File'
             accept='.csv,.tsv'
             disabled={parsing}
             onChange={handleFilesSelected}
-            label={parsing ? 'Parsing...' : 'Drop CSV or TSV here or click to browse'}
+            label={parsing ? 'Parsing…' : 'Drop CSV or TSV here or click to browse'}
             error={parseError ?? undefined}
           />
         ) : (
           <>
             <ChipModalField type='custom' title='File'>
-              <div className='flex items-center justify-between gap-3 rounded-sm border border-[var(--border)] p-2'>
+              <div className='flex items-center justify-between gap-3 rounded-lg border border-[var(--border)] p-2'>
                 <div className='flex min-w-0 flex-col'>
                   <span className='truncate text-caption text-[var(--text-primary)]'>
                     {parsed.file.name}
                   </span>
-                  <span className='text-xs text-[var(--text-tertiary)]'>
+                  <span className='text-caption text-[var(--text-muted)]'>
                     {parsed.headers.length} columns
                   </span>
                 </div>
-                <Button variant='ghost' size='sm' onClick={resetState}>
+                <Chip size='sm' onClick={resetState}>
                   Change file
-                </Button>
+                </Chip>
               </div>
             </ChipModalField>
 
             <ChipModalField type='custom' title='Mode'>
-              <ChipButtonGroup value={mode} onValueChange={handleModeChange}>
-                <ChipButtonGroupItem value='append'>Append</ChipButtonGroupItem>
-                {canReplace && (
-                  <ChipButtonGroupItem value='replace'>Replace all rows</ChipButtonGroupItem>
-                )}
-              </ChipButtonGroup>
+              {(aria) => (
+                <ChipSwitch
+                  {...aria}
+                  value={mode}
+                  onChange={handleModeChange}
+                  options={
+                    canReplace
+                      ? [
+                          { value: 'append', label: 'Append' },
+                          { value: 'replace', label: 'Replace all rows' },
+                        ]
+                      : [{ value: 'append', label: 'Append' }]
+                  }
+                />
+              )}
             </ChipModalField>
 
             <ChipModalField type='custom' title='Column mapping'>
               {skipCount > 0 && (
                 <div className='flex justify-end'>
-                  <Button
-                    variant='ghost'
+                  <Chip
                     size='sm'
                     disabled={!canCreateColumns}
+                    disabledReason={canCreateColumns ? undefined : LOCK_TOOLTIPS.schema}
                     onClick={handleCreateAllUnmapped}
                   >
                     Create columns for {skipCount} unmapped
-                  </Button>
+                  </Chip>
                 </div>
               )}
-              <div className='overflow-hidden rounded-sm border border-[var(--border)]'>
+              <div className='overflow-hidden rounded-lg border border-[var(--border)]'>
                 <div className='max-h-[320px] overflow-auto'>
                   <Table>
                     <TableHeader>
@@ -443,7 +453,7 @@ export function ImportCsvDialog({
                                   {header}
                                 </span>
                                 {sample && (
-                                  <span className='truncate text-xs text-[var(--text-tertiary)]'>
+                                  <span className='truncate text-caption text-[var(--text-muted)]'>
                                     {sample}
                                   </span>
                                 )}
@@ -468,7 +478,7 @@ export function ImportCsvDialog({
                   </Table>
                 </div>
               </div>
-              <span className='text-xs text-[var(--text-tertiary)]'>
+              <span className='text-caption text-[var(--text-muted)]'>
                 {mappedCount} mapped
                 {createCount > 0
                   ? ` · ${createCount} new column${createCount === 1 ? '' : 's'}`
@@ -491,7 +501,7 @@ export function ImportCsvDialog({
 
             {mode === 'replace' && !hasWarning && (
               <ChipModalError>
-                This permanently deletes the {table.rowCount.toLocaleString()} existing{' '}
+                This permanently deletes the {formatCount(table.rowCount)} existing{' '}
                 {table.rowCount === 1 ? 'row' : 'rows'}.
               </ChipModalError>
             )}
@@ -507,12 +517,12 @@ export function ImportCsvDialog({
         primaryAction={{
           label: importMutation.isPending
             ? mode === 'replace'
-              ? 'Replacing...'
-              : 'Importing...'
+              ? 'Replacing…'
+              : 'Importing…'
             : mode === 'replace'
               ? 'Replace rows'
               : 'Append rows',
-          onClick: handleSubmit,
+          onClick: () => void handleSubmit(),
           disabled: !canSubmit,
           variant: mode === 'replace' ? 'destructive' : 'primary',
         }}

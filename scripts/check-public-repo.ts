@@ -6,8 +6,8 @@
  * - A font file with no license of its own beside it. Commercial typefaces are licensed for use,
  *   not redistribution, and committing one here publishes it. A font ships here only with its
  *   license in the same folder, named after the font's family (`geist-LICENSE.txt` for
- *   `Geist-Medium.ttf`, `SeasonSans-LICENSE.txt` for `SeasonSansUprightsVF.woff2`), so one
- *   family's license never vouches for another's file.
+ *   `Geist-Medium.ttf`, `geist-mono-LICENSE.txt` for `geist-mono.woff2`), so one family's
+ *   license never vouches for another's file.
  * - A reference to private infrastructure: an internal hostname or a hosted resource name.
  *   Describe the deployment with placeholders (`http://site.internal:8080`, `<env>`).
  *
@@ -64,7 +64,7 @@ function listTrackedFiles(): string[] {
   return listed.stdout.split('\0').filter((file) => file.length > 0)
 }
 
-/** `SeasonSansUprightsVF.woff2` is `season sans uprights vf`; `geist-mono-LICENSE.txt` is `geist mono license`. */
+/** `Geist-Medium.ttf` is `geist medium`; `geist-mono-LICENSE.txt` is `geist mono license`. */
 function nameWords(file: string): string[] {
   const name = path.basename(file).replace(/\.[^.]+$/, '')
   return (name.match(/[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+/g) ?? []).map((word) => word.toLowerCase())
@@ -73,8 +73,8 @@ function nameWords(file: string): string[] {
 /**
  * Whether `license` is `font`'s own license: the words before `license` name the family, and the
  * font's name is that family plus only style words. `geist-LICENSE.txt` covers `Geist-Medium.ttf`
- * but not `geist-mono-variable.woff2`, and `SeasonSans-LICENSE.txt` covers
- * `SeasonSansUprightsVF.woff2`. A bare `LICENSE` or `OFL.txt` names no family and covers nothing.
+ * but not `geist-mono.woff2`, which `geist-mono-LICENSE.txt` covers. A bare `LICENSE` or
+ * `OFL.txt` names no family and covers nothing.
  */
 function licenseCoversFont(license: string, font: string): boolean {
   const licenseWords = nameWords(license)

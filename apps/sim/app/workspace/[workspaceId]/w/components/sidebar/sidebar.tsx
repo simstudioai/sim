@@ -9,24 +9,23 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuShortcut,
   DropdownMenuTrigger,
   FolderPlus,
   Home,
   Library,
-  Loader,
   OverflowText,
   RowActions,
   rowActionsGroupClass,
   scrollFadeAttributes,
   scrollFadeClass,
+  Section,
   Spinner,
   toast,
-  Tooltip,
   Upload,
   useScrollEdges,
 } from '@sim/emcn'
 import {
-  Building,
   Dashboard,
   Database,
   Files,
@@ -44,13 +43,12 @@ import {
 import { createLogger } from '@sim/logger'
 import { useParams, usePathname, useRouter } from 'next/navigation'
 import { useWorkspaceAccessRequestFeatures } from '@/components/access-requests/permission-access-boundary'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { DesktopChatActivity } from '@/lib/api/contracts/desktop-executor'
 import { useSession } from '@/lib/auth/client'
-import { canViewWorkspaceBillingSettings } from '@/lib/billing/workspace-permissions'
 import { focusVisibleBrowserOmnibox } from '@/lib/browser-agent/renderer-shortcuts'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
-import { isStatusNoticePreviewEnabled } from '@/lib/core/config/env-flags'
-import { isMacPlatform } from '@/lib/core/utils/platform'
+import { formatShortcut } from '@/lib/core/utils/platform'
 import { buildFolderTree, getFolderPathNames } from '@/lib/folders/tree'
 import { DOCS_URL, SLACK_COMMUNITY_URL } from '@/lib/help-links'
 import { isIntegrationUsable } from '@/lib/integrations/access'
@@ -66,10 +64,7 @@ import { useFeatureFlag } from '@/app/workspace/[workspaceId]/providers/feature-
 import { useRegisterGlobalCommands } from '@/app/workspace/[workspaceId]/providers/global-commands-provider'
 import { useWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
-import {
-  allNavigationItems,
-  type SettingsSection,
-} from '@/app/workspace/[workspaceId]/settings/navigation'
+import type { SettingsSection } from '@/app/workspace/[workspaceId]/settings/navigation'
 import { createCommands } from '@/app/workspace/[workspaceId]/utils/commands'
 import {
   ChatNavigationLink,
@@ -83,12 +78,12 @@ import {
   NavItemContextMenu,
   SearchModal,
   SettingsSidebar,
+  SidebarEdge,
   SidebarFooter,
   SidebarNavChip,
   type SidebarNavItemData,
-  SidebarSection,
+  SidebarRenameRow,
   SidebarTooltip,
-  StatusNotice,
   TablesRailFlyout,
   WorkflowList,
   WorkspaceHeader,
@@ -100,6 +95,7 @@ import {
 import type {
   LogItem,
   PageActionContext,
+  PageItem,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/utils'
 import { SidebarRowAction } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-row-actions'
 import { ContextMenu } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/workflow-list/components/context-menu/context-menu'
@@ -115,7 +111,7 @@ import {
   useFlyoutInlineRename,
   useFolderOperations,
   useHoverMenu,
-  useSidebarResize,
+  useIncidentNotice,
   useWorkflowOperations,
   useWorkspaceLogoUpload,
   useWorkspaceManagement,
@@ -126,6 +122,7 @@ import {
   createSidebarDragGhost,
   groupWorkflowsByFolder,
   isSidebarBackgroundClick,
+  isWorkflowSectionEmpty,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/utils'
 import { useImportWorkflow } from '@/app/workspace/[workspaceId]/w/hooks'
 import { useWorkspaceCredentials } from '@/hooks/queries/credentials'
@@ -143,7 +140,6 @@ import {
   useRenameMothershipChat,
   useSetMothershipChatPinned,
 } from '@/hooks/queries/mothership-chats'
-import { useUserProfile } from '@/hooks/queries/user-profile'
 import { useUpdateWorkflow } from '@/hooks/queries/workflows'
 import type { WorkspaceSummary } from '@/hooks/queries/workspace'
 import { useContextMenu } from '@/hooks/use-context-menu'
@@ -153,9 +149,9 @@ import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { usePostHog } from '@/hooks/use-posthog'
 import { prefetchSearchData, useSearchData } from '@/hooks/use-search-data'
 import { useSettingsNavigation } from '@/hooks/use-settings-navigation'
+import { useSidebarSectionCollapse } from '@/hooks/use-sidebar-section-collapse'
 import { useFolderStore } from '@/stores/folders/store'
 import type { WorkflowFolder } from '@/stores/folders/types'
-import { useFilterStore } from '@/stores/logs/filters/store'
 import { useSearchModalStore } from '@/stores/modals/search/store'
 import { useSettingsDirtyStore } from '@/stores/settings/dirty/store'
 
@@ -226,7 +222,7 @@ function DesktopActivityIndicator({ activity }: DesktopActivityIndicatorProps) {
     <span
       role='img'
       aria-label={desktopActivityLabel(activity)}
-      className={cn('size-[6px] rounded-full', DESKTOP_ACTIVITY_COLOR_CLASS[activity.state])}
+      className={cn('size-2 rounded-full', DESKTOP_ACTIVITY_COLOR_CLASS[activity.state])}
     />
   )
 }
@@ -306,7 +302,7 @@ const SidebarChatItem = memo(function SidebarChatItem({
         onDragStart={handleDragStart}
         onDragEnd={handleDragEnd}
       >
-        <OverflowText label={chat.name} className='flex-1 text-[var(--text-body)]' />
+        <OverflowText label={chat.name} className='flex-1' />
         {chat.id !== 'new' && (
           <RowActions
             open={isMenuOpen}
@@ -319,7 +315,7 @@ const SidebarChatItem = memo(function SidebarChatItem({
             }
           >
             <SidebarRowAction
-              aria-label='Chat options'
+              aria-label={`Actions for ${chat.name}`}
               onPointerDown={onMorePointerDown}
               onClick={(e) => {
                 e.preventDefault()
@@ -327,7 +323,7 @@ const SidebarChatItem = memo(function SidebarChatItem({
                 onMoreClick(e, chat.id)
               }}
             >
-              <MoreHorizontal className='size-[14px] text-[var(--text-icon)]' />
+              <MoreHorizontal className='size-4 text-[var(--text-icon)]' />
             </SidebarRowAction>
           </RowActions>
         )}
@@ -401,6 +397,7 @@ export const Sidebar = memo(function Sidebar({
 }: SidebarProps) {
   const { isCollapsed: isCollapsedProp, isPeeking, onToggle: toggleCollapsed } = useSidebarChrome()
   const isCollapsed = isCollapsedProp && !isPeeking
+  const sectionCollapse = useSidebarSectionCollapse(isCollapsed)
   const params = useParams()
   const workspaceId = params.workspaceId as string
   const workflowId = params.workflowId as string | undefined
@@ -413,11 +410,10 @@ export const Sidebar = memo(function Sidebar({
 
   const posthog = usePostHog()
   const { data: sessionData, isPending: sessionLoading } = useSession()
-  const { data: profile } = useUserProfile()
   const hostContext = useWorkspaceHostContext()
   const { workspace: routeWorkspace } = hostContext
-  const { hosted, chatEnabled } = useDeploymentShape()
-  const { canAdmin, canEdit } = useUserPermissionsContext()
+  const { chatEnabled } = useDeploymentShape()
+  const { canAdmin, canEdit, hasEditRole, editPausedReason } = useUserPermissionsContext()
   const { config: permissionConfig, integrationAvailability } = usePermissionConfig()
   useSearchData()
   const { getAccess: getIntegrationAccess } = useIntegrationAccess(workspaceId)
@@ -425,7 +421,6 @@ export const Sidebar = memo(function Sidebar({
   const requestableFeatureKeys = accessRequests.requestableFeatureKeys
   const { getSettingsHref, navigateToSettings } = useSettingsNavigation()
 
-  const isMac = isMacPlatform()
   const showCollapsedTooltips = isCollapsed
 
   const { isImporting, handleFileChange: handleImportFileChange } = useImportWorkflow({
@@ -515,11 +510,13 @@ export const Sidebar = memo(function Sidebar({
     },
   })
 
-  const { handlePointerDown } = useSidebarResize()
+  useIncidentNotice()
 
   const {
     regularWorkflows,
     workflowsLoading,
+    workflowsFailed,
+    refetchWorkflows,
     isCreatingWorkflow,
     handleCreateWorkflow: createWorkflow,
   } = useWorkflowOperations({ workspaceId })
@@ -542,6 +539,8 @@ export const Sidebar = memo(function Sidebar({
     () => (isCollapsed ? groupWorkflowsByFolder(regularWorkflows) : {}),
     [isCollapsed, regularWorkflows]
   )
+
+  const workflowsEmpty = isWorkflowSectionEmpty(regularWorkflows, folderMap, workspaceId)
 
   const collapsedRootItems = useMemo(() => {
     type RootItem =
@@ -604,17 +603,6 @@ export const Sidebar = memo(function Sidebar({
   const handleNavOpenInNewTab = useCallback(() => {
     if (activeNavItemHref) {
       window.open(activeNavItemHref, '_blank', 'noopener,noreferrer')
-    }
-  }, [activeNavItemHref])
-
-  const handleNavCopyLink = useCallback(async () => {
-    if (activeNavItemHref) {
-      const fullUrl = `${window.location.origin}${activeNavItemHref}`
-      try {
-        await navigator.clipboard.writeText(fullUrl)
-      } catch (error) {
-        logger.error('Failed to copy link to clipboard', { error })
-      }
     }
   }, [activeNavItemHref])
 
@@ -736,7 +724,7 @@ export const Sidebar = memo(function Sidebar({
       [
         {
           id: 'home',
-          label: chatEnabled ? 'New chat' : 'New workflow',
+          label: chatEnabled ? 'Home' : 'New workflow',
           icon: chatEnabled ? Home : Plus,
           href: chatEnabled ? `/workspace/${workspaceId}/home` : undefined,
           onClick: chatEnabled ? undefined : createWorkflow,
@@ -869,34 +857,11 @@ export const Sidebar = memo(function Sidebar({
     navigateToSettings({ section })
   }
 
-  const profileNavigationLinks = allNavigationItems
-    .filter(
-      ({ id }) =>
-        id === 'teammates' ||
-        id === 'recently-deleted' ||
-        (id === 'billing' && canViewWorkspaceBillingSettings(hostContext, profile?.id))
-    )
-    .map(({ id, label, icon }) => ({
-      label,
-      icon,
-      href: getSettingsHref({ section: id }),
-      onNavigate: () => handleOpenSettings(id),
-    }))
-
   /** Admins of this workspace's organization browse all of its workspaces from the switcher. */
   const organizationWorkspacesHref =
     hostContext.hostOrganizationId && hostContext.viewer.isHostOrganizationAdmin
       ? organizationRoutes(hostContext.hostOrganizationId).settingsSection('workspaces')
       : null
-
-  if (organizationHref) {
-    profileNavigationLinks.push({
-      label: 'Organization',
-      icon: Building,
-      href: organizationHref,
-      onNavigate: () => router.push(organizationHref),
-    })
-  }
 
   const {
     data: fetchedChats = EMPTY_CHATS,
@@ -976,7 +941,10 @@ export const Sidebar = memo(function Sidebar({
     if (chatIdsToDelete.length === 1) {
       deleteChatMutation.mutate(chatIdsToDelete[0], {
         onSuccess: onDeleteSuccess,
-        onError: (error) => toast.error(error.message),
+        onError: (error) =>
+          toast.error("Couldn't delete chat", {
+            description: getUserFacingErrorMessage(error, ''),
+          }),
       })
     } else {
       deleteChatsMutation.mutate(chatIdsToDelete, {
@@ -990,14 +958,15 @@ export const Sidebar = memo(function Sidebar({
           ) {
             router.push(`/workspace/${workspaceId}/home`)
           }
-          toast.error(error.message)
+          toast.error("Couldn't delete chats", {
+            description: getUserFacingErrorMessage(error, ''),
+          })
         },
       })
     }
     setIsChatDeleteModalOpen(false)
   }
 
-  const [visibleChatCount, setVisibleChatCount] = useState(5)
   const chatFlyoutRename = useFlyoutInlineRename({
     itemType: 'task',
     onSave: async (chatId, name) => {
@@ -1083,7 +1052,24 @@ export const Sidebar = memo(function Sidebar({
 
   const isOnSettingsPage = pathname?.startsWith(`/workspace/${workspaceId}/settings`) ?? false
 
-  const logsViewMode = useFilterStore((state) => state.viewMode)
+  /** The palette opens on the sidebar's own destinations, Home first; a button-only entry is left out. */
+  const searchModalDestinations = useMemo(
+    (): PageItem[] =>
+      [...topNavItems, ...workspaceNavItems].flatMap((item) =>
+        item.href
+          ? [
+              {
+                id: item.id,
+                name: item.label,
+                icon: item.icon,
+                href: item.href,
+                shortcut: item.id === 'logs' ? formatShortcut('L') : undefined,
+              },
+            ]
+          : []
+      ),
+    [topNavItems, workspaceNavItems]
+  )
 
   /**
    * Page whose registered palette commands are currently invocable. Matches
@@ -1105,9 +1091,9 @@ export const Sidebar = memo(function Sidebar({
     if (detailSegment(`${base}/files/`)) return 'fileDetail'
     if (pathname === `${base}/knowledge`) return 'knowledge'
     if (detailSegment(`${base}/knowledge/`)) return 'knowledgeBase'
-    if (pathname === `${base}/logs`) return logsViewMode === 'dashboard' ? 'logsDashboard' : 'logs'
+    if (pathname === `${base}/logs`) return 'logs'
     return null
-  }, [pathname, workspaceId, workflowId, logsViewMode])
+  }, [pathname, workspaceId, workflowId])
 
   const { data: fetchedCredentials = [] } = useWorkspaceCredentials({
     workspaceId,
@@ -1117,8 +1103,7 @@ export const Sidebar = memo(function Sidebar({
       searchModalPageContext !== 'workflow',
   })
 
-  const isOnLogsPage =
-    searchModalPageContext === 'logs' || searchModalPageContext === 'logsDashboard'
+  const isOnLogsPage = searchModalPageContext === 'logs'
   const logsPages = useLogsList(workspaceId, SEARCH_MODAL_LOG_FILTERS, {
     enabled: isSearchModalOpen && isOnLogsPage,
   })
@@ -1256,31 +1241,16 @@ export const Sidebar = memo(function Sidebar({
     [workspaces, handleLeaveWorkspace]
   )
 
-  const chatsCollapsedIcon = <Task className='size-[16px] shrink-0 text-[var(--text-icon)]' />
+  const chatsCollapsedIcon = <Task className='size-4 shrink-0 text-[var(--text-icon)]' />
 
-  const workflowsCollapsedIcon = (
-    <Workflow className='size-[16px] shrink-0 text-[var(--text-icon)]' />
-  )
+  const workflowsCollapsedIcon = <Workflow className='size-4 shrink-0 text-[var(--text-icon)]' />
 
   const workflowsPrimaryAction = {
     label: 'New workflow',
     onSelect: handleCreateWorkflow,
   }
 
-  const handleSeeMoreChats = useCallback(() => setVisibleChatCount((prev) => prev + 5), [])
-  const handleSeeLessChats = useCallback(() => setVisibleChatCount(5), [])
-
   const handleCloseChatDeleteModal = useCallback(() => setIsChatDeleteModalOpen(false), [])
-
-  const handleEdgeKeyDown = useCallback(
-    (e: React.KeyboardEvent) => {
-      if (isCollapsed && (e.key === 'Enter' || e.key === ' ')) {
-        e.preventDefault()
-        toggleCollapsed()
-      }
-    },
-    [isCollapsed, toggleCollapsed]
-  )
 
   const handleOpenHelpFromMenu = () => setIsHelpModalOpen(true)
 
@@ -1405,7 +1375,7 @@ export const Sidebar = memo(function Sidebar({
             )}
             <div
               className={cn(
-                'relative flex shrink-0 items-center px-2 pt-2',
+                'relative flex shrink-0 items-center px-2 pt-3',
                 !isPeeking &&
                   '[[data-sim-desktop-title-bar=inset]_&]:pt-[var(--desktop-title-bar-height)]'
               )}
@@ -1440,11 +1410,9 @@ export const Sidebar = memo(function Sidebar({
                * would leave a 16px stub — the width has to sit on an unpadded wrapper.
                *
                * Chips carry no outer margin, so the gap here is the whole distance
-               * between them. `gap-[1px]` rather than `gap-px`: the `px` spacing key
-               * is remapped to `--border-width`, which thins to 0.5px on hidpi so
-               * hairline rules stay hairlines.
+               * between them.
                *
-               * The expanded width is EXPLICIT (2 icon chips × 32px + the 1px gap;
+               * The expanded width is EXPLICIT (2 icon chips × 32px + the 2px gap;
                * 32px when the desktop inset title bar hides the collapse chip) so the
                * cluster never claims more than its chips: it refuses to flex-shrink
                * (min-width: auto) while the workspace chip's wrapper is `min-w-0
@@ -1453,17 +1421,17 @@ export const Sidebar = memo(function Sidebar({
               <div
                 inert={isCollapsed}
                 className={cn(
-                  'flex h-[30px] items-center gap-[1px] overflow-hidden max-md:min-h-11 max-md:w-11',
+                  'flex h-7.5 items-center gap-0.5 overflow-hidden max-md:min-h-11 max-md:w-11',
                   isCollapsed
                     ? 'w-0 opacity-0'
-                    : 'w-[65px] [[data-sim-desktop-title-bar=inset]_&]:w-[32px]'
+                    : 'w-[66px] [[data-sim-desktop-title-bar=inset]_&]:w-8'
                 )}
               >
                 <SidebarTooltip
                   label='Search'
                   enabled={!isCollapsed}
                   side='bottom'
-                  shortcut={isMac ? '⌘K' : 'Ctrl+K'}
+                  shortcut={formatShortcut('K')}
                 >
                   <Chip
                     leftIcon={Search}
@@ -1481,7 +1449,7 @@ export const Sidebar = memo(function Sidebar({
                   label='Collapse sidebar'
                   enabled={!isCollapsed}
                   side='bottom'
-                  shortcut={isMac ? '⌘B' : 'Ctrl+B'}
+                  shortcut={formatShortcut('B')}
                 >
                   <Chip
                     leftIcon={PanelLeft}
@@ -1504,16 +1472,12 @@ export const Sidebar = memo(function Sidebar({
               />
             ) : (
               <>
-                {/* The divider is the pinned block's bottom rule, not the scroll region's top one:
-                    the region's edge fade masks its own first pixels, which would erase a rule
-                    drawn there exactly when it should show. Same construction as the footer. */}
                 <div
                   className={cn(
                     SIDEBAR_SECTION_GAP_CLASS,
                     SIDEBAR_ITEM_GAP_CLASS,
                     SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
-                    'flex shrink-0 flex-col border-b px-2 transition-colors duration-150',
-                    !scrollEdges.top && 'border-transparent'
+                    'flex shrink-0 flex-col px-2'
                   )}
                 >
                   {topNavItems.map((item) => (
@@ -1538,11 +1502,195 @@ export const Sidebar = memo(function Sidebar({
                   {...scrollFadeAttributes(scrollEdges)}
                 >
                   <div ref={scrollContentRef} className='flex flex-col'>
+                    <Section
+                      label='Workspace'
+                      labelClassName='sidebar-collapse-hide'
+                      empty={null}
+                      collapse={sectionCollapse('Workspace')}
+                      className={cn(SIDEBAR_SECTION_GAP_CLASS, 'shrink-0')}
+                    >
+                      <div className={cn(SIDEBAR_ITEM_GAP_CLASS, 'flex flex-col px-2')}>
+                        {workspaceNavItems.map((item) => {
+                          const active = isNavItemActive(item, pathname)
+                          const flyout =
+                            isCollapsed && !item.restricted ? railFlyouts[item.id] : undefined
+                          /* The flyout replaces the collapsed tooltip rather than
+                             stacking on it: both open on the same hover. */
+                          return flyout ? (
+                            <CollapsedSidebarMenu
+                              key={item.id}
+                              hover={flyout.hover}
+                              navLink={{
+                                item,
+                                active,
+                                onContextMenu: handleNavItemContextMenu,
+                              }}
+                            >
+                              {flyout.content}
+                            </CollapsedSidebarMenu>
+                          ) : (
+                            <SidebarNavItem
+                              key={item.id}
+                              item={item}
+                              active={active}
+                              showCollapsedTooltips={showCollapsedTooltips}
+                              onContextMenu={handleNavItemContextMenu}
+                            />
+                          )
+                        })}
+                      </div>
+                    </Section>
+
+                    <Section
+                      label='Workflows'
+                      labelClassName='sidebar-collapse-hide'
+                      empty={null}
+                      collapse={sectionCollapse('Workflows')}
+                      className={cn(SIDEBAR_SECTION_GAP_CLASS, 'workflows-section relative')}
+                      actions={
+                        isCollapsed || !canEdit ? undefined : (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button aria-label='Add workflows' variant='quiet' size='icon-sm'>
+                                {isCreatingWorkflow || isImporting || isCreatingFolder ? (
+                                  <Spinner />
+                                ) : (
+                                  <Plus className='size-4' />
+                                )}
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align='start' sideOffset={8} width='menu'>
+                              <DropdownMenuItem
+                                onSelect={handleCreateWorkflow}
+                                disabled={isCreatingWorkflow}
+                              >
+                                <Plus />
+                                {isCreatingWorkflow ? 'Creating workflow…' : 'New workflow'}
+                                <DropdownMenuShortcut>
+                                  {formatShortcut('P', { shift: true })}
+                                </DropdownMenuShortcut>
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onSelect={handleCreateFolder}
+                                disabled={isCreatingFolder}
+                              >
+                                <FolderPlus />
+                                {isCreatingFolder ? 'Creating folder…' : 'New folder'}
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onSelect={handleImportWorkflow}
+                                disabled={isImporting}
+                              >
+                                <Upload />
+                                {isImporting ? 'Importing…' : 'Import workflow'}
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        )
+                      }
+                    >
+                      {isCollapsed ? (
+                        <div className='px-2'>
+                          <CollapsedSidebarMenu
+                            icon={workflowsCollapsedIcon}
+                            hover={workflowsHover}
+                            ariaLabel='Workflows'
+                            isEditing={!!workflowFlyoutRename.editingId}
+                            primaryAction={canEdit ? workflowsPrimaryAction : undefined}
+                          >
+                            {workflowsLoading &&
+                            regularWorkflows.length === 0 ? null : workflowsFailed ||
+                              workflowsEmpty ? (
+                              <SectionPlaceholder
+                                noun='workflows'
+                                failed={workflowsFailed}
+                                onRetry={() => void refetchWorkflows()}
+                                inMenu
+                              />
+                            ) : (
+                              <>
+                                {collapsedRootItems.map((item) =>
+                                  item.kind === 'folder' ? (
+                                    <CollapsedFolderItems
+                                      key={item.id}
+                                      nodes={[item.node]}
+                                      workflowsByFolder={workflowsByFolder}
+                                      workspaceId={workspaceId}
+                                      currentWorkflowId={workflowId}
+                                      editingWorkflowId={workflowFlyoutRename.editingId}
+                                      editingValue={workflowFlyoutRename.value}
+                                      editInputRef={workflowFlyoutRename.inputRef}
+                                      isRenamingWorkflow={workflowFlyoutRename.isSaving}
+                                      onEditValueChange={workflowFlyoutRename.setValue}
+                                      onEditKeyDown={workflowFlyoutRename.handleKeyDown}
+                                      onEditBlur={handleWorkflowRenameBlur}
+                                      onWorkflowOpenInNewTab={handleCollapsedWorkflowOpenInNewTab}
+                                      onWorkflowRename={handleCollapsedWorkflowRename}
+                                      canRenameWorkflow={hasEditRole}
+                                      renameWorkflowDisabledReason={editPausedReason}
+                                    />
+                                  ) : (
+                                    <CollapsedWorkflowFlyoutItem
+                                      key={item.id}
+                                      workflow={item.workflow}
+                                      href={`/workspace/${workspaceId}/w/${item.workflow.id}`}
+                                      isCurrentRoute={item.workflow.id === workflowId}
+                                      isEditing={
+                                        item.workflow.id === workflowFlyoutRename.editingId
+                                      }
+                                      editValue={workflowFlyoutRename.value}
+                                      inputRef={workflowFlyoutRename.inputRef}
+                                      isRenaming={workflowFlyoutRename.isSaving}
+                                      onEditValueChange={workflowFlyoutRename.setValue}
+                                      onEditKeyDown={workflowFlyoutRename.handleKeyDown}
+                                      onEditBlur={handleWorkflowRenameBlur}
+                                      onOpenInNewTab={() =>
+                                        handleCollapsedWorkflowOpenInNewTab(item.workflow)
+                                      }
+                                      onRename={() => handleCollapsedWorkflowRename(item.workflow)}
+                                      canRename={hasEditRole}
+                                      renameDisabledReason={editPausedReason}
+                                    />
+                                  )
+                                )}
+                              </>
+                            )}
+                          </CollapsedSidebarMenu>
+                        </div>
+                      ) : (
+                        <div className='px-2'>
+                          {workflowsLoading &&
+                          regularWorkflows.length === 0 ? null : workflowsFailed ||
+                            workflowsEmpty ? (
+                            <SectionPlaceholder
+                              noun='workflows'
+                              failed={workflowsFailed}
+                              onRetry={() => void refetchWorkflows()}
+                            />
+                          ) : (
+                            <WorkflowList
+                              workspaceId={workspaceId}
+                              workflowId={workflowId}
+                              regularWorkflows={regularWorkflows}
+                              isLoading={isLoading}
+                              canReorder={canEdit}
+                              scrollContainerRef={scrollContainerRef}
+                              onCreateWorkflow={canEdit ? handleCreateWorkflow : undefined}
+                              onCreateFolder={canEdit ? handleCreateFolder : undefined}
+                              disableCreate={isCreatingWorkflow || isCreatingFolder}
+                            />
+                          )}
+                        </div>
+                      )}
+                    </Section>
+
                     {chatEnabled && !permissionConfig.hideCopilot && (
-                      <SidebarSection
-                        title='Chats'
-                        railCollapsed={isCollapsed}
-                        className='chats-section shrink-0'
+                      <Section
+                        label='Chats'
+                        labelClassName='sidebar-collapse-hide'
+                        empty={null}
+                        collapse={sectionCollapse('Chats')}
+                        className={cn(SIDEBAR_SECTION_GAP_CLASS, 'chats-section shrink-0')}
                       >
                         {isCollapsed ? (
                           <div className='px-2'>
@@ -1599,7 +1747,7 @@ export const Sidebar = memo(function Sidebar({
                                     `isCurrentRoute`. Highlight from selection only for explicit
                                     multi-selection (size > 1), otherwise it lingers after navigating
                                     away from a chat. */}
-                                {chats.slice(0, visibleChatCount).map((chat) => {
+                                {chats.map((chat) => {
                                   const isCurrentRoute = pathname === chat.href
                                   const isRenaming = chatFlyoutRename.editingId === chat.id
                                   const isSelected =
@@ -1609,21 +1757,15 @@ export const Sidebar = memo(function Sidebar({
 
                                   if (isRenaming) {
                                     return (
-                                      <div
+                                      <SidebarRenameRow
                                         key={chat.id}
-                                        className={chipVariants({ active: true, fullWidth: true })}
-                                      >
-                                        <input
-                                          ref={chatFlyoutRename.inputRef}
-                                          value={chatFlyoutRename.value}
-                                          onChange={(e) =>
-                                            chatFlyoutRename.setValue(e.target.value)
-                                          }
-                                          onKeyDown={chatFlyoutRename.handleKeyDown}
-                                          onBlur={handleChatRenameBlur}
-                                          className='min-w-0 flex-1 border-none bg-transparent text-[14px] text-[var(--text-body)] outline-hidden'
-                                        />
-                                      </div>
+                                        aria-label={`Rename chat ${chat.name}`}
+                                        ref={chatFlyoutRename.inputRef}
+                                        value={chatFlyoutRename.value}
+                                        onChange={(e) => chatFlyoutRename.setValue(e.target.value)}
+                                        onKeyDown={chatFlyoutRename.handleKeyDown}
+                                        onBlur={handleChatRenameBlur}
+                                      />
                                     )
                                   }
 
@@ -1646,236 +1788,20 @@ export const Sidebar = memo(function Sidebar({
                                     />
                                   )
                                 })}
-                                {chats.length > 5 && (
-                                  <button
-                                    type='button'
-                                    onClick={
-                                      chats.length > visibleChatCount
-                                        ? handleSeeMoreChats
-                                        : handleSeeLessChats
-                                    }
-                                    className={cn(
-                                      chipVariants({ fullWidth: true }),
-                                      'text-small text-[var(--text-muted)]'
-                                    )}
-                                  >
-                                    {chats.length > visibleChatCount ? 'See more' : 'See less'}
-                                  </button>
-                                )}
                               </>
                             )}
                           </div>
                         )}
-                      </SidebarSection>
+                      </Section>
                     )}
-
-                    <SidebarSection
-                      title='Workspace'
-                      railCollapsed={isCollapsed}
-                      className={cn(SIDEBAR_SECTION_GAP_CLASS, 'shrink-0')}
-                    >
-                      <div className={cn(SIDEBAR_ITEM_GAP_CLASS, 'flex flex-col px-2')}>
-                        {workspaceNavItems.map((item) => {
-                          const active = isNavItemActive(item, pathname)
-                          const flyout =
-                            isCollapsed && !item.restricted ? railFlyouts[item.id] : undefined
-                          /* The flyout replaces the collapsed tooltip rather than
-                             stacking on it: both open on the same hover. */
-                          return flyout ? (
-                            <CollapsedSidebarMenu
-                              key={item.id}
-                              hover={flyout.hover}
-                              navLink={{
-                                item,
-                                active,
-                                onContextMenu: handleNavItemContextMenu,
-                              }}
-                            >
-                              {flyout.content}
-                            </CollapsedSidebarMenu>
-                          ) : (
-                            <SidebarNavItem
-                              key={item.id}
-                              item={item}
-                              active={active}
-                              showCollapsedTooltips={showCollapsedTooltips}
-                              onContextMenu={handleNavItemContextMenu}
-                            />
-                          )
-                        })}
-                      </div>
-                    </SidebarSection>
-
-                    <SidebarSection
-                      title='Workflows'
-                      railCollapsed={isCollapsed}
-                      className={cn(SIDEBAR_SECTION_GAP_CLASS, 'workflows-section relative')}
-                      action={
-                        isCollapsed ? undefined : (
-                          <div className='flex items-center justify-center gap-2'>
-                            <DropdownMenu>
-                              <Tooltip.Root>
-                                <Tooltip.Trigger asChild>
-                                  <DropdownMenuTrigger asChild>
-                                    <Button
-                                      aria-label='More actions'
-                                      variant='quiet'
-                                      size='icon'
-                                      disabled={!canEdit}
-                                    >
-                                      {isImporting || isCreatingFolder ? (
-                                        <Loader className='size-[16px]' animate />
-                                      ) : (
-                                        <MoreHorizontal className='size-[14px]' />
-                                      )}
-                                    </Button>
-                                  </DropdownMenuTrigger>
-                                </Tooltip.Trigger>
-                                <Tooltip.Content>
-                                  <p>More actions</p>
-                                </Tooltip.Content>
-                              </Tooltip.Root>
-                              <DropdownMenuContent
-                                align='start'
-                                sideOffset={8}
-                                className='min-w-[160px]'
-                              >
-                                <DropdownMenuItem
-                                  onSelect={handleImportWorkflow}
-                                  disabled={!canEdit || isImporting}
-                                >
-                                  <Upload />
-                                  {isImporting ? 'Importing...' : 'Import workflow'}
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                  onSelect={handleCreateFolder}
-                                  disabled={!canEdit || isCreatingFolder}
-                                >
-                                  <FolderPlus />
-                                  {isCreatingFolder ? 'Creating folder...' : 'Create folder'}
-                                </DropdownMenuItem>
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                            <Tooltip.Root>
-                              <Tooltip.Trigger asChild>
-                                <Button
-                                  aria-label={
-                                    isCreatingWorkflow ? 'Creating workflow...' : 'New workflow'
-                                  }
-                                  variant='quiet'
-                                  size='icon'
-                                  onClick={handleCreateWorkflow}
-                                  disabled={isCreatingWorkflow || !canEdit}
-                                >
-                                  <Plus className='size-[16px]' />
-                                </Button>
-                              </Tooltip.Trigger>
-                              <Tooltip.Content>
-                                {isCreatingWorkflow ? (
-                                  <p>Creating workflow...</p>
-                                ) : (
-                                  <Tooltip.Shortcut keys={isMac ? '⌘⇧P' : 'Ctrl+Shift+P'}>
-                                    New workflow
-                                  </Tooltip.Shortcut>
-                                )}
-                              </Tooltip.Content>
-                            </Tooltip.Root>
-                          </div>
-                        )
-                      }
-                    >
-                      {isCollapsed ? (
-                        <div className='px-2'>
-                          <CollapsedSidebarMenu
-                            icon={workflowsCollapsedIcon}
-                            hover={workflowsHover}
-                            ariaLabel='Workflows'
-                            isEditing={!!workflowFlyoutRename.editingId}
-                            primaryAction={workflowsPrimaryAction}
-                          >
-                            {workflowsLoading &&
-                            regularWorkflows.length === 0 ? null : regularWorkflows.length === 0 ? (
-                              <DropdownMenuItem disabled>No workflows yet</DropdownMenuItem>
-                            ) : (
-                              <>
-                                {collapsedRootItems.map((item) =>
-                                  item.kind === 'folder' ? (
-                                    <CollapsedFolderItems
-                                      key={item.id}
-                                      nodes={[item.node]}
-                                      workflowsByFolder={workflowsByFolder}
-                                      workspaceId={workspaceId}
-                                      currentWorkflowId={workflowId}
-                                      editingWorkflowId={workflowFlyoutRename.editingId}
-                                      editingValue={workflowFlyoutRename.value}
-                                      editInputRef={workflowFlyoutRename.inputRef}
-                                      isRenamingWorkflow={workflowFlyoutRename.isSaving}
-                                      onEditValueChange={workflowFlyoutRename.setValue}
-                                      onEditKeyDown={workflowFlyoutRename.handleKeyDown}
-                                      onEditBlur={handleWorkflowRenameBlur}
-                                      onWorkflowOpenInNewTab={handleCollapsedWorkflowOpenInNewTab}
-                                      onWorkflowRename={handleCollapsedWorkflowRename}
-                                      canRenameWorkflow={canEdit}
-                                    />
-                                  ) : (
-                                    <CollapsedWorkflowFlyoutItem
-                                      key={item.id}
-                                      workflow={item.workflow}
-                                      href={`/workspace/${workspaceId}/w/${item.workflow.id}`}
-                                      isCurrentRoute={item.workflow.id === workflowId}
-                                      isEditing={
-                                        item.workflow.id === workflowFlyoutRename.editingId
-                                      }
-                                      editValue={workflowFlyoutRename.value}
-                                      inputRef={workflowFlyoutRename.inputRef}
-                                      isRenaming={workflowFlyoutRename.isSaving}
-                                      onEditValueChange={workflowFlyoutRename.setValue}
-                                      onEditKeyDown={workflowFlyoutRename.handleKeyDown}
-                                      onEditBlur={handleWorkflowRenameBlur}
-                                      onOpenInNewTab={() =>
-                                        handleCollapsedWorkflowOpenInNewTab(item.workflow)
-                                      }
-                                      onRename={() => handleCollapsedWorkflowRename(item.workflow)}
-                                      canRename={canEdit}
-                                    />
-                                  )
-                                )}
-                              </>
-                            )}
-                          </CollapsedSidebarMenu>
-                        </div>
-                      ) : (
-                        <div className='px-2'>
-                          {workflowsLoading && regularWorkflows.length === 0 ? null : (
-                            <WorkflowList
-                              workspaceId={workspaceId}
-                              workflowId={workflowId}
-                              regularWorkflows={regularWorkflows}
-                              isLoading={isLoading}
-                              canReorder={canEdit}
-                              scrollContainerRef={scrollContainerRef}
-                              onCreateWorkflow={handleCreateWorkflow}
-                              onCreateFolder={handleCreateFolder}
-                              disableCreate={!canEdit || isCreatingWorkflow || isCreatingFolder}
-                            />
-                          )}
-                        </div>
-                      )}
-                    </SidebarSection>
                   </div>
                 </div>
 
-                {(hosted || isStatusNoticePreviewEnabled) && !isCollapsed ? (
-                  <StatusNotice preview={isStatusNoticePreviewEnabled} />
-                ) : null}
-
                 <SidebarFooter
-                  showDivider={scrollEdges.bottom}
                   isCollapsed={isCollapsed}
                   showCollapsedTooltips={showCollapsedTooltips}
                   accountSettingsHref={getSettingsHref({ section: 'general' })}
                   onOpenAccountSettings={() => handleOpenSettings('general')}
-                  navigationLinks={profileNavigationLinks}
                   onOpenDocs={handleOpenDocs}
                   onJoinSlack={handleOpenSlackCommunity}
                   onContactSupport={handleOpenHelpFromMenu}
@@ -1887,7 +1813,6 @@ export const Sidebar = memo(function Sidebar({
                   menuRef={navMenuRef}
                   onClose={handleNavContextMenuClose}
                   onOpenInNewTab={handleNavOpenInNewTab}
-                  onCopyLink={handleNavCopyLink}
                 />
 
                 <ContextMenu
@@ -1910,10 +1835,9 @@ export const Sidebar = memo(function Sidebar({
                   }
                   showPin={!isMultiChatContextMenu && !!activeChatContextMenuItem}
                   isPinned={!!activeChatContextMenuItem?.isPinned}
-                  showRename={!isMultiChatContextMenu}
+                  showRename={canEdit && !isMultiChatContextMenu}
                   showDuplicate={false}
-                  disableRename={!canEdit}
-                  disableDelete={!canEdit}
+                  showDelete={canEdit}
                   selectedCount={contextMenuSelectionRef.current.chatIds.length}
                 />
 
@@ -1932,21 +1856,7 @@ export const Sidebar = memo(function Sidebar({
 
         {/* Not on the peek card: the resize hook writes an inline `--sidebar-width` that
             out-specifies the `[data-peek]` rule, stranding the card at a stale width. */}
-        {!isPeeking && (
-          <div
-            className={cn(
-              'absolute top-0 right-0 bottom-0 z-20 hidden w-[8px] translate-x-1/2 md:block',
-              isCollapsed ? 'cursor-e-resize' : 'cursor-ew-resize'
-            )}
-            onPointerDown={isCollapsed ? undefined : handlePointerDown}
-            onClick={isCollapsed ? toggleCollapsed : undefined}
-            onKeyDown={handleEdgeKeyDown}
-            role={isCollapsed ? 'button' : 'separator'}
-            tabIndex={0}
-            aria-orientation={isCollapsed ? undefined : 'vertical'}
-            aria-label={isCollapsed ? 'Expand sidebar' : 'Resize sidebar'}
-          />
-        )}
+        {!isPeeking && <SidebarEdge collapsed={isCollapsed} onExpand={toggleCollapsed} />}
       </div>
 
       <SearchModal
@@ -1958,8 +1868,10 @@ export const Sidebar = memo(function Sidebar({
         logs={searchModalLogs}
         integrations={searchModalIntegrations}
         connectedAccounts={searchModalConnectedAccounts}
+        destinations={searchModalDestinations}
         pageContext={searchModalPageContext}
         canEdit={canEdit}
+        canRun={hasEditRole}
         canAdmin={canAdmin}
         onCreateWorkflow={handleCreateWorkflow}
         onCreateFolder={handleCreateFolder}

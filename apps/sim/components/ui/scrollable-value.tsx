@@ -27,7 +27,7 @@ export function ScrollableValue({ label, className, children }: ScrollableValueP
       role='region'
       aria-label={label}
       className={cn(
-        'max-h-32 overflow-auto whitespace-pre-wrap text-[var(--text-body)]',
+        'max-h-32 overflow-auto whitespace-pre-wrap text-[var(--text-primary)]',
         scrollFadeClass,
         overflowFadeSizeClass,
         className

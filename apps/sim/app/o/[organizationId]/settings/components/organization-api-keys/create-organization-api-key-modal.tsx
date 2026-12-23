@@ -1,27 +1,15 @@
 'use client'
 
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import {
   ORGANIZATION_API_KEY_SCOPES,
   type OrganizationApiKeyScope,
 } from '@sim/db/organization-api-key-scopes'
+import { ChipDropdown, ChipModalField } from '@sim/emcn'
 import {
-  ChipCombobox,
-  ChipModal,
-  ChipModalBody,
-  ChipModalError,
-  ChipModalField,
-  ChipModalFooter,
-  ChipModalHeader,
-} from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
-import { ApiKeyCreatedModal } from '@/app/workspace/[workspaceId]/settings/components/api-keys/components'
-import {
-  DEFAULT_EXPIRY,
+  CreateKeyModal,
   expiresAtFor,
-  EXPIRY_OPTIONS,
-  type ExpiryOption,
-} from '@/app/workspace/[workspaceId]/settings/components/api-keys/utils'
+} from '@/app/workspace/[workspaceId]/settings/components/keys'
 import { useCreateOrganizationApiKey } from '@/hooks/queries/organization-api-keys'
 
 export const ORGANIZATION_API_KEY_SCOPE_LABELS: Record<OrganizationApiKeyScope, string> = {
@@ -50,118 +38,55 @@ interface CreateOrganizationApiKeyModalProps {
   onOpenChange: (open: boolean) => void
 }
 
+/** Creates an organization API key through the shared `CreateKeyModal`, adding its scopes. */
 export function CreateOrganizationApiKeyModal({
   organizationId,
   open,
   onOpenChange,
 }: CreateOrganizationApiKeyModalProps) {
-  const [name, setName] = useState('')
+  const scopesTriggerId = useId()
   const [scopes, setScopes] = useState<OrganizationApiKeyScope[]>([])
-  const [expiry, setExpiry] = useState<ExpiryOption>(DEFAULT_EXPIRY)
-  const [createdKey, setCreatedKey] = useState<string | null>(null)
   const createKey = useCreateOrganizationApiKey()
 
   const [wasOpen, setWasOpen] = useState(open)
   if (open !== wasOpen) {
     setWasOpen(open)
-    if (open) {
-      setName('')
-      setScopes([])
-      setExpiry(DEFAULT_EXPIRY)
-    }
-  }
-
-  const canCreate = name.trim() !== '' && scopes.length > 0 && !createKey.isPending
-
-  const handleCreate = () => {
-    if (!canCreate) return
-    createKey.mutate(
-      {
-        organizationId,
-        name: name.trim(),
-        scopes,
-        expiresAt: expiresAtFor(expiry),
-      },
-      {
-        onSuccess: (key) => {
-          setCreatedKey(key.key)
-          close()
-        },
-      }
-    )
-  }
-
-  const close = () => {
-    createKey.reset()
-    onOpenChange(false)
-  }
-
-  const handleClose = () => {
-    if (!createKey.isPending) close()
+    if (open) setScopes([])
   }
 
   return (
-    <>
-      <ChipModal
-        open={open}
-        onOpenChange={(nextOpen) => {
-          if (!nextOpen) handleClose()
-        }}
-        dismissDisabled={createKey.isPending}
-        srTitle='Create organization API key'
-      >
-        <ChipModalHeader onClose={handleClose}>Create organization API key</ChipModalHeader>
-        <ChipModalBody>
-          <ChipModalField
-            type='input'
-            title='Name'
-            value={name}
-            onChange={(value) => {
-              setName(value)
-              if (createKey.isError) createKey.reset()
-            }}
-            placeholder='e.g., IT automation'
-            autoComplete='off'
-            required
-          />
-          <ChipModalField type='custom' title='Scopes' required submitOnEnter={false}>
-            {(aria) => (
-              <ChipCombobox
-                {...aria}
-                aria-label='Scopes'
-                multiSelect
-                options={SCOPE_OPTIONS}
-                multiSelectValues={scopes}
-                onMultiSelectChange={(next) => setScopes(next as OrganizationApiKeyScope[])}
-                placeholder='Choose what this key can do'
-              />
-            )}
-          </ChipModalField>
-          <ChipModalField
-            type='dropdown'
-            title='Expires'
-            value={expiry}
-            onChange={(value) => setExpiry(value as ExpiryOption)}
-            options={EXPIRY_OPTIONS}
+    <CreateKeyModal
+      open={open}
+      onOpenChange={onOpenChange}
+      noun='API key'
+      canCreate={scopes.length > 0}
+      onCreate={async ({ name, expiry }) => {
+        const key = await createKey.mutateAsync({
+          organizationId,
+          name,
+          scopes,
+          expiresAt: expiresAtFor(expiry),
+        })
+        return key.key
+      }}
+    >
+      <ChipModalField type='custom' title='Scopes' required submitOnEnter={false}>
+        {(aria) => (
+          <ChipDropdown
+            {...aria}
+            id={scopesTriggerId}
+            aria-labelledby={`${aria['aria-labelledby']} ${scopesTriggerId}`}
             align='start'
+            fullWidth
+            multiple
+            options={SCOPE_OPTIONS}
+            value={scopes}
+            onChange={setScopes}
+            allLabel='Choose what this key can do'
+            showAllOption={false}
           />
-          <ChipModalError>
-            {createKey.isError
-              ? getErrorMessage(createKey.error, 'Failed to create API key')
-              : null}
-          </ChipModalError>
-        </ChipModalBody>
-        <ChipModalFooter
-          onCancel={handleClose}
-          primaryAction={{
-            label: createKey.isPending ? 'Creating...' : 'Create',
-            onClick: handleCreate,
-            disabled: !canCreate,
-          }}
-        />
-      </ChipModal>
-
-      <ApiKeyCreatedModal secret={createdKey} onClose={() => setCreatedKey(null)} />
-    </>
+        )}
+      </ChipModalField>
+    </CreateKeyModal>
   )
 }

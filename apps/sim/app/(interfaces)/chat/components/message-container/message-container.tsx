@@ -1,8 +1,9 @@
 'use client'
 
 import type { Ref, RefObject } from 'react'
-import { Button } from '@sim/emcn'
+import { Chip } from '@sim/emcn'
 import { ArrowDown } from '@sim/emcn/icons'
+import { WorkingIndicator } from '@/components/chat/working-indicator'
 import {
   type ChatMessage,
   ClientChatMessage,
@@ -38,33 +39,18 @@ export function ChatMessageContainer({
     <div className='relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden'>
       <div
         ref={messagesContainerRef}
-        className='absolute inset-0 touch-pan-y overflow-y-auto overscroll-contain scroll-smooth motion-reduce:scroll-auto'
+        className='absolute inset-0 touch-pan-y overflow-y-auto overscroll-contain scroll-smooth px-4 motion-reduce:scroll-auto md:px-6'
       >
-        <div className='mx-auto max-w-3xl px-3 pt-4 pb-4 md:px-4 md:pt-10 md:pb-20'>
-          {messages.length === 0 ? (
-            <div className='flex flex-col items-center justify-center py-10'>
-              <div className='space-y-2 text-center'>
-                <h3 className='text-lg text-[var(--text-primary)]'>How can I help you today?</h3>
-                <p className='text-sm text-[var(--text-muted)]'>
-                  {chatConfig?.description || 'Ask me anything.'}
-                </p>
-              </div>
-            </div>
-          ) : (
-            messages.map((message) => <ClientChatMessage key={message.id} message={message} />)
-          )}
+        <div className='mx-auto w-full max-w-thread pt-4 pb-4 md:pt-10 md:pb-20'>
+          {messages.length === 0
+            ? chatConfig?.description && (
+                <p className='pb-6 text-sm text-[var(--text-muted)]'>{chatConfig.description}</p>
+              )
+            : messages.map((message) => <ClientChatMessage key={message.id} message={message} />)}
 
           {isAwaitingReply && (
-            <div className='px-4 py-5'>
-              <div className='mx-auto max-w-3xl'>
-                <div className='flex'>
-                  <div className='max-w-[80%]'>
-                    <div className='flex h-6 items-center'>
-                      <div className='loading-dot size-3 rounded-full bg-[var(--text-primary)]' />
-                    </div>
-                  </div>
-                </div>
-              </div>
+            <div className='pb-6'>
+              <WorkingIndicator />
             </div>
           )}
 
@@ -74,14 +60,14 @@ export function ChatMessageContainer({
 
       {showScrollButton && (
         <div className='absolute bottom-4 left-1/2 z-20 -translate-x-1/2 md:bottom-16'>
-          <Button
+          <Chip
+            variant='border-shadow'
+            shape='round'
+            iconOnly
+            leftIcon={ArrowDown}
+            aria-label='Scroll to bottom'
             onClick={scrollToBottom}
-            size='sm'
-            className='gap-1 rounded-full px-3 shadow-medium'
-          >
-            <ArrowDown className='size-3.5' />
-            <span className='sr-only'>Scroll to bottom</span>
-          </Button>
+          />
         </div>
       )}
     </div>

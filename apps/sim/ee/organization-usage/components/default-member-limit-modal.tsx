@@ -89,7 +89,7 @@ function DefaultMemberLimitContent({
       updateLimit={updateLimit}
       savedLimit={seeded ? data.creditLimit : undefined}
       loadError={
-        isError && !isFetching ? getErrorMessage(error, 'Failed to load the default limit') : null
+        isError && !isFetching ? getErrorMessage(error, "Couldn't load the default limit") : null
       }
       onRetry={() => void refetch()}
       onClose={onClose}
@@ -139,7 +139,8 @@ function DefaultMemberLimitForm({
       { orgId: organizationId, creditLimit: parsedLimit },
       {
         onSuccess: onClose,
-        onError: (err) => setError(getErrorMessage(err, 'Failed to update default limit')),
+        onError: (err) =>
+          setError(getErrorMessage(err, "Couldn't update default limit. Try again.")),
       }
     )
   }
@@ -164,7 +165,7 @@ function DefaultMemberLimitForm({
           value={draft}
           onChange={setDraft}
           placeholder='No limit'
-          hint='Leave blank for no default.'
+          hint='Leave blank for no default'
           disabled={isLoading || isSaving}
         />
         <ChipModalError>{error ?? loadError}</ChipModalError>
@@ -172,7 +173,7 @@ function DefaultMemberLimitForm({
       <ChipModalFooter
         onCancel={onClose}
         cancelDisabled={isSaving}
-        secondaryActions={loadError ? [{ label: 'Retry', onClick: onRetry }] : undefined}
+        secondaryActions={loadError ? [{ label: 'Try again', onClick: onRetry }] : undefined}
         primaryAction={{
           label: isSaving ? 'Saving…' : 'Save',
           onClick: handleSave,

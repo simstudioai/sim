@@ -24,7 +24,8 @@ export const SECTION_MODULES = {
   apikeys: () => import('@/app/workspace/[workspaceId]/settings/components/api-keys/api-keys'),
   byok: () => import('@/app/workspace/[workspaceId]/settings/components/byok/byok'),
   forks: () => import('@/ee/workspace-forking/components/forks'),
-  secrets: () => import('@/app/workspace/[workspaceId]/settings/components/secrets/secrets'),
+  secrets: () =>
+    import('@/app/workspace/[workspaceId]/settings/components/secrets/components/secrets-manager/secrets-manager'),
   'connected-accounts': () =>
     import('@/ee/credential-groups/components/organization-connected-accounts'),
   sandboxes: () => import('@/app/workspace/[workspaceId]/settings/components/sandboxes/sandboxes'),
@@ -32,12 +33,8 @@ export const SECTION_MODULES = {
     import('@/app/workspace/[workspaceId]/settings/components/custom-tools/custom-tools'),
   inbox: () => import('@/app/workspace/[workspaceId]/settings/components/inbox/inbox'),
   mcp: () => import('@/app/workspace/[workspaceId]/settings/components/mcp/mcp'),
-  mothership: () =>
-    import('@/app/workspace/[workspaceId]/settings/components/mothership/mothership'),
   'recently-deleted': () =>
     import('@/app/workspace/[workspaceId]/settings/components/recently-deleted/recently-deleted'),
-  'self-host': () =>
-    import('@/app/workspace/[workspaceId]/settings/components/self-host/self-host'),
   billing: () => import('@/app/workspace/[workspaceId]/settings/components/billing/billing'),
   teammates: () => import('@/app/workspace/[workspaceId]/settings/components/teammates/teammates'),
   organization: () =>
@@ -55,7 +52,6 @@ export const SECTION_MODULES = {
   usage: () => import('@/ee/organization-usage/components/usage-monitoring'),
   desktop: () => import('@/app/workspace/[workspaceId]/settings/components/desktop/desktop'),
   browser: () => import('@/app/workspace/[workspaceId]/settings/components/browser/browser'),
-  terminal: () => import('@/app/workspace/[workspaceId]/settings/components/terminal/terminal'),
 } satisfies Record<Exclude<SettingsSection, 'general'>, () => Promise<unknown>>
 
 /** Each section's first-content queries. */
@@ -81,7 +77,7 @@ const SETTINGS_QUERY_WARMERS: Partial<
   teammates: (queryClient, { workspaceId }) =>
     prefetchQueryOnIntent(queryClient, pendingInvitationsQueryOptions(workspaceId)),
   apikeys: (queryClient, { workspaceId }) =>
-    prefetchQueryOnIntent(queryClient, apiKeysQueryOptions(workspaceId, 'combined')),
+    prefetchQueryOnIntent(queryClient, apiKeysQueryOptions(workspaceId, 'workspace')),
   'custom-tools': (queryClient, { workspaceId }) =>
     prefetchQueryOnIntent(queryClient, customToolsQueryOptions(workspaceId)),
   mcp: (queryClient, { workspaceId }) =>

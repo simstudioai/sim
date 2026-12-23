@@ -151,13 +151,13 @@ export function AddUserModal({ open, onOpenChange, onCreated }: AddUserModalProp
           title='Credentials'
           value={passwordMode}
           onChange={(value) => {
-            setPasswordMode(value as PasswordMode)
+            setPasswordMode(value)
             addUser.reset()
           }}
           options={PASSWORD_MODE_OPTIONS}
           align='start'
           hint={
-            setsPassword ? undefined : 'They pick their own password from the emailed reset link.'
+            setsPassword ? undefined : 'They pick their own password from the emailed reset link'
           }
           disabled={isSubmissionPending}
           required
@@ -189,19 +189,19 @@ export function AddUserModal({ open, onOpenChange, onCreated }: AddUserModalProp
           }}
           options={EMAIL_STATUS_OPTIONS}
           align='start'
-          hint='Verified users can sign in when email verification is required.'
+          hint='Verified users can sign in when email verification is required'
           disabled={isSubmissionPending}
           required
         />
         <ChipModalError>
-          {addUser.error ? getErrorMessage(addUser.error, 'Failed to add user') : null}
+          {addUser.error ? getErrorMessage(addUser.error, "Couldn't add user. Try again.") : null}
         </ChipModalError>
       </ChipModalBody>
       <ChipModalFooter
         onCancel={handleClose}
         cancelDisabled={isSubmissionPending}
         primaryAction={{
-          label: isSubmissionPending ? 'Adding...' : 'Add user',
+          label: isSubmissionPending ? 'Adding…' : 'Add user',
           onClick: handleAddUser,
           disabled: !canSubmit,
         }}

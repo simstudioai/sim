@@ -7,8 +7,7 @@ import {
   ChipModalBody,
   ChipModalFooter,
   ChipModalHeader,
-  ChipModalTabs,
-  toast,
+  ChipSwitch,
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -24,6 +23,7 @@ import {
   useSchemaGeneration,
   validateCustomToolSchema,
 } from '@/app/workspace/[workspaceId]/components/custom-tool-editor'
+import { UnsavedChangesModal } from '@/app/workspace/[workspaceId]/components/unsaved-changes-modal'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import {
   useCreateCustomTool,
@@ -139,7 +139,7 @@ export function CustomToolModal({
         setToolId(initialValues.id)
       } catch (error) {
         logger.error('Error initializing form with initial values:', { error })
-        setSchemaError('Failed to load tool. Try again.')
+        setSchemaError("Couldn't load tool. Try again.")
       }
     } else {
       resetForm()
@@ -268,7 +268,7 @@ export function CustomToolModal({
       handleClose()
     } catch (error) {
       logger.error('Error saving custom tool:', { error })
-      const errorMessage = getErrorMessage(error, 'Failed to save custom tool')
+      const errorMessage = getErrorMessage(error, "Couldn't save custom tool")
 
       if (errorMessage.includes('Cannot change function name')) {
         setSchemaError(FUNCTION_NAME_LOCKED)
@@ -298,26 +298,10 @@ export function CustomToolModal({
   const handleDelete = async () => {
     if (!toolId || !isEditing) return
 
-    try {
-      setShowDeleteConfirm(false)
-
-      await deleteToolMutation.mutateAsync({
-        workspaceId,
-        toolId,
-      })
-      logger.info(`Deleted tool: ${toolId}`)
-
-      onDelete?.(toolId)
-
-      handleClose()
-    } catch (error) {
-      logger.error('Error deleting custom tool:', error)
-      // A delete failure is not a schema problem — keep it out of the Schema slot.
-      toast.error('Failed to delete tool', {
-        description: getErrorMessage(error, 'Try again.'),
-      })
-      setShowDeleteConfirm(false)
-    }
+    await deleteToolMutation.mutateAsync({ workspaceId, toolId })
+    logger.info('Deleted custom tool', { toolId })
+    onDelete?.(toolId)
+    handleClose()
   }
 
   return (
@@ -343,10 +327,12 @@ export function CustomToolModal({
         <ChipModalBody className='gap-2 px-4'>
           <div className='flex min-h-6 items-center justify-between gap-2'>
             <div className='flex min-w-0 items-center gap-2'>
-              <ChipModalTabs
-                tabs={TOOL_TABS}
+              <ChipSwitch
+                className='shrink-0'
+                options={TOOL_TABS}
+                aria-label='Tool section'
                 value={activeSection}
-                onChange={(value) => setActiveSection(value as ToolSection)}
+                onChange={setActiveSection}
               />
               {activeError && <FieldErrorText>{activeError}</FieldErrorText>}
             </div>
@@ -420,8 +406,8 @@ export function CustomToolModal({
                 : { label: 'Back', onClick: () => setActiveSection('schema') },
             ]}
             primaryAction={{
-              label: isEditing ? 'Update Tool' : 'Save Tool',
-              onClick: handleSave,
+              label: isEditing ? 'Save' : 'Create',
+              onClick: () => void handleSave(),
               disabled: !isSchemaValid || !!schemaError || !canSave,
             }}
           />
@@ -431,28 +417,19 @@ export function CustomToolModal({
       <ChipConfirmModal
         open={showDeleteConfirm}
         onOpenChange={setShowDeleteConfirm}
-        srTitle='Delete custom tool'
         title='Delete custom tool'
         text={CUSTOM_TOOL_DELETE_CONFIRM_TEXT}
         confirm={{
           label: 'Delete',
           onClick: handleDelete,
-          pending: deleteToolMutation.isPending,
-          pendingLabel: 'Deleting...',
+          pendingLabel: 'Deleting…',
         }}
       />
 
-      <ChipConfirmModal
+      <UnsavedChangesModal
         open={showDiscardAlert}
         onOpenChange={setShowDiscardAlert}
-        srTitle='Unsaved changes'
-        title='Unsaved changes'
-        text='Discard unsaved changes?'
-        dismissLabel='Keep editing'
-        confirm={{
-          label: 'Discard changes',
-          onClick: handleConfirmDiscard,
-        }}
+        onDiscard={handleConfirmDiscard}
       />
     </>
   )

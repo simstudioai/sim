@@ -1,18 +1,18 @@
 'use client'
 
 import { useState } from 'react'
-import { ChipConfirmModal } from '@sim/emcn'
-import { ArrowLeft } from '@sim/emcn/icons'
+import { ChipConfirmModal, OverflowText } from '@sim/emcn'
+import { RefreshCw } from '@sim/emcn/icons'
 import { useQueryState } from 'nuqs'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import type { SettingsAction } from '@/components/settings/settings-header'
+import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import { buildWebhookTriggerUrl } from '@/lib/webhooks/trigger-url'
 import {
   forkSyncDirectionParam,
   forkSyncDirectionUrlKeys,
 } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
-import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import { ForkSyncView } from '@/ee/workspace-forking/components/fork-sync/fork-sync-view'
 import {
   ARCHIVED_PREVIEW_LIMIT,
@@ -93,13 +93,12 @@ export function ForkSyncDetailView({
     : [
         ...actions,
         {
-          text: controller.submitting ? 'Working...' : 'Sync',
+          label: controller.submitting ? 'Syncing…' : 'Sync',
+          icon: RefreshCw,
           variant: 'primary' as const,
           onSelect: () => setConfirmSyncOpen(true),
           disabled: controller.syncDisabled,
-          tooltip: controller.syncDisabled
-            ? controller.syncDisabledReason
-            : `Push to or pull from ${otherWorkspaceName}`,
+          disabledReason: controller.syncDisabled ? controller.syncDisabledReason : undefined,
         },
       ]
 
@@ -109,8 +108,6 @@ export function ForkSyncDetailView({
     <>
       <SettingsPanel
         back={{
-          text: 'Workspace forks',
-          icon: ArrowLeft,
           onSelect: () =>
             guard.guardBack(() => {
               void setDirection(null)
@@ -129,9 +126,9 @@ export function ForkSyncDetailView({
         srTitle='Sync workspace'
         title={`Overwrite ${targetWorkspaceName}`}
         text={[
-          'Syncing will ',
-          { text: 'overwrite any changes', bold: true },
-          ` made in ${targetWorkspaceName} since the last sync.`,
+          'Syncing ',
+          { text: 'overwrites any changes', bold: true },
+          ` made in ${targetWorkspaceName} since the last sync`,
         ]}
         confirm={{
           label: 'Sync',
@@ -140,7 +137,7 @@ export function ForkSyncDetailView({
             void controller.sync()
           },
           pending: controller.submitting,
-          pendingLabel: 'Syncing...',
+          pendingLabel: 'Syncing…',
         }}
       >
         {controller.archivedWorkflowNames.length > 0 ? (
@@ -151,15 +148,14 @@ export function ForkSyncDetailView({
             {controller.archivedWorkflowNames
               .slice(0, ARCHIVED_PREVIEW_LIMIT)
               .map((name, index) => (
-                <div
+                <OverflowText
                   key={`${name}:${index}`}
-                  className='min-w-0 truncate text-small text-[var(--text-muted)]'
-                >
-                  {name}
-                </div>
+                  label={name}
+                  className='text-caption text-[var(--text-muted)]'
+                />
               ))}
             {controller.archivedWorkflowNames.length > ARCHIVED_PREVIEW_LIMIT ? (
-              <div className='text-small text-[var(--text-muted)]'>
+              <div className='text-caption text-[var(--text-muted)]'>
                 and {controller.archivedWorkflowNames.length - ARCHIVED_PREVIEW_LIMIT} more
               </div>
             ) : null}
@@ -180,16 +176,17 @@ export function ForkSyncDetailView({
               // as identical lines, and this confirm is the last point before they stop serving.
               <div
                 key={`${change.workflowName}:${change.path}`}
-                className='min-w-0 text-small text-[var(--text-muted)]'
+                className='min-w-0 text-caption text-[var(--text-muted)]'
               >
                 {change.workflowName}
-                <span className='block truncate font-mono text-caption'>
-                  {buildWebhookTriggerUrl(change.path)}
-                </span>
+                <OverflowText
+                  label={buildWebhookTriggerUrl(change.path)}
+                  className='block font-mono text-caption'
+                />
               </div>
             ))}
             {controller.triggerUrlChanges.length > ARCHIVED_PREVIEW_LIMIT ? (
-              <div className='text-small text-[var(--text-muted)]'>
+              <div className='text-caption text-[var(--text-muted)]'>
                 and {controller.triggerUrlChanges.length - ARCHIVED_PREVIEW_LIMIT} more
               </div>
             ) : null}

@@ -170,7 +170,7 @@ async function run() {
     const chatSends = () =>
       requests.filter((request) => request.method === 'POST' && request.path === CHAT_SEND_PATH)
 
-    const input = page.getByLabel('Ask Sim', { exact: true })
+    const input = page.getByLabel('Message', { exact: true })
 
     await check(page, 'opening the org home loads nothing per workspace', async () => {
       await page.goto(new URL(`/o/${organizationId}/home`, baseUrl).href, {
@@ -200,10 +200,13 @@ async function run() {
       await expect
         .poll(() => requests.filter((request) => request.path === organizationSkillsPath).length)
         .toBe(1)
-      await page.getByText('Loading skills', { exact: true }).waitFor()
+      await page
+        .getByRole('status')
+        .filter({ hasText: /^Loading$/ })
+        .waitFor()
       await input.press('Enter')
       skillsGate.resolve()
-      await page.getByText('No skills or MCP servers', { exact: true }).waitFor()
+      await page.getByText('No matching skills', { exact: true }).waitFor()
       assert.equal(chatSends().length, 0, 'Enter is held while the skills load')
       await expect(input).toHaveValue('/not-a-skill')
       await input.fill('')

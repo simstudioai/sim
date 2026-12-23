@@ -15,7 +15,12 @@ interface UseWorkflowOperationsProps {
 
 export function useWorkflowOperations({ workspaceId }: UseWorkflowOperationsProps) {
   const router = useRouter()
-  const { data: workflows = {}, isLoading: workflowsLoading } = useWorkflowMap(workspaceId)
+  const {
+    data: workflows = {},
+    isLoading: workflowsLoading,
+    isLoadingError: workflowsFailed,
+    refetch: refetchWorkflows,
+  } = useWorkflowMap(workspaceId)
   const createWorkflowMutation = useCreateWorkflow()
 
   const regularWorkflows = useMemo(
@@ -54,6 +59,8 @@ export function useWorkflowOperations({ workspaceId }: UseWorkflowOperationsProp
     workflows,
     regularWorkflows,
     workflowsLoading,
+    workflowsFailed,
+    refetchWorkflows,
     isCreatingWorkflow: createWorkflowMutation.isPending,
 
     handleCreateWorkflow,

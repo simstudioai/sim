@@ -8,18 +8,20 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react'
 import { applyDesktopTitleBarMode, type DesktopTitleBarMode } from '@sim/desktop-bridge'
-import { Chip, cn } from '@sim/emcn'
+import { Chip, cn, focusRingClass } from '@sim/emcn'
 import { ArrowLeft, ArrowRight, PanelLeft, X } from '@sim/emcn/icons'
 import { usePathname } from 'next/navigation'
+import { formatShortcut } from '@/lib/core/utils/platform'
 import { getDesktopBridge } from '@/lib/desktop'
 import { SidebarChromeProvider } from '@/app/workspace/[workspaceId]/components/workspace-chrome/sidebar-chrome-context'
 import { useSidebarPeek } from '@/app/workspace/[workspaceId]/components/workspace-chrome/use-sidebar-peek'
 import { ChatPlanModal } from '@/app/workspace/[workspaceId]/home/components/chat-plan-modal'
 import { SidebarTooltip } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-tooltip'
 import { SIDEBAR_NO_MOTION_CLASS } from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
-import { isMobileViewport, useIsMobile } from '@/hooks/use-is-mobile'
+import { isMobileViewport, isTabletViewport, useIsMobile, useIsTablet } from '@/hooks/use-is-mobile'
 import { useSidebarWidth } from '@/hooks/use-sidebar-width'
 import { useFullscreenOriginStore } from '@/stores/fullscreen-origin/store'
 import { useSearchModalStore } from '@/stores/modals/search/store'
@@ -28,16 +30,34 @@ import { useSidebarStore } from '@/stores/sidebar/store'
 const FULLSCREEN_SUFFIXES = ['/upgrade'] as const
 
 /**
- * The peek card's floating chrome.
- *
- * Every value is an existing token: `rounded-lg` is `--radius`, matching the content
- * pane it floats beside; `--border` is that pane's border; `--z-modal` is what the
- * app's other edge-anchored panels use. The card's fill is the sidebar's own
- * `--surface-1`, so docked and floating are the same surface.
- *
- * Deliberately unshadowed. It separates on the same `--border` hairline the content
- * pane beside it uses; `--shadow-overlay` reads as too heavy at this size, where the
- * card abuts the window edge rather than floating over the middle of the page.
+ * A chat names itself in its own top bar, and Home greets the viewer instead of a title and keeps
+ * its panel toggle in the same top band, so the phone and tablet header leaves both pages to them.
+ */
+const CHAT_PATH = /\/(?:search\/)?chat\/[^/]+$|^\/workspace\/[^/]+\/home$/
+
+const TITLE_SUFFIX = ' | Sim'
+
+function subscribeToDocumentTitle(onChange: () => void) {
+  const observer = new MutationObserver(onChange)
+  observer.observe(document.head, { childList: true, subtree: true, characterData: true })
+  return () => observer.disconnect()
+}
+
+function readPageTitle() {
+  const title = document.title
+  return title.endsWith(TITLE_SUFFIX) ? title.slice(0, -TITLE_SUFFIX.length) : title
+}
+
+/** The page's own title (its metadata, less the site suffix), for the phone header. */
+function usePageTitle() {
+  return useSyncExternalStore(subscribeToDocumentTitle, readPageTitle, () => '')
+}
+
+/**
+ * The peek card's floating chrome: the popup radius and shadow (`rounded-xl`,
+ * `shadow-medium`) on the `--border` hairline, at the `--z-modal` layer the app's
+ * other edge-anchored panels use. The card's fill is the sidebar's own `--surface-1`,
+ * so docked and floating are the same surface.
  *
  * The card hugs its content and caps at the pane height less the lane and the bottom
  * gutter — pinning both edges left a tall empty slab below short lists. It is a flex
@@ -48,7 +68,7 @@ const FULLSCREEN_SUFFIXES = ['/upgrade'] as const
  * expanded width.
  */
 const PEEK_CARD_CHROME =
-  'absolute top-[var(--desktop-title-bar-height)] left-2 z-[var(--z-modal)] flex max-h-[calc(100%-var(--desktop-title-bar-height)-8px)] w-auto flex-col rounded-lg border border-[var(--border)]'
+  'absolute top-[var(--desktop-title-bar-height)] left-2 z-[var(--z-modal)] flex max-h-[calc(100%-var(--desktop-title-bar-height)-8px)] w-auto flex-col rounded-xl border border-[var(--border)] shadow-medium'
 
 /**
  * The divider between the rail and the content pane, dropped when there is no rail
@@ -79,8 +99,10 @@ interface WorkspaceChromeProps {
 /** Chromium Navigation API slice (absent from TS lib.dom). */
 type ChromiumNavigation = EventTarget & { canGoBack: boolean; canGoForward: boolean }
 
-const LANE_NAV_BUTTON =
-  'flex size-[var(--desktop-title-bar-control-size)] items-center justify-center rounded-lg transition-colors disabled:pointer-events-none disabled:opacity-40 hover-hover:bg-[var(--surface-active)]'
+const LANE_NAV_BUTTON = cn(
+  'flex size-[var(--desktop-title-bar-control-size)] items-center justify-center rounded-lg transition-colors disabled:pointer-events-none disabled:opacity-40 hover-hover:bg-[var(--surface-hover)]',
+  focusRingClass
+)
 const LANE_NAV_ICON = 'size-[var(--desktop-title-bar-control-icon-size)] text-[var(--text-icon)]'
 
 /**
@@ -116,7 +138,7 @@ function TitleBarHistoryNav() {
   }, [])
 
   return (
-    <div className='absolute top-[var(--desktop-title-bar-control-offset)] left-[calc(var(--desktop-title-bar-inset-x)+var(--desktop-title-bar-control-size)+4px)] z-30 hidden h-[var(--desktop-title-bar-control-size)] items-center gap-[2px] [-webkit-app-region:no-drag] [[data-sim-desktop-title-bar=inset]_&]:flex'>
+    <div className='absolute top-[var(--desktop-title-bar-control-offset)] left-[calc(var(--desktop-title-bar-inset-x)+var(--desktop-title-bar-control-size)+4px)] z-30 hidden h-[var(--desktop-title-bar-control-size)] items-center gap-0.5 [-webkit-app-region:no-drag] [[data-sim-desktop-title-bar=inset]_&]:flex'>
       <button
         type='button'
         aria-label='Back'
@@ -170,8 +192,19 @@ export function WorkspaceChrome({
   initialSidebarCollapsed = false,
 }: WorkspaceChromeProps) {
   const pathname = usePathname()
+  const pageTitle = usePageTitle()
   const isFullscreen = isFullscreenPath(pathname)
   const isMobile = useIsMobile()
+  const isTablet = useIsTablet()
+  /**
+   * At tablet widths the sidebar docks off, whatever the saved collapse, and the phone's top bar
+   * opens it docked beside the page. Opening it there lasts the session and never touches the
+   * saved preference, which desktop widths keep using. The store owns it so the root
+   * `--sidebar-width` that dialogs centre on matches what is on screen.
+   */
+  const tabletSidebarOpen = useSidebarStore((s) => s.tabletSidebarOpen)
+  const toggleTabletSidebar = useSidebarStore((s) => s.toggleTabletSidebar)
+  const tabletDocked = isTablet && tabletSidebarOpen
   const navigationId = useId()
   const navigationToggleRef = useRef<HTMLButtonElement>(null)
   const [mobileNavigationPath, setMobileNavigationPath] = useState<string | null>(null)
@@ -220,8 +253,12 @@ export function WorkspaceChrome({
       }
       return
     }
+    if (isTabletViewport()) {
+      toggleTabletSidebar()
+      return
+    }
     toggleSidebar()
-  }, [isFullscreen, pathname, toggleSidebar])
+  }, [isFullscreen, pathname, toggleSidebar, toggleTabletSidebar])
 
   /**
    * Single source of collapse for the whole chrome, driving the rail's structure,
@@ -231,14 +268,20 @@ export function WorkspaceChrome({
    * store agree. The prop is used until the store hydrates (keeping the first
    * client render identical to the server), then the store takes over.
    */
-  const isCollapsed = hasHydrated ? storeIsCollapsed : initialSidebarCollapsed
+  const savedCollapsed = hasHydrated ? storeIsCollapsed : initialSidebarCollapsed
+  /** Collapsed as the rail renders it: a tablet's opened sidebar is expanded. */
+  const isCollapsed = savedCollapsed && !tabletDocked
+  /** Nothing of the sidebar shows: collapsed to zero, or docked off at a tablet width. */
+  const sidebarDockedOff = isTablet && !tabletSidebarOpen
+  const sidebarAway = isCollapsed || sidebarDockedOff
 
   /**
    * The hover-peek only exists where collapsing leaves nothing behind — the macOS
    * desktop shell. The web app keeps a 51px icon rail (with its own hover flyouts),
    * and native fullscreen falls back to that same rail.
    */
-  const peekEnabled = !isMobile && isCollapsed && !isFullscreen && titleBarMode === 'inset'
+  const peekEnabled =
+    !isMobile && !isTablet && isCollapsed && !isFullscreen && titleBarMode === 'inset'
   const { isPeekActive, cardRef, triggerRef, onTriggerEnter, onTriggerLeave } = useSidebarPeek(
     peekEnabled,
     isSearchModalOpen
@@ -314,31 +357,53 @@ export function WorkspaceChrome({
     }
   }, [])
 
+  const onChat = CHAT_PATH.test(pathname)
+  /**
+   * A chat names itself in its own top bar, so on a phone the navigation toggle overlays that
+   * bar's start instead of taking a row above it, and the bar reserves its width.
+   */
+  const navigationOverChat = onChat && !mobileNavigationOpen && !isFullscreen
   return (
     <div
-      className='desktop-workspace-window-frame relative flex min-h-0 flex-1 flex-col md:flex-row'
-      data-sidebar-collapsed={isCollapsed || undefined}
+      className={cn(
+        'desktop-workspace-window-frame relative flex min-h-0 flex-1 flex-col',
+        tabletSidebarOpen ? 'md:flex-row' : 'lg:flex-row',
+        navigationOverChat &&
+          (tabletSidebarOpen
+            ? 'max-md:[--mobile-navigation-reserve:3.5rem]'
+            : 'max-lg:[--mobile-navigation-reserve:3.5rem]')
+      )}
+      data-sidebar-collapsed={sidebarAway || undefined}
+      data-navigation-bar={(!isFullscreen && !tabletSidebarOpen) || undefined}
     >
       {!isFullscreen && (
-        <div className='flex shrink-0 items-center border-b border-[var(--border)] bg-[var(--surface-1)] px-2 md:hidden'>
+        <div
+          className={cn(
+            'flex shrink-0 items-center gap-1 px-2',
+            tabletSidebarOpen ? 'md:hidden' : 'lg:hidden',
+            navigationOverChat ? 'absolute top-0 left-0 z-10' : 'bg-[var(--surface-1)]'
+          )}
+        >
           <Chip
             ref={navigationToggleRef}
+            iconOnly
             mobileIconOnly
             leftIcon={mobileNavigationOpen ? X : PanelLeft}
             aria-label={mobileNavigationOpen ? 'Close navigation' : 'Open navigation'}
             aria-expanded={mobileNavigationOpen}
             aria-controls={navigationId}
             onClick={handleSidebarToggle}
-          >
-            {mobileNavigationOpen ? 'Close navigation' : 'Navigation'}
-          </Chip>
+          />
+          {!mobileNavigationOpen && !onChat && (
+            <span className='min-w-0 truncate text-sm text-[var(--text-primary)]'>{pageTitle}</span>
+          )}
         </div>
       )}
       <div
         aria-hidden
         className={cn(
           'desktop-window-drag-region desktop-workspace-window-drag-region',
-          isCollapsed ? 'h-[var(--desktop-title-bar-height)]' : 'h-2'
+          sidebarAway ? 'h-[var(--desktop-title-bar-height)]' : 'h-2'
         )}
       />
       <div
@@ -348,12 +413,17 @@ export function WorkspaceChrome({
           'sidebar-shell-outer shrink-0 overflow-hidden',
           SIDEBAR_NO_MOTION_CLASS,
           mobileNavigationOpen ? 'max-md:min-h-0 max-md:w-full max-md:flex-1' : 'max-md:hidden',
+          tabletSidebarOpen
+            ? 'md:max-lg:[--sidebar-width:var(--sidebar-expanded-width)]'
+            : 'md:max-lg:hidden',
           isPeekActive ? PEEK_CARD_CHROME : isFullscreen ? 'w-0' : 'w-[var(--sidebar-width)]'
         )}
         data-collapsed={(!isMobile && isCollapsed) || undefined}
         data-peek={isPeekActive || undefined}
-        aria-hidden={isFullscreen || (isMobile && !mobileNavigationOpen) || undefined}
-        inert={isFullscreen || (isMobile && !mobileNavigationOpen)}
+        aria-hidden={
+          isFullscreen || (isMobile && !mobileNavigationOpen) || sidebarDockedOff || undefined
+        }
+        inert={isFullscreen || (isMobile && !mobileNavigationOpen) || sidebarDockedOff}
         onClick={(event) => {
           if (
             !mobileNavigationOpen ||
@@ -395,7 +465,7 @@ export function WorkspaceChrome({
           mobileNavigationOpen && 'max-md:hidden'
         )}
         inert={mobileNavigationOpen}
-        data-sidebar-collapsed={isCollapsed || undefined}
+        data-sidebar-collapsed={sidebarAway || undefined}
         /* A fullscreen route slides the sidebar away without collapsing it, so the pane
            inherits the traffic-light lane the same way a collapsed sidebar does. */
         data-content-fullscreen={isFullscreen || undefined}
@@ -404,6 +474,7 @@ export function WorkspaceChrome({
           className={cn(
             'min-h-0 flex-1 overflow-hidden bg-[var(--bg)] max-md:border-l-0',
             CONTENT_PANE_DIVIDER,
+            !tabletSidebarOpen && 'md:max-lg:border-l-0',
             isFullscreen && 'border-l-0'
           )}
         >
@@ -425,7 +496,7 @@ export function WorkspaceChrome({
           className='absolute top-[var(--desktop-title-bar-control-offset)] left-[var(--desktop-title-bar-inset-x)] z-30 hidden size-[var(--desktop-title-bar-control-size)] [-webkit-app-region:no-drag] [[data-sim-desktop-title-bar=inset]_&]:block'
         >
           <SidebarTooltip
-            label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            label={sidebarAway ? 'Expand sidebar' : 'Collapse sidebar'}
             /* Gated on `peekEnabled`, not on the card being open: hovering always
                opens the card, so a tooltip tied to visibility would flash for the
                dwell and then vanish under it. When peek is armed the card IS the
@@ -433,13 +504,16 @@ export function WorkspaceChrome({
                exactly as before. Stable across a hover, so no remount mid-gesture. */
             enabled={!peekEnabled}
             side='bottom'
-            shortcut='⌘B'
+            shortcut={formatShortcut('B')}
           >
             <button
               type='button'
-              onClick={toggleSidebar}
-              className='flex size-full items-center justify-center rounded-lg transition-colors hover-hover:bg-[var(--surface-active)]'
-              aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              onClick={handleSidebarToggle}
+              className={cn(
+                'flex size-full items-center justify-center rounded-lg transition-colors hover-hover:bg-[var(--surface-hover)]',
+                focusRingClass
+              )}
+              aria-label={sidebarAway ? 'Expand sidebar' : 'Collapse sidebar'}
             >
               <PanelLeft className='size-[var(--desktop-title-bar-control-icon-size)] text-[var(--text-icon)]' />
             </button>

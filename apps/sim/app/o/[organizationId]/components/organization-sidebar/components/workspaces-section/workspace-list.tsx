@@ -12,10 +12,10 @@ import {
   toast,
 } from '@sim/emcn'
 import { MoreHorizontal, Pin } from '@sim/emcn/icons'
-import { getErrorMessage } from '@sim/utils/errors'
 import { IdentityTile } from '@/components/identity-tile/identity-tile'
 import { SettingsGuardedLink } from '@/components/settings/settings-guarded-link'
 import { WorkspaceContextMenu } from '@/components/workspaces/workspace-context-menu'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { getWorkspaceInitial } from '@/lib/workspaces/initials'
 import { useOrganizationWorkspaces } from '@/app/o/[organizationId]/components/organization-sidebar/hooks/use-organization-workspaces'
 import { SectionPlaceholder } from '@/app/workspace/[workspaceId]/components/section-placeholder'
@@ -25,8 +25,6 @@ import { useFlyoutInlineRename } from '@/app/workspace/[workspaceId]/w/component
 import type { useHoverMenu } from '@/app/workspace/[workspaceId]/w/components/sidebar/hooks/use-hover-menu'
 import { useToggleWorkspacePin, useUpdateWorkspace } from '@/hooks/queries/workspace'
 import { useContextMenu } from '@/hooks/use-context-menu'
-
-const PAGE_SIZE = 5
 
 interface WorkspaceListProps {
   organizationId: string
@@ -42,7 +40,6 @@ export function WorkspaceList({ organizationId, pathname, flyout }: WorkspaceLis
   const { mutateAsync: updateWorkspace } = useUpdateWorkspace()
   const menu = useContextMenu()
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
   const selectedWorkspace = workspaces.find((workspace) => workspace.id === selectedId)
   const rename = useFlyoutInlineRename({
     itemType: 'workspace',
@@ -50,7 +47,9 @@ export function WorkspaceList({ organizationId, pathname, flyout }: WorkspaceLis
       try {
         await updateWorkspace({ workspaceId, name })
       } catch (error) {
-        toast.error(getErrorMessage(error, 'Failed to rename workspace'))
+        toast.error("Couldn't rename workspace", {
+          description: getUserFacingErrorMessage(error, ''),
+        })
         throw error
       }
     },
@@ -63,9 +62,6 @@ export function WorkspaceList({ organizationId, pathname, flyout }: WorkspaceLis
     lockFlyout(true)
     return () => lockFlyout(false)
   }, [lockFlyout, isInteracting])
-
-  const visibleWorkspaces = flyout ? workspaces : workspaces.slice(0, visibleCount)
-  const hasMore = workspaces.length > visibleCount
 
   const openMenu = (event: React.MouseEvent, workspaceId: string) => {
     setSelectedId(workspaceId)
@@ -84,20 +80,23 @@ export function WorkspaceList({ organizationId, pathname, flyout }: WorkspaceLis
           inMenu={Boolean(flyout)}
         />
       )}
-      {visibleWorkspaces.map((workspace) => {
+      {workspaces.map((workspace) => {
         const href = `/workspace/${workspace.id}`
         const isActive = pathname === href || Boolean(pathname?.startsWith(`${href}/`))
         const isMenuOpen = menu.isOpen && selectedId === workspace.id
         const isPinned = pinnedWorkspaceIds.has(workspace.id)
+        /** Expanded rows are text only, sharing the Chats rows' text lane; the collapsed rail's flyout keeps the initial. */
         const label = (
           <>
-            <IdentityTile
-              initial={getWorkspaceInitial(workspace.name)}
-              logoUrl={workspace.logoUrl}
-            />
+            {flyout && (
+              <IdentityTile
+                initial={getWorkspaceInitial(workspace.name)}
+                logoUrl={workspace.logoUrl}
+              />
+            )}
             <OverflowText
               label={workspace.name}
-              className='flex-1 text-[var(--text-body)]'
+              className='flex-1'
               focusTarget='nearest-interactive'
             />
           </>
@@ -121,10 +120,12 @@ export function WorkspaceList({ organizationId, pathname, flyout }: WorkspaceLis
               key={workspace.id}
               ref={rename.inputRef}
               leadingAdornment={
-                <IdentityTile
-                  initial={getWorkspaceInitial(workspace.name)}
-                  logoUrl={workspace.logoUrl}
-                />
+                flyout ? (
+                  <IdentityTile
+                    initial={getWorkspaceInitial(workspace.name)}
+                    logoUrl={workspace.logoUrl}
+                  />
+                ) : undefined
               }
               aria-label={`Rename workspace ${workspace.name}`}
               value={rename.value}
@@ -150,7 +151,7 @@ export function WorkspaceList({ organizationId, pathname, flyout }: WorkspaceLis
                 isPinned ? (
                   <Pin
                     aria-hidden={false}
-                    className='size-[12px] text-[var(--text-icon)]'
+                    className='size-4 text-[var(--text-icon)]'
                     aria-label='Pinned'
                     role='img'
                   />
@@ -158,7 +159,7 @@ export function WorkspaceList({ organizationId, pathname, flyout }: WorkspaceLis
               }
               action={
                 <DropdownMenuItemAction
-                  aria-label={`Options for ${workspace.name}`}
+                  aria-label={`Actions for ${workspace.name}`}
                   onPointerDown={() => menu.preventDismiss()}
                   onClick={onMoreClick}
                 >
@@ -197,31 +198,22 @@ export function WorkspaceList({ organizationId, pathname, flyout }: WorkspaceLis
                     role='img'
                     aria-label='Pinned'
                     aria-hidden={false}
-                    className='size-[12px] text-[var(--text-icon)]'
+                    className='size-4 text-[var(--text-icon)]'
                   />
                 ) : undefined
               }
             >
               <SidebarRowAction
-                aria-label={`Options for ${workspace.name}`}
+                aria-label={`Actions for ${workspace.name}`}
                 onPointerDown={() => menu.preventDismiss()}
                 onClick={onMoreClick}
               >
-                <MoreHorizontal className='size-[14px] text-[var(--text-icon)]' />
+                <MoreHorizontal className='size-4 text-[var(--text-icon)]' />
               </SidebarRowAction>
             </RowActions>
           </SettingsGuardedLink>
         )
       })}
-      {!flyout && workspaces.length > PAGE_SIZE && (
-        <button
-          type='button'
-          onClick={() => setVisibleCount((count) => (hasMore ? count + PAGE_SIZE : PAGE_SIZE))}
-          className={cn(chipVariants({ fullWidth: true }), 'text-small text-[var(--text-muted)]')}
-        >
-          {hasMore ? 'See more' : 'See less'}
-        </button>
-      )}
       <WorkspaceContextMenu
         workspace={selectedWorkspace}
         workspaceCount={workspaces.length}
@@ -248,7 +240,15 @@ export function WorkspaceList({ organizationId, pathname, flyout }: WorkspaceLis
                 workspaceId: selectedWorkspace.id,
                 pinned: !pinnedWorkspaceIds.has(selectedWorkspace.id),
               },
-              { onError: (error) => toast.error(error.message) }
+              {
+                onError: (error) =>
+                  toast.error(
+                    pinnedWorkspaceIds.has(selectedWorkspace.id)
+                      ? "Couldn't unpin workspace"
+                      : "Couldn't pin workspace",
+                    { description: getUserFacingErrorMessage(error, '') }
+                  ),
+              }
             )
           }
         }}

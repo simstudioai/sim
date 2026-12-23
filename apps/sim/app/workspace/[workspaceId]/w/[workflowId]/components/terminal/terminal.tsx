@@ -2,35 +2,22 @@
 
 import type React from 'react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  Button,
-  ChevronDown,
-  cn,
-  disclosureChevronClass,
-  Popover,
-  PopoverContent,
-  PopoverItem,
-  PopoverTrigger,
-  Tooltip,
-} from '@sim/emcn'
-import { ArrowDown, ArrowUp, Download, MoreHorizontal, Trash } from '@sim/emcn/icons'
+import { ChevronDown, cn, disclosureChevronClass, EmptyLine, PanelResizer } from '@sim/emcn'
 import { formatDuration } from '@sim/utils/formatting'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { sendMothershipMessage } from '@/lib/mothership/events'
 import { useRegisterGlobalCommands } from '@/app/workspace/[workspaceId]/providers/global-commands-provider'
 import { createCommands } from '@/app/workspace/[workspaceId]/utils/commands'
 import {
   EntryBlockTile,
-  LogRowContextMenu,
   OutputPanel,
   StatusDisplay,
+  TerminalActions,
   TerminalRowButton,
   ToggleButton,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/terminal/components'
 import {
-  useOutputPanelResize,
-  useTerminalFilters,
   useTerminalResize,
+  useTerminalSort,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/terminal/hooks'
 import { ROW_STYLES } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/terminal/types'
 import {
@@ -45,7 +32,6 @@ import {
   TERMINAL_CONFIG,
   type VisibleTerminalRow,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/terminal/utils'
-import { useContextMenu } from '@/hooks/use-context-menu'
 import { isMobileViewport, useIsMobile } from '@/hooks/use-is-mobile'
 import { OUTPUT_PANEL_WIDTH, TERMINAL_HEIGHT } from '@/stores/constants'
 import type { ConsoleEntry } from '@/stores/terminal'
@@ -455,7 +441,7 @@ function TerminalLogListRow({
   if (row.rowType === 'separator') {
     return (
       <div className={LOG_ROW_GUTTER_CLASS}>
-        <div className='mt-[6px] border-t border-[var(--border)]' />
+        <div className='mt-1.5 border-t border-[var(--border)]' />
       </div>
     )
   }
@@ -551,6 +537,23 @@ const TerminalLogsPane = memo(function TerminalLogsPane({
 /**
  * Terminal component with resizable height that persists across page refreshes.
  */
+/** The terminal's top-edge resize handle, apart so a height change re-renders only the handle. */
+function TerminalHeightResizer() {
+  const { handlePointerDown, handleStep, height, minHeight, maxHeight } = useTerminalResize()
+  return (
+    <PanelResizer
+      orientation='horizontal'
+      aria-label='Resize terminal'
+      value={height}
+      aria-valuemin={minHeight}
+      aria-valuemax={Math.round(maxHeight)}
+      onStep={handleStep}
+      onPointerDown={handlePointerDown}
+      className='absolute -top-1 right-0 left-0 z-20 hidden h-2 md:block'
+    />
+  )
+}
+
 export const Terminal = memo(function Terminal() {
   const isMobile = useIsMobile()
   const terminalRef = useRef<HTMLElement>(null)
@@ -570,7 +573,6 @@ export const Terminal = memo(function Terminal() {
   const outputPanelWidth = useTerminalStore((state) => state.outputPanelWidth)
   const setOutputPanelWidth = useTerminalStore((state) => state.setOutputPanelWidth)
   const openOnRun = useTerminalStore((state) => state.openOnRun)
-  const setOpenOnRun = useTerminalStore((state) => state.setOpenOnRun)
   const setHasHydrated = useTerminalStore((state) => state.setHasHydrated)
   const isDesktopExpanded = useTerminalStore(
     (state) => state.terminalHeight > TERMINAL_CONFIG.NEAR_MIN_THRESHOLD
@@ -591,30 +593,10 @@ export const Terminal = memo(function Terminal() {
   const [showCopySuccess, setShowCopySuccess] = useState(false)
   const [showInput, setShowInput] = useState(false)
   const [autoSelectEnabled, setAutoSelectEnabled] = useState(true)
-  const [mainOptionsOpen, setMainOptionsOpen] = useState(false)
   const [isMobileExpanded, setIsMobileExpanded] = useState(false)
   const isExpanded = isMobile ? isMobileExpanded : isDesktopExpanded
 
-  const { handlePointerDown } = useTerminalResize()
-  const { handlePointerDown: handleOutputPanelResizePointerDown } = useOutputPanelResize()
-
-  const {
-    filters,
-    sortDirection,
-    toggleBlock,
-    toggleStatus,
-    toggleSort,
-    clearFilters,
-    filterEntries,
-    hasActiveFilters,
-  } = useTerminalFilters()
-
-  const {
-    isOpen: isLogRowMenuOpen,
-    position: logRowMenuPosition,
-    menuRef: logRowMenuRef,
-    closeMenu: closeLogRowMenu,
-  } = useContextMenu()
+  const { sortDirection, toggleSort, sortEntries } = useTerminalSort()
 
   /**
    * Expands the terminal to its last meaningful height
@@ -636,19 +618,14 @@ export const Terminal = memo(function Terminal() {
 
   const allWorkflowEntries = entries
 
-  /**
-   * Filter entries for current workflow and apply filters
-   */
-  const filteredEntries = useMemo(() => {
-    return filterEntries(allWorkflowEntries)
-  }, [allWorkflowEntries, filterEntries])
+  const sortedEntries = useMemo(
+    () => sortEntries(allWorkflowEntries),
+    [allWorkflowEntries, sortEntries]
+  )
 
-  /**
-   * Group filtered entries by execution
-   */
   const executionGroups = useMemo(() => {
-    return groupEntriesByExecution(filteredEntries)
-  }, [filteredEntries])
+    return groupEntriesByExecution(sortedEntries)
+  }, [sortedEntries])
 
   /**
    * Navigable block entries for keyboard navigation.
@@ -867,61 +844,21 @@ export const Terminal = memo(function Terminal() {
     }
   }, [activeWorkflowId, clearWorkflowConsole])
 
-  const handleClearConsole = useCallback(
-    (e: React.MouseEvent) => {
-      e.stopPropagation()
-      clearCurrentWorkflowConsole()
-    },
-    [clearCurrentWorkflowConsole]
-  )
+  const handleExportConsole = useCallback(() => {
+    if (activeWorkflowId) {
+      exportConsoleCSV(activeWorkflowId)
+    }
+  }, [activeWorkflowId, exportConsoleCSV])
 
-  const handleExportConsole = useCallback(
-    (e: React.MouseEvent) => {
-      e.stopPropagation()
-      if (activeWorkflowId) {
-        exportConsoleCSV(activeWorkflowId)
-      }
-    },
-    [activeWorkflowId, exportConsoleCSV]
-  )
-
-  const handleFilterByBlock = useCallback(
-    (blockId: string) => {
-      toggleBlock(blockId)
-      closeLogRowMenu()
-    },
-    [toggleBlock, closeLogRowMenu]
-  )
-
-  const handleFilterByStatus = useCallback(
-    (status: 'error' | 'info') => {
-      toggleStatus(status)
-      closeLogRowMenu()
-    },
-    [toggleStatus, closeLogRowMenu]
-  )
-
-  const handleCopyRunId = useCallback(
-    (runId: string) => {
-      navigator.clipboard.writeText(runId)
-      closeLogRowMenu()
-    },
-    [closeLogRowMenu]
-  )
-
-  const handleClearConsoleFromMenu = useCallback(() => {
-    clearCurrentWorkflowConsole()
-  }, [clearCurrentWorkflowConsole])
-
-  const handleFixInCopilot = useCallback(
-    (entry: ConsoleEntry) => {
-      const errorMessage = entry.error ? String(entry.error) : 'Unknown error'
-      const blockName = entry.blockName || 'Unknown Block'
-      const message = `${errorMessage}\n\nError in ${blockName}.\n\nPlease fix this.`
-      sendMothershipMessage({ content: message })
-      closeLogRowMenu()
-    },
-    [closeLogRowMenu]
+  const terminalActions = (
+    <TerminalActions
+      hasEntries={allWorkflowEntries.length > 0}
+      sortDirection={sortDirection}
+      onToggleSort={toggleSort}
+      onClear={clearCurrentWorkflowConsole}
+      onExport={handleExportConsole}
+      showOutputOptions={Boolean(selectedEntry)}
+    />
   )
 
   useRegisterGlobalCommands(() =>
@@ -1011,15 +948,6 @@ export const Terminal = memo(function Terminal() {
       })
     }
   }, [executionGroups, navigableEntries, autoSelectEnabled, selectedEntryId])
-
-  /**
-   * Clear filters when there are no logs
-   */
-  useEffect(() => {
-    if (allWorkflowEntries.length === 0 && hasActiveFilters) {
-      clearFilters()
-    }
-  }, [allWorkflowEntries.length, hasActiveFilters, clearFilters])
 
   /**
    * Navigate to a block entry and auto-expand its parents
@@ -1174,222 +1102,94 @@ export const Terminal = memo(function Terminal() {
   }, [selectedEntry, outputPanelWidth, setOutputPanelWidth, isMobile])
 
   return (
-    <>
-      <aside
-        ref={terminalRef}
-        className={cn(
-          'terminal-container relative shrink-0 overflow-hidden border-t border-[var(--border)] bg-[var(--bg)] motion-reduce:transition-none max-md:motion-safe:transition-[height] max-md:motion-safe:duration-150',
-          isToggling && 'transition-[height] duration-100 ease-out',
-          isMobileExpanded ? 'max-md:h-[min(40dvh,20rem)]!' : 'max-md:h-11!'
-        )}
-        onTransitionEnd={handleTransitionEnd}
-        onFocus={handleTerminalFocus}
-        onBlur={handleTerminalBlur}
-        tabIndex={-1}
-        aria-label='Terminal'
-      >
-        {/* Resize Handle */}
+    <aside
+      ref={terminalRef}
+      className={cn(
+        'terminal-container relative shrink-0 overflow-hidden border-t border-[var(--border)] bg-[var(--bg)] motion-reduce:transition-none max-md:motion-safe:transition-[height] max-md:motion-safe:duration-150',
+        isToggling && 'transition-[height] duration-100 ease-out',
+        isMobileExpanded ? 'max-md:h-[min(40dvh,20rem)]!' : 'max-md:h-11!'
+      )}
+      onTransitionEnd={handleTransitionEnd}
+      onFocus={handleTerminalFocus}
+      onBlur={handleTerminalBlur}
+      tabIndex={-1}
+      aria-label='Terminal'
+    >
+      <TerminalHeightResizer />
+
+      <div className='relative flex h-full'>
+        {/* Left Section - Logs */}
         <div
-          className='absolute top-[-4px] right-0 left-0 z-20 hidden h-[8px] cursor-ns-resize md:block'
-          onPointerDown={handlePointerDown}
-          role='separator'
-          aria-orientation='horizontal'
-          aria-label='Resize terminal'
-        />
-
-        <div className='relative flex h-full'>
-          {/* Left Section - Logs */}
+          className={cn(
+            'flex min-w-0 flex-col',
+            !selectedEntry && 'flex-1',
+            selectedEntry && 'max-md:hidden'
+          )}
+          style={
+            selectedEntry && !isMobile
+              ? { width: 'calc(100% - var(--output-panel-width))' }
+              : undefined
+          }
+        >
+          {/* Header */}
           <div
-            className={cn(
-              'flex min-w-0 flex-col',
-              !selectedEntry && 'flex-1',
-              selectedEntry && 'max-md:hidden'
-            )}
-            style={
-              selectedEntry && !isMobile
-                ? { width: 'calc(100% - var(--output-panel-width))' }
-                : undefined
-            }
+            className='group flex h-11 shrink-0 cursor-pointer items-center justify-between bg-[var(--bg)] pr-4 pl-4 md:h-7.5'
+            onClick={handleHeaderClick}
           >
-            {/* Header */}
-            <div
-              className='group flex h-11 shrink-0 cursor-pointer items-center justify-between bg-[var(--bg)] pr-4 pl-4 md:h-[30px]'
-              onClick={handleHeaderClick}
-            >
-              {/* Left side - Logs label */}
-              <span className={TERMINAL_CONFIG.HEADER_TEXT_CLASS}>Logs</span>
+            {/* Left side - Logs label */}
+            <span className={TERMINAL_CONFIG.HEADER_TEXT_CLASS}>Logs</span>
 
-              {/* Right side - Icons and options */}
-              {!selectedEntry && (
-                <div className='flex items-center gap-2'>
-                  {/* Sort toggle */}
-                  {allWorkflowEntries.length > 0 && (
-                    <Tooltip.Root>
-                      <Tooltip.Trigger asChild>
-                        <Button
-                          variant='ghost'
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            toggleSort()
-                          }}
-                          aria-label='Sort by timestamp'
-                          iconPadding='md'
-                          className='-m-1.5'
-                        >
-                          {sortDirection === 'desc' ? (
-                            <ArrowDown className='size-[14px]' />
-                          ) : (
-                            <ArrowUp className='size-[14px]' />
-                          )}
-                        </Button>
-                      </Tooltip.Trigger>
-                      <Tooltip.Content>
-                        <span>Sort by time</span>
-                      </Tooltip.Content>
-                    </Tooltip.Root>
-                  )}
+            {/* Right side - Icons and options */}
+            {!selectedEntry && (
+              <div className='flex items-center gap-2'>
+                {terminalActions}
 
-                  {filteredEntries.length > 0 && (
-                    <>
-                      <Tooltip.Root>
-                        <Tooltip.Trigger asChild>
-                          <Button
-                            variant='ghost'
-                            onClick={handleExportConsole}
-                            aria-label='Export console CSV'
-                            iconPadding='md'
-                            className='-m-1.5'
-                          >
-                            <Download className='size-[14px]' />
-                          </Button>
-                        </Tooltip.Trigger>
-                        <Tooltip.Content>
-                          <span>Export CSV</span>
-                        </Tooltip.Content>
-                      </Tooltip.Root>
-                      <Tooltip.Root>
-                        <Tooltip.Trigger asChild>
-                          <Button
-                            variant='ghost'
-                            onClick={handleClearConsole}
-                            aria-label='Clear console'
-                            iconPadding='md'
-                            className='-m-1.5'
-                          >
-                            <Trash className='size-[14px]' />
-                          </Button>
-                        </Tooltip.Trigger>
-                        <Tooltip.Content>
-                          <Tooltip.Shortcut keys='⌘D'>Clear console</Tooltip.Shortcut>
-                        </Tooltip.Content>
-                      </Tooltip.Root>
-                    </>
-                  )}
-
-                  <Popover open={mainOptionsOpen} onOpenChange={setMainOptionsOpen} size='sm'>
-                    <PopoverTrigger asChild>
-                      <Button
-                        variant='ghost'
-                        onClick={(e) => {
-                          e.stopPropagation()
-                        }}
-                        aria-label='Terminal options'
-                        iconPadding='md'
-                        className='-m-1.5'
-                      >
-                        <MoreHorizontal className='size-[14px]' />
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent
-                      side='bottom'
-                      align='end'
-                      sideOffset={4}
-                      collisionPadding={0}
-                      onClick={(e) => e.stopPropagation()}
-                      style={{ minWidth: '140px', maxWidth: '160px' }}
-                      className='gap-0.5'
-                    >
-                      <PopoverItem
-                        active={openOnRun}
-                        showCheck={openOnRun}
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          setOpenOnRun(!openOnRun)
-                        }}
-                      >
-                        <span>Open on run</span>
-                      </PopoverItem>
-                    </PopoverContent>
-                  </Popover>
-
-                  <ToggleButton
-                    isExpanded={isExpanded}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      handleHeaderClick()
-                    }}
-                  />
-                </div>
-              )}
-            </div>
-
-            {/* Execution list */}
-            <div className='flex-1 overflow-hidden'>
-              {executionGroups.length === 0 ? (
-                <div className='flex h-full items-center justify-center text-small text-[var(--text-placeholder)]'>
-                  No logs yet
-                </div>
-              ) : (
-                <TerminalLogsPane
-                  executionGroups={executionGroups}
-                  selectedEntryId={selectedEntryId}
-                  onSelectEntry={handleSelectEntry}
-                  expandedNodes={expandedNodes}
-                  onToggleNode={handleToggleNode}
+                <ToggleButton
+                  isExpanded={isExpanded}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    handleHeaderClick()
+                  }}
                 />
-              )}
-            </div>
+              </div>
+            )}
           </div>
 
-          {/* Right Section - Block Output (Overlay) */}
-          {selectedEntry && (
-            <OutputPanel
-              onBackToLogs={handleBackToLogs}
-              selectedEntry={selectedEntry}
-              handleOutputPanelResizePointerDown={handleOutputPanelResizePointerDown}
-              handleHeaderClick={handleHeaderClick}
-              isExpanded={isExpanded}
-              expandToLastHeight={expandToLastHeight}
-              showInput={showInput}
-              setShowInput={setShowInput}
-              hasInputData={hasInputData}
-              showCopySuccess={showCopySuccess}
-              handleCopy={handleCopy}
-              hasEntries={filteredEntries.length > 0}
-              handleExportConsole={handleExportConsole}
-              handleClearConsole={handleClearConsole}
-              shouldShowCodeDisplay={shouldShowCodeDisplay}
-              outputData={outputData}
-              handleClearConsoleFromMenu={handleClearConsoleFromMenu}
-            />
-          )}
+          {/* Execution list */}
+          <div className='flex-1 overflow-hidden'>
+            {executionGroups.length === 0 ? (
+              <EmptyLine className='px-4 py-2'>No logs yet</EmptyLine>
+            ) : (
+              <TerminalLogsPane
+                executionGroups={executionGroups}
+                selectedEntryId={selectedEntryId}
+                onSelectEntry={handleSelectEntry}
+                expandedNodes={expandedNodes}
+                onToggleNode={handleToggleNode}
+              />
+            )}
+          </div>
         </div>
-      </aside>
 
-      {/* Log Row Context Menu */}
-      <LogRowContextMenu
-        isOpen={isLogRowMenuOpen}
-        position={logRowMenuPosition}
-        menuRef={logRowMenuRef}
-        onClose={closeLogRowMenu}
-        entry={selectedEntry}
-        filters={filters}
-        onFilterByBlock={handleFilterByBlock}
-        onFilterByStatus={handleFilterByStatus}
-        onCopyRunId={handleCopyRunId}
-        onClearConsole={handleClearConsoleFromMenu}
-        onFixInCopilot={handleFixInCopilot}
-      />
-    </>
+        {/* Right Section - Block Output (Overlay) */}
+        {selectedEntry && (
+          <OutputPanel
+            onBackToLogs={handleBackToLogs}
+            selectedEntry={selectedEntry}
+            handleHeaderClick={handleHeaderClick}
+            isExpanded={isExpanded}
+            expandToLastHeight={expandToLastHeight}
+            showInput={showInput}
+            setShowInput={setShowInput}
+            hasInputData={hasInputData}
+            showCopySuccess={showCopySuccess}
+            handleCopy={handleCopy}
+            actions={terminalActions}
+            shouldShowCodeDisplay={shouldShowCodeDisplay}
+            outputData={outputData}
+          />
+        )}
+      </div>
+    </aside>
   )
 })

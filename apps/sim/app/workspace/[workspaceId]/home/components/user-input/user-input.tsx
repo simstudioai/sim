@@ -11,16 +11,33 @@ import {
   useRef,
   useState,
 } from 'react'
-import { Chip, cn, toast, Tooltip } from '@sim/emcn'
-import { Paperclip, Plus, Slash } from '@sim/emcn/icons'
+import {
+  Chip,
+  ComposerSubmitButton,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  isOverlayOpen,
+  toast,
+  toastAvoidProps,
+} from '@sim/emcn'
+import { Plus, Slash, Upload } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { useParams } from 'next/navigation'
-import { getMothershipAttachmentPreviewUrl } from '@/lib/mothership/chat/attachment-preview'
+import {
+  getMothershipAttachmentPreviewUrl,
+  getMothershipAttachmentUrl,
+} from '@/lib/mothership/chat/attachment-preview'
 import { UNAVAILABLE_CONTEXT_NOTICE } from '@/lib/mothership/chat/context'
 import { MOTHERSHIP_ADD_CONTEXT_EVENT } from '@/lib/mothership/events'
 import { SIM_RESOURCE_DRAG_TYPE, SIM_RESOURCES_DRAG_TYPE } from '@/lib/mothership/resource-types'
+import {
+  ASSISTANT_IMAGE_ACCEPT_ATTRIBUTE,
+  ASSISTANT_UNSUPPORTED_FILES_TOAST_ID,
+  isAssistantImageType,
+} from '@/lib/uploads/shared/assistant-images'
 import { MOTHERSHIP_ACCEPT_ATTRIBUTE } from '@/lib/uploads/utils/validation'
-import { inter } from '@/app/_styles/fonts/inter/inter'
 import { useChatSurface } from '@/app/workspace/[workspaceId]/home/components/chat-surface-context'
 import {
   AnimatedPlaceholderEffect,
@@ -29,22 +46,25 @@ import {
   MicButton,
   MicrophonePermissionHelp,
   PromptEditor,
-  SendButton,
   usePromptEditor,
 } from '@/app/workspace/[workspaceId]/home/components/user-input/components'
 import { InputToolbar } from '@/app/workspace/[workspaceId]/home/components/user-input/components/input-toolbar'
+import { organizationSkillOptions } from '@/app/workspace/[workspaceId]/home/components/user-input/components/skills-menu-dropdown/organization-skill-options'
 import { usePromptHistory } from '@/app/workspace/[workspaceId]/home/components/user-input/hooks/use-prompt-history'
 import { handleMothershipAddContextEvent } from '@/app/workspace/[workspaceId]/home/components/user-input/mothership-context-event'
 import { useChatPlanRequired } from '@/app/workspace/[workspaceId]/home/hooks/use-chat-plan-required'
 import type {
   ChatMessage,
+  ChatRequestMode,
   FileAttachmentForApi,
   MothershipResource,
   QueuedMessage,
 } from '@/app/workspace/[workspaceId]/home/types'
 import { useFileAttachments } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/copilot/components/user-input/hooks'
 import type { AttachedFile } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/copilot/components/user-input/hooks/use-file-attachments'
+import { filterContextsPresentInMessage } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/copilot/components/user-input/utils'
 import { mentionifyIntegrations } from '@/blocks/integration-matcher'
+import { isSkillListLoading, useOrganizationSkills } from '@/hooks/queries/skills'
 import { useChatInputFocus } from '@/hooks/use-chat-input-focus'
 import { useComposerSubmission } from '@/hooks/use-composer-submission'
 import { useHydrated } from '@/hooks/use-hydrated'
@@ -58,11 +78,17 @@ import type { ChatContext, ChatQuoteContext } from '@/stores/panel'
 const logger = createLogger('UserInput')
 
 interface UserInputProps {
+  /**
+   * Organization this composer addresses (uploads, voice, skills, mentions). Omit inside a
+   * workspace, where the route's workspace is used.
+   */
+  organizationId?: string
   fileDropTarget?: React.RefObject<HTMLElement | null>
   attachments?: React.ReactNode
   resourceActions?: React.ReactNode
   toolbarActions?: React.ReactNode
-  requestMode?: 'agent' | 'plan'
+  /** `assistant` takes images only and no resource, skill or effort controls. */
+  requestMode?: ChatRequestMode
   onPlanChange?: () => void
   defaultValue?: string
   draftScopeKey?: string
@@ -75,6 +101,8 @@ interface UserInputProps {
   isSending: boolean
   onStopGeneration: () => void
   isInitialView?: boolean
+  /** A fixed prompt in place of the animated `Ask Sim to …` one, as Assistant uses. */
+  placeholder?: string
   onSendQueuedHead?: () => void
   onEditQueuedTail?: () => boolean
   getMessages?: () => readonly ChatMessage[]
@@ -99,13 +127,37 @@ function isChatQuote(context: ChatContext): context is ChatQuoteContext {
   return context.kind === 'chat_quote'
 }
 
+function toAttachedFile(attachment: FileAttachmentForApi): AttachedFile {
+  return {
+    id: attachment.id,
+    name: attachment.filename,
+    size: attachment.size,
+    type: attachment.media_type,
+    path:
+      attachment.path ||
+      getMothershipAttachmentPreviewUrl(attachment) ||
+      getMothershipAttachmentUrl(attachment),
+    key: attachment.key,
+    uploading: false,
+    previewUrl: getMothershipAttachmentPreviewUrl(attachment),
+  }
+}
+
+function hasResourceDrag(event: React.DragEvent): boolean {
+  return (
+    event.dataTransfer.types.includes(SIM_RESOURCE_DRAG_TYPE) ||
+    event.dataTransfer.types.includes(SIM_RESOURCES_DRAG_TYPE)
+  )
+}
+
 /**
- * The chat input: the {@link PromptEditor} editing core wrapped with the
- * chat-specific chrome — file attachments (browse, drag-drop, paste), voice
- * input, draft persistence, queued-message recall, and the send/stop button.
+ * The one composer for workspace and organization chat: the {@link PromptEditor}
+ * editing core wrapped with file attachments (browse, drag-drop, paste), voice input, draft
+ * persistence, prompt history, queued-message recall, and the send/stop button.
  */
 const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserInput(
   {
+    organizationId,
     fileDropTarget,
     attachments,
     resourceActions,
@@ -118,13 +170,16 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
     isSending,
     onStopGeneration,
     isInitialView = true,
+    placeholder,
     onSendQueuedHead,
     onEditQueuedTail,
     getMessages,
   },
   ref
 ) {
-  const { workspaceId } = useParams<{ workspaceId: string }>()
+  const { workspaceId: routeWorkspaceId } = useParams<{ workspaceId?: string }>()
+  const workspaceId = organizationId ? '' : (routeWorkspaceId ?? '')
+  const assistant = requestMode === 'assistant'
   const { navigateToSettings } = useSettingsNavigation()
   const { userId, onContextAdd, onContextRemove } = useChatSurface()
   // Server HTML cannot see the stored draft; hydration renders without it and the mount restore applies it.
@@ -145,7 +200,9 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
   const files = useFileAttachments({
     fileDropTarget,
     userId,
-    workspaceId,
+    workspaceId: workspaceId || undefined,
+    organizationId,
+    requestMode,
     disabled: preparingSubmission,
   })
   const hasFiles = files.attachedFiles.some((f) => !f.uploading && f.key)
@@ -158,12 +215,34 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
     filesRef.current.processFiles(pasted)
   }, [])
 
+  /**
+   * Organization skills are reached for with `/`, typed or arriving in restored text, so their
+   * names load then, in one request; afterwards they stay cached.
+   */
+  const [organizationSkillsWanted, setOrganizationSkillsWanted] = useState(() =>
+    initialValue.includes('/')
+  )
+  const organizationSkills = useOrganizationSkills(organizationId ?? '', {
+    enabled: Boolean(organizationId) && !assistant && organizationSkillsWanted,
+  })
+  const organizationSkillList = useMemo(
+    () =>
+      organizationId && !assistant ? organizationSkillOptions(organizationSkills.data ?? []) : [],
+    [organizationId, assistant, organizationSkills.data]
+  )
   const editor = usePromptEditor({
     workspaceId,
+    organizationId,
+    contextsEnabled: !assistant,
+    availableSkills: organizationId ? organizationSkillList : undefined,
+    availableSkillsLoading:
+      Boolean(organizationId) && !assistant && isSkillListLoading(organizationSkills),
     initialValue,
     onContextAdd,
     onPasteFiles: handlePasteFiles,
   })
+  if (organizationId && !organizationSkillsWanted && editor.value.includes('/'))
+    setOrganizationSkillsWanted(true)
   const history = usePromptHistory({
     editor,
     attachedFiles: files.attachedFiles,
@@ -182,13 +261,14 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
    * input consumed it and skips its persist-and-navigate fallback.
    */
   useEffect(() => {
+    if (organizationId) return
     const handleAddContext = (event: Event) => {
       handleMothershipAddContextEvent(event, editorRef.current)
     }
 
     window.addEventListener(MOTHERSHIP_ADD_CONTEXT_EVENT, handleAddContext)
     return () => window.removeEventListener(MOTHERSHIP_ADD_CONTEXT_EVENT, handleAddContext)
-  }, [])
+  }, [organizationId])
 
   const draftScopeKeyRef = useRef(draftScopeKey)
   draftScopeKeyRef.current = draftScopeKey
@@ -207,16 +287,7 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
         restoredContexts = draft.contexts
       }
       if (draft.fileAttachments?.length) {
-        restoredFiles = draft.fileAttachments.map((a) => ({
-          id: a.id,
-          name: a.filename,
-          size: a.size,
-          type: a.media_type,
-          path: a.path ?? '',
-          key: a.key,
-          uploading: false,
-          previewUrl: getMothershipAttachmentPreviewUrl(a),
-        }))
+        restoredFiles = draft.fileAttachments.map(toAttachedFile)
       }
       if (typeof draft.text === 'string' && draft.text.length > 0) {
         caretText = draft.text
@@ -234,7 +305,7 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
       if (initialValue === '') editor.setValue(caretText, { seed: true })
       const textarea = textareaRef.current
       if (textarea) {
-        if (!isMobileViewport()) textarea.focus()
+        if (!isMobileViewport() && !isOverlayOpen()) textarea.focus()
         textarea.setSelectionRange(caretText.length, caretText.length)
       }
     }
@@ -288,14 +359,21 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
     }, 200)
   }, [draftScopeKey, editor.value, files.attachedFiles, editor.contexts])
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    /** Writes a debounced draft now, so a reload or navigation inside the debounce keeps it. */
+    const flushDraft = () => {
       if (draftSaveTimerRef.current !== null) window.clearTimeout(draftSaveTimerRef.current)
+      draftSaveTimerRef.current = null
       const pending = pendingDraftRef.current
+      pendingDraftRef.current = null
       if (pending) useMothershipDraftsStore.getState().setDraft(pending.key, pending.payload)
-    },
-    []
-  )
+    }
+    window.addEventListener('pagehide', flushDraft)
+    return () => {
+      window.removeEventListener('pagehide', flushDraft)
+      flushDraft()
+    }
+  }, [])
 
   const onContextRemoveRef = useRef(onContextRemove)
   onContextRemoveRef.current = onContextRemove
@@ -362,17 +440,12 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
   function handleUsageLimitExceeded(message?: string, adminMustRaise?: boolean) {
     // A per-member cap or workspace budget can only be raised by an admin, so don't offer
     // Upgrade (the member can't act on it) — the message already tells them whom to ask.
-    toast.error(
-      message || 'You are out of credits.',
-      adminMustRaise
-        ? undefined
-        : {
-            action: {
-              label: 'Upgrade',
-              onClick: () => navigateToSettings({ section: 'billing' }),
-            },
-          }
-    )
+    toast.error("Couldn't start voice input", {
+      description: message || "You're out of credits",
+      ...(!adminMustRaise && {
+        action: { label: 'Upgrade', onClick: () => navigateToSettings({ section: 'billing' }) },
+      }),
+    })
   }
 
   const {
@@ -384,10 +457,11 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
     permissionHelpOpen,
     setPermissionHelpOpen,
   } = useVoiceInput({
-    workspaceId,
+    workspaceId: workspaceId || undefined,
+    organizationId,
     getValue: () => editorRef.current.getValue(),
     onChange: (value) => editorRef.current.setValue(value),
-    onUsageLimitExceeded: handleUsageLimitExceeded,
+    onUsageLimitExceeded: organizationId ? undefined : handleUsageLimitExceeded,
   })
 
   const onSendQueuedHeadRef = useRef(onSendQueuedHead)
@@ -407,17 +481,7 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
         history.reset()
         const { hasUnavailableContexts } = currentEditor.restorePrompt(msg.content, msg.contexts)
         if (hasUnavailableContexts) toast.info(UNAVAILABLE_CONTEXT_NOTICE)
-        const restored: AttachedFile[] = (msg.fileAttachments ?? []).map((a) => ({
-          id: a.id,
-          name: a.filename,
-          size: a.size,
-          type: a.media_type,
-          path: a.path ?? '',
-          key: a.key,
-          uploading: false,
-          previewUrl: getMothershipAttachmentPreviewUrl(a),
-        }))
-        filesRef.current.restoreAttachedFiles(restored)
+        filesRef.current.restoreAttachedFiles((msg.fileAttachments ?? []).map(toAttachedFile))
         currentEditor.focusAtEnd()
       },
       populatePrompt: (text: string) => {
@@ -443,30 +507,48 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
     filesRef.current.handleFileClick(file)
   }, [])
 
-  const handleRemoveFile = useCallback((id: string) => {
-    filesRef.current.removeFile(id)
-  }, [])
+  const handleRemoveFile = useCallback(
+    (id: string) => {
+      filesRef.current.removeFile(id)
+      if (
+        assistant &&
+        filesRef.current.attachedFiles.every(
+          (file) => file.id === id || isAssistantImageType(file.type)
+        )
+      ) {
+        toast.dismiss(ASSISTANT_UNSUPPORTED_FILES_TOAST_ID)
+      }
+    },
+    [assistant]
+  )
 
   const quotes = useMemo(() => editor.contexts.filter(isChatQuote), [editor.contexts])
   const handleRemoveQuote = useCallback((quote: ChatQuoteContext) => {
     editorRef.current.removeContext(quote)
   }, [])
 
-  const handleContainerDragOver = useCallback((e: React.DragEvent) => {
-    if (
-      e.dataTransfer.types.includes(SIM_RESOURCE_DRAG_TYPE) ||
-      e.dataTransfer.types.includes(SIM_RESOURCES_DRAG_TYPE)
-    ) {
-      e.preventDefault()
-      e.stopPropagation()
-      e.dataTransfer.dropEffect = 'copy'
-      return
-    }
-    filesRef.current.handleDragOver(e)
-  }, [])
+  const acceptsResourceDrop = !assistant
+
+  const handleContainerDragOver = useCallback(
+    (e: React.DragEvent) => {
+      if (acceptsResourceDrop && hasResourceDrag(e)) {
+        e.preventDefault()
+        e.stopPropagation()
+        e.dataTransfer.dropEffect = 'copy'
+        return
+      }
+      filesRef.current.handleDragOver(e)
+    },
+    [acceptsResourceDrop]
+  )
 
   const handleContainerDrop = useCallback(
     (e: React.DragEvent) => {
+      if (!acceptsResourceDrop) {
+        filesRef.current.handleDrop(e)
+        requestAnimationFrame(() => textareaRef.current?.focus())
+        return
+      }
       const resourcesJson = e.dataTransfer.getData(SIM_RESOURCES_DRAG_TYPE)
       if (resourcesJson) {
         e.preventDefault()
@@ -492,21 +574,15 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
       filesRef.current.handleDrop(e)
       requestAnimationFrame(() => textareaRef.current?.focus())
     },
-    [textareaRef]
+    [textareaRef, acceptsResourceDrop]
   )
 
   const handleDragEnter = useCallback((e: React.DragEvent) => {
-    const isResourceDrag =
-      e.dataTransfer.types.includes(SIM_RESOURCE_DRAG_TYPE) ||
-      e.dataTransfer.types.includes(SIM_RESOURCES_DRAG_TYPE)
-    if (!isResourceDrag) filesRef.current.handleDragEnter(e)
+    if (!hasResourceDrag(e)) filesRef.current.handleDragEnter(e)
   }, [])
 
   const handleDragLeave = useCallback((e: React.DragEvent) => {
-    const isResourceDrag =
-      e.dataTransfer.types.includes(SIM_RESOURCE_DRAG_TYPE) ||
-      e.dataTransfer.types.includes(SIM_RESOURCES_DRAG_TYPE)
-    if (!isResourceDrag) filesRef.current.handleDragLeave(e)
+    if (!hasResourceDrag(e)) filesRef.current.handleDragLeave(e)
   }, [])
 
   const handleFileChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
@@ -518,7 +594,8 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
       wasSendingRef.current &&
       !isSending &&
       composerOwnsFocusRef.current &&
-      document.hasFocus()
+      document.hasFocus() &&
+      !isOverlayOpen()
     ) {
       textareaRef.current?.focus()
     }
@@ -575,7 +652,12 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
     // getPlainValue restores skill chips' EM SPACE sentinel to a literal '/'
     // so the message reads as clean `/skill-name` (skills travel via contexts
     // regardless). Only the submitted copy is converted; the live input is not.
-    const activeContexts = currentEditor.getActiveContexts()
+    const activeContexts = assistant
+      ? filterContextsPresentInMessage(
+          currentEditor.contexts.filter((context) => context.kind === 'browser_page'),
+          currentEditor.getPlainValue()
+        )
+      : currentEditor.getActiveContexts()
     const raw = currentEditor.getValue()
     acceptSubmission(
       () =>
@@ -590,7 +672,7 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
         filesRef.current.attachedFiles === currentFiles.attachedFiles,
       currentEditor.textareaRef.current
     )
-  }, [chatPlanRequired, workspaceId, onSubmit, clearComposer, acceptSubmission])
+  }, [chatPlanRequired, workspaceId, assistant, onSubmit, clearComposer, acceptSubmission])
 
   /**
    * Enter policy for the editor: mirror canSubmit's uploading guard (Enter
@@ -637,6 +719,87 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
     editorRef.current.insertSlashTrigger()
   }, [])
 
+  /** Uploads lead the `+` menu in every mode, above whatever the surface adds. */
+  const plusMenuActions = (
+    <>
+      <DropdownMenuItem onSelect={handleFileSelectStable}>
+        <Upload />
+        {assistant ? 'Upload images' : 'Upload files'}
+      </DropdownMenuItem>
+      {resourceActions}
+    </>
+  )
+  const leadingControls = (
+    <>
+      {assistant && !resourceActions ? (
+        <Chip
+          shape='round'
+          iconOnly
+          leftIcon={Plus}
+          onClick={handleFileSelectStable}
+          aria-label='Upload images'
+        />
+      ) : assistant ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Chip shape='round' iconOnly leftIcon={Plus} aria-label='Add files' />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align='start' side='top' sideOffset={8} width='menu'>
+            {plusMenuActions}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : (
+        <Chip
+          shape='round'
+          iconOnly
+          leftIcon={Plus}
+          onClick={handlePlusClick}
+          aria-label='Add resources'
+        />
+      )}
+      {!assistant && (
+        <Chip
+          shape='round'
+          iconOnly
+          leftIcon={Slash}
+          onClick={handleSlashTriggerClick}
+          aria-label='Skills'
+        />
+      )}
+      {toolbarActions}
+      {onPlanChange && (
+        <Chip
+          shape='round'
+          active={requestMode === 'plan'}
+          aria-pressed={requestMode === 'plan'}
+          onClick={onPlanChange}
+        >
+          Plan
+        </Chip>
+      )}
+    </>
+  )
+  const voiceControl = isSttSupported && (
+    <MicButton audioLevels={audioLevels} isListening={isListening} onToggle={toggleListening} />
+  )
+  const submitControl = (
+    <ComposerSubmitButton
+      running={isSending}
+      onStop={onStopGeneration}
+      canSubmit={canSubmit}
+      onSubmit={handleSubmit}
+    />
+  )
+  const attachedFilesList = (
+    <AttachedFilesList
+      attachedFiles={files.attachedFiles}
+      additionalAttachments={attachments}
+      onFileClick={handleFileClick}
+      onRemoveFile={handleRemoveFile}
+      quotes={quotes}
+      onRemoveQuote={handleRemoveQuote}
+    />
+  )
   return (
     <div
       onClick={handleContainerClick}
@@ -648,11 +811,8 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
           composerOwnsFocusRef.current = false
         }
       }}
-      className={cn(
-        'relative z-10 mx-auto w-full max-w-chat cursor-text rounded-2xl border border-[var(--border-1)] bg-[var(--white)] px-2.5 py-2 dark:bg-[var(--surface-4)]',
-        inter.className,
-        isInitialView && 'shadow-ambient'
-      )}
+      {...toastAvoidProps}
+      className='relative z-10 mx-auto w-full max-w-thread cursor-text rounded-composer border border-[var(--border)] bg-[var(--surface-popup)] p-3 shadow-ambient max-md:px-2.5 max-md:py-2'
       aria-busy={preparingSubmission || undefined}
       inert={preparingSubmission}
       onDragEnter={handleDragEnter}
@@ -660,98 +820,29 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
       onDragOver={handleContainerDragOver}
       onDrop={handleContainerDrop}
     >
-      <AnimatedPlaceholderEffect textareaRef={textareaRef} isInitialView={isInitialView} />
-
-      <AttachedFilesList
-        attachedFiles={files.attachedFiles}
-        additionalAttachments={attachments}
-        onFileClick={handleFileClick}
-        onRemoveFile={handleRemoveFile}
-        quotes={quotes}
-        onRemoveQuote={handleRemoveQuote}
-      />
-
+      {!placeholder && (
+        <AnimatedPlaceholderEffect
+          textareaRef={textareaRef}
+          isInitialView={isInitialView && !assistant}
+        />
+      )}
+      {attachedFilesList}
       <PromptEditor
         editor={editor}
-        resourceActions={resourceActions}
+        resourceActions={plusMenuActions}
         aria-label='Message'
-        placeholder='Ask Sim to '
+        placeholder={placeholder ?? 'Ask Sim to '}
         onSubmit={handleEnterSubmit}
         onArrowUpOnEmpty={handleArrowUpOnEmpty}
         onNavigateHistory={hasAdditionalAttachments ? undefined : history.navigate}
-        className={cn(
-          'max-h-[200px] max-md:max-h-[min(200px,calc(var(--mobile-viewport-height,100dvh)*0.25))]',
-          isInitialView && 'min-h-[56px] max-md:min-h-0'
-        )}
+        className='mb-3 max-h-[200px] min-h-14 px-1 max-md:mb-1 max-md:max-h-[min(200px,calc(var(--mobile-viewport-height,100dvh)*0.25))] max-md:min-h-0'
       />
-
       <InputToolbar
         plan={requestMode === 'plan'}
-        leadingControls={
-          <>
-            <Tooltip.Root>
-              <Tooltip.Trigger asChild>
-                <Chip
-                  shape='round'
-                  leftIcon={Plus}
-                  onClick={handlePlusClick}
-                  aria-label='Add resources'
-                />
-              </Tooltip.Trigger>
-              <Tooltip.Content side='top'>Add resources</Tooltip.Content>
-            </Tooltip.Root>
-            <Tooltip.Root>
-              <Tooltip.Trigger asChild>
-                <Chip
-                  shape='round'
-                  leftIcon={Paperclip}
-                  onClick={handleFileSelectStable}
-                  aria-label='Attach file'
-                />
-              </Tooltip.Trigger>
-              <Tooltip.Content side='top'>Attach file</Tooltip.Content>
-            </Tooltip.Root>
-            <Tooltip.Root>
-              <Tooltip.Trigger asChild>
-                <Chip
-                  shape='round'
-                  leftIcon={Slash}
-                  onClick={handleSlashTriggerClick}
-                  aria-label='Skills'
-                />
-              </Tooltip.Trigger>
-              <Tooltip.Content side='top'>Skills</Tooltip.Content>
-            </Tooltip.Root>
-            {toolbarActions}
-            {onPlanChange && (
-              <Chip
-                shape='round'
-                active={requestMode === 'plan'}
-                aria-pressed={requestMode === 'plan'}
-                onClick={onPlanChange}
-              >
-                Plan
-              </Chip>
-            )}
-          </>
-        }
-        voiceControl={
-          isSttSupported && (
-            <MicButton
-              audioLevels={audioLevels}
-              isListening={isListening}
-              onToggle={toggleListening}
-            />
-          )
-        }
-        submitControl={
-          <SendButton
-            isSending={isSending}
-            canSubmit={canSubmit}
-            onSubmit={handleSubmit}
-            onStopGeneration={onStopGeneration}
-          />
-        }
+        showEffortSelector={!assistant}
+        leadingControls={leadingControls}
+        voiceControl={voiceControl}
+        submitControl={submitControl}
       />
 
       <input
@@ -759,11 +850,11 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
         type='file'
         onChange={handleFileChange}
         className='hidden'
-        accept={MOTHERSHIP_ACCEPT_ATTRIBUTE}
+        accept={assistant ? ASSISTANT_IMAGE_ACCEPT_ATTRIBUTE : MOTHERSHIP_ACCEPT_ATTRIBUTE}
         multiple
       />
 
-      {files.isDragging && <DropOverlay />}
+      {files.isDragging && <DropOverlay imagesOnly={assistant} />}
 
       <MicrophonePermissionHelp open={permissionHelpOpen} onOpenChange={setPermissionHelpOpen} />
     </div>

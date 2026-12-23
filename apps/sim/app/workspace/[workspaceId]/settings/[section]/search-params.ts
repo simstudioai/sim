@@ -25,41 +25,11 @@ export const mcpServerIdParam = {
   parser: parseAsString,
 } as const
 
-/** Opening a server is a destination → push to history; clear on close. */
-export const mcpServerIdUrlKeys = {
-  history: 'push',
-  clearOnDefault: true,
-} as const
+/** `fork-id` deep-links the Forks settings tab to a fork's detail sub-view. */
+export const forkIdParam = { key: 'fork-id' } as const
 
-/**
- * `fork-id` deep-links the Forks settings tab to a specific fork's detail
- * sub-view (mirrors `mcpServerId` on the MCP tab).
- */
-export const forkIdParam = {
-  key: 'fork-id',
-  parser: parseAsString,
-} as const
-
-/** Opening a fork's detail is a destination → push to history; clear on close. */
-export const forkIdUrlKeys = {
-  history: 'push',
-  clearOnDefault: true,
-} as const
-
-/**
- * `fork-view` deep-links the Forks settings tab to its workspace-scoped Activity
- * view (opened from the page header's "See activity" action).
- */
-export const forkViewParam = {
-  key: 'fork-view',
-  parser: parseAsStringLiteral(['activity'] as const),
-} as const
-
-/** Opening the activity view is a destination → push to history; clear on close. */
-export const forkViewUrlKeys = {
-  history: 'push',
-  clearOnDefault: true,
-} as const
+/** `fork-view=activity` deep-links the Forks settings tab to its Activity view. */
+export const forkViewParam = { key: 'fork-view' } as const
 
 /**
  * `server-tab` is the active tab (Details / Workflows) inside the deep-linked
@@ -77,20 +47,8 @@ export const serverTabUrlKeys = {
   clearOnDefault: true,
 } as const
 
-/**
- * `group-id` deep-links the Access Control settings tab to a specific
- * permission group's detail sub-view (mirrors `mcpServerId` on the MCP tab).
- */
-export const groupIdParam = {
-  key: 'group-id',
-  parser: parseAsString,
-} as const
-
-/** Opening a group's detail is a destination → push to history; clear on close. */
-export const groupIdUrlKeys = {
-  history: 'push',
-  clearOnDefault: true,
-} as const
+/** `group-id` deep-links the Access Control settings tab to a permission group's detail. */
+export const groupIdParam = { key: 'group-id' } as const
 
 /** Active view inside a credential-group detail page. */
 export const credentialGroupTabParam = {
@@ -188,52 +146,12 @@ export const groupStatusUrlKeys = {
 } as const
 
 /**
- * `custom-block-id` deep-links the Custom Blocks settings tab to a specific
- * block's detail sub-view. The "create new" flow stays in local state — only
- * existing entities are deep-linkable.
+ * The detail sub-view keys `useSettingsSubview` owns: each deep-links a settings tab to one
+ * record. The page's create flow is its own `createParam`.
  */
-export const customBlockIdParam = {
-  key: 'custom-block-id',
-  parser: parseAsString,
-} as const
-
-/** Opening a block's detail is a destination → push to history; clear on close. */
-export const customBlockIdUrlKeys = {
-  history: 'push',
-  clearOnDefault: true,
-} as const
-
-/**
- * `custom-tool-id` deep-links the Custom Tools settings tab to a specific
- * tool's detail sub-view. The "create new" flow stays in local state — only
- * existing entities are deep-linkable.
- */
-export const customToolIdParam = {
-  key: 'custom-tool-id',
-  parser: parseAsString,
-} as const
-
-/** Opening a tool's detail is a destination → push to history; clear on close. */
-export const customToolIdUrlKeys = {
-  history: 'push',
-  clearOnDefault: true,
-} as const
-
-/**
- * `data-drain-id` deep-links the Data Drains settings tab to a specific drain's
- * detail sub-view. The "create new" flow stays in local state — only existing
- * entities are deep-linkable.
- */
-export const dataDrainIdParam = {
-  key: 'data-drain-id',
-  parser: parseAsString,
-} as const
-
-/** Opening a drain's detail is a destination → push to history; clear on close. */
-export const dataDrainIdUrlKeys = {
-  history: 'push',
-  clearOnDefault: true,
-} as const
+export const customBlockIdParam = { key: 'custom-block-id' } as const
+export const customToolIdParam = { key: 'custom-tool-id' } as const
+export const dataDrainIdParam = { key: 'data-drain-id' } as const
 
 /**
  * `fork-direction` is the sync direction (push/pull) on the parent fork's detail

@@ -30,6 +30,7 @@ import {
 import type { Editor } from '@tiptap/react'
 import { useEditorState } from '@tiptap/react'
 import { BubbleMenu } from '@tiptap/react/menus'
+import { formatShortcut } from '@/lib/core/utils/platform'
 import { BUBBLE_MENU_CLASS } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/menus/bubble-menu-chrome'
 import {
   applyLink,
@@ -377,7 +378,7 @@ export function EditorBubbleMenu({
                 <ToolbarButton
                   icon={Blimp}
                   iconSize='compact'
-                  label='Add to Chat'
+                  label='Add to chat'
                   onClick={onAddToChat}
                 />
                 <ToolbarDivider />
@@ -402,7 +403,7 @@ export function EditorBubbleMenu({
                 {
                   icon: Heading1,
                   label: 'Heading 1',
-                  shortcut: '⌘⌥1',
+                  shortcut: formatShortcut('1', { alt: true }),
                   active: active.heading1,
                   disabled: !active.canHeading1,
                   onSelect: () => editor.chain().focus().toggleHeading({ level: 1 }).run(),
@@ -410,7 +411,7 @@ export function EditorBubbleMenu({
                 {
                   icon: Heading2,
                   label: 'Heading 2',
-                  shortcut: '⌘⌥2',
+                  shortcut: formatShortcut('2', { alt: true }),
                   active: active.heading2,
                   disabled: !active.canHeading2,
                   onSelect: () => editor.chain().focus().toggleHeading({ level: 2 }).run(),
@@ -418,7 +419,7 @@ export function EditorBubbleMenu({
                 {
                   icon: Heading3,
                   label: 'Heading 3',
-                  shortcut: '⌘⌥3',
+                  shortcut: formatShortcut('3', { alt: true }),
                   active: active.heading3,
                   disabled: !active.canHeading3,
                   onSelect: () => editor.chain().focus().toggleHeading({ level: 3 }).run(),
@@ -426,7 +427,7 @@ export function EditorBubbleMenu({
                 {
                   icon: List,
                   label: 'Bulleted list',
-                  shortcut: '⌘⇧8',
+                  shortcut: formatShortcut('8', { shift: true }),
                   active: active.bulletList,
                   disabled: !active.canBulletList,
                   onSelect: () => editor.chain().focus().toggleBulletList().run(),
@@ -434,7 +435,7 @@ export function EditorBubbleMenu({
                 {
                   icon: ListOrdered,
                   label: 'Numbered list',
-                  shortcut: '⌘⇧7',
+                  shortcut: formatShortcut('7', { shift: true }),
                   active: active.orderedList,
                   disabled: !active.canOrderedList,
                   onSelect: () => editor.chain().focus().toggleOrderedList().run(),
@@ -442,7 +443,7 @@ export function EditorBubbleMenu({
                 {
                   icon: ListChecks,
                   label: 'Checklist',
-                  shortcut: '⌘⇧9',
+                  shortcut: formatShortcut('9', { shift: true }),
                   active: active.taskList,
                   disabled: !active.canTaskList,
                   onSelect: () => editor.chain().focus().toggleTaskList().run(),
@@ -450,7 +451,7 @@ export function EditorBubbleMenu({
                 {
                   icon: TextQuote,
                   label: 'Quote',
-                  shortcut: '⌘⇧B',
+                  shortcut: formatShortcut('B', { shift: true }),
                   active: active.blockquote,
                   disabled: !active.canBlockquote,
                   onSelect: () => editor.chain().focus().toggleBlockquote().run(),
@@ -460,21 +461,21 @@ export function EditorBubbleMenu({
             <ToolbarButton
               icon={Bold}
               label='Bold'
-              shortcut='⌘B'
+              shortcut={formatShortcut('B')}
               isActive={active.bold}
               onClick={() => editor.chain().focus().toggleBold().run()}
             />
             <ToolbarButton
               icon={Italic}
               label='Italic'
-              shortcut='⌘I'
+              shortcut={formatShortcut('I')}
               isActive={active.italic}
               onClick={() => editor.chain().focus().toggleItalic().run()}
             />
             <ToolbarButton
               icon={LinkIcon}
               label='Link'
-              shortcut='⌘K'
+              shortcut={formatShortcut('K')}
               isActive={active.link}
               onClick={openLinkEditor}
             />
@@ -486,21 +487,21 @@ export function EditorBubbleMenu({
                 {
                   icon: Strikethrough,
                   label: 'Strikethrough',
-                  shortcut: '⌘⇧S',
+                  shortcut: formatShortcut('S', { shift: true }),
                   active: active.strike,
                   onSelect: () => editor.chain().focus().toggleStrike().run(),
                 },
                 {
                   icon: Highlighter,
                   label: 'Highlight',
-                  shortcut: '⌘⇧H',
+                  shortcut: formatShortcut('H', { shift: true }),
                   active: active.highlight,
                   onSelect: () => editor.chain().focus().toggleMark('highlight').run(),
                 },
                 {
                   icon: Code,
                   label: 'Code',
-                  shortcut: '⌘E',
+                  shortcut: formatShortcut('E'),
                   active: active.code,
                   onSelect: () => editor.chain().focus().toggleCode().run(),
                 },

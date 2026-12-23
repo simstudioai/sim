@@ -8,24 +8,27 @@ import {
   useId,
   useMemo,
 } from 'react'
+import { focusRingOutsetClass } from '@sim/emcn'
 import Link from 'next/link'
 import { defaultRehypePlugins, Streamdown } from 'streamdown'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { linkedLine } from '@/app/o/[organizationId]/meetings/[meetingId]/line-link'
-import '@/app/workspace/[workspaceId]/files/components/file-viewer/document-table.css'
+import '@/app/_styles/prose.css'
 import '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/rich-markdown-editor.css'
 
 /** Meeting text is untrusted, so the plugin that turns raw HTML into elements is left out. */
 const REHYPE_PLUGINS = [defaultRehypePlugins.sanitize, defaultRehypePlugins.harden]
 
 /** The editor's own document classes, so a summary reads the same in it and out of it. */
-const PROSE_CLASS =
-  'space-y-0 rich-markdown-static rich-markdown-nodes rich-markdown-prose rich-markdown-page-prose'
+const PROSE_CLASS = 'rich-markdown-static rich-markdown-nodes sim-prose sim-prose-document'
 
-const LINK_CLASS = 'focus-visible:outline-2 focus-visible:outline-[var(--brand-secondary)]'
+const LINK_CLASS = focusRingOutsetClass
 
-/** The page's title is its only other heading, so a summary's are all one level. */
-const heading = ({ children }: ComponentProps<'h3'>) => <h3>{children}</h3>
+/**
+ * The page's title is its only other heading, so a summary's are all one level under it: the
+ * level the owner's editor gives them, so a member reads the summary at the same size.
+ */
+const heading = ({ children }: ComponentProps<'h2'>) => <h2>{children}</h2>
 
 interface TaskItemProps {
   checked: boolean

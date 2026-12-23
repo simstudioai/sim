@@ -49,6 +49,8 @@ const serializeConnectorReturn = createSerializer({
 export interface OAuthResultMessage {
   kind: 'success' | 'error'
   text: string
+  /** The server-written reason, shown under the fixed title. */
+  description?: string
   credentialId?: string
 }
 
@@ -56,7 +58,7 @@ export async function resolveOAuthMessage(ctx: OAuthReturnContext): Promise<OAut
   if (ctx.reconnect) {
     return {
       kind: 'success',
-      text: `"${ctx.displayName}" reconnected.`,
+      text: `"${ctx.displayName}" reconnected`,
     }
   }
 
@@ -88,7 +90,7 @@ export async function resolveOAuthMessage(ctx: OAuthReturnContext): Promise<OAut
         (added.length === 1 ? added[0] : undefined)
       return {
         kind: 'success',
-        text: `"${ctx.displayName}" connected.`,
+        text: `"${ctx.displayName}" connected`,
         ...(connected && { credentialId: connected.id }),
       }
     }
@@ -104,20 +106,20 @@ export async function resolveOAuthMessage(ctx: OAuthReturnContext): Promise<OAut
     if (reauthorizedCredential) {
       return {
         kind: 'success',
-        text: `This account is already connected as "${reauthorizedCredential.displayName}".`,
+        text: `This account is already connected as "${reauthorizedCredential.displayName}"`,
         credentialId: reauthorizedCredential.id,
       }
     }
   } catch {
     return {
       kind: 'error',
-      text: `Failed to verify the "${ctx.displayName}" connection. Try again.`,
+      text: `Couldn't verify the "${ctx.displayName}" connection`,
     }
   }
 
   return {
     kind: 'error',
-    text: `Failed to verify the "${ctx.displayName}" connection. Try again.`,
+    text: `Couldn't verify the "${ctx.displayName}" connection`,
   }
 }
 
@@ -127,11 +129,11 @@ export function resolveOAuthCallbackError(
 ): OAuthResultMessage | null {
   const params = new URL(callbackUrl).searchParams
   if (!params.has('error')) return null
+  const conflict = accountConflictDescription(params)
   return {
     kind: 'error',
-    text:
-      accountConflictDescription(params) ??
-      `The "${ctx.displayName}" connection didn’t finish. Try again.`,
+    text: `Couldn't finish connecting "${ctx.displayName}"`,
+    ...(conflict && { description: conflict }),
   }
 }
 
@@ -160,7 +162,7 @@ function showOAuthResultMessage(result: OAuthResultMessage): void {
     toast.success(result.text)
     return
   }
-  toast.error(result.text)
+  toast.error(result.text, { description: result.description })
 }
 
 interface OAuthCredentialUpdate {
@@ -237,10 +239,9 @@ async function verifyOAuthChatAttempt(queryClient: QueryClient, attemptId: strin
   const callbackParams = new URL(window.location.href).searchParams
   if (callbackParams.has('error')) {
     setOAuthChatAttemptStatus(attempt.id, 'failed')
-    toast.error(
-      accountConflictDescription(callbackParams) ??
-        `The ${attempt.displayName} connection didn’t finish. Try again.`
-    )
+    toast.error(`Couldn't finish connecting "${attempt.displayName}"`, {
+      description: accountConflictDescription(callbackParams) ?? undefined,
+    })
     return
   }
 
@@ -259,7 +260,7 @@ async function verifyOAuthChatAttempt(queryClient: QueryClient, attemptId: strin
       if (hasOAuthCredentialChanged(attempt, credentials)) {
         setOAuthChatAttemptStatus(attempt.id, 'connected')
         dispatchCredentialUpdate(attempt)
-        toast.success(`${attempt.displayName} connected.`)
+        toast.success(`${attempt.displayName} connected`)
         return
       }
     } catch {
@@ -275,7 +276,7 @@ async function verifyOAuthChatAttempt(queryClient: QueryClient, attemptId: strin
   }
 
   setOAuthChatAttemptStatus(attempt.id, 'failed')
-  toast.error(`Failed to verify the ${attempt.displayName} connection. Try again.`)
+  toast.error(`Couldn't verify the ${attempt.displayName} connection`)
 }
 
 /**
@@ -547,7 +548,7 @@ export function useDesktopOAuthConnectListener() {
       const chatAttempt = resolveDesktopOAuthChatAttempt(result, result.ok ? 'connected' : 'failed')
 
       if (!result.ok) {
-        toast.error('The account connection didn’t finish. Try again.')
+        toast.error("Couldn't finish connecting the account")
         return
       }
       if (chatAttempt) dispatchCredentialUpdate(chatAttempt)
@@ -559,7 +560,7 @@ export function useDesktopOAuthConnectListener() {
         })()
         return
       }
-      toast.success('Account connected.')
+      toast.success('Account connected')
     })
   }, [queryClient])
 }

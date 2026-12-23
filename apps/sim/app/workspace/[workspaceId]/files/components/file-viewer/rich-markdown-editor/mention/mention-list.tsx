@@ -17,12 +17,12 @@ export function mentionItemMatches(item: MentionItem, query: string): boolean {
 }
 
 /**
- * What the menu says with nothing to list: still loading while it has no data yet or its file
- * search is settling — the other families alone can fill it, so an empty match is not yet
- * "no results" until the files answering the query have landed.
+ * Whether the menu is still loading with nothing to list: it has no data yet or its file search
+ * is settling — the other families alone can fill it, so an empty match is not yet "no results"
+ * until the files answering the query have landed.
  */
-function mentionEmptyLabel(menu: MentionMenuData): string {
-  return menu.items.length === 0 || menu.filesPending ? 'Loading...' : 'No results'
+function mentionLoading(menu: MentionMenuData): boolean {
+  return menu.items.length === 0 || menu.filesPending
 }
 
 export type MentionListHandle = SuggestionKeyDownHandler
@@ -119,7 +119,8 @@ export const MentionList = forwardRef<MentionListHandle, MentionListProps>(funct
       command={command}
       ariaLabel='Mentions'
       idPrefix='mention'
-      emptyLabel={mentionEmptyLabel(menu)}
+      emptyLabel='No matching items'
+      loading={mentionLoading(menu)}
       itemKey={(item) => `${item.kind}:${item.id}`}
       renderItem={(item) => {
         const Icon = item.icon

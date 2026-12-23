@@ -52,7 +52,7 @@ export async function uploadWorkflowAttachments({
       uploadedFiles.push(result)
     } catch (uploadError) {
       throw new Error(
-        `Failed to upload ${fileData.name}: ${getErrorMessage(uploadError, 'Network error')}`
+        `Couldn't upload ${fileData.name}: ${getErrorMessage(uploadError, 'Network error')}`
       )
     }
   }

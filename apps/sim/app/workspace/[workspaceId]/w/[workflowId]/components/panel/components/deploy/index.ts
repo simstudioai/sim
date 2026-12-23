@@ -1,1 +1,1 @@
-export { Deploy } from './deploy'
+export { Deploy, DeployStatus } from './deploy'

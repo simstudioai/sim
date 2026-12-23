@@ -12,31 +12,31 @@ import '@/renderer/auth.css'
 
 const ERROR_COPY = {
   offline: {
-    title: 'You’re offline',
+    title: "You're offline",
     message:
-      'Sim needs an internet connection. Reconnect, then try again. We’ll also retry automatically.',
+      "Sim needs an internet connection. Reconnect, then try again. We'll also retry automatically.",
   },
   dns: {
-    title: 'Can’t find the server',
+    title: "Can't find the server",
     message:
-      'The server address couldn’t be resolved. Check your connection or the configured server.',
+      "The server address couldn't be resolved. Check your connection or the configured server.",
   },
   tls: {
-    title: 'Connection isn’t secure',
-    message: 'The server’s TLS certificate couldn’t be verified, so the connection was refused.',
+    title: "Connection isn't secure",
+    message: "The server's TLS certificate couldn't be verified, so the connection was refused.",
   },
   timeout: {
-    title: 'The server isn’t responding',
+    title: "The server isn't responding",
     message: 'The connection timed out. The server may be down or your network may be blocking it.',
   },
   local_network: {
-    title: 'Can’t reach the server',
+    title: "Can't reach the server",
     message:
       'If your Sim server is on a local or private network, macOS may be blocking Sim. Turn on Sim in System Settings > Privacy & Security > Local Network, then try again.',
   },
   unreachable: {
-    title: 'Can’t connect to Sim',
-    message: 'Sim couldn’t reach the server. Check your internet connection, then try again.',
+    title: "Can't connect to Sim",
+    message: "Sim couldn't reach the server. Check your internet connection, then try again.",
   },
 } as const
 
@@ -59,10 +59,10 @@ function OfflinePage({ isSimCloud }: OfflinePageProps) {
     setActionError('')
     try {
       if (!(await bridge?.openExternal('https://status.sim.ai'))) {
-        setActionError('Could not open the status page. Try again.')
+        setActionError("Couldn't open the status page. Try again.")
       }
     } catch {
-      setActionError('Could not open the status page. Try again.')
+      setActionError("Couldn't open the status page. Try again.")
     }
   }
 

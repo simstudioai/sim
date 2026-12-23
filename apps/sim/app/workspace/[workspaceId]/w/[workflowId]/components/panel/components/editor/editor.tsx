@@ -1,15 +1,27 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Button, DashedDividerLine, FieldDivider, Loader, Tooltip } from '@sim/emcn'
 import {
+  Button,
+  Chip,
+  cn,
+  DashedDividerLine,
+  FieldDivider,
+  focusRingClass,
+  focusRingOutsetClass,
+  Label,
+  PanelResizer,
+  Spinner,
+  Tooltip,
+} from '@sim/emcn'
+import {
+  ArrowUpRight,
   BookOpen,
   Check,
   ChevronDown,
   ChevronUp,
   Lock,
   Pencil,
-  SquareArrowUpRight,
   Unlock,
 } from '@sim/emcn/icons'
 import {
@@ -44,6 +56,7 @@ import {
   SubflowEditor,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
+import { EDITOR_SECTION_HEADER_CLASS } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/utils'
 import {
   useBlockConnections,
   useConnectionsResize,
@@ -63,6 +76,7 @@ import { isWorkflowEffectivelyLocked } from '@/hooks/queries/utils/folder-tree'
 import { useWorkflowMap, useWorkflowState } from '@/hooks/queries/workflows'
 import { useCollaborativeWorkflow } from '@/hooks/use-collaborative-workflow'
 import { usePostHog } from '@/hooks/use-posthog'
+import { EDITOR_CONNECTIONS_HEIGHT } from '@/stores/constants'
 import { usePanelEditorSearchStore, usePanelEditorStore } from '@/stores/panel'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 import { useSubBlockStore } from '@/stores/workflows/subblock/store'
@@ -257,9 +271,11 @@ export function Editor() {
 
   const { incomingConnections, hasIncomingConnections } = useBlockConnections(currentBlockId || '')
 
-  const { handleMouseDown: handleConnectionsResizeMouseDown, isResizing } = useConnectionsResize({
-    subBlocksRef,
-  })
+  const {
+    handleMouseDown: handleConnectionsResizeMouseDown,
+    handleStep: handleConnectionsResizeStep,
+    isResizing,
+  } = useConnectionsResize({ subBlocksRef })
 
   const {
     collaborativeSetBlockCanonicalMode,
@@ -466,23 +482,23 @@ export function Editor() {
               </h2>
             )}
           </div>
-          <div className='flex shrink-0 items-center gap-2'>
+          <div className='flex shrink-0 items-center gap-0.5'>
             {/* Locked indicator - clickable to unlock if user has admin permissions, block is locked directly, and not locked by an ancestor */}
             {isLocked && currentBlock && (
               <Tooltip.Root>
                 <Tooltip.Trigger asChild>
                   {userPermissions.canAdmin && currentBlock.locked && !isAncestorLocked ? (
                     <Button
-                      variant='ghost'
-                      className='p-0'
-                      onClick={() => collaborativeBatchToggleLocked([currentBlockId!])}
+                      variant='quiet'
+                      size='icon-sm'
+                      onClick={() => collaborativeBatchToggleLocked([currentBlock.id])}
                       aria-label='Unlock block'
                     >
-                      <Unlock className='size-[14px] text-[var(--text-secondary)]' />
+                      <Unlock className='size-3.5 text-[var(--text-muted)]' />
                     </Button>
                   ) : (
                     <div className='flex items-center justify-center'>
-                      <Lock className='size-[14px] text-[var(--text-secondary)]' />
+                      <Lock className='size-3.5 text-[var(--text-muted)]' />
                     </div>
                   )}
                 </Tooltip.Trigger>
@@ -498,68 +514,34 @@ export function Editor() {
               </Tooltip.Root>
             )}
             {/* Rename button */}
-            {currentBlock && (
-              <Tooltip.Root>
-                <Tooltip.Trigger asChild>
-                  <Button
-                    variant='ghost'
-                    className='p-0'
-                    onClick={isRenaming ? handleSaveRename : handleStartRename}
-                    disabled={!canEditBlock}
-                    aria-label={isRenaming ? 'Save name' : 'Rename block'}
-                  >
-                    {isRenaming ? (
-                      <Check className='size-[14px]' />
-                    ) : (
-                      <Pencil className='size-[14px]' />
-                    )}
-                  </Button>
-                </Tooltip.Trigger>
-                <Tooltip.Content side='top'>
-                  <p>{isRenaming ? 'Save name' : 'Rename block'}</p>
-                </Tooltip.Content>
-              </Tooltip.Root>
+            {currentBlock && userPermissions.hasEditRole && !workflowLocked && (
+              <Button
+                variant='quiet'
+                size='icon-sm'
+                onClick={isRenaming ? handleSaveRename : handleStartRename}
+                disabled={isLocked || !userPermissions.canEdit}
+                disabledReason={
+                  userPermissions.editPausedReason ??
+                  (isLocked ? 'Unlock the block to rename it' : undefined)
+                }
+                aria-label={isRenaming ? 'Save name' : 'Rename block'}
+              >
+                {isRenaming ? <Check className='size-3.5' /> : <Pencil className='size-3.5' />}
+              </Button>
             )}
-            {/* Focus on block button */}
-            {/* {currentBlock && (
-            <Tooltip.Root>
-              <Tooltip.Trigger asChild>
-                <Button
-                  variant='ghost'
-                  className='p-0'
-                  onClick={handleFocusOnBlock}
-                  aria-label='Focus on block'
-                >
-                  <Crosshair className='size-[14px]' />
-                </Button>
-              </Tooltip.Trigger>
-              <Tooltip.Content side='top'>
-                <p>Focus on block</p>
-              </Tooltip.Content>
-            </Tooltip.Root>
-          )} */}
-            <Tooltip.Root>
-              <Tooltip.Trigger asChild>
-                <Button
-                  variant='ghost'
-                  className='p-0'
-                  onClick={handleOpenDocs}
-                  aria-label='Open documentation'
-                >
-                  <BookOpen className='size-[14px]' />
-                </Button>
-              </Tooltip.Trigger>
-              <Tooltip.Content side='top'>
-                <p>Open docs</p>
-              </Tooltip.Content>
-            </Tooltip.Root>
+            <Button
+              variant='quiet'
+              size='icon-sm'
+              onClick={handleOpenDocs}
+              aria-label='Open documentation'
+            >
+              <BookOpen className='size-3.5' />
+            </Button>
           </div>
         </div>
 
         {!currentBlockId || !currentBlock ? (
-          <div className='flex flex-1 items-center justify-center text-small text-[var(--text-placeholder)]'>
-            Select a block to edit
-          </div>
+          <p className='px-2.5 pt-3 text-sm text-[var(--text-muted)]'>Select a block to edit</p>
         ) : isSubflow ? (
           <SubflowEditor
             currentBlock={currentBlock}
@@ -570,12 +552,13 @@ export function Editor() {
             hasIncomingConnections={hasIncomingConnections}
             incomingConnections={incomingConnections}
             handleConnectionsResizeMouseDown={handleConnectionsResizeMouseDown}
+            handleConnectionsResizeStep={handleConnectionsResizeStep}
             toggleConnectionsCollapsed={toggleConnectionsCollapsed}
             userCanEdit={canEditBlock}
             isConnectionsAtMinHeight={isConnectionsAtMinHeight}
           />
         ) : (
-          <div className='flex flex-1 flex-col overflow-hidden pt-[0px]'>
+          <div className='flex flex-1 flex-col overflow-hidden'>
             {/* Subblocks Section */}
             <div
               ref={subBlocksRef}
@@ -585,14 +568,12 @@ export function Editor() {
                 {/* Workflow Preview - only for workflow blocks with a selected child workflow */}
                 {isWorkflowBlock && childWorkflowId && (
                   <>
-                    <div className='subblock-content flex flex-col gap-[9.5px]'>
-                      <div className='pl-0.5 text-small leading-none text-[var(--text-primary)]'>
-                        Workflow preview
-                      </div>
+                    <div className='subblock-content flex flex-col gap-2'>
+                      <Label className='pl-0.5'>Workflow preview</Label>
                       <div className='relative h-[160px] overflow-hidden rounded-sm border border-[var(--border)]'>
                         {isLoadingChildWorkflow ? (
                           <div className='flex h-full items-center justify-center bg-[var(--surface-3)]'>
-                            <Loader className='size-5 text-[var(--text-tertiary)]' animate />
+                            <Spinner />
                           </div>
                         ) : childWorkflowState ? (
                           <>
@@ -608,25 +589,21 @@ export function Editor() {
                                 lightweight
                               />
                             </div>
-                            <Tooltip.Root>
-                              <Tooltip.Trigger asChild>
-                                <Button
-                                  aria-label='Open workflow'
-                                  type='button'
-                                  variant='ghost'
-                                  onClick={handleOpenChildWorkflow}
-                                  className='absolute right-[6px] bottom-1.5 z-10 size-[24px] cursor-pointer border border-[var(--border)] bg-[var(--surface-2)] p-0 hover-hover:bg-[var(--surface-4)]'
-                                >
-                                  <SquareArrowUpRight className='size-[12px]' />
-                                </Button>
-                              </Tooltip.Trigger>
-                              <Tooltip.Content side='top'>Open workflow</Tooltip.Content>
-                            </Tooltip.Root>
+                            <Chip
+                              aria-label='Open workflow'
+                              type='button'
+                              variant='border-shadow'
+                              size='sm'
+                              iconOnly
+                              onClick={handleOpenChildWorkflow}
+                              className='absolute right-1.5 bottom-1.5 z-10'
+                              leftIcon={ArrowUpRight}
+                            />
                           </>
                         ) : (
                           <div className='flex h-full items-center justify-center bg-[var(--surface-3)]'>
-                            <span className='text-small text-[var(--text-tertiary)]'>
-                              Failed to load preview
+                            <span className='text-control text-[var(--text-muted)]'>
+                              Couldn't load preview
                             </span>
                           </div>
                         )}
@@ -636,9 +613,9 @@ export function Editor() {
                   </>
                 )}
                 {subBlocks.length === 0 && !isWorkflowBlock ? (
-                  <div className='flex h-full items-center justify-center text-center text-small text-[var(--text-placeholder)]'>
+                  <p className='pl-0.5 text-sm text-[var(--text-muted)]'>
                     This block has no settings
-                  </div>
+                  </p>
                 ) : (
                   <div className='flex flex-col'>
                     {regularSubBlocks.map((subBlock, index) => {
@@ -751,13 +728,16 @@ export function Editor() {
                         <button
                           type='button'
                           onClick={handleToggleAdditionalFields}
-                          className='flex items-center gap-1.5 text-small whitespace-nowrap text-[var(--text-secondary)] hover-hover:text-[var(--text-primary)]'
+                          className={cn(
+                            'flex items-center gap-1.5 rounded-sm text-control whitespace-nowrap text-[var(--text-muted)] hover-hover:text-[var(--text-primary)]',
+                            focusRingOutsetClass
+                          )}
                         >
                           {displayAdvancedOptions
                             ? 'Hide additional fields'
                             : 'Show additional fields'}
                           <ChevronDown
-                            className={`size-[14px] transition-transform duration-200 ${displayAdvancedOptions ? 'rotate-180' : ''}`}
+                            className={`size-3.5 transition-transform duration-200 ${displayAdvancedOptions ? 'rotate-180' : ''}`}
                           />
                         </button>
                         <DashedDividerLine className='flex-1' />
@@ -766,7 +746,7 @@ export function Editor() {
                     {hasAdditionalFields && !canEditBlock && displayAdvancedOptions && (
                       <div className='flex items-center gap-2.5 px-0.5 pt-3.5 pb-3'>
                         <DashedDividerLine className='flex-1' />
-                        <span className='text-small whitespace-nowrap text-[var(--text-secondary)]'>
+                        <span className='text-control whitespace-nowrap text-[var(--text-muted)]'>
                           Additional fields
                         </span>
                         <DashedDividerLine className='flex-1' />
@@ -825,19 +805,22 @@ export function Editor() {
                 }`}
                 style={{ height: `${connectionsHeight}px` }}
               >
-                {/* Resize Handle */}
                 <div className='relative'>
-                  <div
-                    role='separator'
-                    aria-orientation='horizontal'
-                    className='absolute top-[-4px] right-0 left-0 z-30 h-[8px] cursor-ns-resize'
+                  <PanelResizer
+                    orientation='horizontal'
+                    aria-label='Resize connections'
+                    value={connectionsHeight}
+                    aria-valuemin={EDITOR_CONNECTIONS_HEIGHT.MIN}
+                    aria-valuemax={EDITOR_CONNECTIONS_HEIGHT.MAX}
+                    onStep={handleConnectionsResizeStep}
                     onMouseDown={handleConnectionsResizeMouseDown}
+                    className='absolute -top-1 right-0 left-0 z-30 h-2'
                   />
                 </div>
 
                 {/* Connections Header with Chevron */}
                 <div
-                  className='flex shrink-0 cursor-pointer items-center gap-2 px-2.5 pt-[5px] pb-[5px]'
+                  className={cn(EDITOR_SECTION_HEADER_CLASS, focusRingClass)}
                   onClick={toggleConnectionsCollapsed}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
@@ -852,11 +835,11 @@ export function Editor() {
                   }
                 >
                   <ChevronUp
-                    className={`size-[14px] transition-transform${
+                    className={`size-3.5 transition-transform${
                       !isConnectionsAtMinHeight ? ' rotate-180' : ''
                     }`}
                   />
-                  <div className='text-small text-[var(--text-primary)]'>Connections</div>
+                  <div className='text-control text-[var(--text-primary)]'>Connections</div>
                 </div>
 
                 {/* Connections Content - Always visible */}

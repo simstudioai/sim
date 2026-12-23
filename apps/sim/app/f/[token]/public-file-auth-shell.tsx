@@ -4,7 +4,7 @@ import { AuthHeader, AuthShell } from '@/app/(auth)/components'
 
 interface PublicFileAuthShellProps {
   title: string
-  subtitle: string
+  subtitle?: string
   children: ReactNode
 }
 export function PublicFileAuthShell({ title, subtitle, children }: PublicFileAuthShellProps) {

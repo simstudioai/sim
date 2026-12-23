@@ -24,17 +24,17 @@ export function CollaborationNotice({
       role='status'
       aria-live='polite'
       className={cn(
-        'border-b border-[var(--border)] px-4 py-2 text-small text-[var(--text-muted)]',
+        'border-b border-[var(--border)] px-4 py-2 text-sm text-[var(--text-muted)]',
         className
       )}
     >
       {!isFatal
         ? keepsChanges
           ? 'Reconnecting. Your changes are kept and will be saved.'
-          : 'Reconnecting...'
+          : 'Reconnecting…'
         : failure.code === 'ACCESS_REVOKED' || failure.code === 'ACCESS_DENIED'
-          ? 'You no longer have edit access to this document.'
-          : 'Live editing is unavailable.'}
+          ? 'You no longer have edit access to this document'
+          : 'Live editing is unavailable'}
     </div>
   )
 }

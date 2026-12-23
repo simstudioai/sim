@@ -13,6 +13,7 @@ import {
   Chip,
   ChipCombobox,
   cn,
+  focusRingOutsetClass,
   scrollFadeAttributes,
   scrollFadeXClass,
   useScrollEdges,
@@ -20,7 +21,13 @@ import {
 import { ChevronLeft, ChevronRight, Search } from '@sim/emcn/icons'
 import { useQueryStates } from 'nuqs'
 import { EmptyState } from '@/components/empty-state/empty-state'
-import { isApiClientError } from '@/lib/api/client/errors'
+import { ResourceLoadError } from '@/components/resource-states'
+import { LoadingStatus } from '@/components/ui'
+import {
+  getUserFacingErrorMessage,
+  isApiClientError,
+  isBlockingQueryError,
+} from '@/lib/api/client/errors'
 import { CHART_REPORTS_PAGE_SIZE } from '@/lib/api/contracts/people'
 import { ChartCanvas } from '@/app/o/[organizationId]/people/chart-canvas'
 import { ChartEmptyState } from '@/app/o/[organizationId]/people/chart-empty-state'
@@ -31,15 +38,12 @@ import {
 } from '@/app/o/[organizationId]/people/search-params'
 import { usePeoplePicker } from '@/app/o/[organizationId]/people/use-people-picker'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
-import { ResourceLoadError } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
-import { usePeopleChart } from '@/hooks/queries/people'
+import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
+import { usePeople, usePeopleChart } from '@/hooks/queries/people'
 import { useIsMobile } from '@/hooks/use-is-mobile'
 
 interface PeopleChartProps {
   organizationId: string
-  onImport?: () => void
-  onSync?: () => void
-  viewSwitch: ReactNode
 }
 
 interface FindPersonProps {
@@ -57,7 +61,7 @@ function FindPerson({ organizationId, onSelect, rootsLabel }: FindPersonProps) {
       overlayContent={
         rootsLabel ?? (
           <span className='flex items-center gap-2'>
-            <Search className='size-[14px]' />
+            <Search className='size-3.5' />
             Find a person
           </span>
         )
@@ -69,7 +73,9 @@ function FindPerson({ organizationId, onSelect, rootsLabel }: FindPersonProps) {
       dropdownWidth={300}
       align='start'
       onChange={onSelect}
-      emptyMessage={rootsLabel && !search ? 'No teams with reporting lines yet' : 'No people found'}
+      emptyMessage={
+        rootsLabel && !search ? 'No teams with reporting lines yet' : 'No matching people'
+      }
     />
   )
 }
@@ -82,10 +88,10 @@ function ReportingPath({ children }: ReportingPathProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const edges = useScrollEdges(scrollRef, { axis: 'x' })
   return (
-    <nav aria-label='Reporting path' className='shrink-0 border-y border-[var(--border)]'>
+    <nav aria-label='Reporting path' className='shrink-0'>
       <div
         ref={scrollRef}
-        className={cn('overflow-x-auto px-4 py-1.5 text-small', scrollFadeXClass)}
+        className={cn('overflow-x-auto px-4 pb-2 text-sm md:px-page-inline', scrollFadeXClass)}
         {...scrollFadeAttributes(edges)}
       >
         <div className='flex w-max min-w-full items-center gap-1'>{children}</div>
@@ -94,7 +100,7 @@ function ReportingPath({ children }: ReportingPathProps) {
   )
 }
 
-export function PeopleChart({ organizationId, viewSwitch, onImport, onSync }: PeopleChartProps) {
+export function PeopleChart({ organizationId }: PeopleChartProps) {
   const { organization } = useOrganizationContext()
   const [origin, setView] = useQueryStates(peopleParsers, peopleUrlKeys)
   const { focus, page } = origin
@@ -102,9 +108,8 @@ export function PeopleChart({ organizationId, viewSwitch, onImport, onSync }: Pe
   const columns = useIsMobile() ? 1 : 4
   const chart = usePeopleChart(organizationId, focus, Math.max(1, Math.min(page, 1_000_000)))
   const notFound = isApiClientError(chart.error) && chart.error.status === 404
-  const refused = isApiClientError(chart.error) && chart.error.status < 500
   // A transient refresh failure keeps the chart on screen; a refusal replaces it.
-  const branch = refused ? undefined : chart.data
+  const branch = isBlockingQueryError(chart) ? undefined : chart.data
   const profileQuery = serializePeopleView({
     ...origin,
     view: 'chart',
@@ -159,29 +164,44 @@ export function PeopleChart({ organizationId, viewSwitch, onImport, onSync }: Pe
   const setCurrentPerson = useCallback((element: HTMLElement | null) => {
     currentPerson.current = element
   }, [])
+  const unconnected = branch && !branch.chain.length && !branch.totalReports
+  /** Teams to browse from an unconnected position; with none, the picker would only ever be empty. */
+  const roots = usePeople(organizationId, '', '', { scope: 'roots', enabled: Boolean(unconnected) })
+  const hasTeams = Boolean(roots.data?.pages[0]?.people.length)
   return (
     <>
-      <div className='flex shrink-0 flex-wrap items-center justify-between gap-2 px-4 py-2'>
-        {viewSwitch}
-        <div className='flex max-w-full items-center gap-2'>
-          <div className='min-w-0'>
-            <FindPerson organizationId={organizationId} onSelect={focusPerson} />
-          </div>
-          <Chip onClick={(event) => focusPerson('', event)} disabled={!focus && page === 1}>
-            My position
-          </Chip>
-        </div>
-      </div>
-      {branch && !branch.chain.length && !branch.totalReports ? (
-        <div className='flex min-h-0 flex-1 flex-col overflow-y-auto border-t border-[var(--border)]'>
+      <Resource.Options
+        aside={
+          <>
+            {unconnected && hasTeams && (
+              <div className='min-w-0'>
+                <FindPerson
+                  organizationId={organizationId}
+                  rootsLabel={organization.name}
+                  onSelect={focusPerson}
+                />
+              </div>
+            )}
+            <div className='min-w-0'>
+              <FindPerson organizationId={organizationId} onSelect={focusPerson} />
+            </div>
+          </>
+        }
+      />
+      {chart.error && !notFound && (
+        <ResourceLoadError
+          message={getUserFacingErrorMessage(chart.error, "Couldn't load the org chart")}
+          onRetry={() => void chart.refetch()}
+          isRetrying={chart.isFetching}
+        />
+      )}
+      {branch && unconnected ? (
+        <div className='flex min-h-0 flex-1 flex-col overflow-y-auto'>
           <ChartEmptyState
             organizationId={organizationId}
             person={branch.person}
             profileQuery={profileQuery}
-            onFocus={focusPerson}
             currentPersonRef={setCurrentPerson}
-            onImport={onImport}
-            onSync={onSync}
           />
         </div>
       ) : branch ? (
@@ -199,18 +219,18 @@ export function PeopleChart({ organizationId, viewSwitch, onImport, onSync }: Pe
               .reverse()
               .map((manager) => (
                 <Fragment key={manager.memberId}>
-                  <ChevronRight aria-hidden className='size-3 shrink-0 text-[var(--text-muted)]' />
+                  <ChevronRight aria-hidden className='size-3.5 shrink-0 text-[var(--text-icon)]' />
                   <Chip onClick={(event) => focusPerson(manager.memberId, event)}>
                     {manager.name}
                   </Chip>
                 </Fragment>
               ))}
-            <ChevronRight aria-hidden className='size-3 shrink-0 text-[var(--text-muted)]' />
+            <ChevronRight aria-hidden className='size-3.5 shrink-0 text-[var(--text-icon)]' />
             <h2
               ref={setCurrentPerson}
               tabIndex={-1}
               aria-current='page'
-              className='shrink-0 rounded-sm font-medium text-[var(--text-body)] focus-visible:outline-2 focus-visible:outline-[var(--brand-secondary)]'
+              className={cn('shrink-0 rounded-md text-[var(--text-primary)]', focusRingOutsetClass)}
             >
               {branch.person.name}
             </h2>
@@ -228,7 +248,7 @@ export function PeopleChart({ organizationId, viewSwitch, onImport, onSync }: Pe
             className={
               branch.totalReports > 0 && branch.totalReports <= size
                 ? 'sr-only'
-                : 'flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] px-4 py-2 text-small text-[var(--text-secondary)]'
+                : 'flex shrink-0 flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm text-[var(--text-muted)] md:px-page-inline'
             }
             aria-live='polite'
           >
@@ -247,7 +267,7 @@ export function PeopleChart({ organizationId, viewSwitch, onImport, onSync }: Pe
                   ref={previousReports}
                   aria-label='Previous reports'
                   variant='ghost'
-                  size='icon'
+                  size='icon-sm'
                   className='pointer-coarse:size-11'
                   disabled={branch.page === 1}
                   onClick={(event) => changePage(branch.page - 1, 'previous', event)}
@@ -258,7 +278,7 @@ export function PeopleChart({ organizationId, viewSwitch, onImport, onSync }: Pe
                   ref={nextReports}
                   aria-label='Next reports'
                   variant='ghost'
-                  size='icon'
+                  size='icon-sm'
                   className='pointer-coarse:size-11'
                   disabled={branch.page * size >= branch.totalReports}
                   onClick={(event) => changePage(branch.page + 1, 'next', event)}
@@ -270,22 +290,20 @@ export function PeopleChart({ organizationId, viewSwitch, onImport, onSync }: Pe
           </div>
         </>
       ) : chart.error ? (
-        notFound ? (
+        notFound && (
           <EmptyState
+            inset='page'
             title='Person unavailable'
-            description='This person is no longer in your organization’s directory.'
             action={
-              focus ? (
-                <Chip onClick={(event) => focusPerson('', event)}>My position</Chip>
-              ) : (
-                <Chip onClick={() => void setView({ view: 'directory' })}>Open directory</Chip>
-              )
+              <Chip onClick={() => void setView({ focus: '', page: 1, view: 'directory' })}>
+                Open directory
+              </Chip>
             }
           />
-        ) : (
-          <ResourceLoadError message={chart.error.message} onRetry={() => void chart.refetch()} />
         )
-      ) : null}
+      ) : (
+        <LoadingStatus>Loading org chart…</LoadingStatus>
+      )}
     </>
   )
 }

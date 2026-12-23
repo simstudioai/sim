@@ -1,25 +1,22 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import { type ReactNode, type RefObject, useRef } from 'react'
 import {
-  Chip,
   chipGeometryClass,
   chipHoverSurfaceClass,
   chipIconSlotClass,
   chipRadiusClass,
   cn,
-  DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuTrigger,
+  focusRingOutsetClass,
   OverflowText,
+  PositionedMenu,
   toast,
-  useCopyToClipboard,
+  writeTextToClipboard,
 } from '@sim/emcn'
-import { Check, Link as LinkIcon, MoreHorizontal, Sparkles } from '@sim/emcn/icons'
+import { ArrowUpRight, Link as LinkIcon, Sparkles } from '@sim/emcn/icons'
 import { formatDate } from '@sim/utils/formatting'
 import { findTermMatches, queryTerms } from '@/lib/knowledge/search/snippet'
-import { inter } from '@/app/_styles/fonts/inter/inter'
 import {
   useOpenSimLinkForm,
   useSimLinkOrganizationId,
@@ -32,12 +29,12 @@ import {
 } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-chip'
 import { useSourceNavigation } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-history-context'
 import type { SourceTagData } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags'
+import { useContextMenu } from '@/hooks/use-context-menu'
 
 const SOURCE_ROW_CLASSES = cn(
-  'not-prose flex items-start gap-2 px-2 py-2 transition-colors focus-within:bg-[var(--surface-hover)]',
+  'flex items-start gap-2 px-2 py-2 transition-colors focus-within:bg-[var(--surface-hover)]',
   chipHoverSurfaceClass,
-  chipRadiusClass,
-  inter.className
+  chipRadiusClass
 )
 const SOURCE_ROW_MARK_CLASSES = cn(chipIconSlotClass, 'mt-0.5')
 
@@ -70,47 +67,60 @@ function parseUpdatedAt(value: string | undefined): Date | null {
   return Number.isNaN(date.getTime()) ? null : date
 }
 
-interface SourceActionsProps {
+interface SourceMenuProps {
   source: SourceTagData
   onSummarize?: (source: SourceTagData) => void
+  position: { x: number; y: number }
+  onClose: () => void
+  /** Where focus goes back to when the menu closes with nowhere else to land. */
+  returnFocusTo: RefObject<HTMLAnchorElement | null>
 }
 
-function SourceActions({ source, onSummarize }: SourceActionsProps) {
-  const { copied, copy } = useCopyToClipboard({ resetMs: 1500 })
+/** The row's verbs, opened by a right-click, the context-menu key or Shift+F10 on the row. */
+function SourceMenu({ source, onSummarize, position, onClose, returnFocusTo }: SourceMenuProps) {
   const simLinkOrganizationId = useSimLinkOrganizationId()
   const openSimLinkForm = useOpenSimLinkForm()
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Chip
-          leftIcon={copied ? Check : MoreHorizontal}
-          aria-label={copied ? 'Link copied' : `Actions for ${sourceLabel(source)}`}
+    <PositionedMenu
+      open
+      position={position}
+      onClose={onClose}
+      onCloseAutoFocus={(event) => {
+        event.preventDefault()
+        if (document.activeElement === document.body) returnFocusTo.current?.focus()
+      }}
+    >
+      <DropdownMenuItem onSelect={() => window.open(source.url, '_blank', 'noopener,noreferrer')}>
+        <ArrowUpRight />
+        Open in new tab
+      </DropdownMenuItem>
+      <DropdownMenuItem
+        onSelect={async () => {
+          try {
+            await writeTextToClipboard(source.url)
+            toast.success('Link copied')
+          } catch {
+            toast.error("Couldn't copy link")
+          }
+        }}
+      >
+        <LinkIcon />
+        Copy link
+      </DropdownMenuItem>
+      {simLinkOrganizationId && (
+        <SimLinkMenuItem
+          organizationId={simLinkOrganizationId}
+          url={source.url}
+          onCreate={() => openSimLinkForm(source.url, sourceLabel(source))}
         />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align='end'>
-        {onSummarize && (
-          <DropdownMenuItem onSelect={() => onSummarize(source)}>
-            <Sparkles className='size-[14px]' />
-            Summarize
-          </DropdownMenuItem>
-        )}
-        <DropdownMenuItem
-          onSelect={async () => {
-            if (!(await copy(source.url))) toast.error('Failed to copy link')
-          }}
-        >
-          <LinkIcon className='size-[14px]' />
-          Copy link
+      )}
+      {onSummarize && (
+        <DropdownMenuItem onSelect={() => onSummarize(source)}>
+          <Sparkles />
+          Summarize
         </DropdownMenuItem>
-        {simLinkOrganizationId && (
-          <SimLinkMenuItem
-            organizationId={simLinkOrganizationId}
-            url={source.url}
-            onCreate={() => openSimLinkForm(source.url, sourceLabel(source))}
-          />
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      )}
+    </PositionedMenu>
   )
 }
 
@@ -130,6 +140,21 @@ interface SourceCardProps {
 /** Source results share the same document identity and actions across search and cited evidence. */
 export function SourceCard({ source, query, onSummarize, dense = false }: SourceCardProps) {
   const navigate = useSourceNavigation(source)
+  const menu = useContextMenu()
+  const linkRef = useRef<HTMLAnchorElement>(null)
+  const menuTriggers = {
+    onContextMenu: menu.handleContextMenu,
+    onKeyDown: menu.handleContextMenuKey,
+  }
+  const sourceMenu = menu.isOpen && (
+    <SourceMenu
+      source={source}
+      onSummarize={onSummarize}
+      position={menu.position}
+      onClose={menu.closeMenu}
+      returnFocusTo={linkRef}
+    />
+  )
   const updatedAt = parseUpdatedAt(source.updatedAt)
   const meta = [
     sourceSiteName(source),
@@ -139,26 +164,30 @@ export function SourceCard({ source, query, onSummarize, dense = false }: Source
 
   if (dense) {
     return (
-      <div className='not-prose py-1'>
+      <div className='py-1'>
         <div
+          {...menuTriggers}
           className={cn(
             chipGeometryClass,
             chipHoverSurfaceClass,
-            'flex transition-colors focus-within:bg-[var(--surface-hover)]',
-            inter.className
+            'flex transition-colors focus-within:bg-[var(--surface-hover)]'
           )}
         >
           <span className={chipIconSlotClass}>
             <SourceIcon source={source} />
           </span>
           <a
+            ref={linkRef}
             href={source.url}
             target='_blank'
             rel='noopener noreferrer'
             data-source-link=''
             onClick={navigate}
             onAuxClick={navigate}
-            className='min-w-0 flex-1 text-sm text-[var(--text-body)] no-underline focus-visible:rounded-sm focus-visible:outline focus-visible:outline-[var(--text-icon)]'
+            className={cn(
+              'min-w-0 flex-1 rounded-sm text-sm text-[var(--text-primary)] no-underline',
+              focusRingOutsetClass
+            )}
           >
             <OverflowText
               label={source.title?.trim() || sourceLabel(source)}
@@ -167,48 +196,50 @@ export function SourceCard({ source, query, onSummarize, dense = false }: Source
           </a>
           <OverflowText
             label={meta.join(' · ')}
-            className='max-w-[40%] shrink-0 text-caption text-[var(--text-tertiary)]'
+            className='max-w-[40%] shrink-0 text-caption leading-4.5 text-[var(--text-muted)]'
           />
-          <SourceActions source={source} />
         </div>
+        {sourceMenu}
       </div>
     )
   }
 
   return (
-    <div className={SOURCE_ROW_CLASSES}>
+    <div {...menuTriggers} className={SOURCE_ROW_CLASSES}>
       <div className='flex min-w-0 flex-1 flex-col gap-1'>
-        <div className='relative flex items-start gap-2 pr-8'>
+        <div className='flex items-start gap-2'>
           <span className={SOURCE_ROW_MARK_CLASSES}>
             <SourceIcon source={source} />
           </span>
           <a
+            ref={linkRef}
             href={source.url}
             target='_blank'
             rel='noopener noreferrer'
             data-source-link=''
             onClick={navigate}
             onAuxClick={navigate}
-            className='min-w-0 flex-1 text-small [overflow-wrap:anywhere] text-[var(--text-body)] no-underline focus-visible:rounded-sm focus-visible:outline focus-visible:outline-[var(--text-icon)]'
+            className={cn(
+              'min-w-0 flex-1 rounded-sm text-sm [overflow-wrap:anywhere] text-[var(--text-primary)] no-underline',
+              focusRingOutsetClass
+            )}
           >
             {sourceLabel(source)}
           </a>
-          <div className='absolute -top-1.5 right-0'>
-            <SourceActions source={source} onSummarize={onSummarize} />
-          </div>
         </div>
         <div className='flex min-w-0 flex-col gap-1 pl-6'>
           <OverflowText
             label={meta.join(' · ')}
-            className='text-caption text-[var(--text-tertiary)]'
+            className='text-caption leading-4.5 text-[var(--text-muted)]'
           />
           {source.snippet && (
-            <p className='line-clamp-3 text-small [overflow-wrap:anywhere] text-[var(--text-body)]'>
+            <p className='line-clamp-3 text-sm [overflow-wrap:anywhere] text-[var(--text-primary)]'>
               {highlightTerms(source.snippet, query)}
             </p>
           )}
         </div>
       </div>
+      {sourceMenu}
     </div>
   )
 }

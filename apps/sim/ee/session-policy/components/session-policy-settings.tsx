@@ -1,18 +1,21 @@
 'use client'
 
 import { useState } from 'react'
-import { ChipConfirmModal, ChipInput, Label, toast } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
+import { ChipConfirmModal, ChipInput, toast } from '@sim/emcn'
+import { LogOut } from '@sim/emcn/icons'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
+import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
+import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import {
   MAX_SESSION_POLICY_HOURS,
   MIN_IDLE_TIMEOUT_HOURS,
   MIN_SESSION_LIFETIME_HOURS,
 } from '@/lib/api/contracts/organization'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
+import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
+import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   type SessionPolicyResponse,
   useOrganizationSessionPolicy,
@@ -30,24 +33,22 @@ interface HourFieldProps {
   hint: string
   value: string
   onChange: (value: string) => void
+  disabled?: boolean
 }
 
-function HourField({ id, title, hint, value, onChange }: HourFieldProps) {
+function HourField({ id, title, hint, value, onChange, disabled }: HourFieldProps) {
   return (
-    <div className='flex flex-col gap-[9px]'>
-      <Label htmlFor={id} className='font-normal text-[var(--text-muted)]'>
-        {title}
-      </Label>
+    <SettingsRow label={title} htmlFor={id} description={hint}>
       <ChipInput
         id={id}
         inputMode='numeric'
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder='No limit'
-        className='w-[220px]'
+        className='w-45'
+        disabled={disabled}
       />
-      <p className='text-caption text-[var(--text-muted)]'>{hint}</p>
-    </div>
+    </SettingsRow>
   )
 }
 
@@ -92,18 +93,18 @@ function SessionPolicyForm({ organizationId, initialData }: SessionPolicyFormPro
       Number.isNaN(max) ||
       (max !== null && (max < MIN_SESSION_LIFETIME_HOURS || max > MAX_SESSION_POLICY_HOURS))
     ) {
-      toast.error(
-        `Max session lifetime must be a whole number between ${MIN_SESSION_LIFETIME_HOURS} and ${MAX_SESSION_POLICY_HOURS}`
-      )
+      toast.error("Couldn't save session policy", {
+        description: `Max session lifetime must be a whole number between ${MIN_SESSION_LIFETIME_HOURS} and ${MAX_SESSION_POLICY_HOURS}`,
+      })
       return
     }
     if (
       Number.isNaN(idle) ||
       (idle !== null && (idle < MIN_IDLE_TIMEOUT_HOURS || idle > MAX_SESSION_POLICY_HOURS))
     ) {
-      toast.error(
-        `Idle timeout must be a whole number between ${MIN_IDLE_TIMEOUT_HOURS} and ${MAX_SESSION_POLICY_HOURS}`
-      )
+      toast.error("Couldn't save session policy", {
+        description: `Idle timeout must be a whole number between ${MIN_IDLE_TIMEOUT_HOURS} and ${MAX_SESSION_POLICY_HOURS}`,
+      })
       return
     }
 
@@ -120,7 +121,9 @@ function SessionPolicyForm({ organizationId, initialData }: SessionPolicyFormPro
       setSavedIdleTimeoutHours(savedIdle)
       toast.success('Session policy updated')
     } catch (error) {
-      toast.error(getErrorMessage(error, 'Failed to update session policy'))
+      toast.error("Couldn't update session policy", {
+        description: getUserFacingErrorMessage(error, ''),
+      })
     }
   }
 
@@ -130,24 +133,19 @@ function SessionPolicyForm({ organizationId, initialData }: SessionPolicyFormPro
   }
 
   async function handleConfirmRevoke() {
-    try {
-      const result = await revokeSessions.mutateAsync({ orgId: organizationId })
-      setShowRevokeConfirm(false)
-      toast.success(
-        `Signed out ${result.data.revokedSessions} session${result.data.revokedSessions === 1 ? '' : 's'}`
-      )
-    } catch (error) {
-      toast.error(getErrorMessage(error, 'Failed to revoke sessions'))
-    }
+    const result = await revokeSessions.mutateAsync({ orgId: organizationId })
+    toast.success(
+      `Signed out ${result.data.revokedSessions} session${result.data.revokedSessions === 1 ? '' : 's'}`
+    )
   }
 
   const actions = [
     {
       id: 'revoke-sessions',
-      text: 'Sign out all members',
+      label: 'Sign out all members',
+      icon: LogOut,
       variant: 'destructive' as const,
       onSelect: () => setShowRevokeConfirm(true),
-      disabled: false,
     },
     ...saveDiscardActions({
       dirty: hasChanges,
@@ -157,46 +155,46 @@ function SessionPolicyForm({ organizationId, initialData }: SessionPolicyFormPro
     }),
   ]
 
-  if (billingEnabled && !initialData.isEnterprise) {
-    return (
-      <SettingsPanel>
-        <SettingsEmptyState>Session policies require an Enterprise plan.</SettingsEmptyState>
-      </SettingsPanel>
-    )
-  }
+  /** Like the two-factor requirement beside it, an unentitled plan sees the setting, locked. */
+  const entitled = !billingEnabled || initialData.isEnterprise
 
   return (
     <>
-      <SettingsPanel actions={actions}>
-        <div className='flex flex-col gap-7'>
+      <SettingsPanel actions={entitled ? actions : undefined}>
+        <SettingsSection label='Session policies'>
           <HourField
             id='max-session-hours'
             title='Max session lifetime (hours)'
-            hint='Leave empty to sign members out after 30 days without activity.'
+            hint={
+              entitled
+                ? 'Leave blank to sign members out after 30 days without activity'
+                : 'Requires an Enterprise plan'
+            }
             value={maxSessionHours}
             onChange={setMaxSessionHours}
+            disabled={!entitled}
           />
           <HourField
             id='idle-timeout-hours'
             title='Idle timeout (hours)'
-            hint={`Minimum ${MIN_IDLE_TIMEOUT_HOURS} hours.`}
+            hint={
+              entitled ? `Minimum ${MIN_IDLE_TIMEOUT_HOURS} hours` : 'Requires an Enterprise plan'
+            }
             value={idleTimeoutHours}
             onChange={setIdleTimeoutHours}
+            disabled={!entitled}
           />
-        </div>
+        </SettingsSection>
       </SettingsPanel>
       <ChipConfirmModal
         open={showRevokeConfirm}
         onOpenChange={setShowRevokeConfirm}
         title='Sign out all members'
-        text={[
-          'Every member is signed out on their next request, except for your current session.',
-        ]}
+        text={['Every member is signed out on their next request, except for your current session']}
         confirm={{
           label: 'Sign out all',
           onClick: handleConfirmRevoke,
-          pending: revokeSessions.isPending,
-          pendingLabel: 'Signing out...',
+          pendingLabel: 'Signing out…',
         }}
       />
     </>
@@ -204,7 +202,9 @@ function SessionPolicyForm({ organizationId, initialData }: SessionPolicyFormPro
 }
 
 export function SessionPolicySettings({ organizationId }: SessionPolicySettingsProps) {
-  const { data, error, isLoading } = useOrganizationSessionPolicy(organizationId)
+  const policy = useOrganizationSessionPolicy(organizationId)
+  const { error, isLoading, isFetching, refetch } = policy
+  const data = isBlockingQueryError(policy) ? undefined : policy.data
 
   if (isLoading) {
     return (
@@ -212,7 +212,8 @@ export function SessionPolicySettings({ organizationId }: SessionPolicySettingsP
         actions={[
           {
             id: 'revoke-sessions',
-            text: 'Sign out all members',
+            label: 'Sign out all members',
+            icon: LogOut,
             variant: 'destructive',
             disabled: true,
             onSelect: () => undefined,
@@ -225,23 +226,27 @@ export function SessionPolicySettings({ organizationId }: SessionPolicySettingsP
             onDiscard: () => undefined,
           }),
         ]}
-      >
-        <SettingsEmptyState>Loading session policy...</SettingsEmptyState>
-      </SettingsPanel>
+      />
     )
   }
 
+  const errorState = error && (
+    <SettingsQueryErrorState
+      error={error}
+      fallback="Couldn't load session policy"
+      isRetrying={isFetching}
+      onRetry={() => void refetch()}
+    />
+  )
+
   if (!data) {
-    return (
-      <SettingsPanel>
-        <SettingsEmptyState>
-          {getErrorMessage(error, 'Failed to load session policy')}
-        </SettingsEmptyState>
-      </SettingsPanel>
-    )
+    return <SettingsPanel>{errorState}</SettingsPanel>
   }
 
   return (
-    <SessionPolicyForm key={organizationId} organizationId={organizationId} initialData={data} />
+    <>
+      {errorState}
+      <SessionPolicyForm key={organizationId} organizationId={organizationId} initialData={data} />
+    </>
   )
 }

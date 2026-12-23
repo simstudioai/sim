@@ -84,10 +84,7 @@ export function SimResourceCell({
 
   return (
     <span className={cn('flex min-w-0 items-center gap-1.5', isEditing && 'invisible')}>
-      <ContextMentionIcon
-        context={context}
-        className='size-[14px] shrink-0 text-[var(--text-icon)]'
-      />
+      <ContextMentionIcon context={context} className='size-3.5 shrink-0 text-[var(--text-icon)]' />
       <a
         href={href}
         className={cn(

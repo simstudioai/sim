@@ -52,7 +52,7 @@ export function GeneratePromptControl({
     <div className='flex items-center gap-1'>
       <ChipInput
         ref={inputRef}
-        value={isStreaming ? 'Generating...' : prompt}
+        value={isStreaming ? 'Generating…' : prompt}
         onChange={(e) => setPrompt(e.target.value)}
         onBlur={() => {
           if (!prompt.trim() && !isStreaming) setIsActive(false)
@@ -69,7 +69,7 @@ export function GeneratePromptControl({
         }}
         disabled={isStreaming}
         className='w-[220px]'
-        placeholder='Describe what to generate...'
+        placeholder='Describe what to generate…'
       />
       <Chip
         leftIcon={ArrowUp}

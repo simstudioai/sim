@@ -4,14 +4,13 @@ import { type ReactNode, useState } from 'react'
 import {
   Checkbox,
   Chip,
-  ChipInput,
   cn,
   OverflowText,
   scrollFadeAttributes,
   scrollFadeClass,
+  SearchField,
   useScrollEdges,
 } from '@sim/emcn'
-import { Search } from '@sim/emcn/icons'
 
 /** A company can have thousands, and a window that draws them all is slow to type in. */
 const SHOWN_AT_ONCE = 200
@@ -64,28 +63,26 @@ export function LinkTable({ rows, endLabel, onTick, isReadOnly = false }: LinkTa
 
   return (
     <>
-      <ChipInput
-        icon={Search}
+      <SearchField
         value={search}
-        onChange={(event) => {
-          setSearch(event.target.value)
+        onChange={(value) => {
+          setSearch(value)
           setShown(SHOWN_AT_ONCE)
         }}
-        placeholder='Search by name, destination or owner'
-        aria-label='Search links'
+        placeholder='Search links…'
       />
       <div className='overflow-hidden rounded-lg border border-[var(--border)]'>
         {/* The heading stays at the top, and rows pass under it, so only the bottom fades. */}
         <div
           ref={setScrollElement}
           {...scrollFadeAttributes({ top: false, bottom })}
-          className={cn('h-[320px] overflow-y-auto', scrollFadeClass)}
+          className={cn('h-80 overflow-y-auto', scrollFadeClass)}
         >
           <table className='w-full table-fixed text-sm'>
             <thead>
-              <tr className='sticky top-0 z-[1] bg-[var(--surface-2)] text-left text-caption text-[var(--text-muted)] after:absolute after:inset-x-0 after:bottom-0 after:border-b after:border-[var(--border)]'>
+              <tr className='sticky top-0 z-1 bg-[var(--surface-2)] text-left text-caption text-[var(--text-muted)] after:absolute after:inset-x-0 after:bottom-0 after:border-b after:border-[var(--border)]'>
                 <th scope='col' className='px-3 py-2 font-normal'>
-                  <span className='flex items-center gap-2.5'>
+                  <span className='flex items-center gap-2'>
                     {onTick && (
                       <Checkbox
                         size='sm'
@@ -103,7 +100,7 @@ export function LinkTable({ rows, endLabel, onTick, isReadOnly = false }: LinkTa
                     {heading}
                   </span>
                 </th>
-                <th scope='col' className='w-[112px] px-3 py-2 font-normal sm:w-[150px]'>
+                <th scope='col' className='w-28 px-3 py-2 font-normal sm:w-[150px]'>
                   {endLabel}
                 </th>
               </tr>
@@ -111,19 +108,19 @@ export function LinkTable({ rows, endLabel, onTick, isReadOnly = false }: LinkTa
             <tbody>
               {found.length === 0 && (
                 <tr>
-                  <td colSpan={2} className='px-3 py-6 text-center text-[var(--text-muted)]'>
-                    No links match.
+                  <td colSpan={2} className='px-3 py-2 text-sm text-[var(--text-muted)]'>
+                    No matching links
                   </td>
                 </tr>
               )}
               {found.slice(0, shown).map(({ id, name, url, note, end, isTicked }) => (
                 <tr key={id} className='border-b border-[var(--border)] last:border-b-0'>
                   <td className='px-3 py-2'>
-                    <span className='flex items-start gap-2.5'>
+                    <span className='flex items-start gap-2'>
                       {onTick && (
                         <Checkbox
                           size='sm'
-                          className={cn('mt-[3px]', isTicked === null && 'invisible')}
+                          className={cn('mt-0.75', isTicked === null && 'invisible')}
                           aria-label={`Add ${name}`}
                           checked={isTicked === true}
                           disabled={isReadOnly || isTicked === null}
@@ -131,7 +128,7 @@ export function LinkTable({ rows, endLabel, onTick, isReadOnly = false }: LinkTa
                         />
                       )}
                       <span className='flex min-w-0 flex-1 flex-col'>
-                        <OverflowText label={name} className='text-[var(--text-body)]' />
+                        <OverflowText label={name} className='text-[var(--text-primary)]' />
                         {url && (
                           <OverflowText
                             label={url.replace(/^https?:\/\//, '')}
@@ -146,7 +143,7 @@ export function LinkTable({ rows, endLabel, onTick, isReadOnly = false }: LinkTa
                       </span>
                     </span>
                   </td>
-                  <td className='px-3 py-2 align-top text-[var(--text-body)]'>{end}</td>
+                  <td className='px-3 py-2 align-top text-[var(--text-primary)]'>{end}</td>
                 </tr>
               ))}
             </tbody>

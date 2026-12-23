@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Chip, ChipConfirmModal, ChipModalError } from '@sim/emcn'
+import { Chip, ChipConfirmModal } from '@sim/emcn'
 import { useDisconnectPersonalOrganizationAccount } from '@/hooks/queries/organization-accounts'
 
 interface DisconnectGleanProps {
@@ -16,34 +16,18 @@ export function DisconnectGlean({ organizationId, credentialId }: DisconnectGlea
 
   return (
     <>
-      <Chip
-        onClick={() => {
-          disconnect.reset()
-          setIsOpen(true)
-        }}
-      >
-        Disconnect Glean
-      </Chip>
+      <Chip onClick={() => setIsOpen(true)}>Disconnect Glean</Chip>
       <ChipConfirmModal
         open={isOpen}
-        onOpenChange={(open) => {
-          if (!disconnect.isPending) setIsOpen(open)
-        }}
+        onOpenChange={setIsOpen}
         title='Disconnect Glean'
-        text='Sim signs out of your Glean and stops importing from it. Everything already imported stays in Sim.'
+        text='Sim signs out of your Glean and stops importing from it. Everything already imported stays in Sim'
         confirm={{
           label: 'Disconnect',
-          pendingLabel: 'Disconnecting...',
-          pending: disconnect.isPending,
-          onClick: () =>
-            disconnect.mutate(
-              { credentialId, organizationId },
-              { onSuccess: () => setIsOpen(false) }
-            ),
+          pendingLabel: 'Disconnecting…',
+          onClick: () => disconnect.mutateAsync({ credentialId, organizationId }),
         }}
-      >
-        <ChipModalError>{disconnect.error?.message}</ChipModalError>
-      </ChipConfirmModal>
+      />
     </>
   )
 }

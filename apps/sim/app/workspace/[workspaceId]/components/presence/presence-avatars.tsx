@@ -95,7 +95,7 @@ export function PresenceAvatars({
               style={{ zIndex: 0 }}
               aria-label={`${overflowCount} more ${overflowCount === 1 ? 'user' : 'users'}`}
             >
-              <AvatarFallback className='border-0 bg-gray-700 text-[7px] font-semibold text-white'>
+              <AvatarFallback className='border-0 bg-[var(--surface-6)] text-[var(--text-primary)]'>
                 +{overflowCount}
               </AvatarFallback>
             </Avatar>

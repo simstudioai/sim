@@ -3,8 +3,8 @@
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
-import { toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import {
   getMothershipAttachmentPreviewUrl,
   getMothershipAttachmentUrl,
@@ -53,16 +53,6 @@ function rendersFromBlobUrl(mediaType: string): boolean {
 function revokePreviewUrl(previewUrl?: string): void {
   if (previewUrl?.startsWith('blob:')) URL.revokeObjectURL(previewUrl)
 }
-
-/**
- * File size units for formatting
- */
-const FILE_SIZE_UNITS = ['Bytes', 'KB', 'MB', 'GB'] as const
-
-/**
- * Kilobyte multiplier
- */
-const KILOBYTE = 1024
 
 /**
  * Attached file structure
@@ -135,17 +125,6 @@ export function useFileAttachments(props: UseFileAttachmentsProps) {
   }, [])
 
   /**
-   * Formats file size in bytes to human-readable format
-   * @param bytes - File size in bytes
-   * @returns Formatted string (e.g., "2.5 MB")
-   */
-  const formatFileSize = useCallback((bytes: number) => {
-    if (bytes === 0) return '0 Bytes'
-    const i = Math.floor(Math.log(bytes) / Math.log(KILOBYTE))
-    return `${Math.round((bytes / KILOBYTE ** i) * 100) / 100} ${FILE_SIZE_UNITS[i]}`
-  }, [])
-
-  /**
    * Determines file icon type based on media type
    * Returns a string identifier for icon type
    * @param mediaType - MIME type of the file
@@ -181,7 +160,9 @@ export function useFileAttachments(props: UseFileAttachmentsProps) {
           imagesOnly &&
           Array.from(fileList).some((file) => !isAssistantImageType(resolveFileType(file)))
         ) {
-          toast.error('Attach PNG, JPEG, GIF, or WebP images.')
+          toast.error("Couldn't attach files", {
+            description: 'Attach PNG, JPEG, GIF, or WebP images',
+          })
           return
         }
         assertMultiFileUploadAdmission(fileList, {
@@ -195,7 +176,7 @@ export function useFileAttachments(props: UseFileAttachmentsProps) {
             : {}),
         })
       } catch (error) {
-        toast.error('Failed to add files', { description: toError(error).message })
+        toast.error("Couldn't add files", { description: getUserFacingErrorMessage(error, '') })
         return
       }
 
@@ -256,8 +237,8 @@ export function useFileAttachments(props: UseFileAttachmentsProps) {
         } catch (error) {
           if (!controller.signal.aborted) {
             logger.error(`File upload failed: ${error}`)
-            toast.error(`Failed to upload "${file.name}"`, {
-              description: toError(error).message,
+            toast.error(`Couldn't upload "${file.name}"`, {
+              description: getUserFacingErrorMessage(error, ''),
             })
           }
           revokePreviewUrl(placeholder.previewUrl)
@@ -360,7 +341,6 @@ export function useFileAttachments(props: UseFileAttachmentsProps) {
     fileInputRef,
 
     // Operations
-    formatFileSize,
     getFileIconType,
     handleFileSelect,
     handleFileChange,

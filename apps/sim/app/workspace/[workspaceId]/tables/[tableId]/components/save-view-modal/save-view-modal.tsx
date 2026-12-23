@@ -54,14 +54,7 @@ export function SaveViewModal({
       <ChipModalHeader onClose={() => onOpenChange(false)}>{title}</ChipModalHeader>
       <ChipModalBody>
         {/* Enter fires the footer's primary action automatically — no key wiring. */}
-        <ChipModalField
-          type='input'
-          title='Name'
-          value={name}
-          onChange={setName}
-          placeholder='e.g. Active customers'
-          required
-        />
+        <ChipModalField type='input' title='Name' value={name} onChange={setName} required />
       </ChipModalBody>
       <ChipModalFooter
         onCancel={() => onOpenChange(false)}
@@ -70,10 +63,10 @@ export function SaveViewModal({
           label:
             mode === 'new'
               ? isSubmitting
-                ? 'Creating...'
+                ? 'Creating…'
                 : 'Create'
               : isSubmitting
-                ? 'Saving...'
+                ? 'Saving…'
                 : 'Save',
           onClick: handleSubmit,
           disabled: !trimmed || isSubmitting,

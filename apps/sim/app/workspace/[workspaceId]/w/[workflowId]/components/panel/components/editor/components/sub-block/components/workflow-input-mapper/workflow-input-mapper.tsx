@@ -1,7 +1,8 @@
 'use client'
 
 import { useCallback, useMemo } from 'react'
-import { Loader } from '@sim/emcn'
+import { EmptyLine } from '@sim/emcn'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import { extractInputFieldsFromBlocks } from '@/lib/workflows/input-format'
 import { ShortInput } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/short-input'
 import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
@@ -74,26 +75,16 @@ export function WorkflowInputMapper({
 
   if (!workflowId) {
     return (
-      <div className='rounded-md border border-dashed border-[var(--border-1)] bg-[var(--surface-3)] p-4 text-center text-sm text-[var(--text-muted)]'>
-        Select a workflow to configure its inputs
-      </div>
+      <p className='text-sm text-[var(--text-muted)]'>Select a workflow to configure its inputs</p>
     )
   }
 
   if (isLoading) {
-    return (
-      <div className='flex items-center justify-center rounded-md border border-dashed border-[var(--border-1)] bg-[var(--surface-3)] p-8'>
-        <Loader className='size-5 text-[var(--text-muted)]' animate />
-      </div>
-    )
+    return <LoadingStatus>Loading inputs…</LoadingStatus>
   }
 
   if (inputFields.length === 0) {
-    return (
-      <div className='rounded-md border border-dashed border-[var(--border-1)] bg-[var(--surface-3)] p-4 text-center text-sm text-[var(--text-muted)]'>
-        This workflow has no inputs
-      </div>
-    )
+    return <EmptyLine>This workflow has no inputs</EmptyLine>
   }
 
   return (
@@ -114,7 +105,7 @@ export function WorkflowInputMapper({
             <ShortInput
               blockId={blockId}
               subBlockId={syntheticId}
-              placeholder={`Enter ${field.name}${field.type !== 'string' ? ` (${field.type})` : ''}`}
+              placeholder={field.type !== 'string' ? field.type : undefined}
               value={String(parsedValue[field.name] ?? '')}
               onChange={(newValue: string) => handleFieldChange(field.name, newValue)}
               disabled={disabled || isPreview}

@@ -61,7 +61,7 @@ export function ChatResourcePanel({
     mothershipRef,
     chatAreaRef,
     handleResourceResizePointerDown,
-    handleResourceResizeKeyDown,
+    handleResourceResizeStep,
     handleResourceResizeFocus,
     handleResourceInteraction,
   } = panel
@@ -77,11 +77,12 @@ export function ChatResourcePanel({
       ref={chatAreaRef}
       header={header}
       collapsed={isResourceCollapsed}
+      empty={resources.length === 0}
       label='resource view'
       activityCount={resourceActivityIds.size}
       onToggle={isResourceCollapsed ? expandResource : collapseResource}
       onResize={handleResourceResizePointerDown}
-      onResizeKeyDown={handleResourceResizeKeyDown}
+      onResizeStep={handleResourceResizeStep}
       onResizeFocus={handleResourceResizeFocus}
       panel={
         <MothershipResourcesProvider

@@ -15,6 +15,12 @@ const MIN_FRAME_MS = 16
 const TRIGGER_VISIBILITY_INTERVAL_MS = 150
 
 /**
+ * How far from where it pressed the pointer must re-enter its trigger, in px, before a press stops
+ * holding the tooltip back. Closing a menu re-dispatches boundary events at the unmoved pointer.
+ */
+const PRESS_REENTRY_DISTANCE = 4
+
+/**
  * Exponential time constant for smoothing the pointer velocity that drives the
  * flourish, in ms. The flourish is deliberately never handed to a CSS transition:
  * Chrome only re-rasters a layer at its new scale when the scale changes via
@@ -68,7 +74,7 @@ export interface FloatingTooltipHandlers {
   onPointerEnter: (event: React.PointerEvent<HTMLElement>) => void
   onPointerMove: (event: React.PointerEvent<HTMLElement>) => void
   onPointerLeave: () => void
-  onPointerDown: () => void
+  onPointerDown: (event: React.PointerEvent<HTMLElement>) => void
   onFocus: (event: React.FocusEvent<HTMLElement>) => void
   onBlur: () => void
 }
@@ -113,6 +119,7 @@ export function useFloatingTooltip(
 } {
   const canShowRef = React.useRef(canShow)
   canShowRef.current = canShow
+  React.useEffect(installPressTracker, [])
   const preferAboveRef = React.useRef(options.preferAbove === true)
   preferAboveRef.current = options.preferAbove === true
 
@@ -120,6 +127,7 @@ export function useFloatingTooltip(
   const velocityRef = React.useRef({ x: 0, magnitude: 0 })
   const triggerRef = React.useRef<HTMLElement | null>(null)
   const dismissedRef = React.useRef(false)
+  const pressPointRef = React.useRef<{ x: number; y: number } | null>(null)
   const [state, setState] = React.useState<FloatingTooltipState>(HIDDEN_STATE)
 
   const reset = React.useCallback(() => {
@@ -185,14 +193,24 @@ export function useFloatingTooltip(
     return {
       onPointerEnter: (event) => {
         if (event.pointerType === 'touch') return
+        const press = pressPointRef.current
+        if (
+          press &&
+          Math.hypot(event.clientX - press.x, event.clientY - press.y) < PRESS_REENTRY_DISTANCE
+        )
+          return
+        pressPointRef.current = null
         dismissedRef.current = false
         if (!canShowRef.current(event.currentTarget)) return
         triggerRef.current = event.currentTarget
         showFromPointer(event.clientX, event.clientY)
       },
       onPointerMove: (event) => {
-        if (event.pointerType === 'touch' || dismissedRef.current) return
-        if (!canShowRef.current(event.currentTarget)) return
+        if (event.pointerType === 'touch' || dismissedRef.current || pressPointRef.current) return
+        if (!canShowRef.current(event.currentTarget)) {
+          hide()
+          return
+        }
         triggerRef.current = event.currentTarget
         const now = performance.now()
         const previous = lastPointerRef.current
@@ -218,7 +236,16 @@ export function useFloatingTooltip(
         })
       },
       onPointerLeave: hide,
-      onPointerDown: hide,
+      /**
+       * A press holds the tooltip back until the pointer re-enters away from it, so a menu or dialog
+       * the press opened does not bring the bubble back over its trigger (or a native page) as it
+       * closes under a pointer that never moved. Triggers call this even when their own handler
+       * prevented the default, as a menu trigger does on every press.
+       */
+      onPointerDown: (event) => {
+        pressPointRef.current = { x: event.clientX, y: event.clientY }
+        hide()
+      },
       onFocus: (event) => {
         const target = event.currentTarget
         dismissedRef.current = false
@@ -428,12 +455,50 @@ function quantize(value: number): number {
   return Math.round(value * 1000) / 1000
 }
 
+/** Keys that move focus on their own: Tab, and the arrows, Home and End of a roving group. */
+const FOCUS_NAVIGATION_KEYS = new Set([
+  'Tab',
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  'Home',
+  'End',
+  'F6',
+])
+
+/** Whether the last key or pointer press was one that moves focus. */
+let lastPressNavigates = false
+let pressTrackerInstalled = false
+
+function installPressTracker() {
+  if (pressTrackerInstalled || typeof document === 'undefined') return
+  pressTrackerInstalled = true
+  document.addEventListener(
+    'keydown',
+    (event) => {
+      lastPressNavigates = FOCUS_NAVIGATION_KEYS.has(event.key)
+    },
+    true
+  )
+  document.addEventListener(
+    'pointerdown',
+    () => {
+      lastPressNavigates = false
+    },
+    true
+  )
+}
+
 /**
- * Whether an element currently matches `:focus-visible` (keyboard focus, not focus produced by a
- * mouse click). Used to keep the tooltip from re-appearing/repositioning when the trigger is
- * clicked. Falls back to `true` where the selector can't be queried.
+ * Whether the person moved focus here from the keyboard: the element matches `:focus-visible`
+ * and the last press was a focus-moving key. Focus a menu or dialog hands back as it closes
+ * (Escape, Enter, a click) also matches `:focus-visible` after a key press, but opens no tooltip,
+ * so a closed menu never leaves a bubble over its trigger (or over a native page beside it).
  */
 function isFocusVisible(element: Element): boolean {
+  installPressTracker()
+  if (!lastPressNavigates) return false
   try {
     return element.matches(':focus-visible')
   } catch {
@@ -543,21 +608,97 @@ function containTooltipAxis(position: string, viewport: string): string {
   return `clamp(0px, clamp(${EDGE_GUTTER}px, ${position}, calc(${viewport} - 100% - ${EDGE_GUTTER}px)), max(0px, calc(${viewport} - 100%)))`
 }
 
-/**
- * Kept for API compatibility with the previous tooltip. The floating tooltip has no shared hover
- * delay, so this is a passthrough — props are accepted but unused.
- */
-const Provider = ({
-  children,
-}: {
-  children: React.ReactNode
-  delayDuration?: number
-  skipDelayDuration?: number
-  disableHoverableContent?: boolean
-}) => <>{children}</>
-Provider.displayName = 'Tooltip.Provider'
-
 const ALWAYS_SHOW = () => true
+
+/**
+ * Set by `Tooltip.Trigger` on the element it projects onto, so a Button or Chip that is itself a
+ * caller's trigger never stacks a tooltip of its own. A prop, not context: controls nested deeper
+ * inside a trigger (a row, a card) keep their own tooltips.
+ */
+const TOOLTIP_TRIGGER_ATTRIBUTE = 'data-tooltip-trigger'
+
+/** A control's own tooltip stays hidden while the menu or popover it opens is open. */
+const isCollapsed = (target: HTMLElement) => target.getAttribute('aria-expanded') !== 'true'
+
+type ControlTooltipProps<E extends HTMLElement> = Pick<
+  React.HTMLAttributes<E>,
+  | 'onPointerEnter'
+  | 'onPointerMove'
+  | 'onPointerLeave'
+  | 'onPointerDown'
+  | 'onFocus'
+  | 'onBlur'
+  | 'aria-describedby'
+>
+
+function ControlTooltipBubble({
+  label,
+  controller,
+}: {
+  label: string
+  controller: React.RefObject<FloatingTooltipHandlers | null>
+}) {
+  const { state, handlers } = useFloatingTooltip(isCollapsed)
+  React.useLayoutEffect(() => {
+    controller.current = handlers
+    return () => {
+      controller.current = null
+    }
+  }, [controller, handlers])
+  return <FloatingTooltip label={label} state={state} />
+}
+
+/**
+ * The tooltip a `Button` or `Chip` shows for itself: an icon-only control's name, or why a
+ * disabled one is unavailable (`describes`, which also wires `aria-describedby` to the reason).
+ * Skipped under a caller's `Tooltip.Trigger`, whose tooltip says more. Merge `triggerProps` onto
+ * the control and render `tooltip` as its last child; the bubble paints nothing until hover or
+ * keyboard focus.
+ */
+export function useControlTooltip<E extends HTMLElement>(
+  label: string | undefined,
+  describes: boolean,
+  props: ControlTooltipProps<E>
+): { triggerProps: ControlTooltipProps<E>; tooltip: React.ReactNode } {
+  const ownedByTrigger = TOOLTIP_TRIGGER_ATTRIBUTE in props
+  const controller = React.useRef<FloatingTooltipHandlers | null>(null)
+  const descriptionId = React.useId()
+  if (!label || ownedByTrigger) return { triggerProps: props, tooltip: null }
+
+  const describedBy = describes
+    ? [props['aria-describedby'], descriptionId].filter(Boolean).join(' ')
+    : props['aria-describedby']
+  return {
+    triggerProps: {
+      'aria-describedby': describedBy,
+      onPointerEnter: composeHandlers(props.onPointerEnter, (event) =>
+        controller.current?.onPointerEnter(event)
+      ),
+      onPointerMove: composeHandlers(props.onPointerMove, (event) =>
+        controller.current?.onPointerMove(event)
+      ),
+      onPointerLeave: composeHandlers(props.onPointerLeave, () =>
+        controller.current?.onPointerLeave()
+      ),
+      onPointerDown: (event) => {
+        props.onPointerDown?.(event)
+        controller.current?.onPointerDown(event)
+      },
+      onFocus: composeHandlers(props.onFocus, (event) => controller.current?.onFocus(event)),
+      onBlur: composeHandlers(props.onBlur, () => controller.current?.onBlur()),
+    },
+    tooltip: (
+      <>
+        {describes && (
+          <span id={descriptionId} hidden>
+            {label}
+          </span>
+        )}
+        <ControlTooltipBubble label={label} controller={controller} />
+      </>
+    ),
+  }
+}
 
 interface TooltipContextValue {
   state: FloatingTooltipState
@@ -577,8 +718,6 @@ function useTooltipContext(component: string): TooltipContextValue {
 
 interface RootProps {
   children: React.ReactNode
-  /** Accepted for API compatibility; the floating tooltip has no hover delay. */
-  delayDuration?: number
   /** Prefer placing the bubble above the trigger; flips near the viewport top. */
   preferAbove?: boolean
 }
@@ -635,6 +774,7 @@ const Trigger = React.forwardRef<HTMLButtonElement, TriggerProps>(
       <Comp
         ref={ref as React.Ref<HTMLButtonElement>}
         aria-describedby={ctx.state.visible ? ctx.contentId : undefined}
+        data-tooltip-trigger=''
         {...props}
         onPointerEnter={composeHandlers(props.onPointerEnter, (event) =>
           ctx.handlers.onPointerEnter(event)
@@ -643,7 +783,10 @@ const Trigger = React.forwardRef<HTMLButtonElement, TriggerProps>(
           ctx.handlers.onPointerMove(event)
         )}
         onPointerLeave={composeHandlers(props.onPointerLeave, () => ctx.handlers.onPointerLeave())}
-        onPointerDown={composeHandlers(props.onPointerDown, () => ctx.handlers.onPointerDown())}
+        onPointerDown={(event) => {
+          props.onPointerDown?.(event)
+          ctx.handlers.onPointerDown(event)
+        }}
         onFocus={composeHandlers(props.onFocus, (event) => ctx.handlers.onFocus(event))}
         onBlur={composeHandlers(props.onBlur, () => ctx.handlers.onBlur())}
       />
@@ -669,12 +812,9 @@ interface ContentProps extends React.HTMLAttributes<HTMLDivElement> {
   alignOffset?: number
   avoidCollisions?: boolean
   collisionPadding?: number | Partial<Record<'top' | 'right' | 'bottom' | 'left', number>>
-  collisionBoundary?: unknown
-  arrowPadding?: number
   sticky?: 'partial' | 'always'
   hideWhenDetached?: boolean
   asChild?: boolean
-  forceMount?: boolean
 }
 
 /**
@@ -723,93 +863,16 @@ interface ShortcutProps {
  * ```
  */
 const Shortcut = ({ keys, className, children }: ShortcutProps) => (
-  <span className={cn('flex items-center gap-2', className)}>
+  <span className={cn('flex items-center gap-4', className)}>
     {children && <span>{children}</span>}
-    <span className='opacity-70'>{keys}</span>
+    <span className='font-mono text-xs text-[var(--tooltip-kbd)]'>{keys}</span>
   </span>
 )
 Shortcut.displayName = 'Tooltip.Shortcut'
-
-interface PreviewProps {
-  /** The URL of the image, GIF, or video to display */
-  src: string
-  /** Alt text for the media */
-  alt?: string
-  /** Width of the preview in pixels */
-  width?: number
-  /** Height of the preview in pixels */
-  height?: number
-  /** Whether video should loop */
-  loop?: boolean
-  /** Optional additional class names */
-  className?: string
-}
-
-const VIDEO_EXTENSIONS = ['.mp4', '.webm', '.ogg', '.mov'] as const
-
-/**
- * Displays a preview image, GIF, or video within tooltip content.
- *
- * @example
- * ```tsx
- * <Tooltip.Content>
- *   <p>Canvas error notifications</p>
- *   <Tooltip.Preview src="/tooltips/canvas-error-notification.mp4" alt="Error notification example" />
- * </Tooltip.Content>
- * ```
- */
-const Preview = ({ src, alt = '', width = 240, height, loop = true, className }: PreviewProps) => {
-  const pathname = src.toLowerCase().split('?')[0].split('#')[0]
-  const isVideo = VIDEO_EXTENSIONS.some((ext) => pathname.endsWith(ext))
-  const [isReady, setIsReady] = React.useState(!isVideo)
-
-  return (
-    <div className={cn('-mx-[6px] mt-1.5 -mb-[1.5px] overflow-hidden rounded-[4px]', className)}>
-      {isVideo ? (
-        <div className='relative'>
-          {!isReady && (
-            <div
-              className='animate-pulse bg-white/5'
-              style={{ aspectRatio: height ? `${width}/${height}` : '16/9' }}
-            />
-          )}
-          <video
-            src={src}
-            width={width}
-            height={height}
-            className={cn(
-              'block w-full transition-opacity duration-200',
-              isReady ? 'opacity-100' : 'absolute inset-0 opacity-0'
-            )}
-            autoPlay
-            loop={loop}
-            muted
-            playsInline
-            preload='auto'
-            aria-label={alt}
-            onCanPlay={() => setIsReady(true)}
-          />
-        </div>
-      ) : (
-        <img
-          src={src}
-          alt={alt}
-          width={width}
-          height={height}
-          className='block w-full'
-          loading='lazy'
-        />
-      )}
-    </div>
-  )
-}
-Preview.displayName = 'Tooltip.Preview'
 
 export const Tooltip = {
   Root,
   Trigger,
   Content,
-  Provider,
   Shortcut,
-  Preview,
 }

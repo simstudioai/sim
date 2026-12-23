@@ -32,6 +32,7 @@ import postgres from 'postgres'
 import { chatContextsSchema } from '@/lib/api/contracts/mothership-chat-context'
 import { MOTHERSHIP_CHAT_ID_HEADER } from '@/lib/mothership/constants'
 import { SIM_NEW_TAB_ID } from '@/lib/navigation/browser-extension'
+import { MULTI_FILE_UPLOAD_MAX_FILES } from '@/lib/uploads/client/admission'
 import { dropOnChat } from '@/scripts/browser-extension-e2e/chat-file-drop'
 import { requestOnOwnConnection } from '@/scripts/e2e-api-request'
 
@@ -598,7 +599,7 @@ try {
     const draft = await openPage()
     try {
       await draft.goto(`${base.origin}/extension/create-link`)
-      await expect(draft.getByRole('heading', { name: 'Sign in to create a link' })).toBeVisible()
+      await expect(draft.getByText('Sign in to create a link', { exact: true })).toBeVisible()
       await screenshot('create-link-sign-in', draft)
     } finally {
       await draft.close()
@@ -639,7 +640,7 @@ try {
         await recovery.goto(`chrome-extension://${extensionId}/sidepanel.html`)
         const app = recovery.frames().find((candidate) => candidate.url().startsWith(base.origin))
         assert(app, 'Recovery panel must load the real app')
-        await app.getByRole('heading', { name: 'Sign in to Sim', exact: true }).click()
+        await app.getByText('Sign in to Sim', { exact: true }).click()
         assert.equal(await (await signedOutSession).json(), null)
         await expect
           .poll(
@@ -681,9 +682,7 @@ try {
             focused: true,
             visibilityState: 'visible',
           })
-          await expect(
-            app.getByRole('heading', { name: 'Sign in to Sim', exact: true })
-          ).toBeVisible()
+          await expect(app.getByText('Sign in to Sim', { exact: true })).toBeVisible()
           await screenshot('sign-in-manual-refresh', recovery)
           const [response] = await Promise.all([
             app.waitForNavigation({ waitUntil: 'load' }),
@@ -762,7 +761,10 @@ try {
     if (mode === 'shortcut') {
       await frame().getByRole('button', { name: 'Attach current page', exact: true }).press('Enter')
     } else {
-      await frame().getByRole('button', { name: 'Add resources', exact: true }).press('Enter')
+      // The + menu is "Add files" in Assistant mode and "Add resources" elsewhere; both hold the capture items.
+      await frame()
+        .getByRole('button', { name: /^Add (resources|files)$/ })
+        .press('Enter')
       await frame()
         .getByRole('menuitem', {
           name: mode === 'page' ? 'Current page' : 'Selected text',
@@ -894,7 +896,7 @@ try {
   const verifyPendingCaptureDrop = async (scope: 'workspace' | 'organization' | 'assistant') => {
     const app = frame()
     const input = app.getByRole('textbox', {
-      name: scope === 'workspace' ? 'Message' : 'Ask Sim',
+      name: 'Message',
       exact: true,
     })
     await expect(input).toBeVisible()
@@ -925,7 +927,12 @@ try {
     await browserContext.route(endpoint, interceptChat)
     await browserContext.route(uploadEndpoint, interceptUpload)
     try {
-      await app.getByRole('button', { name: 'Add resources', exact: true }).press('Enter')
+      await app
+        .getByRole('button', {
+          name: scope === 'assistant' ? 'Add files' : 'Add resources',
+          exact: true,
+        })
+        .press('Enter')
       const preference = app.getByRole('menuitemcheckbox', { name: 'Reference current page' })
       await expect(preference).toBeVisible()
       if ((await preference.getAttribute('aria-checked')) !== 'true')
@@ -1009,7 +1016,7 @@ try {
         )
         .toBe(false)
       await expect(
-        app.getByText('Your draft changed while the page was being read. Send again to continue.', {
+        app.getByText('Your draft changed while the page was being read', {
           exact: true,
         })
       ).toHaveCount(0)
@@ -1235,8 +1242,8 @@ try {
             })
             assert(dimensions.scroll <= dimensions.width + 1, `Horizontal overflow at ${width}px`)
             assert(
-              /season/i.test(dimensions.font),
-              `Season font is not applied in ${surface === shell ? 'shell' : 'app'}: ${dimensions.font}`
+              /geist/i.test(dimensions.font),
+              `Geist font is not applied in ${surface === shell ? 'shell' : 'app'}: ${dimensions.font}`
             )
           }
           await expect(attachments()).toHaveCount(0)
@@ -1486,9 +1493,9 @@ try {
         'https://example.com/qa-evidence'
       )
       await shell.bringToFront()
-      await dialog.getByRole('button', { name: 'Actions for QA evidence' }).click()
+      await dialog.getByRole('link', { name: 'QA evidence' }).click({ button: 'right' })
       await frame().getByRole('menuitem', { name: 'Copy link', exact: true }).click()
-      await expect(dialog.getByRole('button', { name: 'Link copied', exact: true })).toBeVisible()
+      await expect(frame().getByText('Link copied', { exact: true })).toBeVisible()
       await screenshot('source-link-copied')
       const recorded = await recordSnapshot(frame())
       assert(recorded.includes('"type":2'), 'Recorder did not produce a full DOM snapshot')
@@ -1614,16 +1621,16 @@ try {
         ).toHaveAttribute('target', '_blank')
         await seedViewerOrganization()
         await tab.reload()
-        const draft = home.getByRole('textbox', { name: 'Ask Sim', exact: true })
+        const draft = home.getByRole('textbox', { name: 'Message', exact: true })
         await expect(draft).toBeVisible({ timeout: 120_000 })
         await screenshot('new-tab-home', tab)
         await draft.fill('Compare the launch notes')
-        await expect(home.getByRole('button', { name: 'Send', exact: true })).toBeEnabled()
+        await expect(home.getByRole('button', { name: 'Send message', exact: true })).toBeEnabled()
         const another = await isolated.newPage()
         await another.goto('chrome://newtab/')
         const blank = another
           .frameLocator('iframe[title="Sim Home"]')
-          .getByRole('textbox', { name: 'Ask Sim', exact: true })
+          .getByRole('textbox', { name: 'Message', exact: true })
         await expect(blank).toHaveValue('')
         await another.close()
         await tab.bringToFront()
@@ -1669,9 +1676,7 @@ try {
       })
       try {
         await draft.goto(`${base.origin}/extension/create-link`)
-        await expect(
-          draft.getByRole('heading', { name: 'Links unavailable', exact: true })
-        ).toBeVisible()
+        await expect(draft.getByText('Links unavailable', { exact: true })).toBeVisible()
         await screenshot('create-link-unavailable', draft)
         await draft.close()
         await seedViewerOrganization()
@@ -2256,7 +2261,7 @@ try {
         values (${permissionGroupId}, ${scope.organizationId}, 'Revoked Build access',
         ${sql.json({ disableWorkspaceCreation: true })}, ${userId}, true)`
       try {
-        await expect(frame().getByText('This chat is unavailable.')).toBeVisible({
+        await expect(frame().getByText('This chat is unavailable', { exact: true })).toBeVisible({
           timeout: ACCESS_REVALIDATION_TIMEOUT_MS,
         })
         await expect(
@@ -2267,9 +2272,7 @@ try {
         const [savedChat] = await sql`select config from copilot_chats where id=${chatId}`
         assert.equal(toRecord(savedChat.config).conversationMode, 'agent')
         await frame().getByRole('button', { name: 'Back to chat', exact: true }).click()
-        await expect(
-          frame().getByRole('button', { name: 'Attach image', exact: true })
-        ).toBeVisible()
+        await expect(frame().getByRole('button', { name: 'Add files', exact: true })).toBeVisible()
         await expect.poll(() => new URL(frame().url()).searchParams.get('chat')).toBeNull()
         await expect(attachments()).toHaveCount(0)
         await captureScreenshot('assistant-after-build-revocation')
@@ -2347,7 +2350,9 @@ try {
     'Another user’s existing workspace fails closed and returns to an authorized workspace',
     async () => {
       await navigate(`${base.origin}/extension/${deniedId}`)
-      await expect(frame().getByText('This workspace is unavailable.')).toBeVisible()
+      await expect(
+        frame().getByText('This workspace is unavailable', { exact: true })
+      ).toBeVisible()
       await expect(frame().getByRole('textbox', { name: 'Message', exact: true })).toHaveCount(0)
       await frame().getByRole('link', { name: 'Choose another workspace' }).click()
       await frame().getByRole('link', { name: 'Extension QA alpha', exact: true }).click()
@@ -2362,7 +2367,7 @@ try {
       await expect
         .poll(() => new URL(frame().url()).pathname)
         .toBe(`/extension/o/${organizationId}`)
-      await expect(frame().getByRole('textbox', { name: 'Ask Sim', exact: true })).toBeVisible()
+      await expect(frame().getByRole('textbox', { name: 'Message', exact: true })).toBeVisible()
       await expect(frame().getByRole('button', { name: 'Voice input', exact: true })).toBeVisible()
       await screenshot('organization-new-chat')
       await setPanelViewport(320, 844)
@@ -2378,7 +2383,7 @@ try {
         await route.fulfill({ status: 403, json: { error: 'QA admission rejected' } })
       })
       try {
-        await frame().getByRole('textbox', { name: 'Ask Sim', exact: true }).press('Enter')
+        await frame().getByRole('textbox', { name: 'Message', exact: true }).press('Enter')
         await expect.poll(() => submitted).toBeTruthy()
         const payload = toRecord(submitted)
         assert.equal(payload.organizationId, organizationId)
@@ -2400,11 +2405,13 @@ try {
       await navigate(
         `${base.origin}/extension/o/${otherOrganizationId}?chat=${otherOrganizationChatId}`
       )
-      await expect(frame().getByText('This organization is unavailable.')).toBeVisible()
+      await expect(
+        frame().getByText('This organization is unavailable', { exact: true })
+      ).toBeVisible()
       for (const chatId of [historyId, otherOrganizationChatId]) {
         await navigate(`${base.origin}/extension/o/${organizationId}?chat=${chatId}`)
-        await expect(frame().getByText('This chat is unavailable.')).toBeVisible()
-        await expect(frame().getByRole('textbox', { name: 'Ask Sim', exact: true })).toHaveCount(0)
+        await expect(frame().getByText('This chat is unavailable', { exact: true })).toBeVisible()
+        await expect(frame().getByRole('textbox', { name: 'Message', exact: true })).toHaveCount(0)
       }
       await screenshot('organization-wrong-scope-history')
     }
@@ -2448,7 +2455,7 @@ try {
       await expect
         .poll(() => new URL(frame().url()).pathname)
         .toBe(`/extension/o/${organizationId}`)
-      await expect(frame().getByRole('textbox', { name: 'Ask Sim', exact: true })).toHaveValue('')
+      await expect(frame().getByRole('textbox', { name: 'Message', exact: true })).toHaveValue('')
       await expect(attachments()).toHaveCount(0)
       await screenshot('shared-workspace-organization-navigation')
     }
@@ -2534,7 +2541,7 @@ try {
           const expectDraftHeld = async () => {
             await input().press('Enter')
             await expect(
-              frame().getByText('Connecting to Sim. Try again in a moment.').first()
+              frame().getByText('Connecting to Sim', { exact: true }).first()
             ).toBeVisible()
             await expect(input()).toHaveValue(draft)
             assert.equal(received.length, 1)
@@ -2625,13 +2632,12 @@ try {
       try {
         for (const org of [false, true]) {
           const target = org ? `/extension/o/${organizationId}` : `/extension/${alphaId}`
-          const input = () =>
-            frame().getByRole('textbox', { name: org ? 'Ask Sim' : 'Message', exact: true })
+          const input = () => frame().getByRole('textbox', { name: 'Message', exact: true })
           await openScenario(target, `${org ? 'organization' : 'workspace'}-reference`)
           await expect(input()).toBeVisible()
           await input().fill('Summarize the current page')
           const submit = frame().getByRole('button', {
-            name: org ? 'Send' : 'Send message',
+            name: 'Send message',
             exact: true,
           })
           await submit.click({ trial: true })
@@ -2672,10 +2678,7 @@ try {
             count = received.length
             phase = `denied-${gesture}-send`
             if (gesture === 'keyboard') await input().press('Enter')
-            else
-              await frame()
-                .getByRole('button', { name: org ? 'Send' : 'Send message', exact: true })
-                .click()
+            else await frame().getByRole('button', { name: 'Send message', exact: true }).click()
             await expect(
               shell.getByRole('button', { name: 'Allow across websites', exact: true })
             ).toBeEnabled()
@@ -2781,7 +2784,7 @@ try {
             await route.continue()
           })
           const input = frame().getByRole('textbox', {
-            name: org ? 'Ask Sim' : 'Message',
+            name: 'Message',
             exact: true,
           })
           await input.fill('')
@@ -2794,7 +2797,7 @@ try {
               )
               await input.press('Enter')
               await expect(
-                frame().getByRole('button', { name: org ? 'Send' : 'Send message', exact: true })
+                frame().getByRole('button', { name: 'Send message', exact: true })
               ).toBeDisabled()
               assert.equal(submitted.length, count, 'A pending upload triggered a chat send')
             } finally {
@@ -2890,34 +2893,56 @@ try {
   await checkCapture(
     'Large attachment stacks keep the composer reachable without nested desktop scrolling',
     async () => {
-      const names = Array.from(
-        { length: 20 },
-        (_, index) => `extension-qa-long-attachment-name-${index + 1}.txt`
-      )
+      const panelHeight = 844
+      /** The shortest panel this check shrinks to when the upload cap's files fit in 844px. */
+      const minPanelHeight = 480
       const endpoint = `${base.origin}/api/mothership/chat`
       for (const [name, path, inputLabel, sendLabel] of [
         ['workspace-new', `/extension/${alphaId}`, 'Message', 'Send message'],
         ['workspace-history', `/extension/${alphaId}?chat=${historyId}`, 'Message', 'Send message'],
-        ['organization-new', `/extension/o/${organizationId}`, 'Ask Sim', 'Send'],
+        ['organization-new', `/extension/o/${organizationId}`, 'Message', 'Send message'],
       ] as const) {
         await navigate(`${base.origin}${path}`)
-        await setPanelViewport(320, 844)
+        await setPanelViewport(320, panelHeight)
         await capture('shortcut')
-        for (const filename of names) await attachFile(filename)
-        const geometry = await attachments()
-          .first()
-          .evaluate((chip) => {
-            const strip = chip.parentElement?.parentElement
-            if (!strip) throw new Error('Missing attachment strip')
-            return { height: strip.clientHeight, contentHeight: strip.scrollHeight }
-          })
-        assert(geometry.contentHeight > 844, 'The fixture did not exceed the panel height')
+        const stripGeometry = () =>
+          attachments()
+            .first()
+            .evaluate((chip) => {
+              const strip = chip.parentElement?.parentElement
+              if (!strip) throw new Error('Missing attachment strip')
+              return { height: strip.clientHeight, contentHeight: strip.scrollHeight }
+            })
+        const names: string[] = []
+        let geometry = { height: 0, contentHeight: 0 }
+        while (
+          geometry.contentHeight <= panelHeight &&
+          names.length < MULTI_FILE_UPLOAD_MAX_FILES
+        ) {
+          const filename = `extension-qa-long-attachment-name-${names.length + 1}.txt`
+          await attachFile(filename)
+          names.push(filename)
+          geometry = await stripGeometry()
+        }
+        // Uploads stop at the cap, so when its files fit a tall panel the panel shrinks instead.
+        const viewportHeight =
+          geometry.contentHeight > panelHeight
+            ? panelHeight
+            : Math.max(minPanelHeight, Math.floor(geometry.contentHeight * 0.75))
+        if (viewportHeight !== panelHeight) {
+          await setPanelViewport(320, viewportHeight)
+          geometry = await stripGeometry()
+        }
+        assert(
+          geometry.contentHeight > viewportHeight,
+          `The fixture did not exceed the ${viewportHeight}px panel with ${names.length} attachments`
+        )
         assert(
           geometry.contentHeight <= geometry.height + 1,
           'Desktop attachments gained nested scrolling'
         )
         await shell.bringToFront()
-        await shell.mouse.move(160, 760)
+        await shell.mouse.move(160, Math.min(760, viewportHeight - 84))
         await expect
           .poll(() =>
             attachments()
@@ -3005,7 +3030,7 @@ try {
         verifyLiveChat({
           name: 'organization',
           url: `${base.origin}/extension/o/${organizationId}`,
-          inputLabel: 'Ask Sim',
+          inputLabel: 'Message',
           draftKey: `extension:${userId}:organization:${organizationId}:home`,
           organizationId,
         })
@@ -3039,7 +3064,12 @@ try {
         await frame().getByRole('button', { name: 'Add resources', exact: true }).click()
         await expect(toggle).toHaveAttribute('aria-checked', String(!checked))
         const search = frame().getByPlaceholder('Search resources')
+        // Uploads lead the menu, above the page actions.
         await search.press('ArrowDown')
+        await expect(
+          frame().getByRole('menuitem', { name: 'Upload files', exact: true })
+        ).toBeFocused()
+        await shell.keyboard.press('ArrowDown')
         await expect(
           frame().getByRole('menuitem', { name: 'Current page', exact: true })
         ).toBeFocused()
@@ -3170,7 +3200,7 @@ try {
           await expect
             .poll(() => new URL(frame().url()).pathname)
             .toBe(`/extension/o/${organizationId}`)
-          await expect(frame().getByRole('textbox', { name: 'Ask Sim', exact: true })).toBeVisible()
+          await expect(frame().getByRole('textbox', { name: 'Message', exact: true })).toBeVisible()
           await expect(attachments()).toHaveCount(0)
         } finally {
           await sql`delete from permission_group where id=${permissionGroupId}`
@@ -3184,9 +3214,11 @@ try {
     async () => {
       assert(userId)
       await navigate(`${base.origin}/extension/o/${organizationId}`)
-      const input = frame().getByRole('textbox', { name: 'Ask Sim', exact: true })
+      const input = frame().getByRole('textbox', { name: 'Message', exact: true })
       await expect(input).toBeVisible()
-      await expect(frame().getByRole('button', { name: 'Attach file', exact: true })).toBeVisible()
+      await expect(
+        frame().getByRole('button', { name: 'Add resources', exact: true })
+      ).toBeVisible()
       await capture()
       await input.fill('Keep this draft when Build access changes.')
       await attachFile()
@@ -3196,7 +3228,7 @@ try {
       values (${generateId()}, ${organizationId}, 'Search only',
       ${sql.json({ disableWorkspaceCreation: true })}, ${userId}, true)`
       await advanceAccessRevalidation()
-      await expect(frame().getByRole('button', { name: 'Attach image', exact: true })).toBeVisible({
+      await expect(frame().getByRole('button', { name: 'Add files', exact: true })).toBeVisible({
         timeout: revalidationTimeout,
       })
       await expect(input).toHaveValue('Keep this draft when Build access changes.')
@@ -3285,9 +3317,7 @@ try {
         await shell.goto(`chrome-extension://${extensionId}/sidepanel.html`)
         await observeCaptureReceipts()
         await navigate(`${base.origin}/extension/o/${organizationId}`)
-        await expect(
-          frame().getByRole('button', { name: 'Attach image', exact: true })
-        ).toBeVisible()
+        await expect(frame().getByRole('button', { name: 'Add files', exact: true })).toBeVisible()
         await verifyPendingCaptureDrop('assistant')
       } finally {
         await captureGate.dispose()
@@ -3299,7 +3329,7 @@ try {
     async () => {
       assert(userId)
       await navigate(`${base.origin}/extension/o/${organizationId}`)
-      await expect(frame().getByRole('textbox', { name: 'Ask Sim', exact: true })).toBeVisible()
+      await expect(frame().getByRole('textbox', { name: 'Message', exact: true })).toBeVisible()
       await capture()
       await expect(attachments()).toHaveCount(1)
       await shell.bringToFront()
@@ -3314,8 +3344,10 @@ try {
           advanceAccessRevalidation
         ),
       ])
-      await expect(frame().getByText('This organization is unavailable.')).toBeVisible()
-      await expect(frame().getByRole('textbox', { name: 'Ask Sim', exact: true })).toHaveCount(0)
+      await expect(
+        frame().getByText('This organization is unavailable', { exact: true })
+      ).toBeVisible()
+      await expect(frame().getByRole('textbox', { name: 'Message', exact: true })).toHaveCount(0)
       await expect(attachments()).toHaveCount(0)
       await screenshot('organization-membership-revoked')
       await navigate(`${base.origin}/extension/${alphaId}`)
@@ -3341,7 +3373,9 @@ try {
             advanceAccessRevalidation
           ),
         ])
-        await expect(frame().getByText('This workspace is unavailable.')).toBeVisible()
+        await expect(
+          frame().getByText('This workspace is unavailable', { exact: true })
+        ).toBeVisible()
         await expect(frame().getByRole('textbox', { name: 'Message', exact: true })).toHaveCount(0)
         await expect(attachments()).toHaveCount(0)
         await screenshot('workspace-membership-revoked')
@@ -3362,11 +3396,12 @@ try {
     url.origin === base.origin && url.pathname === '/api/workspaces'
   for (const [status, name] of [
     [503, 'A transient workspace-list refetch preserves the mounted picker and scroll position'],
+    [400, 'An invalid workspace-list refetch preserves the mounted picker and scroll position'],
     [401, 'An expired workspace-list session replaces cached choices with sign-in recovery'],
     [403, 'A forbidden workspace-list refetch removes cached choices'],
     [404, 'A missing workspace-list refetch removes cached choices'],
-    [400, 'An invalid workspace-list request removes cached choices'],
   ] as const) {
+    const keepsChoices = status !== 401 && status !== 403 && status !== 404
     await checkAccess(name, async () => {
       await navigate(`${base.origin}/extension`)
       const choices = frame().getByRole('navigation', { name: 'Workspaces', exact: true })
@@ -3402,17 +3437,24 @@ try {
               requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
             )
         )
-        if (status === 503) {
+        if (keepsChoices) {
           assert(
             await original.evaluate((element) => element.isConnected),
-            'A transient workspace-list refetch unmounted the picker'
+            `A ${status} workspace-list refetch unmounted the picker`
           )
           assert.equal(await scroller.evaluate((element) => element.scrollTop), scrollTop)
           await expect(choices.getByRole('link').last()).toHaveAttribute(
             'href',
             `/extension/${alphaId}`
           )
-          await screenshot('workspace-picker-refetch-outage')
+          await expect(
+            frame().getByRole('button', { name: 'Try again', exact: true })
+          ).toBeVisible()
+          await screenshot(
+            status === 503
+              ? 'workspace-picker-refetch-outage'
+              : `workspace-picker-refetch-${status}`
+          )
           await choices.getByRole('link', { name: 'Extension QA alpha', exact: true }).click()
           await expect(frame().getByRole('textbox', { name: 'Message', exact: true })).toBeVisible()
         } else {
@@ -3421,7 +3463,7 @@ try {
             await expect(frame().getByRole('link', { name: 'Sign in', exact: true })).toBeVisible()
           else
             await expect(
-              frame().getByRole('button', { name: 'Retry loading workspaces', exact: true })
+              frame().getByRole('button', { name: 'Try again', exact: true })
             ).toBeVisible()
           await screenshot(`workspace-picker-refetch-${status}`)
         }
@@ -3544,9 +3586,11 @@ try {
           if (scope === 'session')
             await expect(frame().getByRole('link', { name: 'Sign in', exact: true })).toBeVisible()
           else if (scope === 'workspace')
-            await expect(frame().getByText('This workspace is unavailable.')).toBeVisible()
+            await expect(
+              frame().getByText('This workspace is unavailable', { exact: true })
+            ).toBeVisible()
           else
-            await expect(frame().getByText('Unable to check access', { exact: true })).toBeVisible()
+            await expect(frame().getByText("Couldn't check access", { exact: true })).toBeVisible()
           await expect(frame().getByRole('textbox', { name: 'Message', exact: true })).toHaveCount(
             0
           )
@@ -3569,7 +3613,7 @@ try {
     })
     try {
       await navigate(`${base.origin}/extension/${alphaId}`)
-      await expect(frame().getByText('Unable to check access', { exact: true })).toBeVisible()
+      await expect(frame().getByText("Couldn't check access", { exact: true })).toBeVisible()
       await expect(frame().getByRole('textbox', { name: 'Message', exact: true })).toHaveCount(0)
       await screenshot('permission-policy-initial-outage')
     } finally {

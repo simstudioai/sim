@@ -37,21 +37,21 @@ export function MemberPicker({ organizationId, selected, onChange }: MemberPicke
       options={options}
       value={selected?.userId ?? ''}
       onChange={onChange}
-      placeholder='Choose a member'
+      placeholder='Select a member'
       searchable
       searchMode='server'
       onSearchChange={setSearch}
       onOpenChange={setOpen}
-      searchPlaceholder='Search members...'
+      searchPlaceholder='Search members…'
       isLoading={waiting || roster.isPending}
       hasMore={!waiting && roster.hasNextPage}
       isLoadingMore={roster.isFetchingNextPage}
       onLoadMore={() => void roster.fetchNextPage()}
       error={roster.error?.message}
-      emptyMessage={term ? 'No members found' : 'No members'}
+      emptyMessage={term ? 'No matching members' : 'No members yet'}
       align='start'
       dropdownWidth={256}
-      className='w-auto max-w-[256px]'
+      className='w-auto max-w-64'
     />
   )
 }

@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Chip } from '@sim/emcn'
+import { Chip, pageHeadingClassName } from '@sim/emcn'
 import { CircleAlert } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { useRouter } from 'next/navigation'
@@ -58,7 +58,7 @@ function WorkspaceStatusCard({
           <CircleAlert className='size-[18px] text-[var(--text-icon)]' aria-hidden />
         </div>
         <div className='space-y-1'>
-          <h1 className='text-lg text-[var(--text-primary)]'>{title}</h1>
+          <h1 className={pageHeadingClassName}>{title}</h1>
           <p className='text-sm text-[var(--text-muted)]'>{description}</p>
         </div>
         <div className='flex items-center gap-2'>
@@ -216,8 +216,8 @@ export default function WorkspacePage() {
   if (failedToLoad) {
     return (
       <WorkspaceStatusCard
-        title='Failed to load your workspaces'
-        description='Try again, or sign out and back in.'
+        title="Couldn't load your workspaces"
+        description='Try again, or sign out and back in'
         primaryLabel='Try again'
         onPrimary={() => window.location.reload()}
       />

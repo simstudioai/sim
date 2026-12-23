@@ -112,7 +112,7 @@ function ConnectionItem({
         draggable
         onDragStart={(e) => onConnectionDragStart(e, connection)}
         className={cn(
-          'group flex h-[26px] cursor-grab items-center gap-2 rounded-lg px-1.5 text-sm active:cursor-grabbing hover-hover:bg-[var(--surface-6)] dark:hover-hover:bg-[var(--surface-5)]',
+          'group flex h-6.5 cursor-grab items-center gap-2 rounded-lg px-1.5 text-sm active:cursor-grabbing hover-hover:bg-[var(--surface-hover)]',
           hasFields && 'cursor-pointer'
         )}
         onClick={() => hasFields && onToggleExpand(connection.id)}
@@ -125,7 +125,7 @@ function ConnectionItem({
         <span
           className={cn(
             'truncate',
-            'text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]'
+            'text-[var(--text-muted)] group-hover:text-[var(--text-primary)]'
           )}
         >
           {connection.name}
@@ -133,7 +133,7 @@ function ConnectionItem({
         {hasFields && (
           <ChevronDown
             className={cn(
-              'size-[8px] shrink-0 text-[var(--text-tertiary)] transition-transform duration-100 group-hover:text-[var(--text-primary)]',
+              'size-3.5 shrink-0 text-[var(--text-icon)] transition-transform duration-100',
               !isExpanded && '-rotate-90'
             )}
           />

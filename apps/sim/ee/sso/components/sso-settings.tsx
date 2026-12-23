@@ -1,19 +1,17 @@
 'use client'
 
 import { useState } from 'react'
-import { ChipConfirmModal, ChipModalTabs, toast } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
+import { ChipConfirmModal, ChipTabs, EmptyLine, toast } from '@sim/emcn'
 import { useQueryStates } from 'nuqs'
+import { SettingsPanel } from '@/components/settings/settings-panel'
+import { useSettingsSubview } from '@/components/settings/use-settings-subview'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import {
   ssoSettingsParsers,
   ssoSettingsUrlKeys,
 } from '@/app/o/[organizationId]/settings/components/sso/search-params'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { ScimSection } from '@/ee/scim/components/scim-section'
 import { RequireSsoSection } from '@/ee/sso/components/require-sso-section'
 import { SsoProviderList } from '@/ee/sso/components/sso-provider-list'
@@ -43,23 +41,25 @@ export function SSO({ organizationId }: SSOProps) {
 }
 
 function OrganizationSsoSettings({ organizationId }: SSOProps) {
-  const [{ tab: requestedTab, provider: requestedProvider, createProvider }, setParams] =
-    useQueryStates(ssoSettingsParsers, ssoSettingsUrlKeys)
+  const [{ tab: requestedTab }, setParams] = useQueryStates(ssoSettingsParsers, ssoSettingsUrlKeys)
+  const providerView = useSettingsSubview({ idParam: 'provider', createParam: 'createProvider' })
+  const requestedProvider = providerView.id
+  const createProvider = providerView.creating
   const { billingEnabled, features } = useDeploymentShape()
   const billing = useOrganizationPlanSeats(organizationId, { enabled: billingEnabled })
+  const billingData = isBlockingQueryError(billing) ? undefined : billing.data
   const providers = useSSOProviders({ organizationId })
+  const providersData = isBlockingQueryError(providers) ? undefined : providers.data
   const provisioningAvailable = features.scim
   const tab = requestedTab === 'provisioning' && !provisioningAvailable ? 'sign-in' : requestedTab
-  const providerList = providers.data?.providers ?? []
+  const providerList = providersData?.providers ?? []
   const selectedProvider =
     requestedProvider && !createProvider
       ? providerList.find((entry) => entry.providerId === requestedProvider)
       : undefined
   const signInView: 'create' | 'detail' | 'list' =
     providerList.length === 0 || createProvider ? 'create' : selectedProvider ? 'detail' : 'list'
-  /** Opening pushed a history entry; closing must not push another. */
-  const showList = () =>
-    void setParams({ provider: null, createProvider: null }, { history: 'replace' })
+  const showList = providerView.close
   const deleteProvider = useDeleteSSOProvider()
   const setPrimaryProvider = useSetPrimarySSOProvider()
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null)
@@ -91,89 +91,80 @@ function OrganizationSsoSettings({ organizationId }: SSOProps) {
 
   const handleConfirmPrimary = async () => {
     if (!pendingPrimary?.providerId) return
-    try {
-      await setPrimaryProvider.mutateAsync(pendingPrimary.providerId)
-      toast.success(`${pendingPrimary.providerId} is now the primary provider`)
-      setPendingPrimaryId(null)
-    } catch (error) {
-      toast.error(getErrorMessage(error, 'Failed to change the primary provider'))
-    }
+    await setPrimaryProvider.mutateAsync(pendingPrimary.providerId)
+    toast.success(`${pendingPrimary.providerId} is now the primary provider`)
   }
 
   const handleConfirmDelete = async () => {
     if (!pendingDelete?.providerId) return
-    try {
-      await deleteProvider.mutateAsync(pendingDelete.providerId)
-      toast.success('Identity provider deleted')
-      setPendingDeleteId(null)
-      if (selectedProvider?.providerId === pendingDelete.providerId) showList()
-    } catch (error) {
-      toast.error(getErrorMessage(error, 'Failed to delete identity provider'))
-    }
+    await deleteProvider.mutateAsync(pendingDelete.providerId)
+    toast.success('Identity provider deleted')
+    if (selectedProvider?.providerId === pendingDelete.providerId) showList()
   }
 
   if (billingEnabled && billing.isLoading) {
-    return <SettingsEmptyState variant='inline'>Loading sign-in settings...</SettingsEmptyState>
+    return null
   }
 
-  if (billingEnabled && billing.data === undefined && billing.error) {
+  if (billingEnabled && !billingData) {
     return (
-      <SettingsQueryErrorState
-        error={billing.error}
-        fallback='Failed to load organization access'
-        isRetrying={billing.isFetching}
-        onRetry={() => void billing.refetch()}
-      />
+      <SettingsPanel>
+        <SettingsQueryErrorState
+          error={billing.error}
+          fallback="Couldn't load organization access"
+          isRetrying={billing.isFetching}
+          onRetry={() => void billing.refetch()}
+        />
+      </SettingsPanel>
     )
   }
 
-  if (billingEnabled && !billing.data?.data.hasEnterprisePlan) {
-    return <SettingsEmptyState>Single sign-on requires an Enterprise plan.</SettingsEmptyState>
+  if (billingEnabled && !billingData?.data.hasEnterprisePlan) {
+    return (
+      <SettingsPanel>
+        <EmptyLine>Single sign-on requires an Enterprise plan</EmptyLine>
+      </SettingsPanel>
+    )
   }
 
   return (
-    <div className='flex flex-col gap-7'>
+    <div className='flex flex-col gap-6'>
       {billing.error != null && (
         <SettingsQueryErrorState
           error={billing.error}
-          fallback='Failed to refresh organization access'
+          fallback="Couldn't refresh organization access"
           isRetrying={billing.isFetching}
           onRetry={() => void billing.refetch()}
-          variant='inline'
         />
       )}
-      <ChipModalTabs
-        tabs={SETTINGS_TABS.filter(
+      <ChipTabs
+        options={SETTINGS_TABS.filter(
           (entry) => entry.value !== 'provisioning' || provisioningAvailable
         )}
         value={tab}
-        onChange={(value) => {
-          const next = SETTINGS_TABS.find((entry) => entry.value === value)
-          if (next) void setParams({ tab: next.value })
-        }}
-        aria-label='Single sign-on settings'
+        onChange={(value) => void setParams({ tab: value })}
+        aria-label='Single sign-on views'
       />
 
       <div hidden={tab !== 'sign-in'}>
-        {providers.isLoading ? (
-          <SettingsEmptyState variant='inline'>Loading identity providers...</SettingsEmptyState>
-        ) : providers.data === undefined && providers.error ? (
+        {providers.error && (
           <SettingsQueryErrorState
             error={providers.error}
-            fallback='Failed to load single sign-on settings'
+            fallback="Couldn't load single sign-on settings"
             isRetrying={providers.isFetching}
             onRetry={() => void providers.refetch()}
           />
+        )}
+        {!providersData ? (
+          tab === 'sign-in' && <SettingsPanel docsLink={DOCS_LINKS['sign-in']} />
         ) : signInView === 'list' ? (
-          <div className='flex flex-col gap-7'>
+          <div className='flex flex-col gap-6'>
             <SsoProviderList
               providers={providerList}
               active={tab === 'sign-in'}
               docsLink={DOCS_LINKS['sign-in']}
-              onAdd={() => void setParams({ provider: null, createProvider: true })}
-              onOpen={(providerId) =>
-                void setParams({ provider: providerId, createProvider: null })
-              }
+              onAdd={providerView.create}
+              onOpen={providerView.open}
             />
             <RequireSsoSection organizationId={organizationId} />
           </div>
@@ -184,9 +175,7 @@ function OrganizationSsoSettings({ organizationId }: SSOProps) {
             existingProvider={selectedProvider}
             active={tab === 'sign-in'}
             onOpenDomains={() => void setParams({ tab: 'domains' })}
-            onSaved={(providerId) =>
-              void setParams({ provider: providerId, createProvider: null }, { history: 'replace' })
-            }
+            onSaved={providerView.showCreated}
             onBack={providerList.length > 0 ? showList : undefined}
             onDelete={
               selectedProvider
@@ -206,16 +195,14 @@ function OrganizationSsoSettings({ organizationId }: SSOProps) {
           onOpenChange={(open) => !open && setPendingPrimaryId(null)}
           title='Make primary provider'
           text={[
-            'Make ',
-            { text: pendingPrimary?.providerId ?? 'this provider', bold: true },
-            ` the primary provider for ${pendingPrimary?.domain ?? 'its domain'}? Everyone there signs in through it from their next sign-in. Nobody is signed out, and the current primary stays configured so you can switch back.`,
+            { text: pendingPrimary?.providerId ?? 'This provider', bold: true },
+            ` becomes the primary provider for ${pendingPrimary?.domain ?? 'its domain'}. Everyone there signs in through it from their next sign-in. Nobody is signed out, and the current primary stays configured so you can switch back`,
           ]}
           confirm={{
             label: 'Make primary',
             variant: 'primary',
-            onClick: () => void handleConfirmPrimary(),
-            pending: setPrimaryProvider.isPending,
-            pendingLabel: 'Switching...',
+            onClick: handleConfirmPrimary,
+            pendingLabel: 'Switching…',
           }}
         />
 
@@ -224,22 +211,15 @@ function OrganizationSsoSettings({ organizationId }: SSOProps) {
           onOpenChange={(open) => !open && setPendingDeleteId(null)}
           title='Delete identity provider'
           text={[
-            'Delete ',
-            { text: pendingDelete?.providerId ?? 'this provider', bold: true },
-            '? ',
             deleteSignInProvider
-              ? `People at ${deleteDomain} ${pendingDelete?.isPrimary ? 'will sign in through' : 'keep signing in through'} ${deleteSignInProvider.providerId}.`
-              : {
-                  text: `People at ${deleteDomain} can no longer sign in through it.`,
-                  error: true,
-                },
-            ' Their accounts and memberships stay.',
+              ? `People at ${deleteDomain} ${pendingDelete?.isPrimary ? 'sign in through' : 'keep signing in through'} ${deleteSignInProvider.providerId}.`
+              : `People at ${deleteDomain} can no longer sign in through it.`,
+            ' Their accounts and memberships stay',
           ]}
           confirm={{
             label: 'Delete',
-            onClick: () => void handleConfirmDelete(),
-            pending: deleteProvider.isPending,
-            pendingLabel: 'Deleting...',
+            onClick: handleConfirmDelete,
+            pendingLabel: 'Deleting…',
           }}
         />
       </div>

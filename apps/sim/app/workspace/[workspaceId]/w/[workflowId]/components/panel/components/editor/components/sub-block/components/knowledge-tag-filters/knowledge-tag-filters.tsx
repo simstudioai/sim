@@ -5,9 +5,11 @@ import {
   Badge,
   Button,
   cn,
+  CollapsibleCardBody,
+  CollapsibleCardHeader,
+  CollapsibleCardRoot,
   Combobox,
   type ComboboxOption,
-  handleKeyboardActivation,
   Input,
   Label,
   Trash,
@@ -20,6 +22,7 @@ import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/
 import { TagDropdown } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/tag-dropdown/tag-dropdown'
 import { getActiveWorkflowSearchHighlight } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
 import { useDependsOnGate } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-depends-on-gate'
+import { useRowActions } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-row-actions'
 import { useSubBlockInput } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-input'
 import { parseJsonArrayValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/utils'
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
@@ -113,6 +116,7 @@ export function KnowledgeTagFilters({
   const parsedFilters = parseFilters(currentValue)
   const filters: TagFilter[] = parsedFilters.length > 0 ? parsedFilters : [createDefaultFilter()]
   const isReadOnly = isPreview || disabled
+  const rowActions = useRowActions(isPreview, isReadOnly)
 
   /**
    * Updates the store with new filters
@@ -219,8 +223,8 @@ export function KnowledgeTagFilters({
 
     return (
       <div className='space-y-1'>
-        <Label className='text-xs text-muted-foreground'>Tag filters</Label>
-        <div className='text-sm text-muted-foreground'>
+        <Label className='text-caption text-[var(--text-muted)]'>Tag filters</Label>
+        <div className='text-sm text-[var(--text-muted)]'>
           {appliedFilters > 0 ? `${appliedFilters} filter(s) applied` : 'No filters'}
         </div>
       </div>
@@ -232,53 +236,43 @@ export function KnowledgeTagFilters({
    * Shows tag name only when collapsed (as summary), generic label when expanded
    */
   const renderFilterHeader = (filter: TagFilter, index: number) => (
-    <div
-      role='button'
-      tabIndex={0}
-      className='flex cursor-pointer items-center justify-between rounded-t-[4px] bg-[var(--surface-4)] px-2.5 py-[5px]'
-      onClick={() => toggleCollapse(filter.id)}
-      onKeyDown={(event) => {
-        if (event.target !== event.currentTarget) return
-        handleKeyboardActivation(event, () => toggleCollapse(filter.id))
-      }}
+    <CollapsibleCardHeader
+      collapsed={filter.collapsed}
+      onToggle={() => toggleCollapse(filter.id)}
+      actions={
+        rowActions.hidden ? undefined : (
+          <>
+            <Button
+              variant='ghost'
+              disabled={Boolean(rowActions.blockedReason)}
+              disabledReason={rowActions.blockedReason}
+              onClick={addFilter}
+              className='h-auto p-0'
+            >
+              <Plus className='size-3.5' />
+              <span className='sr-only'>Add filter</span>
+            </Button>
+            <Button
+              variant='ghost'
+              disabled={Boolean(rowActions.blockedReason)}
+              disabledReason={rowActions.blockedReason}
+              onClick={() => removeFilter(filter.id)}
+              className='h-auto p-0 text-[var(--text-error)] hover-hover:text-[var(--text-error)]'
+            >
+              <Trash className='size-3.5' />
+              <span className='sr-only'>Delete filter</span>
+            </Button>
+          </>
+        )
+      }
     >
-      <div className='flex min-w-0 flex-1 items-center gap-2'>
-        <span className='block truncate text-sm text-[var(--text-tertiary)]'>
-          {filter.collapsed ? filter.tagName || `Filter ${index + 1}` : `Filter ${index + 1}`}
-        </span>
-        {filter.collapsed && filter.tagName && (
-          <Badge variant='type' size='sm'>
-            {FIELD_TYPE_LABELS[filter.fieldType] || 'Text'}
-          </Badge>
-        )}
-      </div>
-      <div className='flex items-center gap-2 pl-2'>
-        <Button
-          variant='ghost'
-          onClick={(e) => {
-            e.stopPropagation()
-            addFilter()
-          }}
-          disabled={isReadOnly}
-          className='h-auto p-0'
-        >
-          <Plus className='size-[14px]' />
-          <span className='sr-only'>Add filter</span>
-        </Button>
-        <Button
-          variant='ghost'
-          onClick={(e) => {
-            e.stopPropagation()
-            removeFilter(filter.id)
-          }}
-          disabled={isReadOnly}
-          className='h-auto p-0 text-[var(--text-error)] hover-hover:text-[var(--text-error)]'
-        >
-          <Trash className='size-[14px]' />
-          <span className='sr-only'>Delete filter</span>
-        </Button>
-      </div>
-    </div>
+      <span className='block truncate text-sm text-[var(--text-muted)]'>
+        {filter.collapsed ? filter.tagName || `Filter ${index + 1}` : `Filter ${index + 1}`}
+      </span>
+      {filter.collapsed && filter.tagName && (
+        <Badge>{FIELD_TYPE_LABELS[filter.fieldType] || 'Text'}</Badge>
+      )}
+    </CollapsibleCardHeader>
   )
 
   /**
@@ -328,7 +322,7 @@ export function KnowledgeTagFilters({
           disabled={isReadOnly}
           autoComplete='off'
           placeholder={placeholder}
-          className='allow-scroll w-full overflow-auto [letter-spacing:inherit] text-transparent caret-foreground'
+          className='allow-scroll w-full overflow-auto [letter-spacing:inherit] text-transparent caret-[var(--text-primary)]'
         />
         <div
           ref={(el) => {
@@ -382,9 +376,9 @@ export function KnowledgeTagFilters({
     const isBetween = filter.operator === 'between'
 
     return (
-      <div className='flex flex-col gap-2 rounded-b-[4px] border-t border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
+      <CollapsibleCardBody>
         <div className='flex flex-col gap-1.5'>
-          <Label className='text-small'>Tag</Label>
+          <Label className='text-control'>Tag</Label>
           <Combobox
             options={tagOptions}
             value={filter.tagName}
@@ -395,7 +389,7 @@ export function KnowledgeTagFilters({
         </div>
 
         <div className='flex flex-col gap-1.5'>
-          <Label className='text-small'>Operator</Label>
+          <Label className='text-control'>Operator</Label>
           <Combobox
             options={operatorOptions}
             value={filter.operator}
@@ -406,35 +400,32 @@ export function KnowledgeTagFilters({
         </div>
 
         <div className='flex flex-col gap-1.5'>
-          <Label className='text-small'>Value</Label>
+          <Label className='text-control'>Value</Label>
           {isBetween ? (
             <div className='flex items-center gap-2'>
               <div className='flex-1'>{renderValueInput(filter, 'tagValue')}</div>
-              <span className='shrink-0 text-xs text-muted-foreground'>to</span>
+              <span className='shrink-0 text-caption text-[var(--text-muted)]'>to</span>
               <div className='flex-1'>{renderValueInput(filter, 'valueTo')}</div>
             </div>
           ) : (
             renderValueInput(filter, 'tagValue')
           )}
         </div>
-      </div>
+      </CollapsibleCardBody>
     )
   }
 
   return (
     <div className='space-y-2'>
       {filters.map((filter, index) => (
-        <div
+        <CollapsibleCardRoot
           key={filter.id}
           data-filter-id={filter.id}
-          className={cn(
-            'rounded-sm border border-[var(--border-1)]',
-            filter.collapsed ? 'overflow-hidden' : 'overflow-visible'
-          )}
+          collapsed={filter.collapsed}
         >
           {renderFilterHeader(filter, index)}
           {!filter.collapsed && renderFilterContent(filter)}
-        </div>
+        </CollapsibleCardRoot>
       ))}
     </div>
   )

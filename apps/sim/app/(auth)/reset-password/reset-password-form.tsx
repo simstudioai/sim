@@ -13,8 +13,8 @@ interface SetNewPasswordFormProps {
   token: string | null
   onSubmit: (password: string) => Promise<void>
   isSubmitting: boolean
-  statusType: 'success' | 'error' | null
-  statusMessage: string
+  /** Why the reset can't go ahead: a bad link or the server's refusal. */
+  error: string | null
   className?: string
 }
 
@@ -22,8 +22,7 @@ export function SetNewPasswordForm({
   token,
   onSubmit,
   isSubmitting,
-  statusType,
-  statusMessage,
+  error,
   className,
 }: SetNewPasswordFormProps) {
   const [password, setPassword] = useState('')
@@ -87,7 +86,7 @@ export function SetNewPasswordForm({
           htmlFor='password'
           label='New password'
           errors={passwordErrors}
-          hint='8+ characters, upper/lowercase, number and symbol.'
+          hint='8+ characters, upper/lowercase, number and symbol'
         >
           <PasswordInput
             id='password'
@@ -100,7 +99,6 @@ export function SetNewPasswordForm({
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
-            placeholder='Enter new password'
             error={passwordErrors.length > 0}
           />
         </AuthField>
@@ -115,21 +113,20 @@ export function SetNewPasswordForm({
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
             required
-            placeholder='Confirm new password'
             error={confirmationErrors.length > 0}
           />
         </AuthField>
 
-        {statusType && statusMessage && (
-          <AuthFormMessage type={statusType === 'success' ? 'success' : 'error'}>
-            <p>{statusMessage}</p>
+        {error && (
+          <AuthFormMessage type='error'>
+            <p>{error}</p>
           </AuthFormMessage>
         )}
       </div>
 
       <AuthSubmitButton
         loading={isSubmitting}
-        loadingLabel='Resetting...'
+        loadingLabel='Resetting…'
         disabled={!token || password.length === 0 || confirmPassword.length === 0}
       >
         Reset password
