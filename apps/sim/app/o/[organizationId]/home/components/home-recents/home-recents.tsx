@@ -2,12 +2,12 @@
 
 import { useRef } from 'react'
 import {
+  Button,
   Chip,
   chipIconSlotClass,
   ChipLink,
   chipVariants,
   cn,
-  focusRingClass,
   OverflowText,
   scrollFadeAttributes,
   scrollFadeXClass,
@@ -18,7 +18,7 @@ import { MessageSquareText, X } from '@sim/emcn/icons'
 import { externalLinkHostname } from '@/components/chat/source-link'
 import { ResourceLoadError } from '@/components/resource-states'
 import { toastError } from '@/lib/api/client/error-toast'
-import { readableData } from '@/lib/api/client/errors'
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import type { ViewedSearchSource } from '@/lib/api/contracts/knowledge/search-history'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { useOptionalOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
@@ -88,17 +88,15 @@ function RecentSourceLink({ recent, onRemove }: RecentSourceLinkProps) {
         </span>
         <OverflowText label={recent.label} className='text-sm text-[var(--text-primary)]' />
       </a>
-      <button
-        type='button'
+      <Button
+        variant='quiet'
+        size='icon-sm'
         aria-label={`Remove ${recent.label} from Recents`}
         onClick={onRemove}
-        className={cn(
-          'absolute top-1/2 left-2 flex size-4 -translate-y-1/2 items-center justify-center rounded-sm text-[var(--text-icon)] opacity-0 group-focus-within/recent:opacity-100 hover:text-[var(--text-primary)] focus-visible:opacity-100 hover-hover:group-hover/recent:opacity-100',
-          focusRingClass
-        )}
+        className='absolute top-1/2 left-1 -translate-y-1/2 opacity-0 group-focus-within/recent:opacity-100 focus-visible:opacity-100 hover-hover:group-hover/recent:opacity-100'
       >
         <X aria-hidden className='size-3.5' />
-      </button>
+      </Button>
     </span>
   )
 }
@@ -118,7 +116,8 @@ interface HomeRecentsProps {
  * Recents, as a browser's new tab shows them: what the viewer last worked on, newest first, in one
  * scrolling row under the composer. That is the documents they opened from Search, where they can
  * search the organization, and their chats. Hovering a document's mark turns it into the × that
- * takes it off. Nothing shows until both reads settle, so the empty line never flashes.
+ * takes it off. Its header holds the place until both reads settle, so the empty line never
+ * flashes and nothing below it moves; a read that leaves nothing to show stands in for the row.
  */
 export function HomeRecents({ workspaceId, onOpenChat }: HomeRecentsProps) {
   const organization = useOptionalOrganizationContext()
@@ -134,24 +133,39 @@ export function HomeRecents({ workspaceId, onOpenChat }: HomeRecentsProps) {
   const chats = workspaceId ? workspaceChats : organizationChats
   const rowRef = useRef<HTMLDivElement>(null)
   const edges = useScrollEdges(rowRef, { axis: 'x' })
-  if ((searchOrganizationId && history.isPending) || chats.isPending) return null
+  const reads = searchOrganizationId ? [history, chats] : [chats]
+  // Recents keeps its place from the first paint, its row blank until both reads settle, so the
+  // sections under it never move.
+  if (reads.some((query) => query.isPending)) {
+    return (
+      <div className='mt-8'>
+        <Section label='Recents' empty={null}>
+          <div aria-hidden className='h-7.5' />
+        </Section>
+      </div>
+    )
+  }
+  const failed = reads.find((query) => query.error)
+  // A read that left nothing to show stands in for the whole row, never above half of it.
+  const blocked = reads.some(isBlockingQueryError)
   // A refused revalidation may mean access was revoked, so cached private history is dropped too.
   const sources = (searchOrganizationId && readableData(history)?.sources) || []
-  const recents: Recent[] = [
-    ...groupSources(sources).map((recent): Recent => ({
-      kind: 'source',
-      at: Date.parse(recent.source.viewedAt),
-      recent,
-    })),
-    ...(readableData(chats) ?? []).map((chat): Recent => ({
-      kind: 'chat',
-      at: chat.updatedAt.getTime(),
-      chat,
-    })),
-  ]
-    .sort((a, b) => b.at - a.at)
-    .slice(0, RECENTS_LIMIT)
-  const failed = [searchOrganizationId ? history : null, chats].find((query) => query?.error)
+  const recents: Recent[] = blocked
+    ? []
+    : [
+        ...groupSources(sources).map((recent): Recent => ({
+          kind: 'source',
+          at: Date.parse(recent.source.viewedAt),
+          recent,
+        })),
+        ...(readableData(chats) ?? []).map((chat): Recent => ({
+          kind: 'chat',
+          at: chat.updatedAt.getTime(),
+          chat,
+        })),
+      ]
+        .sort((a, b) => b.at - a.at)
+        .slice(0, RECENTS_LIMIT)
   const chatHref = (chat: MothershipChatMetadata) => {
     if (workspaceId)
       return `/workspace/${encodeURIComponent(workspaceId)}/chat/${encodeURIComponent(chat.id)}`
