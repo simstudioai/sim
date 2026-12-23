@@ -5,7 +5,7 @@ import { cn } from '@sim/emcn'
 
 /** The bare rename text field, shared by resource renames and the sidebar's own rows. */
 export const INLINE_RENAME_INPUT_CLASS =
-  'w-full min-w-0 border-0 bg-transparent p-0 text-sm outline-hidden focus:ring-0 focus:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-hidden'
+  'w-full min-w-0 border-0 bg-transparent p-0 text-sm outline-hidden placeholder:text-[var(--text-muted)] focus:ring-0 focus:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-hidden'
 
 interface InlineRenameInputProps {
   value: string

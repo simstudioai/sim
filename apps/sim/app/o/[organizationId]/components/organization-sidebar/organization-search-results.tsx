@@ -119,12 +119,11 @@ export function OrganizationSearchResults({
     SEARCH_RESULT_LIMIT
   )
   const waiting = canSearchChats && (query ? search.isPending : loadingChats)
-  const hasMoreChats = canSearchChats && Boolean(query) && search.hasNextPage
   const searchFailed = canSearchChats && (query ? search.isLoadingError : chatsFailed)
   const failed = isFailed || searchFailed
   const results = search.data?.pages.flatMap((page) => page.chats) ?? []
   /** Stays after the last page: the palette jumps to its top when the selected row unmounts. */
-  const showMoreRow = hasMoreChats || (search.data?.pages.length ?? 0) > 1
+  const showMoreRow = search.hasNextPage || (search.data?.pages.length ?? 0) > 1
   const matches = !canSearchChats
     ? []
     : query
@@ -368,7 +367,7 @@ export function OrganizationSearchResults({
               className={COMMAND_ITEM_CLASSNAME}
               value='more-chats'
               onSelect={() => {
-                if (hasMoreChats && !search.isFetchingNextPage) void search.fetchNextPage()
+                if (search.hasNextPage && !search.isFetchingNextPage) void search.fetchNextPage()
               }}
             >
               <span aria-hidden className='size-4 shrink-0' />
@@ -379,7 +378,7 @@ export function OrganizationSearchResults({
                 </span>
               ) : search.isFetchNextPageError ? (
                 "Couldn't load chats. Try again"
-              ) : hasMoreChats ? (
+              ) : search.hasNextPage ? (
                 'More chats'
               ) : (
                 'No more chats'
