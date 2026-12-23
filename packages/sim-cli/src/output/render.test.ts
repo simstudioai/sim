@@ -1,6 +1,6 @@
 import { Chalk } from 'chalk'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { type Column, printList, printRecord, sanitize } from './render'
+import { type Column, duration, printList, printRecord, sanitize } from './render'
 
 const ESC = String.fromCharCode(27)
 const BEL = String.fromCharCode(7)
@@ -130,5 +130,28 @@ describe('cells stay on their own line', () => {
     const table = captured('table').join('\n')
     expect(table.split('\n')).toHaveLength(2)
     expect(table).toContain('first second')
+  })
+})
+
+describe('duration', () => {
+  it('formats each range in its own unit', () => {
+    expect(duration(9.145596999907866)).toBe('9ms')
+    expect(duration(4_210)).toBe('4.2s')
+    expect(duration(185_000)).toBe('3m5s')
+  })
+
+  it('carries a value that rounds up to the next unit', () => {
+    expect(duration(999.6)).toBe('1.0s')
+    expect(duration(59_960)).toBe('1m0s')
+    expect(duration(119_600)).toBe('2m0s')
+  })
+
+  it('never prints a full unit in the smaller slot', () => {
+    const wrong: string[] = []
+    for (let ms = 0; ms < 2 * 60 * 60 * 1000; ms += 7.3) {
+      const label = duration(ms)
+      if (/^1000ms$|^60\.0s$|m60s$/.test(label)) wrong.push(`${ms} -> ${label}`)
+    }
+    expect(wrong).toEqual([])
   })
 })
