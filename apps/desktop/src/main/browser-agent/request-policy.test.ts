@@ -175,5 +175,23 @@ describe('authenticated browser request policy', () => {
         agentSecrets.clear()
       }
     })
+
+    it('says a form sent between Sim and another site was refused, and a moved GET was not', async () => {
+      const contents = new WebContentsView().webContents
+      registerAgentWebContents(contents)
+      registerAgentNavigation(contents, () => true)
+      const url = 'https://www.dev.sim.ai/sso/callback'
+      const submit = (method: string) =>
+        allowBrowserRequest({ webContents: contents, url, method, resourceType: 'mainFrame' })
+
+      expect(await submit('POST')).toBe(false)
+      expect(explainRefusedNavigation(contents, refused(url))).toMatchObject({
+        code: -20,
+        refusal: 'cross-session-form',
+      })
+
+      expect(await submit('GET')).toBe(false)
+      expect(explainRefusedNavigation(contents, refused(url))).not.toHaveProperty('refusal')
+    })
   })
 })

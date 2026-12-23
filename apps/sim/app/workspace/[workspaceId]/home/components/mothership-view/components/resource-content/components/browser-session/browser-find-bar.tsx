@@ -1,6 +1,6 @@
 'use client'
 
-import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
+import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { BrowserFindResult } from '@sim/browser-protocol'
 import { Button, ChipInput } from '@sim/emcn'
 import { ArrowDown, ArrowUp, Search, X } from '@sim/emcn/icons'
@@ -45,6 +45,11 @@ export function BrowserFindBar({
   const keptQueryRef = useRef(initialQuery)
 
   useEffect(() => onBrowserFindResult(setResult, scopeId), [scopeId])
+
+  // A reopened bar holds its last query selected, as Chrome's does, so the first keystroke replaces it.
+  useLayoutEffect(() => {
+    inputRef.current?.select()
+  }, [inputRef])
 
   // Stopping the find is the only thing that clears the highlights, so it has
   // to survive every unmount path — panel teardown and tab close included.

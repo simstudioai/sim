@@ -500,9 +500,12 @@ export interface BrowserPageState {
 
 /**
  * A page load Sim refused on purpose: an address on a private or internal
- * network, or one carrying a password the agent filled.
+ * network, one carrying a password the agent filled, or a form (or a redirect
+ * that keeps its body) sent between Sim and another site, which run in
+ * separate browser sessions.
  */
-export type BrowserNavigationRefusal = 'private-network' | 'password-in-address'
+export type BrowserNavigationRefusal =
+  'private-network' | 'password-in-address' | 'cross-session-form'
 
 /** A recoverable top-level page problem rendered by Sim instead of a blank native view. */
 export type BrowserPageIssue =

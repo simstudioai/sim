@@ -769,14 +769,14 @@ export function BrowserSession({
   /**
    * Opens the find bar, or re-selects it when it is already open — pressing
    * Mod+F twice in Chrome selects the existing query so the next keystroke
-   * replaces it.
+   * replaces it. A bar that opens selects its query itself, before paint.
    */
   const openFind = useCallback(() => {
     setFindOpen(true)
-    requestAnimationFrame(() => {
-      findInputRef.current?.focus()
-      findInputRef.current?.select()
-    })
+    const input = findInputRef.current
+    if (!input) return
+    input.focus()
+    input.select()
   }, [])
 
   /** Every toolbar menu action closes the overlay first, then runs. */

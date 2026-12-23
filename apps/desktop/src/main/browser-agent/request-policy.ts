@@ -93,14 +93,17 @@ export async function allowBrowserRequest(details: BrowserRequest): Promise<bool
     details.resourceType === 'mainFrame' &&
     details.webContents &&
     routeAgentNavigation(details.webContents, details.url, details.method)
-  )
+  ) {
+    // Only a GET moves to the other session; a form or redirect that must keep its body is refused.
+    if (details.method !== 'GET') noteRefusedNavigation(details, 'cross-session-form')
     return false
+  }
   const appOrigin = details.webContents && agentAppOrigin(details.webContents)
   if (appOrigin && details.resourceType === 'mainFrame' && !isAppOrigin(details.url, appOrigin)) {
     return false
   }
   if (details.resourceType === 'mainFrame') {
-    const guard = await checkAgentUrl(details.url)
+    const guard = await checkAgentUrl(details.url, details.webContentsId)
     if (guard.refusal) noteRefusedNavigation(details, guard.refusal)
     return guard.ok
   }

@@ -6,6 +6,7 @@ import type { DownloadItem, Session } from 'electron'
 import { app, BrowserWindow } from 'electron'
 import { isAgentWebContents } from '@/main/browser-agent/registry'
 import type { EventRecorder } from '@/main/observability'
+import { quarantineDownload } from '@/main/quarantine'
 import { toWin32SafeFileName } from '@/main/win32-path'
 
 const logger = createLogger('DesktopDownloads')
@@ -192,17 +193,22 @@ export function attachDownloadHandling(session: Session, events: EventRecorder):
     })
     item.once('done', (_doneEvent, state) => {
       activeAppDownloads.delete(item)
-      if (state === 'completed') {
+      if (state !== 'completed') {
+        if (state === 'interrupted') {
+          logger.warn('Download interrupted', { filename })
+          events.record('load_failure', { kind: 'download-interrupted' })
+        }
+        return
+      }
+      // Chromium has already renamed the file to its final name; it is announced only once marked.
+      void quarantineDownload(item.getSavePath(), item).then(() => {
         logger.info('Download completed', { filename })
         if (process.platform === 'darwin') {
           app.dock?.downloadFinished(item.getSavePath())
         } else if (process.platform === 'win32' && contents) {
           flashUntilFocused(BrowserWindow.fromWebContents(contents))
         }
-      } else if (state === 'interrupted') {
-        logger.warn('Download interrupted', { filename })
-        events.record('load_failure', { kind: 'download-interrupted' })
-      }
+      })
     })
   })
 }
