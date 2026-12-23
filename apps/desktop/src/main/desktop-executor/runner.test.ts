@@ -140,6 +140,39 @@ describe('background terminal calls', () => {
   })
 })
 
+describe('browser calls', () => {
+  it('never runs a browser action switched off while the account check ran', async () => {
+    let browserEnabled = true
+    const executeTool = vi.fn()
+    const completion = await runner({
+      preferences: () => ({ browserEnabled, terminalEnabled: true }),
+      browser: {
+        executeTool,
+        cancelTool: vi.fn(),
+        hasSession: () => true,
+        restoreScope: vi.fn(),
+        profileReady: async () => {
+          browserEnabled = false
+          return true
+        },
+      },
+    }).run(
+      {
+        toolCallId: 'navigate-1',
+        toolName: 'browser_navigate',
+        args: { url: 'https://example.com' },
+        chatId: 'chat-b',
+        workspaceId: 'ws-1',
+        executionToken: 'token-navigate-1',
+      },
+      new AbortController().signal
+    )
+
+    expect(completion.data).toMatchObject({ notStarted: true })
+    expect(executeTool).not.toHaveBeenCalled()
+  })
+})
+
 describe('local file calls', () => {
   it('names a passing storage state, not a setting, when local files are out of reach', async () => {
     const completion = await runner({ accountDataAvailable: () => false }).run(

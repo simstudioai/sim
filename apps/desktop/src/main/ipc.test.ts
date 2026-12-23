@@ -1289,6 +1289,20 @@ describe('registerIpcHandlers', () => {
     peek.mockRestore()
   })
 
+  it('records a page-to-chat subscriber even while the browser profile stays held', () => {
+    const subscribe = vi
+      .spyOn(browserSession, 'notePageToChatSubscriber')
+      .mockImplementation(() => {})
+    deps.browserProfileReady = () => Promise.resolve(false)
+    const { on } = collectHandlers()
+
+    // Sent once per renderer; a held profile must not swallow it for good.
+    on.get('browser-agent:add-page-to-chat-subscribed')?.(activeAppEvent)
+    expect(subscribe).toHaveBeenCalledExactlyOnceWith(activeAppEvent.sender)
+
+    subscribe.mockRestore()
+  })
+
   it('judges the click when a browser call arrives, not after a slow profile check', async () => {
     const tabsState = { scopeId: 'chat-slow-check', tabs: [], activeTabId: '1' }
     const tabContents = { loadURL: vi.fn(async () => {}), isDestroyed: () => false }

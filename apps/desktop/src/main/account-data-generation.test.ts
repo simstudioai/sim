@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -106,6 +106,19 @@ describe('account data generation', () => {
     // A marker from before this was recorded wipes.
     completeAccountDataTeardown()
     writeFileSync(markerPath, JSON.stringify({ version: 2, kind: 'account', origin: ORIGIN }))
+    expect(initializeAccountDataRecovery(markerPath)).toBe(true)
+    expect(accountDataTeardownKeepsBrowserProfile()).toBe(false)
+  })
+
+  it('writes the sign-out again on retry after the first write failed', () => {
+    beginAccountDataTeardown('account', ORIGIN, { keepsBrowserProfile: true })
+    // A directory where the marker goes makes the atomic rename fail.
+    rmSync(markerPath)
+    mkdirSync(markerPath)
+    expect(markAccountDataTeardownSignedOut()).toBe(false)
+
+    rmSync(markerPath, { recursive: true })
+    expect(markAccountDataTeardownSignedOut()).toBe(true)
     expect(initializeAccountDataRecovery(markerPath)).toBe(true)
     expect(accountDataTeardownKeepsBrowserProfile()).toBe(false)
   })

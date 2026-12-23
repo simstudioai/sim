@@ -435,7 +435,8 @@ function clientCertificateHost(hostAndPort: string): string | null {
  * certificate to any site that asks. A browser tab sends one only after the
  * user picks it, and the prompt never takes focus, since a subresource can
  * ask. Every other contents (the Sim window, MCP sign-in popups) keeps the
- * default only for the Sim server itself and sends nothing elsewhere.
+ * default only for the Sim server itself, over https, and sends nothing
+ * elsewhere.
  */
 export function handleSelectClientCertificate(
   appOrigin: () => string,
@@ -447,7 +448,15 @@ export function handleSelectClientCertificate(
 ): void {
   const requestHost = clientCertificateHost(hostAndPort)
   if (!contents || contents.isDestroyed() || !isAgentWebContents(contents)) {
-    if (requestHost && requestHost === parseHttpUrl(appOrigin())?.host.toLowerCase()) return
+    // Only TLS asks for a certificate, so only an https Sim server ever needs it.
+    const simOrigin = parseHttpUrl(appOrigin())
+    if (
+      requestHost &&
+      simOrigin?.protocol === 'https:' &&
+      requestHost === simOrigin.host.toLowerCase()
+    ) {
+      return
+    }
     event.preventDefault()
     callback()
     return

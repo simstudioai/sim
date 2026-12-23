@@ -194,11 +194,12 @@ describe('client certificates', () => {
   function request(
     contents: WebContents | null,
     list: Certificate[],
-    hostAndPort = 'mtls.corp:443'
+    hostAndPort = 'mtls.corp:443',
+    appOrigin = APP_ORIGIN
   ) {
     const event = { preventDefault: vi.fn() }
     const callback = vi.fn()
-    handleSelectClientCertificate(() => APP_ORIGIN, event, contents, hostAndPort, list, callback)
+    handleSelectClientCertificate(() => appOrigin, event, contents, hostAndPort, list, callback)
     return { event, callback }
   }
 
@@ -212,6 +213,17 @@ describe('client certificates', () => {
     expect(mcpSignIn.event.preventDefault).toHaveBeenCalled()
     expect(mcpSignIn.callback).toHaveBeenCalledExactlyOnceWith()
     expect(request(null, [first]).callback).toHaveBeenCalledExactlyOnceWith()
+  })
+
+  it('sends no certificate for the host of a Sim server served over plain http', () => {
+    const { event, callback } = request(
+      { isDestroyed: () => false } as WebContents,
+      [first],
+      'sim.example:443',
+      'http://sim.example'
+    )
+    expect(event.preventDefault).toHaveBeenCalled()
+    expect(callback).toHaveBeenCalledExactlyOnceWith()
   })
 
   it('sends no certificate when there is none, or no renderer to ask', () => {

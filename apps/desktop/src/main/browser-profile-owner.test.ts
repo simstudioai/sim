@@ -348,8 +348,12 @@ describe('built-in browser profile owner', () => {
       set: config.set.bind(config),
       flush: () => false,
     }
-    expect(() => disownBrowserProfile(unwritable)).toThrow()
-    expect(() => holdBrowserProfileForOwner(unwritable)).toThrow()
+    expect(() => disownBrowserProfile(unwritable)).toThrow(
+      'Could not persist who the browser profile belongs to'
+    )
+    expect(() => holdBrowserProfileForOwner(unwritable)).toThrow(
+      'Could not persist who the browser profile belongs to'
+    )
   })
 
   it('leaves the browser open while the launch check reads the session', () => {

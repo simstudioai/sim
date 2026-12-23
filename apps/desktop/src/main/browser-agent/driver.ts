@@ -5063,7 +5063,7 @@ async function executeToolInner(
           assertCurrentExecution()
           assertElementActionCurrent(contents, elementId, target)
           result = unwrapPageResult(
-            await execInPage(target, hoverElement, [elementId], true, executionDeadline)
+            await execInPage(target, hoverElement, [elementId], false, executionDeadline)
           )
         }
       }

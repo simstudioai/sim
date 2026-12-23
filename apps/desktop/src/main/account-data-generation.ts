@@ -117,9 +117,11 @@ export function accountDataTeardownKeepsBrowserProfile(): boolean {
  * wipes the browser profile. False when that could not be written.
  */
 export function markAccountDataTeardownSignedOut(): boolean {
-  if (!teardownRequired || !teardownKeepsBrowserProfile) return true
+  if (!teardownRequired) return true
   // Before the write, so a retry at quit writes the wipe even if this one fails.
   teardownKeepsBrowserProfile = false
+  // Nothing to write once the marker on disk says wipe; a retry after a failed write writes again.
+  if (!durableKeepsBrowserProfile) return true
   if (teardownKind === null || teardownOrigin === null) return false
   return persistAccountDataRecoveryMarker(teardownKind, teardownOrigin, false)
 }

@@ -1,4 +1,4 @@
-import { sleep } from '@sim/utils/helpers'
+import { flushMacrotask } from '@sim/testing/helpers/async'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // url-guard pulls in @/main/navigation, which imports electron.
@@ -33,7 +33,7 @@ function hangingLookup(): Promise<unknown> {
 afterEach(async () => {
   vi.useRealTimers()
   for (const answer of unanswered.splice(0)) answer()
-  await sleep(0)
+  await flushMacrotask()
   mockLookup.mockReset()
 })
 
