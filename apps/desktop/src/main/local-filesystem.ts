@@ -1157,7 +1157,8 @@ export class LocalFilesystemService {
   }
 
   private async forgetMount(uri: string): Promise<LocalFilesystemData> {
-    const unavailableId = URL.canParse(uri) ? new URL(uri).hostname : ''
+    const parsed = URL.canParse(uri) ? new URL(uri) : null
+    const unavailableId = parsed?.protocol === 'localfs:' ? parsed.hostname : ''
     if (this.unavailable.has(unavailableId)) {
       await this.forgetUnavailableGrant(unavailableId)
       return { forgotten: true }
