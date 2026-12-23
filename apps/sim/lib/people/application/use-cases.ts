@@ -132,6 +132,14 @@ export const getPeopleChart = defineAuthorizedOrganizationUseCase({
   },
 })
 
+/** Everyone in the organization's reporting structure, and where the viewer sits in it. */
+export const getPeopleGraph = defineAuthorizedOrganizationUseCase({
+  operation: peopleOperations.graph,
+  authorizeResource: authorizeDirectory,
+  execute: ({ input, context }: OrganizationUseCaseContext<OrganizationInput>) =>
+    repository.getPeopleGraph(input.organizationId, context.userId),
+})
+
 /** The departments people belong to, with head counts, for filtering the People page. */
 export const listDepartments = defineAuthorizedOrganizationUseCase({
   operation: peopleOperations.listDepartments,

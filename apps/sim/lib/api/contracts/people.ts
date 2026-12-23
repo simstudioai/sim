@@ -107,7 +107,7 @@ export const listDepartmentsContract = defineRouteContract({
 })
 
 /** The most direct reports one chart request returns; larger teams page through the rest. */
-export const CHART_REPORTS_PAGE_SIZE = 50
+const CHART_REPORTS_PAGE_SIZE = 50
 
 export const getPeopleChartContract = defineRouteContract({
   method: 'GET',
@@ -140,7 +140,39 @@ export const getPeopleChartContract = defineRouteContract({
   },
 })
 
-export type ChartBranch = ContractJsonResponse<typeof getPeopleChartContract>
+/** The most people one organization graph read returns, managers before the people they lead. */
+export const PEOPLE_GRAPH_MAX_PEOPLE = 20_000
+
+export const getPeopleGraphContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/organizations/[id]/people/graph',
+  params,
+  response: {
+    mode: 'json',
+    schema: z.object({
+      /** Everyone in the organization's reporting structure, each level before the next. */
+      people: z
+        .array(
+          z.object({
+            memberId: z.string(),
+            /** Null for someone at the top, and for someone whose manager isn't shown. */
+            managerId: z.string().nullable(),
+            name: z.string(),
+            title: z.string().nullable(),
+            department: z.string().nullable(),
+            image: z.string().nullable(),
+          })
+        )
+        .max(PEOPLE_GRAPH_MAX_PEOPLE),
+      /** The viewer's own place in the graph. */
+      viewerId: z.string().nullable(),
+      /** More people exist than {@link PEOPLE_GRAPH_MAX_PEOPLE}; the deepest levels were left out. */
+      truncated: z.boolean(),
+    }),
+  },
+})
+
+export type PeopleGraph = ContractJsonResponse<typeof getPeopleGraphContract>
 
 export const getPersonContract = defineRouteContract({
   method: 'GET',
