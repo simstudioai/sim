@@ -46,8 +46,7 @@ export function BrowserFindBar({
 
   useEffect(() => onBrowserFindResult(setResult, scopeId), [scopeId])
 
-  // A reopened bar holds its last query selected, as Chrome's does, so typing replaces it; before
-  // paint, since the panel's own select waits a frame and a keystroke can land first.
+  // A reopened bar holds its last query selected, as Chrome's does, so the first keystroke replaces it.
   useLayoutEffect(() => {
     inputRef.current?.select()
   }, [inputRef])

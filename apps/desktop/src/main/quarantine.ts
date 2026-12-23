@@ -20,9 +20,37 @@ let native: NativeQuarantine | null | undefined
  * Native marks run one at a time, each on a libuv thread that `fs` and DNS
  * lookups share, so a stalled volume ties up one thread at most.
  */
-let markingTail: Promise<unknown> = Promise.resolve()
-/** A mark outlived its deadline and still holds its thread; later files skip marking until it ends. */
+let marking = false
+/** A mark outlived its deadline and still holds its thread; files skip marking until it ends. */
 let markingStuck = false
+/** Files waiting their turn, told whether to mark (false once the running mark is stuck). */
+const waitingToMark: Array<(mark: boolean) => void> = []
+
+function takeMarkingTurn(): Promise<boolean> {
+  if (markingStuck) return Promise.resolve(false)
+  if (!marking) {
+    marking = true
+    return Promise.resolve(true)
+  }
+  return new Promise((resolve) => waitingToMark.push(resolve))
+}
+
+function passMarkingTurn(): void {
+  const next = waitingToMark.shift()
+  if (next) next(true)
+  else marking = false
+}
+
+/** Every waiting file skips marking rather than queue behind a stuck one. */
+function markingGotStuck(write: Promise<boolean>): void {
+  markingStuck = true
+  for (const skip of waitingToMark.splice(0)) skip(false)
+  const settled = () => {
+    markingStuck = false
+    passMarkingTurn()
+  }
+  void write.then(settled, settled)
+}
 
 function isNativeQuarantine(value: unknown): value is NativeQuarantine {
   return isRecordLike(value) && typeof value.quarantineFile === 'function'
@@ -70,9 +98,9 @@ function provenanceUrl(raw: string, redact: (text: string) => string): string {
  * Marks a finished download as coming from the internet, so macOS Gatekeeper
  * checks it on first open and Finder shows where it came from, as for a file
  * Chrome or Safari downloaded, which Electron does not do on macOS. Best
- * effort: a failure, no answer within {@link QUARANTINE_TIMEOUT_MS}, or an
- * earlier file still stuck being marked is logged and never fails the
- * download. `redact` strikes secrets from the recorded address.
+ * effort: a failure, no answer within {@link QUARANTINE_TIMEOUT_MS} of the
+ * write starting (files are marked one at a time), or an earlier file still
+ * stuck being marked is logged and never fails the download. `redact` strikes secrets from the recorded address.
  */
 export async function quarantineDownload(
   path: string,
@@ -86,23 +114,28 @@ export async function quarantineDownload(
   try {
     const referrer = provenanceUrl(item.getInitiatorOrigin(), redact)
     const source = provenanceUrl(item.getURLChain().at(-1) ?? item.getURL(), redact) || referrer
-    if (markingStuck) throw new Error('An earlier file is still being marked')
-    const marking = markingTail.then(() =>
-      bridge.quarantineFile(path, source, referrer === source ? '' : referrer)
-    )
-    markingTail = marking.catch(() => {})
+    if (!(await takeMarkingTurn())) throw new Error('An earlier file is still being marked')
+    let write: Promise<boolean>
+    try {
+      write = bridge.quarantineFile(path, source, referrer === source ? '' : referrer)
+    } catch (error) {
+      passMarkingTurn()
+      throw error
+    }
+    // The deadline runs from the write's start, so time spent waiting a turn never counts.
+    let timedOut = false
     const marked = await Promise.race([
-      marking,
+      write,
       new Promise<never>((_, reject) => {
         timer = setTimeout(() => {
-          markingStuck = true
-          void markingTail.then(() => {
-            markingStuck = false
-          })
+          timedOut = true
           reject(new Error('Marking the file timed out'))
         }, QUARANTINE_TIMEOUT_MS)
       }),
-    ])
+    ]).finally(() => {
+      if (timedOut) markingGotStuck(write)
+      else passMarkingTurn()
+    })
     if (!marked) throw new Error('The file could not be marked')
   } catch (error) {
     logger.warn('Could not quarantine a download', {

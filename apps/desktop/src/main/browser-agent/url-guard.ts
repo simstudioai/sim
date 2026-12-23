@@ -53,8 +53,7 @@ const BLOCKED: UrlGuardResult = {
  * fetches and blocks any that land on a private/reserved address — except
  * loopback, which is allowed (see {@link addressClass}).
  *
- * IP literals are classified directly; hostnames are DNS-resolved (or read from
- * a verdict {@link isBlockedSubresourceUrl} settled in the last 30 seconds) and every returned
+ * IP literals are classified directly; hostnames are DNS-resolved and every returned
  * address is checked. Resolution failure fails CLOSED (blocks): we can't
  * confirm the host is public, and Chromium resolves independently, so it could
  * still reach a private address our lookup missed — matching
@@ -351,11 +350,9 @@ async function classifyHost(host: string, lookup: DnsLookupLane | null): Promise
   if (isIpLiteral(host)) return addressClass(host)
   if (isLoopbackName(host)) return 'loopback'
   if (!lookup) return 'public'
-  if (lookup.navigation) {
-    // A settled verdict only: joining a page's queued lookup would put the navigation in its line,
-    // and writing one would cancel that lookup for the requests waiting on it.
-    return hostClasses.get(host) ?? (await resolveHostClass(host, lookup))
-  }
+  // A navigation always resolves fresh: a cached verdict could predate a rebind to a private
+  // address, and joining a page's queued lookup would put the navigation in that page's line.
+  if (lookup.navigation) return resolveHostClass(host, lookup)
   const resolved = await hostClasses.fetch(host, { context: lookup })
   if (!resolved) throw new Error(`No classification for ${host}`)
   return resolved

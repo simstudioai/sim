@@ -37,6 +37,9 @@ afterEach(async () => {
   mockLookup.mockReset()
 })
 
+/** Runs everything already due, under the fake timers each lane test installs. */
+const settle = () => vi.advanceTimersByTimeAsync(0)
+
 /** A request from a public page unless `from` names another, or `null` for no page at all. */
 const blocked = (
   url: string,
@@ -192,6 +195,15 @@ describe('isBlockedSubresourceUrl', () => {
     expect(mockLookup).toHaveBeenCalledTimes(2)
   })
 
+  it('never lets a navigation through on a cached verdict the host has since rebound past', async () => {
+    await expect(blocked('https://rebinds.example/a.js')).resolves.toBe(false)
+    mockLookup.mockResolvedValue([{ address: '10.0.0.5', family: 4 }])
+    await expect(checkAgentUrl('https://rebinds.example/')).resolves.toMatchObject({
+      ok: false,
+      refusal: 'private-network',
+    })
+  })
+
   it('caches a blocked verdict too, not only an allowed one', async () => {
     mockLookup.mockResolvedValue([{ address: '10.0.0.5', family: 4 }])
 
@@ -215,6 +227,7 @@ describe('isBlockedSubresourceUrl', () => {
   })
 
   it('bounds DNS concurrency below the threadpool, keeping one slot for navigations', async () => {
+    vi.useFakeTimers()
     let active = 0
     let peak = 0
     const releases: Array<() => void> = []
@@ -235,9 +248,10 @@ describe('isBlockedSubresourceUrl', () => {
     )
     // Below libuv's four threadpool slots, which `fs` shares, less the one kept for navigations.
     for (const calls of [2, 4, 6, 8, 9]) {
-      await vi.waitFor(() => expect(mockLookup).toHaveBeenCalledTimes(calls))
+      await settle()
+      expect(mockLookup).toHaveBeenCalledTimes(calls)
       // A lookup the cap let through would already have started by the next turn.
-      await sleep(0)
+      await settle()
       expect(mockLookup).toHaveBeenCalledTimes(calls)
       releases.splice(0).forEach((release) => release())
     }
@@ -248,11 +262,13 @@ describe('isBlockedSubresourceUrl', () => {
     const single = Array.from({ length: 2 }, (_, index) =>
       blocked(`https://single-${index}.example/app.js`, { requester: 7 })
     )
-    await vi.waitFor(() => expect(mockLookup).toHaveBeenCalledTimes(10))
-    await sleep(0)
+    await settle()
+    expect(mockLookup).toHaveBeenCalledTimes(10)
+    await settle()
     expect(mockLookup).toHaveBeenCalledTimes(10)
     releases.splice(0).forEach((release) => release())
-    await vi.waitFor(() => expect(mockLookup).toHaveBeenCalledTimes(11))
+    await settle()
+    expect(mockLookup).toHaveBeenCalledTimes(11)
     releases.splice(0).forEach((release) => release())
     await Promise.all(single)
   })
@@ -283,6 +299,7 @@ describe('isBlockedSubresourceUrl', () => {
   })
 
   it('keeps navigations moving while a page and its workers leave lookups hanging', async () => {
+    vi.useFakeTimers()
     const pending = new Map<string, () => void>()
     mockLookup.mockImplementation(
       (host: string) =>
@@ -298,29 +315,34 @@ describe('isBlockedSubresourceUrl', () => {
       blocked(`https://worker-${index}.example/a.js`)
     )
     // Both slots a subresource may take are held by lookups that will not come back.
-    await vi.waitFor(() => expect(mockLookup.mock.calls.length).toBeGreaterThanOrEqual(2))
-    await sleep(0)
+    await settle()
+    expect(mockLookup.mock.calls.length).toBeGreaterThanOrEqual(2)
+    await settle()
     const navigation = checkAgentUrl('https://quiet.example/', 2)
-    await vi.waitFor(() => expect(pending.has('quiet.example')).toBe(true))
+    await settle()
+    expect(pending.has('quiet.example')).toBe(true)
     pending.get('quiet.example')?.()
     await expect(navigation).resolves.toMatchObject({ ok: true })
     // Nor by another page's lookup for the same host, waiting for a subresource slot.
     const popular = blocked('https://popular.example/a.js', { requester: 5 })
     const toPopular = checkAgentUrl('https://popular.example/', 3)
-    await vi.waitFor(() => expect(pending.has('popular.example')).toBe(true))
+    await settle()
+    expect(pending.has('popular.example')).toBe(true)
     pending.get('popular.example')?.()
     pending.delete('popular.example')
     await expect(toPopular).resolves.toMatchObject({ ok: true })
 
     // The flooding tab itself can still leave, even waiting for a slot behind its full queue.
     const elsewhere = checkAgentUrl('https://elsewhere.example/', 4)
-    await vi.waitFor(() => expect(pending.has('elsewhere.example')).toBe(true))
+    await settle()
+    expect(pending.has('elsewhere.example')).toBe(true)
     const leaving = checkAgentUrl('https://away.example/', 1)
-    await sleep(0)
+    await settle()
     expect(pending.has('away.example')).toBe(false)
     pending.get('elsewhere.example')?.()
     await expect(elsewhere).resolves.toMatchObject({ ok: true })
-    await vi.waitFor(() => expect(pending.has('away.example')).toBe(true))
+    await settle()
+    expect(pending.has('away.example')).toBe(true)
     pending.get('away.example')?.()
     await expect(leaving).resolves.toMatchObject({ ok: true })
 
@@ -330,7 +352,7 @@ describe('isBlockedSubresourceUrl', () => {
         pending.delete(host)
         release()
       }
-      await sleep(0)
+      await settle()
     }
     const verdicts = await Promise.all(flood)
     expect(verdicts.filter((verdict) => verdict).length).toBe(30 - 1 - 16)
@@ -339,6 +361,7 @@ describe('isBlockedSubresourceUrl', () => {
   })
 
   it('leaves another tab a slot of each kind while a page navigates to a hanging host', async () => {
+    vi.useFakeTimers()
     const pending = new Map<string, () => void>()
     mockLookup.mockImplementation(
       (host: string) =>
@@ -351,14 +374,17 @@ describe('isBlockedSubresourceUrl', () => {
       blocked('https://hang-b.example/b.js', { requester: 1 }),
     ]
     const leaving = checkAgentUrl('https://hang-nav.example/', 1)
-    await vi.waitFor(() => expect(pending.has('hang-nav.example')).toBe(true))
+    await settle()
+    expect(pending.has('hang-nav.example')).toBe(true)
 
     const otherPage = blocked('https://other.example/app.js', { requester: 2 })
-    await vi.waitFor(() => expect(pending.has('other.example')).toBe(true))
+    await settle()
+    expect(pending.has('other.example')).toBe(true)
     pending.get('other.example')?.()
     await expect(otherPage).resolves.toBe(false)
     const otherNavigation = checkAgentUrl('https://other-next.example/', 2)
-    await vi.waitFor(() => expect(pending.has('other-next.example')).toBe(true))
+    await settle()
+    expect(pending.has('other-next.example')).toBe(true)
     pending.get('other-next.example')?.()
     await expect(otherNavigation).resolves.toMatchObject({ ok: true })
 
@@ -367,12 +393,13 @@ describe('isBlockedSubresourceUrl', () => {
         pending.delete(host)
         release()
       }
-      await sleep(0)
+      await settle()
     }
     await expect(Promise.all([...hanging, leaving])).resolves.toEqual([false, false, { ok: true }])
   })
 
   it('keeps one waiting navigation per tab, the newest, so a tab cannot fill the queue', async () => {
+    vi.useFakeTimers()
     const pending = new Map<string, () => void>()
     mockLookup.mockImplementation(
       (host: string) =>
@@ -386,7 +413,8 @@ describe('isBlockedSubresourceUrl', () => {
       blocked('https://held-b.example/b.js', { requester: 2 }),
       checkAgentUrl('https://held-nav.example/', 3),
     ]
-    await vi.waitFor(() => expect(pending.size).toBe(3))
+    await settle()
+    expect(pending.size).toBe(3)
 
     const navigations = Array.from({ length: 70 }, (_, index) =>
       checkAgentUrl(`https://nav-${index}.example/`, 1)
@@ -407,7 +435,7 @@ describe('isBlockedSubresourceUrl', () => {
         pending.delete(host)
         release()
       }
-      await sleep(0)
+      await settle()
     }
     await expect(navigations[69]).resolves.toMatchObject({ ok: true })
     await expect(Promise.all(pretab)).resolves.toEqual([{ ok: true }, { ok: true }])
