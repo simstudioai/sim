@@ -115,7 +115,7 @@ class ParallelWindowsTest(ServerTest):
     def test_a_long_texts_windows_run_in_parallel(self) -> None:
         text = prose(4 * server.NER_WINDOW_CHARS - 4 * server.NER_WINDOW_OVERLAP)
         started = time.perf_counter()
-        response = self.client.post("/redact", json={"text": text})
+        response = self.client.post("/redact_batch", json={"texts": [text]})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(sum(unit.startswith("analyze_window") for unit in self.ran()), 4)
         # One after another they would take 4 s.
@@ -129,17 +129,18 @@ class BudgetTest(ServerTest):
 
     def test_a_request_past_its_budget_fails_and_its_queued_units_are_dropped(self) -> None:
         text = prose(6 * server.NER_WINDOW_CHARS)
-        response = self.client.post("/redact", json={"text": text})
+        response = self.client.post("/redact_batch", json={"texts": [text]})
         self.assertEqual(response.status_code, 400)
         self.assertIn("1s analysis budget", response.json()["detail"])
         time.sleep(1.5)
         windows = sum(unit.startswith("analyze_window") for unit in self.ran())
         self.assertLess(windows, 4)
-        self.assertEqual(self.client.post("/redact", json={"text": "fine"}).status_code, 200)
+        fine = self.client.post("/redact_batch", json={"texts": ["fine"]})
+        self.assertEqual(fine.status_code, 200)
 
     def test_a_failed_unit_drops_the_rest_of_its_request(self) -> None:
         text = "REJECT " + prose(6 * server.NER_WINDOW_CHARS)
-        response = self.client.post("/redact", json={"text": text})
+        response = self.client.post("/redact_batch", json={"texts": [text]})
         self.assertEqual(response.status_code, 400)
         self.assertIn("rejected by its pattern pass", response.json()["detail"])
         time.sleep(1)

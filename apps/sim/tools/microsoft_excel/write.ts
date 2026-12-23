@@ -219,7 +219,7 @@ export const writeTool: ToolConfig<MicrosoftExcelToolParams, MicrosoftExcelWrite
 
 export const writeV2Tool: ToolConfig<MicrosoftExcelV2ToolParams, MicrosoftExcelV2WriteResponse> = {
   id: 'microsoft_excel_write_v2',
-  name: 'Write to Microsoft Excel V2',
+  name: 'Write to Microsoft Excel',
   description: 'Write data to a specific sheet in a Microsoft Excel spreadsheet',
   version: '2.0.0',
   effect: 'write',

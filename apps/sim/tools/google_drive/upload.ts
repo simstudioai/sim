@@ -9,6 +9,15 @@ export const uploadTool: InternalToolConfig<GoogleDriveToolParams, GoogleDriveUp
   version: '1.0',
   effect: 'write',
 
+  assistant: {
+    version: 1,
+    reviewFields: [
+      { name: 'folderSelector', label: 'Folder', target: true },
+      { name: 'fileName', label: 'File name', editable: true },
+      { name: 'content', label: 'Content', format: 'multiline', editable: true },
+    ],
+  },
+
   oauth: {
     required: true,
     provider: 'google-drive',

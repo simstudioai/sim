@@ -10,7 +10,7 @@ export const batchClearV2Tool: ToolConfig<
   GoogleSheetsV2BatchClearResponse
 > = {
   id: 'google_sheets_batch_clear_v2',
-  name: 'Batch Clear Google Sheets V2',
+  name: 'Batch Clear Google Sheets',
   description: 'Clear multiple ranges in a Google Sheets spreadsheet in a single request',
   version: '2.0.0',
   effect: 'write',

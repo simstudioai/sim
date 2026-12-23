@@ -310,76 +310,9 @@ async function analyze(
 }
 
 /**
- * Detect PII spans for many texts in a single analyzer pass (spaCy `nlp.pipe`),
- * the batched counterpart to {@link analyze}. Returns one span array per input,
- * in order. An empty `entityTypes` ⇒ detect all. Throws on transport/HTTP failure.
- */
-async function analyzeBatch(
-  texts: string[],
-  entityTypes: string[],
-  language: string,
-  patterns?: CustomPiiPattern[]
-): Promise<AnalyzerSpan[][]> {
-  const entities = resolveBatchEntities(entityTypes, patterns)
-
-  const response = await postToPresidio('/analyze_batch', {
-    texts,
-    language,
-    ...(entities ? { entities } : {}),
-    ...(patterns?.length ? { patterns } : {}),
-  })
-  if (!response.ok) {
-    const detail = await response.text().catch(() => '')
-    throw presidioFailure('analyze', response.status, detail)
-  }
-  return (await response.json()) as AnalyzerSpan[][]
-}
-
-interface AnonymizeBatchItem {
-  text: string
-  analyzer_results: AnalyzerSpan[]
-}
-
-/**
- * Mask many texts in a single anonymizer pass, the batched counterpart to
- * {@link anonymize}. Each item carries its own detected spans; callers must omit
- * items with no spans (those texts pass through unchanged). Returns masked text
- * per item, in order. Throws on failure.
- */
-async function anonymizeBatch(
-  items: AnonymizeBatchItem[],
-  patterns?: CustomPiiPattern[]
-): Promise<string[]> {
-  if (items.length === 0) return []
-
-  const response = await postToPresidio('/anonymize_batch', {
-    items,
-    ...(patterns?.length ? { patterns } : {}),
-  })
-  if (!response.ok) {
-    const detail = await response.text().catch(() => '')
-    throw presidioFailure('anonymize', response.status, detail)
-  }
-  const data = (await response.json()) as { texts: string[] }
-  return data.texts
-}
-
-/**
- * Flips to `false` the first time `/redact_batch` returns 404 — an older Presidio
- * image without the combined endpoint — so subsequent chunks skip straight to the
- * legacy analyze+anonymize path instead of re-probing. Reset on process restart
- * (a deploy), so a newly-rolled Presidio is picked up.
- */
-let combinedRedactAvailable = true
-
-/**
- * Analyze + anonymize a batch in ONE round-trip via `/redact_batch`, returning
- * masked texts in request order. Halves the app↔service round-trips (and avoids
- * shipping the text back up for anonymize) vs {@link analyzeBatch} + {@link anonymizeBatch}.
- *
- * Returns `null` when the endpoint is absent (404 — an older Presidio image), so
- * the caller falls back to the legacy two-call path. Any other non-2xx or a
- * length mismatch throws so the caller applies its fail-safe (never leaks).
+ * Analyze + anonymize a batch in one round-trip via `/redact_batch`, returning
+ * masked texts in request order. A non-2xx or a length mismatch throws so the
+ * caller applies its fail-safe (never leaks).
  */
 async function redactBatch(
   texts: string[],
@@ -387,7 +320,7 @@ async function redactBatch(
   language: string,
   patterns: CustomPiiPattern[] | undefined,
   priority: PiiMaskPriority | undefined
-): Promise<string[] | null> {
+): Promise<string[]> {
   const entities = resolveBatchEntities(entityTypes, patterns)
 
   const response = await postToPresidio('/redact_batch', {
@@ -397,7 +330,6 @@ async function redactBatch(
     ...(patterns?.length ? { patterns } : {}),
     ...(priority ? { priority } : {}),
   })
-  if (response.status === 404) return null
   if (!response.ok) {
     const detail = await response.text().catch(() => '')
     throw presidioFailure('redact_batch', response.status, detail)
@@ -543,9 +475,7 @@ export async function validatePII(input: PIIValidationInput): Promise<PIIValidat
  *
  * Strings are grouped into byte/count-budgeted chunks (see {@link chunkIndicesByBudget}),
  * and each chunk is masked via the combined `/redact_batch` endpoint (one analyze +
- * anonymize round-trip). Against an older Presidio without that endpoint, it falls
- * back to the legacy `analyze_batch` + `anonymize_batch` pair — so the app is safe
- * to deploy before or after the service. Chunks run with bounded concurrency.
+ * anonymize round-trip). Chunks run with bounded concurrency.
  * Strings with no detected PII pass through unchanged, except that unpaired
  * surrogates may come back as U+FFFD (see {@link postToPresidio}).
  * Rejects on any service failure (which fails the whole batch) so callers can
@@ -564,51 +494,15 @@ export async function maskPIIBatch(
   const result = new Array<string>(texts.length)
 
   await mapWithConcurrency(chunkIndicesByBudget(texts), CHUNK_CONCURRENCY, async (indices) => {
-    const chunkTexts = indices.map((i) => texts[i])
-
-    if (combinedRedactAvailable) {
-      const masked = await redactBatch(chunkTexts, entityTypes, language, customPatterns, priority)
-      if (masked) {
-        indices.forEach((originalIndex, pos) => {
-          result[originalIndex] = masked[pos]
-        })
-        return
-      }
-      // 404: older Presidio image; stop probing and use the legacy path below.
-      combinedRedactAvailable = false
-    }
-
-    const spansPerText = await analyzeBatch(chunkTexts, entityTypes, language, customPatterns)
-
-    // A short/misaligned batch response would silently leave the unmatched
-    // strings unmasked (fail-open). Throw so the caller applies its fail-safe
-    // (scrub for logs, abort for in-flight stages) instead of leaking PII.
-    if (spansPerText.length !== chunkTexts.length) {
-      throw new Error(
-        `Presidio analyze_batch returned ${spansPerText.length} result(s) for ${chunkTexts.length} input(s)`
-      )
-    }
-
-    const toAnonymize: AnonymizeBatchItem[] = []
-    const anonymizePositions: number[] = []
+    const masked = await redactBatch(
+      indices.map((i) => texts[i]),
+      entityTypes,
+      language,
+      customPatterns,
+      priority
+    )
     indices.forEach((originalIndex, pos) => {
-      const spans = spansPerText[pos] ?? []
-      if (spans.length === 0) {
-        result[originalIndex] = chunkTexts[pos]
-        return
-      }
-      toAnonymize.push({ text: chunkTexts[pos], analyzer_results: spans })
-      anonymizePositions.push(pos)
-    })
-
-    const masked = await anonymizeBatch(toAnonymize, customPatterns)
-    if (masked.length !== toAnonymize.length) {
-      throw new Error(
-        `Presidio anonymize_batch returned ${masked.length} result(s) for ${toAnonymize.length} input(s)`
-      )
-    }
-    anonymizePositions.forEach((pos, k) => {
-      result[indices[pos]] = masked[k]
+      result[originalIndex] = masked[pos]
     })
   })
 

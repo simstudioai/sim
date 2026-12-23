@@ -34,7 +34,7 @@ export const insertDimensionV2Tool: ToolConfig<
   GoogleSheetsV2InsertDimensionResponse
 > = {
   id: 'google_sheets_insert_dimension_v2',
-  name: 'Insert Rows or Columns V2',
+  name: 'Insert Rows or Columns',
   description:
     'Insert empty rows or columns into a sheet, shifting existing cells down or to the right',
   version: '2.0.0',

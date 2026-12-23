@@ -83,8 +83,8 @@ async function send<T = unknown>(
     : contents.debugger.sendCommand(method, params))) as T
 }
 
-/** Told of each pointer input the agent sends, and of its typing, before the page gets it. */
-export interface AgentInputObserver {
+/** Told where the agent points and when it types, before the page gets its input or script. */
+interface AgentInputObserver {
   pointer: (contents: WebContents, x: number, y: number, press: boolean) => void
   typing: (contents: WebContents) => void
 }
@@ -94,20 +94,38 @@ export function observeAgentInput(observer: AgentInputObserver): void {
   inputObserver = observer
 }
 
+/** What the user is shown must never cost the agent its action. */
+function tellInputObserver(tell: (observer: AgentInputObserver) => void): void {
+  try {
+    if (inputObserver) tell(inputObserver)
+  } catch (error) {
+    logger.warn('Agent input observer failed', { error: getErrorMessage(error) })
+  }
+}
+
 function notifyInputObserver(
   contents: WebContents,
   method: string,
   { type, x, y }: Record<string, unknown>
 ): void {
-  try {
-    if (method === 'Input.dispatchKeyEvent' || method === 'Input.insertText')
-      inputObserver?.typing(contents)
-    else if (type !== 'mouseReleased' && typeof x === 'number' && typeof y === 'number')
-      inputObserver?.pointer(contents, x, y, type === 'mousePressed')
-  } catch (error) {
-    // What the user is shown must never cost the agent its input.
-    logger.warn('Agent input observer failed', { error: getErrorMessage(error) })
-  }
+  if (method === 'Input.dispatchKeyEvent' || method === 'Input.insertText')
+    notifyAgentTyping(contents)
+  else if (type !== 'mouseReleased' && typeof x === 'number' && typeof y === 'number')
+    notifyAgentPointer(contents, { x, y }, type === 'mousePressed')
+}
+
+/** Tells the observer where the agent acts, for an action it takes by script rather than input. */
+export function notifyAgentPointer(
+  contents: WebContents,
+  { x, y }: ViewportPoint,
+  press: boolean
+): void {
+  tellInputObserver((observer) => observer.pointer(contents, x, y, press))
+}
+
+/** Tells the observer the agent enters text, for text it sets by script rather than types. */
+export function notifyAgentTyping(contents: WebContents): void {
+  tellInputObserver((observer) => observer.typing(contents))
 }
 
 async function sendInput(

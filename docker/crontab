@@ -131,7 +131,7 @@ SHELL=/bin/sh
 # knowledge-projection: Brings knowledge base search up to date with document, permission, and chunk changes
 */1 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/knowledge-projection"
 
-# activity-rollup: Maintains hourly workflow activity summaries when `ACTIVITY_ROLLUP_MAINTENANCE` is on; keep it enabled while `ORGANIZATION_ACTIVITY_ROLLUP_READS` is on
+# activity-rollup: Maintains hourly workflow activity summaries, which make the organization Activity tab fast
 */2 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/activity-rollup"
 
 # fold-table-row-changes: Updates each table's row count and version from recent row changes

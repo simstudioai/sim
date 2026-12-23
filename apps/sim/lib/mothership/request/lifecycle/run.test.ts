@@ -42,10 +42,6 @@ vi.mock('@/lib/mothership/tools/organization-secret-mount', () => ({
 }))
 vi.mock('@/tools', () => toolsMock)
 
-const modelSelectorEnabled = vi.hoisted(() => vi.fn())
-vi.mock('@/lib/mothership/feature-flags', () => ({
-  isMothershipModelSelectorEnabled: modelSelectorEnabled,
-}))
 const continuationAuth = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/mothership/application/authorize-chat-callback', () => ({
   authorizeCopilotChatCallback: continuationAuth,
@@ -271,7 +267,6 @@ const SCHEMA_CONTROL_KEYS = [
 
 describe('runCopilotLifecycle', () => {
   beforeEach(() => {
-    modelSelectorEnabled.mockResolvedValue(false)
     mockExecuteAppTool.mockResolvedValue({ success: true, output: { result: 'ok' } })
     mockMaterializeOrganizationSecrets.mockResolvedValue({
       envVars: { GRAFANA_API_KEY: 'test-org-token' },
@@ -902,35 +897,30 @@ describe('runCopilotLifecycle', () => {
     })
   })
 
-  it.each([false, true])(
-    'attaches BYOK without letting a hidden hosted default override it (advanced=%s)',
-    async (advanced) => {
-      modelSelectorEnabled.mockResolvedValue(advanced)
-      mockResolveEnterpriseByokKey.mockResolvedValueOnce('sk-ant-enterprise-test')
-      const payload = {
-        message: 'hi',
-        workspaceId: 'ws-ent',
-        messageId: 'stream-byok-attach',
-        modelSelection: { model: advanced ? 'claude-opus-5-5' : 'gpt-6-astra', fastMode: false },
-      }
-      let capturedRequestBody = ''
-      mockRunStreamLoop.mockImplementationOnce(async (_url: string, request: RequestInit) => {
-        capturedRequestBody = String(request.body)
-      })
-
-      await runCopilotLifecycle(payload, {
-        userId: 'user-1',
-        workspaceId: 'ws-ent',
-        executionContext: { userId: 'user-1', workflowId: '', workspaceId: 'ws-ent' },
-        resolvedSecretTraceRegistry: new ResolvedSecretTraceRegistry([]),
-      })
-
-      const sent = JSON.parse(capturedRequestBody)
-      expect(sent.byokApiKey).toBe('sk-ant-enterprise-test')
-      if (advanced) expect(sent.modelSelection).toEqual(payload.modelSelection)
-      else expect(sent).not.toHaveProperty('modelSelection')
+  it('attaches BYOK without letting a hosted model pick override it', async () => {
+    mockResolveEnterpriseByokKey.mockResolvedValueOnce('sk-ant-enterprise-test')
+    const payload = {
+      message: 'hi',
+      workspaceId: 'ws-ent',
+      messageId: 'stream-byok-attach',
+      modelSelection: { model: 'claude-opus-5-5', fastMode: false },
     }
-  )
+    let capturedRequestBody = ''
+    mockRunStreamLoop.mockImplementationOnce(async (_url: string, request: RequestInit) => {
+      capturedRequestBody = String(request.body)
+    })
+
+    await runCopilotLifecycle(payload, {
+      userId: 'user-1',
+      workspaceId: 'ws-ent',
+      executionContext: { userId: 'user-1', workflowId: '', workspaceId: 'ws-ent' },
+      resolvedSecretTraceRegistry: new ResolvedSecretTraceRegistry([]),
+    })
+
+    const sent = JSON.parse(capturedRequestBody)
+    expect(sent.byokApiKey).toBe('sk-ant-enterprise-test')
+    expect(sent).not.toHaveProperty('modelSelection')
+  })
 
   it('removes a previous key when fresh enterprise resolution returns none', async () => {
     mockResolveEnterpriseByokKey.mockResolvedValueOnce(null)

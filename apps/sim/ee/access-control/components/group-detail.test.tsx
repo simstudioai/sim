@@ -91,7 +91,6 @@ function render(currentGroup = group, unavailableFeatures: string[] = [], tab = 
               dashboards: false,
               'workflow-tests': false,
               changelog: false,
-              'mothership-model-selector': false,
               'mothership-plan-mode': false,
             }}
           >

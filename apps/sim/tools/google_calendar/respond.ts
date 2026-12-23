@@ -152,7 +152,7 @@ export const respondTool: ToolConfig<GoogleCalendarRespondParams, GoogleCalendar
     sendUpdates: {
       type: 'string',
       required: false,
-      visibility: 'user-only',
+      visibility: 'user-or-llm',
       description: 'Who to notify about your response: all, externalOnly, or none',
     },
   },
@@ -233,6 +233,16 @@ export const respondV2Tool: ToolConfig<
   version: '2.0.0',
   // tool-effect: the GET reads the event; transformResponse then PATCHes the response status
   effect: 'write',
+  assistant: {
+    version: 1,
+    reviewFields: [
+      { name: 'calendarId', label: 'Calendar', target: true },
+      { name: 'eventId', label: 'Event', target: true },
+      { name: 'responseStatus', label: 'Response' },
+      { name: 'sendUpdates', label: 'Email guests' },
+      { name: 'comment', label: 'Note', format: 'multiline', editable: true },
+    ],
+  },
   oauth: respondTool.oauth,
   params: respondTool.params,
   request: respondTool.request,

@@ -33,10 +33,18 @@ export const addSheetV2Tool: ToolConfig<
   GoogleSheetsV2AddSheetResponse
 > = {
   id: 'google_sheets_add_sheet_v2',
-  name: 'Add Sheet V2',
+  name: 'Add Sheet',
   description: 'Add a new sheet (tab) to a Google Sheets spreadsheet',
   version: '2.0.0',
   effect: 'write',
+
+  assistant: {
+    version: 1,
+    reviewFields: [
+      { name: 'spreadsheetId', label: 'Spreadsheet', target: true },
+      { name: 'title', label: 'Sheet name', editable: true },
+    ],
+  },
 
   oauth: {
     required: true,

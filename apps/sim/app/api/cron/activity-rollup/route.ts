@@ -11,8 +11,8 @@ export const dynamic = 'force-dynamic'
 export const maxDuration = 60
 
 /**
- * The activity rollup's cron: enqueues one maintenance pass per window while the
- * `activity-rollup-maintenance` flag is on, and returns once Trigger.dev accepts it.
+ * The activity rollup's cron: enqueues one maintenance pass per window, and returns once
+ * Trigger.dev accepts it.
  */
 export const GET = withRouteHandler(async (request: NextRequest) => {
   const authError = verifyCronAuth(request, 'Activity rollup')

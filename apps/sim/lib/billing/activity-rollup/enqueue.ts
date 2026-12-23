@@ -1,6 +1,5 @@
 import { type ScheduledPassResult, startScheduledPass } from '@/lib/core/async-jobs/scheduled-pass'
 import { env, envNumber } from '@/lib/core/config/env'
-import { isFeatureEnabled } from '@/lib/core/config/feature-flags'
 import { isTriggerAvailable } from '@/lib/core/config/trigger-availability'
 import { createDetachedTouch } from '@/lib/core/utils/background'
 
@@ -18,12 +17,8 @@ const ACTIVITY_ROLLUP_INTERVAL_MS = 2 * 60 * 1000
 const DEFAULT_BACKFILL_ROWS_PER_SECOND = 20_000
 const BACKFILL_MIN_GAP_MS = 200
 
-/**
- * One maintenance pass, when the `activity-rollup-maintenance` flag is on. Checked again here,
- * not only when the pass is enqueued, so turning the flag off stops passes already queued.
- */
+/** One maintenance pass: backfills and maintains the hourly workflow activity rollup. */
 export async function runActivityRollupMaintenance(): Promise<void> {
-  if (!(await isFeatureEnabled('activity-rollup-maintenance'))) return
   const { runActivityRollupPass } = await import('@/lib/billing/activity-rollup/pass')
   await runActivityRollupPass({
     budgetMs: ACTIVITY_ROLLUP_PASS_BUDGET_MS,
@@ -46,13 +41,10 @@ const runInline = createDetachedTouch({
   write: runActivityRollupMaintenance,
 })
 
-/**
- * The activity rollup's cron tick: enqueues one pass per window while the maintenance flag is on,
- * and none while it is off.
- */
+/** The activity rollup's cron tick: enqueues one pass per window. */
 export async function enqueueActivityRollupPass(): Promise<ScheduledPassResult> {
   return startScheduledPass({
-    due: await isFeatureEnabled('activity-rollup-maintenance'),
+    due: true,
     triggerAvailable: isTriggerAvailable,
     startInline: () => runInline(ACTIVITY_ROLLUP_TASK_ID),
     trigger: {

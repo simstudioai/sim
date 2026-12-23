@@ -31,7 +31,7 @@ export const deleteColumnsV2Tool: ToolConfig<
   GoogleSheetsV2DeleteColumnsResponse
 > = {
   id: 'google_sheets_delete_columns_v2',
-  name: 'Delete Columns V2',
+  name: 'Delete Columns',
   description: 'Delete columns from a sheet, shifting the columns to their right to the left',
   version: '2.0.0',
   effect: 'write',

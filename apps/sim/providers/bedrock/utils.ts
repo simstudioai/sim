@@ -9,6 +9,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { randomFloat } from '@sim/utils/random'
 import { GEO_PROFILE_PREFIX_PATTERN, getBedrockBaseModelId } from '@/providers/bedrock/model-id'
 import type { BedrockStreamUsage } from '@/providers/bedrock/usage'
+import { isProviderKeyRejection } from '@/providers/key-rejection'
 import type { AgentStreamEvent } from '@/providers/stream-events'
 import { trackForcedToolUsage } from '@/providers/utils'
 
@@ -369,4 +370,16 @@ export function getBedrockInferenceProfileId(modelId: string, region: string): s
   }
 
   return `${inferencePrefix}.${baseModelId}`
+}
+
+/**
+ * The level Bedrock logs its own request failure at: `level` from the shared rules, except that a
+ * rejected AWS key is a client error (warn) like any other provider's 401/403. The AWS SDK keeps
+ * the status off `status`, where the shared rules look; who owns the key is decided later.
+ */
+export function bedrockFailureLogLevel(
+  error: unknown,
+  level: 'info' | 'warn' | 'error'
+): 'info' | 'warn' | 'error' {
+  return level === 'error' && isProviderKeyRejection(error) ? 'warn' : level
 }

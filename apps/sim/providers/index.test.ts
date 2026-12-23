@@ -1,3 +1,4 @@
+import { BedrockRuntimeServiceException } from '@aws-sdk/client-bedrock-runtime'
 import { envFlagsMockFns, resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
 import { apiKeyByokMock, apiKeyByokMockFns } from '@sim/testing/mocks/api-key-byok.mock'
 import { toolsMock, toolsMockFns } from '@sim/testing/mocks/tools.mock'
@@ -50,7 +51,12 @@ import {
 import { getModelCapabilities, getModelSuccessor, PROVIDER_DEFINITIONS } from '@/providers/models'
 import { executeProviderTool } from '@/providers/runtime-context'
 import type { AgentStreamEvent } from '@/providers/stream-events'
-import type { ProviderRequest, ProviderResponse, ProviderToolConfig } from '@/providers/types'
+import {
+  ProviderError,
+  type ProviderRequest,
+  type ProviderResponse,
+  type ProviderToolConfig,
+} from '@/providers/types'
 import { prepareToolExecution } from '@/providers/utils'
 
 const mockGetApiKeyWithBYOK = apiKeyByokMockFns.mockGetApiKeyWithBYOK
@@ -991,6 +997,29 @@ describe('executeProviderRequest — rejected key attribution', () => {
       expect(classifyFailure(error)).toBe(kind)
     }
   )
+
+  /** The AWS SDK's shape: the status is only in `$metadata`, under the provider's own wrapper. */
+  const bedrockKeyRejection = () =>
+    new ProviderError(
+      'The security token included in the request is invalid.',
+      { startTime: '', endTime: '', duration: 0 },
+      {
+        cause: new BedrockRuntimeServiceException({
+          name: 'UnrecognizedClientException',
+          $fault: 'client',
+          $metadata: { httpStatusCode: 403 },
+          message: 'The security token included in the request is invalid.',
+        }),
+      }
+    )
+
+  it.each([
+    ["the author's AWS keys", 'caller', true, 'user'],
+    ["a self-hosted deployment's AWS credentials", 'deployment', false, 'user'],
+    ["Sim's own AWS credentials on hosted Sim", 'deployment', true, 'internal'],
+  ])("attributes Bedrock's rejection of %s by who owns them", async (_, source, hosted, kind) => {
+    expect(classifyFailure(await rejectionOn(source, hosted, bedrockKeyRejection()))).toBe(kind)
+  })
 
   it('leaves a provider failure that is not a key rejection to its own status', async () => {
     const outage = Object.assign(new Error('Service unavailable'), { status: 503 })
