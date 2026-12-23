@@ -129,7 +129,7 @@ describe('a source the organization turned off', () => {
 
   it('stays listed for a member who connected an account, so they can disconnect it', () => {
     expect(entryFor('notion', [], [mcpAccount(1, 'notion-server')], turnedOff)).toMatchObject({
-      description: 'Disabled by your organization',
+      availability: 'Disabled by your organization',
       ready: false,
     })
   })

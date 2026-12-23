@@ -142,7 +142,8 @@ type ConnectOAuthModalConnectProps = ConnectOAuthModalBaseProps & {
 /**
  * Reauthorize mode. Updates the scopes on an existing credential. `newScopes`
  * are surfaced with a "New" badge. An optional `onConnect` override
- * short-circuits the default provider hand-off.
+ * short-circuits the default provider hand-off, so a caller that owns its own
+ * hand-off (an organization account's connect) can show the same access review.
  */
 interface ConnectOAuthModalReauthorizeProps extends ConnectOAuthModalBaseProps {
   mode: 'reauthorize'
@@ -166,8 +167,8 @@ export type ConnectOAuthModalProps =
 
 /**
  * Unified connect/reauthorize OAuth credential modal (ChipModal UI). Mounted by
- * the integrations catalog, the workflow editor's credential selectors, and the
- * knowledge-base connector flows. After the redirect lands back on
+ * the integrations catalog, organization Connect, the workflow editor's credential
+ * selectors, and the knowledge-base connector flows. After the redirect lands back on
  * `window.location.href`, the host page's OAuth return router consumes the
  * context written here.
  */

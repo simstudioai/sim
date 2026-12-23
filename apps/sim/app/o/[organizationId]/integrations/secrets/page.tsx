@@ -18,12 +18,12 @@ const loadSearch = createLoader(connectionsSearchParsers)
 
 export default async function Page({ params, searchParams }: MemberSecretsPageProps) {
   const { organizationId } = await params
-  const { q } = await loadSearch(searchParams)
+  const search = await loadSearch(searchParams)
   return (
     <OrganizationSecretsPage
       organizationId={organizationId}
       mode='member'
-      backHref={serializeIntegrationView(organizationRoutes(organizationId).integrations, { q })}
+      backHref={serializeIntegrationView(organizationRoutes(organizationId).integrations, search)}
     />
   )
 }

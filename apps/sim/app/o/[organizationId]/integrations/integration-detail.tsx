@@ -2,6 +2,7 @@
 
 import { type ReactNode, useState } from 'react'
 import { activityListClass, ActivityRow, Chip, EmptyLine, toast } from '@sim/emcn'
+import { Plus } from '@sim/emcn/icons'
 import { toastError } from '@/lib/api/client/error-toast'
 import type { MemberIntegration } from '@/lib/credential-groups/member-integrations'
 import {
@@ -11,6 +12,7 @@ import {
 import { liveSearchSavedMemberProvider } from '@/lib/knowledge/live/source-catalog'
 import { AccountConnectionActions } from '@/app/o/[organizationId]/integrations/account-connection-actions'
 import { AccountToolPermissionsContent } from '@/app/o/[organizationId]/integrations/accounts/[credentialId]/tool-permissions'
+import { ConnectOAuthModal } from '@/app/workspace/[workspaceId]/components/connect-oauth-modal'
 import {
   CredentialDetailHeading,
   CredentialDetailLayout,
@@ -88,20 +90,17 @@ export function IntegrationDetail({
     credentialId?: string
     displayName?: string
   } | null>(null)
+  const [reviewing, setReviewing] = useState(false)
   const empty = !integration.accounts.length
   const unavailableReason =
     empty && !accountId && !integration.managed && !integration.ready
-      ? integration.description
+      ? integration.availability
       : undefined
   const connectionPending = connect.isPending || reconnect.isPending
   const canConnect = Boolean(target) && integration.ready && !connectionPending
 
-  const handleConnect = () => {
-    if (!target) return
-    if ('savedProviderId' in target) {
-      if (savedProvider) setSavedConnection({ providerId: savedProvider })
-      return
-    }
+  const startConnection = () => {
+    if (!target || 'savedProviderId' in target) return
     const message = integration.accounts.some(acceptsRepeatLogin)
       ? `${integration.name} access updated. If you don't see the account you expected, sign in to it with the provider first, then try again.`
       : `${integration.name} connected`
@@ -109,6 +108,17 @@ export function IntegrationDetail({
       { organizationId, ...target },
       { onError, onSuccess: () => toast.success(message) }
     )
+  }
+  /**
+   * A saved credential opens its own form and an OAuth option its access review first; an MCP
+   * server starts at once.
+   */
+  const handleConnect = () => {
+    if (!target) return
+    if ('savedProviderId' in target) {
+      if (savedProvider) setSavedConnection({ providerId: savedProvider })
+    } else if (integration.consent) setReviewing(true)
+    else startConnection()
   }
   const handleReconnect = (account: IntegrationAccount) => {
     if (savedProvider) {
@@ -139,25 +149,26 @@ export function IntegrationDetail({
   )
 
   return (
-    <CredentialDetailLayout back={back}>
+    <CredentialDetailLayout
+      back={back}
+      actions={
+        !integration.managed && !accountId && (empty || target) ? (
+          <Chip leftIcon={Plus} disabled={!canConnect} onClick={handleConnect}>
+            {empty ? `Connect ${integration.name}` : 'Add account'}
+          </Chip>
+        ) : undefined
+      }
+    >
       {children}
       <CredentialDetailHeading
         title={integration.name}
+        subtitle={integration.description}
         leading={<BrandIcon icon={integration.icon} className='size-8 shrink-0' />}
       />
       {integration.managed ? (
         <EmptyLine>Organization managed</EmptyLine>
       ) : (
-        <SettingsSection
-          label={accountId ? 'Account' : 'Accounts'}
-          action={
-            !accountId && (empty || target) ? (
-              <Chip disabled={!canConnect} onClick={handleConnect}>
-                {empty ? `Connect ${integration.name}` : 'Add account'}
-              </Chip>
-            ) : undefined
-          }
-        >
+        <SettingsSection label={accountId ? 'Account' : 'Accounts'}>
           {accountId && !selected ? (
             <EmptyLine>This account is no longer connected</EmptyLine>
           ) : empty ? (
@@ -206,6 +217,18 @@ export function IntegrationDetail({
           key={selected.credentialId}
           organizationId={organizationId}
           credentialId={selected.credentialId}
+        />
+      )}
+      {integration.consent && (
+        <ConnectOAuthModal
+          mode='reauthorize'
+          open={reviewing}
+          onOpenChange={setReviewing}
+          providerId={integration.consent.providerId}
+          requiredScopes={integration.consent.scopes}
+          serviceName={integration.name}
+          serviceIcon={integration.icon}
+          onConnect={startConnection}
         />
       )}
       {savedConnection && (
