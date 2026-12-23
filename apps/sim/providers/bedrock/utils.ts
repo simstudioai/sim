@@ -256,6 +256,17 @@ const CA_GEO_PROFILE_MODEL_IDS = new Set([
   'amazon.nova-lite-v1:0',
 ])
 
+/** Models with an India geographic inference profile, which keeps requests in AWS's India regions. */
+const IN_GEO_PROFILE_MODEL_IDS = new Set([
+  'anthropic.claude-sonnet-5-6',
+  'anthropic.claude-haiku-5-5',
+  'anthropic.claude-opus-5',
+  'anthropic.claude-sonnet-5',
+  'anthropic.claude-haiku-4-5-20251001-v1:0',
+  'openai.gpt-5.6-terra',
+  'openai.gpt-5.6-luna',
+])
+
 /**
  * Models AWS GovCloud (US) serves through its US-GOV geographic inference profile, the only
  * profile that routes inside that partition. Every other catalog model is invoked there by its
@@ -348,6 +359,10 @@ export function getBedrockInferenceProfileId(modelId: string, region: string): s
     return `ca.${baseModelId}`
   }
 
+  if (region.startsWith('ap-south-') && IN_GEO_PROFILE_MODEL_IDS.has(baseModelId)) {
+    return `in.${baseModelId}`
+  }
+
   if (CLAUDE_GEO_PROFILE_MODEL_IDS.has(baseModelId)) {
     if (region.startsWith('us-') || region.startsWith('ca-')) {
       return `us.${baseModelId}`
@@ -368,7 +383,7 @@ export function getBedrockInferenceProfileId(modelId: string, region: string): s
       return `us.${baseModelId}`
     }
     throw new Error(
-      `${baseModelId} only has a US geographic inference profile. ` +
+      `No geographic inference profile is configured for ${baseModelId} in ${region}. ` +
         'Use an enabled US region. Supply an explicit bedrock/global. model ID only for models with a global profile.'
     )
   }
