@@ -10,6 +10,7 @@ import { DashboardResource } from '@/components/dashboards/dashboard-resource'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui/loading-status'
+import { toastError } from '@/lib/api/client/error-toast'
 import {
   getUserFacingErrorMessage,
   isApiClientError,
@@ -356,6 +357,7 @@ export const ResourceContent = memo(function ResourceContent({
           id={resource.id}
           knowledgeBaseName={resource.title}
           workspaceId={workspaceId}
+          embedded
         />
       )
 
@@ -612,8 +614,6 @@ function EmbeddedKnowledgeBaseActions({
   )
 }
 
-const tableLogger = createLogger('EmbeddedTableActions')
-
 interface EmbeddedTableActionsProps {
   workspaceId: string
   tableId: string
@@ -630,8 +630,8 @@ function EmbeddedTableActions({ workspaceId, tableId }: EmbeddedTableActionsProp
   const handleExport = async () => {
     try {
       await exportTable(workspaceId, tableId)
-    } catch (err) {
-      tableLogger.error('Failed to export table:', err)
+    } catch (error) {
+      toastError("Couldn't export table", error)
     }
   }
 

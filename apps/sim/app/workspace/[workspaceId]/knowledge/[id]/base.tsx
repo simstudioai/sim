@@ -30,6 +30,7 @@ import { format } from 'date-fns'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryState, useQueryStates } from 'nuqs'
 import { useKnowledgeConnectorAccess } from '@/components/access-requests/use-knowledge-connector-access'
+import { EmptyState } from '@/components/empty-state/empty-state'
 import { getDocumentIcon } from '@/components/icons/document-icons'
 import { ResourceLoadError, ResourceNoResults } from '@/components/resource-states'
 import type { SettingsAction } from '@/components/settings/settings-header'
@@ -149,6 +150,11 @@ interface KnowledgeBaseProps {
   id: string
   knowledgeBaseName?: string
   workspaceId?: string
+  /**
+   * Rendered as a chat resource tab: no page header and no page actions, as the table does. The
+   * tab row carries the knowledge base's commands.
+   */
+  embedded?: boolean
 }
 
 /**
@@ -261,6 +267,7 @@ export function KnowledgeBase({
   id,
   knowledgeBaseName: passedKnowledgeBaseName,
   workspaceId: propWorkspaceId,
+  embedded,
 }: KnowledgeBaseProps) {
   const params = useParams()
   const workspaceId = propWorkspaceId || (params.workspaceId as string)
@@ -1253,17 +1260,23 @@ export function KnowledgeBase({
   )
 
   if (isKnowledgeBaseNotFound) {
-    return <ErrorShell title='Knowledge base not found' />
+    return embedded ? (
+      <EmptyState title='Knowledge base not found' />
+    ) : (
+      <ErrorShell title='Knowledge base not found' />
+    )
   }
 
   return (
     <>
       <Resource onContextMenu={handleEmptyContextMenu}>
-        <Resource.Header
-          icon={FOLDERED_RESOURCE_HEADERS.knowledge_base.rootIcon}
-          breadcrumbs={breadcrumbs}
-          trailActions={trailActions}
-        />
+        {!embedded && (
+          <Resource.Header
+            icon={FOLDERED_RESOURCE_HEADERS.knowledge_base.rootIcon}
+            breadcrumbs={breadcrumbs}
+            trailActions={trailActions}
+          />
+        )}
         <Resource.Options
           inert={!knowledgeBase}
           search={{
@@ -1275,7 +1288,7 @@ export function KnowledgeBase({
           filter={filterContent ? { content: filterContent } : undefined}
           filterTags={filterTags}
           aside={connectorBadges}
-          actions={pageActions}
+          actions={embedded ? undefined : pageActions}
         />
         {knowledgeBaseError && (
           <ResourceLoadError
