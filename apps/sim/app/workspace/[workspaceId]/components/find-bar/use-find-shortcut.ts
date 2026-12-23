@@ -22,8 +22,8 @@ interface UseFindShortcutOptions {
   /** Limits a split-pane surface to shortcuts originating inside it. */
   containerRef?: React.RefObject<HTMLElement | null>
   /**
-   * What a full-page surface searches. A press is left alone while it is hidden, or while focus is
-   * in a field outside it, such as a chat composer or a rename box.
+   * What a full-page surface searches. A press is left alone while it is hidden, collapsed or inert,
+   * or while focus is in a field outside it, such as a chat composer or a rename box.
    */
   surfaceRef?: React.RefObject<HTMLElement | null>
   onOpen: () => void
@@ -36,6 +36,16 @@ function isField(target: EventTarget | null): target is HTMLElement {
     target instanceof HTMLSelectElement ||
     (target instanceof HTMLElement && target.isContentEditable)
   )
+}
+
+/**
+ * Whether a surface is on screen. A collapsed side panel squeezes its content to zero width and
+ * marks it `inert` instead of hiding it, so visibility alone would still claim the press.
+ */
+function isOnScreen(surface: HTMLElement): boolean {
+  if (surface.checkVisibility?.() === false || surface.closest('[inert]')) return false
+  const { width, height } = surface.getBoundingClientRect()
+  return width > 0 && height > 0
 }
 
 /**
@@ -66,7 +76,7 @@ export function useFindShortcut({
       if (event.defaultPrevented) return
       const surface = surfaceRef?.current
       if (surface) {
-        if (surface.checkVisibility?.() === false) return
+        if (!isOnScreen(surface)) return
         if (
           isField(event.target) &&
           event.target !== inputRef?.current &&

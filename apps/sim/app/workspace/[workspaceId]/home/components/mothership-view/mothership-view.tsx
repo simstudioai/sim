@@ -331,6 +331,7 @@ export const MothershipView = memo(function MothershipView({
               previewSession={previewForActive}
               isAgentResponding={isAgentResponding}
               previewContextKey={chatId}
+              visible={!isCollapsed}
               onNotFound={(resourceId) =>
                 removeResource({ type: 'log', id: resourceId, workspaceId: active.workspaceId })
               }
@@ -361,7 +362,11 @@ function ScopedResourceContent({
     return <SearchResourceContent resource={props.resource} onSummarize={onSummarize} />
   if (props.resource.type === 'file' && props.resource.owner?.entityType === 'project')
     return (
-      <EmbeddedProjectFile projectId={props.resource.owner.entityId} fileId={props.resource.id} />
+      <EmbeddedProjectFile
+        projectId={props.resource.owner.entityId}
+        fileId={props.resource.id}
+        enableFind={props.visible ?? true}
+      />
     )
   if (!workspaceId) {
     if (props.resource.type === 'generic') return <GenericResourceContent />

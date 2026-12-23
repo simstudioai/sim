@@ -5,15 +5,13 @@ import { Chip } from '@sim/emcn'
 import { Search } from '@sim/emcn/icons'
 import type { CodeEditorHandle } from '@/components/code-editor/code-editor'
 import {
+  type DocumentFindText,
   FindBar,
   type FindBarProps,
-} from '@/app/workspace/[workspaceId]/components/find-bar/find-bar'
-import { useFindShortcut } from '@/app/workspace/[workspaceId]/components/find-bar/use-find-shortcut'
-import {
-  type DocumentFindText,
   type FindController,
+  useFindShortcut,
   useTextFind,
-} from '@/app/workspace/[workspaceId]/components/find-bar/use-text-find'
+} from '@/app/workspace/[workspaceId]/components/find-bar'
 import { FileControls } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-controls'
 
 /** A paged document's text (a PDF's text layers, a Word document's pages), page by page. */

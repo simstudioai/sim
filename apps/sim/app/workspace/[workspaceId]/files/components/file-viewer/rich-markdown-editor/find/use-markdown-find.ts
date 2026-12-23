@@ -4,9 +4,11 @@ import type React from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from '@sim/emcn'
 import type { Editor } from '@tiptap/react'
-import { useFindShortcut } from '@/app/workspace/[workspaceId]/components'
-import { focusFindInput } from '@/app/workspace/[workspaceId]/components/find-bar/use-find-shortcut'
-import type { FindController } from '@/app/workspace/[workspaceId]/components/find-bar/use-text-find'
+import {
+  type FindController,
+  focusFindInput,
+  useFindShortcut,
+} from '@/app/workspace/[workspaceId]/components/find-bar'
 import {
   ACTIVE_MATCH_CLASS,
   getFindTally,

@@ -61,12 +61,26 @@ interface FindTally {
 
 const EMPTY_TALLY: FindTally = { count: 0, index: 0, truncated: false }
 
-function findMatches(content: Element, text: DocumentFindText, term: string) {
+/**
+ * Every root's matches in document order, up to the limit. A root's ranges are searched once and
+ * kept in `searchedRoots` until its text changes, so a page rendering its text layer re-searches
+ * that page alone.
+ */
+function findMatches(
+  content: Element,
+  text: DocumentFindText,
+  term: string,
+  searchedRoots: WeakMap<Element, Range[]>
+) {
   const matches: TextMatch[] = []
   let truncated = false
   for (const root of content.querySelectorAll(text.root)) {
+    let ranges = searchedRoots.get(root)
+    if (!ranges) {
+      ranges = findTextRanges(root, term, text, MATCH_LIMIT + 1)
+      searchedRoots.set(root, ranges)
+    }
     const remaining = MATCH_LIMIT - matches.length
-    const ranges = findTextRanges(root, term, text, remaining + 1)
     truncated = ranges.length > remaining
     ranges
       .slice(0, remaining)
@@ -81,6 +95,21 @@ function changesText(record: MutationRecord, text: DocumentFindText): boolean {
   if (record.type === 'characterData') return true
   return [...record.addedNodes, ...record.removedNodes].some(
     (node) => !(node instanceof Element && node.matches(text.excluded))
+  )
+}
+
+/**
+ * The roots a change may have rewritten: the one it happened inside, or any it removed, whose text
+ * could change while detached before it returns.
+ */
+function changedRoots(record: MutationRecord, text: DocumentFindText): Element[] {
+  const target = record.target instanceof Element ? record.target : record.target.parentElement
+  const inside = target?.closest(text.root)
+  if (inside) return [inside]
+  return [...record.removedNodes].flatMap((node) =>
+    node instanceof Element
+      ? [...(node.matches(text.root) ? [node] : []), ...node.querySelectorAll(text.root)]
+      : []
   )
 }
 
@@ -170,6 +199,7 @@ export function useTextFind({
     }
     let matches: TextMatch[] = []
     let truncated = false
+    const searchedRoots = new WeakMap<Element, Range[]>()
     let index = 0
     let active: TextMatch | undefined
     let revealed = false
@@ -220,7 +250,7 @@ export function useTextFind({
     const search = () => {
       /** A match whose text was redrawn, as a page's stand-in text giving way to its text layer, lands again. */
       if (active && !active.range.startContainer.isConnected) revealed = false
-      ;({ matches, truncated } = findMatches(content, text, searched))
+      ;({ matches, truncated } = findMatches(content, text, searched, searchedRoots))
       all?.clear()
       for (const match of matches) all?.add(match.range)
       const kept = matches.findIndex(
@@ -234,7 +264,13 @@ export function useTextFind({
       frame = requestAnimationFrame(search)
     }
     const observer = new MutationObserver((records) => {
-      if (records.some((record) => changesText(record, text))) schedule()
+      let changed = false
+      for (const record of records) {
+        if (!changesText(record, text)) continue
+        changed = true
+        for (const root of changedRoots(record, text)) searchedRoots.delete(root)
+      }
+      if (changed) schedule()
     })
     observer.observe(content, { childList: true, characterData: true, subtree: true })
     schedule()

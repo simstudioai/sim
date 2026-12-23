@@ -28,6 +28,7 @@ describe('findTextRanges', () => {
   it('never joins the end of one paragraph to the start of the next', () => {
     const root = render('<p>alpha</p><p>beta</p>')
     expect(findTextRanges(root, 'alphabeta', SHAPE, 10)).toEqual([])
+    expect(findTextRanges(root, 'alpha beta', SHAPE, 10)).toEqual([])
     expect(findTextRanges(root, 'beta', SHAPE, 10)).toHaveLength(1)
   })
 
