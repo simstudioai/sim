@@ -617,6 +617,9 @@ describe('inline-props', () => {
       'export default function Page({ params }: { params: Promise<{ id: string }> }) { return null }',
       'export function useRow({ id }: { id?: string } = {}) { return id }',
       'const Typed: React.FC<{ id: string }> = ({ id }) => null',
+      'const Nested = memo(forwardRef(({ id }: { id: string }, ref) => null))',
+      'const Generic = forwardRef<HTMLDivElement, { id: string }>(({ id }, ref) => null)',
+      'const MemoGeneric = React.memo<{ id: string }>(({ id }) => null)',
     ].join('\n')
     expect(hits(COMPONENT, source, 'inline-props')).toEqual([
       'Row',
@@ -627,6 +630,9 @@ describe('inline-props', () => {
       'Page',
       'useRow',
       'Typed',
+      'Nested',
+      'Generic',
+      'MemoGeneric',
     ])
     expect(
       hits(COMPONENT, 'export default memo(({ id }: { id: string }) => null)', 'inline-props')
@@ -649,6 +655,7 @@ describe('inline-props', () => {
       'function formatRow(row: { id: string }) { return row.id }',
       'export function useRows(workspaceId: string, options?: { limit: number }) { return null }',
       'const handler = (event: { key: string }) => event.key',
+      'const Named = forwardRef<HTMLDivElement, NamedProps>(({ id }, ref) => null)',
     ].join('\n')
     expect(hits(COMPONENT, source, 'inline-props')).toEqual([])
     const inline = 'export function Row({ id }: { id: string }) { return null }'

@@ -1004,7 +1004,11 @@ function findWorkspaceQueryFanouts(file: string, program: Node): Violation[] {
 
 const COMPONENT_NAME = /^[A-Z][A-Za-z0-9]*$/
 const HOOK_NAME = /^use[A-Z0-9]/
-const COMPONENT_WRAPPERS = new Set(['memo', 'forwardRef'])
+/** Each wrapper's position of the props among its type arguments: `memo<P>`, `forwardRef<R, P>`. */
+const COMPONENT_WRAPPERS = new Map([
+  ['memo', 0],
+  ['forwardRef', 1],
+])
 const COMPONENT_TYPES = new Set(['FC', 'FunctionComponent'])
 
 /** `const Row: FC<{ id: string }> = …`: the props are the component type's first argument. */
@@ -1017,12 +1021,23 @@ function hasInlineComponentType(id: Node): boolean {
   return COMPONENT_TYPES.has(name as string) && first?.type === 'TSTypeLiteral'
 }
 
-/** `memo(fn)` and `forwardRef(fn)` hold the component itself. */
-function wrappedComponent(init: Node | undefined): Node | undefined {
-  if (!init || !isCallExpression(init)) return init
-  const callee = unwrap(init.callee as Node)
-  const name = callee && boundName(callee)
-  return name && COMPONENT_WRAPPERS.has(name) ? unwrap((init.arguments as Node[])[0]) : init
+/**
+ * The component inside any nesting of `memo(…)` and `forwardRef(…)`, and whether a wrapper was
+ * given its props inline as a type argument (`forwardRef<HTMLDivElement, { id: string }>(…)`).
+ */
+function wrappedComponent(init: Node | undefined): { fn: Node | undefined; inlineType: boolean } {
+  let current = init
+  let inlineType = false
+  while (current && isCallExpression(current)) {
+    const callee = unwrap(current.callee as Node)
+    const name = callee && boundName(callee)
+    const propsIndex = name === undefined ? undefined : COMPONENT_WRAPPERS.get(name)
+    if (propsIndex === undefined) break
+    const typeArguments = (current.typeParameters as Node | undefined)?.params as Node[] | undefined
+    if (typeArguments?.[propsIndex]?.type === 'TSTypeLiteral') inlineType = true
+    current = unwrap((current.arguments as Node[])[0])
+  }
+  return { fn: current, inlineType }
 }
 
 /** A component or hook whose first parameter is typed with an inline object type literal. */
@@ -1047,21 +1062,34 @@ function findInlineProps(file: string, program: Node): Violation[] {
       violations.push({ rule: 'inline-props', file, line: lineOf(first), detail: name })
     }
   }
+  /** A declared component's props can be inline in its type or a wrapper's type argument too. */
+  const checkDeclared = (
+    name: string,
+    at: Node,
+    wrapped: { fn: Node | undefined; inlineType: boolean },
+    inlineComponentType: boolean
+  ) => {
+    if (!(component && (wrapped.inlineType || inlineComponentType))) {
+      check(name, wrapped.fn)
+      return
+    }
+    violations.push({ rule: 'inline-props', file, line: lineOf(at), detail: name })
+    if (wrapped.fn) seen.add(wrapped.fn)
+  }
   walk(program, (node) => {
     if (node.type === 'ExportDefaultDeclaration' && component) {
       // An anonymous default export is still the file's component.
       const declaration = node.declaration as Node
       const name = ((declaration.id as Node | null | undefined)?.name as string) ?? 'Default'
-      check(name, wrappedComponent(unwrap(declaration)))
+      checkDeclared(name, declaration, wrappedComponent(unwrap(declaration)), false)
     } else if (node.type === 'VariableDeclarator' && (node.id as Node).type === 'Identifier') {
       const id = node.id as Node
-      if (component && hasInlineComponentType(id)) {
-        violations.push({ rule: 'inline-props', file, line: lineOf(id), detail: id.name as string })
-        const fn = wrappedComponent(unwrap(node.init as Node))
-        if (fn) seen.add(fn)
-        return
-      }
-      check(id.name as string, wrappedComponent(unwrap(node.init as Node)))
+      checkDeclared(
+        id.name as string,
+        id,
+        wrappedComponent(unwrap(node.init as Node)),
+        component && hasInlineComponentType(id)
+      )
     } else if (
       (node.type === 'FunctionDeclaration' || node.type === 'FunctionExpression') &&
       node.id
