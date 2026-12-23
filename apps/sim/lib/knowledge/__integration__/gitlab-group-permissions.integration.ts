@@ -632,7 +632,7 @@ describe('GitLab group Search permission boundary', () => {
     expect(refused.results.map((row) => decodeLiveReference(row.documentId).kind)).toContain(
       'issues'
     )
-    // A refused fork option is left out for a minute, so the backend that accepts it goes first.
+    // A refused fork option is left out for an hour, so the backend that accepts it goes first.
     for (const backend of ['exact', 'advanced'] as const) {
       groupCode = backend
       try {
