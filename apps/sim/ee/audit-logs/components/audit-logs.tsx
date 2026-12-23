@@ -22,11 +22,11 @@ import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { AuditLogPage } from '@/lib/api/contracts/audit-logs'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import type { EnterpriseAuditLogEntry } from '@/app/api/v1/audit-logs/format'
+import { DateRangeFilter } from '@/app/workspace/[workspaceId]/components/date-range-filter'
 import {
   ActivityLog,
   type ActivityLogEntry,
 } from '@/app/workspace/[workspaceId]/settings/components/activity-log'
-import { DateRangeFilter } from '@/app/workspace/[workspaceId]/settings/components/date-range-filter'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'

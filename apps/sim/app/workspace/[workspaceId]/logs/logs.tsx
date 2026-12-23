@@ -10,7 +10,6 @@ import {
   useState,
 } from 'react'
 import {
-  Calendar,
   Chip,
   ChipCombobox,
   ChipDropdown,
@@ -20,9 +19,6 @@ import {
   Library,
   MENU_STYLES,
   OverflowText,
-  Popover,
-  PopoverAnchor,
-  PopoverContent,
   toast,
 } from '@sim/emcn'
 import { Workflow } from '@sim/emcn/icons'
@@ -37,7 +33,7 @@ import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import type { WorkflowLogRow, WorkflowLogSummary } from '@/lib/api/contracts/logs'
 import { dollarsToCredits } from '@/lib/billing/credits/conversion'
 import { getContextMenuPosition } from '@/lib/core/utils/context-menu'
-import { formatDateShort, formatDayTime } from '@/lib/core/utils/date-display'
+import { formatDayTime } from '@/lib/core/utils/date-display'
 import { hasActiveFilters } from '@/lib/logs/filters'
 import { getTriggerOptions } from '@/lib/logs/get-trigger-options'
 import { type ParsedFilter, parseQuery } from '@/lib/logs/query-parser'
@@ -48,6 +44,7 @@ import {
   type WorkflowData,
 } from '@/lib/logs/search-suggestions'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
+import { DateRangeFilter } from '@/app/workspace/[workspaceId]/components/date-range-filter'
 import type {
   FilterTag,
   SearchConfig,
@@ -1130,9 +1127,6 @@ function LogsScopeControls() {
     clearDateRange,
   } = useLogFilters()
 
-  const [datePickerOpen, setDatePickerOpen] = useState(false)
-  const previousTimeRangeRef = useRef(timeRange)
-  const dateRangeAppliedRef = useRef(false)
   const { data: allWorkflowList = [] } = useWorkflows(workspaceId)
 
   const selectedStatuses = level === 'all' || !level ? [] : level.split(',').filter(Boolean)
@@ -1143,76 +1137,22 @@ function LogsScopeControls() {
     icon: WorkflowOptionIcon,
   }))
 
-  const timeDisplayLabel =
-    timeRange === 'Custom range' && startDate && endDate
-      ? `${formatDateShort(startDate)} – ${formatDateShort(endDate)}`
-      : timeRange
-
-  const handleTimeRangeChange = (val: string) => {
-    if (val === 'Custom range') {
-      previousTimeRangeRef.current = timeRange
-      setDatePickerOpen(true)
-    } else {
-      clearDateRange()
-      setTimeRange(val as typeof timeRange)
-    }
-  }
-
-  const handleDateRangeApply = (start: string, end: string) => {
-    dateRangeAppliedRef.current = true
-    setDateRange(start, end)
-    setDatePickerOpen(false)
-  }
-
-  const handleDatePickerCancel = () => {
-    if (timeRange === 'Custom range' && !startDate) {
-      setTimeRange(previousTimeRangeRef.current)
-    }
-    setDatePickerOpen(false)
-  }
-
   return (
     <>
-      <div className='relative'>
-        <ChipDropdown
-          variant='ghost'
-          aria-label='Time range'
-          options={TIME_RANGE_OPTIONS}
-          value={timeRange}
-          displayLabel={timeDisplayLabel}
-          onChange={handleTimeRangeChange}
-          matchTriggerWidth={false}
-        />
-        <Popover
-          open={datePickerOpen}
-          onOpenChange={(isOpen) => {
-            if (!isOpen) {
-              if (dateRangeAppliedRef.current) {
-                dateRangeAppliedRef.current = false
-              } else {
-                handleDatePickerCancel()
-              }
-            }
-          }}
-        >
-          <PopoverAnchor className='pointer-events-none absolute inset-0' />
-          <PopoverContent
-            align='start'
-            sideOffset={4}
-            className='w-auto p-0'
-            onFocusOutside={(event) => event.preventDefault()}
-          >
-            <Calendar
-              mode='range'
-              showTime
-              startDate={startDate}
-              endDate={endDate}
-              onRangeChange={handleDateRangeApply}
-              onCancel={handleDatePickerCancel}
-            />
-          </PopoverContent>
-        </Popover>
-      </div>
+      <DateRangeFilter
+        variant='ghost'
+        options={TIME_RANGE_OPTIONS}
+        customValue='Custom range'
+        value={timeRange}
+        startDate={startDate}
+        endDate={endDate}
+        showTime
+        onPresetChange={(val) => {
+          clearDateRange()
+          setTimeRange(val as typeof timeRange)
+        }}
+        onRangeChange={setDateRange}
+      />
       <ChipDropdown
         variant='ghost'
         multiple

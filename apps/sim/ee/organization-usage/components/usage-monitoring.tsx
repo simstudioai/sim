@@ -10,7 +10,7 @@ import {
   type UsageBreakdownDimension,
 } from '@/lib/api/contracts/organization-usage'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
-import { DateRangeFilter } from '@/app/workspace/[workspaceId]/settings/components/date-range-filter'
+import { DateRangeFilter } from '@/app/workspace/[workspaceId]/components/date-range-filter'
 import {
   ManageCreditsModal,
   type ManageCreditsTarget,
