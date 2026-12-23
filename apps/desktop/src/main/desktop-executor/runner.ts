@@ -173,6 +173,8 @@ export function createDesktopToolRunner(deps: DesktopToolRunnerDeps): DesktopToo
         'The built-in browser is unavailable until this account is confirmed.'
       )
     }
+    // Switched off while the account check ran.
+    if (!deps.preferences().browserEnabled) return surfaceOff('the built-in browser')
     if (browserToolNeedsLivePage(tool) && !deps.browser.hasSession(call.chatId)) {
       try {
         deps.browser.restoreScope(call.chatId)

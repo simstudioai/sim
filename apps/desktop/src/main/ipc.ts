@@ -1678,6 +1678,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     },
     'browser-agent:add-page-to-chat-subscribed': {
       kind: 'send',
+      usesBrowserProfile: false,
       gate: 'app-origin',
       deviationReason:
         'the renderer announces itself once, possibly before the browser is turned on; recording it does nothing until a browser page asks',
