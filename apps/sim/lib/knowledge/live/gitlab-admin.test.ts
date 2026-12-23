@@ -1417,6 +1417,19 @@ describe('GitLab group sources searched together', () => {
         ids.map((id) => [`gitlab-source:${id}`, undefined])
       )
     })
+    it('lists each source alone while any group source on the host has no known catalog size', async () => {
+      featureFlagsMockFns.mockIsFeatureEnabled.mockResolvedValue(true)
+      const ids = shared().map(({ id }) => id)
+      mocks.granting.mockResolvedValue(new Set(ids))
+      mocks.imported.mockResolvedValue(new Map(ids.map((id): [string, number] => [id, 200])))
+      mocks.granted.mockResolvedValue(1000)
+
+      const accounts = await list([...shared(), { ...groupSource('source-big'), token: 'token-a' }])
+
+      expect(accounts.map(({ id, memberAccountIds }) => [id, memberAccountIds])).toEqual(
+        ids.map((id) => [`gitlab-source:${id}`, undefined])
+      )
+    })
     it.each([0, 10])(
       'lists each source alone when the host’s snapshots report no imported projects, granting the viewer %i each',
       async (granted) => {

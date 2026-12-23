@@ -206,14 +206,18 @@ export async function countConnectorMetadataItems(
 ): Promise<Map<string, number>> {
   const table = knowledgeConnectorPermissionSnapshot
   const value = sql`${table.metadata} -> ${field}::text`
-  const rows = await db
-    .select({
-      connectorId: table.connectorId,
-      items: sql<number>`case when jsonb_typeof(${value}) = 'array' then jsonb_array_length(${value}) else 0 end`,
-    })
-    .from(table)
-    .where(inArray(table.connectorId, [...connectorIds]))
-  return new Map(rows.map((row) => [row.connectorId, Number(row.items)]))
+  const counts = new Map<string, number>()
+  for (let offset = 0; offset < connectorIds.length; offset += 1000) {
+    const rows = await db
+      .select({
+        connectorId: table.connectorId,
+        items: sql<number>`case when jsonb_typeof(${value}) = 'array' then jsonb_array_length(${value}) else 0 end`,
+      })
+      .from(table)
+      .where(inArray(table.connectorId, connectorIds.slice(offset, offset + 1000)))
+    for (const row of rows) counts.set(row.connectorId, Number(row.items))
+  }
+  return counts
 }
 
 /** The caller holds the connector row lock and commits configuration, credentials and grants together. */

@@ -274,16 +274,26 @@ async function sourceSets(
     ),
   ])
   const hostProjects = new Map<string, number>()
+  /** Hosts with a group source whose catalog size is unknown, so their total cannot be trusted. */
+  const uncounted = new Set<string>()
   for (const { id, config } of groupSources) {
     try {
       const host = hostOf(object(config))
-      hostProjects.set(host, (hostProjects.get(host) ?? 0) + (imported.get(id) ?? 0))
+      const projects = imported.get(id)
+      if (projects === undefined) uncounted.add(host)
+      hostProjects.set(host, (hostProjects.get(host) ?? 0) + (projects ?? 0))
     } catch {}
   }
   for (const [index, entries] of candidates.entries()) {
     const viewerProjects = granted[index]
-    const hostTotal = hostProjects.get(entries[0].host) ?? 0
-    if (!hostTotal || viewerProjects / hostTotal < MIN_COMBINED_GRANTED_SHARE) continue
+    const host = entries[0].host
+    const hostTotal = hostProjects.get(host) ?? 0
+    if (
+      uncounted.has(host) ||
+      !hostTotal ||
+      viewerProjects / hostTotal < MIN_COMBINED_GRANTED_SHARE
+    )
+      continue
     const ids = entries.map((entry) => entry.id).sort(compareStrings)
     for (const id of ids) sets.set(id, ids)
   }
