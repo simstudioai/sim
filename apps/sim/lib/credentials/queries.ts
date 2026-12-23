@@ -51,6 +51,8 @@ export interface VisibleWorkspaceCredential {
    * or a later refresh succeeds.
    */
   refreshRevokedAt?: Date | null
+  /** The OAuth account's stored grant: scope names as the provider reported them, never a token. */
+  grantedScope?: string | null
   createdBy: string
   createdAt: Date
   updatedAt: Date
@@ -234,6 +236,7 @@ export async function listVisibleWorkspaceCredentials(params: {
       providerTenantId: credential.providerTenantId,
       accessTokenExpiresAt: credential.accessTokenExpiresAt,
       refreshRevokedAt: account.refreshRevokedAt,
+      grantedScope: account.scope,
       createdBy: credential.createdBy,
       createdAt: credential.createdAt,
       updatedAt: credential.updatedAt,
@@ -329,12 +332,14 @@ export async function listWorkspacePrincipalCredentials(params: {
       unredacted: credential.unredacted,
       providerId: credential.providerId,
       accountId: credential.accountId,
+      grantedScope: account.scope,
       createdBy: credential.createdBy,
       createdAt: credential.createdAt,
       updatedAt: credential.updatedAt,
       hasServiceAccountKey: sql<boolean>`${credential.encryptedServiceAccountKey} IS NOT NULL`,
     })
     .from(credential)
+    .leftJoin(account, eq(account.id, credential.accountId))
     .where(and(...whereClauses, searchFilter(credential.displayName, search), after))
     .orderBy(...listOrderBy(keysetColumns(keys), sortOrder))
 
@@ -433,6 +438,16 @@ export async function findWorkspaceCredentialLookup(params: {
   return byAccountId
     ? { ...byAccountId, type: requireOrdinaryCredentialType(byAccountId.type) }
     : null
+}
+
+/** An OAuth account's stored grant: scope names as the provider reported them, never a token. */
+export async function getAccountGrantedScope(accountId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ scope: account.scope })
+    .from(account)
+    .where(eq(account.id, accountId))
+    .limit(1)
+  return row?.scope ?? null
 }
 
 /** Canonical credential lookup used before its workspace scope is known. */

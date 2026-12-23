@@ -32,6 +32,7 @@ import {
 import {
   type CredentialRow,
   findWorkspaceCredentialLookup,
+  getAccountGrantedScope,
   listVisibleWorkspaceCredentials,
   type VisibleWorkspaceCredential,
   type WorkspaceCredentialLookup,
@@ -306,7 +307,12 @@ export const getWorkspaceCredentialUseCase = defineAuthorizedCredentialUseCase({
   resolveContext: ({ input }: { input: GetWorkspaceCredentialInput }) =>
     resolveCredentialApplicationContext(input),
   async execute({ context }) {
-    return { credential: context.credential, access: requireCredentialAccess(context) }
+    const { credential } = context
+    const grantedScope =
+      credential.type === 'oauth' && credential.accountId
+        ? await getAccountGrantedScope(credential.accountId)
+        : null
+    return { credential: { ...credential, grantedScope }, access: requireCredentialAccess(context) }
   },
 })
 

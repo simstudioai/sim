@@ -1320,7 +1320,7 @@ describe('executeTool Function', () => {
       async (status) => {
         const result = await run(['MailboxSettings.Read'], status)
         expect(result.success).toBe(false)
-        expect(result.error).toContain('Reconnect Outlook')
+        expect(result.error).toContain('needs: MailboxSettings.Read. Reconnect Outlook')
         expect(result.error).toContain('Access is denied')
         expect(result.output).toMatchObject({ status })
       }
