@@ -63,18 +63,14 @@ function DesktopUpdateIcon({ className }: { className?: string }) {
 }
 
 /**
- * The desktop installer for this browser's OS, or null inside the desktop app and on
- * an OS there is no build for. The route redirects to this deployment's newest release.
+ * The macOS installer, or null inside the desktop app and on any other OS: macOS is the
+ * only published build. The route redirects to this deployment's newest release.
  */
 function desktopDownloadUrl(): string | null {
   if (isDesktopApp()) return null
-  const userAgent = navigator.userAgent
-  if (/Windows/.test(userAgent)) return '/api/desktop/update/download?platform=windows'
   // iPadOS reports itself as a Mac, but with touch.
-  if (/Macintosh/.test(userAgent) && navigator.maxTouchPoints <= 1) {
-    return '/api/desktop/update/download?platform=mac'
-  }
-  return null
+  const isMac = /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints <= 1
+  return isMac ? '/api/desktop/update/download?platform=mac' : null
 }
 
 /** Help's Download apps row; read when the menu opens, since the server can't know the OS. */
