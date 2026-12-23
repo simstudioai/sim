@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { ChipSwitch } from '@sim/emcn'
 import { Columns2, Eye, Pencil, PlayOutline, ShieldCheck } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
@@ -37,13 +38,13 @@ interface TestTarget {
 /** Tests run here against the deployed workflows; Sim runs drafts while it edits them. */
 const VERSION = 'deployed' as const
 
-const NEXT_PREVIEW_MODE: Record<PreviewMode, PreviewMode> = {
-  editor: 'split',
-  split: 'preview',
-  preview: 'editor',
-}
+const PREVIEW_MODE_OPTIONS: { value: PreviewMode; label: string; icon: typeof Eye }[] = [
+  { value: 'editor', label: 'Edit', icon: Pencil },
+  { value: 'split', label: 'Split', icon: Columns2 },
+  { value: 'preview', label: 'Preview', icon: Eye },
+]
 
-/** The test's page: the shared view under a header that switches its mode and runs it. */
+/** The test's page: the shared view under a control bar that switches its mode and runs it. */
 export function TestDetail({ workspaceId, name }: TestTarget) {
   const router = useRouter()
   const query = useWorkflowTest(workspaceId, name)
@@ -63,15 +64,17 @@ export function TestDetail({ workspaceId, name }: TestTarget) {
           },
           { label: query.data?.test.title ?? name },
         ]}
-        trailActions={[
-          {
-            label:
-              previewMode === 'editor' ? 'Split' : previewMode === 'split' ? 'Preview' : 'Edit',
-            icon: previewMode === 'editor' ? Columns2 : previewMode === 'split' ? Eye : Pencil,
-            onSelect: () => setPreviewMode((mode) => NEXT_PREVIEW_MODE[mode]),
-          },
-          ...(run ? [run] : []),
-        ]}
+      />
+      <Resource.Options
+        aside={
+          <ChipSwitch
+            aria-label='View mode'
+            options={PREVIEW_MODE_OPTIONS}
+            value={previewMode}
+            onChange={setPreviewMode}
+          />
+        }
+        actions={run ? [run] : undefined}
       />
       <TestView workspaceId={workspaceId} name={name} previewMode={previewMode} />
     </Resource>
