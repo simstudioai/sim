@@ -143,10 +143,15 @@ interface Batch {
   provider: SourceProvider
   /**
    * Whether the memory has said it takes no documents, for the rest of this run; until when the
-   * provider asked the source to wait, which holds for everything the run did not reach; and how
-   * many items in a row the memory has failed.
+   * provider asked the source to wait, which holds for everything the run did not reach; until when
+   * each account over its own limit is passed over; and how many items in a row the memory failed.
    */
-  run: { isDocumentsOff: boolean; waitUntil?: Date; memoryFailures: number }
+  run: {
+    isDocumentsOff: boolean
+    waitUntil?: Date
+    limitedUntil: Map<string, number>
+    memoryFailures: number
+  }
   observers: Map<string, SourceObserver[]>
   /**
    * When the observers were loaded, which is what everything the batch delivers says it observed,
@@ -201,7 +206,7 @@ async function refreshSourceItems(
   }
   return withResourceOutboundScope({ organizationId }, async () => {
     let refreshed = 0
-    const run: Batch['run'] = { isDocumentsOff: false, memoryFailures: 0 }
+    const run: Batch['run'] = { isDocumentsOff: false, limitedUntil: new Map(), memoryFailures: 0 }
     while (Date.now() < stopAt) {
       signal?.throwIfAborted()
       const rows = await claimDueItems(scope, CLAIM_SIZE)
@@ -285,12 +290,17 @@ async function refreshBatch(
       const refusal = error instanceof SourceCallError ? error : undefined
       if (refusal?.kind === 'rate_limited') {
         const until = new Date(Date.now() + (refusal.retryAfterMs ?? MINUTE_MS))
-        /** Where everyone draws on one allowance, the wait holds for the rest of the run too. */
-        if (sharesAllowance(batch.provider)) batch.run.waitUntil = until
-        await takeOutUnsettledCopies(batch, [...left])
+        /**
+         * Where everyone draws on one allowance, the wait holds for the rest of the run too. Where
+         * each account has its own, only this item waits, and the run goes on with other accounts.
+         */
+        const isShared = sharesAllowance(batch.provider)
+        if (isShared) batch.run.waitUntil = until
+        await takeOutUnsettledCopies(batch, isShared ? [...left] : [row])
         await finishItems([row], until)
         left.delete(row)
-        throw new SourcePausedError()
+        if (isShared) throw new SourcePausedError()
+        continue
       }
       /**
        * One item that cannot be read, or cannot be taken as it is, must not hold up the rest, nor
@@ -666,6 +676,14 @@ async function borrow<T>(
   let tried = 0
   for (const observer of observers) {
     if (tried === MAX_BORROWS || witnesses === MAX_WITNESSES || Date.now() > batch.stopAt) break
+    /** An account over its own limit is not asked again in this run. */
+    const limitedFor = (batch.run.limitedUntil.get(observer.id) ?? 0) - Date.now()
+    if (limitedFor > 0) {
+      failure = new SourceCallError('rate_limited', 'Over its limit earlier in this run', {
+        retryAfterMs: limitedFor,
+      })
+      continue
+    }
     tried++
     try {
       return { answer: await attempt(await openOnce(batch, observer)) }
@@ -674,6 +692,7 @@ async function borrow<T>(
       if (error.kind === 'rate_limited') {
         /** Where everyone spends one allowance, the next to be asked would be told the same. */
         if (sharesAllowance(batch.provider)) throw error
+        batch.run.limitedUntil.set(observer.id, Date.now() + (error.retryAfterMs ?? MINUTE_MS))
         failure = error
       } else if (error.kind !== 'gone') failure ??= error
       else if (inherits) witnesses++

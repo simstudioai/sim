@@ -2203,7 +2203,7 @@ describe('provider limits', () => {
     ])
   })
 
-  it('stop a source at its first refusal and cost it none of its attempts', async () => {
+  it("ask an account nothing more in the run once it is over its own limit, and cost it none of an item's attempts", async () => {
     const people = [1, 2].map(() => addPerson(organizationId))
     const [ada, grace] = await Promise.all(
       people.map(async (person) => bind(await person, 'github'))
@@ -2247,6 +2247,40 @@ describe('provider limits', () => {
     const waiting = Object.values(await items(organizationId))
     expect(waiting.map(({ attempts }) => attempts)).toEqual([0, 0, 0])
     expect(waiting.every(({ status }) => status === 'active')).toBe(true)
+  })
+
+  it("hold up nobody else's documents while one account is over its own limit", async () => {
+    const [ada, bob] = [await addLinear(), await addLinear()]
+    linear.addTeam({ id: 'a', name: 'Ada only', members: [ada.credentialId] })
+    linear.addTeam({ id: 'b', name: 'Bob only', members: [bob.credentialId] })
+    for (let n = 0; n < 45; n++) linear.addIssue({ team: 'a', title: `A${n}` })
+    const bobs = linear.addIssue({ team: 'b', title: 'B', description: 'Version 1' })
+    await list(ada, bob)
+    await refresh()
+    linear.change(bobs, { description: 'Version 2' })
+    /** Every issue changed, Ada's lead every claim, and Linear says she is over her limit. */
+    linear.refuse = ({ token }) =>
+      token === ada.credentialId
+        ? Response.json(
+            { errors: [{ message: 'Rate limit exceeded' }] },
+            { status: 429, headers: { 'Retry-After': '1800' } }
+          )
+        : undefined
+    await db
+      .update(assistantSourceItem)
+      .set({
+        version: 'changed',
+        refreshAt: sql`CASE WHEN ${assistantSourceItem.parentExternalId} = 'a'
+          THEN ${new Date(0).toISOString()}::timestamp
+          ELSE ${new Date(1000).toISOString()}::timestamp END`,
+      })
+      .where(eq(assistantSourceItem.isDocument, true))
+    const before = providers.calls.filter(({ token }) => token === ada.credentialId).length
+    await refreshDueItems(Date.now() + 60_000)
+    expect(memory.readableBy(bob.token)[bobs.id]).toContain('Version 2')
+    expect(providers.calls.filter(({ token }) => token === ada.credentialId).length - before).toBe(
+      1
+    )
   })
 
   it('hold back the next call to a provider that asked for a pause', async () => {
