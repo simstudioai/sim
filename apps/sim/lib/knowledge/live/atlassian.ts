@@ -394,10 +394,11 @@ export async function searchAtlassian(
         const documents = rows
           .map((row) => page(row, cloudId, origin))
           .filter((document) => document !== undefined)
+        const malformed = rows.filter(isMalformedPage).length
         return {
           documents,
-          excluded: documents.length < rows.length,
-          unreadable: rows.some(isMalformedPage),
+          excluded: documents.length + malformed < rows.length,
+          unreadable: malformed > 0,
           next: next
             ? (new URL(next, 'https://api.atlassian.com').searchParams.get('cursor') ?? undefined)
             : undefined,

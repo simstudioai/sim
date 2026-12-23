@@ -202,6 +202,7 @@ describe('Confluence live documents', () => {
     })
     expect(page.documents.map(({ id }) => id)).toEqual(['123'])
     expect(page.partial).toBe(true)
+    expect(page.message ?? '').not.toContain('cannot be read')
   })
 
   it('keeps the search excerpt when a previewed page body has no text', async () => {
