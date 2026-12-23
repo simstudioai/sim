@@ -481,14 +481,12 @@ async function openUploadTarget(
    * main process: a frame evaluation issued while the frame is replaced can stall or throw, and
    * `expect.poll` retries neither.
    */
-  const navigateFrame = async (path: string) => {
-    await tools.app.evaluate(
-      ({ webContents }, { url, path }) => {
+  const navigateFrame = (path: string) =>
+    tools.app.evaluate(
+      async ({ webContents }, { url, path }) => {
         const contents = webContents.getAllWebContents().find((page) => page.getURL() === url)
         if (!contents) throw new Error(`No page at ${url}`)
-        ;(
-          globalThis as typeof globalThis & { uploadFrameLoaded?: Promise<void> }
-        ).uploadFrameLoaded = new Promise((resolve) => {
+        const loaded = new Promise<void>((resolve) => {
           const onLoad = (_event: unknown, isMainFrame: boolean) => {
             if (isMainFrame || !contents.mainFrame.frames[0]?.url.endsWith(path)) return
             contents.off('did-frame-finish-load', onLoad)
@@ -496,19 +494,14 @@ async function openUploadTarget(
           }
           contents.on('did-frame-finish-load', onLoad)
         })
+        // From the host page, which stays put, so no call targets the frame while it is replaced.
+        await contents.mainFrame.executeJavaScript(
+          `document.querySelector('iframe').contentWindow.location.replace(${JSON.stringify(path)})`
+        )
+        await loaded
       },
       { url, path }
     )
-    // From the host page, which stays put, so no call targets the frame while it is replaced.
-    await evaluate(
-      `document.querySelector('iframe').contentWindow.location.replace(${JSON.stringify(path)})`,
-      true
-    )
-    await tools.app.evaluate(
-      () =>
-        (globalThis as typeof globalThis & { uploadFrameLoaded?: Promise<void> }).uploadFrameLoaded
-    )
-  }
   await expect.poll(() => evaluate('typeof window.uploadTestState')).toBe('function')
   if (kind === 'oopif') {
     expect(
