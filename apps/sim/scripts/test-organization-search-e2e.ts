@@ -424,6 +424,8 @@ try {
       const tab = views.getByRole('button', { name: mode, exact: true })
       await tab.click()
       await expect(tab).toHaveAttribute('aria-current', 'page')
+      // The URL takes the view after its state does; a navigation started before then is discarded.
+      await expect(page).toHaveURL((url) => url.searchParams.get('mode') === mode.toLowerCase())
       await page.getByRole('link', { name: 'Home', exact: true }).click()
       await expect(page).toHaveURL(`${baseUrl.origin}${root}/home`)
       await page.getByRole('link', { name: 'Search', exact: true }).click()
