@@ -134,6 +134,8 @@ export function OrganizationHome({ userId, userName, chatId }: OrganizationHomeP
   if (modes.length === 0) return null
 
   const changeMode = (next: HomeMode) => {
+    // nuqs writes an unchanged value too, which would push a duplicate history entry.
+    if (next === activeMode) return
     void setParams({ mode: next }, { history: 'push' })
   }
   /** Only a search view the person picks becomes their default; links and Summarize never change it. */
