@@ -294,6 +294,30 @@ describe('an account that cannot be listed in time', () => {
     expect(memory.freshUntil).not.toBeNull()
   })
 
+  it('is listed in full on its other sites while one of them refuses it', async () => {
+    const ada = await addConfluence()
+    const refusing = '22222222-2222-4222-8222-222222222222'
+    confluence.sitesOf[ada.credentialId] = [
+      { id: '11111111-1111-4111-8111-111111111111', url: 'https://acme.atlassian.net' },
+      { id: refusing, url: 'https://other.atlassian.net' },
+    ]
+    confluence.refuse = ({ url }) =>
+      url.pathname.includes(refusing)
+        ? Response.json({ message: 'Forbidden' }, { status: 403 })
+        : undefined
+    confluence.add({ id: 'plans', readers: [ada.credentialId] })
+    await list(ada)
+    await refresh()
+    const [account] = await db
+      .select()
+      .from(assistantSourceAccount)
+      .where(eq(assistantSourceAccount.id, ada.accountId))
+    expect(account).toMatchObject({ status: 'active', syncState: null })
+    expect(account.confirmedAt).not.toBeNull()
+    expect(memory.placesOf(ada.token)).toEqual(['HR'])
+    expect(Object.keys(memory.readableBy(ada.token))).toEqual(['plans'])
+  })
+
   it('gives an account back what was found with it when it comes back after a pause', async () => {
     const [ada, grace] = [await addLinear(), await addLinear()]
     linear.addTeam({ id: 'eng', name: 'Engineering' })

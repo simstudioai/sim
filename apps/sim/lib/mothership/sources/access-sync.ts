@@ -279,8 +279,15 @@ async function listPage(
       return await provider.list(session, task)
     } catch (error) {
       if (!(error instanceof SourceCallError)) throw error
-      /** A place that closed since it was listed has nothing in it for this account. */
-      if (error.kind === 'gone' && task.parent) return { nodes: [] }
+      if (error.kind === 'gone') {
+        /** A place that closed since it was listed has nothing in it for this account. */
+        if (task.parent) return { nodes: [] }
+        /**
+         * A site that refuses the account shows it nothing, and the rest of its sites are listed.
+         * The listing is partial, so what it had there is not taken away on that alone.
+         */
+        if (task.tenant) return { nodes: [], partial: true }
+      }
       const wait = error.retryAfterMs
       if (error.kind !== 'rate_limited' || !wait || wait > MAX_WAIT_MS) throw error
       if (Date.now() + wait > stopAt) throw error
