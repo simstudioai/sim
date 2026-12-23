@@ -166,7 +166,12 @@ export function LiveMemberIntegrations({
   const visible = entries.filter(
     (entry) =>
       (isAllCategories || entry.category === selectedCategory) &&
-      [entry.name, entry.description, ...entry.accounts.map((item) => item.displayName)]
+      [
+        entry.provider,
+        entry.name,
+        entry.description,
+        ...entry.accounts.map((item) => item.displayName),
+      ]
         .join(' ')
         .toLowerCase()
         .includes(query)
@@ -243,7 +248,11 @@ export function LiveMemberIntegrations({
                   row(
                     entry,
                     connectedDetail(entry),
-                    needsReconnect(entry) ? 'Reconnect needed' : undefined
+                    !entry.managed && !entry.ready && entry.availability
+                      ? entry.availability
+                      : needsReconnect(entry)
+                        ? 'Reconnect needed'
+                        : undefined
                   )
                 )}
               </IntegrationSection>
