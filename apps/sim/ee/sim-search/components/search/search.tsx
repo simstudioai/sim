@@ -196,6 +196,8 @@ function OrganizationSearchContent({ userId, chatId }: OrganizationSearchProps) 
   if (activeMode === 'assistant' && !assistantOpened) setAssistantOpened(true)
 
   const changeMode = (next: 'search' | 'assistant') => {
+    // nuqs writes an unchanged value too, which would push a duplicate history entry.
+    if (next === activeMode) return
     void setParams({ mode: next }, { history: 'push' })
   }
   /** Only a view the person picks becomes their default; links and Summarize never change it. */
