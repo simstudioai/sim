@@ -50,7 +50,8 @@ cache exists to protect.
 ## Async read-through: prefer `fetchMethod`
 
 `fetchMethod` + `cache.fetch(key)` gives TTL, coalescing (concurrent callers share one promise),
-and eviction-on-rejection in one primitive.
+and eviction-on-rejection in one primitive. Eviction is the default; `noDeleteOnFetchRejection: true`
+keeps the stale entry instead (`lib/website/documents.ts`).
 
 **The one reason to compose instead: a hung producer.** `fetchMethod` has no settle deadline, and
 the app pool sets no `statement_timeout` (`packages/db/db.ts` sets only `connect_timeout` /

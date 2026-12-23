@@ -38,10 +38,13 @@ service.
    this file.
 
 3. **Host-side brokers must scope every resource access to a single tenant**.
-   The `SandboxBrokerContext` always carries `workspaceId`. Any new broker that
+   The `SandboxBrokerContext` carries `workspaceId` when the run has one. Any new broker that
    accesses storage, DB, or an external API must use `ctx.workspaceId` to scope
    the lookup — never accept a raw path, key, or URL from isolate code without
-   validation.
+   validation. The one exception is `simApiBroker`, which code mode runs with no
+   workspace: each call goes through `callSimApi` (`apps/sim/lib/api/mcp/code-mode.ts`)
+   to the same API dispatcher as the caller's own requests, so it reaches exactly
+   what the caller's credential may, with that credential held on the host.
 
 4. **Nothing that runs in the isolate is trusted, even if we wrote it**. The
    task `bootstrap` and `finalize` strings in `apps/sim/sandboxes/` execute
