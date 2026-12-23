@@ -48,6 +48,17 @@ const v2CredentialSchema = z
     hasServiceAccountKey: z
       .boolean()
       .describe('Whether a service-account payload is stored. Its contents are never returned.'),
+    expiresAt: v2TimestampSchema
+      .optional()
+      .describe(
+        'Service account only: ISO 8601 time the saved token stops working, when its vendor stated one. Absent when it never expires or is unknown.'
+      ),
+    needsReconnect: z
+      .boolean()
+      .optional()
+      .describe(
+        'OAuth only: the connection stopped working (its refresh was revoked) and only reconnecting restores it. Absent while it works.'
+      ),
     missingScopes: z
       .array(z.string())
       .optional()

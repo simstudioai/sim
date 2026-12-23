@@ -332,6 +332,8 @@ export async function listWorkspacePrincipalCredentials(params: {
       unredacted: credential.unredacted,
       providerId: credential.providerId,
       accountId: credential.accountId,
+      accessTokenExpiresAt: credential.accessTokenExpiresAt,
+      refreshRevokedAt: account.refreshRevokedAt,
       grantedScope: account.scope,
       createdBy: credential.createdBy,
       createdAt: credential.createdAt,

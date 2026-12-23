@@ -24,6 +24,23 @@ function missingScopesOf(
   return missingScopes.length > 0 ? { missingScopes } : {}
 }
 
+/**
+ * Whether a connection still works, the same on both surfaces: when its saved token stops working,
+ * and whether an OAuth connection's refresh was revoked so only reconnecting restores it.
+ */
+function connectionStatusOf(row: CredentialRow | VisibleWorkspaceCredential): {
+  expiresAt?: string
+  needsReconnect?: true
+} {
+  const expiresAt = savedTokenExpiresAt(row)
+  return {
+    ...(expiresAt ? { expiresAt: expiresAt.toISOString() } : {}),
+    ...(row.type === 'oauth' && 'refreshRevokedAt' in row && row.refreshRevokedAt
+      ? { needsReconnect: true as const }
+      : {}),
+  }
+}
+
 /** Serializes connection metadata field by field so encrypted columns can never reach the wire. */
 export function toV2Credential(row: PublicCredentialSource): V2Credential {
   if (row.type !== 'oauth' && row.type !== 'service_account') {
@@ -38,6 +55,7 @@ export function toV2Credential(row: PublicCredentialSource): V2Credential {
     providerId: row.providerId,
     accountId: row.accountId,
     hasServiceAccountKey: row.hasServiceAccountKey,
+    ...connectionStatusOf(row),
     ...missingScopesOf(row),
     role: row.role,
     createdAt: row.createdAt.toISOString(),
@@ -67,7 +85,6 @@ export function toWorkspaceCredential(
     ? 'admin'
     : (access?.member?.role ?? ('role' in row ? row.role : undefined))
   const status = access?.member?.status ?? (access?.isAdmin ? 'active' : undefined)
-  const expiresAt = savedTokenExpiresAt(row)
   return {
     id: row.id,
     workspaceId: row.workspaceId,
@@ -83,10 +100,7 @@ export function toWorkspaceCredential(
     ...(row.type === 'personal_token' && row.providerTenantId
       ? { instanceUrl: row.providerTenantId }
       : {}),
-    ...(expiresAt ? { expiresAt: expiresAt.toISOString() } : {}),
-    ...(row.type === 'oauth' && 'refreshRevokedAt' in row && row.refreshRevokedAt
-      ? { needsReconnect: true }
-      : {}),
+    ...connectionStatusOf(row),
     ...missingScopesOf(row),
     createdBy: row.createdBy,
     createdAt: row.createdAt.toISOString(),
