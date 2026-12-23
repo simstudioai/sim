@@ -13,6 +13,7 @@ import {
   useReducer,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react'
 import { generateId } from '@sim/utils/id'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
@@ -46,7 +47,37 @@ const BOUNDARY_INSET_PX = 12
  * such as a chat composer and its send button. While toasts show, the stack rises above every
  * such surface that shares its lane.
  */
-export const toastAvoidProps = { 'data-toast-avoid': '' } as const
+export const toastAvoidProps = {
+  ref: (surface: HTMLElement | null) => {
+    if (!surface) return
+    avoidSurfaces.add(surface)
+    notifyAvoidSurfaces()
+    return () => {
+      avoidSurfaces.delete(surface)
+      notifyAvoidSurfaces()
+    }
+  },
+} as const
+
+/** The mounted `toastAvoidProps` surfaces; the provider re-measures when the set changes. */
+const avoidSurfaces = new Set<HTMLElement>()
+const avoidSurfaceListeners = new Set<() => void>()
+let avoidSurfacesVersion = 0
+
+function notifyAvoidSurfaces() {
+  avoidSurfacesVersion += 1
+  for (const listener of avoidSurfaceListeners) listener()
+}
+
+function subscribeAvoidSurfaces(listener: () => void) {
+  avoidSurfaceListeners.add(listener)
+  return () => {
+    avoidSurfaceListeners.delete(listener)
+  }
+}
+
+const readAvoidSurfacesVersion = () => avoidSurfacesVersion
+const SERVER_AVOID_SURFACES_VERSION = () => 0
 
 /** Most toasts kept alive at once; older arrivals are evicted. */
 const STACK_LIMIT = 3
@@ -664,12 +695,17 @@ export function ToastProvider({ children }: { children?: ReactNode }) {
 
   /** Bottom offset that clears every `toastAvoidProps` surface under the stack's lane. */
   const [avoidBottom, setAvoidBottom] = useState<number | null>(null)
+  const surfacesVersion = useSyncExternalStore(
+    subscribeAvoidSurfaces,
+    readAvoidSurfacesVersion,
+    SERVER_AVOID_SURFACES_VERSION
+  )
   useLayoutEffect(() => {
     if (viewportBoundary || !hasToasts) {
       setAvoidBottom(null)
       return
     }
-    const surfaces = [...document.querySelectorAll<HTMLElement>('[data-toast-avoid]')]
+    const surfaces = [...avoidSurfaces]
     if (surfaces.length === 0) {
       setAvoidBottom(null)
       return
@@ -706,14 +742,12 @@ export function ToastProvider({ children }: { children?: ReactNode }) {
     const observer = new ResizeObserver(scheduleMeasure)
     for (const surface of surfaces) observer.observe(surface)
     window.addEventListener('resize', scheduleMeasure)
-    window.addEventListener('scroll', scheduleMeasure, true)
     return () => {
       observer.disconnect()
       window.removeEventListener('resize', scheduleMeasure)
-      window.removeEventListener('scroll', scheduleMeasure, true)
       if (frame !== null) cancelAnimationFrame(frame)
     }
-  }, [viewportBoundary, hasToasts, toasts.length, pathname, containerHeight])
+  }, [viewportBoundary, hasToasts, surfacesVersion, containerHeight])
 
   const timersRef = useRef<Map<
     string,
