@@ -111,7 +111,7 @@ function WorkspaceBudgetContent({
       savedLimit={seeded ? (data?.creditLimit ?? null) : undefined}
       loadError={
         !seeded && isError && !isFetching
-          ? getErrorMessage(error, 'Failed to load the budget')
+          ? getErrorMessage(error, "Couldn't load the budget")
           : null
       }
       onRetry={() => void refetch()}
@@ -159,9 +159,9 @@ function WorkspaceBudgetForm({
 
   const validationError = isValid
     ? null
-    : 'Enter a whole number of credits, or leave blank for no budget.'
+    : 'Enter a whole number of credits, or leave blank for no budget'
   const saveError = updateBudget.error
-    ? getErrorMessage(updateBudget.error, 'Failed to update the budget')
+    ? getErrorMessage(updateBudget.error, "Couldn't update the budget. Try again.")
     : null
 
   const save = (creditLimit: number | null) =>
@@ -179,7 +179,7 @@ function WorkspaceBudgetForm({
         <ChipModalFooter
           onCancel={onClose}
           cancelDisabled={isSaving}
-          secondaryActions={loadError ? [{ label: 'Retry', onClick: onRetry }] : undefined}
+          secondaryActions={loadError ? [{ label: 'Try again', onClick: onRetry }] : undefined}
           primaryAction={{
             label: isSaving ? 'Removing…' : 'Remove budget',
             onClick: () => save(null),
@@ -215,8 +215,8 @@ function WorkspaceBudgetForm({
           placeholder='No budget'
           hint={
             changedUnderneath
-              ? `Changed to ${savedLimit === null ? 'no budget' : formatCreditsLabel(savedLimit)} since you opened this.`
-              : 'Leave blank for no budget.'
+              ? `Changed to ${savedLimit === null ? 'no budget' : formatCreditsLabel(savedLimit)} since you opened this`
+              : 'Leave blank for no budget'
           }
           disabled={isLoading || isSaving}
         />
@@ -225,7 +225,7 @@ function WorkspaceBudgetForm({
       <ChipModalFooter
         onCancel={onClose}
         cancelDisabled={isSaving}
-        secondaryActions={loadError ? [{ label: 'Retry', onClick: onRetry }] : undefined}
+        secondaryActions={loadError ? [{ label: 'Try again', onClick: onRetry }] : undefined}
         primaryAction={{
           label: isSaving ? 'Saving…' : 'Save',
           onClick: () => save(parsedLimit),

@@ -322,7 +322,7 @@ export function LongInput({
           onSubmit={(prompt: string) => wandHook.generateStream({ prompt })}
           onCancel={wandHook.isStreaming ? wandHook.cancelGeneration : wandHook.hidePromptInline}
           onChange={wandHook.updatePromptValue}
-          placeholder={config.wandConfig?.placeholder || 'Describe what you want to generate...'}
+          placeholder={config.wandConfig?.placeholder || 'Describe what you want to generate…'}
         />
       )}
 
@@ -352,8 +352,8 @@ export function LongInput({
               <Textarea
                 ref={setRefs}
                 className={cn(
-                  'allow-scroll box-border min-h-full w-full resize-none [letter-spacing:inherit] text-transparent caret-foreground placeholder:text-muted-foreground/50',
-                  wandHook.isStreaming && 'pointer-events-none cursor-not-allowed opacity-50'
+                  'allow-scroll box-border min-h-full w-full resize-none [letter-spacing:inherit] text-transparent caret-[var(--text-primary)] placeholder:text-[var(--text-muted)]',
+                  wandHook.isStreaming && 'pointer-events-none cursor-not-allowed opacity-40'
                 )}
                 rows={rows ?? DEFAULT_ROWS}
                 placeholder={placeholder ?? ''}
@@ -381,7 +381,7 @@ export function LongInput({
                 ref={overlayRef}
                 className={cn(
                   'absolute inset-0 box-border overflow-auto border border-transparent bg-transparent px-2 py-2 font-sans text-sm break-words whitespace-pre-wrap',
-                  (isPreview || disabled) && 'opacity-50',
+                  (isPreview || disabled) && 'opacity-40',
                   !(isPreview || disabled) && 'pointer-events-none'
                 )}
                 style={{
@@ -420,7 +420,7 @@ export function LongInput({
                 <div
                   role='separator'
                   aria-orientation='horizontal'
-                  className='absolute right-1 bottom-1 flex size-4 cursor-ns-resize items-center justify-center rounded-sm border border-[var(--border-1)] bg-[var(--surface-5)] dark:bg-[var(--surface-5)]'
+                  className='absolute right-1 bottom-1 flex size-4 cursor-ns-resize items-center justify-center rounded-sm border border-[var(--border)] bg-[var(--surface-5)]'
                   onMouseDown={startResize}
                   onDragStart={(e) => {
                     e.preventDefault()

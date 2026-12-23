@@ -1,10 +1,13 @@
 'use client'
 
-import { useId, useMemo, useState } from 'react'
-import { Checkbox, cn, OverflowText, toast } from '@sim/emcn'
-import { ChevronDown } from '@sim/emcn/icons'
-import { getErrorMessage } from '@sim/utils/errors'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { useMemo, useState } from 'react'
+import { EmptyLine, toast } from '@sim/emcn'
+import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
+import {
+  ForkTreeGroupRow,
+  ForkTreeItemRow,
+} from '@/ee/workspace-forking/components/fork-file-tree/fork-file-tree'
 import { useUpdateForkSyncedWorkflows } from '@/ee/workspace-forking/hooks/workspace-fork'
 import { useFolders } from '@/hooks/queries/folders'
 import { useWorkflows } from '@/hooks/queries/workflows'
@@ -14,8 +17,8 @@ import type { WorkflowMetadata } from '@/stores/workflows/registry/types'
 /** Indent per nesting level, matching the sidebar tree (`TREE_SPACING.INDENT_PER_LEVEL`). */
 const INDENT_PER_LEVEL = 20
 
-/** Guide-line offset within a level: the horizontal center of the `sm` checkbox. */
-const GUIDE_OFFSET = 7
+/** Guide-line offset within a level: the row's 8px inset plus half the 14px `sm` checkbox. */
+const GUIDE_OFFSET = 15
 
 interface SyncWorkflowItem {
   id: string
@@ -132,7 +135,9 @@ export function ForkSyncedWorkflows({ workspaceId }: ForkSyncedWorkflowsProps) {
       { workspaceId, body: { workflowIds: changed, forkSyncExcluded: !synced } },
       {
         onError: (error) =>
-          toast.error(getErrorMessage(error, 'Failed to update synced workflows')),
+          toast.error("Couldn't update synced workflows", {
+            description: getUserFacingErrorMessage(error, ''),
+          }),
       }
     )
   }
@@ -146,20 +151,31 @@ export function ForkSyncedWorkflows({ workspaceId }: ForkSyncedWorkflowsProps) {
     foldersQuery.isPlaceholderData
   if (isLoading) return null
 
-  if (workflowsQuery.isError || foldersQuery.isError) {
-    return (
-      <SettingsEmptyState variant='inline'>
-        {getErrorMessage(workflowsQuery.error ?? foldersQuery.error, 'Failed to load workflows')}
-      </SettingsEmptyState>
-    )
-  }
+  const loadError = (workflowsQuery.isError || foldersQuery.isError) && (
+    <SettingsQueryErrorState
+      error={workflowsQuery.error ?? foldersQuery.error}
+      fallback="Couldn't load workflows"
+      isRetrying={workflowsQuery.isFetching || foldersQuery.isFetching}
+      onRetry={() => {
+        if (workflowsQuery.isError) void workflowsQuery.refetch()
+        if (foldersQuery.isError) void foldersQuery.refetch()
+      }}
+    />
+  )
+  if (isBlockingQueryError(workflowsQuery) || isBlockingQueryError(foldersQuery)) return loadError
 
   if (tree.folders.length === 0 && tree.rootWorkflows.length === 0) {
-    return <SettingsEmptyState variant='inline'>No deployed workflows to sync</SettingsEmptyState>
+    return (
+      <>
+        {loadError}
+        <EmptyLine>No deployed workflows to sync</EmptyLine>
+      </>
+    )
   }
 
   return (
     <div className='flex flex-col gap-0.5'>
+      {loadError}
       {tree.folders.map((folder) => (
         <SyncFolderRow
           key={folder.id}
@@ -194,43 +210,20 @@ interface SyncFolderRowProps {
 
 function SyncFolderRow({ folder, level, syncedIds, onToggle, disabled }: SyncFolderRowProps) {
   const [expanded, setExpanded] = useState(true)
-  const total = folder.descendantWorkflowIds.length
-  const selectedCount = folder.descendantWorkflowIds.filter((id) => syncedIds.has(id)).length
-  const headerState = selectedCount === 0 ? false : selectedCount === total ? true : 'indeterminate'
-  const countLabel = selectedCount > 0 ? `${selectedCount}/${total}` : String(total)
+  const ids = folder.descendantWorkflowIds
 
   return (
     <div className='flex flex-col gap-0.5'>
-      <div
-        className={cn(
-          'flex min-w-0 items-center gap-2 py-0.5 text-sm text-[var(--text-body)]',
-          disabled && 'opacity-60'
-        )}
-        style={{ paddingLeft: `${level * INDENT_PER_LEVEL}px` }}
-      >
-        <Checkbox
-          size='sm'
-          aria-label={`Sync all in ${folder.name}`}
-          checked={headerState}
-          onCheckedChange={() => onToggle(folder.descendantWorkflowIds, headerState !== true)}
+      <div style={{ paddingLeft: `${level * INDENT_PER_LEVEL}px` }}>
+        <ForkTreeGroupRow
+          label={folder.name}
+          total={ids.length}
+          selectedCount={ids.filter((id) => syncedIds.has(id)).length}
+          onToggle={(checked) => onToggle(ids, checked)}
+          expanded={expanded}
+          onExpandedChange={setExpanded}
           disabled={disabled}
         />
-        <button
-          type='button'
-          aria-expanded={expanded}
-          className='flex min-w-0 items-center gap-1.5 text-left hover:text-[var(--text-primary)]'
-          onClick={() => setExpanded((value) => !value)}
-        >
-          <OverflowText label={`${folder.name} (${countLabel})`}>
-            {folder.name} <span className='text-[var(--text-muted)]'>({countLabel})</span>
-          </OverflowText>
-          <ChevronDown
-            className={cn(
-              'size-[14px] shrink-0 text-[var(--text-icon)] transition-transform',
-              expanded && 'rotate-180'
-            )}
-          />
-        </button>
       </div>
       {expanded ? (
         <div className='relative'>
@@ -276,26 +269,14 @@ interface SyncWorkflowRowProps {
 }
 
 function SyncWorkflowRow({ workflow, level, syncedIds, onToggle, disabled }: SyncWorkflowRowProps) {
-  const itemId = useId()
   return (
-    <label
-      htmlFor={itemId}
-      className={cn(
-        'flex min-w-0 items-center gap-2 py-0.5 text-sm text-[var(--text-body)]',
-        disabled
-          ? 'cursor-not-allowed opacity-60'
-          : 'cursor-pointer hover:text-[var(--text-primary)]'
-      )}
-      style={{ paddingLeft: `${level * INDENT_PER_LEVEL}px` }}
-    >
-      <Checkbox
-        id={itemId}
-        size='sm'
+    <div style={{ paddingLeft: `${level * INDENT_PER_LEVEL}px` }}>
+      <ForkTreeItemRow
+        label={workflow.name}
         checked={syncedIds.has(workflow.id)}
-        onCheckedChange={(value) => onToggle([workflow.id], value === true)}
+        onToggle={(checked) => onToggle([workflow.id], checked)}
         disabled={disabled}
       />
-      <OverflowText label={workflow.name} />
-    </label>
+    </div>
   )
 }

@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { useSession } from '@/lib/auth/client'
 import type { WorkspaceCredential } from '@/hooks/queries/credentials'
 import {
@@ -75,9 +75,7 @@ export function useSecretValue({ workspaceId, credential }: UseSecretValueParams
       if (isPersonal) {
         const { data: latest } = await refetchPersonal()
         if (!latest) {
-          toast.error("Couldn't save value", {
-            description: 'Could not load your latest secrets. Try again in a moment.',
-          })
+          toast.error("Couldn't save value")
           logger.warn('Aborted personal secret save: latest environment unavailable')
           return false
         }
@@ -92,7 +90,7 @@ export function useSecretValue({ workspaceId, credential }: UseSecretValueParams
       return true
     } catch (error) {
       toast.error("Couldn't save value", {
-        description: getErrorMessage(error, 'Try again in a moment.'),
+        description: getUserFacingErrorMessage(error, ''),
       })
       logger.error('Failed to save secret value', error)
       return false

@@ -279,7 +279,7 @@ export function useConnectorSettingsForm({
   const searchSetupError = !searchSourceSupported
     ? 'This source is not supported in Search. Use a separate knowledge base.'
     : !searchAccessAllowed
-      ? 'Choose Member accounts or Admin or service account for Search.'
+      ? 'Select Member accounts or Admin or service account for Search'
       : null
   /** Keep existing permission-scoped settings visible after their feature is disabled. */
   const showAccessField =
@@ -315,7 +315,7 @@ export function useConnectorSettingsForm({
         })
       : undefined
   const accessSetupHint = missingAdminField
-    ? `Set ${missingAdminField.title} and save before changing the connection method.`
+    ? `Set ${missingAdminField.title} and save before changing the connection method`
     : undefined
   const accessComplete =
     searchSourceSupported &&
@@ -544,7 +544,7 @@ export function useConnectorSettingsForm({
 
   const saveBlockedReason =
     syncing && (hasChanges || accountChanged)
-      ? 'Wait for the current sync to finish before saving.'
+      ? 'Wait for the current sync to finish before saving'
       : undefined
 
   const fieldsProps: ConnectorSettingsFieldsProps = {

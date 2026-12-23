@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { Combobox, FieldDivider, Label, Slider, Switch } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
+import { LoadingStatus } from '@/components/ui'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
 import { LongInput } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/long-input/long-input'
@@ -88,7 +89,7 @@ function createParamConfig(
 ): SubBlockConfig {
   const placeholder =
     jsonSchemaType(paramSchema) === 'array'
-      ? `Enter JSON array, e.g. ["item1", "item2"] or comma-separated values`
+      ? `["item1", "item2"] or comma-separated values`
       : paramSchema.description || `Enter ${formatParameterLabel(paramName).toLowerCase()}`
 
   return {
@@ -336,7 +337,7 @@ export function McpDynamicArgs({
               className='[&_[class*=SliderTrack]]:h-1 [&_[role=slider]]:h-4 [&_[role=slider]]:w-4'
             />
             <div
-              className='absolute text-sm text-muted-foreground'
+              className='absolute text-sm text-[var(--text-muted)]'
               style={{
                 left: `clamp(0%, ${normalizedPosition}%, 100%)`,
                 transform: 'translateX(-50%)',
@@ -456,7 +457,7 @@ export function McpDynamicArgs({
 
   if (argumentsMode === 'json') {
     return (
-      <div className='flex flex-col gap-[9px]'>
+      <div className='flex flex-col gap-2'>
         <Label>JSON arguments</Label>
         <LongInput
           blockId={blockId}
@@ -477,34 +478,24 @@ export function McpDynamicArgs({
 
   if (!selectedTool) {
     return (
-      <div className='rounded-lg border p-8 text-center'>
-        <p className='text-sm text-muted-foreground'>Select a tool to configure its parameters</p>
-      </div>
+      <p className='text-sm text-[var(--text-muted)]'>Select a tool to configure its parameters</p>
     )
   }
 
   if (selectedTool && !cachedSchema && !selectedToolConfig && isLoading) {
-    return (
-      <div className='rounded-lg border p-8 text-center'>
-        <p className='text-sm text-muted-foreground'>Loading parameters...</p>
-      </div>
-    )
+    return <LoadingStatus>Loading parameters…</LoadingStatus>
   }
 
   if (!toolSchema) {
     return (
-      <p className='text-small text-[var(--text-error)]'>
+      <p className='text-caption text-[var(--text-error)]'>
         This tool is unavailable. Refresh or select another.
       </p>
     )
   }
 
   if (!toolSchema?.properties || Object.keys(toolSchema.properties).length === 0) {
-    return (
-      <div className='rounded-lg border p-8 text-center'>
-        <p className='text-sm text-muted-foreground'>This tool has no parameters</p>
-      </div>
-    )
+    return <p className='text-sm text-[var(--text-muted)]'>This tool has no parameters</p>
   }
 
   return (
@@ -514,6 +505,7 @@ export function McpDynamicArgs({
         type='text'
         name='fakeusernameremembered'
         autoComplete='username'
+        aria-hidden='true'
         style={{ position: 'absolute', left: '-9999px', opacity: 0, pointerEvents: 'none' }}
         tabIndex={-1}
         readOnly
@@ -522,6 +514,7 @@ export function McpDynamicArgs({
         type='password'
         name='fakepasswordremembered'
         autoComplete='current-password'
+        aria-hidden='true'
         style={{ position: 'absolute', left: '-9999px', opacity: 0, pointerEvents: 'none' }}
         tabIndex={-1}
         readOnly
@@ -530,6 +523,7 @@ export function McpDynamicArgs({
         type='email'
         name='fakeemailremembered'
         autoComplete='email'
+        aria-hidden='true'
         style={{ position: 'absolute', left: '-9999px', opacity: 0, pointerEvents: 'none' }}
         tabIndex={-1}
         readOnly
@@ -543,7 +537,7 @@ export function McpDynamicArgs({
 
             return (
               <div key={paramName} className='subblock-row'>
-                <div className='subblock-content flex flex-col gap-2.5'>
+                <div className='subblock-content flex flex-col gap-2'>
                   {showLabel && (
                     <div className='flex items-center justify-between gap-1.5 pl-0.5'>
                       <Label className='flex items-baseline gap-1.5 whitespace-nowrap'>

@@ -107,7 +107,7 @@ export function useCodeViewerFeatures(
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (!isSearchActive) return
+      if (!isSearchActive || e.defaultPrevented) return
 
       const isSearchInputFocused = document.activeElement === searchInputRef.current
 

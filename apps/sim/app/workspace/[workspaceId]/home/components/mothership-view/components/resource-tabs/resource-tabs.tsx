@@ -10,7 +10,6 @@ import {
   useState,
 } from 'react'
 import {
-  cn,
   TabStrip,
   TabStripAction,
   type TabStripDragContext,
@@ -143,9 +142,9 @@ const PREVIEW_MODE_ICONS = {
 } satisfies Record<PreviewMode, (props: ComponentProps<typeof Eye>) => ReactNode>
 
 const PREVIEW_MODE_LABELS: Record<PreviewMode, string> = {
-  editor: 'Split Mode',
-  split: 'Preview Mode',
-  preview: 'Edit Mode',
+  editor: 'Split mode',
+  split: 'Preview mode',
+  preview: 'Edit mode',
 }
 
 /**
@@ -328,7 +327,7 @@ export function ResourceTabs({
         ...(terminal ? { tooltip: terminalTooltip(terminal) } : {}),
         icon: getResourceConfig(resource.type).renderTabIcon(
           resource,
-          'size-[16px] shrink-0',
+          'size-4 shrink-0',
           desktopScopeId
         ),
         active: activeId === getChatResourceSelectionId(resource),
@@ -360,7 +359,7 @@ export function ResourceTabs({
             requestBrowserOmniboxFocus(state.activeTabId, state.scopeId)
             selectResource(state.activeTabId)
           })
-          .catch(() => toast.error('Failed to open a browser tab. Try again.'))
+          .catch(() => toast.error("Couldn't open a browser tab"))
         return
       }
       if (resource.type === 'terminal') {
@@ -370,7 +369,7 @@ export function ResourceTabs({
             selectResource(terminalResourceId(state.activeTerminalId))
             requestTerminalFocus(state.activeTerminalId)
           })
-          .catch(() => toast.error('Failed to open a terminal. Try again.'))
+          .catch(() => toast.error("Couldn't open a terminal"))
         return
       }
       // The chat owner handles optimistic state and its single ordered persistence queue.
@@ -474,7 +473,7 @@ export function ResourceTabs({
       for (const r of closingOrder) {
         if (r.type === 'terminal') {
           void closeTerminal(terminalIdFromResourceId(r.id), desktopScopeId).catch(() =>
-            toast.error('Failed to close the terminal. Try again.')
+            toast.error("Couldn't close the terminal")
           )
           continue
         }
@@ -586,7 +585,7 @@ export function ResourceTabs({
           terminalIdFromResourceId(moved.id),
           nativeIndex(),
           desktopScopeId
-        ).catch(() => toast.error('Failed to move the terminal. Try again.'))
+        ).catch(() => toast.error("Couldn't move the terminal"))
       }
     },
     [chatId, desktopScopeId, resources, onReorderResources]
@@ -596,11 +595,7 @@ export function ResourceTabs({
     previewMode && onCyclePreviewMode ? (
       <Tooltip.Root>
         <Tooltip.Trigger asChild>
-          <TabStripAction
-            variant='subtle'
-            onClick={onCyclePreviewMode}
-            aria-label='Cycle preview mode'
-          >
+          <TabStripAction onClick={onCyclePreviewMode} aria-label='Cycle preview mode'>
             <PreviewModeIcon mode={previewMode} className={RESOURCE_TAB_ICON_CLASS} />
           </TabStripAction>
         </Tooltip.Trigger>
@@ -620,22 +615,21 @@ export function ResourceTabs({
         onReorder={handleReorder}
         onTabDragStart={handleTabDragStart}
         variant='floating'
+        dividers={false}
         className={RESOURCE_HEADER_CLASSES.stripGeometry}
         newTabControl={
           // Offered before the chat exists too: a resource opened while composing
           // the first prompt is context for that prompt, and gating on a chat id
           // meant the panel could be opened but not filled.
           allowBuildControls && (workspaceId || organizationId) ? (
-            <div className={cn(resources.length === 0 && RESOURCE_HEADER_CLASSES.emptyAddOffset)}>
-              <AddResourceDropdown
-                workspaceId={workspaceId}
-                organizationId={organizationId}
-                onAdd={handleAdd}
-                excludeTypes={ADD_RESOURCE_EXCLUDED_TYPES}
-                onRequestOpen={onRequestAddResourceOpen}
-                onClose={onAddResourceClose}
-              />
-            </div>
+            <AddResourceDropdown
+              workspaceId={workspaceId}
+              organizationId={organizationId}
+              onAdd={handleAdd}
+              excludeTypes={ADD_RESOURCE_EXCLUDED_TYPES}
+              onRequestOpen={onRequestAddResourceOpen}
+              onClose={onAddResourceClose}
+            />
           ) : undefined
         }
         // A bare fragment is always truthy, so the empty case has to be `null` or

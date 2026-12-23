@@ -1,3 +1,4 @@
+import { AuditAction, type AuditActor, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
 import { credential, credentialGroupEnrollment } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
@@ -331,6 +332,34 @@ async function markManagedCredentialNeedsReauth(
   await enqueueConnectionReconnectNotices(exec, {
     kind: 'managed',
     ids: marked.map((row) => row.id),
+  })
+}
+
+/**
+ * Audits a {@link rejectManagedOAuthToken} that marked the credential as needing reauthorization.
+ * `metadata` adds the caller's context (a connector run, the acting surface) to the shared fields.
+ */
+export function recordManagedTokenRejected(input: {
+  credentialId: string
+  organizationId?: string | null
+  providerId: string
+  actor: AuditActor
+  workspaceId?: string | null
+  metadata?: Record<string, unknown>
+}): void {
+  recordAudit({
+    workspaceId: input.workspaceId,
+    ...input.actor,
+    action: AuditAction.CREDENTIAL_UPDATED,
+    resourceType: AuditResourceType.CREDENTIAL,
+    resourceId: input.credentialId,
+    description: 'Marked provider-rejected managed OAuth credential as needing reauthorization',
+    metadata: {
+      organizationId: input.organizationId,
+      provider: input.providerId,
+      credentialType: 'managed_oauth',
+      ...input.metadata,
+    },
   })
 }
 

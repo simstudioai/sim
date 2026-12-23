@@ -2,25 +2,28 @@
 
 import { useState } from 'react'
 import {
-  Button,
-  ChipCombobox,
+  Chip,
+  ChipDropdown,
   ChipInput,
-  cn,
+  DetailsPanel,
   FieldDivider,
   Label,
   Switch,
   toast,
-  Tooltip,
 } from '@sim/emcn'
-import { X } from '@sim/emcn/icons'
 import { DEFAULT_CURRENCY_CODE, resolveCurrencyCode } from '@sim/table-cells/currency'
-import { toError } from '@sim/utils/errors'
-import { findValidationIssue, isValidationError } from '@/lib/api/client/errors'
+import {
+  findValidationIssue,
+  getUserFacingErrorMessage,
+  isValidationError,
+} from '@/lib/api/client/errors'
 import type { ColumnDefinition, SelectOption } from '@/lib/table'
 import { getCurrencyOptions } from '@/lib/table/currency-format'
+import { useLogDetailsResize } from '@/app/workspace/[workspaceId]/logs/hooks'
 import {
   FieldError,
   RequiredLabel,
+  SidebarHeader,
 } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/sidebar-fields'
 import { useAddTableColumn, useUpdateColumn } from '@/hooks/queries/tables'
 import { SelectOptionsEditor } from '../select-field'
@@ -91,19 +94,20 @@ export function ColumnConfigSidebar(props: ColumnConfigSidebarProps) {
   // Mount the form body with `key` keyed on the config identity so opening a
   // different column / mode remounts and re-seeds state from props.
   const open = props.config !== null
+  const { width, resize } = useLogDetailsResize()
   return (
-    <aside
+    <DetailsPanel
+      open={open}
+      width={width}
+      resize={{ ...resize, label: 'Resize column panel' }}
       role='dialog'
-      aria-label='Configure column'
-      className={cn(
-        'absolute top-0 right-0 bottom-0 z-[var(--z-modal)] flex w-full flex-col overflow-hidden border-l border-[var(--border)] bg-[var(--bg)] transition-transform duration-200 ease-out motion-reduce:transition-none md:w-[400px]',
-        open ? 'translate-x-0 shadow-overlay' : 'translate-x-full'
-      )}
+      aria-label={props.config?.mode === 'create' ? 'Create column' : 'Edit column'}
+      className='flex flex-col'
     >
       {props.config && (
         <ColumnConfigBody key={configKey(props.config)} {...props} config={props.config} />
       )}
-    </aside>
+    </DetailsPanel>
   )
 }
 
@@ -251,33 +255,26 @@ function ColumnConfigBody({
           setNameError(nameIssue.message)
           return
         }
-        toast.error(toError(err).message)
+        toast.error("Couldn't save column", {
+          description: getUserFacingErrorMessage(err, ''),
+        })
       }
     }
   }
 
   return (
     <div className='flex h-full flex-col'>
-      <div className='flex min-h-[48px] items-center justify-between border-b border-[var(--border)] px-3 py-[8.5px] max-md:pointer-coarse:py-0.5'>
-        <h2 className='text-small text-[var(--text-primary)]'>Configure column</h2>
-        <Button
-          variant='ghost'
-          size='sm'
-          onClick={onClose}
-          iconPadding='sm'
-          className='size-7 max-md:pointer-coarse:size-11'
-          aria-label='Close'
-        >
-          <X className='size-[14px]' />
-        </Button>
-      </div>
+      <SidebarHeader
+        title={config.mode === 'create' ? 'Create column' : 'Edit column'}
+        onClose={onClose}
+      />
 
       <div className='flex-1 overflow-x-hidden overflow-y-auto px-2 pt-3 pb-2 [overflow-anchor:none]'>
         {/* `disabled` on the fieldset reaches every native control inside,
             including the comboboxes' trigger buttons; `contents` keeps the
             existing layout. Values stay readable and selectable. */}
         <fieldset disabled={readOnly} className='contents'>
-          <div className='flex flex-col gap-[9.5px]'>
+          <div className='flex flex-col gap-2'>
             <RequiredLabel htmlFor='column-sidebar-name'>Column name</RequiredLabel>
             <ChipInput
               id='column-sidebar-name'
@@ -298,21 +295,27 @@ function ColumnConfigBody({
           {config.mode === 'edit' && (
             <>
               <FieldDivider />
-              <div className='flex flex-col gap-[9.5px]'>
+              <div className='flex flex-col gap-2'>
                 <RequiredLabel>Type</RequiredLabel>
-                <ChipCombobox
-                  options={columnTypeOptionsForTable(allColumns, existingColumn)
-                    .filter((option) => option.type !== 'workflow')
-                    .map((option) => ({
-                      label: option.label,
-                      value: option.type,
-                      icon: option.icon,
-                      disabled: option.disabledReason !== undefined,
-                    }))}
+                <ChipDropdown
+                  options={columnTypeOptionsForTable(allColumns, existingColumn).flatMap(
+                    (option) =>
+                      option.type === 'workflow'
+                        ? []
+                        : [
+                            {
+                              label: option.label,
+                              value: option.type,
+                              icon: option.icon,
+                              disabled: option.disabledReason !== undefined,
+                            },
+                          ]
+                  )}
                   value={typeInput}
-                  onChange={(v) => setTypeInput(v as ColumnDefinition['type'])}
+                  onChange={setTypeInput}
                   placeholder='Select type'
-                  maxHeight={300}
+                  align='start'
+                  fullWidth
                 />
               </div>
             </>
@@ -321,16 +324,17 @@ function ColumnConfigBody({
           {wantsCurrency && (
             <>
               <FieldDivider />
-              <div className='flex flex-col gap-[9.5px]'>
+              <div className='flex flex-col gap-2'>
                 <RequiredLabel>Currency</RequiredLabel>
-                <ChipCombobox
+                <ChipDropdown
                   options={CURRENCY_COMBOBOX_OPTIONS}
                   value={currencyInput}
                   onChange={setCurrencyInput}
                   placeholder='Select currency'
                   searchable
-                  searchPlaceholder='Search currencies'
-                  maxHeight={260}
+                  searchPlaceholder='Search currencies…'
+                  align='start'
+                  fullWidth
                 />
               </div>
             </>
@@ -339,7 +343,7 @@ function ColumnConfigBody({
           {wantsOptions && (
             <>
               <FieldDivider />
-              <div className='flex flex-col gap-[9.5px]'>
+              <div className='flex flex-col gap-2'>
                 <RequiredLabel>Options</RequiredLabel>
                 <SelectOptionsEditor
                   options={optionsInput}
@@ -366,7 +370,7 @@ function ColumnConfigBody({
           {!wantsOptions && (
             <>
               <FieldDivider />
-              <div className='flex flex-col gap-[9.5px]'>
+              <div className='flex flex-col gap-2'>
                 <div className='flex items-center justify-between pl-0.5'>
                   <Label htmlFor='column-sidebar-unique'>Unique</Label>
                   <Switch
@@ -382,40 +386,31 @@ function ColumnConfigBody({
       </div>
 
       <div className='flex items-center justify-end gap-2 border-t border-[var(--border)] px-2 py-3'>
-        <Button
-          variant='default'
-          size='sm'
+        <Chip
+          size='md'
           onClick={onClose}
           className='max-md:pointer-coarse:min-h-11 max-md:pointer-coarse:min-w-11'
         >
           {readOnly ? 'Close' : 'Cancel'}
-        </Button>
+        </Chip>
         {readOnly ? (
-          <Tooltip.Root>
-            <Tooltip.Trigger asChild>
-              <span className='inline-flex'>
-                <Button
-                  variant='primary'
-                  size='sm'
-                  disabled
-                  className='max-md:pointer-coarse:min-h-11 max-md:pointer-coarse:min-w-11'
-                >
-                  Save
-                </Button>
-              </span>
-            </Tooltip.Trigger>
-            {readOnlyReason && <Tooltip.Content>{readOnlyReason}</Tooltip.Content>}
-          </Tooltip.Root>
-        ) : (
-          <Button
+          <Chip
             variant='primary'
-            size='sm'
+            disabled
+            disabledReason={readOnlyReason}
+            className='max-md:pointer-coarse:min-h-11 max-md:pointer-coarse:min-w-11'
+          >
+            Save
+          </Chip>
+        ) : (
+          <Chip
+            variant='primary'
             onClick={handleSave}
             disabled={saveDisabled}
             className='max-md:pointer-coarse:min-h-11 max-md:pointer-coarse:min-w-11'
           >
-            {saveDisabled ? 'Saving...' : 'Save'}
-          </Button>
+            {saveDisabled ? 'Saving…' : 'Save'}
+          </Chip>
         )}
       </div>
     </div>

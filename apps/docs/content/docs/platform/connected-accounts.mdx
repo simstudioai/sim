@@ -1,11 +1,11 @@
 ---
-title: Credential Groups
+title: Credential groups
 description: Collect account connections for an organization and grant workspaces access by integration.
 ---
 
 import { Callout } from '@/components/ui/callout'
 
-**Credential Groups** collects people's connected accounts in one organization pool. Organization owners and **Admins** add providers, ask people to connect, and choose which integrations each workspace can use. Workflows find an account by the person's invitation email through the [Credential block](/workflows/blocks/credential).
+**Credential groups** collects people's connected accounts in one organization pool. Organization owners and **Admins** add providers, ask people to connect, and choose which integrations each workspace can use. Workflows find an account by the person's invitation email through the [Credential block](/workflows/blocks/credential).
 
 An organization has one pool, and no workspace can use it until you grant access.
 
@@ -13,13 +13,13 @@ An organization has one pool, and no workspace can use it until you grant access
 
 Sim Cloud requires an active Enterprise plan. On self-hosted deployments, enable `CREDENTIAL_GROUPS=true`, or `ENTERPRISE_ENABLED=true` for the enterprise suite. Personal workspaces cannot use an organization pool.
 
-Organization owners and **Admins** manage **Settings → Credential Groups**. Workspace Admins can't change the pool or its grants.
+Organization owners and **Admins** manage **Settings → Credential groups**. Workspace Admins can't change the pool or its grants.
 
-Credential Groups is separate from Sim Search: adding a provider here doesn't create a Search source or start indexing.
+Credential groups is separate from Sim Search: adding a provider here doesn't create a Search source or start indexing.
 
 ## Set up the pool
 
-Open the organization's **Settings → Credential Groups**. If no pool exists, select **Set up Credential Groups**.
+Open the organization's **Settings → Credential groups**. If no pool exists, select **Set up**.
 
 | Tab | Purpose |
 | --- | --- |
@@ -118,7 +118,7 @@ See the [Credential block reference](/workflows/blocks/credential#organization-a
 
 ## Reconnect or stop sharing
 
-Contributors see their shared accounts, including those shared with organizations they haven't joined, in **Settings → Account → Connected accounts**. **Disconnect** stops the organization using that account.
+Contributors see their shared accounts, including those shared with organizations they haven't joined, in **Settings → Preferences → Organization accounts**. **Disconnect** stops the organization using that account.
 
 | Administrator action | Effect |
 | --- | --- |

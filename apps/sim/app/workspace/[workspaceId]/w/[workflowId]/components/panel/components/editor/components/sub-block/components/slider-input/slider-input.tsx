@@ -59,7 +59,7 @@ export function SliderInput({
   const isDisabled = isPreview || disabled
 
   return (
-    <div className={cn('relative pt-2 pb-[22px]', isDisabled && 'opacity-50')}>
+    <div className={cn('relative pt-2 pb-[22px]', isDisabled && 'opacity-40')}>
       <Slider
         value={[normalizedValue]}
         min={min}
@@ -69,7 +69,7 @@ export function SliderInput({
         disabled={isDisabled}
       />
       <div
-        className='absolute top-6 text-sm text-muted-foreground'
+        className='absolute top-6 text-sm text-[var(--text-muted)]'
         style={{
           left: `${percentage}%`,
           transform: `translateX(-${percentage}%)`,

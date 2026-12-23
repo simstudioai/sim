@@ -211,6 +211,13 @@ const MIN_COLLAPSIBLE_STRING_LENGTH = 80
  */
 const MAX_TRUNCATED_STRING_LENGTH = 30
 
+/** A search hit: the app-wide find tint, shared with chat and the file viewer. */
+const SEARCH_MATCH_CLASS = 'bg-[var(--highlight-search)] text-[var(--text-primary)]'
+
+/** The current search hit: a stronger fill of the same tint, underlined. */
+const SEARCH_MATCH_ACTIVE_CLASS =
+  'bg-[var(--highlight-search-active)] text-[var(--text-primary)] underline decoration-[var(--warning)] decoration-2'
+
 /**
  * Regex to match a JSON string value (key: "value" pattern).
  * Pre-compiled for performance.
@@ -531,7 +538,7 @@ function Container({ children, className, style, onDragOver, onDrop }: CodeConta
     <div
       className={cn(
         // Base container styling
-        'group relative min-h-[100px] rounded-sm border border-[var(--border-1)]',
+        'group relative min-h-[100px] rounded-sm border border-[var(--border)]',
         'bg-[var(--surface-1)] font-mono text-sm transition-colors',
         'dark:bg-[var(--code-bg)]',
         // Overflow handling for long content
@@ -597,10 +604,10 @@ export function getCodeEditorProps(options?: {
       // Base editor classes
       'bg-transparent font-[inherit] text-[inherit]',
       'text-[var(--text-primary)] dark:text-[var(--code-foreground)]',
-      'leading-[21px] outline-hidden focus:outline-hidden',
+      'leading-5.25 outline-hidden focus:outline-hidden',
       'min-h-[106px]',
       // Streaming/disabled states
-      (isStreaming || disabled) && 'cursor-not-allowed opacity-50'
+      (isStreaming || disabled) && 'cursor-not-allowed opacity-40'
     ),
     textareaClassName: cn(
       // Reset browser defaults
@@ -608,7 +615,6 @@ export function getCodeEditorProps(options?: {
       'focus:ring-0 focus:outline-hidden',
       // Selection styling - light and dark modes
       'selection:bg-[var(--selection-bg)] selection:text-[var(--text-primary)]',
-      'dark:selection:bg-[var(--selection-dark)] dark:selection:text-white',
       // Caret color - adapts to mode
       'caret-[var(--text-primary)] dark:caret-white',
       // Font smoothing
@@ -643,7 +649,7 @@ function Gutter({ children, width, className, style }: CodeGutterProps) {
       className={cn(
         'absolute top-0 bottom-0 left-0',
         'flex flex-col items-end overflow-hidden select-none',
-        'rounded-l-[4px] bg-[var(--surface-1)] dark:bg-[var(--code-bg)]',
+        'rounded-l-sm bg-[var(--surface-1)] dark:bg-[var(--code-bg)]',
         'pr-0.5',
         className
       )}
@@ -690,7 +696,7 @@ function Placeholder({ children, gutterWidth, show, className }: CodePlaceholder
     <pre
       className={cn(
         'pointer-events-none absolute overflow-visible select-none',
-        'whitespace-pre-wrap text-muted-foreground/50',
+        'whitespace-pre-wrap text-[color-mix(in_srgb,var(--text-muted)_50%,transparent)]',
         className
       )}
       style={{
@@ -774,7 +780,7 @@ function CodeRow({
         <div
           className={cn(
             'shrink-0 pr-0.5 text-right text-[var(--text-muted)] tabular-nums select-none dark:text-[var(--code-line-number)]',
-            density === 'compact' ? 'text-caption leading-5' : 'text-xs leading-[21px]'
+            density === 'compact' ? 'text-caption leading-5' : 'text-xs leading-5.25'
           )}
           style={{ width: gutterWidth, marginLeft: leftOffset, ...gutterStyle }}
         >
@@ -798,7 +804,7 @@ function CodeRow({
       <pre
         className={cn(
           'm-0 flex-1 pr-2 pl-2 font-mono text-[var(--text-primary)] dark:text-[var(--code-foreground)]',
-          density === 'compact' ? 'text-caption leading-5' : 'text-small leading-[21px]',
+          density === 'compact' ? 'text-caption leading-5' : 'text-control leading-5.25',
           wrapText ? 'min-w-0 break-words whitespace-pre-wrap' : 'whitespace-pre'
         )}
         dangerouslySetInnerHTML={{ __html: line.html || '&nbsp;' }}
@@ -839,9 +845,7 @@ function applySearchHighlightingToLine(
         const isCurrentMatch = globalIndex === currentMatchIndex
         matchesInLine++
 
-        const bgClass = isCurrentMatch
-          ? 'bg-[var(--highlight-search-active)] text-[var(--text-primary)]'
-          : 'bg-[#FCD34D]/40 dark:bg-[#FCD34D]/30'
+        const bgClass = isCurrentMatch ? SEARCH_MATCH_ACTIVE_CLASS : SEARCH_MATCH_CLASS
 
         return `<mark class="${bgClass} rounded-xs" data-search-match>${match}</mark>`
       })
@@ -926,9 +930,7 @@ function applySearchHighlighting(
         const isCurrentMatch = matchCounter.count === currentMatchIndex
         matchCounter.count++
 
-        const bgClass = isCurrentMatch
-          ? 'bg-[var(--highlight-search-active)] text-[var(--text-primary)]'
-          : 'bg-[#FCD34D]/40 dark:bg-[#FCD34D]/30'
+        const bgClass = isCurrentMatch ? SEARCH_MATCH_ACTIVE_CLASS : SEARCH_MATCH_CLASS
 
         return `<mark class="${bgClass} rounded-xs" data-search-match>${match}</mark>`
       })
@@ -1142,7 +1144,7 @@ const VirtualizedViewerInner = memo(function VirtualizedViewerInner({
     <div
       ref={setRefs}
       className={cn(
-        'code-editor-theme relative rounded-sm border border-[var(--border-1)]',
+        'code-editor-theme relative rounded-sm border border-[var(--border)]',
         'bg-[var(--surface-1)] font-mono text-sm',
         wrapText ? 'overflow-x-hidden' : 'overflow-x-auto',
         'overflow-y-auto',
@@ -1332,7 +1334,7 @@ const ViewerInner = memo(function ViewerInner({
                   <div
                     className={cn(
                       'pr-0.5 text-right text-[var(--text-muted)] tabular-nums select-none dark:text-[var(--code-line-number)]',
-                      density === 'compact' ? 'text-caption leading-5' : 'text-xs leading-[21px]'
+                      density === 'compact' ? 'text-caption leading-5' : 'text-xs leading-5.25'
                     )}
                     style={gutterStyle}
                   >
@@ -1354,7 +1356,7 @@ const ViewerInner = memo(function ViewerInner({
                       'm-0 min-w-0 pr-2 pl-2 font-mono text-[var(--text-primary)] dark:text-[var(--code-foreground)]',
                       density === 'compact'
                         ? 'text-caption leading-5'
-                        : 'text-small leading-[21px]',
+                        : 'text-control leading-5.25',
                       whitespaceClass
                     )}
                     dangerouslySetInnerHTML={{ __html: html }}
@@ -1378,7 +1380,7 @@ const ViewerInner = memo(function ViewerInner({
             'font-mono text-[var(--text-primary)] dark:text-[var(--code-foreground)]',
             density === 'compact'
               ? 'px-2 py-1.5 text-caption leading-5'
-              : 'p-2 text-small leading-[21px]'
+              : 'p-2 text-control leading-5.25'
           )}
           style={{ paddingLeft: paddingLeft > 0 ? paddingLeft : undefined }}
           dangerouslySetInnerHTML={{ __html: highlightedCode }}

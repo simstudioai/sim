@@ -1,7 +1,7 @@
 'use client'
 
 import { memo, useState } from 'react'
-import { cn, scrollFadeAttributes, scrollFadeClass, useScrollEdges } from '@sim/emcn'
+import { cn, scrollFadeAttributes, scrollFadeClass, Tooltip, useScrollEdges } from '@sim/emcn'
 import { ZipListingError } from '@/lib/uploads/client/zip-listing'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 import { formatFileSize } from '@/lib/uploads/utils/file'
@@ -60,10 +60,9 @@ export const ArchivePreview = memo(function ArchivePreview({
         </PreviewNotice>
       )}
       {!truncated && (
-        <p className='shrink-0 border-b border-[var(--border)] px-4 py-2 text-small text-[var(--text-muted)]'>
+        <p className='shrink-0 border-b border-[var(--border)] px-4 py-2 text-sm text-[var(--text-muted)]'>
           {`${files.length.toLocaleString()} ${files.length === 1 ? 'file' : 'files'} · ${formatFileSize(
-            files.reduce((total, entry) => total + entry.size, 0),
-            { includeBytes: true }
+            files.reduce((total, entry) => total + entry.size, 0)
           )} unpacked`}
         </p>
       )}
@@ -77,18 +76,23 @@ export const ArchivePreview = memo(function ArchivePreview({
           return (
             <li
               key={`${index}:${entry.path}`}
-              className='flex items-baseline justify-between gap-4 px-4 py-1 text-small'
+              className='flex items-baseline justify-between gap-4 px-4 py-1 text-control'
             >
-              <span className='flex min-w-0' title={entry.path}>
-                <span className='min-w-0 truncate text-[var(--text-muted)]'>
-                  {entry.path.slice(0, slash + 1)}
-                </span>
-                <span className='max-w-full min-w-0 shrink-0 truncate text-[var(--text-body)]'>
-                  {entry.path.slice(slash + 1)}
-                </span>
-              </span>
+              <Tooltip.Root>
+                <Tooltip.Trigger asChild>
+                  <span className='flex min-w-0'>
+                    <span className='min-w-0 truncate text-[var(--text-muted)]'>
+                      {entry.path.slice(0, slash + 1)}
+                    </span>
+                    <span className='max-w-full min-w-0 shrink-0 truncate text-[var(--text-primary)]'>
+                      {entry.path.slice(slash + 1)}
+                    </span>
+                  </span>
+                </Tooltip.Trigger>
+                <Tooltip.Content>{entry.path}</Tooltip.Content>
+              </Tooltip.Root>
               <span className='shrink-0 text-[var(--text-muted)] tabular-nums'>
-                {formatFileSize(entry.size, { includeBytes: true })}
+                {formatFileSize(entry.size)}
               </span>
             </li>
           )

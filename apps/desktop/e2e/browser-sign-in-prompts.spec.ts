@@ -287,7 +287,7 @@ test('sign-in challenges and passkeys wait for the user on the page that asked',
     await signIn.signInAs('alice', 'wrong')
     await signInButton.click()
     await expect.poll(signIn.pagePrompt).toMatchObject({ kind: 'http-auth', retry: true })
-    await expect(shell.getByText('Incorrect username or password.')).toBeVisible()
+    await expect(shell.getByText('Incorrect username or password')).toBeVisible()
     await signIn.signInAs('alice', 's3cret')
     await signInButton.click()
     await expect.poll(titleOf(`${site}/basic`)).toBe('secret')

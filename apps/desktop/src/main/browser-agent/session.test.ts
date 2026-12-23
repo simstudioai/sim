@@ -2029,19 +2029,6 @@ describe('browser-agent session', () => {
     })
   })
 
-  it('changes the default zoom only on tabs still at the previous default', () => {
-    const atDefault = (session.ensureTab().view as unknown as MockView).webContents
-    const zoomedByUser = (session.addTab().view as unknown as MockView).webContents
-    const previousDefault = session.getBrowserDefaultZoomFactor()
-    atDefault.getZoomFactor.mockReturnValue(previousDefault)
-    zoomedByUser.getZoomFactor.mockReturnValue(previousDefault * 1.5)
-
-    session.setBrowserDefaultZoom(125)
-
-    expect(atDefault.setZoomFactor).toHaveBeenCalledWith(session.getBrowserDefaultZoomFactor())
-    expect(zoomedByUser.setZoomFactor).not.toHaveBeenCalled()
-  })
-
   it.each(['mainFrame', 'subFrame'])(
     'retains private-network checks for %s navigation',
     async (resourceType) => {

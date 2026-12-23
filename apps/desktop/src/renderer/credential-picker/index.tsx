@@ -1,5 +1,5 @@
 import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
-import { Button, Chip, cn, OverflowText } from '@sim/emcn'
+import { Button, Chip, cn, MENU_STYLES, OverflowText } from '@sim/emcn'
 import { Key, Settings, X } from '@sim/emcn/icons'
 import { createRoot } from 'react-dom/client'
 import { initializeShellPage } from '@/renderer/shell'
@@ -14,10 +14,13 @@ import '@/renderer/shell.css'
 const api = (window as Window & { simCredentialPicker?: CredentialPickerApi }).simCredentialPicker
 
 const MASKED_PASSWORD = '\u2022'.repeat(8)
-const SURFACE =
-  'w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] text-[var(--text-body)]'
-const ROW = 'flex h-[32px] w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left'
-const DIVIDER = 'mx-2 my-1 border-[var(--border)] border-t'
+/** The shared floating surface without its shadow, which the fitted native window would clip. */
+const SURFACE = cn(MENU_STYLES.surface, 'w-full shadow-none')
+const ROW = cn(
+  MENU_STYLES.rowLayout,
+  MENU_STYLES.sizes.md.className,
+  'w-full cursor-pointer text-left'
+)
 
 type FillConfiguration = Extract<CredentialPickerConfiguration, { kind: 'fill' }>
 type PromptConfiguration = Exclude<CredentialPickerConfiguration, FillConfiguration>
@@ -43,11 +46,11 @@ function useFitWindow(api: CredentialPickerApi) {
 /** The site's own icon when the source browser had one, else a key. */
 function SiteIcon({ icon }: { icon?: string }) {
   return (
-    <span className='flex size-[20px] shrink-0 items-center justify-center'>
+    <span className='flex size-5 shrink-0 items-center justify-center'>
       {icon?.startsWith('data:image/') ? (
-        <img src={icon} alt='' className='size-[16px] rounded-[3px]' />
+        <img src={icon} alt='' className='size-4 rounded-sm' />
       ) : (
-        <Key className='size-[16px] text-[var(--text-secondary)]' />
+        <Key className='size-4 text-[var(--text-muted)]' />
       )}
     </span>
   )
@@ -56,7 +59,7 @@ function SiteIcon({ icon }: { icon?: string }) {
 function AccountText({ account }: { account: CredentialPickerAccount }) {
   return (
     <span className='flex min-w-0 flex-1 flex-col'>
-      <OverflowText label={account.username || 'No username'} className='text-small' />
+      <OverflowText label={account.username || 'No username'} className='text-control' />
       <span className='text-caption text-[var(--text-muted)]'>
         {account.site ?? MASKED_PASSWORD}
       </span>
@@ -128,9 +131,9 @@ function FillList({ configuration, api }: FillListProps) {
       if (result === 'filled') api.dismiss()
       else if (result === 'stale-target')
         setError({ message: 'The form changed. Select the field again.', stale: true })
-      else setError({ message: 'Could not fill this form. Try another account.', stale: false })
+      else setError({ message: "Couldn't fill this form. Try another account.", stale: false })
     } catch {
-      setError({ message: 'Could not fill this form. Try another account.', stale: false })
+      setError({ message: "Couldn't fill this form. Try another account.", stale: false })
     } finally {
       setPending(false)
     }
@@ -170,7 +173,7 @@ function FillList({ configuration, api }: FillListProps) {
       )}
     >
       <SiteIcon icon={account.icon} />
-      <OverflowText label={account.username || 'No username'} className='flex-1 text-small' />
+      <OverflowText label={account.username || 'No username'} className='flex-1 text-control' />
       <span className='shrink-0 text-caption text-[var(--text-muted)]'>
         {account.site ?? MASKED_PASSWORD}
       </span>
@@ -188,12 +191,12 @@ function FillList({ configuration, api }: FillListProps) {
         onFocus={() => {
           if (active === null) move(1)
         }}
-        className='max-h-[280px] overflow-y-auto outline-hidden'
+        className='max-h-70 overflow-y-auto outline-hidden'
       >
         {exact.map(row)}
         {sameSite.length > 0 && (
           <>
-            {exact.length > 0 && <div className={DIVIDER} />}
+            {exact.length > 0 && <div className={MENU_STYLES.separator} />}
             <div className='px-2 pt-1 pb-0.5 text-caption text-[var(--text-muted)]'>
               Other logins for {configuration.domain}
             </div>
@@ -208,17 +211,17 @@ function FillList({ configuration, api }: FillListProps) {
       )}
       {configuration.canManage && (
         <>
-          <div className={DIVIDER} />
+          <div className={MENU_STYLES.separator} />
           <button
             type='button'
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => api.manage()}
             className={cn(ROW, 'transition-colors hover-hover:bg-[var(--surface-hover)]')}
           >
-            <span className='flex size-[20px] shrink-0 items-center justify-center'>
-              <Settings className='size-[14px] text-[var(--text-icon)]' />
+            <span className='flex size-5 shrink-0 items-center justify-center'>
+              <Settings className='size-3.5 text-[var(--text-icon)]' />
             </span>
-            <span className='text-small'>Manage passwords</span>
+            <span className='text-control'>Manage passwords</span>
           </button>
         </>
       )}
@@ -305,18 +308,18 @@ function PromptBubble({ configuration, api }: PromptBubbleProps) {
     >
       <div className='flex items-start gap-2'>
         <div className='flex min-w-0 flex-1 flex-col'>
-          <OverflowText label={title} className='text-small font-medium' />
+          <OverflowText label={title} className='text-control font-medium' />
           {configuration.kind === 'save' && (
             <OverflowText label={host} className='text-caption text-[var(--text-muted)]' />
           )}
         </div>
         {configuration.kind === 'save' && (
-          <Button variant='quiet' size='icon' aria-label='Close' onClick={() => api.dismiss()}>
-            <X className='size-[14px]' />
+          <Button variant='quiet' size='icon-sm' aria-label='Close' onClick={() => api.dismiss()}>
+            <X className='size-3.5' />
           </Button>
         )}
       </div>
-      <div className='flex h-[44px] items-center gap-2 rounded-md border border-[var(--border)] px-2'>
+      <div className='flex h-11 items-center gap-2 rounded-lg border border-[var(--border)] px-2'>
         <SiteIcon icon={account.icon} />
         <AccountText account={account} />
       </div>

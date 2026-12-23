@@ -33,7 +33,7 @@ export default function manifest(): MetadataRoute.Manifest {
     categories: ['productivity', 'developer', 'business'],
     shortcuts: [
       {
-        name: 'Create Workflow',
+        name: 'New workflow',
         short_name: 'New',
         description: 'Create a new AI workflow',
         url: WORKSPACES_PATH,

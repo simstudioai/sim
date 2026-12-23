@@ -30,10 +30,10 @@ export function Text({ blockId, subBlockId, content, className }: TextProps) {
     return (
       <div
         id={`${blockId}-${subBlockId}`}
-        className={`rounded-md border bg-[var(--surface-2)] p-4 shadow-xs ${className || ''}`}
+        className={`rounded-md border bg-[var(--surface-2)] p-4 ${className || ''}`}
       >
         <div
-          className='max-w-none text-sm break-words text-[var(--text-secondary)] [&_a]:text-[var(--brand-secondary)] [&_a]:underline [&_a]:underline-offset-2 [&_a]:hover-hover:brightness-110 [&_code]:rounded [&_code]:bg-[var(--surface-5)] [&_code]:px-1 [&_code]:py-0.5 [&_code]:text-xs [&_code]:text-[var(--text-tertiary)] [&_strong]:font-medium [&_strong]:text-[var(--text-primary)] [&_ul]:ml-5 [&_ul]:list-disc [&_ul]:marker:text-[var(--text-muted)]'
+          className='text-sm break-words text-[var(--text-muted)] [&_a]:text-[var(--brand-blue)] [&_a]:underline [&_a]:underline-offset-2 [&_a]:hover-hover:brightness-110 [&_code]:rounded [&_code]:bg-[var(--surface-5)] [&_code]:px-1 [&_code]:py-0.5 [&_code]:text-xs [&_code]:text-[var(--text-muted)] [&_strong]:font-medium [&_strong]:text-[var(--text-primary)] [&_ul]:ml-5 [&_ul]:list-disc [&_ul]:marker:text-[var(--text-muted)]'
           dangerouslySetInnerHTML={{ __html: content }}
         />
       </div>
@@ -43,7 +43,7 @@ export function Text({ blockId, subBlockId, content, className }: TextProps) {
   return (
     <div
       id={`${blockId}-${subBlockId}`}
-      className={`rounded-md border bg-[var(--surface-2)] p-4 text-sm break-words whitespace-pre-wrap text-[var(--text-secondary)] shadow-xs ${className || ''}`}
+      className={`rounded-md border bg-[var(--surface-2)] p-4 text-sm break-words whitespace-pre-wrap text-[var(--text-muted)] ${className || ''}`}
     >
       {content}
     </div>

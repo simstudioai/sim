@@ -2,11 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-interface UseCopyToClipboardOptions {
-  /** How long the `copied` flag stays true before resetting. Defaults to 2000ms. */
-  resetMs?: number
-}
-
 interface DeferredClipboardContent {
   /** Safe text that can be written immediately when promise-backed writes are unavailable. */
   fallback: string
@@ -38,13 +33,15 @@ export function writeTextToClipboard(content: ClipboardContent): Promise<void> {
   return navigator.clipboard.writeText(content.fallback)
 }
 
+/** How long every copy control shows `Copied` before it reverts. */
+const COPIED_RESET_MS = 1500
+
 /**
  * Copy text to the clipboard with a transient `copied` flag for swap-icon
- * feedback (e.g. Copy → Check for ~2s).
+ * feedback (Copy → Check for 1.5s, the same everywhere).
  *
- * Replaces the `[copied, setCopied] + setTimeout` boilerplate that's been
- * duplicated across ~30 callsites. Each `copy()` call resets the timer so
- * back-to-back copies don't stack timeouts; the timer is cleared on unmount.
+ * Each `copy()` call resets the timer so back-to-back copies don't stack
+ * timeouts; the timer is cleared on unmount.
  *
  * @example
  *   const { copied, copy } = useCopyToClipboard()
@@ -52,27 +49,21 @@ export function writeTextToClipboard(content: ClipboardContent): Promise<void> {
  *     {copied ? <Check /> : <Copy />}
  *   </button>
  */
-export function useCopyToClipboard(
-  options: UseCopyToClipboardOptions = {}
-): UseCopyToClipboardReturn {
-  const { resetMs = 2000 } = options
+export function useCopyToClipboard(): UseCopyToClipboardReturn {
   const [copied, setCopied] = useState(false)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const copy = useCallback(
-    async (content: ClipboardContent): Promise<boolean> => {
-      try {
-        await writeTextToClipboard(content)
-        setCopied(true)
-        if (timerRef.current) clearTimeout(timerRef.current)
-        timerRef.current = setTimeout(() => setCopied(false), resetMs)
-        return true
-      } catch {
-        return false
-      }
-    },
-    [resetMs]
-  )
+  const copy = useCallback(async (content: ClipboardContent): Promise<boolean> => {
+    try {
+      await writeTextToClipboard(content)
+      setCopied(true)
+      if (timerRef.current) clearTimeout(timerRef.current)
+      timerRef.current = setTimeout(() => setCopied(false), COPIED_RESET_MS)
+      return true
+    } catch {
+      return false
+    }
+  }, [])
 
   useEffect(
     () => () => {

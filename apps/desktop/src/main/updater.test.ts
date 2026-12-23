@@ -1305,7 +1305,7 @@ describe('checkForUpdatesInteractive', () => {
     await vi.advanceTimersByTimeAsync(12_000)
 
     expect(dialog.showMessageBox).toHaveBeenCalledWith(
-      expect.objectContaining({ message: 'Could not check for updates' })
+      expect.objectContaining({ message: "Couldn't check for updates" })
     )
   })
 })

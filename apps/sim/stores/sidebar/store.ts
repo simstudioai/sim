@@ -33,19 +33,24 @@ function clampSidebarWidth(width: number): number {
  * Publishes both sidebar widths, owning the collapsed mapping so callers don't repeat it.
  *
  * `--sidebar-width` is the width the rail currently occupies (the collapsed width while
- * collapsed), whereas `--sidebar-expanded-width` always holds the width to restore to.
- * The desktop hover-peek needs the latter: it renders the sidebar at full width while
- * the rail itself is still collapsed to zero.
+ * collapsed, nothing while a tablet width docks it off), whereas `--sidebar-expanded-width`
+ * always holds the width to restore to. The desktop hover-peek needs the latter: it renders
+ * the sidebar at full width while the rail itself is still collapsed to zero.
  */
-function applySidebarWidths(expandedWidth: number, collapsed: boolean) {
+function applySidebarWidths(expandedWidth: number, collapsed: boolean, tabletOpen: boolean) {
   if (typeof window === 'undefined') return
   const expanded = Number.isFinite(expandedWidth) ? expandedWidth : SIDEBAR_WIDTH.DEFAULT
+  const tablet = window.innerWidth >= 768 && window.innerWidth < 1024
+  const occupied = tablet
+    ? tabletOpen
+      ? expanded
+      : 0
+    : collapsed
+      ? getCollapsedSidebarWidth()
+      : expanded
   const root = document.documentElement
   root.style.setProperty('--sidebar-expanded-width', `${expanded}px`)
-  root.style.setProperty(
-    '--sidebar-width',
-    `${collapsed ? getCollapsedSidebarWidth() : expanded}px`
-  )
+  root.style.setProperty('--sidebar-width', `${occupied}px`)
 }
 
 /** Reads the host-specific collapsed width established by the pre-paint layout script. */
@@ -82,12 +87,17 @@ export const useSidebarStore = create<SidebarState>()(
       sidebarWidth: SIDEBAR_WIDTH.DEFAULT,
       renderedSidebarWidth: SIDEBAR_WIDTH.DEFAULT,
       isCollapsed: readCollapsedCookie(),
+      tabletSidebarOpen: false,
       _hasHydrated: false,
       setWorkspaceDropdownOpen: (isOpen) => set({ workspaceDropdownOpen: isOpen }),
       setSidebarWidth: (width) => {
         if (get().isCollapsed) return
         const clampedWidth = clampSidebarWidth(width)
         set({ sidebarWidth: clampedWidth })
+        get().syncWidth()
+      },
+      toggleTabletSidebar: () => {
+        set({ tabletSidebarOpen: !get().tabletSidebarOpen })
         get().syncWidth()
       },
       toggleCollapsed: () => {
@@ -97,7 +107,7 @@ export const useSidebarStore = create<SidebarState>()(
         get().syncWidth()
       },
       syncWidth: () => {
-        const { isCollapsed, sidebarWidth } = get()
+        const { isCollapsed, sidebarWidth, tabletSidebarOpen } = get()
         const clampedWidth = clampSidebarWidth(sidebarWidth)
         set({
           renderedSidebarWidth:
@@ -105,7 +115,7 @@ export const useSidebarStore = create<SidebarState>()(
               ? window.innerWidth
               : clampedWidth,
         })
-        applySidebarWidths(clampedWidth, isCollapsed)
+        applySidebarWidths(clampedWidth, isCollapsed, tabletSidebarOpen)
       },
       setHasHydrated: (hasHydrated) => set({ _hasHydrated: hasHydrated }),
     }),

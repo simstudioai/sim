@@ -1,9 +1,9 @@
 'use client'
 
 import { createContext, type ReactNode, useContext } from 'react'
+import { PROSE_LINK_CLASS } from '@/components/chat/source-link'
 import { SourceIcon } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-chip/source-icon'
 import { useSourceNavigation } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-history-context'
-import { PROSE_LINK_CLASS } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-link'
 import { SourcePreview } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-preview'
 import type { SourceTagData } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags'
 
@@ -29,7 +29,7 @@ export function ExternalLink({ href, children }: ExternalLinkProps) {
         onClick={navigate}
         onAuxClick={navigate}
       >
-        <span aria-hidden className='mr-1 inline-flex items-center align-middle'>
+        <span aria-hidden className='mr-2 inline-flex items-center align-middle'>
           <SourceIcon source={source} />
         </span>
         {children}

@@ -2,14 +2,16 @@
 
 import type React from 'react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { cn, toast, useToast } from '@sim/emcn'
-import { Loader, TableX } from '@sim/emcn/icons'
+import { cn, Spinner, toast, useToast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import type { TableCellSelection } from '@sim/realtime-protocol/table-presence'
 import { getErrorMessage } from '@sim/utils/errors'
 import { assessTextPaste, formatPasteLimit, PASTE_LIMITS } from '@sim/utils/paste'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useParams } from 'next/navigation'
+import { ResourceLoadError } from '@/components/resource-states'
+import { LoadingStatus } from '@/components/ui/loading-status'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { RunLimit, RunMode, TableFindMatch } from '@/lib/api/contracts/tables'
 import { attachSelectionContextToClipboard } from '@/lib/mothership/chat/selection-clipboard'
 import type {
@@ -28,6 +30,7 @@ import { TABLE_LIMITS } from '@/lib/table/constants'
 import { isEmptyCellValue } from '@/lib/table/deps'
 import { cellValueFilterConditions } from '@/lib/table/query-builder/cell-filter'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
+import { ErrorShell } from '@/app/workspace/[workspaceId]/components/error'
 import { FindBar } from '@/app/workspace/[workspaceId]/components/find-bar/find-bar'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import { getTimezoneEditBlockedMessage } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/timezone-editing'
@@ -105,7 +108,7 @@ const EMPTY_FILTER_CONDITIONS: readonly Predicate[] = Object.freeze([])
 
 const COL_WIDTH_MIN = 80
 const COL_WIDTH_AUTO_FIT_MAX = 1000
-const ROW_HEIGHT_ESTIMATE = 35
+const ROW_HEIGHT_ESTIMATE = 37
 const COLUMN_DRAG_SCROLL_HOT_ZONE_PX = 48
 const COLUMN_DRAG_SCROLL_MAX_VELOCITY_PX = 14
 
@@ -587,10 +590,16 @@ export function TableGrid({
   const {
     tableData,
     isLoadingTable,
+    tableError,
+    isTableNotFound,
+    isFetchingTable,
+    refetchTable,
     rows,
     rowTotal,
     isLoadingRows,
     rowsError,
+    rowsBlocked,
+    isFetchingRows,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
@@ -703,7 +712,6 @@ export function TableGrid({
   canEditRef.current = userPermissions.canEdit
 
   const canEditCell = userPermissions.canEdit && !locks?.updateLocked
-  const canDeleteRow = userPermissions.canEdit && !locks?.deleteLocked
   const canMutateSchema = userPermissions.canEdit && !locks?.schemaLocked
   // Dropping or retyping a column rewrites every row's data, so `assertColumnDestructive`
   // requires the delete lock clear too — mirror that here or the affordance
@@ -1746,7 +1754,7 @@ export function TableGrid({
     } catch (error) {
       isAppendingRowRef.current = false
       logger.error('Failed to load remaining rows before appending', { error })
-      toast.error('Failed to load all rows. Try again.', { duration: 5000 })
+      toast.error("Couldn't load all rows", { duration: 5000 })
       return
     }
 
@@ -2054,7 +2062,7 @@ export function TableGrid({
     host.appendChild(measure)
 
     try {
-      measure.className = 'text-small'
+      measure.className = 'text-control'
       measure.textContent = column.headerLabel
       maxWidth = Math.max(maxWidth, measure.getBoundingClientRect().width + 57)
 
@@ -2985,7 +2993,7 @@ export function TableGrid({
           await chunkBatchUpdates(batchUpdates, batchUpdateAsyncRef.current)
         })().catch((error) => {
           logger.error('Failed to clear selected cells', { error })
-          toast.error('Failed to clear cells. Try again.')
+          toast.error("Couldn't clear cells")
         })
         return
       }
@@ -3251,7 +3259,7 @@ export function TableGrid({
             await chunkBatchUpdates(batchUpdates, batchUpdateAsyncRef.current)
           })().catch((error) => {
             logger.error('Failed to clear column values', { error })
-            toast.error('Failed to clear column values. Try again.')
+            toast.error("Couldn't clear column values")
           })
           return
         }
@@ -3275,7 +3283,7 @@ export function TableGrid({
         }
         void chunkBatchUpdates(batchUpdates, batchUpdateAsyncRef.current).catch((error) => {
           logger.error('Failed to clear selected cells', { error })
-          toast.error('Failed to clear cells. Try again.')
+          toast.error("Couldn't clear cells")
         })
         if (undoCells.length > 0) {
           pushUndoRef.current({ type: 'clear-cells', cells: undoCells })
@@ -3329,7 +3337,7 @@ export function TableGrid({
       afterCopy?: (copiedRows: TableRowType[]) => Promise<void> | void
     }) => {
       if (typeof ClipboardItem === 'undefined' || !navigator.clipboard) {
-        toast.error('Clipboard access is unavailable')
+        toast.error("Couldn't copy cells", { description: 'Clipboard access is unavailable' })
         return
       }
       const isCopy = opts.verb === 'Copied'
@@ -3338,7 +3346,7 @@ export function TableGrid({
       // duration:0 keeps the in-progress toast up through long page loads; it is
       // dismissed explicitly on every settle path below.
       const loadingToastId = toast({
-        message: `${isCopy ? 'Copying' : 'Cutting'} ${estimate.toLocaleString()} ${estimate === 1 ? 'row' : 'rows'}...`,
+        message: `${isCopy ? 'Copying' : 'Cutting'} ${estimate.toLocaleString()} ${estimate === 1 ? 'row' : 'rows'}…`,
         duration: 0,
       })
       let rowCount = 0
@@ -3373,7 +3381,7 @@ export function TableGrid({
           // a DOMException (e.g. lost transient activation) serializes to `{}`.
           logger.error(`Failed to ${verbLower} rows`, { error: getErrorMessage(error) })
           dismissToastRef.current(loadingToastId)
-          toast.error(`Failed to ${verbLower}. Try again.`)
+          toast.error(`Couldn't ${verbLower}`)
           return
         }
         // The clipboard now holds the data; a clear failure must not be reported
@@ -3383,7 +3391,7 @@ export function TableGrid({
         } catch (error) {
           logger.error('Failed to clear cut cells', { error })
           dismissToastRef.current(loadingToastId)
-          toast.error('Copied to clipboard, but clearing the cells failed. Try again.')
+          toast.error("Couldn't clear cells", { description: 'They were copied' })
           return
         }
         dismissToastRef.current(loadingToastId)
@@ -3638,7 +3646,7 @@ export function TableGrid({
       e.clipboardData?.setData('text/plain', lines.join('\n'))
       void chunkBatchUpdates(batchUpdates, batchUpdateAsyncRef.current).catch((error) => {
         logger.error('Failed to cut selected cells', { error })
-        toast.error('Failed to cut. Try again.')
+        toast.error("Couldn't cut")
       })
       if (undoCells.length > 0) {
         pushUndoRef.current({ type: 'clear-cells', cells: undoCells })
@@ -3663,13 +3671,13 @@ export function TableGrid({
       })
       if (!admission.accepted) {
         toast.warning('Paste is too large', {
-          description: `Paste up to ${formatPasteLimit(PASTE_LIMITS.STRUCTURED_BYTES)} at once, or import a CSV for more.`,
+          description: `Keep this under ${formatPasteLimit(PASTE_LIMITS.STRUCTURED_BYTES)}, or import a CSV for more`,
         })
         return
       }
       if (exceedsTablePasteRowLimit(text, TABLE_LIMITS.MAX_BATCH_INSERT_SIZE)) {
         toast.warning('Paste has too many rows', {
-          description: `Paste up to ${TABLE_LIMITS.MAX_BATCH_INSERT_SIZE.toLocaleString()} rows at once, or import a CSV for more.`,
+          description: `Keep this under ${TABLE_LIMITS.MAX_BATCH_INSERT_SIZE.toLocaleString()} rows, or import a CSV for more`,
         })
         return
       }
@@ -4685,18 +4693,20 @@ export function TableGrid({
     singleWorkflowCell,
   ])
 
-  if (!isLoadingTable && !tableData) {
-    return (
-      <div className='flex h-full flex-col items-center justify-center gap-3'>
-        <TableX className='size-[32px] text-[var(--text-muted)]' />
-        <div className='flex flex-col items-center gap-1'>
-          <h2 className='text-[20px] text-[var(--text-secondary)]'>Table not found</h2>
-          <p className='text-small text-[var(--text-muted)]'>
-            This table may have been deleted or moved
-          </p>
-        </div>
-      </div>
-    )
+  if (isTableNotFound) {
+    return <ErrorShell title='Table not found' />
+  }
+
+  const tableLoadError = tableError && (
+    <ResourceLoadError
+      message={getUserFacingErrorMessage(tableError, "Couldn't load table")}
+      isRetrying={isFetchingTable}
+      onRetry={refetchTable}
+    />
+  )
+
+  if (!tableData && !isLoadingTable) {
+    return tableLoadError || null
   }
 
   return (
@@ -4706,6 +4716,11 @@ export function TableGrid({
       className='flex h-full flex-col overflow-hidden'
     >
       <div className='relative flex min-h-0 flex-1'>
+        {(isLoadingTable || isLoadingRows) && (
+          <div className='pointer-events-none absolute inset-0 flex'>
+            <LoadingStatus>Loading table…</LoadingStatus>
+          </div>
+        )}
         {findOpen && (
           <FindBar
             ariaLabel='Find in table'
@@ -4746,7 +4761,7 @@ export function TableGrid({
             }}
           >
             <table
-              className='table-fixed border-separate border-spacing-0 text-small'
+              className='table-fixed border-separate border-spacing-0 text-control'
               style={{ width: `${tableWidth}px` }}
             >
               <TableColGroup
@@ -4759,7 +4774,7 @@ export function TableGrid({
                   <>
                     {hasWorkflowGroup && (
                       <tr>
-                        <th className='sticky left-0 z-[12] border-b border-[var(--border)] bg-[var(--bg)] px-1 py-[5px]' />
+                        <th className='sticky left-0 z-12 border-b border-[var(--border)] bg-[var(--bg)] px-1 py-[5px]' />
                         {headerGroups.map((g) => {
                           const firstCol = displayColumns[g.startColIndex]
                           if (!firstCol) {
@@ -4866,7 +4881,7 @@ export function TableGrid({
                               data-column-drag-target={firstCol.key}
                               className={cn(
                                 'border-b border-[var(--border)] bg-[var(--bg)] px-2 py-[5px]',
-                                stickyLeft !== undefined && 'z-[11]',
+                                stickyLeft !== undefined && 'z-11',
                                 isLastFrz && '[box-shadow:2px_0_0_0_var(--border)]'
                               )}
                               style={
@@ -4961,7 +4976,6 @@ export function TableGrid({
                       {userPermissions.canEdit && (
                         <ColumnDropdown
                           columns={columns}
-                          trigger='inline-header'
                           disabled={addColumnMutation.isPending}
                           blocked={!canMutateSchema}
                           onPickType={handleAddColumnOfType}
@@ -4974,115 +4988,101 @@ export function TableGrid({
                 )}
               </thead>
               <tbody ref={tbodyRef}>
-                {isLoadingTable || isLoadingRows ? null : rowsError ? (
-                  <tr>
-                    <td
-                      colSpan={displayColumns.length + 1}
-                      // eslint-disable-next-line jsx-a11y/no-interactive-element-to-noninteractive-role -- the load error replaces every row, so its one cell is the live region that announces it
-                      role='alert'
-                      className='px-4 py-3 text-caption text-[var(--text-error)]'
-                    >
-                      {rowsError.message}
-                    </td>
-                  </tr>
-                ) : (
-                  (() => {
-                    const virtualItems = rowVirtualizer.getVirtualItems()
-                    // `item.start`/`item.end` include `scrollMargin` (the sticky-header
-                    // offset) but `getTotalSize()` already nets it out, so both spacer
-                    // heights are computed relative to `scrollMargin`.
-                    const scrollMargin = rowVirtualizer.options.scrollMargin
-                    const paddingTop =
-                      virtualItems.length > 0 ? virtualItems[0].start - scrollMargin : 0
-                    const paddingBottom =
-                      virtualItems.length > 0
-                        ? rowVirtualizer.getTotalSize() -
-                          (virtualItems[virtualItems.length - 1].end - scrollMargin)
-                        : 0
-                    return (
-                      <>
-                        {paddingTop > 0 && (
-                          <tr aria-hidden>
-                            <td
-                              colSpan={displayColumns.length + 1}
-                              style={{ height: paddingTop }}
-                            />
-                          </tr>
-                        )}
-                        {virtualItems.map((virtualRow) => {
-                          const index = virtualRow.index
-                          const row = rows[index]
-                          if (!row) return null
-                          return (
-                            <DataRow
-                              key={row.id}
-                              row={row}
-                              columns={displayColumns}
-                              workspaceId={workspaceId}
-                              timezoneStatus={timezoneState.status}
-                              rowIndex={index}
-                              isFirstRow={index === 0}
-                              editingColumnName={
-                                editingCell?.rowId === row.id ? editingCell.columnName : null
-                              }
-                              initialCharacter={
-                                editingCell?.rowId === row.id ? initialCharacter : null
-                              }
-                              editorsReadOnly={Boolean(locks?.updateLocked)}
-                              pendingCellValue={
-                                pendingUpdate && pendingUpdate.rowId === row.id
-                                  ? pendingUpdate.data
-                                  : null
-                              }
-                              normalizedSelection={normalizedSelection}
-                              onClick={handleCellClick}
-                              onDoubleClick={handleCellDoubleClick}
-                              onSave={handleInlineSave}
-                              onCancel={handleInlineCancel}
-                              onContextMenu={handleRowContextMenu}
-                              onCellMouseDown={handleCellMouseDown}
-                              onCellMouseEnter={handleCellMouseEnter}
-                              isRowChecked={rowSelectionIncludes(rowSelection, row.id)}
-                              onRowToggle={handleRowToggle}
-                              onRowMouseDown={handleRowMouseDown}
-                              onRowMouseEnter={handleRowMouseEnter}
-                              runningCount={runningByRowId[row.id] ?? 0}
-                              hasWorkflowColumns={hasWorkflowColumns}
-                              numRegionWidth={numRegionWidth}
-                              onStopRow={onStopRow}
-                              onRunRow={onRunRow}
-                              workflowGroups={tableWorkflowGroups}
-                              activeDispatches={activeDispatches}
-                              pinnedOffsets={pinnedOffsets.size > 0 ? pinnedOffsets : undefined}
-                              lastPinnedColKey={lastPinnedColKey}
-                              findMatchColumns={findMatchColumnsByRowId.get(row.id)}
-                            />
-                          )
-                        })}
-                        {paddingBottom > 0 && (
-                          <tr aria-hidden>
-                            <td
-                              colSpan={displayColumns.length + 1}
-                              style={{ height: paddingBottom }}
-                            />
-                          </tr>
-                        )}
-                        {isFetchingNextPage && (
-                          <tr>
-                            <td colSpan={displayColumns.length + 1} className='h-[35px] p-0'>
-                              <div className='flex items-center justify-center'>
-                                <Loader
-                                  animate
-                                  className='size-[14px] shrink-0 text-[var(--text-tertiary)]'
-                                />
-                              </div>
-                            </td>
-                          </tr>
-                        )}
-                      </>
-                    )
-                  })()
-                )}
+                {isLoadingTable || isLoadingRows || rowsBlocked
+                  ? null
+                  : (() => {
+                      const virtualItems = rowVirtualizer.getVirtualItems()
+                      // `item.start`/`item.end` include `scrollMargin` (the sticky-header
+                      // offset) but `getTotalSize()` already nets it out, so both spacer
+                      // heights are computed relative to `scrollMargin`.
+                      const scrollMargin = rowVirtualizer.options.scrollMargin
+                      const paddingTop =
+                        virtualItems.length > 0 ? virtualItems[0].start - scrollMargin : 0
+                      const paddingBottom =
+                        virtualItems.length > 0
+                          ? rowVirtualizer.getTotalSize() -
+                            (virtualItems[virtualItems.length - 1].end - scrollMargin)
+                          : 0
+                      return (
+                        <>
+                          {paddingTop > 0 && (
+                            <tr aria-hidden>
+                              <td
+                                colSpan={displayColumns.length + 1}
+                                style={{ height: paddingTop }}
+                              />
+                            </tr>
+                          )}
+                          {virtualItems.map((virtualRow) => {
+                            const index = virtualRow.index
+                            const row = rows[index]
+                            if (!row) return null
+                            return (
+                              <DataRow
+                                key={row.id}
+                                row={row}
+                                columns={displayColumns}
+                                workspaceId={workspaceId}
+                                timezoneStatus={timezoneState.status}
+                                rowIndex={index}
+                                isFirstRow={index === 0}
+                                editingColumnName={
+                                  editingCell?.rowId === row.id ? editingCell.columnName : null
+                                }
+                                initialCharacter={
+                                  editingCell?.rowId === row.id ? initialCharacter : null
+                                }
+                                editorsReadOnly={Boolean(locks?.updateLocked)}
+                                pendingCellValue={
+                                  pendingUpdate && pendingUpdate.rowId === row.id
+                                    ? pendingUpdate.data
+                                    : null
+                                }
+                                normalizedSelection={normalizedSelection}
+                                onClick={handleCellClick}
+                                onDoubleClick={handleCellDoubleClick}
+                                onSave={handleInlineSave}
+                                onCancel={handleInlineCancel}
+                                onContextMenu={handleRowContextMenu}
+                                onCellMouseDown={handleCellMouseDown}
+                                onCellMouseEnter={handleCellMouseEnter}
+                                isRowChecked={rowSelectionIncludes(rowSelection, row.id)}
+                                onRowToggle={handleRowToggle}
+                                onRowMouseDown={handleRowMouseDown}
+                                onRowMouseEnter={handleRowMouseEnter}
+                                runningCount={runningByRowId[row.id] ?? 0}
+                                hasWorkflowColumns={hasWorkflowColumns}
+                                numRegionWidth={numRegionWidth}
+                                onStopRow={onStopRow}
+                                onRunRow={onRunRow}
+                                workflowGroups={tableWorkflowGroups}
+                                activeDispatches={activeDispatches}
+                                pinnedOffsets={pinnedOffsets.size > 0 ? pinnedOffsets : undefined}
+                                lastPinnedColKey={lastPinnedColKey}
+                                findMatchColumns={findMatchColumnsByRowId.get(row.id)}
+                              />
+                            )
+                          })}
+                          {paddingBottom > 0 && (
+                            <tr aria-hidden>
+                              <td
+                                colSpan={displayColumns.length + 1}
+                                style={{ height: paddingBottom }}
+                              />
+                            </tr>
+                          )}
+                          {isFetchingNextPage && (
+                            <tr>
+                              <td colSpan={displayColumns.length + 1} className='h-[35px] p-0'>
+                                <div className='flex items-center justify-center'>
+                                  <Spinner />
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                        </>
+                      )
+                    })()}
               </tbody>
             </table>
             {remoteSelections.length > 0 && (
@@ -5105,7 +5105,7 @@ export function TableGrid({
               <>
                 <div
                   className={cn(
-                    'pointer-events-none absolute top-0 z-[15] h-full',
+                    'pointer-events-none absolute top-0 z-15 h-full',
                     SELECTION_TINT_BG
                   )}
                   style={{ left: dropColumnBounds.left, width: dropColumnBounds.width }}
@@ -5117,7 +5117,15 @@ export function TableGrid({
               </>
             )}
           </div>
-          {!isLoadingTable && !isLoadingRows && userPermissions.canEdit && (
+          {tableLoadError}
+          {rowsError && (
+            <ResourceLoadError
+              message={getUserFacingErrorMessage(rowsError, "Couldn't load rows")}
+              isRetrying={isFetchingRows}
+              onRetry={refetchRows}
+            />
+          )}
+          {!isLoadingTable && !isLoadingRows && !rowsBlocked && userPermissions.canEdit && (
             <AddRowButton
               onClick={handleAddRowClick}
               blockedReason={locks?.insertLocked ? LOCK_TOOLTIPS.insert : undefined}
@@ -5162,10 +5170,19 @@ export function TableGrid({
         runningInSelectionCount={runningInContextSelection}
         hasWorkflowColumns={hasWorkflowColumns}
         workflowCellScoped={Boolean(contextMenuGroupId)}
-        disableEdit={!canEditCell}
-        disableInsert={!canInsertFullRow}
-        disableDuplicate={!canInsertFullRow}
-        disableDelete={!canDeleteRow}
+        canEdit={userPermissions.hasEditRole}
+        updateLockedReason={
+          userPermissions.editPausedReason ??
+          (locks?.updateLocked ? LOCK_TOOLTIPS.update : undefined)
+        }
+        insertLockedReason={
+          userPermissions.editPausedReason ??
+          (locks?.insertLocked ? LOCK_TOOLTIPS.insert : undefined)
+        }
+        deleteLockedReason={
+          userPermissions.editPausedReason ??
+          (locks?.deleteLocked ? LOCK_TOOLTIPS.delete : undefined)
+        }
         onAddToChat={addToChatRowIds.length > 0 ? handleAddSelectionToChat : undefined}
         addToChatCellScoped={Boolean(contextMenuColumnIds)}
         addToChatRowCount={chipRowCount(

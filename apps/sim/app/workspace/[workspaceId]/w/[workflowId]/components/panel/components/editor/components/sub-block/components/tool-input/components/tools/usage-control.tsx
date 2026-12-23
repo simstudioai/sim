@@ -3,6 +3,7 @@ import { ArrowLeftRight } from '@sim/emcn/icons'
 import type { CanonicalMode } from '@sim/workflow-code/catalog/canonical-index'
 import type { StoredTool } from '@/lib/workflows/tool-input/types'
 import { ShortInput } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/short-input'
+import { SUB_BLOCK_ICON_BUTTON_CLASS } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/utils'
 import type { SubBlockConfig } from '@/blocks/types'
 
 type UsageControlValue = NonNullable<StoredTool['usageControl']>
@@ -28,7 +29,7 @@ const MODE_OPTIONS = [
 
 const EXPRESSION_CONFIG = {
   id: 'usageControlExpression',
-  title: 'Permission Mode',
+  title: 'Permission mode',
   type: 'short-input',
 } as const satisfies SubBlockConfig
 
@@ -59,25 +60,23 @@ export function ToolUsageControl({
   const toggleLabel = mode === 'advanced' ? 'Switch to selector' : 'Switch to variable'
 
   return (
-    <div className='subblock-content flex w-full min-w-0 flex-col gap-2.5'>
+    <div className='subblock-content flex w-full min-w-0 flex-col gap-2'>
       <div className='flex items-center justify-between gap-1.5 pl-0.5'>
-        <Label className='flex items-baseline gap-1.5 whitespace-nowrap'>Permission Mode</Label>
+        <Label className='flex items-baseline gap-1.5 whitespace-nowrap'>Permission mode</Label>
         <div className='flex min-w-0 flex-1 items-center justify-end gap-1.5'>
           <Tooltip.Root>
             <Tooltip.Trigger asChild>
               <button
                 type='button'
-                className='flex size-[12px] shrink-0 items-center justify-center bg-transparent p-0 disabled:cursor-not-allowed disabled:opacity-50'
+                className={SUB_BLOCK_ICON_BUTTON_CLASS}
                 onClick={onModeToggle}
                 disabled={disabled}
                 aria-label={toggleLabel}
               >
                 <ArrowLeftRight
                   className={cn(
-                    'size-[12px]!',
-                    mode === 'advanced'
-                      ? 'text-[var(--text-primary)]'
-                      : 'text-[var(--text-secondary)]'
+                    'size-3.5',
+                    mode === 'advanced' ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'
                   )}
                 />
               </button>
@@ -108,7 +107,7 @@ export function ToolUsageControl({
               label: option.label,
               disabled: unsupported,
               suffixElement: (
-                <span className='text-[var(--text-tertiary)]'>
+                <span className='text-[var(--text-muted)]'>
                   {unsupported ? '(not supported by model)' : option.hint}
                 </span>
               ),
@@ -120,7 +119,7 @@ export function ToolUsageControl({
           }}
           editable={false}
           disabled={disabled}
-          aria-label='Permission Mode'
+          aria-label='Permission mode'
         />
       )}
     </div>

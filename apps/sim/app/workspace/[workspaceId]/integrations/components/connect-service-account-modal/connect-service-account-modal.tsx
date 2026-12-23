@@ -73,6 +73,7 @@ import {
 import { MicrosoftAppAccountModal } from '@/app/workspace/[workspaceId]/integrations/components/connect-service-account-modal/microsoft-app-account-modal'
 import { OracleDatabaseAccountModal } from '@/app/workspace/[workspaceId]/integrations/components/connect-service-account-modal/oracle-database-account-modal'
 import { SnowflakeAccountModal } from '@/app/workspace/[workspaceId]/integrations/components/connect-service-account-modal/snowflake-account-modal'
+import { SECRET_TEXTAREA_CLASS } from '@/app/workspace/[workspaceId]/integrations/components/connect-service-account-modal/styles'
 import { TokenServiceAccountModal } from '@/app/workspace/[workspaceId]/integrations/components/connect-service-account-modal/token-service-account-modal'
 import { ConnectSlackBotModal } from '@/app/workspace/[workspaceId]/integrations/components/connect-slack-bot-modal/connect-slack-bot-modal'
 import { withBrandIcon } from '@/blocks/brand-icon'
@@ -131,23 +132,23 @@ const ATLASSIAN_COVERAGE_HINT = getServiceAccountCoverageSentence(
  */
 const ATLASSIAN_ERROR_MESSAGES: Record<string, string> = {
   invalid_credentials:
-    'Failed to sign in with that API token. Check the token and that the service account has access to this site.',
+    "Couldn't sign in with that API token. Check the token and that the service account has access to this site.",
   site_not_found:
     'No Atlassian site found at that domain. It should look like your-team.atlassian.net.',
   duplicate_display_name: 'A credential with that name already exists in this workspace.',
-  atlassian_unavailable: 'Failed to reach Atlassian. Try again in a moment.',
-  provider_unavailable: 'Failed to reach Atlassian. Try again in a moment.',
+  atlassian_unavailable: "Couldn't reach Atlassian. Try again in a moment.",
+  provider_unavailable: "Couldn't reach Atlassian. Try again in a moment.",
 }
 
 /** Copy that differs when the service account signs in with an OAuth 2.0 credential. */
 const ATLASSIAN_CLIENT_CREDENTIAL_ERROR_MESSAGES: Record<string, string> = {
   invalid_credentials:
-    'Failed to sign in with that client ID and secret. Check that they belong to an OAuth 2.0 credential of a service account with access to this site and product.',
+    "Couldn't sign in with that client ID and secret. Check that they belong to an OAuth 2.0 credential of a service account with access to this site and product.",
 }
 
 type AtlassianAuthMethod = 'api_token' | typeof CLIENT_CREDENTIALS_AUTH_METHOD
 
-const FALLBACK_ERROR_MESSAGE = 'Failed to add service account. Try again.'
+const FALLBACK_ERROR_MESSAGE = "Couldn't add service account. Try again."
 
 function normalizeAtlassianDomain(raw: string): string {
   return raw
@@ -519,7 +520,7 @@ function OciApiKeyServiceAccountModal({
       if (connectedCredentialId) onCreated?.(connectedCredentialId)
       onOpenChange(false)
     } catch (err: unknown) {
-      setError(getErrorMessage(err, 'Failed to add OCI API key'))
+      setError(getErrorMessage(err, "Couldn't add OCI API key. Try again."))
       logger.error('Failed to add OCI API-key credential', err)
     }
   }
@@ -585,7 +586,7 @@ function OciApiKeyServiceAccountModal({
               }}
               placeholder='-----BEGIN PRIVATE KEY-----'
               className={cn(
-                'min-h-[120px] font-mono',
+                SECRET_TEXTAREA_CLASS,
                 privateKey && '[&:not(:focus)]:[-webkit-text-security:disc]'
               )}
               spellCheck={false}
@@ -606,7 +607,6 @@ function OciApiKeyServiceAccountModal({
             setPrivateKeyPassphrase(value)
             clearError()
           }}
-          placeholder='Optional'
           autoComplete='new-password'
         />
         <ChipModalField
@@ -635,7 +635,6 @@ function OciApiKeyServiceAccountModal({
           title='Description'
           value={description}
           onChange={setDescription}
-          placeholder='Optional description'
           maxLength={500}
           minHeight={80}
         />
@@ -647,12 +646,12 @@ function OciApiKeyServiceAccountModal({
         primaryAction={{
           label: isPending
             ? credentialId
-              ? 'Reconnecting...'
-              : 'Adding...'
+              ? 'Reconnecting…'
+              : 'Adding…'
             : credentialId
               ? 'Reconnect'
               : 'Add API key',
-          onClick: handleSubmit,
+          onClick: () => void handleSubmit(),
           disabled: isDisabled,
         }}
       />
@@ -811,7 +810,7 @@ function GoogleServiceAccountModalForm({
       if (connectedCredentialId) onCreated?.(connectedCredentialId)
       onOpenChange(false)
     } catch (err: unknown) {
-      const message = getErrorMessage(err, 'Failed to add service account')
+      const message = getErrorMessage(err, "Couldn't add service account. Try again.")
       setError(message)
       logger.error('Failed to add Google service account credential', err)
     }
@@ -843,7 +842,7 @@ function GoogleServiceAccountModalForm({
             title='Authentication'
             value={authType}
             onChange={(value) => {
-              setSelectedAuthType(value as GoogleAuthType)
+              setSelectedAuthType(value)
               setError(null)
               keylessSubmit.clearError()
             }}
@@ -855,7 +854,7 @@ function GoogleServiceAccountModalForm({
               },
             ]}
             required
-            hint={authType === 'workload_identity' ? 'No key is stored.' : undefined}
+            hint={authType === 'workload_identity' ? 'No secret is stored' : undefined}
           />
         )}
 
@@ -874,7 +873,7 @@ function GoogleServiceAccountModalForm({
           <ChipModalDescription>
             This keyless credential works only with Google Cloud services (BigQuery, Vertex AI) and,
             through domain-wide delegation, {GOOGLE_DELEGATION_SERVICE_NAMES}. Reconnect it from one
-            of those integrations or from the credential’s own page.
+            of those integrations or from the credential's own page.
           </ChipModalDescription>
         )}
 
@@ -890,7 +889,6 @@ function GoogleServiceAccountModalForm({
                 if (error) setError(null)
                 maybeFillDisplayNameFromJson(value)
               }}
-              placeholder='Paste your service account JSON key here'
               minHeight={120}
               required
             />
@@ -923,7 +921,6 @@ function GoogleServiceAccountModalForm({
           title='Description'
           value={description}
           onChange={setDescription}
-          placeholder='Optional description'
           maxLength={500}
           minHeight={80}
         />
@@ -941,8 +938,8 @@ function GoogleServiceAccountModalForm({
         primaryAction={{
           label: isPending
             ? authType === 'workload_identity'
-              ? 'Verifying...'
-              : 'Adding...'
+              ? 'Verifying…'
+              : 'Adding…'
             : 'Add service account',
           onClick: () => {
             if (authType === 'json_key') {
@@ -1090,7 +1087,7 @@ function AtlassianServiceAccountModalForm({
           title='Authentication'
           value={authMethod ?? undefined}
           onChange={(value) => {
-            setAuthMethod(value as AtlassianAuthMethod)
+            setAuthMethod(value)
             clearError()
           }}
           options={[
@@ -1101,11 +1098,6 @@ function AtlassianServiceAccountModalForm({
             },
           ]}
           required
-          hint={
-            usesClientCredentials
-              ? 'Atlassian supports these credentials for Jira and Confluence.'
-              : undefined
-          }
         />
 
         {usesClientCredentials ? (
@@ -1134,7 +1126,7 @@ function AtlassianServiceAccountModalForm({
             required
             hint={
               atlassianProduct === 'confluence'
-                ? 'Use a service-account token with Confluence access. Required scopes are listed in the setup guide.'
+                ? 'Use a service-account token with Confluence access. Required scopes are listed in the setup guide'
                 : ATLASSIAN_COVERAGE_HINT
             }
           >
@@ -1146,7 +1138,6 @@ function AtlassianServiceAccountModalForm({
                   setApiToken(value)
                   clearError()
                 }}
-                placeholder='Paste API token'
                 name='atlassian_service_account_api_token'
                 autoComplete='new-password'
                 autoCorrect='off'
@@ -1190,7 +1181,6 @@ function AtlassianServiceAccountModalForm({
           title='Description'
           value={description}
           onChange={setDescription}
-          placeholder='Optional description'
           maxLength={500}
           minHeight={80}
         />
@@ -1206,8 +1196,8 @@ function AtlassianServiceAccountModalForm({
           },
         ]}
         primaryAction={{
-          label: isPending ? 'Adding...' : 'Add service account',
-          onClick: handleSubmit,
+          label: isPending ? 'Adding…' : 'Add service account',
+          onClick: () => void handleSubmit(),
           disabled: isDisabled,
         }}
       />

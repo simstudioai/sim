@@ -104,7 +104,7 @@ describe('resolveOAuthMessage', () => {
 
     await expect(resolveOAuthMessage(context)).resolves.toEqual({
       kind: 'error',
-      text: 'Failed to verify the "New Gmail" connection. Try again.',
+      text: 'Couldn\'t verify the "New Gmail" connection',
     })
   })
 })
@@ -118,7 +118,7 @@ describe('resolveOAuthCallbackError', () => {
       )
     ).toEqual({
       kind: 'error',
-      text: 'The "New Gmail" connection didn’t finish. Try again.',
+      text: 'Couldn\'t finish connecting "New Gmail"',
     })
   })
 
@@ -130,7 +130,8 @@ describe('resolveOAuthCallbackError', () => {
 
     expect(resolveOAuthCallbackError(url.toString(), context)).toEqual({
       kind: 'error',
-      text: reason,
+      text: 'Couldn\'t finish connecting "New Gmail"',
+      description: reason,
     })
   })
 
@@ -140,7 +141,7 @@ describe('resolveOAuthCallbackError', () => {
     url.searchParams.set('error_description', 'Visit example.test to restore access')
 
     expect(resolveOAuthCallbackError(url.toString(), context)?.text).toBe(
-      'The "New Gmail" connection didn’t finish. Try again.'
+      'Couldn\'t finish connecting "New Gmail"'
     )
   })
 })

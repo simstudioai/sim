@@ -83,24 +83,24 @@ export function FieldItem({
         handleKeyboardActivation(event, handleClick)
       }}
       className={cn(
-        'group flex h-[26px] cursor-grab items-center gap-2 rounded-lg px-1.5 text-sm active:cursor-grabbing hover-hover:bg-[var(--surface-6)] dark:hover-hover:bg-[var(--surface-5)]',
+        'group flex h-6.5 cursor-grab items-center gap-2 rounded-lg px-1.5 text-sm active:cursor-grabbing hover-hover:bg-[var(--surface-hover)]',
         hasChildren && 'cursor-pointer'
       )}
     >
       <span
         className={cn(
           'min-w-0 flex-1 truncate',
-          'text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]'
+          'text-[var(--text-muted)] group-hover:text-[var(--text-primary)]'
         )}
       >
         {field.name}
       </span>
-      <Badge className='shrink-0 rounded-sm px-1.5 py-[1px] font-mono text-xs'>{field.type}</Badge>
+      <Badge className='shrink-0'>{field.type}</Badge>
       {hasChildren && (
         <ChevronDown
           className={cn(
-            'size-[14px] shrink-0 transition-transform duration-100',
-            'text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]',
+            'size-3.5 shrink-0 transition-transform duration-100',
+            'text-[var(--text-muted)] group-hover:text-[var(--text-primary)]',
             isExpanded && 'rotate-180'
           )}
         />

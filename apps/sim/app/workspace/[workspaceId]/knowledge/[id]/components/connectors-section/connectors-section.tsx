@@ -1,13 +1,13 @@
 'use client'
 
 import { useId, useRef, useState } from 'react'
-import { Badge, Chip, cn } from '@sim/emcn'
-import { Loader, Users } from '@sim/emcn/icons'
-import { format, formatDistanceToNow, isPast } from 'date-fns'
+import { ActivityRow, Badge, Chip, cn, EmptyLine, Spinner } from '@sim/emcn'
+import { Users } from '@sim/emcn/icons'
+import { formatCount, formatRelativeTime } from '@sim/utils/formatting'
 import type { ConnectorData } from '@/lib/api/contracts/knowledge/connectors'
 import { type ResourceScope, resourceScopeFromOwner } from '@/lib/core/resource-scope'
+import { formatDayTime } from '@/lib/core/utils/date-display'
 import { describeSearchSource } from '@/lib/knowledge/connectors/source-identity'
-import { IntegrationTile } from '@/app/workspace/[workspaceId]/integrations/components/integrations-showcase'
 import {
   ConnectorActionFeedback,
   ConnectorActions,
@@ -19,8 +19,7 @@ import { getConnectorSyncState } from '@/app/workspace/[workspaceId]/knowledge/[
 import { RestorableConnectors } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/restorable-connectors'
 import { useConnectorActions } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/use-connector-actions'
 import { EditConnectorModal } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/edit-connector-modal/edit-connector-modal'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { BrandIcon } from '@/blocks/brand-icon'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 
 interface ConnectorsSectionProps {
@@ -32,6 +31,8 @@ interface ConnectorsSectionProps {
   /** Disconnected connectors whose documents can still be restored. */
   restorableConnectors: ConnectorData[]
   isLoading: boolean
+  /** The connector lists failed to load. */
+  loadFailed?: boolean
   canEdit: boolean
   className?: string
 }
@@ -53,6 +54,7 @@ export function ConnectorsSection({
   connectors,
   restorableConnectors,
   isLoading,
+  loadFailed = false,
   canEdit,
   className,
 }: ConnectorsSectionProps) {
@@ -61,12 +63,9 @@ export function ConnectorsSection({
 
   return (
     <div className={cn('mt-4', className)}>
-      {isLoading ? (
-        <SettingsEmptyState variant='inline'>Loading connections...</SettingsEmptyState>
-      ) : connectors.length === 0 ? (
-        restorableConnectors.length === 0 && (
-          <SettingsEmptyState variant='inline'>No connected sources yet</SettingsEmptyState>
-        )
+      {isLoading ? null : connectors.length === 0 ? (
+        restorableConnectors.length === 0 &&
+        !loadFailed && <EmptyLine>No connected sources yet</EmptyLine>
       ) : (
         <div className='divide-y divide-[var(--border)] px-2'>
           {connectors.map((connector) => (
@@ -132,15 +131,15 @@ function ConnectorCard({
   const statusConfig =
     STATUS_CONFIG[effectiveStatus as keyof typeof STATUS_CONFIG] || STATUS_CONFIG.active
   const syncDetails = [
-    lastSyncAt && `Last sync: ${format(new Date(lastSyncAt), 'MMM d, h:mm a')}`,
-    !syncsPerMember && connector.lastSyncDocCount !== null && `${connector.lastSyncDocCount} docs`,
+    lastSyncAt && `Last sync: ${formatDayTime(lastSyncAt)}`,
+    !syncsPerMember &&
+      connector.lastSyncDocCount !== null &&
+      `${formatCount(connector.lastSyncDocCount)} docs`,
     nextSyncAt &&
       connector.status === 'active' &&
       !syncInFlight &&
       `Next sync: ${
-        isPast(new Date(nextSyncAt))
-          ? 'pending'
-          : formatDistanceToNow(new Date(nextSyncAt), { addSuffix: true })
+        new Date(nextSyncAt).getTime() <= Date.now() ? 'pending' : formatRelativeTime(nextSyncAt)
       }`,
   ]
     .filter(Boolean)
@@ -148,30 +147,27 @@ function ConnectorCard({
 
   return (
     <div className='flex min-w-0 flex-col gap-2 py-2 first:pt-0 last:pb-0'>
-      <SettingsResourceRow
-        icon={Icon && <IntegrationTile blockType={connector.connectorType} icon={Icon} />}
-        iconVariant='custom'
+      <ActivityRow
+        readOnly
+        flush
+        leading={Icon && <BrandIcon icon={Icon} />}
         title={connectorDef?.name || connector.connectorType}
-        description={sourceDescription || undefined}
-        badge={
+        detail={sourceDescription || undefined}
+        textMetadata={
           <>
-            <Badge variant={statusConfig.variant} size='sm' dot>
+            <Badge variant={statusConfig.variant} dot>
               {statusConfig.label}
             </Badge>
-            {syncsPerMember && (
-              <Badge variant='gray' size='sm' icon={Users}>
-                Per member
-              </Badge>
-            )}
+            {syncsPerMember && <Badge leftIcon={Users}>Per member</Badge>}
           </>
         }
-        trailing={
+        actions={
           <ConnectorActions
+            subject={connectorDef?.name || connector.connectorType}
             state={actions}
             triggerRef={actionsTriggerRef}
             history={{
               expanded,
-              contentId: historyId,
               onToggle: () => setExpanded((previous) => !previous),
             }}
           />
@@ -179,7 +175,7 @@ function ConnectorCard({
       />
       {connector.accessRewritePending && (
         <span className='flex items-center gap-1 text-caption text-[var(--text-muted)]'>
-          <Loader className='size-3' animate />
+          <Spinner />
           Updating access
         </span>
       )}
@@ -217,7 +213,7 @@ function ConnectorCard({
               Hide history
             </Chip>
           </div>
-          {lastSyncError && <SettingsResourceRow title={lastSyncError} />}
+          {lastSyncError && <ActivityRow readOnly flush title={lastSyncError} />}
           <ConnectorSyncHistory connector={connector} knowledgeBaseId={knowledgeBaseId} />
         </div>
       )}

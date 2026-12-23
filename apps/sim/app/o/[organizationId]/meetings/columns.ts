@@ -2,14 +2,20 @@ import type { ResourceColumn } from '@/app/workspace/[workspaceId]/components/re
 import type { MeetingView } from '@/hooks/queries/meetings'
 
 const TITLE = { id: 'title', header: 'Title' }
-const SUMMARY = { id: 'summary', header: 'Summary', widthMultiplier: 3 }
+const SUMMARY = { id: 'summary', header: 'Summary', widthMultiplier: 3, dropOrder: 2 }
 const DATE = { id: 'date', header: 'Date' }
-const LENGTH = { id: 'length', header: 'Length' }
+const LENGTH = { id: 'length', header: 'Length', dropOrder: 3 }
 
 export const MEETING_COLUMNS: Record<MeetingView, readonly ResourceColumn[]> = {
   mine: [TITLE, SUMMARY, DATE, LENGTH],
-  shared: [TITLE, SUMMARY, { id: 'owner', header: 'Owner', widthMultiplier: 1.2 }, DATE, LENGTH],
-  deleted: [TITLE, SUMMARY, DATE, { id: 'deleted', header: 'Deleted' }],
+  shared: [
+    TITLE,
+    SUMMARY,
+    { id: 'owner', header: 'Owner', widthMultiplier: 1.2, dropOrder: 1 },
+    DATE,
+    LENGTH,
+  ],
+  deleted: [TITLE, SUMMARY, { ...DATE, dropOrder: 3 }, { id: 'deleted', header: 'Deleted' }],
 }
 
 export const MEETING_VIEWS = [

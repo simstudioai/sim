@@ -208,7 +208,7 @@ export class LocalFilePermissions {
       signal,
       title: 'Allow access to this folder?',
       message: displayPath(folder),
-      detail: `Sim can read and import files from this folder and its subfolders across chats on ${context.origin}.\n\nManage access in File → Folder Access.`,
+      detail: `Sim can read and import files from this folder and its subfolders across chats on ${context.origin}.\n\nManage access in Settings → Desktop → Allowed folders.`,
       buttons: [
         'Allow folder',
         "Don't allow",

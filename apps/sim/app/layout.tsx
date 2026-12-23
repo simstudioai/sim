@@ -23,14 +23,13 @@ import { HydrationErrorHandler } from '@/app/_shell/hydration-error-handler'
 import { QueryProvider } from '@/app/_shell/providers/query-provider'
 import { SessionProvider } from '@/app/_shell/providers/session-provider'
 import { ThemeProvider } from '@/app/_shell/providers/theme-provider'
-import { TooltipProvider } from '@/app/_shell/providers/tooltip-provider'
 import {
   deploymentShapeHtmlAttributes,
   publicEnvHtmlAttributes,
   PublicEnvScript,
   RuntimePublicEnvScript,
 } from '@/app/_shell/public-env-script'
-import { season } from '@/app/_styles/fonts/season/season'
+import { geist, geistMono } from '@/app/_styles/fonts/geist/geist'
 
 export const viewport: Viewport = {
   width: 'device-width',
@@ -38,7 +37,7 @@ export const viewport: Viewport = {
   interactiveWidget: 'resizes-content',
   themeColor: [
     { media: '(prefers-color-scheme: light)', color: '#ffffff' },
-    { media: '(prefers-color-scheme: dark)', color: '#0c0c0c' },
+    { media: '(prefers-color-scheme: dark)', color: '#141414' },
   ],
 }
 
@@ -166,7 +165,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <QueryProvider>
             <SessionProvider>
               <BrowserTelemetry disabled={isTelemetryDisabled()} consentRequired={isHosted} />
-              <TooltipProvider>{children}</TooltipProvider>
+              {children}
             </SessionProvider>
           </QueryProvider>
         </ThemeProvider>
@@ -237,10 +236,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 }
 
                 // Sidebar width. Mirror getMaxSidebarWidth() in stores/sidebar/store.ts:
-                // 30% of the viewport capped at 400px, and never below the 224px
+                // 30% of the viewport capped at 400px, and never below the 280px
                 // minimum, so a narrow window yields a width >= MIN instead of a
                 // sub-minimum sliver.
-                var defaultSidebarWidth = 224;
+                var defaultSidebarWidth = 280;
                 try {
                   // Collapse comes from the cookie (independent of localStorage
                   // parsing); the persisted width is read defensively below. Match the
@@ -266,18 +265,20 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                   // collapsed, because the desktop hover-peek renders the sidebar at
                   // its restore width while --sidebar-width still reads collapsed.
                   var width = state && state.sidebarWidth;
-                  var maxSidebarWidth = Math.max(224, Math.min(400, window.innerWidth * 0.3));
+                  var maxSidebarWidth = Math.max(280, Math.min(400, window.innerWidth * 0.3));
                   var expandedWidth =
                     typeof width === 'number' && isFinite(width)
-                      ? Math.min(Math.max(width, 224), maxSidebarWidth)
+                      ? Math.min(Math.max(width, 280), maxSidebarWidth)
                       : Math.min(defaultSidebarWidth, maxSidebarWidth);
                   document.documentElement.style.setProperty(
                     '--sidebar-expanded-width',
                     expandedWidth + 'px'
                   );
+                  // A tablet width docks the sidebar off until it is opened.
+                  var tablet = window.innerWidth >= 768 && window.innerWidth < 1024;
                   document.documentElement.style.setProperty(
                     '--sidebar-width',
-                    (collapsed ? collapsedSidebarWidth : expandedWidth) + 'px'
+                    (tablet ? 0 : collapsed ? collapsedSidebarWidth : expandedWidth) + 'px'
                   );
                 } catch (e) {
                   document.documentElement.style.setProperty('--sidebar-width', defaultSidebarWidth + 'px');
@@ -304,6 +305,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                     // has 'copilot' persisted; without this the CSS hides every tab
                     // body and the panel paints empty.
                     if (activeTab === 'copilot' && !${isChatEnabled}) {
+                      activeTab = 'toolbar';
+                    }
+                    // The Code tab is gone; a session left on it opens on the toolbar.
+                    if (activeTab === 'code') {
                       activeTab = 'toolbar';
                     }
                     if (activeTab) {
@@ -362,7 +367,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 
         {isHosted ? <PublicEnvScript /> : <RuntimePublicEnvScript />}
       </head>
-      <body className={`${season.variable} font-season`} suppressHydrationWarning>
+      <body
+        className={`${geist.variable} ${geistMono.variable} font-sans`}
+        suppressHydrationWarning
+      >
         <HydrationErrorHandler />
         <DesktopUpdateGate />
         <NuqsAdapter>

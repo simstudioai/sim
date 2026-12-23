@@ -21,14 +21,14 @@ export function InvitationDisclosure({
   const organizationName =
     joinPreview?.organizationName ??
     (invitation.kind === 'organization' ? invitation.organizationName : null) ??
-    'the workspace’s organization'
+    "the workspace's organization"
 
   return (
     <div
       className={
         auth
           ? 'au:space-y-3 au:text-left au:text-[var(--auth-primary)] au:text-control'
-          : 'space-y-3 text-left text-small text-[var(--text-body)]'
+          : 'space-y-3 text-left text-sm text-[var(--text-primary)]'
       }
     >
       {outcome === 'will-join' && (
@@ -82,14 +82,11 @@ export function InvitationDisclosure({
         </p>
       )}
       {outcome === 'blocked' && (
-        <p>
-          This invitation cannot currently be accepted. Try accepting to see what needs to be
-          resolved, or contact the person who invited you.
-        </p>
+        <p>Accept to see what's blocking this invitation, or contact the person who invited you.</p>
       )}
       {outcome === null && (
         <p>
-          We could not load how this invitation affects your organization and personal workspaces.
+          Couldn't load how this invitation affects your organization and personal workspaces.
           Refresh the invitation to review these details before accepting.
         </p>
       )}

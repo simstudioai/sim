@@ -218,15 +218,15 @@ export const COMPARISON_SECTIONS: ComparisonSection[] = [
         values: [false, false, false, true],
       },
       {
-        label: 'SOC2 Compliance',
+        label: 'SOC2 compliance',
         values: [false, false, false, true],
       },
       {
-        label: 'Self-Hosted Enterprise Features',
+        label: 'Self-hosted enterprise features',
         values: [false, false, false, true],
       },
       {
-        label: 'Dedicated Support',
+        label: 'Dedicated support',
         values: [false, false, false, true],
       },
     ],

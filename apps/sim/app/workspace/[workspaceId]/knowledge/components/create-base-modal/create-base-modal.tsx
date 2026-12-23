@@ -3,9 +3,11 @@
 import { memo, useEffect, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
+  activityListClass,
+  ActivityRow,
   Button,
   Checkbox,
-  ChipCombobox,
+  ChipDropdown,
   ChipInput,
   ChipModal,
   ChipModalBody,
@@ -14,11 +16,10 @@ import {
   ChipModalFooter,
   ChipModalHeader,
   ChipTextarea,
-  cn,
-  type ComboboxOption,
+  Spinner,
   toast,
 } from '@sim/emcn'
-import { Loader, X } from '@sim/emcn/icons'
+import { X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useParams } from 'next/navigation'
@@ -68,11 +69,6 @@ function parseSeparators(value: string | undefined): string[] {
     .split(',')
     .map((separator) => separator.trim().replace(/\\n/g, '\n').replace(/\\t/g, '\t'))
 }
-
-const STRATEGY_COMBOBOX_OPTIONS: ComboboxOption[] = STRATEGY_OPTIONS.map((o) => ({
-  label: o.label,
-  value: o.value,
-}))
 
 const FormSchema = z
   .object({
@@ -263,7 +259,7 @@ export const CreateBaseModal = memo(function CreateBaseModal({
         return
       }
       logger.error('Error processing files:', error)
-      setFileError('Failed to process files. Try again.')
+      setFileError("Couldn't process files. Try again.")
     }
   }
 
@@ -334,8 +330,8 @@ export const CreateBaseModal = memo(function CreateBaseModal({
             throw uploadError
           }
           /** Submitting this form again would create a second one, so it closes. */
-          toast.error(`Created "${newKnowledgeBase.name}", but not every file uploaded`, {
-            description: getErrorMessage(uploadError, 'Add the files again.'),
+          toast.error("Couldn't upload every file", {
+            description: `"${newKnowledgeBase.name}" was created. ${getErrorMessage(uploadError, 'Add the files again')}`,
             duration: 0,
             persistAcrossRoutes: true,
           })
@@ -349,7 +345,7 @@ export const CreateBaseModal = memo(function CreateBaseModal({
       logger.error('Error creating knowledge base:', error)
       setSubmitStatus({
         type: 'error',
-        message: getErrorMessage(error, 'Failed to create knowledge base'),
+        message: getErrorMessage(error, "Couldn't create knowledge base. Try again."),
       })
     }
   }
@@ -359,10 +355,10 @@ export const CreateBaseModal = memo(function CreateBaseModal({
       open={open}
       onOpenChange={onOpenChange}
       dismissDisabled={isSubmitting}
-      srTitle='Create Knowledge Base'
+      srTitle='Create knowledge base'
       size='lg'
     >
-      <ChipModalHeader onClose={() => onOpenChange(false)}>Create Knowledge Base</ChipModalHeader>
+      <ChipModalHeader onClose={() => onOpenChange(false)}>Create knowledge base</ChipModalHeader>
 
       <form onSubmit={handleSubmit(onSubmit, onInvalid)} className='flex min-h-0 flex-1 flex-col'>
         <button type='submit' hidden disabled={isSubmitting || !nameValue?.trim()} />
@@ -371,85 +367,102 @@ export const CreateBaseModal = memo(function CreateBaseModal({
             type='text'
             name='fakeusernameremembered'
             autoComplete='username'
+            aria-hidden='true'
             className='pointer-events-none absolute -left-[9999px] opacity-0'
             tabIndex={-1}
             readOnly
           />
 
-          <ChipModalField type='custom' title='Name'>
-            <ChipInput
-              placeholder='Enter knowledge base name'
-              {...register('name')}
-              error={Boolean(errors.name)}
-              autoComplete='off'
-              autoCorrect='off'
-              autoCapitalize='off'
-              data-lpignore='true'
-              data-form-type='other'
-            />
+          <ChipModalField type='custom' title='Name' required>
+            {(aria) => (
+              <ChipInput
+                {...aria}
+                {...register('name')}
+                error={Boolean(errors.name)}
+                autoComplete='off'
+                autoCorrect='off'
+                autoCapitalize='off'
+                data-lpignore='true'
+                data-form-type='other'
+              />
+            )}
           </ChipModalField>
 
           <ChipModalField type='custom' title='Description' error={errors.description?.message}>
-            <ChipTextarea
-              placeholder='Describe this knowledge base (optional)'
-              rows={4}
-              {...register('description')}
-              error={Boolean(errors.description)}
-            />
+            {(aria) => (
+              <ChipTextarea
+                {...aria}
+                rows={4}
+                {...register('description')}
+                error={Boolean(errors.description)}
+              />
+            )}
           </ChipModalField>
 
           <div className='flex gap-3'>
             <ChipModalField type='custom' title='Min chunk size (characters)' className='flex-1'>
-              <ChipInput
-                type='number'
-                min={1}
-                max={2000}
-                step={1}
-                placeholder='100'
-                {...register('minChunkSize', { valueAsNumber: true })}
-                error={Boolean(errors.minChunkSize)}
-                autoComplete='off'
-                data-form-type='other'
-              />
+              {(aria) => (
+                <ChipInput
+                  {...aria}
+                  type='number'
+                  min={1}
+                  max={2000}
+                  step={1}
+                  placeholder='100'
+                  {...register('minChunkSize', { valueAsNumber: true })}
+                  error={Boolean(errors.minChunkSize)}
+                  autoComplete='off'
+                  data-form-type='other'
+                />
+              )}
             </ChipModalField>
 
             <ChipModalField type='custom' title='Max chunk size (tokens)' className='flex-1'>
-              <ChipInput
-                type='number'
-                min={100}
-                max={4000}
-                step={1}
-                placeholder='1024'
-                {...register('maxChunkSize', { valueAsNumber: true })}
-                error={Boolean(errors.maxChunkSize)}
-                autoComplete='off'
-                data-form-type='other'
-              />
+              {(aria) => (
+                <ChipInput
+                  {...aria}
+                  type='number'
+                  min={100}
+                  max={4000}
+                  step={1}
+                  placeholder='1024'
+                  {...register('maxChunkSize', { valueAsNumber: true })}
+                  error={Boolean(errors.maxChunkSize)}
+                  autoComplete='off'
+                  data-form-type='other'
+                />
+              )}
             </ChipModalField>
           </div>
 
-          <ChipModalField type='custom' title='Overlap (tokens)' hint='1 token ≈ 4 characters.'>
-            <ChipInput
-              type='number'
-              min={0}
-              max={500}
-              step={1}
-              placeholder='200'
-              {...register('overlapSize', { valueAsNumber: true })}
-              error={Boolean(errors.overlapSize)}
-              autoComplete='off'
-              data-form-type='other'
-            />
+          <ChipModalField type='custom' title='Overlap (tokens)' hint='1 token ≈ 4 characters'>
+            {(aria) => (
+              <ChipInput
+                {...aria}
+                type='number'
+                min={0}
+                max={500}
+                step={1}
+                placeholder='200'
+                {...register('overlapSize', { valueAsNumber: true })}
+                error={Boolean(errors.overlapSize)}
+                autoComplete='off'
+                data-form-type='other'
+              />
+            )}
           </ChipModalField>
 
           <ChipModalField type='custom' title='Chunking strategy'>
-            <ChipCombobox
-              options={STRATEGY_COMBOBOX_OPTIONS}
-              value={strategyValue}
-              onChange={(value) => setValue('strategy', value as FormValues['strategy'])}
-              dropdownWidth='trigger'
-              align='start'
-            />
+            {(aria) => (
+              <ChipDropdown
+                {...aria}
+                options={STRATEGY_OPTIONS}
+                value={strategyValue}
+                onChange={(value) => setValue('strategy', value)}
+                align='start'
+                fullWidth
+              />
+            )}
           </ChipModalField>
 
           {strategyValue === 'regex' && (
@@ -458,15 +471,17 @@ export const CreateBaseModal = memo(function CreateBaseModal({
                 type='custom'
                 title='Regex pattern'
                 error={errors.regexPattern?.message}
-                hint='Splits text at each match.'
               >
-                <ChipInput
-                  placeholder='e.g. \\n\\n or (?<=\\})\\s*(?=\\{)'
-                  {...register('regexPattern')}
-                  error={Boolean(errors.regexPattern)}
-                  autoComplete='off'
-                  data-form-type='other'
-                />
+                {(aria) => (
+                  <ChipInput
+                    {...aria}
+                    placeholder='e.g. \\n\\n or (?<=\\})\\s*(?=\\{)'
+                    {...register('regexPattern')}
+                    error={Boolean(errors.regexPattern)}
+                    autoComplete='off'
+                    data-form-type='other'
+                  />
+                )}
               </ChipModalField>
 
               <ChipModalField type='custom' title='Chunk boundaries'>
@@ -493,79 +508,74 @@ export const CreateBaseModal = memo(function CreateBaseModal({
             <ChipModalField
               type='custom'
               title='Custom separators (optional)'
-              hint={`Comma-separated, in priority order, up to ${MAX_CHUNKING_SEPARATORS}. Leave empty for defaults.`}
+              hint={`Comma-separated, in priority order, up to ${MAX_CHUNKING_SEPARATORS}. Leave empty for defaults`}
               error={errors.customSeparators?.message}
             >
-              <ChipInput
-                placeholder='e.g. \n\n, \n, . ,  '
-                {...register('customSeparators')}
-                error={Boolean(errors.customSeparators)}
-                autoComplete='off'
-                data-form-type='other'
-              />
+              {(aria) => (
+                <ChipInput
+                  {...aria}
+                  placeholder='e.g. \n\n, \n, . ,  '
+                  {...register('customSeparators')}
+                  error={Boolean(errors.customSeparators)}
+                  autoComplete='off'
+                  data-form-type='other'
+                />
+              )}
             </ChipModalField>
           )}
 
           {isCapabilityAllowed('knowledge.upload') && (
             <ChipModalField
               type='file'
-              title='Upload documents'
+              title='Files'
               accept={ACCEPT_ATTRIBUTE}
               multiple
               onChange={processFiles}
-              description='PDF, DOC, DOCX, TXT, CSV, XLS, XLSX, MD, PPT, PPTX, HTML, JSONL (max 20 files, 100MB each, 500MB total)'
+              description='Up to 20 files, 100MB each, 500MB total'
               error={fileError}
             />
           )}
 
           {files.length > 0 && (
             <ChipModalField type='custom' title='Selected files'>
-              <div className='space-y-2'>
+              <ul className={activityListClass}>
                 {files.map((file, index) => {
                   const fileStatus = uploadProgress.fileStatuses?.[index]
                   const isFailed = fileStatus?.status === 'failed'
-                  const isProcessing = fileStatus?.status === 'uploading'
 
                   return (
-                    <div
+                    <ActivityRow
                       key={`${file.name}-${file.size}`}
-                      className={cn(
-                        'flex items-center gap-2 rounded-sm border p-2',
-                        isFailed && 'border-[var(--text-error)]'
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          'min-w-0 flex-1 truncate text-caption',
-                          isFailed && 'text-[var(--text-error)]'
-                        )}
-                        title={file.name}
-                      >
-                        {file.name}
-                      </span>
-                      <span className='shrink-0 text-xs text-[var(--text-muted)]'>
-                        {formatFileSize(file.size)}
-                      </span>
-                      <div className='flex shrink-0 items-center gap-1'>
-                        {isProcessing ? (
-                          <Loader className='size-4 text-[var(--text-muted)]' animate />
+                      readOnly
+                      density='compact'
+                      title={
+                        isFailed ? (
+                          <span className='text-[var(--text-error)]'>{file.name}</span>
+                        ) : (
+                          file.name
+                        )
+                      }
+                      textMetadata={formatFileSize(file.size)}
+                      actions={
+                        fileStatus?.status === 'uploading' ? (
+                          <Spinner />
                         ) : (
                           <Button
-                            aria-label='Remove file'
+                            aria-label={`Remove ${file.name}`}
                             type='button'
-                            variant='ghost'
-                            className='size-4 p-0'
+                            variant='quiet'
+                            size='icon-sm'
                             onClick={() => removeFile(index)}
                             disabled={isUploading}
                           >
                             <X className='size-3.5' />
                           </Button>
-                        )}
-                      </div>
-                    </div>
+                        )
+                      }
+                    />
                   )
                 })}
-              </div>
+              </ul>
             </ChipModalField>
           )}
 
@@ -579,13 +589,13 @@ export const CreateBaseModal = memo(function CreateBaseModal({
             label: isSubmitting
               ? isUploading
                 ? uploadProgress.stage === 'uploading'
-                  ? `Uploading ${uploadProgress.filesCompleted}/${uploadProgress.totalFiles}...`
+                  ? `Uploading ${uploadProgress.filesCompleted}/${uploadProgress.totalFiles}…`
                   : uploadProgress.stage === 'processing'
-                    ? 'Processing...'
-                    : 'Creating...'
-                : 'Creating...'
+                    ? 'Processing…'
+                    : 'Creating…'
+                : 'Creating…'
               : 'Create',
-            onClick: handleSubmit(onSubmit, onInvalid),
+            onClick: () => void handleSubmit(onSubmit, onInvalid)(),
             disabled: isSubmitting || !nameValue?.trim(),
           }}
         />

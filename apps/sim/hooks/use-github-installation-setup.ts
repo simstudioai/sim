@@ -220,7 +220,7 @@ export function useGitHubInstallationSetup({
           callback.current(credentialId)
         } catch (failure) {
           if (!controller.signal.aborted)
-            setError(getErrorMessage(failure, 'Failed to connect GitHub. Try again.'))
+            setError(getErrorMessage(failure, "Couldn't connect GitHub. Try again."))
         } finally {
           if (nativeAbort.current === controller) nativeAbort.current = null
         }
@@ -250,7 +250,7 @@ export function useGitHubInstallationSetup({
         tab.close()
         active.current = null
         setSetupId(undefined)
-        setError(getErrorMessage(failure, 'Failed to connect GitHub. Try again.'))
+        setError(getErrorMessage(failure, "Couldn't connect GitHub. Try again."))
         void cancelSetup({ organizationId, setupId: id }).catch(() => undefined)
       }
     },

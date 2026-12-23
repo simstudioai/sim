@@ -138,7 +138,7 @@ test('packaged shell records its launch and renders the bundled offline page', a
       .toBe(true)
     const offline = findPage('sim-shell://pages/offline.html?')
     if (!offline) throw new Error('offline page disappeared')
-    await expect(offline.locator('#title')).toHaveText('Can’t connect to Sim')
+    await expect(offline.locator('#title')).toHaveText("Can't connect to Sim")
     await expect(offline.locator('#server')).toBeVisible()
     await expect.poll(() => hasRecorded(userDataPath, 'app_launch')).toBe(true)
 

@@ -13,12 +13,12 @@ export default function TableError({ error, reset }: ErrorBoundaryProps) {
     <ErrorState
       error={error}
       reset={reset}
-      title='Failed to load table'
-      description='It may have been deleted, or you may not have access.'
+      title="Couldn't load table"
+      description='It may have been deleted, or you may not have access'
       loggerName='TableError'
     >
       <Chip leftIcon={ArrowLeft} onClick={() => router.push(`/workspace/${workspaceId}/tables`)}>
-        Go back
+        Back
       </Chip>
     </ErrorState>
   )

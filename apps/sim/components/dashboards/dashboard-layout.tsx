@@ -80,7 +80,7 @@ export function DashboardLayout({
           return (
             <p
               key={key}
-              className='max-w-[72ch] text-base leading-relaxed break-words whitespace-pre-wrap text-[var(--text-tertiary)]'
+              className='max-w-[72ch] text-sm leading-body break-words whitespace-pre-wrap text-[var(--text-muted)]'
             >
               {block.text}
             </p>

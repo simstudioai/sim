@@ -2,13 +2,13 @@
 
 import { useMemo, useState } from 'react'
 import {
-  Chip,
   ChipModal,
   ChipModalBody,
   ChipModalError,
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
+  Spinner,
   toast,
 } from '@sim/emcn'
 import {
@@ -20,8 +20,11 @@ import { EndDateField } from '@/components/access-grants/end-date-field'
 import { PolicyChanges } from '@/components/access-requests/policy-changes'
 import { ACCESS_REQUEST_STATUS_LABELS } from '@/components/access-requests/status'
 import { PERMISSION_OPTIONS } from '@/components/permissions'
+import { ResourceLoadError } from '@/components/resource-states'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import { hasEnded } from '@/lib/access-grants/end-date'
 import type { AccessRequestApplyOutcome } from '@/lib/access-requests/schemas'
+import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import { useAccessRequestPreview, useResolveAccessRequest } from '@/hooks/queries/access-requests'
 import { useOrganizationWorkspacesByIds } from '@/hooks/queries/permission-groups'
 
@@ -48,7 +51,9 @@ export function AccessRequestReview({
   const [decisionReason, setDecisionReason] = useState('')
   const [newLimit, setNewLimit] = useState('')
   const [chosenPermission, setChosenPermission] = useState<PermissionType | null>(null)
-  const data = preview.isSuccess ? preview.data : undefined
+  // A failed re-read keeps the last preview in view; only a refused one hides it. Applying still
+  // waits for a successful read (`pending`, `apply`), since the fingerprint must be current.
+  const data = isBlockingQueryError(preview) ? undefined : preview.data
   const membership = data?.resolutionKind === 'workspace_membership' ? data.membership : null
   const workspaceBudget =
     data?.resolutionKind === 'workspace_usage_limit' ? data.workspaceBudget : null
@@ -136,21 +141,20 @@ export function AccessRequestReview({
     >
       <ChipModalHeader onClose={onClose}>{title}</ChipModalHeader>
       <ChipModalBody>
-        {preview.isPending && (
-          <p role='status' className='px-2 text-sm text-[var(--text-muted)]'>
-            Loading preview...
-          </p>
-        )}
+        {preview.isPending && <LoadingStatus>Loading preview…</LoadingStatus>}
         {preview.isError && (
-          <ChipModalField type='custom' title='Failed to load preview'>
-            <p className='text-sm text-[var(--text-muted)]'>{preview.error.message}</p>
-            <Chip onClick={() => void preview.refetch()}>Try again</Chip>
+          <ChipModalField type='custom' title="Couldn't load preview">
+            <ResourceLoadError
+              message={getUserFacingErrorMessage(preview.error, "Couldn't load preview")}
+              isRetrying={preview.isFetching}
+              onRetry={() => void preview.refetch()}
+            />
           </ChipModalField>
         )}
         {data && (
           <>
             <div className='px-2 text-sm'>
-              <p className='break-words text-[var(--text-body)]'>
+              <p className='break-words text-[var(--text-primary)]'>
                 {data.request.filedBy && (
                   <span className='text-[var(--text-muted)]'>
                     Filed by {data.request.filedBy.name} for{' '}
@@ -167,7 +171,7 @@ export function AccessRequestReview({
             </div>
             {data.request.reason && (
               <ChipModalField type='custom' title='Reason'>
-                <p className='text-sm break-words whitespace-pre-wrap text-[var(--text-body)]'>
+                <p className='text-sm break-words whitespace-pre-wrap text-[var(--text-primary)]'>
                   {data.request.reason}
                 </p>
               </ChipModalField>
@@ -190,7 +194,7 @@ export function AccessRequestReview({
                   )}
                   {data.request.status === 'fulfilled' && data.grant && (
                     <ChipModalField type='custom' title='Granted through'>
-                      <p className='text-sm break-words text-[var(--text-body)]'>
+                      <p className='text-sm break-words text-[var(--text-primary)]'>
                         {data.grant.name}
                       </p>
                     </ChipModalField>
@@ -198,16 +202,21 @@ export function AccessRequestReview({
                   {pending && grants && !alreadyAvailable && data.grantPlaces && (
                     <>
                       <ChipModalField type='custom' title='Applies in'>
-                        <p className='text-sm break-words text-[var(--text-body)]'>
-                          {data.grantPlaces.appliesEverywhere
-                            ? 'Every workspace where this can be requested, and outside workspaces.'
-                            : grantPlaces.isError
-                              ? 'Could not load the workspace.'
-                              : !grantPlaces.data
-                                ? 'Loading workspaces...'
-                                : grantPlaces.data.length === 0
-                                  ? 'Workspace no longer available'
-                                  : grantPlaces.data.map((workspace) => workspace.name).join(', ')}
+                        <p className='text-sm break-words text-[var(--text-primary)]'>
+                          {data.grantPlaces.appliesEverywhere ? (
+                            'Every workspace where this can be requested, and outside workspaces'
+                          ) : grantPlaces.isError ? (
+                            "Couldn't load workspace"
+                          ) : !grantPlaces.data ? (
+                            <>
+                              <Spinner />
+                              <span className='sr-only'>Loading workspaces…</span>
+                            </>
+                          ) : grantPlaces.data.length === 0 ? (
+                            'Workspace no longer available'
+                          ) : (
+                            grantPlaces.data.map((workspace) => workspace.name).join(', ')
+                          )}
                         </p>
                       </ChipModalField>
                       {data.grantItems && data.grantItems.length > 0 && (
@@ -219,7 +228,7 @@ export function AccessRequestReview({
                               return (
                                 <li
                                   key={item.key}
-                                  className='text-sm break-words text-[var(--text-body)]'
+                                  className='text-sm break-words text-[var(--text-primary)]'
                                 >
                                   {item.label}
                                   {includedFor && (
@@ -237,7 +246,7 @@ export function AccessRequestReview({
                         <ChipModalField
                           type='custom'
                           title='Access ends'
-                          error={grantEndsAtPast ? 'Pick today or a later date.' : undefined}
+                          error={grantEndsAtPast ? 'Pick today or a later date' : undefined}
                         >
                           <EndDateField value={grantEndsAt} onChange={setGrantEndsAt} />
                         </ChipModalField>
@@ -246,14 +255,14 @@ export function AccessRequestReview({
                   )}
                   {!grants && data.changes.length > 0 && (
                     <ChipModalField type='custom' title='Permission group'>
-                      <p className='text-sm break-words text-[var(--text-body)]'>
+                      <p className='text-sm break-words text-[var(--text-primary)]'>
                         {data.group?.name ?? 'No longer available'}
                       </p>
                     </ChipModalField>
                   )}
                   {pending && alreadyAvailable && (
                     <ChipModalField type='custom' title='Current access'>
-                      <p className='text-sm text-[var(--text-body)]'>Already available.</p>
+                      <p className='text-sm text-[var(--text-primary)]'>Already available</p>
                     </ChipModalField>
                   )}
                   {!grants && data.changes.length > 0 && (
@@ -277,25 +286,24 @@ export function AccessRequestReview({
                         : 'Current member credit limit'
                     }
                   >
-                    <p className='text-sm text-[var(--text-body)]'>
+                    <p className='text-sm text-[var(--text-primary)]'>
                       {data.currentLimitCredits ?? 'No member limit'}
                     </p>
                   </ChipModalField>
                   {data.request.status === 'fulfilled' && data.newLimitCredits !== null && (
                     <ChipModalField type='custom' title='New member credit limit'>
-                      <p className='text-sm text-[var(--text-body)]'>{data.newLimitCredits}</p>
+                      <p className='text-sm text-[var(--text-primary)]'>{data.newLimitCredits}</p>
                     </ChipModalField>
                   )}
                   {pending && !declining && (
                     <ChipModalField
                       type='input'
                       title='New member credit limit'
-                      placeholder='Enter credits'
                       inputMode='numeric'
                       value={newLimit}
                       onChange={setNewLimit}
                       required
-                      hint='Whole number above the current limit.'
+                      hint='Whole number above the current limit'
                     />
                   )}
                 </>
@@ -304,7 +312,7 @@ export function AccessRequestReview({
               workspaceBudget && (
                 <>
                   <ChipModalField type='custom' title='Workspace'>
-                    <p className='text-sm break-words text-[var(--text-body)]'>
+                    <p className='text-sm break-words text-[var(--text-primary)]'>
                       {workspaceBudget.workspace.name}
                     </p>
                   </ChipModalField>
@@ -316,7 +324,7 @@ export function AccessRequestReview({
                         : 'Current monthly budget'
                     }
                   >
-                    <p className='text-sm text-[var(--text-body)] tabular-nums'>
+                    <p className='text-sm text-[var(--text-primary)] tabular-nums'>
                       {workspaceBudget.currentLimitCredits === null
                         ? 'No budget'
                         : `${workspaceBudget.currentLimitCredits.toLocaleString()} credits · ${workspaceBudget.creditsUsed.toLocaleString()} used this month`}
@@ -325,7 +333,7 @@ export function AccessRequestReview({
                   {data.request.status === 'fulfilled' &&
                     workspaceBudget.appliedLimitCredits !== null && (
                       <ChipModalField type='custom' title='New monthly budget'>
-                        <p className='text-sm text-[var(--text-body)] tabular-nums'>
+                        <p className='text-sm text-[var(--text-primary)] tabular-nums'>
                           {`${workspaceBudget.appliedLimitCredits.toLocaleString()} credits`}
                         </p>
                       </ChipModalField>
@@ -334,12 +342,11 @@ export function AccessRequestReview({
                     <ChipModalField
                       type='input'
                       title='New monthly budget'
-                      placeholder='Enter credits'
                       inputMode='numeric'
                       value={newLimit}
                       onChange={setNewLimit}
                       required
-                      hint='Whole number above the current budget.'
+                      hint='Whole number above the current budget'
                     />
                   )}
                 </>
@@ -348,7 +355,7 @@ export function AccessRequestReview({
               membership && (
                 <>
                   <ChipModalField type='custom' title='Workspace'>
-                    <p className='text-sm break-words text-[var(--text-body)]'>
+                    <p className='text-sm break-words text-[var(--text-primary)]'>
                       {membership.workspace.name}
                     </p>
                   </ChipModalField>
@@ -360,7 +367,7 @@ export function AccessRequestReview({
                         : 'Current permission'
                     }
                   >
-                    <p className='text-sm text-[var(--text-body)]'>
+                    <p className='text-sm text-[var(--text-primary)]'>
                       {membership.currentPermission
                         ? permissionLabel(membership.currentPermission)
                         : 'No access'}
@@ -383,7 +390,7 @@ export function AccessRequestReview({
                     />
                   ) : (
                     <ChipModalField type='custom' title='Permission'>
-                      <p className='text-sm text-[var(--text-body)]'>
+                      <p className='text-sm text-[var(--text-primary)]'>
                         {permissionLabel(
                           membership.appliedPermission ?? membership.requestedPermission
                         )}
@@ -399,7 +406,7 @@ export function AccessRequestReview({
             )}
             {data.request.status !== 'pending' && (
               <ChipModalField type='custom' title='Decision'>
-                <p className='text-sm break-words whitespace-pre-wrap text-[var(--text-body)]'>
+                <p className='text-sm break-words whitespace-pre-wrap text-[var(--text-primary)]'>
                   {ACCESS_REQUEST_STATUS_LABELS[data.request.status]}
                   {data.request.decisionReason ? `: ${data.request.decisionReason}` : ''}
                 </p>
@@ -409,7 +416,6 @@ export function AccessRequestReview({
               <ChipModalField
                 type='textarea'
                 title='Reason for declining'
-                placeholder='Enter a reason'
                 value={decisionReason}
                 onChange={setDecisionReason}
                 maxLength={1000}
@@ -441,7 +447,7 @@ export function AccessRequestReview({
           pending
             ? {
                 label: resolveRequest.isPending
-                  ? 'Saving...'
+                  ? 'Saving…'
                   : declining
                     ? 'Decline request'
                     : data?.resolutionKind === 'usage_limit'

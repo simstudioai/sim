@@ -12,6 +12,8 @@ import type { PanelState, PanelTab } from '@/stores/panel/types'
  */
 const DEFAULT_TAB: PanelTab = isChatEnabled ? 'copilot' : 'toolbar'
 
+const PANEL_TABS: readonly PanelTab[] = ['copilot', 'toolbar', 'editor']
+
 export const usePanelStore = create<PanelState>()(
   persist(
     (set) => ({
@@ -42,6 +44,19 @@ export const usePanelStore = create<PanelState>()(
     }),
     {
       name: 'panel-state',
+      version: 1,
+      /**
+       * Version 1 removed the Code tab: a session left on it opens on the toolbar, matching the
+       * blocking script in `app/layout.tsx`. A session with no stored tab keeps the default.
+       */
+      migrate: (persisted) => {
+        const state = persisted as Omit<PanelState, 'activeTab'> & { activeTab?: string }
+        const activeTab =
+          state.activeTab === undefined
+            ? DEFAULT_TAB
+            : (PANEL_TABS.find((tab) => tab === state.activeTab) ?? 'toolbar')
+        return { ...state, activeTab }
+      },
       /**
        * Persist only the durable panel preferences. `activeTab` MUST be kept:
        * the blocking script in `app/layout.tsx` reads it from this persisted

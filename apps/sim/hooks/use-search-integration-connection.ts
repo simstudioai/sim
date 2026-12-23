@@ -200,7 +200,7 @@ export function useSearchIntegrationConnection({
       return true
     } catch (error) {
       tab?.close()
-      const message = getErrorMessage(error, 'Failed to connect. Try again.')
+      const message = getErrorMessage(error, "Couldn't connect. Try again.")
       const current = readSearchConnectionAttempt(key)
       if (next && current?.completionId === next.completionId && current.status === 'pending')
         writeSearchConnectionAttempt(key, { ...current, status: 'failed', error: message })

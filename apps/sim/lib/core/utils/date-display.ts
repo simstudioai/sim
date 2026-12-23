@@ -9,6 +9,8 @@
  * consumer's bundle.
  */
 
+import { formatDay } from '@sim/utils/formatting'
+
 const MONTHS = [
   'Jan',
   'Feb',
@@ -40,20 +42,11 @@ export function formatDateShort(dateStr: string): string {
   return dateLabel
 }
 
-const dayFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' })
-const dayWithYearFormat = new Intl.DateTimeFormat('en-US', {
-  month: 'short',
-  day: 'numeric',
-  year: 'numeric',
-})
 const timeFormat = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' })
 
-/** `Dec 31`, with the year only when it is not this one. */
-export function formatDay(iso: string): string {
-  const date = new Date(iso)
-  return (date.getFullYear() === new Date().getFullYear() ? dayFormat : dayWithYearFormat).format(
-    date
-  )
+/** `Dec 31 6:00 PM`: {@link formatDay} and the time, for rows that need the minute (runs). */
+export function formatDayTime(iso: string): string {
+  return `${formatDay(iso)} ${timeFormat.format(new Date(iso))}`
 }
 
 /** `today at 6:00 AM`, or the day and time. */

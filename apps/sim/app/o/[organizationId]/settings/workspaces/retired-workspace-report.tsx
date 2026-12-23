@@ -1,18 +1,11 @@
 'use client'
 
 import { useState } from 'react'
-import {
-  Checkbox,
-  ChipButtonGroup,
-  ChipButtonGroupItem,
-  ChipConfirmModal,
-  ChipModalError,
-  ChipTag,
-} from '@sim/emcn'
-import { ArrowLeft } from '@sim/emcn/icons'
+import { ActivityRow, Badge, Checkbox, ChipConfirmModal, ChipTabs, EmptyLine } from '@sim/emcn'
+import { ArrowLeftRight, FolderInput } from '@sim/emcn/icons'
 import { formatDate } from '@sim/utils/formatting'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { isApiClientError } from '@/lib/api/client/errors'
+import { isApiClientError, isBlockingQueryError } from '@/lib/api/client/errors'
 import {
   MAX_RETIRED_ITEMS_PER_MOVE,
   MOVABLE_RETIRED_ITEM_KINDS,
@@ -29,20 +22,15 @@ import {
   type SelectedItem,
 } from '@/app/o/[organizationId]/settings/workspaces/move-items-modal'
 import { TransferWorkspaceModal } from '@/app/o/[organizationId]/settings/workspaces/transfer-workspace-modal'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
+import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import {
   useDeleteRetiredWorkspace,
   useRetiredWorkspaceItems,
   useRetiredWorkspaceReport,
 } from '@/hooks/queries/organization-workspaces'
-import { useLoadMoreSentinel } from '@/hooks/use-load-more-sentinel'
 
 const KIND_LABELS: Record<RetiredWorkspaceReportKind, string> = {
   workflow: 'Workflows',
@@ -52,6 +40,11 @@ const KIND_LABELS: Record<RetiredWorkspaceReportKind, string> = {
   table: 'Tables',
   file: 'Files',
 }
+
+const KIND_OPTIONS = RETIRED_WORKSPACE_REPORT_KINDS.map((value) => ({
+  value,
+  label: KIND_LABELS[value],
+}))
 
 const DEPLOYMENT_LABELS = {
   api: 'API',
@@ -132,8 +125,8 @@ export function RetiredWorkspaceReport({
   onClose,
 }: RetiredWorkspaceReportProps) {
   const report = useRetiredWorkspaceReport(organizationId, workspaceId)
+  const items = useRetiredWorkspaceItems(organizationId, workspaceId, kind)
   const {
-    data,
     error,
     hasNextPage,
     isFetching,
@@ -142,23 +135,22 @@ export function RetiredWorkspaceReport({
     isPending,
     fetchNextPage,
     refetch,
-  } = useRetiredWorkspaceItems(organizationId, workspaceId, kind)
+  } = items
+  const itemsBlocked = isBlockingQueryError(items)
+  const data = itemsBlocked ? undefined : items.data
   const rows = data?.pages.flatMap((page) => page.items) ?? []
-  const loadMoreRef = useLoadMoreSentinel({
-    onLoadMore: fetchNextPage,
-    enabled: hasNextPage && !isFetchingNextPage && !isFetchNextPageError,
-  })
   const [action, setAction] = useState<'move' | 'transfer' | 'delete' | null>(null)
   /** Kept across kinds, so items that need each other can move together. */
   const [selected, setSelected] = useState<SelectedItem[]>([])
   const deleteWorkspace = useDeleteRetiredWorkspace()
 
   const notFound = isApiClientError(report.error) && report.error.status === 404
-  /** A cached report outlives a workspace since transferred or restored. */
-  const workspace = notFound ? undefined : report.data?.workspace
+  const reportBlocked = isBlockingQueryError(report)
+  const reportData = reportBlocked ? undefined : report.data
+  const workspace = reportData?.workspace
   /** The workspace while it can still be transferred or deleted; another admin may have done it. */
   const actionable = workspace?.deletedAt ? undefined : workspace
-  const counts = report.data?.counts
+  const counts = reportData?.counts
   const movableKind = MOVABLE_RETIRED_ITEM_KINDS.find((option) => option === kind)
   const toggle = (item: SelectedItem, checked: boolean) =>
     setSelected((current) => [
@@ -171,12 +163,14 @@ export function RetiredWorkspaceReport({
     counts !== undefined &&
     RETIRED_WORKSPACE_REPORT_KINDS.every((option) => total(counts[option]) === 0)
 
+  if (report.isPending) return <SettingsPanel back={{ onSelect: onClose }} />
+
   return (
     <>
       <SettingsPanel
-        back={{ text: 'Workspaces', icon: ArrowLeft, onSelect: onClose }}
+        back={{ onSelect: onClose }}
         title={workspace?.name ?? 'Retired workspace'}
-        description={
+        meta={
           workspace
             ? [
                 workspace.member?.name,
@@ -193,142 +187,113 @@ export function RetiredWorkspaceReport({
             ? [
                 {
                   id: 'move',
-                  text: selected.length > 0 ? `Move ${selected.length}` : 'Move',
+                  label: selected.length > 0 ? `Move ${selected.length}` : 'Move',
+                  icon: FolderInput,
                   disabled: selected.length === 0 || selected.length > MAX_RETIRED_ITEMS_PER_MOVE,
-                  tooltip:
+                  disabledReason:
                     selected.length === 0
-                      ? 'Select files, knowledge bases or tables'
+                      ? 'Select items to move'
                       : selected.length > MAX_RETIRED_ITEMS_PER_MOVE
                         ? `Move up to ${MAX_RETIRED_ITEMS_PER_MOVE} items at a time`
                         : undefined,
                   onSelect: () => setAction('move'),
                 },
-                { text: 'Transfer', onSelect: () => setAction('transfer') },
-                { id: 'delete', text: 'Delete', onSelect: () => setAction('delete') },
+                { label: 'Transfer', icon: ArrowLeftRight, onSelect: () => setAction('transfer') },
+                deleteAction(() => setAction('delete')),
               ]
             : []
         }
       >
-        {report.error && report.data && !notFound && (
+        {report.error && !notFound && (
           <SettingsQueryErrorState
             error={report.error}
-            fallback='Failed to refresh the workspace'
+            fallback="Couldn't load the workspace"
             isRetrying={report.isFetching}
             onRetry={() => void report.refetch()}
-            variant='inline'
           />
         )}
         {notFound ? (
-          <SettingsEmptyState variant='inline'>
-            This report is no longer available. The workspace may have been transferred, restored or
-            moved out of the organization.
-          </SettingsEmptyState>
-        ) : report.error && !report.data ? (
-          <SettingsQueryErrorState
-            error={report.error}
-            fallback='Failed to load the workspace'
-            isRetrying={report.isFetching}
-            onRetry={() => void report.refetch()}
-          />
-        ) : unrecorded ? (
-          <SettingsEmptyState variant='fill'>
-            There’s no record of what this workspace held.
-          </SettingsEmptyState>
+          <EmptyLine>Report not found</EmptyLine>
+        ) : reportBlocked ? null : unrecorded ? (
+          <EmptyLine>There's no record of what this workspace held</EmptyLine>
         ) : (
           <>
-            <ChipButtonGroup
-              value={kind}
-              onValueChange={(value) => {
-                const next = RETIRED_WORKSPACE_REPORT_KINDS.find((option) => option === value)
-                if (next) onKindChange(next)
-              }}
+            <ChipTabs
               aria-label='Kind of item'
-            >
-              {RETIRED_WORKSPACE_REPORT_KINDS.map((option) => (
-                <ChipButtonGroupItem key={option} value={option}>
-                  {counts
-                    ? `${KIND_LABELS[option]} ${total(counts[option]).toLocaleString()}`
-                    : KIND_LABELS[option]}
-                </ChipButtonGroupItem>
-              ))}
-            </ChipButtonGroup>
-            {error && !data ? (
+              value={kind}
+              onChange={onKindChange}
+              options={KIND_OPTIONS}
+            />
+            {itemsBlocked ? (
               <SettingsQueryErrorState
                 error={error}
-                fallback='Failed to load items'
+                fallback="Couldn't load items"
                 isRetrying={isFetching}
                 onRetry={() => void refetch()}
               />
-            ) : isPending ? (
-              <SettingsEmptyState variant='inline'>
-                <span role='status'>Loading items...</span>
-              </SettingsEmptyState>
-            ) : rows.length === 0 ? (
-              <SettingsEmptyState variant='fill'>
-                No {KIND_LABELS[kind].toLowerCase()}
-              </SettingsEmptyState>
-            ) : (
-              <div className={RESOURCE_LIST_STACK}>
+            ) : isPending ? null : (
+              <>
                 {error && !isFetchNextPageError && (
                   <SettingsQueryErrorState
                     error={error}
-                    fallback='Failed to refresh items'
+                    fallback="Couldn't refresh items"
                     isRetrying={isFetching}
                     onRetry={() => void refetch()}
-                    variant='inline'
                   />
                 )}
-                {rows.map((item) => (
-                  <SettingsResourceRow
-                    key={item.id}
-                    icon={
-                      actionable && movableKind ? (
-                        item.status === 'pending' ? (
-                          <Checkbox
-                            size='sm'
-                            aria-label={`Select ${item.name}`}
-                            checked={selected.some(
-                              (other) => other.kind === movableKind && other.id === item.id
-                            )}
-                            onCheckedChange={(checked) =>
-                              toggle(
-                                {
-                                  kind: movableKind,
-                                  id: item.id,
-                                  name: item.name,
-                                  startsWorkflows: item.kind === 'table' && item.startsWorkflows,
-                                },
-                                checked === true
-                              )
-                            }
-                          />
-                        ) : (
-                          <span className='size-[14px] shrink-0' />
+                <SettingsList
+                  title={KIND_LABELS[kind]}
+                  empty={`No ${KIND_LABELS[kind].toLowerCase()}`}
+                >
+                  {rows.map((item) => (
+                    <ActivityRow
+                      key={item.id}
+                      readOnly
+                      leading={
+                        actionable && movableKind ? (
+                          item.status === 'pending' ? (
+                            <Checkbox
+                              size='sm'
+                              aria-label={`Select ${item.name}`}
+                              checked={selected.some(
+                                (other) => other.kind === movableKind && other.id === item.id
+                              )}
+                              onCheckedChange={(checked) =>
+                                toggle(
+                                  {
+                                    kind: movableKind,
+                                    id: item.id,
+                                    name: item.name,
+                                    startsWorkflows: item.kind === 'table' && item.startsWorkflows,
+                                  },
+                                  checked === true
+                                )
+                              }
+                            />
+                          ) : (
+                            <span className='size-3.5 shrink-0' />
+                          )
+                        ) : undefined
+                      }
+                      title={item.name}
+                      detail={itemDescription(item)}
+                      textMetadata={
+                        item.status === 'pending' ? undefined : (
+                          <Badge>{STATUS_LABELS[item.status]}</Badge>
                         )
-                      ) : undefined
-                    }
-                    iconVariant='custom'
-                    title={item.name}
-                    description={itemDescription(item)}
-                    badge={
-                      item.status === 'pending' ? undefined : (
-                        <ChipTag variant='gray'>{STATUS_LABELS[item.status]}</ChipTag>
-                      )
-                    }
-                  />
-                ))}
-                {isFetchNextPageError ? (
-                  <SettingsQueryErrorState
-                    error={error}
-                    fallback='Failed to load more items'
-                    isRetrying={isFetchingNextPage}
-                    onRetry={() => void fetchNextPage()}
-                    variant='inline'
-                  />
-                ) : (
-                  <div ref={loadMoreRef} aria-hidden />
-                )}
-              </div>
+                      }
+                    />
+                  ))}
+                </SettingsList>
+                <SettingsListPagination
+                  hasNextPage={hasNextPage}
+                  isFetchingNextPage={isFetchingNextPage}
+                  isFetchNextPageError={isFetchNextPageError}
+                  error={error}
+                  fetchNextPage={fetchNextPage}
+                  fallback="Couldn't load more items"
+                />
+              </>
             )}
           </>
         )}
@@ -364,31 +329,26 @@ export function RetiredWorkspaceReport({
       <ChipConfirmModal
         open={action === 'delete' && Boolean(actionable)}
         onOpenChange={(open) => {
-          if (open || deleteWorkspace.isPending) return
-          setAction(null)
-          deleteWorkspace.reset()
+          if (!open) setAction(null)
         }}
         title='Delete workspace'
         text={
           actionable
             ? [
-                'Delete ',
                 { text: actionable.name, bold: true },
-                `${actionable.deletesAt ? ` now instead of on ${formatDate(new Date(actionable.deletesAt))}` : ''}? Its workflows, files and history are deleted with it.`,
+                ` and its workflows, files and history are deleted${actionable.deletesAt ? ` now instead of on ${formatDate(new Date(actionable.deletesAt))}` : ''}`,
               ]
             : undefined
         }
         confirm={{
           label: 'Delete',
-          pendingLabel: 'Deleting...',
-          pending: deleteWorkspace.isPending,
-          disabled: deleteWorkspace.isPending,
-          onClick: () =>
-            deleteWorkspace.mutate({ organizationId, workspaceId }, { onSuccess: onClose }),
+          pendingLabel: 'Deleting…',
+          onClick: async () => {
+            await deleteWorkspace.mutateAsync({ organizationId, workspaceId })
+            onClose()
+          },
         }}
-      >
-        <ChipModalError>{deleteWorkspace.error?.message}</ChipModalError>
-      </ChipConfirmModal>
+      />
     </>
   )
 }

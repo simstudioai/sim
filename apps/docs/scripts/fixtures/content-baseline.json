@@ -18948,22 +18948,6 @@
             "type": "warn"
           },
           "line": 84
-        },
-        {
-          "name": "Image",
-          "attributes": {
-            "src": "/static/docs-captures/browser-settings.webp",
-            "alt": "Browser settings with web access, search suggestions, theme, and zoom controls",
-            "width": {
-              "expression": "1640"
-            },
-            "height": {
-              "expression": "560"
-            },
-            "variant": "overview",
-            "background": "san-francisco"
-          },
-          "line": 131
         }
       ],
       "expressions": [],
@@ -18999,19 +18983,6 @@
           "height": {
             "expression": "1200"
           }
-        },
-        {
-          "type": "Image",
-          "src": "/static/docs-captures/browser-settings.webp",
-          "alt": "Browser settings with web access, search suggestions, theme, and zoom controls",
-          "width": {
-            "expression": "1640"
-          },
-          "height": {
-            "expression": "560"
-          },
-          "variant": "overview",
-          "background": "san-francisco"
         }
       ]
     },
@@ -168490,11 +168461,6 @@
           "depth": 2
         },
         {
-          "title": "Open the run snapshot",
-          "url": "#open-the-run-snapshot",
-          "depth": 2
-        },
-        {
           "title": "Retention",
           "url": "#retention",
           "depth": 2
@@ -230326,11 +230292,6 @@
       "path": "static/desktop/sim-desktop.png",
       "bytes": 535729,
       "sha256": "eb240fc1fb45ba79bb56158f85c8176d24b1e9b5daaedc480f96a8eaf7f37e11"
-    },
-    {
-      "path": "static/docs-captures/browser-settings.webp",
-      "bytes": 24790,
-      "sha256": "c630e4beff072a383f28049fe344974a53f715082d60aa99e1f78a20b4d35c7a"
     },
     {
       "path": "static/docs-captures/connections-picker.webp",

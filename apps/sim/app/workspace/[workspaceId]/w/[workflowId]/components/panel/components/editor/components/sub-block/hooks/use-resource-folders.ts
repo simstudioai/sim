@@ -140,7 +140,7 @@ export function useResourceFolders(
       byPath,
       isLoading,
       isPlaceholderData,
-      error: queryError ? getErrorMessage(queryError, 'Failed to load folders') : null,
+      error: queryError ? getErrorMessage(queryError, "Couldn't load folders") : null,
       refetch: () => {
         void refetchQuery()
       },

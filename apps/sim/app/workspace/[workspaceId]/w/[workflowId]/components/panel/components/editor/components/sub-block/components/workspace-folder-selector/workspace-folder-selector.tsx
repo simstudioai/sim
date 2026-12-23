@@ -78,8 +78,8 @@ export function WorkspaceFolderSelector({
         if (open && error) refetch()
       }}
       searchable
-      searchPlaceholder='Search folders...'
-      emptyMessage='No folders found'
+      searchPlaceholder='Search folders…'
+      emptyMessage='No matching folders'
       className='w-full'
     />
   )

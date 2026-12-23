@@ -32,7 +32,31 @@ describe('sidebar width CSS variables', () => {
   beforeEach(() => {
     document.documentElement.style.removeProperty('--sidebar-width')
     document.documentElement.style.removeProperty('--sidebar-expanded-width')
-    useSidebarStore.setState({ isCollapsed: false, sidebarWidth: SIDEBAR_WIDTH.DEFAULT })
+    useSidebarStore.setState({
+      isCollapsed: false,
+      tabletSidebarOpen: false,
+      sidebarWidth: SIDEBAR_WIDTH.DEFAULT,
+    })
+  })
+
+  it('occupies nothing at a tablet width until the sidebar is opened there', () => {
+    const innerWidth = window.innerWidth
+    try {
+      window.innerWidth = 1200
+      useSidebarStore.getState().setSidebarWidth(300)
+      window.innerWidth = 900
+      useSidebarStore.getState().syncWidth()
+      expect(widthVars()).toEqual({ width: '0px', expanded: '280px' })
+
+      useSidebarStore.getState().toggleTabletSidebar()
+      expect(widthVars()).toEqual({ width: '280px', expanded: '280px' })
+
+      window.innerWidth = 1200
+      useSidebarStore.getState().syncWidth()
+      expect(widthVars()).toEqual({ width: '300px', expanded: '300px' })
+    } finally {
+      window.innerWidth = innerWidth
+    }
   })
 
   it('preserves the restore width when the viewport narrows while collapsed', () => {
@@ -44,7 +68,7 @@ describe('sidebar width CSS variables', () => {
       window.innerWidth = 800
       useSidebarStore.getState().syncWidth()
 
-      expect(widthVars().expanded).toBe('240px')
+      expect(widthVars().expanded).toBe('280px')
       expect(useSidebarStore.getState().sidebarWidth).toBe(300)
 
       window.innerWidth = 1200

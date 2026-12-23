@@ -75,8 +75,8 @@ export function isExpiredTwoFactorChallenge(error: unknown): boolean {
 }
 
 const ERROR_MESSAGES: Record<string, string> = {
-  INVALID_CODE: 'That code didn’t work. Check it and try again.',
-  INVALID_BACKUP_CODE: 'That backup code didn’t work. Check it and try again.',
+  INVALID_CODE: "That code didn't work. Check it and try again.",
+  INVALID_BACKUP_CODE: "That backup code didn't work. Check it and try again.",
   INVALID_TWO_FACTOR_COOKIE: 'Your sign-in expired. Sign in again.',
   TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE: 'Too many incorrect codes. Sign in again.',
   ACCOUNT_TEMPORARILY_LOCKED: 'Too many incorrect codes. Try again in a few minutes.',
@@ -112,7 +112,7 @@ export function describeTwoFactorError(error: unknown, fallback: string): string
   const code = readTwoFactorErrorCode(error)
   if (code && ERROR_MESSAGES[code]) return ERROR_MESSAGES[code]
   if (error instanceof TwoFactorRequestError) return error.serverMessage ?? fallback
-  if (error instanceof TypeError) return 'Couldn’t reach Sim. Check your connection and try again.'
+  if (error instanceof TypeError) return "Couldn't reach Sim. Check your connection and try again."
   return fallback
 }
 

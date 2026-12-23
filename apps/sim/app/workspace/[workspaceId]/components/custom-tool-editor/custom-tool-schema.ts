@@ -46,7 +46,6 @@ export const CUSTOM_TOOL_DELETE_CONFIRM_TEXT = [
     text: 'This permanently deletes the tool. Workflows that use it will no longer be able to run it.',
     error: true,
   },
-  ' This cannot be undone.',
 ] as const
 
 /** Validates the shape the executor and providers expect. */

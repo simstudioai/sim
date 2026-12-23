@@ -8,7 +8,8 @@ export const CHART_DEFAULT_HEIGHT = 166
 export const CHART_MIN_WIDTH = 280
 
 export const CHART_TICK_FILL = 'var(--text-tertiary)'
-export const CHART_TICK_FONT_SIZE = 9
+/** Axis labels at 11px, the `text-xs` size. */
+export const CHART_TICK_FONT_SIZE = 11
 export const CHART_GRID_FRACTIONS = [0.25, 0.5, 0.75] as const
 
 /** Punctuation and whitespace, which sit near half the width of a digit or letter. */
@@ -62,20 +63,24 @@ export function chartPlotBand(height: number): { yMin: number; yMax: number } {
 }
 
 /**
- * Evenly spaced point indices to label, budgeting ~64px per tick and deduping the
- * collisions that rounding produces on short series.
+ * Point indices to label, budgeting ~64px per tick: every `step`-th point from the
+ * first, so the gaps between labels are equal rather than alternating as rounding
+ * would leave them, and always the latest point. The latest is appended when it is
+ * more than half a step past the last stepped label, and otherwise takes that
+ * label's place, so no two labels crowd.
  */
 export function resolveTimeTickIndices(pointCount: number, usableWidth: number): number[] {
   const approxLabelWidth = 64
   const desired = Math.min(8, Math.max(3, Math.floor(usableWidth / approxLabelWidth)))
-  const seen = new Set<number>()
-  return Array.from({ length: desired }, (_, i) =>
-    Math.round((i * (pointCount - 1)) / Math.max(1, desired - 1))
-  ).filter((index) => {
-    if (seen.has(index)) return false
-    seen.add(index)
-    return true
-  })
+  const step = Math.max(1, Math.ceil((pointCount - 1) / (desired - 1)))
+  const indices: number[] = []
+  for (let index = 0; index < pointCount; index += step) indices.push(index)
+  const latest = pointCount - 1
+  const lastStepped = indices[indices.length - 1]
+  if (lastStepped === undefined || lastStepped === latest) return indices
+  if ((latest - lastStepped) * 2 > step) indices.push(latest)
+  else indices[indices.length - 1] = latest
+  return indices
 }
 
 /**

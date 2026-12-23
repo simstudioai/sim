@@ -48,7 +48,7 @@ export default async function SlackSearchOnboardingPage({
             </ChipLink>
           </div>
           <p className='au:text-[var(--auth-secondary)] au:text-body'>
-            Your organization’s invitation and SSO requirements still apply.
+            Your organization's invitation and SSO requirements still apply.
           </p>
         </div>
       )}

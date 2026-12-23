@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useState } from 'react'
-import { Checkbox, ChipSelect, cn, TagInput } from '@sim/emcn'
+import { CheckboxRow, ChipDropdown, TagInput } from '@sim/emcn'
 import {
   COMMAND_LINE_APP_IDS,
   isCommandLineAppId,
@@ -78,7 +78,7 @@ export function OAuthAppAllowlist({
   const addOrigins = (inputs: string[]) => {
     const added = inputs.map(toOAuthAppOrigin).filter((origin) => origin !== null)
     if (added.length !== inputs.length) {
-      setError('Enter an HTTPS address, such as https://example.com.')
+      setError('Enter an HTTPS address, such as https://example.com')
       return false
     }
     update([...new Set([...(value ?? []), ...added])])
@@ -86,9 +86,9 @@ export function OAuthAppAllowlist({
   }
 
   return (
-    <div className='flex flex-col gap-[9px]'>
-      <div className='w-[240px]'>
-        <ChipSelect
+    <div className='flex flex-col gap-2'>
+      <div className='w-45'>
+        <ChipDropdown
           value={value === null ? 'any' : 'listed'}
           onChange={(mode) => {
             setError(null)
@@ -100,7 +100,6 @@ export function OAuthAppAllowlist({
           disabled={disabled}
           align='start'
           fullWidth
-          dropdownWidth='trigger'
         />
       </div>
       {value !== null && (
@@ -123,7 +122,7 @@ export function OAuthAppAllowlist({
             disabled={disabled}
             onChange={(allowed) => setCommandLineApps(value, allowed)}
           />
-          <label htmlFor={`${idPrefix}-origins`} className='text-small text-[var(--text-muted)]'>
+          <label htmlFor={`${idPrefix}-origins`} className='text-sm text-[var(--text-primary)]'>
             Other apps by web address
           </label>
           <TagInput
@@ -131,7 +130,7 @@ export function OAuthAppAllowlist({
             items={origins.map((origin) => ({ value: origin, isValid: true }))}
             disabled={disabled}
             placeholder='https://example.com'
-            placeholderWithTags='Add address...'
+            placeholderWithTags='Add address…'
             triggerKeys={['Enter', ',']}
             onAdd={(input) => addOrigins([input])}
             onAddMany={addOrigins}
@@ -176,22 +175,16 @@ function AppCheckbox({
   const { label, description } = OAUTH_APPS[app]
   const id = `${idPrefix}-${app}`
   return (
-    <label
-      htmlFor={id}
-      className={cn(
-        'flex cursor-pointer items-start gap-2 rounded-md py-[5px] pr-2 transition-colors hover-hover:bg-[var(--surface-active)]',
-        indented ? 'pl-8' : 'pl-2'
-      )}
+    <CheckboxRow
+      id={id}
+      alignStart
+      className={indented ? 'pl-8' : undefined}
+      aria-labelledby={`${id}-label`}
+      aria-describedby={description ? `${id}-note` : undefined}
+      checked={checked}
+      disabled={disabled}
+      onCheckedChange={(next) => onCheckedChange(next === true)}
     >
-      <Checkbox
-        id={id}
-        className='mt-0.5'
-        aria-labelledby={`${id}-label`}
-        aria-describedby={description ? `${id}-note` : undefined}
-        checked={checked}
-        disabled={disabled}
-        onCheckedChange={(next) => onCheckedChange(next === true)}
-      />
       <span className='flex min-w-0 flex-col'>
         <span id={`${id}-label`} className='text-sm'>
           {label}
@@ -202,7 +195,7 @@ function AppCheckbox({
           </span>
         )}
       </span>
-    </label>
+    </CheckboxRow>
   )
 }
 

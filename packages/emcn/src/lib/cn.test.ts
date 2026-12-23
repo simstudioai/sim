@@ -10,12 +10,12 @@ import { cn } from './cn'
 describe('cn', () => {
   describe("Sim's font-size class group", () => {
     it('conflicts an arbitrary size with a named one', () => {
-      expect(cn('text-[13px] text-small')).toBe('text-small')
+      expect(cn('text-[13px]', 'text-control')).toBe('text-control')
     })
 
     it('resolves the custom sizes per variant, not across them', () => {
-      expect(cn('hover:text-small', 'hover:text-md')).toBe('hover:text-md')
-      expect(cn('text-small hover:text-md')).toBe('text-small hover:text-md')
+      expect(cn('hover:text-control', 'hover:text-md')).toBe('hover:text-md')
+      expect(cn('text-control hover:text-md')).toBe('text-control hover:text-md')
     })
   })
 })

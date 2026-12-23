@@ -1,50 +1,64 @@
 'use client'
 
 import {
+  type ComponentProps,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
   useCallback,
   useDeferredValue,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react'
-import { cn, Library, useNativeSurfaceOcclusionReady } from '@sim/emcn'
+import {
+  Button,
+  cn,
+  Library,
+  Spinner,
+  toast,
+  useNativeSurfaceOcclusionReady,
+  useOverlayPresence,
+  writeTextToClipboard,
+} from '@sim/emcn'
 import {
   Columns3,
-  Database,
   Download,
   Duplicate,
   File,
   FolderPlus,
   Hammer,
   HelpCircle,
-  Home,
   Integration,
   Key,
+  Link,
+  MessageSquareText,
   Pencil,
   Play,
   Plus,
   RefreshCw,
   Rocket,
+  Search as SearchIcon,
   SelectAll,
-  Send,
   Settings,
-  Table,
+  Share,
   TagIcon,
   Trash,
   Upload,
+  UserPlus,
+  X,
 } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
-import { Command } from 'cmdk'
+import { Command, useCommandState } from 'cmdk'
 import { useParams, useRouter } from 'next/navigation'
+import { useQueryState } from 'nuqs'
 import { createPortal } from 'react-dom'
-import { useWorkspaceAccessRequestFeatures } from '@/components/access-requests/permission-access-boundary'
 import { useKnowledgeConnectorAccess } from '@/components/access-requests/use-knowledge-connector-access'
 import { supportsAtomicBrowserPanelOcclusion } from '@/lib/browser-agent/transport'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { MothershipHandoffStorage } from '@/lib/core/utils/browser-storage'
+import { formatShortcut } from '@/lib/core/utils/platform'
 import { getFolderPathNames } from '@/lib/folders/tree'
 import { sendMothershipMessage } from '@/lib/mothership/events'
 import type { StaticPermissionGroupCapability } from '@/lib/permission-groups/capabilities'
@@ -52,11 +66,8 @@ import { captureEvent } from '@/lib/posthog/client'
 import { toSearchToken } from '@/lib/search/tokens'
 import { parseWorkspaceFileFolderDisplayPath } from '@/lib/workspace-files/folder-display-path'
 import { useCanOpenFileShare } from '@/app/workspace/[workspaceId]/files/components/share-modal/share-access'
+import { logsViewParam } from '@/app/workspace/[workspaceId]/logs/search-params'
 import { useInvokeGlobalCommand } from '@/app/workspace/[workspaceId]/providers/global-commands-provider'
-import {
-  CommandFadedList,
-  CommandSearch,
-} from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/components/command-chrome'
 import { MemoizedActionItem } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/components/command-items'
 import { SearchEntryGroup } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/components/search-groups'
 import type {
@@ -86,10 +97,6 @@ import {
   SEARCH_SECTIONS,
   SECTION_LABELS,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/utils'
-import {
-  CMDK_ITEM_GAP_CLASS,
-  CMDK_SECTION_GAP_CLASS,
-} from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
 import { SIDEBAR_SCROLL_EVENT } from '@/app/workspace/[workspaceId]/w/components/sidebar/sidebar'
 import { useFolderMap } from '@/hooks/queries/folders'
 import { useKnowledgeBasesQuery } from '@/hooks/queries/kb/knowledge'
@@ -104,16 +111,6 @@ import type { SearchBlockItem, SearchToolOperationItem } from '@/stores/modals/s
 
 const logger = createLogger('SearchModal')
 
-/**
- * Half of the dialog's effective width (`min(500px, 100% - 32px)`), used to
- * clamp the centered `left` position. The dialog centers over the content
- * area — offset right by the sidebar (and panel on the canvas) — so on narrow
- * viewports the unclamped position pushes it past the right edge, clipping
- * the input adornment and the empty state. Clamping keeps a 16px gutter on
- * both sides; when the viewport is narrower than the dialog plus gutters,
- * both clamp bounds collapse to `50%` and the dialog re-centers.
- */
-const PALETTE_HALF_WIDTH = 'min(250px, 50% - 16px)'
 /**
  * Global row budget for the browse (empty-query) list, applied cumulatively in
  * section order. Individual sections are never capped in browse — the budget
@@ -135,17 +132,14 @@ interface ResultListProps {
   onSearchChange: (value: string) => void
   selectionKey: string
   children: ReactNode
+  /** The line under the field while it has no rows: searching, failed, or found nothing. */
   emptyMessage?: string
+  /** Still searching: `emptyMessage` becomes the spinner's screen-reader label. */
+  busy?: boolean
 }
 
 export function SearchModal({ open, ...props }: SearchModalProps) {
-  const [mounted, setMounted] = useState(false)
-
-  useEffect(() => {
-    setMounted(true)
-  }, [])
-
-  if (!mounted || !open) return null
+  if (!open) return null
   return <SearchModalContent {...props} />
 }
 
@@ -167,8 +161,10 @@ function SearchModalContent({
   logs = [],
   integrations = [],
   connectedAccounts = [],
-  pageContext = null,
+  destinations = [],
+  pageContext: routeContext = null,
   canEdit = false,
+  canRun = false,
   canAdmin = false,
   onCreateWorkflow,
   onCreateFolder,
@@ -177,6 +173,10 @@ function SearchModalContent({
   const params = useParams()
   const router = useRouter()
   const deployment = useDeploymentShape()
+  /** The sidebar knows the route; the Logs page's view is in its URL, read only while open. */
+  const [logsView] = useQueryState(logsViewParam.key, logsViewParam.parser)
+  const pageContext =
+    routeContext === 'logs' && logsView === 'dashboard' ? 'logsDashboard' : routeContext
   const workspaceId = params.workspaceId as string
   const currentWorkflowId = params.workflowId as string | undefined
   const { navigateToSettings } = useSettingsNavigation()
@@ -190,10 +190,10 @@ function SearchModalContent({
     enabled: canEdit && pageContext === 'knowledgeBase',
   })
   const openFileId = typeof params.fileId === 'string' ? params.fileId : undefined
+  const openTableId = typeof params.tableId === 'string' ? params.tableId : undefined
+  const openKnowledgeBaseId = typeof params.id === 'string' ? params.id : undefined
   const canShareOpenFile = useCanOpenFileShare(workspaceId, openFileId)
   const canUseChat = Boolean(deployment.chatEnabled) && isCapabilityAllowed('copilot.use')
-  const accessRequests = useWorkspaceAccessRequestFeatures()
-  const requestableFeatureKeys = accessRequests.requestableFeatureKeys
   const invokeCommand = useInvokeGlobalCommand()
   const posthog = usePostHog()
 
@@ -269,18 +269,14 @@ function SearchModalContent({
     window.dispatchEvent(new CustomEvent('open-help-modal'))
   }, [])
 
+  /**
+   * The sidebar's destinations, Home first, then the pages it reaches through others (Skills,
+   * Secrets, Help), and Settings last, as in the org palette.
+   */
   const pages = useMemo(
-    (): PageItem[] =>
-      [
-        {
-          id: 'integrations',
-          name: 'Integrations',
-          icon: Integration,
-          href: `/workspace/${workspaceId}/integrations`,
-          hidden:
-            permissionConfig.hideIntegrationsTab &&
-            !requestableFeatureKeys.has('hideIntegrationsTab'),
-        },
+    (): PageItem[] => [
+      ...destinations,
+      ...[
         {
           id: 'skills',
           name: 'Skills',
@@ -289,63 +285,21 @@ function SearchModalContent({
           hidden: permissionConfig.hideIntegrationsTab,
         },
         {
-          id: 'tables',
-          name: 'Tables',
-          icon: Table,
-          href: `/workspace/${workspaceId}/tables`,
-          hidden: permissionConfig.hideTablesTab && !requestableFeatureKeys.has('hideTablesTab'),
-        },
-        {
-          id: 'files',
-          name: 'Files',
-          icon: File,
-          href: `/workspace/${workspaceId}/files`,
-          hidden: permissionConfig.hideFilesTab && !requestableFeatureKeys.has('hideFilesTab'),
-        },
-        {
-          id: 'knowledge-base',
-          name: 'Knowledge bases',
-          icon: Database,
-          href: `/workspace/${workspaceId}/knowledge`,
-          hidden:
-            permissionConfig.hideKnowledgeBaseTab &&
-            !requestableFeatureKeys.has('hideKnowledgeBaseTab'),
-        },
-        {
-          id: 'logs',
-          name: 'Logs',
-          icon: Library,
-          href: `/workspace/${workspaceId}/logs`,
-          shortcut: '⇧⌘L',
-        },
-        {
           id: 'secrets',
           name: 'Secrets',
           icon: Key,
           href: `/workspace/${workspaceId}/settings/secrets`,
         },
-        {
-          id: 'help',
-          name: 'Help',
-          icon: HelpCircle,
-          onClick: openHelpModal,
-        },
-        {
-          id: 'settings',
-          name: 'Settings',
-          icon: Settings,
-          onClick: navigateToSettings,
-        },
+        { id: 'help', name: 'Help', icon: HelpCircle, onClick: openHelpModal },
+        { id: 'settings', name: 'Settings', icon: Settings, onClick: navigateToSettings },
       ].filter((page) => !page.hidden),
+    ],
     [
+      destinations,
       workspaceId,
       openHelpModal,
       navigateToSettings,
-      permissionConfig.hideKnowledgeBaseTab,
-      permissionConfig.hideTablesTab,
-      permissionConfig.hideFilesTab,
       permissionConfig.hideIntegrationsTab,
-      requestableFeatureKeys,
     ]
   )
 
@@ -357,16 +311,39 @@ function SearchModalContent({
   const actions = useMemo((): ActionItem[] => {
     const list: ActionItem[] = []
     const invoke = (id: string) => () => invokeCommand(id)
+    /** The open record's Copy ID, as its row menu offers it. */
+    const copyIdItem = (
+      context: ActionItem['context'],
+      recordId: string | undefined
+    ): ActionItem[] =>
+      recordId
+        ? [
+            {
+              id: `${context}-copy-id`,
+              name: 'Copy ID',
+              keywords: 'identifier clipboard',
+              icon: Duplicate,
+              context,
+              run: () => {
+                writeTextToClipboard(recordId)
+                  .then(() => toast.success('ID copied'))
+                  .catch(() => toast.error("Couldn't copy ID"))
+              },
+            },
+          ]
+        : []
 
-    list.push({
-      id: 'run-workflow',
-      name: 'Run workflow',
-      keywords: 'execute start play test',
-      icon: Play,
-      shortcut: '⌘↵',
-      context: 'workflow',
-      run: invoke('run-workflow'),
-    })
+    if (canRun) {
+      list.push({
+        id: 'run-workflow',
+        name: 'Run workflow',
+        keywords: 'execute start play test',
+        icon: Play,
+        shortcut: formatShortcut('Enter'),
+        context: 'workflow',
+        run: invoke('run-workflow'),
+      })
+    }
     if (canAdmin) {
       list.push({
         id: 'deploy-workflow',
@@ -384,40 +361,33 @@ function SearchModalContent({
         name: 'Fit workflow to view',
         keywords: 'zoom center recenter canvas reset',
         icon: SelectAll,
-        shortcut: '⇧⌘F',
+        shortcut: formatShortcut('F', { shift: true }),
         context: 'workflow',
         run: invoke('fit-to-view'),
       },
       {
         id: 'copy-workflow-url',
-        name: 'Copy workflow link',
-        keywords: 'url share clipboard',
+        name: 'Copy link',
+        keywords: 'workflow url share clipboard',
         exactQueries: ['copy'],
-        icon: Duplicate,
+        icon: Link,
         context: 'workflow',
         run: () => {
-          navigator.clipboard.writeText(window.location.href).catch((error) => {
-            logger.error('Failed to copy workflow link to clipboard', { error })
-          })
+          writeTextToClipboard(window.location.href)
+            .then(() => toast.success('Link copied'))
+            .catch((error) => {
+              logger.error('Failed to copy workflow link to clipboard', { error })
+              toast.error("Couldn't copy link")
+            })
         },
-      }
+      },
+      ...copyIdItem('workflow', currentWorkflowId)
     )
-    if (canUseChat) {
-      list.push({
-        id: 'new-chat',
-        name: 'New chat',
-        keywords: 'chat chats message ask sim assistant home',
-        exactQueries: ['chats'],
-        icon: Home,
-        context: 'global',
-        run: () => routerRef.current.push(`/workspace/${workspaceId}/home`),
-      })
-    }
     if (canEdit && onCreateWorkflow) {
       list.push({
         id: 'create-workflow',
-        name: 'Create workflow',
-        keywords: 'new add build workflows',
+        name: 'New workflow',
+        keywords: 'create add build workflows',
         exactQueries: ['workflows'],
         icon: Plus,
         context: 'global',
@@ -427,8 +397,8 @@ function SearchModalContent({
     if (canEdit && onCreateFolder) {
       list.push({
         id: 'create-folder',
-        name: 'Create folder',
-        keywords: 'new add group',
+        name: 'New folder',
+        keywords: 'create add group',
         icon: FolderPlus,
         context: 'global',
         run: onCreateFolder,
@@ -449,7 +419,7 @@ function SearchModalContent({
       allowed: !isInvitationsDisabled,
       name: 'Invite teammates',
       keywords: 'members people add user organization',
-      icon: Send,
+      icon: UserPlus,
       context: 'global',
       run: () => navigateToSettings({ section: 'teammates' }),
     })
@@ -484,17 +454,6 @@ function SearchModalContent({
         }
       )
     }
-    if (pageContext === 'tableDetail') {
-      list.push({
-        id: 'table-export-csv',
-        allowed: isCapabilityAllowed('tables.export'),
-        name: 'Export CSV',
-        keywords: 'download spreadsheet',
-        icon: Download,
-        context: 'tableDetail',
-        run: invoke('table-export-csv'),
-      })
-    }
     if (canEdit && pageContext === 'tableDetail') {
       list.push(
         {
@@ -512,6 +471,37 @@ function SearchModalContent({
           icon: Upload,
           context: 'tableDetail',
           run: invoke('table-import-csv'),
+        }
+      )
+    }
+    if (pageContext === 'tableDetail') {
+      list.push(...copyIdItem('tableDetail', openTableId), {
+        id: 'table-export-csv',
+        allowed: isCapabilityAllowed('tables.export'),
+        name: 'Export CSV',
+        keywords: 'download spreadsheet',
+        icon: Download,
+        context: 'tableDetail',
+        run: invoke('table-export-csv'),
+      })
+    }
+    if (canEdit && pageContext === 'tableDetail') {
+      list.push(
+        {
+          id: 'table-rename',
+          name: 'Rename',
+          keywords: 'edit name',
+          icon: Pencil,
+          context: 'tableDetail',
+          run: invoke('table-rename'),
+        },
+        {
+          id: 'table-delete',
+          name: 'Delete',
+          keywords: 'remove trash',
+          icon: Trash,
+          context: 'tableDetail',
+          run: invoke('table-delete'),
         }
       )
     }
@@ -544,7 +534,7 @@ function SearchModalContent({
       )
     }
     if (pageContext === 'fileDetail') {
-      list.push({
+      list.push(...copyIdItem('fileDetail', openFileId), {
         id: 'file-download',
         name: 'Download',
         keywords: 'save export',
@@ -555,21 +545,21 @@ function SearchModalContent({
       if (canEdit) {
         list.push(
           {
+            id: 'file-share',
+            allowed: canShareOpenFile,
+            name: 'Share',
+            keywords: 'link send',
+            icon: Share,
+            context: 'fileDetail',
+            run: invoke('file-share'),
+          },
+          {
             id: 'file-rename',
             name: 'Rename',
             keywords: 'edit name',
             icon: Pencil,
             context: 'fileDetail',
             run: invoke('file-rename'),
-          },
-          {
-            id: 'file-share',
-            allowed: canShareOpenFile,
-            name: 'Share',
-            keywords: 'link send',
-            icon: Send,
-            context: 'fileDetail',
-            run: invoke('file-share'),
           },
           {
             id: 'file-delete',
@@ -603,12 +593,15 @@ function SearchModalContent({
         }
       )
     }
+    if (pageContext === 'knowledgeBase') {
+      list.push(...copyIdItem('knowledgeBase', openKnowledgeBaseId))
+    }
     if (canEdit && pageContext === 'knowledgeBase') {
       list.push(
         {
           id: 'knowledge-base-new-documents',
           allowed: isCapabilityAllowed('knowledge.upload'),
-          name: 'New documents',
+          name: 'Upload documents',
           keywords: 'add upload document',
           icon: Plus,
           context: 'knowledgeBase',
@@ -633,7 +626,7 @@ function SearchModalContent({
         },
         {
           id: 'knowledge-base-tags',
-          name: 'Edit tags',
+          name: 'Tags',
           keywords: 'label metadata',
           icon: TagIcon,
           context: 'knowledgeBase',
@@ -658,17 +651,6 @@ function SearchModalContent({
         context: pageContext,
         run: invoke('logs-refresh'),
       })
-      if (canEdit) {
-        list.push({
-          id: 'logs-export',
-          allowed: isCapabilityAllowed('logs.export'),
-          name: 'Export',
-          keywords: 'download csv',
-          icon: Download,
-          context: pageContext,
-          run: invoke('logs-export'),
-        })
-      }
       list.push(
         pageContext === 'logs'
           ? {
@@ -699,9 +681,13 @@ function SearchModalContent({
     canAddConnector,
     isInvitationsDisabled,
     canShareOpenFile,
+    openFileId,
+    openTableId,
+    openKnowledgeBaseId,
+    currentWorkflowId,
     canEdit,
+    canRun,
     canAdmin,
-    canUseChat,
     pageContext,
     onCreateWorkflow,
     onCreateFolder,
@@ -1008,9 +994,9 @@ function SearchModalContent({
     )
     return {
       page: pageContext
-        ? available.filter((action) => getActionGroupLabel(action) === 'Actions')
+        ? available.filter((action) => getActionGroupLabel(action) === 'This page')
         : [],
-      sim: available.filter((action) => getActionGroupLabel(action) === 'Sim'),
+      global: available.filter((action) => getActionGroupLabel(action) === 'Actions'),
     }
   }, [actions, pageContext])
   const availableBlocks = useMemo(
@@ -1060,8 +1046,8 @@ function SearchModalContent({
         ? scoreActions(items, deferredSearch, MAX_RESULTS_PER_GROUP, groupLabel)
         : items.map((item) => ({ item, score: 0 }))
     const rankedActions = [
-      ...(pageContext ? rankActionGroup(actionsByGroup.page, 'Actions') : []),
-      ...rankActionGroup(actionsByGroup.sim, 'Sim'),
+      ...(pageContext ? rankActionGroup(actionsByGroup.page, 'This page') : []),
+      ...rankActionGroup(actionsByGroup.global, 'Actions'),
     ]
     const blockNames = new Set(
       [...availableBlocks, ...availableTools].map((item) => item.name.toLowerCase())
@@ -1189,18 +1175,13 @@ function SearchModalContent({
      live value would flip the layout a frame before the entries agree with it. */
   const isSearching = Boolean(deferredSearch.trim())
   /**
-   * Section order for both the browse list and the flat search tie-break: the
-   * page's own entity section is hoisted directly under `actions`, the rest
-   * keep the canonical order.
+   * Section order for the search tie-break: destinations, then the page's own
+   * entity section and actions, then the rest in canonical order.
    */
   const hoistedSection = pageContext ? PAGE_CONTEXT_HOISTED_SECTION[pageContext] : undefined
   const orderedSections = useMemo((): SearchSection[] => {
-    if (!hoistedSection) return [...SEARCH_SECTIONS]
-    return [
-      'actions',
-      hoistedSection,
-      ...SEARCH_SECTIONS.filter((section) => section !== 'actions' && section !== hoistedSection),
-    ]
+    const lead: SearchSection[] = ['pages', ...(hoistedSection ? [hoistedSection] : []), 'actions']
+    return [...lead, ...SEARCH_SECTIONS.filter((section) => !lead.includes(section))]
   }, [hoistedSection])
   const searchResults = useMemo(
     () =>
@@ -1209,9 +1190,14 @@ function SearchModalContent({
         : [],
     [orderedSections, entriesBySection, isSearching]
   )
+  /**
+   * The browse list, in the org palette's order: Navigation (Home first, Settings last), the
+   * page's own commands and entities, the workspace's actions and resources, workspaces, and
+   * chats. Every group carries a heading.
+   */
   const sectionGroups = useMemo(() => {
     if (isSearching) return []
-    const actionEntriesByLabel = (label: ActionGroupLabel) =>
+    const actionEntries = (label: ActionGroupLabel) =>
       entriesBySection.actions.filter(
         (entry) => entry.section === 'actions' && getActionGroupLabel(entry.item) === label
       )
@@ -1220,29 +1206,24 @@ function SearchModalContent({
       heading: SECTION_LABELS[section],
       entries: entriesBySection[section],
     })
+    const placed = new Set<SearchSection>([
+      'pages',
+      'actions',
+      'workspaces',
+      'chats',
+      ...CANVAS_SECTIONS,
+      ...(hoistedSection ? [hoistedSection] : []),
+    ])
 
-    const canvasSections = new Set<SearchSection>(CANVAS_SECTIONS)
     const groups = [
-      ...(pageContext
-        ? [
-            {
-              key: 'page-actions',
-              heading: 'Actions',
-              entries: actionEntriesByLabel('Actions'),
-            },
-          ]
-        : []),
-      {
-        key: 'platform-actions',
-        heading: 'Sim',
-        entries: actionEntriesByLabel('Sim'),
-      },
-      ...(hoistedSection ? [entityGroup(hoistedSection)] : []),
+      { key: 'destinations', heading: 'Navigation', entries: entriesBySection.pages },
+      { key: 'page-actions', heading: 'This page', entries: actionEntries('This page') },
       ...CANVAS_SECTIONS.map(entityGroup),
-      ...SEARCH_SECTIONS.filter(
-        (section) =>
-          section !== 'actions' && section !== hoistedSection && !canvasSections.has(section)
-      ).map(entityGroup),
+      ...(hoistedSection ? [entityGroup(hoistedSection)] : []),
+      { key: 'actions', heading: 'Actions', entries: actionEntries('Actions') },
+      ...SEARCH_SECTIONS.filter((section) => !placed.has(section)).map(entityGroup),
+      entityGroup('workspaces'),
+      entityGroup('chats'),
     ]
 
     let remaining = MAX_BROWSE_RESULTS
@@ -1255,7 +1236,7 @@ function SearchModalContent({
       remaining = 0
       return truncated
     })
-  }, [entriesBySection, pageContext, hoistedSection, isSearching])
+  }, [entriesBySection, hoistedSection, isSearching])
 
   const entryHandlers = useMemo(
     (): SearchEntryHandlers => ({
@@ -1294,6 +1275,7 @@ function SearchModalContent({
     ]
   )
 
+  const askLabel = search.trim() ? `New chat: ${search.trim()}` : 'Start a new chat'
   return (
     <SearchDialog
       search={search}
@@ -1301,7 +1283,22 @@ function SearchModalContent({
       selectionKey={deferredSearch}
       onOpenChange={onOpenChange}
       pageContext={pageContext}
-      onAsk={canUseChat ? handleAskSim : undefined}
+      alternate={
+        canUseChat
+          ? {
+              label: 'Ask Sim',
+              placeholder: 'Ask Sim anything…',
+              children: (
+                <MemoizedActionItem
+                  value={askLabel}
+                  onSelect={handleAskSim}
+                  icon={MessageSquareText}
+                  name={askLabel}
+                />
+              ),
+            }
+          : undefined
+      }
     >
       {isSearching ? (
         <SearchEntryGroup variant='results' entries={searchResults} handlers={entryHandlers} />
@@ -1320,71 +1317,193 @@ function SearchModalContent({
   )
 }
 
-interface SearchDialogProps
-  extends ResultListProps, Pick<SearchModalProps, 'onOpenChange' | 'pageContext'> {
-  onAsk?: () => void
+interface PaletteAlternate {
+  /** Its name in the footer hint and the Enter label: "Search" or "Ask Sim". */
+  label: string
+  placeholder: string
+  children: ReactNode
+  /** Runs the typed text, on switching to it and on Enter with text it has not yet run. */
+  onSubmit?: (query: string) => void
+  /** The text the rows answer, so Enter runs new text and opens a row for the same text. */
+  submitted?: string
+  /** The line under the field while it has no rows: searching, failed, or found nothing. */
+  emptyMessage?: string
+  busy?: boolean
+  /** Buttons for the highlighted row, at the footer's end, given the row's cmdk value. */
+  actions?: (selected: string) => ReactNode
 }
 
-/** The palette's frame, search field and keyboard controls around a caller's own results. */
+interface SearchDialogProps
+  extends ResultListProps, Pick<SearchModalProps, 'onOpenChange' | 'pageContext'> {
+  alternate?: PaletteAlternate
+}
+
+/** Half the palette's width (`min(680px, 100% - 32px)`), to clamp its centred `left`. */
+const PALETTE_HALF_WIDTH = 'min(340px, 50% - 16px)'
+
+/** Frames the palette keeps claiming focus for while its field is still coming out of `invisible`. */
+const FOCUS_CLAIM_FRAMES = 10
+
+/** Surfaces opened over the palette (emcn menus, popovers, dialogs and toasts) that keep focus. */
+const OVERLAY_SURFACE = '[data-native-surface-overlay], [data-native-surface-occlusion]'
+
+/** The palette's selectable rows, in the order cmdk lists them (its own DOM order). */
+function rowValues(list: HTMLElement | null): string[] {
+  const rows = list?.querySelectorAll<HTMLElement>('[cmdk-item]:not([aria-disabled="true"])')
+  return Array.from(rows ?? [], (row) => row.dataset.value ?? '')
+}
+
+/**
+ * The command palette: the field on top, the grouped rows, and a footer of key hints. Tab
+ * switches to the `alternate`, as Enter does on text nothing matches.
+ */
 export function SearchDialog({
   search,
   onSearchChange,
   selectionKey,
   onOpenChange,
   pageContext,
-  onAsk,
+  alternate,
   children,
-  emptyMessage = 'No results found',
+  emptyMessage = 'No matching results',
+  busy: searchingRows,
 }: SearchDialogProps) {
-  const canUseChat = Boolean(onAsk)
-  const askSimLabel = search.trim() ? `New chat: ${search.trim()}` : 'Start a new chat'
+  const dialogRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const atomicBrowserOcclusion = supportsAtomicBrowserPanelOcclusion()
-  const nativeSurfaceReady = useNativeSurfaceOcclusionReady(true, 'modal')
-  const visuallyOpen = nativeSurfaceReady
+  const visuallyOpen = useNativeSurfaceOcclusionReady(true, 'modal')
   const movedSelection = useRef(false)
-  /** Tab-toggled ask mode: Enter hands the typed query to Sim as a new chat. */
-  const [asking, setAskMode] = useState(false)
-  const askMode = asking && canUseChat
+  const [selected, setSelected] = useState('')
+  const [alternateOn, setAlternateOn] = useState(false)
+  const switched = alternateOn && Boolean(alternate)
+  const query = search.trim()
+  const pendingSubmit = Boolean(
+    switched && alternate?.onSubmit && query && query !== alternate.submitted
+  )
+
+  /** While open, a composer or page underneath leaves focus to the palette. */
+  useOverlayPresence()
+
   /**
-   * Focus once the dialog is actually visible: under atomic browser-panel
-   * occlusion `autoFocus` is suppressed, and `.focus()` is a no-op while the
-   * surface still carries `invisible`.
+   * The field holds focus while the palette shows, as a modal dialog must. A single `focus()` or
+   * `autoFocus` is not enough: the first commit is still `invisible` (and atomic browser-panel
+   * occlusion suppresses focus outright), so the field refuses focus for its first frames. Each
+   * frame therefore claims focus again, for a few frames, until it lands. Afterwards, focus that
+   * moves to the page underneath or falls to `<body>` comes straight back; an overlay opened over
+   * the palette keeps its focus.
    */
-  useEffect(() => {
-    if (!visuallyOpen) return
-    inputRef.current?.focus()
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current
+    if (!visuallyOpen || !dialog) return
+    const claim = () => {
+      if (!dialog.contains(document.activeElement)) {
+        inputRef.current?.focus({ preventScroll: true })
+      }
+    }
+    claim()
+    let framesLeft = FOCUS_CLAIM_FRAMES
+    let frame = requestAnimationFrame(function claimEachFrame() {
+      claim()
+      if (!dialog.contains(document.activeElement) && --framesLeft > 0) {
+        frame = requestAnimationFrame(claimEachFrame)
+      }
+    })
+    const reclaimFromPage = (event: FocusEvent) => {
+      const target = event.target
+      if (!(target instanceof Element) || dialog.contains(target)) return
+      if (target.closest(OVERLAY_SURFACE)) return
+      claim()
+    }
+    let bodyFrame = 0
+    const reclaimFromBody = (event: FocusEvent) => {
+      if (event.relatedTarget) return
+      cancelAnimationFrame(bodyFrame)
+      bodyFrame = requestAnimationFrame(() => {
+        if (document.activeElement === document.body) claim()
+      })
+    }
+    document.addEventListener('focusin', reclaimFromPage, true)
+    dialog.addEventListener('focusout', reclaimFromBody)
+    return () => {
+      cancelAnimationFrame(frame)
+      cancelAnimationFrame(bodyFrame)
+      document.removeEventListener('focusin', reclaimFromPage, true)
+      dialog.removeEventListener('focusout', reclaimFromBody)
+    }
   }, [visuallyOpen])
 
-  const handleSearchChange = (value: string) => {
+  /**
+   * Focus goes back where it was once the palette has closed, however it closed (Escape, the
+   * scrim, ⌘K again, a chosen row). Read during the first render, before the field takes focus.
+   * Only a real close restores it: the dialog has left the document, which a Suspense boundary
+   * hiding the palette never does. Focus another surface took on close (a dialog a row opened)
+   * stays where it is.
+   */
+  const [previous] = useState(() => document.activeElement)
+  useEffect(() => {
+    const dialog = dialogRef.current
+    return () => {
+      if (dialog?.isConnected) return
+      const active = document.activeElement
+      if (active && active !== document.body) return
+      if (previous instanceof HTMLElement && previous.isConnected) {
+        previous.focus({ preventScroll: true })
+      }
+    }
+  }, [previous])
+
+  const handleSearchChange = useCallback(
+    (value: string) => {
+      movedSelection.current = false
+      onSearchChange(value)
+      requestAnimationFrame(() => {
+        if (listRef.current) listRef.current.scrollTop = 0
+      })
+    },
+    [onSearchChange]
+  )
+
+  const switchTo = (on: boolean) => {
     movedSelection.current = false
-    onSearchChange(value)
-    requestAnimationFrame(() => {
-      if (listRef.current) listRef.current.scrollTop = 0
-    })
+    setAlternateOn(on)
+    if (on && query && query !== alternate?.submitted) alternate?.onSubmit?.(query)
+  }
+
+  /** Without an alternate, Tab walks the rows, wrapping at either end. */
+  const stepSelection = (delta: 1 | -1) => {
+    const rows = rowValues(listRef.current)
+    if (!rows.length) return
+    const index = rows.indexOf(selected)
+    setSelected(rows[(index + delta + rows.length) % rows.length] ?? '')
   }
 
   /**
-   * Tab flips between searching and asking Sim, keeping the typed text. On the
-   * way back the ask row unmounts while cmdk still remembers it as selected,
-   * so Home re-anchors the selection once the result rows are back.
+   * Tab flips between the palette's own rows and the alternate, keeping the
+   * typed text; without an alternate it walks the rows. Enter on text nothing
+   * matches switches too; in the alternate, Enter runs new text before it
+   * opens a row.
    */
-  const handleSearchKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
-    if (
-      event.key === 'ArrowDown' ||
-      event.key === 'ArrowUp' ||
-      event.key === 'Tab' ||
-      event.key === 'End'
-    ) {
-      movedSelection.current = true
+  const handleSearchKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>, hasRows: boolean) => {
+    if (['ArrowDown', 'ArrowUp', 'Tab', 'End'].includes(event.key)) movedSelection.current = true
+    if (event.nativeEvent.isComposing) return
+    if (event.key === 'Tab') {
+      event.preventDefault()
+      if (alternate) switchTo(!switched)
+      else stepSelection(event.shiftKey ? -1 : 1)
+      return
     }
-    if (event.key !== 'Tab' || !canUseChat) return
-    event.preventDefault()
-    setAskMode((mode) => !mode)
-    requestAnimationFrame(() => {
-      inputRef.current?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }))
-    })
+    if (!alternate) return
+    if (event.key !== 'Enter') return
+    if (pendingSubmit) {
+      event.preventDefault()
+      alternate.onSubmit?.(query)
+      return
+    }
+    if (!switched && query && !hasRows) {
+      event.preventDefault()
+      switchTo(true)
+    }
   }
 
   useEffect(() => {
@@ -1404,21 +1523,24 @@ export function SearchDialog({
    * shows, but ranking runs against the deferred query, so those rows are one
    * keystroke stale. When the re-ranked list lands, the stale pick either
    * lingers mid-list (it still matches, demoted) or dangles on an unmounted
-   * row (cmdk only self-heals when the selected row is the last one removed),
-   * leaving the first visible row unfocused. Re-anchor once the list the
-   * ranking agrees with has committed.
+   * row, leaving the first visible row unselected. Select the first row once
+   * the list the ranking agrees with has committed, and after switching lists.
    */
   useEffect(() => {
+    const rows = rowValues(listRef.current)
     // Late results must not replace a row the user has already chosen, while it is still listed.
-    if (movedSelection.current && listRef.current?.querySelector('[aria-selected="true"]')) return
-    inputRef.current?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }))
-  }, [selectionKey])
+    if (movedSelection.current && rows.includes(selected)) return
+    setSelected(rows[0] ?? '')
+  }, [selectionKey, alternate?.submitted, switched])
+
+  const empty = switched ? alternate?.emptyMessage : emptyMessage
+  const busy = switched ? alternate?.busy : searchingRows
 
   return createPortal(
     <>
       <div
         className={cn(
-          'fixed inset-0 z-[var(--z-modal)] transition-opacity duration-100',
+          'fixed inset-0 z-[var(--z-modal)] bg-black/10 transition-opacity duration-100 dark:bg-black/30',
           visuallyOpen ? 'opacity-100' : 'opacity-0'
         )}
         onClick={() => onOpenChange(false)}
@@ -1427,12 +1549,13 @@ export function SearchDialog({
       />
 
       <div
+        ref={dialogRef}
         role='dialog'
         aria-modal={visuallyOpen}
         aria-hidden={!visuallyOpen}
         aria-label='Search'
         className={cn(
-          'fixed top-[15%] z-[var(--z-modal)] w-[min(500px,calc(100%-32px))] -translate-x-1/2 rounded-xl border border-[var(--border-muted)] bg-[var(--surface-4)] p-[3px] dark:bg-[var(--surface-5)]',
+          'fixed top-[15%] z-[var(--z-modal)] w-[calc(100%-32px)] max-w-chat -translate-x-1/2 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface-popup)] shadow-medium',
           visuallyOpen ? 'visible opacity-100' : 'invisible opacity-0'
         )}
         style={{
@@ -1443,66 +1566,125 @@ export function SearchDialog({
           }, calc(100% - 16px - ${PALETTE_HALF_WIDTH}))`,
         }}
       >
-        <div className='overflow-hidden rounded-lg border border-[var(--border-1)] bg-[var(--bg)]'>
-          <Command
-            label='Search'
-            shouldFilter={false}
-            loop
-            value={askMode ? askSimLabel : undefined}
-          >
-            <div className='relative'>
-              {/* 85dvh - 26px = viewport minus the 15% top offset, 10px of
-                  dialog chrome, and a 16px bottom gutter. The cap keeps the
-                  scroll box fully on-screen: cmdk aligns the selected row to
-                  the box's bottom edge, so a box past the fold parks the
-                  selection below the viewport and held arrow keys judder
-                  rows against an edge the user cannot see. */}
-              <CommandFadedList
-                ref={listRef}
-                className={cn(
-                  'max-h-[min(448px,calc(85dvh-26px))] scrollbar-none [clip-path:inset(3px_round_13px)]',
-                  CMDK_ITEM_GAP_CLASS,
-                  CMDK_SECTION_GAP_CLASS
-                )}
+        <Command
+          label='Search'
+          shouldFilter={false}
+          loop
+          value={selected}
+          onValueChange={setSelected}
+        >
+          <div className='flex h-14 items-center gap-3 px-5'>
+            <SearchIcon className='size-4 shrink-0 text-[var(--text-icon)]' />
+            <PaletteInput
+              ref={inputRef}
+              autoFocus={!atomicBrowserOcclusion}
+              aria-label={switched && alternate ? alternate.label : 'Search anything'}
+              value={search}
+              onValueChange={handleSearchChange}
+              onKeyDown={handleSearchKeyDown}
+              placeholder={switched && alternate ? alternate.placeholder : 'Search anything…'}
+              className='h-6 min-w-0 flex-1 bg-transparent text-md leading-6 text-[var(--text-primary)] outline-hidden placeholder:text-[var(--text-muted)]'
+            />
+            {search && (
+              <Button
+                variant='quiet'
+                size='icon-sm'
+                aria-label='Clear search'
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  handleSearchChange('')
+                  inputRef.current?.focus()
+                }}
               >
-                <Command.Empty className='flex items-center justify-center px-4 py-6 text-sm text-[var(--text-subtle)]'>
-                  {emptyMessage}
-                </Command.Empty>
-
-                {askMode && onAsk ? (
-                  <MemoizedActionItem
-                    value={askSimLabel}
-                    onSelect={onAsk}
-                    icon={Home}
-                    name={askSimLabel}
-                  />
+                <X className='size-3.5' />
+              </Button>
+            )}
+          </div>
+          {/* 85dvh - 112px = the viewport minus the 15% top offset, the field and footer bands
+              and a gutter. The cap keeps the scroll box on-screen: cmdk aligns the selected row
+              to its bottom edge, so a box past the fold parks the selection out of sight. */}
+          <Command.List
+            ref={listRef}
+            label='Results'
+            className='max-h-[min(448px,calc(85dvh-112px))] overflow-x-hidden overflow-y-auto overscroll-contain p-2 [&_[cmdk-group-items]]:flex [&_[cmdk-group-items]]:flex-col'
+          >
+            {empty && (
+              <Command.Empty className='flex items-center gap-2 px-3 pt-4 pb-5 text-sm leading-body text-[var(--text-muted)]'>
+                {busy ? (
+                  <>
+                    <Spinner />
+                    <span className='sr-only'>{empty}</span>
+                  </>
                 ) : (
-                  children
+                  empty
                 )}
-              </CommandFadedList>
-              <CommandSearch
-                ref={inputRef}
-                surface='palette'
-                cycleResultsOnTab={!canUseChat}
-                autoFocus={!atomicBrowserOcclusion}
-                aria-label={askMode ? 'Ask Sim' : 'Search anything'}
-                value={search}
-                onValueChange={handleSearchChange}
-                onKeyDown={handleSearchKeyDown}
-                placeholder={askMode ? 'Ask Sim anything...' : 'Search anything...'}
-                endAdornment={
-                  canUseChat ? (
-                    <span className='shrink-0 text-xs whitespace-nowrap text-[var(--text-subtle)]'>
-                      {askMode ? '⇥ Search' : '⇥ Ask Sim'}
-                    </span>
-                  ) : undefined
-                }
-              />
-            </div>
-          </Command>
-        </div>
+              </Command.Empty>
+            )}
+            {switched && alternate ? alternate.children : children}
+          </Command.List>
+          <PaletteFooter
+            alternate={alternate}
+            switched={switched}
+            runsText={pendingSubmit || (!switched && Boolean(query))}
+          />
+        </Command>
       </div>
     </>,
     document.body
+  )
+}
+
+type PaletteInputProps = Omit<ComponentProps<typeof Command.Input>, 'onKeyDown'> & {
+  onKeyDown: (event: ReactKeyboardEvent<HTMLInputElement>, hasRows: boolean) => void
+}
+
+/** The palette's field, inside `Command`, so its key handler knows whether any row is listed. */
+function PaletteInput({ onKeyDown, ...props }: PaletteInputProps) {
+  const hasRows = useCommandState((state) => state.filtered.count > 0)
+  return <Command.Input {...props} onKeyDown={(event) => onKeyDown(event, hasRows)} />
+}
+
+interface PaletteFooterProps {
+  alternate?: PaletteAlternate
+  switched: boolean
+  /** Enter would run the typed text in the alternate, unless a row matches it here. */
+  runsText: boolean
+}
+
+/**
+ * The palette's footer: key hints on the left, the Enter hint and the highlighted row's buttons on the
+ * right. A phone keeps only Tab and Enter, so each hint stays on one line.
+ */
+function PaletteFooter({ alternate, switched, runsText }: PaletteFooterProps) {
+  const selected = useCommandState((state) => state.value)
+  const hasRow = useCommandState((state) => state.filtered.count > 0)
+  const enterLabel =
+    alternate && ((switched && !alternate.onSubmit) || (runsText && (switched || !hasRow)))
+      ? alternate.label
+      : switched
+        ? 'Open'
+        : 'Select'
+  return (
+    <div className='flex h-10 items-center gap-4 border-t border-[var(--border)] px-4 text-caption leading-4.5 whitespace-nowrap text-[var(--text-muted)] max-sm:gap-3'>
+      <span className='max-sm:hidden'>
+        <kbd className='font-sans'>↑↓</kbd> Navigate
+      </span>
+      {alternate && (
+        <span>
+          <kbd className='font-sans'>tab</kbd> {switched ? 'Back' : alternate.label}
+        </span>
+      )}
+      <span className='max-sm:hidden'>
+        <kbd className='font-sans'>esc</kbd> Close
+      </span>
+      <span className='ml-auto flex items-center gap-2'>
+        {switched && hasRow && selected && alternate?.actions?.(selected)}
+        {(hasRow || runsText) && (
+          <span>
+            <kbd className='font-sans'>↵</kbd> {enterLabel}
+          </span>
+        )}
+      </span>
+    </div>
   )
 }

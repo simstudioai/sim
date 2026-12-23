@@ -81,7 +81,7 @@ export function OAuthConsentView({
             ? REFUSAL_MESSAGES[reason]
             : getErrorMessage(
                 client.error,
-                'Sim could not identify the app. Start again from the app.'
+                "Sim couldn't identify the app. Start again from the app."
               )
         }
       />
@@ -97,7 +97,7 @@ export function OAuthConsentView({
     return (
       <AuthHeader
         title='Unable to connect'
-        description='Sim could not identify the app. Start again from the app asking for access.'
+        description="Sim couldn't identify the app. Start again from the app asking for access."
       />
     )
   }
@@ -191,7 +191,7 @@ export function OAuthConsentView({
             <AuthFormMessage type='error' align='center'>
               {getErrorMessage(
                 consent.error ?? switchAccount.error,
-                'Something went wrong. Please try again.'
+                'Something went wrong. Try again'
               )}
             </AuthFormMessage>
           </div>

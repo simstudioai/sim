@@ -1,15 +1,22 @@
 'use client'
 
-import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+  type KeyboardEvent,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import type { BrowserFindResult } from '@sim/browser-protocol'
-import { Button, ChipInput } from '@sim/emcn'
-import { ArrowDown, ArrowUp, Search, X } from '@sim/emcn/icons'
 import {
   findInBrowserPage,
   onBrowserFindResult,
   stopBrowserFind,
 } from '@/lib/browser-agent/transport'
 import { hasPrimaryModifier, isMacPlatform } from '@/lib/core/utils/platform'
+import { FindBar } from '@/app/workspace/[workspaceId]/components/find-bar'
 
 interface BrowserFindBarProps {
   scopeId: string
@@ -28,7 +35,8 @@ interface BrowserFindBarProps {
 /**
  * Find-in-page for the embedded browser, driven by Chromium's own find — the
  * highlighting, active-match colouring, and wrap-around are the browser's, not
- * a re-implementation.
+ * a re-implementation. Chromium streams provisional counts while it scans, so a
+ * zero reads as loading until the update is final.
  *
  * Kept in the browser chrome beside the omnibox: a renderer element floating
  * over the native page would sit underneath its WebContentsView.
@@ -111,110 +119,48 @@ export function BrowserFindBar({
     [query, runFind, inputRef]
   )
 
+  /**
+   * Mod+G and (off macOS) F3 step like Enter, each with Shift for the previous match, as in
+   * Chrome. Enter and Escape are the shared find bar's own.
+   */
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    event.stopPropagation()
+    // Keys during an IME composition edit the composed text.
+    if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
+    const stepsFind =
+      (event.key === 'F3' &&
+        !isMacPlatform() &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey) ||
+      (hasPrimaryModifier(event) && !event.altKey && event.key.toLowerCase() === 'g')
+    if (!stepsFind) return
+    event.preventDefault()
+    step(event.shiftKey ? 'back' : 'forward')
+  }
+
   return (
-    <div className='w-[min(100%,320px)]'>
-      <ChipInput
-        ref={inputRef}
-        type='text'
+    // The panel and the global command layer both listen for keys typed here.
+    <div className='min-w-0' onKeyDown={handleKeyDown}>
+      <FindBar
+        docked
         autoFocus
-        icon={Search}
-        spellCheck={false}
-        autoComplete='off'
-        aria-label='Find in page'
-        placeholder='Find in page'
-        value={query}
-        inputClassName='min-w-0'
-        endAdornment={
-          <div className='-mr-1 flex shrink-0 items-center gap-0.5'>
-            <FindCount query={query} result={result} />
-            <Button
-              type='button'
-              variant='ghost-secondary'
-              size='sm'
-              aria-label='Previous match'
-              disabled={!result?.matches}
-              className='size-[24px] shrink-0 p-0'
-              onClick={() => step('back')}
-            >
-              <ArrowUp className='size-[13px]' />
-            </Button>
-            <Button
-              type='button'
-              variant='ghost-secondary'
-              size='sm'
-              aria-label='Next match'
-              disabled={!result?.matches}
-              className='size-[24px] shrink-0 p-0'
-              onClick={() => step('forward')}
-            >
-              <ArrowDown className='size-[13px]' />
-            </Button>
-            <Button
-              type='button'
-              variant='ghost-secondary'
-              size='sm'
-              aria-label='Close find bar'
-              className='size-[24px] shrink-0 p-0'
-              onClick={dismiss}
-            >
-              <X className='size-[13px]' />
-            </Button>
-          </div>
-        }
-        onChange={(event) => {
-          setQuery(event.target.value)
-          keptQueryRef.current = event.target.value
-          runFind(event.target.value, 'none')
+        ariaLabel='Find in page'
+        inputRef={inputRef}
+        query={query}
+        onQueryChange={(nextQuery) => {
+          setQuery(nextQuery)
+          keptQueryRef.current = nextQuery
+          runFind(nextQuery, 'none')
         }}
-        onKeyDown={(event) => {
-          // The panel and the global command layer both listen for these.
-          event.stopPropagation()
-          // Keys during an IME composition edit the composed text.
-          if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
-          if (event.key === 'Escape') {
-            event.preventDefault()
-            dismiss()
-            return
-          }
-          // Enter, Mod+G and (off macOS) F3, each with Shift for the previous match, as in Chrome.
-          const stepsFind =
-            event.key === 'Enter' ||
-            (event.key === 'F3' &&
-              !isMacPlatform() &&
-              !event.ctrlKey &&
-              !event.metaKey &&
-              !event.altKey) ||
-            (hasPrimaryModifier(event) && !event.altKey && event.key.toLowerCase() === 'g')
-          if (!stepsFind) return
-          event.preventDefault()
-          step(event.shiftKey ? 'back' : 'forward')
-        }}
+        onNext={() => step('forward')}
+        onPrev={() => step('back')}
+        onClose={dismiss}
+        count={result?.matches ?? 0}
+        currentIndex={(result?.activeMatchOrdinal ?? 1) - 1}
+        truncated={false}
+        isLoading={!result?.final}
       />
     </div>
-  )
-}
-
-/**
- * Chromium streams provisional counts while it is still scanning, so a zero
- * only means "not on this page" once the update is final — announcing "No
- * results" before then makes a long page look empty mid-scan.
- */
-function FindCount({ query, result }: { query: string; result: BrowserFindResult | null }) {
-  if (query === '' || !result) return null
-  if (result.matches === 0) {
-    if (!result.final) return null
-    return (
-      <span aria-live='polite' className='shrink-0 px-1 text-caption text-[var(--text-muted)]'>
-        No results
-      </span>
-    )
-  }
-  return (
-    <span
-      aria-live='polite'
-      className='shrink-0 px-1 text-caption text-[var(--text-muted)] tabular-nums'
-    >
-      {result.activeMatchOrdinal}/{result.matches}
-    </span>
   )
 }

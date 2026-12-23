@@ -313,8 +313,8 @@ export const EnvVarDropdown: React.FC<EnvVarDropdownProps> = ({
                 openEnvironmentSettings()
               }}
             >
-              <Plus className='size-3' />
-              <span>Create Secret</span>
+              <Plus className='size-4' />
+              <span>New secret</span>
             </PopoverItem>
           </PopoverScrollArea>
         ) : (

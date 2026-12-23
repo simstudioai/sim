@@ -1,15 +1,9 @@
 'use client'
 
 import { useCallback, useMemo, useState } from 'react'
-import {
-  cn,
-  OverflowText,
-  scrollFadeAttributes,
-  scrollFadeClass,
-  Skeleton,
-  useScrollEdges,
-} from '@sim/emcn'
+import { cn, OverflowText, scrollFadeAttributes, scrollFadeClass, useScrollEdges } from '@sim/emcn'
 import { ArrowRight } from '@sim/emcn/icons'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import {
   buildWorkflowDiffOverlay,
   generateWorkflowDiffSummary,
@@ -22,17 +16,11 @@ import type { WorkflowState } from '@/stores/workflows/workflow/types'
 
 const CHANGE_LIST_WIDTH_CLASS = 'w-[440px] max-w-[45%]'
 
-/** The two empty panes a host shows while it loads the sides of a comparison. */
-export function WorkflowDiffSkeleton() {
+/** The loading line a host shows while it loads the sides of a comparison. */
+export function WorkflowDiffLoading() {
   return (
     <div className='flex h-full'>
-      <Skeleton className='h-full flex-1 rounded-none' />
-      <Skeleton
-        className={cn(
-          CHANGE_LIST_WIDTH_CLASS,
-          'h-full rounded-none border-l border-[var(--border)]'
-        )}
-      />
+      <LoadingStatus>Loading comparison…</LoadingStatus>
     </div>
   )
 }
@@ -111,12 +99,12 @@ export function WorkflowDiffView({
   ].filter((count) => count.value > 0)
 
   return (
-    <div className='flex h-full min-h-0 flex-col'>
+    <div className='workflow-palette flex h-full min-h-0 flex-col'>
       <div className='flex h-[40px] shrink-0 items-center gap-3 border-b border-[var(--border)] px-4'>
         {baseLabel && targetLabel && (
-          <div className='flex min-w-0 items-center gap-2 text-small'>
+          <div className='flex min-w-0 items-center gap-2 text-control'>
             <OverflowText label={baseLabel} className='text-[var(--text-secondary)]' />
-            <ArrowRight className='size-[12px] shrink-0 text-[var(--text-icon)]' />
+            <ArrowRight className='size-3.5 shrink-0 text-[var(--text-icon)]' />
             <OverflowText label={targetLabel} className='font-medium text-[var(--text-primary)]' />
           </div>
         )}

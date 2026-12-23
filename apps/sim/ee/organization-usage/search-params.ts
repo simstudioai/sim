@@ -1,10 +1,4 @@
-import {
-  createSerializer,
-  parseAsArrayOf,
-  parseAsInteger,
-  parseAsString,
-  parseAsStringLiteral,
-} from 'nuqs/server'
+import { createSerializer, parseAsArrayOf, parseAsString, parseAsStringLiteral } from 'nuqs/server'
 import {
   ADOPTION_BREAKDOWN_DIMENSIONS,
   ADOPTION_MEMBER_SORTS,
@@ -33,9 +27,7 @@ export const organizationUsageParsers = {
   workspace: parseAsString,
   activityDimension: parseAsStringLiteral(ACTIVITY_DIMENSIONS).withDefault('workspace'),
   activitySort: parseAsStringLiteral(ACTIVITY_SORTS).withDefault('runs'),
-  activityPage: parseAsInteger.withDefault(0),
   adoptionSort: parseAsStringLiteral(ADOPTION_MEMBER_SORTS).withDefault('days'),
-  adoptionPage: parseAsInteger.withDefault(0),
   adoptionDimension: parseAsStringLiteral(ADOPTION_BREAKDOWN_DIMENSIONS).withDefault('department'),
   searchGroup: parseAsStringLiteral(SEARCH_REQUEST_GROUPINGS).withDefault('member'),
   gleanImportState: parseAsStringLiteral(['all', ...GLEAN_ADOPTION_STATES]).withDefault('all'),
@@ -53,9 +45,7 @@ export const organizationUsageUrlKeys = {
     endDate: 'end-date',
     activityDimension: 'activity-group',
     activitySort: 'activity-sort',
-    activityPage: 'activity-page',
     adoptionSort: 'adoption-sort',
-    adoptionPage: 'adoption-page',
     adoptionDimension: 'adoption-group',
     searchGroup: 'search-group',
     gleanImportState: 'glean-import',

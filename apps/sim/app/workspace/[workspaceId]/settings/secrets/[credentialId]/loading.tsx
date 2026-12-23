@@ -1,10 +1,8 @@
 'use client'
 
-import { ChipLink } from '@sim/emcn'
-import { ArrowLeft } from '@sim/emcn/icons'
-import { useParams } from 'next/navigation'
-import { CredentialDetailLayout } from '@/app/workspace/[workspaceId]/components/credential-detail'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { useParams, useRouter } from 'next/navigation'
+import { SettingsPanel } from '@/components/settings/settings-panel'
+import { leaveToSettingsPage } from '@/components/settings/use-settings-browser-navigation'
 
 /**
  * Serves both the route transition into a secret and the in-page Suspense boundary the
@@ -12,16 +10,13 @@ import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/compo
  */
 export default function SecretDetailLoading() {
   const { workspaceId } = useParams<{ workspaceId: string }>()
+  const router = useRouter()
 
   return (
-    <CredentialDetailLayout
-      back={
-        <ChipLink href={`/workspace/${workspaceId}/settings/secrets`} leftIcon={ArrowLeft}>
-          Secrets
-        </ChipLink>
-      }
-    >
-      <SettingsEmptyState variant='inline'>Loading…</SettingsEmptyState>
-    </CredentialDetailLayout>
+    <SettingsPanel
+      back={{
+        onSelect: () => leaveToSettingsPage(router, `/workspace/${workspaceId}/settings/secrets`),
+      }}
+    />
   )
 }

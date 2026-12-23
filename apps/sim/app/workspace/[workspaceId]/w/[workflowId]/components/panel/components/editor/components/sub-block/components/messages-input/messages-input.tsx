@@ -7,7 +7,15 @@ import {
   useRef,
   useState,
 } from 'react'
-import { Button, cn, Popover, PopoverContent, PopoverItem, PopoverTrigger } from '@sim/emcn'
+import {
+  Button,
+  cn,
+  focusRingClass,
+  Popover,
+  PopoverContent,
+  PopoverItem,
+  PopoverTrigger,
+} from '@sim/emcn'
 import { ChevronDown, ChevronsUpDown, ChevronUp, Plus, Trash } from '@sim/emcn/icons'
 import { generateShortId } from '@sim/utils/id'
 import { isEqual } from 'es-toolkit'
@@ -551,8 +559,8 @@ export function MessagesInput({
         <div
           key={messageIdsRef.current[index] ?? `fallback-${index}`}
           className={cn(
-            'relative flex w-full flex-col rounded-sm border border-[var(--border-1)] bg-[var(--surface-5)] transition-colors dark:bg-[var(--surface-5)]',
-            disabled && 'opacity-50'
+            'relative flex w-full flex-col rounded-lg border border-[var(--border-control)] bg-[var(--surface-2)] transition-colors',
+            disabled && 'opacity-40'
           )}
         >
           {(() => {
@@ -615,9 +623,9 @@ export function MessagesInput({
                         type='button'
                         disabled={isPreview || disabled}
                         className={cn(
-                          'group -my-1 -ml-1.5 flex items-center gap-1 rounded px-1.5 py-1 text-small leading-none text-[var(--text-primary)] transition-colors hover-hover:bg-[var(--surface-5)] hover-hover:text-[var(--text-secondary)]',
-                          (isPreview || disabled) &&
-                            'cursor-default hover-hover:bg-transparent hover-hover:text-[var(--text-primary)]'
+                          'group -my-1 -ml-1.5 flex items-center gap-1 rounded-md px-1.5 py-1 text-control leading-none text-[var(--text-primary)] transition-colors hover-hover:bg-[var(--surface-hover)]',
+                          focusRingClass,
+                          (isPreview || disabled) && 'cursor-default hover-hover:bg-transparent'
                         )}
                         onClick={(e) => e.stopPropagation()}
                         aria-label='Select message role'
@@ -626,7 +634,7 @@ export function MessagesInput({
                         {!isPreview && !disabled && (
                           <ChevronDown
                             className={cn(
-                              'size-3 shrink-0 transition-transform duration-100',
+                              'size-3.5 shrink-0 transition-transform duration-100',
                               openPopoverIndex === index && 'rotate-180'
                             )}
                           />
@@ -662,10 +670,11 @@ export function MessagesInput({
                               deleteMessage(index)
                             }}
                             disabled={disabled}
-                            className='-my-1 -mr-1 size-6 p-0'
+                            size='icon-sm'
+                            className='-my-1 -mr-1'
                             aria-label='Delete message'
                           >
-                            <Trash className='size-3' />
+                            <Trash className='size-3.5' />
                           </Button>
                           <Button
                             variant='ghost'
@@ -674,10 +683,11 @@ export function MessagesInput({
                               moveMessageUp(index)
                             }}
                             disabled={disabled || index === 0}
-                            className='-my-1 -mr-1 size-6 p-0'
+                            size='icon-sm'
+                            className='-my-1 -mr-1'
                             aria-label='Move message up'
                           >
-                            <ChevronUp className='size-3' />
+                            <ChevronUp className='size-3.5' />
                           </Button>
                           <Button
                             variant='ghost'
@@ -686,10 +696,11 @@ export function MessagesInput({
                               moveMessageDown(index)
                             }}
                             disabled={disabled || index === currentMessages.length - 1}
-                            className='-my-1 -mr-1 size-6 p-0'
+                            size='icon-sm'
+                            className='-my-1 -mr-1'
                             aria-label='Move message down'
                           >
-                            <ChevronDown className='size-3' />
+                            <ChevronDown className='size-3.5' />
                           </Button>
                         </>
                       )}
@@ -700,7 +711,8 @@ export function MessagesInput({
                           addMessageAfter(index)
                         }}
                         disabled={disabled}
-                        className='-my-1 -mr-1.5 size-6 p-0'
+                        size='icon-sm'
+                        className='-my-1 -mr-1.5'
                         aria-label='Add message below'
                       >
                         <Plus className='size-3.5' />
@@ -715,8 +727,7 @@ export function MessagesInput({
                     ref={(el) => {
                       textareaRefs.current[fieldId] = el
                     }}
-                    className='relative z-[2] m-0 box-border h-auto min-h-[80px] w-full resize-none [scrollbar-width:none] overflow-x-hidden overflow-y-auto border-none bg-transparent p-2 font-sans text-sm leading-[1.5] [letter-spacing:inherit] break-words whitespace-pre-wrap text-transparent caret-[var(--text-primary)] outline-hidden [-ms-overflow-style:none] placeholder:text-[var(--text-muted)] focus:outline-hidden focus-visible:outline-hidden disabled:cursor-not-allowed [&::-webkit-scrollbar]:hidden'
-                    placeholder='Enter message content...'
+                    className='relative z-2 m-0 box-border h-auto min-h-[80px] w-full resize-none [scrollbar-width:none] overflow-x-hidden overflow-y-auto border-none bg-transparent p-2 font-sans text-sm leading-[1.5] [letter-spacing:inherit] break-words whitespace-pre-wrap text-transparent caret-[var(--text-primary)] outline-hidden [-ms-overflow-style:none] placeholder:text-[var(--text-muted)] focus:outline-hidden focus-visible:outline-hidden disabled:cursor-not-allowed [&::-webkit-scrollbar]:hidden'
                     value={message.content}
                     onChange={fieldHandlers.onChange}
                     onKeyDown={(e) => {
@@ -756,7 +767,7 @@ export function MessagesInput({
                       overlayRefs.current[fieldId] = el
                     }}
                     className={cn(
-                      'absolute top-0 left-0 z-[1] m-0 box-border w-full [scrollbar-width:none] overflow-x-hidden overflow-y-auto border-none bg-transparent p-2 font-sans text-sm leading-[1.5] break-words whitespace-pre-wrap text-[var(--text-primary)] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden',
+                      'absolute top-0 left-0 z-1 m-0 box-border w-full [scrollbar-width:none] overflow-x-hidden overflow-y-auto border-none bg-transparent p-2 font-sans text-sm leading-[1.5] break-words whitespace-pre-wrap text-[var(--text-primary)] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden',
                       !(isPreview || disabled) && 'pointer-events-none'
                     )}
                   >
@@ -797,7 +808,7 @@ export function MessagesInput({
                     <div
                       role='separator'
                       aria-orientation='horizontal'
-                      className='absolute right-1 bottom-1 z-[3] flex size-4 cursor-ns-resize items-center justify-center rounded-sm border border-[var(--border-1)] bg-[var(--surface-5)] dark:bg-[var(--surface-5)]'
+                      className='absolute right-1 bottom-1 z-3 flex size-4 cursor-ns-resize items-center justify-center rounded-sm border border-[var(--border)] bg-[var(--surface-5)]'
                       onMouseDown={(e) => handleResizeStart(fieldId, e)}
                       onDragStart={(e) => {
                         e.preventDefault()

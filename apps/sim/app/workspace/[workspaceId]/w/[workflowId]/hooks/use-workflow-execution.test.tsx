@@ -750,7 +750,7 @@ describe('useWorkflowExecution attachment uploads', () => {
 
     expect(uploadError).toBeInstanceOf(WorkflowAttachmentUploadError)
     expect((uploadError as Error).message).toBe(
-      'Failed to upload report.pdf: Workspace file storage limit exceeded'
+      "Couldn't upload report.pdf: Workspace file storage limit exceeded"
     )
     expect(mockExecute).not.toHaveBeenCalled()
 

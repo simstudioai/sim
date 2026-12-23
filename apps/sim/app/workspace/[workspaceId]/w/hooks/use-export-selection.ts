@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react'
 import { toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { collectSelectedFolders } from '@/lib/folders/tree'
 import { loadImportExport } from '@/lib/workflows/operations/load-import-export'
 import { toastFailedItems } from '@/app/workspace/[workspaceId]/w/hooks/toast-failed-items'
@@ -103,8 +103,8 @@ export function useExportSelection({ workspaceId, onSuccess }: UseExportSelectio
         onSuccessRef.current?.()
       } catch (error) {
         logger.error('Error exporting selection:', { error })
-        toast.error('Failed to export', {
-          description: getErrorMessage(error, 'Try again.'),
+        toast.error("Couldn't export", {
+          description: getUserFacingErrorMessage(error, ''),
         })
       } finally {
         setIsExporting(false)

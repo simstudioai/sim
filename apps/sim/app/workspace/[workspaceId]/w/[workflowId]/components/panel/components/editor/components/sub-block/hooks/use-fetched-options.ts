@@ -168,7 +168,7 @@ export function useFetchedOptions({
     hasMore: list.hasMore,
     truncated: list.truncated,
     hasLoadedOptions: list.isSuccess,
-    fetchError: list.error ? getErrorMessage(list.error, 'Failed to fetch options') : null,
+    fetchError: list.error ? getErrorMessage(list.error, "Couldn't load options") : null,
     hydratedOption: detail.data ?? null,
     hydratedOptions: details.data,
     missingOptionId:

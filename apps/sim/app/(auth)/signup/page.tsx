@@ -14,7 +14,7 @@ import { signupSearchParamsCache } from '@/app/(auth)/signup/search-params'
 import SignupForm from '@/app/(auth)/signup/signup-form'
 
 export const metadata: Metadata = {
-  title: 'Sign Up',
+  title: 'Sign up',
   referrer: 'no-referrer',
 }
 

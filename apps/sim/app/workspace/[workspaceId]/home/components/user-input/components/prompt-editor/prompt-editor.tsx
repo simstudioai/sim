@@ -60,7 +60,7 @@ export interface PromptEditorProps extends PromptEditorKeyPolicy {
  * @example
  * ```tsx
  * const editor = usePromptEditor({ workspaceId })
- * <PromptEditor editor={editor} placeholder='Describe the task...' autoFocus onSubmit={save} />
+ * <PromptEditor editor={editor} placeholder='Describe the task…' autoFocus onSubmit={save} />
  * ```
  */
 export function PromptEditor({

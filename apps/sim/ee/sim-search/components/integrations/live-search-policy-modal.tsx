@@ -1,22 +1,11 @@
 'use client'
 
 import { useState } from 'react'
-import {
-  Chip,
-  ChipLink,
-  ChipModal,
-  ChipModalBody,
-  ChipModalError,
-  ChipModalField,
-  ChipModalFooter,
-  ChipModalHeader,
-  ChipSelect,
-  ChipSwitch,
-  toast,
-} from '@sim/emcn'
+import { Chip, ChipDropdown, ChipLink, ChipModalField, ChipSwitch, toast } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { SearchIntegrationApproval } from '@/lib/api/contracts/knowledge/search-integrations'
 import { connectorDisplayName } from '@/lib/knowledge/connectors/search-connectors'
 import {
@@ -30,7 +19,9 @@ import {
   normalizeLiveSearchPolicy,
 } from '@/lib/knowledge/live/policy-schema'
 import { organizationRoutes } from '@/lib/navigation/paths'
+import { SourceSetupModal } from '@/app/o/[organizationId]/settings/components/integrations/source-setup-modal'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { useUpdateSearchIntegration } from '@/ee/sim-search/hooks/search-integrations'
 import { useSearchSources } from '@/hooks/queries/kb/connectors'
 
@@ -61,9 +52,6 @@ export function LiveSearchPolicyModal({
       : provider === 'gitlab'
         ? !integration.approved
         : !sourceId)
-  const close = () => {
-    if (!update.isPending) onClose()
-  }
   const save = (openSetup = needsServiceSetup) => {
     if (update.isPending) return
     try {
@@ -90,7 +78,7 @@ export function LiveSearchPolicyModal({
                   'source-access': null,
                 })
               )
-            else toast.success('Search settings saved')
+            else toast.success('Source settings saved')
           },
         }
       )
@@ -99,97 +87,88 @@ export function LiveSearchPolicyModal({
     }
   }
   return (
-    <ChipModal
-      open
-      dismissDisabled={update.isPending}
-      onOpenChange={(open) => {
-        if (!open) close()
-      }}
+    <SourceSetupModal
+      title={connectorDisplayName(provider)}
       srTitle={`${connectorDisplayName(provider)} search settings`}
+      onClose={onClose}
+      pending={update.isPending}
+      error={error || update.error?.message}
+      primaryAction={{
+        label: update.isPending
+          ? 'Saving…'
+          : needsServiceSetup
+            ? provider === 'github'
+              ? 'Add repository'
+              : provider === 'gitlab'
+                ? 'Add project'
+                : 'Add connection'
+            : 'Save',
+        onClick: () => save(),
+      }}
     >
-      <ChipModalHeader onClose={close}>{connectorDisplayName(provider)}</ChipModalHeader>
-      <ChipModalBody>
-        <fieldset disabled={update.isPending} className='flex min-w-0 flex-col gap-4'>
-          <ChipModalField
-            type='custom'
-            title='Account mode'
-            hint={
-              provider === 'gitlab'
-                ? 'Access follows the configured project permissions.'
-                : accessMode === 'member'
-                  ? undefined
-                  : provider === 'github'
-                    ? 'Only added repositories that each member can access.'
-                    : 'Only configured resources that each member can access.'
-            }
-          >
-            {provider === 'gitlab' ? (
-              <p className='text-small text-[var(--text-body)]'>Service account</p>
-            ) : supportsServiceAccount ? (
-              <ChipSwitch
-                aria-label='Account mode'
-                value={accessMode}
-                onChange={(value) => {
-                  setAccessMode(value)
-                  setError('')
-                }}
-                options={[
-                  { value: 'member', label: 'Member accounts' },
-                  {
-                    value: 'service_account',
-                    label: provider === 'github' ? 'GitHub App' : 'Service account',
-                  },
-                ]}
-              />
-            ) : (
-              <p className='text-small text-[var(--text-body)]'>Member accounts</p>
-            )}
-          </ChipModalField>
-          {accessMode === 'service_account' &&
-            (provider === 'gitlab' || provider === 'github' ? (
-              <ChipModalField
-                type='custom'
-                title={provider === 'github' ? 'Repositories' : 'Connections and permissions'}
-              >
-                {integration.approved ? (
-                  <ChipLink href={organizationRoutes(organizationId).searchProvider(provider)}>
-                    {provider === 'github'
-                      ? 'Manage GitHub repositories'
-                      : 'Manage GitLab connections'}
-                  </ChipLink>
-                ) : null}
-              </ChipModalField>
-            ) : (
-              <ServiceAccountSource
-                organizationId={organizationId}
-                provider={provider}
-                sourceId={sourceId}
-                onChange={setSourceId}
-                canManage={integration.approved}
-                onAdd={() => save(true)}
-                disabled={update.isPending}
-              />
-            ))}
-          <ChipModalError>{error || update.error?.message}</ChipModalError>
-        </fieldset>
-      </ChipModalBody>
-      <ChipModalFooter
-        onCancel={close}
-        primaryAction={{
-          label: update.isPending
-            ? 'Saving'
-            : needsServiceSetup
-              ? provider === 'github'
-                ? 'Add repository'
-                : provider === 'gitlab'
-                  ? 'Add project'
-                  : 'Add connection'
-              : 'Save settings',
-          onClick: () => save(),
-          disabled: update.isPending,
-        }}
-      />
-    </ChipModal>
+      <fieldset disabled={update.isPending} className='flex min-w-0 flex-col gap-4'>
+        <ChipModalField
+          type='custom'
+          title='Account mode'
+          hint={
+            provider === 'gitlab'
+              ? 'Access follows the configured project permissions'
+              : accessMode === 'member'
+                ? undefined
+                : provider === 'github'
+                  ? 'Only added repositories that each member can access'
+                  : 'Only configured resources that each member can access'
+          }
+        >
+          {provider === 'gitlab' ? (
+            <p className='text-sm text-[var(--text-primary)]'>Service account</p>
+          ) : supportsServiceAccount ? (
+            <ChipSwitch
+              aria-label='Account mode'
+              value={accessMode}
+              onChange={(value) => {
+                setAccessMode(value)
+                setError('')
+              }}
+              options={[
+                { value: 'member', label: 'Member accounts' },
+                {
+                  value: 'service_account',
+                  label: provider === 'github' ? 'GitHub App' : 'Service account',
+                },
+              ]}
+            />
+          ) : (
+            <p className='text-sm text-[var(--text-primary)]'>Member accounts</p>
+          )}
+        </ChipModalField>
+        {accessMode === 'service_account' &&
+          (provider === 'gitlab' || provider === 'github' ? (
+            <ChipModalField
+              type='custom'
+              title={provider === 'github' ? 'Repositories' : 'Connections and permissions'}
+            >
+              {integration.approved ? (
+                <ChipLink href={organizationRoutes(organizationId).searchProvider(provider)}>
+                  {provider === 'github'
+                    ? 'Manage GitHub repositories'
+                    : 'Manage GitLab connections'}
+                </ChipLink>
+              ) : null}
+            </ChipModalField>
+          ) : (
+            <ServiceAccountSource
+              organizationId={organizationId}
+              provider={provider}
+              sourceId={sourceId}
+              onChange={setSourceId}
+              canManage={integration.approved}
+              onAdd={() => save(true)}
+              disabled={update.isPending}
+            />
+          ))}
+      </fieldset>
+    </SourceSetupModal>
   )
 }
 
@@ -216,7 +195,8 @@ function ServiceAccountSource({
     { kind: 'organization', organizationId },
     { connectorType: provider }
   )
-  const options = (sources.data ?? [])
+  const sourcesBlocked = isBlockingQueryError(sources)
+  const options = ((sourcesBlocked ? undefined : sources.data) ?? [])
     .filter((source) => source.accessMode === 'admin')
     .map((source) => ({
       value: source.connectorId,
@@ -235,12 +215,12 @@ function ServiceAccountSource({
     <ChipModalField type='custom' title='Service account connection'>
       <div className='flex flex-col items-start gap-2'>
         {(sourceId || options.length > 0 || sources.isPending) && (
-          <ChipSelect
+          <ChipDropdown
             aria-label='Service account connection'
             options={options}
             value={sourceId}
             onChange={onChange}
-            placeholder={sources.isPending ? 'Loading connections' : 'Select a connection'}
+            placeholder='Select a connection'
             displayLabel={
               sourceId && !options.some((option) => option.value === sourceId)
                 ? 'Configured connection'
@@ -249,19 +229,20 @@ function ServiceAccountSource({
             disabled={disabled || sources.isPending || sources.isError || !options.length}
             searchable
             fullWidth
-            dropdownWidth='trigger'
             align='start'
           />
         )}
-        {sources.isError && !sources.isFetchNextPageError && (
-          <>
-            <ChipModalError>{sources.error?.message}</ChipModalError>
-            <Chip disabled={sources.isFetching} onClick={() => void sources.refetch()}>
-              Retry
-            </Chip>
-          </>
+        {sources.isError && (sourcesBlocked || !sources.isFetchNextPageError) && (
+          <SettingsQueryErrorState
+            error={sources.error}
+            fallback="Couldn't load connections"
+            isRetrying={sources.isFetching}
+            onRetry={() => void sources.refetch()}
+          />
         )}
-        <SettingsListPagination {...sources} fallback='Could not load more connections' />
+        {!sourcesBlocked && (
+          <SettingsListPagination {...sources} fallback="Couldn't load more connections" />
+        )}
         {sourceId && (
           <div className='flex flex-wrap gap-2'>
             {canManage && (

@@ -2329,17 +2329,24 @@ describe('useChat remount send recovery', () => {
         }),
       ])
       expect(document.body.textContent).toContain('Edit or remove it before sending.')
-      expect(document.querySelectorAll('[aria-label="Notifications"] li')).toHaveLength(1)
+      const notifications = () => document.querySelectorAll('[aria-label="Notifications"] li')
+      expect(notifications()).toHaveLength(1)
+      await act(async () => {
+        document.querySelector<HTMLButtonElement>('[aria-label="Dismiss notification"]')?.click()
+      })
+      await waitFor(() => notifications().length === 0)
       await act(async () => {
         void getResult().sendNow('queued-selection')
       })
       expect(state.abortBodies).toHaveLength(0)
       expect(state.postBodies).toHaveLength(0)
-      expect(document.querySelectorAll('[aria-label="Notifications"] li')).toHaveLength(2)
+      expect(notifications()).toHaveLength(1)
+      expect(notifications()[0].textContent).toContain('Edit or remove it before sending.')
       await act(() => {
         void getResult().sendNow('queued-selection')
       })
-      expect(document.querySelectorAll('[aria-label="Notifications"] li')).toHaveLength(3)
+      /* A repeated refusal restarts the one notice instead of stacking copies of it. */
+      expect(notifications()).toHaveLength(1)
 
       await act(async () => {
         const edited = getResult().editQueuedMessage('queued-selection')

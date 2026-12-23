@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from 'react'
 import {
-  ChipConfirmModal,
   chipFieldSurfaceClass,
   ChipModal,
   ChipModalBody,
@@ -12,7 +11,9 @@ import {
   ChipModalHeader,
   cn,
 } from '@sim/emcn'
+import { formatCount } from '@sim/utils/formatting'
 import dynamic from 'next/dynamic'
+import { UnsavedChangesModal } from '@/app/workspace/[workspaceId]/components/unsaved-changes-modal'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import {
   useGenerateVersionDescription,
@@ -137,14 +138,13 @@ export function VersionDescriptionModal({
             }
             error={
               isTooLong
-                ? `Description exceeds the ${MAX_DESCRIPTION_LENGTH.toLocaleString()}-character limit (currently ${description.length.toLocaleString()})`
+                ? `Description exceeds the ${formatCount(MAX_DESCRIPTION_LENGTH)}-character limit (currently ${formatCount(description.length)})`
                 : undefined
             }
           >
             <RichMarkdownField
               value={description}
               onChange={setDescription}
-              placeholder='Describe the changes in this version...'
               minHeight={240}
               maxHeight={420}
               disabled={isGenerating}
@@ -163,30 +163,23 @@ export function VersionDescriptionModal({
           cancelDisabled={updateMutation.isPending || isGenerating}
           secondaryActions={[
             {
-              label: isGenerating ? 'Generating...' : 'Generate',
+              label: isGenerating ? 'Generating…' : 'Generate',
               onClick: handleGenerateDescription,
               disabled: isGenerating || updateMutation.isPending,
             },
           ]}
           primaryAction={{
-            label: updateMutation.isPending ? 'Saving...' : 'Save',
+            label: updateMutation.isPending ? 'Saving…' : 'Save',
             onClick: handleSave,
             disabled: updateMutation.isPending || isGenerating || !hasChanges || isTooLong,
           }}
         />
       </ChipModal>
 
-      <ChipConfirmModal
+      <UnsavedChangesModal
         open={showUnsavedChangesAlert}
         onOpenChange={setShowUnsavedChangesAlert}
-        srTitle='Unsaved changes'
-        title='Unsaved changes'
-        text='Discard unsaved changes?'
-        dismissLabel='Keep editing'
-        confirm={{
-          label: 'Discard changes',
-          onClick: handleDiscardChanges,
-        }}
+        onDiscard={handleDiscardChanges}
       />
     </>
   )

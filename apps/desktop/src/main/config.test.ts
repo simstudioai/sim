@@ -122,6 +122,34 @@ describe('createConfigStore', () => {
     expect(readdirSync(dirname(filePath))).toEqual(['settings.json'])
   })
 
+  it('drops the retired theme and zoom keys from disk on the next write', () => {
+    const filePath = tempSettingsPath()
+    writeFileSync(
+      filePath,
+      JSON.stringify({
+        origin: DEFAULT_ORIGIN,
+        browserTheme: 'dark',
+        browserDefaultZoom: 125,
+        terminalTheme: { kind: 'iterm', profileId: 'Solarized' },
+        terminalDefaultZoom: 90,
+      })
+    )
+    const store = createConfigStore(filePath, {})
+    store.set('zoomLevel', 2)
+    expect(store.flush()).toBe(true)
+
+    const saved = JSON.parse(readFileSync(filePath, 'utf8'))
+    for (const key of [
+      'browserTheme',
+      'browserDefaultZoom',
+      'terminalTheme',
+      'terminalDefaultZoom',
+    ]) {
+      expect(saved).not.toHaveProperty(key)
+    }
+    expect(saved.zoomLevel).toBe(2)
+  })
+
   it('retries a failed write instead of dropping every later change', () => {
     const filePath = tempSettingsPath()
     const parent = dirname(filePath)
@@ -176,7 +204,7 @@ describe('createConfigStore', () => {
     try {
       expect(store.setOrigin('https://sim.example.com')).toEqual({
         ok: false,
-        error: 'Could not save the desktop settings file',
+        error: "Couldn't save the desktop settings file",
       })
       expect(store.getOrigin()).toBe(DEFAULT_ORIGIN)
       expect(store.isPersistenceAvailable()).toBe(false)

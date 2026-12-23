@@ -1,5 +1,6 @@
 'use client'
 
+import type { ReactNode } from 'react'
 import { useConsentManager } from '@c15t/nextjs/headless'
 import { Label, Switch } from '@sim/emcn'
 import type { ConsentCategory } from '@/lib/consent/constants'
@@ -8,8 +9,7 @@ import type { ConsentCategory } from '@/lib/consent/constants'
  * Inline link chrome for the consent surfaces, defined here — the module both
  * consumers already share — so it exists once.
  */
-export const CONSENT_LINK_CLASS =
-  'text-[var(--text-primary)] underline underline-offset-2 transition-colors hover:text-[var(--text-body)]'
+export const CONSENT_LINK_CLASS = 'text-[var(--text-primary)] underline underline-offset-2'
 
 interface ConsentCategoryCopy {
   title: string
@@ -52,6 +52,20 @@ interface ConsentPreferencesProps {
   onChange?: (change: { name: ConsentCategoryName; revert: () => void }) => void
   /** Locks every switch, e.g. while a commit is in flight. */
   disabled?: boolean
+  /**
+   * Lays out one category, for a surface with its own row (settings). The banner omits it and
+   * gets the compact list.
+   */
+  renderRow?: (row: ConsentCategoryRow) => ReactNode
+}
+
+interface ConsentCategoryRow {
+  key: string
+  /** The switch's id, for the row's label. */
+  inputId: string
+  title: string
+  description: string
+  control: ReactNode
 }
 
 /**
@@ -62,7 +76,11 @@ interface ConsentPreferencesProps {
  *
  * Must be rendered inside a `ConsentStoreProvider`.
  */
-export function ConsentPreferences({ onChange, disabled = false }: ConsentPreferencesProps) {
+export function ConsentPreferences({
+  onChange,
+  disabled = false,
+  renderRow,
+}: ConsentPreferencesProps) {
   const { consents, selectedConsents, setSelectedConsent, getDisplayedConsents } =
     useConsentManager()
 
@@ -73,34 +91,44 @@ export function ConsentPreferences({ onChange, disabled = false }: ConsentPrefer
    */
   const categories = getDisplayedConsents()
 
+  const rows: ConsentCategoryRow[] = categories.map((type) => {
+    const copy = CONSENT_CATEGORY_COPY[type.name]
+    const inputId = `consent-${type.name}`
+    return {
+      key: type.name,
+      inputId,
+      title: copy?.title ?? type.name,
+      description: copy?.description ?? type.description,
+      control: (
+        <Switch
+          id={inputId}
+          checked={selectedConsents[type.name] ?? consents[type.name] ?? false}
+          disabled={type.disabled || disabled}
+          onCheckedChange={(checked) => {
+            setSelectedConsent(type.name, checked)
+            onChange?.({
+              name: type.name,
+              revert: () => setSelectedConsent(type.name, !checked),
+            })
+          }}
+        />
+      ),
+    }
+  })
+
+  if (renderRow) return <>{rows.map(renderRow)}</>
+
   return (
     <ul className='flex flex-col gap-3'>
-      {categories.map((type) => {
-        const copy = CONSENT_CATEGORY_COPY[type.name]
-        const inputId = `consent-${type.name}`
-        return (
-          <li key={type.name} className='flex items-start justify-between gap-3'>
-            <div className='flex min-w-0 flex-col gap-1'>
-              <Label htmlFor={inputId}>{copy?.title ?? type.name}</Label>
-              <p className='text-caption leading-4 text-[var(--text-muted)]'>
-                {copy?.description ?? type.description}
-              </p>
-            </div>
-            <Switch
-              id={inputId}
-              checked={selectedConsents[type.name] ?? consents[type.name] ?? false}
-              disabled={type.disabled || disabled}
-              onCheckedChange={(checked) => {
-                setSelectedConsent(type.name, checked)
-                onChange?.({
-                  name: type.name,
-                  revert: () => setSelectedConsent(type.name, !checked),
-                })
-              }}
-            />
-          </li>
-        )
-      })}
+      {rows.map((row) => (
+        <li key={row.key} className='flex items-start justify-between gap-3'>
+          <div className='flex min-w-0 flex-col gap-1'>
+            <Label htmlFor={row.inputId}>{row.title}</Label>
+            <p className='text-caption leading-4 text-[var(--text-muted)]'>{row.description}</p>
+          </div>
+          {row.control}
+        </li>
+      ))}
     </ul>
   )
 }

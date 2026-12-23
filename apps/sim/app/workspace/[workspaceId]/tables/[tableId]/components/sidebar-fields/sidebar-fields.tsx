@@ -1,7 +1,8 @@
 'use client'
 
 import type React from 'react'
-import { Label } from '@sim/emcn'
+import { Button, Label, OverflowText } from '@sim/emcn'
+import { ArrowLeft, X } from '@sim/emcn/icons'
 
 /**
  * Field label with a trailing required marker, matching the sidebar field
@@ -27,4 +28,46 @@ export function RequiredLabel({
  */
 export function FieldError({ message }: { message: string }) {
   return <p className='pl-0.5 text-caption text-[var(--text-error)]'>{message}</p>
+}
+
+interface SidebarHeaderProps {
+  title: string
+  onClose: () => void
+  /** Shows a back button before the title. */
+  onBack?: () => void
+}
+
+/**
+ * The header every table sidebar shares: an optional back button, the title, and close.
+ */
+export function SidebarHeader({ title, onClose, onBack }: SidebarHeaderProps) {
+  return (
+    <div className='flex min-h-12 items-center justify-between gap-2 border-b border-[var(--border)] px-3 py-2 max-md:pointer-coarse:py-0.5'>
+      <div className='flex min-w-0 items-center gap-0.5'>
+        {onBack && (
+          <Button
+            variant='ghost'
+            size='icon'
+            onClick={onBack}
+            className='flex-none max-md:pointer-coarse:size-11'
+            aria-label='Back'
+          >
+            <ArrowLeft className='size-4' />
+          </Button>
+        )}
+        <h2 className='flex min-w-0'>
+          <OverflowText label={title} className='text-sm text-[var(--text-primary)]' />
+        </h2>
+      </div>
+      <Button
+        variant='ghost'
+        size='icon'
+        onClick={onClose}
+        className='flex-none max-md:pointer-coarse:size-11'
+        aria-label='Close'
+      >
+        <X className='size-4' />
+      </Button>
+    </div>
+  )
 }

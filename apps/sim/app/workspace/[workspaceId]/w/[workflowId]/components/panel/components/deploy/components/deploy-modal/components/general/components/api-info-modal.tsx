@@ -3,15 +3,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Badge,
-  ChipButtonGroup,
-  ChipButtonGroupItem,
-  ChipConfirmModal,
   ChipModal,
   ChipModalBody,
   ChipModalError,
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
+  ChipSwitch,
   Input,
   Label,
 } from '@sim/emcn'
@@ -20,6 +18,7 @@ import { getMeaningfulWorkflowDescription } from '@/lib/mcp/workflow-tool-schema
 import { normalizeInputFormatValue } from '@/lib/workflows/input-format'
 import { isInputDefinitionTrigger } from '@/lib/workflows/triggers/input-definition-triggers'
 import type { InputFormatField } from '@/lib/workflows/types'
+import { UnsavedChangesModal } from '@/app/workspace/[workspaceId]/components/unsaved-changes-modal'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import { useDeploymentInfo, useUpdatePublicApi } from '@/hooks/queries/deployments'
 import { useUpdateWorkflow, useWorkflowMap } from '@/hooks/queries/workflows'
@@ -191,7 +190,7 @@ export function ApiInfoModal({ open, onOpenChange, workflowId }: ApiInfoModalPro
 
       onOpenChange(false)
     } catch (err: unknown) {
-      const message = getErrorMessage(err, 'Failed to update access settings')
+      const message = getErrorMessage(err, "Couldn't update access settings")
       setSaveError(message)
     } finally {
       setIsSaving(false)
@@ -212,52 +211,55 @@ export function ApiInfoModal({ open, onOpenChange, workflowId }: ApiInfoModalPro
             title='Description'
             value={description}
             onChange={setDescription}
-            placeholder='Describe what this API does...'
             minHeight={80}
           />
 
           {!isPublicApiDisabled && (
             <ChipModalField type='custom' title='Access'>
-              <ChipButtonGroup
-                value={accessMode}
-                onValueChange={(val) => setAccessMode(val as 'api_key' | 'public')}
-              >
-                <ChipButtonGroupItem value='api_key'>API key</ChipButtonGroupItem>
-                <ChipButtonGroupItem value='public'>Public</ChipButtonGroupItem>
-              </ChipButtonGroup>
-              {accessMode === 'public' && (
-                <p className='mt-1 text-caption text-[var(--text-secondary)]'>
-                  Anyone can call this API without authentication. You will be billed for all usage.
-                </p>
+              {(aria) => (
+                <>
+                  <ChipSwitch
+                    {...aria}
+                    value={accessMode}
+                    onChange={setAccessMode}
+                    options={[
+                      { value: 'api_key', label: 'API key' },
+                      { value: 'public', label: 'Public' },
+                    ]}
+                  />
+                  {accessMode === 'public' && (
+                    <p className='mt-1 text-caption text-[var(--text-muted)]'>
+                      Anyone can call this API without authentication. You will be billed for all
+                      usage.
+                    </p>
+                  )}
+                </>
               )}
             </ChipModalField>
           )}
 
           {inputFormat.length > 0 && (
-            <ChipModalField type='custom' title={`Parameters (${inputFormat.length})`}>
+            <ChipModalField type='custom' title='Parameters'>
               <div className='flex flex-col gap-2'>
                 {inputFormat.map((field) => (
                   <div
                     key={field.name}
-                    className='overflow-hidden rounded-sm border border-[var(--border-1)]'
+                    className='overflow-hidden rounded-sm border border-[var(--border)]'
                   >
-                    <div className='flex items-center justify-between bg-[var(--surface-4)] px-2.5 py-[5px]'>
+                    <div className='flex items-center justify-between bg-[var(--surface-4)] px-2.5 py-1.25'>
                       <div className='flex min-w-0 flex-1 items-center gap-2'>
-                        <span className='block truncate text-sm text-[var(--text-tertiary)]'>
+                        <span className='block truncate text-sm text-[var(--text-muted)]'>
                           {field.name}
                         </span>
-                        <Badge variant='type' size='sm'>
-                          {field.type || 'string'}
-                        </Badge>
+                        <Badge>{field.type || 'string'}</Badge>
                       </div>
                     </div>
-                    <div className='rounded-b-[4px] border-t border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
+                    <div className='rounded-b-sm border-t border-[var(--border)] bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
                       <div className='flex flex-col gap-1.5'>
-                        <Label className='text-small'>Description</Label>
+                        <Label className='text-control'>Description</Label>
                         <Input
                           value={paramDescriptions[field.name] || ''}
                           onChange={(e) => handleParamDescriptionChange(field.name, e.target.value)}
-                          placeholder={`Describe ${field.name}`}
                         />
                       </div>
                     </div>
@@ -274,23 +276,16 @@ export function ApiInfoModal({ open, onOpenChange, workflowId }: ApiInfoModalPro
           cancelDisabled={isSaving}
           primaryAction={{
             label: 'Save',
-            onClick: handleSave,
+            onClick: () => void handleSave(),
             disabled: !hasChanges || isSaving,
           }}
         />
       </ChipModal>
 
-      <ChipConfirmModal
+      <UnsavedChangesModal
         open={showUnsavedChangesAlert}
         onOpenChange={setShowUnsavedChangesAlert}
-        srTitle='Unsaved changes'
-        title='Unsaved changes'
-        text='Discard unsaved changes?'
-        dismissLabel='Keep editing'
-        confirm={{
-          label: 'Discard changes',
-          onClick: handleDiscardChanges,
-        }}
+        onDiscard={handleDiscardChanges}
       />
     </>
   )

@@ -18,11 +18,16 @@ export function BrowserThemeNotice({ scopeId }: BrowserThemeNoticeProps) {
 
   return (
     <BrowserNotice
-      message='Some sites apply theme changes after a reload.'
+      message='Some sites apply theme changes after a reload'
       actions={
         <>
           <Chip onClick={() => sendBrowserPanelAction('reload', {}, scopeId)}>Reload page</Chip>
-          <Chip leftIcon={X} aria-label='Dismiss theme notice' onClick={() => setVisible(false)} />
+          <Chip
+            iconOnly
+            leftIcon={X}
+            aria-label='Dismiss theme notice'
+            onClick={() => setVisible(false)}
+          />
         </>
       }
     />

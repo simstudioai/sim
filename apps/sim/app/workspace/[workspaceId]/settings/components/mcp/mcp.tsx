@@ -1,14 +1,25 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
-import { Badge, Button, Chip, ChipConfirmModal, cn, toast, Tooltip } from '@sim/emcn'
-import { ArrowLeft, ChevronDown, Plus } from '@sim/emcn/icons'
+import { Fragment, useEffect, useRef, useState } from 'react'
+import {
+  ActivityRow,
+  Badge,
+  Chip,
+  ChipConfirmModal,
+  cn,
+  EmptyLine,
+  toast,
+  Tooltip,
+} from '@sim/emcn'
+import { Eye, EyeOff, Plus, RefreshCw } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useParams } from 'next/navigation'
-import { useQueryState } from 'nuqs'
 import { McpIcon } from '@/components/icons'
 import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
+import { SettingsPanel } from '@/components/settings/settings-panel'
+import { useSettingsSubview } from '@/components/settings/use-settings-subview'
+import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import { getWorkflowStateContract } from '@/lib/api/contracts/workflows'
 import { getManagedMcpConnectorIcon } from '@/lib/credential-groups/managed-mcp-connector-icons'
@@ -19,20 +30,18 @@ import {
   type McpToolIssue,
 } from '@/lib/mcp/tool-validation'
 import type { McpTransport } from '@/lib/mcp/types'
+import { deleteAction, editAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
-import {
-  mcpServerIdParam,
-  mcpServerIdUrlKeys,
-} from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
+import { mcpServerIdParam } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
 import { getRefreshActionState } from '@/app/workspace/[workspaceId]/settings/components/mcp/refresh-action-state'
 import { getServerToolsLabel } from '@/app/workspace/[workspaceId]/settings/components/mcp/server-tools-label'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsField } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
+import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+  SettingsField,
+  SettingsRow,
+} from '@/app/workspace/[workspaceId]/settings/components/settings-field'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { useMcpOauthPopup } from '@/hooks/mcp/use-mcp-oauth-popup'
@@ -68,8 +77,7 @@ function formatTransportLabel(transport: string): string {
     .join('-')
 }
 
-interface ServerListItemProps {
-  canManage: boolean
+interface ServerRowProps {
   server: McpServer
   tools: McpTool[]
   isConnecting: boolean
@@ -77,11 +85,10 @@ interface ServerListItemProps {
   isRefreshing?: boolean
   discoveryError?: string | null
   onViewDetails: () => void
-  onAuthorize: () => void
 }
 
-function ServerListItem({
-  canManage,
+/** A server's row in the servers list: opens the server's details. */
+function serverRow({
   server,
   tools,
   isConnecting,
@@ -89,8 +96,7 @@ function ServerListItem({
   isRefreshing = false,
   discoveryError = null,
   onViewDetails,
-  onAuthorize,
-}: ServerListItemProps) {
+}: ServerRowProps) {
   const transportLabel = formatTransportLabel(server.transport || 'http')
   const ServerIcon = server.managedConnectorId
     ? getManagedMcpConnectorIcon(server.managedConnectorId)
@@ -118,23 +124,23 @@ function ServerListItem({
   // Transport rides on the description rather than beside the name — inside the
   // row's truncating title a long name would clip it away entirely.
   const statusText = server.managedConnectorId
-    ? 'Managed by Connected accounts'
+    ? 'Managed by Connections'
     : isConnecting
-      ? 'Waiting for authorization...'
+      ? 'Waiting for authorization…'
       : isRefreshing
-        ? 'Refreshing...'
+        ? 'Refreshing…'
         : isLoadingTools && tools.length === 0
-          ? 'Loading...'
+          ? 'Finding tools…'
           : showDiscoveryError
             ? discoveryError
             : toolsLabel
 
   return (
-    <SettingsResourceRow
-      icon={<ServerIcon className='text-[var(--text-icon)]' />}
-      iconFilled={!server.managedConnectorId}
+    <ActivityRow
+      key={server.id}
+      leading={<ServerIcon />}
       title={serverName}
-      description={
+      detail={
         <>
           {`${transportLabel} · `}
           {/* Only the status reddens — the transport is neutral metadata. */}
@@ -147,17 +153,7 @@ function ServerListItem({
           </span>
         </>
       }
-      onClick={onViewDetails}
-      clickLabel={`Open ${serverName}`}
-      navigable
-      trailing={
-        canManage &&
-        !server.managedConnectorId &&
-        server.authType === 'oauth' &&
-        server.connectionStatus !== 'connected' ? (
-          <Chip onClick={onAuthorize}>{isConnecting ? 'Reopen authorization' : 'Authorize'}</Chip>
-        ) : undefined
-      }
+      onOpen={onViewDetails}
     />
   )
 }
@@ -186,10 +182,8 @@ export function MCP() {
   const workspaceId = params.workspaceId as string
   const workspacePermissions = useUserPermissionsContext()
   const canEdit = canMutateWorkspaceSettingsSection('mcp', workspacePermissions)
-  const [selectedServerId, setSelectedServerId] = useQueryState(mcpServerIdParam.key, {
-    ...mcpServerIdParam.parser,
-    ...mcpServerIdUrlKeys,
-  })
+  const subview = useSettingsSubview({ idParam: mcpServerIdParam.key })
+  const selectedServerId = subview.id
   const [searchTerm, setSearchTerm] = useSettingsSearch()
   const [showAddModal, setShowAddModal] = useState(false)
   const [editingServerId, setEditingServerId] = useState<string | null>(null)
@@ -198,15 +192,22 @@ export function MCP() {
   const [expandedTools, setExpandedTools] = useState<Set<string>>(() => new Set())
   const isServerFormOpen = showAddModal || editingServerId !== null
 
+  const serversQuery = useMcpServers(workspaceId)
   const {
-    data: servers = [],
     isLoading: serversLoading,
+    isFetching: serversFetching,
     error: serversError,
-  } = useMcpServers(workspaceId)
+    refetch: refetchServers,
+  } = serversQuery
+  const serversData = isBlockingQueryError(serversQuery) ? undefined : serversQuery.data
+  const servers = serversData ?? []
   const { data: mcpToolsData = [], toolsStateByServer } = useMcpToolsQuery(workspaceId)
-  const { data: storedTools = [], refetch: refetchStoredTools } = useStoredMcpTools(workspaceId, {
+  const storedToolsQuery = useStoredMcpTools(workspaceId, {
     enabled: selectedServerId !== null,
   })
+  const refetchStoredTools = storedToolsQuery.refetch
+  const storedTools =
+    (isBlockingQueryError(storedToolsQuery) ? undefined : storedToolsQuery.data) ?? []
   const forceRefreshToolsMutation = useForceRefreshMcpTools()
   const forceRefreshTools = forceRefreshToolsMutation.mutate
   const createServerMutation = useCreateMcpServer()
@@ -222,7 +223,7 @@ export function MCP() {
   const domainPolicyUnavailable =
     isServerFormOpen && (allowedMcpDomainsPending || allowedMcpDomainsFailed)
   const domainPolicyError = allowedMcpDomainsFailed
-    ? 'Unable to load the MCP domain policy. Try again before saving this server.'
+    ? "Couldn't load the MCP domain policy. Try again before saving this server."
     : undefined
   const { connectingServers: connectingOauthServers, startOauthForServer } = useMcpOauthPopup({
     workspaceId,
@@ -248,8 +249,6 @@ export function MCP() {
     if (!serverToDeleteId) return
 
     const serverId = serverToDeleteId
-    setServerToDeleteId(null)
-
     setDeletingServers((prev) => new Set(prev).add(serverId))
 
     try {
@@ -257,10 +256,7 @@ export function MCP() {
       // Deleting from the detail view leaves a dead id in the URL — drop it so Back
       // doesn't land on a server that no longer exists.
       if (selectedServerId === serverId) handleBackToList()
-      logger.info(`Removed MCP server: ${serverId}`)
-    } catch (error) {
-      logger.error('Failed to remove MCP server:', error)
-      toast.error('Failed to remove MCP server', { description: getErrorMessage(error) })
+      logger.info('Removed MCP server', { serverId })
     } finally {
       setDeletingServers((prev) => {
         const newSet = new Set(prev)
@@ -287,14 +283,13 @@ export function MCP() {
   )
 
   const handleViewDetails = (serverId: string) => {
-    setSelectedServerId(serverId)
+    subview.open(serverId)
     if (canEdit) forceRefreshTools(workspaceId)
     refetchStoredTools()
   }
 
-  /** Closing replaces the URL — Back should leave the section, not reopen the detail view. */
   const handleBackToList = () => {
-    setSelectedServerId(null, { history: 'replace' })
+    subview.close()
     setExpandedTools(new Set())
   }
 
@@ -338,7 +333,9 @@ export function MCP() {
       }
     } catch (error) {
       logger.error('Failed to refresh MCP server:', error)
-      toast.error('Failed to refresh MCP server', { description: getErrorMessage(error) })
+      toast.error("Couldn't refresh MCP server", {
+        description: getUserFacingErrorMessage(error, ''),
+      })
     }
   }
 
@@ -409,30 +406,28 @@ export function MCP() {
   // not blank the page — the servers still render, each row surfacing its own discovery
   // state via `toolsStateByServer`.
   const listError = serversError
-  const hasServers = servers && servers.length > 0
   const showNoResults = searchTerm.trim() && filteredServers.length === 0 && servers.length > 0
 
-  // Delete is reachable from both the list and the detail header, so the confirm
-  // modal has to render in whichever branch is mounted.
+  // Delete lives in the detail header only; list rows open the detail.
   const deleteConfirmModal = canEdit ? (
     <ChipConfirmModal
       open={showDeleteDialog}
       onOpenChange={(open) => {
         if (!open) setServerToDeleteId(null)
       }}
-      srTitle='Delete MCP server'
       title='Delete MCP server'
       text={[
-        'Delete ',
         {
-          text: servers.find((s) => s.id === serverToDeleteId)?.name || 'this server',
+          text: servers.find((s) => s.id === serverToDeleteId)?.name || 'This server',
           bold: true,
         },
-        '? This cannot be undone.',
+        "'s tools stop working in every workflow that uses them. This cannot be undone",
       ]}
       confirm={{ label: 'Delete', onClick: confirmDeleteServer }}
     />
   ) : null
+
+  if (selectedServerId !== null && serversLoading) return null
 
   if (selectedServer) {
     const { server, tools } = selectedServer
@@ -446,207 +441,174 @@ export function MCP() {
 
     return (
       <SettingsPanel
-        back={{ text: 'MCP tools', icon: ArrowLeft, onSelect: handleBackToList }}
+        back={{ onSelect: handleBackToList }}
         title={server.name || 'Unnamed server'}
         actions={
           canEdit && !server.managedConnectorId
             ? [
                 {
-                  text: refreshAction.text,
+                  label: refreshAction.label,
+                  icon: RefreshCw,
                   textTone: refreshAction.textTone,
                   onSelect: () => handleRefreshServer(server.id),
                   disabled: refreshAction.disabled,
                 },
-                {
-                  text: 'Edit',
-                  onSelect: () => setEditingServerId(server.id),
-                },
-                {
-                  id: 'delete',
-                  text: deletingServers.has(server.id) ? 'Deleting...' : 'Delete',
-                  onSelect: () => handleRemoveServer(server.id),
+                editAction(() => setEditingServerId(server.id)),
+                deleteAction(() => handleRemoveServer(server.id), {
+                  label: deletingServers.has(server.id) ? 'Deleting…' : 'Delete',
                   disabled: deletingServers.has(server.id),
-                },
+                }),
               ]
             : []
         }
       >
+        {listError && (
+          <SettingsQueryErrorState
+            error={listError}
+            fallback="Couldn't load MCP servers"
+            isRetrying={serversFetching}
+            onRetry={() => void refetchServers()}
+          />
+        )}
+        {storedToolsQuery.error && (
+          <SettingsQueryErrorState
+            error={storedToolsQuery.error}
+            fallback="Couldn't load which workflows use these tools"
+            isRetrying={storedToolsQuery.isFetching}
+            onRetry={() => void refetchStoredTools()}
+          />
+        )}
         <SettingsSection label='Server'>
-          <div className='flex flex-col gap-4.5'>
-            <SettingsField label='Server name'>{server.name || 'Unnamed server'}</SettingsField>
+          <SettingsField label='Transport'>{transportLabel}</SettingsField>
 
-            <SettingsField label='Transport'>{transportLabel}</SettingsField>
-
-            {server.url && (
-              <SettingsField label='URL' breakAll>
-                {server.url}
-              </SettingsField>
-            )}
-
-            {server.managedConnectorId && (
-              <SettingsField label='Managed by'>Connected accounts</SettingsField>
-            )}
-
-            {server.authType === 'oauth' &&
-              server.connectionStatus === 'connected' &&
-              !server.managedConnectorId && (
-                <SettingsField label='Account'>
-                  Everyone who uses this server acts as the account that signed in to it.
-                </SettingsField>
-              )}
-
-            {server.connectionStatus !== 'connected' && (
-              <SettingsField label='Status'>
-                <p className='text-sm text-[var(--text-error)]'>
-                  {getServerToolsLabel(
-                    [],
-                    server.connectionStatus,
-                    server.lastError,
-                    server.authType
-                  )}
-                </p>
-              </SettingsField>
-            )}
-
-            {canEdit &&
-              !server.managedConnectorId &&
-              server.authType === 'oauth' &&
-              server.connectionStatus !== 'connected' && (
-                <SettingsField label='Authentication'>
-                  <div>
-                    <Chip
-                      variant='primary'
-                      onClick={async () => {
-                        await startOauthForServer(server.id)
-                      }}
-                    >
-                      {connectingOauthServers.has(server.id) ? 'Reopen authorization' : 'Authorize'}
-                    </Chip>
-                  </div>
-                </SettingsField>
-              )}
-          </div>
-        </SettingsSection>
-
-        <SettingsSection label={`Tools (${tools.length})`}>
-          {tools.length === 0 ? (
-            <p className='text-sm text-[var(--text-muted)]'>No tools available</p>
-          ) : (
-            <div className='flex flex-col gap-2'>
-              {tools.map((tool) => {
-                const issues = getStoredToolIssues(server.id, tool.name)
-                const affectedWorkflows = issues.map((i) => i.workflowName)
-                const isExpanded = expandedTools.has(tool.name)
-                const hasParams =
-                  tool.inputSchema?.properties &&
-                  Object.keys(tool.inputSchema.properties).length > 0
-                const requiredParams = tool.inputSchema?.required || []
-
-                return (
-                  <div
-                    key={tool.name}
-                    className='overflow-hidden rounded-md border border-[var(--border-1)] bg-[var(--surface-3)]'
-                  >
-                    <Button
-                      type='button'
-                      variant='ghost'
-                      onClick={() => hasParams && toggleToolExpanded(tool.name)}
-                      className={cn(
-                        'flex h-auto w-full items-start justify-between rounded-none px-2.5 py-2 text-left text-sm',
-                        hasParams && 'cursor-pointer hover-hover:bg-[var(--surface-4)]'
-                      )}
-                      disabled={!hasParams}
-                    >
-                      <div className='flex-1'>
-                        <div className='flex h-[16px] items-center gap-1.5'>
-                          <p className='text-sm leading-none text-[var(--text-primary)]'>
-                            {tool.name}
-                          </p>
-                          {issues.length > 0 && (
-                            <Tooltip.Root>
-                              <Tooltip.Trigger asChild>
-                                <div className='flex items-center'>
-                                  <Badge variant={getIssueBadgeVariant(issues[0].issue)} size='sm'>
-                                    {getIssueBadgeLabel(issues[0].issue)}
-                                  </Badge>
-                                </div>
-                              </Tooltip.Trigger>
-                              <Tooltip.Content>
-                                Update in: {affectedWorkflows.join(', ')}
-                              </Tooltip.Content>
-                            </Tooltip.Root>
-                          )}
-                        </div>
-                        {tool.description && (
-                          <p className='mt-1 text-sm text-[var(--text-tertiary)]'>
-                            {tool.description}
-                          </p>
-                        )}
-                      </div>
-                      {hasParams && (
-                        <ChevronDown
-                          className={cn(
-                            'mt-0.5 size-[14px] shrink-0 text-[var(--text-muted)] transition-transform duration-200',
-                            isExpanded && 'rotate-180'
-                          )}
-                        />
-                      )}
-                    </Button>
-
-                    {isExpanded && hasParams && (
-                      <div className='border-t border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 py-2'>
-                        <p className='mb-1.5 text-caption tracking-wide text-[var(--text-muted)] uppercase'>
-                          Parameters
-                        </p>
-                        <div className='flex flex-col gap-1.5'>
-                          {Object.entries(tool.inputSchema!.properties!).map(
-                            ([paramName, param]) => {
-                              const isRequired = requiredParams.includes(paramName)
-                              const paramType =
-                                typeof param === 'object' && param !== null
-                                  ? (param as { type?: string }).type || 'any'
-                                  : 'any'
-                              const paramDesc =
-                                typeof param === 'object' && param !== null
-                                  ? (param as { description?: string }).description
-                                  : undefined
-
-                              return (
-                                <div
-                                  key={paramName}
-                                  className='rounded-sm border border-[var(--border-1)] bg-[var(--surface-3)] px-2 py-1.5'
-                                >
-                                  <div className='flex items-center gap-1.5'>
-                                    <span className='text-small text-[var(--text-primary)]'>
-                                      {paramName}
-                                    </span>
-                                    <Badge variant='outline' size='sm'>
-                                      {paramType}
-                                    </Badge>
-                                    {isRequired && (
-                                      <Badge variant='default' size='sm'>
-                                        required
-                                      </Badge>
-                                    )}
-                                  </div>
-                                  {paramDesc && (
-                                    <p className='mt-[3px] text-caption leading-relaxed text-[var(--text-tertiary)]'>
-                                      {paramDesc}
-                                    </p>
-                                  )}
-                                </div>
-                              )
-                            }
-                          )}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
+          {server.url && (
+            <SettingsField label='URL' breakAll>
+              {server.url}
+            </SettingsField>
           )}
+
+          {server.managedConnectorId && (
+            <SettingsField label='Managed by'>Connections</SettingsField>
+          )}
+
+          {server.authType === 'oauth' &&
+            server.connectionStatus === 'connected' &&
+            !server.managedConnectorId && (
+              <SettingsField label='Account'>
+                Everyone who uses this server acts as the account that signed in to it
+              </SettingsField>
+            )}
+
+          {server.connectionStatus !== 'connected' && (
+            <SettingsField label='Status'>
+              <p className='text-sm text-[var(--text-error)]'>
+                {getServerToolsLabel(
+                  [],
+                  server.connectionStatus,
+                  server.lastError,
+                  server.authType
+                )}
+              </p>
+            </SettingsField>
+          )}
+
+          {canEdit &&
+            !server.managedConnectorId &&
+            server.authType === 'oauth' &&
+            server.connectionStatus !== 'connected' && (
+              <SettingsRow label='Authentication'>
+                <Chip
+                  variant='border-shadow'
+                  onClick={async () => {
+                    await startOauthForServer(server.id)
+                  }}
+                >
+                  {connectingOauthServers.has(server.id) ? 'Reopen authorization' : 'Authorize'}
+                </Chip>
+              </SettingsRow>
+            )}
         </SettingsSection>
+
+        <SettingsList title='Tools' empty='No tools yet'>
+          {tools.map((tool) => {
+            const issues = getStoredToolIssues(server.id, tool.name)
+            const affectedWorkflows = issues.map((i) => i.workflowName)
+            const isExpanded = expandedTools.has(tool.name)
+            const toolParams: Record<string, unknown> = tool.inputSchema?.properties ?? {}
+            const hasParams = Object.keys(toolParams).length > 0
+            const requiredParams = tool.inputSchema?.required || []
+
+            return (
+              <Fragment key={tool.name}>
+                <ActivityRow
+                  readOnly
+                  title={tool.name}
+                  detail={tool.description || undefined}
+                  textMetadata={
+                    issues.length > 0 ? (
+                      <Tooltip.Root>
+                        <Tooltip.Trigger asChild>
+                          <span className='flex items-center'>
+                            <Badge variant={getIssueBadgeVariant(issues[0].issue)}>
+                              {getIssueBadgeLabel(issues[0].issue)}
+                            </Badge>
+                          </span>
+                        </Tooltip.Trigger>
+                        <Tooltip.Content>Update in: {affectedWorkflows.join(', ')}</Tooltip.Content>
+                      </Tooltip.Root>
+                    ) : undefined
+                  }
+                  actions={
+                    hasParams ? (
+                      <SettingsRowActions
+                        subject={tool.name}
+                        actions={[
+                          {
+                            label: isExpanded ? 'Hide parameters' : 'Show parameters',
+                            icon: isExpanded ? EyeOff : Eye,
+                            primary: true,
+                            expanded: isExpanded,
+                            onSelect: () => toggleToolExpanded(tool.name),
+                          },
+                        ]}
+                      />
+                    ) : undefined
+                  }
+                />
+
+                {isExpanded && hasParams && (
+                  <li className='flex list-none flex-col gap-2 px-2 pb-2'>
+                    {Object.entries(toolParams).map(([paramName, param]) => {
+                      const paramType =
+                        typeof param === 'object' && param !== null
+                          ? (param as { type?: string }).type || 'any'
+                          : 'any'
+                      const paramDesc =
+                        typeof param === 'object' && param !== null
+                          ? (param as { description?: string }).description
+                          : undefined
+
+                      return (
+                        <div key={paramName} className='flex flex-col gap-0.5'>
+                          <div className='flex items-center gap-2'>
+                            <span className='text-sm text-[var(--text-primary)]'>{paramName}</span>
+                            <Badge>{paramType}</Badge>
+                            {requiredParams.includes(paramName) && <Badge>required</Badge>}
+                          </div>
+                          {paramDesc && (
+                            <p className='text-caption leading-4.5 text-[var(--text-muted)]'>
+                              {paramDesc}
+                            </p>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </li>
+                )}
+              </Fragment>
+            )
+          })}
+        </SettingsList>
 
         {canEdit && (
           <McpServerFormModal
@@ -657,13 +619,12 @@ export function MCP() {
             mode='edit'
             initialData={editInitialData}
             onSubmit={async (config) => {
-              const currentServer = servers.find((s) => s.id === selectedServerId)
               await updateServerMutation.mutateAsync({
                 workspaceId,
-                serverId: selectedServerId!,
+                serverId: server.id,
                 updates: {
                   ...config,
-                  enabled: currentServer?.enabled ?? true,
+                  enabled: server.enabled,
                 },
               })
             }}
@@ -686,32 +647,33 @@ export function MCP() {
         search={{
           value: searchTerm,
           onChange: setSearchTerm,
-          placeholder: 'Search servers...',
+          placeholder: 'Search servers…',
         }}
         actions={
-          canEdit
+          canEdit && !serversLoading && serversData !== undefined
             ? [
                 {
-                  text: 'Add server',
+                  label: 'Add server',
                   icon: Plus,
                   variant: 'primary',
                   onSelect: () => setShowAddModal(true),
-                  disabled: serversLoading,
                 },
               ]
             : []
         }
       >
-        {listError ? (
-          <SettingsEmptyState>
-            {getErrorMessage(listError, 'Failed to load MCP servers')}
-          </SettingsEmptyState>
-        ) : serversLoading ? (
-          <SettingsEmptyState>Loading...</SettingsEmptyState>
-        ) : !hasServers ? (
-          <SettingsEmptyState>No MCP servers yet</SettingsEmptyState>
+        {listError && (
+          <SettingsQueryErrorState
+            error={listError}
+            fallback="Couldn't load MCP servers"
+            isRetrying={serversFetching}
+            onRetry={() => void refetchServers()}
+          />
+        )}
+        {!serversData || serversLoading ? null : showNoResults ? (
+          <EmptyLine>No matching servers</EmptyLine>
         ) : (
-          <div className={RESOURCE_LIST_STACK}>
+          <SettingsList title='Servers' empty='No MCP servers yet'>
             {filteredServers.map((server) => {
               if (!server?.id) return null
               const tools = toolsByServer[server.id] || []
@@ -720,32 +682,21 @@ export function MCP() {
                 ? serverToolsState.isLoading || serverToolsState.isFetching
                 : false
 
-              return (
-                <ServerListItem
-                  key={server.id}
-                  canManage={canEdit}
-                  server={server}
-                  tools={tools}
-                  isConnecting={connectingOauthServers.has(server.id)}
-                  isLoadingTools={isLoadingTools}
-                  isRefreshing={
-                    refreshServerMutation.isPending &&
-                    refreshServerMutation.variables?.serverId === server.id
-                  }
-                  discoveryError={
-                    serverToolsState?.error ? getErrorMessage(serverToolsState.error) : null
-                  }
-                  onViewDetails={() => handleViewDetails(server.id)}
-                  onAuthorize={() => startOauthForServer(server.id)}
-                />
-              )
+              return serverRow({
+                server,
+                tools,
+                isConnecting: connectingOauthServers.has(server.id),
+                isLoadingTools,
+                isRefreshing:
+                  refreshServerMutation.isPending &&
+                  refreshServerMutation.variables?.serverId === server.id,
+                discoveryError: serverToolsState?.error
+                  ? getErrorMessage(serverToolsState.error)
+                  : null,
+                onViewDetails: () => handleViewDetails(server.id),
+              })
             })}
-            {showNoResults && (
-              <SettingsEmptyState variant='inline'>
-                No servers found matching &quot;{searchTerm}&quot;
-              </SettingsEmptyState>
-            )}
-          </div>
+          </SettingsList>
         )}
       </SettingsPanel>
 
@@ -770,8 +721,6 @@ export function MCP() {
           domainPolicyError={domainPolicyError}
         />
       )}
-
-      {deleteConfirmModal}
     </>
   )
 }

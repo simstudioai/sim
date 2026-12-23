@@ -80,13 +80,17 @@ export function DirectorySyncForm({
     <ChipModal open onOpenChange={(open) => !open && onClose()} srTitle={title}>
       <ChipModalHeader onClose={onClose}>{title}</ChipModalHeader>
       <ChipModalBody>
-        <ChipModalDescription>
-          {source === 'okta'
-            ? 'Use an Okta API token that can list users in your organization.'
-            : source === 'entra'
-              ? 'Register an app in your Microsoft Entra tenant and grant admin consent for the Microsoft Graph User.Read.All application permission. Use the client secret value.'
-              : 'Use profiles from your SCIM provisioning connection.'}
-        </ChipModalDescription>
+        {source === 'okta' && (
+          <ChipModalDescription>
+            Use an Okta API token that can list users in your organization
+          </ChipModalDescription>
+        )}
+        {source === 'entra' && (
+          <ChipModalDescription>
+            Register an app in your Microsoft Entra tenant and grant admin consent for the Microsoft
+            Graph User.Read.All application permission. Use the client secret value.
+          </ChipModalDescription>
+        )}
         {source === 'okta' && (
           <>
             <ChipModalField
@@ -170,14 +174,14 @@ export function DirectorySyncForm({
             <ChipModalField type='custom' title='Provisioning connection'>
               {() => (
                 <div aria-live='polite'>
-                  <p className='text-small text-[var(--text-body)]'>
+                  <p className='text-sm text-[var(--text-primary)]'>
                     {provisioning.isPending
-                      ? 'Checking provisioning...'
+                      ? 'Checking provisioning…'
                       : provisioning.isError
-                        ? 'Failed to load the provisioning connection.'
+                        ? "Couldn't load provisioning connection"
                         : scimReady
                           ? 'Active'
-                          : 'Enable provisioning first.'}
+                          : 'Enable provisioning first'}
                   </p>
                   {isOrganizationSettingsSectionAvailable('sso', settingsFeatures) && (
                     <ChipLink
@@ -190,7 +194,9 @@ export function DirectorySyncForm({
                     </ChipLink>
                   )}
                   {!provisioning.isFetching && !scimReady && (
-                    <Chip onClick={() => void provisioning.refetch()}>Check again</Chip>
+                    <Chip onClick={() => void provisioning.refetch()}>
+                      {provisioning.isError ? 'Try again' : 'Refresh'}
+                    </Chip>
                   )}
                 </div>
               )}
@@ -199,11 +205,11 @@ export function DirectorySyncForm({
         )}
         {source !== 'scim' && (
           <ChipModalDescription>
-            Sim stores these credentials encrypted for scheduled syncs.
+            Sim stores these credentials encrypted for scheduled syncs
           </ChipModalDescription>
         )}
         {disabled && (
-          <ChipModalDescription>Sync is running. You can close this window.</ChipModalDescription>
+          <ChipModalDescription>Sync is running; you can close this window</ChipModalDescription>
         )}
         <ChipModalError>{actions.error?.message}</ChipModalError>
       </ChipModalBody>
@@ -212,7 +218,7 @@ export function DirectorySyncForm({
         cancelLabel='Back'
         cancelDisabled={disabled}
         primaryAction={{
-          label: disabled ? 'Syncing...' : current ? 'Save and sync' : 'Connect and sync',
+          label: disabled ? 'Syncing…' : current ? 'Save and sync' : 'Connect and sync',
           disabled: Boolean(disabled || !canSubmit),
           onClick: connect,
         }}

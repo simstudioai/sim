@@ -30,9 +30,9 @@ const PNG =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zl1sAAAAASUVORK5CYII='
 
 /**
- * Sim's real Desktop settings page, so the Full file access switch is the one users get: a real
- * click supplies the user activation the setter requires, and a failed save shows Sim's own error.
- * The Forget button stands in for Sim's chat-side folder removal, which has no settings UI.
+ * Sim's real Desktop settings page, so the Full file access switch and the Allowed folders list
+ * are the ones users get: a real click supplies the user activation their setters require, and a
+ * failed save shows Sim's own error.
  */
 const SETTINGS_SOURCE = `import { createRoot } from 'react-dom/client';
 import { ToastProvider } from '@sim/emcn';
@@ -59,18 +59,7 @@ createRoot(document.getElementById('settings')).render(
 
 const FIXTURE_PAGE = `<!doctype html><title>Local file fixture</title><link rel="stylesheet" href="/settings.css">
 <h1>Local files</h1>
-<button id="forget">Forget folders</button>
 <div id="settings" style="height:calc(100vh - 80px)"></div>
-<script>
-  const forget = document.getElementById('forget')
-  forget.addEventListener('click', async () => {
-    const api = window.simDesktop
-    const result = await api.localFilesystem({ operation: 'list_mounts' })
-    for (const mount of result.data.mounts)
-      await api.localFilesystem({ operation: 'forget_mount', uri: mount.uri })
-    forget.textContent = 'Forgotten'
-  })
-</script>
 <script src="/settings.js"></script>`
 
 /**
@@ -280,7 +269,9 @@ const test = base.extend<{ localFiles: LocalFilesFixture }>({
       const { app } = launched
       const window = await app.firstWindow()
       await focusFirstWindow(app)
-      await expect(window.getByRole('heading', { name: 'Local files', exact: true })).toBeVisible()
+      await expect(
+        window.getByRole('heading', { level: 1, name: 'Local files', exact: true })
+      ).toBeVisible()
       const invoke = (request: DesktopLocalFileRequest) =>
         window.evaluate(async (input) => {
           const api = (globalThis as DesktopBridge).simDesktop
@@ -585,54 +576,6 @@ test('folder consent is asked once per folder, shared across chats, and bound to
       ok: true,
     })
   })
-
-  await test.step('File → Folder Access opens over a focused utility window', async () => {
-    const serverShown = app.waitForEvent('window', { timeout: 10_000 })
-    await app.evaluate(({ Menu }) => {
-      const item = Menu.getApplicationMenu()
-        ?.items.flatMap((entry) => entry.submenu?.items ?? [])
-        .find((entry) => entry.label === 'Server…')
-      if (!item) throw new Error('Server menu item missing')
-      item.click()
-    })
-    await expect(await serverShown).toHaveTitle('Sim - Server')
-    await expect
-      .poll(() =>
-        app.evaluate(({ BrowserWindow }) =>
-          BrowserWindow.getAllWindows().some(
-            (win) => win.webContents.getURL().endsWith('server.html') && win.isVisible()
-          )
-        )
-      )
-      .toBe(true)
-    const accessMenu = await app.evaluate(({ BrowserWindow, Menu }) => {
-      const utility = BrowserWindow.getAllWindows().find((win) =>
-        win.webContents.getURL().endsWith('server.html')
-      )
-      if (!utility) throw new Error('Server window missing')
-      const item = Menu.getApplicationMenu()
-        ?.items.flatMap((entry) => entry.submenu?.items ?? [])
-        .find((entry) => entry.label === 'Folder Access…')
-      if (!item) throw new Error('Folder Access menu item missing')
-      const popup = Menu.prototype.popup
-      let shown: { anchoredToUtility: boolean; items: string[] } | undefined
-      Menu.prototype.popup = function (this: Electron.Menu, options) {
-        shown = {
-          anchoredToUtility: options?.window === utility,
-          items: this.items.map((entry) => entry.label),
-        }
-      }
-      try {
-        item.click(undefined, utility)
-      } finally {
-        Menu.prototype.popup = popup
-      }
-      utility.close()
-      return shown
-    })
-    expect(accessMenu?.anchoredToUtility).toBe(true)
-    expect(accessMenu?.items).toContain('Add Folder…')
-  })
 })
 
 test('Full file access is opt-in, survives restart, turns off cleanly, and fails closed when it cannot be saved', async ({
@@ -747,7 +690,7 @@ test('Full file access is opt-in, survives restart, turns off cleanly, and fails
         await session.fullAccess.click()
         await expect(
           session.window.getByText(
-            'Could not save file access settings. Your previous setting may return after restarting Sim.',
+            "Couldn't save file access settings. Your previous setting may return after restarting Sim.",
             { exact: true }
           )
         ).toBeVisible()
@@ -1049,11 +992,14 @@ test('remembered folder grants survive restart until forgotten, replaced, or sig
     })
   })
 
-  await test.step('forgetting a folder revokes native reads and survives restart', async () => {
-    await session.window.getByRole('button', { name: 'Forget folders', exact: true }).click()
-    await expect(
-      session.window.getByRole('button', { name: 'Forgotten', exact: true })
-    ).toBeVisible()
+  await test.step('Settings → Desktop → Allowed folders forgets a folder, revoking native reads across a restart', async () => {
+    const allowedFolders = session.window.getByRole('region', {
+      name: 'Allowed folders',
+      exact: true,
+    })
+    await allowedFolders.getByRole('button', { name: 'Actions for Reports', exact: true }).click()
+    await session.window.getByRole('menuitem', { name: 'Forget', exact: true }).click()
+    await expect(allowedFolders.getByText('No folders yet', { exact: true })).toBeVisible()
     await restart()
     expect(await answerTextRead('Allow folder')).toMatchObject({ ok: true })
   })

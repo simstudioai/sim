@@ -151,7 +151,7 @@ async function check(name: string, run: () => Promise<void>, page?: Page) {
     const browserState = await page
       ?.evaluate(() => {
         const selection = getSelection()
-        const editable = document.querySelector('.rich-markdown-prose[contenteditable="true"]')
+        const editable = document.querySelector('.sim-prose-document[contenteditable="true"]')
         return {
           url: location.href,
           body: document.body.innerText.slice(0, 2000),
@@ -209,7 +209,7 @@ function isCancelledRscFetch(message: string): boolean {
 }
 
 async function wideTableProof(page: Page) {
-  const table = page.locator('.rich-markdown-prose table').filter({ hasText: 'Option Alpha' })
+  const table = page.locator('.sim-prose-document table').filter({ hasText: 'Option Alpha' })
   await expect(table).toBeVisible({ timeout: 120_000 })
   const geometry = await table.evaluate((element) => {
     const wrapper = element.parentElement
@@ -255,7 +255,7 @@ async function contained(page: Page) {
     await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
     'Document overflow'
   )
-  const editor = page.locator('.rich-markdown-prose').filter({ visible: true })
+  const editor = page.locator('.sim-prose-document').filter({ visible: true })
   const layout = await editor.evaluate((element) => ({
     width: element.clientWidth,
     scroll: element.scrollWidth,
@@ -281,7 +281,7 @@ async function proveCode(page: Page) {
 
 async function proveFeatures(page: Page) {
   const longCell = page
-    .locator('.rich-markdown-prose table')
+    .locator('.sim-prose-document table')
     .filter({ hasText: 'long-reference-' })
     .locator('td')
     .first()
@@ -293,7 +293,7 @@ async function proveFeatures(page: Page) {
     ),
     'A long token expands its column without a bound'
   )
-  const aligned = page.locator('.rich-markdown-prose table').filter({ hasText: 'Escaped | pipe' })
+  const aligned = page.locator('.sim-prose-document table').filter({ hasText: 'Escaped | pipe' })
   assert(
     await aligned.evaluate(
       (element) =>
@@ -319,7 +319,7 @@ async function proveFeatures(page: Page) {
     await image.evaluate(
       (element) =>
         element.getBoundingClientRect().width <=
-        (element.closest('.rich-markdown-prose')?.clientWidth ?? 0)
+        (element.closest('.sim-prose-document')?.clientWidth ?? 0)
     ),
     'Image exceeds the reading column'
   )
@@ -406,7 +406,7 @@ async function armFocusSettled(editor: Locator) {
 async function editLastCell(page: Page, marker: string) {
   await wideTableProof(page)
   const last = page
-    .locator('.rich-markdown-prose table')
+    .locator('.sim-prose-document table')
     .filter({ hasText: 'Option Alpha' })
     .locator('tr')
     .nth(1)
@@ -430,19 +430,19 @@ async function editLastCell(page: Page, marker: string) {
     assert(saved.includes(preserved), `Saving lost ${preserved}`)
   }
   await page.reload({ waitUntil: 'domcontentloaded' })
-  await expect(page.locator('.rich-markdown-prose').filter({ visible: true })).toContainText(
+  await expect(page.locator('.sim-prose-document').filter({ visible: true })).toContainText(
     marker,
     { timeout: 120_000 }
   )
   await contained(page)
-  await expect(page.locator('.rich-markdown-prose[contenteditable="true"]')).toBeVisible({
+  await expect(page.locator('.sim-prose-document[contenteditable="true"]')).toBeVisible({
     timeout: 120_000,
   })
   await page.bringToFront()
-  const editor = page.locator('.rich-markdown-prose[contenteditable="true"]')
+  const editor = page.locator('.sim-prose-document[contenteditable="true"]')
   await armFocusSettled(editor)
   await page
-    .locator('.rich-markdown-prose strong')
+    .locator('.sim-prose-document strong')
     .filter({ hasText: /^bold$/ })
     .click()
   await expect(editor).toBeFocused()
@@ -497,7 +497,7 @@ async function provePastePersistence(page: Page, browserName: string) {
     await page.goto(new URL(`/workspace/${workspaceId}/files/${pastedFileId}`, base).href, {
       waitUntil: 'domcontentloaded',
     })
-    const editor = page.locator('.rich-markdown-prose[contenteditable="true"]')
+    const editor = page.locator('.sim-prose-document[contenteditable="true"]')
     await expect(editor).toBeVisible({ timeout: 120_000 })
     await expect(editor).toContainText('Start here.')
     const marker = `paste-${browserName}`
@@ -703,7 +703,7 @@ async function proveWarmNavigation(page: Page, browserName: string) {
       new URL(`/workspace/${workspaceId}/files/${origin.id}?folderId=${folderId}`, base).href,
       { waitUntil: 'domcontentloaded' }
     )
-    const editor = page.locator('.rich-markdown-prose[contenteditable="true"]')
+    const editor = page.locator('.sim-prose-document[contenteditable="true"]')
     await expect(editor).toBeVisible({ timeout: 30_000 })
     for (const keepFindOpen of [false, true]) {
       await editor.evaluate((element) => {
@@ -732,7 +732,7 @@ async function proveWarmNavigation(page: Page, browserName: string) {
       await page.getByRole('button', { name: 'Close find', exact: true }).click()
     const lastParagraph = editor.locator(':scope > p').filter({ hasText: /^Last paragraph\.$/ })
     await lastParagraph.evaluate((element) => {
-      const instance = (element.closest('.rich-markdown-prose') as TiptapEditorHTMLElement).editor
+      const instance = (element.closest('.sim-prose-document') as TiptapEditorHTMLElement).editor
       if (!instance) throw new Error('The restored paragraph has no editor instance')
       instance
         .chain()
@@ -754,7 +754,7 @@ async function proveWarmNavigation(page: Page, browserName: string) {
     await expect(commands).toHaveCount(0)
 
     await lastParagraph.evaluate((element) => {
-      const instance = (element.closest('.rich-markdown-prose') as TiptapEditorHTMLElement).editor
+      const instance = (element.closest('.sim-prose-document') as TiptapEditorHTMLElement).editor
       if (!instance) throw new Error('The restored paragraph has no editor instance')
       instance
         .chain()
@@ -791,7 +791,7 @@ async function proveWarmNavigation(page: Page, browserName: string) {
 
     // The restored collaboration room persists both control edits and subsequent typing.
     await heading.evaluate((element) => {
-      const instance = (element.closest('.rich-markdown-prose') as TiptapEditorHTMLElement).editor
+      const instance = (element.closest('.sim-prose-document') as TiptapEditorHTMLElement).editor
       if (!instance) throw new Error('The restored heading has no editor instance')
       instance
         .chain()
@@ -822,6 +822,9 @@ async function proveWarmNavigation(page: Page, browserName: string) {
     await page.screenshot({ path: resolve(artifactDir, `navigation-${browserName}.png`) })
   } finally {
     page.off('console', captureError)
+    // Leave the file first: deleting it under an open page makes the page refetch its folders and
+    // record, and closing the browser mid-refetch is reported by WebKit as an access-control failure.
+    await page.goto('about:blank').catch(() => {})
     const deletions = await Promise.allSettled(
       files.map((file) =>
         request(`/api/workspaces/${workspaceId}/files/${file.id}`, undefined, 'DELETE')
@@ -846,13 +849,13 @@ async function proveCollaborationCursor(page: Page) {
   peer.on('pageerror', (error) => errors.push(error.message))
   try {
     await peer.goto(page.url(), { waitUntil: 'domcontentloaded', timeout: 360_000 })
-    await expect(peer.locator('.rich-markdown-prose[contenteditable="true"]')).toBeVisible({
+    await expect(peer.locator('.sim-prose-document[contenteditable="true"]')).toBeVisible({
       timeout: 120_000,
     })
-    const peerTable = peer.locator('.rich-markdown-prose table').filter({ hasText: 'Option Alpha' })
+    const peerTable = peer.locator('.sim-prose-document table').filter({ hasText: 'Option Alpha' })
     await peerTable.locator('th').first().click()
     await peer.keyboard.press('Home')
-    const table = page.locator('.rich-markdown-prose table').filter({ hasText: 'Option Alpha' })
+    const table = page.locator('.sim-prose-document table').filter({ hasText: 'Option Alpha' })
     await table.evaluate((element) => {
       if (element.parentElement) element.parentElement.scrollLeft = 0
     })
@@ -883,7 +886,7 @@ async function proveToolbarTracking(page: Page) {
   assert(viewport)
   await page.setViewportSize({ width: 1440, height: 1000 })
   try {
-    const table = page.locator('.rich-markdown-prose table').filter({ hasText: 'Option Alpha' })
+    const table = page.locator('.sim-prose-document table').filter({ hasText: 'Option Alpha' })
     await table.evaluate((element) => {
       if (element.parentElement) element.parentElement.scrollLeft = 128
     })
@@ -932,7 +935,7 @@ async function proveToolbarTracking(page: Page) {
       .toBeLessThan(2)
     await page.screenshot({ path: resolve(artifactDir, `toolbar-tracking-${checks.length}.png`) })
     await page
-      .locator('.rich-markdown-prose strong')
+      .locator('.sim-prose-document strong')
       .filter({ hasText: /^bold$/ })
       .click()
   } finally {
@@ -945,13 +948,13 @@ async function proveCollaborationScroll(page: Page) {
   peer.on('pageerror', (error) => errors.push(error.message))
   try {
     await peer.goto(page.url(), { waitUntil: 'domcontentloaded', timeout: 360_000 })
-    await expect(peer.locator('.rich-markdown-prose[contenteditable="true"]')).toBeVisible({
+    await expect(peer.locator('.sim-prose-document[contenteditable="true"]')).toBeVisible({
       timeout: 120_000,
     })
-    const peerTable = peer.locator('.rich-markdown-prose table').filter({ hasText: 'Option Alpha' })
+    const peerTable = peer.locator('.sim-prose-document table').filter({ hasText: 'Option Alpha' })
     await peerTable.locator('th').nth(6).click()
     await peer.keyboard.press('Home')
-    const table = page.locator('.rich-markdown-prose table').filter({ hasText: 'Option Alpha' })
+    const table = page.locator('.sim-prose-document table').filter({ hasText: 'Option Alpha' })
     const label = table.locator('.collaboration-carets__label').first()
     await expect(label).toBeAttached({ timeout: 20_000 })
     await table.scrollIntoViewIfNeeded()
@@ -1089,7 +1092,7 @@ try {
           () => proveFeatures(page),
           page
         )
-        await page.locator('.rich-markdown-prose h1').scrollIntoViewIfNeeded()
+        await page.locator('.sim-prose-document h1').scrollIntoViewIfNeeded()
         await page.screenshot({ path: resolve(artifactDir, `${browserName}-public-${width}.png`) })
       }
       await check(`${browserName}: viewing preserves source bytes`, async () => {
@@ -1105,7 +1108,7 @@ try {
             waitUntil: 'domcontentloaded',
             timeout: 360_000,
           })
-          await expect(page.locator('.rich-markdown-prose[contenteditable="true"]')).toBeVisible({
+          await expect(page.locator('.sim-prose-document[contenteditable="true"]')).toBeVisible({
             timeout: 120_000,
           })
           await expect
@@ -1122,7 +1125,7 @@ try {
               await proveFeatures(page)
             }
           )
-          await page.locator('.rich-markdown-prose h1').scrollIntoViewIfNeeded()
+          await page.locator('.sim-prose-document h1').scrollIntoViewIfNeeded()
           await page.screenshot({
             path: resolve(artifactDir, `${browserName}-${theme}-${width}.png`),
           })

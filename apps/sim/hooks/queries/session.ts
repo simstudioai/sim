@@ -1,4 +1,5 @@
 import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query'
+import { isApiClientError } from '@/lib/api/client/errors'
 import { client } from '@/lib/auth/client'
 import {
   type AppSession,
@@ -6,6 +7,8 @@ import {
 } from '@/lib/auth/session-response'
 
 const SESSION_STALE_TIME = 5 * 60 * 1000
+/** Rate-limited reads retried, on the client's 429 backoff, before the session counts as failed. */
+const SESSION_RATE_LIMIT_RETRIES = 3
 
 export const sessionKeys = {
   all: ['session'] as const,
@@ -49,9 +52,10 @@ const IMPERSONATION_REFETCH_INTERVAL = 60 * 1000
  * This is the Better Auth client SDK (not a same-origin `requestJson` contract),
  * so a plain `useQuery` is correct — there is no boundary contract to bind.
  *
- * `retry: false` preserves the prior fail-fast contract: an auth failure (expired
- * token, startup network partition) surfaces immediately rather than retrying a
- * request that won't succeed.
+ * Only a rate-limited read retries (on the query client's 429 backoff): it is the one failure a
+ * later read fixes, and without the session every user-scoped query stays disabled for the life of
+ * the page. Any other failure (expired token, startup network partition) surfaces immediately
+ * rather than retrying a request that won't succeed.
  *
  * Every session refetches on focus (overriding the global
  * `refetchOnWindowFocus: false`) so a session that expired or was revoked while
@@ -77,7 +81,8 @@ export function useSessionQuery() {
       return fetchSession(signal, Boolean(cached?.session?.impersonatedBy))
     },
     staleTime: SESSION_STALE_TIME,
-    retry: false,
+    retry: (failureCount, error) =>
+      isApiClientError(error) && error.status === 429 && failureCount < SESSION_RATE_LIMIT_RETRIES,
     refetchInterval: (query) =>
       query.state.data?.session?.impersonatedBy ? IMPERSONATION_REFETCH_INTERVAL : false,
     refetchOnWindowFocus: true,

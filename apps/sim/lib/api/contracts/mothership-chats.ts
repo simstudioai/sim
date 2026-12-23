@@ -179,16 +179,6 @@ export const mothershipChatPostEnvelopeSchema = z
   })
   .passthrough()
 
-export const adminMothershipQuerySchema = z
-  .object({
-    env: z.preprocess(
-      (value) => (value === '' || value === undefined ? 'dev' : value),
-      z.string().min(1).default('dev')
-    ),
-    endpoint: z.string().min(1, 'endpoint query param required'),
-  })
-  .passthrough()
-
 const mothershipChatResourcesResponseSchema = z.object({
   success: z.literal(true),
   resources: z.array(mothershipResourceSchema),

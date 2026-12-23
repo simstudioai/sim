@@ -1,21 +1,25 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import type React from 'react'
+import { Fragment, useCallback, useEffect, useState } from 'react'
 import {
+  activityListClass,
+  ActivityRow,
   Badge,
-  Button,
+  Chip,
   ChipCombobox,
+  ChipConfirmModal,
   ChipDatePicker,
+  ChipDropdown,
   ChipInput,
   ChipModal,
   ChipModalBody,
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  handleKeyboardActivation,
-  Label,
+  RowActionsMenu,
 } from '@sim/emcn'
-import { Trash } from '@sim/emcn/icons'
+import { Plus, Trash } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { formatDate } from '@sim/utils/formatting'
 import {
@@ -33,6 +37,9 @@ import {
 } from '@/hooks/kb/use-knowledge-base-tag-definitions'
 import { type TagDefinitionInput, useTagDefinitions } from '@/hooks/kb/use-tag-definitions'
 import { useNextAvailableSlotMutation, useUpdateDocumentTags } from '@/hooks/queries/kb/knowledge'
+
+/** The Value dropdown's trigger id, so its name keeps the selected value after the title. */
+const TAG_VALUE_TRIGGER_ID = 'document-tag-value-trigger'
 
 const logger = createLogger('DocumentTagsModal')
 
@@ -90,13 +97,14 @@ export function DocumentTagsModal({
   const documentTagHook = useTagDefinitions(knowledgeBaseId, documentId)
   const kbTagHook = useKnowledgeBaseTagDefinitions(knowledgeBaseId)
   const { mutateAsync: getServerNextSlot } = useNextAvailableSlotMutation()
-  const { mutateAsync: updateDocumentTags } = useUpdateDocumentTags()
+  const { mutateAsync: updateDocumentTags, isPending: isUpdatingTags } = useUpdateDocumentTags()
 
   const { saveTagDefinitions, tagDefinitions, fetchTagDefinitions } = documentTagHook
   const { tagDefinitions: kbTagDefinitions, fetchTagDefinitions: refreshTagDefinitions } = kbTagHook
 
   const [documentTags, setDocumentTags] = useState<DocumentTag[]>([])
   const [editingTagIndex, setEditingTagIndex] = useState<number | null>(null)
+  const [removingTagSlot, setRemovingTagSlot] = useState<string | null>(null)
   const [isCreatingTag, setIsCreatingTag] = useState(false)
   const [isSavingTag, setIsSavingTag] = useState(false)
   const [editTagForm, setEditTagForm] = useState({
@@ -166,8 +174,8 @@ export function DocumentTagsModal({
     ]
   )
 
-  const handleRemoveTag = async (index: number) => {
-    const updatedTags = documentTags.filter((_, i) => i !== index)
+  const handleRemoveTag = async (slot: string) => {
+    const updatedTags = documentTags.filter((tag) => tag.slot !== slot)
     handleTagsChange(updatedTags)
 
     try {
@@ -376,370 +384,220 @@ export function DocumentTagsModal({
     onOpenChange(openState)
   }
 
+  const handleEditorKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter' && canSaveTag) {
+      e.preventDefault()
+      saveDocumentTag()
+    }
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      cancelEditingTag()
+    }
+  }
+
+  const handleTagNameSelect = (value: string) => {
+    const def = kbTagDefinitions.find((d) => d.displayName.toLowerCase() === value.toLowerCase())
+    const newFieldType = def?.fieldType || 'text'
+    setEditTagForm({
+      ...editTagForm,
+      displayName: value,
+      fieldType: newFieldType,
+      value: getValueForFieldType(newFieldType, editTagForm.fieldType, editTagForm.value),
+    })
+  }
+
+  const tagLimitReached =
+    kbTagDefinitions.length >= MAX_TAG_SLOTS &&
+    !kbTagDefinitions.find(
+      (def) => def.displayName.toLowerCase() === editTagForm.displayName.toLowerCase()
+    )
+
+  /** The one tag form, for editing a row in place and for adding a tag. */
+  const renderTagEditor = (mode: 'edit' | 'create') => {
+    const creating = mode === 'create'
+    return (
+      <li className='flex flex-col gap-3 py-2'>
+        <ChipModalField
+          type='custom'
+          title='Tag name'
+          flush
+          error={tagNameConflict ? 'A tag with this name already exists' : undefined}
+        >
+          {(aria) =>
+            availableDefinitions.length > 0 ? (
+              <ChipCombobox
+                {...aria}
+                options={tagNameOptions}
+                value={editTagForm.displayName}
+                selectedValue={editTagForm.displayName}
+                onChange={handleTagNameSelect}
+                editable={true}
+              />
+            ) : (
+              <ChipInput
+                {...aria}
+                value={editTagForm.displayName}
+                onChange={(e) => setEditTagForm({ ...editTagForm, displayName: e.target.value })}
+                maxLength={KNOWLEDGE_TAG_DISPLAY_NAME_MAX_LENGTH}
+                error={tagNameConflict}
+                onKeyDown={handleEditorKeyDown}
+              />
+            )
+          }
+        </ChipModalField>
+
+        <ChipModalField type='custom' title='Value' flush>
+          {(aria) =>
+            editTagForm.fieldType === 'boolean' ? (
+              <ChipDropdown
+                {...aria}
+                id={TAG_VALUE_TRIGGER_ID}
+                aria-labelledby={`${aria['aria-labelledby']} ${TAG_VALUE_TRIGGER_ID}`}
+                options={[
+                  { label: 'True', value: 'true' },
+                  { label: 'False', value: 'false' },
+                ]}
+                value={editTagForm.value}
+                align='start'
+                fullWidth
+                onChange={(value) => setEditTagForm({ ...editTagForm, value })}
+                placeholder='Select value'
+              />
+            ) : editTagForm.fieldType === 'number' ? (
+              <ChipInput
+                {...aria}
+                value={editTagForm.value}
+                onChange={(e) => {
+                  const val = e.target.value
+                  // Allow empty, digits, decimal point, and negative sign
+                  if (val === '' || /^-?\d*\.?\d*$/.test(val)) {
+                    setEditTagForm({ ...editTagForm, value: val })
+                  }
+                }}
+                inputMode='decimal'
+                onKeyDown={handleEditorKeyDown}
+              />
+            ) : editTagForm.fieldType === 'date' ? (
+              <ChipDatePicker
+                value={editTagForm.value || undefined}
+                onChange={(value) => setEditTagForm({ ...editTagForm, value })}
+                placeholder='Select date'
+                fullWidth
+              />
+            ) : (
+              <ChipInput
+                {...aria}
+                value={editTagForm.value}
+                onChange={(e) => setEditTagForm({ ...editTagForm, value: e.target.value })}
+                onKeyDown={handleEditorKeyDown}
+              />
+            )
+          }
+        </ChipModalField>
+
+        {creating && tagLimitReached && (
+          <Badge variant='amber' dot className='max-w-full'>
+            Tag limit reached. You can only use existing tags.
+          </Badge>
+        )}
+
+        <div className='flex justify-end gap-2'>
+          {(!creating || documentTags.length > 0) && <Chip onClick={cancelEditingTag}>Cancel</Chip>}
+          <Chip
+            variant='primary'
+            onClick={saveDocumentTag}
+            disabled={!canSaveTag || (creating && (isSavingTag || tagLimitReached))}
+          >
+            {creating ? (isSavingTag ? 'Adding…' : 'Add tag') : 'Save'}
+          </Chip>
+        </div>
+      </li>
+    )
+  }
+
+  const removingTag = documentTags.find((tag) => tag.slot === removingTagSlot)
+
   return (
-    <ChipModal open={open} onOpenChange={handleClose} srTitle='Document tags' size='sm'>
-      <ChipModalHeader onClose={() => handleClose(false)}>Document tags</ChipModalHeader>
+    <>
+      <ChipModal open={open} onOpenChange={handleClose} srTitle='Document tags' size='sm'>
+        <ChipModalHeader onClose={() => handleClose(false)}>Document tags</ChipModalHeader>
 
-      <ChipModalBody>
-        <ChipModalField type='custom' title='Tags' submitOnEnter={false}>
-          <div className='space-y-2'>
-            {documentTags.map((tag, index) => (
-              <div key={tag.displayName} className='space-y-2'>
-                <div
-                  role='button'
-                  tabIndex={0}
-                  className='flex cursor-pointer items-center gap-2 rounded-sm border p-2 hover-hover:bg-[var(--surface-2)]'
-                  onClick={() => startEditingTag(index)}
-                  onKeyDown={(event) => {
-                    if (event.target !== event.currentTarget) return
-                    handleKeyboardActivation(event, () => startEditingTag(index))
-                  }}
-                >
-                  <span className='min-w-0 truncate text-caption text-[var(--text-primary)]'>
-                    {tag.displayName}
-                  </span>
-                  <span className='rounded-[3px] bg-[var(--surface-3)] px-1.5 py-0.5 text-micro text-[var(--text-muted)]'>
-                    {FIELD_TYPE_LABELS[tag.fieldType] || tag.fieldType}
-                  </span>
-                  <div className='mb-[-1.5px] h-[14px] w-[1.25px] shrink-0 rounded-full bg-[var(--border-1)]' />
-                  <span className='min-w-0 flex-1 truncate text-caption text-[var(--text-muted)]'>
-                    {formatValueForDisplay(tag.value, tag.fieldType)}
-                  </span>
-                  <div className='flex shrink-0 items-center gap-1'>
-                    <Button
-                      aria-label='Remove tag'
-                      variant='ghost'
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        handleRemoveTag(index)
-                      }}
-                      className='size-4 p-0 text-[var(--text-muted)] hover-hover:text-[var(--text-error)]'
-                    >
-                      <Trash className='size-3' />
-                    </Button>
-                  </div>
-                </div>
-
-                {editingTagIndex === index && (
-                  <div className='space-y-2 rounded-md border p-3'>
-                    <div className='flex flex-col gap-2'>
-                      <Label htmlFor={`tagName-${index}`}>Tag name</Label>
-                      {availableDefinitions.length > 0 ? (
-                        <ChipCombobox
-                          id={`tagName-${index}`}
-                          options={tagNameOptions}
-                          value={editTagForm.displayName}
-                          selectedValue={editTagForm.displayName}
-                          onChange={(value) => {
-                            const def = kbTagDefinitions.find(
-                              (d) => d.displayName.toLowerCase() === value.toLowerCase()
-                            )
-                            const newFieldType = def?.fieldType || 'text'
-                            setEditTagForm({
-                              ...editTagForm,
-                              displayName: value,
-                              fieldType: newFieldType,
-                              value: getValueForFieldType(
-                                newFieldType,
-                                editTagForm.fieldType,
-                                editTagForm.value
-                              ),
-                            })
-                          }}
-                          placeholder='Enter or select tag name'
-                          editable={true}
-                        />
-                      ) : (
-                        <ChipInput
-                          id={`tagName-${index}`}
-                          value={editTagForm.displayName}
-                          onChange={(e) =>
-                            setEditTagForm({ ...editTagForm, displayName: e.target.value })
-                          }
-                          placeholder='Enter tag name'
-                          maxLength={KNOWLEDGE_TAG_DISPLAY_NAME_MAX_LENGTH}
-                          error={tagNameConflict}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' && canSaveTag) {
-                              e.preventDefault()
-                              saveDocumentTag()
-                            }
-                            if (e.key === 'Escape') {
-                              e.preventDefault()
-                              cancelEditingTag()
-                            }
-                          }}
-                        />
-                      )}
-                      {tagNameConflict && (
-                        <span className='text-caption text-[var(--text-error)]'>
-                          A tag with this name already exists
+        <ChipModalBody>
+          <ChipModalField type='custom' title='Tags' submitOnEnter={false}>
+            <ul className={activityListClass}>
+              {documentTags.map((tag, index) =>
+                editingTagIndex === index ? (
+                  <Fragment key={tag.displayName}>{renderTagEditor('edit')}</Fragment>
+                ) : (
+                  <ActivityRow
+                    key={tag.displayName}
+                    onOpen={() => startEditingTag(index)}
+                    aria-label={`Edit ${tag.displayName}`}
+                    density='compact'
+                    title={tag.displayName}
+                    textMetadata={
+                      <span className='flex min-w-0 items-center gap-2'>
+                        <Badge>{FIELD_TYPE_LABELS[tag.fieldType] || tag.fieldType}</Badge>
+                        <span className='truncate'>
+                          {formatValueForDisplay(tag.value, tag.fieldType)}
                         </span>
-                      )}
-                    </div>
+                      </span>
+                    }
+                    actions={
+                      <RowActionsMenu
+                        label={`Actions for ${tag.displayName}`}
+                        actions={[
+                          {
+                            label: 'Remove',
+                            icon: Trash,
+                            destructive: true,
+                            onSelect: () => setRemovingTagSlot(tag.slot),
+                          },
+                        ]}
+                      />
+                    }
+                  />
+                )
+              )}
 
-                    <div className='flex flex-col gap-2'>
-                      <Label htmlFor={`tagValue-${index}`}>Value</Label>
-                      {editTagForm.fieldType === 'boolean' ? (
-                        <ChipCombobox
-                          id={`tagValue-${index}`}
-                          options={[
-                            { label: 'True', value: 'true' },
-                            { label: 'False', value: 'false' },
-                          ]}
-                          value={editTagForm.value}
-                          selectedValue={editTagForm.value}
-                          onChange={(value) => setEditTagForm({ ...editTagForm, value })}
-                          placeholder='Select value'
-                        />
-                      ) : editTagForm.fieldType === 'number' ? (
-                        <ChipInput
-                          id={`tagValue-${index}`}
-                          value={editTagForm.value}
-                          onChange={(e) => {
-                            const val = e.target.value
-                            // Allow empty, digits, decimal point, and negative sign
-                            if (val === '' || /^-?\d*\.?\d*$/.test(val)) {
-                              setEditTagForm({ ...editTagForm, value: val })
-                            }
-                          }}
-                          placeholder='Enter number'
-                          inputMode='decimal'
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' && canSaveTag) {
-                              e.preventDefault()
-                              saveDocumentTag()
-                            }
-                            if (e.key === 'Escape') {
-                              e.preventDefault()
-                              cancelEditingTag()
-                            }
-                          }}
-                        />
-                      ) : editTagForm.fieldType === 'date' ? (
-                        <ChipDatePicker
-                          value={editTagForm.value || undefined}
-                          onChange={(value) => setEditTagForm({ ...editTagForm, value })}
-                          placeholder='Select date'
-                          fullWidth
-                        />
-                      ) : (
-                        <ChipInput
-                          id={`tagValue-${index}`}
-                          value={editTagForm.value}
-                          onChange={(e) =>
-                            setEditTagForm({ ...editTagForm, value: e.target.value })
-                          }
-                          placeholder='Enter tag value'
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' && canSaveTag) {
-                              e.preventDefault()
-                              saveDocumentTag()
-                            }
-                            if (e.key === 'Escape') {
-                              e.preventDefault()
-                              cancelEditingTag()
-                            }
-                          }}
-                        />
-                      )}
-                    </div>
-
-                    <div className='flex gap-2'>
-                      <Button variant='default' onClick={cancelEditingTag} className='flex-1'>
-                        Cancel
-                      </Button>
-                      <Button
-                        variant='primary'
-                        onClick={saveDocumentTag}
-                        className='flex-1'
-                        disabled={!canSaveTag}
-                      >
-                        Save changes
-                      </Button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            ))}
+              {(isCreatingTag || documentTags.length === 0) &&
+                editingTagIndex === null &&
+                renderTagEditor('create')}
+            </ul>
 
             {documentTags.length > 0 && !isTagEditing && (
-              <Button
-                variant='default'
+              <Chip
+                className='mt-2'
+                leftIcon={Plus}
                 onClick={openTagCreator}
                 disabled={!canAddNewTag}
-                className='w-full'
               >
                 Add tag
-              </Button>
+              </Chip>
             )}
+          </ChipModalField>
+        </ChipModalBody>
 
-            {(isCreatingTag || documentTags.length === 0) && editingTagIndex === null && (
-              <div className='space-y-2 rounded-md border p-3'>
-                <div className='flex flex-col gap-2'>
-                  <Label htmlFor='newTagName'>Tag name</Label>
-                  {tagNameOptions.length > 0 ? (
-                    <ChipCombobox
-                      id='newTagName'
-                      options={tagNameOptions}
-                      value={editTagForm.displayName}
-                      selectedValue={editTagForm.displayName}
-                      onChange={(value) => {
-                        const def = kbTagDefinitions.find(
-                          (d) => d.displayName.toLowerCase() === value.toLowerCase()
-                        )
-                        const newFieldType = def?.fieldType || 'text'
-                        setEditTagForm({
-                          ...editTagForm,
-                          displayName: value,
-                          fieldType: newFieldType,
-                          value: getValueForFieldType(
-                            newFieldType,
-                            editTagForm.fieldType,
-                            editTagForm.value
-                          ),
-                        })
-                      }}
-                      placeholder='Enter or select tag name'
-                      editable={true}
-                    />
-                  ) : (
-                    <ChipInput
-                      id='newTagName'
-                      value={editTagForm.displayName}
-                      onChange={(e) =>
-                        setEditTagForm({ ...editTagForm, displayName: e.target.value })
-                      }
-                      placeholder='Enter tag name'
-                      maxLength={KNOWLEDGE_TAG_DISPLAY_NAME_MAX_LENGTH}
-                      error={tagNameConflict}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' && canSaveTag) {
-                          e.preventDefault()
-                          saveDocumentTag()
-                        }
-                        if (e.key === 'Escape') {
-                          e.preventDefault()
-                          cancelEditingTag()
-                        }
-                      }}
-                    />
-                  )}
-                  {tagNameConflict && (
-                    <span className='text-caption text-[var(--text-error)]'>
-                      A tag with this name already exists
-                    </span>
-                  )}
-                </div>
-
-                <div className='flex flex-col gap-2'>
-                  <Label htmlFor='newTagValue'>Value</Label>
-                  {editTagForm.fieldType === 'boolean' ? (
-                    <ChipCombobox
-                      id='newTagValue'
-                      options={[
-                        { label: 'True', value: 'true' },
-                        { label: 'False', value: 'false' },
-                      ]}
-                      value={editTagForm.value}
-                      selectedValue={editTagForm.value}
-                      onChange={(value) => setEditTagForm({ ...editTagForm, value })}
-                      placeholder='Select value'
-                    />
-                  ) : editTagForm.fieldType === 'number' ? (
-                    <ChipInput
-                      id='newTagValue'
-                      value={editTagForm.value}
-                      onChange={(e) => {
-                        const val = e.target.value
-                        // Allow empty, digits, decimal point, and negative sign
-                        if (val === '' || /^-?\d*\.?\d*$/.test(val)) {
-                          setEditTagForm({ ...editTagForm, value: val })
-                        }
-                      }}
-                      placeholder='Enter number'
-                      inputMode='decimal'
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' && canSaveTag) {
-                          e.preventDefault()
-                          saveDocumentTag()
-                        }
-                        if (e.key === 'Escape') {
-                          e.preventDefault()
-                          cancelEditingTag()
-                        }
-                      }}
-                    />
-                  ) : editTagForm.fieldType === 'date' ? (
-                    <ChipDatePicker
-                      value={editTagForm.value || undefined}
-                      onChange={(value) => setEditTagForm({ ...editTagForm, value })}
-                      placeholder='Select date'
-                      fullWidth
-                    />
-                  ) : (
-                    <ChipInput
-                      id='newTagValue'
-                      value={editTagForm.value}
-                      onChange={(e) => setEditTagForm({ ...editTagForm, value: e.target.value })}
-                      placeholder='Enter tag value'
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' && canSaveTag) {
-                          e.preventDefault()
-                          saveDocumentTag()
-                        }
-                        if (e.key === 'Escape') {
-                          e.preventDefault()
-                          cancelEditingTag()
-                        }
-                      }}
-                    />
-                  )}
-                </div>
-
-                {kbTagDefinitions.length >= MAX_TAG_SLOTS &&
-                  !kbTagDefinitions.find(
-                    (def) => def.displayName.toLowerCase() === editTagForm.displayName.toLowerCase()
-                  ) && (
-                    <Badge variant='amber' size='lg' dot className='max-w-full'>
-                      Tag limit reached. You can only use existing tags.
-                    </Badge>
-                  )}
-
-                <div className='flex gap-2'>
-                  {documentTags.length > 0 && (
-                    <Button variant='default' onClick={cancelEditingTag} className='flex-1'>
-                      Cancel
-                    </Button>
-                  )}
-                  <Button
-                    variant='primary'
-                    onClick={saveDocumentTag}
-                    className='flex-1'
-                    disabled={
-                      !canSaveTag ||
-                      isSavingTag ||
-                      (kbTagDefinitions.length >= MAX_TAG_SLOTS &&
-                        !kbTagDefinitions.find(
-                          (def) =>
-                            def.displayName.toLowerCase() === editTagForm.displayName.toLowerCase()
-                        ))
-                    }
-                  >
-                    {isSavingTag ? 'Applying...' : 'Apply tag'}
-                  </Button>
-                </div>
-              </div>
-            )}
-          </div>
-        </ChipModalField>
-      </ChipModalBody>
-
-      <ChipModalFooter
-        onCancel={() => handleClose(false)}
-        defaultAction='none'
-        primaryAction={{ label: 'Close', onClick: () => handleClose(false) }}
+        <ChipModalFooter
+          hideCancel
+          defaultAction='none'
+          primaryAction={{ label: 'Done', onClick: () => handleClose(false) }}
+        />
+      </ChipModal>
+      <ChipConfirmModal
+        open={removingTag !== undefined}
+        onOpenChange={(openState) => {
+          if (!openState) setRemovingTagSlot(null)
+        }}
+        title='Remove tag'
+        defaultAction='dismiss'
+        confirm={{
+          label: 'Remove',
+          onClick: () => removingTag && handleRemoveTag(removingTag.slot),
+          pending: isUpdatingTags,
+          pendingLabel: 'Removing…',
+        }}
       />
-    </ChipModal>
+    </>
   )
 }

@@ -37,19 +37,19 @@ export function EventModal({ organizationId, meeting, onClose }: EventModalProps
       <ChipModalBody>
         {calendarEvent && (
           <ChipModalField type='custom' title='Time'>
-            <p className='text-sm text-[var(--text-body)]'>{formatEventTime(calendarEvent)}</p>
+            <p className='text-sm text-[var(--text-primary)]'>{formatEventTime(calendarEvent)}</p>
           </ChipModalField>
         )}
         {attendees.length > 0 && (
           <ChipModalField type='custom' title='People'>
             <ul className='flex flex-col gap-2'>
               {attendees.map(({ email, name, isOrganizer }) => (
-                <li key={email} className='flex items-center gap-2.5'>
+                <li key={email} className='flex items-center gap-2'>
                   <Avatar size='xs' name={name ?? email} aria-hidden />
                   <div className='flex min-w-0 flex-1 flex-col'>
                     <OverflowText
                       label={name ?? email}
-                      className='text-sm text-[var(--text-body)]'
+                      className='text-sm text-[var(--text-primary)]'
                     />
                     {name && (
                       <OverflowText
@@ -70,7 +70,7 @@ export function EventModal({ organizationId, meeting, onClose }: EventModalProps
           <ChipModalField
             type='textarea'
             title='Invite'
-            hint='Only you can see this, but the summary may use it.'
+            hint='Only you can see this, but the summary may use it'
             value={calendarEvent.description}
             rows={6}
             viewOnly
@@ -80,13 +80,13 @@ export function EventModal({ organizationId, meeting, onClose }: EventModalProps
       </ChipModalBody>
       <ChipModalFooter
         onCancel={onClose}
-        cancelLabel='Done'
+        cancelLabel='Close'
         defaultAction='dismiss'
         secondaryActions={
           isOwner && calendarEvent
             ? [
                 {
-                  label: unlink.isPending ? 'Unlinking...' : 'Unlink',
+                  label: unlink.isPending ? 'Unlinking…' : 'Unlink',
                   disabled: unlink.isPending,
                   onClick: () => unlink.mutate(undefined, { onSuccess: onClose }),
                 },

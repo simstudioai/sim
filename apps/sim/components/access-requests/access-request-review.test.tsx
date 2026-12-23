@@ -136,8 +136,8 @@ async function chooseOutcome(label: string) {
     trigger.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }))
     trigger.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Enter' }))
   })
-  await settle(() => [...document.querySelectorAll('[role="menuitem"]')].length > 0)
-  const option = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((element) =>
+  await settle(() => [...document.querySelectorAll('[role^="menuitem"]')].length > 0)
+  const option = [...document.querySelectorAll<HTMLElement>('[role^="menuitem"]')].find((element) =>
     element.textContent?.includes(label)
   )
   if (!option) throw new Error(`No "${label}" option`)

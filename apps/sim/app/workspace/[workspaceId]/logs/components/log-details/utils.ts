@@ -1,5 +1,6 @@
 import type React from 'react'
 import { perceivedBrightness } from '@sim/utils/color'
+import { formatCount, formatDuration } from '@sim/utils/formatting'
 import { AgentSkillsIcon, WorkflowIcon } from '@/components/icons'
 import { formatCreditCost } from '@/lib/billing/credits/conversion'
 import { hasUnhandledError } from '@/lib/logs/execution/trace-spans/trace-spans'
@@ -88,7 +89,7 @@ export function getBlockIconAndColor(
 const MAX_YIQ_SUM = 255_000
 
 /**
- * Near-black bgColors disappear against the dark-mode surface (--bg: #1b1b1b).
+ * Near-black bgColors disappear against the dark-mode surface (--bg: #141414).
  * Below the brightness threshold we fall back to the neutral block color used
  * for blocks with no distinct identity; everything brighter passes through.
  */
@@ -105,13 +106,12 @@ export function parseTime(value?: string | number | null): number {
 
 export function formatTokenCount(value: number | undefined): string | undefined {
   if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return undefined
-  return value.toLocaleString('en-US')
+  return formatCount(value)
 }
 
 export function formatTtft(ms: number | undefined): string | undefined {
   if (typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0) return undefined
-  if (ms < 1000) return `${Math.round(ms)}ms`
-  return `${(ms / 1000).toFixed(2)}s`
+  return formatDuration(ms, { precision: 2 })
 }
 
 export function formatTps(

@@ -1,8 +1,7 @@
 'use client'
 
-import { Chip } from '@sim/emcn'
+import { ActivityRow, Chip } from '@sim/emcn'
 import type { ViewerConnectorMembership } from '@/lib/api/contracts/knowledge/connectors'
-import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { useStartConnectorMemberEnrollment } from '@/hooks/queries/kb/connectors'
 
 type UnconnectedMembership = Exclude<ViewerConnectorMembership, 'connected'>
@@ -12,7 +11,7 @@ const MEMBERSHIP_STATES: Record<UnconnectedMembership, { title: string; action?:
   not_enrolled: { title: 'Your account is not connected', action: 'Connect your account' },
   invited: { title: 'Your account is not connected', action: 'Connect your account' },
   needs_reauth: { title: 'Your account needs to be reconnected', action: 'Reconnect' },
-  revoked: { title: 'An admin removed your access to Connected accounts' },
+  revoked: { title: 'An admin removed your access to Connections' },
   unverified_email: { title: 'Verify your email address before connecting an account' },
 }
 
@@ -34,9 +33,11 @@ export function ConnectorMemberEnrollment({
 
   return (
     <>
-      <SettingsResourceRow
+      <ActivityRow
+        readOnly
+        flush
         title={title}
-        trailing={
+        actions={
           action ? (
             <Chip
               disabled={enrollment.isPending}

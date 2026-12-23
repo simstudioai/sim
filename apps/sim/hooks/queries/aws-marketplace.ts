@@ -1,5 +1,6 @@
 import { useCallback } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import type { ContractBodyInput } from '@/lib/api/contracts'
 import {
@@ -81,13 +82,16 @@ export function useAwsMarketplaceBilling(organizationId: string | null) {
   const retry = useCallback(() => {
     void refetch()
   }, [refetch])
+  // A refused re-read drops the cached answer, so plan changes gate again until it resolves.
+  const licenseList = isBlockingQueryError(licenses) ? undefined : licenses.data
   return {
-    isResolved: licenses.data !== undefined,
+    isResolved: licenseList !== undefined,
     isError: licenses.isError,
+    error: licenses.error,
     isRetrying: licenses.isFetching,
     retry,
     billedThroughMarketplace:
-      licenses.data?.some((license) => license.status !== 'inactive') ?? false,
+      licenseList?.some((license) => license.status !== 'inactive') ?? false,
   }
 }
 

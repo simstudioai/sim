@@ -107,7 +107,7 @@ export function useOAuthSwitchAccount() {
   return useMutation({
     mutationFn: async (): Promise<void> => {
       const { error } = await client.signOut()
-      if (error) throw new Error(error.message ?? 'Failed to sign out. Try again.')
+      if (error) throw new Error(error.message ?? "Couldn't sign out. Try again.")
     },
   })
 }

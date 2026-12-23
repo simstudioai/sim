@@ -2,16 +2,14 @@
 
 import { useEffect, useRef, useState } from 'react'
 import {
-  ChipButtonGroup,
-  ChipButtonGroupItem,
   ChipConfirmModal,
   ChipEmailsInput,
   ChipInput,
+  ChipSwitch,
   cn,
   Input,
   Label,
-  Loader,
-  Skeleton,
+  Spinner,
   Switch,
   Textarea,
   Tooltip,
@@ -20,6 +18,7 @@ import { Check, TriangleAlert } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { GeneratedPasswordInput } from '@/components/ui'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import { buildChatDeploymentUrl } from '@/lib/chat-deployments/urls'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { validateAllowlistEntry } from '@/lib/messaging/email/validation'
@@ -313,19 +312,16 @@ export function ChatDeploy({
       onDeploymentComplete?.()
     } catch (error: unknown) {
       logger.error('Failed to delete chat:', error)
-      setError('general', getErrorMessage(error) || 'Failed to delete chat')
-    } finally {
-      setShowDeleteConfirmation(false)
+      throw error
     }
   }
 
-  const handleConfirmPasswordChange = async () => {
-    setShowPasswordChangeConfirmation(false)
-    await submitChat(true)
-  }
-
   if (isLoadingChat) {
-    return <LoadingSkeleton />
+    return (
+      <div className='flex py-8'>
+        <LoadingStatus>Loading chat settings…</LoadingStatus>
+      </div>
+    )
   }
 
   return (
@@ -337,7 +333,7 @@ export function ChatDeploy({
         className='-mx-1 space-y-4 px-1'
       >
         {errors.general && (
-          <div className='flex items-center gap-2 rounded-md border border-[color-mix(in_srgb,var(--text-error)_20%,transparent)] bg-[color-mix(in_srgb,var(--text-error)_10%,transparent)] px-3 py-2 text-small text-[var(--text-error)]'>
+          <div className='flex items-center gap-2 rounded-md bg-error-tint p-2 text-sm text-[var(--text-error)]'>
             <TriangleAlert className='size-4 shrink-0' />
             <span>{errors.general}</span>
           </div>
@@ -354,24 +350,23 @@ export function ChatDeploy({
           />
 
           <div>
-            <Label htmlFor='title' className='mb-[6.5px] block pl-0.5 text-small'>
+            <Label htmlFor='title' className='mb-2 block pl-0.5 text-control font-medium'>
               Title
             </Label>
             <ChipInput
               id='title'
-              placeholder='Customer Support Assistant'
               value={formData.title}
               onChange={(e) => updateField('title', e.target.value)}
               required
               disabled={chatSubmitting}
             />
             {errors.title && (
-              <p className='mt-[6.5px] text-caption text-[var(--text-error)]'>{errors.title}</p>
+              <p className='mt-2 text-caption text-[var(--text-error)]'>{errors.title}</p>
             )}
           </div>
 
           <div>
-            <Label className='mb-[6.5px] block pl-0.5 text-small'>Output</Label>
+            <Label className='mb-2 block pl-0.5 text-control font-medium'>Output</Label>
             <OutputSelect
               workflowId={workflowId}
               selectedOutputs={formData.selectedOutputBlocks}
@@ -384,15 +379,13 @@ export function ChatDeploy({
               disablePortal
             />
             {errors.outputBlocks && (
-              <p className='mt-[6.5px] text-caption text-[var(--text-error)]'>
-                {errors.outputBlocks}
-              </p>
+              <p className='mt-2 text-caption text-[var(--text-error)]'>{errors.outputBlocks}</p>
             )}
           </div>
 
           <div className='flex items-center justify-between gap-3'>
             <div className='min-w-0'>
-              <Label className='block pl-0.5 text-small'>Include thinking</Label>
+              <Label className='block pl-0.5 text-control font-medium'>Include thinking</Label>
             </div>
             <Switch
               checked={formData.includeThinking}
@@ -404,7 +397,7 @@ export function ChatDeploy({
 
           <div className='flex items-center justify-between gap-3'>
             <div className='min-w-0'>
-              <Label className='block pl-0.5 text-small'>Include tool calls</Label>
+              <Label className='block pl-0.5 text-control font-medium'>Include tool calls</Label>
             </div>
             <Switch
               checked={formData.includeToolCalls}
@@ -430,12 +423,11 @@ export function ChatDeploy({
             error={errors.password || errors.emails}
           />
           <div>
-            <Label htmlFor='welcomeMessage' className='mb-[6.5px] block pl-0.5 text-small'>
+            <Label htmlFor='welcomeMessage' className='mb-2 block pl-0.5 text-control font-medium'>
               Welcome message
             </Label>
             <Textarea
               id='welcomeMessage'
-              placeholder='Enter a welcome message for your chat'
               value={formData.welcomeMessage}
               onChange={(e) => updateField('welcomeMessage', e.target.value)}
               rows={3}
@@ -456,72 +448,33 @@ export function ChatDeploy({
       <ChipConfirmModal
         open={showPasswordChangeConfirmation}
         onOpenChange={setShowPasswordChangeConfirmation}
-        srTitle='Change deployment password'
-        title='Change deployment password?'
-        text='The chat will be redeployed with the new password.'
+        title='Change deployment password'
+        text='The chat is redeployed with the new password'
         confirm={{
           label: 'Change password and redeploy',
-          onClick: handleConfirmPasswordChange,
+          onClick: () => submitChat(true),
           variant: 'primary',
-          pending: chatSubmitting,
-          pendingLabel: 'Updating...',
+          pendingLabel: 'Updating…',
         }}
       />
 
       <ChipConfirmModal
         open={showDeleteConfirmation}
         onOpenChange={setShowDeleteConfirmation}
-        srTitle='Delete chat'
         title='Delete chat'
         text={[
-          'Delete ',
-          { text: existingChat?.title || 'this chat', bold: true },
-          '? ',
           {
-            text: `The chat at "${buildChatDeploymentUrl(existingChat?.identifier ?? '').replace(/^https?:\/\//, '')}" will stop working for everyone.`,
-            error: true,
+            text: `The chat at "${buildChatDeploymentUrl(existingChat?.identifier ?? '').replace(/^https?:\/\//, '')}" stops working for everyone.`,
           },
-          ' This cannot be undone.',
+          ' This cannot be undone',
         ]}
         confirm={{
           label: 'Delete',
           onClick: handleDelete,
-          pending: deleteChatMutation.isPending,
-          pendingLabel: 'Deleting...',
+          pendingLabel: 'Deleting…',
         }}
       />
     </>
-  )
-}
-
-function LoadingSkeleton() {
-  return (
-    <div className='-mx-1 space-y-4 px-1'>
-      <div className='space-y-3'>
-        <div>
-          <Skeleton className='mb-[6.5px] h-[16px] w-[26px]' />
-          <Skeleton className='h-[34px] w-full rounded-sm' />
-          <Skeleton className='mt-[6.5px] h-[14px] w-[320px]' />
-        </div>
-        <div>
-          <Skeleton className='mb-[6.5px] h-[16px] w-[30px]' />
-          <Skeleton className='h-[34px] w-full rounded-sm' />
-        </div>
-        <div>
-          <Skeleton className='mb-[6.5px] h-[16px] w-[46px]' />
-          <Skeleton className='h-[34px] w-full rounded-sm' />
-        </div>
-        <div>
-          <Skeleton className='mb-[6.5px] h-[16px] w-[95px]' />
-          <Skeleton className='h-[28px] w-[170px] rounded-sm' />
-        </div>
-        <div>
-          <Skeleton className='mb-[6.5px] h-[16px] w-[115px]' />
-          <Skeleton className='h-[80px] w-full rounded-sm' />
-          <Skeleton className='mt-[6.5px] h-[14px] w-[340px]' />
-        </div>
-      </div>
-    </div>
   )
 }
 
@@ -567,16 +520,16 @@ function IdentifierInput({
 
   return (
     <div>
-      <Label htmlFor='chat-url' className='mb-[6.5px] block pl-0.5 text-small'>
+      <Label htmlFor='chat-url' className='mb-2 block pl-0.5 text-control font-medium'>
         URL
       </Label>
       <div
         className={cn(
-          'relative flex items-stretch overflow-hidden rounded-sm border border-[var(--border-1)] bg-[var(--surface-5)]',
+          'relative flex items-stretch overflow-hidden rounded-lg border border-[var(--border-control)] bg-[var(--surface-2)]',
           error && 'border-[var(--text-error)]'
         )}
       >
-        <div className='flex items-center bg-[var(--surface-5)] pr-1.5 pl-2 text-sm whitespace-nowrap text-[var(--text-secondary)]'>
+        <div className='flex items-center pr-1.5 pl-2 text-sm whitespace-nowrap text-[var(--text-muted)]'>
           {getDomainPrefix()}
         </div>
         <div className='relative flex-1'>
@@ -594,7 +547,7 @@ function IdentifierInput({
           />
           {isChecking ? (
             <div className='absolute top-1/2 right-2 -translate-y-1/2'>
-              <Loader className='size-4 text-[var(--text-tertiary)]' animate />
+              <Spinner />
             </div>
           ) : (
             isValid &&
@@ -603,7 +556,7 @@ function IdentifierInput({
               <Tooltip.Root>
                 <Tooltip.Trigger asChild>
                   <div className='absolute top-1/2 right-2 -translate-y-1/2'>
-                    <Check className='size-4 text-[var(--brand-accent)]' />
+                    <Check className='size-4 text-[var(--brand-blue)]' />
                   </div>
                 </Tooltip.Trigger>
                 <Tooltip.Content>
@@ -614,9 +567,9 @@ function IdentifierInput({
           )}
         </div>
       </div>
-      {error && <p className='mt-[6.5px] text-caption text-[var(--text-error)]'>{error}</p>}
+      {error && <p className='mt-2 text-caption text-[var(--text-error)]'>{error}</p>}
       {isEditingExisting && value && (
-        <p className='mt-[6.5px] truncate text-xs text-[var(--text-secondary)]'>
+        <p className='mt-2 truncate text-caption text-[var(--text-muted)]'>
           Live at:{' '}
           <a
             href={fullUrl}
@@ -705,23 +658,19 @@ function AuthSelector({
   return (
     <div className='space-y-4'>
       <div>
-        <Label className='mb-[6.5px] block pl-0.5 text-small'>Access control</Label>
-        <ChipButtonGroup
+        <Label className='mb-2 block pl-0.5 text-control font-medium'>Access control</Label>
+        <ChipSwitch
+          aria-label='Access control'
           value={authType}
-          onValueChange={(val) => onAuthTypeChange(val as AuthType)}
+          onChange={onAuthTypeChange}
           disabled={disabled}
-        >
-          {authOptions.map((type) => (
-            <ChipButtonGroupItem key={type} value={type}>
-              {AUTH_LABELS[type]}
-            </ChipButtonGroupItem>
-          ))}
-        </ChipButtonGroup>
+          options={authOptions.map((type) => ({ value: type, label: AUTH_LABELS[type] }))}
+        />
       </div>
 
       {authType === 'password' && (
         <div>
-          <Label className='mb-[6.5px] block pl-0.5 text-small'>Password</Label>
+          <Label className='mb-2 block pl-0.5 text-control font-medium'>Password</Label>
           <GeneratedPasswordInput
             value={password}
             onChange={handlePasswordChange}
@@ -735,12 +684,12 @@ function AuthSelector({
             }
           />
           {canRevealPassword && revealPasswordMutation.isError && (
-            <p className='mt-[6.5px] text-caption text-[var(--text-error)]'>
-              Failed to load the current password
+            <p className='mt-2 text-caption text-[var(--text-error)]'>
+              Couldn't load the current password
             </p>
           )}
           {hasExistingPassword && (
-            <p className='mt-[6.5px] text-xs text-[var(--text-secondary)]'>
+            <p className='mt-2 text-caption text-[var(--text-muted)]'>
               Leave empty to keep the current password
             </p>
           )}
@@ -749,7 +698,7 @@ function AuthSelector({
 
       {(authType === 'email' || authType === 'sso') && (
         <div>
-          <Label className='mb-[6.5px] block pl-0.5 text-small'>
+          <Label className='mb-2 block pl-0.5 text-control font-medium'>
             {authType === 'email' ? 'Allowed emails' : 'Allowed SSO emails'}
           </Label>
           <ChipEmailsInput
@@ -757,14 +706,14 @@ function AuthSelector({
             onChange={onEmailsChange}
             validate={validateAllowlistEntry}
             allowDomains
-            placeholder='Enter emails or domains'
+            placeholder='name@company.com or company.com'
             placeholderWithTags='Add email or domain'
             disabled={disabled}
           />
         </div>
       )}
 
-      {error && <p className='mt-[6.5px] text-caption text-[var(--text-error)]'>{error}</p>}
+      {error && <p className='mt-2 text-caption text-[var(--text-error)]'>{error}</p>}
     </div>
   )
 }

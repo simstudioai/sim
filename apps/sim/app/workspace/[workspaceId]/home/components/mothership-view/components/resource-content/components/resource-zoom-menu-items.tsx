@@ -1,6 +1,7 @@
 'use client'
 
 import { DropdownMenuItem, DropdownMenuShortcut } from '@sim/emcn'
+import { Undo, ZoomIn, ZoomOut } from '@sim/emcn/icons'
 import { formatShortcut } from '@/lib/core/utils/platform'
 
 interface ResourceZoomMenuItemsProps {
@@ -18,15 +19,18 @@ export function ResourceZoomMenuItems({
   return (
     <>
       <DropdownMenuItem onSelect={onZoomIn}>
-        Zoom In
+        <ZoomIn />
+        Zoom in
         <DropdownMenuShortcut>{formatShortcut('+')}</DropdownMenuShortcut>
       </DropdownMenuItem>
       <DropdownMenuItem onSelect={onZoomOut}>
-        Zoom Out
+        <ZoomOut />
+        Zoom out
         <DropdownMenuShortcut>{formatShortcut('−')}</DropdownMenuShortcut>
       </DropdownMenuItem>
       <DropdownMenuItem onSelect={onActualSize}>
-        Actual Size
+        <Undo />
+        Actual size
         <DropdownMenuShortcut>{formatShortcut('0')}</DropdownMenuShortcut>
       </DropdownMenuItem>
     </>

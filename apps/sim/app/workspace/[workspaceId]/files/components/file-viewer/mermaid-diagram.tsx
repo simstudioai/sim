@@ -57,10 +57,10 @@ function MermaidSourcePreview({
   return (
     <div className='my-4 overflow-hidden rounded-lg border border-[var(--border)]'>
       <div className='flex items-center justify-between border-b border-[var(--border)] bg-[var(--surface-3)] px-3 py-1.5'>
-        <span className='text-[11px] text-[var(--text-tertiary)]'>mermaid</span>
+        <span className='text-caption text-[var(--text-muted)]'>mermaid</span>
         {(isRendering || error) && (
-          <span className='text-[11px] text-[var(--text-muted)]'>
-            {isRendering ? 'Rendering...' : 'Invalid diagram'}
+          <span className='text-caption text-[var(--text-muted)]'>
+            {isRendering ? 'Rendering…' : 'Invalid diagram'}
           </span>
         )}
       </div>
@@ -73,7 +73,7 @@ function MermaidSourcePreview({
         </pre>
       )}
       <div className='code-editor-theme bg-[var(--surface-5)]'>
-        <pre className='m-0 overflow-x-auto p-4 font-mono text-small leading-[1.6] whitespace-pre text-[var(--text-primary)]'>
+        <pre className='m-0 overflow-x-auto p-4 font-mono text-control leading-[1.6] whitespace-pre text-[var(--text-primary)]'>
           <code>{definition}</code>
         </pre>
       </div>
@@ -147,6 +147,8 @@ export const MermaidDiagram = memo(function MermaidDiagram({
         mermaid.initialize({
           startOnLoad: false,
           securityLevel: 'strict',
+          // Otherwise a diagram that parses but cannot be drawn leaves Mermaid's own error on the page.
+          suppressErrorRendering: true,
           theme: 'base',
           themeCSS: mermaidWorkflowCss(String(themeVariables.fontFamily)),
           flowchart: {
@@ -187,7 +189,7 @@ export const MermaidDiagram = memo(function MermaidDiagram({
           if (isStreaming) {
             setError(null)
           } else {
-            setError(truncate(toError(err).message || 'Failed to render diagram', MAX_ERROR_LENGTH))
+            setError(truncate(toError(err).message || "Couldn't render diagram", MAX_ERROR_LENGTH))
             setSvg(null)
             setRenderedKey(null)
           }

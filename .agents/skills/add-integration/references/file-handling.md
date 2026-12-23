@@ -11,59 +11,12 @@ Read this when the integration uploads or downloads files. It covers `UserFile`,
 File authorization, normalization, storage reads, provider upload, and response mapping belong in a
 registered in-process operation. Do not create an internal API route for file tools.
 
-### 1. Block SubBlocks for File Input
+### 1. Block subBlocks and normalization
 
-Use the basic/advanced mode pattern:
+The block side (the basic upload / advanced reference pair on one `canonicalParamId`, and
+`normalizeFileInput` in `tools.config.params`) is `add-block/references/file-inputs.md`.
 
-```typescript
-// Basic mode: File upload UI
-{
-  id: 'uploadFile',
-  title: 'File',
-  type: 'file-upload',
-  canonicalParamId: 'file',  // Maps to 'file' param
-  placeholder: 'Upload file',
-  mode: 'basic',
-  multiple: false,
-  required: true,
-  condition: { field: 'operation', value: 'upload' },
-},
-// Advanced mode: Reference from previous block
-{
-  id: 'fileRef',
-  title: 'File',
-  type: 'short-input',
-  canonicalParamId: 'file',  // Same canonical param
-  placeholder: 'Reference file (e.g., {{file_block.output}})',
-  mode: 'advanced',
-  required: true,
-  condition: { field: 'operation', value: 'upload' },
-},
-```
-
-**Critical:** `canonicalParamId` must NOT match the `id` of a subblock outside its canonical group.
-
-### 2. Normalize File Input in Block Config
-
-`tools.config.tool` selects the tool before variable resolution and must not mutate or coerce input.
-Use `tools.config.params`, which runs after variable resolution, to normalize all file variants:
-
-```typescript
-import { normalizeFileInput } from '@/blocks/utils'
-
-tools: {
-  config: {
-    tool: (params) => `{service}_${params.operation}`,
-    params: (params) => {
-      // Serialization collapses the basic/advanced pair into the canonical `file` key.
-      const normalizedFile = normalizeFileInput(params.file, { single: true })
-      return normalizedFile ? { file: normalizedFile } : {}
-    },
-  },
-}
-```
-
-### 3. Define and register the in-process operation
+### 2. Define and register the in-process operation
 
 ```typescript
 export const {service}UploadTool: InternalToolConfig<Params, Response> = {

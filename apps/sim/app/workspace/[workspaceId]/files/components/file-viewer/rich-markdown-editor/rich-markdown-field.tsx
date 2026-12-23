@@ -35,7 +35,7 @@ import { normalizeMarkdownContent } from '@/app/workspace/[workspaceId]/files/co
 import { assessRawMarkdownPaste } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/paste-admission'
 import { isRoundTripSafe } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/round-trip-safety'
 import '@sim/emcn/components/code/code.css'
-import '@/app/workspace/[workspaceId]/files/components/file-viewer/document-table.css'
+import '@/app/_styles/prose.css'
 import '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/rich-markdown-editor.css'
 
 /**
@@ -51,7 +51,7 @@ const BODY_PORTAL: React.RefObject<HTMLDivElement | null> = { current: null }
 
 function warnRichMarkdownPasteLimit() {
   toast.warning('Paste is too large', {
-    description: `Keep this document under ${formatPasteLimit(PASTE_LIMITS.RICH_MARKDOWN_BYTES)}, or import it as a file.`,
+    description: `Keep this under ${formatPasteLimit(PASTE_LIMITS.RICH_MARKDOWN_BYTES)}`,
   })
 }
 
@@ -137,7 +137,7 @@ interface RichMarkdownFieldProps {
 function LoadedRichMarkdownField({
   value,
   onChange,
-  placeholder = "Write something, or press '/' for commands...",
+  placeholder = "Write something, or press '/' for commands…",
   disabled = false,
   isStreaming = false,
   autoFocus = false,
@@ -255,17 +255,13 @@ function LoadedRichMarkdownField({
       attributes: {
         /*
          * `rich-markdown-nodes` carries the editor's node chrome and is not the
-         * host's to own, so both surfaces take it. The prose classes pin the
-         * field's ink and type ramp — `--text-primary` at 15px/25px, then
-         * 14px/22px from the field layer — which a bare host supplies itself
-         * (the Note card matches its rendered view via `proseClassName`), so on
-         * that surface they would recolor the text and shift its metrics the
-         * moment editing opens.
+         * host's to own, so both surfaces take it. `sim-prose` at its chat density
+         * (14/22, as the chip fields beside it) pins the field's ink and type ramp,
+         * which a bare host supplies itself (the Note card matches its rendered
+         * view via `proseClassName`), so on that surface it would recolor the text
+         * and shift its metrics the moment editing opens.
          */
-        class: cn(
-          'rich-markdown-nodes',
-          isBare ? editorClassName : 'rich-markdown-prose rich-markdown-field-prose'
-        ),
+        class: cn('rich-markdown-nodes', isBare ? editorClassName : 'sim-prose'),
         // Claim ⌘K so the bubble-menu link editor wins over the global search palette.
         'data-owned-shortcuts': 'Mod+K',
         'data-paste-max-bytes': String(PASTE_LIMITS.RICH_MARKDOWN_BYTES),
@@ -412,7 +408,7 @@ function LoadedRichMarkdownField({
           !disabled && !isStreaming && 'cursor-text',
           // Match the chip fields' disabled chrome (dimmed, not copyable) while
           // keeping the container scrollable; streaming stays full-strength.
-          disabled && !isStreaming && 'opacity-50 select-none',
+          disabled && !isStreaming && 'opacity-40 select-none',
         ],
         isBare && 'min-h-full w-full'
       )}
@@ -452,7 +448,7 @@ function LoadedRichMarkdownField({
             'flex flex-1 flex-col',
             isBare
               ? proseClassName
-              : 'selection:bg-[var(--selection-bg)] selection:text-[var(--text-primary)] dark:selection:bg-[var(--selection-dark)] dark:selection:text-white'
+              : 'selection:bg-[var(--selection-bg)] selection:text-[var(--text-primary)]'
           )}
         />
       </MarkdownStreamingContext>
@@ -549,7 +545,7 @@ function RawMarkdownField({
         className={cn(
           'w-full resize-none border-none bg-transparent p-0 text-current caret-current outline-hidden focus-visible:outline-hidden',
           'scrollbar-none placeholder:text-current placeholder:opacity-55',
-          lockedView && 'opacity-50 select-none',
+          lockedView && 'opacity-40 select-none',
           autoGrow && 'overflow-hidden',
           proseClassName
         )}
@@ -570,7 +566,7 @@ function RawMarkdownField({
       viewOnly={lockedView}
       readOnly={isStreaming}
       tabIndex={lockedView ? -1 : undefined}
-      className={cn(lockedView && 'opacity-50 select-none', autoGrow && 'overflow-hidden')}
+      className={cn(lockedView && 'opacity-40 select-none', autoGrow && 'overflow-hidden')}
       style={{ minHeight: boxMinHeight, maxHeight }}
     />
   )

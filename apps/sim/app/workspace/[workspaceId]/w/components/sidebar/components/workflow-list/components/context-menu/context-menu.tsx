@@ -1,42 +1,28 @@
 'use client'
 
 import { useRef } from 'react'
+import { PositionedMenu } from '@sim/emcn'
+import { CircleCheck, FolderPlus, ImageUp, LogOut, Mail, Plus } from '@sim/emcn/icons'
+import type { MoveOptionNode } from '@/app/workspace/[workspaceId]/components/folders/move-options'
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@sim/emcn'
-import {
-  Download,
-  Duplicate,
-  Eye,
-  FolderPlus,
-  ImageUp,
-  Lock,
-  LogOut,
-  Mail,
-  Pencil,
-  Pin,
-  PinOff,
-  Plus,
-  SquareArrowUpRight,
-  Trash,
-  Unlock,
-  X,
-} from '@sim/emcn/icons'
-import { selectionActionLabel } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
+  copyIdAction,
+  deleteAction,
+  duplicateAction,
+  exportAction,
+  lockAction,
+  moveToAction,
+  openInNewTabAction,
+  pinAction,
+  renameAction,
+} from '@/app/workspace/[workspaceId]/components/row-actions'
 
 interface ContextMenuProps {
   isOpen: boolean
   position: { x: number; y: number }
   menuRef: React.RefObject<HTMLDivElement | null>
   onClose: () => void
-  onCopyLink?: () => void
   onOpenInNewTab?: () => void
-  openInNewTabLabel?: string
-  openInNewTabPosition?: 'first' | 'last'
+  onCopyId?: () => void
   onMarkAsRead?: () => void
   onMarkAsUnread?: () => void
   onTogglePin?: () => void
@@ -58,14 +44,10 @@ interface ContextMenuProps {
   onDuplicate?: () => void
   onExport?: () => void
   onDelete?: () => void
-  /**
-   * Closes the item rather than deleting it — for tabs, where the destructive
-   * action is "close this one", not "delete it forever". Named for the item so
-   * it cannot be confused with `onClose`, which dismisses this menu.
-   */
-  onCloseTab?: () => void
-  onCloseOtherTabs?: () => void
-  onCloseTabsToRight?: () => void
+  /** Files the selection under another folder; the value is a folder id or the root sentinel. */
+  onMove?: (optionValue: string) => void
+  moveOptions?: MoveOptionNode[]
+  disableMove?: boolean
   showOpenInNewTab?: boolean
   showMarkAsRead?: boolean
   showMarkAsUnread?: boolean
@@ -94,9 +76,6 @@ interface ContextMenuProps {
   disableLock?: boolean
   isLocked?: boolean
   showDelete?: boolean
-  showCloseTab?: boolean
-  disableCloseOtherTabs?: boolean
-  disableCloseTabsToRight?: boolean
   onUploadLogo?: () => void
   showUploadLogo?: boolean
   disableUploadLogo?: boolean
@@ -121,10 +100,8 @@ export function ContextMenu({
   position,
   menuRef,
   onClose,
-  onCopyLink,
   onOpenInNewTab,
-  openInNewTabLabel = 'Open in new tab',
-  openInNewTabPosition = 'first',
+  onCopyId,
   onMarkAsRead,
   onMarkAsUnread,
   onTogglePin,
@@ -135,9 +112,9 @@ export function ContextMenu({
   onDuplicate,
   onExport,
   onDelete,
-  onCloseTab,
-  onCloseOtherTabs,
-  onCloseTabsToRight,
+  onMove,
+  moveOptions,
+  disableMove = false,
   showOpenInNewTab = false,
   showMarkAsRead = false,
   showMarkAsUnread = false,
@@ -165,34 +142,11 @@ export function ContextMenu({
   disableLock = false,
   isLocked = false,
   showDelete = true,
-  showCloseTab = false,
-  disableCloseOtherTabs = false,
-  disableCloseTabsToRight = false,
   onUploadLogo,
   showUploadLogo = false,
   disableUploadLogo = false,
   selectedCount = 1,
 }: ContextMenuProps) {
-  const hasActionsAboveDestructive =
-    onCopyLink ||
-    (showOpenInNewTab && onOpenInNewTab) ||
-    (showMarkAsRead && onMarkAsRead) ||
-    (showMarkAsUnread && onMarkAsUnread) ||
-    (showPin && onTogglePin) ||
-    (showRename && onRename) ||
-    (showCreate && onCreate) ||
-    (showCreateFolder && onCreateFolder) ||
-    (showLock && onToggleLock) ||
-    (showUploadLogo && onUploadLogo) ||
-    (showDuplicate && onDuplicate) ||
-    (showExport && onExport)
-  const hasDestructiveSection =
-    (showLeave && onLeave) ||
-    (showDelete && onDelete) ||
-    (showCloseTab && onCloseTab) ||
-    onCloseOtherTabs ||
-    onCloseTabsToRight
-
   /**
    * Only the "Rename" item should trigger the `onCloseAutoFocus` refocus below —
    * an unrelated action (Delete, Duplicate, ...) closing this menu while a rename
@@ -201,261 +155,120 @@ export function ContextMenu({
   const justSelectedRenameRef = useRef(false)
 
   return (
-    <DropdownMenu open={isOpen} onOpenChange={(open) => !open && onClose()} modal={false}>
-      <DropdownMenuTrigger asChild>
-        <div
-          style={{
-            position: 'fixed',
-            left: `${position.x}px`,
-            top: `${position.y}px`,
-            width: '1px',
-            height: '1px',
-            pointerEvents: 'none',
-          }}
-        />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        ref={menuRef}
-        align='start'
-        side='bottom'
-        sideOffset={4}
-        className='max-h-[var(--radix-dropdown-menu-content-available-height,400px)]'
-        inert={!isOpen}
-        onFocusOutside={(e) => {
-          const target = e.target
-          if (target instanceof Element && target.closest('[role="menu"]')) {
-            e.preventDefault()
-          }
-        }}
-        onCloseAutoFocus={(e) => {
+    <PositionedMenu
+      open={isOpen}
+      position={position}
+      onClose={onClose}
+      ref={menuRef}
+      className='max-h-[var(--radix-dropdown-menu-content-available-height,400px)]'
+      inert={!isOpen}
+      onFocusOutside={(e) => {
+        const target = e.target
+        if (target instanceof Element && target.closest('[role="menu"]')) {
           e.preventDefault()
-          const shouldFocusRenameInput = justSelectedRenameRef.current
-          justSelectedRenameRef.current = false
-          const input = shouldFocusRenameInput ? renameInputRef?.current : null
-          if (input) {
-            input.focus()
-            input.select()
-          }
-        }}
-      >
-        {openInNewTabPosition === 'first' && showOpenInNewTab && onOpenInNewTab && (
-          <DropdownMenuItem
-            onSelect={() => {
-              onOpenInNewTab()
-              onClose()
-            }}
-          >
-            <SquareArrowUpRight />
-            {openInNewTabLabel}
-          </DropdownMenuItem>
-        )}
-        {onCopyLink && (
-          <DropdownMenuItem
-            onSelect={() => {
-              onCopyLink()
-              onClose()
-            }}
-          >
-            <Duplicate />
-            Copy link
-          </DropdownMenuItem>
-        )}
-        {showMarkAsRead && onMarkAsRead && (
-          <DropdownMenuItem
-            disabled={disableMarkAsRead}
-            onSelect={() => {
-              onMarkAsRead()
-              onClose()
-            }}
-          >
-            <Eye />
-            Mark as read
-          </DropdownMenuItem>
-        )}
-        {showMarkAsUnread && onMarkAsUnread && (
-          <DropdownMenuItem
-            disabled={disableMarkAsUnread}
-            onSelect={() => {
-              onMarkAsUnread()
-              onClose()
-            }}
-          >
-            <Mail />
-            Mark as unread
-          </DropdownMenuItem>
-        )}
-        {showPin && onTogglePin && (
-          <DropdownMenuItem
-            onSelect={() => {
-              onTogglePin()
-              onClose()
-            }}
-          >
-            {isPinned ? <PinOff className='size-[14px]' /> : <Pin className='size-[14px]' />}
-            {isPinned ? 'Unpin' : 'Pin'}
-          </DropdownMenuItem>
-        )}
-        {showRename && onRename && (
-          <DropdownMenuItem
-            disabled={disableRename}
-            onSelect={() => {
+        }
+      }}
+      onCloseAutoFocus={(e) => {
+        e.preventDefault()
+        const shouldFocusRenameInput = justSelectedRenameRef.current
+        justSelectedRenameRef.current = false
+        const input = shouldFocusRenameInput ? renameInputRef?.current : null
+        if (input) {
+          input.focus()
+          input.select()
+        }
+      }}
+      actions={() => [
+        showPin && onTogglePin && pinAction(onTogglePin, isPinned),
+        showOpenInNewTab && onOpenInNewTab && openInNewTabAction(onOpenInNewTab),
+        showMarkAsRead &&
+          onMarkAsRead && {
+            label: 'Mark as read',
+            icon: CircleCheck,
+            disabled: disableMarkAsRead,
+            onSelect: onMarkAsRead,
+          },
+        showMarkAsUnread &&
+          onMarkAsUnread && {
+            label: 'Mark as unread',
+            icon: Mail,
+            disabled: disableMarkAsUnread,
+            onSelect: onMarkAsUnread,
+          },
+        onCopyId && copyIdAction(onCopyId),
+        showExport &&
+          onExport &&
+          exportAction(onExport, { count: selectedCount, disabled: disableExport }),
+        showDuplicate &&
+          onDuplicate &&
+          duplicateAction(onDuplicate, {
+            count: selectedCount,
+            disabled: disableDuplicate,
+            disabledReason: duplicateLockReason,
+          }),
+        showRename &&
+          onRename &&
+          renameAction(
+            () => {
               justSelectedRenameRef.current = true
               onRename()
-              onClose()
-            }}
-          >
-            <Pencil />
-            Rename
-          </DropdownMenuItem>
-        )}
-        {showCreate && onCreate && (
-          <DropdownMenuItem
-            disabled={disableCreate}
-            onSelect={() => {
-              onCreate()
-              onClose()
-            }}
-          >
-            <Plus />
-            Create workflow
-          </DropdownMenuItem>
-        )}
-        {showCreateFolder && onCreateFolder && (
-          <DropdownMenuItem
-            disabled={disableCreateFolder}
-            onSelect={() => {
-              onCreateFolder()
-              onClose()
-            }}
-          >
-            <FolderPlus />
-            Create folder
-          </DropdownMenuItem>
-        )}
-        {showUploadLogo && onUploadLogo && (
-          <DropdownMenuItem
-            disabled={disableUploadLogo}
-            onSelect={() => {
-              onUploadLogo()
-              onClose()
-            }}
-          >
-            <ImageUp />
-            Upload logo
-          </DropdownMenuItem>
-        )}
-        {showLock && onToggleLock && (
-          <DropdownMenuItem
-            disabled={disableLock}
-            onSelect={() => {
-              onToggleLock()
-              onClose()
-            }}
-          >
-            {isLocked ? <Unlock /> : <Lock />}
-            {isLocked ? 'Unlock' : 'Lock'}
-          </DropdownMenuItem>
-        )}
-
-        {showDuplicate && onDuplicate && (
-          <DropdownMenuItem
-            disabled={disableDuplicate}
-            title={duplicateLockReason}
-            className='data-[disabled]:pointer-events-auto data-[disabled]:cursor-default'
-            onSelect={() => {
-              onDuplicate()
-              onClose()
-            }}
-          >
-            <Duplicate />
-            {selectionActionLabel('Duplicate', selectedCount)}
-          </DropdownMenuItem>
-        )}
-        {showExport && onExport && (
-          <DropdownMenuItem
-            disabled={disableExport}
-            onSelect={() => {
-              onExport()
-              onClose()
-            }}
-          >
-            <Download />
-            {selectionActionLabel('Export', selectedCount)}
-          </DropdownMenuItem>
-        )}
-        {openInNewTabPosition === 'last' && showOpenInNewTab && onOpenInNewTab && (
-          <DropdownMenuItem
-            onSelect={() => {
-              onOpenInNewTab()
-              onClose()
-            }}
-          >
-            <SquareArrowUpRight />
-            {openInNewTabLabel}
-          </DropdownMenuItem>
-        )}
-
-        {hasActionsAboveDestructive && hasDestructiveSection && <DropdownMenuSeparator />}
-        {showLeave && onLeave && (
-          <DropdownMenuItem
-            disabled={disableLeave}
-            onSelect={() => {
-              onLeave()
-              onClose()
-            }}
-          >
-            <LogOut />
-            Leave
-          </DropdownMenuItem>
-        )}
-        {showDelete && onDelete && (
-          <DropdownMenuItem
-            disabled={disableDelete}
-            onSelect={() => {
-              onDelete()
-              onClose()
-            }}
-          >
-            <Trash />
-            {selectionActionLabel('Delete', selectedCount)}
-          </DropdownMenuItem>
-        )}
-        {showCloseTab && onCloseTab && (
-          <DropdownMenuItem
-            onSelect={() => {
-              onCloseTab()
-              onClose()
-            }}
-          >
-            <X />
-            Close
-          </DropdownMenuItem>
-        )}
-        {onCloseOtherTabs && (
-          <DropdownMenuItem
-            disabled={disableCloseOtherTabs}
-            onSelect={() => {
-              onCloseOtherTabs()
-              onClose()
-            }}
-          >
-            <X />
-            Close others
-          </DropdownMenuItem>
-        )}
-        {onCloseTabsToRight && (
-          <DropdownMenuItem
-            disabled={disableCloseTabsToRight}
-            onSelect={() => {
-              onCloseTabsToRight()
-              onClose()
-            }}
-          >
-            <X />
-            Close tabs to the right
-          </DropdownMenuItem>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+            },
+            { disabled: disableRename, disabledReason: isLocked ? 'Unlock to rename' : undefined }
+          ),
+        showUploadLogo &&
+          onUploadLogo && {
+            label: 'Upload logo',
+            icon: ImageUp,
+            disabled: disableUploadLogo,
+            onSelect: onUploadLogo,
+          },
+        moveToAction(moveOptions, onMove, {
+          count: selectedCount,
+          disabled: disableMove,
+          disabledReason: disableMove && isLocked ? 'Unlock to move' : undefined,
+        }),
+        showLock &&
+          onToggleLock &&
+          lockAction(onToggleLock, isLocked, {
+            disabled: disableLock,
+            disabledReason: 'Locked by its folder',
+          }),
+        showCreate &&
+          onCreate && {
+            label: 'New workflow',
+            icon: Plus,
+            disabled: disableCreate,
+            onSelect: onCreate,
+            separatorBefore: true,
+          },
+        showCreateFolder &&
+          onCreateFolder && {
+            label: 'New folder',
+            icon: FolderPlus,
+            separatorBefore: !(showCreate && onCreate),
+            disabled: disableCreateFolder,
+            onSelect: onCreateFolder,
+          },
+        showLeave &&
+          onLeave && {
+            label: 'Leave',
+            icon: LogOut,
+            destructive: true,
+            disabled: disableLeave,
+            onSelect: onLeave,
+          },
+        showDelete &&
+          onDelete &&
+          deleteAction(onDelete, {
+            count: selectedCount,
+            disabled: disableDelete,
+            disabledReason: !disableDelete
+              ? undefined
+              : isLocked
+                ? 'Unlock to delete'
+                : 'A workspace keeps at least one workflow',
+          }),
+      ]}
+    />
   )
 }

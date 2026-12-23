@@ -1,7 +1,9 @@
 'use client'
 
-import { Checkbox, Chip, Info, OverflowText } from '@sim/emcn'
-import { isApiClientError } from '@/lib/api/client/errors'
+import { activityListClass, CheckboxRow, OverflowText } from '@sim/emcn'
+import { isApiClientError, isBlockingQueryError } from '@/lib/api/client/errors'
+import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useProjects } from '@/hooks/queries/projects'
 
@@ -28,43 +30,31 @@ export function ProjectIssueRestrictions({
   ) {
     return null
   }
-  const choices = projects.data?.pages.flatMap((page) => page.projects) ?? []
+  const projectsBlocked = isBlockingQueryError(projects)
+  const choices = projectsBlocked
+    ? []
+    : (projects.data?.pages.flatMap((page) => page.projects) ?? [])
   if (!projects.error && choices.length === 0) return null
   const selected = new Set(value)
   return (
-    <SettingsSection
-      label='Project Issues'
-      headerAccessory={
-        <Info side='top'>
-          People in this group need access to every active environment of a selected project to use
-          its Issues.
-        </Info>
-      }
-      action={
-        projects.hasNextPage ? (
-          <Chip
-            disabled={projects.isFetchingNextPage}
-            onClick={() => void projects.fetchNextPage()}
-          >
-            {projects.isFetchingNextPage ? 'Loading…' : 'Load more'}
-          </Chip>
-        ) : undefined
-      }
-    >
-      {projects.error && (
-        <p className='pl-2 text-caption text-[var(--text-muted)]'>{projects.error.message}</p>
+    <SettingsSection label='Project issues'>
+      <p className='text-caption text-[var(--text-muted)]'>
+        People in this group need access to every active environment of a selected project to use
+        its Issues
+      </p>
+      {projects.error && (projectsBlocked || !projects.isFetchNextPageError) && (
+        <SettingsQueryErrorState
+          error={projects.error}
+          fallback="Couldn't load projects"
+          isRetrying={projects.isRefetching}
+          onRetry={() => void projects.refetch()}
+        />
       )}
-      <div className='flex flex-col gap-0.5'>
-        {choices.map((project) => (
-          <div
-            key={project.id}
-            className='flex items-center gap-1.5 rounded-md pr-2 transition-colors hover-hover:bg-[var(--surface-active)]'
-          >
-            <label
-              htmlFor={`project-issues-${project.id}`}
-              className='flex min-w-0 flex-1 cursor-pointer items-center gap-2 py-[5px] pl-2'
-            >
-              <Checkbox
+      {choices.length > 0 && (
+        <ul className={activityListClass}>
+          {choices.map((project) => (
+            <li key={project.id}>
+              <CheckboxRow
                 id={`project-issues-${project.id}`}
                 checked={selected.has(project.id)}
                 onCheckedChange={(checked) =>
@@ -74,12 +64,21 @@ export function ProjectIssueRestrictions({
                       : value.filter((id) => id !== project.id)
                   )
                 }
-              />
-              <OverflowText label={project.name} className='text-sm' />
-            </label>
-          </div>
-        ))}
-      </div>
+              >
+                <OverflowText label={project.name} className='text-sm' />
+              </CheckboxRow>
+            </li>
+          ))}
+        </ul>
+      )}
+      <SettingsListPagination
+        hasNextPage={!projectsBlocked && projects.hasNextPage}
+        isFetchingNextPage={projects.isFetchingNextPage}
+        isFetchNextPageError={projects.isFetchNextPageError}
+        error={projects.error}
+        fetchNextPage={projects.fetchNextPage}
+        fallback="Couldn't load more projects"
+      />
     </SettingsSection>
   )
 }

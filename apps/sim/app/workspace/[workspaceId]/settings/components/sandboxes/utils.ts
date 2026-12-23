@@ -14,8 +14,6 @@ export type SandboxLanguage = Sandbox['language']
 
 /** Shared by the settings page and the picker's create modal so the wall reads identically. */
 export const SANDBOX_UPGRADE_TITLE = 'Sandboxes require an active Max plan'
-export const SANDBOX_UPGRADE_DESCRIPTION =
-  'Adding dependencies, system packages, and managed CLI tools to Function blocks needs an active Max plan.'
 
 /** Delete-confirmation copy. Names the sandbox so the dialog is self-evidently about
  *  the one you opened it from. */
@@ -40,14 +38,14 @@ export const LANGUAGE_OPTIONS = [
 
 export const CLI_TOOL_GROUPS = SANDBOX_CLI_TOOL_CATEGORIES.map((category) => ({
   section: category,
-  items: SANDBOX_CLI_TOOL_IDS.filter((id) => SANDBOX_CLI_TOOLS[id].category === category).map(
+  options: SANDBOX_CLI_TOOL_IDS.filter((id) => SANDBOX_CLI_TOOLS[id].category === category).map(
     (id) => ({
       value: id,
       label: SANDBOX_CLI_TOOLS[id].label,
       searchTerms: SANDBOX_CLI_TOOLS[id].searchTerms,
     })
   ),
-})).filter((group) => group.items.length > 0)
+})).filter((group) => group.options.length > 0)
 
 /**
  * Placeholders double as the format documentation, so they swap with the

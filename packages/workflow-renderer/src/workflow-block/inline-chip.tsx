@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { ChipTag, cn } from '@sim/emcn'
+import { Badge, cn } from '@sim/emcn'
 
 /**
  * The chip box a summary sentence embeds a slot in.
@@ -18,14 +18,14 @@ export interface InlineChipProps {
 
 export function InlineChip({ children, muted }: InlineChipProps) {
   return (
-    <ChipTag
+    <Badge
       variant='mono'
       className={cn(
-        'inline-flex max-w-[160px] translate-y-[-1px] bg-[var(--surface-2)] align-middle shadow-[inset_0_0_0_1px_var(--border-1)] dark:bg-[var(--surface-2)]',
+        'inline-flex max-w-40 -translate-y-px bg-[var(--surface-2)] align-middle shadow-[inset_0_0_0_1px_var(--border)]',
         muted && 'text-[var(--text-muted)]'
       )}
     >
       {children}
-    </ChipTag>
+    </Badge>
   )
 }

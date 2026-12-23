@@ -13,7 +13,7 @@ Each workspace that needs a server registers it separately. To connect an extern
 
 You need **Write** or **Admin** access. Sim supports remote **Streamable HTTP** servers; a local stdio command is not a supported registration.
 
-1. Select **Add server** in **Settings → MCP tools**, or **Add MCP server** in an Agent's **Tools** menu.
+1. Select **Add server** in **Settings → MCP connections**, or **Add MCP server** in an Agent's **Tools** menu.
 2. Enter the **Server name** and **Server URL**.
 3. Add authentication **Headers** if the provider requires them, using [secret references](#secrets-in-urls-and-headers) for sensitive values.
 4. If the provider requires an OAuth client that cannot be registered automatically, open **Advanced settings** and enter its **Client ID** and **Client secret**.
@@ -49,7 +49,7 @@ Sim masks exact secret values in stored MCP tool-call traces unless the secret's
 
 An OAuth server uses the connection of the person running the workflow, so each member may need to authorize their own account. Runs with no signed-in caller, such as schedules and webhooks, use the connection of the person the run is attributed to.
 
-A managed connection instead uses the account selected in [Credential Groups](/platform/connected-accounts), and is configured in **Settings → Credential Groups**.
+A managed connection instead uses the account selected in [Credential groups](/platform/connected-accounts), and is configured in **Settings → Credential groups**.
 
 <Callout type="warn">
 MCP calls run with the connection's headers or OAuth credential. Review a server's operations before giving them to an Agent. Allowing a generic operation such as `execute_sql` does not restrict the SQL it can run.

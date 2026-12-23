@@ -1,7 +1,10 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { Chip, Tooltip } from '@sim/emcn'
+import { RefreshCw } from '../../icons'
+import { Chip } from '../chip/chip'
+import { Spinner } from '../spinner/spinner'
+import { Tooltip } from '../tooltip/tooltip'
 
 interface ChartFrameProps {
   title?: string
@@ -13,7 +16,7 @@ interface ChartFrameProps {
   children: ReactNode
 }
 
-/** Keeps chart geometry stable while data loads or fails. */
+/** Keeps chart geometry stable while data loads (a spinner, never an empty chart frame) or fails. */
 export function ChartFrame({
   title,
   description,
@@ -43,7 +46,7 @@ export function ChartFrame({
       )}
       <div className='relative'>
         <svg width='100%' height={height} aria-hidden='true' className='block'>
-          {(loading || error) && (
+          {error && (
             <g stroke='var(--border)' strokeWidth='0.5' opacity='0.6'>
               {[0.25, 0.5, 0.75, 1].map((fraction) => (
                 <line
@@ -63,10 +66,20 @@ export function ChartFrame({
               <p role='alert' className='text-caption text-[var(--text-muted)]'>
                 {error}
               </p>
-              {onRetry && <Chip onClick={onRetry}>Retry</Chip>}
+              {onRetry && (
+                <Chip leftIcon={RefreshCw} onClick={onRetry}>
+                  Try again
+                </Chip>
+              )}
             </div>
           ) : loading ? (
-            <span className='sr-only'>Loading {title ?? 'chart'}</span>
+            <div
+              role='status'
+              className='flex h-full items-center justify-center gap-2 text-caption text-[var(--text-muted)]'
+            >
+              <Spinner />
+              <span className='sr-only'>Loading {title ?? 'chart'}</span>
+            </div>
           ) : (
             children
           )}

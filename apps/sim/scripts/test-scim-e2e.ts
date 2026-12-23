@@ -435,7 +435,7 @@ async function run() {
             waitUntil: 'domcontentloaded',
             timeout: 180_000,
           })
-          await page.getByRole('button', { name: 'Import people', exact: true }).click()
+          await page.getByRole('button', { name: 'Import', exact: true }).click()
           const picker = page.getByRole('dialog', { name: 'Import people data' })
           await picker.getByRole('button', { name: 'SCIM provisioning' }).click()
           await page
@@ -557,9 +557,9 @@ async function run() {
           await page.goto(
             new URL(`/o/${primary.orgId}/people?focus=${aliceMemberId}`, baseUrl).href
           )
-          await page.getByRole('button', { name: 'Directory sync', exact: true }).click()
+          await page.getByRole('button', { name: 'Sync directory', exact: true }).click()
           const modal = page.getByRole('dialog', { name: 'Directory sync', exact: true })
-          await modal.getByRole('button', { name: 'Retry connection' }).waitFor()
+          await modal.getByRole('button', { name: 'Try again' }).waitFor()
           await page.unroute(statusUrl)
           await page.clock.fastForward(STATUS_REFRESH_MS)
           await expect(modal.getByText('Other warnings in the CSV export')).toBeVisible({

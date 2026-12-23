@@ -2,6 +2,7 @@
 
 import { ChipLink } from '@sim/emcn'
 import { formatCreditsLabel } from '@/lib/billing/credits/conversion'
+import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useUsageSummary } from '@/hooks/queries/usage-logs'
 
@@ -24,15 +25,16 @@ export function CreditUsageSection({
 
   return (
     <SettingsSection label='Credit usage'>
-      <div className='flex items-center justify-between px-2'>
-        <div className='flex flex-col justify-center gap-[1px]'>
-          <span className='text-sm text-[var(--text-body)]'>
-            {isPending || isError ? '—' : formatCreditsLabel(totalCredits ?? 0)}
+      <SettingsRow label='Last 30 days'>
+        {!isPending && !isError && (
+          <span className='text-sm text-[var(--text-primary)]'>
+            {formatCreditsLabel(totalCredits ?? 0)}
           </span>
-          <span className='text-caption text-[var(--text-muted)]'>Last 30 days</span>
-        </div>
-        <ChipLink href={href}>View credit usage</ChipLink>
-      </div>
+        )}
+        <ChipLink variant='border-shadow' href={href}>
+          View credit usage
+        </ChipLink>
+      </SettingsRow>
     </SettingsSection>
   )
 }

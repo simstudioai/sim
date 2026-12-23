@@ -19,7 +19,7 @@ import { simLinkPath } from './sim-link'
  * No explicit label color — an element's own explicit `color` always wins over an inherited one
  * regardless of ancestor specificity, so hardcoding `--text-primary` here (redundant with the prose
  * default anyway) would silently override any ambient color a ancestor legitimately sets — a link's
- * blue, or `h6`'s dimmer `--text-secondary` — since a mention is inline content and can appear inside
+ * blue, or `h6`'s dimmer `--text-muted` — since a mention is inline content and can appear inside
  * either. Omitting it lets the label inherit correctly in both cases, same fix as `strong`/`em`/`code`
  * in rich-markdown-editor.css.
  */

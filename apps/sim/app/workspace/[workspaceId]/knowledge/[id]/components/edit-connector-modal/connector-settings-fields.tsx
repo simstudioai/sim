@@ -4,12 +4,13 @@ import { useMemo, useState } from 'react'
 import {
   Chip,
   ChipCombobox,
+  ChipDropdown,
   ChipModalError,
   ChipModalField,
-  ChipSelect,
   type ComboboxOption,
 } from '@sim/emcn'
-import { ChevronDown, ChevronRight, Plus } from '@sim/emcn/icons'
+import { Plus } from '@sim/emcn/icons'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { ConnectorAccessMode } from '@/lib/api/contracts/knowledge/connectors'
 import { type ResourceScope, resourceScopeFields } from '@/lib/core/resource-scope'
 import { asServiceAccountProviderId } from '@/lib/credentials/service-account-provider-ids'
@@ -28,10 +29,7 @@ import {
   ConnectServiceAccountModal,
   useServiceAccountConnectTarget,
 } from '@/app/workspace/[workspaceId]/integrations/components/connect-service-account-modal'
-import {
-  derivedAclCapFieldIds,
-  isConnectorFieldRequired,
-} from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connector-access-field/connector-access'
+import { derivedAclCapFieldIds } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connector-access-field/connector-access'
 import {
   ConnectorAccessField,
   type ConnectorAccessSelection,
@@ -46,7 +44,7 @@ import type {
   ConfigFieldMap,
   ConfigFieldValue,
 } from '@/app/workspace/[workspaceId]/knowledge/[id]/hooks/use-connector-config-fields'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { getConnectorCredentialService, isConnectorCredentialTypeAllowed } from '@/connectors/auth'
 import { GitHubInstallationConnectionField } from '@/connectors/github/installation-connection-field'
 import {
@@ -203,19 +201,20 @@ export function ConnectorSettingsFields({
         : undefined,
     onConnected: onContentCredentialChange,
   })
-  const [showMoreOptions, setShowMoreOptions] = useState(false)
   const isContentCredentialChange = accessDirty && !accessModeChanged
-  const {
-    data: rawCredentials = [],
-    isLoading: credentialsLoading,
-    isFetching: credentialsFetching,
-    error: credentialsError,
-    refetch: refetchCredentials,
-  } = useOAuthCredentials(providerId ?? undefined, {
+  const credentialsQuery = useOAuthCredentials(providerId ?? undefined, {
     enabled: (needsWorkspaceCredential || syncsPerMember) && Boolean(providerId),
     purpose: syncsPerMember ? 'browsing' : undefined,
     ...resourceScopeFields(scope),
   })
+  const {
+    isLoading: credentialsLoading,
+    isFetching: credentialsFetching,
+    error: credentialsError,
+    refetch: refetchCredentials,
+  } = credentialsQuery
+  const rawCredentials =
+    (isBlockingQueryError(credentialsQuery) ? undefined : credentialsQuery.data) ?? []
   useCredentialRefreshTriggers(refetchCredentials, providerId ?? '', scope)
   const [browseCredentialId, setBrowseCredentialId] = useState<string | null>(null)
   const selectorCredentialId = isGitHubInstallationSource
@@ -248,10 +247,6 @@ export function ConnectorSettingsFields({
 
   const hideFixedAccessMode = isSearchIndex && needsWorkspaceCredential && canAdmin && allowAdmin
   const hiddenCapFieldIds = derivedAclCapFieldIds(connectorConfig, access.accessMode)
-  const isOptionalSetupField = (field: ConnectorConfigField) =>
-    Boolean(gitlabPermissions && connectorConfig) &&
-    field.setupGroup === 'options' &&
-    !isConnectorFieldRequired(field, connectorConfig!, access.accessMode)
   const configFieldsProps = connectorConfig
     ? {
         scope,
@@ -290,11 +285,18 @@ export function ConnectorSettingsFields({
           <SettingsQueryErrorState
             error={availability.error}
             isRetrying={availability.isFetching}
-            fallback='Failed to load connection options'
+            fallback="Couldn't load connection options"
             onRetry={() => void availability.refetch()}
-            variant='inline'
           />
         </ChipModalField>
+      )}
+      {!isGitHubInstallationSource && credentialsError && (
+        <SettingsQueryErrorState
+          error={credentialsError}
+          fallback="Couldn't load accounts"
+          isRetrying={credentialsFetching}
+          onRetry={() => void refetchCredentials()}
+        />
       )}
       {isGitHubInstallationSource && (
         <GitHubInstallationConnectionField
@@ -310,7 +312,7 @@ export function ConnectorSettingsFields({
           connectionError={githubSetup.error}
           hint={
             accessDirty
-              ? 'Keeps the current repository. To add another repository, add a new source.'
+              ? 'Keeps the current repository. To add another repository, add a new source'
               : undefined
           }
           onCancel={githubSetup.cancel}
@@ -326,7 +328,7 @@ export function ConnectorSettingsFields({
                 disabled={!accessComplete || !contentCredentialId || isSaving || !canAdmin}
               >
                 {isSwitchingAccess
-                  ? 'Updating...'
+                  ? 'Updating…'
                   : canReenableMemberSync
                     ? 'Re-enable sync'
                     : 'Change connection'}
@@ -376,11 +378,11 @@ export function ConnectorSettingsFields({
                       onClick={onApplyAccess}
                       disabled={!accessComplete || isSaving}
                     >
-                      {isSwitchingAccess ? 'Re-enabling...' : 'Re-enable per-member sync'}
+                      {isSwitchingAccess ? 'Re-enabling…' : 'Re-enable per-member sync'}
                     </Chip>
                   </div>
                   <p className='text-caption leading-snug text-[var(--text-muted)]'>
-                    Members and their documents are kept; the next sync restores their access.
+                    Members and their documents are kept; the next sync restores their access
                   </p>
                 </div>
               ) : accessDirty && (!isContentCredentialChange || syncsPerMember) ? (
@@ -392,7 +394,7 @@ export function ConnectorSettingsFields({
                       disabled={!accessComplete || isSaving}
                     >
                       {isSwitchingAccess
-                        ? 'Switching...'
+                        ? 'Switching…'
                         : isContentCredentialChange
                           ? 'Change sync account'
                           : 'Apply connection method'}
@@ -424,8 +426,11 @@ export function ConnectorSettingsFields({
               : 'Sync account'
           }
           hint={
-            !requiresServiceAccount && !credentialsLoading && credentialOptions.length === 0
-              ? `Connect a ${connectorConfig.name} account in Integrations, then return here to select it.`
+            !requiresServiceAccount &&
+            !credentialsLoading &&
+            !credentialsError &&
+            credentialOptions.length === 0
+              ? `Connect a ${connectorConfig.name} account in Integrations, then return here to select it`
               : undefined
           }
         >
@@ -445,7 +450,7 @@ export function ConnectorSettingsFields({
             ]}
             value={workspaceCredentialId ?? credentialId ?? undefined}
             onChange={onWorkspaceCredentialChange}
-            placeholder='Select the account to sync as'
+            placeholder={`Select ${connectorConfig.name} account`}
             isLoading={credentialsLoading}
             disabled={isSaving}
           />
@@ -476,15 +481,7 @@ export function ConnectorSettingsFields({
         connectorConfig.configFields.some(
           (field) => field.type === 'selector' && isFieldVisible(field)
         ) && (
-          <ChipModalField
-            type='custom'
-            title='Account for browsing'
-            hint={
-              isSearchIndex
-                ? 'Members sync with their own accounts connected in Integrations.'
-                : undefined
-            }
-          >
+          <ChipModalField type='custom' title='Account for browsing'>
             <ChipCombobox
               options={rawCredentials.map((credential) => ({
                 label: credential.name || credential.provider,
@@ -492,7 +489,7 @@ export function ConnectorSettingsFields({
               }))}
               value={browseCredentialId ?? undefined}
               onChange={setBrowseCredentialId}
-              placeholder={`Select your ${connectorConfig.name} account`}
+              placeholder={`Select ${connectorConfig.name} account`}
               isLoading={credentialsLoading}
               disabled={isSaving}
             />
@@ -502,11 +499,7 @@ export function ConnectorSettingsFields({
       {configFieldsProps && (
         <ConnectorConfigFields
           {...configFieldsProps}
-          isFieldVisible={(field) =>
-            isFieldVisible(field) &&
-            !hiddenCapFieldIds.has(field.id) &&
-            !isOptionalSetupField(field)
-          }
+          isFieldVisible={(field) => isFieldVisible(field) && !hiddenCapFieldIds.has(field.id)}
         />
       )}
 
@@ -514,32 +507,7 @@ export function ConnectorSettingsFields({
         <GitLabPermissionUploads form={gitlabPermissions} disabled={isSaving || !canAdmin} />
       )}
 
-      {gitlabPermissions && (
-        <>
-          <div className='px-2'>
-            <Chip
-              type='button'
-              leftIcon={showMoreOptions ? ChevronDown : ChevronRight}
-              aria-expanded={showMoreOptions}
-              onClick={() => setShowMoreOptions((visible) => !visible)}
-            >
-              More options
-            </Chip>
-          </div>
-          {showMoreOptions && configFieldsProps && (
-            <ConnectorConfigFields
-              {...configFieldsProps}
-              isFieldVisible={(field) =>
-                isFieldVisible(field) &&
-                !hiddenCapFieldIds.has(field.id) &&
-                isOptionalSetupField(field)
-              }
-            />
-          )}
-        </>
-      )}
-
-      {!isSearchIndex && (!gitlabPermissions || showMoreOptions) && (
+      {!isSearchIndex && (
         <ChipModalField
           type='custom'
           title='Sync frequency'
@@ -553,9 +521,8 @@ export function ConnectorSettingsFields({
                 )
           }
         >
-          <ChipSelect
+          <ChipDropdown
             fullWidth
-            dropdownWidth='trigger'
             aria-label='Sync frequency'
             value={String(syncInterval)}
             onChange={(value) => setSyncInterval(Number(value))}

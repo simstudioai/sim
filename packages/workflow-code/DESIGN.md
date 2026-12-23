@@ -554,7 +554,7 @@ can always be applied back unchanged:
 - 2,001 files: `workflow.ts` plus one code file per block, so files mode never overflows into inline
   code;
 - 4,000,000 UTF-8 bytes across every file together, the entry included. No cap applies to a single
-  file: function code moves between the entry (inline mode, which the Code tab reads) and code
+  file: function code moves between the entry (inline mode, which Download as code reads) and code
   files, and a per-file cap would refuse one printing of a workflow and accept the other;
 - nesting depth 200: the entry's brackets (checked before Babel parses) and syntax tree, and each
   JavaScript code file's brackets. A 200-block workflow nests under 20 levels.

@@ -74,7 +74,7 @@ export function SkillInput({
       groups.push({
         items: [
           {
-            label: 'Create Skill',
+            label: 'New skill',
             value: 'action-create-skill',
             icon: Plus,
             onSelect: () => {
@@ -135,12 +135,12 @@ export function SkillInput({
         <Combobox
           options={[]}
           groups={skillGroups}
-          placeholder='Add skill...'
+          placeholder='Add skill…'
           disabled={disabled}
           searchable
-          searchPlaceholder='Search skills...'
+          searchPlaceholder='Search skills…'
           maxHeight={240}
-          emptyMessage='No skills found'
+          emptyMessage='No matching skills'
         />
 
         {selectedSkills.length > 0 &&
@@ -157,10 +157,10 @@ export function SkillInput({
             return (
               <div
                 key={stored.skillId}
-                className='group relative flex flex-col overflow-hidden rounded-sm border border-[var(--border-1)] transition-all duration-200 ease-in-out'
+                className='group relative flex flex-col overflow-hidden rounded-sm border border-[var(--border)] transition-all duration-200 ease-in-out'
               >
                 <div
-                  className='flex cursor-pointer items-center justify-between gap-2 rounded-t-[4px] bg-[var(--surface-4)] px-2 py-[6.5px]'
+                  className='flex cursor-pointer items-center justify-between gap-2 rounded-t-sm bg-[var(--surface-4)] px-2 py-1.5'
                   onClick={() => {
                     if (fullSkill && !disabled && !isPreview) {
                       setEditingSkillId(fullSkill.id)
@@ -169,10 +169,10 @@ export function SkillInput({
                   }}
                 >
                   <div className='flex min-w-0 flex-1 items-center gap-2'>
-                    <div className='flex size-[16px] shrink-0 items-center justify-center rounded-sm bg-[var(--border-1)]'>
+                    <div className='flex size-4 shrink-0 items-center justify-center rounded-sm bg-[var(--border)]'>
                       <AgentSkillsIcon className='size-[10px] text-[var(--text-icon)]' />
                     </div>
-                    <span className='truncate text-small text-[var(--text-primary)]'>
+                    <span className='truncate text-control text-[var(--text-primary)]'>
                       {formatDisplayText(skillName, { workflowSearchHighlight })}
                     </span>
                   </div>
@@ -184,10 +184,10 @@ export function SkillInput({
                           e.stopPropagation()
                           handleRemove(stored.skillId)
                         }}
-                        className='flex items-center justify-center text-[var(--text-tertiary)] transition-colors hover-hover:text-[var(--text-primary)]'
+                        className='flex items-center justify-center text-[var(--text-muted)] transition-colors hover-hover:text-[var(--text-primary)]'
                         aria-label='Remove skill'
                       >
-                        <X className='size-[13px]' />
+                        <X className='size-3.5' />
                       </button>
                     )}
                   </div>

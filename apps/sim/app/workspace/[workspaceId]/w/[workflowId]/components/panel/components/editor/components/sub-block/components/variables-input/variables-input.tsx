@@ -3,15 +3,18 @@ import {
   Badge,
   Button,
   cn,
+  CollapsibleCardBody,
+  CollapsibleCardHeader,
+  CollapsibleCardRoot,
   Combobox,
   type ComboboxOption,
-  handleKeyboardActivation,
+  EmptyLine,
   Input,
   Label,
   Textarea,
   Tooltip,
 } from '@sim/emcn'
-import { ArrowLeftRight, FileText, Plus, Trash } from '@sim/emcn/icons'
+import { ArrowLeftRight, Plus, Trash } from '@sim/emcn/icons'
 import { generateId } from '@sim/utils/id'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
@@ -23,7 +26,9 @@ import {
   getActiveWorkflowSearchHighlight,
   getWorkflowSearchLabelHighlight,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
+import { useRowActions } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-row-actions'
 import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
+import { SUB_BLOCK_ICON_BUTTON_CLASS } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/utils'
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
 import { useAccessibleReferencePrefixes } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-accessible-reference-prefixes'
 import { useVariablesStore } from '@/stores/variables/store'
@@ -130,6 +135,7 @@ export function VariablesInput({
   const rawValue = isPreview ? previewValue : storeValue
   const assignments: VariableAssignment[] = parseVariableAssignments(rawValue)
   const isReadOnly = isPreview || disabled
+  const rowActions = useRowActions(isPreview, isReadOnly)
 
   const getAvailableVariablesFor = (currentAssignmentId: string) => {
     const otherSelectedIds = new Set(
@@ -333,20 +339,11 @@ export function VariablesInput({
   }
 
   if (isPreview && (!assignments || assignments.length === 0)) {
-    return (
-      <div className='flex flex-col items-center justify-center rounded-md border border-border/40 bg-muted/20 py-8 text-center'>
-        <FileText className='mb-3 size-10 text-muted-foreground/40' />
-        <p className='text-sm text-foreground'>No variables set</p>
-      </div>
-    )
+    return <EmptyLine>No variables set</EmptyLine>
   }
 
   if (!isPreview && hasNoWorkflowVariables && assignments.length === 0) {
-    return (
-      <p className='text-sm text-[var(--text-muted)]'>
-        No variables yet. Add them in the Variables panel.
-      </p>
-    )
+    return <EmptyLine>No variables yet</EmptyLine>
   }
 
   return (
@@ -382,75 +379,63 @@ export function VariablesInput({
             })
 
             return (
-              <div
+              <CollapsibleCardRoot
                 key={assignment.id}
                 data-assignment-id={assignment.id}
-                className={cn(
-                  'rounded-sm border border-[var(--border-1)]',
-                  collapsed ? 'overflow-hidden' : 'overflow-visible'
-                )}
+                collapsed={collapsed}
               >
-                <div
-                  role='button'
-                  tabIndex={0}
-                  className='flex cursor-pointer items-center justify-between rounded-t-[4px] bg-[var(--surface-4)] px-2.5 py-[5px]'
-                  onClick={() => toggleCollapse(assignment.id)}
-                  onKeyDown={(event) => {
-                    if (event.target !== event.currentTarget) return
-                    handleKeyboardActivation(event, () => toggleCollapse(assignment.id))
-                  }}
+                <CollapsibleCardHeader
+                  collapsed={collapsed}
+                  onToggle={() => toggleCollapse(assignment.id)}
+                  actions={
+                    rowActions.hidden ? undefined : (
+                      <>
+                        <Button
+                          variant='ghost'
+                          onClick={addAssignment}
+                          disabled={Boolean(rowActions.blockedReason) || allVariablesAssigned}
+                          disabledReason={
+                            rowActions.blockedReason ??
+                            (allVariablesAssigned ? 'No more variables to assign' : undefined)
+                          }
+                          className='h-auto p-0'
+                        >
+                          <Plus className='size-3.5' />
+                          <span className='sr-only'>Add variable</span>
+                        </Button>
+                        <Button
+                          variant='ghost'
+                          disabled={Boolean(rowActions.blockedReason)}
+                          disabledReason={rowActions.blockedReason}
+                          onClick={() => removeAssignment(assignment.id)}
+                          className='h-auto p-0 text-[var(--text-error)] hover-hover:text-[var(--text-error)]'
+                        >
+                          <Trash className='size-3.5' />
+                          <span className='sr-only'>Delete variable</span>
+                        </Button>
+                      </>
+                    )
+                  }
                 >
-                  <div className='flex min-w-0 flex-1 items-center gap-2'>
-                    <span className='block truncate text-sm text-[var(--text-tertiary)]'>
-                      {assignment.variableName
-                        ? formatDisplayText(assignment.variableName, {
-                            workflowSearchHighlight: variableLabelHighlight,
-                          })
-                        : `Variable ${index + 1}`}
-                    </span>
-                    {assignment.variableName && (
-                      <Badge variant='type' size='sm'>
-                        {assignment.type}
-                      </Badge>
-                    )}
-                  </div>
-                  <div className='flex items-center gap-2 pl-2'>
-                    <Button
-                      variant='ghost'
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        addAssignment()
-                      }}
-                      disabled={isReadOnly || allVariablesAssigned}
-                      className='h-auto p-0'
-                    >
-                      <Plus className='size-[14px]' />
-                      <span className='sr-only'>Add variable</span>
-                    </Button>
-                    <Button
-                      variant='ghost'
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        removeAssignment(assignment.id)
-                      }}
-                      disabled={isReadOnly}
-                      className='h-auto p-0 text-[var(--text-error)] hover-hover:text-[var(--text-error)]'
-                    >
-                      <Trash className='size-[14px]' />
-                      <span className='sr-only'>Delete variable</span>
-                    </Button>
-                  </div>
-                </div>
+                  <span className='block truncate text-sm text-[var(--text-muted)]'>
+                    {assignment.variableName
+                      ? formatDisplayText(assignment.variableName, {
+                          workflowSearchHighlight: variableLabelHighlight,
+                        })
+                      : `Variable ${index + 1}`}
+                  </span>
+                  {assignment.variableName && <Badge>{assignment.type}</Badge>}
+                </CollapsibleCardHeader>
 
                 {!collapsed && (
-                  <div className='flex flex-col gap-2 rounded-b-[4px] border-t border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
+                  <CollapsibleCardBody>
                     <div className='flex flex-col gap-1.5'>
-                      <Label className='text-small'>Variable</Label>
+                      <Label className='text-control'>Variable</Label>
                       <Combobox
                         options={availableVars.map((v) => ({ label: v.name, value: v.id }))}
                         value={assignment.variableId || ''}
                         onChange={(value) => handleVariableSelect(assignment.id, value)}
-                        placeholder='Select a variable...'
+                        placeholder='Select a variable'
                         disabled={isReadOnly}
                         overlayContent={
                           variableLabelHighlight ? (
@@ -466,13 +451,13 @@ export function VariablesInput({
 
                     <div className='flex flex-col gap-1.5'>
                       <div className='flex items-center justify-between'>
-                        <Label className='text-small'>Value</Label>
+                        <Label className='text-control'>Value</Label>
                         {assignment.type === 'boolean' && (
                           <Tooltip.Root>
                             <Tooltip.Trigger asChild>
                               <button
                                 type='button'
-                                className='flex size-[12px] shrink-0 items-center justify-center bg-transparent p-0 disabled:cursor-not-allowed disabled:opacity-50'
+                                className={SUB_BLOCK_ICON_BUTTON_CLASS}
                                 onClick={() =>
                                   setManualBooleanModes((prev) => ({
                                     ...prev,
@@ -486,10 +471,10 @@ export function VariablesInput({
                               >
                                 <ArrowLeftRight
                                   className={cn(
-                                    'h-[12px]! w-[12px]!',
+                                    'size-3.5',
                                     isManualBoolean
                                       ? 'text-[var(--text-primary)]'
-                                      : 'text-[var(--text-secondary)]'
+                                      : 'text-[var(--text-muted)]'
                                   )}
                                 />
                               </button>
@@ -557,7 +542,7 @@ export function VariablesInput({
                             }
                             disabled={isReadOnly}
                             className={cn(
-                              'min-h-[120px] font-mono text-sm [letter-spacing:inherit] text-transparent caret-foreground placeholder:text-muted-foreground/50',
+                              'min-h-[120px] font-mono text-sm [letter-spacing:inherit] text-transparent caret-[var(--text-primary)] placeholder:text-[var(--text-muted)]',
                               dragHighlight[assignment.id] && 'ring-2 ring-blue-500 ring-offset-2'
                             )}
                             style={{
@@ -627,7 +612,7 @@ export function VariablesInput({
                             disabled={isReadOnly}
                             autoComplete='off'
                             className={cn(
-                              'allow-scroll w-full overflow-x-auto overflow-y-hidden [letter-spacing:inherit] text-transparent caret-foreground',
+                              'allow-scroll w-full overflow-x-auto overflow-y-hidden [letter-spacing:inherit] text-transparent caret-[var(--text-primary)]',
                               dragHighlight[assignment.id] && 'ring-2 ring-blue-500 ring-offset-2'
                             )}
                             onDrop={(e) => handleDrop(e, assignment.id)}
@@ -682,9 +667,9 @@ export function VariablesInput({
                         />
                       )}
                     </div>
-                  </div>
+                  </CollapsibleCardBody>
                 )}
-              </div>
+              </CollapsibleCardRoot>
             )
           })}
         </div>

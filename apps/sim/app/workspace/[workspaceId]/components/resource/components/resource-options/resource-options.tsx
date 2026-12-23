@@ -7,7 +7,9 @@ import {
   ArrowUp,
   ArrowUpDown,
   Chip,
+  chipFieldSurfaceClass,
   chipFieldTextClass,
+  chipGeometryClass,
   cn,
   DropdownMenu,
   DropdownMenuContent,
@@ -15,6 +17,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   ListFilter,
+  MENU_STYLES,
+  OverlayPresence,
   POPOVER_ANIMATION_CLASSES,
   Search,
   X,
@@ -22,7 +26,7 @@ import {
 import { FloatingOverflowText } from '@/app/workspace/[workspaceId]/components/resource/components/floating-overflow-text'
 
 const SEARCH_ICON = (
-  <Search className='pointer-events-none size-[14px] shrink-0 text-[var(--text-muted)]' />
+  <Search className='pointer-events-none size-4 shrink-0 text-[var(--text-icon)]' />
 )
 
 const RESOURCE_MENU_EDGE_OFFSET = 6
@@ -32,7 +36,7 @@ const RESOURCE_MENU_EDGE_OFFSET = 6
  * resource list labels its filter sections identically — muted at the field-title size, per
  * the label role in `sim-styling.md`.
  */
-export const FILTER_SECTION_LABEL_CLASS = 'text-[var(--text-muted)] text-small'
+export const FILTER_SECTION_LABEL_CLASS = 'text-[var(--text-muted)] text-sm'
 
 type SortDirection = 'asc' | 'desc'
 
@@ -51,10 +55,9 @@ export interface SortConfig {
   keepOpenOnSelect?: boolean
 }
 
-export interface FilterTag {
-  label: string
-  onRemove: () => void
-}
+/** An applied-filter chip: `onRemove` draws a × and removes its rule; `onOpen` opens the filter panel. */
+export type FilterTag =
+  { label: string; onRemove: () => void } | { label: string; onOpen: () => void }
 
 interface SearchTag {
   label: string
@@ -76,6 +79,11 @@ export interface SearchConfig {
   onClearAll?: () => void
   dropdown?: ReactNode
   dropdownRef?: React.RefObject<HTMLDivElement | null>
+  /**
+   * Holds the field at 224px instead of filling the bar, so labelled scope dropdowns
+   * (passed as `aside`) can follow it on the same edge, as on Logs.
+   */
+  fixedWidth?: boolean
 }
 
 /**
@@ -115,6 +123,17 @@ interface ResourceOptionsProps {
    * so it is separated from the menu group rather than joined to it.
    */
   trailing?: ReactNode
+  /**
+   * The bar's own page gutter and spacing. Off inside a reading column, whose gutter and gap
+   * already place it.
+   * @default true
+   */
+  inset?: boolean
+  /**
+   * Holds the bar still but unusable while the record it works on is still being read, so it
+   * paints from the first frame without acting on nothing.
+   */
+  inert?: boolean
 }
 
 export const ResourceOptions = memo(function ResourceOptions({
@@ -125,6 +144,8 @@ export const ResourceOptions = memo(function ResourceOptions({
   aside,
   asideEnd,
   trailing,
+  inset = true,
+  inert = false,
 }: ResourceOptionsProps) {
   /**
    * Coordinates the Filter popover and Sort menu as a single menu bar: clicking
@@ -137,131 +158,162 @@ export const ResourceOptions = memo(function ResourceOptions({
   const isToggleFilter = filter?.mode === 'toggle'
   const popoverFilter = filter && filter.mode !== 'toggle' ? filter : null
 
-  const hasContent =
-    search ||
-    sort ||
-    filter ||
-    aside ||
-    asideEnd ||
-    trailing ||
-    (filterTags && filterTags.length > 0)
+  const sortChip = sort?.active && sort.onClear ? sort : null
+  const hasChips = Boolean(filterTags?.length) || sortChip !== null
+  const hasContent = search || sort || filter || aside || asideEnd || trailing || hasChips
   if (!hasContent) return null
+  const hasMenus = Boolean(aside) || Boolean(filter) || Boolean(sort) || Boolean(asideEnd)
 
   return (
-    <div className={cn('border-b border-[var(--border)] px-4 py-2.5', search && 'md:px-6')}>
-      <div className='flex flex-wrap items-center gap-y-2 max-md:gap-x-1 md:flex-nowrap'>
+    <div
+      inert={inert}
+      className={cn(
+        '@container/options shrink-0',
+        inset && 'px-4 pb-4 first:pt-2.5 md:px-page-inline'
+      )}
+    >
+      <div className='flex flex-wrap items-center gap-x-2 gap-y-2 @4xl/options:flex-nowrap'>
         {search && <SearchSection search={search} />}
-        {/* `ml-auto` moves to `trailing` when present so the menu cluster stays put
-            and only the trailing action is pushed to the far edge. */}
-        <div
-          className={cn(
-            'flex min-w-0 flex-wrap items-center gap-1.5 md:shrink-0 md:flex-nowrap',
-            search && 'max-md:contents',
-            search && !trailing && 'ml-auto'
-          )}
-        >
-          {aside && (
-            <div
-              className={cn(
-                'flex min-w-0 flex-wrap items-center gap-1.5 md:flex-nowrap',
-                search && 'max-md:order-last max-md:basis-full'
-              )}
-            >
-              {aside}
-            </div>
-          )}
+        {/* What is applied leads the bar, after the search. A rule chip removes its rule; the
+            compound chip opens the filter panel. */}
+        {hasChips && (
           <div
             className={cn(
-              'flex min-w-0 flex-wrap items-center gap-1 md:flex-nowrap',
-              search && 'max-md:contents'
+              'flex min-w-0 flex-wrap items-center gap-1 @4xl/options:flex-nowrap',
+              search && '@max-4xl/options:order-last @max-4xl/options:basis-full'
             )}
           >
-            {Boolean(filterTags?.length) && (
+            {filterTags?.map((tag) =>
+              'onRemove' in tag ? (
+                <Chip
+                  key={tag.label}
+                  rightIcon={X}
+                  onClick={tag.onRemove}
+                  className='max-md:max-w-full'
+                >
+                  {tag.label}
+                </Chip>
+              ) : (
+                <Chip key={tag.label} onClick={tag.onOpen} className='max-md:max-w-full'>
+                  {tag.label}
+                </Chip>
+              )
+            )}
+            {sortChip && <SortChip config={sortChip} />}
+          </div>
+        )}
+        {/* `ml-auto` moves to `trailing` when present so the menu cluster stays put
+            and only the trailing action is pushed to the far edge. The last chip outsets its
+            padding so its label ends on the table's edge. */}
+        {hasMenus && (
+          <div
+            className={cn(
+              'flex min-w-0 flex-wrap items-center gap-1.5 @4xl/options:shrink-0 @4xl/options:flex-nowrap',
+              search && '@max-4xl/options:contents',
+              search && !trailing && !search.fixedWidth && 'ml-auto',
+              !trailing && '-mr-2'
+            )}
+          >
+            {aside && (
               <div
                 className={cn(
-                  'flex min-w-0 flex-wrap items-center gap-1 md:flex-nowrap',
-                  search && 'max-md:order-last max-md:basis-full'
+                  'flex min-w-0 flex-wrap items-center gap-1.5 @4xl/options:flex-nowrap',
+                  search && '@max-4xl/options:order-last @max-4xl/options:basis-full'
                 )}
               >
-                {filterTags?.map((tag) => (
-                  <Chip
-                    key={tag.label}
-                    rightIcon={X}
-                    onClick={tag.onRemove}
-                    className='max-md:max-w-full'
-                  >
-                    {tag.label}
-                  </Chip>
-                ))}
+                {aside}
               </div>
             )}
-            {isToggleFilter && filter.mode === 'toggle' ? (
-              <Chip
-                active={filter.active}
-                leftIcon={ListFilter}
-                mobileIconOnly
-                onClick={filter.onToggle}
-              >
-                Filter
-              </Chip>
-            ) : popoverFilter ? (
-              <PopoverPrimitive.Root
-                open={openMenu === 'filter'}
-                onOpenChange={(open) =>
-                  setOpenMenu((current) =>
-                    open ? 'filter' : current === 'filter' ? null : current
-                  )
-                }
-              >
-                <PopoverPrimitive.Anchor asChild>
-                  <div className='flex shrink-0 items-center gap-1'>
-                    <PopoverPrimitive.Trigger asChild>
-                      <Chip active={popoverFilter.active} leftIcon={ListFilter} mobileIconOnly>
-                        Filter
-                      </Chip>
-                    </PopoverPrimitive.Trigger>
-                    {sort && (
-                      <SortDropdown
-                        config={sort}
-                        open={openMenu === 'sort'}
-                        onOpenChange={(open) =>
-                          setOpenMenu((current) =>
-                            open ? 'sort' : current === 'sort' ? null : current
-                          )
-                        }
-                      />
-                    )}
-                  </div>
-                </PopoverPrimitive.Anchor>
-                <PopoverPrimitive.Portal>
-                  <PopoverPrimitive.Content
-                    align='end'
-                    alignOffset={RESOURCE_MENU_EDGE_OFFSET}
-                    collisionPadding={6}
-                    sideOffset={6}
-                    className={cn(
-                      POPOVER_ANIMATION_CLASSES,
-                      'z-[var(--z-popover)] w-fit origin-[--radix-popover-content-transform-origin] rounded-xl border border-[var(--border)] bg-[var(--bg)] shadow-xs'
-                    )}
-                  >
-                    {popoverFilter.content}
-                  </PopoverPrimitive.Content>
-                </PopoverPrimitive.Portal>
-              </PopoverPrimitive.Root>
-            ) : null}
-            {sort && (isToggleFilter || !popoverFilter) && <SortDropdown config={sort} />}
+            <div
+              className={cn(
+                'flex min-w-0 flex-wrap items-center gap-1 @4xl/options:flex-nowrap',
+                search && '@max-4xl/options:contents'
+              )}
+            >
+              {isToggleFilter && filter.mode === 'toggle' ? (
+                <Chip
+                  active={filter.active}
+                  leftIcon={ListFilter}
+                  mobileIconOnly
+                  onClick={filter.onToggle}
+                >
+                  Filter
+                </Chip>
+              ) : popoverFilter ? (
+                <PopoverPrimitive.Root
+                  open={openMenu === 'filter'}
+                  onOpenChange={(open) =>
+                    setOpenMenu((current) =>
+                      open ? 'filter' : current === 'filter' ? null : current
+                    )
+                  }
+                >
+                  <PopoverPrimitive.Anchor asChild>
+                    <div className='flex shrink-0 items-center gap-1'>
+                      <PopoverPrimitive.Trigger asChild>
+                        <Chip active={popoverFilter.active} leftIcon={ListFilter} mobileIconOnly>
+                          Filter
+                        </Chip>
+                      </PopoverPrimitive.Trigger>
+                      {sort && (
+                        <SortDropdown
+                          config={sort}
+                          open={openMenu === 'sort'}
+                          onOpenChange={(open) =>
+                            setOpenMenu((current) =>
+                              open ? 'sort' : current === 'sort' ? null : current
+                            )
+                          }
+                        />
+                      )}
+                    </div>
+                  </PopoverPrimitive.Anchor>
+                  <PopoverPrimitive.Portal>
+                    <PopoverPrimitive.Content
+                      align='end'
+                      alignOffset={RESOURCE_MENU_EDGE_OFFSET}
+                      collisionPadding={6}
+                      sideOffset={6}
+                      className={cn(
+                        POPOVER_ANIMATION_CLASSES,
+                        'z-[var(--z-popover)] w-fit origin-[--radix-popover-content-transform-origin]',
+                        MENU_STYLES.surface
+                      )}
+                      data-native-surface-overlay=''
+                    >
+                      <OverlayPresence />
+                      {popoverFilter.content}
+                    </PopoverPrimitive.Content>
+                  </PopoverPrimitive.Portal>
+                </PopoverPrimitive.Root>
+              ) : null}
+              {sort && (isToggleFilter || !popoverFilter) && <SortDropdown config={sort} />}
+            </div>
+            {asideEnd}
           </div>
-          {asideEnd}
-        </div>
-        {trailing && <div className='ml-auto flex shrink-0 items-center gap-1.5'>{trailing}</div>}
+        )}
+        {trailing && (
+          <div className='-mr-2 ml-auto flex shrink-0 items-center gap-1.5'>{trailing}</div>
+        )}
       </div>
     </div>
   )
 })
 
-const SearchSection = memo(function SearchSection({ search }: { search: SearchConfig }) {
+interface SearchSectionProps {
+  search: SearchConfig
+}
+
+const SearchSection = memo(function SearchSection({ search }: SearchSectionProps) {
   return (
-    <div className='relative flex min-w-0 flex-1 items-center gap-1.5'>
+    <div
+      className={cn(
+        'relative flex min-w-0 flex-1 max-md:pointer-coarse:min-h-11',
+        search.fixedWidth && '@4xl/options:w-56 @4xl/options:flex-none',
+        chipGeometryClass,
+        chipFieldSurfaceClass
+      )}
+    >
       {SEARCH_ICON}
       <div className='flex min-w-0 flex-1 [scrollbar-width:none] items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden'>
         {search.tags?.map((tag, i) => (
@@ -270,7 +322,7 @@ const SearchSection = memo(function SearchSection({ search }: { search: SearchCo
             rightIcon={X}
             onClick={tag.onRemove}
             active={search.highlightedTagIndex === i}
-            className='max-w-[280px] shrink-0'
+            className='h-6 max-w-[280px] shrink-0'
           >
             <FloatingOverflowText label={`${tag.label}: ${tag.value}`} className='block'>
               {tag.label}: {tag.value}
@@ -286,24 +338,28 @@ const SearchSection = memo(function SearchSection({ search }: { search: SearchCo
           onKeyDown={search.onKeyDown}
           onFocus={search.onFocus}
           onBlur={search.onBlur}
-          placeholder={search.tags?.length ? '' : (search.placeholder ?? 'Search...')}
-          className={cn(chipFieldTextClass, 'min-w-[80px] flex-1 bg-transparent py-1')}
+          placeholder={search.tags?.length ? '' : (search.placeholder ?? 'Search…')}
+          className={cn(chipFieldTextClass, 'min-w-[80px] flex-1 bg-transparent')}
         />
       </div>
       {search.tags?.length || search.value ? (
         <button
           type='button'
           aria-label='Clear search'
-          className='mr-0.5 flex size-[14px] shrink-0 items-center justify-center text-[var(--text-muted)] transition-colors max-md:size-11 hover-hover:text-[var(--text-body)]'
+          className='mr-0.5 flex size-3.5 shrink-0 items-center justify-center text-[var(--text-muted)] transition-colors max-md:size-11 hover-hover:text-[var(--text-primary)]'
           onClick={search.onClearAll ?? (() => search.onChange(''))}
         >
-          <X className='size-[12px]' />
+          <X className='size-3.5' />
         </button>
       ) : null}
       {search.dropdown && (
         <div
           ref={search.dropdownRef}
-          className='absolute top-full left-0 z-[var(--z-dropdown)] mt-1.5 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] shadow-xs'
+          className={cn(
+            'absolute top-full left-0 z-[var(--z-dropdown)] mt-1.5 w-full',
+            search.fixedWidth && 'md:w-80',
+            MENU_STYLES.surface
+          )}
         >
           {search.dropdown}
         </div>
@@ -311,6 +367,28 @@ const SearchSection = memo(function SearchSection({ search }: { search: SearchCo
     </div>
   )
 })
+
+interface SortChipProps {
+  config: SortConfig
+}
+
+/** The applied sort as a chip: its column and direction; pressing it clears the sort. */
+function SortChip({ config }: SortChipProps) {
+  const { active, options, onClear } = config
+  if (!active || !onClear) return null
+  const label = options.find((option) => option.id === active.column)?.label ?? active.column
+  return (
+    <Chip
+      leftIcon={active.direction === 'asc' ? ArrowUp : ArrowDown}
+      rightIcon={X}
+      onClick={onClear}
+      aria-label={`Clear sort by ${label}`}
+      className='max-md:max-w-full'
+    >
+      {label}
+    </Chip>
+  )
+}
 
 interface SortDropdownProps {
   config: SortConfig
@@ -373,7 +451,7 @@ export const SortDropdown = memo(function SortDropdown({
               {Icon && <Icon />}
               <FloatingOverflowText label={option.label} className='block' />
               {DirectionIcon && (
-                <DirectionIcon className='ml-auto size-[12px] text-[var(--text-tertiary)]' />
+                <DirectionIcon className='ml-auto size-4 text-[var(--text-icon)]' />
               )}
             </DropdownMenuItem>
           )

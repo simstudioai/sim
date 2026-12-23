@@ -7,6 +7,8 @@ import {
   Download,
   Globe,
   GridOffset,
+  Hammer,
+  Hand,
   HexSimple,
   Integration,
   Key,
@@ -14,6 +16,7 @@ import {
   ListChecks,
   Lock,
   LogIn,
+  MessageSquareText,
   Mic,
   PanelLeft,
   Send,
@@ -21,17 +24,15 @@ import {
   Settings,
   ShieldCheck,
   Shuffle,
-  Sprout,
   TerminalWindow,
   Trash,
-  Unlock,
   Upload,
   Users,
   Workspaces,
   Wrench,
 } from '@sim/emcn/icons'
-import { permissionSatisfies, type PermissionType } from '@sim/platform-authz/predicates'
-import { CodeIcon, McpIcon, SlackIcon } from '@/components/icons'
+import type { PermissionType } from '@sim/platform-authz/predicates'
+import { CodeIcon, McpIcon } from '@/components/icons'
 import type { SettingsHeaderMeta } from '@/components/settings/settings-header'
 import type { DeploymentFeatures, DeploymentShape } from '@/lib/api/contracts/workspaces'
 import { organizationRoutes } from '@/lib/navigation/paths'
@@ -39,7 +40,7 @@ import { organizationRoutes } from '@/lib/navigation/paths'
 export type SettingsPlane = 'account' | 'selfhost' | 'workspace'
 
 export type AccountSettingsSection =
-  'general' | 'desktop' | 'billing' | 'personal-api-keys' | 'admin' | 'mothership'
+  'general' | 'desktop' | 'billing' | 'personal-api-keys' | 'admin'
 
 /**
  * Settings a self-hoster needs from the managed service: their profile, what
@@ -84,7 +85,6 @@ export type WorkspaceSettingsSection =
   | 'recently-deleted'
   | 'forks'
   | 'custom-blocks'
-  | 'self-host'
 
 export type SettingsSection =
   | AccountSettingsSection
@@ -95,7 +95,6 @@ export type SettingsSection =
 export interface SettingsNavigationItem<Section extends string = string> {
   id: Section
   label: string
-  description: string
   icon: ComponentType<{ className?: string }>
   group: string
   docsLink?: string
@@ -106,7 +105,6 @@ export type UnifiedSettingsSection =
   | 'general'
   | 'desktop'
   | 'browser'
-  | 'terminal'
   | 'secrets'
   | 'access-control'
   | 'requests'
@@ -129,23 +127,22 @@ export type UnifiedSettingsSection =
   | 'security'
   | 'data-retention'
   | 'data-drains'
-  | 'mothership'
   | 'recently-deleted'
-  | 'self-host'
 
-export type UnifiedNavigationSection = 'account' | 'workspace' | 'organization' | 'platform'
+export type UnifiedNavigationSection =
+  'account' | 'workspace' | 'tools' | 'enterprise' | 'organization' | 'platform'
 
 /**
  * A bridge surface the desktop shell must expose for a section to be worth
  * showing. Gated on the surface, never on the user's device toggle — the
- * Browser and Terminal pages are where that toggle is flipped back on.
+ * Browser page and Desktop's Terminal section are where those toggles are
+ * flipped back on.
  */
-export type DesktopSettingsSurface = 'settings' | 'browser' | 'terminal'
+export type DesktopSettingsSurface = 'settings' | 'browser'
 
 export interface UnifiedSettingsNavigationItem {
   id: UnifiedSettingsSection
   label: string
-  description: string
   icon: ComponentType<{ className?: string }>
   section: UnifiedNavigationSection
   order: number
@@ -153,21 +150,12 @@ export interface UnifiedSettingsNavigationItem {
   requiresEnterprise?: boolean
   requiresMax?: boolean
   requiresHosted?: boolean
-  /**
-   * The inverse of {@link UnifiedSettingsNavigationItem.requiresHosted}: the
-   * section exists only on a self-hosted deployment and is absent on Sim Cloud,
-   * where the same surface is reached from the managed service instead.
-   */
-  requiresSelfHosted?: boolean
   /** See {@link SelfHostedOverride}; resolved against the deployment shape at filter time. */
   selfHostedOverride?: SelfHostedOverride
-  requiresSuperUser?: boolean
   requiresAdminRole?: boolean
   requiresDesktopSurface?: DesktopSettingsSurface
   allowNonOrgAdmin?: boolean
   showWhenLocked?: boolean
-  hideForEnterprise?: boolean
-  externalUrl?: string
   docsLink?: string
   /**
    * The organization-scoped counterpart of this section. Declaring it marks the
@@ -188,24 +176,23 @@ interface UnifiedSettingsProjection extends Omit<
   group: UnifiedNavigationSection
 }
 
-interface SettingsPlaneSectionMap {
-  account: AccountSettingsSection
-  selfhost: SelfHostSettingsSection
-  workspace: WorkspaceSettingsSection
-}
-
-interface SettingsPlaneProjection<Section extends string> {
+/** A plane with its own sidebar places each section in a group, in order. */
+interface StandalonePlaneProjection<Section extends string> {
   id: Section
   group: string
   order: number
   /** Plane-specific label, only when the surface's scope genuinely differs. */
   label?: string
-  /** Plane-specific description, only when the surface's scope genuinely differs. */
-  description?: string
 }
 
-type SettingsPlaneProjections = {
-  readonly [Plane in SettingsPlane]?: SettingsPlaneProjection<SettingsPlaneSectionMap[Plane]>
+/**
+ * The workspace plane's sidebar and headings are the unified catalog, so its projection only
+ * names the section id the workspace routes and gates use.
+ */
+interface SettingsPlaneProjections {
+  readonly account?: StandalonePlaneProjection<AccountSettingsSection>
+  readonly selfhost?: StandalonePlaneProjection<SelfHostSettingsSection>
+  readonly workspace?: { id: WorkspaceSettingsSection }
 }
 
 interface SettingsSectionRegistryEntry {
@@ -263,22 +250,12 @@ export function getSelfHostSettingsHref(
   return withSettingsSearchParams(`/selfhost/settings/${section}`, searchParams)
 }
 
-export function getWorkspaceSettingsHref(
-  workspaceId: string,
-  section: WorkspaceSettingsSection,
-  searchParams?: SettingsHrefSearchParams
-): string {
-  return withSettingsSearchParams(`/workspace/${workspaceId}/settings/${section}`, searchParams)
-}
-
 export const ACCOUNT_SETTINGS_PATH_ALIASES = {
   apikeys: 'personal-api-keys',
   'api-keys': 'personal-api-keys',
+  /** The removed Mothership operations page; old links land on Admin. */
+  mothership: 'admin',
 } as const satisfies Readonly<Record<string, AccountSettingsSection>>
-
-export const WORKSPACE_SETTINGS_PATH_ALIASES = {
-  apikeys: 'api-keys',
-} as const satisfies Readonly<Record<string, WorkspaceSettingsSection>>
 
 interface ParseSettingsPathSectionOptions<
   Section extends string,
@@ -321,8 +298,7 @@ export function parseSettingsPathSection<
 }
 
 export const ACCOUNT_SETTINGS_GROUPS = [
-  { key: 'account', title: 'Account' },
-  { key: 'developer', title: 'Developer' },
+  { key: 'account', title: 'Personal' },
   { key: 'platform', title: 'Platform' },
 ] as const
 
@@ -339,22 +315,18 @@ export const SETTINGS_PLANE_CHROME: Record<
   { label: string; showWordmark: boolean }
 > = {
   account: { label: 'Account', showWordmark: false },
-  selfhost: { label: 'Self-host', showWordmark: true },
+  selfhost: { label: 'Self-hosting', showWordmark: true },
   organization: { label: 'Organization', showWordmark: false },
 }
 
-export const SELFHOST_SETTINGS_GROUPS = [
-  { key: 'account', title: 'Account' },
-  { key: 'developer', title: 'Developer' },
-] as const
+export const SELFHOST_SETTINGS_GROUPS = [{ key: 'account', title: 'Personal' }] as const
 
 const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
   {
-    label: 'General',
+    label: 'Preferences',
     icon: Settings,
     unified: {
       id: 'general',
-      description: 'Manage your profile, appearance, and preferences.',
       group: 'account',
       order: 0,
     },
@@ -368,7 +340,6 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
     icon: PanelLeft,
     unified: {
       id: 'desktop',
-      description: 'Manage notifications, startup, local files, and updates.',
       group: 'account',
       order: 2,
       requiresDesktopSurface: 'settings',
@@ -381,21 +352,9 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
     icon: Globe,
     unified: {
       id: 'browser',
-      description: 'Control the browser Chat drives and the data it keeps.',
       group: 'account',
       order: 3,
       requiresDesktopSurface: 'browser',
-    },
-  },
-  {
-    label: 'Terminal',
-    icon: TerminalWindow,
-    unified: {
-      id: 'terminal',
-      description: 'Control the shells Chat runs commands in.',
-      group: 'account',
-      order: 4,
-      requiresDesktopSurface: 'terminal',
     },
   },
   {
@@ -403,22 +362,19 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
     icon: ListChecks,
     unified: {
       id: 'requests',
-      description: 'Track your requests and browse available access.',
       group: 'workspace',
-      order: 12,
+      order: 1,
       organizationSection: 'requests',
     },
     planes: {
-      workspace: { id: 'requests', group: 'workspace', order: 12 },
+      workspace: { id: 'requests' },
     },
   },
   {
     label: 'Permission groups',
     icon: ShieldCheck,
-    docsLink: 'https://docs.sim.ai/platform/enterprise/access-control',
     unified: {
       id: 'access-control',
-      description: 'Manage permission groups across your organization.',
       group: 'organization',
       order: 4,
       requiresHosted: true,
@@ -430,10 +386,8 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
   {
     label: 'Audit logs',
     icon: ClipboardList,
-    docsLink: 'https://docs.sim.ai/platform/enterprise/audit-logs',
     unified: {
       id: 'audit-logs',
-      description: 'Review activity and changes across your organization.',
       group: 'organization',
       order: 5,
       requiresHosted: true,
@@ -445,15 +399,13 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
   {
     label: 'Workspace forks',
     icon: Shuffle,
-    docsLink: 'https://docs.sim.ai/platform/enterprise/forks',
     unified: {
       id: 'forks',
-      description: 'Fork this workspace and sync changes with its parent.',
-      group: 'workspace',
-      order: 3,
+      group: 'enterprise',
+      order: 0,
     },
     planes: {
-      workspace: { id: 'forks', group: 'enterprise', order: 10 },
+      workspace: { id: 'forks' },
     },
   },
   {
@@ -461,7 +413,6 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
     icon: Credit,
     unified: {
       id: 'billing',
-      description: 'Manage your plan, pricing, and invoices.',
       group: 'account',
       order: 1,
       hideWhenBillingDisabled: true,
@@ -470,13 +421,11 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
     planes: {
       account: {
         id: 'billing',
-        description: 'Manage your personal plan, usage, and invoices.',
         group: 'account',
         order: 1,
       },
       selfhost: {
         id: 'billing',
-        description: 'Manage your personal plan, usage, and invoices.',
         group: 'account',
         order: 1,
       },
@@ -487,12 +436,11 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
     icon: Users,
     unified: {
       id: 'teammates',
-      description: 'Manage your teammates in this workspace.',
       group: 'workspace',
       order: 0,
     },
     planes: {
-      workspace: { id: 'teammates', group: 'workspace', order: 0 },
+      workspace: { id: 'teammates' },
     },
   },
   {
@@ -500,7 +448,6 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
     icon: Users,
     unified: {
       id: 'organization',
-      description: 'Manage members and workspace access in your organization.',
       group: 'organization',
       order: 0,
       organizationSection: 'members',
@@ -511,7 +458,6 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
     icon: ChartColumn,
     unified: {
       id: 'usage',
-      description: 'Explore usage and activity across your organization.',
       group: 'organization',
       order: 1,
       /**
@@ -531,20 +477,18 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
     icon: Key,
     unified: {
       id: 'secrets',
-      description: 'Store environment variables for your workflows.',
       group: 'workspace',
-      order: 1,
+      order: 2,
     },
     planes: {
-      workspace: { id: 'secrets', group: 'workspace', order: 1 },
+      workspace: { id: 'secrets' },
     },
   },
   {
-    label: 'Credential Groups',
+    label: 'Credential groups',
     icon: GridOffset,
     unified: {
       id: 'connected-accounts',
-      description: 'Manage integrations and workspace access for workflows and Chat.',
       group: 'organization',
       order: 1,
       organizationSection: 'connected-accounts',
@@ -555,25 +499,23 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
     icon: Wrench,
     unified: {
       id: 'custom-tools',
-      description: 'Create and manage custom tools for your agents.',
-      group: 'workspace',
-      order: 3,
+      group: 'tools',
+      order: 0,
     },
     planes: {
-      workspace: { id: 'custom-tools', group: 'tools', order: 4 },
+      workspace: { id: 'custom-tools' },
     },
   },
   {
-    label: 'MCP tools',
+    label: 'MCP connections',
     icon: McpIcon,
     unified: {
       id: 'mcp',
-      description: 'Connect external MCP servers and use their tools in this workspace.',
-      group: 'workspace',
-      order: 2,
+      group: 'tools',
+      order: 1,
     },
     planes: {
-      workspace: { id: 'mcp', group: 'tools', order: 5 },
+      workspace: { id: 'mcp' },
     },
   },
   {
@@ -581,37 +523,29 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
     icon: TerminalWindow,
     unified: {
       id: 'apikeys',
-      description: 'Create and manage API keys for the Sim API.',
       group: 'workspace',
-      order: 7,
+      order: 3,
     },
     planes: {
       account: {
         id: 'personal-api-keys',
         label: 'Personal API keys',
-        description: 'Create and manage your personal Sim API keys.',
-        group: 'developer',
-        order: 2,
+        group: 'account',
+        order: 3,
       },
-      workspace: {
-        id: 'api-keys',
-        description: 'Manage workspace API keys and personal-key policy.',
-        group: 'system',
-        order: 7,
-      },
+      workspace: { id: 'api-keys' },
     },
   },
   {
-    label: 'MCP servers',
+    label: 'Published MCP servers',
     icon: Server,
     unified: {
       id: 'workflow-mcp-servers',
-      description: 'Expose workflows from this workspace as tools on an MCP server.',
-      group: 'workspace',
-      order: 6,
+      group: 'tools',
+      order: 2,
     },
     planes: {
-      workspace: { id: 'workflow-mcp-servers', group: 'tools', order: 6 },
+      workspace: { id: 'workflow-mcp-servers' },
     },
   },
   {
@@ -619,30 +553,27 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
     icon: KeySquare,
     unified: {
       id: 'byok',
-      description: 'Bring your own model-provider API keys.',
       group: 'workspace',
       order: 4,
     },
     planes: {
-      workspace: { id: 'byok', group: 'workspace', order: 2 },
+      workspace: { id: 'byok' },
     },
   },
   {
     label: 'Sandboxes',
     icon: CodeIcon,
-    docsLink: 'https://docs.sim.ai/workflows/blocks/function',
     unified: {
       id: 'sandboxes',
-      description: 'Install Python or npm packages for Function blocks to import.',
       group: 'workspace',
-      order: 8,
+      order: 5,
       requiresMax: true,
       requiresHosted: true,
       selfHostedOverride: 'sandboxes',
       showWhenLocked: true,
     },
     planes: {
-      workspace: { id: 'sandboxes', group: 'workspace', order: 3 },
+      workspace: { id: 'sandboxes' },
     },
   },
   {
@@ -651,8 +582,7 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
     planes: {
       selfhost: {
         id: 'chat-keys',
-        description: 'Manage the model-provider keys that power Chat.',
-        group: 'developer',
+        group: 'account',
         order: 2,
       },
     },
@@ -662,16 +592,15 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
     icon: Send,
     unified: {
       id: 'inbox',
-      description: 'Trigger and process workflows from incoming email.',
       group: 'workspace',
-      order: 5,
+      order: 6,
       requiresMax: true,
       requiresHosted: true,
       selfHostedOverride: 'inbox',
       showWhenLocked: true,
     },
     planes: {
-      workspace: { id: 'inbox', group: 'system', order: 8 },
+      workspace: { id: 'inbox' },
     },
   },
   {
@@ -679,26 +608,11 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
     icon: Trash,
     unified: {
       id: 'recently-deleted',
-      description: 'Restore items deleted in the last 30 days.',
       group: 'workspace',
-      order: 10,
+      order: 7,
     },
     planes: {
-      workspace: { id: 'recently-deleted', group: 'system', order: 9 },
-    },
-  },
-  {
-    label: 'Self-hosting',
-    icon: Sprout,
-    unified: {
-      id: 'self-host',
-      description: 'Manage this deployment from the Sim managed service.',
-      group: 'platform',
-      order: 2,
-      requiresSelfHosted: true,
-    },
-    planes: {
-      workspace: { id: 'self-host', group: 'system', order: 12 },
+      workspace: { id: 'recently-deleted' },
     },
   },
   {
@@ -707,7 +621,6 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
     docsLink: 'https://docs.sim.ai/platform/enterprise/sso',
     unified: {
       id: 'sso',
-      description: 'Manage sign-in, verified domains, and provisioning.',
       group: 'organization',
       order: 7,
       requiresHosted: true,
@@ -719,11 +632,8 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
   {
     label: 'Security',
     icon: Lock,
-    docsLink: 'https://docs.sim.ai/platform/enterprise/security',
     unified: {
       id: 'security',
-      description:
-        'Require two-factor authentication, manage session policies, and view outbound IP addresses.',
       group: 'organization',
       order: 8,
       requiresHosted: true,
@@ -735,10 +645,8 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
   {
     label: 'Data retention',
     icon: Database,
-    docsLink: 'https://docs.sim.ai/platform/enterprise/data-retention',
     unified: {
       id: 'data-retention',
-      description: 'Control data retention and PII redaction.',
       group: 'organization',
       order: 9,
       requiresHosted: true,
@@ -750,10 +658,8 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
   {
     label: 'Data drains',
     icon: Upload,
-    docsLink: 'https://docs.sim.ai/platform/enterprise/data-drains',
     unified: {
       id: 'data-drains',
-      description: 'Stream your logs and events to external destinations.',
       group: 'organization',
       order: 10,
       requiresHosted: true,
@@ -765,27 +671,24 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
   {
     label: 'Custom blocks',
     icon: HexSimple,
-    docsLink: 'https://docs.sim.ai/platform/enterprise/custom-blocks',
     unified: {
       id: 'custom-blocks',
-      description: 'Publish workflows as reusable blocks for your organization.',
-      group: 'workspace',
-      order: 2,
+      group: 'enterprise',
+      order: 1,
       requiresHosted: true,
       requiresEnterprise: true,
       allowNonOrgAdmin: true,
       selfHostedOverride: 'customBlocks',
     },
     planes: {
-      workspace: { id: 'custom-blocks', group: 'enterprise', order: 11 },
+      workspace: { id: 'custom-blocks' },
     },
   },
   {
     label: 'Admin',
-    icon: Lock,
+    icon: Hammer,
     unified: {
       id: 'admin',
-      description: 'Superuser administration and workspace tools.',
       group: 'platform',
       order: 0,
       requiresAdminRole: true,
@@ -794,28 +697,14 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
       account: { id: 'admin', group: 'platform', order: 4 },
     },
   },
-  {
-    label: 'Mothership',
-    icon: Server,
-    unified: {
-      id: 'mothership',
-      description: 'Internal Sim operations and license management.',
-      group: 'platform',
-      order: 1,
-      requiresAdminRole: true,
-    },
-    planes: {
-      account: { id: 'mothership', group: 'platform', order: 5 },
-    },
-  },
 ]
 
 /**
  * Every unified section this build can render, including ones the current deployment
- * does not offer. Deployment filtering (`requiresHosted`, `requiresSelfHosted`, billing)
+ * does not offer. Deployment filtering (`requiresHosted`, billing)
  * belongs to the sidebar and the section gate, which read the server-resolved shape.
  * Keeping an unavailable section in the catalog is what lets the route treat it as a
- * known segment and redirect to General rather than answer 404.
+ * known segment and redirect to Preferences rather than answer 404.
  */
 export function buildUnifiedSettingsCatalog(): UnifiedSettingsNavigationItem[] {
   return SETTINGS_SECTION_REGISTRY.flatMap(({ label, icon, docsLink, unified }) => {
@@ -833,40 +722,38 @@ export function buildUnifiedSettingsCatalog(): UnifiedSettingsNavigationItem[] {
   })
 }
 
-function buildPlaneSettingsItems<Plane extends SettingsPlane>(
-  plane: Plane
-): SettingsNavigationItem<SettingsPlaneSectionMap[Plane]>[] {
+/** Planes whose sidebar is built from their own projections rather than the unified catalog. */
+type ProjectedSettingsPlane = Exclude<SettingsPlane, 'workspace'>
+
+function buildPlaneSettingsItems<Section extends string>(
+  projectionOf: (
+    entry: SettingsSectionRegistryEntry
+  ) => StandalonePlaneProjection<Section> | undefined
+): SettingsNavigationItem<Section>[] {
   return SETTINGS_SECTION_REGISTRY.flatMap((entry) => {
-    const projection = entry.planes?.[plane]
+    const projection = projectionOf(entry)
     return projection ? [{ entry, projection }] : []
   })
     .sort((left, right) => left.projection.order - right.projection.order)
-    .map(({ entry, projection }) => {
-      // A plane-only section carries no unified projection to inherit from, so
-      // its own description is the only source — missing one is a registry bug.
-      const description = projection.description ?? entry.unified?.description
-      if (!description) {
-        throw new Error(`Settings section "${projection.id}" is missing a description`)
-      }
-      return {
-        id: projection.id,
-        label: projection.label ?? entry.label,
-        description,
-        icon: entry.icon,
-        group: projection.group,
-        ...(entry.docsLink ? { docsLink: entry.docsLink } : {}),
-      }
-    })
+    .map(({ entry, projection }) => ({
+      id: projection.id,
+      label: projection.label ?? entry.label,
+      icon: entry.icon,
+      group: projection.group,
+      ...(entry.docsLink ? { docsLink: entry.docsLink } : {}),
+    }))
 }
 
 export const ACCOUNT_SETTINGS_ITEMS: SettingsNavigationItem<AccountSettingsSection>[] =
-  buildPlaneSettingsItems('account')
+  buildPlaneSettingsItems((entry) => entry.planes?.account)
 
 export const SELFHOST_SETTINGS_ITEMS: SettingsNavigationItem<SelfHostSettingsSection>[] =
-  buildPlaneSettingsItems('selfhost')
+  buildPlaneSettingsItems((entry) => entry.planes?.selfhost)
 
-export const WORKSPACE_SETTINGS_ITEMS: SettingsNavigationItem<WorkspaceSettingsSection>[] =
-  buildPlaneSettingsItems('workspace')
+const WORKSPACE_SETTINGS_SECTIONS: readonly WorkspaceSettingsSection[] =
+  SETTINGS_SECTION_REGISTRY.flatMap((entry) =>
+    entry.planes?.workspace ? [entry.planes.workspace.id] : []
+  )
 
 /**
  * Unified sections that resolve to organization-plane settings. They live in the
@@ -881,7 +768,7 @@ export const ORGANIZATION_PLANE_UNIFIED_SECTIONS: ReadonlySet<UnifiedSettingsSec
 )
 
 export const ORGANIZATION_SETTINGS_GROUPS = [
-  { key: 'account', title: 'Account' },
+  { key: 'account', title: 'Personal' },
   { key: 'organization', title: 'Organization' },
   { key: 'governance', title: 'Governance' },
   { key: 'sim-search', title: 'Sim Search' },
@@ -891,19 +778,19 @@ export const ORGANIZATION_SETTINGS_GROUPS = [
 type OrganizationSettingsGroup = (typeof ORGANIZATION_SETTINGS_GROUPS)[number]['key']
 
 /**
- * Every organization section under its sidebar group, in sidebar order. The
- * organization's Subscription sits under Account exactly where the workspace
- * plane keeps it; then what the organization is, how it is governed, and Sim
- * Search. A section added to the union without a row here fails to compile.
+ * Every organization section under its sidebar group, in sidebar order: the viewer's
+ * own knowledge graphs join Personal, then what the organization is, runs and pays for,
+ * how it is governed, and Sim Search with what it reads. A section added to the union
+ * without a row here fails to compile.
  */
 const ORGANIZATION_SECTION_GROUPS: Record<OrganizationSettingsSection, OrganizationSettingsGroup> =
   {
-    billing: 'account',
     'knowledge-graphs': 'account',
     members: 'organization',
     workspaces: 'organization',
     'connected-accounts': 'organization',
     usage: 'organization',
+    billing: 'organization',
     'recently-deleted': 'organization',
     requests: 'organization',
     'api-keys': 'organization',
@@ -929,7 +816,6 @@ export const ORGANIZATION_SETTINGS_ITEMS: SettingsNavigationItem<OrganizationSet
     return {
       id,
       label: 'Knowledge graphs',
-      description: 'Manage your private knowledge in this organization.',
       icon: Database,
       group,
     }
@@ -938,7 +824,6 @@ export const ORGANIZATION_SETTINGS_ITEMS: SettingsNavigationItem<OrganizationSet
     return {
       id,
       label: 'Recently deleted',
-      description: 'Restore your deleted chats.',
       icon: Trash,
       group,
     }
@@ -946,8 +831,7 @@ export const ORGANIZATION_SETTINGS_ITEMS: SettingsNavigationItem<OrganizationSet
   if (id === 'connected-accounts') {
     return {
       id,
-      label: 'Credential Groups',
-      description: 'Manage integrations and workspace access for workflows and Chat.',
+      label: 'Credential groups',
       icon: GridOffset,
       group,
     }
@@ -955,8 +839,7 @@ export const ORGANIZATION_SETTINGS_ITEMS: SettingsNavigationItem<OrganizationSet
   if (id === 'integrations') {
     return {
       id,
-      label: 'Sources',
-      description: '',
+      label: 'Search sources',
       icon: Integration,
       group,
     }
@@ -965,7 +848,6 @@ export const ORGANIZATION_SETTINGS_ITEMS: SettingsNavigationItem<OrganizationSet
     return {
       id,
       label: 'Meeting notes',
-      description: 'Manage meeting recording and sharing.',
       icon: Mic,
       group,
     }
@@ -974,7 +856,6 @@ export const ORGANIZATION_SETTINGS_ITEMS: SettingsNavigationItem<OrganizationSet
     return {
       id,
       label: 'Workspaces',
-      description: "Find and open your organization's workspaces.",
       icon: Workspaces,
       group,
     }
@@ -983,8 +864,7 @@ export const ORGANIZATION_SETTINGS_ITEMS: SettingsNavigationItem<OrganizationSet
     return {
       id,
       label: 'Grants',
-      description: 'Give people access beyond their permission group.',
-      icon: Unlock,
+      icon: Hand,
       group,
     }
   }
@@ -992,7 +872,6 @@ export const ORGANIZATION_SETTINGS_ITEMS: SettingsNavigationItem<OrganizationSet
     return {
       id,
       label: 'Organization API keys',
-      description: "Create keys for your organization's automation.",
       icon: TerminalWindow,
       group,
     }
@@ -1001,7 +880,6 @@ export const ORGANIZATION_SETTINGS_ITEMS: SettingsNavigationItem<OrganizationSet
     return {
       id,
       label: 'Search MCP',
-      description: 'Search your sources from other apps.',
       docsLink: 'https://docs.sim.ai/search/mcp',
       icon: Server,
       group,
@@ -1011,7 +889,6 @@ export const ORGANIZATION_SETTINGS_ITEMS: SettingsNavigationItem<OrganizationSet
     return {
       id,
       label: 'Import',
-      description: 'Bring what you have in Glean into Sim.',
       icon: Download,
       group,
     }
@@ -1020,8 +897,7 @@ export const ORGANIZATION_SETTINGS_ITEMS: SettingsNavigationItem<OrganizationSet
     return {
       id,
       label: 'Sim Search in Slack',
-      description: 'Let members search their sources by messaging a Slack bot.',
-      icon: SlackIcon,
+      icon: MessageSquareText,
       group,
     }
   }
@@ -1203,21 +1079,6 @@ export function getSettingsPermissionConfigKey(section: UnifiedSettingsSection) 
 interface WorkspaceSettingsEntitlements {
   customBlocks: boolean
   forks: boolean
-  inbox: boolean
-  sandboxes: boolean
-}
-
-/**
- * Sections that stay visible without their entitlement, rendering a locked
- * upgrade prompt instead of disappearing from the nav. Keyed by the entitlement
- * that unlocks them, so adding a gated section is one entry rather than another
- * hardcoded id check in {@link resolveWorkspaceNavigation}.
- */
-const LOCKABLE_WORKSPACE_SECTIONS: Partial<
-  Record<WorkspaceSettingsSection, keyof WorkspaceSettingsEntitlements>
-> = {
-  inbox: 'inbox',
-  sandboxes: 'sandboxes',
 }
 
 interface ResolveWorkspaceNavigationOptions {
@@ -1230,7 +1091,7 @@ interface ResolveWorkspaceNavigationOptions {
 
 /**
  * Unified projection of each workspace-plane section, so the route gate reads the
- * deployment requirements (`requiresHosted`, `requiresSelfHosted`, `selfHostedOverride`)
+ * deployment requirements (`requiresHosted`, `selfHostedOverride`)
  * from the same catalog entry the sidebar filters on. Nav and server then agree: a
  * section is reachable exactly when it is listed.
  */
@@ -1253,16 +1114,10 @@ function isWorkspaceSectionOfferedByDeployment(
 ): boolean {
   const unified = WORKSPACE_UNIFIED_PROJECTIONS[section]
   if (!unified) return true
-  if (unified.requiresSelfHosted && deployment.hosted) return false
   if (unified.requiresHosted && !deployment.hosted) {
     return isSelfHostedOverrideEnabled(unified.selfHostedOverride, deployment)
   }
   return true
-}
-
-export interface ResolvedWorkspaceNavigationItem extends SettingsNavigationItem<WorkspaceSettingsSection> {
-  canMutate: boolean
-  locked: boolean
 }
 
 const WORKSPACE_MUTATION_PERMISSION: Record<WorkspaceSettingsSection, PermissionType> = {
@@ -1279,7 +1134,6 @@ const WORKSPACE_MUTATION_PERMISSION: Record<WorkspaceSettingsSection, Permission
   'recently-deleted': 'write',
   forks: 'admin',
   'custom-blocks': 'admin',
-  'self-host': 'admin',
 }
 
 export interface WorkspaceMutationCapabilities {
@@ -1296,29 +1150,20 @@ export function canMutateWorkspaceSettingsSection(
   return permission === 'admin' ? capabilities.canAdmin : capabilities.canEdit
 }
 
+/** The workspace sections this viewer may open, the set the route gate admits. */
 export function resolveWorkspaceNavigation({
   permission,
   permissionConfig,
   entitlements,
   deployment,
-}: ResolveWorkspaceNavigationOptions): ResolvedWorkspaceNavigationItem[] {
-  return WORKSPACE_SETTINGS_ITEMS.flatMap((item) => {
-    if (!isWorkspaceSectionOfferedByDeployment(item.id, deployment)) return []
-    const permissionConfigKey = WORKSPACE_PERMISSION_CONFIG_KEYS[item.id]
-    if (permissionConfigKey && permissionConfig[permissionConfigKey]) return []
-    if (item.id === 'forks' && (permission !== 'admin' || !entitlements.forks)) return []
-    if (item.id === 'custom-blocks' && !entitlements.customBlocks) return []
-
-    const lockedBy = LOCKABLE_WORKSPACE_SECTIONS[item.id]
-    const locked = lockedBy !== undefined && !entitlements[lockedBy]
-    const canMutate =
-      !locked &&
-      canMutateWorkspaceSettingsSection(item.id, {
-        canEdit: permissionSatisfies(permission, 'write'),
-        canAdmin: permissionSatisfies(permission, 'admin'),
-      })
-
-    return [{ ...item, canMutate, locked }]
+}: ResolveWorkspaceNavigationOptions): WorkspaceSettingsSection[] {
+  return WORKSPACE_SETTINGS_SECTIONS.filter((section) => {
+    if (!isWorkspaceSectionOfferedByDeployment(section, deployment)) return false
+    const permissionConfigKey = WORKSPACE_PERMISSION_CONFIG_KEYS[section]
+    if (permissionConfigKey && permissionConfig[permissionConfigKey]) return false
+    if (section === 'forks' && (permission !== 'admin' || !entitlements.forks)) return false
+    if (section === 'custom-blocks' && !entitlements.customBlocks) return false
+    return true
   })
 }
 
@@ -1330,21 +1175,16 @@ export function resolveWorkspaceNavigation({
  * instead of each one restating the mapping.
  */
 export function toSettingsHeaderMeta(
-  item: Pick<SettingsNavigationItem, 'label' | 'description' | 'docsLink'>
+  item: Pick<SettingsNavigationItem, 'label' | 'docsLink'>
 ): SettingsHeaderMeta {
-  return { title: item.label, description: item.description, docsLink: item.docsLink }
+  return { title: item.label, docsLink: item.docsLink }
 }
 
 export function getSettingsSectionMeta(
-  plane: SettingsPlane,
+  plane: ProjectedSettingsPlane,
   section: string
-): Pick<SettingsNavigationItem, 'label' | 'description' | 'docsLink'> | null {
-  const catalog =
-    plane === 'account'
-      ? ACCOUNT_SETTINGS_ITEMS
-      : plane === 'selfhost'
-        ? SELFHOST_SETTINGS_ITEMS
-        : WORKSPACE_SETTINGS_ITEMS
+): Pick<SettingsNavigationItem, 'label' | 'docsLink'> | null {
+  const catalog = plane === 'account' ? ACCOUNT_SETTINGS_ITEMS : SELFHOST_SETTINGS_ITEMS
   const item = catalog.find((candidate) => candidate.id === section)
-  return item ? { label: item.label, description: item.description, docsLink: item.docsLink } : null
+  return item ? { label: item.label, docsLink: item.docsLink } : null
 }

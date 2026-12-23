@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
-import { cn } from '@sim/emcn'
-import { CircleCheck, Loader } from '@sim/emcn/icons'
+import { cn, Spinner } from '@sim/emcn'
+import { CircleCheck } from '@sim/emcn/icons'
 import type { GleanImportReport, GleanImportRun } from '@/lib/api/contracts/glean-import'
 import { countLabel } from '@/lib/core/utils/count-label'
 import {
@@ -21,25 +21,19 @@ interface ProgressRowsProps {
 
 function ProgressRows({ rows }: ProgressRowsProps) {
   return (
-    <ul className='rounded-lg border border-[var(--border)]'>
+    <ul className='flex flex-col gap-6'>
       {rows.map(({ label, value, state }) => (
         <li
           key={label}
           className={cn(
-            'flex items-center gap-2.5 border-b border-[var(--border)] px-3 py-3 text-sm last:border-b-0',
-            state === 'waiting' ? 'text-[var(--text-muted)]' : 'text-[var(--text-body)]'
+            'flex items-center gap-2 text-sm',
+            state === 'waiting' ? 'text-[var(--text-muted)]' : 'text-[var(--text-primary)]'
           )}
         >
           {state === 'done' ? (
-            <CircleCheck className='size-[14px] shrink-0 text-[var(--brand-blue)]' />
+            <CircleCheck className='size-3.5 shrink-0 text-[var(--brand-blue)]' />
           ) : (
-            <Loader
-              animate={state === 'going'}
-              className={cn(
-                'size-[14px] shrink-0 text-[var(--text-icon)]',
-                state === 'waiting' && 'invisible'
-              )}
-            />
+            <Spinner className={cn(state === 'waiting' && 'invisible')} />
           )}
           <span className='min-w-0 flex-1'>{label}</span>
           <span className='shrink-0 text-right text-[var(--text-muted)] max-sm:max-w-[50%]'>
@@ -65,24 +59,20 @@ export function ScanningView({ run, sections, account }: ScanningViewProps) {
   const isPaused = run.status === 'paused'
   return (
     <SettingsSection label='Looking through your Glean' action={account}>
-      <div className='flex flex-col gap-4'>
-        <p
-          className='flex items-start gap-2 text-sm text-pretty text-[var(--text-body)]'
-          role='status'
-        >
-          {!isPaused && (
-            <Loader animate className='mt-[3px] size-[14px] shrink-0 text-[var(--text-icon)]' />
-          )}
-          Nothing is copied yet. This can take a few minutes, and you can leave this page.
-        </p>
-        <ProgressRows
-          rows={sections.map((section) => ({
-            label: SECTION_COPY[section].label,
-            value: found(section) > 0 ? `${found(section).toLocaleString()} found` : 'None yet',
-            state: !isPaused && found(section) > 0 ? 'going' : 'waiting',
-          }))}
-        />
-      </div>
+      <p
+        className='flex items-start gap-2 text-sm text-pretty text-[var(--text-primary)]'
+        role='status'
+      >
+        {!isPaused && <Spinner className='mt-0.75' />}
+        Nothing is copied yet. This can take a few minutes, and you can leave this page.
+      </p>
+      <ProgressRows
+        rows={sections.map((section) => ({
+          label: SECTION_COPY[section].label,
+          value: found(section) > 0 ? `${found(section).toLocaleString()} found` : 'None yet',
+          state: !isPaused && found(section) > 0 ? 'going' : 'waiting',
+        }))}
+      />
     </SettingsSection>
   )
 }
@@ -114,38 +104,35 @@ export function ImportingView({ run, sections, report, account }: ImportingViewP
 
   return (
     <SettingsSection label='Importing from Glean' action={account}>
-      <div className='flex flex-col gap-4'>
-        <div className='flex flex-col gap-3'>
-          <p className='text-sm text-pretty text-[var(--text-body)]'>
-            {done.toLocaleString()} of {countLabel(total, 'item')}. You can leave this page. Sim
-            keeps going and shows the result here.
-          </p>
+      <div className='flex flex-col gap-3'>
+        <p className='text-sm text-pretty text-[var(--text-primary)]'>
+          {done.toLocaleString()} of {countLabel(total, 'item')}. You can leave this page.
+        </p>
+        <div
+          role='progressbar'
+          aria-label='Importing from Glean'
+          aria-valuemin={0}
+          aria-valuemax={total}
+          aria-valuenow={done}
+          className='h-1.5 overflow-hidden rounded-full bg-[var(--surface-active)]'
+        >
           <div
-            role='progressbar'
-            aria-label='Importing from Glean'
-            aria-valuemin={0}
-            aria-valuemax={total}
-            aria-valuenow={done}
-            className='h-1.5 overflow-hidden rounded-full bg-[var(--surface-active)]'
-          >
-            <div
-              className='size-full origin-left rounded-full bg-[var(--brand-blue)] transition-transform duration-500'
-              style={{ transform: `scaleX(${total > 0 ? done / total : 0})` }}
-            />
-          </div>
+            className='size-full origin-left rounded-full bg-[var(--brand-blue)] transition-transform duration-500'
+            style={{ transform: `scaleX(${total > 0 ? done / total : 0})` }}
+          />
         </div>
-        <ProgressRows
-          rows={rows.map((row) => ({
-            label: SECTION_COPY[row.section].label,
-            value:
-              row.done === 0 && row !== current
-                ? 'Waiting'
-                : `${row.done.toLocaleString()} of ${row.total.toLocaleString()}${row.missed > 0 ? `, ${row.missed.toLocaleString()} didn't come over` : ''}`,
-            state:
-              row.done === row.total ? 'done' : row === current && !isPaused ? 'going' : 'waiting',
-          }))}
-        />
       </div>
+      <ProgressRows
+        rows={rows.map((row) => ({
+          label: SECTION_COPY[row.section].label,
+          value:
+            row.done === 0 && row !== current
+              ? 'Waiting'
+              : `${row.done.toLocaleString()} of ${row.total.toLocaleString()}${row.missed > 0 ? `, ${row.missed.toLocaleString()} didn't come over` : ''}`,
+          state:
+            row.done === row.total ? 'done' : row === current && !isPaused ? 'going' : 'waiting',
+        }))}
+      />
     </SettingsSection>
   )
 }

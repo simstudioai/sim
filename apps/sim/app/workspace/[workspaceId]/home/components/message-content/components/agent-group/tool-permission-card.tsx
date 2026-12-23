@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/activity-status'
 import { requestJson } from '@/lib/api/client/request'
 import { copilotToolPermissionContract } from '@/lib/api/contracts/copilot'
+import { InteractionCard } from '@/app/workspace/[workspaceId]/home/components/message-content/components/interaction-card'
 import { generalSettingsKeys } from '@/hooks/queries/current-user-data'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { useToolPermissionStore } from '@/stores/tool-permission/store'
@@ -131,7 +132,7 @@ export function ToolPermissionCard({
         }
         // Anything else may be transient. Put the cards back so the user can
         // try again, since the turn is still blocked on this answer.
-        toast.error('Failed to save your choice. Try again.')
+        toast.error("Couldn't save your choice")
         clearSubmitted(ids)
         setSubmitting(null)
       }
@@ -151,7 +152,7 @@ export function ToolPermissionCard({
         >
           <ShieldCheck className='size-full' />
         </span>
-        <span className='truncate text-sm text-[var(--text-tertiary)]'>
+        <span className='truncate text-sm text-[var(--text-muted)]'>
           {displayTitle} — this request is no longer active
         </span>
       </div>
@@ -159,7 +160,7 @@ export function ToolPermissionCard({
   }
 
   return (
-    <div className='flex flex-col gap-1'>
+    <InteractionCard>
       <div className={ACTIVITY_ROW_CLASS}>
         <span
           aria-hidden='true'
@@ -171,24 +172,27 @@ export function ToolPermissionCard({
           {preview ? (
             <Tooltip.Root>
               <Tooltip.Trigger asChild>
-                <span className='mr-1 min-w-0 flex-1 cursor-default truncate text-sm text-[var(--text-body)]'>
+                <span className='mr-1 min-w-0 flex-1 cursor-default truncate text-sm text-[var(--text-primary)]'>
                   {displayTitle}
                 </span>
               </Tooltip.Trigger>
               <Tooltip.Content>
-                <div className='max-w-[320px]'>
-                  <div className='mb-1 text-xs'>{toolName}</div>
-                  <pre className='font-mono text-xs break-all whitespace-pre-wrap'>{preview}</pre>
+                <div className='max-w-80'>
+                  <div className='mb-1 text-caption'>{toolName}</div>
+                  <pre className='font-mono text-caption break-all whitespace-pre-wrap'>
+                    {preview}
+                  </pre>
                 </div>
               </Tooltip.Content>
             </Tooltip.Root>
           ) : (
-            <span className='mr-1 min-w-0 flex-1 truncate text-sm text-[var(--text-body)]'>
+            <span className='mr-1 min-w-0 flex-1 truncate text-sm text-[var(--text-primary)]'>
               {displayTitle}
             </span>
           )}
 
           <Chip
+            size='sm'
             variant='primary'
             disabled={busy}
             onClick={() => void submit('allow', [toolCallId])}
@@ -198,11 +202,11 @@ export function ToolPermissionCard({
           {isCapabilityAllowed('copilot.tool_auto_approval') && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Chip variant='border' rightIcon={ChevronDown} disabled={busy}>
+                <Chip size='sm' variant='border-shadow' rightIcon={ChevronDown} disabled={busy}>
                   Don't ask again
                 </Chip>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align='start'>
+              <DropdownMenuContent align='start' width='menu'>
                 <DropdownMenuItem onSelect={() => void submit('allow_chat', [toolCallId])}>
                   {isBrowserTool ? 'Browser actions in this chat' : 'For this chat'}
                 </DropdownMenuItem>
@@ -212,7 +216,7 @@ export function ToolPermissionCard({
               </DropdownMenuContent>
             </DropdownMenu>
           )}
-          <Chip disabled={busy} onClick={() => void submit('skip', [toolCallId])}>
+          <Chip size='sm' disabled={busy} onClick={() => void submit('skip', [toolCallId])}>
             Skip
           </Chip>
         </div>
@@ -221,18 +225,18 @@ export function ToolPermissionCard({
       {showBulkActions && (
         <ActivityTextColumn>
           <div className='flex flex-wrap items-center gap-1'>
-            <span className='mr-1 text-xs text-[var(--text-tertiary)]'>
+            <span className='mr-1 text-caption leading-4.5 text-[var(--text-muted)]'>
               {outstandingIds.length} tools need permission
             </span>
-            <Chip disabled={busy} onClick={() => void submit('allow', outstandingIds)}>
+            <Chip size='sm' disabled={busy} onClick={() => void submit('allow', outstandingIds)}>
               Allow all
             </Chip>
-            <Chip disabled={busy} onClick={() => void submit('skip', outstandingIds)}>
+            <Chip size='sm' disabled={busy} onClick={() => void submit('skip', outstandingIds)}>
               Skip all
             </Chip>
           </div>
         </ActivityTextColumn>
       )}
-    </div>
+    </InteractionCard>
   )
 }

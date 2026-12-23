@@ -1,6 +1,7 @@
 'use client'
 
 import { createContext, type ReactNode, useContext } from 'react'
+import { cn, focusRingOutsetClass, Spinner } from '@sim/emcn'
 import { SettingsGuardedLink } from '@/components/settings/settings-guarded-link'
 import { ApiClientError } from '@/lib/api/client/errors'
 import { useSession } from '@/lib/auth/client'
@@ -53,17 +54,27 @@ export function OrganizationSecretInputHost({
   if (!organizationContext || !matchesOrganization || !session?.user?.id)
     return renderContent(
       null,
-      <p role='status'>Open this chat in your organization to add Generic Secrets.</p>
+      <p role='status'>Open this chat in your organization to add Generic secrets</p>
     )
   if (sourceQuery.isPending)
-    return renderContent(null, <p role='status'>Loading Generic Secrets</p>)
+    return renderContent(
+      null,
+      <p role='status'>
+        <Spinner />
+        <span className='sr-only'>Loading Generic secrets…</span>
+      </p>
+    )
   if (sourceQuery.isError)
     return renderContent(
       null,
       <p role='status'>
-        Failed to load Generic Secrets.{' '}
-        <button type='button' className='underline' onClick={() => void sourceQuery.refetch()}>
-          Retry
+        Couldn't load Generic secrets.{' '}
+        <button
+          type='button'
+          className={cn('rounded-sm underline', focusRingOutsetClass)}
+          onClick={() => void sourceQuery.refetch()}
+        >
+          Try again
         </button>
       </p>
     )
@@ -75,24 +86,24 @@ export function OrganizationSecretInputHost({
       <p role='status'>
         {organizationContext.viewer.isAdmin ? (
           <>
-            Enable Generic Secrets in{' '}
+            Enable Generic secrets in{' '}
             <SettingsGuardedLink
               className='underline'
               href={organizationRoutes(organizationId).settingsSection('integrations')}
             >
               organization Integrations settings
             </SettingsGuardedLink>
-            , then return here to enter the keys.
+            , then return here to enter the keys
           </>
         ) : (
-          'Ask an organization admin to enable Generic Secrets in Integrations.'
+          'Ask an organization admin to enable Generic secrets in Integrations'
         )}
       </p>
     )
   if (source.mode === 'organization' && !organizationContext.viewer.isAdmin)
     return renderContent(
       null,
-      <p role='status'>Ask an organization admin to add these shared Generic Secrets.</p>
+      <p role='status'>Ask an organization admin to add these shared Generic secrets</p>
     )
 
   const save = async (variables: Record<string, string>) => {

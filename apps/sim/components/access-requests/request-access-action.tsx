@@ -23,16 +23,16 @@ import { useSession } from '@/lib/auth/client'
 import { useCreateAccessRequest, useDiscoverAccessRequests } from '@/hooks/queries/access-requests'
 
 /** Another admin's budget request is open; the viewer can neither file another nor open it. */
-export const REQUESTED_BY_ANOTHER_ADMIN = 'Another admin already requested an increase.'
+export const REQUESTED_BY_ANOTHER_ADMIN = 'Another admin already requested an increase'
 
 /** How a request for a higher credit limit is worded; null for an access request. */
 function creditRequestCopy(target: AccessRequestTarget) {
   if (target.kind === 'usage_limit')
-    return { title: 'Request a higher credit limit', requested: 'Credit limit increase requested.' }
+    return { title: 'Request a higher credit limit', requested: 'Credit limit increase requested' }
   if (target.kind === 'workspace_usage_limit')
     return {
       title: 'Request a higher workspace budget',
-      requested: 'Workspace budget increase requested.',
+      requested: 'Workspace budget increase requested',
     }
   return null
 }
@@ -67,11 +67,7 @@ export function RequestAccessAction({
   variant,
 }: RequestAccessActionProps) {
   if (pendingRequestId && pendingRequestByAnother)
-    return (
-      <Badge variant='gray' size='sm' title={REQUESTED_BY_ANOTHER_ADMIN}>
-        Request pending
-      </Badge>
-    )
+    return <Badge title={REQUESTED_BY_ANOTHER_ADMIN}>Request pending</Badge>
   if (pendingRequestId) {
     if (onViewRequest) {
       return (
@@ -179,8 +175,8 @@ export function RequestAccessModal({
     ? REQUESTED_BY_ANOTHER_ADMIN
     : discovery.isSuccess && !pendingRequestId && !canRequest && !alreadyAllowed
       ? !discovery.data.enabled && discovery.data.organizationId && entry?.state === 'requestable'
-        ? 'Access requests are paused for your organization.'
-        : (entry?.reason ?? 'Access requests are unavailable.')
+        ? 'Access requests are paused for your organization'
+        : (entry?.reason ?? 'Access requests are unavailable')
       : null
 
   const submit = () => {
@@ -195,8 +191,8 @@ export function RequestAccessModal({
           else
             toast.success(
               request.status === 'closed'
-                ? (request.decisionReason ?? 'Access is already available.')
-                : (creditRequest?.requested ?? 'Access requested.')
+                ? (request.decisionReason ?? 'Access is already available')
+                : (creditRequest?.requested ?? 'Access requested')
             )
           onClose()
         },
@@ -215,11 +211,9 @@ export function RequestAccessModal({
       <ChipModalHeader onClose={onClose}>{title}</ChipModalHeader>
       <ChipModalBody>
         <ChipModalField type='custom' title='Access'>
-          <p className='text-sm break-words text-[var(--text-body)]'>{label}</p>
+          <p className='text-sm break-words text-[var(--text-primary)]'>{label}</p>
         </ChipModalField>
-        {alreadyAllowed && (
-          <ChipModalDescription>Access is already available.</ChipModalDescription>
-        )}
+        {alreadyAllowed && <ChipModalDescription>Access is already available</ChipModalDescription>}
         {canRequest && (
           <ChipModalField
             type='textarea'
@@ -228,7 +222,6 @@ export function RequestAccessModal({
             onChange={setReason}
             maxLength={1000}
             rows={3}
-            placeholder='Describe what you need to do.'
           />
         )}
         <ChipModalError>
@@ -238,15 +231,13 @@ export function RequestAccessModal({
       <ChipModalFooter
         onCancel={onClose}
         primaryAction={{
-          label: discovery.isPending
-            ? 'Loading...'
-            : discovery.isError
-              ? 'Retry'
-              : pendingRequestId
-                ? 'View request'
-                : createRequest.isPending
-                  ? 'Sending...'
-                  : 'Send request',
+          label: discovery.isError
+            ? 'Try again'
+            : pendingRequestId
+              ? 'View request'
+              : createRequest.isPending
+                ? 'Sending…'
+                : 'Send request',
           onClick: discovery.isError
             ? () => {
                 void discovery.refetch()

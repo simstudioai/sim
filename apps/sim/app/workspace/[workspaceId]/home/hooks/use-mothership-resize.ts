@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useRef } from 'react'
+import type { PanelResizerKey } from '@sim/emcn'
 import { beginBrowserPanelDividerDrag } from '@/lib/browser-agent/transport'
-import { readSeparatorKey, type SeparatorKey } from '@/lib/core/utils/separator-keys'
 import { useChatPanelStore } from '@/stores/chat-panel/store'
 import { MOTHERSHIP_WIDTH } from '@/stores/constants'
 
@@ -78,7 +78,7 @@ const KEYBOARD_STEP_PX = 32
  * the narrowest and widest the drag allows, with the same clamps as
  * {@link panelWidthAt}.
  */
-function keyboardPanelWidth(key: SeparatorKey, currentWidth: number, maxWidth: number): number {
+function keyboardPanelWidth(key: PanelResizerKey, currentWidth: number, maxWidth: number): number {
   const minWidth = Math.min(MOTHERSHIP_WIDTH.MIN, maxWidth)
   if (key === 'min') return minWidth
   if (key === 'max') return maxWidth
@@ -133,7 +133,7 @@ interface MothershipResizeOptions {
  * Pointer Events + setPointerCapture for unified mouse/touch/stylus support.
  * Attach `mothershipRef` to the MothershipView root div and bind
  * `handleResizePointerDown` to the drag handle's onPointerDown.
- * Bind `handleResizeKeyDown` and `handleResizeFocus` to the same handle so it is
+ * Bind `handleResizeStep` (a `PanelResizer`'s `onStep`) and `handleResizeFocus` to the same handle so it is
  * keyboard-adjustable and reports its value to assistive tech.
  */
 export function useMothershipResize(
@@ -321,15 +321,12 @@ export function useMothershipResize(
   )
 
   /** Steps the panel width from the focused divider, never during a live drag. */
-  const handleResizeKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLElement>) => {
-      const key = readSeparatorKey(e)
+  const handleResizeStep = useCallback(
+    (key: PanelResizerKey, e: React.KeyboardEvent<HTMLElement>) => {
       const el = mothershipRef.current
-      if (!key || !el || cleanupRef.current) return
+      if (!el || cleanupRef.current) return
       const maxWidth = measureMaxWidth(el)
       const width = keyboardPanelWidth(key, el.getBoundingClientRect().width, maxWidth)
-      e.preventDefault()
-      e.stopPropagation()
       writeWidthInstantly(el, width)
       rememberWidth(width)
       syncDividerValue(e.currentTarget, el, maxWidth)
@@ -347,7 +344,7 @@ export function useMothershipResize(
   return {
     mothershipRef: attachPanel,
     handleResizePointerDown,
-    handleResizeKeyDown,
+    handleResizeStep,
     handleResizeFocus,
   }
 }

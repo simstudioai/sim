@@ -1,19 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import {
-  Chip,
-  ChipConfirmModal,
-  ChipModalError,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuItemLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@sim/emcn'
-import { MoreHorizontal } from '@sim/emcn/icons'
-import Link from 'next/link'
+import { ChipConfirmModal, RowActionsMenu } from '@sim/emcn'
+import { Plus, RefreshCw, Unlink, Wrench } from '@sim/emcn/icons'
 import type { ViewerSearchSourceAccount } from '@/lib/api/contracts/knowledge/connectors'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { useDisconnectPersonalOrganizationAccount } from '@/hooks/queries/organization-accounts'
@@ -49,84 +38,61 @@ export function AccountActionsMenu({
   const permissionAccounts = accounts.filter((account) =>
     permissionAccountIds.includes(account.credentialId)
   )
-  const hasAccountActions = accounts.length > 0
+  const suffix = (account: ViewerSearchSourceAccount) =>
+    accounts.length > 1 ? ` · ${account.displayName}` : ''
   const pending = connectionPending || disconnect.isPending
   if (!accounts.length && !onConnect) return null
 
   return (
     <>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Chip leftIcon={MoreHorizontal} aria-label={`${integrationName} integration actions`} />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align='end'>
-          {permissionAccounts.map((account) => (
-            <DropdownMenuItem key={`permissions-${account.credentialId}`} asChild>
-              <Link
-                href={organizationRoutes(organizationId).accountToolPermissions(
-                  account.credentialId
-                )}
-              >
-                <DropdownMenuItemLabel
-                  label={`Tool permissions${accounts.length > 1 ? ` · ${account.displayName}` : ''}`}
-                />
-              </Link>
-            </DropdownMenuItem>
-          ))}
-          {accounts.map((account) => (
-            <DropdownMenuItem
-              key={`reconnect-${account.credentialId}`}
-              disabled={pending || !reconnectAccountIds.includes(account.credentialId)}
-              onSelect={() => onReconnect(account.credentialId)}
-            >
-              Reconnect{accounts.length > 1 ? ` · ${account.displayName}` : ''}
-            </DropdownMenuItem>
-          ))}
-          {hasAccountActions && onConnect && <DropdownMenuSeparator />}
-          {onConnect && (
-            <DropdownMenuItem disabled={pending || !connectionReady} onSelect={onConnect}>
-              {connecting ? 'Connecting' : accounts.length ? 'Add account' : 'Connect'}
-            </DropdownMenuItem>
-          )}
-          {hasAccountActions && <DropdownMenuSeparator />}
-          {accounts.map((account) => (
-            <DropdownMenuItem
-              key={`disconnect-${account.credentialId}`}
-              disabled={pending}
-              className='text-[var(--text-error)]'
-              onSelect={() => {
-                disconnect.reset()
-                setSelectedId(account.credentialId)
-              }}
-            >
-              Disconnect{accounts.length > 1 ? ` · ${account.displayName}` : ''}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <RowActionsMenu
+        label={`Actions for ${integrationName}`}
+        actions={() => [
+          ...permissionAccounts.map((account) => ({
+            id: `permissions-${account.credentialId}`,
+            label: `Tool permissions${suffix(account)}`,
+            icon: Wrench,
+            href: organizationRoutes(organizationId).accountToolPermissions(account.credentialId),
+          })),
+          ...accounts.map((account) => ({
+            id: `reconnect-${account.credentialId}`,
+            label: `Reconnect${suffix(account)}`,
+            icon: RefreshCw,
+            disabled: pending || !reconnectAccountIds.includes(account.credentialId),
+            onSelect: () => onReconnect(account.credentialId),
+          })),
+          onConnect && {
+            label: connecting ? 'Connecting…' : accounts.length ? 'Add account' : 'Connect',
+            icon: Plus,
+            disabled: pending || !connectionReady,
+            separatorBefore: true,
+            onSelect: onConnect,
+          },
+          ...accounts.map((account) => ({
+            id: `disconnect-${account.credentialId}`,
+            label: `Disconnect${suffix(account)}`,
+            icon: Unlink,
+            destructive: true,
+            disabled: pending,
+            onSelect: () => setSelectedId(account.credentialId),
+          })),
+        ]}
+      />
       <ChipConfirmModal
         open={Boolean(selected)}
         onOpenChange={(open) => {
-          if (!open && !disconnect.isPending) setSelectedId(null)
+          if (!open) setSelectedId(null)
         }}
         title={`Disconnect ${integrationName}`}
-        text={`Disconnect ${selected?.displayName ?? integrationName} from this organization. Workflows using this account will also lose access. You can reconnect later.`}
+        text={`Workflows using ${selected?.displayName ?? integrationName} lose access. You can reconnect later`}
         confirm={{
           label: 'Disconnect',
-          pendingLabel: 'Disconnecting',
-          pending: disconnect.isPending,
-          disabled: disconnect.isPending,
-          onClick: () => {
-            if (!selected || disconnect.isPending) return
-            disconnect.mutate(
-              { credentialId: selected.credentialId, organizationId },
-              { onSuccess: () => setSelectedId(null) }
-            )
-          },
+          pendingLabel: 'Disconnecting…',
+          onClick: () =>
+            selected &&
+            disconnect.mutateAsync({ credentialId: selected.credentialId, organizationId }),
         }}
-      >
-        <ChipModalError>{disconnect.error?.message}</ChipModalError>
-      </ChipConfirmModal>
+      />
     </>
   )
 }

@@ -158,8 +158,8 @@ function DatabaseConnectionAccountForm({
         isApiClientError(submitError) && submitError.code === 'duplicate_display_name'
           ? 'A credential with that name already exists. Choose a different display name.'
           : onSubmitCredentials
-            ? getErrorMessage(submitError, `Failed to verify the ${descriptor.label} connection.`)
-            : `Failed to verify the ${descriptor.label} connection. Check the connection details, network access, and database permissions.`
+            ? getErrorMessage(submitError, `Couldn't verify the ${descriptor.label} connection.`)
+            : `Couldn't verify the ${descriptor.label} connection. Check the connection details, network access, and database permissions.`
       )
     }
   }
@@ -214,7 +214,6 @@ function DatabaseConnectionAccountForm({
               {...aria}
               value={login.password}
               onChange={(value) => setLoginField('password', value)}
-              placeholder='Enter the database password'
               autoComplete='new-password'
               data-lpignore='true'
             />
@@ -248,7 +247,6 @@ function DatabaseConnectionAccountForm({
           title='Description'
           value={description}
           onChange={setDescription}
-          placeholder='Optional description'
           maxLength={500}
           minHeight={80}
         />
@@ -263,8 +261,8 @@ function DatabaseConnectionAccountForm({
           },
         ]}
         primaryAction={{
-          label: isPending ? 'Verifying...' : `${action} connection`,
-          onClick: submit,
+          label: isPending ? 'Verifying…' : `${action} connection`,
+          onClick: () => void submit(),
           disabled,
         }}
       />

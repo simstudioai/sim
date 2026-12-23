@@ -6,9 +6,9 @@
 export const CHAT_MAX_ATTACHMENT_BYTES = 7 * 1024 * 1024
 
 export const CHAT_ERROR_MESSAGES = {
-  GENERIC_ERROR: 'Failed to process your message. Try again.',
+  GENERIC_ERROR: "Couldn't process your message. Try again.",
   CHAT_UNAVAILABLE: 'Try again later.',
-  CONNECTION_FAILED: 'Could not connect. Check your connection and try again.',
+  CONNECTION_FAILED: "Couldn't connect. Check your connection and try again.",
   INCOMPLETE_REPLY: 'This reply was interrupted and may be incomplete. Try again.',
 } as const
 
@@ -18,8 +18,8 @@ export const CHAT_ERROR_MESSAGES = {
  */
 export const CHAT_REFUSAL_MESSAGES: Partial<Record<number, string>> = {
   401: 'Your access to this chat has expired. Refresh the page to sign in again.',
-  402: 'This chat can’t reply right now. Try again later.',
-  403: 'This chat isn’t available right now.',
+  402: "This chat can't reply right now. Try again later.",
+  403: "This chat isn't available right now.",
   404: 'This chat is no longer available.',
   413: 'Your message is too large. Send fewer or smaller files.',
   429: 'This chat is busy. Wait a moment and try again.',

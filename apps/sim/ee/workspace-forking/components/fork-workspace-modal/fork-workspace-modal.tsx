@@ -2,11 +2,10 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import {
-  ChipCopyInput,
-  ChipInput,
   ChipModal,
   ChipModalBody,
   ChipModalError,
+  ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
   toast,
@@ -14,7 +13,6 @@ import {
 import { TriangleAlert } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import type { GetForkResourcesResponse } from '@/lib/api/contracts/workspace-fork'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   FileKindRow,
   ResourceKindRow,
@@ -154,7 +152,7 @@ export function ForkWorkspaceModal({
           })
           onOpenChange(false)
         },
-        onError: (err) => setError(err.message || 'Failed to fork workspace'),
+        onError: (err) => setError(err.message || "Couldn't fork workspace. Try again."),
       }
     )
   }
@@ -163,32 +161,20 @@ export function ForkWorkspaceModal({
     <ChipModal open={open} onOpenChange={onOpenChange} srTitle='Fork workspace'>
       <ChipModalHeader onClose={() => onOpenChange(false)}>Fork workspace</ChipModalHeader>
       <ChipModalBody>
-        <div className='flex flex-col gap-7 px-2'>
-          <SettingsSection label='Forking from'>
-            <ChipCopyInput value={sourceWorkspaceName} aria-label='Forking from' />
-          </SettingsSection>
-
-          <SettingsSection
-            label='Name'
-            headerAccessory={
-              <span className='text-[var(--text-error)]' title='Required'>
-                *
-              </span>
-            }
-          >
-            <ChipInput
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              placeholder='Workspace name'
-              maxLength={100}
-              autoComplete='off'
-              disabled={isForking}
-              aria-label='Workspace name'
-            />
-          </SettingsSection>
+        <div className='flex flex-col gap-5'>
+          <ChipModalField
+            type='input'
+            title='Name'
+            required
+            value={name}
+            onChange={setName}
+            maxLength={100}
+            autoComplete='off'
+            disabled={isForking}
+          />
 
           {availableKinds.length > 0 ? (
-            <SettingsSection label='Copy resources'>
+            <ChipModalField type='custom' title='Copy resources'>
               <div className='flex flex-col gap-2'>
                 {availableKinds.map((kind) =>
                   kind.key === 'files' ? (
@@ -254,17 +240,17 @@ export function ForkWorkspaceModal({
                   )
                 )}
                 {hasDeselection ? (
-                  <div className='flex items-start gap-1.5 text-caption text-[var(--text-secondary)]'>
-                    <TriangleAlert className='mt-[1px] size-[14px] shrink-0' />
-                    <span>References to unselected resources will be cleared in the fork.</span>
+                  <div className='flex items-start gap-1.5 text-caption text-[var(--text-muted)]'>
+                    <TriangleAlert className='mt-px size-3.5 shrink-0' />
+                    <span>References to unselected resources will be cleared in the fork</span>
                   </div>
                 ) : null}
               </div>
-            </SettingsSection>
+            </ChipModalField>
           ) : null}
 
           {noDeployedWorkflows ? (
-            <p className='text-caption text-[var(--text-muted)]'>
+            <p className='px-2 text-caption text-[var(--text-muted)]'>
               No deployed workflows to copy. Your fork will start with a blank workflow.
             </p>
           ) : null}
@@ -275,14 +261,12 @@ export function ForkWorkspaceModal({
         onCancel={() => onOpenChange(false)}
         cancelDisabled={isForking}
         primaryAction={{
-          label: isForking ? 'Forking...' : 'Fork',
+          label: isForking ? 'Forking…' : 'Fork',
           onClick: handleSubmit,
           // At the cap the button stays clickable (no name needed) so it can route to
           // upgrade. Otherwise it needs a name AND the resources query loaded - forking
           // before `resources.data` arrives would clear every reference (P1-C).
           disabled: isForking || (canFork && (!name.trim() || !resources.data)),
-          disabledTooltip:
-            canFork && name.trim() && !resources.data ? 'Loading resources...' : undefined,
         }}
       />
     </ChipModal>

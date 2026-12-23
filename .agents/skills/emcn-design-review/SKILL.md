@@ -1,6 +1,6 @@
 ---
 name: emcn-design-review
-description: Review UI code for alignment with the emcn design system — components, tokens, patterns, and conventions
+description: Review UI code against the emcn design system (sanctioned components, row actions, shared states, settings shell, copy, tokens) and fix or propose fixes. Use when reviewing or cleaning up any UI change, or as the design pass of `/cleanup`.
 argument-hint: "[scope] [fix=true|false]"
 ---
 
@@ -12,68 +12,81 @@ Arguments:
 
 User arguments: $ARGUMENTS
 
-## Context
-
-This codebase uses **emcn**, a custom component library built on Radix UI primitives with CVA variants and CSS variable design tokens. All UI must use emcn components and tokens.
-
 ## Steps
 
-1. Read the emcn public barrel at `packages/emcn/src/index.ts` (re-exports components, Calendar, Table*, and icons) to know what's available; for the full icon set read `packages/emcn/src/icons/index.ts`
-2. Read `apps/sim/app/_styles/globals.css` for CSS variable tokens
-3. Analyze the specified scope against every rule below
-4. If fix=true, apply the fixes. If fix=false, propose the fixes without applying.
+1. Read `.claude/rules/sim-styling.md` (the sanctioned forms, row actions, the never list, tokens and states), `.claude/rules/emcn-components.md` (the component catalogue), `.claude/rules/sim-ui-copy.md` (copy), and for any settings page `.claude/rules/sim-settings-pages.md`
+2. Read the emcn public barrel at `packages/emcn/src/index.ts` to know what exists, and `apps/sim/app/_styles/globals.css` for the tokens
+3. Check every changed element in scope against the rules below; a finding names the file, the line, and the sanctioned form that replaces it
+4. If fix=true, apply the fixes. If fix=false, propose them without applying
 
 ---
 
-## Imports
+## One form per need
 
-- Components, `cn`, and tokens from the `@sim/emcn` barrel, never component subpaths
-- Icons from `@sim/emcn/icons`
+`sim-styling.md` → "The sanctioned forms" is the one list of forms; this skill does not restate it. For every changed element, find its row in that table and flag any element that hand-rolls, duplicates, wraps or restyles the form named there. The findings this review most often makes:
 
-## Design Tokens
+- a hand-rolled row, checkbox row, list header, picker, tab row, badge, role control, avatar, spinner, empty line, error notice, search field or pagination
+- markdown styled outside `.sim-prose` / `.sim-prose-document`, a Tailwind Typography `prose` class, or Prism imported from anywhere but `@sim/emcn/prism`
+- a hard-coded `⌘` in a shortcut hint instead of `formatShortcut`
+- a count in a section header
+- an On/Off `ChipSwitch` where a `Switch` belongs, or a `ChipSwitch` switching views where `ChipTabs` belongs
 
-Use CSS variable pattern (`text-[var(--text-body)]`), never Tailwind semantics (`text-muted-foreground`) or hardcoded colors (`text-gray-500`, `#333`).
+## Row actions
 
-**Text**: `--text-primary`, `--text-secondary`, `--text-tertiary`, `--text-muted`, `--text-body` (canonical value text), `--text-icon`, `--text-placeholder`, `--text-subtle`, `--text-inverse`, `--text-error`
-**Surfaces**: `--bg`, `--surface-1` through `--surface-7`, `--surface-hover`, `--surface-active`
-**Borders**: `--border` (`--border-1`/`--border-muted` are legacy aliases resolving to it — flag new uses)
-**Brand/accent**: `--brand-secondary`, `--brand-accent`
-**Z-Index**: `--z-dropdown` (100), `--z-toast` (150), `--z-modal` (200), `--z-popover` (300), `--z-tooltip` (400), `--z-takeover` (500), `--z-shell-gate` (600)
-**Shadows**: `shadow-subtle`, `shadow-medium`, `shadow-overlay`, `shadow-card`
-**Badges**: `--badge-*` semantic families (success/error/gray/blue/purple/orange/amber/teal/cyan/pink, each with `-bg`/`-text`)
+Check every list row against `sim-styling.md` → "Row actions":
+
+- a selectable row with an arrow or buttons (one trailing `⋯` beside its target is fine)
+- a read-only row with more than one visible button, a destructive visible button, or actions hand-rolled instead of `SettingsRowActions`
+- a destructive menu item that is not last behind a rule, or that skips its confirm dialog
+- a copy action for a value the row already shows (Copy email, Copy name)
+- a `⋯` on a list header
+- a command shown disabled to a viewer whose role can never use it (it is hidden, read from `hasEditRole`/`hasAdminRole`, not the connection-aware `canEdit`; `disabled` is only for a temporary state such as locked, offline or pending, with a `disabledReason`)
+
+## Shared states
+
+Loading, empty, no-results and failure each have one form: nothing until the first read settles (`LoadingStatus` for a whole view, `Spinner` in a pending control), `EmptyLine` through the list's `empty`, `ResourceNoResults`, and `ResourceLoadError` (`SettingsQueryErrorState` in settings; a notification in the shell, a band in a dialog). Flag a skeleton, a `Loading…` line, a centred or illustrated empty box, an action inside an empty line, a hand-rolled error notice, an empty line under a failed read, or a section that paints its header before its data.
+
+## Settings shell
+
+A settings page is a `SettingsPanel` body in the 700px frame (`sim-settings-pages.md`): no hand-rolled header, title or search; one card per section; a detail's open record in the URL through `useSettingsSubview`; Save and Discard through `saveDiscardActions()`. Flag any departure.
+
+## Copy
+
+Apply `sim-ui-copy.md` to every rendered string in scope: a page or modal description, a heading that repeats the page title, a row description or hint that restates its label, an `Enter X` placeholder, a tooltip on a labelled control, a toast with a needless description, a confirm body that re-asks its title, a blurb, `Failed to` / `Could not`, `Retry`, a curly apostrophe, a trailing period on one line, `...`.
+
+## Tokens
+
+Write the tokens in `sim-styling.md` (colour, type, spacing, radii, shadows, z-index) through CSS variables (`text-[var(--text-primary)]`). Flag Tailwind semantics (`text-muted-foreground`), raw colours (`text-gray-500`, `#333`, `rgb(`), `text-[Npx]`, `rounded-[Npx]`, a raw z-index, the canvas-palette names (`--text-secondary`, `--text-tertiary`, `--text-subtle`, `--text-body`, `--brand-accent`) outside emcn and the workflow canvas, and any class or token `check:deleted-styles` names (run it; it prints the replacement). The exemptions in `sim-styling.md` → "Exemptions" (workflow canvas, auth pages, react-email) are not findings.
 
 ## Buttons and chips
 
-Header/action chrome is `Chip`/`ChipLink` (variants `primary`, `destructive`, `outline`, `border`, `border-shadow`; omit `variant` for the bare chip, and `filled` is reserved for chip fields and triggers). Selection and toggles use the `active` prop, never a variant. A single-resource Delete is a plain chip behind `ChipConfirmModal`; `destructive` is only for at-scale actions (`.claude/rules/sim-settings-pages.md` "Deleting a resource"). `Button` is only for icon-only toolbar controls (`ghost`/`quiet`, `size='icon'`).
+Header and action chrome is `Chip`/`ChipLink` (variants `primary`, `destructive`, `border-shadow`; omit `variant` for the bare chip; `filled` is reserved for chip fields and triggers). Selection and toggles use the `active` prop. A single-resource Delete is a plain chip behind `ChipConfirmModal`; `destructive` is only for at-scale actions (`.claude/rules/sim-settings-pages.md` → "Header actions"). A bare text chip at the content edge takes `edge='start'`, never a negative margin. `Button` is only for icon-only toolbar controls, sized by `size`, never by `className`.
 
-## Delete/Remove Confirmations
+## Delete/Remove confirmations
 
-Use `ChipConfirmModal` (title "Delete/Remove {ItemType}", `confirm={{ label, onClick }}`, which defaults to destructive). Keep its fail-safe `defaultAction='dismiss'` per `.claude/rules/emcn-components.md` "Modal keyboard defaults". Put irreversible-consequence copy in `text`.
+Use `ChipConfirmModal` (title "Delete/Remove {item type}", `confirm={{ label, onClick }}`, destructive by default). Keep its fail-safe `defaultAction='dismiss'` per `.claude/rules/emcn-components.md` "Modal keyboard defaults". `text` is the consequence or nothing, in one ink: segments take only `bold`, and the destructive button carries the warning.
 
 ## Toast
 
-`toast.success()`, `toast.error()`, `toast()` from `@sim/emcn`. Never custom notification UI.
+`toast.success()`, `toast.error()`, `toast()` from `@sim/emcn`, title only (a description only for error detail).
 
 ## Badges
 
-`red`=error/failed, `gray-secondary`=metadata/roles, `type`=type annotations, `green`=success/active, `gray`=neutral, `amber`=processing, `orange`=paused, `blue`=info. Use `dot` prop for status indicators.
+`gray` (default) = neutral metadata, roles, types; `red` = error or failed; `green` = success or active; `amber` = processing; `orange` = paused or warning; `blue` = info. `dot` for live status. `mono`/`field` are content tags (values, mentions, field chips). No size prop (height follows the kind), never restyled through `className`.
 
-## Icons
+## Icons and states
 
-Default: `size-[14px]`. Color: `text-[var(--text-icon)]`. Scale: 14px > 16px > 12px > 20px. Use the `size-*` shorthand — flag `h-[Npx] w-[Npx]` and `h-N w-N` pairs as refactor targets.
+Icon sizes and gaps are `sim-styling.md` → "Type, spacing, radii, shadows"; hover, selected, focus and disabled are its "States". Flag any surface whose hover, focus, disabled, empty, loading or error look differs from its siblings.
 
 ## Mobile
 
 Check at 320px and 390px with touch, then desktop and fullscreen. Use `Chip`/`ChipLink`'s `mobileIconOnly` for familiar mobile toolbar actions, preserving accessible names; keep labels for ambiguous choices. Keep navigation, primary actions, and dismissal reachable without hover or dragging; aim for 44px touch targets with compact visible icons/button faces and 16px editable text. Match behavior to the actual container or viewport breakpoint. Contain horizontal scrolling to intentional tables/code, fit overlays to the dynamic viewport, and keep the composer/actions reachable with the keyboard open. Reuse EMCN tokens and brief motion with reduced-motion support; preserve desktop geometry.
 
-## Anti-patterns to flag
+## Also flag
 
-- Raw `<button>`/`<input>`, or legacy `Input`/`Textarea`/`Modal`, instead of the canonical chip components (`ChipInput`/`ChipTextarea`/`ChipModal`)
+- Raw `<button>`/`<input>`, or legacy `Input`/`Textarea`, where a chip component fits
 - Hand-rolled field rows inside a `ChipModalBody` instead of `ChipModalField`
-- Hardcoded colors (`text-gray-*`, `#hex`, `rgb()`)
-- Tailwind semantics (`text-muted-foreground`) instead of CSS variables
-- Template literal className instead of `cn()`
-- Inline styles for colors/static values (dynamic values OK)
-- Importing from emcn subpaths instead of barrel
-- Arbitrary z-index instead of tokens
-- Wrong button variant for action type
+- Imports from emcn subpaths instead of the barrel (icons come from `@sim/emcn/icons`)
+- Template-literal `className` instead of `cn()`
+- Inline styles for colours or static values (dynamic values are fine)
+- A one-off variant, size or wrapper of a sanctioned component

@@ -183,7 +183,7 @@ export function createServerWindow(deps: ServerWindowDeps): ServerWindowHandle {
       closeOpened()
       const options = {
         type: 'error' as const,
-        message: 'Couldn’t open the server settings',
+        message: "Couldn't open the server settings",
         detail: 'Sim could not load its server settings page. Restart Sim and try again.',
       }
       void (parent && !parent.isDestroyed()
@@ -247,7 +247,7 @@ export function createServerWindow(deps: ServerWindowDeps): ServerWindowHandle {
         logger.error('Could not persist deployment-scoped recovery marker')
         return {
           ok: false,
-          error: 'Could not safely prepare the server change. Try again.',
+          error: "Couldn't safely prepare the server change. Try again.",
         }
       }
       // Fail closed, and clear BEFORE persisting. If a store cannot be emptied,
@@ -271,7 +271,7 @@ export function createServerWindow(deps: ServerWindowDeps): ServerWindowHandle {
         // repeating it.
         return {
           ok: false,
-          error: `Could not clear ${surviving.join(' or ')} from the current server, so the server was not changed. Some local access may already have been cleared. Try again to finish, or sign out first.`,
+          error: `Couldn't clear ${surviving.join(' or ')} from the current server, so the server was not changed. Some local access may already have been cleared. Try again to finish, or sign out first.`,
         }
       }
 
@@ -305,7 +305,7 @@ export function createServerWindow(deps: ServerWindowDeps): ServerWindowHandle {
           })
           return {
             ok: false,
-            error: 'Could not save the new server URL. Try again.',
+            error: "Couldn't save the new server URL. Try again.",
           }
         }
       }

@@ -5,9 +5,12 @@ import {
   Badge,
   Button,
   cn,
+  CollapsibleCardBody,
+  CollapsibleCardHeader,
+  CollapsibleCardRoot,
   Combobox,
   type ComboboxOption,
-  handleKeyboardActivation,
+  EmptyLine,
   Input,
   Label,
   Trash,
@@ -19,6 +22,7 @@ import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/
 import { TagDropdown } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/tag-dropdown/tag-dropdown'
 import { getActiveWorkflowSearchHighlight } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
 import { useDependsOnGate } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-depends-on-gate'
+import { useRowActions } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-row-actions'
 import { useSubBlockInput } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-input'
 import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
 import { parseJsonArrayValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/utils'
@@ -109,6 +113,7 @@ export function DocumentTagEntry({
   const parsedTags = parseTags(currentValue)
   const tags: DocumentTag[] = parsedTags.length > 0 ? parsedTags : [createDefaultTag()]
   const isReadOnly = isPreview || disabled
+  const rowActions = useRowActions(isPreview, isReadOnly)
 
   // Get tag names already used (case-insensitive)
   const usedTagNames = useMemo(() => {
@@ -211,8 +216,8 @@ export function DocumentTagEntry({
     const tagCount = tags.filter((t) => t.tagName?.trim()).length
     return (
       <div className='space-y-1'>
-        <Label className='text-xs text-muted-foreground'>Document tags</Label>
-        <div className='text-sm text-muted-foreground'>
+        <Label className='text-caption text-[var(--text-muted)]'>Document tags</Label>
+        <div className='text-sm text-[var(--text-muted)]'>
           {tagCount > 0 ? `${tagCount} tag(s) configured` : 'No tags'}
         </div>
       </div>
@@ -220,16 +225,7 @@ export function DocumentTagEntry({
   }
 
   if (!isLoading && tagDefinitions.length === 0 && knowledgeBaseId) {
-    return (
-      <div className='flex h-32 items-center justify-center rounded-sm border border-dashed border-[var(--border-1)] bg-[var(--surface-3)] dark:bg-[var(--code-bg)]'>
-        <div className='text-center'>
-          <p className='text-sm text-[var(--text-secondary)]'>No tags yet</p>
-          <p className='mt-1 text-xs text-[var(--text-muted)]'>
-            Add tags to the knowledge base first
-          </p>
-        </div>
-      </div>
-    )
+    return <EmptyLine>No tags in this knowledge base yet</EmptyLine>
   }
 
   /**
@@ -237,51 +233,44 @@ export function DocumentTagEntry({
    * Shows tag name only when collapsed (as summary), generic label when expanded
    */
   const renderTagHeader = (tag: DocumentTag, index: number) => (
-    <div
-      role='group'
+    <CollapsibleCardHeader
+      collapsed={tag.collapsed}
       aria-label={`Tag ${index + 1}`}
-      className='flex cursor-pointer items-center justify-between rounded-t-[4px] bg-[var(--surface-4)] px-2.5 py-[5px]'
-      onClick={() => toggleCollapse(tag.id)}
-      onKeyDown={(event) => {
-        if (event.target !== event.currentTarget) return
-        handleKeyboardActivation(event, () => toggleCollapse(tag.id))
-      }}
+      onToggle={() => toggleCollapse(tag.id)}
+      actions={
+        rowActions.hidden ? undefined : (
+          <>
+            <Button
+              variant='ghost'
+              onClick={addTag}
+              disabled={Boolean(rowActions.blockedReason) || !canAddMoreTags}
+              disabledReason={
+                rowActions.blockedReason ?? (canAddMoreTags ? undefined : 'No more tags to add')
+              }
+              className='h-auto p-0'
+            >
+              <Plus className='size-3.5' />
+              <span className='sr-only'>Add tag</span>
+            </Button>
+            <Button
+              variant='ghost'
+              disabled={Boolean(rowActions.blockedReason)}
+              disabledReason={rowActions.blockedReason}
+              onClick={() => removeTag(tag.id)}
+              className='h-auto p-0 text-[var(--text-error)] hover-hover:text-[var(--text-error)]'
+            >
+              <Trash className='size-3.5' />
+              <span className='sr-only'>Delete tag</span>
+            </Button>
+          </>
+        )
+      }
     >
-      <div className='flex min-w-0 flex-1 items-center gap-2'>
-        <span className='block truncate text-sm text-[var(--text-tertiary)]'>
-          {tag.collapsed ? tag.tagName || `Tag ${index + 1}` : `Tag ${index + 1}`}
-        </span>
-        {tag.collapsed && tag.tagName && (
-          <Badge variant='type' size='sm'>
-            {FIELD_TYPE_LABELS[tag.fieldType] || 'Text'}
-          </Badge>
-        )}
-      </div>
-      <div
-        role='presentation'
-        className='flex items-center gap-2 pl-2'
-        onClick={(e) => e.stopPropagation()}
-      >
-        <Button
-          variant='ghost'
-          onClick={addTag}
-          disabled={isReadOnly || !canAddMoreTags}
-          className='h-auto p-0'
-        >
-          <Plus className='size-[14px]' />
-          <span className='sr-only'>Add tag</span>
-        </Button>
-        <Button
-          variant='ghost'
-          onClick={() => removeTag(tag.id)}
-          disabled={isReadOnly}
-          className='h-auto p-0 text-[var(--text-error)] hover-hover:text-[var(--text-error)]'
-        >
-          <Trash className='size-[14px]' />
-          <span className='sr-only'>Delete tag</span>
-        </Button>
-      </div>
-    </div>
+      <span className='block truncate text-sm text-[var(--text-muted)]'>
+        {tag.collapsed ? tag.tagName || `Tag ${index + 1}` : `Tag ${index + 1}`}
+      </span>
+      {tag.collapsed && tag.tagName && <Badge>{FIELD_TYPE_LABELS[tag.fieldType] || 'Text'}</Badge>}
+    </CollapsibleCardHeader>
   )
 
   /**
@@ -331,7 +320,7 @@ export function DocumentTagEntry({
           disabled={isReadOnly}
           autoComplete='off'
           placeholder={placeholder}
-          className='allow-scroll w-full overflow-auto [letter-spacing:inherit] text-transparent caret-foreground'
+          className='allow-scroll w-full overflow-auto [letter-spacing:inherit] text-transparent caret-[var(--text-primary)]'
         />
         <div
           ref={(el) => {
@@ -382,9 +371,9 @@ export function DocumentTagEntry({
     }))
 
     return (
-      <div className='flex flex-col gap-2 rounded-b-[4px] border-t border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
+      <CollapsibleCardBody>
         <div className='flex flex-col gap-1.5'>
-          <Label className='text-small'>Tag</Label>
+          <Label className='text-control'>Tag</Label>
           <Combobox
             options={tagOptions}
             value={tag.tagName}
@@ -395,27 +384,20 @@ export function DocumentTagEntry({
         </div>
 
         <div className='flex flex-col gap-1.5'>
-          <Label className='text-small'>Value</Label>
+          <Label className='text-control'>Value</Label>
           {renderValueInput(tag)}
         </div>
-      </div>
+      </CollapsibleCardBody>
     )
   }
 
   return (
     <div className='space-y-2'>
       {tags.map((tag, index) => (
-        <div
-          key={tag.id}
-          data-tag-id={tag.id}
-          className={cn(
-            'rounded-sm border border-[var(--border-1)]',
-            tag.collapsed ? 'overflow-hidden' : 'overflow-visible'
-          )}
-        >
+        <CollapsibleCardRoot key={tag.id} data-tag-id={tag.id} collapsed={tag.collapsed}>
           {renderTagHeader(tag, index)}
           {!tag.collapsed && renderTagContent(tag)}
-        </div>
+        </CollapsibleCardRoot>
       ))}
     </div>
   )

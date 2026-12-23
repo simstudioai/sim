@@ -52,7 +52,7 @@ function guardLinkDrop(event: FileDragEvent, showHelp: boolean) {
   event.preventDefault()
   event.stopPropagation()
   if (showHelp && event.type === 'drop')
-    toast.info('Drop an image file or paste the content into chat.')
+    toast.info('Drop an image file or paste the content into chat')
 }
 
 interface UseFileDropProps {
@@ -85,7 +85,7 @@ export function useFileDrop({ processFiles, target, disabled }: UseFileDropProps
       setDragDepth(0)
       if (disabled) return
       if (Array.from(data.items).some((item) => item.webkitGetAsEntry?.()?.isDirectory)) {
-        toast.error('Drop files individually instead of folders.')
+        toast.error("Couldn't attach folder", { description: 'Drop the files instead' })
         return
       }
       void processFiles(data.files)

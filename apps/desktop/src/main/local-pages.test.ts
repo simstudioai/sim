@@ -15,7 +15,7 @@ describe('isLocalPageUrl', () => {
       'file:///app/static/offline.html',
       'https://www.sim.ai/offline.html',
       'sim-shell://evil/offline.html',
-      'sim-shell://pages/SeasonSansUprightsVF.woff2',
+      'sim-shell://pages/geist-variable.woff2',
       'sim-shell://pages/server.js',
       'sim-shell://pages/server.css',
       'sim-shell://pages/static/offline.html',

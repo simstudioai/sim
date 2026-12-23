@@ -13,9 +13,9 @@ interface BrowserNoticeProps {
  */
 export function BrowserNotice({ message, actions }: BrowserNoticeProps) {
   return (
-    <Banner className='border-t border-[var(--border)] bg-[var(--surface-3)] px-3 py-1.5'>
-      <div className='flex items-center justify-between gap-3'>
-        <p role='status' className='min-w-0 text-small text-[var(--text-secondary)]'>
+    <Banner className='bg-transparent px-3 pt-0 pb-2'>
+      <div className='flex items-center justify-between gap-2 rounded-md bg-[var(--surface-5)] p-2'>
+        <p role='status' className='min-w-0 text-sm text-[var(--text-muted)]'>
           {message}
         </p>
         <div className='flex shrink-0 items-center gap-0.5'>{actions}</div>

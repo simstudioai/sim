@@ -2,6 +2,7 @@
 
 import { type ComponentType, useState } from 'react'
 import {
+  type ChipDropdownOption,
   ChipModal,
   ChipModalBody,
   ChipModalError,
@@ -30,6 +31,7 @@ import {
   useKeylessSetup,
   useSavedConnectionSubmit,
 } from '@/app/workspace/[workspaceId]/integrations/components/connect-service-account-modal/keyless-connection'
+import { SECRET_TEXTAREA_CLASS } from '@/app/workspace/[workspaceId]/integrations/components/connect-service-account-modal/styles'
 import { withBrandIcon } from '@/blocks/brand-icon'
 import {
   useCreateScopedCredential,
@@ -56,15 +58,22 @@ const SNOWFLAKE_DOCS_URL = 'https://docs.sim.ai/integrations/snowflake-service-a
 const HOST_PATTERN = /^[a-z0-9][a-z0-9_.-]*\.snowflakecomputing\.(com|cn)$/i
 
 const AUTH_TYPE_HINTS: Partial<Record<SnowflakeAuthType, string>> = {
-  workload_identity: 'No secret is stored.',
+  workload_identity: 'No secret is stored',
   key_pair: 'Sim stores the private key. Assign the public key to the user in Snowflake first.',
 }
+
+/** Every sign-in method; the keyless one shows only when Sim's OIDC issuer is available. */
+const AUTH_OPTIONS: ChipDropdownOption<SnowflakeAuthType>[] = [
+  { value: 'workload_identity', label: 'Service user (keyless, via Sim OIDC)' },
+  { value: 'key_pair', label: 'Key pair (RSA private key)' },
+  { value: 'programmatic_access_token', label: 'Programmatic access token' },
+]
 
 /** Copy for the shared verification codes a key-pair save reports. */
 function keyPairErrorMessage(code: string): string | undefined {
   switch (code) {
     case 'invalid_credentials':
-      return 'Snowflake did not accept a token signed with this key. Check the user name, that its RSA_PUBLIC_KEY (or key pair) is this private key’s public key, and that a network policy allows Sim to reach the account.'
+      return "Snowflake did not accept a token signed with this key. Check the user name, that its RSA_PUBLIC_KEY (or key pair) is this private key's public key, and that a network policy allows Sim to reach the account."
     default:
       return keylessErrorMessage(code)
   }
@@ -74,11 +83,11 @@ function keyPairErrorMessage(code: string): string | undefined {
 function keylessErrorMessage(code: string): string | undefined {
   switch (code) {
     case 'invalid_credentials':
-      return 'Snowflake did not accept Sim’s token. Check that a service user on this account was created with exactly the issuer and subject shown, that a network policy allows Sim to reach the account, and that no authentication policy blocks workload identity.'
+      return "Snowflake did not accept Sim's token. Check that a service user on this account was created with exactly the issuer and subject shown, that a network policy allows Sim to reach the account, and that no authentication policy blocks workload identity."
     case 'site_not_found':
       return 'No Snowflake account found at that host. It should look like myorg-myaccount.snowflakecomputing.com.'
     case 'provider_unavailable':
-      return 'Failed to reach Snowflake. Try again in a moment.'
+      return "Couldn't reach Snowflake. Try again in a moment."
     default:
       return undefined
   }
@@ -224,7 +233,7 @@ function SnowflakeAccountForm({
       setTokenError(
         SNOWFLAKE_DESCRIPTOR
           ? getTokenServiceAccountErrorMessage(SNOWFLAKE_DESCRIPTOR, code)
-          : 'Failed to verify the credential. Check the details and try again.'
+          : "Couldn't verify the credential. Check the details and try again."
       )
     }
   }
@@ -269,13 +278,9 @@ function SnowflakeAccountForm({
         )
       : null
   const action = credentialId ? 'Reconnect' : 'Add'
-  const authOptions = [
-    ...(keyless.available
-      ? [{ value: 'workload_identity', label: 'Service user (keyless, via Sim OIDC)' }]
-      : []),
-    { value: 'key_pair', label: 'Key pair (RSA private key)' },
-    { value: 'programmatic_access_token', label: 'Programmatic access token' },
-  ]
+  const authOptions = keyless.available
+    ? AUTH_OPTIONS
+    : AUTH_OPTIONS.filter((option) => option.value !== 'workload_identity')
 
   return (
     <ChipModal open={open} onOpenChange={onOpenChange} srTitle={`${action} Snowflake connection`}>
@@ -288,7 +293,7 @@ function SnowflakeAccountForm({
           title='Authentication'
           value={authType ?? undefined}
           onChange={(value) => {
-            setSelectedAuthType(value as SnowflakeAuthType)
+            setSelectedAuthType(value)
             clearErrors()
           }}
           options={authOptions}
@@ -318,7 +323,6 @@ function SnowflakeAccountForm({
                 {...aria}
                 value={token}
                 onChange={edit(setToken)}
-                placeholder='Paste a programmatic access token'
                 autoComplete='new-password'
                 data-lpignore='true'
               />
@@ -341,7 +345,7 @@ function SnowflakeAccountForm({
               type='custom'
               title='Private key'
               required
-              hint='An unencrypted PKCS#8 PEM RSA key of 2048 to 4096 bits, such as one created with openssl pkcs8 -topk8 -nocrypt.'
+              hint='An unencrypted PKCS#8 PEM RSA key of 2048 to 4096 bits, such as one created with openssl pkcs8 -topk8 -nocrypt'
             >
               {(aria) => (
                 <ChipTextarea
@@ -350,7 +354,7 @@ function SnowflakeAccountForm({
                   onChange={(event) => edit(setPrivateKey)(event.target.value)}
                   placeholder='-----BEGIN PRIVATE KEY-----'
                   className={cn(
-                    'min-h-[120px] font-mono',
+                    SECRET_TEXTAREA_CLASS,
                     privateKey && '[&:not(:focus)]:[-webkit-text-security:disc]'
                   )}
                   spellCheck={false}
@@ -376,14 +380,14 @@ function SnowflakeAccountForm({
           <ChipModalField
             type='custom'
             title='Service user'
-            hint='An admin runs this once before you save, then grants the user a role and makes it the default. If SIM_WORKFLOWS already exists, use another name in this and any later GRANT or ALTER commands.'
+            hint='An admin runs this once before you save, then grants the user a role and makes it the default. If SIM_WORKFLOWS already exists, use another name in this and any later GRANT or ALTER commands'
           >
             {(aria) => (
               <ChipTextarea
                 {...aria}
                 readOnly
                 value={createUserStatement}
-                className='min-h-[140px] font-mono text-xs'
+                className='min-h-[140px] font-mono text-caption'
                 spellCheck={false}
               />
             )}
@@ -402,7 +406,6 @@ function SnowflakeAccountForm({
           title='Description'
           value={description}
           onChange={setDescription}
-          placeholder='Optional description'
           maxLength={500}
           minHeight={80}
         />
@@ -417,7 +420,7 @@ function SnowflakeAccountForm({
           },
         ]}
         primaryAction={{
-          label: isPending ? 'Verifying...' : `${action} connection`,
+          label: isPending ? 'Verifying…' : `${action} connection`,
           onClick: handleSubmit,
           disabled,
         }}

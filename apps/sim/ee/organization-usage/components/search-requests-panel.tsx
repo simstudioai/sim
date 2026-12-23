@@ -1,8 +1,9 @@
 'use client'
 
 import {
-  Chip,
+  activityListClass,
   ChipDropdown,
+  EmptyLine,
   OverflowText,
   Table,
   TableBody,
@@ -11,8 +12,9 @@ import {
   TableHeader,
   TableRow,
 } from '@sim/emcn'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { SearchRequestGrouping } from '@/lib/billing/search-requests/types'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useUsageWindow } from '@/ee/organization-usage/hooks/use-usage-window'
 import { useOrganizationSearchRequests } from '@/hooks/queries/organization-usage'
@@ -55,11 +57,9 @@ interface SearchRequestsPanelProps {
 /** How many Search requests an organization made, and how many succeeded. */
 export function SearchRequestsPanel({ organizationId }: SearchRequestsPanelProps) {
   const { window, searchGroup, setState } = useUsageWindow()
-  const { data, isError, refetch } = useOrganizationSearchRequests(
-    organizationId,
-    window,
-    searchGroup
-  )
+  const requests = useOrganizationSearchRequests(organizationId, window, searchGroup)
+  const { error, isError, isFetching, refetch } = requests
+  const data = isBlockingQueryError(requests) ? undefined : requests.data
 
   return (
     <SettingsSection label='Search requests'>
@@ -69,61 +69,63 @@ export function SearchRequestsPanel({ organizationId }: SearchRequestsPanelProps
           className='max-w-full self-start'
           options={GROUPINGS}
           value={searchGroup}
-          onChange={(value) => void setState({ searchGroup: value as SearchRequestGrouping })}
-          aria-label='Group Search requests by'
+          onChange={(value) => void setState({ searchGroup: value })}
+          aria-label='Group search requests by'
         />
-        {isError ? (
-          <SettingsEmptyState variant='inline'>
-            Failed to load Search requests. <Chip onClick={() => void refetch()}>Retry</Chip>
-          </SettingsEmptyState>
-        ) : !data ? (
-          <SettingsEmptyState variant='inline'>Loading Search requests...</SettingsEmptyState>
-        ) : data.rows.length === 0 ? (
-          <SettingsEmptyState variant='inline'>
-            No Search requests in this period.
-          </SettingsEmptyState>
+        {isError && (
+          <SettingsQueryErrorState
+            error={error}
+            fallback="Couldn't load Search requests"
+            isRetrying={isFetching}
+            onRetry={() => void refetch()}
+          />
+        )}
+        {!data ? null : data.rows.length === 0 ? (
+          <EmptyLine>No Search requests in this period</EmptyLine>
         ) : (
-          <Table variant='list'>
-            <TableHeader>
-              <TableRow>
-                <TableHead scope='col'>
-                  {GROUPINGS.find(({ value }) => value === searchGroup)?.label}
-                </TableHead>
-                <TableHead scope='col' className='text-right'>
-                  Requests
-                </TableHead>
-                <TableHead scope='col' className='text-right'>
-                  Succeeded
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {data.rows.map((row) => (
-                <TableRow key={row.id ?? 'unidentified'}>
-                  <TableCell className='max-w-[260px]'>
-                    <OverflowText
-                      label={
-                        searchGroup === 'member'
-                          ? row.label
-                          : (VALUE_LABELS[row.label] ?? row.label)
-                      }
-                      className='text-sm'
-                    />
-                  </TableCell>
-                  <TableCell className='text-right tabular-nums'>
-                    {row.requests.toLocaleString('en-US')}
-                  </TableCell>
-                  <TableCell className='text-right tabular-nums'>
-                    {row.succeeded.toLocaleString('en-US')}
-                  </TableCell>
+          <div className={activityListClass}>
+            <Table variant='list'>
+              <TableHeader>
+                <TableRow>
+                  <TableHead scope='col'>
+                    {GROUPINGS.find(({ value }) => value === searchGroup)?.label}
+                  </TableHead>
+                  <TableHead scope='col' className='text-right'>
+                    Requests
+                  </TableHead>
+                  <TableHead scope='col' className='text-right'>
+                    Succeeded
+                  </TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {data.rows.map((row) => (
+                  <TableRow key={row.id ?? 'unidentified'}>
+                    <TableCell className='max-w-65'>
+                      <OverflowText
+                        label={
+                          searchGroup === 'member'
+                            ? row.label
+                            : (VALUE_LABELS[row.label] ?? row.label)
+                        }
+                        className='text-sm'
+                      />
+                    </TableCell>
+                    <TableCell className='text-right tabular-nums'>
+                      {row.requests.toLocaleString('en-US')}
+                    </TableCell>
+                    <TableCell className='text-right tabular-nums'>
+                      {row.succeeded.toLocaleString('en-US')}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
         )}
         {data?.truncated && (
           <span className='text-caption text-[var(--text-muted)]'>
-            Showing the 100 largest groups.
+            Showing the 100 largest groups
           </span>
         )}
       </div>

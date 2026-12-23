@@ -50,7 +50,7 @@ const CursorsComponent = () => {
   return (
     <div
       ref={preventZoomRef}
-      className='pointer-events-none absolute inset-0 z-[5] overflow-hidden select-none'
+      className='pointer-events-none absolute inset-0 z-5 overflow-hidden select-none'
     >
       {cursors.map(({ id, name, cursor, color }) => {
         const x = cursor.x * viewport.zoom + viewport.x
@@ -73,7 +73,7 @@ const CursorsComponent = () => {
 
               {/* Name tag to the right, background tightly wrapping text */}
               <div
-                className='ml-[-4px] inline-flex max-w-[160px] truncate rounded-xs px-1.5 py-0.5 text-xs whitespace-nowrap text-[var(--surface-1)]'
+                className='-ml-1 inline-flex max-w-[160px] truncate rounded-md px-1.5 py-0.5 text-caption whitespace-nowrap text-[var(--surface-1)]'
                 style={{ backgroundColor: color }}
               >
                 {name}

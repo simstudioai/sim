@@ -34,7 +34,7 @@ export function DropZone({ onDrop, children, className }: DropZoneProps) {
     >
       {children}
       {isDragging && (
-        <div className='pointer-events-none absolute inset-0 z-10 rounded-lg border-[1.5px] border-dashed border-[var(--brand-accent)] bg-[color-mix(in_srgb,var(--brand-accent)_8%,transparent)]' />
+        <div className='pointer-events-none absolute inset-0 z-10 rounded-lg border-[1.5px] border-dashed border-[var(--brand-blue)] bg-[color-mix(in_srgb,var(--brand-blue)_8%,transparent)]' />
       )}
     </div>
   )

@@ -1,8 +1,7 @@
 'use client'
 
 import { useMemo } from 'react'
-import { ChipTag } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
+import { Badge, ChipLink, ChipTabs, EmptyLine } from '@sim/emcn'
 import { useParams } from 'next/navigation'
 import { useQueryState } from 'nuqs'
 import {
@@ -57,8 +56,11 @@ import { NebiusIcon } from '@/components/icons/nebius'
 import { QwenIcon } from '@/components/icons/qwen'
 import { ThinkingMachinesIcon } from '@/components/icons/thinking-machines'
 import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
+import { SettingsPanel } from '@/components/settings/settings-panel'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import { type BYOKProviderId, maxByokKeysForProvider } from '@/lib/api/contracts/byok-keys'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
+import { SITE_URL } from '@/lib/core/utils/urls'
 import { useWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import {
@@ -72,8 +74,9 @@ import {
   type BYOKManagerProvider,
   type BYOKProviderSection,
 } from '@/app/workspace/[workspaceId]/settings/components/byok/byok-key-manager'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
+import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
+import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import {
   useBYOKKeys,
@@ -92,317 +95,241 @@ const PROVIDERS: (BYOKManagerProvider & { id: BYOKProviderId })[] = [
     id: 'openai',
     name: 'OpenAI',
     icon: OpenAIIcon,
-    description: 'LLM calls and Knowledge Base embeddings',
-    placeholder: 'sk-...',
+    description: 'LLM calls and knowledge base embeddings',
+    placeholder: 'sk-…',
   },
   {
     id: 'anthropic',
     name: 'Anthropic',
     icon: AnthropicIcon,
-    description: 'LLM calls',
-    placeholder: 'sk-ant-...',
+    placeholder: 'sk-ant-…',
   },
   {
     id: 'google',
     name: 'Google',
     icon: GeminiIcon,
-    description: 'LLM calls',
-    placeholder: 'Enter your API key',
   },
   {
     id: 'mistral',
     name: 'Mistral',
     icon: MistralIcon,
-    description: 'LLM calls and Knowledge Base OCR',
-    placeholder: 'Enter your API key',
+    description: 'LLM calls and knowledge base OCR',
   },
   {
     id: 'zai',
     name: 'Z.ai',
     icon: ZaiIcon,
-    description: 'LLM calls',
-    placeholder: 'Enter your Z.ai API key',
   },
   {
     id: 'cohere',
     name: 'Cohere',
     icon: CohereIcon,
-    description: 'Embeddings and Knowledge Base reranking',
-    placeholder: 'Enter your Cohere API key',
+    description: 'Embeddings and knowledge base reranking',
   },
   {
     id: 'xai',
     name: 'xAI',
     icon: xAIIcon,
-    description: 'LLM calls',
-    placeholder: 'xai-...',
+    placeholder: 'xai-…',
   },
   {
     id: 'kimi',
     name: 'Kimi',
     icon: KimiIcon,
-    description: 'LLM calls',
-    placeholder: 'sk-...',
+    placeholder: 'sk-…',
   },
   {
     id: 'typesafe',
     name: 'TypeSafe',
     icon: TypeSafeIcon,
     description: 'Jev evaluation models',
-    placeholder: 'Enter your TypeSafe API key',
   },
   {
     id: 'fireworks',
     name: 'Fireworks',
     icon: FireworksIcon,
-    description: 'LLM calls',
-    placeholder: 'Enter your Fireworks API key',
   },
   {
     id: 'together',
     name: 'Together AI',
     icon: TogetherIcon,
-    description: 'LLM calls',
-    placeholder: 'Enter your Together AI API key',
   },
   {
     id: 'baseten',
     name: 'Baseten',
     icon: BasetenIcon,
-    description: 'LLM calls',
-    placeholder: 'Enter your Baseten API key',
   },
   {
     id: 'nebius',
     name: 'Nebius',
     icon: NebiusIcon,
-    description: 'LLM calls',
-    placeholder: 'Enter your Nebius Token Factory API key',
+    placeholder: 'Nebius Token Factory API key',
   },
   {
     id: 'ollama-cloud',
     name: 'Ollama Cloud',
     icon: OllamaIcon,
-    description: 'LLM calls',
-    placeholder: 'Enter your Ollama API key',
   },
   {
     id: 'vercel-ai-gateway',
     name: 'Vercel AI Gateway',
     icon: VercelIcon,
-    description: 'LLM calls',
-    placeholder: 'Enter your Vercel AI Gateway API key',
   },
   {
     id: 'litellm',
     name: 'LiteLLM',
     icon: LitellmIcon,
     description: 'OpenAI-compatible endpoint',
-    placeholder: 'Enter your API key',
     baseUrlPlaceholder: 'https://litellm.example.com',
   },
   {
     id: 'kie',
     name: 'Kie',
     icon: KieIcon,
-    description: 'LLM calls',
-    placeholder: 'Enter your Kie API key',
   },
   {
     id: 'thinkingmachines',
     name: 'Thinking Machines',
     icon: ThinkingMachinesIcon,
-    description: 'LLM calls',
-    placeholder: 'Enter your Thinking Machines Tinker API key',
+    placeholder: 'Thinking Machines Tinker API key',
   },
   {
     id: 'minimax',
     name: 'MiniMax',
     icon: MiniMaxIcon,
-    description: 'LLM calls',
-    placeholder: 'Enter your MiniMax API key',
   },
   {
     id: 'alibaba',
     name: 'Alibaba Cloud',
     icon: QwenIcon,
-    description: 'LLM calls',
-    placeholder: 'Enter your Model Studio (Singapore) API key',
+    placeholder: 'Model Studio (Singapore) API key',
   },
   {
     id: 'falai',
     name: 'Fal.ai',
     icon: FalIcon,
-    description: 'Image and video generation',
-    placeholder: 'Enter your Fal.ai API key',
   },
   {
     id: 'firecrawl',
     name: 'Firecrawl',
     icon: FirecrawlIcon,
-    description: 'Web scraping, crawling, search, and extraction',
-    placeholder: 'Enter your Firecrawl API key',
   },
   {
     id: 'exa',
     name: 'Exa',
     icon: ExaAIIcon,
-    description: 'AI-powered search and research',
-    placeholder: 'Enter your Exa API key',
   },
   {
     id: 'context_dev',
     name: 'Context.dev',
     icon: ContextDevIcon,
-    description: 'Web scraping, crawling, search, and brand intelligence',
-    placeholder: 'Enter your Context.dev API key',
   },
   {
     id: 'tinyfish',
     name: 'TinyFish',
     icon: TinyFishIcon,
-    description: 'Web agent automation, search, and page fetching',
-    placeholder: 'Enter your TinyFish API key',
   },
   {
     id: 'serper',
     name: 'Serper',
     icon: SerperIcon,
-    description: 'Google search API',
-    placeholder: 'Enter your Serper API key',
   },
   {
     id: 'linkup',
     name: 'Linkup',
     icon: LinkupIcon,
-    description: 'Web search and content retrieval',
-    placeholder: 'Enter your Linkup API key',
   },
   {
     id: 'parallel_ai',
     name: 'Parallel AI',
     icon: ParallelIcon,
-    description: 'Web search, extraction, and deep research',
-    placeholder: 'Enter your Parallel AI API key',
   },
   {
     id: 'perplexity',
     name: 'Perplexity',
     icon: PerplexityIcon,
-    description: 'AI-powered chat and web search',
-    placeholder: 'pplx-...',
+    placeholder: 'pplx-…',
   },
   {
     id: 'jina',
     name: 'Jina AI',
     icon: JinaAIIcon,
-    description: 'Web reading and search',
-    placeholder: 'jina_...',
+    placeholder: 'jina_…',
   },
   {
     id: 'google_cloud',
     name: 'Google Cloud',
     icon: GoogleIcon,
-    description: 'Translate, Maps, PageSpeed, and Books APIs',
-    placeholder: 'Enter your Google Cloud API key',
   },
   {
     id: 'brandfetch',
     name: 'Brandfetch',
     icon: BrandfetchIcon,
-    description: 'Brand assets, logos, colors, and company info',
-    placeholder: 'Enter your Brandfetch API key',
   },
   {
     id: 'hunter',
     name: 'Hunter',
     icon: HunterIOIcon,
-    description: 'Email finder, verification, and domain search',
-    placeholder: 'Enter your Hunter.io API key',
   },
   {
     id: 'peopledatalabs',
     name: 'People Data Labs',
     icon: PeopleDataLabsIcon,
-    description: 'Person and company enrichment, search, and identity',
-    placeholder: 'Enter your People Data Labs API key',
   },
   {
     id: 'findymail',
     name: 'Findymail',
     icon: FindymailIcon,
-    description: 'Email finder, verification, and phone lookup',
-    placeholder: 'Enter your Findymail API key',
   },
   {
     id: 'prospeo',
     name: 'Prospeo',
     icon: ProspeoIcon,
-    description: 'Person and company enrichment and search',
-    placeholder: 'Enter your Prospeo API key',
   },
   {
     id: 'wiza',
     name: 'Wiza',
     icon: WizaIcon,
-    description: 'Prospect search, individual reveal, and company enrichment',
-    placeholder: 'Enter your Wiza API key',
   },
   {
     id: 'datagma',
     name: 'Datagma',
     icon: DatagmaIcon,
-    description: 'Email, phone, person, and company enrichment',
-    placeholder: 'Enter your Datagma API key',
   },
   {
     id: 'dropcontact',
     name: 'Dropcontact',
     icon: DropcontactIcon,
-    description: 'GDPR-compliant contact enrichment and email finding',
-    placeholder: 'Enter your Dropcontact API key',
   },
   {
     id: 'leadmagic',
     name: 'LeadMagic',
     icon: LeadMagicIcon,
-    description: 'Email finding, validation, and B2B profile enrichment',
-    placeholder: 'Enter your LeadMagic API key',
   },
   {
     id: 'icypeas',
     name: 'Icypeas',
     icon: IcypeasIcon,
-    description: 'Email finding and verification',
-    placeholder: 'Enter your Icypeas API key',
   },
   {
     id: 'enrow',
     name: 'Enrow',
     icon: EnrowIcon,
-    description: 'Email finding and verification',
-    placeholder: 'Enter your Enrow API key',
   },
   {
     id: 'zerobounce',
     name: 'ZeroBounce',
     icon: ZeroBounceIcon,
-    description: 'Real-time email validation and deliverability checks',
-    placeholder: 'Enter your ZeroBounce API key',
   },
   {
     id: 'neverbounce',
     name: 'NeverBounce',
     icon: NeverBounceIcon,
-    description: 'Real-time email verification and list cleaning',
-    placeholder: 'Enter your NeverBounce API key',
   },
   {
     id: 'millionverifier',
     name: 'MillionVerifier',
     icon: MillionVerifierIcon,
-    description: 'Real-time email verification and deliverability checks',
-    placeholder: 'Enter your MillionVerifier API key',
   },
 ]
 
@@ -489,6 +416,14 @@ function isUsedSelfHosted(providerId: string): boolean {
   return MODEL_VENDOR_IDS.has(providerId) && providerId !== 'falai'
 }
 
+/** A self-hosted deployment's Chat keys are issued by the managed service, not by the deployment. */
+const CHAT_KEYS_HREF = `${SITE_URL}/selfhost/settings/chat-keys`
+
+const SCOPE_TABS = [
+  { value: 'workspace', label: 'Workspace' },
+  { value: 'organization', label: 'Organization' },
+] as const
+
 export function BYOK() {
   const params = useParams()
   const workspaceId = (params?.workspaceId as string) || ''
@@ -523,7 +458,15 @@ export function BYOK() {
   const upsertOrganizationKey = useUpsertOrganizationBYOKKey()
   const deleteOrganizationKey = useDeleteOrganizationBYOKKey()
 
-  const activeQueryData = isOrganizationScope ? organizationKeys.data : workspaceKeys.data
+  const activeQuery = isOrganizationScope ? organizationKeys : workspaceKeys
+  const keysBlocked = isBlockingQueryError(activeQuery)
+  const activeQueryData = keysBlocked ? undefined : activeQuery.data
+  const organizationKeysData = isBlockingQueryError(organizationKeys)
+    ? undefined
+    : organizationKeys.data
+  const inheritedStatusData = isBlockingQueryError(inheritedStatus)
+    ? undefined
+    : inheritedStatus.data
   const activeKeys = activeQueryData?.keys
   const isLoading = isOrganizationScope
     ? organizationKeys.isLoading
@@ -532,9 +475,6 @@ export function BYOK() {
   const isSaving = isOrganizationScope
     ? upsertOrganizationKey.isPending
     : upsertWorkspaceKey.isPending
-  const isDeleting = isOrganizationScope
-    ? deleteOrganizationKey.isPending
-    : deleteWorkspaceKey.isPending
   const isMutating =
     upsertWorkspaceKey.isPending ||
     deleteWorkspaceKey.isPending ||
@@ -543,8 +483,8 @@ export function BYOK() {
 
   const capabilities: BYOKManagerCapabilities = isOrganizationScope
     ? {
-        add: organizationKeys.data?.entitled === true,
-        update: organizationKeys.data?.entitled === true,
+        add: organizationKeysData?.entitled === true,
+        update: organizationKeysData?.entitled === true,
         delete: true,
       }
     : {
@@ -579,20 +519,17 @@ export function BYOK() {
         ((hosted || isUsedSelfHosted(id)) &&
           (!MODEL_VENDOR_IDS.has(id) || isModelProviderAllowed(id)))
     )
-    if (inheritedStatus.isError) return offered
-
-    const inheritedProviderIds = new Set(inheritedStatus.data?.inheritedProviderIds ?? [])
+    const inheritedProviderIds = new Set(inheritedStatusData?.inheritedProviderIds ?? [])
     if (inheritedProviderIds.size === 0) return offered
 
     return offered.map((provider) =>
       inheritedProviderIds.has(provider.id)
-        ? { ...provider, badge: <ChipTag variant='gray'>Inherited from organization</ChipTag> }
+        ? { ...provider, badge: <Badge>Inherited from organization</Badge> }
         : provider
     )
   }, [
     hosted,
-    inheritedStatus.data?.inheritedProviderIds,
-    inheritedStatus.isError,
+    inheritedStatusData?.inheritedProviderIds,
     isModelProviderAllowed,
     isOrganizationScope,
     keysByProvider,
@@ -617,69 +554,71 @@ export function BYOK() {
       )
     : PROVIDER_SECTIONS
 
-  const description = isOrganizationScope
-    ? organizationKeys.data?.entitled === false
-      ? 'Organization keys need an active organization plan. Without one, they are not used and can only be deleted.'
-      : 'Used by every workspace without its own key.'
-    : inheritedStatus.isError
-      ? 'Inherited key status unavailable. Refresh to try again.'
-      : undefined
+  const scopeNotice = isOrganizationScope
+    ? organizationKeysData?.entitled === false
+      ? 'Organization keys need an active organization plan. Without one, they are not used and can only be deleted'
+      : 'Used by every workspace without its own key'
+    : undefined
 
   const keyUsageDescription = isOrganizationScope
     ? (providerId: string) =>
         isPiSupportedProvider(providerId)
-          ? 'Pi coding agents can read this key in workspaces without their own.'
+          ? 'Pi coding agents can read this key in workspaces without their own'
           : undefined
     : undefined
 
   const lastKeyDeleteMessage = isOrganizationScope
-    ? 'Workspaces using this key will switch to another key if one is available.'
-    : 'This workspace will switch to another key if one is available.'
+    ? 'Workspaces using this key switch to another key if one is available.'
+    : 'This workspace switches to another key if one is available.'
 
   return (
     <SettingsPanel
-      actions={
-        canSelectOrganization
-          ? [
-              {
-                id: 'byok-scope-workspace',
-                text: 'Workspace',
-                active: effectiveScope === 'workspace',
-                onSelect: () => void setRequestedScope('workspace'),
-                disabled: isMutating,
-              },
-              {
-                id: 'byok-scope-organization',
-                text: 'Organization',
-                active: effectiveScope === 'organization',
-                onSelect: () => void setRequestedScope('organization'),
-                disabled: isMutating,
-              },
-            ]
-          : undefined
-      }
+      search={{
+        value: searchTerm,
+        onChange: setSearchTerm,
+        placeholder: 'Search providers…',
+      }}
     >
-      {keysError && activeQueryData === undefined ? (
-        <SettingsEmptyState>
-          {getErrorMessage(keysError, 'Failed to load provider keys')}
-        </SettingsEmptyState>
-      ) : (
+      {canSelectOrganization && (
+        <ChipTabs
+          aria-label='Key scope'
+          options={SCOPE_TABS}
+          value={effectiveScope}
+          onChange={(scope) => {
+            if (!isMutating) void setRequestedScope(scope)
+          }}
+        />
+      )}
+      {scopeNotice && <EmptyLine>{scopeNotice}</EmptyLine>}
+      {!isOrganizationScope && inheritedStatus.isError && (
+        <SettingsQueryErrorState
+          error={inheritedStatus.error}
+          fallback="Couldn't load which keys come from your organization"
+          isRetrying={inheritedStatus.isFetching}
+          onRetry={() => void inheritedStatus.refetch()}
+        />
+      )}
+      {keysError && (
+        <SettingsQueryErrorState
+          error={keysError}
+          fallback="Couldn't load provider keys"
+          isRetrying={activeQuery.isFetching}
+          onRetry={() => void activeQuery.refetch()}
+        />
+      )}
+      {!keysBlocked && (
         <BYOKKeyManager
           key={`${workspaceId}:${effectiveScope}:${hostOrganizationId ?? 'none'}`}
-          multiKey
           providers={providers}
           sections={sections}
           keysByProvider={keysByProvider}
           maxKeysForProvider={maxByokKeysForProvider}
           isLoading={isLoading}
           isSaving={isSaving}
-          isDeleting={isDeleting}
           capabilities={capabilities}
-          description={description}
           keyUsageDescription={keyUsageDescription}
           lastKeyDeleteMessage={lastKeyDeleteMessage}
           searchTerm={searchTerm}
-          onSearchTermChange={setSearchTerm}
           onSaveKey={async ({ providerId, apiKey, baseUrl, keyId, name }) => {
             if (isOrganizationScope && organizationQueryId) {
               await upsertOrganizationKey.mutateAsync({
@@ -719,6 +658,23 @@ export function BYOK() {
             })
           }}
         />
+      )}
+      {!hosted && (
+        <SettingsSection label='Chat'>
+          <SettingsRow
+            label='Chat keys'
+            description='Model-provider keys that power Chat on this deployment'
+          >
+            <ChipLink
+              variant='border-shadow'
+              href={CHAT_KEYS_HREF}
+              target='_blank'
+              rel='noopener noreferrer'
+            >
+              Manage
+            </ChipLink>
+          </SettingsRow>
+        </SettingsSection>
       )}
     </SettingsPanel>
   )

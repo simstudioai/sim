@@ -48,6 +48,8 @@ on:
       - 'apps/sim/lib/api/contracts/desktop-source-connect.ts'
       - 'apps/sim/scripts/fixtures/desktop-source-connect.tsx'
       - 'apps/sim/app/workspace/**/browser-session/**'
+      - 'apps/sim/app/workspace/**/components/find-bar/**'
+      - 'apps/sim/app/workspace/**/resource-content/components/resource-zoom-menu-items.tsx'
       - 'apps/sim/app/_styles/**'
       - 'apps/sim/lib/postcss/**'
       - 'apps/sim/postcss.config.mjs'

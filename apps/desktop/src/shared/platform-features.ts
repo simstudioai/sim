@@ -13,8 +13,6 @@ export interface DesktopFeatures {
   computerUse: boolean
   /** The native macOS Help menu search field. */
   helpSearch: boolean
-  /** Terminal.app and iTerm2 color profiles. */
-  terminalThemes: boolean
   /** Chrome cookie and password import. */
   browserImport: boolean
   /**
@@ -35,7 +33,6 @@ export interface DesktopFeatures {
 const MAC_FEATURES: Omit<DesktopFeatures, 'meetings'> = {
   computerUse: true,
   helpSearch: true,
-  terminalThemes: true,
   browserImport: true,
   passwordCopy: true,
   tmux: true,
@@ -44,7 +41,6 @@ const MAC_FEATURES: Omit<DesktopFeatures, 'meetings'> = {
 const WINDOWS_FEATURES: DesktopFeatures = {
   computerUse: false,
   helpSearch: false,
-  terminalThemes: false,
   browserImport: false,
   passwordCopy: false,
   tmux: false,
@@ -55,7 +51,6 @@ const WINDOWS_FEATURES: DesktopFeatures = {
 const LINUX_FEATURES: DesktopFeatures = {
   computerUse: false,
   helpSearch: false,
-  terminalThemes: false,
   browserImport: false,
   passwordCopy: true,
   tmux: true,

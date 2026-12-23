@@ -4,7 +4,7 @@ import { type ComponentType, type ReactNode, useRef } from 'react'
 import * as RadioGroup from '@radix-ui/react-radio-group'
 import { useScrollEdges } from '../../hooks/use-scroll-edges'
 import { cn } from '../../lib/cn'
-import { segmentedControlItemVariants, segmentedControlVariants } from '../chip/segmented-control'
+import { segmentedControlClass, segmentedControlItemVariants } from '../chip/segmented-control'
 import { scrollFadeAttributes, scrollFadeXClass } from '../scroll-fade/scroll-fade'
 
 /**
@@ -23,9 +23,18 @@ interface ChipSwitchOption<T extends string = string> {
 }
 
 /**
+ * A radio group needs a name, as {@link ChipTabs} does: a visible label's id
+ * (`aria-labelledby`, which a `ChipModalField type='custom'` render prop supplies) or an
+ * `aria-label`.
+ */
+type ChipSwitchName =
+  | { 'aria-label': string; 'aria-labelledby'?: string }
+  | { 'aria-label'?: string; 'aria-labelledby': string }
+
+/**
  * Props for {@link ChipSwitch}.
  */
-export interface ChipSwitchProps<T extends string = string> {
+export type ChipSwitchProps<T extends string = string> = ChipSwitchName & {
   /** Ordered list of options to render as segments. */
   options: readonly ChipSwitchOption<T>[]
   /** Currently selected value. */
@@ -34,21 +43,22 @@ export interface ChipSwitchProps<T extends string = string> {
   onChange: (value: T) => void
   /** Disables every option while preserving the current selection. */
   disabled?: boolean
-  /** Compact controls use a 22px outer height for dense settings rows. */
-  size?: 'default' | 'compact'
-  /** Optional accessible label for the radio group. */
-  'aria-label'?: string
+  /** A `ChipModalField`'s hint and validation wiring. */
+  'aria-describedby'?: string
+  'aria-required'?: boolean
+  'aria-invalid'?: boolean
   /** Extra classes merged onto the outer container. */
   className?: string
 }
 
 /**
- * A segmented chip with the same 30px outer height as `ChipDropdown`. Its
- * inset segments share their chrome with `ChipButtonGroup`. Radix owns radio-group
- * focus, arrow-key selection, and disabled-option behavior.
+ * A segmented chip with the same 30px outer height as `ChipDropdown`: the one
+ * control for picking one of a few values. Radix owns radio-group focus,
+ * arrow-key selection, and disabled-option behavior.
  *
  * @example
  * <ChipSwitch
+ *   aria-label='Billing period'
  *   value={view}
  *   onChange={setView}
  *   options={[
@@ -62,8 +72,11 @@ export function ChipSwitch<T extends string>({
   value,
   onChange,
   disabled = false,
-  size = 'default',
   'aria-label': ariaLabel,
+  'aria-labelledby': ariaLabelledBy,
+  'aria-describedby': ariaDescribedBy,
+  'aria-required': ariaRequired,
+  'aria-invalid': ariaInvalid,
   className,
 }: ChipSwitchProps<T>) {
   const groupRef = useRef<HTMLDivElement>(null)
@@ -79,7 +92,11 @@ export function ChipSwitch<T extends string>({
         if (!disabled && option && !option.disabled) onChange(option.value)
       }}
       aria-label={ariaLabel}
-      className={cn(scrollFadeXClass, segmentedControlVariants({ size }), className)}
+      aria-labelledby={ariaLabelledBy}
+      aria-describedby={ariaDescribedBy}
+      aria-required={ariaRequired}
+      aria-invalid={ariaInvalid}
+      className={cn(scrollFadeXClass, segmentedControlClass, className)}
     >
       {options.map((option) => {
         const Icon = option.icon
@@ -89,9 +106,9 @@ export function ChipSwitch<T extends string>({
             key={option.value}
             value={option.value}
             disabled={option.disabled}
-            className={cn(segmentedControlItemVariants({ active: isActive, size }))}
+            className={cn(segmentedControlItemVariants({ active: isActive }))}
           >
-            {Icon ? <Icon className='size-[14px] shrink-0 text-[var(--text-icon)]' /> : null}
+            {Icon ? <Icon className='size-4 shrink-0 text-[var(--text-icon)]' /> : null}
             {option.label}
           </RadioGroup.Item>
         )

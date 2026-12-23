@@ -99,7 +99,6 @@ interface AgentPageContext {
   canGoBack: boolean
   canGoForward: boolean
   zoomFactor: number
-  defaultZoomFactor: number
 }
 
 /** A history move or reload started from browser chrome rather than by the page. */
@@ -137,8 +136,6 @@ export interface AgentContextMenuHost {
   openTab(url: string, referrer: Referrer): void
   /** Opens a web search for the selected text in a new foreground tab. */
   searchWeb(query: string): void
-  /** Returns the device's current default page zoom factor. */
-  defaultZoomFactor(): number
   history(): Pick<AgentPageContext, 'canGoBack' | 'canGoForward'>
   /** Runs through the user-navigation path, so a page's leave-site question reaches the user. */
   navigate(kind: PageNavigation): void
@@ -205,7 +202,7 @@ export function buildAgentContextMenuTemplate(
   if (selectionText.trim()) {
     const quote = menuQuote(selectionText)
     template.push(
-      { label: 'Add to chat', click: () => handlers.addToChat(selectionText) },
+      { label: 'Add to Chat', click: () => handlers.addToChat(selectionText) },
       { label: `Search Google for ${quote}`, click: () => handlers.searchWeb(selectionText) },
       { type: 'separator' }
     )
@@ -285,8 +282,8 @@ export function buildAgentContextMenuTemplate(
     },
     {
       label: `Actual Size (${zoomPercent}%)`,
-      enabled: page.zoomFactor !== page.defaultZoomFactor,
-      click: () => handlers.setZoomFactor(page.defaultZoomFactor),
+      enabled: page.zoomFactor !== BASE_ZOOM_FACTOR,
+      click: () => handlers.setZoomFactor(BASE_ZOOM_FACTOR),
     }
   )
 
@@ -310,7 +307,6 @@ export function attachAgentContextMenu(contents: WebContents, host: AgentContext
       {
         ...host.history(),
         zoomFactor: contents.getZoomFactor(),
-        defaultZoomFactor: host.defaultZoomFactor(),
       },
       {
         addToChat: (text) => host.addToChat(text),

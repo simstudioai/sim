@@ -1,15 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import {
-  Calendar,
-  Chip,
-  ChipDropdown,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-  Tooltip,
-} from '@sim/emcn'
+import { Calendar, Chip, ChipDropdown, Popover, PopoverContent, PopoverTrigger } from '@sim/emcn'
 import { Check, ChevronDown, ChevronLeft, Clock, RefreshCw } from '@sim/emcn/icons'
 import { getBrowserTimezone, zonedWallClock } from '@sim/utils/timezone'
 import { DASHBOARD_RANGES, type DashboardRange } from '@/lib/dashboards/spec'
@@ -65,7 +57,7 @@ export function DashboardControls({
         : `Custom: ${dashboardRangeText(range, timeZone)}`
       : DASHBOARD_RANGE_LABELS[period]
   return (
-    <div className='flex w-[360px] max-w-full shrink-0 items-center gap-2'>
+    <div className='flex w-90 max-w-full shrink-0 items-center gap-2'>
       <Popover
         open={open}
         onOpenChange={(next) => {
@@ -75,7 +67,7 @@ export function DashboardControls({
       >
         <PopoverTrigger asChild>
           <Chip
-            variant='outline'
+            variant='border-shadow'
             rightIcon={ChevronDown}
             className='min-w-0 flex-1'
             aria-label='Dashboard time range'
@@ -84,7 +76,7 @@ export function DashboardControls({
             {label}
           </Chip>
         </PopoverTrigger>
-        <PopoverContent align='end' sideOffset={6} border className='w-[280px]' maxHeight={620}>
+        <PopoverContent align='end' sideOffset={6} border className='w-70' maxHeight={620}>
           {custom ? (
             <div>
               <Chip leftIcon={ChevronLeft} onClick={() => setCustom(false)}>
@@ -120,7 +112,7 @@ export function DashboardControls({
                 </Chip>
               ))}
               <Chip fullWidth onClick={() => setCustom(true)}>
-                Custom range...
+                Custom range
               </Chip>
             </div>
           )}
@@ -128,7 +120,7 @@ export function DashboardControls({
       </Popover>
       <ChipDropdown
         aria-label='Dashboard timezone'
-        variant='outline'
+        variant='border-shadow'
         leftIcon={Clock}
         className='shrink-0'
         value={zone}
@@ -142,17 +134,12 @@ export function DashboardControls({
           onZoneChange(value)
         }}
       />
-      <Tooltip.Root>
-        <Tooltip.Trigger asChild>
-          <Chip
-            leftIcon={RefreshCw}
-            disabled={isFetching}
-            aria-label={isFetching ? 'Refreshing dashboard' : 'Refresh dashboard'}
-            onClick={onRefresh}
-          />
-        </Tooltip.Trigger>
-        <Tooltip.Content>Refresh dashboard</Tooltip.Content>
-      </Tooltip.Root>
+      <Chip
+        leftIcon={RefreshCw}
+        disabled={isFetching}
+        aria-label={isFetching ? 'Refreshing dashboard' : 'Refresh dashboard'}
+        onClick={onRefresh}
+      />
     </div>
   )
 }

@@ -26,12 +26,14 @@ import {
   useOrganizationAccountPeople,
   useRemoveOrganizationAccountMcpProvider,
 } from '@/hooks/queries/organization-accounts'
+import { useOrganizationHomeRefusals } from '@/hooks/queries/organization-home'
 import {
   useRemovePersonalSearchCredential,
   useSavePersonalSearchCredential,
 } from '@/hooks/queries/personal-search-integrations'
 import { gleanImportKeys } from '@/hooks/queries/utils/glean-import-keys'
 import { knowledgeKeys } from '@/hooks/queries/utils/knowledge-keys'
+import { organizationHomeKeys } from '@/hooks/queries/utils/organization-home-keys'
 
 const mockRequestJson = apiClientRequestMockFns.mockRequestJson
 
@@ -194,6 +196,41 @@ describe('organization accounts', () => {
         } else await remove.mutateAsync({ organizationId: 'org-1', connectorId: 'glean' })
       })
       expect(client.getQueryState(detail)?.isInvalidated).toBe(true)
+    }
+  )
+
+  it.each(['connect', 'disconnect'] as const)(
+    'offers a widget the server refused again after this, not after the cache expires: %s',
+    async (change) => {
+      let disconnect!: ReturnType<typeof useDisconnectPersonalOrganizationAccount>
+      let refusals!: ReturnType<typeof useOrganizationHomeRefusals>
+      function HomeProbe() {
+        disconnect = useDisconnectPersonalOrganizationAccount()
+        refusals = useOrganizationHomeRefusals({ organizationId: 'org-1', userId: 'user-1' })
+        return null
+      }
+      client
+        .getQueryCache()
+        .build(client, { queryKey: organizationHomeKeys.email('org-1', 'user-1') })
+        .setState({
+          status: 'error',
+          error: new ApiClientError({ status: 403, message: 'Forbidden', body: null }),
+        })
+      mockRequestJson.mockResolvedValue({ success: true })
+      await act(async () =>
+        root.render(
+          <QueryClientProvider client={client}>
+            <HomeProbe />
+          </QueryClientProvider>
+        )
+      )
+      expect(refusals.Email).toBe(true)
+
+      await act(async () => {
+        if (change === 'connect') await refreshConnectedAccounts(client)
+        else await disconnect.mutateAsync({ credentialId: 'credential-1', organizationId: 'org-1' })
+      })
+      expect(refusals.Email).toBe(false)
     }
   )
 

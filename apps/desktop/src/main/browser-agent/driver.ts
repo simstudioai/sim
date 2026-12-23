@@ -39,7 +39,11 @@ import { isRecordLike, omit, toArray, toRecord } from '@sim/utils/object'
 import type { BrowserWindow, MenuItemConstructorOptions, WebContents, WebFrameMain } from 'electron'
 import { Menu } from 'electron'
 import * as cdp from '@/main/browser-agent/cdp'
-import { steppedZoomFactor, zoomPercentOf } from '@/main/browser-agent/context-menu'
+import {
+  BASE_ZOOM_FACTOR,
+  steppedZoomFactor,
+  zoomPercentOf,
+} from '@/main/browser-agent/context-menu'
 import { AgentCursor } from '@/main/browser-agent/cursor'
 import { ToolError } from '@/main/browser-agent/errors'
 import {
@@ -102,7 +106,6 @@ import { clearCredentials, fillCoordinator, initFillCoordinator } from '@/main/b
 import { agentSecrets } from '@/main/browser-credentials/agent-secrets'
 import type { ConfigStore } from '@/main/config'
 import { trackInputActivity } from '@/main/input-activity'
-import { desktopFeatures } from '@/shared/platform-features'
 
 const logger = createLogger('BrowserAgentDriver')
 
@@ -946,10 +949,9 @@ export function showToolbarMenu(
   const resolved = session.resolveBrowserScopeId(scopeId)
   const contents = session.withBrowserScope(resolved, () => session.activeTab()?.view.webContents)
   const pageAvailable = Boolean(contents && !contents.isDestroyed())
-  const defaultZoomFactor = session.getBrowserDefaultZoomFactor()
   const zoomFactor = pageAvailable
-    ? (contents?.getZoomFactor() ?? defaultZoomFactor)
-    : defaultZoomFactor
+    ? (contents?.getZoomFactor() ?? BASE_ZOOM_FACTOR)
+    : BASE_ZOOM_FACTOR
   const zoomIn = steppedZoomFactor(zoomFactor, 1)
   const zoomOut = steppedZoomFactor(zoomFactor, -1)
   const sendCommand = (command: BrowserToolbarCommand) => {
@@ -987,8 +989,8 @@ export function showToolbarMenu(
         {
           label: 'Actual Size',
           accelerator: 'CommandOrControl+0',
-          enabled: zoomFactor !== defaultZoomFactor,
-          click: () => contents?.setZoomFactor(defaultZoomFactor),
+          enabled: zoomFactor !== BASE_ZOOM_FACTOR,
+          click: () => contents?.setZoomFactor(BASE_ZOOM_FACTOR),
         },
       ],
     },
@@ -1001,9 +1003,6 @@ export function showToolbarMenu(
       },
     },
     { label: 'Passwords', click: () => sendCommand('passwords') },
-    ...(desktopFeatures(process.platform).browserImport
-      ? [{ label: 'Import Passwords', click: () => sendCommand('import') }]
-      : []),
     { type: 'separator' },
     { label: 'Browser Settings', click: () => sendCommand('browser-settings') },
   ]
@@ -5454,9 +5453,7 @@ async function executeToolInner(
       const contents = session.requireAutomationTab().view.webContents
       const current = contents.getZoomFactor()
       const next =
-        action === 'reset'
-          ? session.getBrowserDefaultZoomFactor()
-          : steppedZoomFactor(current, action === 'in' ? 1 : -1)
+        action === 'reset' ? BASE_ZOOM_FACTOR : steppedZoomFactor(current, action === 'in' ? 1 : -1)
       invalidateSnapshot()
       contents.setZoomFactor(next)
       await sleep(100)
@@ -6035,7 +6032,7 @@ export async function handlePanelAction(
         contents.setZoomFactor(steppedZoomFactor(contents.getZoomFactor(), -1))
         return
       case 'zoom-reset':
-        contents.setZoomFactor(session.getBrowserDefaultZoomFactor())
+        contents.setZoomFactor(BASE_ZOOM_FACTOR)
         return
       default:
         return

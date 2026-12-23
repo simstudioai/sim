@@ -36,7 +36,6 @@ export function useCsvTruncationImport(
     importingRef.current = true
     let importId: string | null = null
     toast.success(`Importing "${file.name}" as a table`, {
-      description: 'This runs in the background.',
       action: {
         label: 'View tables',
         onClick: () => router.push(`/workspace/${workspaceId}/tables`),
@@ -72,7 +71,6 @@ export function useCsvTruncationImport(
     if (readOnly || !canImport || shownRows === null || notifiedIdRef.current === file.id) return
     notifiedIdRef.current = file.id
     toast.warning(`Showing the first ${shownRows.toLocaleString()} rows`, {
-      description: 'Import this file as a table to view all of its rows.',
       action: { label: 'Import as a table', onClick: importAsTable },
     })
   }, [readOnly, shownRows, file.id, canImport, importAsTable])

@@ -3,35 +3,27 @@
 import type React from 'react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Badge,
   Button,
   ChevronDown,
-  ChipInput,
+  Chip,
   cn,
   Code,
-  DropdownMenu,
-  DropdownMenuContent,
+  CopyButton,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
   Duplicate,
+  PanelResizer,
+  PositionedMenu,
   Search as SearchIcon,
+  SearchField,
   Tooltip,
   useCopyToClipboard,
 } from '@sim/emcn'
-import {
-  ArrowDown,
-  ArrowUp,
-  Check,
-  ChevronsDownUp,
-  ChevronsUpDown,
-  Clipboard,
-  Search,
-  X,
-} from '@sim/emcn/icons'
+import { ChevronsDownUp, ChevronsUpDown, Search } from '@sim/emcn/icons'
 import { formatDuration } from '@sim/utils/formatting'
 import { createPortal } from 'react-dom'
 import type { TraceSpan } from '@/lib/logs/types'
+import { FindBar } from '@/app/workspace/[workspaceId]/components/find-bar'
 import {
   adjustBgForContrast,
   formatCostAmount,
@@ -45,6 +37,7 @@ import {
   isIterationType,
   parseTime,
 } from '@/app/workspace/[workspaceId]/logs/components/log-details/utils'
+import { RunStatusText } from '@/app/workspace/[workspaceId]/logs/utils'
 import { BlockTile } from '@/blocks/block-tile'
 import { isCustomBlockType } from '@/blocks/custom/build-config'
 import { useCodeViewerFeatures } from '@/hooks/use-code-viewer'
@@ -299,7 +292,7 @@ const TraceTreeRow = memo(function TraceTreeRow({
     <div
       className={cn(
         'group relative flex min-w-0 cursor-pointer flex-col transition-colors',
-        isSelected ? 'bg-[var(--surface-3)]' : 'hover-hover:bg-[var(--surface-2)]'
+        isSelected ? 'bg-[var(--surface-active)]' : 'hover-hover:bg-[var(--surface-hover)]'
       )}
       onClick={() => onSelect(id)}
       onKeyDown={(e) => {
@@ -323,7 +316,7 @@ const TraceTreeRow = memo(function TraceTreeRow({
           <Button
             type='button'
             variant='ghost'
-            className='size-[14px] shrink-0 p-0 text-[var(--text-tertiary)] hover-hover:bg-[var(--surface-4)]'
+            className='size-3.5 shrink-0 p-0 text-[var(--text-muted)] hover-hover:bg-[var(--surface-hover)]'
             onClick={(e) => {
               e.stopPropagation()
               onToggleExpand(id)
@@ -332,13 +325,13 @@ const TraceTreeRow = memo(function TraceTreeRow({
           >
             <ChevronDown
               className={cn(
-                'size-[10px] transition-transform duration-100',
+                'size-3.5 transition-transform duration-100',
                 !isExpanded && '-rotate-90'
               )}
             />
           </Button>
         ) : (
-          <div className='size-[14px] shrink-0' />
+          <div className='size-3.5 shrink-0' />
         )}
         {!isIterationType(span.type) && (
           <BlockTile
@@ -353,7 +346,7 @@ const TraceTreeRow = memo(function TraceTreeRow({
             <span
               className={cn(
                 'min-w-0 flex-1 truncate text-caption',
-                hasError ? 'text-[var(--text-error)]' : 'text-[var(--text-secondary)]',
+                hasError ? 'text-[var(--text-error)]' : 'text-[var(--text-muted)]',
                 nameMatches && 'text-[var(--text-primary)]'
               )}
             >
@@ -363,12 +356,12 @@ const TraceTreeRow = memo(function TraceTreeRow({
           <Tooltip.Content side='right' className='max-w-[320px]'>
             <div className='flex flex-col gap-0.5'>
               <span>{getDisplayName(span)}</span>
-              <span className='text-caption text-[var(--text-tertiary)]'>
+              <span className='text-caption opacity-70'>
                 {formatDuration(duration, { precision: 2 }) || '—'}
                 {offsetMs > 0 && ` · +${formatDuration(offsetMs, { precision: 2 })}`}
               </span>
               {pctOfTotal !== null && pctOfTotal >= 0.1 && (
-                <span className='text-caption text-[var(--text-tertiary)]'>
+                <span className='text-caption opacity-70'>
                   {pctOfTotal.toFixed(pctOfTotal >= 10 ? 0 : 1)}% of total
                   {pctOfParent !== null &&
                     pctOfParent >= 0.1 &&
@@ -378,12 +371,12 @@ const TraceTreeRow = memo(function TraceTreeRow({
             </div>
           </Tooltip.Content>
         </Tooltip.Root>
-        <span className='shrink-0 text-caption text-[var(--text-tertiary)] tabular-nums'>
+        <span className='shrink-0 text-caption text-[var(--text-muted)] tabular-nums'>
           {formatDuration(duration, { precision: 2 })}
         </span>
       </div>
-      <div className='pt-[3px] pr-3.5 pb-[5px] pl-[14px]'>
-        <div className='relative h-[3px] w-full overflow-hidden rounded-full bg-[var(--border)]'>
+      <div className='px-3.5 pt-0.75 pb-1.25'>
+        <div className='relative h-0.75 w-full overflow-hidden rounded-full bg-[var(--border)]'>
           <div
             className='absolute h-full rounded-full'
             style={{
@@ -416,7 +409,7 @@ function DetailCodeSection({
   const [isOpen, setIsOpen] = useState(defaultOpen)
   const [isContextMenuOpen, setIsContextMenuOpen] = useState(false)
   const [contextMenuPosition, setContextMenuPosition] = useState({ x: 0, y: 0 })
-  const { copied, copy } = useCopyToClipboard({ resetMs: 1500 })
+  const { copy } = useCopyToClipboard()
   const contentRef = useRef<HTMLDivElement>(null)
 
   const {
@@ -476,14 +469,14 @@ function DetailCodeSection({
             'text-caption transition-colors',
             isError
               ? 'text-[var(--text-error)]'
-              : 'text-[var(--text-tertiary)] group-hover:text-[var(--text-primary)]'
+              : 'text-[var(--text-muted)] group-hover:text-[var(--text-primary)]'
           )}
         >
           {label}
         </span>
         <ChevronDown
           className={cn(
-            'size-[8px] text-[var(--text-tertiary)] transition-colors transition-transform duration-100 group-hover:text-[var(--text-primary)]',
+            'size-3.5 text-[var(--text-muted)] transition-colors transition-transform duration-100 group-hover:text-[var(--text-primary)]',
             !isOpen && '-rotate-90'
           )}
         />
@@ -494,7 +487,7 @@ function DetailCodeSection({
             <Code.Viewer
               code={jsonString}
               language='json'
-              className='max-w-full rounded-md border-0 bg-[var(--surface-4)]! [word-break:break-all] dark:bg-[var(--surface-3)]!'
+              className='max-w-full rounded-md border-0 bg-[var(--surface-code)]! [word-break:break-all]'
               wrapText
               searchQuery={isSearchActive ? searchQuery : undefined}
               currentMatchIndex={currentMatchIndex}
@@ -502,135 +495,56 @@ function DetailCodeSection({
             />
             {!isSearchActive && (
               <div className='absolute top-[7px] right-[6px] z-10 flex gap-1'>
-                <Tooltip.Root>
-                  <Tooltip.Trigger asChild>
-                    <Button
-                      aria-label={copied ? 'Copied' : 'Copy'}
-                      type='button'
-                      variant='default'
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        handleCopy()
-                      }}
-                      className='size-[20px] cursor-pointer border-[var(--border-1)] bg-transparent p-0 backdrop-blur-xs hover-hover:bg-[var(--surface-3)]'
-                    >
-                      {copied ? (
-                        <Check className='size-[10px] text-[var(--text-success)]' />
-                      ) : (
-                        <Clipboard className='size-[10px]' />
-                      )}
-                    </Button>
-                  </Tooltip.Trigger>
-                  <Tooltip.Content side='top'>{copied ? 'Copied' : 'Copy'}</Tooltip.Content>
-                </Tooltip.Root>
-                <Tooltip.Root>
-                  <Tooltip.Trigger asChild>
-                    <Button
-                      aria-label='Search'
-                      type='button'
-                      variant='default'
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        activateSearch()
-                      }}
-                      className='size-[20px] cursor-pointer border-[var(--border-1)] bg-transparent p-0 backdrop-blur-xs hover-hover:bg-[var(--surface-3)]'
-                    >
-                      <Search className='size-[10px]' />
-                    </Button>
-                  </Tooltip.Trigger>
-                  <Tooltip.Content side='top'>Search</Tooltip.Content>
-                </Tooltip.Root>
+                <CopyButton value={jsonString} variant='default' />
+                <Chip
+                  aria-label='Search'
+                  type='button'
+                  variant='border-shadow'
+                  size='sm'
+                  iconOnly
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    activateSearch()
+                  }}
+                  leftIcon={Search}
+                />
               </div>
             )}
           </div>
           {isSearchActive && (
-            <div
-              role='presentation'
-              className='absolute top-0 right-0 z-30 flex h-[34px] items-center gap-1.5 rounded-sm border border-[var(--border)] bg-[var(--surface-1)] px-1.5 shadow-xs'
-              onClick={(e) => e.stopPropagation()}
-            >
-              <ChipInput
-                ref={searchInputRef}
-                type='text'
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder='Search...'
-                className='mr-0.5 w-[94px]'
+            <div role='presentation' className='contents' onClick={(e) => e.stopPropagation()}>
+              <FindBar
+                ariaLabel='Find in output'
+                query={searchQuery}
+                onQueryChange={setSearchQuery}
+                onNext={goToNextMatch}
+                onPrev={goToPreviousMatch}
+                onClose={closeSearch}
+                count={matchCount}
+                currentIndex={currentMatchIndex}
+                truncated={false}
+                isLoading={false}
+                inputRef={searchInputRef}
               />
-              <span
-                className={cn(
-                  'min-w-[45px] text-center text-xs',
-                  matchCount > 0 ? 'text-[var(--text-secondary)]' : 'text-[var(--text-tertiary)]'
-                )}
-              >
-                {matchCount > 0 ? `${currentMatchIndex + 1}/${matchCount}` : '0/0'}
-              </span>
-              <Button
-                variant='ghost'
-                iconPadding='sm'
-                onClick={goToPreviousMatch}
-                disabled={matchCount === 0}
-                aria-label='Previous match'
-              >
-                <ArrowUp className='size-[12px]' />
-              </Button>
-              <Button
-                variant='ghost'
-                iconPadding='sm'
-                onClick={goToNextMatch}
-                disabled={matchCount === 0}
-                aria-label='Next match'
-              >
-                <ArrowDown className='size-[12px]' />
-              </Button>
-              <Button
-                variant='ghost'
-                iconPadding='sm'
-                onClick={closeSearch}
-                aria-label='Close search'
-              >
-                <X className='size-[12px]' />
-              </Button>
             </div>
           )}
           {typeof document !== 'undefined' &&
             createPortal(
-              <DropdownMenu
+              <PositionedMenu
                 open={isContextMenuOpen}
-                onOpenChange={() => setIsContextMenuOpen(false)}
-                modal={false}
+                position={contextMenuPosition}
+                onClose={() => setIsContextMenuOpen(false)}
               >
-                <DropdownMenuTrigger asChild>
-                  <div
-                    style={{
-                      position: 'fixed',
-                      left: `${contextMenuPosition.x}px`,
-                      top: `${contextMenuPosition.y}px`,
-                      width: '1px',
-                      height: '1px',
-                      pointerEvents: 'none',
-                    }}
-                    tabIndex={-1}
-                    aria-hidden
-                  />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                  align='start'
-                  side='bottom'
-                  sideOffset={4}
-                  onCloseAutoFocus={(e) => e.preventDefault()}
-                >
-                  <DropdownMenuItem onSelect={handleCopy}>
-                    <Duplicate />
-                    Copy
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onSelect={handleSearch}>
-                    <SearchIcon />
-                    Search
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>,
+                <DropdownMenuItem onSelect={handleCopy}>
+                  <Duplicate />
+                  Copy
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={handleSearch}>
+                  <SearchIcon />
+                  Search
+                </DropdownMenuItem>
+              </PositionedMenu>,
               document.body
             )}
         </>
@@ -645,8 +559,8 @@ function DetailCodeSection({
 function MetaRow({ label, value }: { label: string; value: string }) {
   return (
     <div className='flex items-center justify-between gap-2 text-caption'>
-      <span className='shrink-0 text-[var(--text-tertiary)]'>{label}</span>
-      <span className='min-w-0 truncate text-right text-[var(--text-secondary)]'>{value}</span>
+      <span className='shrink-0 text-[var(--text-muted)]'>{label}</span>
+      <span className='min-w-0 truncate text-right text-[var(--text-muted)]'>{value}</span>
     </div>
   )
 }
@@ -658,9 +572,7 @@ function MetaRow({ label, value }: { label: string; value: string }) {
 const TraceDetailPane = memo(function TraceDetailPane({ span }: { span: TraceSpan | null }) {
   if (!span) {
     return (
-      <div className='flex h-full items-center justify-center p-6 text-caption text-[var(--text-tertiary)]'>
-        Select a step to see details.
-      </div>
+      <p className='px-3 py-2 text-sm text-[var(--text-muted)]'>Select a step to see details</p>
     )
   }
 
@@ -724,8 +636,6 @@ const TraceDetailPane = memo(function TraceDetailPane({ span }: { span: TraceSpa
   if (span.iterationIndex !== undefined)
     metaEntries.push({ label: 'Iteration', value: String(span.iterationIndex + 1) })
 
-  const statusLabel = hasError ? 'Error' : 'Success'
-
   return (
     <div className='flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3.5 pt-3 pb-4'>
       <div className='flex items-start gap-2'>
@@ -747,18 +657,19 @@ const TraceDetailPane = memo(function TraceDetailPane({ span }: { span: TraceSpa
           >
             {getDisplayName(span)}
           </h3>
-          <div className='flex items-center gap-1.5 text-caption text-[var(--text-tertiary)]'>
-            <Badge variant={hasError ? 'red' : 'green'} size='sm'>
-              {statusLabel}
-            </Badge>
+          <div className='flex items-center gap-1.5 text-caption text-[var(--text-muted)]'>
+            <RunStatusText status={hasError ? 'error' : 'info'} />
             <span>·</span>
             <span>{formatDuration(duration, { precision: 2 }) || '—'}</span>
             {Number.isFinite(startedAt) && startedAt > 0 && (
               <>
                 <span>·</span>
-                <span title={new Date(startedAt).toISOString()} suppressHydrationWarning>
-                  {new Date(startedAt).toLocaleTimeString()}
-                </span>
+                <Tooltip.Root>
+                  <Tooltip.Trigger asChild>
+                    <span suppressHydrationWarning>{new Date(startedAt).toLocaleTimeString()}</span>
+                  </Tooltip.Trigger>
+                  <Tooltip.Content>{new Date(startedAt).toISOString()}</Tooltip.Content>
+                </Tooltip.Root>
               </>
             )}
           </div>
@@ -802,13 +713,21 @@ const TraceDetailPane = memo(function TraceDetailPane({ span }: { span: TraceSpa
       )}
 
       {Number.isFinite(startedAt) && Number.isFinite(endedAt) && startedAt > 0 && endedAt > 0 && (
-        <div className='flex items-center justify-between text-caption text-[var(--text-tertiary)]'>
-          <span title={new Date(startedAt).toISOString()} suppressHydrationWarning>
-            Started {new Date(startedAt).toLocaleTimeString()}
-          </span>
-          <span title={new Date(endedAt).toISOString()} suppressHydrationWarning>
-            Ended {new Date(endedAt).toLocaleTimeString()}
-          </span>
+        <div className='flex items-center justify-between text-caption text-[var(--text-muted)]'>
+          <Tooltip.Root>
+            <Tooltip.Trigger asChild>
+              <span suppressHydrationWarning>
+                Started {new Date(startedAt).toLocaleTimeString()}
+              </span>
+            </Tooltip.Trigger>
+            <Tooltip.Content>{new Date(startedAt).toISOString()}</Tooltip.Content>
+          </Tooltip.Root>
+          <Tooltip.Root>
+            <Tooltip.Trigger asChild>
+              <span suppressHydrationWarning>Ended {new Date(endedAt).toLocaleTimeString()}</span>
+            </Tooltip.Trigger>
+            <Tooltip.Content>{new Date(endedAt).toISOString()}</Tooltip.Content>
+          </Tooltip.Root>
         </div>
       )}
     </div>
@@ -823,7 +742,7 @@ const TraceDetailPane = memo(function TraceDetailPane({ span }: { span: TraceSpa
  */
 export const TraceView = memo(function TraceView({ traceSpans, runCostDollars }: TraceViewProps) {
   const treeRef = useRef<HTMLDivElement>(null)
-  const { copied: traceCopied, copy: copyTrace } = useCopyToClipboard()
+  const rawTrace = useMemo(() => JSON.stringify(traceSpans, null, 2), [traceSpans])
   const [searchQuery, setSearchQuery] = useState('')
   const [treePaneWidth, setTreePaneWidth] = useState(DEFAULT_TREE_PANE_WIDTH)
   const treePaneWidthRef = useRef(DEFAULT_TREE_PANE_WIDTH)
@@ -996,20 +915,17 @@ export const TraceView = memo(function TraceView({ traceSpans, runCostDollars }:
   }, [selectedId])
 
   if (!traceSpans || traceSpans.length === 0) {
-    return (
-      <div className='flex h-full items-center justify-center text-caption text-[var(--text-tertiary)]'>
-        No trace for this run
-      </div>
-    )
+    return <p className='px-3 py-2 text-sm text-[var(--text-muted)]'>No trace for this run</p>
   }
 
   return (
     <div className='-mx-3.5 flex h-full min-h-0 flex-col'>
       {/* Header strip */}
       <div className='flex items-center gap-2 border-b border-[var(--border)] px-3.5 pb-2'>
-        <Badge variant={runStatus === 'error' ? 'red' : 'green'} size='sm' className='shrink-0'>
-          {runStatus === 'error' ? 'Error' : 'Success'}
-        </Badge>
+        <RunStatusText
+          status={runStatus === 'error' ? 'error' : 'info'}
+          className='shrink-0 text-caption'
+        />
         {firstErrorId && (
           <Button
             type='button'
@@ -1020,77 +936,46 @@ export const TraceView = memo(function TraceView({ traceSpans, runCostDollars }:
             Jump to error
           </Button>
         )}
-        <span className='shrink-0 text-caption text-[var(--text-secondary)] tabular-nums'>
+        <span className='shrink-0 text-caption text-[var(--text-muted)] tabular-nums'>
           {formatDuration(totalDuration, { precision: 2 }) || '—'}
         </span>
-        <span className='shrink-0 text-caption text-[var(--text-tertiary)]'>
+        <span className='shrink-0 text-caption text-[var(--text-muted)]'>
           {blockCount} {blockCount === 1 ? 'span' : 'spans'}
         </span>
         {(() => {
           const rootCost = formatCostAmount(runCostDollars ?? normalizedSpans[0]?.cost?.total)
           return rootCost ? (
-            <span className='shrink-0 text-caption text-[var(--text-tertiary)] tabular-nums'>
+            <span className='shrink-0 text-caption text-[var(--text-muted)] tabular-nums'>
               {rootCost}
             </span>
           ) : null
         })()}
         <div className='ml-auto flex items-center gap-1'>
-          <ChipInput
-            icon={Search}
-            type='text'
+          <SearchField
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder='Filter steps'
+            onChange={setSearchQuery}
+            placeholder='Search steps…'
             className='w-[140px]'
           />
-          <Tooltip.Root>
-            <Tooltip.Trigger asChild>
-              <Button
-                type='button'
-                variant='ghost'
-                iconPadding='sm'
-                onClick={() => copyTrace(JSON.stringify(traceSpans, null, 2))}
-                aria-label='Copy raw trace'
-              >
-                {traceCopied ? (
-                  <Check className='size-[12px] text-[var(--text-success)]' />
-                ) : (
-                  <Clipboard className='size-[12px]' />
-                )}
-              </Button>
-            </Tooltip.Trigger>
-            <Tooltip.Content side='top'>
-              {traceCopied ? 'Copied' : 'Copy raw trace'}
-            </Tooltip.Content>
-          </Tooltip.Root>
-          <Tooltip.Root>
-            <Tooltip.Trigger asChild>
-              <Button
-                type='button'
-                variant='ghost'
-                iconPadding='sm'
-                onClick={() => setExpandedNodes(new Set(allIds))}
-                aria-label='Expand all'
-              >
-                <ChevronsUpDown className='size-[12px]' />
-              </Button>
-            </Tooltip.Trigger>
-            <Tooltip.Content side='top'>Expand all</Tooltip.Content>
-          </Tooltip.Root>
-          <Tooltip.Root>
-            <Tooltip.Trigger asChild>
-              <Button
-                type='button'
-                variant='ghost'
-                iconPadding='sm'
-                onClick={() => setExpandedNodes(new Set())}
-                aria-label='Collapse all'
-              >
-                <ChevronsDownUp className='size-[12px]' />
-              </Button>
-            </Tooltip.Trigger>
-            <Tooltip.Content side='top'>Collapse all</Tooltip.Content>
-          </Tooltip.Root>
+          <CopyButton value={rawTrace} label='Copy raw trace' />
+          <Button
+            type='button'
+            variant='ghost'
+            size='icon-sm'
+            onClick={() => setExpandedNodes(new Set(allIds))}
+            aria-label='Expand all'
+          >
+            <ChevronsUpDown className='size-3.5' />
+          </Button>
+          <Button
+            type='button'
+            variant='ghost'
+            size='icon-sm'
+            onClick={() => setExpandedNodes(new Set())}
+            aria-label='Collapse all'
+          >
+            <ChevronsDownUp className='size-3.5' />
+          </Button>
         </div>
       </div>
 
@@ -1103,7 +988,7 @@ export const TraceView = memo(function TraceView({ traceSpans, runCostDollars }:
           role='tree'
         >
           {flatList.length === 0 && (
-            <div className='p-3 text-caption text-[var(--text-tertiary)]'>No steps found</div>
+            <div className='p-3 text-caption text-[var(--text-muted)]'>No matching steps</div>
           )}
           {flatList.map((entry) => {
             const id = getSpanId(entry.span)
@@ -1124,11 +1009,24 @@ export const TraceView = memo(function TraceView({ traceSpans, runCostDollars }:
             )
           })}
         </div>
-        {/* Resize handle */}
-        <div
-          role='separator'
-          aria-orientation='vertical'
-          className='relative w-px shrink-0 cursor-ew-resize bg-[var(--border)] transition-colors hover-hover:bg-[var(--border-1)]'
+        <PanelResizer
+          aria-label='Resize span tree'
+          value={treePaneWidth}
+          aria-valuemin={MIN_TREE_PANE_WIDTH}
+          aria-valuemax={MAX_TREE_PANE_WIDTH}
+          onStep={(key) =>
+            setTreePaneWidth((width) =>
+              key === 'min'
+                ? MIN_TREE_PANE_WIDTH
+                : key === 'max'
+                  ? MAX_TREE_PANE_WIDTH
+                  : Math.max(
+                      MIN_TREE_PANE_WIDTH,
+                      Math.min(MAX_TREE_PANE_WIDTH, width + (key === 'right' ? 16 : -16))
+                    )
+            )
+          }
+          className='relative w-px shrink-0 bg-[var(--border)] transition-colors hover-hover:bg-[var(--border-control)]'
           onMouseDown={(e) => {
             isResizingRef.current = true
             startXRef.current = e.clientX
@@ -1138,7 +1036,7 @@ export const TraceView = memo(function TraceView({ traceSpans, runCostDollars }:
           }}
         >
           <div className='absolute inset-y-0 -right-1 -left-1' />
-        </div>
+        </PanelResizer>
         <div className='flex min-h-0 min-w-0 flex-1 flex-col'>
           <TraceDetailPane span={selectedSpan} />
         </div>

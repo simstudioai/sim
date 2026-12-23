@@ -35,7 +35,6 @@ import type {
   ComputerUseActivity,
   ComputerUseExecuteOptions,
   ComputerUsePermission,
-  DesktopAppearanceTheme,
   DesktopCommand,
   DesktopExecutorDevice,
   DesktopLocalFileRequest,
@@ -50,7 +49,6 @@ import type {
   DesktopServerConfiguration,
   DesktopUpdateState,
   DesktopWindowState,
-  DesktopZoomPercent,
   LocalFilesystemRequest,
   LocalFilesystemResponse,
   MeetingShortcut,
@@ -58,7 +56,6 @@ import type {
   QuickChatShortcut,
   SimDesktopApi,
   TerminalShortcutCommand,
-  TerminalThemeProfile,
 } from '@sim/desktop-bridge'
 import type { ComputerUseWithAppCommandsInput } from '@sim/desktop-bridge/computer-use'
 import {
@@ -258,16 +255,8 @@ const api: SimDesktopApi = {
       ipcRenderer.invoke('desktop:settings:set-browser-search-suggestions', enabled),
     notify: (payload: DesktopNotificationPayload): Promise<boolean> =>
       ipcRenderer.invoke('desktop:settings:notify', payload),
-    setBrowserTheme: (theme: DesktopAppearanceTheme): Promise<DesktopPreferences> =>
-      ipcRenderer.invoke('desktop:settings:set-appearance', 'browserTheme', theme),
-    setBrowserDefaultZoom: (zoom: DesktopZoomPercent): Promise<DesktopPreferences> =>
-      ipcRenderer.invoke('desktop:settings:set-browser-default-zoom', zoom),
     chooseBrowserDownloadDirectory: (): Promise<DesktopPreferences | null> =>
       ipcRenderer.invoke('desktop:settings:choose-browser-download-directory'),
-    setTerminalTheme: (theme: DesktopAppearanceTheme): Promise<DesktopPreferences> =>
-      ipcRenderer.invoke('desktop:settings:set-appearance', 'terminalTheme', theme),
-    setTerminalDefaultZoom: (zoom: DesktopZoomPercent): Promise<DesktopPreferences> =>
-      ipcRenderer.invoke('desktop:settings:set-terminal-default-zoom', zoom),
   },
   desktopExecutor: {
     getDevice: (): Promise<DesktopExecutorDevice | null> =>
@@ -441,13 +430,8 @@ const api: SimDesktopApi = {
         ipcRenderer.removeListener('browser-agent:add-page-to-chat', listener)
       }
     },
-    onAppearanceThemeChanged: (callback: (theme: DesktopAppearanceTheme) => void): (() => void) => {
-      const listener = (_event: unknown, theme: DesktopAppearanceTheme) => callback(theme)
-      ipcRenderer.on('browser-agent:appearance-theme-changed', listener)
-      return () => {
-        ipcRenderer.removeListener('browser-agent:appearance-theme-changed', listener)
-      }
-    },
+    // Inert for web builds from before the browser theme setting was removed; see the bridge type.
+    onAppearanceThemeChanged: () => () => {},
     onTabsState: (callback: (state: BrowserTabsState) => void): (() => void) => {
       const listener = (_event: unknown, state: BrowserTabsState) => callback(state)
       ipcRenderer.on('browser-agent:tabs-state', listener)
@@ -479,16 +463,6 @@ const api: SimDesktopApi = {
       }
     },
   },
-  ...(features.terminalThemes
-    ? {
-        terminalThemes: {
-          listProfiles: (): Promise<TerminalThemeProfile[]> =>
-            ipcRenderer.invoke('terminal-themes:list-profiles'),
-          selectProfile: (profileId: string): Promise<DesktopPreferences | null> =>
-            ipcRenderer.invoke('terminal-themes:select-profile', profileId),
-        },
-      }
-    : {}),
   // Omitted entirely where no importer runs, so the web app's feature detection
   // reflects whether an import can actually run rather than only whether the
   // shell is new enough. Chrome's App-Bound Encryption on Windows is
@@ -670,13 +644,8 @@ const api: SimDesktopApi = {
         ipcRenderer.removeListener('terminal:shortcut-command', listener)
       }
     },
-    onDefaultZoomChanged: (callback: (zoom: DesktopZoomPercent) => void): (() => void) => {
-      const listener = (_event: unknown, zoom: DesktopZoomPercent) => callback(zoom)
-      ipcRenderer.on('terminal:default-zoom-changed', listener)
-      return () => {
-        ipcRenderer.removeListener('terminal:default-zoom-changed', listener)
-      }
-    },
+    // Inert for web builds from before the terminal zoom setting was removed; see the bridge type.
+    onDefaultZoomChanged: () => () => {},
     onScopeSuspended: (callback: (scopeId: string) => void): (() => void) => {
       const listener = (_event: unknown, scopeId: string) => callback(scopeId)
       ipcRenderer.on('terminal:scope-suspended', listener)

@@ -5,7 +5,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { filterUndefined } from '@sim/utils/object'
 import { useQueryClient } from '@tanstack/react-query'
 import { requestRaw } from '@/lib/api/client'
-import { isApiClientError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, isApiClientError } from '@/lib/api/client/errors'
 import { wandGenerateStreamContract } from '@/lib/api/contracts'
 import { isAdminRaisedScope } from '@/lib/billing/limit-scope'
 import { readSSEStream } from '@/lib/core/utils/sse'
@@ -199,12 +199,12 @@ export function useWand({
   const generateStream = useCallback(
     async ({ prompt }: { prompt: string }) => {
       if (!prompt) {
-        setError('Prompt cannot be empty.')
+        setError('Prompt cannot be empty')
         return
       }
 
       if (!wandConfig?.enabled) {
-        setError('Wand is not enabled.')
+        setError('Wand is not enabled')
         return
       }
 
@@ -310,7 +310,7 @@ export function useWand({
           // A per-member cap or workspace budget is only raisable by an admin, so skip the
           // Upgrade affordance the member can't act on.
           toast.error(
-            error.message || 'Usage limit reached',
+            "Couldn't generate",
             isAdminRaisedScope((error.body as { scope?: string } | null)?.scope)
               ? undefined
               : {
@@ -324,7 +324,9 @@ export function useWand({
           const message = getErrorMessage(error, '') || 'Generation failed'
           logger.error('Wand generation failed', { error })
           setError(message)
-          toast.error(message)
+          toast.error("Couldn't generate", {
+            description: getUserFacingErrorMessage(error, ''),
+          })
         }
       } finally {
         setIsLoading(false)

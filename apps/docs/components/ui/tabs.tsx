@@ -235,7 +235,7 @@ export function TabsSelect({ items, label, className, ...props }: TabsSelectProp
           sideOffset={6}
           collisionPadding={12}
           className={cn(
-            'docs-root z-[100] max-h-[var(--radix-dropdown-menu-content-available-height)] max-w-[min(28rem,var(--radix-dropdown-menu-content-available-width))] min-w-[var(--radix-dropdown-menu-trigger-width)] overflow-y-auto overscroll-contain',
+            'docs-root z-100 max-h-[var(--radix-dropdown-menu-content-available-height)] max-w-[min(28rem,var(--radix-dropdown-menu-content-available-width))] min-w-[var(--radix-dropdown-menu-trigger-width)] overflow-y-auto overscroll-contain',
             docsMenuClass,
             docsScrollAreaClass
           )}

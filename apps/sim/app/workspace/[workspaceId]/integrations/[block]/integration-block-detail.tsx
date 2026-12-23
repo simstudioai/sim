@@ -1,14 +1,17 @@
 'use client'
 
 import { type ReactNode, useEffect, useRef, useState } from 'react'
-import { Chip, ChipDropdown, ChipLink, cn } from '@sim/emcn'
+import { ActivityRow, Badge, Chip, ChipDropdown, ChipLink, cn } from '@sim/emcn'
 import { ArrowLeft, Plus } from '@sim/emcn/icons'
+import { stripVersionSuffix } from '@sim/utils/string'
 import { useRouter } from 'next/navigation'
 import { useQueryState } from 'nuqs'
 import { useWorkspaceAccessRequestFeatures } from '@/components/access-requests/permission-access-boundary'
 import { RequestAccessAction } from '@/components/access-requests/request-access-action'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import { HEADER_ACTION_CLUSTER, PAGE_HEADER_BAR } from '@/components/page-header-bar'
+import { ResourceLoadError } from '@/components/resource-states'
+import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import {
   blockTypeToIconMap,
@@ -19,7 +22,9 @@ import {
 import { isIntegrationPermitted } from '@/lib/integrations/access'
 import { credentialProviderMatchesService } from '@/lib/oauth'
 import { ConnectOAuthModal } from '@/app/workspace/[workspaceId]/components/connect-oauth-modal'
+import { CredentialDetailHeading } from '@/app/workspace/[workspaceId]/components/credential-detail/components/credential-detail-heading'
 import { RESOURCE_TILE_BASE } from '@/app/workspace/[workspaceId]/components/resource-tile'
+import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { IntegrationBlockDetailFallback } from '@/app/workspace/[workspaceId]/integrations/[block]/integration-block-detail-fallback'
 import { IntegrationSkillsSection } from '@/app/workspace/[workspaceId]/integrations/[block]/integration-skills-section'
 import { connectParam } from '@/app/workspace/[workspaceId]/integrations/[block]/search-params'
@@ -29,34 +34,20 @@ import {
   useServiceAccountConnectTarget,
 } from '@/app/workspace/[workspaceId]/integrations/components/connect-service-account-modal'
 import { IntegrationSection } from '@/app/workspace/[workspaceId]/integrations/components/integration-section'
-import { IntegrationTile } from '@/app/workspace/[workspaceId]/integrations/components/integrations-showcase'
 import {
   CONNECT_MODE,
   resolveAvailableConnectMode,
 } from '@/app/workspace/[workspaceId]/integrations/connect-route'
 import { useScrollRestoration } from '@/app/workspace/[workspaceId]/integrations/hooks/use-scroll-restoration'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+import { BrandIcon } from '@/blocks/brand-icon'
 import { getTileIconColorClass } from '@/blocks/icon-color'
 import { storeCuratedPrompt } from '@/blocks/integration-matcher'
 import { getSuggestedSkillsForBlock } from '@/blocks/skills'
-import { getTemplatesForBlock, type ScopedBlockTemplate } from '@/blocks/templates'
+import { getTemplatesForBlock, type OwnedBlockTemplate } from '@/blocks/templates'
 import { useWorkspaceCredentials } from '@/hooks/queries/credentials'
 import { useIntegrationAccess } from '@/hooks/use-integration-access'
 import { useOAuthReturnRouter } from '@/hooks/use-oauth-return'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
-
-/** Maximum number of overlapping icon tiles rendered per template row. */
-const TEMPLATE_CLUSTER_MAX = 3 as const
-
-/**
- * Z-index per cluster position so the primary tile reads on top and trailing
- * tiles cascade behind it.
- */
-const TEMPLATE_TILE_Z = ['z-30', 'z-20', 'z-10'] as const
 
 interface IntegrationBlockDetailProps {
   integration: Integration
@@ -69,18 +60,21 @@ interface IntegrationBlockDetailProps {
  * states while that status is being checked.
  */
 export function IntegrationBlockDetail({ integration, workspaceId }: IntegrationBlockDetailProps) {
-  const { getAccess, availabilityError, refetchAvailability } = useIntegrationAccess(workspaceId)
+  const { getAccess, availabilityError, isAvailabilityFetching, refetchAvailability } =
+    useIntegrationAccess(workspaceId)
   const accessRequests = useWorkspaceAccessRequestFeatures()
   const access = getAccess(integration.type)
 
   if (availabilityError) {
     return (
-      <IntegrationAccessNotice
-        workspaceId={workspaceId}
-        title='Unable to check access'
-        description={availabilityError.message}
-        action={<Chip onClick={() => void refetchAvailability()}>Try again</Chip>}
-      />
+      <>
+        <IntegrationBlockDetailFallback workspaceId={workspaceId} />
+        <ResourceLoadError
+          message={getUserFacingErrorMessage(availabilityError, "Couldn't check access")}
+          isRetrying={isAvailabilityFetching}
+          onRetry={() => void refetchAvailability()}
+        />
+      </>
     )
   }
   if (access === undefined) return <IntegrationBlockDetailFallback workspaceId={workspaceId} />
@@ -88,46 +82,51 @@ export function IntegrationBlockDetail({ integration, workspaceId }: Integration
     return <IntegrationBlockDetailContent integration={integration} workspaceId={workspaceId} />
   }
 
-  if (access === 'requestable') {
-    if (accessRequests.isError) {
-      return (
-        <IntegrationAccessNotice
-          workspaceId={workspaceId}
-          title='Unable to check access'
-          description={accessRequests.error.message}
-          action={<Chip onClick={() => void accessRequests.refetch()}>Try again</Chip>}
-        />
-      )
-    }
-    if (!accessRequests.data) {
-      return <IntegrationBlockDetailFallback workspaceId={workspaceId} />
-    }
+  const accessRequestsError = access === 'requestable' && accessRequests.error && (
+    <ResourceLoadError
+      message={getUserFacingErrorMessage(accessRequests.error, "Couldn't check access")}
+      isRetrying={accessRequests.isFetching}
+      onRetry={() => void accessRequests.refetch()}
+    />
+  )
+  const accessRequestsData = isBlockingQueryError(accessRequests) ? undefined : accessRequests.data
+
+  if (access === 'requestable' && !accessRequestsData) {
+    return (
+      <>
+        <IntegrationBlockDetailFallback workspaceId={workspaceId} />
+        {accessRequestsError}
+      </>
+    )
   }
 
-  const requestable = access === 'requestable' && accessRequests.data?.enabled === true
+  const requestable = access === 'requestable' && accessRequestsData?.enabled === true
 
   return (
-    <IntegrationAccessNotice
-      workspaceId={workspaceId}
-      title='Access required'
-      description={
-        requestable
-          ? 'Ask an admin for access.'
-          : access === 'requestable' && accessRequests.data?.enabled === false
-            ? 'Access requests are paused for your organization.'
-            : 'Your organization restricts this integration.'
-      }
-      action={
-        requestable ? (
-          <RequestAccessAction
-            scope={{ kind: 'workspace', workspaceId }}
-            target={{ kind: 'integration', id: integration.type }}
-            label={integration.name}
-            variant='primary'
-          />
-        ) : undefined
-      }
-    />
+    <>
+      {accessRequestsError}
+      <IntegrationAccessNotice
+        workspaceId={workspaceId}
+        title='Access required'
+        description={
+          requestable
+            ? 'Ask an admin for access'
+            : access === 'requestable' && accessRequestsData?.enabled === false
+              ? 'Access requests are paused for your organization'
+              : 'Your organization restricts this integration'
+        }
+        action={
+          requestable ? (
+            <RequestAccessAction
+              scope={{ kind: 'workspace', workspaceId }}
+              target={{ kind: 'integration', id: integration.type }}
+              label={integration.name}
+              variant='primary'
+            />
+          ) : undefined
+        }
+      />
+    </>
   )
 }
 
@@ -148,7 +147,7 @@ function IntegrationAccessNotice({
     <div className='flex h-full flex-col bg-[var(--bg)]'>
       <div className={PAGE_HEADER_BAR}>
         <ChipLink href={`/workspace/${workspaceId}/integrations`} leftIcon={ArrowLeft}>
-          Integrations
+          Back
         </ChipLink>
       </div>
       <EmptyState title={title} description={description} action={action} />
@@ -183,12 +182,14 @@ function IntegrationBlockDetailContent({ integration, workspaceId }: Integration
   const deploymentAvailable = availability?.state === 'ready' || availability?.state === 'limited'
   const personalTokenAvailable = canConnectPersonal && isGitLab && deploymentAvailable
 
-  const { data: credentials = [], isPending: credentialsLoading } = useWorkspaceCredentials({
+  const credentialsQuery = useWorkspaceCredentials({
     workspaceId,
     enabled: Boolean(workspaceId),
   })
+  const credentials =
+    (isBlockingQueryError(credentialsQuery) ? undefined : credentialsQuery.data) ?? []
 
-  useScrollRestoration(scrollContainerRef, { ready: !credentialsLoading })
+  useScrollRestoration(scrollContainerRef, { ready: !credentialsQuery.isPending })
 
   /**
    * Matches on the service's own id *or* its service-account id, so a family
@@ -298,12 +299,11 @@ function IntegrationBlockDetailContent({ integration, workspaceId }: Integration
     <div className='flex h-full flex-col bg-[var(--bg)]'>
       <div className={PAGE_HEADER_BAR}>
         <ChipLink href={`/workspace/${workspaceId}/integrations`} leftIcon={ArrowLeft}>
-          Integrations
+          Back
         </ChipLink>
         <div className={cn('ml-auto', HEADER_ACTION_CLUSTER)}>
           {connectOptions.length > 1 ? (
             <ChipDropdown
-              variant='primary'
               leftIcon={Plus}
               placeholder='Add to Sim'
               showSelectedCheck={false}
@@ -313,7 +313,6 @@ function IntegrationBlockDetailContent({ integration, workspaceId }: Integration
             />
           ) : singleConnectOption ? (
             <Chip
-              variant='primary'
               leftIcon={Plus}
               onClick={() => handleSelectConnectOption(singleConnectOption.value)}
             >
@@ -322,9 +321,9 @@ function IntegrationBlockDetailContent({ integration, workspaceId }: Integration
                 : singleConnectOption.label}
             </Chip>
           ) : oauthService ? (
-            <Chip disabled>Unavailable</Chip>
+            <Badge>Unavailable</Badge>
           ) : chatEnabled ? (
-            <Chip variant='primary' leftIcon={Plus} onClick={handleAddInChat}>
+            <Chip leftIcon={Plus} onClick={handleAddInChat}>
               Add to Sim
             </Chip>
           ) : null}
@@ -363,14 +362,11 @@ function IntegrationBlockDetailContent({ integration, workspaceId }: Integration
           oauthServiceId={oauthService?.providerId}
         />
       )}
-      <div
-        ref={scrollContainerRef}
-        className='min-h-0 flex-1 [scrollbar-gutter:stable_both-edges] overflow-y-auto px-6'
-      >
-        <div className='mx-auto flex max-w-[48rem] flex-col gap-7 pb-3'>
-          <div className='flex flex-col gap-3'>
-            {Icon ? (
-              <IntegrationTile blockType={integration.type} icon={Icon} />
+      <Resource.Body width='page' ref={scrollContainerRef} className='gap-8'>
+        <CredentialDetailHeading
+          leading={
+            Icon ? (
+              <BrandIcon icon={Icon} className='size-8 shrink-0' />
             ) : (
               <div
                 className={cn(RESOURCE_TILE_BASE, getTileIconColorClass(integration.bgColor))}
@@ -378,157 +374,101 @@ function IntegrationBlockDetailContent({ integration, workspaceId }: Integration
               >
                 {integration.name.charAt(0)}
               </div>
+            )
+          }
+          title={integration.name}
+          subtitle={integration.description}
+        />
+
+        {credentialsQuery.error && (
+          <ResourceLoadError
+            message={getUserFacingErrorMessage(
+              credentialsQuery.error,
+              "Couldn't load connected accounts"
             )}
-            <div className='flex flex-col gap-1'>
-              <h1 className='text-lg text-[var(--text-body)]'>{integration.name}</h1>
-              <p className='text-md text-[var(--text-muted)]'>{integration.description}</p>
-            </div>
-          </div>
+            isRetrying={credentialsQuery.isFetching}
+            onRetry={() => void credentialsQuery.refetch()}
+          />
+        )}
 
-          {connectedCredentials.length > 0 && (
-            <IntegrationSection label='Connected'>
-              {connectedCredentials.map((credential) => (
-                <SettingsResourceRow
-                  key={credential.id}
-                  iconVariant='custom'
-                  icon={Icon && <IntegrationTile blockType={integration.type} icon={Icon} />}
-                  title={credential.displayName}
-                  description={
-                    credential.description || resolveCredentialDisplay(credential).subtitle
-                  }
-                  href={`/workspace/${workspaceId}/integrations/connected/${credential.id}`}
-                  clickLabel={`Open ${credential.displayName}`}
-                  navigable
-                />
-              ))}
-            </IntegrationSection>
-          )}
+        {connectedCredentials.length > 0 && (
+          <IntegrationSection label='Connected'>
+            {connectedCredentials.map((credential) => (
+              <ActivityRow
+                key={credential.id}
+                leading={Icon && <BrandIcon icon={Icon} />}
+                title={credential.displayName}
+                detail={credential.description || resolveCredentialDisplay(credential).subtitle}
+                href={`/workspace/${workspaceId}/integrations/connected/${credential.id}`}
+              />
+            ))}
+          </IntegrationSection>
+        )}
 
-          {suggestedSkills.length > 0 && (
-            <IntegrationSkillsSection
-              skills={suggestedSkills}
-              workspaceId={workspaceId}
-              integrationType={integration.type}
-            />
-          )}
+        {suggestedSkills.length > 0 && (
+          <IntegrationSkillsSection
+            skills={suggestedSkills}
+            workspaceId={workspaceId}
+            integrationType={integration.type}
+          />
+        )}
 
-          {/* Every template hands its prompt to Chat, so the section has no
-              destination without it. */}
-          {chatEnabled && matchingTemplates.length > 0 && (
-            <TemplatesSection
-              integration={integration}
-              templates={matchingTemplates}
-              workspaceId={workspaceId}
-            />
-          )}
-        </div>
-      </div>
+        {/* Every template hands its prompt to Chat, so the section has no destination without it. */}
+        {chatEnabled && matchingTemplates.length > 0 && (
+          <TemplatesSection
+            integration={integration}
+            templates={matchingTemplates}
+            workspaceId={workspaceId}
+          />
+        )}
+      </Resource.Body>
     </div>
   )
 }
 
 interface TemplatesSectionProps {
   integration: Integration
-  templates: readonly ScopedBlockTemplate[]
+  templates: readonly OwnedBlockTemplate[]
   workspaceId: string
+}
+
+/**
+ * The icon a template row leads with: the first integration it brings beside this page's (its
+ * owner, then the others it names), so twenty rows don't repeat this page's logo. A template that
+ * uses only this integration shows this integration.
+ */
+function templateIntegrationIcon(template: OwnedBlockTemplate, pageType: string) {
+  const pageBase = stripVersionSuffix(pageType)
+  const other = [template.ownerType, ...(template.alsoIntegrations ?? [])].find(
+    (type) => stripVersionSuffix(type) !== pageBase && blockTypeToIconMap[type]
+  )
+  return blockTypeToIconMap[other ?? pageType]
 }
 
 function TemplatesSection({ integration, templates, workspaceId }: TemplatesSectionProps) {
   const router = useRouter()
 
+  // Each template hands its prompt to the home page chat rather than linking.
   const handleSelect = (prompt: string) => {
     storeCuratedPrompt(prompt)
     router.push(`/workspace/${workspaceId}/home`)
   }
 
   return (
-    <SettingsSection label='Templates'>
-      <div className={RESOURCE_LIST_STACK}>
-        {templates.map((template) => {
-          const blockTypes = [integration.type, ...template.otherBlockTypes].slice(
-            0,
-            TEMPLATE_CLUSTER_MAX
-          )
-          return (
-            <TemplateRow
-              key={template.title}
-              blockTypes={blockTypes}
-              title={template.title}
-              prompt={template.prompt}
-              onSelect={handleSelect}
-            />
-          )
-        })}
-      </div>
-    </SettingsSection>
-  )
-}
-
-interface TemplateRowProps {
-  blockTypes: string[]
-  title: string
-  prompt: string
-  onSelect: (prompt: string) => void
-}
-
-/**
- * Template row. Click seeds the home page chat with `prompt` and navigates to the
- * workspace home, matching the `ShowcaseWithExplore` flow — so it activates rather
- * than links, and its leading visual is an overlapping block cluster.
- */
-function TemplateRow({ blockTypes, title, prompt, onSelect }: TemplateRowProps) {
-  return (
-    <SettingsResourceRow
-      iconVariant='custom'
-      icon={<TemplateIcons blockTypes={blockTypes} />}
-      title={title}
-      description={prompt}
-      onClick={() => onSelect(prompt)}
-      clickLabel={`Use template ${title}`}
-      navigable
-    />
-  )
-}
-
-interface TemplateIconsProps {
-  blockTypes: string[]
-}
-
-/**
- * Horizontal overlapping icon cluster. Primary integration (idx === 0) sits
- * left and on top, rendered identically to a bare `IntegrationTile` so it
- * matches `IntegrationItem` outside the templates list with no halo. Trailing
- * tiles cascade behind with negative margin and carry a non-layout-affecting
- * outline whose color tracks the row background exactly — `--bg` at rest and
- * `--surface-active` on row hover via the parent `group`. The outline is
- * visually invisible in both states yet cleanly cuts each silhouette from the
- * tile behind it. `outline` is preferred over `ring` here because it has no
- * `box-shadow` specificity collisions and lets us transition just the
- * `outline-color` token rather than the full shadow stack.
- */
-function TemplateIcons({ blockTypes }: TemplateIconsProps) {
-  return (
-    <span aria-hidden className='flex items-center'>
-      {blockTypes.map((bt, idx) => {
-        const ToolIcon = blockTypeToIconMap[bt]
-        if (!ToolIcon) return null
-        const z = TEMPLATE_TILE_Z[idx]
-        if (!z) return null
-        const isTrailing = idx > 0
+    <IntegrationSection label='Templates'>
+      {templates.map((template) => {
+        const Icon = templateIntegrationIcon(template, integration.type)
         return (
-          <span
-            key={bt}
-            className={cn(
-              'relative rounded-xl first:ml-0 [&:not(:first-child)]:-ml-2',
-              z,
-              isTrailing &&
-                'outline outline-2 outline-[var(--bg)] transition-[outline-color] duration-150 group-hover:outline-[var(--surface-active)]'
-            )}
-          >
-            <IntegrationTile blockType={bt} icon={ToolIcon} />
-          </span>
+          <ActivityRow
+            key={template.title}
+            leading={Icon && <BrandIcon icon={Icon} />}
+            title={template.title}
+            detail={template.prompt}
+            onOpen={() => handleSelect(template.prompt)}
+            aria-label={`Use template ${template.title}`}
+          />
         )
       })}
-    </span>
+    </IntegrationSection>
   )
 }

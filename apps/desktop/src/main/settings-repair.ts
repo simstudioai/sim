@@ -82,6 +82,6 @@ export async function offerSettingsRepair(deps: SettingsRepairDeps): Promise<voi
   const result = await deps.setOrigin(deps.defaultOrigin)
   if (!result.ok) {
     logger.error('Could not reset the rejected settings file', { error: result.error })
-    await show({ type: 'error', message: 'Could not reset settings', detail: result.error })
+    await show({ type: 'error', message: "Couldn't reset settings", detail: result.error })
   }
 }

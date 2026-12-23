@@ -1,11 +1,10 @@
 'use client'
 
-import { Chip } from '@sim/emcn'
+import { ActivityRow, Chip } from '@sim/emcn'
 import { format } from 'date-fns'
 import type { ConnectorData } from '@/lib/api/contracts/knowledge/connectors'
 import { describeSearchSource } from '@/lib/knowledge/connectors/source-identity'
-import { IntegrationTile } from '@/app/workspace/[workspaceId]/integrations/components/integrations-showcase'
-import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { BrandIcon } from '@/blocks/brand-icon'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 import { useRestoreConnector } from '@/hooks/queries/kb/connectors'
 
@@ -24,7 +23,7 @@ export function RestorableConnectors({
   if (connectors.length === 0) return null
   return (
     <div className='mt-4 first:mt-0'>
-      <p className='px-2 pb-2 text-small text-[var(--text-muted)]'>Disconnected</p>
+      <p className='px-2 pb-2 text-sm text-[var(--text-muted)]'>Removed</p>
       <div className='divide-y divide-[var(--border)] px-2'>
         {connectors.map((connector) => (
           <RestorableConnectorRow
@@ -59,18 +58,19 @@ function RestorableConnectorRow({
 
   return (
     <div className='flex min-w-0 flex-col gap-2 py-2 first:pt-0 last:pb-0'>
-      <SettingsResourceRow
-        icon={Icon && <IntegrationTile blockType={connector.connectorType} icon={Icon} />}
-        iconVariant='custom'
+      <ActivityRow
+        readOnly
+        flush
+        leading={Icon && <BrandIcon icon={Icon} />}
         title={connectorDef?.name || connector.connectorType}
-        description={sourceDescription || undefined}
-        trailing={
+        detail={sourceDescription || undefined}
+        actions={
           canEdit && (
             <Chip
               disabled={restore.isPending}
               onClick={() => restore.mutate({ knowledgeBaseId, connectorId: connector.id })}
             >
-              {restore.isPending ? 'Restoring...' : 'Restore'}
+              {restore.isPending ? 'Restoring…' : 'Restore'}
             </Chip>
           )
         }

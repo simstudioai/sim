@@ -1,22 +1,18 @@
 'use client'
 
-import { useCallback, useState } from 'react'
+import { useState } from 'react'
 import {
-  ChipButtonGroup,
-  ChipButtonGroupItem,
+  ChipDropdown,
   ChipModal,
   ChipModalBody,
-  ChipModalError,
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  ChipSelect,
+  ChipSwitch,
   type ComboboxOption,
 } from '@sim/emcn'
-import { createLogger } from '@sim/logger'
+import { workflowMcpAccessHint } from '@/app/workspace/[workspaceId]/settings/components/workflow-mcp-servers/utils'
 import { useCreateWorkflowMcpServer } from '@/hooks/queries/workflow-mcp-servers'
-
-const logger = createLogger('CreateWorkflowMcpServerModal')
 
 const INITIAL_FORM_DATA: { name: string; description: string; isPublic: boolean } = {
   name: '',
@@ -55,28 +51,20 @@ export function CreateWorkflowMcpServerModal({
     setPrevOpen(open)
   }
 
-  const handleCreateServer = useCallback(async () => {
-    if (!formData.name.trim()) return
-
-    try {
-      await createServerMutation.mutateAsync({
-        workspaceId,
-        name: formData.name.trim(),
-        description: formData.description.trim() || undefined,
-        isPublic: formData.isPublic,
-        workflowIds: selectedWorkflowIds.length > 0 ? selectedWorkflowIds : undefined,
-      })
-      onOpenChange(false)
-    } catch (err) {
-      logger.error('Failed to create server:', err)
-    }
-  }, [formData, selectedWorkflowIds, workspaceId, onOpenChange, createServerMutation.mutateAsync])
+  const createServer = () =>
+    createServerMutation.mutateAsync({
+      workspaceId,
+      name: formData.name.trim(),
+      description: formData.description.trim() || undefined,
+      isPublic: formData.isPublic,
+      workflowIds: selectedWorkflowIds.length > 0 ? selectedWorkflowIds : undefined,
+    })
 
   const showWorkflows = workflowOptions !== undefined
 
   return (
-    <ChipModal open={open} onOpenChange={onOpenChange} srTitle='Add MCP server'>
-      <ChipModalHeader onClose={() => onOpenChange(false)}>Add MCP server</ChipModalHeader>
+    <ChipModal open={open} onOpenChange={onOpenChange} srTitle='Create MCP server'>
+      <ChipModalHeader onClose={() => onOpenChange(false)}>Create MCP server</ChipModalHeader>
       <ChipModalBody>
         <ChipModalField
           type='input'
@@ -84,62 +72,57 @@ export function CreateWorkflowMcpServerModal({
           value={formData.name}
           onChange={(value) => setFormData({ ...formData, name: value })}
           required
-          placeholder='e.g., My MCP server'
         />
         <ChipModalField
           type='textarea'
           title='Description'
           value={formData.description}
           onChange={(value) => setFormData({ ...formData, description: value })}
-          placeholder='Describe what this MCP server does (optional)'
         />
         {showWorkflows && (
           <ChipModalField type='custom' title='Workflows'>
-            <ChipSelect
+            <ChipDropdown
               options={workflowOptions ?? []}
-              multiSelect
-              multiSelectValues={selectedWorkflowIds}
-              onMultiSelectChange={setSelectedWorkflowIds}
-              placeholder='Select workflows...'
+              multiple
+              value={selectedWorkflowIds}
+              onChange={setSelectedWorkflowIds}
+              allLabel='Select workflows'
               searchable
-              searchPlaceholder='Search workflows...'
+              searchPlaceholder='Search workflows…'
               disabled={createServerMutation.isPending}
               fullWidth
-              dropdownWidth='trigger'
               align='start'
-              displayLabel={
-                selectedWorkflowIds.length > 0
-                  ? `${selectedWorkflowIds.length} workflow${selectedWorkflowIds.length !== 1 ? 's' : ''} selected`
-                  : undefined
-              }
+              showAllOption={false}
             />
           </ChipModalField>
         )}
-        <ChipModalField type='custom' title='Access'>
-          <div className='flex items-center gap-3'>
-            <ChipButtonGroup
+        <ChipModalField
+          type='custom'
+          title='Access'
+          hint={workflowMcpAccessHint(formData.isPublic)}
+        >
+          {(aria) => (
+            <ChipSwitch
+              {...aria}
               value={formData.isPublic ? 'public' : 'private'}
-              onValueChange={(value) => setFormData({ ...formData, isPublic: value === 'public' })}
+              onChange={(value) => setFormData({ ...formData, isPublic: value === 'public' })}
               disabled={!canChangeVisibility}
-            >
-              <ChipButtonGroupItem value='private'>Private</ChipButtonGroupItem>
-              <ChipButtonGroupItem value='public'>Public</ChipButtonGroupItem>
-            </ChipButtonGroup>
-            {formData.isPublic && (
-              <span className='text-caption text-[var(--text-muted)]'>
-                No authentication required
-              </span>
-            )}
-          </div>
+              options={[
+                { value: 'private', label: 'Private' },
+                { value: 'public', label: 'Public' },
+              ]}
+            />
+          )}
         </ChipModalField>
-        <ChipModalError>{createServerMutation.error?.message}</ChipModalError>
       </ChipModalBody>
       <ChipModalFooter
         onCancel={() => onOpenChange(false)}
         primaryAction={{
-          label: createServerMutation.isPending ? 'Adding...' : 'Add server',
-          onClick: handleCreateServer,
-          disabled: !isFormValid || createServerMutation.isPending,
+          label: 'Create',
+          pendingLabel: 'Creating…',
+          onClick: createServer,
+          errorFallback: "Couldn't create server. Try again.",
+          disabled: !isFormValid,
         }}
       />
     </ChipModal>

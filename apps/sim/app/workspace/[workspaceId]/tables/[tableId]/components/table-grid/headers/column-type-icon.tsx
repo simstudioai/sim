@@ -56,7 +56,7 @@ export function ColumnTypeIcon({
             </span>
           </Tooltip.Trigger>
           <Tooltip.Content side='top'>
-            This column's source block no longer exists in the workflow.
+            This column's source block no longer exists in the workflow
           </Tooltip.Content>
         </Tooltip.Root>
       )

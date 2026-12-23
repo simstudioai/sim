@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Chip, ChipConfirmModal, ChipModalError } from '@sim/emcn'
+import { Chip, ChipConfirmModal } from '@sim/emcn'
 import { useDisconnectPersonalOrganizationAccount } from '@/hooks/queries/organization-accounts'
 import { useRemovePersonalSearchCredential } from '@/hooks/queries/personal-search-integrations'
 
@@ -44,36 +44,25 @@ export function AccountConnectionActions({
         <Chip
           aria-label={`Disconnect ${account.displayName}`}
           disabled={pending}
-          onClick={() => {
-            disconnect.reset()
-            setConfirming(true)
-          }}
+          onClick={() => setConfirming(true)}
         >
           Disconnect
         </Chip>
       </div>
       <ChipConfirmModal
         open={confirming}
-        onOpenChange={(open) => {
-          if (!disconnect.isPending) setConfirming(open)
-        }}
+        onOpenChange={setConfirming}
         title={`Disconnect ${integrationName}`}
-        text={`Disconnect ${account.displayName} from all ${integrationName} connections in this organization. Workflows using this account will also lose access. You can reconnect later.`}
+        text={`Removes ${account.displayName} from every ${integrationName} connection in this organization. Workflows using it lose access. You can reconnect later`}
         confirm={{
           label: 'Disconnect',
-          pendingLabel: 'Disconnecting',
-          pending: disconnect.isPending,
-          disabled: disconnect.isPending,
+          pendingLabel: 'Disconnecting…',
           onClick: () => {
             const body = { credentialId: account.credentialId, organizationId }
-            const onSuccess = () => setConfirming(false)
-            if (saved) removeSaved.mutate(body, { onSuccess })
-            else disconnectManaged.mutate(body, { onSuccess })
+            return saved ? removeSaved.mutateAsync(body) : disconnectManaged.mutateAsync(body)
           },
         }}
-      >
-        <ChipModalError>{disconnect.error?.message}</ChipModalError>
-      </ChipConfirmModal>
+      />
     </>
   )
 }

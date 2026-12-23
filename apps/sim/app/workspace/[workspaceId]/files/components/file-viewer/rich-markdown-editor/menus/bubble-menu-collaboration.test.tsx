@@ -1,6 +1,5 @@
 /** @vitest-environment jsdom */
 import { act } from 'react'
-import { Tooltip } from '@sim/emcn'
 import { Editor } from '@tiptap/core'
 import { Plugin } from '@tiptap/pm/state'
 import { createRoot, type Root } from 'react-dom/client'
@@ -55,11 +54,7 @@ beforeEach(() => {
   })
   root = createRoot(host)
   act(() => {
-    root.render(
-      <Tooltip.Provider>
-        <EditorBubbleMenu editor={a.editor} scrollContainerRef={{ current: viewport }} />
-      </Tooltip.Provider>
-    )
+    root.render(<EditorBubbleMenu editor={a.editor} scrollContainerRef={{ current: viewport }} />)
   })
 })
 

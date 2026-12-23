@@ -2,6 +2,7 @@
 
 import { type ComponentProps, forwardRef, memo, useCallback, useRef, useState } from 'react'
 import { cn } from '@sim/emcn'
+import { EmptyState } from '@/components/empty-state/empty-state'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import type { MothershipTableViewContext } from '@/lib/api/contracts/mothership-resources'
 import type { FilePreviewSession } from '@/lib/mothership/request/session'
@@ -248,6 +249,7 @@ export const MothershipView = memo(
                   organizationId={organizationId}
                   workflowId={active.type === 'workflow' ? active.id : undefined}
                   isFileViewer={active.type === 'file'}
+                  silent
                 >
                   <ResourceActions
                     workspaceId={activeWorkspaceId}
@@ -322,9 +324,9 @@ export const MothershipView = memo(
               />
             )}
             {!active && (
-              <div className='flex h-full items-center justify-center text-sm text-[var(--text-muted)]'>
-                {workspaceId ? 'No resource open' : 'Open a resource from the chat'}
-              </div>
+              <EmptyState
+                title={workspaceId ? 'No resource open' : 'Open a resource from the chat'}
+              />
             )}
           </div>
         </div>
@@ -362,8 +364,8 @@ function ScopedResourceContent({
     if (props.resource.type === 'terminal')
       return <TerminalSession scopeId={props.desktopScopeId} visible={props.visible ?? true} />
     return (
-      <div role='status' className='p-4 text-sm text-[var(--text-muted)]'>
-        This resource is unavailable.
+      <div role='status'>
+        <EmptyState title='This resource is unavailable' />
       </div>
     )
   }

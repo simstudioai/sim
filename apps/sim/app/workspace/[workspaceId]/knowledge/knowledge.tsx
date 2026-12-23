@@ -2,13 +2,23 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ChipDropdownOption } from '@sim/emcn'
-import { Avatar, Button, ChipConfirmModal, ChipDropdown, toast, Tooltip } from '@sim/emcn'
+import {
+  Avatar,
+  Chip,
+  ChipConfirmModal,
+  ChipDropdown,
+  toast,
+  Tooltip,
+  useCopyToClipboard,
+} from '@sim/emcn'
 import { Database, FolderPlus, Pencil, Plus, Trash } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { PermissionAccessBoundary } from '@/components/access-requests/permission-access-boundary'
+import { ResourceLoadError, ResourceNoResults } from '@/components/resource-states'
+import type { SettingsAction } from '@/components/settings/settings-header'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { MAX_KNOWLEDGE_BATCH_ITEMS } from '@/lib/knowledge/constants'
 import type { KnowledgeBaseData } from '@/lib/knowledge/types'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
@@ -25,9 +35,11 @@ import {
   folderBreadcrumbItems,
   FolderContextMenu,
   FOLDERED_RESOURCE_HEADERS,
+  folderedResourceListHref,
   folderLocationLabel,
   folderRow,
   folderRowId,
+  FoldersLoadError,
   isSearchingResources,
   nextUntitledFolderName,
   parseFolderedRowId,
@@ -41,22 +53,17 @@ import {
 import { reportBulkOutcome } from '@/app/workspace/[workspaceId]/components/resource/bulk-outcome'
 import { ResourceActionBar } from '@/app/workspace/[workspaceId]/components/resource/components/action-bar'
 import { ownerCell } from '@/app/workspace/[workspaceId]/components/resource/components/owner-cell'
-import {
-  KnowledgeEmptyState,
-  ResourceNoResults,
-} from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
-import type {
-  BreadcrumbItem,
-  ResourceAction,
-} from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
+import type { BreadcrumbItem } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
 import type {
   FilterTag,
   SearchConfig,
   SortConfig,
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
-import { FILTER_SECTION_LABEL_CLASS } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
+import {
+  ResourceFilterPanel,
+  ResourceFilterSection,
+} from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
 import { timeCell } from '@/app/workspace/[workspaceId]/components/resource/components/time-cell'
-import { resourceListState } from '@/app/workspace/[workspaceId]/components/resource/is-resource-list-empty'
 import type {
   ResourceCell,
   ResourceColumn,
@@ -66,6 +73,7 @@ import {
   EMPTY_CELL_PLACEHOLDER,
   Resource,
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
+import { resourceListState } from '@/app/workspace/[workspaceId]/components/resource/resource-list-state'
 import { selectionLabel } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
 import { useResourceRowSelection } from '@/app/workspace/[workspaceId]/components/resource/use-resource-row-selection'
 import { BaseTagsModal } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/base-tags-modal'
@@ -117,17 +125,17 @@ type KnowledgeResourceItem =
 
 const COLUMNS: ResourceColumn[] = [
   { id: 'name', header: 'Name' },
-  { id: 'documents', header: 'Documents', widthMultiplier: 0.6 },
-  { id: 'tokens', header: 'Tokens', widthMultiplier: 0.6 },
-  { id: 'connectors', header: 'Connectors', widthMultiplier: 0.7 },
-  { id: 'created', header: 'Created' },
-  { id: 'owner', header: 'Owner' },
-  { id: 'updated', header: 'Last updated' },
+  { id: 'documents', header: 'Documents', dropOrder: 6 },
+  { id: 'tokens', header: 'Tokens', dropOrder: 3 },
+  { id: 'connectors', header: 'Connectors', dropOrder: 5 },
+  { id: 'created', header: 'Created', dropOrder: 1 },
+  { id: 'owner', header: 'Owner', dropOrder: 2 },
+  { id: 'updated', header: 'Last updated', dropOrder: 7 },
 ]
 
 const SEARCH_COLUMNS: ResourceColumn[] = [...COLUMNS, FOLDER_LOCATION_COLUMN]
 
-const KNOWLEDGE_BASE_ICON = <Database className='size-[14px]' />
+const KNOWLEDGE_BASE_ICON = <Database className='size-3.5' />
 
 const CONNECTOR_FILTER_OPTIONS: ChipDropdownOption[] = [
   { value: 'all', label: 'All' },
@@ -167,14 +175,14 @@ function connectorCell(connectorTypes?: string[]): ResourceCell {
 
   return {
     content: (
-      <div className='flex items-center gap-1'>
+      <div className='flex items-center gap-2'>
         {visibleEntries.map(({ type, def }) => {
           const Icon = def.icon
           return (
             <Tooltip.Root key={type}>
               <Tooltip.Trigger asChild>
-                <span className='flex size-5 shrink-0 items-center justify-center rounded-md bg-[var(--surface-4)]'>
-                  <BrandIcon icon={Icon} className='size-[13px]' />
+                <span className='flex shrink-0'>
+                  <BrandIcon icon={Icon} className='size-4' />
                 </span>
               </Tooltip.Trigger>
               <Tooltip.Content>{def.name}</Tooltip.Content>
@@ -184,7 +192,7 @@ function connectorCell(connectorTypes?: string[]): ResourceCell {
         {hiddenEntries.length > 0 && (
           <Tooltip.Root>
             <Tooltip.Trigger asChild>
-              <span className='flex size-5 shrink-0 items-center justify-center rounded-md bg-[var(--surface-4)] text-micro font-medium text-[var(--text-muted)]'>
+              <span className='shrink-0 text-caption text-[var(--text-muted)]'>
                 +{hiddenEntries.length}
               </span>
             </Tooltip.Trigger>
@@ -212,11 +220,9 @@ function KnowledgeContent() {
   const { isCapabilityAllowed } = usePermissionConfig()
   const canCreateBase = isCapabilityAllowed('knowledge.create')
 
-  const { knowledgeBases, isLoading, isPlaceholderData, error } = useKnowledgeBasesList(
-    workspaceId,
-    { includeCounts: true }
-  )
-  const { data: members } = useWorkspaceMembersQuery(workspaceId)
+  const { knowledgeBases, isBlocked, isLoading, isPlaceholderData, isFetching, error, refetch } =
+    useKnowledgeBasesList(workspaceId, { includeCounts: true })
+  const { data: members, isError: membersFailed } = useWorkspaceMembersQuery(workspaceId)
   /**
    * Indexed once: `ownerCell` resolves a member per row, so passing the raw array makes the
    * owner column O(rows x members) on every rebuild. Tables already does this.
@@ -257,6 +263,8 @@ function KnowledgeContent() {
     folders,
     folderById,
     foldersResolved,
+    foldersSettled,
+    foldersRead,
   } = useFolderNavigation({
     resourceType: FOLDER_RESOURCE_TYPE,
     workspaceId,
@@ -450,7 +458,9 @@ function KnowledgeContent() {
             updates: { name },
           })
         } catch (renameError) {
-          toast.error(getErrorMessage(renameError, 'Failed to rename folder'))
+          toast.error("Couldn't rename folder", {
+            description: getUserFacingErrorMessage(renameError, ''),
+          })
           throw renameError
         }
       }
@@ -475,7 +485,9 @@ function KnowledgeContent() {
           updates: { name },
         })
       } catch (renameError) {
-        toast.error(getErrorMessage(renameError, 'Failed to rename folder'))
+        toast.error("Couldn't rename folder", {
+          description: getUserFacingErrorMessage(renameError, ''),
+        })
         throw renameError
       }
     },
@@ -488,6 +500,7 @@ function KnowledgeContent() {
     (e: React.MouseEvent) => {
       const target = e.target as HTMLElement
       if (
+        !canEdit ||
         target.closest('[data-resource-row]') ||
         target.closest('button, input, a, [role="button"]')
       ) {
@@ -495,7 +508,7 @@ function KnowledgeContent() {
       }
       handleListContextMenu(e)
     },
-    [handleListContextMenu]
+    [canEdit, handleListContextMenu]
   )
 
   const handleOpenCreateModal = useCallback(() => {
@@ -701,10 +714,10 @@ function KnowledgeContent() {
               pinned,
             },
             documents: {
-              label: String(base.docCount || 0),
+              label: (base.docCount ?? 0).toLocaleString(),
             },
             tokens: {
-              label: base.tokenCount ? base.tokenCount.toLocaleString() : '0',
+              label: (base.tokenCount ?? 0).toLocaleString(),
             },
             connectors: connectorCell(base.connectorTypes),
             created: timeCell(base.createdAt),
@@ -861,8 +874,6 @@ function KnowledgeContent() {
     const kb = activeKnowledgeBaseRef.current
     if (!kb || !canDeleteKnowledgeBase(kb, userPermissions)) return
     await handleDeleteKnowledgeBase(kb.id)
-    setIsDeleteModalOpen(false)
-    setActiveKnowledgeBase(null)
   }, [handleDeleteKnowledgeBase, userPermissions.canEdit, userPermissions.canAdmin])
 
   const handleCloseDeleteModal = useCallback(() => {
@@ -881,19 +892,23 @@ function KnowledgeContent() {
     setIsTagsModalOpen(true)
   }, [])
 
+  const { copy: copyToClipboard } = useCopyToClipboard()
+
   const handleCopyId = useCallback(() => {
     const kb = activeKnowledgeBaseRef.current
-    if (kb) {
-      navigator.clipboard.writeText(kb.id)
-    }
-  }, [])
+    if (!kb) return
+    void copyToClipboard(kb.id).then((copied) => {
+      if (copied) toast.success('ID copied')
+      else toast.error("Couldn't copy ID")
+    })
+  }, [copyToClipboard])
 
   const handleExport = useCallback(() => {
     const kb = activeKnowledgeBaseRef.current
     if (kb) downloadKnowledgeBaseExport(kb.id)
   }, [])
 
-  const handleEdit = useCallback(() => {
+  const handleRename = useCallback(() => {
     setIsEditModalOpen(true)
   }, [])
 
@@ -926,7 +941,9 @@ function KnowledgeContent() {
       listRenameRef.current.startRename(folderRowId(folder.id), folder.name)
     } catch (createError) {
       logger.error('Failed to create folder', createError)
-      toast.error(getErrorMessage(createError, 'Failed to create folder'))
+      toast.error("Couldn't create folder", {
+        description: getUserFacingErrorMessage(createError, ''),
+      })
     }
   }, [workspaceId])
 
@@ -941,15 +958,21 @@ function KnowledgeContent() {
     listRenameRef.current.startRename(folderRowId(folder.id), folder.name)
   }, [])
 
-  const handleOpenFolder = useCallback(() => {
+  const handleOpenFolderInNewTab = useCallback(() => {
     const folder = activeFolderRef.current
-    if (folder) openFolder(folder.id)
-  }, [openFolder])
+    if (folder) {
+      window.open(folderedResourceListHref('knowledge_base', workspaceId, folder.id), '_blank')
+    }
+  }, [workspaceId])
 
   const handleCopyFolderId = useCallback(() => {
     const folder = activeFolderRef.current
-    if (folder) navigator.clipboard.writeText(folder.id)
-  }, [])
+    if (!folder) return
+    void copyToClipboard(folder.id).then((copied) => {
+      if (copied) toast.success('ID copied')
+      else toast.error("Couldn't copy ID")
+    })
+  }, [copyToClipboard])
 
   const handleRequestFolderDelete = useCallback(() => {
     if (!activeFolderRef.current || !canDeleteFolder(activeFolderRef.current.id)) return
@@ -962,24 +985,18 @@ function KnowledgeContent() {
   const handleConfirmFolderDelete = useCallback(async () => {
     const folder = folderPendingDeleteRef.current
     if (!folder || !canDeleteFolder(folder.id)) return
-    try {
-      await deleteFolder.mutateAsync({
-        workspaceId,
-        resourceType: FOLDER_RESOURCE_TYPE,
-        id: folder.id,
-      })
-      setFolderPendingDelete(null)
-      setActiveFolder(null)
-      // Deleting the folder you are standing in leaves the list pointed at an archived
-      // folder, which renders as an empty page with a dead breadcrumb — step out to its
-      // parent instead. Not `openFolder`: this is a forced correction, so it must neither
-      // clear an active search nor push a back-stack entry aimed at the deleted folder.
-      if (currentFolderIdRef.current === folder.id) {
-        setCurrentFolderId(folder.parentId, { history: 'replace' })
-      }
-    } catch (deleteError) {
-      logger.error('Failed to delete folder', deleteError)
-      toast.error(getErrorMessage(deleteError, 'Failed to delete folder'))
+    await deleteFolder.mutateAsync({
+      workspaceId,
+      resourceType: FOLDER_RESOURCE_TYPE,
+      id: folder.id,
+    })
+    setActiveFolder(null)
+    // Deleting the folder you are standing in leaves the list pointed at an archived
+    // folder, which renders as an empty page with a dead breadcrumb — step out to its
+    // parent instead. Not `openFolder`: this is a forced correction, so it must neither
+    // clear an active search nor push a back-stack entry aimed at the deleted folder.
+    if (currentFolderIdRef.current === folder.id) {
+      setCurrentFolderId(folder.parentId, { history: 'replace' })
     }
   }, [workspaceId, openFolder, canDeleteFolder])
 
@@ -1035,7 +1052,9 @@ function KnowledgeContent() {
         })
       } catch (moveError) {
         logger.error('Failed to move folder', moveError)
-        toast.error(getErrorMessage(moveError, 'Failed to move folder'))
+        toast.error("Couldn't move folder", {
+          description: getUserFacingErrorMessage(moveError, ''),
+        })
       }
     },
     // mutation objects are unstable; mutateAsync is stable in v5
@@ -1049,7 +1068,9 @@ function KnowledgeContent() {
         await updateKnowledgeBaseMutation({ knowledgeBaseId, updates: { folderId } })
       } catch (moveError) {
         logger.error('Failed to move knowledge base', moveError)
-        toast.error(getErrorMessage(moveError, 'Failed to move knowledge base'))
+        toast.error("Couldn't move knowledge base", {
+          description: getUserFacingErrorMessage(moveError, ''),
+        })
       }
     },
     [updateKnowledgeBaseMutation]
@@ -1091,7 +1112,9 @@ function KnowledgeContent() {
     (rows: { knowledgeBaseIds: string[]; folderIds: string[] }, targetFolderId: string | null) => {
       if (rows.knowledgeBaseIds.length === 0 && rows.folderIds.length === 0) return
       if (rows.knowledgeBaseIds.length + rows.folderIds.length > MAX_KNOWLEDGE_BATCH_ITEMS) {
-        toast.error(`Select ${MAX_KNOWLEDGE_BATCH_ITEMS} or fewer items to move at once`)
+        toast.error("Couldn't move items", {
+          description: `Select ${MAX_KNOWLEDGE_BATCH_ITEMS} or fewer at once`,
+        })
         return
       }
       bulkMoveKnowledgeBases.mutate(
@@ -1099,7 +1122,7 @@ function KnowledgeContent() {
         {
           onSuccess: (result) => {
             clearSelection()
-            reportBulkOutcome(result, 'moved')
+            reportBulkOutcome(result, 'move')
           },
         }
       )
@@ -1130,7 +1153,9 @@ function KnowledgeContent() {
     if (!canDeleteSelection) return
     if (selectedKnowledgeBaseIds.length === 0 && selectedFolderIds.length === 0) return
     if (exceedsBatchCap) {
-      toast.error(`Select ${MAX_KNOWLEDGE_BATCH_ITEMS} or fewer items to delete at once`)
+      toast.error("Couldn't delete items", {
+        description: `Select ${MAX_KNOWLEDGE_BATCH_ITEMS} or fewer at once`,
+      })
       return
     }
     setIsBulkDeleteModalOpen(true)
@@ -1138,18 +1163,12 @@ function KnowledgeContent() {
 
   const confirmBulkDelete = useCallback(async () => {
     if (!canDeleteSelection) return
-    try {
-      const result = await bulkDeleteKnowledgeBases.mutateAsync({
-        knowledgeBaseIds: selectedKnowledgeBaseIds,
-        folderIds: selectedFolderIds,
-      })
-      setIsBulkDeleteModalOpen(false)
-      clearSelection()
-      reportBulkOutcome(result, 'deleted')
-    } catch (deleteError) {
-      // The mutation toasts the request failure itself; the modal stays open to allow a retry.
-      logger.error('Failed to delete selected items', deleteError)
-    }
+    const result = await bulkDeleteKnowledgeBases.mutateAsync({
+      knowledgeBaseIds: selectedKnowledgeBaseIds,
+      folderIds: selectedFolderIds,
+    })
+    clearSelection()
+    reportBulkOutcome(result, 'delete')
     // mutation objects are unstable; mutateAsync is stable in v5
   }, [selectedKnowledgeBaseIds, selectedFolderIds, clearSelection, canDeleteSelection])
 
@@ -1219,27 +1238,29 @@ function KnowledgeContent() {
     bodyDropFolderId: isSearching ? undefined : currentFolderId,
   })
 
-  const headerActions: ResourceAction[] = useMemo(
-    () => [
-      {
-        text: 'New folder',
-        icon: FolderPlus,
-        onSelect: handleCreateFolder,
-        disabled: createFolder.isPending || !canEdit,
-      },
-      ...(canCreateBase
+  const headerActions: SettingsAction[] = useMemo(
+    () =>
+      canEdit
         ? [
             {
-              text: 'New base',
-              icon: Plus,
-              onSelect: handleOpenCreateModal,
-              disabled: !canEdit,
-              variant: 'primary' as const,
+              label: 'New folder',
+              icon: FolderPlus,
+              onSelect: handleCreateFolder,
+              disabled: createFolder.isPending,
             },
+            ...(canCreateBase && !isBlocked
+              ? [{ label: 'New knowledge base', icon: Plus, onSelect: handleOpenCreateModal }]
+              : []),
           ]
-        : []),
-    ],
-    [handleOpenCreateModal, handleCreateFolder, createFolder.isPending, canEdit, canCreateBase]
+        : [],
+    [
+      handleOpenCreateModal,
+      handleCreateFolder,
+      createFolder.isPending,
+      canEdit,
+      canCreateBase,
+      isBlocked,
+    ]
   )
 
   const listBreadcrumbs: BreadcrumbItem[] = useMemo(
@@ -1249,6 +1270,7 @@ function KnowledgeContent() {
         rootIcon: FOLDERED_RESOURCE_HEADERS[FOLDER_RESOURCE_TYPE].rootIcon,
         breadcrumbs,
         onNavigate: openFolder,
+        pending: currentFolderId != null && !foldersSettled,
         currentFolderEditing:
           breadcrumbRename.editingId && breadcrumbRename.editingId === currentFolderId
             ? {
@@ -1260,47 +1282,47 @@ function KnowledgeContent() {
                 disabled: breadcrumbRename.isSaving,
               }
             : undefined,
-        currentFolderActions:
-          canEdit && breadcrumbs.length > 0
-            ? [
-                {
-                  label: 'Rename',
-                  icon: Pencil,
-                  onClick: () => {
-                    const folder = breadcrumbs[breadcrumbs.length - 1]
-                    breadcrumbRenameRef.current.startRename(folder.id, folder.name)
-                  },
-                },
-                ...(canDeleteFolder(breadcrumbs[breadcrumbs.length - 1].id)
-                  ? [
-                      {
-                        label: 'Delete',
-                        icon: Trash,
-                        onClick: () => setFolderPendingDelete(breadcrumbs[breadcrumbs.length - 1]),
-                      },
-                    ]
-                  : []),
-              ]
-            : undefined,
       }),
     [
       breadcrumbs,
       currentFolderId,
+      foldersSettled,
       openFolder,
-      canEdit,
-      canDeleteFolder,
       breadcrumbRename.editingId,
       breadcrumbRename.editValue,
       breadcrumbRename.isSaving,
     ]
   )
 
+  const openFolderActions: SettingsAction[] | undefined = useMemo(() => {
+    const folder = breadcrumbs[breadcrumbs.length - 1]
+    if (!canEdit || !folder) return undefined
+    return [
+      {
+        label: 'Rename',
+        icon: Pencil,
+        onSelect: () => breadcrumbRenameRef.current.startRename(folder.id, folder.name),
+      },
+      {
+        id: 'delete',
+        label: 'Delete',
+        icon: Trash,
+        variant: 'destructive',
+        disabled: searchIndexFolders.has(folder.id),
+        disabledReason: searchIndexFolders.has(folder.id)
+          ? 'Delete the search knowledge base first'
+          : undefined,
+        onSelect: () => setFolderPendingDelete(folder),
+      },
+    ]
+  }, [breadcrumbs, canEdit, searchIndexFolders])
+
   const searchConfig: SearchConfig = useMemo(
     () => ({
       value: urlSearchQuery,
       onChange: setSearchQuery,
       onClearAll: () => setSearchQuery(''),
-      placeholder: 'Search knowledge bases...',
+      placeholder: 'Search knowledge bases…',
     }),
     [urlSearchQuery, setSearchQuery]
   )
@@ -1333,81 +1355,62 @@ function KnowledgeContent() {
     [members]
   )
 
+  const hasActiveFilters =
+    connectorFilter.length > 0 || contentFilter.length > 0 || ownerFilter.length > 0
+
   const filterContent = useMemo(
     () => (
-      <div className='flex w-[260px] flex-col gap-3 p-3'>
-        <div className='flex flex-col gap-2'>
-          <div className='flex h-5 items-center justify-between'>
-            <span className={FILTER_SECTION_LABEL_CLASS}>Connectors</span>
-            {connectorFilter.length > 0 && (
-              <Button
-                variant='ghost'
-                onClick={() => setConnectorFilter([])}
-                className='-mr-1 h-auto px-1 py-0.5 text-xs text-[var(--text-muted)] hover-hover:text-[var(--text-secondary)]'
-              >
-                Clear
-              </Button>
-            )}
-          </div>
+      <ResourceFilterPanel>
+        <ResourceFilterSection label='Connectors'>
           <ChipDropdown
+            aria-label='Connectors'
             options={CONNECTOR_FILTER_OPTIONS}
             value={connectorFilter[0] ?? 'all'}
             onChange={(value) => setConnectorFilter(value === 'all' ? [] : [value])}
             align='start'
             fullWidth
           />
-        </div>
-        <div className='flex flex-col gap-2'>
-          <div className='flex h-5 items-center justify-between'>
-            <span className={FILTER_SECTION_LABEL_CLASS}>Content</span>
-            {contentFilter.length > 0 && (
-              <Button
-                variant='ghost'
-                onClick={() => setContentFilter([])}
-                className='-mr-1 h-auto px-1 py-0.5 text-xs text-[var(--text-muted)] hover-hover:text-[var(--text-secondary)]'
-              >
-                Clear
-              </Button>
-            )}
-          </div>
+        </ResourceFilterSection>
+        <ResourceFilterSection label='Content'>
           <ChipDropdown
+            aria-label='Content'
             options={CONTENT_FILTER_OPTIONS}
             value={contentFilter[0] ?? 'all'}
             onChange={(value) => setContentFilter(value === 'all' ? [] : [value])}
             align='start'
             fullWidth
           />
-        </div>
-        {memberOptions.length > 0 && (
-          <div className='flex flex-col gap-2'>
-            <div className='flex h-5 items-center justify-between'>
-              <span className={FILTER_SECTION_LABEL_CLASS}>Owner</span>
-              {ownerFilter.length > 0 && (
-                <Button
-                  variant='ghost'
-                  onClick={() => setOwnerFilter([])}
-                  className='-mr-1 h-auto px-1 py-0.5 text-xs text-[var(--text-muted)] hover-hover:text-[var(--text-secondary)]'
-                >
-                  Clear
-                </Button>
-              )}
-            </div>
+        </ResourceFilterSection>
+        {(memberOptions.length > 0 || membersFailed) && (
+          <ResourceFilterSection
+            label='Owner'
+            unavailableReason={membersFailed ? "Couldn't load members" : undefined}
+          >
             <ChipDropdown
+              aria-label='Owner'
+              disabled={membersFailed}
               multiple
               options={memberOptions}
               value={ownerFilter}
               onChange={setOwnerFilter}
               allLabel='All'
               searchable
-              searchPlaceholder='Search members...'
+              searchPlaceholder='Search members…'
               align='start'
               fullWidth
             />
-          </div>
+          </ResourceFilterSection>
         )}
-      </div>
+        {hasActiveFilters && (
+          <Chip fullWidth className='justify-center' onClick={clearKnowledgeFilters}>
+            Clear filters
+          </Chip>
+        )}
+      </ResourceFilterPanel>
     ),
     [
+      hasActiveFilters,
+      clearKnowledgeFilters,
       connectorFilter,
       contentFilter,
       ownerFilter,
@@ -1455,14 +1458,14 @@ function KnowledgeContent() {
       const label =
         connectorFilter.length === 1
           ? `Connectors: ${connectorFilter[0] === 'connected' ? 'With connectors' : 'Without connectors'}`
-          : `Connectors: ${connectorFilter.length} types`
+          : `Connectors: ${connectorFilter.length} selected`
       tags.push({ label, onRemove: () => setConnectorFilter([]) })
     }
     if (contentFilter.length > 0) {
       const label =
         contentFilter.length === 1
           ? `Content: ${contentFilter[0] === 'has-docs' ? 'Has documents' : 'Empty'}`
-          : `Content: ${contentFilter.length} types`
+          : `Content: ${contentFilter.length} selected`
       tags.push({ label, onRemove: () => setContentFilter([]) })
     }
     if (ownerFilter.length > 0) {
@@ -1490,7 +1493,6 @@ function KnowledgeContent() {
     error,
     search: debouncedSearchQuery,
     filterCount: filterTags.length,
-    folderId: currentFolderId,
     foldersResolved,
   })
 
@@ -1508,6 +1510,7 @@ function KnowledgeContent() {
           icon={FOLDERED_RESOURCE_HEADERS[FOLDER_RESOURCE_TYPE].rootIcon}
           title={ROOT_BREADCRUMB_LABEL}
           breadcrumbs={listBreadcrumbs}
+          trailActions={openFolderActions}
           actions={headerActions}
           breadcrumbDrop={rowDragDropConfig.breadcrumb}
         />
@@ -1517,17 +1520,28 @@ function KnowledgeContent() {
           filterTags={filterTags}
           filter={filterConfig}
         />
+        {error && (
+          <ResourceLoadError
+            message={error}
+            isRetrying={isFetching}
+            onRetry={() => void refetch()}
+          />
+        )}
+        <FoldersLoadError read={foldersRead} />
         <Resource.Table
+          virtualized
           columns={isSearching ? SEARCH_COLUMNS : COLUMNS}
           rows={rows}
           emptyState={
             listState === 'empty' ? (
-              <KnowledgeEmptyState
-                onCreate={canCreateBase ? handleOpenCreateModal : undefined}
-                createDisabled={!canEdit}
-              />
+              currentFolderId ? (
+                'This folder is empty'
+              ) : (
+                'No knowledge bases yet'
+              )
             ) : listState === 'no-results' ? (
               <ResourceNoResults
+                noun='knowledge bases'
                 search={debouncedSearchQuery}
                 filterCount={filterTags.length}
                 onClear={clearSearchAndFilters}
@@ -1546,10 +1560,9 @@ function KnowledgeContent() {
         isOpen={isListContextMenuOpen}
         position={listContextMenuPosition}
         onClose={closeListContextMenu}
-        onAddKnowledgeBase={canCreateBase ? handleOpenCreateModal : undefined}
+        onAddKnowledgeBase={canCreateBase && !isBlocked ? handleOpenCreateModal : undefined}
         onAddFolder={handleCreateFolder}
-        disableAdd={!canEdit}
-        disableAddFolder={createFolder.isPending || !canEdit}
+        disableAddFolder={createFolder.isPending}
       />
 
       {activeKnowledgeBase && (
@@ -1558,26 +1571,23 @@ function KnowledgeContent() {
           position={rowContextMenuPosition}
           onClose={closeRowContextMenu}
           onOpenInNewTab={handleOpenInNewTab}
-          onViewTags={handleViewTags}
+          onViewTags={canEdit ? handleViewTags : undefined}
           onCopyId={handleCopyId}
           onExport={isCapabilityAllowed('knowledge.export') ? handleExport : undefined}
           onTogglePin={handleToggleBasePin}
           pinned={pinnedBaseIds.has(activeKnowledgeBase.id)}
-          onEdit={handleEdit}
-          onDelete={handleDeleteFromMenu}
-          onMove={handleMoveKnowledgeBaseFromMenu}
-          moveOptions={activeMoveOptions}
-          showOpenInNewTab
-          showViewTags
-          showEdit
-          showDelete={
-            hasMultiSelection
+          onRename={canEdit ? handleRename : undefined}
+          onDelete={
+            canEdit &&
+            (hasMultiSelection
               ? canDeleteSelection
               : !activeKnowledgeBase.isSearchIndex ||
-                canDeleteKnowledgeBase(activeKnowledgeBase, userPermissions)
+                canDeleteKnowledgeBase(activeKnowledgeBase, userPermissions))
+              ? handleDeleteFromMenu
+              : undefined
           }
-          disableEdit={!canEdit}
-          disableDelete={!canEdit}
+          onMove={canEdit ? handleMoveKnowledgeBaseFromMenu : undefined}
+          moveOptions={activeMoveOptions}
           selectedCount={selectedRowIds.size}
         />
       )}
@@ -1587,7 +1597,7 @@ function KnowledgeContent() {
           isOpen={isFolderContextMenuOpen}
           position={folderContextMenuPosition}
           onClose={closeFolderContextMenu}
-          onOpen={handleOpenFolder}
+          onOpenInNewTab={handleOpenFolderInNewTab}
           onRename={handleRenameFolder}
           onDelete={handleFolderDeleteFromMenu}
           onCopyId={handleCopyFolderId}
@@ -1611,38 +1621,34 @@ function KnowledgeContent() {
         onOpenChange={(open) => {
           if (!open) setFolderPendingDelete(null)
         }}
-        srTitle='Delete folder'
         title='Delete folder'
         text={[
-          'Delete ',
-          { text: folderPendingDelete?.name ?? 'this folder', bold: true },
-          '? This also deletes the knowledge bases and folders inside it. You can restore them from Recently deleted in Settings.',
+          { text: folderPendingDelete?.name ?? 'This folder', bold: true },
+          ' and everything inside it are deleted. You can restore them from Recently deleted in Settings',
         ]}
         confirm={{
           label: 'Delete',
           onClick: handleConfirmFolderDelete,
-          pending: deleteFolder.isPending,
-          pendingLabel: 'Deleting...',
+          pendingLabel: 'Deleting…',
         }}
       />
 
       <ChipConfirmModal
         open={isBulkDeleteModalOpen}
         onOpenChange={setIsBulkDeleteModalOpen}
-        srTitle='Delete selected'
         title='Delete selected'
         text={[
-          'Delete ',
           { text: bulkDeleteLabel, bold: true },
           selectedFolderIds.length > 0
-            ? '? This also deletes the knowledge bases and folders inside the selected folders. You can restore them from Recently deleted in Settings.'
-            : '? You can restore them from Recently deleted in Settings.',
+            ? ' and everything inside the selected folders are deleted. You can restore them from Recently deleted in Settings'
+            : bulkDeleteCount === 1
+              ? ' is deleted. You can restore it from Recently deleted in Settings'
+              : ' are deleted. You can restore them from Recently deleted in Settings',
         ]}
         confirm={{
           label: 'Delete',
           onClick: confirmBulkDelete,
-          pending: bulkDeleteKnowledgeBases.isPending,
-          pendingLabel: 'Deleting...',
+          pendingLabel: 'Deleting…',
         }}
       />
 
@@ -1663,7 +1669,6 @@ function KnowledgeContent() {
           isOpen={isDeleteModalOpen}
           onClose={handleCloseDeleteModal}
           onConfirm={handleConfirmDelete}
-          isDeleting={deleteKnowledgeBase.isPending}
           knowledgeBaseName={activeKnowledgeBase.name}
         />
       )}

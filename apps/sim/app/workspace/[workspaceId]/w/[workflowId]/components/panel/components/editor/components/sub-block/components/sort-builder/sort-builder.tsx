@@ -90,9 +90,9 @@ export function SortBuilder({
       <Button
         variant='ghost'
         onClick={addRule}
-        className='h-7 w-full justify-start gap-1.5 border border-dashed border-[var(--border-1)] text-small text-[var(--text-muted)]'
+        className='h-7 w-full justify-start gap-1.5 border border-dashed border-[var(--border)] text-control text-[var(--text-muted)]'
       >
-        <Plus className='size-[14px]' />
+        <Plus className='size-3.5' />
         Add sort
       </Button>
     )
@@ -108,6 +108,7 @@ export function SortBuilder({
           columns={columns}
           directionOptions={directionOptions}
           isReadOnly={isReadOnly}
+          isPreview={isPreview}
           blockId={blockId}
           subBlockId={subBlockId}
           onAdd={addRule}

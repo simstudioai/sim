@@ -1,22 +1,15 @@
 'use client'
 
 import { useState } from 'react'
-import { Chip, toast, Tooltip } from '@sim/emcn'
+import { ActivityRow, EmptyLine, toast } from '@sim/emcn'
 import { Plus, Workspaces } from '@sim/emcn/icons'
-import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryState } from 'nuqs'
+import { SettingsPanel } from '@/components/settings/settings-panel'
+import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import type { OrganizationAccountWorkspaceAccess as WorkspaceAccess } from '@/lib/api/contracts/organization-accounts'
 import { ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT } from '@/lib/credential-groups/limits'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { OrganizationConnectionRequests } from '@/ee/credential-groups/components/organization-connection-requests'
 import { OrganizationWorkspaceGrantModal } from '@/ee/credential-groups/components/organization-workspace-grant-modal'
 import { credentialGroupWorkspaceSearchParam } from '@/ee/credential-groups/search-params'
@@ -44,38 +37,38 @@ export function OrganizationAccountWorkspaceAccess({
     clearOnDefault: true,
   })
   const setSearchTerm = useDebouncedSearchSetter(setSearchParam)
-  return (
-    <SettingsPanel
-      search={{ value: searchTerm, onChange: setSearchTerm, placeholder: 'Search workspaces...' }}
-    >
-      {access.error ? (
-        <SettingsQueryErrorState
-          error={access.error}
-          fallback='Failed to load workspace access'
-          isRetrying={access.isFetching}
-          onRetry={() => void access.refetch()}
-          variant='inline'
-        />
-      ) : !access.data ? (
-        <SettingsEmptyState variant='inline'>Loading workspace access...</SettingsEmptyState>
-      ) : (
+  const search = { value: searchTerm, onChange: setSearchTerm, placeholder: 'Search workspaces…' }
+  const data = isBlockingQueryError(access) ? undefined : access.data
+  const errorState = access.error && (
+    <SettingsQueryErrorState
+      error={access.error}
+      fallback="Couldn't load workspace access"
+      isRetrying={access.isFetching}
+      onRetry={() => void access.refetch()}
+    />
+  )
+  if (data)
+    return (
+      <>
+        {errorState}
         <WorkspaceAccessForm
           key={organizationId}
           organizationId={organizationId}
-          access={access.data}
-          searchTerm={searchTerm}
+          access={data}
+          search={search}
         />
-      )}
-    </SettingsPanel>
-  )
+      </>
+    )
+  return <SettingsPanel search={search}>{errorState}</SettingsPanel>
 }
 
 interface WorkspaceAccessFormProps extends OrganizationAccountWorkspaceAccessProps {
   access: WorkspaceAccess
-  searchTerm: string
+  search: { value: string; onChange: (value: string) => void; placeholder: string }
 }
 
-function WorkspaceAccessForm({ organizationId, access, searchTerm }: WorkspaceAccessFormProps) {
+function WorkspaceAccessForm({ organizationId, access, search }: WorkspaceAccessFormProps) {
+  const searchTerm = search.value
   const update = useUpdateOrganizationAccountWorkspaceAccess()
   const [editor, setEditor] = useState<GrantEditor | null>(null)
   const byId = new Map(access.workspaces.map((workspace) => [workspace.id, workspace]))
@@ -94,9 +87,12 @@ function WorkspaceAccessForm({ organizationId, access, searchTerm }: WorkspaceAc
   }
   const atGrantLimit = access.grants.length >= ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT
   const normalizedSearch = searchTerm.trim().toLowerCase()
-  const visibleWorkspaces = access.workspaces.filter((workspace) =>
-    workspace.name.toLowerCase().includes(normalizedSearch)
-  )
+  const visibleGrants = access.workspaces.flatMap((workspace) => {
+    const grant = grantsById.get(workspace.id)
+    return grant && workspace.name.toLowerCase().includes(normalizedSearch)
+      ? [{ workspace, grant }]
+      : []
+  })
 
   const save = async (grants: WorkspaceAccess['grants'], revision: number) => {
     try {
@@ -104,7 +100,9 @@ function WorkspaceAccessForm({ organizationId, access, searchTerm }: WorkspaceAc
       setEditor(null)
       toast.success('Workspace access updated')
     } catch (error) {
-      toast.error(getErrorMessage(error, 'Failed to update workspace access'))
+      toast.error("Couldn't update workspace access", {
+        description: getUserFacingErrorMessage(error, ''),
+      })
     }
   }
   const saveGrant = (grant: Grant) => {
@@ -124,83 +122,53 @@ function WorkspaceAccessForm({ organizationId, access, searchTerm }: WorkspaceAc
     }
   }
 
-  const addWorkspaceChip = (
-    <Chip
-      leftAdornment={<Plus className='size-[14px]' />}
-      disabled={update.isPending || atGrantLimit}
-      className={atGrantLimit ? 'pointer-events-none' : undefined}
-      onClick={() => {
-        update.reset()
-        setEditor({ mode: 'create', revision: access.revision })
-      }}
-    >
-      Add workspace
-    </Chip>
-  )
-
   return (
-    <>
-      <SettingsSection
-        label='Workspaces'
-        action={
-          atGrantLimit ? (
-            <Tooltip.Root>
-              <Tooltip.Trigger asChild tabIndex={0}>
-                <span className='inline-flex cursor-not-allowed'>{addWorkspaceChip}</span>
-              </Tooltip.Trigger>
-              <Tooltip.Content>
-                {`Access is limited to ${ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT.toLocaleString('en-US')} workspaces. Remove one to add another.`}
-              </Tooltip.Content>
-            </Tooltip.Root>
-          ) : (
-            addWorkspaceChip
-          )
-        }
-      >
-        {update.error && (
-          <p role='alert' className='mb-3 text-caption text-[var(--text-error)]'>
-            {update.error.message}
-          </p>
-        )}
-        {!visibleWorkspaces.length ? (
-          <SettingsEmptyState variant='inline'>
-            {normalizedSearch ? 'No workspaces found' : 'No workspaces have access'}
-          </SettingsEmptyState>
-        ) : (
-          <div className={RESOURCE_LIST_STACK}>
-            {visibleWorkspaces.map((workspace) => {
-              const grant = grantsById.get(workspace.id)!
-              return (
-                <SettingsResourceRow
-                  key={workspace.id}
-                  icon={<Workspaces className='text-[var(--text-icon)]' aria-hidden />}
-                  iconFilled
-                  title={workspace.name}
-                  description={
-                    grant.access.mode === 'all'
-                      ? 'All integrations'
-                      : grant.access.credentialTypes
-                          .map((type) => typesById.get(type)!)
-                          .sort((a, b) => a.localeCompare(b))
-                          .join(', ')
-                  }
-                  trailing={
-                    <Chip
-                      disabled={update.isPending}
-                      onClick={() => {
-                        update.reset()
-                        setEditor({ mode: 'edit', grant, revision: access.revision })
-                      }}
-                    >
-                      Edit access
-                    </Chip>
-                  }
-                />
-              )
-            })}
-          </div>
-        )}
-      </SettingsSection>
+    <SettingsPanel
+      search={search}
+      actions={[
+        {
+          label: 'Add workspace',
+          icon: Plus,
+          variant: 'primary',
+          disabled: update.isPending || atGrantLimit,
+          disabledReason: atGrantLimit
+            ? `Access is limited to ${ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT.toLocaleString('en-US')} workspaces. Remove one to add another.`
+            : undefined,
+          onSelect: () => {
+            update.reset()
+            setEditor({ mode: 'create', revision: access.revision })
+          },
+        },
+      ]}
+    >
+      {normalizedSearch && visibleGrants.length === 0 ? (
+        <EmptyLine>No matching workspaces</EmptyLine>
+      ) : (
+        <SettingsList title='Workspaces' empty='No workspaces have access yet'>
+          {visibleGrants.map(({ workspace, grant }) => {
+            return (
+              <ActivityRow
+                key={workspace.id}
+                leading={<Workspaces aria-hidden />}
+                title={workspace.name}
+                detail={
+                  grant.access.mode === 'all'
+                    ? 'All integrations'
+                    : grant.access.credentialTypes
+                        .map((type) => typesById.get(type) ?? type)
+                        .sort((a, b) => a.localeCompare(b))
+                        .join(', ')
+                }
+                disabled={update.isPending}
+                onOpen={() => {
+                  update.reset()
+                  setEditor({ mode: 'edit', grant, revision: access.revision })
+                }}
+              />
+            )
+          })}
+        </SettingsList>
+      )}
       <OrganizationConnectionRequests organizationId={organizationId} />
       {editor && (
         <OrganizationWorkspaceGrantModal
@@ -209,7 +177,7 @@ function WorkspaceAccessForm({ organizationId, access, searchTerm }: WorkspaceAc
             : ({
                 mode: 'edit',
                 grant: editor.grant,
-                workspaceName: byId.get(editor.grant.workspaceId)!.name,
+                workspaceName: byId.get(editor.grant.workspaceId)?.name ?? '',
                 onRemove: () =>
                   void save(
                     access.grants.filter((grant) => grant.workspaceId !== editor.grant.workspaceId),
@@ -223,6 +191,6 @@ function WorkspaceAccessForm({ organizationId, access, searchTerm }: WorkspaceAc
           onSave={saveGrant}
         />
       )}
-    </>
+    </SettingsPanel>
   )
 }

@@ -4,6 +4,7 @@
 import { act, type ReactNode } from 'react'
 import type { BrowserCredentialMetadata } from '@sim/desktop-bridge'
 import { libDesktopMock, libDesktopMockFns } from '@sim/testing/mocks/lib-desktop.mock'
+import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -16,10 +17,25 @@ const { mockBridge, mockSearch, mockToast } = vi.hoisted(() => ({
 }))
 
 vi.mock('@sim/emcn', () => ({
-  /** `SettingsResourceRow` composes its tile classes with `cn`. */
-  cn: (...classes: unknown[]) => classes.filter(Boolean).join(' '),
+  EmptyLine: ({ children }: { children: ReactNode }) => <p>{children}</p>,
+  sectionItemsClass: () => '',
+  ActivityRow: ({
+    title,
+    detail,
+    onOpen,
+  }: {
+    title: string
+    detail?: ReactNode
+    onOpen?: () => void
+  }) => (
+    <li>
+      <button type='button' onClick={onOpen}>
+        {title}
+        {detail}
+      </button>
+    </li>
+  ),
   ArrowLeft: () => <span />,
-  ArrowRight: () => <span />,
   ChipConfirmModal: ({
     open,
     title,
@@ -35,10 +51,10 @@ vi.mock('@sim/emcn', () => ({
       </div>
     ) : null,
   Key: () => <span />,
-  OverflowText: ({ label, children }: { label: string; children?: ReactNode }) => (
-    <span>{children ?? label}</span>
-  ),
   Plus: () => <span />,
+  Section: ({ label, children }: { label: string; children?: ReactNode }) => (
+    <section aria-label={label}>{children}</section>
+  ),
   toast: mockToast,
 }))
 
@@ -48,31 +64,31 @@ vi.mock('@/app/workspace/[workspaceId]/settings/components/use-settings-search',
   useSettingsSearch: () => [mockSearch.value, vi.fn()],
 }))
 
-vi.mock('@/app/workspace/[workspaceId]/settings/components/settings-panel', () => ({
+vi.mock('@/components/settings/settings-panel', () => ({
   SettingsPanel: ({
     children,
     back,
     actions,
   }: {
     children: ReactNode
-    back?: { text: string; onSelect: () => void }
-    actions?: Array<{ text: string; onSelect: () => void; disabled?: boolean }>
+    back?: { onSelect: () => void }
+    actions?: Array<{ label: string; onSelect: () => void; disabled?: boolean }>
   }) => (
     <main>
       <header>
         {back ? (
           <button type='button' onClick={back.onSelect}>
-            {back.text}
+            Back
           </button>
         ) : null}
         {(actions ?? []).map((action) => (
           <button
-            key={action.text}
+            key={action.label}
             type='button'
             disabled={action.disabled}
             onClick={action.onSelect}
           >
-            {action.text}
+            {action.label}
           </button>
         ))}
       </header>
@@ -80,11 +96,6 @@ vi.mock('@/app/workspace/[workspaceId]/settings/components/settings-panel', () =
     </main>
   ),
 }))
-
-vi.mock(
-  '@/app/workspace/[workspaceId]/settings/components/settings-empty-state/settings-empty-state',
-  () => ({ SettingsEmptyState: ({ children }: { children: ReactNode }) => <p>{children}</p> })
-)
 
 vi.mock('@/components/browser-import/browser-import-dialog', () => ({
   BrowserImportDialog: ({ open, onImported }: { open: boolean; onImported: () => void }) =>
@@ -151,12 +162,14 @@ let onImported: ReturnType<typeof vi.fn>
 async function render(credentials = CREDENTIALS) {
   await act(async () => {
     root.render(
-      <PasswordsView
-        credentials={credentials}
-        onChange={onChange}
-        onBack={onBack}
-        onImported={onImported}
-      />
+      <NuqsTestingAdapter>
+        <PasswordsView
+          credentials={credentials}
+          onChange={onChange}
+          onBack={onBack}
+          onImported={onImported}
+        />
+      </NuqsTestingAdapter>
     )
   })
 }

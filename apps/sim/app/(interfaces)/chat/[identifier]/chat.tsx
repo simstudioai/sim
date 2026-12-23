@@ -28,10 +28,8 @@ import {
 } from '@/app/(interfaces)/chat/constants'
 import { useChatStreaming } from '@/app/(interfaces)/chat/hooks'
 import { readFileAsDataUrl } from '@/app/(interfaces)/chat/utils'
-import { InterfacesShell } from '@/app/(interfaces)/components'
 import { DesktopTitleBarLane } from '@/app/_shell/desktop-title-bar'
 import { useDeployedChatConfig } from '@/hooks/queries/chats'
-import { useGitHubStars } from '@/hooks/queries/github-stars'
 import { useMobileViewport } from '@/hooks/use-mobile-viewport'
 
 /** Loaded only for a chat that requires SSO. */
@@ -71,7 +69,13 @@ function ChatViewport({ children }: ChatViewportProps) {
   )
 }
 
-export default function ChatClient({ identifier }: { identifier: string }) {
+interface ChatClientProps {
+  identifier: string
+  /** The header's GitHub link, rendered on the server. */
+  githubStars?: ReactNode
+}
+
+export default function ChatClient({ identifier, githubStars }: ChatClientProps) {
   const prefersReducedMotion = usePrefersReducedMotion()
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [isLoading, setIsLoading] = useState(false)
@@ -85,7 +89,6 @@ export default function ChatClient({ identifier }: { identifier: string }) {
   const ignoreScrollRef = useRef(false)
 
   const { data: chatConfigResult, error: chatConfigError } = useDeployedChatConfig(identifier)
-  const { data: starCount } = useGitHubStars()
 
   const authRequired = chatConfigResult?.kind === 'auth' ? chatConfigResult.authType : null
   const chatConfig = chatConfigResult?.kind === 'config' ? chatConfigResult.config : null
@@ -331,11 +334,7 @@ export default function ChatClient({ identifier }: { identifier: string }) {
 
   if (chatConfigError && !chatConfigResult) {
     logger.error('Error fetching chat config:', chatConfigError)
-    return (
-      <InterfacesShell>
-        <ChatErrorState error={CHAT_ERROR_MESSAGES.CHAT_UNAVAILABLE} />
-      </InterfacesShell>
-    )
+    return <ChatErrorState error={CHAT_ERROR_MESSAGES.CHAT_UNAVAILABLE} />
   }
 
   if (chatConfigResult?.kind === 'verify_email') {
@@ -355,17 +354,13 @@ export default function ChatClient({ identifier }: { identifier: string }) {
   }
 
   if (!chatConfig) {
-    return (
-      <InterfacesShell>
-        <ChatLoadingState />
-      </InterfacesShell>
-    )
+    return <ChatLoadingState />
   }
 
   return (
     <ChatViewport>
       <DesktopTitleBarLane />
-      <ChatHeader chatConfig={chatConfig} starCount={starCount} />
+      <ChatHeader chatConfig={chatConfig} githubStars={githubStars} />
 
       <ChatMessageContainer
         messages={displayMessages}
@@ -378,7 +373,7 @@ export default function ChatClient({ identifier }: { identifier: string }) {
       />
 
       <div className='relative shrink-0 md:p-4 md:pb-6'>
-        <div className='relative mx-auto max-w-3xl md:max-w-[748px]'>
+        <div className='relative mx-auto max-w-thread'>
           <ChatInput
             onSubmit={handleSendMessage}
             isBusy={isLoading || isStreamingResponse}

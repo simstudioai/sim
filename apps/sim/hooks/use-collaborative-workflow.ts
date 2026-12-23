@@ -1122,20 +1122,22 @@ export function useCollaborativeWorkflow() {
 
       if (conflict?.reason === 'empty') {
         logger.error('Cannot rename block to empty name')
-        toast.error('Block name cannot be empty')
+        toast.error("Couldn't rename block", { description: 'Enter a name' })
         return { success: false, error: 'Block name cannot be empty' }
       }
 
       if (conflict?.reason === 'reserved') {
         logger.error(`Cannot rename block to reserved name: "${trimmedName}"`)
-        toast.error(`"${trimmedName}" is a reserved name`)
+        toast.error("Couldn't rename block", { description: `"${trimmedName}" is a reserved name` })
         return { success: false, error: `"${trimmedName}" is a reserved name` }
       }
 
       if (conflict?.reason === 'duplicate') {
         const conflictName = currentBlocks[conflict.conflictingBlockId as string].name
         logger.error(`Cannot rename block to "${trimmedName}" - conflicts with "${conflictName}"`)
-        toast.error(`Block name "${trimmedName}" already exists`)
+        toast.error("Couldn't rename block", {
+          description: `Block name "${trimmedName}" already exists`,
+        })
         return { success: false, error: `Block name "${trimmedName}" already exists` }
       }
 
@@ -2191,9 +2193,9 @@ export function useCollaborativeWorkflow() {
         Object.keys(existingBlocks).length + newBlockCount > MAX_WORKFLOW_BLOCKS ||
         validEdges.length > MAX_WORKFLOW_EDGES
       ) {
-        toast.error(
-          `A workflow can hold up to ${MAX_WORKFLOW_BLOCKS.toLocaleString()} blocks, and one paste up to ${MAX_WORKFLOW_EDGES.toLocaleString()} connections`
-        )
+        toast.error("Couldn't paste", {
+          description: `A workflow can hold up to ${MAX_WORKFLOW_BLOCKS.toLocaleString()} blocks, and one paste up to ${MAX_WORKFLOW_EDGES.toLocaleString()} connections`,
+        })
         return false
       }
 

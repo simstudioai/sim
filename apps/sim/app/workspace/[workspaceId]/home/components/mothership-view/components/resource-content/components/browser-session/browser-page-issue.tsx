@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { BrowserPageIssue } from '@sim/browser-protocol'
-import { Chip } from '@sim/emcn'
-import { CircleAlert, Globe, RefreshCw } from '@sim/emcn/icons'
+import { Chip, cn, focusRingClass } from '@sim/emcn'
+import { RefreshCw } from '@sim/emcn/icons'
 
 interface BrowserPageIssueProps {
   issue: BrowserPageIssue
@@ -77,7 +77,7 @@ export function browserPageIssueCopy(issue: BrowserPageIssue): BrowserPageIssueC
   if (code.startsWith('ERR_CERT_') || code === 'ERR_SSL_PINNED_KEY_NOT_IN_CERT_CHAIN') {
     return {
       headline: "Your connection isn't private",
-      detail: `The security certificate for ${hostname} could not be verified.`,
+      detail: `The security certificate for ${hostname} couldn't be verified.`,
       suggestions: ['Checking your device clock', 'Contacting the site administrator'],
       code,
     }
@@ -108,7 +108,7 @@ export function browserPageIssueCopy(issue: BrowserPageIssue): BrowserPageIssueC
   ) {
     return {
       headline: "This site can't be reached",
-      detail: 'The configured proxy server could not be reached.',
+      detail: "The configured proxy server couldn't be reached.",
       suggestions: ['Checking the proxy settings', 'Checking the network connection'],
       code,
     }
@@ -157,7 +157,7 @@ export function browserPageIssueCopy(issue: BrowserPageIssue): BrowserPageIssueC
     case 'ERR_NAME_RESOLUTION_FAILED':
       return {
         headline: "This site can't be reached",
-        detail: `${hostname} could not be found.`,
+        detail: `${hostname} couldn't be found.`,
         suggestions: ['Checking the address', 'Checking the DNS and network connection'],
         code,
       }
@@ -179,7 +179,7 @@ export function browserPageIssueCopy(issue: BrowserPageIssue): BrowserPageIssueC
     default:
       return {
         headline: "This site can't be reached",
-        detail: `${hostname} could not be reached.`,
+        detail: `${hostname} couldn't be reached.`,
         suggestions: ['Checking the address', 'Checking the connection'],
         code,
       }
@@ -207,36 +207,36 @@ export function BrowserPageIssueView({ issue, onReload, focusRecovery }: Browser
     if (focusRecovery && isFocusFree()) headingRef.current?.focus()
   }, [focusRecovery, issue])
 
-  const Icon = issue.kind === 'load-error' ? Globe : CircleAlert
-
   return (
     <section
-      className='absolute inset-0 flex items-center justify-center bg-[var(--bg)] px-8'
+      className='absolute inset-0 overflow-auto bg-[var(--bg)]'
       role='alert'
       aria-live='polite'
       aria-labelledby='browser-page-issue-heading'
     >
-      <div className='w-full max-w-[360px] -translate-y-8'>
-        <Icon className='mb-7 size-8 text-[var(--text-icon)]' />
+      {/* The view-level notice's frame (`EmptyState`), with the checks and code under it. */}
+      <div className='flex flex-col items-start px-3 py-2.5 text-left text-sm md:px-6'>
         <h2
           ref={headingRef}
           id='browser-page-issue-heading'
-          className='rounded-[4px] text-base font-medium text-[var(--text-primary)] outline-hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--border-1)]'
+          className={cn('rounded-sm text-[var(--text-primary)]', focusRingClass)}
           tabIndex={-1}
         >
           {copy.headline}
         </h2>
-        <p className='mt-2 text-small text-[var(--text-secondary)]'>{copy.detail}</p>
-        <p className='mt-6 text-small text-[var(--text-secondary)]'>Try:</p>
-        <ul className='mt-2 list-disc space-y-1 pl-5 text-small text-[var(--text-secondary)]'>
+        <p className='mt-0.5 text-[var(--text-muted)]'>{copy.detail}</p>
+        <p className='mt-3 text-caption text-[var(--text-muted)]'>Try:</p>
+        <ul className='mt-1 list-disc space-y-0.5 pl-5 text-[var(--text-muted)]'>
           {copy.suggestions.map((suggestion) => (
             <li key={suggestion}>{suggestion}</li>
           ))}
         </ul>
-        <p className='mt-6 font-mono text-xs break-all text-[var(--text-muted)]'>{copy.code}</p>
-        <div className='mt-8'>
+        <p className='mt-3 font-mono text-caption break-all text-[var(--text-muted)]'>
+          {copy.code}
+        </p>
+        <div className='mt-3 flex items-center gap-2'>
           <Chip leftIcon={RefreshCw} onClick={onReload}>
-            Reload
+            Try again
           </Chip>
         </div>
       </div>

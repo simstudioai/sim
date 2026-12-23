@@ -68,7 +68,7 @@ export function AuthCodeEntry({
       </AuthButton>
       {onResend && (
         <p className={styles.codeHelp}>
-          Didn’t receive a code?{' '}
+          Didn't receive a code?{' '}
           {countdown > 0 ? (
             <span role='status'>Resend in {countdown}s</span>
           ) : (

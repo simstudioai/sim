@@ -1,9 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { cn } from '@sim/emcn'
-import { CircleAlert, Globe, Loader, Volume2, VolumeX } from '@sim/emcn/icons'
-import { ThinkingLoader } from '@/components/ui'
+import { cn, Spinner } from '@sim/emcn'
+import { CircleAlert, Globe, Volume2, VolumeX } from '@sim/emcn/icons'
 import { browserTabHostname, shouldShowBrowserTabSpinner } from '@/lib/browser-agent/tab-label'
 import { faviconSrc } from '@/lib/favicon/url'
 import { useBrowserSessionStore } from '@/stores/browser-session/store'
@@ -17,12 +16,10 @@ interface BrowserTabIconProps {
 }
 
 /**
- * Resource-strip icon for one live browser page: its favicon while it has
- * one, a spinner while it is still loading without one, the globe otherwise.
- * While the agent is working in this tab the favicon gives way to the
- * thinking loader, so the strip shows where the agent is without pulling the
- * user's selection there. A page playing sound, or one the user muted, shows a
- * speaker instead, as a marker only: the toolbar menu's Mute Tab is the control.
+ * Resource-strip icon for one live browser page: its favicon, a spinner while
+ * it loads without one, the globe otherwise. While the agent works in the tab,
+ * an accent spinner shows where it is without moving the user's selection. A
+ * playing or muted page shows a speaker as a marker; Mute tab is the control.
  */
 export function BrowserTabIcon({ tabId, scopeId, className }: BrowserTabIconProps) {
   const tab = useBrowserSessionStore((state) =>
@@ -54,16 +51,15 @@ export function BrowserTabIcon({ tabId, scopeId, className }: BrowserTabIconProp
   return (
     <span className={cn('relative flex items-center justify-center', className)}>
       {agentWorking ? (
-        <ThinkingLoader size={14} startVariant='corners' />
+        <Spinner className='text-[var(--brand-blue)]' />
       ) : tab?.issue ? (
-        <CircleAlert className='size-[12px] text-[var(--text-icon)]' />
+        <CircleAlert className='size-4 text-[var(--text-icon)]' />
       ) : tab?.audible || tab?.muted ? (
         <span
           aria-hidden
-          title={tab.muted ? 'Muted' : 'Playing audio'}
           className='flex size-full items-center justify-center text-[var(--text-icon)]'
         >
-          {tab.muted ? <VolumeX className='size-[14px]' /> : <Volume2 className='size-[14px]' />}
+          {tab.muted ? <VolumeX className='size-4' /> : <Volume2 className='size-4' />}
         </span>
       ) : (
         <>
@@ -72,22 +68,15 @@ export function BrowserTabIcon({ tabId, scopeId, className }: BrowserTabIconProp
               key={hostname}
               src={faviconSrc(hostname)}
               alt=''
-              className={cn(
-                'size-[16px] rounded-[3px]',
-                !faviconLoaded && 'pointer-events-none absolute opacity-0'
-              )}
+              className={cn('size-4', !faviconLoaded && 'pointer-events-none absolute opacity-0')}
               onLoad={() => setFavicon({ hostname, status: 'loaded' })}
               onError={() => setFavicon({ hostname, status: 'failed' })}
             />
           )}
           {showSpinner ? (
-            <Loader
-              animate
-              className='size-[14px] text-[var(--text-icon)] [--loader-duration:650ms]'
-              strokeWidth={2}
-            />
+            <Spinner />
           ) : !faviconLoaded || faviconFailed ? (
-            <Globe className='size-[12px] text-[var(--text-icon)]' />
+            <Globe className='size-4 text-[var(--text-icon)]' />
           ) : null}
         </>
       )}

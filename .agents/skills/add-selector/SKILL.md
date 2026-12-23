@@ -112,20 +112,21 @@ explicit security-owner acceptance; do not broaden it or describe it as hard-bou
 
 ## Focused validation
 
-Follow nearby Vitest and route-test style. Do not add an authorization matrix for every ordinary
-provider attachment; the shared executor tests own shared security behavior.
+Do not add an authorization matrix for every ordinary provider attachment; the shared executor
+tests own shared security behavior.
 
 Add a focused adapter test when behavior is special, such as pagination, nontrivial destination
 binding, provider-specific projection, or a raw-connection policy. For an ordinary fixed-origin OAuth
 list, manifest/registry exhaustiveness plus an existing provider primitive test is usually enough.
 
-Run the smallest relevant set, then:
+Run the focused tests, then:
 
 ```bash
 bun run --cwd apps/sim test <focused selector tests>
 bun run --cwd apps/sim type-check
 bun run check:fork-dependent-coverage
 bun run check:client-boundary
+bun run check:api-validation:strict
 git diff --check
 ```
 

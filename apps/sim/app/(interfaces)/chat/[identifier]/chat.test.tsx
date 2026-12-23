@@ -11,10 +11,8 @@ vi.mock('@/hooks/queries/chats', () => ({
     data: { kind: 'config', config: { id: 'chat-1', title: 'Chat', description: '' } },
   }),
 }))
-vi.mock('@/hooks/queries/github-stars', () => ({ useGitHubStars: () => ({ data: 0 }) }))
 vi.mock('@/ee/sso/components/sso-auth', () => ({ default: () => null }))
 
-import { Tooltip } from '@sim/emcn'
 import ChatClient from '@/app/(interfaces)/chat/[identifier]/chat'
 
 let container: HTMLDivElement
@@ -54,13 +52,7 @@ beforeEach(() => {
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
-  act(() =>
-    root.render(
-      <Tooltip.Provider>
-        <ChatClient identifier='support' />
-      </Tooltip.Provider>
-    )
-  )
+  act(() => root.render(<ChatClient identifier='support' />))
 })
 
 afterEach(() => {

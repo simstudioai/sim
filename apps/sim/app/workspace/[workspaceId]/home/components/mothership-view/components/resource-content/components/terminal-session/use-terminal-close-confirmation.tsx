@@ -53,7 +53,8 @@ export function useTerminalCloseConfirmation(scopeId: string) {
         const current = tabs.find((tab) => tab.terminalId === target.terminalId)
         return current && (!current.running || current.running === target.running)
       })
-      if (!confirmed) toast.warning('A terminal changed. Review it before closing.')
+      if (!confirmed)
+        toast.warning('A terminal changed', { description: 'Review it before closing' })
     }
     pendingRef.current = null
     setRequest(null)
@@ -69,11 +70,11 @@ export function useTerminalCloseConfirmation(scopeId: string) {
         onOpenChange={(open) => {
           if (!open) settle(false)
         }}
-        title={request.targets.length === 1 ? 'Close terminal?' : 'Close terminals?'}
+        title={request.targets.length === 1 ? 'Close terminal' : 'Close terminals'}
         text={
           running.length === 1
-            ? `${describeRunningCommand(running[0])} is still running. Closing the terminal will stop it.`
-            : `${running.length} selected terminals have a running process. Closing these terminals will stop them.`
+            ? `${describeRunningCommand(running[0])} is still running. Closing the terminal stops it`
+            : `${running.length} selected terminals have a running process. Closing them stops them`
         }
         confirm={{
           label: request.targets.length === 1 ? 'Close terminal' : 'Close terminals',

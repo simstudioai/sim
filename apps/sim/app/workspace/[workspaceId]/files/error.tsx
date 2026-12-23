@@ -4,12 +4,6 @@ import { type ErrorBoundaryProps, ErrorState } from '@/app/workspace/[workspaceI
 
 export default function FilesError({ error, reset }: ErrorBoundaryProps) {
   return (
-    <ErrorState
-      error={error}
-      reset={reset}
-      title='Failed to load files'
-      description='Try again.'
-      loggerName='FilesError'
-    />
+    <ErrorState error={error} reset={reset} title="Couldn't load files" loggerName='FilesError' />
   )
 }

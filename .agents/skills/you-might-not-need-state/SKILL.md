@@ -1,6 +1,6 @@
 ---
 name: you-might-not-need-state
-description: Analyze and fix unnecessary useState, derived state, and server-state-in-local-state anti-patterns
+description: Find and fix unnecessary useState: derived values, copied server data, mirrored props, chained state effects. Use when reviewing React components, or as the state pass of `/cleanup`.
 argument-hint: "[scope] [fix=true|false]"
 ---
 
@@ -12,9 +12,7 @@ Arguments:
 
 User arguments: $ARGUMENTS
 
-## Context
-
-React Query owns server data, nuqs (URL) owns shareable view-state (tabs, filters, search, sort, pagination, selected id), Zustand owns global client state, and `useState` owns only ephemeral UI (open/closed, hover, local form input). Server data should never be copied into useState or Zustand — React Query is the single source of truth.
+State ownership is in the root `CLAUDE.md` → Code Conventions → State ownership.
 
 ## References
 

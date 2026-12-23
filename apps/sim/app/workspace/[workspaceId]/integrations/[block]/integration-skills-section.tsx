@@ -1,19 +1,18 @@
 'use client'
 
 import { useMemo, useRef, useState } from 'react'
-import { Chip, toast } from '@sim/emcn'
+import { ActivityRow, Chip, toast } from '@sim/emcn'
 import { Check, Plus } from '@sim/emcn/icons'
+import { AgentSkillsIcon } from '@/components/icons'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { captureEvent } from '@/lib/posthog/client'
-import { SkillTile } from '@/app/workspace/[workspaceId]/components/skill-tile'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+import { IntegrationSection } from '@/app/workspace/[workspaceId]/integrations/components/integration-section'
+import { useWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
 import { isSkillNameConflictError } from '@/app/workspace/[workspaceId]/skills/components/utils'
 import type { SuggestedSkill } from '@/blocks/types'
 import { useCreateSkill, useSkills } from '@/hooks/queries/skills'
 import { usePostHog } from '@/hooks/use-posthog'
+import { useUserPermissions } from '@/hooks/use-user-permissions'
 
 interface IntegrationSkillsSectionProps {
   skills: readonly SuggestedSkill[]
@@ -26,26 +25,33 @@ interface SkillRowProps {
   added: boolean
   pending: boolean
   disabled: boolean
+  /** Readers can't create skills, so they see only the Added state. */
+  canAdd: boolean
   onAdd: () => void
 }
 
-function SkillRow({ skill, added, pending, disabled, onAdd }: SkillRowProps) {
+function SkillRow({ skill, added, pending, disabled, canAdd, onAdd }: SkillRowProps) {
   return (
-    <SettingsResourceRow
-      iconVariant='custom'
-      icon={<SkillTile />}
+    <ActivityRow
+      readOnly
+      leading={<AgentSkillsIcon />}
       title={skill.name}
-      description={skill.description}
-      trailing={
+      detail={skill.description}
+      actions={
         added ? (
           <Chip leftIcon={Check} disabled>
             Added
           </Chip>
-        ) : (
-          <Chip variant='primary' leftIcon={Plus} onClick={onAdd} disabled={disabled}>
-            {pending ? 'Adding...' : 'Add'}
+        ) : canAdd ? (
+          <Chip
+            leftIcon={Plus}
+            onClick={onAdd}
+            disabled={disabled}
+            aria-label={`${pending ? 'Adding' : 'Add'} ${skill.name}`}
+          >
+            {pending ? 'Adding…' : 'Add'}
           </Chip>
-        )
+        ) : undefined
       }
     />
   )
@@ -63,6 +69,8 @@ export function IntegrationSkillsSection({
   integrationType,
 }: IntegrationSkillsSectionProps) {
   const posthog = usePostHog()
+  // The host context, as on the Skills page: creating a skill needs write access.
+  const { canEdit } = useUserPermissions(useWorkspaceHostContext().viewer.permission)
   const { data: existingSkills = [], isPending, isPlaceholderData } = useSkills(workspaceId)
   const createSkill = useCreateSkill()
   const skillsReady = !isPending && !isPlaceholderData
@@ -90,9 +98,11 @@ export function IntegrationSkillsSection({
       // everyone with workspace access can already see and use it, so there is
       // nothing to request and retrying can never succeed.
       if (isSkillNameConflictError(error)) {
-        toast.error(`"${skill.name}" is already in this workspace`)
+        toast.error("Couldn't add skill", {
+          description: `"${skill.name}" is already in this workspace`,
+        })
       } else {
-        toast.error(`Failed to add "${skill.name}". Try again.`)
+        toast.error("Couldn't add skill", { description: getUserFacingErrorMessage(error, '') })
       }
     } finally {
       inFlight.delete(skill.name)
@@ -105,19 +115,18 @@ export function IntegrationSkillsSection({
   }
 
   return (
-    <SettingsSection label='Skills'>
-      <div className={RESOURCE_LIST_STACK}>
-        {skills.map((skill, index) => (
-          <SkillRow
-            key={skill.name}
-            skill={skill}
-            added={skillsReady && existingNames.has(skill.name)}
-            pending={pendingNames.has(skill.name)}
-            disabled={pendingNames.has(skill.name) || !skillsReady}
-            onAdd={() => handleAdd(skill, index)}
-          />
-        ))}
-      </div>
-    </SettingsSection>
+    <IntegrationSection label='Skills'>
+      {skills.map((skill, index) => (
+        <SkillRow
+          key={skill.name}
+          skill={skill}
+          added={skillsReady && existingNames.has(skill.name)}
+          pending={pendingNames.has(skill.name)}
+          disabled={pendingNames.has(skill.name) || !skillsReady}
+          canAdd={canEdit}
+          onAdd={() => handleAdd(skill, index)}
+        />
+      ))}
+    </IntegrationSection>
   )
 }

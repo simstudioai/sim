@@ -5,7 +5,15 @@ import { toast } from '@sim/emcn'
 import { Columns2, Eye, Pencil, PlayOutline, ShieldCheck } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
+import { EmptyState } from '@/components/empty-state/empty-state'
+import { ResourceLoadError } from '@/components/resource-states'
+import {
+  getUserFacingErrorMessage,
+  isBlockingQueryError,
+  isNotFoundRead,
+} from '@/lib/api/client/errors'
 import type { WorkflowTestDetail } from '@/lib/api/contracts/workflow-tests'
+import { ErrorShell } from '@/app/workspace/[workspaceId]/components/error'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import {
   FileViewer,
@@ -20,8 +28,6 @@ import {
 } from '@/hooks/queries/workflow-tests'
 import { useWorkspaceFileRecord } from '@/hooks/queries/workspace-files'
 import { testRunSelectionKey, useTestRunSelectionStore } from '@/stores/workflow-tests/store'
-
-const FILE_NOT_FOUND_MESSAGE = 'File not found'
 
 interface TestTarget {
   workspaceId: string
@@ -44,6 +50,8 @@ export function TestDetail({ workspaceId, name }: TestTarget) {
   const run = useTestRunAction({ workspaceId, name, running: isRunning(query.data) })
   const [previewMode, setPreviewMode] = useState<PreviewMode>('preview')
 
+  if (isNotFoundRead(query)) return <ErrorShell title='Test not found' />
+
   return (
     <Resource>
       <Resource.Header
@@ -57,11 +65,12 @@ export function TestDetail({ workspaceId, name }: TestTarget) {
         ]}
         actions={[
           {
-            text: previewMode === 'editor' ? 'Split' : previewMode === 'split' ? 'Preview' : 'Edit',
+            label:
+              previewMode === 'editor' ? 'Split' : previewMode === 'split' ? 'Preview' : 'Edit',
             icon: previewMode === 'editor' ? Columns2 : previewMode === 'split' ? Eye : Pencil,
             onSelect: () => setPreviewMode((mode) => NEXT_PREVIEW_MODE[mode]),
           },
-          run,
+          ...(run ? [run] : []),
         ]}
       />
       <TestView workspaceId={workspaceId} name={name} previewMode={previewMode} />
@@ -73,7 +82,7 @@ interface TestRunActionInput extends TestTarget {
   running: boolean
 }
 
-/** The Run action for one test, shared by the page header and the chat tab. */
+/** The Run action for one test, shared by the page header and the chat tab; `null` for a reader. */
 export function useTestRunAction({ workspaceId, name, running }: TestRunActionInput) {
   const canEdit = useUserPermissionsContext().canEdit === true
   const runTests = useRunWorkflowTests(workspaceId)
@@ -81,15 +90,19 @@ export function useTestRunAction({ workspaceId, name, running }: TestRunActionIn
     (state) => state.unsavedTests[testRunSelectionKey(workspaceId, name)] === true
   )
   const busy = running || runTests.isPending
+  if (!canEdit) return null
   return {
     id: 'run',
     icon: PlayOutline,
-    text: busy ? 'Running...' : unsaved ? 'Unsaved' : 'Run',
-    disabled: !canEdit || busy || unsaved,
+    label: busy ? 'Running…' : unsaved ? 'Unsaved' : 'Run',
+    disabled: busy || unsaved,
     onSelect: () =>
       runTests.mutate(
         { version: VERSION, names: [name] },
-        { onError: (error) => toast.error(error.message) }
+        {
+          onError: (error) =>
+            toast.error("Couldn't run test", { description: getUserFacingErrorMessage(error, '') }),
+        }
       ),
   }
 }
@@ -122,21 +135,24 @@ export function TestView({ workspaceId, name, previewMode }: TestViewProps) {
   })
 
   const error = query.error ?? file.error
-  if (error || file.data === null) {
-    return (
-      <p role='alert' className='p-6 text-small text-[var(--text-error)]'>
-        {error?.message ?? FILE_NOT_FOUND_MESSAGE}
-      </p>
-    )
-  }
+  const loadError = error ? (
+    <ResourceLoadError
+      message={getUserFacingErrorMessage(error, "Couldn't load test")}
+      isRetrying={query.isFetching || file.isFetching}
+      onRetry={() => void (query.error ? query.refetch() : file.refetch())}
+    />
+  ) : null
+  if (isNotFoundRead(query) || file.data === null) return <EmptyState title='Test not found' />
+  if (isBlockingQueryError(query) || isBlockingQueryError(file)) return loadError
   if (!detail || !file.data) return null
 
   return (
     <div className='relative flex min-h-0 flex-1 flex-col'>
+      {loadError}
       {saveError && previewMode !== 'preview' && (
         <div
           role='alert'
-          className='border-b border-[var(--border)] px-5 py-2.5 text-small text-[var(--text-error)]'
+          className='border-b border-[var(--border)] px-5 py-2.5 text-sm text-[var(--text-error)]'
         >
           <span className='text-[var(--text-primary)]'>Not saved: </span>
           <span className='font-mono text-caption whitespace-pre-wrap'>{saveError}</span>
@@ -153,7 +169,7 @@ export function TestView({ workspaceId, name, previewMode }: TestViewProps) {
         enableFind
         onDirtyChange={(dirty) => setUnsaved(testKey, dirty)}
         onSaveError={(saveFailure) =>
-          setSaveError(getErrorMessage(saveFailure, 'Failed to save test'))
+          setSaveError(getErrorMessage(saveFailure, "Couldn't save test"))
         }
         onSaveStatusChange={(status) => {
           if (status !== 'saved') return

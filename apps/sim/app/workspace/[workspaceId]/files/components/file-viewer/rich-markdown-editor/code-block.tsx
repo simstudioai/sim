@@ -58,7 +58,9 @@ const LANGUAGE_OPTIONS = [
 ] as const
 
 /**
- * Code block view with hover controls (language picker, line-wrap, copy). When the block holds
+ * Code block view. On a prose surface plain code carries a header row, as a chat reply's code
+ * block does: the language (a picker while editable) and the line-wrap and copy actions; a bare
+ * host gets them as hover controls. When the block holds
  * Mermaid — tagged ```mermaid or {@link looksLikeMermaid auto-detected} — it renders as a diagram
  * whenever the cursor is outside it (and always in read-only), and as editable source while the
  * cursor is inside, re-rendering on blur (the Linear/GitHub model). The source `<pre>` stays mounted
@@ -71,7 +73,7 @@ function CodeBlockView({ node, updateAttributes, editor, getPos }: ReactNodeView
   const [menuOpen, setMenuOpen] = useState(false)
   const [editingInline, setEditingInline] = useState(false)
   const [peekSource, setPeekSource] = useState(false)
-  const { copied, copy } = useCopyToClipboard({ resetMs: 1500 })
+  const { copied, copy } = useCopyToClipboard()
   const editable = useEditorEditable(editor)
   const isStreaming = useContext(MarkdownStreamingContext)
 
@@ -141,83 +143,119 @@ function CodeBlockView({ node, updateAttributes, editor, getPos }: ReactNodeView
       .run()
   }
 
-  return (
-    <NodeViewWrapper className='group relative'>
-      <div
-        className={cn(
-          'absolute top-1.5 right-2 z-10 flex items-center gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 [@media(any-pointer:coarse)]:opacity-100 [@media(hover:none)]:opacity-100',
-          isDiff && showRendered && 'top-3 right-3 opacity-100',
-          isRendered && showSource && 'static mb-1 justify-end opacity-100',
-          menuOpen && 'opacity-100'
-        )}
-        contentEditable={false}
-      >
-        {isRendered && (
-          <ToolbarButton
-            icon={showSource ? Eye : Code}
-            label={
-              showSource
-                ? isDashboard
-                  ? 'Show dashboard'
-                  : isDiff
-                    ? 'Show diff'
-                    : 'Show diagram'
-                : 'Show source'
+  /**
+   * A prose surface frames plain code with a header row, as a chat reply's code block is. A bare
+   * host (the canvas Note) paints its own code surface, so it keeps the hover controls.
+   */
+  const hasHeader = !isRendered && editor.view.dom.classList.contains('sim-prose')
+
+  const languageControl = editable ? (
+    // Editable: a language picker. Read-only: a static label — selecting a language calls
+    // updateAttributes, which would mutate a doc that must not change.
+    <DropdownMenu onOpenChange={setMenuOpen}>
+      <DropdownMenuTrigger asChild>
+        <button
+          type='button'
+          aria-label='Code language'
+          className={cn(
+            chipVariants({ size: 'sm' }),
+            'text-[var(--text-muted)] data-[state=open]:bg-[var(--surface-active)] data-[state=open]:text-[var(--text-primary)]'
+          )}
+        >
+          {label}
+          <ChevronDown className='size-3.5 text-[var(--text-icon)]' />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align={hasHeader ? 'start' : 'end'}>
+        {LANGUAGE_OPTIONS.map((option) => (
+          <DropdownMenuItem
+            key={option.value}
+            onSelect={() =>
+              updateAttributes({ language: option.value === PLAIN ? null : option.value })
             }
-            onClick={toggleSource}
-          />
-        )}
-        {!isRendered &&
-          (editable ? (
-            // Editable: a language picker. Read-only: a static label — selecting a language calls
-            // updateAttributes, which would mutate a doc that must not change.
-            <DropdownMenu onOpenChange={setMenuOpen}>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type='button'
-                  aria-label='Code language'
-                  className={cn(
-                    chipVariants({ variant: 'default' }),
-                    'h-[24px] gap-1 px-1.5 text-[var(--text-muted)] data-[state=open]:bg-[var(--surface-active)] data-[state=open]:text-[var(--text-body)]'
-                  )}
-                >
-                  {label}
-                  <ChevronDown className='size-[14px] text-[var(--text-icon)]' />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align='end'>
-                {LANGUAGE_OPTIONS.map((option) => (
-                  <DropdownMenuItem
-                    key={option.value}
-                    onSelect={() =>
-                      updateAttributes({ language: option.value === PLAIN ? null : option.value })
-                    }
-                  >
-                    {option.label}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
+          >
+            {option.label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  ) : (
+    <span
+      className={cn(
+        'text-caption text-[var(--text-muted)]',
+        !hasHeader && 'flex h-[24px] items-center px-1.5'
+      )}
+    >
+      {label}
+    </span>
+  )
+  const wrapButton = (isDiff || (!isRendered && editable)) && (
+    <ToolbarButton
+      icon={Wrap}
+      label='Toggle line wrap'
+      isActive={wrap}
+      onClick={() => setWrap((value) => !value)}
+    />
+  )
+  const copyButton = (
+    <ToolbarButton
+      icon={copied ? Check : Duplicate}
+      label={copied ? 'Copied' : isDiff ? 'Copy diff' : 'Copy code'}
+      onClick={() => copy(text)}
+    />
+  )
+
+  return (
+    <NodeViewWrapper className={cn('group relative', hasHeader && 'sim-prose-code-block')}>
+      {hasHeader ? (
+        <div
+          className={cn(
+            'flex items-center justify-between gap-2 py-1.5 pr-2',
+            editable ? 'pl-2.5' : 'pl-4'
+          )}
+          contentEditable={false}
+        >
+          {languageControl}
+          <div className='flex items-center gap-0.5'>
+            {wrapButton}
+            {copyButton}
+          </div>
+        </div>
+      ) : (
+        <div
+          className={cn(
+            'absolute top-1.5 right-2 z-10 flex items-center gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 [@media(any-pointer:coarse)]:opacity-100 [@media(hover:none)]:opacity-100',
+            isDiff && showRendered && 'top-3 right-3 opacity-100',
+            isRendered && showSource && 'static mb-1 justify-end opacity-100',
+            menuOpen && 'opacity-100'
+          )}
+          contentEditable={false}
+        >
+          {isRendered ? (
+            <ToolbarButton
+              icon={showSource ? Eye : Code}
+              label={
+                showSource
+                  ? isDashboard
+                    ? 'Show dashboard'
+                    : isDiff
+                      ? 'Show diff'
+                      : 'Show diagram'
+                  : 'Show source'
+              }
+              onClick={toggleSource}
+            />
           ) : (
-            <span className='flex h-[24px] items-center px-1.5 text-caption text-[var(--text-muted)]'>
-              {label}
-            </span>
-          ))}
-        {(isDiff || (!isRendered && editable)) && (
-          <ToolbarButton
-            icon={Wrap}
-            label='Toggle line wrap'
-            isActive={wrap}
-            onClick={() => setWrap((value) => !value)}
-          />
-        )}
-        <ToolbarButton
-          icon={copied ? Check : Duplicate}
-          label={copied ? 'Copied' : isDiff ? 'Copy diff' : 'Copy code'}
-          onClick={() => copy(text)}
-        />
-      </div>
-      <pre className={cn('code-editor-theme pr-20', showRendered && 'hidden')} data-wrap={wrap}>
+            languageControl
+          )}
+          {wrapButton}
+          {copyButton}
+        </div>
+      )}
+      <pre
+        className={cn('code-editor-theme', !hasHeader && 'pr-20', showRendered && 'hidden')}
+        data-wrap={wrap}
+      >
         <NodeViewContent<'code'> as='code' />
       </pre>
       {showRendered && (
@@ -252,7 +290,7 @@ function CodeBlockView({ node, updateAttributes, editor, getPos }: ReactNodeView
 }
 
 /**
- * Code block with hover-revealed controls (language picker, line-wrap toggle, copy). The
+ * Code block with a header row (language picker, line-wrap toggle, copy). The
  * `language` attribute drives {@link CodeBlockHighlight}'s Prism highlighting and serializes to
  * the ```lang fence on save; wrap is a view-only preference.
  */

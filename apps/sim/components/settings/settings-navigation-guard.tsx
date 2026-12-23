@@ -59,9 +59,8 @@ export function SettingsNavigationGuard() {
     <ChipConfirmModal
       open={pendingLeave !== null}
       onOpenChange={(open) => !open && cancelLeave()}
-      srTitle='Unsaved changes'
       title='Unsaved changes'
-      text='Discard your unsaved changes?'
+      text='Unsaved changes are lost'
       dismissLabel='Keep editing'
       confirm={{ label: 'Discard changes', onClick: confirmLeave }}
     />

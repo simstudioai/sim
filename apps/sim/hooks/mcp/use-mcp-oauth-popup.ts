@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
-import { toError } from '@sim/utils/errors'
 import { useQueryClient } from '@tanstack/react-query'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { McpOauthCallbackMessage, McpOauthCallbackReason } from '@/lib/mcp/oauth'
 import { useStartMcpOauth } from '@/hooks/queries/mcp'
 import { mcpKeys } from '@/hooks/queries/utils/mcp-keys'
@@ -14,25 +14,25 @@ const logger = createLogger('useMcpOauthPopup')
 function reasonToMessage(reason: McpOauthCallbackReason | undefined): string {
   switch (reason) {
     case 'provider_denied':
-      return 'Access was denied. If you didn’t cancel, ask an admin to allow it.'
+      return 'Access was denied. If you didn’t cancel, ask an admin to allow it'
     case 'provider_error':
-      return 'The authorization server returned an error. Try again.'
+      return 'The authorization server returned an error'
     case 'invalid_state':
-      return 'Authorization expired. Try again.'
+      return 'Authorization expired'
     case 'user_mismatch':
-      return 'Finish authorizing with the Sim account you started with.'
+      return 'Finish authorizing with the Sim account you started with'
     case 'server_gone':
-      return 'This MCP server no longer exists.'
+      return 'This MCP server no longer exists'
     case 'insecure_url':
-      return 'The server URL must use HTTPS.'
+      return 'The server URL must use HTTPS'
     case 'token_exchange_failed':
-      return 'Failed to complete token exchange with the authorization server.'
+      return 'The authorization server refused the token exchange'
     case 'unauthenticated':
-      return 'Sign in and try again.'
+      return 'Sign in and try again'
     case 'missing_params':
-      return 'The authorization callback was missing required parameters.'
+      return 'The authorization callback was missing required parameters'
     default:
-      return 'Authorization failed. Try again.'
+      return ''
   }
 }
 
@@ -154,7 +154,9 @@ export function useMcpOauthPopup({ workspaceId }: UseMcpOauthPopupProps) {
         invalidateServer(serverId)
         toast.success('Server authorized')
       } else {
-        toast.error(reasonToMessage(data.reason))
+        toast.error("Couldn't authorize server", {
+          description: reasonToMessage(data.reason) || undefined,
+        })
       }
     }
     return () => channel.close()
@@ -176,7 +178,7 @@ export function useMcpOauthPopup({ workspaceId }: UseMcpOauthPopupProps) {
       )
       if (!popup) {
         starting.delete(serverId)
-        toast.error('Allow pop-ups for this site, then try again.')
+        toast.error("Couldn't open authorization", { description: 'Allow pop-ups for this site' })
         return
       }
       popup.focus?.()
@@ -210,7 +212,7 @@ export function useMcpOauthPopup({ workspaceId }: UseMcpOauthPopupProps) {
             popup.close()
           } catch {}
           decConnecting(serverId)
-          toast.error('Allow pop-ups for this site, then try again.')
+          toast.error("Couldn't open authorization", { description: 'Allow pop-ups for this site' })
           return
         }
         // Track the in-flight flow by its `state` nonce for the BroadcastChannel gate, bounded by
@@ -222,7 +224,7 @@ export function useMcpOauthPopup({ workspaceId }: UseMcpOauthPopupProps) {
         }
         pendingFlows.set(state, flow)
         // Best-effort label clear when the user closes the popup: under COOP `closed` can
-        // misreport true, so this only clears the "Waiting for authorization..." share of
+        // misreport true, so this only clears the "Waiting for authorization…" share of
         // the count — the flow entry stays registered, and a completion that still arrives
         // over the BroadcastChannel is honored (settleFlow skips the double-decrement).
         flow.poll = window.setInterval(() => {
@@ -246,7 +248,9 @@ export function useMcpOauthPopup({ workspaceId }: UseMcpOauthPopupProps) {
         } catch {}
         decConnecting(serverId) // this attempt ends; any prior flow keeps its own count
         logger.error('Failed to start MCP OAuth', e)
-        toast.error(toError(e).message || 'Failed to start authorization')
+        toast.error("Couldn't start authorization", {
+          description: getUserFacingErrorMessage(e, ''),
+        })
       } finally {
         starting.delete(serverId)
       }

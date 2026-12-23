@@ -25,8 +25,6 @@ export const googleCalendarConnectorMeta: ConnectorMeta = {
 
   permissionScopedListing: { capFieldIds: ['maxEvents'] },
   mirrorsSourceAcls: true,
-  adminSetupHint:
-    'Use a service account with domain-wide delegation to index selected Google Workspace calendars. Each person searches only their own view of events.',
   configFields: [
     {
       id: 'adminEmail',
@@ -42,7 +40,6 @@ export const googleCalendarConnectorMeta: ConnectorMeta = {
       id: 'userEmails',
       title: 'Users',
       showInAdminModeOnly: true,
-      setupGroup: 'options',
       type: 'short-input',
       multi: true,
       required: false,
@@ -92,7 +89,6 @@ export const googleCalendarConnectorMeta: ConnectorMeta = {
     },
     {
       id: 'searchQuery',
-      setupGroup: 'options',
       title: 'Search Query',
       type: 'short-input',
       placeholder: 'e.g. standup, sprint review (optional)',
@@ -102,7 +98,6 @@ export const googleCalendarConnectorMeta: ConnectorMeta = {
     },
     {
       id: 'includeAttendees',
-      setupGroup: 'options',
       title: 'Include Attendees',
       type: 'dropdown',
       required: false,
@@ -116,7 +111,6 @@ export const googleCalendarConnectorMeta: ConnectorMeta = {
     },
     {
       id: 'maxEvents',
-      setupGroup: 'options',
       title: 'Max Events',
       type: 'short-input',
       required: false,

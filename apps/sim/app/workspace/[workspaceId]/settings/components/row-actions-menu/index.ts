@@ -1,1 +1,1 @@
-export { type RowAction, RowActionsMenu } from './row-actions-menu'
+export { type RowAction, RowPrimaryAction, SettingsRowActions } from './settings-row-actions'

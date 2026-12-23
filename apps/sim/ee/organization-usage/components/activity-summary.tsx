@@ -11,7 +11,9 @@ import {
   DashboardMetric,
   formatChartLatency,
 } from '@sim/emcn'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { OrganizationActivitySummary } from '@/lib/api/contracts/organization-activity'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   USAGE_CHAT_COLOR,
@@ -48,8 +50,9 @@ const OUTCOME_VALUE: Record<(typeof OUTCOMES)[number]['id'], (point: ActivityPoi
 interface ActivitySummaryProps {
   summary?: OrganizationActivitySummary
   loading?: boolean
-  error?: boolean
-  onRetry?: () => void
+  error: unknown
+  isRetrying: boolean
+  onRetry: () => void
 }
 
 export function formatPercent(rate: number | null): string {
@@ -61,8 +64,16 @@ export function formatPercent(rate: number | null): string {
       }).format(rate)
 }
 
-export function ActivitySummary({ summary, loading, error, onRetry }: ActivitySummaryProps) {
+export function ActivitySummary({
+  summary: loaded,
+  loading,
+  error,
+  isRetrying,
+  onRetry,
+}: ActivitySummaryProps) {
   const highlight = useLegendHighlight(OUTCOME_IDS)
+  const loadBlocked = isBlockingQueryError({ isError: Boolean(error), error, data: loaded })
+  const summary = loadBlocked ? undefined : loaded
 
   const outcomeSeries = useMemo<BarChartSeries[]>(
     () =>
@@ -87,7 +98,7 @@ export function ActivitySummary({ summary, loading, error, onRetry }: ActivitySu
     {
       label: 'Workflow runs',
       value: totals?.workflowRuns.toLocaleString(),
-      description: 'Retained executions, grouped by start date.',
+      description: 'Retained executions, grouped by start date',
     },
     {
       label: 'Chat runs',
@@ -96,12 +107,11 @@ export function ActivitySummary({ summary, loading, error, onRetry }: ActivitySu
     {
       label: 'Chat members',
       value: totals?.chatMembers.toLocaleString(),
-      description: 'Members with recorded chat runs in this period.',
     },
     {
       label: 'Failure rate',
       value: formatPercent(totals?.failureRate ?? null),
-      description: 'Failed workflows as a share of completed and failed workflows.',
+      description: 'Failed workflows as a share of completed and failed workflows',
     },
     {
       label: 'Avg. duration',
@@ -111,19 +121,31 @@ export function ActivitySummary({ summary, loading, error, onRetry }: ActivitySu
           : totals.averageDurationMs === 0
             ? '0 ms'
             : formatChartLatency(totals.averageDurationMs),
-      description: 'Completed and failed workflows with a recorded duration.',
+      description: 'Completed and failed workflows with a recorded duration',
     },
   ]
-  const chartState = { loading, error: error ? 'Failed to load activity' : undefined, onRetry }
+  const chartState = {
+    loading,
+    error: loadBlocked ? "Couldn't load activity" : undefined,
+    onRetry,
+  }
 
   return (
     <div className={cn('flex flex-col gap-5', USAGE_PALETTE_CLASS)}>
-      <div className='grid grid-cols-[repeat(auto-fit,minmax(min(120px,100%),1fr))] gap-4'>
+      {Boolean(error) && !loadBlocked && (
+        <SettingsQueryErrorState
+          error={error}
+          fallback="Couldn't load activity"
+          isRetrying={isRetrying}
+          onRetry={onRetry}
+        />
+      )}
+      <div className='grid grid-cols-[repeat(auto-fit,minmax(min(100px,100%),1fr))] gap-4'>
         {metrics.map((metric) => (
           <DashboardMetric
             key={metric.label}
             {...metric}
-            value={error ? '—' : (metric.value ?? '—')}
+            value={metric.value ?? '—'}
             loading={loading}
           />
         ))}
@@ -132,7 +154,7 @@ export function ActivitySummary({ summary, loading, error, onRetry }: ActivitySu
         <div className='flex min-w-0 flex-col gap-2'>
           <ChartFrame
             title='Workflow runs'
-            description='Other includes canceled, paused, and unfinished runs.'
+            description='Other includes canceled, paused, and unfinished runs'
             height={CHART_HEIGHT}
             {...chartState}
           >
@@ -144,7 +166,7 @@ export function ActivitySummary({ summary, loading, error, onRetry }: ActivitySu
               highlightedSeriesId={highlight.highlightedId}
             />
           </ChartFrame>
-          <ChartLegend layout='row' items={OUTCOME_LEGEND} {...highlight.legendProps} />
+          <ChartLegend items={OUTCOME_LEGEND} {...highlight.legendProps} />
         </div>
         <ChartFrame title='Chat runs' height={CHART_HEIGHT} {...chartState}>
           <BarChart
@@ -177,7 +199,8 @@ export function OrganizationActivityOverview({
       <ActivitySummary
         summary={query.data}
         loading={query.isPending}
-        error={query.isError}
+        error={query.error}
+        isRetrying={query.isFetching}
         onRetry={() => void query.refetch()}
       />
     </SettingsSection>

@@ -10,7 +10,7 @@ import {
 } from '@/hooks/queries/current-user-data'
 
 /**
- * Hydrates the authenticated viewer's standalone General page with the exact
+ * Hydrates the authenticated viewer's standalone Preferences page with the exact
  * keys, values, and freshness windows consumed by its client queries.
  */
 export async function prefetchStandaloneGeneral(queryClient: QueryClient): Promise<void> {

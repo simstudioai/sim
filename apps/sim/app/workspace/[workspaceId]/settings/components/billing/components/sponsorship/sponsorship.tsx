@@ -3,20 +3,20 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   Badge,
+  Banner,
   Chip,
+  ChipConfirmModal,
   ChipLink,
   ChipModal,
   ChipModalBody,
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  OverflowText,
   toast,
-  Tooltip,
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryState } from 'nuqs'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { OrganizationSponsorship } from '@/lib/api/contracts/sponsorship'
 import { SPONSORSHIP_SETUP_RETURN_PARAM } from '@/lib/api/contracts/sponsorship'
 import {
@@ -24,6 +24,7 @@ import {
   formatSponsorshipDate,
 } from '@/lib/billing/sponsorships/dates'
 import { sponsorshipSetupReturnParam } from '@/app/workspace/[workspaceId]/settings/components/billing/search-params'
+import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import {
   useContinueSponsorship,
   useStartSponsorshipContinuation,
@@ -59,7 +60,8 @@ export interface SponsorshipActions {
   isOwner: boolean
   openContinue: () => void
   openPersonal: () => void
-  withdraw: () => void
+  /** Stops the paid continuation; rejects when the request fails. */
+  withdraw: () => Promise<void>
   isWithdrawing: boolean
 }
 
@@ -112,7 +114,7 @@ export function useSponsorshipActions(
           onError: (error) => {
             logger.error('Failed to confirm sponsorship continuation', { error })
             toast.error("Couldn't continue on paid", {
-              description: getErrorMessage(error, 'Try again in a moment.'),
+              description: getUserFacingErrorMessage(error, ''),
               action: { label: 'Try again', onClick: confirmSetup },
             })
           },
@@ -129,19 +131,10 @@ export function useSponsorshipActions(
       isOwner,
       openContinue: () => setContinueOpen(true),
       openPersonal: () => setPersonalOpen(true),
-      withdraw: () =>
-        withdraw.mutate(
-          { organizationId },
-          {
-            onSuccess: () => toast.success('Paid continuation stopped'),
-            onError: (error) => {
-              logger.error('Failed to withdraw sponsorship continuation', { error })
-              toast.error("Couldn't stop paid continuation", {
-                description: getErrorMessage(error, 'Try again in a moment.'),
-              })
-            },
-          }
-        ),
+      withdraw: async () => {
+        await withdraw.mutateAsync({ organizationId })
+        toast.success('Paid continuation stopped')
+      },
       isWithdrawing: withdraw.isPending,
     },
     modals,
@@ -149,11 +142,7 @@ export function useSponsorshipActions(
 }
 
 export function SponsoredBadge() {
-  return (
-    <Badge variant='gray-secondary' size='sm'>
-      Sponsored
-    </Badge>
-  )
+  return <Badge>Sponsored</Badge>
 }
 
 interface SponsoredExplorePlansChipProps {
@@ -163,28 +152,24 @@ interface SponsoredExplorePlansChipProps {
 /** The plan chip, disabled while sponsored, with the reason on hover. */
 export function SponsoredExplorePlansChip({ label }: SponsoredExplorePlansChipProps) {
   return (
-    <Tooltip.Root>
-      <Tooltip.Trigger asChild>
-        <span className='inline-flex'>
-          <Chip variant='border-shadow' disabled>
-            {label}
-          </Chip>
-        </span>
-      </Tooltip.Trigger>
-      <Tooltip.Content>
-        <p>Plan changes are unavailable while the organization is sponsored</p>
-      </Tooltip.Content>
-    </Tooltip.Root>
+    <Chip
+      variant='border-shadow'
+      disabled
+      disabledReason='Plan changes are unavailable while the organization is sponsored'
+    >
+      {label}
+    </Chip>
   )
 }
 
 interface AccountTeamLinkProps {
-  primary?: boolean
+  /** Bordered as a settings row's control; quiet in the ending callout. */
+  bordered?: boolean
 }
 
-function AccountTeamLink({ primary }: AccountTeamLinkProps) {
+function AccountTeamLink({ bordered }: AccountTeamLinkProps) {
   return (
-    <ChipLink href={ACCOUNT_TEAM_HREF} variant={primary ? 'primary' : undefined}>
+    <ChipLink href={ACCOUNT_TEAM_HREF} variant={bordered ? 'border-shadow' : undefined}>
       Talk to your account team
     </ChipLink>
   )
@@ -204,8 +189,8 @@ export function SponsorshipEndingCallout({ actions }: SponsorshipEndingCalloutPr
   if (sponsorship.continuation || days > ENDING_SOON_DAYS) return null
   const end = formatSponsorshipDate(sponsorship.endsAt)
   return (
-    <div className='flex items-center gap-3 rounded-xl border border-[var(--border)] px-4 py-3'>
-      <span className='mt-[7px] size-[7px] shrink-0 self-start rounded-full bg-[var(--badge-orange-text)]' />
+    <Banner className='flex items-center gap-2 rounded-2xl px-4'>
+      <span className='mt-1.5 size-2 shrink-0 self-start rounded-full bg-[var(--badge-orange-text)]' />
       <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
         <span className='text-sm text-[var(--text-primary)]'>
           {days === 1 ? 'Sponsorship ends in 1 day' : `Sponsorship ends in ${days} days`}
@@ -220,29 +205,13 @@ export function SponsorshipEndingCallout({ actions }: SponsorshipEndingCalloutPr
         <span className='flex shrink-0 items-center gap-2'>
           <Chip onClick={actions.openPersonal}>Personal plan</Chip>
           {sponsorship.canManage ? (
-            <Chip variant='primary' onClick={actions.openContinue}>
-              {`Continue on ${sponsorship.planName}`}
-            </Chip>
+            <Chip onClick={actions.openContinue}>{`Continue on ${sponsorship.planName}`}</Chip>
           ) : (
-            <AccountTeamLink primary />
+            <AccountTeamLink />
           )}
         </span>
       )}
-    </div>
-  )
-}
-
-interface RowProps {
-  label: string
-  children: React.ReactNode
-}
-
-function Row({ label, children }: RowProps) {
-  return (
-    <div className='flex items-center justify-between gap-3'>
-      <OverflowText label={label} className='text-small text-[var(--text-body)]' />
-      {children}
-    </div>
+    </Banner>
   )
 }
 
@@ -251,7 +220,7 @@ interface ValueProps {
 }
 
 function Value({ children }: ValueProps) {
-  return <span className='shrink-0 text-small text-[var(--text-muted)]'>{children}</span>
+  return <span className='shrink-0 text-sm text-[var(--text-primary)]'>{children}</span>
 }
 
 interface EndRowProps {
@@ -262,27 +231,25 @@ interface EndRowProps {
 function EndRow({ sponsorship }: EndRowProps) {
   const extended = sponsorship.endsAt !== sponsorship.originalEndsAt
   return (
-    <Row label='Sponsorship ends'>
+    <SettingsRow
+      label='Sponsorship ends'
+      description={
+        extended
+          ? `Originally ${formatSponsorshipDate(sponsorship.originalEndsAt, 'short')}`
+          : undefined
+      }
+    >
       <span className='flex shrink-0 items-center gap-2'>
         {extended && (
-          <Tooltip.Root>
-            <Tooltip.Trigger asChild>
-              <span className='inline-flex'>
-                <Badge variant='gray-secondary' size='sm'>
-                  {new Date(sponsorship.endsAt) > new Date(sponsorship.originalEndsAt)
-                    ? 'Extended'
-                    : 'Moved'}
-                </Badge>
-              </span>
-            </Tooltip.Trigger>
-            <Tooltip.Content>
-              <p>{`Originally ${formatSponsorshipDate(sponsorship.originalEndsAt, 'short')}`}</p>
-            </Tooltip.Content>
-          </Tooltip.Root>
+          <Badge>
+            {new Date(sponsorship.endsAt) > new Date(sponsorship.originalEndsAt)
+              ? 'Extended'
+              : 'Moved'}
+          </Badge>
         )}
         <Value>{formatSponsorshipDate(sponsorship.endsAt, 'short')}</Value>
       </span>
-    </Row>
+    </SettingsRow>
   )
 }
 
@@ -318,51 +285,81 @@ export function SponsorshipSubscriptionRows({
   const calloutShown = !continuation && daysLeft(sponsorship.endsAt) <= ENDING_SOON_DAYS
   const firstCharge = firstChargeText(sponsorship)
   const isTeam = sponsorship.kind === 'team'
+  const [confirmingStop, setConfirmingStop] = useState(false)
 
   return (
     <>
       <EndRow sponsorship={sponsorship} />
       {firstCharge && (
-        <Row label='First charge'>
+        <SettingsRow label='First charge' description='Charged when the sponsorship ends'>
           <Value>{firstCharge}</Value>
-        </Row>
+        </SettingsRow>
       )}
       {children}
       {isTeam && (
-        <div className='flex items-center justify-between gap-3'>
-          <div className='flex min-w-0 flex-col'>
-            <span className='text-small text-[var(--text-body)]'>Payment method</span>
-            <OverflowText
-              label={continuation?.cardLabel ?? 'No card on file'}
-              className='text-caption text-[var(--text-muted)]'
-            />
-          </div>
-        </div>
+        <SettingsRow
+          label='Payment method'
+          description={continuation?.cardLabel ?? 'No card on file'}
+        />
       )}
       {continuation ? (
-        <Row label={`Continues on ${sponsorship.planName} after ${endShort}`}>
+        <SettingsRow
+          label='Paid continuation'
+          description={`Continues on ${sponsorship.planName} after ${endShort}`}
+        >
           {sponsorship.canManage && continuation.source === 'owner' ? (
-            <Chip disabled={actions.isWithdrawing} onClick={actions.withdraw}>
+            <Chip
+              variant='border-shadow'
+              destructiveHover
+              disabled={actions.isWithdrawing}
+              onClick={() => setConfirmingStop(true)}
+            >
               Stop paid continuation
             </Chip>
           ) : null}
-        </Row>
+        </SettingsRow>
       ) : calloutShown ? null : isOwner ? (
-        <Row label={`After ${endShort}, workspaces move to you`}>
+        <SettingsRow
+          label='After the sponsorship'
+          description={`After ${endShort}, workspaces move to you`}
+        >
           <span className='flex shrink-0 items-center gap-2'>
-            <Chip onClick={actions.openPersonal}>Personal plan</Chip>
+            <Chip variant='border-shadow' onClick={actions.openPersonal}>
+              Personal plan
+            </Chip>
             {sponsorship.canManage ? (
-              <Chip onClick={actions.openContinue}>{`Continue on ${sponsorship.planName}`}</Chip>
+              <Chip
+                variant='border-shadow'
+                onClick={actions.openContinue}
+              >{`Continue on ${sponsorship.planName}`}</Chip>
             ) : (
-              <AccountTeamLink />
+              <AccountTeamLink bordered />
             )}
           </span>
-        </Row>
+        </SettingsRow>
       ) : (
-        <Row label={`After ${endShort}`}>
-          <Value>Moves to the owner's account</Value>
-        </Row>
+        <SettingsRow
+          label='After the sponsorship'
+          description={`After ${endShort}, workspaces move to the owner's account`}
+        />
       )}
+      <ChipConfirmModal
+        open={confirmingStop}
+        onOpenChange={(open) => {
+          if (!open) setConfirmingStop(false)
+        }}
+        title='Stop paid continuation'
+        text={[
+          'The organization does not continue on ',
+          { text: sponsorship.planName, bold: true },
+          ` after ${endShort}, and nothing is charged`,
+        ]}
+        confirm={{
+          label: 'Stop',
+          pendingLabel: 'Stopping…',
+          onClick: actions.withdraw,
+        }}
+      />
     </>
   )
 }
@@ -391,7 +388,7 @@ function ContinueModal({ organizationId, sponsorship, open, onOpenChange }: Cont
         onError: (error) => {
           logger.error('Failed to start sponsorship card setup', { error })
           toast.error("Couldn't open card setup", {
-            description: getErrorMessage(error, 'Try again in a moment.'),
+            description: getUserFacingErrorMessage(error, ''),
           })
         },
       }
@@ -418,7 +415,7 @@ function ContinueModal({ organizationId, sponsorship, open, onOpenChange }: Cont
         <ChipModalField
           type='custom'
           title='First charge'
-          hint={`Nothing is charged before ${firstCharge}. You can stop paid continuation until ${formatSponsorshipChangeCutoff(sponsorship.endsAt)}.`}
+          hint={`Nothing is charged before ${firstCharge}. You can stop paid continuation until ${formatSponsorshipChangeCutoff(sponsorship.endsAt)}`}
         >
           <Value>
             {sponsorship.monthlyTotalDollars === null
@@ -431,7 +428,7 @@ function ContinueModal({ organizationId, sponsorship, open, onOpenChange }: Cont
         onCancel={() => onOpenChange(false)}
         cancelDisabled={startSetup.isPending}
         primaryAction={{
-          label: startSetup.isPending ? 'Opening Stripe...' : 'Add card and continue',
+          label: startSetup.isPending ? 'Opening Stripe…' : 'Add card and continue',
           onClick: handleConfirm,
           disabled: startSetup.isPending,
         }}
@@ -468,7 +465,7 @@ function PersonalModal({ sponsorship, open, onOpenChange }: PersonalModalProps) 
         <ChipModalField
           type='custom'
           title='Then'
-          hint={`Available after ${end}. Everyone's usage in those workspaces is billed to your plan.`}
+          hint={`Available after ${end}. Everyone's usage in those workspaces is billed to your plan`}
         >
           <Value>Choose Pro or Max for yourself</Value>
         </ChipModalField>

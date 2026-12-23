@@ -112,11 +112,6 @@ export function liveSearchSourceMeta(
   const descriptions = LIVE_FIELD_DESCRIPTIONS[meta.id] ?? {}
   return {
     ...meta,
-    adminSetupHint: ['google_drive', 'gmail', 'google_calendar'].includes(meta.id)
-      ? 'Requires a service account with domain-wide delegation.'
-      : meta.id === 'coda'
-        ? undefined
-        : meta.adminSetupHint,
     configFields: meta.configFields
       .filter((field) => fields.includes(field.id))
       .map((field) => ({

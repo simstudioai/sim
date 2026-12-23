@@ -6,9 +6,10 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
   ProgressItem,
+  Spinner,
   toast,
 } from '@sim/emcn'
-import { CircleAlert, CircleCheck, Loader } from '@sim/emcn/icons'
+import { CircleAlert, CircleCheck } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { cancelTableImport, downloadExportResult } from '@/hooks/queries/tables'
 import { useImportTrayStore } from '@/stores/table/import-tray/store'
@@ -57,7 +58,7 @@ export function ImportProgressMenu({ workspaceId, tableId }: ImportProgressMenuP
     if (!row.jobId) return
     void downloadExportResult(row.workspaceId, row.jobId).catch((err) => {
       logger.error('Export download failed', { jobId: row.jobId, err })
-      toast.error('Failed to download. The export may have expired.')
+      toast.error("Couldn't download export", { description: 'The export may have expired' })
     })
   }
 
@@ -67,11 +68,11 @@ export function ImportProgressMenu({ workspaceId, tableId }: ImportProgressMenuP
         <Chip
           leftAdornment={
             anyRunning ? (
-              <Loader animate className='size-[14px] text-[var(--text-icon)]' />
+              <Spinner />
             ) : anyFailed ? (
-              <CircleAlert className='size-[14px] text-[var(--text-error)]' />
+              <CircleAlert className='size-3.5 text-[var(--text-error)]' />
             ) : (
-              <CircleCheck className='size-[14px] text-[var(--text-icon)]' />
+              <CircleCheck className='size-3.5 text-[var(--text-icon)]' />
             )
           }
         >
@@ -96,6 +97,7 @@ export function ImportProgressMenu({ workspaceId, tableId }: ImportProgressMenuP
                     type='button'
                     className='text-[var(--selection)] hover-hover:underline'
                     onClick={() => download(row)}
+                    aria-label={`Download ${row.title}`}
                   >
                     Download
                   </button>

@@ -7,7 +7,6 @@ import { z } from 'zod'
 vi.mock('@/lib/core/rate-limiter', () => rateLimiterMock)
 const mockEnforceUserRateLimit = rateLimiterMockFns.mockEnforceUserRateLimit
 
-import { requestJsonRevalidated } from '@/lib/api/client/request'
 import { defineRouteContract } from '@/lib/api/contracts'
 import { completeProjectFileUploadContract } from '@/lib/api/contracts/project-file-uploads'
 import { adminErrorPolicy } from '@/lib/api/server/admin/route'
@@ -382,29 +381,30 @@ describe('revalidation by ETag', () => {
       useCase: { operation, execute },
       entityTag: (result) => `v-${result.value}`,
     })
-    const served: Response[] = []
-    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
-      const response = await handler(
-        new NextRequest(new Request(new URL(url, 'http://localhost'), init))
+    const read = (etag?: string | null) =>
+      handler(
+        new NextRequest('http://localhost/api/test/internal-json-route', {
+          headers: etag ? { 'If-None-Match': etag } : {},
+        })
       )
-      served.push(response.clone())
-      return response
-    })
 
-    const first = await requestJsonRevalidated(contract, {})
-    expect(first).toEqual({ notModified: false, body: { value: 'first' }, etag: '"v-first"' })
+    const first = await read()
+    expect(first.status).toBe(200)
+    await expect(first.json()).resolves.toEqual({ value: 'first' })
+    const etag = first.headers.get('etag')
+    expect(etag).toBe('"v-first"')
 
-    const unchanged = await requestJsonRevalidated(contract, {}, first.etag)
-    expect(unchanged).toEqual({ notModified: true, etag: '"v-first"' })
-    expect(served[1].status).toBe(304)
-    expect(await served[1].text()).toBe('')
+    const unchanged = await read(etag)
+    expect(unchanged.status).toBe(304)
+    expect(await unchanged.text()).toBe('')
 
     value = 'second'
-    const changed = await requestJsonRevalidated(contract, {}, first.etag)
-    expect(changed).toEqual({ notModified: false, body: { value: 'second' }, etag: '"v-second"' })
+    const changed = await read(etag)
+    expect(changed.status).toBe(200)
+    await expect(changed.json()).resolves.toEqual({ value: 'second' })
+    expect(changed.headers.get('etag')).toBe('"v-second"')
     // The use case runs on every read, so authorization is never skipped by a matching tag.
     expect(execute).toHaveBeenCalledTimes(3)
-    vi.unstubAllGlobals()
   })
 })
 

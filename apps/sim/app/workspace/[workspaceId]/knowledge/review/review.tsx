@@ -1,20 +1,15 @@
 'use client'
 
-import { Chip } from '@sim/emcn'
-import { Database } from '@sim/emcn/icons'
+import { ActivityRow, EmptyLine, type MenuIcon } from '@sim/emcn'
+import { Check, Database, Trash, Undo } from '@sim/emcn/icons'
 import { formatDate } from '@sim/utils/formatting'
+import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import type { ReviewDocumentData } from '@/lib/api/contracts/knowledge/document-review'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import DocumentReviewLoading from '@/app/workspace/[workspaceId]/knowledge/review/loading'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   type DocumentReviewAnswer,
@@ -40,34 +35,35 @@ export function DocumentReview({ workspaceId }: DocumentReviewProps) {
   return (
     <Resource>
       <Resource.Header icon={Database} title='Unused documents' />
-      <div className='min-h-0 flex-1 overflow-y-auto py-6'>
-        <div className='mx-auto flex max-w-[960px] flex-col gap-8 px-8'>
-          <ReviewSection
-            title='Awaiting review'
-            emptyLabel='Nothing is awaiting review'
-            dateLabel='Archives {date} without an answer'
-            workspaceId={workspaceId}
-            query={awaiting}
-            answers={['keep', 'remove']}
-          />
-          <ReviewSection
-            title='Archived'
-            emptyLabel='No archived documents'
-            dateLabel='Archived {date}'
-            workspaceId={workspaceId}
-            query={archived}
-            answers={['restore']}
-          />
-        </div>
-      </div>
+      <Resource.Body width='page' className='gap-8'>
+        <ReviewSection
+          title='Awaiting review'
+          emptyLabel='No documents awaiting review'
+          dateLabel='Archives {date} without an answer'
+          workspaceId={workspaceId}
+          query={awaiting}
+          answers={['keep', 'remove']}
+        />
+        <ReviewSection
+          title='Archived'
+          emptyLabel='No archived documents'
+          dateLabel='Archived {date}'
+          workspaceId={workspaceId}
+          query={archived}
+          answers={['restore']}
+        />
+      </Resource.Body>
     </Resource>
   )
 }
 
-const ANSWER_LABELS: Record<DocumentReviewAnswer, { idle: string; pending: string }> = {
-  keep: { idle: 'Keep', pending: 'Keeping...' },
-  remove: { idle: 'Remove', pending: 'Removing...' },
-  restore: { idle: 'Restore', pending: 'Restoring...' },
+const ANSWER_LABELS: Record<
+  DocumentReviewAnswer,
+  { idle: string; pending: string; icon: MenuIcon }
+> = {
+  keep: { idle: 'Keep', pending: 'Keeping…', icon: Check },
+  remove: { idle: 'Remove', pending: 'Removing…', icon: Trash },
+  restore: { idle: 'Restore', pending: 'Restoring…', icon: Undo },
 }
 
 interface ReviewSectionProps {
@@ -92,23 +88,24 @@ function ReviewSection({
   query,
   answers,
 }: ReviewSectionProps) {
-  const documents = query.data?.pages.flatMap((page) => page.documents) ?? []
-  const loadFailed = query.error && !query.isFetchNextPageError
+  const blocked = isBlockingQueryError(query)
+  const data = blocked ? undefined : query.data
+  const documents = data?.pages.flatMap((page) => page.documents) ?? []
+  const loadFailed = query.error && (blocked || !query.isFetchNextPageError)
   return (
     <SettingsSection label={title}>
       {loadFailed && (
         <SettingsQueryErrorState
-          variant='inline'
           error={query.error}
-          fallback={`Could not load ${title.toLowerCase()}`}
+          fallback={`Couldn't load ${title.toLowerCase()}`}
           isRetrying={query.isFetching}
           onRetry={() => query.refetch()}
         />
       )}
       {documents.length === 0 ? (
-        !loadFailed && <SettingsEmptyState variant='inline'>{emptyLabel}</SettingsEmptyState>
+        !loadFailed && <EmptyLine>{emptyLabel}</EmptyLine>
       ) : (
-        <div className={RESOURCE_LIST_STACK}>
+        <div className='flex flex-col gap-0.5'>
           {documents.map((doc) => (
             <ReviewRow
               key={doc.id}
@@ -126,7 +123,7 @@ function ReviewSection({
         isFetchNextPageError={query.isFetchNextPageError}
         error={query.error}
         fetchNextPage={query.fetchNextPage}
-        fallback='Could not load more documents'
+        fallback="Couldn't load more documents"
       />
     </SettingsSection>
   )
@@ -145,36 +142,37 @@ function ReviewRow({ workspaceId, document, dateLabel, answers }: ReviewRowProps
 
   return (
     <div className='flex min-w-0 flex-col gap-1'>
-      <SettingsResourceRow
+      <ActivityRow
+        readOnly
+        flush
         title={document.filename}
-        description={when ? `${document.knowledgeBaseName} · ${when}` : document.knowledgeBaseName}
-        trailing={
-          <div className='flex items-center gap-2'>
-            {answers.map((kind) => (
-              <Chip
-                key={kind}
-                variant={kind === 'restore' ? 'primary' : undefined}
-                disabled={answer.isPending}
-                onClick={() =>
-                  answer.mutate({
-                    workspaceId,
-                    knowledgeBaseId: document.knowledgeBaseId,
-                    answer: kind,
-                    documentIds: [document.id],
-                  })
-                }
-              >
-                {answer.isPending && answer.variables?.answer === kind
+        detail={when ? `${document.knowledgeBaseName} · ${when}` : document.knowledgeBaseName}
+        actions={
+          <SettingsRowActions
+            subject={document.filename}
+            actions={answers.map((kind) => ({
+              label:
+                answer.isPending && answer.variables?.answer === kind
                   ? ANSWER_LABELS[kind].pending
-                  : ANSWER_LABELS[kind].idle}
-              </Chip>
-            ))}
-          </div>
+                  : ANSWER_LABELS[kind].idle,
+              icon: ANSWER_LABELS[kind].icon,
+              primary: kind !== 'remove',
+              destructive: kind === 'remove',
+              disabled: answer.isPending,
+              onSelect: () =>
+                answer.mutate({
+                  workspaceId,
+                  knowledgeBaseId: document.knowledgeBaseId,
+                  answer: kind,
+                  documentIds: [document.id],
+                }),
+            }))}
+          />
         }
       />
       {answer.error && (
         <p role='alert' className='text-caption text-[var(--text-error)]'>
-          {answer.error.message}
+          {getUserFacingErrorMessage(answer.error, "Couldn't save your answer. Try again.")}
         </p>
       )}
     </div>

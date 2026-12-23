@@ -7,6 +7,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { usePathname, useRouter } from 'next/navigation'
 import { SIM_NEW_TAB_PATH } from '@/lib/navigation/browser-extension'
 import { preserveLinkDraft } from '@/app/extension/create-link/destination'
+import { ExtensionNotice } from '@/app/extension/notice'
 import { refreshSessionQuery } from '@/hooks/queries/session'
 import { useHydrated } from '@/hooks/use-hydrated'
 
@@ -15,29 +16,31 @@ function LinkDraftSignIn() {
   const [needsSeparateTab, setNeedsSeparateTab] = useState(false)
   const href = `/login?callbackUrl=${encodeURIComponent(SIM_LINK_DRAFT_PATH)}`
   return (
-    <main className='flex h-dvh flex-col items-center justify-center gap-4 bg-[var(--bg)] p-6 text-center text-small text-[var(--text-body)]'>
-      <h1 className='text-lg'>Sign in to create a link</h1>
-      {needsSeparateTab ? (
-        <>
-          <p>Sign in, then return here and reload the draft.</p>
-          <ChipLink href='/login' target='_blank' rel='noopener noreferrer'>
+    <ExtensionNotice
+      title='Sign in to create a link'
+      description={needsSeparateTab ? 'Sign in, then return here and reload the draft.' : undefined}
+      action={
+        needsSeparateTab ? (
+          <>
+            <ChipLink href='/login' target='_blank' rel='noopener noreferrer'>
+              Sign in
+            </ChipLink>
+            <Chip onClick={() => window.location.reload()}>Reload draft</Chip>
+          </>
+        ) : (
+          <Chip
+            variant='primary'
+            disabled={!hydrated}
+            onClick={() => {
+              if (preserveLinkDraft()) window.location.assign(href)
+              else setNeedsSeparateTab(true)
+            }}
+          >
             Sign in
-          </ChipLink>
-          <Chip onClick={() => window.location.reload()}>Reload draft</Chip>
-        </>
-      ) : (
-        <Chip
-          variant='primary'
-          disabled={!hydrated}
-          onClick={() => {
-            if (preserveLinkDraft()) window.location.assign(href)
-            else setNeedsSeparateTab(true)
-          }}
-        >
-          Sign in
-        </Chip>
-      )}
-    </main>
+          </Chip>
+        )
+      }
+    />
   )
 }
 
@@ -91,18 +94,22 @@ function PanelSignIn({ expectedUserId }: ExtensionSignInProps) {
     }
   }, [expectedUserId, queryClient, router])
   return (
-    <main className='flex h-dvh flex-col items-center justify-center gap-4 bg-[var(--bg)] p-6 text-center text-small text-[var(--text-body)]'>
-      <h1 className='text-lg'>Sign in to Sim</h1>
-      <ChipLink
-        href={newTab ? '/login?callbackUrl=%2Fhome' : '/login?callbackUrl=%2Fextension'}
-        target='_blank'
-        rel='noopener noreferrer'
-        variant='primary'
-      >
-        Sign in
-      </ChipLink>
-      <Chip onClick={() => window.location.reload()}>{failed ? 'Try again' : 'Refresh'}</Chip>
-    </main>
+    <ExtensionNotice
+      title='Sign in to Sim'
+      action={
+        <>
+          <ChipLink
+            href={newTab ? '/login?callbackUrl=%2Fhome' : '/login?callbackUrl=%2Fextension'}
+            target='_blank'
+            rel='noopener noreferrer'
+            variant='primary'
+          >
+            Sign in
+          </ChipLink>
+          <Chip onClick={() => window.location.reload()}>{failed ? 'Try again' : 'Refresh'}</Chip>
+        </>
+      }
+    />
   )
 }
 

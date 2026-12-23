@@ -53,7 +53,7 @@ function renderQueue(admissionUnknown: boolean) {
     container.remove()
   })
   const editButton = container.querySelector<HTMLButtonElement>(
-    'button[aria-label="Edit queued message"], button[aria-label^="May already be sent"]'
+    'button[aria-label="Edit queued message"]'
   )
   if (!editButton) throw new Error('Edit button not rendered')
   /** An entry open for editing shows its Cancel edit control in place of Edit. */
@@ -72,7 +72,8 @@ describe('QueuedMessages edit button', () => {
     /** Still focusable and hoverable, so its tooltip can explain why. */
     expect(editButton.disabled).toBe(false)
     expect(editButton.getAttribute('aria-disabled')).toBe('true')
-    expect(editButton.getAttribute('aria-label')).toBe(
+    const reasonId = editButton.getAttribute('aria-describedby') ?? ''
+    expect(document.getElementById(reasonId)?.textContent).toBe(
       'May already be sent; editing could send a second message'
     )
     act(() => editButton.click())

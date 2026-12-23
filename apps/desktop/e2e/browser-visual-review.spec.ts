@@ -428,7 +428,7 @@ async function captureTheme(
   await shell.evaluate((theme) => (globalThis as FixtureGlobals).setFixtureTheme?.(theme), theme)
   if (theme === 'dark') await expect(shell.locator('html')).toHaveClass(/\bdark\b/)
   else await expect(shell.locator('html')).not.toHaveClass(/\bdark\b/)
-  const address = shell.getByRole('combobox', { name: /Search Google or enter a URL/ })
+  const address = shell.getByRole('combobox', { name: 'Search or enter a URL' })
 
   await browser.act({ action: 'switch-tab', tabId: await browser.tabId(notes) })
   await expect(shell.getByLabel('Reload page', { exact: true })).toBeVisible()
@@ -484,7 +484,7 @@ async function captureTheme(
     const find = shell.getByRole('textbox', { name: 'Find in page' })
     await expect(find).toBeFocused()
     await shell.keyboard.type('planning')
-    await expect(shell.getByText(/^\d+\/\d+$/)).toBeVisible()
+    await expect(shell.getByText(/^\d+ of \d+$/)).toBeVisible()
     await browser.capture(`${theme}-find-bar`)
     await shell.keyboard.press('Escape')
   })
@@ -532,7 +532,7 @@ async function captureTheme(
     const failed = tabs.tabs.find((tab) => tab.issue)
     if (!failed) throw new Error('The unreachable page reported no issue')
     await browser.act({ action: 'switch-tab', tabId: failed.tabId })
-    await expect(shell.getByRole('button', { name: 'Reload', exact: true })).toBeVisible()
+    await expect(shell.getByRole('button', { name: 'Try again', exact: true })).toBeVisible()
     await browser.capture(`${theme}-page-issue`, { page: false })
   })
 }
@@ -556,9 +556,7 @@ async function checkNarrowPanel(browser: VisualBrowser): Promise<void> {
     .toBeCloseTo(280, 0)
   await browser.capture('narrow-panel')
 
-  const address = await shell
-    .getByRole('combobox', { name: /Search Google or enter a URL/ })
-    .boundingBox()
+  const address = await shell.getByRole('combobox', { name: 'Search or enter a URL' }).boundingBox()
   expect(address?.width ?? 0).toBeGreaterThanOrEqual(MIN_NARROW_ADDRESS_WIDTH)
 
   const toolbar = await shell
@@ -582,8 +580,9 @@ async function checkNarrowPanel(browser: VisualBrowser): Promise<void> {
 
   await expect(shell.getByRole('button', { name: 'Ask about this page' })).toBeHidden()
   await shell.getByRole('button', { name: 'Browser menu' }).click()
-  await expect(shell.getByRole('menuitem', { name: /Ask About This Page/ })).toBeVisible()
+  await expect(shell.getByRole('menuitem', { name: /Ask about this page/ })).toBeVisible()
   await shell.keyboard.press('Escape')
+  await expect(shell.getByRole('menuitem', { name: /Ask about this page/ })).toBeHidden()
 
   const handle = await divider.boundingBox()
   const panelBox = await panel.boundingBox()

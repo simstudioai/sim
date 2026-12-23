@@ -1,8 +1,7 @@
 'use client'
 
-import { cn } from '@sim/emcn'
+import { cn, Spinner } from '@sim/emcn'
 import { TerminalWindow } from '@sim/emcn/icons'
-import { ThinkingLoader } from '@/components/ui'
 import { useStableFlag } from '@/hooks/use-stable-flag'
 import { useCopilotTerminalStore } from '@/stores/copilot-terminal/store'
 
@@ -26,7 +25,7 @@ function TerminalActivityIcon({ active, className }: TerminalActivityIconProps) 
   const visible = useStableFlag(active, { minVisibleMs: TERMINAL_ACTIVITY_MIN_VISIBLE_MS })
   return visible ? (
     <span className={cn('flex items-center justify-center', className)}>
-      <ThinkingLoader size={14} startVariant='corners' />
+      <Spinner className='text-[var(--brand-blue)]' />
     </span>
   ) : (
     <TerminalWindow className={cn(className, 'text-[var(--text-icon)]')} />
@@ -36,8 +35,8 @@ function TerminalActivityIcon({ active, className }: TerminalActivityIconProps) 
 /**
  * Resource-strip icon for one live shell. Shell process state is not activity
  * state — a coding tool can run for hours — but the agent-command lifecycle is
- * precise, so the targeted terminal replaces its glyph with the thinking loader
- * while the agent is driving it. The activity epoch remounts the loader so a
+ * precise, so the targeted terminal replaces its glyph with the accent spinner
+ * while the agent is driving it. The activity epoch remounts the spinner so a
  * hard reset at a stream boundary settles the chrome at once.
  */
 export function TerminalTabIcon({ terminalId, scopeId, className }: TerminalTabIconProps) {

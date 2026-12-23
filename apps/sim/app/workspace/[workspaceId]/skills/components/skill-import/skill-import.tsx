@@ -31,7 +31,7 @@ export function SkillImport({ onImport }: SkillImportProps) {
     try {
       onImport(await readSkillFile(file))
     } catch (err) {
-      setError(getErrorMessage(err, 'Failed to import skill'))
+      setError(getErrorMessage(err, "Couldn't import skill"))
     } finally {
       setImporting(false)
     }
@@ -44,7 +44,7 @@ export function SkillImport({ onImport }: SkillImportProps) {
       accept={SKILL_IMPORT_ACCEPT}
       onChange={(files) => void handleFiles(files)}
       loading={importing}
-      label={importing ? 'Importing...' : undefined}
+      label={importing ? 'Importing…' : undefined}
       description='.md file with YAML frontmatter, or .zip containing a SKILL.md'
       error={error || undefined}
     />

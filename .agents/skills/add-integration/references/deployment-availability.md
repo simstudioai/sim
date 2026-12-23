@@ -1,6 +1,6 @@
 # Deployment availability and browser OAuth scopes
 
-Read this before setting a block's `authMode` or `oauth-input.serviceId`, and before adding OAuth scopes. It is Step 7 of the `add-integration` skill in full, plus the centralized scope system.
+Read this before setting a block's `authMode` or `oauth-input.serviceId`, and before adding OAuth scopes (Step 7 of `add-integration`).
 
 ## Configure deployment availability
 
@@ -25,12 +25,12 @@ the OAuth service configuration, deployment availability, and the setup CLI.
 2. For browser OAuth, confirm `resolveOAuthClientCapabilityId(serviceId)` resolves to the intended provider entry in
    `OAUTH_CLIENT_CAPABILITIES` in `packages/deployment-config/src/env-capabilities.ts`. Google and
    Microsoft service IDs deliberately share provider-level capabilities.
-3. For a new browser OAuth provider, add the required client fields to `OAUTH_CLIENT_CAPABILITIES`, add
-   every referenced field to the env schema in `apps/sim/lib/core/config/env.ts`, and add the
-   matching `text` or `secret` entries to `OAUTH_CLIENT_SETUP_FIELDS` in
-   `packages/sim-setup/src/capability-config.ts`. Do not create integration-specific setup logic or
-   infer secret fields from naming; the CLI mapping is exhaustively checked against the runtime
-   fields.
+3. For a new browser OAuth provider, add the required client fields to `OAUTH_CLIENT_CAPABILITIES`
+   and every referenced field to the env schema in `apps/sim/lib/core/config/env.ts`. The setup CLI
+   derives its prompts from the capability (`getOAuthClientSetupFields` in
+   `packages/sim-setup/src/capability-config.ts`: a `*_CLIENT_ID` field is asked in the clear, every
+   other field hidden), so name the client ID field `{PROVIDER}_CLIENT_ID` and add no
+   integration-specific setup logic.
 4. If the canonical OAuth service has `serviceAccountProviderId`, run
    `bun run generate:deployment-config` to refresh
    `packages/deployment-config/src/service-account-providers.generated.ts`; never hand-edit the
@@ -121,5 +121,5 @@ requiredScopes: getScopesForService('{service}'),
 - [ ] Block declares exactly one distinct `oauth-input.serviceId`
 - [ ] Browser OAuth resolves to the intended `OAUTH_CLIENT_CAPABILITIES` entry; independent service accounts work without deployment OAuth fields
 - [ ] Every new OAuth capability field exists in `apps/sim/lib/core/config/env.ts`
-- [ ] Runtime OAuth fields live in `OAUTH_CLIENT_CAPABILITIES`; matching CLI input modes live in the exhaustively checked `OAUTH_CLIENT_SETUP_FIELDS`
-- [ ] If `serviceAccountProviderId` is configured, `SERVICE_ACCOUNT_METADATA_BY_OAUTH_SERVICE_ID` has the matching projection and deployment requirement
+- [ ] Runtime OAuth fields live only in `OAUTH_CLIENT_CAPABILITIES`; the client ID field ends in `_CLIENT_ID`
+- [ ] If `serviceAccountProviderId` is configured, `SERVICE_ACCOUNT_METADATA_BY_OAUTH_SERVICE_ID` (`packages/deployment-config/src/service-account-metadata.ts`) has the matching projection and deployment requirement

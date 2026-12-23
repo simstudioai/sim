@@ -3,9 +3,9 @@
 import { createContext, type MouseEvent, type ReactNode, useCallback, useContext } from 'react'
 import { noop } from '@sim/utils/helpers'
 import { truncateAtCodePoint } from '@sim/utils/string'
+import { handleExternalLinkClick } from '@/components/chat/source-link'
 import type { SearchOpenSurface } from '@/lib/api/contracts/knowledge/search-activity'
 import type { ViewedSearchSource } from '@/lib/api/contracts/knowledge/search-history'
-import { handleExternalLinkClick } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-link'
 import type { SourceTagData } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags'
 
 interface SourceHistoryContextValue {

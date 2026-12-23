@@ -1,11 +1,13 @@
 'use client'
 
 import { useCallback, useMemo, useState } from 'react'
-import { Avatar, Chip, ChipCombobox } from '@sim/emcn'
+import { Avatar, Chip, ChipCombobox, cn, focusRingOutsetClass, OverflowText } from '@sim/emcn'
+import { RefreshCw } from '@sim/emcn/icons'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
-import { EmptyState } from '@/components/empty-state/empty-state'
+import { ResourceLoadError, ResourceNoResults } from '@/components/resource-states'
+import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import type { PersonSummary } from '@/lib/api/contracts/people'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { PEOPLE_SEARCH_MAX_LENGTH } from '@/lib/people/validation'
@@ -16,10 +18,6 @@ import {
   peopleUrlKeys,
   serializePeopleView,
 } from '@/app/o/[organizationId]/people/search-params'
-import {
-  ResourceLoadError,
-  ResourceNoResults,
-} from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
 import {
   type FilterTag,
   ResourceFilterPanel,
@@ -40,8 +38,8 @@ const ALL_DEPARTMENTS = '\u0000all'
 
 function personCell(person: PersonSummary) {
   return {
-    icon: <Avatar size='xs' name={person.name} src={person.image} aria-hidden />,
-    label: person.name,
+    icon: <Avatar size='xs' name={person.name || person.email} src={person.image} aria-hidden />,
+    label: person.name || person.email,
   }
 }
 
@@ -72,7 +70,8 @@ export function PeopleDirectory({ organizationId }: PeopleProps) {
   const departmentWaiting = departmentSearch.trim() !== departmentTerm
   const changingFilter = people.isPlaceholderData || query !== search.trim()
 
-  const visiblePages = people.isRefetchError || changingFilter ? undefined : people.data?.pages
+  const loadBlocked = isBlockingQueryError(people)
+  const visiblePages = loadBlocked || changingFilter ? undefined : people.data?.pages
   const rows: ResourceRow[] = useMemo(
     () =>
       (visiblePages ?? []).flatMap((page) =>
@@ -85,12 +84,18 @@ export function PeopleDirectory({ organizationId }: PeopleProps) {
                   href={profileHref(person.memberId)}
                   prefetch={false}
                   onClick={(event) => event.stopPropagation()}
-                  className='flex min-w-0 items-center gap-2 rounded-sm text-[var(--text-body)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-secondary)]'
+                  className={cn(
+                    'flex min-w-0 items-center gap-2 rounded-md text-[var(--text-primary)]',
+                    focusRingOutsetClass
+                  )}
                 >
-                  <Avatar size='xs' name={person.name} src={person.image} aria-hidden />
-                  <span className='truncate' title={person.name}>
-                    {person.name}
-                  </span>
+                  <Avatar
+                    size='xs'
+                    name={person.name || person.email}
+                    src={person.image}
+                    aria-hidden
+                  />
+                  <OverflowText label={person.name || person.email} />
                 </Link>
               ),
             },
@@ -165,16 +170,17 @@ export function PeopleDirectory({ organizationId }: PeopleProps) {
                   isLoadingMore={departments.isFetchingNextPage}
                   isLoading={departmentWaiting || departments.isPending}
                   error={departments.error?.message}
-                  searchPlaceholder='Search departments...'
-                  emptyMessage='No departments found'
+                  searchPlaceholder='Search departments…'
+                  emptyMessage='No matching departments'
                   className='w-full'
                 />
                 {departments.isError && (
                   <Chip
+                    leftIcon={RefreshCw}
                     disabled={departments.isFetching}
                     onClick={() => void departments.refetch()}
                   >
-                    Retry departments
+                    Try again
                   </Chip>
                 )}
               </ResourceFilterSection>
@@ -183,6 +189,13 @@ export function PeopleDirectory({ organizationId }: PeopleProps) {
         }}
         filterTags={filterTags}
       />
+      {people.error && (loadBlocked || !people.isFetchNextPageError) && (
+        <ResourceLoadError
+          message={getUserFacingErrorMessage(people.error, "Couldn't load people")}
+          onRetry={() => void people.refetch()}
+          isRetrying={people.isFetching}
+        />
+      )}
       <Resource.Table
         virtualized
         columns={PEOPLE_COLUMNS}
@@ -194,29 +207,18 @@ export function PeopleDirectory({ organizationId }: PeopleProps) {
         isFetching={people.isFetching}
         loadMoreFailed={people.isFetchNextPageError}
         emptyState={
-          people.isPending || changingFilter ? undefined : people.isLoadingError ||
-            people.isRefetchError ? (
-            <ResourceLoadError
-              message={people.error.message}
-              onRetry={() => void people.refetch()}
-            />
-          ) : !query && !hasDepartment ? (
-            <EmptyState
-              title='No people yet'
-              description='Organization members and people from a connected directory appear here.'
-            />
+          people.isPending || changingFilter || people.error ? undefined : !query &&
+            !hasDepartment ? (
+            'No people yet'
           ) : (
-            <div className='flex min-h-0 flex-1 flex-col [overflow-wrap:anywhere]'>
-              <ResourceNoResults
-                search={query}
-                filterCount={hasDepartment ? 1 : 0}
-                searchScope='Searched everyone in your organization.'
-                filterScope='No people match the selected department.'
-                onClear={() =>
-                  void setView({ view: 'directory', search: '', department: '', departmentKey: '' })
-                }
-              />
-            </div>
+            <ResourceNoResults
+              noun='people'
+              search={query}
+              filterCount={hasDepartment ? 1 : 0}
+              onClear={() =>
+                void setView({ view: 'directory', search: '', department: '', departmentKey: '' })
+              }
+            />
           )
         }
       />

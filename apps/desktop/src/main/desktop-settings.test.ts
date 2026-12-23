@@ -32,9 +32,6 @@ function service(
     setTrayEnabled: vi.fn(),
     setBrowserEnabled: vi.fn(),
     setTerminalEnabled: vi.fn(),
-    setBrowserTheme: vi.fn(),
-    setBrowserDefaultZoom: vi.fn(),
-    setTerminalDefaultZoom: vi.fn(),
     setPreventSleepWhileRunning: vi.fn(),
     setQuickChatShortcut: vi.fn(),
     isQuickChatShortcutAvailable: () => true,
@@ -193,8 +190,6 @@ describe('preference writes', () => {
     )
     expect(settings.getPreferences().trayEnabled).toBe(true)
     expect(setTrayEnabled).not.toHaveBeenCalled()
-    expect(() => settings.setBrowserDefaultZoom(150)).toThrow('Could not save desktop settings')
-    expect(settings.getPreferences().browserDefaultZoom).toBe(100)
   })
 })
 
@@ -208,5 +203,18 @@ describe('preference writes while the settings file is rejected', () => {
 
     expect(settings.setPreference('trayEnabled', false).trayEnabled).toBe(false)
     expect(setTrayEnabled).toHaveBeenCalledWith(false)
+  })
+})
+
+describe('preferences read by a web build older than this shell', () => {
+  it('still carries the retired theme and zoom fields, so the old Terminal settings page renders', () => {
+    const preferences = service(null).getPreferences()
+
+    expect(preferences).toMatchObject({
+      browserTheme: 'app',
+      browserDefaultZoom: 100,
+      terminalTheme: 'app',
+      terminalDefaultZoom: 100,
+    })
   })
 })

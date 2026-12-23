@@ -11,6 +11,7 @@ import {
   Popover,
   PopoverAnchor,
   PopoverContent,
+  Spinner,
   toast,
 } from '@sim/emcn'
 import { Check } from '@sim/emcn/icons'
@@ -85,13 +86,14 @@ function InlineDateEditor(props: InlineEditorProps) {
   }, [onCancel, timezoneBlockedMessage, timezoneState.status])
 
   if (timezoneUnavailable) {
-    return (
-      <span role='status' className='w-full min-w-0 truncate text-small text-[var(--text-muted)]'>
-        {timezoneState.status === 'loading'
-          ? 'Loading timezone...'
-          : timezoneState.status === 'invalid'
-            ? 'Invalid timezone'
-            : 'Timezone unavailable'}
+    return timezoneState.status === 'loading' ? (
+      <span role='status'>
+        <Spinner />
+        <span className='sr-only'>Loading timezone…</span>
+      </span>
+    ) : (
+      <span role='status' className='w-full min-w-0 truncate text-control text-[var(--text-muted)]'>
+        {timezoneState.status === 'invalid' ? 'Invalid timezone' : 'Timezone unavailable'}
       </span>
     )
   }
@@ -280,7 +282,7 @@ function ReadyInlineDateEditor({
         readOnly={readOnly}
         placeholder={isOffsetDate ? 'YYYY-MM-DDTHH:mm:ss±HH:mm' : 'mm/dd/yyyy'}
         className={cn(
-          'w-full min-w-0 border-none bg-transparent p-0 text-small text-[var(--text-primary)] outline-hidden select-text',
+          'w-full min-w-0 border-none bg-transparent p-0 text-control text-[var(--text-primary)] outline-hidden select-text',
           invalid && 'text-[var(--text-error)]'
         )}
       />
@@ -405,7 +407,7 @@ function InlineTextEditor({
       onBlur={() => doSave('blur')}
       readOnly={readOnly}
       className={cn(
-        'w-full min-w-0 border-none bg-transparent p-0 text-small text-[var(--text-primary)] outline-hidden select-text',
+        'w-full min-w-0 border-none bg-transparent p-0 text-control text-[var(--text-primary)] outline-hidden select-text',
         invalid && 'text-[var(--text-error)]'
       )}
     />

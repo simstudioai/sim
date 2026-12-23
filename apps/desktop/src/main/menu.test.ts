@@ -20,7 +20,6 @@ function makeDeps(platform: NodeJS.Platform = 'darwin', origin = 'https://sim.ai
     allowHttpLocalhost: vi.fn(() => false),
     openSettings: vi.fn(),
     openServerSettings: vi.fn(),
-    openFolderAccess: vi.fn(),
     newWindow: vi.fn(),
     newChat: vi.fn(),
     openQuickChat: vi.fn(),

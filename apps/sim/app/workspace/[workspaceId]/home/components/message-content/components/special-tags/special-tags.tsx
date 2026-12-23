@@ -15,16 +15,17 @@ import {
   cn,
   Expandable,
   ExpandableContent,
+  focusRingOutsetClass,
   SecretReveal,
   toast,
   Tooltip,
 } from '@sim/emcn'
 import {
   ArrowRight,
+  ArrowUpRight,
   Check,
   ChevronDown,
   Lock,
-  SquareArrowUpRight,
   TerminalWindow,
   TriangleAlert,
 } from '@sim/emcn/icons'
@@ -63,6 +64,7 @@ import { finishTerminalHandoff, isTerminalAvailable } from '@/lib/terminal/trans
 import { useChatSurface } from '@/app/workspace/[workspaceId]/home/components/chat-surface-context'
 import { ContextMentionIcon } from '@/app/workspace/[workspaceId]/home/components/context-mention-icon'
 import {
+  INTERACTION_CARD_BUTTON_CLASSES,
   INTERACTION_CARD_ROW_CLASSES,
   InteractionCard,
   InteractionCardActionRow,
@@ -1846,21 +1848,25 @@ function OptionsDisplay({ data, onSelect }: OptionsDisplayProps) {
           type='button'
           onClick={() => setCollapsedByUser((prev) => !prev)}
           aria-expanded={expanded}
-          className='flex items-center gap-2'
+          className={cn('flex items-center gap-2 rounded-sm', focusRingOutsetClass)}
         >
-          <span className='text-sm text-[var(--text-body)]'>Suggested follow-ups</span>
+          <span className='text-caption leading-4.5 text-[var(--text-muted)]'>
+            Suggested follow-ups
+          </span>
           <ChevronDown
             className={cn(
-              'size-[14px] text-[var(--text-icon)] transition-transform duration-150',
+              'size-3.5 text-[var(--text-icon)] transition-transform duration-150',
               !expanded && '-rotate-90'
             )}
           />
         </button>
       ) : (
-        <span className='block text-sm text-[var(--text-body)]'>Suggested follow-ups</span>
+        <span className='block text-caption leading-4.5 text-[var(--text-muted)]'>
+          Suggested follow-ups
+        </span>
       )}
       <Expandable expanded={expanded}>
-        <ExpandableContent className='mt-1.5'>
+        <ExpandableContent className='mt-2'>
           <div className='flex flex-col'>
             {entries.map(([key, value], i) => {
               const title = value.title
@@ -1872,16 +1878,16 @@ function OptionsDisplay({ data, onSelect }: OptionsDisplayProps) {
                   disabled={disabled}
                   onClick={() => onSelect?.(title)}
                   className={cn(
-                    'flex items-center gap-2 border-[var(--border)] px-2 py-2 text-left transition-colors',
-                    disabled ? 'cursor-not-allowed' : 'hover-hover:bg-[var(--surface-5)]',
-                    i > 0 && 'border-t'
+                    INTERACTION_CARD_ROW_CLASSES,
+                    disabled ? 'cursor-not-allowed' : 'hover-hover:bg-[var(--surface-hover)]',
+                    i > 0 && 'mt-0.5'
                   )}
                 >
-                  <div className='flex size-[16px] shrink-0 items-center justify-center'>
+                  <div className='flex size-4 shrink-0 items-center justify-center'>
                     <span className='text-sm text-[var(--text-icon)]'>{i + 1}</span>
                   </div>
-                  <span className='flex-1 text-sm text-[var(--text-body)]'>{title}</span>
-                  <ArrowRight className='size-[16px] shrink-0 text-[var(--text-icon)]' />
+                  <span className='flex-1 text-sm text-[var(--text-primary)]'>{title}</span>
+                  <ArrowRight className='size-4 shrink-0 text-[var(--text-icon)]' />
                 </button>
               )
             })}
@@ -1934,7 +1940,7 @@ export function WorkspaceResourceDisplay(props: WorkspaceResourceDisplayProps) {
   }>()
   if (organizationId) {
     const target = props.data.workspaceId
-    if (!target) return <span role='status'>This resource is unavailable.</span>
+    if (!target) return <span role='status'>This resource is unavailable</span>
     return (
       <ResourceWorkspaceHost
         key={target}
@@ -1947,7 +1953,7 @@ export function WorkspaceResourceDisplay(props: WorkspaceResourceDisplayProps) {
     )
   }
   if (!workspaceId || (props.data.workspaceId && props.data.workspaceId !== workspaceId))
-    return <span role='status'>This resource belongs to a different workspace.</span>
+    return <span role='status'>This resource belongs to a different workspace</span>
   return <WorkspaceResourceDisplayContent {...props} workspaceId={workspaceId} />
 }
 
@@ -2019,7 +2025,7 @@ function WorkspaceResourceDisplayContent({
       icon={
         <ContextMentionIcon
           context={context}
-          className='size-[12px] shrink-0 text-[var(--text-icon)]'
+          className='size-3.5 shrink-0 text-[var(--text-icon)]'
         />
       }
       title={resource.title}
@@ -2195,7 +2201,7 @@ function SecretInputDisplay({ data, divided = false, onSaved }: CredentialContro
       onSaved?.()
       toast.success(`Saved ${secretName}`)
     } catch {
-      toast.error(`Failed to save ${secretName}. Try again.`)
+      toast.error(`Couldn't save ${secretName}`)
     }
   }
 
@@ -2241,8 +2247,8 @@ function SecretInputDisplay({ data, divided = false, onSaved }: CredentialContro
             >
               <ArrowRight
                 className={cn(
-                  'size-[16px] shrink-0 transition-colors',
-                  canSave ? 'text-[var(--text-body)]' : 'text-[var(--text-icon)]'
+                  'size-4 shrink-0 transition-colors',
+                  canSave ? 'text-[var(--text-primary)]' : 'text-[var(--text-icon)]'
                 )}
               />
             </button>
@@ -2336,13 +2342,13 @@ function FolderAccessDisplay({ data }: { data: CredentialItemData }) {
     try {
       const response = await bridge.localFilesystem({ operation: 'mount_directory' })
       if (!response.ok) {
-        toast.error(response.error)
+        toast.error("Couldn't grant folder access", { description: response.error })
       } else if ('mount' in response.data && response.data.mount) {
         setGrantedName(response.data.mount.name)
         toast.success(`Granted access to ${response.data.mount.name}`)
       }
     } catch {
-      toast.error('Failed to open the folder picker. Try again.')
+      toast.error("Couldn't open the folder picker")
     } finally {
       setPicking(false)
     }
@@ -2354,18 +2360,16 @@ function FolderAccessDisplay({ data }: { data: CredentialItemData }) {
       onClick={() => void handleClick()}
       disabled={picking || grantedName !== null}
       className={cn(
-        'flex w-full items-center gap-2 rounded-2xl border border-[var(--border-1)] px-3 py-2.5 text-left transition-colors',
-        grantedName === null && !picking && 'hover-hover:bg-[var(--surface-5)]',
-        picking && 'opacity-60'
+        INTERACTION_CARD_BUTTON_CLASSES,
+        grantedName === null && !picking && 'hover-hover:tint-hover',
+        picking && 'cursor-not-allowed opacity-40'
       )}
     >
-      <FolderGrantIcon className='size-[16px] shrink-0' />
-      <span className='flex-1 text-sm text-[var(--text-body)]'>
+      <FolderGrantIcon className='size-4 shrink-0' />
+      <span className='flex-1 text-sm text-[var(--text-primary)]'>
         {picking ? 'Choose a folder' : label}
       </span>
-      {grantedName === null && (
-        <ArrowRight className='size-[16px] shrink-0 text-[var(--text-icon)]' />
-      )}
+      {grantedName === null && <ArrowRight className='size-4 shrink-0 text-[var(--text-icon)]' />}
     </button>
   )
 }
@@ -2489,19 +2493,17 @@ function ServiceAccountConnectDisplay({
         }}
         disabled={connected}
         className={cn(
-          embedded
-            ? INTERACTION_CARD_ROW_CLASSES
-            : 'flex w-full items-center gap-2 rounded-2xl border border-[var(--border-1)] px-3 py-2.5 text-left transition-colors',
-          embedded && divided && 'border-t',
-          'hover-hover:bg-[var(--surface-5)]'
+          embedded ? INTERACTION_CARD_ROW_CLASSES : INTERACTION_CARD_BUTTON_CLASSES,
+          embedded && divided && 'mt-0.5',
+          'hover-hover:tint-hover'
         )}
       >
-        <BrandIcon icon={target.serviceIcon} className='size-[16px] shrink-0' />
-        <span className='flex-1 text-sm text-[var(--text-body)]'>{displayLabel}</span>
+        <BrandIcon icon={target.serviceIcon} className='size-4 shrink-0' />
+        <span className='flex-1 text-sm text-[var(--text-primary)]'>{displayLabel}</span>
         {connected ? (
-          <Check className='size-[16px] shrink-0 text-[var(--text-icon)]' />
+          <Check className='size-4 shrink-0 text-[var(--text-icon)]' />
         ) : (
-          <ArrowRight className='size-[16px] shrink-0 text-[var(--text-icon)]' />
+          <ArrowRight className='size-4 shrink-0 text-[var(--text-icon)]' />
         )}
       </button>
       {open && (
@@ -2573,9 +2575,9 @@ function CredentialLinkDisplay({
   const displayLabel = connected
     ? `Connected ${integrationName}`
     : !isReady
-      ? `Checking ${integrationName} connections`
+      ? `Checking ${integrationName} connections…`
       : status === 'pending'
-        ? `Waiting for ${integrationName} connection`
+        ? `Waiting for ${integrationName} connection…`
         : status === 'failed'
           ? retryLabel
           : label
@@ -2588,19 +2590,17 @@ function CredentialLinkDisplay({
       onClick={onConnectClick}
       aria-disabled={!isReady || connectedFromAttempt}
       className={cn(
-        embedded
-          ? INTERACTION_CARD_ROW_CLASSES
-          : 'flex items-center gap-2 rounded-2xl border border-[var(--border-1)] px-3 py-2.5 transition-colors',
-        embedded && divided && 'border-t',
-        'hover-hover:bg-[var(--surface-5)]'
+        embedded ? INTERACTION_CARD_ROW_CLASSES : INTERACTION_CARD_BUTTON_CLASSES,
+        embedded && divided && 'mt-0.5',
+        'hover-hover:tint-hover'
       )}
     >
-      <BrandIcon icon={Icon} className='size-[16px] shrink-0' />
-      <span className='flex-1 text-sm text-[var(--text-body)]'>{displayLabel}</span>
+      <BrandIcon icon={Icon} className='size-4 shrink-0' />
+      <span className='flex-1 text-sm text-[var(--text-primary)]'>{displayLabel}</span>
       {connected ? (
-        <Check className='size-[16px] shrink-0 text-[var(--text-icon)]' />
+        <Check className='size-4 shrink-0 text-[var(--text-icon)]' />
       ) : (
-        <ArrowRight className='size-[16px] shrink-0 text-[var(--text-icon)]' />
+        <ArrowRight className='size-4 shrink-0 text-[var(--text-icon)]' />
       )}
     </a>
   )
@@ -2634,9 +2634,9 @@ function PersonalCredentialLinkDisplay({
     : connection.hasMetadataError
       ? `Retry checking ${name} connections`
       : !connection.isReady
-        ? `Checking ${name} connections`
+        ? `Checking ${name} connections…`
         : connection.status === 'pending'
-          ? `Waiting for ${name} connection`
+          ? `Waiting for ${name} connection…`
           : connection.status === 'failed'
             ? `Not connected. Connect ${name}`
             : `Connect ${name}`
@@ -2660,23 +2660,21 @@ function PersonalCredentialLinkDisplay({
           } else connection.connectOAuth()
         }}
         className={cn(
-          embedded
-            ? INTERACTION_CARD_ROW_CLASSES
-            : 'flex w-full items-center gap-2 rounded-2xl border border-[var(--border)] px-3 py-2.5 text-left transition-colors',
-          embedded && divided && 'border-t',
-          'hover-hover:bg-[var(--surface-5)]'
+          embedded ? INTERACTION_CARD_ROW_CLASSES : INTERACTION_CARD_BUTTON_CLASSES,
+          embedded && divided && 'mt-0.5',
+          'hover-hover:tint-hover'
         )}
       >
-        <BrandIcon icon={Icon} className='size-[16px] shrink-0' />
-        <span className='flex-1 text-sm text-[var(--text-body)]'>{label}</span>
+        <BrandIcon icon={Icon} className='size-4 shrink-0' />
+        <span className='flex-1 text-sm text-[var(--text-primary)]'>{label}</span>
         {connected ? (
-          <Check className='size-[16px] shrink-0 text-[var(--text-icon)]' />
+          <Check className='size-4 shrink-0 text-[var(--text-icon)]' />
         ) : (
-          <ArrowRight className='size-[16px] shrink-0 text-[var(--text-icon)]' />
+          <ArrowRight className='size-4 shrink-0 text-[var(--text-icon)]' />
         )}
       </button>
       {connection.error && (
-        <p role='alert' className='px-3 py-2 text-caption text-[var(--text-error)]'>
+        <p role='alert' className='text-sm text-[var(--text-error)]'>
           {connection.error}
         </p>
       )}
@@ -2726,14 +2724,11 @@ function TerminalHandoffDisplay({ data }: { data: CredentialItemData }) {
         finishTerminalHandoff(data.value ?? '', desktopChatScopeId(workspaceId, chatId))
       }}
       disabled={handedBack}
-      className={cn(
-        'flex w-full items-center gap-2 rounded-2xl border border-[var(--border-1)] px-3 py-2.5 text-left transition-colors',
-        !handedBack && 'hover-hover:bg-[var(--surface-5)]'
-      )}
+      className={cn(INTERACTION_CARD_BUTTON_CLASSES, !handedBack && 'hover-hover:tint-hover')}
     >
-      <TerminalWindow className='size-[16px] shrink-0' />
-      <span className='flex-1 text-sm text-[var(--text-body)]'>{label}</span>
-      {!handedBack && <ArrowRight className='size-[16px] shrink-0 text-[var(--text-icon)]' />}
+      <TerminalWindow className='size-4 shrink-0' />
+      <span className='flex-1 text-sm text-[var(--text-primary)]'>{label}</span>
+      {!handedBack && <ArrowRight className='size-4 shrink-0 text-[var(--text-icon)]' />}
     </button>
   )
 }
@@ -3103,7 +3098,7 @@ function CredentialInputCard({
             key={`saved-${dataIndex}`}
             className={cn(
               INTERACTION_CARD_ROW_CLASSES,
-              (integrationRows.length > 0 || index > 0) && 'border-t'
+              (integrationRows.length > 0 || index > 0) && 'mt-0.5'
             )}
           >
             <span className='flex-1 text-sm'>{item.name}</span>
@@ -3216,14 +3211,16 @@ function CredentialInputCard({
       }
     })
     if (results.some((result) => result.status === 'rejected')) {
-      toast.error('Failed to save some secrets. Try the remaining ones again.')
+      toast.error("Couldn't save some secrets", { description: 'Try the remaining ones again' })
       return false
     }
     if (
       currentOrganizationSource.current !== organizationSourceKey &&
       organizationSecretIndexes.some((index) => nextSavedSecretRows.has(index))
     ) {
-      toast.error('Generic Secrets changed. Review the remaining secrets before submitting.')
+      toast.error("Couldn't submit secrets", {
+        description: 'Generic secrets changed. Review the remaining ones before submitting',
+      })
       return false
     }
 
@@ -3311,7 +3308,7 @@ export function CredentialDisplay(props: Parameters<typeof CredentialDisplayCont
   )
     return (
       <p role='status'>
-        This Generic Secrets request isn't valid here. Ask again in an organization chat, without
+        This Generic secrets request isn't valid here. Ask again in an organization chat, without
         naming a workspace.
       </p>
     )
@@ -3429,10 +3426,11 @@ function CredentialDisplayContent({
  * logs and support, just not on screen.
  */
 function MothershipErrorDisplay({ data }: { data: MothershipErrorTagData }) {
-  return (
-    <p className='text-small leading-[20px] text-[var(--text-secondary)] italic'>{data.message}</p>
-  )
+  return <p className='text-sm text-[var(--text-muted)] not-italic'>{data.message}</p>
 }
+
+/** Warning notice over the shared card shell: the amber badge tint, control radius and padding. */
+const WARNING_NOTICE_CLASSES = 'rounded-lg bg-[var(--badge-amber-bg)] p-2'
 
 function UsageUpgradeDisplay({ data }: { data: UsageUpgradeTagData }) {
   return data.reason === 'job_run_budget' ? (
@@ -3453,19 +3451,15 @@ interface JobRunBudgetDisplayProps {
 function JobRunBudgetDisplay({ message }: JobRunBudgetDisplayProps) {
   return (
     <InteractionCard
+      className={WARNING_NOTICE_CLASSES}
       title={
-        <span className='inline-flex items-center gap-2'>
-          <TriangleAlert
-            aria-hidden
-            className='size-[14px] shrink-0 text-[var(--badge-amber-text)]'
-          />
+        <span className='inline-flex items-center gap-2 text-[var(--badge-amber-text)]'>
+          <TriangleAlert aria-hidden className='size-4 shrink-0' />
           Run spend limit reached
         </span>
       }
     >
-      <div className='px-2 pb-2'>
-        <p className='text-small leading-5 text-[var(--text-body)]'>{message}</p>
-      </div>
+      <p className='text-sm text-[var(--badge-amber-text)]'>{message}</p>
     </InteractionCard>
   )
 }
@@ -3490,24 +3484,23 @@ function PlanUsageLimitDisplay({ data }: PlanUsageLimitDisplayProps) {
 
   return (
     <InteractionCard
+      className={WARNING_NOTICE_CLASSES}
       title={
-        <span className='inline-flex items-center gap-2'>
-          <TriangleAlert
-            aria-hidden
-            className='size-[14px] shrink-0 text-[var(--badge-amber-text)]'
-          />
+        <span className='inline-flex items-center gap-2 text-[var(--badge-amber-text)]'>
+          <TriangleAlert aria-hidden className='size-4 shrink-0' />
           {planRequired ? 'Paid plan required' : 'Usage limit reached'}
         </span>
       }
     >
-      <div className='px-2 pb-2'>
-        <p className='text-small leading-5 text-[var(--text-body)]'>{data.message}</p>
+      <div>
+        <p className='text-sm text-[var(--badge-amber-text)]'>{data.message}</p>
         {canManageBilling ? (
           <ChipLink
             href={href}
             onNavigate={() => rememberSettingsReturnUrl(href)}
-            variant='border'
-            rightIcon={opensInNewTab ? SquareArrowUpRight : ArrowRight}
+            variant='border-shadow'
+            size='sm'
+            rightIcon={opensInNewTab ? ArrowUpRight : ArrowRight}
             target={opensInNewTab ? '_blank' : undefined}
             rel={opensInNewTab ? 'noopener noreferrer' : undefined}
             aria-label={opensInNewTab ? `${buttonLabel} (opens in a new tab)` : undefined}
@@ -3517,7 +3510,7 @@ function PlanUsageLimitDisplay({ data }: PlanUsageLimitDisplayProps) {
           </ChipLink>
         ) : (
           <div className='mt-2 flex flex-col items-start gap-2'>
-            <p className='text-small text-[var(--text-secondary)]'>{unavailableMessage}</p>
+            <p className='text-sm text-[var(--text-muted)]'>{unavailableMessage}</p>
             {hostContext && usageGate.isSuccess && usageGate.data.isExceeded && creditLimitKind && (
               <CreditLimitRequestAction
                 scope={{ kind: 'workspace', workspaceId: hostContext.workspace.id }}

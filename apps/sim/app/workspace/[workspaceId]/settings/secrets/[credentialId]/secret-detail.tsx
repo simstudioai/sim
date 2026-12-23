@@ -2,31 +2,35 @@
 
 import { useState } from 'react'
 import {
-  Chip,
+  ChipConfirmModal,
   ChipCopyInput,
-  ChipLink,
-  ChipModalTabs,
+  ChipTabs,
   ChipTextarea,
-  Label,
+  EmptyLine,
   Switch,
 } from '@sim/emcn'
-import { ArrowLeft, Clock, Key, Send } from '@sim/emcn/icons'
+import { Clock, Share } from '@sim/emcn/icons'
+import { useRouter } from 'next/navigation'
 import { useQueryState } from 'nuqs'
-import { SaveDiscardChips } from '@/components/settings/save-discard-actions'
-import { SettingsActionChips } from '@/components/settings/settings-header'
-import { isApiClientError } from '@/lib/api/client/errors'
+import { saveDiscardActions } from '@/components/settings/save-discard-actions'
+import type { SettingsAction } from '@/components/settings/settings-header'
+import { SettingsPanel } from '@/components/settings/settings-panel'
+import { leaveToSettingsPage } from '@/components/settings/use-settings-browser-navigation'
+import { isApiClientError, isBlockingQueryError } from '@/lib/api/client/errors'
 import {
   AddPeopleModal,
-  CredentialDetailHeading,
-  CredentialDetailLayout,
   CredentialMembersSection,
   DetailSection,
   useCredentialDetailForm,
 } from '@/app/workspace/[workspaceId]/components/credential-detail'
-import { ResourceTile } from '@/app/workspace/[workspaceId]/components/resource-tile'
+import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { SecretValueField } from '@/app/workspace/[workspaceId]/settings/components/secrets/components/secret-value-field'
 import { useSecretValue } from '@/app/workspace/[workspaceId]/settings/components/secrets/hooks/use-secret-value'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import {
+  SettingsField,
+  SettingsRow,
+} from '@/app/workspace/[workspaceId]/settings/components/settings-field'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SecretReferencesPanel } from '@/app/workspace/[workspaceId]/settings/secrets/[credentialId]/components/secret-references-panel'
 import { SecretUsagePanel } from '@/app/workspace/[workspaceId]/settings/secrets/[credentialId]/components/secret-usage-panel'
 import {
@@ -35,16 +39,14 @@ import {
   secretUsageTabParam,
   secretUsageTabUrlKeys,
 } from '@/app/workspace/[workspaceId]/settings/secrets/[credentialId]/search-params'
-import { useWorkspaceCredential } from '@/hooks/queries/credentials'
+import { useDeleteWorkspaceCredential, useWorkspaceCredential } from '@/hooks/queries/credentials'
 
 interface SecretDetailProps {
   workspaceId: string
   credentialId: string
 }
 
-type SecretUsageTab = 'references' | 'logs'
-
-/** Logs leads: it is the default tab, and what "See usage" opened before References existed. */
+/** Logs leads: it is the default tab, and what "View usage" opened before References existed. */
 const SECRET_USAGE_TABS = [
   { value: 'logs', label: 'Logs' },
   { value: 'references', label: 'References' },
@@ -52,12 +54,18 @@ const SECRET_USAGE_TABS = [
 
 export function SecretDetail({ workspaceId, credentialId }: SecretDetailProps) {
   const secretsHref = `/workspace/${workspaceId}/settings/secrets`
+  const router = useRouter()
 
-  const { data: credential = null, isPending, error } = useWorkspaceCredential(credentialId)
+  const credentialQuery = useWorkspaceCredential(credentialId)
+  const { isPending, error, isFetching, refetch } = credentialQuery
+  const credential =
+    (isBlockingQueryError(credentialQuery) ? undefined : credentialQuery.data) ?? null
   const isAdmin = credential?.role === 'admin'
   const isPersonal = credential?.type === 'env_personal'
 
   const [isShareModalOpen, setIsShareModalOpen] = useState(false)
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  const deleteCredential = useDeleteWorkspaceCredential(workspaceId)
   const [view, setView] = useQueryState(secretDetailViewParam.key, {
     ...secretDetailViewParam.parser,
     ...secretDetailViewUrlKeys,
@@ -84,11 +92,7 @@ export function SecretDetail({ workspaceId, credentialId }: SecretDetailProps) {
     section: valueField,
   })
 
-  const back = (
-    <ChipLink href={secretsHref} onClick={form.handleBackClick} leftIcon={ArrowLeft}>
-      Secrets
-    </ChipLink>
-  )
+  const back = { onSelect: () => leaveToSettingsPage(router, secretsHref) }
 
   const canEditValue = valueField.canEdit && !valueField.isConflicted
 
@@ -104,53 +108,59 @@ export function SecretDetail({ workspaceId, credentialId }: SecretDetailProps) {
    */
   const canViewUsage = valueField.canEdit
 
-  const actions = credential ? (
-    <>
-      <SettingsActionChips
-        actions={[
-          {
-            id: 'usage',
-            text: 'See usage',
-            icon: Clock,
-            onSelect: () => void setView('usage'),
-            disabled: !canViewUsage,
-            ...(canViewUsage
-              ? {}
-              : {
-                  tooltip: isPersonal
-                    ? 'Only the owner of this secret can see its usage'
-                    : 'Only admins of this secret can see its usage',
-                }),
-          },
-          ...(isWorkspaceSecretAdmin
-            ? [
-                {
-                  id: 'share',
-                  text: 'Share',
-                  icon: Send,
-                  onSelect: () => setIsShareModalOpen(true),
-                },
-              ]
-            : []),
-        ]}
-      />
-      {(isWorkspaceSecretAdmin || canEditValue) && (
-        <SaveDiscardChips
-          dirty={form.isDirty}
-          saving={form.isSaving}
-          onSave={form.save}
-          onDiscard={form.discard}
-        />
-      )}
-    </>
-  ) : null
+  /** Deleting takes the same right as editing the value: admin of a workspace secret, owner of a personal one. */
+  const canDelete = valueField.canEdit
+
+  const handleConfirmDelete = async () => {
+    if (!credential) return
+    await deleteCredential.mutateAsync(credential.id)
+    form.discard()
+    router.replace(secretsHref)
+  }
+
+  const actions: SettingsAction[] = credential
+    ? [
+        ...(canViewUsage
+          ? [
+              {
+                id: 'usage',
+                label: 'View usage',
+                icon: Clock,
+                onSelect: () => void setView('usage'),
+              },
+            ]
+          : []),
+        ...(isWorkspaceSecretAdmin
+          ? [
+              {
+                id: 'share',
+                label: 'Share',
+                icon: Share,
+                onSelect: () => setIsShareModalOpen(true),
+              },
+            ]
+          : []),
+        ...(isWorkspaceSecretAdmin || canEditValue
+          ? saveDiscardActions({
+              dirty: form.isDirty,
+              saving: form.isSaving,
+              onSave: form.save,
+              onDiscard: form.discard,
+            })
+          : []),
+        ...(canDelete
+          ? [
+              deleteAction(() => setShowDeleteConfirm(true), {
+                label: deleteCredential.isPending ? 'Deleting…' : 'Delete',
+                disabled: deleteCredential.isPending,
+              }),
+            ]
+          : []),
+      ]
+    : []
 
   if (isPending && !credential) {
-    return (
-      <CredentialDetailLayout back={back} actions={actions}>
-        <SettingsEmptyState variant='inline'>Loading…</SettingsEmptyState>
-      </CredentialDetailLayout>
-    )
+    return <SettingsPanel back={back} />
   }
 
   /**
@@ -158,57 +168,55 @@ export function SecretDetail({ workspaceId, credentialId }: SecretDetailProps) {
    * so a permission failure or an unreachable API was indistinguishable from a deleted
    * credential — and the one message sent you looking for the wrong problem.
    */
-  if (error && !(isApiClientError(error) && error.status === 404)) {
-    return (
-      <CredentialDetailLayout back={back} actions={actions}>
-        <SettingsEmptyState variant='inline'>
-          {isApiClientError(error) && error.status === 403
-            ? 'You do not have access to this secret.'
-            : 'Could not load this secret.'}
-        </SettingsEmptyState>
-      </CredentialDetailLayout>
-    )
-  }
+  const errorStatus = isApiClientError(error) ? error.status : undefined
+  const loadErrorState =
+    error && errorStatus !== 404 ? (
+      errorStatus === 403 ? (
+        <EmptyLine>You do not have access to this secret</EmptyLine>
+      ) : (
+        <SettingsQueryErrorState
+          error={error}
+          fallback="Couldn't load this secret"
+          isRetrying={isFetching}
+          onRetry={() => void refetch()}
+        />
+      )
+    ) : null
 
   if (!credential) {
     return (
-      <CredentialDetailLayout back={back} actions={actions}>
-        <SettingsEmptyState variant='inline'>Secret not found.</SettingsEmptyState>
-      </CredentialDetailLayout>
+      <SettingsPanel back={back}>
+        {loadErrorState ?? <EmptyLine>Secret not found</EmptyLine>}
+      </SettingsPanel>
     )
   }
 
   /**
    * Usage is a destination reached from the header, the same shape as the Forks tab's
    * "See activity" — it replaces the secret rather than expanding inside it, so the two
-   * readings never compete for the same column. It leads with a plain page title like that
-   * view does: the back chip already names the secret, so a resource heading would say it
-   * twice. Back returns with `replace`, since opening already pushed, and clears the tab in
-   * the same batched write so no `?usage-tab=` lingers on the secret's own URL.
+   * readings never compete for the same column. Back returns with `replace`, since opening
+   * already pushed, and clears the tab in the same batched write so no `?usage-tab=` lingers
+   * on the secret's own URL.
    */
   if (canViewUsage && view === 'usage') {
     const secretName = credential.envKey || ''
     const scope = isPersonal ? 'personal' : 'workspace'
     return (
-      <CredentialDetailLayout
-        back={
-          <Chip
-            leftIcon={ArrowLeft}
-            onClick={() => {
-              void setView(null, { history: 'replace' })
-              void setUsageTab(null, { history: 'replace' })
-            }}
-          >
-            {credential.envKey || credential.displayName}
-          </Chip>
-        }
-        title='Usage'
+      <SettingsPanel
+        back={{
+          onSelect: () => {
+            void setView(null, { history: 'replace' })
+            void setUsageTab(null, { history: 'replace' })
+          },
+        }}
+        title={`${credential.envKey || credential.displayName} usage`}
       >
-        <ChipModalTabs
-          tabs={SECRET_USAGE_TABS}
-          value={usageTab}
-          onChange={(value) => void setUsageTab(value as SecretUsageTab)}
+        {loadErrorState}
+        <ChipTabs
           aria-label='Secret usage views'
+          options={SECRET_USAGE_TABS}
+          value={usageTab}
+          onChange={(value) => void setUsageTab(value)}
         />
         {usageTab === 'references' ? (
           <SecretReferencesPanel
@@ -219,75 +227,65 @@ export function SecretDetail({ workspaceId, credentialId }: SecretDetailProps) {
         ) : (
           <SecretUsagePanel workspaceId={workspaceId} secretName={secretName} scope={scope} />
         )}
-      </CredentialDetailLayout>
+      </SettingsPanel>
     )
   }
 
   return (
     <>
-      <CredentialDetailLayout back={back} actions={actions}>
-        <CredentialDetailHeading
-          leading={<ResourceTile icon={Key} />}
-          title={credential.envKey || credential.displayName}
-          subtitle={
-            isPersonal
-              ? valueField.isConflicted
-                ? 'Overridden by a workspace secret'
-                : 'Personal secret'
-              : 'Workspace secret'
-          }
-        />
-
-        <DetailSection title='Key'>
-          <ChipCopyInput value={credential.envKey || ''} copyLabel='Copy key' />
-        </DetailSection>
-
-        <DetailSection title='Value'>
-          <SecretValueField
-            value={valueField.value}
-            onChange={valueField.setValue}
-            canEdit={valueField.canEdit}
-            canReveal={!isPersonal && credential.unredacted}
-            unmasked={valueField.isConflicted}
-            readOnly={valueField.isConflicted}
-            placeholder='Enter value'
-          />
-        </DetailSection>
-
-        {!isPersonal && (
-          <DetailSection title='Description'>
-            <ChipTextarea
-              id='secret-description'
-              rows={4}
-              value={form.descriptionDraft}
-              onChange={(event) => form.setDescriptionDraft(event.target.value)}
-              placeholder='Add a description...'
-              maxLength={500}
-              autoComplete='off'
-              data-lpignore='true'
-              viewOnly={!isWorkspaceSecretAdmin}
+      <SettingsPanel
+        back={back}
+        title={credential.envKey || credential.displayName}
+        meta={
+          isPersonal && valueField.isConflicted ? 'Overridden by a workspace secret' : undefined
+        }
+        actions={actions}
+      >
+        {loadErrorState}
+        <DetailSection title='Details'>
+          <SettingsField label='Key'>
+            <ChipCopyInput value={credential.envKey || ''} copyLabel='Copy key' />
+          </SettingsField>
+          <SettingsField label='Value'>
+            <SecretValueField
+              value={valueField.value}
+              onChange={valueField.setValue}
+              canEdit={valueField.canEdit}
+              canReveal={!isPersonal && credential.unredacted}
+              unmasked={valueField.isConflicted}
+              readOnly={valueField.isConflicted}
             />
-          </DetailSection>
-        )}
+          </SettingsField>
+          {!isPersonal && (
+            <SettingsField label='Description'>
+              <ChipTextarea
+                id='secret-description'
+                rows={4}
+                value={form.descriptionDraft}
+                onChange={(event) => form.setDescriptionDraft(event.target.value)}
+                maxLength={500}
+                autoComplete='off'
+                data-lpignore='true'
+                viewOnly={!isWorkspaceSecretAdmin}
+              />
+            </SettingsField>
+          )}
+        </DetailSection>
 
         {!isPersonal && (
           <DetailSection title='Visibility'>
-            <div className='flex items-center justify-between'>
-              <div className='flex flex-col gap-1'>
-                <Label htmlFor='secret-unredacted'>Show value in logs and Chat</Label>
-                <p className='text-caption text-[var(--text-muted)]'>
-                  {
-                    'Anyone who can see this workspace’s runs can read the value in logs, Chat, the API, and shared log links.'
-                  }
-                </p>
-              </div>
+            <SettingsRow
+              htmlFor='secret-unredacted'
+              label='Show value in logs and Chat'
+              description="Anyone who can see this workspace's runs can read the value in logs, Chat, the API, and shared log links"
+            >
               <Switch
                 id='secret-unredacted'
                 checked={form.unredactedDraft}
                 onCheckedChange={form.setUnredactedDraft}
                 disabled={!isWorkspaceSecretAdmin}
               />
-            </div>
+            </SettingsRow>
           </DetailSection>
         )}
 
@@ -299,7 +297,7 @@ export function SecretDetail({ workspaceId, credentialId }: SecretDetailProps) {
             leaveHref={secretsHref}
           />
         )}
-      </CredentialDetailLayout>
+      </SettingsPanel>
 
       {!isPersonal && (
         <AddPeopleModal
@@ -310,6 +308,21 @@ export function SecretDetail({ workspaceId, credentialId }: SecretDetailProps) {
           onOpenChange={setIsShareModalOpen}
         />
       )}
+
+      <ChipConfirmModal
+        open={showDeleteConfirm}
+        onOpenChange={setShowDeleteConfirm}
+        title='Delete secret'
+        text={[
+          { text: credential.envKey || credential.displayName, bold: true },
+          ' stops resolving in every workflow that uses it. This cannot be undone',
+        ]}
+        confirm={{
+          label: 'Delete',
+          onClick: handleConfirmDelete,
+          pendingLabel: 'Deleting…',
+        }}
+      />
     </>
   )
 }

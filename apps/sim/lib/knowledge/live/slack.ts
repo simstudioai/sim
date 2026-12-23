@@ -770,9 +770,7 @@ function slackFileHitContent(file: Record<string, unknown>, users: Map<string, s
   const type = slackHitType(file)
   const summary = [
     type.label,
-    typeof file.size === 'number' && file.size >= 0
-      ? formatFileSize(file.size, { includeBytes: true })
-      : '',
+    typeof file.size === 'number' && file.size >= 0 ? formatFileSize(file.size) : '',
   ]
     .filter(Boolean)
     .join(', ')

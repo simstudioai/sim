@@ -58,7 +58,6 @@
     "@sim/emcn": "workspace:*",
     "@sim/tsconfig": "workspace:*",
     "@tailwindcss/postcss": "^4.3.4",
-    "@tailwindcss/typography": "0.5.20",
     "@types/micromatch": "4.0.10",
     "@types/node": "24.19.2",
     "@types/react": "^19",

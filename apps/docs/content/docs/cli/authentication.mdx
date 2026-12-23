@@ -42,7 +42,7 @@ https://www.sim.ai/api/auth/oauth2/authorize?client_id=sim-cli&…
 Waiting for you to approve in the browser…
 
 ✓ Logged in. Login stored in /Users/you/.sim/credentials
-  Renews itself; revoke it any time in Settings → General → Authorized apps, or with: sim logout
+  Renews itself; revoke it any time in Settings → Preferences → Authorized apps, or with: sim logout
   No default workspace. Set one with: sim configure --set-workspace <id>
 ```
 
@@ -257,7 +257,7 @@ sim logout --all
 
 The first command removes stored authentication; `--all` also removes the profile's settings.
 
-For OAuth, logout revokes that login's complete token family before clearing it locally, including access tokens from earlier rotations. Independent logins on other machines remain signed in. To revoke the client's grant across independent logins, use **Settings → General → Authorized apps**.
+For OAuth, logout revokes that login's complete token family before clearing it locally, including access tokens from earlier rotations. Independent logins on other machines remain signed in. To revoke the client's grant across independent logins, use **Settings → Preferences → Authorized apps**.
 
 A workspace profile cannot remove its shared login. Remove only that local profile with `sim logout --all --profile <name>`, or log out of its authentication profile. Deleting an authentication profile entirely is refused while workspace profiles still reference it.
 

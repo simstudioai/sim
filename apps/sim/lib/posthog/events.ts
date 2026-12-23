@@ -621,11 +621,6 @@ export interface PostHogEventMap {
     connected_provider_count: number
   }
 
-  suggested_actions_toggled: {
-    workspace_id: string
-    expanded: boolean
-  }
-
   /**
    * A curated "suggested skill" was added to the workspace from an integration's
    * detail page. `position` is the skill's index within the integration's list.
@@ -880,12 +875,6 @@ export interface PostHogEventMap {
     subscription_id: string
     from_entity: 'user' | 'organization'
     to_entity: 'user' | 'organization'
-  }
-
-  /** The Code tab opened in the workflow panel. */
-  code_tab_opened: {
-    workflow_id: string
-    workspace_id: string
   }
 
   /**

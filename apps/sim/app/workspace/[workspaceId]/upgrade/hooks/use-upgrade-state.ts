@@ -1,8 +1,8 @@
 'use client'
 import { useCallback, useEffect, useState } from 'react'
 import { toast } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryClient } from '@tanstack/react-query'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import { billingSwitchPlanContract } from '@/lib/api/contracts/subscription'
 import type { WorkspaceHostContext } from '@/lib/api/contracts/workspaces'
@@ -133,7 +133,9 @@ export function useUpgradeState({
             : {}),
         })
       } catch (error) {
-        toast.error(getErrorMessage(error, 'Unknown error occurred'))
+        toast.error("Couldn't upgrade", {
+          description: getUserFacingErrorMessage(error, ''),
+        })
       }
     },
     [handleUpgrade, hostContext.hostOrganizationId, isAnnual]
@@ -144,9 +146,7 @@ export function useUpgradeState({
   const handleSwitchInterval = useCallback(
     async (interval: 'month' | 'year') => {
       if (isLegacyPlan) {
-        throw new Error(
-          'Interval switching is not available on legacy plans. Please upgrade first.'
-        )
+        throw new Error('Interval switching is not available on legacy plans. Upgrade first.')
       }
       await requestJson(billingSwitchPlanContract, {
         body: { targetPlanName: subscription.plan, interval, workspaceId },
@@ -184,7 +184,7 @@ export function useUpgradeState({
       })
       await refreshBillingState()
     } catch (e) {
-      toast.error(getErrorMessage(e, 'Failed to upgrade'))
+      toast.error("Couldn't upgrade", { description: getUserFacingErrorMessage(e, '') })
     }
   }, [subscription.isTeam, isAnnual, refreshBillingState, workspaceId])
 
@@ -200,7 +200,9 @@ export function useUpgradeState({
       })
       await refreshBillingState()
     } catch (e) {
-      toast.error(getErrorMessage(e, 'Failed to switch plan'))
+      toast.error("Couldn't switch plan", {
+        description: getUserFacingErrorMessage(e, ''),
+      })
     }
   }, [subscription.plan, subscription.isTeam, refreshBillingState, workspaceId])
 

@@ -33,7 +33,6 @@ import type {
   BrowserPageReference,
   BrowserSiteInfo,
   BrowserToolbarCommand,
-  DesktopAppearanceTheme,
   SimDesktopBrowserAgentApi,
 } from '@sim/desktop-bridge'
 import { isPendingDesktopScopeId } from '@sim/desktop-bridge'
@@ -401,13 +400,6 @@ export function reorderBrowserTab(
 /** Mirrors Sim's raw light/dark/system preference into embedded pages. */
 export function reportBrowserTheme(theme: BrowserTheme): void {
   bridge()?.setTheme(theme)
-}
-
-/** Subscribes to browser appearance changes initiated by native desktop UI. */
-export function onBrowserAppearanceThemeChanged(
-  callback: (theme: DesktopAppearanceTheme) => void
-): () => void {
-  return bridge()?.onAppearanceThemeChanged(callback) ?? (() => {})
 }
 
 /** Reads one chat's recent browser downloads. */

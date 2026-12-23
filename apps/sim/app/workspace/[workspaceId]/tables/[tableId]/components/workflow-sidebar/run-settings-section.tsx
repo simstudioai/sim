@@ -30,12 +30,12 @@ export function RunSettingsSection({
   const options = depOptions.map((c) => ({ label: c.name, value: getColumnId(c) }))
 
   return (
-    <div className='flex flex-col gap-[9.5px]'>
+    <div className='flex flex-col gap-2'>
       <Label className='flex items-baseline gap-1.5 pl-0.5 whitespace-nowrap'>Run after</Label>
       <ChipCombobox
         multiSelect
         searchable
-        searchPlaceholder='Search...'
+        searchPlaceholder='Search columns…'
         className='w-full'
         dropdownWidth='trigger'
         maxHeight={240}
@@ -45,7 +45,7 @@ export function RunSettingsSection({
         multiSelectValues={deps}
         onMultiSelectChange={onChangeDeps}
         overlayContent={
-          <span className='truncate text-[var(--text-tertiary)]'>
+          <span className='truncate text-[var(--text-muted)]'>
             {deps.length === 0 ? 'Select at least one column' : `${deps.length} selected`}
           </span>
         }

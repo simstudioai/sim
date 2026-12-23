@@ -51,7 +51,7 @@ describe('getDeployReadinessState', () => {
     })
 
     expect(readiness.status).toBe('saving')
-    expect(readiness.label).toBe('Saving...')
+    expect(readiness.label).toBe('Saving…')
   })
 
   it('blocks deploy while copilot diff changes are under review', () => {

@@ -13,6 +13,7 @@ import {
 } from '@/lib/billing/subscriptions/utils'
 import { hasDesktopSettings } from '@/lib/desktop'
 import { organizationRoutes, WORKSPACES_PATH } from '@/lib/navigation/paths'
+import { canUseOrganizationHome } from '@/app/o/[organizationId]/home/home-redirect'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import {
   organizationSurfaceSettingsNavigation,
@@ -29,6 +30,7 @@ interface OrganizationSettingsSidebarProps {
 }
 
 export function OrganizationSettingsSidebar(props: OrganizationSettingsSidebarProps) {
+  const organizationContext = useOrganizationContext()
   const {
     organization,
     viewer,
@@ -37,7 +39,7 @@ export function OrganizationSettingsSidebar(props: OrganizationSettingsSidebarPr
     gleanImportAvailable,
     searchAccess,
     settingsFeatures,
-  } = useOrganizationContext()
+  } = organizationContext
   const knowledgeGraphs = useFeatureFlag('mothership-memory-spaces')
   const pathname = usePathname()
   const hydrated = useHydrated()
@@ -100,7 +102,7 @@ export function OrganizationSettingsSidebar(props: OrganizationSettingsSidebarPr
           section
         )
       }
-      backHref={searchAccess.memberScoped ? routes.home : WORKSPACES_PATH}
+      backHref={canUseOrganizationHome(organizationContext) ? routes.home : WORKSPACES_PATH}
     />
   )
 }

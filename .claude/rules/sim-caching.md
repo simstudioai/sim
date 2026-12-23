@@ -16,12 +16,11 @@ expiry, the ceiling, and — through `fetchMethod` — request coalescing. A
 
 ## First decide whether it is a cache at all
 
-Most module-level `Map`s in this codebase are **not** caches, and forcing them into one is worse
-than leaving them alone.
+Most module-level `Map`s here are **not** caches; leave them alone.
 
 | Shape | Key dies when | Right tool |
 | --- | --- | --- |
-| **Lifecycle map** — `activeStreams`, `pendingChildRuns`, `memoryStreams`, `handlerRegistry` | the tracked thing ends, and the code deletes it there | plain `Map`. No TTL, no ceiling. |
+| **Lifecycle map** — `activeStreams`, `handlerRegistry` | the tracked thing ends, and the code deletes it there | plain `Map`. No TTL, no ceiling. |
 | **TTL cache** — a remote read keyed by tenant (org id, user id, workspace id) | time passes | `LRUCache` |
 
 A lifecycle map's key space is unbounded and that is fine, because every key has a defined death.
@@ -37,16 +36,12 @@ const policyCache = new LRUCache<string, ResolvedSessionPolicy>({
 })
 ```
 
-`ttl` alone does **not** bound memory. Without `ttlAutopurge` (itself expensive — one timer per
-entry) an expired entry lingers until something touches its key or the ceiling evicts it. `max` is
-what actually caps the process, which is why a tenant-keyed `Map` grew for the life of the process
-before this rule existed.
+`ttl` alone does **not** bound memory: without `ttlAutopurge` (one timer per entry, expensive) an
+expired entry lingers until its key is touched or the ceiling evicts it. `max` caps the process.
 
-**The ceiling is a memory backstop, not an operating limit.** Exceeding it makes the LRU evict
-*inside* the TTL, so each miss becomes one more read — never a wrong answer, it degrades to exactly
-the pre-cache behavior, but it is a hit-rate cliff on whatever path the cache sits on. Entries are
-tens of bytes, so set the cap far above any plausible per-instance working set within the TTL
-window and let it stay a backstop.
+**The ceiling is a memory backstop, not an operating limit.** Exceeding it evicts inside the TTL, a
+hit-rate cliff. Entries are tens of bytes, so set the cap far above any plausible per-instance
+working set within the TTL window.
 
 **Reads test `!== undefined`, not truthiness**, whenever the value can be `false`, `0`, or `null`.
 `if (cached)` on a cached `false` re-queries on every single call, for exactly the tenants the
@@ -55,8 +50,7 @@ cache exists to protect.
 ## Async read-through: prefer `fetchMethod`
 
 `fetchMethod` + `cache.fetch(key)` gives TTL, coalescing (concurrent callers share one promise),
-and eviction-on-rejection (`noDeleteOnFetchRejection` defaults to `false`) in one primitive. Reach
-for it before composing anything yourself.
+and eviction-on-rejection in one primitive.
 
 **The one reason to compose instead: a hung producer.** `fetchMethod` has no settle deadline, and
 the app pool sets no `statement_timeout` (`packages/db/db.ts` sets only `connect_timeout` /
@@ -65,9 +59,8 @@ every caller for the whole TTL, wrap `coalesceLocally` from `@/lib/concurrency/s
 a read-through `LRUCache` instead — it evicts and rejects at its deadline. See
 `lib/api-key/byok-entitlement.ts`, and `lib/oauth/credential-service.ts` for the same shape.
 
-Do **not** build a house wrapper over `lru-cache`. Call sites differ in ways a thin helper cannot
-hold (synchronous memoization with `updateAgeOnGet` in `providers/client-cache.ts`, per-entry TTLs
-in `lib/auth/security-policy.ts`), so a wrapper covering the common case just adds a fourth pattern.
+Call `lru-cache` directly, with no house wrapper: call sites differ (synchronous memoization with
+`updateAgeOnGet` in `providers/client-cache.ts`, per-entry TTLs in `lib/auth/security-policy.ts`).
 
 ## Cache the gate, never the credential
 
@@ -95,7 +88,6 @@ the execution path. Anything reached from the executor needs a real cache — se
 ## Invalidation
 
 Add a per-key invalidator only when the code that mutates the value runs in the **same process**
-that reads it. `invalidateSessionPolicyCache` works because the route writing the policy is the one
-serving the reads. An entitlement change arriving on a Stripe webhook lands in one process while
-the readers are per-worker, so an invalidator there would imply an immediacy it cannot deliver —
-the TTL is the real mechanism, and the absence of an invalidator should say so.
+that reads it (`invalidateSessionPolicyCache`: the route writing the policy serves the reads). An
+entitlement change arriving on a Stripe webhook lands in one process while readers are per-worker,
+so there the TTL is the mechanism and no invalidator is added.

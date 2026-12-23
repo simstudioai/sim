@@ -332,17 +332,17 @@ export function RemoteSelectionOverlay({
   return (
     <>
       <div ref={rootRef} className='pointer-events-none absolute inset-0 overflow-hidden'>
-        {/* Split by the frozen left zone (row gutter + pinned columns, both opaque at `z-[6]`).
-            Ordinary-column selections sit BELOW at `z-[5]`, so scrolling one behind the gutter
+        {/* Split by the frozen left zone (row gutter + pinned columns, both opaque at `z-6`).
+            Ordinary-column selections sit BELOW at `z-5`, so scrolling one behind the gutter
             hides it by paint order with nothing to sync per frame; pinned ones must sit above
-            at `z-[8]` or that cell's own opaque background swallows them. Both still clear
+            at `z-8` or that cell's own opaque background swallows them. Both still clear
             ordinary cells, which carry no background and no z-index. */}
-        <div className='absolute inset-0 z-[5]'>
+        <div className='absolute inset-0 z-5'>
           {scrollingBoxes.map((box) => (
             <SelectionRect key={box.socketId} box={box} />
           ))}
         </div>
-        <div className='absolute inset-0 z-[8]'>
+        <div className='absolute inset-0 z-8'>
           {frozenBoxes.map((box) => (
             <SelectionRect key={box.socketId} box={box} />
           ))}
@@ -359,7 +359,7 @@ export function RemoteSelectionOverlay({
           // `rounded-bl-none` tabs the label's bottom-left corner onto the selection's
           // top-left, the one deviation from the free-floating canvas cursor tag.
           <div
-            className='pointer-events-none fixed z-[60] max-w-[160px] truncate rounded-xs rounded-bl-none px-1.5 py-0.5 text-xs whitespace-nowrap text-[var(--surface-1)]'
+            className='pointer-events-none fixed z-60 max-w-[160px] truncate rounded-xs rounded-bl-none px-1.5 py-0.5 text-caption whitespace-nowrap text-[var(--surface-1)]'
             style={{
               top: hoveredBox.viewportTop,
               left: hoveredBox.viewportLeft,

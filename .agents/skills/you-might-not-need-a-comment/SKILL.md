@@ -1,6 +1,6 @@
 ---
 name: you-might-not-need-a-comment
-description: Analyze and fix redundant or self-explanatory inline comments — remove noise, promote genuine documentation to TSDoc
+description: Delete comments that restate code, banners and commented-out code, and promote real documentation to TSDoc. Use when reviewing a diff for comment noise, or as the comments pass of `/cleanup`.
 argument-hint: "[scope] [fix=true|false]"
 ---
 
@@ -16,7 +16,7 @@ User arguments: $ARGUMENTS
 
 A comment must add information the code cannot express itself. Code says *what* and *how*; a comment earns its place only by explaining *why* — a non-obvious constraint, a workaround, a decision, a gotcha. If deleting the comment loses no information a competent reader wouldn't recover from the code in seconds, delete it.
 
-This codebase's convention: **TSDoc for documentation; an inline `//` only for a terse non-obvious why or a script-enforced annotation; no `====` separators.** Genuine documentation belongs in a `/** ... */` block on the declaration; everything that survives as an inline `//` comment must be a real *why*, kept terse.
+The repo convention is root `CLAUDE.md` → Global Standards → Comments.
 
 ## Anti-patterns to detect
 

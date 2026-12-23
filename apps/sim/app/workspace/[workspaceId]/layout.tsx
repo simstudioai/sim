@@ -2,6 +2,7 @@ import { Suspense } from 'react'
 import { dehydrate, HydrationBoundary, type QueryClient } from '@tanstack/react-query'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
+import { LoadFailureNotices } from '@/components/resource-states'
 import { SettingsNavigationProvider } from '@/components/settings/settings-navigation-provider'
 import type { WorkspaceHostContext } from '@/lib/api/contracts/workspaces'
 import { getSession } from '@/lib/auth'
@@ -160,17 +161,19 @@ async function WorkspaceContent({
                 <WorkspacePermissionsProvider>
                   <WorkspaceScopeSync />
                   <SettingsNavigationProvider>
-                    <WorkspaceChrome
-                      sidebar={
-                        <Sidebar
-                          organizationHref={organizationHref}
-                          desktopExecutorRegistered={desktopExecutorRegistered}
-                        />
-                      }
-                      initialSidebarCollapsed={initialSidebarCollapsed}
-                    >
-                      {children}
-                    </WorkspaceChrome>
+                    <LoadFailureNotices>
+                      <WorkspaceChrome
+                        sidebar={
+                          <Sidebar
+                            organizationHref={organizationHref}
+                            desktopExecutorRegistered={desktopExecutorRegistered}
+                          />
+                        }
+                        initialSidebarCollapsed={initialSidebarCollapsed}
+                      >
+                        {children}
+                      </WorkspaceChrome>
+                    </LoadFailureNotices>
                   </SettingsNavigationProvider>
                 </WorkspacePermissionsProvider>
               </WorkspaceViewport>

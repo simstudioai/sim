@@ -62,7 +62,7 @@ export function ConnectConfirmation({
       title={`${action} ${serviceName}`}
       description={
         status === 'error'
-          ? (errorMessage ?? 'Failed to start the connection. Try again.')
+          ? (errorMessage ?? "Couldn't start the connection. Try again.")
           : `Continue to ${serviceName} to approve access for this workspace connection.`
       }
     >

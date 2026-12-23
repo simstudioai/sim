@@ -1,9 +1,10 @@
 'use client'
 
 import { useState } from 'react'
-import { Chip, ChipConfirmModal, toast } from '@sim/emcn'
-import { ArrowLeft } from '@sim/emcn/icons'
-import { getErrorMessage } from '@sim/utils/errors'
+import { ActivityRow, ChipConfirmModal, toast } from '@sim/emcn'
+import { Unlink } from '@sim/emcn/icons'
+import { SettingsPanel } from '@/components/settings/settings-panel'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { PersonalOrganizationAccount } from '@/lib/api/contracts/organization-accounts'
 import { getManagedMcpConnectorIcon } from '@/lib/credential-groups/managed-mcp-connector-icons'
 import {
@@ -11,17 +12,10 @@ import {
   isManagedMcpConnectorId,
 } from '@/lib/credential-groups/managed-mcp-connectors'
 import { getServiceConfigByProviderId } from '@/lib/oauth/utils'
-import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
+import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import {
   useDisconnectPersonalOrganizationAccount,
   usePersonalOrganizationAccounts,
@@ -33,7 +27,7 @@ const STATUS_LABELS = {
   revoked: 'Disconnected',
 } as const satisfies Record<PersonalOrganizationAccount['status'], string | null>
 
-const LOAD_ERROR = 'Failed to load connected accounts'
+const LOAD_ERROR = "Couldn't load connected accounts"
 
 interface OrganizationAccountsProps {
   onBack: () => void
@@ -70,104 +64,76 @@ export function OrganizationAccounts({ onBack }: OrganizationAccountsProps) {
   const disconnect = useDisconnectPersonalOrganizationAccount()
   const [pendingDisconnectId, setPendingDisconnectId] = useState<string | null>(null)
 
-  const list = accounts.data?.pages.flatMap((page) => page.accounts) ?? []
+  const loadBlocked = isBlockingQueryError(accounts)
+  const data = loadBlocked ? undefined : accounts.data
+  const list = data?.pages.flatMap((page) => page.accounts) ?? []
   const pendingDisconnect =
     list.find((account) => account.credentialId === pendingDisconnectId) ?? null
 
-  const confirmDisconnect = () => {
+  const confirmDisconnect = async () => {
     if (!pendingDisconnect) return
-    disconnect.mutate(
-      {
-        credentialId: pendingDisconnect.credentialId,
-        organizationId: pendingDisconnect.organizationId,
-      },
-      {
-        onSuccess: () => toast.success(`Disconnected ${pendingDisconnect.displayName}`),
-        onError: (error) => toast.error(getErrorMessage(error, 'Failed to disconnect account')),
-        onSettled: () => setPendingDisconnectId(null),
-      }
-    )
+    await disconnect.mutateAsync({
+      credentialId: pendingDisconnect.credentialId,
+      organizationId: pendingDisconnect.organizationId,
+    })
+    toast.success(`Disconnected ${pendingDisconnect.displayName}`)
   }
 
   return (
     <>
-      <SettingsPanel
-        back={{ text: 'General', icon: ArrowLeft, onSelect: onBack }}
-        title='Connected organization accounts'
-        description='Disconnect accounts you connected for an organization, including ones you have left.'
-      >
-        {accounts.isError && accounts.data === undefined ? (
+      <SettingsPanel back={{ onSelect: onBack }} title='Organization accounts'>
+        {accounts.error && (loadBlocked || !accounts.isFetchNextPageError) && (
           <SettingsQueryErrorState
             error={accounts.error}
             fallback={LOAD_ERROR}
             isRetrying={accounts.isFetching}
-            onRetry={() => accounts.refetch()}
+            onRetry={() => void accounts.refetch()}
           />
-        ) : accounts.isPending ? (
-          <SettingsEmptyState>Loading connected accounts…</SettingsEmptyState>
-        ) : list.length === 0 ? (
-          <SettingsEmptyState>No accounts connected for an organization</SettingsEmptyState>
+        )}
+        {accounts.isPending || !data ? null : list.length === 0 ? (
+          <SettingsList title='Connections' empty='No connections yet' />
         ) : (
           <>
             {groupByOrganization(list).map(([organizationId, group]) => (
-              <SettingsSection key={organizationId} label={group.name}>
-                <div className={RESOURCE_LIST_STACK}>
-                  {group.accounts.map((account) => {
-                    const service = accountService(account)
-                    const statusLabel = STATUS_LABELS[account.status]
-                    return (
-                      <SettingsResourceRow
-                        key={account.credentialId}
-                        icon={service ? <service.icon /> : undefined}
-                        title={account.displayName}
-                        description={service?.name ?? account.providerId}
-                        badge={
-                          statusLabel && (
-                            <span className='text-caption whitespace-nowrap text-[var(--text-muted)]'>
-                              {statusLabel}
-                            </span>
-                          )
-                        }
-                        trailing={
-                          account.status !== 'revoked' && (
-                            <RowActionsMenu
-                              label='Connected account actions'
-                              actions={[
-                                {
-                                  label: 'Disconnect',
-                                  destructive: true,
-                                  onSelect: () => setPendingDisconnectId(account.credentialId),
-                                },
-                              ]}
-                            />
-                          )
-                        }
-                      />
-                    )
-                  })}
-                </div>
-              </SettingsSection>
+              <SettingsList key={organizationId} title={group.name}>
+                {group.accounts.map((account) => {
+                  const service = accountService(account)
+                  return (
+                    <ActivityRow
+                      key={account.credentialId}
+                      readOnly
+                      leading={service ? <service.icon /> : undefined}
+                      title={account.displayName}
+                      detail={service?.name ?? account.providerId}
+                      textMetadata={STATUS_LABELS[account.status] ?? undefined}
+                      actions={
+                        account.status !== 'revoked' ? (
+                          <SettingsRowActions
+                            subject={account.displayName}
+                            actions={[
+                              {
+                                label: 'Disconnect',
+                                icon: Unlink,
+                                destructive: true,
+                                onSelect: () => setPendingDisconnectId(account.credentialId),
+                              },
+                            ]}
+                          />
+                        ) : undefined
+                      }
+                    />
+                  )
+                })}
+              </SettingsList>
             ))}
-            {accounts.isError && (
-              <SettingsQueryErrorState
-                error={accounts.error}
-                fallback={LOAD_ERROR}
-                isRetrying={accounts.isFetching}
-                onRetry={() =>
-                  accounts.isFetchNextPageError ? accounts.fetchNextPage() : accounts.refetch()
-                }
-                variant='inline'
-              />
-            )}
-            {accounts.hasNextPage && !accounts.isError && (
-              <Chip
-                fullWidth
-                disabled={accounts.isFetching}
-                onClick={() => accounts.fetchNextPage()}
-              >
-                {accounts.isFetchingNextPage ? 'Loading…' : 'Load more'}
-              </Chip>
-            )}
+            <SettingsListPagination
+              hasNextPage={accounts.hasNextPage}
+              isFetchingNextPage={accounts.isFetchingNextPage}
+              isFetchNextPageError={accounts.isFetchNextPageError}
+              error={accounts.error}
+              fetchNextPage={accounts.fetchNextPage}
+              fallback={LOAD_ERROR}
+            />
           </>
         )}
       </SettingsPanel>
@@ -175,9 +141,8 @@ export function OrganizationAccounts({ onBack }: OrganizationAccountsProps) {
       <ChipConfirmModal
         open={pendingDisconnect !== null}
         onOpenChange={(open) => {
-          if (!open && !disconnect.isPending) setPendingDisconnectId(null)
+          if (!open) setPendingDisconnectId(null)
         }}
-        srTitle='Disconnect account'
         title='Disconnect account'
         text={[
           'Disconnecting ',
@@ -185,12 +150,11 @@ export function OrganizationAccounts({ onBack }: OrganizationAccountsProps) {
           ' removes it from ',
           { text: pendingDisconnect?.organizationName ?? 'the organization', bold: true },
           '. ',
-          { text: 'Workflows using this account will lose access.', error: true },
+          'Workflows using this account lose access',
         ]}
         confirm={{
           label: 'Disconnect',
           onClick: confirmDisconnect,
-          pending: disconnect.isPending,
           pendingLabel: 'Disconnecting…',
         }}
       />

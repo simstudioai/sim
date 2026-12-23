@@ -108,7 +108,7 @@ export function readChartTonePalette(element: HTMLElement): ChartTonePalette {
   }
   return {
     tones: {
-      neutral: token('--text-tertiary'),
+      neutral: token('--text-muted'),
       error: token('--text-error'),
       info: token('--brand-blue'),
     },
@@ -123,8 +123,8 @@ export function readEmcnChartTheme(element: HTMLElement): Record<string, unknown
     if (!value) throw new Error(`Missing chart theme token ${name}`)
     return value
   }
-  const text = token('--text-body')
-  const muted = token('--text-tertiary')
+  const text = token('--text-primary')
+  const muted = token('--text-muted')
   const border = token('--border')
   const fontFamily = styles.fontFamily
   const axis = {
@@ -136,7 +136,7 @@ export function readEmcnChartTheme(element: HTMLElement): Record<string, unknown
     splitNumber: 4,
   }
   return {
-    color: [text, token('--text-subtle'), token('--surface-7'), token('--text-icon')],
+    color: [text, token('--text-muted'), token('--surface-7'), token('--text-icon')],
     backgroundColor: 'transparent',
     axisPointer: { shadowStyle: { color: text, opacity: 0.06 } },
     animationDuration: 0,

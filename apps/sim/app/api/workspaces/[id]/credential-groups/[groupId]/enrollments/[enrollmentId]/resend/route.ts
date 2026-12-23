@@ -1,4 +1,5 @@
 import { resendCredentialGroupEnrollmentContract } from '@/lib/api/contracts/credential-groups'
+import { createCredentialGroupInternalErrorPolicy } from '@/lib/api/server/credential-group-routes'
 import {
   defineInternalJsonRoute,
   internalRateLimits,
@@ -7,7 +8,6 @@ import {
 import { resendCredentialGroupEnrollmentSettings } from '@/lib/credential-groups/application/manage-enrollments'
 import { credentialGroupOperations } from '@/lib/credential-groups/application/operations'
 import { enforceCredentialGroupInvitationRouteRateLimit } from '@/lib/credential-groups/rate-limit'
-import { createCredentialGroupInternalErrorPolicy } from '@/app/api/workspaces/[id]/credential-groups/error-policy'
 
 export const POST = defineInternalJsonRoute({
   contract: resendCredentialGroupEnrollmentContract,

@@ -102,7 +102,7 @@ export function TableSelector({
       isLoading={isLoading}
       error={errorMessage}
       searchable={options.length > 5}
-      searchPlaceholder='Search...'
+      searchPlaceholder='Search…'
       overlayContent={
         workflowSearchHighlight ? (
           <span className='block truncate'>

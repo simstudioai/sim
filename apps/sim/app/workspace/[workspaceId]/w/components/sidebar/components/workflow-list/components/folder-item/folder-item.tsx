@@ -10,14 +10,17 @@ import {
   RowActions,
   rowActionsGroupClass,
   toast,
+  useCopyToClipboard,
 } from '@sim/emcn'
 import { ChevronRight, Folder, FolderOpen, Lock, MoreHorizontal } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { useRouter } from 'next/navigation'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { SIM_RESOURCES_DRAG_TYPE } from '@/lib/mothership/resource-types'
 import { generateSubfolderName } from '@/lib/workspaces/naming'
+import { parseMoveOptionValue } from '@/app/workspace/[workspaceId]/components/folders/move-options'
+import { INLINE_RENAME_INPUT_CLASS } from '@/app/workspace/[workspaceId]/components/inline-rename-input'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import { SidebarRowAction } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-row-actions'
 import { ContextMenu } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/workflow-list/components/context-menu/context-menu'
@@ -72,6 +75,8 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
     onFolderClick,
     onItemDragStart,
     onItemDragEnd,
+    getMoveOptions,
+    onMoveSelection,
   } = useSidebarListContext()
   const router = useRouter()
   const updateFolderMutation = useUpdateFolder()
@@ -201,9 +206,31 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
       }
     } catch (error) {
       logger.error('Failed to create folder:', error)
-      toast.error(getErrorMessage(error, 'Failed to create folder'))
+      toast.error("Couldn't create folder", {
+        description: getUserFacingErrorMessage(error, ''),
+      })
     }
   }, [createFolderMutation, workspaceId, folder.id, effectiveLocked, expandFolder])
+
+  const { copy: copyToClipboard } = useCopyToClipboard()
+  const handleCopyId = useCallback(() => {
+    void copyToClipboard(folder.id).then((copied) => {
+      if (copied) toast.success('ID copied')
+      else toast.error("Couldn't copy ID")
+    })
+  }, [copyToClipboard, folder.id])
+
+  const handleMove = useCallback(
+    (optionValue: string) => {
+      const selection = capturedSelectionRef.current
+      if (!selection) return
+      onMoveSelection(
+        { workflowIds: selection.workflowIds, folderIds: selection.folderIds },
+        parseMoveOptionValue(optionValue)
+      )
+    },
+    [onMoveSelection]
+  )
 
   const handleToggleLock = useCallback(() => {
     if (inheritedFolderLocked) return
@@ -538,7 +565,7 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
             onChange={(e) => setEditValue(e.target.value)}
             onKeyDown={handleRenameKeyDown}
             onBlur={handleInputBlur}
-            className='min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-[var(--text-body)] outline-hidden focus:ring-0 focus:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-hidden'
+            className={cn(INLINE_RENAME_INPUT_CLASS, 'flex-1')}
             maxLength={50}
             disabled={isRenaming}
             onClick={(e) => {
@@ -556,7 +583,7 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
               className='flex min-w-0 flex-1 items-center gap-1'
               onDoubleClick={handleDoubleClick}
             >
-              <OverflowText label={folder.name} className='flex-1 text-[var(--text-body)]' />
+              <OverflowText label={folder.name} className='flex-1' />
             </div>
             <RowActions
               open={isContextMenuOpen}
@@ -564,7 +591,7 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
               indicator={
                 folder.locked ? (
                   <Lock
-                    className='size-[14px] text-[var(--text-icon)]'
+                    className='size-4 text-[var(--text-icon)]'
                     role='img'
                     aria-label='Folder is locked'
                     aria-hidden={false}
@@ -573,11 +600,11 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
               }
             >
               <SidebarRowAction
-                aria-label='Folder options'
+                aria-label={`Actions for ${folder.name}`}
                 onPointerDown={handleMorePointerDown}
                 onClick={handleMoreClick}
               >
-                <MoreHorizontal className='size-[16px] text-[var(--text-icon)]' />
+                <MoreHorizontal className='size-4 text-[var(--text-icon)]' />
               </SidebarRowAction>
             </RowActions>
           </div>
@@ -589,6 +616,7 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
         position={position}
         menuRef={menuRef}
         onClose={closeMenu}
+        onCopyId={!isMixedSelection && selectedFolders.size <= 1 ? handleCopyId : undefined}
         onRename={handleStartEdit}
         renameInputRef={inputRef}
         onCreate={handleCreateWorkflowInFolder}
@@ -596,33 +624,31 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
         onDuplicate={handleDuplicate}
         onExport={handleExport}
         onDelete={handleOpenDeleteModal}
-        showCreate={!isMixedSelection && selectedFolders.size <= 1}
-        showCreateFolder={!isMixedSelection && selectedFolders.size <= 1}
-        showRename={!isMixedSelection && selectedFolders.size <= 1}
-        showDuplicate={true}
+        onMove={userPermissions.canEdit && !dragDisabled ? handleMove : undefined}
+        moveOptions={
+          isContextMenuOpen && userPermissions.canEdit && !dragDisabled
+            ? getMoveOptions(capturedSelectionRef.current?.folderIds ?? [])
+            : undefined
+        }
+        disableMove={effectiveLocked}
+        showCreate={userPermissions.canEdit && !isMixedSelection && selectedFolders.size <= 1}
+        showCreateFolder={userPermissions.canEdit && !isMixedSelection && selectedFolders.size <= 1}
+        showRename={userPermissions.canEdit && !isMixedSelection && selectedFolders.size <= 1}
+        showDuplicate={userPermissions.canEdit}
         duplicateLockReason={
           canDuplicateSelection ? undefined : 'Unlock the containing folder to duplicate'
         }
-        showExport={true}
-        disableRename={!userPermissions.canEdit || effectiveLocked}
-        disableCreate={
-          !userPermissions.canEdit || effectiveLocked || createWorkflowMutation.isPending
-        }
-        disableCreateFolder={
-          !userPermissions.canEdit || effectiveLocked || createFolderMutation.isPending
-        }
-        disableDuplicate={
-          !userPermissions.canEdit ||
-          isDuplicatingSelection ||
-          !hasExportableContent ||
-          !canDuplicateSelection
-        }
-        disableExport={!userPermissions.canEdit || isExporting || !hasExportableContent}
+        showExport
+        disableRename={effectiveLocked}
+        disableCreate={effectiveLocked || createWorkflowMutation.isPending}
+        disableCreateFolder={effectiveLocked || createFolderMutation.isPending}
+        disableDuplicate={isDuplicatingSelection || !hasExportableContent || !canDuplicateSelection}
+        disableExport={isExporting || !hasExportableContent}
         showDelete={userPermissions.canEdit}
         disableDelete={effectiveLocked || !canDeleteSelection}
         onToggleLock={handleToggleLock}
-        showLock={!isMixedSelection && selectedFolders.size <= 1}
-        disableLock={!userPermissions.canAdmin || inheritedFolderLocked}
+        showLock={userPermissions.canAdmin && !isMixedSelection && selectedFolders.size <= 1}
+        disableLock={inheritedFolderLocked}
         isLocked={effectiveLocked}
         selectedCount={contextMenuSelectedCount}
       />

@@ -551,6 +551,7 @@ interface MediaPlayerProps {
   onError?: () => void
 }
 
+/** A video takes the page's width at 16:9, so it keeps one size before and after its metadata loads. */
 function MediaPlayer({
   file,
   kind,
@@ -564,8 +565,8 @@ function MediaPlayer({
     return (
       <div className='relative flex h-full flex-col items-center justify-center gap-4 bg-[var(--surface-1)] p-8'>
         <div className='flex flex-col items-center gap-2 text-center'>
-          <Music className='size-[32px] text-[var(--text-muted)]' />
-          <p className='text-[14px] text-[var(--text-primary)]'>{file.name}</p>
+          <Music className='size-8 text-[var(--text-muted)]' />
+          <p className='text-sm text-[var(--text-primary)]'>{file.name}</p>
         </div>
         {src && (
           // eslint-disable-next-line jsx-a11y/media-has-caption -- audio from workspace files
@@ -584,14 +585,14 @@ function MediaPlayer({
   }
 
   return (
-    <div className='relative flex h-full items-center justify-center bg-[var(--surface-1)]'>
+    <div className='relative h-full overflow-y-auto overscroll-contain bg-[var(--surface-1)]'>
       {src && (
         // eslint-disable-next-line jsx-a11y/media-has-caption -- video from workspace files
         <video
           ref={mediaRef}
           src={src}
           controls
-          className='max-h-full max-w-full'
+          className='block aspect-video w-full object-contain'
           onLoadedMetadata={onLoadedMetadata}
           onError={onError}
         />

@@ -1,12 +1,14 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { ArrowLeft, Chip, toast } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
+import { ArrowLeft, Chip, cn, pageHeadingClassName, toast } from '@sim/emcn'
 import { SIM_SITE_URL } from '@sim/utils/site'
 import { useRouter } from 'next/navigation'
 import { useQueryState } from 'nuqs'
+import { EmptyState } from '@/components/empty-state/empty-state'
 import { PAGE_HEADER_BAR } from '@/components/page-header-bar'
+import { ResourceLoadError } from '@/components/resource-states'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { useSession } from '@/lib/auth/client'
 import {
   getUpgradeCardCta,
@@ -18,6 +20,7 @@ import { ANNUAL_DISCOUNT_RATE } from '@/lib/billing/constants'
 import { formatMonthlyPlanPrice } from '@/lib/billing/plan-helpers'
 import { DEFAULT_UPGRADE_HEADER, UPGRADE_REASON_COPY } from '@/lib/billing/upgrade-reasons'
 import { canManageWorkspaceBilling } from '@/lib/billing/workspace-permissions'
+import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { useWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
 import {
   BillingPeriodToggle,
@@ -94,38 +97,41 @@ export function Upgrade({ workspaceId }: UpgradeProps) {
     return null
   }
 
-  if (!canManageBilling || state.billedThroughMarketplace || state.billingLookupFailed) {
-    const description = !canManageBilling
-      ? hostContext.hostOrganizationId
-        ? `Ask an organization admin to change the plan for ${hostContext.workspace.name}.`
-        : `Only the owner of ${hostContext.workspace.name} can change its plan.`
-      : state.billedThroughMarketplace
-        ? 'Your subscription is billed through AWS Marketplace, so plans can’t be changed here.'
-        : 'Failed to load billing for this workspace.'
-    const canRetryLookup = canManageBilling && state.billingLookupFailed
+  const backBar = (
+    <div className={PAGE_HEADER_BAR}>
+      <Chip leftIcon={ArrowLeft} onClick={handleBack}>
+        Back
+      </Chip>
+    </div>
+  )
 
+  if (!canManageBilling || state.billedThroughMarketplace) {
     return (
       <div className='flex h-full flex-col bg-[var(--bg)]'>
-        <div className={PAGE_HEADER_BAR}>
-          <Chip leftIcon={ArrowLeft} onClick={handleBack}>
-            Back
-          </Chip>
-        </div>
-        <div className='flex min-h-0 flex-1 items-center justify-center px-6'>
-          <div className='flex max-w-md flex-col items-center gap-3 text-center'>
-            <h1 className='text-lg text-[var(--text-body)]'>Workspace plans unavailable</h1>
-            <p className='text-sm text-[var(--text-muted)]'>{description}</p>
-            {canRetryLookup && (
-              <Chip
-                variant='border'
-                disabled={state.isRetryingBillingLookup}
-                onClick={state.retryBillingLookup}
-              >
-                {state.isRetryingBillingLookup ? 'Retrying...' : 'Try again'}
-              </Chip>
-            )}
-          </div>
-        </div>
+        {backBar}
+        <EmptyState
+          title='Workspace plans unavailable'
+          description={
+            !canManageBilling
+              ? hostContext.hostOrganizationId
+                ? `Ask your admin to change the plan for ${hostContext.workspace.name}`
+                : `Only the owner of ${hostContext.workspace.name} can change its plan`
+              : "Your subscription is billed through AWS Marketplace, so plans can't be changed here"
+          }
+        />
+      </div>
+    )
+  }
+
+  if (state.billingLookupFailed) {
+    return (
+      <div className='flex h-full flex-col bg-[var(--bg)]'>
+        {backBar}
+        <ResourceLoadError
+          message="Couldn't load billing for this workspace"
+          isRetrying={state.isRetryingBillingLookup}
+          onRetry={state.retryBillingLookup}
+        />
       </div>
     )
   }
@@ -146,16 +152,18 @@ export function Upgrade({ workspaceId }: UpgradeProps) {
 
     if (cta.intent === 'manage') {
       // Same-tier card. A billing-period toggle mismatch turns it into an
-      // interval switch; otherwise it's a non-actionable "Current Plan" marker
+      // interval switch; otherwise it's a non-actionable "Current plan" marker
       // (plan management lives on the Billing settings page).
       if (state.wantsIntervalSwitch) {
         return {
           ...cta,
           label: `Switch to ${state.isAnnual ? 'annual' : 'monthly'}`,
           onClick: () =>
-            state
-              .handleSwitchInterval(state.isAnnual ? 'year' : 'month')
-              .catch((e) => toast.error(getErrorMessage(e, 'Failed to switch billing period'))),
+            state.handleSwitchInterval(state.isAnnual ? 'year' : 'month').catch((e) =>
+              toast.error("Couldn't switch billing period", {
+                description: getUserFacingErrorMessage(e, ''),
+              })
+            ),
         }
       }
       return { ...cta, onClick: () => {}, disabled: true }
@@ -220,90 +228,77 @@ export function Upgrade({ workspaceId }: UpgradeProps) {
         </Chip>
       </div>
 
-      <div className='min-h-0 flex-1 [scrollbar-gutter:stable_both-edges] overflow-y-auto px-6'>
-        <div className='mx-auto flex w-full max-w-[960px] flex-col gap-7 pt-6 pb-3'>
-          <div className='flex flex-col items-center gap-4'>
-            <h1 className='text-center font-season text-[30px] text-balance text-[var(--text-primary)]'>
-              {header}
-            </h1>
-            {state.showUpgradePlans && (
-              <BillingPeriodToggle isAnnual={state.isAnnual} onChange={state.setIsAnnual} />
-            )}
-          </div>
-
+      <Resource.Body width='page' className='gap-8'>
+        <div className='flex flex-col items-center gap-4'>
+          <h1 className={cn(pageHeadingClassName, 'text-center')}>{header}</h1>
           {state.showUpgradePlans && (
-            <>
-              <div className='grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3'>
-                <UpgradePlanCard
-                  name='Pro'
-                  price={proPrice}
-                  discountLabel={state.isAnnual ? `${discountPct}% off` : undefined}
-                  priceSubtext={priceSubtext}
-                  segmentLabel='For growing teams'
-                  credits={PRO_PLAN_CREDITS.credits}
-                  refresh={PRO_PLAN_CREDITS.refresh}
-                  features={PRO_PLAN_FEATURES}
-                  buttonText={proCta.label}
-                  onButtonClick={proCta.onClick}
-                  buttonDisabled={proCta.disabled}
-                  secondaryAction={proSecondaryAction}
-                  highlighted={proCta.variant === 'primary'}
-                  bannerText={proBanner}
-                />
-
-                <UpgradePlanCard
-                  name='Max'
-                  price={maxPrice}
-                  discountLabel={state.isAnnual ? `${discountPct}% off` : undefined}
-                  priceSubtext={priceSubtext}
-                  segmentLabel='For scaling businesses'
-                  credits={MAX_PLAN_CREDITS.credits}
-                  refresh={MAX_PLAN_CREDITS.refresh}
-                  features={MAX_PLAN_FEATURES}
-                  buttonText={maxCta.label}
-                  onButtonClick={maxCta.onClick}
-                  buttonDisabled={maxCta.disabled}
-                  highlighted={maxCta.variant === 'primary'}
-                  bannerText={maxBanner}
-                />
-
-                <UpgradePlanCard
-                  name='Enterprise'
-                  price='Custom'
-                  segmentLabel='For large organizations'
-                  credits={ENTERPRISE_PLAN_CREDITS.credits}
-                  refresh={ENTERPRISE_PLAN_CREDITS.refresh}
-                  features={ENTERPRISE_PLAN_FEATURES}
-                  buttonText={enterpriseCta.label}
-                  onButtonClick={enterpriseCta.onClick}
-                  buttonDisabled={enterpriseCta.disabled}
-                  highlighted={enterpriseCta.variant === 'primary'}
-                />
-              </div>
-
-              {/* Show / Hide all features */}
-              <div className='flex flex-col items-center gap-6'>
-                <Chip
-                  onClick={() => setShowAllFeatures((prev) => !prev)}
-                  aria-expanded={showAllFeatures}
-                >
-                  {showAllFeatures ? 'Hide all features' : 'Show all features'}
-                </Chip>
-
-                {showAllFeatures && (
-                  <ComparisonTable
-                    proPrice={proPrice}
-                    maxPrice={maxPrice}
-                    isAnnual={state.isAnnual}
-                    onIsAnnualChange={state.setIsAnnual}
-                    ctas={comparisonCtas}
-                  />
-                )}
-              </div>
-            </>
+            <BillingPeriodToggle isAnnual={state.isAnnual} onChange={state.setIsAnnual} />
           )}
         </div>
-      </div>
+
+        {state.showUpgradePlans && (
+          <>
+            <div className='grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3'>
+              <UpgradePlanCard
+                name='Pro'
+                price={proPrice}
+                discountLabel={state.isAnnual ? `${discountPct}% off` : undefined}
+                priceSubtext={priceSubtext}
+                credits={PRO_PLAN_CREDITS.credits}
+                refresh={PRO_PLAN_CREDITS.refresh}
+                features={PRO_PLAN_FEATURES}
+                buttonText={proCta.label}
+                onButtonClick={proCta.onClick}
+                buttonDisabled={proCta.disabled}
+                secondaryAction={proSecondaryAction}
+                highlighted={proCta.variant === 'primary'}
+                bannerText={proBanner}
+              />
+
+              <UpgradePlanCard
+                name='Max'
+                price={maxPrice}
+                discountLabel={state.isAnnual ? `${discountPct}% off` : undefined}
+                priceSubtext={priceSubtext}
+                credits={MAX_PLAN_CREDITS.credits}
+                refresh={MAX_PLAN_CREDITS.refresh}
+                features={MAX_PLAN_FEATURES}
+                buttonText={maxCta.label}
+                onButtonClick={maxCta.onClick}
+                buttonDisabled={maxCta.disabled}
+                highlighted={maxCta.variant === 'primary'}
+                bannerText={maxBanner}
+              />
+
+              <UpgradePlanCard
+                name='Enterprise'
+                price='Custom'
+                credits={ENTERPRISE_PLAN_CREDITS.credits}
+                refresh={ENTERPRISE_PLAN_CREDITS.refresh}
+                features={ENTERPRISE_PLAN_FEATURES}
+                buttonText={enterpriseCta.label}
+                onButtonClick={enterpriseCta.onClick}
+                buttonDisabled={enterpriseCta.disabled}
+                highlighted={enterpriseCta.variant === 'primary'}
+              />
+            </div>
+
+            {/* Show / Hide all features */}
+            <div className='flex flex-col items-center gap-6'>
+              <Chip
+                onClick={() => setShowAllFeatures((prev) => !prev)}
+                aria-expanded={showAllFeatures}
+              >
+                {showAllFeatures ? 'Hide all features' : 'Show all features'}
+              </Chip>
+
+              {showAllFeatures && (
+                <ComparisonTable proPrice={proPrice} maxPrice={maxPrice} ctas={comparisonCtas} />
+              )}
+            </div>
+          </>
+        )}
+      </Resource.Body>
     </div>
   )
 }

@@ -195,3 +195,15 @@ export const logDetailsTabUrlKeys = {
   history: 'replace',
   clearOnDefault: true,
 } as const
+
+const LOGS_VIEW_MODES = ['logs', 'dashboard'] as const
+
+/**
+ * The page's view, the runs list or the dashboard, so a link or a reload lands on the same one.
+ * Written with {@link logFilterUrlKeys}: switching views replaces history and `logs` leaves the
+ * URL clean.
+ */
+export const logsViewParam = {
+  key: 'view',
+  parser: parseAsStringLiteral(LOGS_VIEW_MODES).withDefault('logs'),
+} as const

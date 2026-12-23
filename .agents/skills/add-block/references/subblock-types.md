@@ -1,6 +1,6 @@
 # SubBlock types, conditions, dependsOn, required, wandConfig
 
-Templates for each subBlock type and the full syntax of `condition`, `dependsOn`, `required`, and `wandConfig`. Every subblock still needs a unique `id` (see SKILL.md → SubBlock Types Reference).
+Templates for each subBlock type and the full syntax of `condition`, `dependsOn`, `required`, and `wandConfig`. Every subblock still needs a unique `id` (SKILL.md step 3).
 
 ## Contents
 
@@ -202,15 +202,8 @@ dependsOn: {
 
 ## Required Pattern
 
-Can be boolean or condition-based.
+A boolean, or a condition:
 
-### Simple Boolean
-```typescript
-required: true
-required: false
-```
-
-### Conditional Required
 ```typescript
 required: { field: 'operation', value: 'create' }
 // Required only when operation === 'create'
@@ -246,7 +239,7 @@ Enables AI-assisted field generation.
 - `'sql-query'` - SQL statements
 - `'timestamp'` - Adds current date/time context
 
-When to use `wandConfig`: SKILL.md → WandConfig.
+When to use `wandConfig`: SKILL.md step 3 → wandConfig.
 
 ## Advanced mode for optional fields
 
@@ -263,7 +256,7 @@ When to use `wandConfig`: SKILL.md → WandConfig.
 
 ## Option list examples
 
-Rules: SKILL.md → Option Lists. A remote list uses `selectorKey` (here a Gmail trigger; note `canonicalParamId: 'oauthCredential'` on the credential):
+Rules: SKILL.md step 3 → Option lists. A remote list uses `selectorKey` (here a Gmail trigger; note `canonicalParamId: 'oauthCredential'` on the credential):
 
 ```ts
 { id: 'triggerCredentials', type: 'oauth-input', canonicalParamId: 'oauthCredential', mode: 'trigger' },
@@ -280,3 +273,10 @@ options: (params) => {
   return typeof model === 'string' ? effortsFor(model) : DEFAULT_EFFORTS
 }
 ```
+
+Selector context comes from the shared context builder, which projects only active `dependsOn`
+values and keys canonical pairs by their canonical id. Exact environment references such as
+`{{GMAIL_CREDENTIAL_ID}}` stay unresolved in the browser and are resolved only by the authorized
+server executor. The builder does not infer a nonstandard credential id from `type: 'oauth-input'`:
+give the credential `canonicalParamId: 'oauthCredential'`, or declare an explicit manifest
+`sourceFields` alias when a legacy source id must be retained.

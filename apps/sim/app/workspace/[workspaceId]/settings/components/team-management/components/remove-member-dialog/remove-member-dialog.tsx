@@ -47,7 +47,7 @@ export function RemoveMemberDialog({
       ? 'Remove external member'
       : 'Remove member'
 
-  const errorMessage = error ? getErrorMessage(error) || 'Failed to remove member' : null
+  const errorMessage = error ? getErrorMessage(error) || "Couldn't remove member. Try again." : null
 
   const credentialWarning = credentialImpactFailed
     ? `Couldn't check which credentials this affects. Credentials tied to ${isSelfRemoval ? 'you' : 'them'} may stop working.`
@@ -70,22 +70,20 @@ export function RemoveMemberDialog({
       title={title}
       text={
         isSelfRemoval
-          ? 'Leave this organization? You lose access to its resources. This cannot be undone.'
+          ? 'You lose access to the organization and its resources. This cannot be undone'
           : isExternalRemoval
             ? [
-                'Remove ',
                 { text: memberName, bold: true },
-                ' from all organization workspaces? They lose access to those workspaces and the credentials shared in them. This cannot be undone.',
+                ' loses access to every organization workspace and the credentials shared in them. This cannot be undone',
               ]
             : [
-                'Remove ',
                 { text: memberName, bold: true },
-                ' from the organization? This cannot be undone.',
+                ' loses access to the organization. This cannot be undone',
               ]
       }
       confirm={{
         label: isSelfRemoval ? 'Leave organization' : 'Remove',
-        onClick: () => onConfirmRemove(),
+        onClick: () => void onConfirmRemove(),
         pending: isSubmitting,
         /**
          * `disabled`, not `pending`: the impact check is a precondition, and

@@ -303,6 +303,8 @@ export interface UseChatReturn {
   isChatHistoryPending: boolean
   /** Present while the chat's first read has failed, so its transcript is unknown rather than empty. */
   retryChatHistory?: () => void
+  /** The failed first read is running again. */
+  isRetryingChatHistory: boolean
   isSending: boolean
   /** Why a send, stop, reconnect or later history read failed. */
   error: string | null
@@ -1487,6 +1489,7 @@ export function useChat(
     data: chatHistory,
     isPending: isChatHistoryPending,
     isLoadingError: isChatHistoryLoadError,
+    isFetching: isChatHistoryFetching,
     refetch: refetchChatHistory,
   } = useMothershipChatHistory(resolvedChatId)
   useMothershipChatOlderMessages(resolvedChatId, chatHistory)
@@ -2421,7 +2424,7 @@ export function useChat(
           } catch {
             setTransportIdle()
             abortControllerRef.current = null
-            setError('Failed to reconnect to the active stream')
+            setError("Couldn't reconnect to the response")
           }
         }
       }
@@ -3961,7 +3964,7 @@ export function useChat(
               await pendingStop
             } else {
               const predecessor = queuedSendHandoff?.supersededStreamId
-              if (!predecessor) throw new Error('The previous response could not be identified.')
+              if (!predecessor) throw new Error("Couldn't identify the previous response")
               const stopped = await requestJson(mothershipChatAbortContract, {
                 keepalive: true,
                 signal: createTimeoutSignal(STOP_REQUEST_TIMEOUT_MS),
@@ -4024,7 +4027,7 @@ export function useChat(
               clearActiveTurn()
               setTransportIdle()
             }
-            setError(getErrorMessage(err, 'Failed to stop the previous response'))
+            setError(getErrorMessage(err, "Couldn't stop the previous response"))
             /* Nothing was sent. Hand the message back so it stays in its chat's queue
                even if the user has switched chats since the Stop began. */
             return { userMessageId, reason: 'stop-failed', admissionUnknown }
@@ -4368,10 +4371,10 @@ export function useChat(
           const retryLater = postFailedAtNetwork && navigator.onLine
           setError(
             postFailedAtNetwork
-              ? `Message not sent: Sim could not be reached. ${
+              ? `Message not sent: Sim couldn't be reached. ${
                   retryLater ? 'Retrying.' : 'It will send when you are back online.'
                 }`
-              : getErrorMessage(err, 'Failed to send message')
+              : getErrorMessage(err, "Couldn't send message")
           )
           return {
             userMessageId,
@@ -4391,7 +4394,7 @@ export function useChat(
           if (succeeded) return consumedByTranscript
         }
 
-        setError(getErrorMessage(err, 'Failed to send message'))
+        setError(getErrorMessage(err, "Couldn't send message"))
         if (gen !== undefined && streamGenRef.current === gen) {
           finalize({
             error: true,
@@ -4833,7 +4836,7 @@ export function useChat(
           pendingStopPromiseRef.current = null
           pendingStopModeRef.current = null
         }
-        setError(getErrorMessage(err, 'Failed to stop the previous response'))
+        setError(getErrorMessage(err, "Couldn't stop the previous response"))
         rejectStopOperation(err)
         throw err
       }
@@ -4946,7 +4949,7 @@ export function useChat(
           pendingStopPromiseRef.current = null
           pendingStopModeRef.current = null
         }
-        setError(getErrorMessage(err, 'Failed to stop the previous response'))
+        setError(getErrorMessage(err, "Couldn't stop the previous response"))
         rejectStopOperation(err)
         throw err
       }
@@ -5068,7 +5071,7 @@ export function useChat(
           invalidateChatQueries()
         }
         if (streamGenRef.current === stoppedGeneration) {
-          setError(getErrorMessage(err, 'Failed to stop the previous response'))
+          setError(getErrorMessage(err, "Couldn't stop the previous response"))
         }
         rejectStopOperation(err)
         throw err
@@ -5624,13 +5627,14 @@ export function useChat(
     messages,
     isChatHistoryPending,
     retryChatHistory: isChatHistoryLoadError ? retryChatHistory : undefined,
+    isRetryingChatHistory: isChatHistoryLoadError && isChatHistoryFetching,
     isSending,
     error:
       error ??
       /* A failed first read with nothing on screen shows the Retry screen instead; a failed
          background refresh keeps the transcript that is already showing, so it says nothing. */
       (isChatHistoryLoadError && messages.length > 0
-        ? 'Failed to load chat history. Refresh to try again.'
+        ? "Couldn't load chat history. Refresh to try again."
         : null),
     resolvedChatId,
     desktopScopeId,

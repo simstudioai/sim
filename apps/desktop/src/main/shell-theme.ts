@@ -55,10 +55,10 @@ export function backgroundColorFor(
   systemPrefersDark: boolean
 ): string {
   if (theme === 'dark') {
-    return '#0c0c0c'
+    return '#141414'
   }
   if (theme === 'light') {
     return '#ffffff'
   }
-  return systemPrefersDark ? '#0c0c0c' : '#ffffff'
+  return systemPrefersDark ? '#141414' : '#ffffff'
 }

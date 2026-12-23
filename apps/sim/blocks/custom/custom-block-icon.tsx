@@ -24,7 +24,7 @@ export function makeImageIcon(url: string): BlockIcon {
   /**
    * `size-full` is only the DEFAULT (fills a fixed-size tile parent when no size
    * is given); a consumer size class or inline style always wins, so flow
-   * surfaces that render icons at `size-[14px]` get exactly that. Tiled surfaces
+   * surfaces that render icons at `size-3.5` get exactly that. Tiled surfaces
    * (canvas node, toolbar, search modal, …) pass a glyph-size class but want the
    * image to fill the tile — they opt in with `[&_img]:size-full` on the fixed
    * wrapper, which out-specifies the size class on the img.
@@ -34,7 +34,7 @@ export function makeImageIcon(url: string): BlockIcon {
       src={url}
       alt=''
       style={style}
-      className={cn('size-full rounded-[4px] object-contain', className)}
+      className={cn('size-full rounded-sm object-contain', className)}
     />
   ))
   // double-cast-allowed: an <img> renderer must satisfy the SVG-typed BlockIcon slot

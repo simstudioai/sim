@@ -32,7 +32,7 @@ const PLAN_RANK: Record<PlanTier, number> = { free: 0, pro: 1, max: 2, enterpris
  * Derive the CTA for a single upgrade card given the current plan tier.
  *
  * The highlighted (primary) card is always the immediate next step up from the
- * current tier. The same-tier card reads "Current Plan" (a non-actionable
+ * current tier. The same-tier card reads "Current plan" (a non-actionable
  * marker — plan management lives on the Billing settings page) and lower-tier
  * cards offer "Downgrade plan" (a secondary `border-shadow` chip). A higher card
  * reads "Get started" only while the user has no paid plan yet; once they are on
@@ -51,7 +51,7 @@ export function getUpgradeCardCta(current: PlanTier, card: UpgradeCardId): PlanC
   }
 
   if (PLAN_RANK[current] === PLAN_RANK[card]) {
-    return { label: 'Current Plan', variant: 'border-shadow', intent: 'manage', highlighted: false }
+    return { label: 'Current plan', variant: 'border-shadow', intent: 'manage', highlighted: false }
   }
 
   if (PLAN_RANK[current] > PLAN_RANK[card]) {

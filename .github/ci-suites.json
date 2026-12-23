@@ -61,16 +61,20 @@
       "task": "ci:e2e-markdown-viewer"
     },
     {
-      "group": "workflow-code-ui",
-      "task": "ci:e2e-workflow-code-ui"
-    },
-    {
       "group": "sign-in-lockout",
       "task": "ci:e2e-sign-in-lockout"
     },
     {
       "group": "sso-oidc",
       "task": "ci:e2e-sso-oidc"
+    },
+    {
+      "group": "visual-tour",
+      "task": "ci:e2e-visual-tour"
+    },
+    {
+      "group": "visual-tour-stress",
+      "task": "ci:e2e-visual-tour"
     }
   ],
   "production": [

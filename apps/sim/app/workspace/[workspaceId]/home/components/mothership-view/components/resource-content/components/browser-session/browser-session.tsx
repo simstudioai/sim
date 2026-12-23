@@ -16,14 +16,13 @@ import type {
   BrowserPanelAnchor,
   BrowserPanelBounds,
   BrowserSitePermissionRequest,
+  BrowserTheme,
 } from '@sim/browser-protocol'
-import { isBrowserTheme } from '@sim/browser-protocol'
-import type { BrowserAddToChatPayload, DesktopAppearanceTheme } from '@sim/desktop-bridge'
+import type { BrowserAddToChatPayload } from '@sim/desktop-bridge'
 import {
   Button,
   ChipConfirmModal,
   ChipInput,
-  chipVariants,
   cn,
   DropdownMenu,
   DropdownMenuContent,
@@ -37,21 +36,27 @@ import {
   PopoverAnchor,
   PopoverContent,
   PopoverItem,
+  Tooltip,
 } from '@sim/emcn'
 import {
   ArrowLeft,
   ArrowRight,
   Globe,
+  Key,
+  KeySquare,
   MessageSquareText,
   RefreshCw,
   Search,
+  Settings,
+  Volume2,
+  VolumeX,
   X,
 } from '@sim/emcn/icons'
 import { useTheme } from 'next-themes'
 import { createPortal } from 'react-dom'
-import { BrowserImportDialog } from '@/components/browser-import/browser-import-dialog'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import { Favicon } from '@/components/favicon'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import {
   onBrowserOmniboxFocusRequest,
   takeBrowserOmniboxFocusRequest,
@@ -62,7 +67,6 @@ import {
   loadBrowserSuggestionSources,
   onBrowserAddPageToChat,
   onBrowserAddToChat,
-  onBrowserAppearanceThemeChanged,
   onBrowserFillAvailability,
   onBrowserFindClose,
   onBrowserFindOpen,
@@ -80,11 +84,7 @@ import {
   supportsBrowserPanelAction,
 } from '@/lib/browser-agent/transport'
 import { formatShortcut, hasPrimaryModifier } from '@/lib/core/utils/platform'
-import { getDesktopBridge } from '@/lib/desktop'
-import {
-  loadDesktopBrowserAppearanceTheme,
-  resolveDesktopAppearanceTheme,
-} from '@/lib/desktop/appearance'
+import { browserThemeFor } from '@/lib/desktop/appearance'
 import { trackPanelFocus } from '@/lib/desktop/panel-focus'
 import { truncateSelectionTitle } from '@/lib/mothership/chat/selection-context'
 import { addMothershipContext } from '@/lib/mothership/events'
@@ -155,22 +155,9 @@ function BrowserSuggestionIcon({ suggestion }: { suggestion: UrlSuggestion }) {
   if (suggestion.icon) {
     if (failedIcon === suggestion.icon) return fallback
     const icon = suggestion.icon
-    return (
-      <img
-        src={icon}
-        alt=''
-        className='size-4 shrink-0 rounded-[3px]'
-        onError={() => setFailedIcon(icon)}
-      />
-    )
+    return <img src={icon} alt='' className='size-4 shrink-0' onError={() => setFailedIcon(icon)} />
   }
-  return (
-    <Favicon
-      host={suggestion.hostname}
-      className='size-4 shrink-0 rounded-[3px]'
-      fallback={fallback}
-    />
-  )
+  return <Favicon host={suggestion.hostname} className='size-4 shrink-0' fallback={fallback} />
 }
 
 /**
@@ -270,14 +257,14 @@ function browserPermissionPrompt(request: BrowserPermissionRequest): {
 } {
   if ('tabId' in request) {
     return {
-      title: 'Open another website?',
+      title: 'Open another website',
       text: `This page wants to open ${request.origin}. If you allow it, it stays allowed for the rest of this browser task. Only allow websites you trust.`,
     }
   }
 
   const devices = request.devices.join(' and ')
   return {
-    title: `Allow ${request.origin} to use your ${devices}?`,
+    title: `Allow ${request.origin} to use your ${devices}`,
     text: `Allowing gives this page access to your ${devices} until it navigates. Block if you did not expect this request.`,
   }
 }
@@ -443,11 +430,8 @@ export function BrowserSession({
   onOverlayControllerChange,
 }: BrowserSessionProps) {
   const { theme } = useTheme()
-  const [appearanceTheme, setAppearanceTheme] = useState<DesktopAppearanceTheme | null>(null)
   const [themeNoticeVersion, setThemeNoticeVersion] = useState(0)
-  const reportedBrowserThemeRef = useRef<ReturnType<typeof resolveDesktopAppearanceTheme> | null>(
-    null
-  )
+  const reportedBrowserThemeRef = useRef<BrowserTheme | null>(null)
   // Read the panel's own bucket instead of the store's active projection.
   // Chat navigation activates the desktop scope in an effect, so the projection
   // can still describe the previous chat during the first render of this keyed
@@ -467,9 +451,6 @@ export function BrowserSession({
     (!pageState.url || pageState.url === 'about:blank')
   )
   const hasRendererPage = Boolean(pageState?.issue) || showEmptyState
-  const [importOpen, setImportOpen] = useState(false)
-  const [importVersion, setImportVersion] = useState(0)
-  const canImport = Boolean(getDesktopBridge()?.browserImport?.importFromChrome)
   const continueSignIn = useContinueSignIn({ scopeId, pageUrl: pageState?.url })
   const mediaPermissionRequest = pageState?.mediaPermissionRequest
   const sitePermissionRequest = pageState?.sitePermissionRequest
@@ -603,28 +584,14 @@ export function BrowserSession({
     [scopeId]
   )
 
-  useEffect(() => {
-    let active = true
-    void loadDesktopBrowserAppearanceTheme().then((next) => {
-      if (active) setAppearanceTheme(next)
-    })
-    return () => {
-      active = false
-    }
-  }, [])
-
-  useEffect(() => onBrowserAppearanceThemeChanged((next) => setAppearanceTheme(next)), [])
-
   useEffect(
     () =>
       onBrowserToolbarCommand((command) => {
-        if (command === 'import') {
-          setImportOpen(true)
-          return
-        }
+        // Older desktop builds still offer Import; it opens the import in Passwords.
         navigateToSettings({
           section: 'browser',
           ...(command === 'passwords' ? { browserView: 'passwords' } : {}),
+          ...(command === 'import' ? { browserView: 'passwords', browserImport: true } : {}),
         })
       }, scopeId),
     [navigateToSettings, scopeId]
@@ -654,8 +621,8 @@ export function BrowserSession({
     [scopeId]
   )
 
-  // Reloaded whenever the panel comes back on screen, so an import or a fresh
-  // sign-in elsewhere in the app shows up without a reload.
+  // Reloaded whenever the panel comes back on screen, so an import in Passwords settings or a
+  // fresh sign-in elsewhere in the app shows up without a reload.
   useEffect(() => {
     if (!panelVisible) return
     let active = true
@@ -665,7 +632,7 @@ export function BrowserSession({
     return () => {
       active = false
     }
-  }, [panelVisible, importVersion])
+  }, [panelVisible])
 
   /** Debounced live completions never block the immediate local/search row. */
   useEffect(() => {
@@ -685,15 +652,14 @@ export function BrowserSession({
   }, [debouncedSuggestionQuery, suggestionsVisible])
 
   useEffect(() => {
-    if (appearanceTheme) {
-      const next = resolveDesktopAppearanceTheme(appearanceTheme, theme)
-      if (isBrowserTheme(next)) reportBrowserTheme(next)
-      if (reportedBrowserThemeRef.current && reportedBrowserThemeRef.current !== next) {
-        setThemeNoticeVersion((version) => version + 1)
-      }
-      reportedBrowserThemeRef.current = next
+    if (!theme) return
+    const next = browserThemeFor(theme)
+    reportBrowserTheme(next)
+    if (reportedBrowserThemeRef.current && reportedBrowserThemeRef.current !== next) {
+      setThemeNoticeVersion((version) => version + 1)
     }
-  }, [appearanceTheme, theme])
+    reportedBrowserThemeRef.current = next
+  }, [theme])
 
   // Renderer-owned browser chrome claims shortcuts only after real user
   // interaction. The desktop shell observes focus in the native page itself.
@@ -1186,38 +1152,35 @@ export function BrowserSession({
       {/* In a narrow panel the address would shrink to a few characters, so the toolbar tightens,
           drops the address's search icon, and leaves Ask about this page to the menu. */}
       <div className='@container/browser-toolbar relative shrink-0 border-b border-[var(--border)] bg-[var(--bg)]'>
-        <div className='flex items-center gap-1 px-2.5 py-1.5 @max-sm/browser-toolbar:gap-0.5 @max-sm/browser-toolbar:px-1.5'>
+        <div className='flex min-h-12 items-center gap-2 px-3 @max-sm/browser-toolbar:gap-1 @max-sm/browser-toolbar:px-1.5'>
           <Button
             type='button'
-            variant='ghost-secondary'
-            size='sm'
+            variant='quiet'
+            size='icon'
             aria-label='Back'
             disabled={!pageState?.canGoBack}
-            className='size-[30px] shrink-0 p-0'
             onClick={() => sendBrowserPanelAction('back', {}, scopeId)}
           >
-            <ArrowLeft className='size-[14px]' />
+            <ArrowLeft className='size-4' />
           </Button>
           <Button
             type='button'
-            variant='ghost-secondary'
-            size='sm'
+            variant='quiet'
+            size='icon'
             aria-label='Forward'
             disabled={!pageState?.canGoForward}
-            className='size-[30px] shrink-0 p-0'
             onClick={() => sendBrowserPanelAction('forward', {}, scopeId)}
           >
-            <ArrowRight className='size-[14px]' />
+            <ArrowRight className='size-4' />
           </Button>
           <Button
             type='button'
-            variant='ghost-secondary'
-            size='sm'
+            variant='quiet'
+            size='icon'
             aria-label={canStop ? 'Stop loading' : 'Reload page'}
-            className='size-[30px] shrink-0 p-0'
             onClick={() => sendBrowserPanelAction(canStop ? 'stop' : 'reload', {}, scopeId)}
           >
-            {canStop ? <X className='size-[14px]' /> : <RefreshCw className='size-[14px]' />}
+            {canStop ? <X className='size-4' /> : <RefreshCw className='size-4' />}
           </Button>
           {/* URL bar: Enter navigates the agent browser. */}
           <Popover
@@ -1236,9 +1199,10 @@ export function BrowserSession({
                 <ChipInput
                   ref={urlInputRef}
                   type='text'
-                  icon={AddressSearchIcon}
+                  shape='pill'
+                  icon={urlDraft === null ? undefined : AddressSearchIcon}
                   spellCheck={false}
-                  aria-label='Search Google or enter a URL — press Enter'
+                  aria-label='Search or enter a URL'
                   value={typedValue + inlineCompletion}
                   displayValue={
                     pageAddress ? (
@@ -1248,7 +1212,7 @@ export function BrowserSession({
                       </>
                     ) : null
                   }
-                  placeholder='Search Google or enter a URL'
+                  placeholder='Search or enter a URL'
                   autoComplete='off'
                   role='combobox'
                   aria-autocomplete='list'
@@ -1398,7 +1362,7 @@ export function BrowserSession({
               align='start'
               side='bottom'
               sideOffset={4}
-              className='w-[max(var(--radix-popover-trigger-width),320px)] p-1'
+              className='w-[min(max(var(--radix-popover-trigger-width),320px),calc(100vw-16px))] p-1'
               // Focus has to stay in the omnibox: the user is still typing, and
               // the list is driven by arrow keys rather than by tabbing into it.
               onOpenAutoFocus={(event) => event.preventDefault()}
@@ -1432,7 +1396,7 @@ export function BrowserSession({
                       <>
                         <Favicon
                           host={suggestion.hostname}
-                          className='size-4 shrink-0 rounded-[3px]'
+                          className='size-4 shrink-0'
                           fallback={<Globe className='size-4 shrink-0 text-[var(--text-icon)]' />}
                         />
                         <OverflowText
@@ -1460,18 +1424,23 @@ export function BrowserSession({
             </PopoverContent>
           </Popover>
           {canAskAboutPage && (
-            <Button
-              type='button'
-              variant='ghost-secondary'
-              size='sm'
-              aria-label='Ask about this page'
-              title={`Ask about this page (${formatShortcut('E')})`}
-              disabled={!hasPage}
-              className='size-[30px] shrink-0 p-0 @max-sm/browser-toolbar:hidden'
-              onClick={askAboutPage}
-            >
-              <MessageSquareText className='size-[14px]' />
-            </Button>
+            <Tooltip.Root>
+              <Tooltip.Trigger asChild>
+                <Button
+                  variant='quiet'
+                  size='icon'
+                  aria-label='Ask about this page'
+                  disabled={!hasPage}
+                  className='@max-sm/browser-toolbar:hidden'
+                  onClick={askAboutPage}
+                >
+                  <MessageSquareText className='size-4' />
+                </Button>
+              </Tooltip.Trigger>
+              <Tooltip.Content>
+                <Tooltip.Shortcut keys={formatShortcut('E')}>Ask about this page</Tooltip.Shortcut>
+              </Tooltip.Content>
+            </Tooltip.Root>
           )}
           <BrowserDownloads
             scopeId={scopeId}
@@ -1488,31 +1457,33 @@ export function BrowserSession({
             }}
           >
             <DropdownMenuTrigger asChild>
-              <button
+              <Button
                 ref={toolbarMenuButtonRef}
                 type='button'
+                variant='quiet'
+                size='icon'
                 aria-label='Browser menu'
-                title='Browser menu'
-                className={cn(chipVariants(), 'shrink-0')}
               >
-                <MoreHorizontal className='size-[14px] shrink-0 text-[var(--text-icon)]' />
-              </button>
+                <MoreHorizontal className='size-4' />
+              </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent
               align='end'
               sideOffset={5}
-              className='w-[300px]'
+              width='menu'
               // The menu's deferred focus restoration otherwise races the
               // find input opened by its own action and returns focus here.
               onCloseAutoFocus={(event) => event.preventDefault()}
             >
               <DropdownMenuItem onSelect={afterToolbarClose(openFind)}>
-                Find in Page
+                <Search />
+                Find in page
                 <DropdownMenuShortcut>{formatShortcut('F')}</DropdownMenuShortcut>
               </DropdownMenuItem>
               {canAskAboutPage && (
                 <DropdownMenuItem onSelect={afterToolbarClose(askAboutPage)} disabled={!hasPage}>
-                  Ask About This Page
+                  <MessageSquareText />
+                  Ask about this page
                   <DropdownMenuShortcut>{formatShortcut('E')}</DropdownMenuShortcut>
                 </DropdownMenuItem>
               )}
@@ -1526,7 +1497,8 @@ export function BrowserSession({
                     )
                   )}
                 >
-                  {activeTab.muted ? 'Unmute Tab' : 'Mute Tab'}
+                  {activeTab.muted ? <Volume2 /> : <VolumeX />}
+                  {activeTab.muted ? 'Unmute tab' : 'Mute tab'}
                 </DropdownMenuItem>
               )}
               <BrowserContinueSignInMenuItems
@@ -1546,33 +1518,30 @@ export function BrowserSession({
                 onSelect={afterToolbarClose(handleShowCredentials)}
                 disabled={!fillAvailable}
               >
-                Fill Saved Password
+                <Key />
+                Fill saved password
               </DropdownMenuItem>
               <DropdownMenuItem
                 onSelect={afterToolbarClose(() =>
                   navigateToSettings({ section: 'browser', browserView: 'passwords' })
                 )}
               >
+                <KeySquare />
                 Passwords
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={afterToolbarClose(() => setImportOpen(true))}
-                disabled={!canImport}
-              >
-                Import Passwords
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 onSelect={afterToolbarClose(() => navigateToSettings({ section: 'browser' }))}
               >
-                Browser Settings
+                <Settings />
+                Browser settings
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
         {/* Docked under the toolbar, like the notices, so the address keeps its width. */}
         {findOpen && (
-          <div className='flex justify-end border-t border-[var(--border)] px-2.5 py-1.5'>
+          <div className='flex justify-end px-3 py-2'>
             <BrowserFindBar
               inputRef={findInputRef}
               initialQuery={lastFindQuery}
@@ -1609,9 +1578,8 @@ export function BrowserSession({
             />
           )}
         {!pageState && (
-          <div className='absolute inset-0 flex flex-col items-center justify-center gap-2'>
-            <Globe className='size-[18px] text-[var(--text-tertiary)]' />
-            <p className='text-small text-[var(--text-muted)]'>Starting browser...</p>
+          <div className='absolute inset-0 flex'>
+            <LoadingStatus>Starting browser…</LoadingStatus>
           </div>
         )}
         {showEmptyState && (
@@ -1619,11 +1587,7 @@ export function BrowserSession({
             aria-label='New tab'
             className='absolute inset-0 flex overflow-auto bg-[var(--bg)]'
           >
-            <EmptyState
-              graphic={<Globe className='size-6 text-[var(--text-icon)]' aria-hidden='true' />}
-              title='Browse the web'
-              description='Search or enter a URL above.'
-            />
+            <EmptyState title='Browse the web' />
           </section>
         )}
         {pageState?.issue && (
@@ -1639,18 +1603,12 @@ export function BrowserSession({
             className='absolute inset-0 flex overflow-auto bg-[var(--bg)]'
           >
             <EmptyState
-              graphic={<Globe className='size-6 text-[var(--text-icon)]' aria-hidden='true' />}
               title='In use by another window'
-              description='Click to use it in this window.'
+              description='Click to use it in this window'
             />
           </section>
         )}
       </div>
-      <BrowserImportDialog
-        open={importOpen}
-        onOpenChange={setImportOpen}
-        onImported={async () => setImportVersion((version) => version + 1)}
-      />
       <BrowserPermissionModal
         request={permissionRequest}
         open={permissionModalOpen}

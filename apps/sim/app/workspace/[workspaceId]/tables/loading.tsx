@@ -9,17 +9,17 @@ import {
 
 const COLUMNS = [
   { id: 'name', header: 'Name' },
-  { id: 'columns', header: 'Columns' },
-  { id: 'rows', header: 'Rows' },
-  { id: 'created', header: 'Created' },
-  { id: 'owner', header: 'Owner' },
-  { id: 'updated', header: 'Last updated' },
+  { id: 'columns', header: 'Columns', dropOrder: 3 },
+  { id: 'rows', header: 'Rows', dropOrder: 5 },
+  { id: 'created', header: 'Created', dropOrder: 1 },
+  { id: 'owner', header: 'Owner', dropOrder: 2 },
+  { id: 'updated', header: 'Last updated', dropOrder: 6 },
 ]
 
 const ACTIONS: ChromeActionSpec[] = [
-  { text: 'Import CSV', icon: Upload },
-  { text: 'New folder', icon: FolderPlus },
-  { text: 'New table', icon: Plus, variant: 'primary' },
+  { label: 'Import CSV', icon: Upload },
+  { label: 'New folder', icon: FolderPlus },
+  { label: 'New table', icon: Plus },
 ]
 
 export default function TablesLoading() {
@@ -29,7 +29,7 @@ export default function TablesLoading() {
       title='Tables'
       columns={COLUMNS}
       actions={ACTIONS}
-      searchPlaceholder='Search tables...'
+      searchPlaceholder='Search tables…'
       hasSort
       hasFilter
     />

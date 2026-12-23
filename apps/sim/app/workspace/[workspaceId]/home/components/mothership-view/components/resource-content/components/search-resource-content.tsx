@@ -14,7 +14,7 @@ export function SearchResourceContent({ resource, onSummarize }: SearchResourceC
   const search = resource.search
   if (!search) return null
   return (
-    <div className='h-full overflow-y-auto px-4 py-3' aria-label='Search results'>
+    <div className='h-full overflow-y-auto px-12 py-4' aria-label='Search results'>
       <KnowledgeSearchResults
         scope={search.scope}
         query={search.query}

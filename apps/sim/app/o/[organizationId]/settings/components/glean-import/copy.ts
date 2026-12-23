@@ -30,7 +30,7 @@ export const SECTION_COPY: Record<ImportedSection, SectionCopy> = {
   meeting: {
     label: 'Meeting notes',
     reads: 'Your meeting notes',
-    detail: "Glean's summary and your notes for each meeting. Transcripts don't come over.",
+    detail: "Transcripts don't come over.",
     landsIn: 'Meetings',
   },
   artifact: {
@@ -42,7 +42,7 @@ export const SECTION_COPY: Record<ImportedSection, SectionCopy> = {
   shared_artifact: {
     label: 'Shared with you',
     reads: 'Documents shared with you',
-    detail: "Other people's documents. You get your own private copy.",
+    detail: 'You get your own private copy.',
     landsIn: '“From Glean” folder',
   },
   project_file: {
@@ -54,7 +54,7 @@ export const SECTION_COPY: Record<ImportedSection, SectionCopy> = {
   chat: {
     label: 'Assistant chats',
     reads: 'Assistant chats you started',
-    detail: "Your questions and Glean's answers, as files to read. You can't continue them in Sim.",
+    detail: "Saved as files. You can't continue them in Sim.",
     landsIn: '“From Glean” folder',
   },
   project: {
@@ -67,7 +67,7 @@ export const SECTION_COPY: Record<ImportedSection, SectionCopy> = {
   go_link: {
     label: 'Go links',
     reads: 'Your unlisted go links',
-    detail: 'Your unlisted links. An admin brings the links everyone can see.',
+    detail: 'An admin brings the links everyone can see.',
     landsIn: 'Links',
   },
   agent: {
@@ -79,7 +79,7 @@ export const SECTION_COPY: Record<ImportedSection, SectionCopy> = {
   shared_agent: {
     label: 'Agents shared with you',
     reads: 'Agents shared with you',
-    detail: 'Pick the ones you want a copy of.',
+    detail: 'You get your own private copy.',
     landsIn: '“From Glean” folder',
   },
   memory: {

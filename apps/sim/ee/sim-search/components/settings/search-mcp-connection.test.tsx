@@ -36,7 +36,7 @@ describe('Search MCP client connection', () => {
   }
 
   async function offeredClients() {
-    const trigger = container.querySelector<HTMLButtonElement>('[aria-label^="MCP app: "]')
+    const trigger = container.querySelector<HTMLButtonElement>('[aria-label^="MCP client: "]')
     if (!trigger) throw new Error('The app picker did not render')
     await act(async () => {
       trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
@@ -47,7 +47,7 @@ describe('Search MCP client connection', () => {
   }
 
   async function selectClient(label: string) {
-    const trigger = container.querySelector<HTMLButtonElement>('[aria-label^="MCP app: "]')!
+    const trigger = container.querySelector<HTMLButtonElement>('[aria-label^="MCP client: "]')!
     await act(async () => {
       trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
     })
@@ -56,7 +56,7 @@ describe('Search MCP client connection', () => {
     )
     expect(item, `Expected the ${label} client`).toBeDefined()
     await act(async () => item!.click())
-    expect(trigger.getAttribute('aria-label')).toBe(`MCP app: ${label}`)
+    expect(trigger.getAttribute('aria-label')).toBe(`MCP client: ${label}`)
   }
 
   async function copyConfiguration() {
@@ -144,11 +144,11 @@ describe('Search MCP client connection', () => {
 
   it('starts on an allowed app when Claude is not one', async () => {
     await render(ENDPOINT, ['devin'])
-    expect(container.querySelector('[aria-label="MCP app: Devin"]')).not.toBeNull()
+    expect(container.querySelector('[aria-label="MCP client: Devin"]')).not.toBeNull()
   })
 
   it('renders without a picker when the organization allows none of these apps', async () => {
-    const picker = () => container.querySelector('[aria-label^="MCP app: "]')
+    const picker = () => container.querySelector('[aria-label^="MCP client: "]')
     await render(ENDPOINT, ['claude'])
     expect(picker()).not.toBeNull()
     await render(ENDPOINT, ['command-line-other'])

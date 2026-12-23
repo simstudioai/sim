@@ -16,7 +16,7 @@ export function connectorSyncFrequencyHint(
   }
   return accessMode === 'members' && hasContentCredential
     ? 'Content follows this schedule. Member permissions are still checked every hour.'
-    : 'This source still syncs every hour to keep permissions up to date.'
+    : 'This source still syncs every hour to keep permissions up to date'
 }
 
 export const SYNC_INTERVALS = [

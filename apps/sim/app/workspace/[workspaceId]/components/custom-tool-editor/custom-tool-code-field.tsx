@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import {
-  ChipTag,
+  Badge,
   CODE_LINE_HEIGHT_PX,
   Popover,
   PopoverAnchor,
@@ -240,9 +240,7 @@ export function CustomToolCodeField({
         <div className='mb-2 flex flex-wrap items-center gap-1.5'>
           <span className='text-caption text-[var(--text-muted)]'>Available parameters:</span>
           {schemaParameters.map((param) => (
-            <ChipTag key={param.name} variant='gray'>
-              {param.name}
-            </ChipTag>
+            <Badge key={param.name}>{param.name}</Badge>
           ))}
         </div>
       )}
@@ -338,7 +336,7 @@ export function CustomToolCodeField({
               onCloseAutoFocus={(e) => e.preventDefault()}
             >
               <PopoverScrollArea>
-                <PopoverSection>Available Parameters</PopoverSection>
+                <PopoverSection>Available parameters</PopoverSection>
                 {schemaParameters.map((param, index) => (
                   <PopoverItem
                     key={param.name}
@@ -356,7 +354,7 @@ export function CustomToolCodeField({
                   >
                     <span className='flex-1 truncate'>{param.name}</span>
                     {param.type && param.type !== 'any' && (
-                      <span className='ml-auto text-micro text-[var(--text-muted-inverse)]'>
+                      <span className='ml-auto text-caption text-[var(--text-muted)]'>
                         {param.type}
                       </span>
                     )}

@@ -31,7 +31,7 @@ export function VerifyEmailRequired({ email, route, returnTo }: VerifyEmailRequi
       ) : (
         <AuthStatusContent
           title='Verify your email'
-          description={`Sign in again with ${route.providers} to verify ${email}. If you can’t, ask whoever shared this link for help.`}
+          description={`Sign in again with ${route.providers} to verify ${email}. If you can't, ask whoever shared this link for help.`}
         >
           <SwitchAccount returnTo={returnTo} label='Sign in again' />
         </AuthStatusContent>

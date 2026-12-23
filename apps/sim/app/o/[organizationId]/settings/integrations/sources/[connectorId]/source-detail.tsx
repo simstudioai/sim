@@ -1,14 +1,14 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
-import { ChipCopyInput, ChipLink } from '@sim/emcn'
-import { ArrowLeft } from '@sim/emcn/icons'
+import { ActivityRow, ChipCopyInput, EmptyLine } from '@sim/emcn'
 import { useRouter } from 'next/navigation'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import type { SettingsAction, SettingsBackAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { leaveToSettingsPage } from '@/components/settings/use-settings-browser-navigation'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
-import { isApiClientError } from '@/lib/api/client/errors'
+import { isApiClientError, isBlockingQueryError, isRefusedReadError } from '@/lib/api/client/errors'
 import type { ConnectorData, ConnectorDetailData } from '@/lib/api/contracts/knowledge/connectors'
 import type { ResourceScope } from '@/lib/core/resource-scope'
 import { describeSearchSource } from '@/lib/knowledge/connectors/source-identity'
@@ -19,19 +19,16 @@ import { getConnectorSyncState } from '@/app/workspace/[workspaceId]/knowledge/[
 import { useConnectorActions } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/use-connector-actions'
 import { ConnectorSettingsFields } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/edit-connector-modal/connector-settings-fields'
 import { useConnectorSettingsForm } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/edit-connector-modal/use-connector-settings-form'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsField } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
+import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
-import { useSearchIntegrations } from '@/ee/sim-search/hooks/search-integrations'
 import {
   isConnectorSyncingOrPending,
   useConnectorDetail,
   useSearchIndex,
 } from '@/hooks/queries/kb/connectors'
+import { useSearchIntegrations } from '@/hooks/queries/search-integrations'
 import { useOAuthReturnForKBConnectors } from '@/hooks/use-oauth-return'
 
 interface OrganizationSourceDetailProps {
@@ -46,41 +43,33 @@ export function OrganizationSourceDetail({ connectorId }: OrganizationSourceDeta
   const index = useSearchIndex(scope, { enabled: viewer.isAdmin })
   const knowledgeBaseId = viewer.isAdmin ? (index.data?.knowledgeBaseId ?? undefined) : undefined
   const detail = useConnectorDetail(knowledgeBaseId, connectorId)
-  const back = { text: 'Sources', icon: ArrowLeft, onSelect: () => router.push(backHref) }
+  const back = { onSelect: () => leaveToSettingsPage(router, backHref) }
 
   if (!viewer.isAdmin)
     return (
       <SettingsPanel back={back} title='Connection'>
-        <SettingsEmptyState variant='inline'>
-          Only organization admins can manage sources.
-        </SettingsEmptyState>
+        <EmptyLine>Only organization admins can manage connections</EmptyLine>
       </SettingsPanel>
     )
-  const accessFailure = [index, detail].find(
-    (query) =>
-      query.isError && isApiClientError(query.error) && [401, 403, 404].includes(query.error.status)
-  )
-  const failedQuery = accessFailure ?? (index.isError ? index : detail.isError ? detail : null)
+  const blockingQuery = [index, detail].find((query) => isBlockingQueryError(query))
+  const failedQuery = blockingQuery ?? (index.isError ? index : detail.isError ? detail : null)
   const hasCanonicalDetail = Boolean(
     detail.data &&
     !detail.isPlaceholderData &&
     detail.data.id === connectorId &&
     detail.data.knowledgeBaseId === knowledgeBaseId
   )
-  if (failedQuery && (!hasCanonicalDetail || accessFailure))
+  if (failedQuery && (!hasCanonicalDetail || blockingQuery))
     return (
       <SettingsPanel back={back} title='Connection'>
         {isApiClientError(failedQuery.error) && failedQuery.error.status === 404 ? (
-          <SettingsEmptyState variant='inline'>
-            This connection is no longer available.
-          </SettingsEmptyState>
+          <EmptyLine>Connection not found</EmptyLine>
         ) : (
           <SettingsQueryErrorState
             error={failedQuery.error}
             isRetrying={failedQuery.isFetching}
             onRetry={() => void failedQuery.refetch()}
-            fallback='Could not load connection'
-            variant='inline'
+            fallback="Couldn't load connection"
           />
         )}
       </SettingsPanel>
@@ -88,9 +77,7 @@ export function OrganizationSourceDetail({ connectorId }: OrganizationSourceDeta
   if (!index.isPending && !knowledgeBaseId)
     return (
       <SettingsPanel back={back} title='Connection'>
-        <SettingsEmptyState variant='inline'>
-          This connection is no longer available.
-        </SettingsEmptyState>
+        <EmptyLine>Connection not found</EmptyLine>
       </SettingsPanel>
     )
   if (
@@ -99,21 +86,14 @@ export function OrganizationSourceDetail({ connectorId }: OrganizationSourceDeta
     detail.data.id !== connectorId ||
     detail.data.knowledgeBaseId !== knowledgeBaseId
   )
-    return (
-      <SettingsPanel back={back} title='Connection'>
-        <SettingsEmptyState variant='inline'>Loading connection</SettingsEmptyState>
-      </SettingsPanel>
-    )
+    return <SettingsPanel back={back} title='Connection' />
   if (
     detail.data.accessMode === 'members' &&
     !(detail.data.connectorType === 'github' && detail.data.sourceConfig.githubRepositoryId)
   )
     return (
       <SettingsPanel back={back} title='Member accounts'>
-        <SettingsEmptyState variant='inline'>
-          Members search all content their connected accounts can access.
-        </SettingsEmptyState>
-        <ChipLink href={backHref}>Manage sources</ChipLink>
+        <EmptyLine>Members search all content their connected accounts can access</EmptyLine>
       </SettingsPanel>
     )
   return (
@@ -122,15 +102,13 @@ export function OrganizationSourceDetail({ connectorId }: OrganizationSourceDeta
       connector={detail.data}
       scope={scope}
       backHref={organizationRoutes(organization.id).searchProvider(detail.data.connectorType)}
-      backText={CONNECTOR_META_REGISTRY[detail.data.connectorType]?.name ?? 'Integration'}
       queryError={
         failedQuery ? (
           <SettingsQueryErrorState
             error={failedQuery.error}
             isRetrying={failedQuery.isFetching}
             onRetry={() => void failedQuery.refetch()}
-            fallback='Could not refresh connection'
-            variant='inline'
+            fallback="Couldn't refresh connection"
           />
         ) : undefined
       }
@@ -142,17 +120,10 @@ interface SourceDetailContentProps {
   connector: ConnectorDetailData
   scope: ResourceScope
   backHref: string
-  backText: string
   queryError?: ReactNode
 }
 
-function SourceDetailContent({
-  connector,
-  scope,
-  backHref,
-  backText,
-  queryError,
-}: SourceDetailContentProps) {
+function SourceDetailContent({ connector, scope, backHref, queryError }: SourceDetailContentProps) {
   useOAuthReturnForKBConnectors(
     connector.knowledgeBaseId,
     undefined,
@@ -176,47 +147,39 @@ function SourceDetailContent({
         : undefined
   const description =
     [title === meta?.name ? undefined : meta?.name, status].filter(Boolean).join(' · ') || undefined
-  const onBack = () => router.push(backHref)
+  const onBack = () => leaveToSettingsPage(router, backHref)
   const onRemoved = () =>
     router.replace(organizationRoutes(organization.id).settingsSection('integrations'))
-  if (
-    integrations.isError &&
-    isApiClientError(integrations.error) &&
-    [401, 403, 404].includes(integrations.error.status)
-  )
+  if (integrations.isError && isRefusedReadError(integrations.error))
     return (
-      <SettingsPanel
-        back={{ text: backText, icon: ArrowLeft, onSelect: onBack }}
-        title='Connection'
-      >
+      <SettingsPanel back={{ onSelect: onBack }} title='Connection'>
         <SettingsQueryErrorState
           error={integrations.error}
           isRetrying={integrations.isFetching}
           onRetry={() => void integrations.refetch()}
-          fallback='Could not load integration status'
-          variant='inline'
+          fallback="Couldn't load integration status"
         />
       </SettingsPanel>
     )
+  const integrationsData = isBlockingQueryError(integrations) ? undefined : integrations.data
   const integrationFeedback = (
     <>
       {queryError}
-      {integrations.isError ? (
+      {integrations.error && (
         <SettingsQueryErrorState
           error={integrations.error}
           isRetrying={integrations.isFetching}
           onRetry={() => void integrations.refetch()}
-          fallback='Could not load integration status'
-          variant='inline'
+          fallback="Couldn't load integration status"
         />
-      ) : integrations.isPending ? (
-        <SettingsEmptyState variant='inline'>Loading integration status</SettingsEmptyState>
-      ) : null}
-      {integrations.data?.find((item) => item.connectorType === connector.connectorType)
+      )}
+      {integrationsData?.find((item) => item.connectorType === connector.connectorType)
         ?.approved === false && (
-        <SettingsResourceRow
+        <ActivityRow
+          readOnly
+          flush
           title={`${meta?.name ?? 'This integration'} is deactivated`}
-          description='Its content is unavailable in Search, Assistant, and MCP.'
+          detail='Its content is unavailable in Search, Assistant, and MCP'
         />
       )}
     </>
@@ -229,7 +192,6 @@ function SourceDetailContent({
       title={title}
       description={description}
       queryError={integrationFeedback}
-      backText={backText}
       onBack={onBack}
       onRemoved={onRemoved}
     />
@@ -293,7 +255,6 @@ interface SourceSettingsEditorProps {
   title: string
   description?: string
   queryError?: ReactNode
-  backText: string
   onBack: () => void
   onRemoved: () => void
 }
@@ -326,7 +287,6 @@ function SourceSettingsForm({
   title,
   description,
   queryError,
-  backText,
   onBack,
   onRemoved,
   onSaved,
@@ -340,7 +300,7 @@ function SourceSettingsForm({
     isSearchIndex: true,
     onSaved,
   })
-  const guard = useSettingsUnsavedGuard({
+  useSettingsUnsavedGuard({
     isDirty: form.dirty,
     navigationBlocked: form.saving,
     onDiscard,
@@ -348,7 +308,7 @@ function SourceSettingsForm({
   return (
     <SourcePanel
       connector={connector}
-      back={{ text: backText, icon: ArrowLeft, onSelect: () => guard.guardBack(onBack) }}
+      back={{ onSelect: onBack }}
       title={title}
       description={description}
       docsLink={form.docsUrl}
@@ -364,18 +324,19 @@ function SourceSettingsForm({
       })}
     >
       {queryError}
-      {connector.connectorType === 'gitlab' && (
-        <SettingsResourceRow
-          title='Organization-managed GitLab'
-          description='Tokens without admin access need the CSV mappings below.'
-        />
-      )}
-      <div className='-mx-2 flex flex-col gap-4'>
-        <ConnectorSettingsFields {...form.fieldsProps} />
-      </div>
-      <SettingsField label='Source ID'>
-        <ChipCopyInput value={connector.id} aria-label='Source ID' copyLabel='Copy source ID' />
-      </SettingsField>
+      <SettingsSection label='Sync'>
+        <div className='flex flex-col gap-4'>
+          {connector.connectorType === 'gitlab' && (
+            <p className='text-caption text-pretty text-[var(--text-muted)]'>
+              Tokens without admin access need the CSV mappings below
+            </p>
+          )}
+          <ConnectorSettingsFields {...form.fieldsProps} />
+        </div>
+        <SettingsField label='Source ID'>
+          <ChipCopyInput value={connector.id} aria-label='Source ID' copyLabel='Copy source ID' />
+        </SettingsField>
+      </SettingsSection>
     </SourcePanel>
   )
 }

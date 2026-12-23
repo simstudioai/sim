@@ -1,7 +1,12 @@
 'use client'
 
 import type { RefObject } from 'react'
-import { Popover, PopoverAnchor, PopoverContent, PopoverDivider, PopoverItem } from '@sim/emcn'
+import {
+  DropdownMenuCheckboxItem,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  PositionedMenu,
+} from '@sim/emcn'
 import { createPortal } from 'react-dom'
 
 interface PreviewContextMenuProps {
@@ -36,50 +41,43 @@ export function PreviewContextMenu({
   if (typeof document === 'undefined') return null
 
   return createPortal(
-    <Popover open={isOpen} onOpenChange={(open) => !open && onClose()} size='sm'>
-      <PopoverAnchor
-        style={{
-          position: 'fixed',
-          left: `${position.x}px`,
-          top: `${position.y}px`,
-          width: '1px',
-          height: '1px',
+    <PositionedMenu open={isOpen} position={position} onClose={onClose} ref={menuRef}>
+      <DropdownMenuItem
+        onSelect={() => {
+          onCopy()
+          onClose()
         }}
-      />
-      <PopoverContent ref={menuRef} align='start' side='bottom' sideOffset={4}>
-        <PopoverItem
-          onClick={() => {
-            onCopy()
-            onClose()
-          }}
-        >
-          Copy
-        </PopoverItem>
+      >
+        Copy
+      </DropdownMenuItem>
 
-        {!copyOnly && onSearch && (
-          <>
-            <PopoverDivider />
-            <PopoverItem
-              onClick={() => {
-                onSearch()
-                onClose()
-              }}
-            >
-              Search
-            </PopoverItem>
-          </>
-        )}
+      {!copyOnly && onSearch && (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            onSelect={() => {
+              onSearch()
+              onClose()
+            }}
+          >
+            Search
+          </DropdownMenuItem>
+        </>
+      )}
 
-        {!copyOnly && onToggleWrap && (
-          <>
-            <PopoverDivider />
-            <PopoverItem showCheck={wrapText} onClick={onToggleWrap}>
-              Wrap text
-            </PopoverItem>
-          </>
-        )}
-      </PopoverContent>
-    </Popover>,
+      {!copyOnly && onToggleWrap && (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuCheckboxItem
+            checked={wrapText}
+            onCheckedChange={onToggleWrap}
+            onSelect={(e) => e.preventDefault()}
+          >
+            Wrap text
+          </DropdownMenuCheckboxItem>
+        </>
+      )}
+    </PositionedMenu>,
     document.body
   )
 }

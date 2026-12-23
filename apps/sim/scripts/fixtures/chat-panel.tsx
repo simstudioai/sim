@@ -44,7 +44,7 @@ function ChatFixture({ chatId, userId }: ChatFixtureProps) {
       label='resource view'
       onToggle={() => setCollapsed(!collapsed)}
       onResize={panel.handleResizePointerDown}
-      onResizeKeyDown={panel.handleResizeKeyDown}
+      onResizeStep={panel.handleResizeStep}
       onResizeFocus={panel.handleResizeFocus}
       panel={
         <Suspense fallback={null}>

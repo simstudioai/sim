@@ -1,4 +1,5 @@
 import { deleteCredentialGroupEnrollmentContract } from '@/lib/api/contracts/credential-groups'
+import { createCredentialGroupInternalErrorPolicy } from '@/lib/api/server/credential-group-routes'
 import {
   defineInternalJsonRoute,
   internalRateLimits,
@@ -6,7 +7,6 @@ import {
 } from '@/lib/api/server/routes'
 import { deleteCredentialGroupEnrollmentSettings } from '@/lib/credential-groups/application/manage-enrollments'
 import { credentialGroupOperations } from '@/lib/credential-groups/application/operations'
-import { createCredentialGroupInternalErrorPolicy } from '@/app/api/workspaces/[id]/credential-groups/error-policy'
 
 export const DELETE = defineInternalJsonRoute({
   contract: deleteCredentialGroupEnrollmentContract,

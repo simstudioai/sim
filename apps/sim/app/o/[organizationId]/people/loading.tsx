@@ -5,5 +5,5 @@ import { ResourceChromeFallback } from '@/app/workspace/[workspaceId]/components
 
 /** The People header while the page loads; its actions and view depend on the viewer and the URL. */
 export default function PeopleLoading() {
-  return <ResourceChromeFallback icon={Users} title='People' />
+  return <ResourceChromeFallback icon={Users} title='People' loadingLabel='Loading people…' />
 }

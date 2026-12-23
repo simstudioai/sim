@@ -30,7 +30,7 @@ export function ProviderSignIn({ provider, callbackURL }: ProviderSignInProps) {
   const label = PROVIDER_LABELS[provider]
 
   const signIn = async () => {
-    const fallback = `Failed to start ${label} sign-in. Try again.`
+    const fallback = `Couldn't start ${label} sign-in. Try again.`
     setWorking(true)
     setErrorMessage(null)
     let message: string
@@ -56,7 +56,7 @@ export function ProviderSignIn({ provider, callbackURL }: ProviderSignInProps) {
       description={errorMessage ?? `Continue with ${label} to sign in the Sim desktop app.`}
     >
       <Chip fullWidth variant='primary' disabled={working} onClick={() => void signIn()}>
-        {working ? 'Connecting...' : `Continue with ${label}`}
+        {working ? 'Connecting…' : `Continue with ${label}`}
       </Chip>
       <AuthLinkButton fullWidth href={`/login?callbackUrl=${encodeURIComponent(callbackURL)}`}>
         Use another sign-in method

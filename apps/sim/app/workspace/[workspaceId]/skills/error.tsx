@@ -4,12 +4,6 @@ import { type ErrorBoundaryProps, ErrorState } from '@/app/workspace/[workspaceI
 
 export default function SkillsError({ error, reset }: ErrorBoundaryProps) {
   return (
-    <ErrorState
-      error={error}
-      reset={reset}
-      title='Failed to load skills'
-      description='Try again or refresh the page.'
-      loggerName='SkillsError'
-    />
+    <ErrorState error={error} reset={reset} title="Couldn't load skills" loggerName='SkillsError' />
   )
 }

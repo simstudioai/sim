@@ -61,7 +61,9 @@ vi.mock('@/blocks', () => ({
 
 vi.mock('@/lib/table/constants', () => tableConstantsMock)
 
+import { ApiClientError } from '@/lib/api/client/errors'
 import { useTable } from '@/app/workspace/[workspaceId]/tables/[tableId]/hooks/use-table'
+import { useInfiniteTableRows, useTable as useTableQuery } from '@/hooks/queries/tables'
 
 const WORKSPACE_ID = 'ws-1'
 const TABLE_ID = 'tbl-1'
@@ -145,5 +147,63 @@ describe('useTable – ensureRowsLoadedUpTo', () => {
     expect(result.rows).toHaveLength(1000)
     expect(result.hasMore).toBe(true)
     expect(mockFetchNextPage).toHaveBeenCalledTimes(1)
+  })
+})
+
+const TABLE = { id: TABLE_ID, name: 'Accounts', schema: { columns: [] } }
+
+/** A read that loaded once, then failed with `status` on a background refetch. */
+function failedAfterLoad<T>(data: T, status: number) {
+  return {
+    data,
+    error: new ApiClientError({ status, message: 'Request failed', body: null }),
+    isError: true,
+    isSuccess: false,
+    isLoading: false,
+    isFetching: false,
+    refetch: vi.fn(),
+  }
+}
+
+describe('useTable – a failed read', () => {
+  it('clears the table when the server refuses a refetch, without calling it missing', () => {
+    vi.mocked(useTableQuery).mockReturnValueOnce(failedAfterLoad(TABLE, 403) as never)
+    const { tableData, isTableNotFound, tableError } = makeHook()
+    expect({ tableData, isTableNotFound, failed: tableError !== null }).toEqual({
+      tableData: undefined,
+      isTableNotFound: false,
+      failed: true,
+    })
+  })
+
+  it('calls the table missing only on a 404', () => {
+    vi.mocked(useTableQuery).mockReturnValueOnce(failedAfterLoad(TABLE, 404) as never)
+    expect(makeHook().isTableNotFound).toBe(true)
+  })
+
+  it('keeps the table on screen through a refetch that fails for another reason', () => {
+    vi.mocked(useTableQuery).mockReturnValueOnce(failedAfterLoad(TABLE, 500) as never)
+    const { tableData, isTableNotFound } = makeHook()
+    expect(tableData).toBe(TABLE)
+    expect(isTableNotFound).toBe(false)
+  })
+
+  it('clears the rows when the server refuses a refetch, and keeps them through any other failure', () => {
+    const pages = { pages: makePages([3], 3) }
+    vi.mocked(useInfiniteTableRows).mockReturnValueOnce({
+      ...failedAfterLoad(pages, 403),
+      isFetchNextPageError: false,
+    } as never)
+    const refused = makeHook()
+    vi.mocked(useInfiniteTableRows).mockReturnValueOnce({
+      ...failedAfterLoad(pages, 500),
+      isFetchNextPageError: false,
+    } as never)
+    const failed = makeHook()
+    expect([refused.rows.length, failed.rows.length, failed.rowsError !== null]).toEqual([
+      0,
+      3,
+      true,
+    ])
   })
 })

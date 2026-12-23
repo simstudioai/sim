@@ -2,7 +2,7 @@
 
 import type React from 'react'
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Button, Tooltip } from '@sim/emcn'
+import { Chip, cn, MENU_STYLES } from '@sim/emcn'
 import type { TableRow as TableRowType } from '@/lib/table'
 import { columnTypeOf } from '@/lib/table/column-types'
 import { useTimezone } from '@/hooks/queries/general-settings'
@@ -159,7 +159,10 @@ export function ExpandedCellPopover({
       ref={rootRef}
       role='dialog'
       aria-label={`Expanded view of ${target.column.name}`}
-      className='fixed z-50 flex flex-col overflow-hidden rounded-md border border-[var(--border-1)] bg-[var(--bg)] shadow-md'
+      className={cn(
+        'fixed z-[var(--z-popover)] flex flex-col overflow-hidden',
+        MENU_STYLES.surface
+      )}
       style={{ top, left, width, height: EXPANDED_CELL_HEIGHT }}
     >
       {isEditable ? (
@@ -181,17 +184,17 @@ export function ExpandedCellPopover({
         <>
           <div className='min-h-0 flex-1 overflow-auto px-2.5 py-2'>
             {displayText ? (
-              <pre className='font-sans text-small break-words whitespace-pre-wrap text-[var(--text-primary)]'>
+              <pre className='font-sans text-control break-words whitespace-pre-wrap text-[var(--text-primary)]'>
                 {displayText}
               </pre>
             ) : (
-              <span className='text-small text-[var(--text-tertiary)]'>(empty)</span>
+              <span className='text-control text-[var(--text-muted)]'>(empty)</span>
             )}
           </div>
           <div className='flex items-center justify-end border-t border-[var(--border)] bg-[var(--surface-2)] px-2 py-1.5'>
-            <Button variant='ghost' size='sm' onClick={onClose}>
+            <Chip size='sm' onClick={onClose}>
               Close
-            </Button>
+            </Chip>
           </div>
         </>
       )}
@@ -275,7 +278,7 @@ function ExpandedCellEditor({
         }}
         onKeyDown={handleTextareaKeyDown}
         readOnly={Boolean(saveBlockedReason)}
-        className='min-h-0 flex-1 resize-none bg-transparent px-2.5 py-2 font-sans text-small text-[var(--text-primary)] outline-hidden placeholder:text-[var(--text-muted)] max-md:pointer-coarse:text-md'
+        className='min-h-0 flex-1 resize-none bg-transparent px-2.5 py-2 font-sans text-control text-[var(--text-primary)] outline-hidden placeholder:text-[var(--text-muted)] max-md:pointer-coarse:text-md'
         spellCheck={false}
         autoCorrect='off'
       />
@@ -284,34 +287,27 @@ function ExpandedCellEditor({
           <span className='text-caption text-[var(--text-error)]'>{parseError}</span>
         ) : saveBlockedReason ? (
           // Saving is refused, so the ↵ half of the shortcut hint would be a lie.
-          <span className='text-caption text-[var(--text-tertiary)]'>
+          <span className='text-caption text-[var(--text-muted)]'>
             <kbd className='font-mono'>esc</kbd> close
           </span>
         ) : (
-          <span className='text-caption text-[var(--text-tertiary)]'>
+          <span className='text-caption text-[var(--text-muted)]'>
             <kbd className='font-mono'>↵</kbd> save · <kbd className='font-mono'>esc</kbd> cancel
           </span>
         )}
         <div className='flex items-center gap-1.5'>
-          <Button variant='ghost' size='sm' onClick={onClose}>
+          <Chip size='sm' onClick={onClose}>
             Cancel
-          </Button>
-          {saveBlockedReason ? (
-            <Tooltip.Root>
-              <Tooltip.Trigger asChild>
-                <span className='inline-flex'>
-                  <Button size='sm' variant='primary' disabled>
-                    Save
-                  </Button>
-                </span>
-              </Tooltip.Trigger>
-              <Tooltip.Content>{saveBlockedReason}</Tooltip.Content>
-            </Tooltip.Root>
-          ) : (
-            <Button size='sm' variant='primary' onClick={handleSave}>
-              Save
-            </Button>
-          )}
+          </Chip>
+          <Chip
+            variant='primary'
+            size='sm'
+            disabled={Boolean(saveBlockedReason)}
+            disabledReason={saveBlockedReason}
+            onClick={handleSave}
+          >
+            Save
+          </Chip>
         </div>
       </div>
     </>

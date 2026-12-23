@@ -17,6 +17,7 @@ import {
   cn,
   Expandable,
   ExpandableContent,
+  focusRingClass,
   handleKeyboardActivation,
   Info,
   OverflowText,
@@ -63,13 +64,14 @@ interface RestrictedBlockItem extends BlockItem {
 interface ToolbarItemProps {
   item: BlockItem
   isTrigger: boolean
-  onDragStart: (
+  /** Left out, with `onClick`, for someone who can't edit: the item is then only listed. */
+  onDragStart?: (
     e: React.DragEvent<HTMLElement>,
     type: string,
     enableTriggerMode: boolean,
     dragItemInfo?: DragItemInfo
   ) => void
-  onClick: (type: string, enableTriggerMode: boolean) => void
+  onClick?: (type: string, enableTriggerMode: boolean) => void
   onContextMenu: (e: React.MouseEvent, type: string, isTrigger: boolean, docsLink?: string) => void
   itemRef: (el: HTMLDivElement | null) => void
 }
@@ -85,10 +87,12 @@ const ToolbarItem = memo(function ToolbarItem({
   const Icon = item.icon
   const isTriggerCapable = isTrigger && item.config ? hasTriggerCapability(item.config) : false
 
+  const draggable = !item.restricted && onDragStart !== undefined
+
   const handleDragStart = useCallback(
     (e: React.DragEvent<HTMLElement>) => {
       const iconContainer = e.currentTarget.querySelector<HTMLElement>('[data-toolbar-item-icon]')
-      onDragStart(e, item.type, isTriggerCapable, {
+      onDragStart?.(e, item.type, isTriggerCapable, {
         name: item.name,
         bgColor: item.bgColor ?? '#666666',
         iconContainer,
@@ -98,7 +102,7 @@ const ToolbarItem = memo(function ToolbarItem({
   )
 
   const addBlockToPanel = useCallback(() => {
-    onClick(item.type, isTriggerCapable)
+    onClick?.(item.type, isTriggerCapable)
   }, [item.type, isTriggerCapable, onClick])
 
   const handleContextMenu = useCallback(
@@ -110,7 +114,7 @@ const ToolbarItem = memo(function ToolbarItem({
 
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent) => {
-      handleKeyboardActivation(event, () => onClick(item.type, isTriggerCapable), {
+      handleKeyboardActivation(event, () => onClick?.(item.type, isTriggerCapable), {
         stopPropagation: true,
       })
     },
@@ -120,19 +124,25 @@ const ToolbarItem = memo(function ToolbarItem({
   return (
     <div
       ref={itemRef}
-      role='button'
-      aria-label={item.restricted ? `View or request access to ${item.name}` : `Add ${item.name}`}
+      role={onClick ? 'button' : undefined}
+      aria-label={
+        !onClick
+          ? undefined
+          : item.restricted
+            ? `View or request access to ${item.name}`
+            : `Add ${item.name}`
+      }
       tabIndex={-1}
-      draggable={!item.restricted}
-      onDragStart={item.restricted ? undefined : handleDragStart}
-      onClick={addBlockToPanel}
+      draggable={draggable}
+      onDragStart={draggable ? handleDragStart : undefined}
+      onClick={onClick ? addBlockToPanel : undefined}
       onContextMenu={item.restricted ? undefined : handleContextMenu}
       className={cn(
         chipVariants({ fullWidth: true }),
         'focus-visible:bg-[var(--surface-active)] focus-visible:outline-hidden',
-        !item.restricted && 'active:cursor-grabbing'
+        draggable ? 'active:cursor-grabbing' : !onClick && 'cursor-default'
       )}
-      onKeyDown={handleKeyDown}
+      onKeyDown={onClick ? handleKeyDown : undefined}
     >
       <BlockTile
         blockType={item.type}
@@ -140,8 +150,8 @@ const ToolbarItem = memo(function ToolbarItem({
         bgColor={item.bgColor}
         data-toolbar-item-icon=''
       />
-      <OverflowText label={item.name} className='flex-1 text-[var(--text-body)]' />
-      {item.restricted && <Lock className='size-[14px] text-[var(--text-icon)]' aria-hidden />}
+      <OverflowText label={item.name} className='flex-1 text-[var(--text-primary)]' />
+      {item.restricted && <Lock className='size-3.5 text-[var(--text-icon)]' aria-hidden />}
     </div>
   )
 })
@@ -280,7 +290,6 @@ function getTools(overlayVersion: number): BlockItem[] {
 
 interface ToolbarSectionProps {
   label: string
-  tooltip?: string
   sectionKey: ToolbarSectionKey
   items: BlockItem[]
   isTrigger: boolean
@@ -296,7 +305,6 @@ interface ToolbarSectionProps {
 
 const ToolbarSection = memo(function ToolbarSection({
   label,
-  tooltip,
   sectionKey,
   items,
   isTrigger,
@@ -323,15 +331,14 @@ const ToolbarSection = memo(function ToolbarSection({
           disabled={searching}
           className='flex flex-1 items-center gap-2 text-left'
         >
-          <span className='text-small text-[var(--text-muted)]'>{label}</span>
+          <span className='text-control text-[var(--text-muted)]'>{label}</span>
           <ChevronDown
             className={cn(
-              'size-[14px] text-[var(--text-icon)] transition-transform duration-150',
+              'size-3.5 text-[var(--text-icon)] transition-transform duration-150',
               !expanded && '-rotate-90'
             )}
           />
         </button>
-        {tooltip && <Info>{tooltip}</Info>}
       </div>
       <Expandable expanded={expanded}>
         <ExpandableContent className={animate ? undefined : 'animate-none!'}>
@@ -357,6 +364,8 @@ const ToolbarSection = memo(function ToolbarSection({
 interface ToolbarProps {
   /** Whether the toolbar tab is currently active */
   isActive?: boolean
+  /** Whether the viewer can add blocks; without it the items are only listed (no drag, click or Add to canvas). */
+  canAddBlocks: boolean
 }
 
 /**
@@ -379,7 +388,10 @@ interface ToolbarRef {
  * @returns Toolbar view with triggers, blocks, and tools sections
  */
 export const Toolbar = memo(
-  forwardRef<ToolbarRef, ToolbarProps>(function Toolbar({ isActive = true }: ToolbarProps, ref) {
+  forwardRef<ToolbarRef, ToolbarProps>(function Toolbar(
+    { isActive = true, canAddBlocks }: ToolbarProps,
+    ref
+  ) {
     const rootRef = useRef<HTMLDivElement>(null)
     const searchInputRef = useRef<HTMLInputElement>(null)
     const triggerItemRefs = useRef<Array<HTMLDivElement | null>>([])
@@ -476,6 +488,8 @@ export const Toolbar = memo(
     const isContextMenuOpen = activeItemInfo !== null
 
     const { handleDragStart, handleItemClick } = useToolbarItemInteractions()
+    const addDragStart = canAddBlocks ? handleDragStart : undefined
+    const addItemClick = canAddBlocks ? handleItemClick : undefined
 
     const { workspaceId, workflowId: currentWorkflowId } = useWorkflowScope()
     const { data: customBlocksData } = useCustomBlocks(workspaceId)
@@ -658,10 +672,11 @@ export const Toolbar = memo(
       (e: React.MouseEvent, type: string, isTrigger: boolean, docsLink?: string) => {
         e.preventDefault()
         e.stopPropagation()
+        if (!canAddBlocks && !docsLink) return
         setContextMenuPosition({ x: e.clientX, y: e.clientY })
         setActiveItemInfo({ type, isTrigger, docsLink })
       },
-      []
+      [canAddBlocks]
     )
 
     const closeContextMenu = useCallback(() => {
@@ -846,7 +861,10 @@ export const Toolbar = memo(
         <div
           role='button'
           tabIndex={0}
-          className='mx-[-1px] flex shrink-0 cursor-pointer items-center justify-between border border-[var(--border)] bg-[var(--surface-4)] px-3 py-1.5'
+          className={cn(
+            'mx-[-1px] flex shrink-0 cursor-pointer items-center justify-between border border-[var(--border)] bg-[var(--surface-4)] px-3 py-1.5',
+            focusRingClass
+          )}
           onClick={focusSearch}
           onKeyDown={(event) => handleKeyboardActivation(event, focusSearch)}
         >
@@ -859,7 +877,7 @@ export const Toolbar = memo(
                 aria-label='Search toolbar'
                 onClick={focusSearch}
               >
-                <Search className='size-[14px]' />
+                <Search className='size-3.5' />
               </Button>
             ) : (
               <input
@@ -868,7 +886,7 @@ export const Toolbar = memo(
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onBlur={handleSearchBlur}
-                className='w-full border-none bg-transparent pr-0.5 text-right text-small text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-hidden'
+                className='w-full border-none bg-transparent pr-0.5 text-right text-control text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-hidden'
               />
             )}
           </div>
@@ -888,7 +906,6 @@ export const Toolbar = memo(
         <div className='flex flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-none pb-3'>
           <ToolbarSection
             label='Triggers'
-            tooltip='Events that start a workflow'
             sectionKey='triggers'
             items={filteredTriggers}
             isTrigger={true}
@@ -897,8 +914,8 @@ export const Toolbar = memo(
             animate={animationsEnabled}
             onToggle={handleSectionToggle}
             getItemRef={getTriggerRefCallback}
-            onDragStart={handleDragStart}
-            onItemClick={handleItemClick}
+            onDragStart={addDragStart}
+            onItemClick={addItemClick}
             onContextMenu={handleItemContextMenu}
           />
           <ToolbarSection
@@ -911,14 +928,13 @@ export const Toolbar = memo(
             animate={animationsEnabled}
             onToggle={handleSectionToggle}
             getItemRef={getBlockRefCallback}
-            onDragStart={handleDragStart}
-            onItemClick={handleItemClick}
+            onDragStart={addDragStart}
+            onItemClick={addItemClick}
             onContextMenu={handleItemContextMenu}
           />
           {allCustomBlocks.length > 0 && (
             <ToolbarSection
               label='Custom blocks'
-              tooltip='Workflows published as blocks in your organization'
               sectionKey='customBlocks'
               items={filteredCustomBlocks}
               isTrigger={false}
@@ -927,8 +943,8 @@ export const Toolbar = memo(
               animate={animationsEnabled}
               onToggle={handleSectionToggle}
               getItemRef={getCustomBlockRefCallback}
-              onDragStart={handleDragStart}
-              onItemClick={handleItemClick}
+              onDragStart={addDragStart}
+              onItemClick={addItemClick}
               onContextMenu={handleItemContextMenu}
             />
           )}
@@ -942,15 +958,17 @@ export const Toolbar = memo(
             animate={animationsEnabled}
             onToggle={handleSectionToggle}
             getItemRef={getToolRefCallback}
-            onDragStart={handleDragStart}
-            onItemClick={handleItemClick}
+            onDragStart={addDragStart}
+            onItemClick={addItemClick}
             onContextMenu={handleItemContextMenu}
           />
           {filteredRestrictedItems.length > 0 && (
             <section aria-label='Access required'>
               <div className='sticky top-0 z-10 flex w-full items-center gap-2 bg-[var(--bg)] px-4 pt-3 pb-2'>
-                <span className='flex-1 text-small text-[var(--text-muted)]'>Access required</span>
-                <Info>Ask your organization admin for access to these blocks.</Info>
+                <span className='flex-1 text-control text-[var(--text-muted)]'>
+                  Access required
+                </span>
+                <Info>Ask your organization admin for access to these blocks</Info>
               </div>
               <div className='flex flex-col gap-0.5 px-2'>
                 {filteredRestrictedItems.map((item, index) => (
@@ -975,9 +993,8 @@ export const Toolbar = memo(
           position={contextMenuPosition}
           menuRef={contextMenuRef}
           onClose={closeContextMenu}
-          onAddToCanvas={handleContextMenuAddToCanvas}
-          onViewDocumentation={handleViewDocumentation}
-          showViewDocumentation={Boolean(activeItemInfo?.docsLink)}
+          onAddToCanvas={canAddBlocks ? handleContextMenuAddToCanvas : undefined}
+          onViewDocumentation={activeItemInfo?.docsLink ? handleViewDocumentation : undefined}
         />
       </div>
     )

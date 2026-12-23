@@ -51,13 +51,13 @@ function useWorkspacePickerOptions(
       searchMode: 'server',
       onSearchChange: setSearch,
       onOpenChange: setOpen,
-      searchPlaceholder: 'Search workspaces...',
+      searchPlaceholder: 'Search workspaces…',
       isLoading: waiting || query.isPending,
       hasMore: query.hasNextPage,
       isLoadingMore: query.isFetchingNextPage,
       onLoadMore: () => void query.fetchNextPage(),
       error: query.error?.message,
-      emptyMessage: term ? 'No workspaces found' : 'This organization has no workspaces',
+      emptyMessage: term ? 'No matching workspaces' : 'No workspaces yet',
     } as const,
   }
 }
@@ -107,7 +107,7 @@ export function WorkspaceSelect({
       options={options}
       multiSelectValues={selected.map((workspace) => workspace.id)}
       onMultiSelectChange={(ids) => onChange(ids.flatMap((id) => known.get(id) ?? []))}
-      placeholder={allowAllWorkspaces ? 'All workspaces' : 'Select workspaces...'}
+      placeholder={allowAllWorkspaces ? 'All workspaces' : 'Select workspaces'}
       showAllOption={allowAllWorkspaces}
       allOptionLabel='All workspaces'
       disabled={disabled}
@@ -154,7 +154,7 @@ export function WorkspacePicker({
       disabled={disabled}
       align='start'
       dropdownWidth={256}
-      className='w-auto max-w-[256px]'
+      className='w-auto max-w-64'
     />
   )
 }

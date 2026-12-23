@@ -1,19 +1,16 @@
 'use client'
 
+import { ActivityRow, EmptyLine } from '@sim/emcn'
 import { Wrench } from '@sim/emcn/icons'
 import { McpIcon } from '@/components/icons'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { SecretReferenceResourcePayload } from '@/lib/api/contracts'
-import { DetailSection } from '@/app/workspace/[workspaceId]/components/credential-detail'
-import { IntegrationTile } from '@/app/workspace/[workspaceId]/integrations/components/integrations-showcase'
 import {
   customToolIdParam,
   mcpServerIdParam,
 } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { focusBlockParam } from '@/app/workspace/[workspaceId]/w/[workflowId]/search-params'
 import { getBlockDisplay } from '@/blocks/display'
 import { useSecretReferences } from '@/hooks/queries/credentials'
@@ -36,7 +33,7 @@ interface SecretReferencesPanelProps {
  * stopped early, so silence here is absence of evidence, and saying otherwise would invite
  * deleting a key that four blocks past the cap still depend on.
  */
-const TRUNCATED_NOTE = 'This secret is referenced in more places than can be listed here.'
+const TRUNCATED_NOTE = 'This secret is referenced in more places than can be listed here'
 
 /** A custom tool and an MCP server can each carry the key more than once, so `id` alone is not a key. */
 function resourceKey(resource: SecretReferenceResourcePayload): string {
@@ -75,94 +72,71 @@ export function SecretReferencesPanel({
   secretName,
   shadowed,
 }: SecretReferencesPanelProps) {
-  const { data, isPending, isError } = useSecretReferences(
-    { workspaceId, name: secretName },
-    !shadowed
-  )
+  const references = useSecretReferences({ workspaceId, name: secretName }, !shadowed)
+  const { data, isError, error, isFetching, refetch } = references
 
   if (shadowed) {
-    return (
-      <SettingsEmptyState variant='inline'>Overridden by a workspace secret.</SettingsEmptyState>
-    )
+    return <EmptyLine>Overridden by a workspace secret</EmptyLine>
   }
 
-  if (isError) {
-    return <SettingsEmptyState variant='inline'>Could not load references.</SettingsEmptyState>
-  }
+  const loadError = isError && (
+    <SettingsQueryErrorState
+      error={error}
+      fallback="Couldn't load references"
+      isRetrying={isFetching}
+      onRetry={() => void refetch()}
+    />
+  )
 
-  if (isPending) {
-    return <SettingsEmptyState variant='inline'>Loading…</SettingsEmptyState>
-  }
+  if (isBlockingQueryError(references) || !data) return loadError || null
 
   if (data.workflows.length === 0 && data.resources.length === 0) {
     return (
-      <SettingsEmptyState variant='inline'>
-        {data.truncated ? TRUNCATED_NOTE : 'This secret is not referenced in any workflow.'}
-      </SettingsEmptyState>
+      <>
+        {loadError}
+        <SettingsList
+          title='References'
+          empty={data.truncated ? TRUNCATED_NOTE : 'No references yet'}
+        />
+      </>
     )
   }
 
   return (
-    <div className='flex flex-col gap-7'>
+    <>
+      {loadError}
       {data.workflows.map((workflow) => (
-        <DetailSection key={workflow.workflowId} title={workflow.workflowName}>
-          <div className={RESOURCE_LIST_STACK}>
-            {workflow.blocks.map((block) => {
-              const BlockIcon = getBlockDisplay(block.blockType)?.icon
-              return (
-                <SettingsResourceRow
-                  key={block.blockId}
-                  iconVariant='custom'
-                  /**
-                   * The brand-tinted block tile, so a block reads here exactly as it does on an
-                   * integrations row. A block icon is a brand mark, not a glyph: the tile owns
-                   * its fill and picks the contrasting icon colour, which is why it is never a
-                   * bare icon under `--text-icon`. An unregistered type has no tile, and the
-                   * row drops the whole slot for a nullish icon.
-                   */
-                  icon={
-                    BlockIcon ? (
-                      <IntegrationTile blockType={block.blockType} icon={BlockIcon} />
-                    ) : undefined
-                  }
-                  title={block.blockName}
-                  description={block.fieldLabel}
-                  href={blockHref(workspaceId, workflow.workflowId, block.blockId)}
-                  clickLabel={`Open ${block.blockName} in ${workflow.workflowName}`}
-                  navigable
-                />
-              )
-            })}
-          </div>
-        </DetailSection>
+        <SettingsList key={workflow.workflowId} title={workflow.workflowName} empty='No blocks'>
+          {workflow.blocks.map((block) => {
+            const BlockIcon = getBlockDisplay(block.blockType)?.icon
+            return (
+              <ActivityRow
+                key={block.blockId}
+                leading={BlockIcon ? <BlockIcon /> : undefined}
+                title={block.blockName}
+                detail={block.fieldLabel}
+                href={blockHref(workspaceId, workflow.workflowId, block.blockId)}
+              />
+            )
+          })}
+        </SettingsList>
       ))}
 
       {data.resources.length > 0 && (
-        <DetailSection title='Custom tools and MCP servers'>
-          <div className={RESOURCE_LIST_STACK}>
-            {data.resources.map((resource) => (
-              <SettingsResourceRow
-                key={resourceKey(resource)}
-                icon={
-                  resource.kind === 'mcp-server' ? (
-                    <McpIcon className='text-[var(--text-icon)]' />
-                  ) : (
-                    <Wrench className='text-[var(--text-icon)]' />
-                  )
-                }
-                iconFilled
-                title={resource.name}
-                description={resource.field}
-                href={resourceHref(workspaceId, resource)}
-                clickLabel={`Open ${resource.name}`}
-                navigable
-              />
-            ))}
-          </div>
-        </DetailSection>
+        <SettingsList title='Custom tools and MCP servers' empty='No custom tools or MCP servers'>
+          {data.resources.map((resource) => (
+            <ActivityRow
+              key={resourceKey(resource)}
+              leading={resource.kind === 'mcp-server' ? <McpIcon /> : <Wrench />}
+              title={resource.name}
+              detail={resource.field}
+              href={resourceHref(workspaceId, resource)}
+            />
+          ))}
+        </SettingsList>
       )}
 
       {data.truncated && <p className='text-caption text-[var(--text-muted)]'>{TRUNCATED_NOTE}</p>}
-    </div>
+    </>
   )
 }

@@ -14,6 +14,7 @@ import { cn } from '@sim/emcn'
 import { CircleStop } from '@sim/emcn/icons'
 import { isPlainRecord } from '@sim/utils/object'
 import { useAssistantActionLayout } from '@/components/assistant-actions'
+import { WorkingIndicator } from '@/components/chat/working-indicator'
 import type { ToolActivity } from '@/lib/mothership/generated/protocol'
 import { PrepareFileEdit, Read as ReadTool } from '@/lib/mothership/generated/tool-catalog-v1'
 import type { TaskBlockInfo } from '@/lib/mothership/request/types'
@@ -53,20 +54,20 @@ import type {
 import { SUBAGENT_LABELS } from '@/app/workspace/[workspaceId]/home/types'
 import { useCustomBlockOverlayVersion } from '@/blocks/custom/client-overlay'
 import type { AgentGroupItem } from './components'
-import { AgentGroup, ChatContent, MessageSources, Options, PendingTagIndicator } from './components'
+import { AgentGroup, ChatContent, MessageSources, Options } from './components'
 import { deriveMessagePhase, isToolDone, type MessagePhase } from './utils'
 
 const FILE_SUBAGENT_ID = 'file'
 /** Quiet period before the shimmer takes the slot back from streamed output. */
 const STREAM_IDLE_DELAY_MS = 1_500
 /**
- * The vertical extent (10px gap + 36px row) shared by the shimmer slot and the
+ * The vertical extent (8px gap + 24px row) shared by the shimmer slot and the
  * actions row that replaces it at settle. The swap is only jump-free because
  * these are equal; changing one side without the other reintroduces a scroll
  * clamp at end of turn. (A stopped turn's stacked rows are exempt — their
  * extra height is glided-in growth, not a swap.)
  */
-const TAIL_REGION_CLASSES = 'mt-[10px] flex h-[36px] items-center'
+const TAIL_REGION_CLASSES = 'mt-2 flex h-6 items-center'
 
 interface TextSegment {
   type: 'text'
@@ -1003,6 +1004,8 @@ function MessageContentInner({
     [titledBlocks, blockOverlayVersion, isStreaming]
   )
 
+  // The tail slot unmounts while a card awaits the user, so the reply's clock lives here.
+  const [replyStartedAt] = useState(Date.now)
   const [trailingRevealing, setTrailingRevealing] = useState(false)
   const handleTrailingRevealChange = useCallback((revealing: boolean) => {
     setTrailingRevealing(revealing)
@@ -1106,7 +1109,7 @@ function MessageContentInner({
         !hasActivityIndicator))
 
   const actionsRow = (
-    <div className='flex items-center gap-0.5'>
+    <div className='-ml-1.5 flex items-center gap-0.5'>
       {actions}
       {sources.length > 0 && (
         <MessageSources
@@ -1121,13 +1124,7 @@ function MessageContentInner({
 
   return (
     <div>
-      <div
-        className={cn(
-          '[&>:empty]:hidden [&>:has(~:not(:empty))]:mb-4',
-          '[&>[data-chat-activity]:has(+[data-chat-activity],+:empty+[data-chat-activity])]:mb-2',
-          '[&>[data-agent-group]:has(>div:last-child>div:last-child>[data-interaction-card]:last-child):has(~:not(:empty))]:mb-4'
-        )}
-      >
+      <div className='[&>:empty]:hidden [&>:has(~:not(:empty))]:mb-2'>
         {segments.map((segment, i) => {
           switch (segment.type) {
             case 'text':
@@ -1217,22 +1214,27 @@ function MessageContentInner({
               showShimmer ? 'opacity-100' : 'opacity-0'
             )}
           >
-            <PendingTagIndicator label={thinkingLabel} />
+            <WorkingIndicator
+              label={thinkingLabel}
+              active={showShimmer}
+              startedAt={replyStartedAt}
+              timed={thinkingLabel === THINKING_LABEL}
+            />
           </div>
         </div>
       ) : // The settled tail takes the slot's place in the SAME render and at the
       // SAME extent (TAIL_REGION_CLASSES), so the swap is height-neutral by
       // construction — no reflow for the pinned scroller to absorb. A stopped
-      // turn instead stacks compact natural rows (10px gaps, no 36px boxes):
+      // turn instead stacks compact natural rows (8px gaps, no 24px boxes):
       // its extra height is glided-in growth either way, so only the
       // shimmer-swap occupant needs the fixed extent.
       lastSegment?.type === 'stopped' ? (
         <>
-          <div className='mt-[10px] flex items-center gap-[8px]'>
-            <CircleStop className='size-[16px] shrink-0 text-[var(--text-icon)]' />
-            <span className='text-[14px] text-[var(--text-body)]'>Stopped by user</span>
+          <div className='mt-2 flex items-center gap-2'>
+            <CircleStop className='size-4 shrink-0 text-[var(--text-icon)]' />
+            <span className='text-sm text-[var(--text-muted)]'>Stopped by user</span>
           </div>
-          {actions && <div className='mt-[10px]'>{actionsRow}</div>}
+          {actions && <div className='mt-2'>{actionsRow}</div>}
         </>
       ) : (
         actions && <div className={TAIL_REGION_CLASSES}>{actionsRow}</div>

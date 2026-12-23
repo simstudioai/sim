@@ -519,7 +519,7 @@ export function createAuthFlow(deps: AuthFlowDeps): AuthFlow {
         if (!win) return
         void showShellDialog(win, {
           type: 'error',
-          message: 'Couldn’t start sign-in',
+          message: "Couldn't start sign-in",
           detail: 'Sim could not open your browser to sign in. Try again.',
         })
       }

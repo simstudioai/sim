@@ -1,8 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { Button, ChipInput, Loader, Tooltip, useCopyToClipboard } from '@sim/emcn'
-import { Check, Clipboard, Eye, EyeOff, RefreshCw } from '@sim/emcn/icons'
+import { Button, ChipInput, CopyButton, Spinner } from '@sim/emcn'
+import { Eye, EyeOff, RefreshCw } from '@sim/emcn/icons'
 import { generatePassword } from '@/lib/core/security/encryption'
 
 const MASKED_PASSWORD = '••••••••'
@@ -43,7 +43,6 @@ export function GeneratedPasswordInput({
   const [showPassword, setShowPassword] = useState(false)
   const [currentPassword, setCurrentPassword] = useState<string | null>(null)
   const [isFetchingCurrent, setIsFetchingCurrent] = useState(false)
-  const { copied, copy } = useCopyToClipboard()
 
   const displayValue = currentPassword ?? value
   const displayPlaceholder = fetchCurrentPassword && !displayValue ? MASKED_PASSWORD : placeholder
@@ -98,64 +97,38 @@ export function GeneratedPasswordInput({
       endAdornment={
         <div className='flex items-center'>
           {showGenerate ? (
-            <Tooltip.Root>
-              <Tooltip.Trigger asChild>
-                <Button
-                  type='button'
-                  variant='ghost'
-                  onClick={handleGeneratePassword}
-                  disabled={disabled}
-                  aria-label='Generate password'
-                  iconPadding='md'
-                >
-                  <RefreshCw className='size-3' />
-                </Button>
-              </Tooltip.Trigger>
-              <Tooltip.Content>
-                <span>Generate</span>
-              </Tooltip.Content>
-            </Tooltip.Root>
+            <Button
+              type='button'
+              variant='quiet'
+              size='icon-sm'
+              onClick={handleGeneratePassword}
+              disabled={disabled}
+              aria-label='Generate password'
+            >
+              <RefreshCw className='size-3.5' />
+            </Button>
           ) : null}
-          <Tooltip.Root>
-            <Tooltip.Trigger asChild>
-              <Button
-                type='button'
-                variant='ghost'
-                onClick={() => copy(displayValue)}
-                disabled={!displayValue || disabled}
-                aria-label='Copy password'
-                iconPadding='md'
-              >
-                {copied ? <Check className='size-3' /> : <Clipboard className='size-3' />}
-              </Button>
-            </Tooltip.Trigger>
-            <Tooltip.Content>
-              <span>{copied ? 'Copied' : 'Copy'}</span>
-            </Tooltip.Content>
-          </Tooltip.Root>
-          <Tooltip.Root>
-            <Tooltip.Trigger asChild>
-              <Button
-                type='button'
-                variant='ghost'
-                onClick={toggleShowPassword}
-                disabled={disabled || isFetchingCurrent}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-                iconPadding='md'
-              >
-                {isFetchingCurrent ? (
-                  <Loader className='size-3' animate />
-                ) : showPassword ? (
-                  <EyeOff className='size-3' />
-                ) : (
-                  <Eye className='size-3' />
-                )}
-              </Button>
-            </Tooltip.Trigger>
-            <Tooltip.Content>
-              <span>{showPassword ? 'Hide' : 'Show'}</span>
-            </Tooltip.Content>
-          </Tooltip.Root>
+          <CopyButton
+            value={displayValue}
+            label='Copy password'
+            disabled={!displayValue || disabled}
+          />
+          <Button
+            type='button'
+            variant='quiet'
+            size='icon-sm'
+            onClick={toggleShowPassword}
+            disabled={disabled || isFetchingCurrent}
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
+          >
+            {isFetchingCurrent ? (
+              <Spinner />
+            ) : showPassword ? (
+              <EyeOff className='size-3.5' />
+            ) : (
+              <Eye className='size-3.5' />
+            )}
+          </Button>
         </div>
       }
     />

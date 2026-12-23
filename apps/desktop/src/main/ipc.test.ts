@@ -37,43 +37,6 @@ vi.mock('@/main/browser-search/suggestions', () => ({
   getSearchSuggestions: vi.fn(async () => ['sim ai workflow']),
 }))
 
-const { terminalThemeProfile } = vi.hoisted(() => ({
-  terminalThemeProfile: {
-    id: 'iterm2:ocean',
-    name: 'Ocean',
-    source: 'iterm2' as const,
-    palette: {
-      background: '#101010',
-      foreground: '#f0f0f0',
-      cursor: '#ffffff',
-      selectionBackground: '#264f78',
-      black: '#000000',
-      red: '#cc0000',
-      green: '#00cc00',
-      yellow: '#cccc00',
-      blue: '#0000cc',
-      magenta: '#cc00cc',
-      cyan: '#00cccc',
-      white: '#cccccc',
-      brightBlack: '#555555',
-      brightRed: '#ff5555',
-      brightGreen: '#55ff55',
-      brightYellow: '#ffff55',
-      brightBlue: '#5555ff',
-      brightMagenta: '#ff55ff',
-      brightCyan: '#55ffff',
-      brightWhite: '#ffffff',
-    },
-  },
-}))
-
-vi.mock('@/main/terminal-themes', () => ({
-  findCachedTerminalThemeProfile: vi.fn((profileId: string) =>
-    profileId === terminalThemeProfile.id ? terminalThemeProfile : null
-  ),
-  listTerminalThemeProfiles: vi.fn(async () => [terminalThemeProfile]),
-}))
-
 const { mockCoordinator } = vi.hoisted(() => ({
   mockCoordinator: {
     noteFormState: vi.fn(),
@@ -167,7 +130,6 @@ import { type IpcDeps, registerIpcHandlers } from '@/main/ipc'
 import { LocalFilePermissions } from '@/main/local-file-permissions'
 import { LocalFilesystemService } from '@/main/local-filesystem'
 import { isLocalPageUrl } from '@/main/local-pages'
-import { findCachedTerminalThemeProfile, listTerminalThemeProfiles } from '@/main/terminal-themes'
 import { TerminalRegistry } from '@/main/terminal/registry'
 
 const APP = 'https://sim.ai'
@@ -192,11 +154,7 @@ const DEFAULT_DESKTOP_PREFERENCES: DesktopPreferences = {
   trayEnabled: true,
   browserEnabled: true,
   terminalEnabled: true,
-  browserTheme: 'app',
-  browserDefaultZoom: 100,
   browserDownloadDirectory: '/tmp/downloads',
-  terminalTheme: 'app',
-  terminalDefaultZoom: 100,
 }
 
 type InputListener = (event: unknown, input: { type: string }) => void
@@ -307,8 +265,6 @@ describe('registerIpcHandlers', () => {
     vi.mocked(importChromeCookies).mockClear()
     vi.mocked(importChromePasswords).mockClear()
     vi.mocked(getSearchSuggestions).mockClear()
-    vi.mocked(findCachedTerminalThemeProfile).mockClear()
-    vi.mocked(listTerminalThemeProfiles).mockClear()
     vi.mocked(credentialsAvailable).mockClear()
     vi.mocked(listCredentials).mockClear()
     vi.mocked(forgetCredential).mockClear()
@@ -355,10 +311,6 @@ describe('registerIpcHandlers', () => {
         setMeetingShortcut: vi.fn(() => DEFAULT_DESKTOP_PREFERENCES),
         setMeetingSpeakerNames: vi.fn(() => DEFAULT_DESKTOP_PREFERENCES),
         setQuickChatShortcut: vi.fn(),
-        setAppearancePreference: vi.fn(),
-        setBrowserDefaultZoom: vi.fn(),
-        setTerminalDefaultZoom: vi.fn(),
-        selectTerminalProfile: vi.fn(),
         chooseBrowserDownloadDirectory: vi.fn(async () => DEFAULT_DESKTOP_PREFERENCES),
         notify: vi.fn(() => true),
         applySystemPreferences: vi.fn(),
@@ -397,7 +349,6 @@ describe('registerIpcHandlers', () => {
   })
 
   it.each([
-    'terminal-themes:list-profiles',
     'computer-use:execute-tool',
     'browser-import:all',
     'browser-import:continue-sign-in',
@@ -544,9 +495,13 @@ describe('registerIpcHandlers', () => {
       terminalEnabled: false,
     }))
     const { invoke } = collectHandlers()
+    const terminalRestore = vi.spyOn(deps.terminal, 'restoreScope')
 
-    await expect(invoke.get('terminal-themes:list-profiles')?.(appEvent)).resolves.toEqual([])
-    expect(listTerminalThemeProfiles).not.toHaveBeenCalled()
+    await expect(invoke.get('terminal:restore-scope')?.(appEvent, 'chat-a')).resolves.toEqual({
+      tabs: [],
+      activeTerminalId: null,
+    })
+    expect(terminalRestore).not.toHaveBeenCalled()
   })
 
   it('requires an active user gesture for granting or revoking folder access', async () => {

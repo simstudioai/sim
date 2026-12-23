@@ -1,6 +1,6 @@
 'use client'
 
-import { Button, ChipCombobox, ChipInput, ChipModalField, ChipTextarea, Tooltip } from '@sim/emcn'
+import { Button, ChipDropdown, ChipInput, ChipModalField, ChipTextarea, Tooltip } from '@sim/emcn'
 import { ArrowLeftRight, CircleInfo } from '@sim/emcn/icons'
 import type { ConnectorAccessMode } from '@/lib/api/contracts/knowledge/connectors'
 import type { ResourceScope } from '@/lib/core/resource-scope'
@@ -113,10 +113,10 @@ export function ConnectorConfigFields({
                         <Button
                           type='button'
                           variant='ghost'
-                          size='icon'
+                          size='icon-sm'
                           aria-label={`About ${title}`}
                         >
-                          <CircleInfo className='size-[14px]' />
+                          <CircleInfo className='size-3.5' />
                         </Button>
                       </Tooltip.Trigger>
                       <Tooltip.Content side='top'>{description}</Tooltip.Content>
@@ -129,12 +129,12 @@ export function ConnectorConfigFields({
                       <Button
                         type='button'
                         variant='quiet'
-                        size='icon'
+                        size='icon-sm'
                         disabled={disabled}
                         aria-label={`Switch ${title} to ${field.mode === 'basic' ? 'manual input' : 'selector'}`}
                         onClick={() => onToggleCanonicalMode(canonicalId)}
                       >
-                        <ArrowLeftRight className='size-[14px]' />
+                        <ArrowLeftRight className='size-3.5' />
                       </Button>
                     </Tooltip.Trigger>
                     <Tooltip.Content side='top'>
@@ -166,7 +166,7 @@ export function ConnectorConfigFields({
                 disabled={disabled}
               />
             ) : field.type === 'dropdown' && field.options ? (
-              <ChipCombobox
+              <ChipDropdown
                 disabled={disabled}
                 options={field.options.map((opt) => ({
                   label: opt.label,
@@ -179,6 +179,8 @@ export function ConnectorConfigFields({
                 }
                 onChange={(value) => onFieldChange(field.id, value)}
                 placeholder={field.placeholder || `Select ${title.toLowerCase()}`}
+                align='start'
+                fullWidth
               />
             ) : field.id === multiLineFieldId ? (
               <ChipTextarea

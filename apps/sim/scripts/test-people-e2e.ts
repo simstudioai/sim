@@ -44,6 +44,8 @@ function requiredEnvironment(name: string): string {
 const baseUrl = new URL(requiredEnvironment('PEOPLE_E2E_BASE_URL'))
 const databaseUrl = assertDisposableTestDatabaseUrl(requiredEnvironment('PEOPLE_E2E_DATABASE_URL'))
 const authSecret = requiredEnvironment('PEOPLE_E2E_AUTH_SECRET')
+/** The People page's view tabs. */
+const peopleView = (page: Page) => page.getByRole('navigation', { name: 'People view' })
 const loopbackHosts = new Set(['localhost', '127.0.0.1', '[::1]'])
 assert(loopbackHosts.has(baseUrl.hostname), 'The app must use a loopback host')
 assert.equal(baseUrl.protocol, 'http:', 'The app must use local HTTP')
@@ -715,8 +717,8 @@ async function run() {
         await page.getByLabel('Browse top-level teams').click()
         await page.getByText(/Maya Chen · VP Engineering/).click()
         await expect(focused('Maya Chen')).toBeVisible()
-        await page.getByRole('radio', { name: 'Directory' }).click()
-        const directorySearch = page.getByRole('textbox', { name: 'Search people...', exact: true })
+        await peopleView(page).getByRole('button', { name: 'Directory' }).click()
+        const directorySearch = page.getByRole('textbox', { name: 'Search people…', exact: true })
         await directorySearch.focus()
         await directorySearch.press('ControlOrMeta+v')
         await expect(directorySearch).toHaveValue(boundedPaste)
@@ -735,7 +737,7 @@ async function run() {
         const profileLink = page.getByRole('link', { name: 'Amara Cole', exact: true })
         await profileLink.focus()
         await page.keyboard.press('Enter')
-        await page.getByRole('link', { name: 'Open Maya Chen' }).click()
+        await page.getByRole('link', { name: /^Maya Chen\b/ }).click()
         const backToResults = page
           .getByRole('link', { name: 'People', exact: true })
           .and(page.locator('a[href*="search=Amara"]'))
@@ -775,9 +777,10 @@ async function run() {
         await expect(focused('Felix Ward')).toHaveCount(1)
         const clipped = await lastCrew.boundingBox()
         assert(clipped && clipped.y < pane.y, 'Dragging a card pans the chart')
+        const press = { x: clipped.x + clipped.width / 3, y: clipped.y + clipped.height - 8 }
+        assert(press.y > pane.y, 'Part of the dragged card still shows')
         await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
-        await page.mouse.down()
-        await page.mouse.up()
+        await page.mouse.click(press.x, press.y)
         await expect(focused('Crew 50')).toBeVisible()
         const chartOrigin = new URL(path, baseUrl)
         chartOrigin.searchParams.set('view', 'chart')
@@ -804,11 +807,15 @@ async function run() {
         await page.waitForURL(
           (url) => url.searchParams.get('view') === 'directory' && !url.searchParams.get('search')
         )
-        await expect(page.getByRole('radio', { name: 'Directory' })).toBeChecked()
-        await page.getByRole('radio', { name: 'Org chart' }).click()
+        await expect(peopleView(page).getByRole('button', { name: 'Directory' })).toHaveAttribute(
+          'aria-current',
+          'page'
+        )
+        await peopleView(page).getByRole('button', { name: 'Org chart' }).click()
         await page.goto(new URL(`${path}?focus=${unlinked.memberId}`, baseUrl).href)
         await page.getByText('No reporting lines for Rae Dunn').waitFor()
-        await page.getByRole('button', { name: 'Explore a team' }).click()
+        await page.getByLabel('Browse top-level teams').click()
+        await page.getByText(/Maya Chen · VP Engineering/).click()
         await expect(focused('Maya Chen')).toBeVisible()
 
         const empty = await browser.newPage({ viewport: { width: 1280, height: 800 } })
@@ -822,7 +829,7 @@ async function run() {
         await empty.goto(new URL(`/o/${outsider.orgId}/people`, baseUrl).href)
         await empty.getByText('No reporting lines yet', { exact: true }).waitFor()
         await empty.screenshot({ path: join(screenshotDir, 'empty-chart.png') })
-        await empty.getByRole('button', { name: 'Import people', exact: true }).click()
+        await empty.getByRole('button', { name: 'Import', exact: true }).click()
         const picker = empty.getByRole('dialog', { name: 'Import people data' })
         await picker.getByRole('button', { name: 'Okta', exact: true }).waitFor()
         await expect(picker.getByRole('button', { name: 'SCIM provisioning' })).toHaveCount(0)

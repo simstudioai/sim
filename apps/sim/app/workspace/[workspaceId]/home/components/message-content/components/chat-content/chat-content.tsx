@@ -11,51 +11,29 @@ import {
   useState,
 } from 'react'
 import type { Nodes } from 'hast'
-import { defaultRehypePlugins, defaultRemarkPlugins, Streamdown } from 'streamdown'
-import 'streamdown/styles.css'
-import 'prismjs/components/prism-core'
-import 'prismjs/components/prism-markup'
-import 'prismjs/components/prism-css'
-import 'prismjs/components/prism-clike'
-import 'prismjs/components/prism-javascript'
-import 'prismjs/components/prism-typescript'
-import 'prismjs/components/prism-bash'
-import '@sim/emcn/components/code/code.css'
+import { Streamdown } from 'streamdown'
 import {
-  Checkbox,
-  chipFilledFillTokens,
-  cn,
-  CopyCodeButton,
-  highlight as prismHighlight,
-  languages,
-  Lightbox,
-  overflowFadeSizeClass,
-  scrollFadeAttributes,
-  scrollFadeXClass,
-  useScrollEdges,
-} from '@sim/emcn'
-import { extractTextContent } from '@/lib/core/utils/react-node-text'
+  CHAT_MARKDOWN_COMPONENTS,
+  CHAT_PROSE_CLASS,
+  CHAT_REHYPE_PLUGINS,
+  INCOMPLETE_LINK_HREF,
+  MARKDOWN_REMARK_PLUGINS,
+} from '@/components/chat/chat-markdown'
+import { externalLinkHostname, PROSE_LINK_CLASS } from '@/components/chat/source-link'
 import {
   inlineChatImageUrl,
   isInlineFileReference,
 } from '@/lib/mothership/chat/inline-image-reference'
-import { inter } from '@/app/_styles/fonts/inter/inter'
 import { useChatSurface } from '@/app/workspace/[workspaceId]/home/components/chat-surface-context'
 import { sanitizeChatDisplayContent } from '@/app/workspace/[workspaceId]/home/components/message-content/components/chat-content/chat-sanitize'
 import {
   ExternalLink,
   LinkSourcesContext,
 } from '@/app/workspace/[workspaceId]/home/components/message-content/components/chat-content/external-link'
-import { HighlightedLines } from '@/app/workspace/[workspaceId]/home/components/message-content/components/chat-content/highlighted-lines'
-import { remarkPlainText } from '@/app/workspace/[workspaceId]/home/components/message-content/components/chat-content/remark-plain-text'
 import {
   SourceChip,
   sourceLabel,
 } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-chip'
-import {
-  externalLinkHostname,
-  PROSE_LINK_CLASS,
-} from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-link'
 import {
   type ContentSegment,
   type CredentialSubmissionPayload,
@@ -68,39 +46,6 @@ import {
 import { indexSourcesByUrl } from '@/app/workspace/[workspaceId]/home/components/message-content/sources-by-url'
 import type { WorkspaceResourceRef } from '@/app/workspace/[workspaceId]/home/types'
 import { useSmoothText } from '@/hooks/use-smooth-text'
-
-const LANG_ALIASES: Record<string, string> = {
-  js: 'javascript',
-  ts: 'typescript',
-  tsx: 'typescript',
-  jsx: 'javascript',
-  sh: 'bash',
-  shell: 'bash',
-  html: 'markup',
-  xml: 'markup',
-  yml: 'yaml',
-  py: 'python',
-}
-
-const MARKDOWN_REMARK_PLUGINS = [
-  ...Object.values(defaultRemarkPlugins),
-  remarkPlainText,
-] as const satisfies NonNullable<ComponentPropsWithoutRef<typeof Streamdown>['remarkPlugins']>
-
-const PROSE_CLASSES = cn(
-  'prose prose-base max-w-none dark:prose-invert',
-  'tracking-[0] break-words antialiased',
-  'prose-headings:font-semibold prose-headings:tracking-[0] prose-headings:text-[var(--text-primary)]',
-  'prose-headings:mt-6 prose-headings:mb-3 prose-headings:first:mt-0',
-  'prose-p:text-base prose-p:leading-[25px] prose-p:text-[var(--text-primary)]',
-  'prose-li:text-base prose-li:leading-[25px] prose-li:text-[var(--text-primary)]',
-  'prose-li:my-1',
-  'prose-ol:my-4 prose-ul:my-4 [&_li>ol]:my-1 [&_li>ul]:my-1',
-  'prose-strong:font-semibold prose-strong:text-[var(--text-primary)]',
-  'prose-a:text-[var(--text-primary)] prose-a:no-underline',
-  'prose-hr:my-6 prose-hr:border-[var(--border)]',
-  'prose-table:my-0'
-)
 
 /**
  * Soft fade for newly revealed text. Paired with {@link useSmoothText}, which
@@ -189,14 +134,6 @@ function SourceReference({ index, children }: SourceReferenceProps) {
   )
 }
 
-/**
- * Placeholder URLs Streamdown's streaming parser substitutes for a link or image
- * whose URL is still arriving. Neither resolves, so a pending link renders as
- * its text and a pending image is withheld until the URL completes.
- */
-const INCOMPLETE_LINK_HREF = 'streamdown:incomplete-link'
-const INCOMPLETE_IMAGE_SRC = 'streamdown:incomplete-image'
-
 const WORKSPACE_LINK_PREFIX = '#sim-workspace-ref-'
 const WorkspaceRefsContext = createContext<{
   resources: WorkspaceResourceTagData[]
@@ -250,130 +187,8 @@ function appendInlineReferenceMarkdown(
   return nextMarkdown
 }
 
-type TdProps = ComponentPropsWithoutRef<'td'>
-type ThProps = ComponentPropsWithoutRef<'th'>
-
-/**
- * Bounded LRU cache for Prism highlight output. Chat rows are virtualized, so a
- * message re-highlights every time it scrolls back into view; a component
- * `useMemo` would not survive the unmount, so the cache lives at module scope.
- * Output for an unregistered language is never cached — it renders through the
- * JavaScript fallback, so caching it would keep serving that stale render if the
- * real grammar registers later in the session.
- */
-const HIGHLIGHT_CACHE_LIMIT = 512
-const highlightCache = new Map<string, string>()
-
-function highlight(code: string, language: string): string {
-  const resolved = LANG_ALIASES[language] || language || 'javascript'
-  const grammar = languages[resolved]
-  if (!grammar) return prismHighlight(code, languages.javascript, resolved)
-
-  const key = `${resolved}\n${code}`
-  const cached = highlightCache.get(key)
-  if (cached !== undefined) {
-    highlightCache.delete(key)
-    highlightCache.set(key, cached)
-    return cached
-  }
-  const html = prismHighlight(code, grammar, resolved)
-  highlightCache.set(key, html)
-  if (highlightCache.size > HIGHLIGHT_CACHE_LIMIT) {
-    const oldest = highlightCache.keys().next().value
-    if (oldest !== undefined) highlightCache.delete(oldest)
-  }
-  return html
-}
-
-interface MarkdownTableProps {
-  children?: React.ReactNode
-}
-
-function MarkdownTable({ children }: MarkdownTableProps) {
-  const scrollRef = useRef<HTMLDivElement>(null)
-  const edges = useScrollEdges(scrollRef, { axis: 'x' })
-  const isOverflowing = edges.left || edges.right
-
-  return (
-    <div
-      ref={scrollRef}
-      role={isOverflowing ? 'region' : undefined}
-      aria-label={isOverflowing ? 'Scrollable table' : undefined}
-      tabIndex={isOverflowing ? 0 : undefined}
-      className={cn(
-        'not-prose my-4 w-full overflow-x-auto [&_strong]:font-semibold',
-        scrollFadeXClass,
-        overflowFadeSizeClass
-      )}
-      {...scrollFadeAttributes(edges)}
-    >
-      <table className='min-w-full border-collapse [&_tbody_tr:last-child_td]:border-b-0'>
-        {children}
-      </table>
-    </div>
-  )
-}
-
 const MARKDOWN_COMPONENTS = {
-  table: MarkdownTable,
-  thead({ children }: { children?: React.ReactNode }) {
-    return <thead>{children}</thead>
-  },
-  th({ children, style }: ThProps) {
-    return (
-      <th
-        style={{ textAlign: style?.textAlign }}
-        className='border-b border-[var(--border)] px-3 py-2 text-left text-sm leading-6 font-semibold whitespace-nowrap text-[var(--text-primary)]'
-      >
-        {children}
-      </th>
-    )
-  },
-  td({ children, style }: TdProps) {
-    return (
-      <td
-        style={{ textAlign: style?.textAlign }}
-        className='border-b border-[var(--border)] px-3 py-2 text-sm leading-6 whitespace-nowrap text-[var(--text-primary)]'
-      >
-        {children}
-      </td>
-    )
-  },
-  code({ children, className }: { children?: React.ReactNode; className?: string }) {
-    const langMatch = className?.match(/language-(\w+)/)
-    const language = langMatch ? langMatch[1] : ''
-    const codeString = extractTextContent(children)
-
-    if (!codeString) {
-      return (
-        <pre className='not-prose my-6 overflow-x-auto rounded-lg bg-[var(--surface-5)] p-4 font-mono text-small leading-[21px] text-[var(--text-primary)] dark:bg-[var(--code-bg)]'>
-          <code>{children}</code>
-        </pre>
-      )
-    }
-
-    const html = highlight(codeString.trimEnd(), language)
-
-    return (
-      <div className='not-prose my-6 overflow-hidden rounded-lg border border-[var(--border)]'>
-        <div
-          data-chat-find-ignore
-          className='flex items-center justify-between border-b border-[var(--border)] bg-[var(--surface-4)] px-4 py-2 dark:bg-[var(--surface-4)]'
-        >
-          <span className='text-xs text-[var(--text-tertiary)]'>{language || 'code'}</span>
-          <CopyCodeButton
-            code={codeString}
-            className='-mr-2 text-[var(--text-tertiary)] hover-hover:bg-[var(--surface-5)] hover-hover:text-[var(--text-secondary)]'
-          />
-        </div>
-        <div className='code-editor-theme bg-[var(--surface-5)] dark:bg-[var(--code-bg)]'>
-          <pre className='m-0 overflow-x-auto p-4 font-mono text-small leading-[21px] whitespace-pre text-[var(--text-primary)]'>
-            <HighlightedLines html={html} />
-          </pre>
-        </div>
-      </div>
-    )
-  },
+  ...CHAT_MARKDOWN_COMPONENTS,
   a({
     children,
     href,
@@ -419,100 +234,6 @@ const MARKDOWN_COMPONENTS = {
       >
         {children}
       </a>
-    )
-  },
-  ul({ children, className }: { children?: React.ReactNode; className?: string }) {
-    if (className?.includes('contains-task-list')) {
-      return (
-        <ul
-          className={cn(
-            'my-4 list-none space-y-2 ps-0 [&>li:not(.task-list-item)]:ms-5 [&>li:not(.task-list-item)]:list-disc',
-            className
-          )}
-        >
-          {children}
-        </ul>
-      )
-    }
-    return <ul className='my-4 list-disc pl-5 marker:text-[var(--text-primary)]'>{children}</ul>
-  },
-  ol({ children }: { children?: React.ReactNode }) {
-    return <ol className='my-4 list-decimal pl-5 marker:text-[var(--text-primary)]'>{children}</ol>
-  },
-  li({ children, className }: { children?: React.ReactNode; className?: string }) {
-    if (className?.includes('task-list-item')) {
-      return (
-        <li
-          className={cn(
-            'list-none ps-6 text-base leading-[25px] text-[var(--text-primary)] [&>p]:my-0 [&>p:only-child]:inline',
-            className
-          )}
-        >
-          {children}
-        </li>
-      )
-    }
-    return (
-      <li className='my-1 text-base leading-[25px] text-[var(--text-primary)] marker:text-[var(--text-primary)] [&>p]:my-0 [&>p:only-child]:inline'>
-        {children}
-      </li>
-    )
-  },
-  inlineCode({ children }: { children?: React.ReactNode }) {
-    return (
-      <code
-        className={cn(
-          'rounded px-1 py-[1px] font-mono font-normal whitespace-normal text-[var(--text-primary)] not-italic before:content-none after:content-none',
-          chipFilledFillTokens
-        )}
-      >
-        {children}
-      </code>
-    )
-  },
-  blockquote({ children }: { children?: React.ReactNode }) {
-    return (
-      <blockquote className='my-4 border-l-2 border-[var(--border)] pl-4 break-words text-[var(--text-primary)] italic [&>p]:my-2 [&>p:first-child]:mt-0 [&>p:last-child]:mb-0'>
-        {children}
-      </blockquote>
-    )
-  },
-  input({ type, checked }: { type?: string; checked?: boolean }) {
-    if (type === 'checkbox') {
-      return (
-        <Checkbox
-          checked={checked || false}
-          disabled
-          size='sm'
-          className='-ms-6 mr-2 inline-flex align-middle'
-        />
-      )
-    }
-    return <input type={type} checked={checked} readOnly />
-  },
-  em({ children }: { children?: React.ReactNode }) {
-    return <em className='text-[var(--text-primary)] italic'>{children}</em>
-  },
-  del({ children }: { children?: React.ReactNode }) {
-    return <del className='text-[var(--text-tertiary)] line-through'>{children}</del>
-  },
-  img({ src, alt }: ComponentPropsWithoutRef<'img'>) {
-    if (typeof src !== 'string' || !src || src === INCOMPLETE_IMAGE_SRC) return null
-    return (
-      <Lightbox src={src} alt={alt ?? ''}>
-        <button
-          type='button'
-          aria-label={alt ? `Preview ${alt}` : 'Preview image'}
-          className='my-4 block max-w-full cursor-zoom-in rounded-lg'
-        >
-          <img
-            src={src}
-            alt={alt ?? ''}
-            loading='lazy'
-            className='m-0 block h-auto max-h-[360px] w-auto max-w-full rounded-lg border border-[var(--border)] object-contain'
-          />
-        </button>
-      </Lightbox>
     )
   },
 }
@@ -588,7 +309,7 @@ function ChatContentInner({
   const imageRehypePlugins = useMemo<
     NonNullable<ComponentPropsWithoutRef<typeof Streamdown>['rehypePlugins']>
   >(
-    () => [[privateImageUrls, { chatId, imageRequestId }], ...Object.values(defaultRehypePlugins)],
+    () => [[privateImageUrls, { chatId, imageRequestId }], ...CHAT_REHYPE_PLUGINS],
     [chatId, imageRequestId]
   )
   const onRevealStateChangeRef = useRef(onRevealStateChange)
@@ -785,14 +506,14 @@ function ChatContentInner({
         <WorkspaceRefsContext.Provider
           value={{ resources: workspaceRefs, onSelect: onWorkspaceResourceSelect }}
         >
-          <div className={cn('space-y-4', inter.className)}>
+          <div className='space-y-2'>
             {groups.map((group, i) => {
               if (group.kind === 'inline') {
                 return (
-                  <div key={`inline-${i}`} data-chat-find-content className={PROSE_CLASSES}>
+                  <div key={`inline-${i}`} data-chat-find-content>
                     <Streamdown
                       key={streamingTree ? 'stream' : 'settled'}
-                      className='[&>p+ol]:mt-2 [&>p+ul]:mt-2 [&>p:has(+ul,+ol)]:mb-2'
+                      className={CHAT_PROSE_CLASS}
                       mode={parserTree ? undefined : 'static'}
                       animated={fadeActive ? STREAM_ANIMATION : false}
                       isAnimating={streamingTree}

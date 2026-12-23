@@ -1,32 +1,21 @@
 'use client'
 
 import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  Button,
-  OverflowText,
-  PlayOutline,
-  Skeleton,
-  TabStripAction,
-  toast,
-  Tooltip,
-} from '@sim/emcn'
-import {
-  Download,
-  FileX,
-  Folder as FolderIcon,
-  Library,
-  Loader,
-  Send,
-  Square,
-  SquareArrowUpRight,
-  Workflow as WorkflowIcon,
-  WorkflowX,
-} from '@sim/emcn/icons'
+import { ActivityRow, Chip, PlayOutline, Section, TabStripAction, toast } from '@sim/emcn'
+import { ArrowUpRight, Download, Share, Square, Workflow as WorkflowIcon } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { DashboardResource } from '@/components/dashboards/dashboard-resource'
-import { isApiClientError } from '@/lib/api/client/errors'
+import { EmptyState } from '@/components/empty-state/empty-state'
+import { ResourceLoadError } from '@/components/resource-states'
+import { LoadingStatus } from '@/components/ui/loading-status'
+import {
+  getUserFacingErrorMessage,
+  isApiClientError,
+  isBlockingQueryError,
+  isNotFoundRead,
+} from '@/lib/api/client/errors'
 import type { MothershipTableViewContext } from '@/lib/api/contracts/mothership-resources'
 import { useSession } from '@/lib/auth/client'
 import { getWorkspaceUsageLimitAction } from '@/lib/billing/workspace-permissions'
@@ -49,6 +38,7 @@ import type { BrowserPanelOverlayController } from '@/app/workspace/[workspaceId
 import { BrowserSession } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/browser-session'
 import { GenericResourceContent } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/generic-resource-content'
 import { TerminalSession } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/terminal-session/terminal-session'
+import { useEmbeddedWorkspaceFile } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/use-embedded-workspace-file'
 import { RESOURCE_TAB_ICON_CLASS } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-tabs/resource-tab-controls'
 import { hasRenderableFilePreviewContent } from '@/app/workspace/[workspaceId]/home/hooks/preview'
 import type { MothershipResource } from '@/app/workspace/[workspaceId]/home/types'
@@ -77,7 +67,6 @@ import { workflowKeys } from '@/hooks/queries/utils/workflow-keys'
 import { mapWorkflow } from '@/hooks/queries/utils/workflow-list-query'
 import { useWorkflowTest } from '@/hooks/queries/workflow-tests'
 import { useWorkflows, WORKFLOW_STATE_STALE_TIME } from '@/hooks/queries/workflows'
-import { useWorkspaceFileAtPath, useWorkspaceFileRecord } from '@/hooks/queries/workspace-files'
 import {
   createProjectFileContentSource,
   createWorkspaceFileContentSource,
@@ -91,30 +80,22 @@ import type { WorkflowMetadata } from '@/stores/workflows/registry/types'
 
 const Workflow = lazy(() => import('@/app/workspace/[workspaceId]/w/[workflowId]/workflow'))
 
-const WORKFLOW_LOADING = (
-  <div role='status' className='flex h-full items-center justify-center'>
-    <Loader animate className='size-[18px] text-[var(--text-icon)]' />
-    <span className='sr-only'>Loading workflow</span>
-  </div>
-)
+interface ResourceLoadingProps {
+  label: string
+}
 
-const LOADING_SKELETON = (
-  <div className='flex h-full flex-col gap-2 p-6'>
-    <Skeleton className='h-[16px] w-[60%]' />
-    <Skeleton className='h-[16px] w-[80%]' />
-    <Skeleton className='h-[16px] w-[40%]' />
-  </div>
-)
-
-const FILE_NOT_FOUND = (
-  <div className='flex h-full flex-col items-center justify-center gap-3'>
-    <FileX className='size-[32px] text-[var(--text-icon)]' />
-    <div className='flex flex-col items-center gap-1'>
-      <h2 className='text-[20px] text-[var(--text-primary)]'>File not found</h2>
-      <p className='text-small text-[var(--text-body)]'>This file may have been deleted or moved</p>
+/** A resource that is still loading: the view's loading line, centred in the panel. */
+function ResourceLoading({ label }: ResourceLoadingProps) {
+  return (
+    <div className='flex h-full'>
+      <LoadingStatus>{label}</LoadingStatus>
     </div>
-  </div>
-)
+  )
+}
+
+const WORKFLOW_LOADING = <ResourceLoading label='Loading workflow…' />
+
+const FILE_NOT_FOUND = <EmptyState title='File not found' />
 
 /**
  * Opens an internal app link the way the host expects: a new browser tab on the
@@ -497,7 +478,12 @@ function EmbeddedWorkflowActions({ workspaceId, workflowId }: EmbeddedWorkflowAc
     void setActiveWorkflow(workflowId)
   }, [workflowId, setActiveWorkflow])
 
-  const isRunButtonDisabled = !isExecuting && (isUsageGateLoading || !effectivePermissions.canRead)
+  /**
+   * A run sends the draft, which the server accepts only from someone who can edit, so Run shows
+   * by role and pauses, with the reason, while the connection is down.
+   */
+  const canRun = effectivePermissions.hasEditRole
+  const runPausedReason = effectivePermissions.editPausedReason
 
   const handleRun = async () => {
     setActiveWorkflow(workflowId)
@@ -508,7 +494,7 @@ function EmbeddedWorkflowActions({ workspaceId, workflowId }: EmbeddedWorkflowAc
       return
     }
 
-    if (isUsageGateLoading) return
+    if (isUsageGateLoading || runPausedReason) return
 
     if (usageExceeded) {
       const action = getWorkspaceUsageLimitAction(hostContext, session?.user?.id, {
@@ -518,7 +504,7 @@ function EmbeddedWorkflowActions({ workspaceId, workflowId }: EmbeddedWorkflowAc
       if (action.type === 'manage-billing') {
         navigateToSettings({ section: 'billing' })
       } else {
-        toast.error(action.message)
+        toast.error("Couldn't run workflow", { description: action.message })
       }
       return
     }
@@ -532,35 +518,23 @@ function EmbeddedWorkflowActions({ workspaceId, workflowId }: EmbeddedWorkflowAc
 
   return (
     <>
-      <Tooltip.Root>
-        <Tooltip.Trigger asChild>
-          <TabStripAction variant='subtle' onClick={handleOpenWorkflow} aria-label='Open workflow'>
-            <SquareArrowUpRight className={RESOURCE_TAB_ICON_CLASS} />
-          </TabStripAction>
-        </Tooltip.Trigger>
-        <Tooltip.Content side='bottom'>
-          <p>Open workflow</p>
-        </Tooltip.Content>
-      </Tooltip.Root>
-      <Tooltip.Root>
-        <Tooltip.Trigger asChild>
-          <TabStripAction
-            variant='subtle'
-            onClick={() => void handleRun()}
-            disabled={isRunButtonDisabled}
-            aria-label={isExecuting ? 'Stop workflow' : 'Run workflow'}
-          >
-            {isExecuting ? (
-              <Square className={RESOURCE_TAB_ICON_CLASS} />
-            ) : (
-              <PlayOutline className={RESOURCE_TAB_ICON_CLASS} />
-            )}
-          </TabStripAction>
-        </Tooltip.Trigger>
-        <Tooltip.Content side='bottom'>
-          <p>{isExecuting ? 'Stop' : 'Run workflow'}</p>
-        </Tooltip.Content>
-      </Tooltip.Root>
+      <TabStripAction onClick={handleOpenWorkflow} aria-label='Open workflow'>
+        <ArrowUpRight className={RESOURCE_TAB_ICON_CLASS} />
+      </TabStripAction>
+      {canRun && (
+        <TabStripAction
+          onClick={() => void handleRun()}
+          disabled={!isExecuting && (isUsageGateLoading || Boolean(runPausedReason))}
+          disabledReason={isExecuting ? undefined : runPausedReason}
+          aria-label={isExecuting ? 'Stop workflow' : 'Run workflow'}
+        >
+          {isExecuting ? (
+            <Square className={RESOURCE_TAB_ICON_CLASS} />
+          ) : (
+            <PlayOutline className={RESOURCE_TAB_ICON_CLASS} />
+          )}
+        </TabStripAction>
+      )}
     </>
   )
 }
@@ -574,20 +548,12 @@ function EmbeddedDashboardActions({ workspaceId }: EmbeddedDashboardActionsProps
   const dashboardsEnabled = useFeatureFlag('dashboards')
   if (!dashboardsEnabled) return null
   return (
-    <Tooltip.Root>
-      <Tooltip.Trigger asChild>
-        <TabStripAction
-          variant='subtle'
-          onClick={() => router.push(`/workspace/${workspaceId}/dashboards`)}
-          aria-label='Open dashboard'
-        >
-          <SquareArrowUpRight className={RESOURCE_TAB_ICON_CLASS} />
-        </TabStripAction>
-      </Tooltip.Trigger>
-      <Tooltip.Content side='bottom'>
-        <p>Open dashboard</p>
-      </Tooltip.Content>
-    </Tooltip.Root>
+    <TabStripAction
+      onClick={() => router.push(`/workspace/${workspaceId}/dashboards`)}
+      aria-label='Open dashboard'
+    >
+      <ArrowUpRight className={RESOURCE_TAB_ICON_CLASS} />
+    </TabStripAction>
   )
 }
 
@@ -609,35 +575,17 @@ function EmbeddedTestActions({ workspaceId, name }: EmbeddedTestActionsProps) {
   if (!testsEnabled) return null
   return (
     <>
-      <Tooltip.Root>
-        <Tooltip.Trigger asChild>
-          <TabStripAction
-            variant='subtle'
-            onClick={run.onSelect}
-            disabled={run.disabled}
-            aria-label={run.text}
-          >
-            <PlayOutline className={RESOURCE_TAB_ICON_CLASS} />
-          </TabStripAction>
-        </Tooltip.Trigger>
-        <Tooltip.Content side='bottom'>
-          <p>{run.text}</p>
-        </Tooltip.Content>
-      </Tooltip.Root>
-      <Tooltip.Root>
-        <Tooltip.Trigger asChild>
-          <TabStripAction
-            variant='subtle'
-            onClick={() => openInternalLink(`/workspace/${workspaceId}/tests/${name}`)}
-            aria-label='Open test'
-          >
-            <SquareArrowUpRight className={RESOURCE_TAB_ICON_CLASS} />
-          </TabStripAction>
-        </Tooltip.Trigger>
-        <Tooltip.Content side='bottom'>
-          <p>Open test</p>
-        </Tooltip.Content>
-      </Tooltip.Root>
+      {run && (
+        <TabStripAction onClick={run.onSelect} disabled={run.disabled} aria-label={run.label}>
+          <PlayOutline className={RESOURCE_TAB_ICON_CLASS} />
+        </TabStripAction>
+      )}
+      <TabStripAction
+        onClick={() => openInternalLink(`/workspace/${workspaceId}/tests/${name}`)}
+        aria-label='Open test'
+      >
+        <ArrowUpRight className={RESOURCE_TAB_ICON_CLASS} />
+      </TabStripAction>
     </>
   )
 }
@@ -658,20 +606,9 @@ function EmbeddedKnowledgeBaseActions({
   }
 
   return (
-    <Tooltip.Root>
-      <Tooltip.Trigger asChild>
-        <TabStripAction
-          variant='subtle'
-          onClick={handleOpenKnowledgeBase}
-          aria-label='Open knowledge base'
-        >
-          <SquareArrowUpRight className={RESOURCE_TAB_ICON_CLASS} />
-        </TabStripAction>
-      </Tooltip.Trigger>
-      <Tooltip.Content side='bottom'>
-        <p>Open knowledge base</p>
-      </Tooltip.Content>
-    </Tooltip.Root>
+    <TabStripAction onClick={handleOpenKnowledgeBase} aria-label='Open knowledge base'>
+      <ArrowUpRight className={RESOURCE_TAB_ICON_CLASS} />
+    </TabStripAction>
   )
 }
 
@@ -700,50 +637,19 @@ function EmbeddedTableActions({ workspaceId, tableId }: EmbeddedTableActionsProp
 
   return (
     <>
-      <Tooltip.Root>
-        <Tooltip.Trigger asChild>
-          <TabStripAction variant='subtle' onClick={handleOpenTable} aria-label='Open table'>
-            <SquareArrowUpRight className={RESOURCE_TAB_ICON_CLASS} />
-          </TabStripAction>
-        </Tooltip.Trigger>
-        <Tooltip.Content side='bottom'>
-          <p>Open table</p>
-        </Tooltip.Content>
-      </Tooltip.Root>
+      <TabStripAction onClick={handleOpenTable} aria-label='Open table'>
+        <ArrowUpRight className={RESOURCE_TAB_ICON_CLASS} />
+      </TabStripAction>
       {isCapabilityAllowed('tables.export') && (
-        <Tooltip.Root>
-          <Tooltip.Trigger asChild>
-            <TabStripAction
-              variant='subtle'
-              onClick={() => void handleExport()}
-              aria-label='Export table as CSV'
-            >
-              <Download className={RESOURCE_TAB_ICON_CLASS} />
-            </TabStripAction>
-          </Tooltip.Trigger>
-          <Tooltip.Content side='bottom'>
-            <p>Export CSV</p>
-          </Tooltip.Content>
-        </Tooltip.Root>
+        <TabStripAction onClick={() => void handleExport()} aria-label='Export table as CSV'>
+          <Download className={RESOURCE_TAB_ICON_CLASS} />
+        </TabStripAction>
       )}
     </>
   )
 }
 
 const fileLogger = createLogger('EmbeddedFileActions')
-
-/**
- * The file an embedded resource tab shows: its record by id — including an addressed chat upload —
- * or, when that id no longer names a live file, the file now at the tab's canonical path.
- */
-function useEmbeddedWorkspaceFile(workspaceId: string, fileId: string, filePath?: string) {
-  const record = useWorkspaceFileRecord(workspaceId, fileId)
-  const atPath = useWorkspaceFileAtPath(workspaceId, filePath, { enabled: record.data === null })
-  return {
-    file: record.data ?? atPath.file,
-    isResolving: record.isFetching || atPath.isFetching,
-  }
-}
 
 interface EmbeddedFileActionsProps {
   workspaceId: string
@@ -781,48 +687,22 @@ function EmbeddedFileActions({
   return (
     <>
       {file && !isUpload && (
-        <Tooltip.Root>
-          <Tooltip.Trigger asChild>
-            <TabStripAction variant='subtle' onClick={handleOpenInFiles} aria-label='Open in files'>
-              <SquareArrowUpRight className={RESOURCE_TAB_ICON_CLASS} />
-            </TabStripAction>
-          </Tooltip.Trigger>
-          <Tooltip.Content side='bottom'>
-            <p>Open in files</p>
-          </Tooltip.Content>
-        </Tooltip.Root>
+        <TabStripAction onClick={handleOpenInFiles} aria-label='Open in files'>
+          <ArrowUpRight className={RESOURCE_TAB_ICON_CLASS} />
+        </TabStripAction>
       )}
-      <Tooltip.Root>
-        <Tooltip.Trigger asChild>
-          <TabStripAction
-            variant='subtle'
-            onClick={() => void handleDownload()}
-            disabled={!file}
-            aria-label='Download file'
-          >
-            <Download className={RESOURCE_TAB_ICON_CLASS} />
-          </TabStripAction>
-        </Tooltip.Trigger>
-        <Tooltip.Content side='bottom'>
-          <p>Download</p>
-        </Tooltip.Content>
-      </Tooltip.Root>
+      <TabStripAction
+        onClick={() => void handleDownload()}
+        disabled={!file}
+        aria-label='Download file'
+      >
+        <Download className={RESOURCE_TAB_ICON_CLASS} />
+      </TabStripAction>
       {file && !isUpload && canEdit && canShare && (
         <>
-          <Tooltip.Root>
-            <Tooltip.Trigger asChild>
-              <TabStripAction
-                variant='subtle'
-                onClick={() => setIsShareOpen(true)}
-                aria-label='Share file'
-              >
-                <Send className={RESOURCE_TAB_ICON_CLASS} />
-              </TabStripAction>
-            </Tooltip.Trigger>
-            <Tooltip.Content side='bottom'>
-              <p>Share</p>
-            </Tooltip.Content>
-          </Tooltip.Root>
+          <TabStripAction onClick={() => setIsShareOpen(true)} aria-label='Share file'>
+            <Share className={RESOURCE_TAB_ICON_CLASS} />
+          </TabStripAction>
           {isShareOpen && (
             <ShareModal
               key={file.id}
@@ -867,11 +747,12 @@ function EmbeddedWorkflow({ workspaceId, workflowId }: EmbeddedWorkflowProps) {
 function ResolveEmbeddedWorkflow({ workspaceId, workflowId }: EmbeddedWorkflowProps) {
   const queryClient = useQueryClient()
   const openInternalLink = useOpenInternalLink()
-  const { data: canonical, isPending: isCanonicalPending } = useQuery({
+  const canonicalQuery = useQuery({
     queryKey: workflowKeys.state(workflowId),
     queryFn: ({ signal }) => fetchWorkflowEnvelope(workflowId, signal),
     staleTime: WORKFLOW_STATE_STALE_TIME,
   })
+  const canonical = isBlockingQueryError(canonicalQuery) ? undefined : canonicalQuery.data
   useEffect(() => {
     if (!canonical || canonical.workspaceId !== workspaceId || canonical.archivedAt) return
     /** Only the authorized detail can seed missing sidebar metadata, including its real folder. */
@@ -886,35 +767,45 @@ function ResolveEmbeddedWorkflow({ workspaceId, workflowId }: EmbeddedWorkflowPr
     )
   }, [canonical, queryClient, workflowId, workspaceId])
 
-  if (isCanonicalPending) return WORKFLOW_LOADING
+  if (canonicalQuery.isPending) return WORKFLOW_LOADING
 
-  if (canonical?.workspaceId && canonical.workspaceId !== workspaceId) {
-    return (
-      <div className='flex h-full flex-col items-center justify-center gap-3'>
-        <WorkflowIcon className='size-[32px] text-[var(--text-icon)]' />
-        <p className='text-[var(--text-primary)]'>{canonical.name}</p>
-        <Button
-          variant='secondary'
-          onClick={() => openInternalLink(`/workspace/${canonical.workspaceId}/w/${workflowId}`)}
-        >
-          Open in its workspace
-        </Button>
-      </div>
-    )
-  }
+  const loadError =
+    canonicalQuery.isError && !isNotFoundRead(canonicalQuery) ? (
+      <ResourceLoadError
+        message={getUserFacingErrorMessage(canonicalQuery.error, "Couldn't load workflow")}
+        isRetrying={canonicalQuery.isFetching}
+        onRetry={() => void canonicalQuery.refetch()}
+      />
+    ) : null
 
-  if (canonical?.workspaceId === workspaceId && !canonical.archivedAt) return WORKFLOW_LOADING
+  if (!canonical) return loadError ?? <EmptyState title='Workflow not found' />
+
+  const isElsewhere = Boolean(canonical.workspaceId) && canonical.workspaceId !== workspaceId
+  const isOpening = canonical.workspaceId === workspaceId && !canonical.archivedAt
 
   return (
-    <div className='flex h-full flex-col items-center justify-center gap-3'>
-      <WorkflowX className='size-[32px] text-[var(--text-icon)]' />
-      <div className='flex flex-col items-center gap-1'>
-        <h2 className='text-[20px] text-[var(--text-primary)]'>Workflow not found</h2>
-        <p className='text-small text-[var(--text-body)]'>
-          This workflow may have been deleted or moved
-        </p>
-      </div>
-    </div>
+    <>
+      {loadError}
+      {isElsewhere ? (
+        <EmptyState
+          title={canonical.name}
+          action={
+            <Chip
+              variant='primary'
+              onClick={() =>
+                openInternalLink(`/workspace/${canonical.workspaceId}/w/${workflowId}`)
+              }
+            >
+              Open in its workspace
+            </Chip>
+          }
+        />
+      ) : isOpening ? (
+        WORKFLOW_LOADING
+      ) : (
+        <EmptyState title='Workflow not found' />
+      )}
+    </>
   )
 }
 
@@ -946,7 +837,11 @@ function EmbeddedFile({
   previewContextKey,
 }: EmbeddedFileProps) {
   const { canEdit } = useUserPermissionsContext()
-  const { file, isResolving } = useEmbeddedWorkspaceFile(workspaceId, fileId, filePath)
+  const { file, isResolving, error, retry } = useEmbeddedWorkspaceFile(
+    workspaceId,
+    fileId,
+    filePath
+  )
   const isUpload = file?.vfsNamespace === 'uploads'
   const contentSource = useMemo(
     () =>
@@ -956,12 +851,21 @@ function EmbeddedFile({
     [isUpload, workspaceId, file?.storageContext]
   )
 
-  if (!file && isResolving) return LOADING_SKELETON
+  if (!file && isResolving) return <ResourceLoading label='Loading file…' />
 
-  if (!file) return FILE_NOT_FOUND
+  const loadError = error ? (
+    <ResourceLoadError
+      message={getUserFacingErrorMessage(error, "Couldn't load file")}
+      isRetrying={isResolving}
+      onRetry={retry}
+    />
+  ) : null
+
+  if (!file) return loadError ?? FILE_NOT_FOUND
 
   return (
     <div className='flex h-full flex-col overflow-hidden'>
+      {loadError}
       <FileViewer
         key={file.id}
         file={file}
@@ -994,7 +898,8 @@ interface EmbeddedProjectFileProps {
  * never addresses a workspace with a Project id; editing stays on the Project surface.
  */
 export function EmbeddedProjectFile({ projectId, fileId }: EmbeddedProjectFileProps) {
-  const { data: projectFile, isLoading } = useProjectFile(projectId, fileId)
+  const projectFileQuery = useProjectFile(projectId, fileId)
+  const projectFile = isBlockingQueryError(projectFileQuery) ? undefined : projectFileQuery.data
   const contentSource = useMemo(
     () => createProjectFileContentSource(projectId, fileId),
     [projectId, fileId]
@@ -1004,11 +909,22 @@ export function EmbeddedProjectFile({ projectId, fileId }: EmbeddedProjectFilePr
     [projectFile, projectId]
   )
 
-  if (isLoading) return LOADING_SKELETON
-  if (!file) return FILE_NOT_FOUND
+  if (projectFileQuery.isLoading) return <ResourceLoading label='Loading file…' />
+
+  const loadError =
+    projectFileQuery.isError && !isNotFoundRead(projectFileQuery) ? (
+      <ResourceLoadError
+        message={getUserFacingErrorMessage(projectFileQuery.error, "Couldn't load file")}
+        isRetrying={projectFileQuery.isFetching}
+        onRetry={() => void projectFileQuery.refetch()}
+      />
+    ) : null
+
+  if (!file) return loadError ?? FILE_NOT_FOUND
 
   return (
     <div className='flex h-full flex-col overflow-hidden'>
+      {loadError}
       <FileViewer
         key={file.id}
         file={file}
@@ -1029,48 +945,53 @@ interface EmbeddedFolderProps {
 
 function EmbeddedFolder({ workspaceId, folderId }: EmbeddedFolderProps) {
   const openInternalLink = useOpenInternalLink()
-  const { data: folderList, isPending: isFoldersPending } = useFolders(workspaceId)
-  const { data: workflowList = [] } = useWorkflows(workspaceId)
+  const folders = useFolders(workspaceId)
+  const workflows = useWorkflows(workspaceId)
+  const folderList = isBlockingQueryError(folders) ? undefined : folders.data
+  const workflowList = (isBlockingQueryError(workflows) ? undefined : workflows.data) ?? []
 
-  const folder = (folderList ?? []).find((f) => f.id === folderId)
+  const folder = folderList?.find((f) => f.id === folderId)
   const folderWorkflows = workflowList.filter((w) => w.folderId === folderId)
 
-  if (isFoldersPending) return LOADING_SKELETON
+  if (folders.isPending) return <ResourceLoading label='Loading folder…' />
+
+  const loadErrors = (
+    <>
+      {folders.error && (
+        <ResourceLoadError
+          message={getUserFacingErrorMessage(folders.error, "Couldn't load folders")}
+          isRetrying={folders.isFetching}
+          onRetry={() => void folders.refetch()}
+        />
+      )}
+      {workflows.error && (
+        <ResourceLoadError
+          message={getUserFacingErrorMessage(workflows.error, "Couldn't load workflows")}
+          isRetrying={workflows.isFetching}
+          onRetry={() => void workflows.refetch()}
+        />
+      )}
+    </>
+  )
 
   if (!folder) {
-    return (
-      <div className='flex h-full flex-col items-center justify-center gap-3'>
-        <FolderIcon className='size-[32px] text-[var(--text-icon)]' />
-        <div className='flex flex-col items-center gap-1'>
-          <h2 className='text-[20px] text-[var(--text-primary)]'>Folder not found</h2>
-          <p className='text-small text-[var(--text-body)]'>
-            This folder may have been deleted or moved
-          </p>
-        </div>
-      </div>
-    )
+    return folderList ? <EmptyState title='Folder not found' /> : loadErrors
   }
 
   return (
-    <div className='flex h-full flex-col overflow-y-auto p-6'>
-      <h2 className='mb-4 text-[16px] text-[var(--text-primary)]'>{folder.name}</h2>
-      {folderWorkflows.length === 0 ? (
-        <p className='text-small text-[var(--text-muted)]'>No workflows in this folder</p>
-      ) : (
-        <div className='flex flex-col gap-1'>
-          {folderWorkflows.map((w) => (
-            <button
-              key={w.id}
-              type='button'
-              onClick={() => openInternalLink(`/workspace/${workspaceId}/w/${w.id}`)}
-              className='flex items-center gap-2 rounded-[6px] px-3 py-2 text-left transition-colors hover:bg-[var(--surface-4)]'
-            >
-              <WorkflowIcon className='size-[14px] shrink-0 text-[var(--text-icon)]' />
-              <OverflowText label={w.name} className='text-small text-[var(--text-primary)]' />
-            </button>
-          ))}
-        </div>
-      )}
+    <div className='flex h-full flex-col overflow-y-auto px-12 py-4'>
+      {loadErrors}
+      <Section label={folder.name} size='sm' empty='No workflows in this folder'>
+        {folderWorkflows.map((w) => (
+          <ActivityRow
+            density='regular'
+            key={w.id}
+            leading={<WorkflowIcon />}
+            title={w.name}
+            onOpen={() => openInternalLink(`/workspace/${workspaceId}/w/${w.id}`)}
+          />
+        ))}
+      </Section>
     </div>
   )
 }
@@ -1090,7 +1011,9 @@ function useEmbeddedLog(workspaceId: string, logId: string, executionId?: string
 }
 
 function EmbeddedLog({ workspaceId, logId, executionId, onNotFound }: EmbeddedLogProps) {
-  const { data: log, isLoading, error } = useEmbeddedLog(workspaceId, logId, executionId)
+  const logQuery = useEmbeddedLog(workspaceId, logId, executionId)
+  const { isLoading, error } = logQuery
+  const log = isBlockingQueryError(logQuery) ? undefined : logQuery.data
 
   const onNotFoundRef = useRef(onNotFound)
   onNotFoundRef.current = onNotFound
@@ -1101,24 +1024,22 @@ function EmbeddedLog({ workspaceId, logId, executionId, onNotFound }: EmbeddedLo
     }
   }, [error])
 
-  if (isLoading) return LOADING_SKELETON
+  if (isLoading) return <ResourceLoading label='Loading log…' />
 
-  if (!log) {
-    return (
-      <div className='flex h-full flex-col items-center justify-center gap-3'>
-        <Library className='size-[32px] text-[var(--text-icon)]' />
-        <div className='flex flex-col items-center gap-1'>
-          <h2 className='text-[20px] text-[var(--text-primary)]'>Log not found</h2>
-          <p className='text-small text-[var(--text-body)]'>
-            This log may have been deleted or is no longer available
-          </p>
-        </div>
-      </div>
-    )
-  }
+  const loadError =
+    error && !isNotFoundRead(logQuery) ? (
+      <ResourceLoadError
+        message={getUserFacingErrorMessage(error, "Couldn't load the log")}
+        isRetrying={logQuery.isFetching}
+        onRetry={() => void logQuery.refetch()}
+      />
+    ) : null
+
+  if (!log) return loadError ?? <EmptyState title='Log not found' />
 
   return (
-    <div className='flex h-full flex-col overflow-hidden px-3.5 pt-3'>
+    <div className='flex h-full flex-col overflow-hidden p-4'>
+      {loadError}
       <LogDetailsContent log={log} />
     </div>
   )
@@ -1140,15 +1061,8 @@ function EmbeddedLogActions({ workspaceId, logId, executionId }: EmbeddedLogActi
   }
 
   return (
-    <Tooltip.Root>
-      <Tooltip.Trigger asChild>
-        <TabStripAction variant='subtle' onClick={handleOpenInLogs} aria-label='Open in logs'>
-          <SquareArrowUpRight className={RESOURCE_TAB_ICON_CLASS} />
-        </TabStripAction>
-      </Tooltip.Trigger>
-      <Tooltip.Content side='bottom'>
-        <p>Open in logs</p>
-      </Tooltip.Content>
-    </Tooltip.Root>
+    <TabStripAction onClick={handleOpenInLogs} aria-label='Open in logs'>
+      <ArrowUpRight className={RESOURCE_TAB_ICON_CLASS} />
+    </TabStripAction>
   )
 }

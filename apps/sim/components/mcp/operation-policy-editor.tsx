@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useState } from 'react'
-import { Combobox, TagInput } from '@sim/emcn'
+import { ChipDropdown, TagInput } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import { type McpOperationPolicy, normalizeMcpOperationPolicy } from '@/lib/mcp/operation-policy'
 
@@ -10,6 +10,12 @@ interface McpOperationPolicyEditorProps {
   onChange: (policy: McpOperationPolicy) => void
   disabled?: boolean
 }
+
+const MODE_OPTIONS = [
+  { value: 'allow', label: 'Only selected' },
+  { value: 'deny', label: 'All except selected' },
+  { value: 'all', label: 'All permitted' },
+]
 
 /** Authors literal tool IDs independently of the server value that resolves at runtime. */
 export function McpOperationPolicyEditor({
@@ -41,15 +47,13 @@ export function McpOperationPolicyEditor({
 
   return (
     <div className='flex flex-col gap-2'>
-      <Combobox
-        aria-label='Operations access'
+      <ChipDropdown
+        aria-label={`Operations access: ${MODE_OPTIONS.find((option) => option.value === policy.mode)?.label}`}
+        align='start'
+        fullWidth
         value={policy.mode}
         disabled={disabled}
-        options={[
-          { value: 'allow', label: 'Only selected' },
-          { value: 'deny', label: 'All except selected' },
-          { value: 'all', label: 'All permitted' },
-        ]}
+        options={MODE_OPTIONS}
         onChange={(mode) => {
           setError(null)
           if (mode === 'all') onChange({ mode })
@@ -57,16 +61,16 @@ export function McpOperationPolicyEditor({
         }}
       />
       {policy.mode !== 'all' && (
-        <div className='flex flex-col gap-[9px]'>
-          <label htmlFor={inputId} className='text-small text-[var(--text-muted)]'>
+        <div className='flex flex-col gap-2'>
+          <label htmlFor={inputId} className='text-sm text-[var(--text-muted)]'>
             Tool IDs
           </label>
           <TagInput
             id={inputId}
             items={selected.map((value) => ({ value, isValid: true }))}
             disabled={disabled}
-            placeholder='Enter an exact tool name'
-            placeholderWithTags='Add tool ID...'
+            placeholder='Add tool ID…'
+            placeholderWithTags='Add tool ID…'
             triggerKeys={['Enter', ',']}
             onAdd={(name) => addNames([name])}
             onAddMany={addNames}
@@ -82,13 +86,9 @@ export function McpOperationPolicyEditor({
           )}
         </div>
       )}
-      <p className='text-caption text-[var(--text-tertiary)]'>
-        {policy.mode === 'all'
-          ? 'All tools available to this connection can run.'
-          : policy.mode === 'allow'
-            ? 'Only these tools can run. An empty list allows none.'
-            : 'These tools cannot run.'}
-      </p>
+      {policy.mode === 'allow' && (
+        <p className='text-caption text-[var(--text-muted)]'>An empty list allows no tools</p>
+      )}
     </div>
   )
 }

@@ -19,7 +19,10 @@ import type {
   SearchEntry,
   SearchEntryHandlers,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/utils'
-import { GROUP_HEADING_CLASSNAME } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/utils'
+import {
+  CANVAS_GROUP_HEADING_CLASSNAME,
+  GROUP_HEADING_CLASSNAME,
+} from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/utils'
 import type { SearchBlockItem } from '@/stores/modals/search/types'
 
 /** Canvas block group, consumed by the connection block selector. */
@@ -34,7 +37,7 @@ export const BlocksGroup = memo(function BlocksGroup({
 }) {
   if (items.length === 0) return null
   return (
-    <Command.Group heading={heading ?? undefined} className={GROUP_HEADING_CLASSNAME}>
+    <Command.Group heading={heading ?? undefined} className={CANVAS_GROUP_HEADING_CLASSNAME}>
       {items.map((block) => (
         <MemoizedCommandItem
           key={block.id}
@@ -44,6 +47,7 @@ export const BlocksGroup = memo(function BlocksGroup({
           bgColor={block.bgColor}
           blockType={block.type}
           label={block.name}
+          size='canvas'
         />
       ))}
     </Command.Group>
@@ -60,7 +64,7 @@ export const ToolsGroup = memo(function ToolsGroup({
 }) {
   if (items.length === 0) return null
   return (
-    <Command.Group heading='Tools' className={GROUP_HEADING_CLASSNAME}>
+    <Command.Group heading='Tools' className={CANVAS_GROUP_HEADING_CLASSNAME}>
       {items.map((tool) => (
         <MemoizedCommandItem
           key={tool.id}
@@ -70,6 +74,7 @@ export const ToolsGroup = memo(function ToolsGroup({
           bgColor={tool.bgColor}
           blockType={tool.type}
           label={tool.name}
+          size='canvas'
         />
       ))}
     </Command.Group>

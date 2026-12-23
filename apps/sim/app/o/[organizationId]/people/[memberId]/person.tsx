@@ -1,11 +1,11 @@
 'use client'
 
 import { useState } from 'react'
-import { Avatar, Chip, ChipLink } from '@sim/emcn'
-import { ArrowLeft, Workflow } from '@sim/emcn/icons'
+import { ActivityRow, Avatar, Chip, ChipLink, EmptyLine } from '@sim/emcn'
+import { ArrowLeft, Pencil, Settings, Users } from '@sim/emcn/icons'
 import Link from 'next/link'
 import { useQueryStates } from 'nuqs'
-import { isApiClientError } from '@/lib/api/client/errors'
+import { isApiClientError, isBlockingQueryError } from '@/lib/api/client/errors'
 import type { PersonSummary } from '@/lib/api/contracts/people'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { PersonModal } from '@/app/o/[organizationId]/people/[memberId]/person-modal'
@@ -16,15 +16,9 @@ import {
   CredentialDetailLayout,
   DetailSection,
 } from '@/app/workspace/[workspaceId]/components/credential-detail'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsField } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { usePerson } from '@/hooks/queries/people'
 
 const SOURCE_NAMES = {
@@ -62,28 +56,25 @@ function describeStartDate(startDate: string): string {
 interface PersonRowsProps {
   organizationId: string
   originQuery: string
+  title: string
   people: readonly PersonSummary[]
   empty: string
 }
 
-function PersonRows({ organizationId, originQuery, people, empty }: PersonRowsProps) {
-  if (!people.length) return <SettingsEmptyState variant='inline'>{empty}</SettingsEmptyState>
+function PersonRows({ organizationId, originQuery, title, people, empty }: PersonRowsProps) {
   const routes = organizationRoutes(organizationId)
   return (
-    <div className={RESOURCE_LIST_STACK}>
+    <SettingsList title={title} empty={empty}>
       {people.map((person) => (
-        <SettingsResourceRow
+        <ActivityRow
           key={person.memberId}
-          iconVariant='custom'
-          icon={<Avatar size='md' name={person.name} src={person.image} aria-hidden />}
+          leading={<Avatar size='sm' name={person.name} src={person.image} aria-hidden />}
           title={person.name}
-          description={person.title ?? person.email}
+          detail={person.title ?? person.email}
           href={`${routes.person(person.memberId)}${originQuery}`}
-          clickLabel={`Open ${person.name}`}
-          navigable
         />
       ))}
-    </div>
+    </SettingsList>
   )
 }
 
@@ -101,10 +92,8 @@ export function Person({ organizationId, memberId }: PersonProps) {
   const routes = organizationRoutes(organizationId)
   const originQuery = serializePeopleView({ ...origin, view: origin.view ?? 'directory' })
   const notFound = isApiClientError(query.error) && query.error.status === 404
-  const refused = isApiClientError(query.error) && query.error.status < 500
   // A transient refresh failure keeps the loaded profile and any edit open on it; a refusal does not.
-  const loadError = query.data && !refused ? null : query.error
-  const data = loadError ? undefined : query.data
+  const data = isBlockingQueryError(query) ? undefined : query.data
 
   const chartHref = serializePeopleView(routes.people, {
     ...origin,
@@ -117,38 +106,39 @@ export function Person({ organizationId, memberId }: PersonProps) {
     <CredentialDetailLayout
       back={
         <ChipLink href={`${routes.people}${originQuery}`} leftIcon={ArrowLeft}>
-          People
+          Back
         </ChipLink>
       }
       actions={
         data ? (
           <>
-            <ChipLink leftIcon={Workflow} href={chartHref}>
+            <ChipLink href={chartHref} leftIcon={Users}>
               View in org chart
             </ChipLink>
+            {viewer.isAdmin && data.person.userId && (
+              <ChipLink href={routes.member(data.person.userId)} leftIcon={Settings}>
+                Manage member
+              </ChipLink>
+            )}
             {viewer.isAdmin && !data.person.directorySource && (
-              <Chip onClick={() => setEditing(true)}>Edit</Chip>
+              <Chip leftIcon={Pencil} onClick={() => setEditing(true)}>
+                Edit
+              </Chip>
             )}
           </>
         ) : undefined
       }
     >
-      {loadError ? (
-        notFound ? (
-          <SettingsEmptyState variant='inline'>
-            This person isn't in your organization.
-          </SettingsEmptyState>
-        ) : (
-          <SettingsQueryErrorState
-            error={loadError}
-            fallback='Failed to load this person'
-            isRetrying={query.isFetching}
-            onRetry={() => void query.refetch()}
-            variant='inline'
-          />
-        )
-      ) : !data ? (
-        <SettingsEmptyState variant='inline'>Loading...</SettingsEmptyState>
+      {query.error && !notFound && (
+        <SettingsQueryErrorState
+          error={query.error}
+          fallback="Couldn't load this person"
+          isRetrying={query.isFetching}
+          onRetry={() => void query.refetch()}
+        />
+      )}
+      {!data ? (
+        notFound && <EmptyLine>Member not found</EmptyLine>
       ) : (
         <>
           <CredentialDetailHeading
@@ -162,7 +152,7 @@ export function Person({ organizationId, memberId }: PersonProps) {
             <div className='grid grid-cols-1 gap-x-6 gap-y-3.5 sm:grid-cols-2'>
               <SettingsField label='Email'>
                 <a
-                  className='text-sm break-all text-[var(--text-body)] hover:underline'
+                  className='text-sm break-all text-[var(--text-primary)] hover:underline'
                   href={`mailto:${data.person.email}`}
                 >
                   {data.person.email}
@@ -171,7 +161,7 @@ export function Person({ organizationId, memberId }: PersonProps) {
               <SettingsField label='Department'>
                 {data.person.department ? (
                   <Link
-                    className='text-sm break-all text-[var(--text-body)] hover:underline'
+                    className='text-sm break-all text-[var(--text-primary)] hover:underline'
                     href={serializePeopleView(routes.people, {
                       ...origin,
                       view: 'directory',
@@ -213,27 +203,27 @@ export function Person({ organizationId, memberId }: PersonProps) {
               )}
             </div>
           </DetailSection>
-          <DetailSection title='Reports to'>
+          <PersonRows
+            organizationId={organizationId}
+            originQuery={originQuery}
+            title='Reports to'
+            people={data.chain}
+            empty={data.person.managerMemberId ? 'Manager is suspended' : 'No manager recorded'}
+          />
+          <div className='flex flex-col gap-2'>
             <PersonRows
               organizationId={organizationId}
               originQuery={originQuery}
-              people={data.chain}
-              empty={data.person.managerMemberId ? 'Manager is suspended.' : 'No manager recorded.'}
-            />
-          </DetailSection>
-          <DetailSection
-            title={data.totalReports ? `Direct reports (${data.totalReports})` : 'Direct reports'}
-          >
-            <PersonRows
-              organizationId={organizationId}
-              originQuery={originQuery}
+              title='Direct reports'
               people={data.reports}
-              empty='No one reports to this person.'
+              empty='No one reports to this person'
             />
             {data.totalReports > data.reports.length && (
-              <ChipLink href={chartHref}>Browse all {data.totalReports} reports</ChipLink>
+              <div className='flex'>
+                <ChipLink href={chartHref}>Browse all {data.totalReports} reports</ChipLink>
+              </div>
             )}
-          </DetailSection>
+          </div>
         </>
       )}
       {editing && data && !data.person.directorySource && (

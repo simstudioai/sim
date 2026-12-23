@@ -1,18 +1,14 @@
 'use client'
 
-import {
-  Chip,
-  ChipModal,
-  ChipModalBody,
-  ChipModalFooter,
-  ChipModalHeader,
-  OverflowText,
-} from '@sim/emcn'
+import { ActivityRow, ChipModal, ChipModalBody, ChipModalFooter, ChipModalHeader } from '@sim/emcn'
+import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import type {
   BYOKManagerCapabilities,
   BYOKManagerKey,
   BYOKManagerProvider,
 } from '@/app/workspace/[workspaceId]/settings/components/byok/byok-key-manager'
+import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 
 interface BYOKProviderKeysModalProps {
   open: boolean
@@ -52,54 +48,44 @@ export function BYOKProviderKeysModal({
     <ChipModal open={open} onOpenChange={onOpenChange} srTitle='Manage API keys'>
       <ChipModalHeader onClose={close}>{provider && `${provider.name} API keys`}</ChipModalHeader>
       <ChipModalBody>
-        <div className='flex flex-col gap-2 px-2'>
-          {keys.map((key) => (
-            <div key={key.id} className='flex items-center justify-between gap-2.5'>
-              <div className='flex min-w-0 flex-col justify-center gap-[1px]'>
-                <OverflowText
-                  label={key.name ?? 'Unnamed key'}
-                  className='text-sm text-[var(--text-body)]'
-                />
-                <OverflowText
-                  label={
-                    key.baseUrl
-                      ? `${key.baseUrl} · ${key.maskedKey || 'No API key'}`
-                      : key.maskedKey
-                  }
-                  className='font-mono text-caption text-[var(--text-muted)]'
-                />
-              </div>
-              {(capabilities.update || capabilities.delete) && (
-                <div className='flex shrink-0 items-center gap-2'>
-                  {capabilities.update && <Chip onClick={() => onUpdateKey(key)}>Update</Chip>}
-                  {capabilities.delete && <Chip onClick={() => onDeleteKey(key)}>Delete</Chip>}
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
+        <SettingsList title='Keys'>
+          {keys.map((key) => {
+            const name = key.name ?? 'Unnamed key'
+            const detail = key.baseUrl
+              ? `${key.baseUrl} · ${key.maskedKey || 'No API key'}`
+              : key.maskedKey
+            const actions = capabilities.delete ? (
+              <SettingsRowActions subject={name} actions={[deleteAction(() => onDeleteKey(key))]} />
+            ) : undefined
+            return capabilities.update ? (
+              <ActivityRow
+                key={key.id}
+                title={name}
+                detail={detail}
+                onOpen={() => onUpdateKey(key)}
+                actions={actions}
+              />
+            ) : (
+              <ActivityRow key={key.id} readOnly title={name} detail={detail} actions={actions} />
+            )
+          })}
+        </SettingsList>
         {capabilities.add && atCapacity && (
-          <p className='px-2 text-caption text-[var(--text-muted)]'>
-            Key limit reached ({maxKeys} {maxKeys === 1 ? 'key' : 'keys'} for this provider).
+          <p className='text-caption text-[var(--text-muted)]'>
+            Key limit reached ({maxKeys} {maxKeys === 1 ? 'key' : 'keys'} for this provider)
           </p>
         )}
       </ChipModalBody>
-      <ChipModalFooter
-        onCancel={close}
-        hideCancel={!capabilities.add}
-        primaryAction={
-          capabilities.add
-            ? {
-                label: 'Add key',
-                onClick: onAddKey,
-                disabled: atCapacity,
-              }
-            : {
-                label: 'Close',
-                onClick: close,
-              }
-        }
-      />
+      {capabilities.add && (
+        <ChipModalFooter
+          onCancel={close}
+          primaryAction={{
+            label: 'Add key',
+            onClick: onAddKey,
+            disabled: atCapacity,
+          }}
+        />
+      )}
     </ChipModal>
   )
 }

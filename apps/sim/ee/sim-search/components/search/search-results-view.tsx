@@ -1,91 +1,63 @@
-import { type ReactNode, useRef } from 'react'
-import {
-  cn,
-  overflowFadeSizeClass,
-  scrollFadeAttributes,
-  scrollFadeClass,
-  useScrollEdges,
-} from '@sim/emcn'
+import type { ReactNode } from 'react'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import type { SearchResource } from '@/lib/mothership/generated/resources'
 import { OrganizationLanding } from '@/app/o/[organizationId]/components/organization-landing'
-import { PAGE_COLUMN_CLASS } from '@/app/o/[organizationId]/components/organization-page'
+import { GetStarted } from '@/app/o/[organizationId]/home/components/get-started/get-started'
+import { HomeRecents } from '@/app/o/[organizationId]/home/components/home-recents'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { KnowledgeSearchResults } from '@/app/workspace/[workspaceId]/home/components/knowledge-search-results'
 import { SourceOpenSurfaceProvider } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-history-context'
-import {
-  SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
-  SIDEBAR_DIVIDER_PAD_BELOW_CLASS,
-} from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
 
 interface SearchResultsViewProps {
   composer: ReactNode
+  /** Home's top bar: the mode tabs and New search. */
+  header?: ReactNode
+  firstName?: string
   query: string
   onSummarize?: (message: string, filters: WorkspaceSearchFilters) => void
   onAskAssistant?: (query: string, filters: WorkspaceSearchFilters) => void
   onSearchChange?: (search: SearchResource) => void
+  onClearSearch?: () => void
 }
 
 /**
- * Standalone Search uses the original centered field and docked results layout. Its results and
- * the recently viewed sources under the field both count opens toward the `search` surface.
+ * Home's Search mode, in Home's frame: the greeting over the field, then the starter section and
+ * recents, or the results once there is a query. Results hang from the field's left edge.
+ * Its results and the recents under the field both count opens toward the `search` surface.
  */
 export function SearchResultsView({
   composer,
+  header,
+  firstName,
   query,
   onSummarize,
   onAskAssistant,
   onSearchChange,
+  onClearSearch,
 }: SearchResultsViewProps) {
   const { organization } = useOrganizationContext()
-  const scope = { kind: 'organization' as const, organizationId: organization.id }
-  const scrollContainerRef = useRef<HTMLDivElement>(null)
-  const scrollContentRef = useRef<HTMLDivElement>(null)
-  const searching = query.trim().length > 0
-  const scrollEdges = useScrollEdges(scrollContainerRef, {
-    contentRef: scrollContentRef,
-    enabled: searching,
-  })
   return (
     <SourceOpenSurfaceProvider surface='search'>
-      <div className='flex h-full min-h-0 flex-col bg-[var(--bg)]'>
-        {searching ? (
-          <>
-            <div
-              className={cn(PAGE_COLUMN_CLASS, SIDEBAR_DIVIDER_PAD_ABOVE_CLASS, 'shrink-0 pt-8')}
-            >
-              {composer}
-            </div>
-            <div
-              ref={scrollContainerRef}
-              className={cn(
-                SIDEBAR_DIVIDER_PAD_BELOW_CLASS,
-                SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
-                scrollFadeClass,
-                overflowFadeSizeClass,
-                'min-h-0 flex-1 [scrollbar-gutter:stable_both-edges] overflow-y-auto'
-              )}
-              {...scrollFadeAttributes(scrollEdges)}
-            >
-              {/* The rows carry their own `px-2`; this gutter brings each row's mark under the
-                field's own search glyph, so results read as a column hanging from the field. */}
-              <div ref={scrollContentRef} className={cn(PAGE_COLUMN_CLASS, 'px-8')}>
-                <KnowledgeSearchResults
-                  scope={scope}
-                  query={query}
-                  onSummarize={onSummarize}
-                  onAskAssistant={onAskAssistant}
-                  onSearchChange={onSearchChange}
-                />
-              </div>
-            </div>
-          </>
+      <OrganizationLanding firstName={firstName} header={header}>
+        {composer}
+        {query.trim() ? (
+          <div className='mt-4'>
+            <KnowledgeSearchResults
+              scope={{ kind: 'organization', organizationId: organization.id }}
+              query={query}
+              onSummarize={onSummarize}
+              onAskAssistant={onAskAssistant}
+              onSearchChange={onSearchChange}
+              onClearSearch={onClearSearch}
+            />
+          </div>
         ) : (
-          <OrganizationLanding heading={`Search ${organization.name}`}>
-            {composer}
-          </OrganizationLanding>
+          <>
+            <GetStarted />
+            <HomeRecents />
+          </>
         )}
-      </div>
+      </OrganizationLanding>
     </SourceOpenSurfaceProvider>
   )
 }

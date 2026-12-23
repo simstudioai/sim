@@ -105,12 +105,12 @@ export function RegistrationModal({ organizationId, onClose }: RegistrationModal
           aria-expanded={usesOwnClient}
           disabled={pending}
           onClick={toggleOwnClient}
-          className='gap-1 self-start py-0 text-small'
+          className='gap-1 self-start py-0 text-sm'
         >
           {usesOwnClient ? (
-            <ChevronDown className='size-[14px]' />
+            <ChevronDown className='size-3.5' />
           ) : (
-            <ChevronRight className='size-[14px]' />
+            <ChevronRight className='size-3.5' />
           )}
           Use your own OAuth client
         </Button>
@@ -127,12 +127,11 @@ export function RegistrationModal({ organizationId, onClose }: RegistrationModal
               title='Scopes'
               value={GLEAN_SIGN_IN_SCOPES.join(' ')}
               copyLabel='Copy scopes'
-              hint="Your Glean admin needs this redirect URI and these scopes to create Sim's OAuth client."
+              hint="Your Glean admin needs this redirect URI and these scopes to create Sim's OAuth client"
             />
             <ChipModalField
               type='input'
               title='OAuth client ID'
-              placeholder='Enter client ID'
               value={clientId}
               onChange={setClientId}
               autoComplete='off'
@@ -144,7 +143,6 @@ export function RegistrationModal({ organizationId, onClose }: RegistrationModal
               type='input'
               inputType='password'
               title='OAuth client secret'
-              placeholder='Enter client secret'
               value={clientSecret}
               onChange={setClientSecret}
               autoComplete='new-password'
@@ -160,7 +158,7 @@ export function RegistrationModal({ organizationId, onClose }: RegistrationModal
         onCancel={onClose}
         cancelDisabled={pending}
         primaryAction={{
-          label: pending ? 'Setting up...' : 'Set up',
+          label: pending ? 'Setting up…' : 'Set up',
           onClick: submit,
           disabled: !canSave,
         }}

@@ -5,14 +5,15 @@ Applies to `apps/sim/**` on top of the root [AGENTS.md](/AGENTS.md), which holds
 - API routes, contracts, route builders, boundary annotations, `requestJson`: `sim-api-contracts.md`
 - React Query hooks and server prefetch: `sim-queries.md`
 - `'use client'` server boundary, app/worker runtime env, feature folder layout: `sim-architecture.md`
-- Components, hooks, stores, imports: `sim-components.md`, `sim-hooks.md`, `sim-stores.md`, `sim-imports.md`
-- Styling and emcn chrome, UI copy, settings pages: `sim-styling.md`, `sim-ui-copy.md`, `sim-settings-pages.md`
+- Components, hooks, stores, imports, render performance: `sim-components.md`, `sim-hooks.md`, `sim-stores.md`, `sim-imports.md`, `sim-react-performance.md`
+- Any UI (the one sanctioned form per need, tokens, states), the emcn catalogue, UI copy, settings pages: `sim-styling.md`, `emcn-components.md`, `sim-ui-copy.md`, `sim-settings-pages.md`
 - URL state, list and menu order, caching: `sim-url-state.md`, `sim-list-ordering.md`, `sim-caching.md`
 - Tools, blocks, triggers: `sim-integrations.md`; isolated-vm sandbox worker: `sim-sandbox.md`
 - Anything that returns stored file, run-file, knowledge or table content to Chat: `sim-content-delivery.md`
-- Workflows and workspaces as code (workflow and workspace source, the workflow SDK, the Code tab): `sim-workflow-code.md`
+- Workflows and workspaces as code (workflow and workspace source, the workflow SDK, Download as code): `sim-workflow-code.md`
 - Tests: `sim-testing.md` and the `test-audit` skill
-- Product language for docs, metadata and emails: `constitution.md`. The public website is `simstudioai/site`; the platform keeps `/` (it serves the website's homepage to anonymous Sim Cloud visitors, `app/route.ts`), and on Sim Cloud a path no page matched gets the website's 404 page (`app/website-not-found/route.ts`)
+- Product language for docs, metadata and emails: `constitution.md`
+- The public website is `simstudioai/site`; the platform keeps `/` (it serves the website's homepage to anonymous Sim Cloud visitors, `app/route.ts`), and on Sim Cloud a path no page matched gets the website's 404 page (`app/website-not-found/route.ts`)
 
 For a common task, start from its skill (`.agents/skills/<name>/SKILL.md`):
 

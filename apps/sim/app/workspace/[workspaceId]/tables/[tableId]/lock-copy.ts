@@ -26,28 +26,28 @@ export const LOCK_FIELDS: LockField[] = [
     kind: 'insert',
     noun: 'inserting rows',
     label: 'Inserting rows',
-    hint: 'Deny blocks all new rows, including from CSV imports, the API, workflows, and Sim.',
+    hint: 'Deny blocks all new rows, including from CSV imports, the API, workflows, and Sim',
   },
   {
     key: 'updateLocked',
     kind: 'update',
     noun: 'updating rows',
     label: 'Updating rows',
-    hint: 'Deny blocks all edits to existing cells. Workflow and enrichment columns still fill in.',
+    hint: 'Deny blocks all edits to existing cells. Workflow and enrichment columns still fill in',
   },
   {
     key: 'deleteLocked',
     kind: 'delete',
     noun: 'deleting rows',
     label: 'Deleting rows',
-    hint: 'Deny blocks deleting rows, deleting the table, and removing or retyping columns.',
+    hint: 'Deny blocks deleting rows, deleting the table, and removing or retyping columns',
   },
   {
     key: 'schemaLocked',
     kind: 'schema',
     noun: 'changing the table schema',
     label: 'Changing table schema',
-    hint: 'Deny blocks adding, renaming, retyping, or removing columns. Removing or retyping also needs Deleting rows set to Allow.',
+    hint: 'Deny blocks adding, renaming, retyping, or removing columns. Removing or retyping also needs Deleting rows set to Allow',
   },
 ]
 
@@ -57,10 +57,10 @@ export const LOCK_FIELDS: LockField[] = [
  * Save) all name the same Table Security row.
  */
 export const LOCK_TOOLTIPS: Record<TableLockKind, string> = {
-  insert: 'Inserting rows is disabled in Table security.',
-  update: 'Updating rows is disabled in Table security.',
-  delete: 'Deleting rows is disabled in Table security.',
-  schema: 'Changing the table schema is disabled in Table security.',
+  insert: 'Inserting rows is disabled in Table security',
+  update: 'Updating rows is disabled in Table security',
+  delete: 'Deleting rows is disabled in Table security',
+  schema: 'Changing the table schema is disabled in Table security',
 }
 
 /** The denied actions' nouns, in display order. Empty when everything is allowed. */
@@ -88,12 +88,12 @@ export function describeBlockedAction(
     case 'add-row':
       return {
         title: 'Inserting rows is disabled',
-        text: 'An admin has set Inserting rows to Deny in Table security.',
+        text: 'An admin has set Inserting rows to Deny in Table security',
       }
     case 'add-column':
       return {
         title: 'Changing the table schema is disabled',
-        text: 'An admin has set Changing table schema to Deny in Table security.',
+        text: 'An admin has set Changing table schema to Deny in Table security',
       }
     case 'delete-column':
       // Reachable with Changing Table Schema on Allow but Deleting rows on Deny —
@@ -101,25 +101,22 @@ export function describeBlockedAction(
       return locks.schemaLocked
         ? {
             title: 'Changing the table schema is disabled',
-            text: 'An admin has set Changing table schema to Deny in Table security.',
+            text: 'An admin has set Changing table schema to Deny in Table security',
           }
         : {
             title: 'Deleting rows is disabled',
-            text: 'Removing a column clears its value from every row, so Deleting rows must be set to Allow in Table security.',
+            text: 'Removing a column clears its value from every row, so Deleting rows must be set to Allow in Table security',
           }
     case 'edit-cell':
       return {
         title: 'Updating rows is disabled',
-        text: 'An admin has set Updating rows to Deny in Table security.',
+        text: 'An admin has set Updating rows to Deny in Table security',
       }
     case 'status': {
       const nouns = lockedNouns(locks)
       return {
         title: 'Table security',
-        text:
-          nouns.length > 0
-            ? `An admin has set ${nouns.join(', ')} to Deny on this table.`
-            : 'Every action is allowed on this table.',
+        text: `An admin has set ${nouns.join(', ')} to Deny on this table`,
       }
     }
   }

@@ -4,19 +4,20 @@ import {
   chipIconSlotClass,
   chipRadiusClass,
   cn,
+  focusRingClass,
   overflowFadeSizeClass,
   OverflowText,
   scrollFadeAttributes,
   scrollFadeClass,
   useScrollEdges,
 } from '@sim/emcn'
+import { externalLinkHostname } from '@/components/chat/source-link'
 import {
   SourceIcon,
   sourceLabel,
   sourceSiteName,
 } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-chip'
 import { useSourceNavigation } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-history-context'
-import { externalLinkHostname } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-link'
 import type { SourceTagData } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags'
 
 interface SearchActivityResultsProps {
@@ -34,13 +35,13 @@ export function SearchActivityResults({ sources, label }: SearchActivityResultsP
   const edges = useScrollEdges(scrollRef)
 
   return (
-    <div className={cn('overflow-hidden border border-[var(--border)]', chipRadiusClass)}>
+    <div className='overflow-hidden rounded-lg bg-[var(--surface-5)]'>
       <div
         ref={scrollRef}
         role='region'
         aria-label={label}
         className={cn(
-          'max-h-[152px] overflow-y-auto overscroll-contain p-1',
+          'max-h-60 overflow-y-auto overscroll-contain p-1',
           scrollFadeClass,
           overflowFadeSizeClass
         )}
@@ -74,7 +75,8 @@ function SearchActivityResultLink({ source }: SearchActivityResultLinkProps) {
       onClick={navigate}
       onAuxClick={navigate}
       className={cn(
-        'not-prose flex h-8 min-w-0 items-center gap-2 px-2 text-small text-[var(--text-body)] no-underline transition-colors focus-visible:bg-[var(--surface-hover)] focus-visible:outline-none',
+        'flex h-7.5 min-w-0 items-center gap-2 px-2 text-sm text-[var(--text-primary)] no-underline transition-colors',
+        focusRingClass,
         chipHoverSurfaceClass,
         chipRadiusClass
       )}
@@ -89,7 +91,7 @@ function SearchActivityResultLink({ source }: SearchActivityResultLinkProps) {
       />
       <OverflowText
         label={hostname?.replace(/^www\./, '') ?? sourceSiteName(source)}
-        className='max-w-[35%] text-caption text-[var(--text-muted)]'
+        className='max-w-[35%] text-caption leading-4.5 text-[var(--text-muted)]'
       />
     </a>
   )

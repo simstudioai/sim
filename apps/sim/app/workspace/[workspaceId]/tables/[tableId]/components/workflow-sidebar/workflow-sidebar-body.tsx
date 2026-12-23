@@ -2,24 +2,23 @@
 
 import { useMemo, useState } from 'react'
 import {
-  Button,
+  Chip,
   ChipCombobox,
   ChipInput,
-  cn,
   type ComboboxOptionGroup,
-  DashedDividerLine,
   FieldDivider,
   Label,
-  Loader,
-  OverflowText,
+  Spinner,
   Switch,
   toast,
-  Tooltip,
 } from '@sim/emcn'
-import { ArrowLeft, ChevronDown, SquareArrowUpRight, X } from '@sim/emcn/icons'
-import { toError } from '@sim/utils/errors'
+import { ArrowUpRight } from '@sim/emcn/icons'
 import { generateId } from '@sim/utils/id'
-import { findValidationIssue, isValidationError } from '@/lib/api/client/errors'
+import {
+  findValidationIssue,
+  getUserFacingErrorMessage,
+  isValidationError,
+} from '@/lib/api/client/errors'
 import type {
   AddWorkflowGroupBodyInput,
   UpdateWorkflowGroupBodyInput,
@@ -44,13 +43,15 @@ import type { InputFormatField } from '@/lib/workflows/types'
 import {
   FieldError,
   RequiredLabel,
+  SidebarHeader,
 } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/sidebar-fields'
 import { InputMappingSection } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/workflow-sidebar/input-mapping-section'
 import { RunSettingsSection } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/workflow-sidebar/run-settings-section'
-import type {
-  WorkflowConfig,
-  WorkflowSidebarKind,
-  WorkflowSidebarProps,
+import {
+  type WorkflowConfig,
+  type WorkflowSidebarKind,
+  type WorkflowSidebarProps,
+  workflowSidebarTitle,
 } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/workflow-sidebar/workflow-sidebar'
 import { PreviewWorkflow } from '@/app/workspace/[workspaceId]/w/components/preview'
 import { BlockTile } from '@/blocks/block-tile'
@@ -58,12 +59,6 @@ import { useDeployedWorkflowState } from '@/hooks/queries/deployments'
 import { useAddWorkflowGroup, useUpdateWorkflowGroup } from '@/hooks/queries/tables'
 
 const OUTPUT_VALUE_SEPARATOR = '::'
-
-const TITLE_BY_MODE = {
-  create: 'Add workflow',
-  'edit-group': 'Configure workflow',
-  'edit-output': 'Configure output column',
-} as const
 
 const encodeOutputValue = (blockId: string, path: string) =>
   `${blockId}${OUTPUT_VALUE_SEPARATOR}${path}`
@@ -175,12 +170,6 @@ export function WorkflowSidebarBody({
     seedInputMappings(selectedWorkflowId)
   )
   const [inputMappingsHydrated, setInputMappingsHydrated] = useState(false)
-  // Advanced disclosure for the inputs panel. Hidden by default (normal
-  // workflows don't need it); auto-expanded when the group already has mappings
-  // so editing surfaces them.
-  const [showAdvanced, setShowAdvanced] = useState<boolean>(
-    () => (existingGroup?.inputMappings?.length ?? 0) > 0
-  )
   // For existing groups, treat a missing `autoRun` field as `true` (pre-feature
   // groups all ran automatically and shouldn't silently flip to manual when
   // the user just opens the sidebar). For brand-new groups, default to `false`
@@ -267,7 +256,7 @@ export function WorkflowSidebarBody({
               fallbackLabel={group.blockName.charAt(0).toUpperCase()}
               size='sm'
             />
-            <span className='text-caption text-[var(--text-secondary)]'>{group.blockName}</span>
+            <span className='text-caption text-[var(--text-muted)]'>{group.blockName}</span>
           </div>
         ),
         items: group.paths.map((path) => ({
@@ -430,7 +419,7 @@ export function WorkflowSidebarBody({
               ? { from: existingColumn.name, to: trimmedName }
               : null
           const newPick = orderedOutputs[0]
-          if (!newPick) throw new Error('Pick an output')
+          if (!newPick) throw new Error('Select an output')
           // One write: the server renames the column and swaps its mapping in the
           // same transaction, then clears its row data so the next run repopulates.
           await updateWorkflowGroup.mutateAsync({
@@ -528,7 +517,9 @@ export function WorkflowSidebarBody({
           setNameError(nameIssue.message)
           return
         }
-        toast.error(toError(err).message)
+        toast.error("Couldn't save workflow", {
+          description: getUserFacingErrorMessage(err, ''),
+        })
       }
     }
   }
@@ -538,10 +529,7 @@ export function WorkflowSidebarBody({
   // surface an inline error so the user picks a column.
   const depsValid = !autoRun || deps.length > 0
   const saveDisabled = addWorkflowGroup.isPending || updateWorkflowGroup.isPending || !depsValid
-  const title =
-    config.mode === 'create' && config.kind === 'enrichment' && config.enrichmentName
-      ? config.enrichmentName
-      : TITLE_BY_MODE[config.mode]
+  const title = workflowSidebarTitle(config)
   const showBackButton = isEnrichment && Boolean(onBack)
 
   // edit-output mode is single-select on the output picker; everywhere else
@@ -550,41 +538,13 @@ export function WorkflowSidebarBody({
 
   return (
     <div className='flex h-full flex-col'>
-      <div className='flex min-h-[48px] items-center justify-between border-b border-[var(--border)] px-3 py-[8.5px] max-md:pointer-coarse:py-0.5'>
-        <div className='flex min-w-0 items-center gap-1.5'>
-          {showBackButton && (
-            <Button
-              variant='ghost'
-              size='sm'
-              onClick={onBack}
-              iconPadding='sm'
-              className='size-7 flex-none max-md:pointer-coarse:size-11'
-              aria-label='Back to enrichments'
-            >
-              <ArrowLeft className='size-[14px]' />
-            </Button>
-          )}
-          <h2 className='flex min-w-0'>
-            <OverflowText label={title} className='text-small text-[var(--text-primary)]' />
-          </h2>
-        </div>
-        <Button
-          variant='ghost'
-          size='sm'
-          onClick={onClose}
-          iconPadding='sm'
-          className='size-7 flex-none max-md:pointer-coarse:size-11'
-          aria-label='Close'
-        >
-          <X className='size-[14px]' />
-        </Button>
-      </div>
+      <SidebarHeader title={title} onBack={showBackButton ? onBack : undefined} onClose={onClose} />
 
       <div className='flex-1 overflow-x-hidden overflow-y-auto px-2 pt-3 pb-2 [overflow-anchor:none]'>
         {/* Single-output mode renames this column directly. */}
         {isEditOutputMode && (
           <>
-            <div className='flex flex-col gap-[9.5px]'>
+            <div className='flex flex-col gap-2'>
               <RequiredLabel htmlFor='workflow-sidebar-column-name'>Column name</RequiredLabel>
               <ChipInput
                 id='workflow-sidebar-column-name'
@@ -613,14 +573,14 @@ export function WorkflowSidebarBody({
 
         {selectedWorkflowId && (
           <>
-            <div className='flex flex-col gap-[9.5px]'>
+            <div className='flex flex-col gap-2'>
               <div className='flex min-w-0 items-center justify-between gap-2 pl-0.5'>
                 <Label>Workflow preview</Label>
               </div>
-              <div className='relative h-[160px] overflow-hidden rounded-sm border border-[var(--border)]'>
+              <div className='relative h-[160px] overflow-hidden rounded-lg border border-[var(--border)]'>
                 {workflowState.isLoading ? (
                   <div className='flex h-full items-center justify-center bg-[var(--surface-3)]'>
-                    <Loader className='size-5 animate-spin text-[var(--text-tertiary)]' />
+                    <Spinner />
                   </div>
                 ) : workflowState.data ? (
                   <>
@@ -637,33 +597,27 @@ export function WorkflowSidebarBody({
                       />
                     </div>
                     {!isEnrichment && (
-                      <Tooltip.Root>
-                        <Tooltip.Trigger asChild>
-                          <Button
-                            aria-label='Open workflow'
-                            type='button'
-                            variant='ghost'
-                            onClick={() =>
-                              window.open(
-                                `/workspace/${workspaceId}/w/${selectedWorkflowId}`,
-                                '_blank',
-                                'noopener,noreferrer'
-                              )
-                            }
-                            className='absolute right-[6px] bottom-1.5 z-10 size-[24px] cursor-pointer border border-[var(--border)] bg-[var(--surface-2)] p-0 hover-hover:bg-[var(--surface-4)]'
-                          >
-                            <SquareArrowUpRight className='size-[12px]' />
-                          </Button>
-                        </Tooltip.Trigger>
-                        <Tooltip.Content side='top'>Open workflow</Tooltip.Content>
-                      </Tooltip.Root>
+                      <Chip
+                        aria-label='Open workflow'
+                        type='button'
+                        variant='border-shadow'
+                        size='sm'
+                        iconOnly
+                        onClick={() =>
+                          window.open(
+                            `/workspace/${workspaceId}/w/${selectedWorkflowId}`,
+                            '_blank',
+                            'noopener,noreferrer'
+                          )
+                        }
+                        className='absolute right-1.5 bottom-1.5 z-10'
+                        leftIcon={ArrowUpRight}
+                      />
                     )}
                   </>
                 ) : (
                   <div className='flex h-full items-center justify-center bg-[var(--surface-3)]'>
-                    <span className='text-small text-[var(--text-tertiary)]'>
-                      Failed to load preview
-                    </span>
+                    <span className='text-sm text-[var(--text-muted)]'>Couldn't load preview</span>
                   </div>
                 )}
               </div>
@@ -672,7 +626,7 @@ export function WorkflowSidebarBody({
           </>
         )}
 
-        <div className='flex flex-col gap-[9.5px]'>
+        <div className='flex flex-col gap-2'>
           <RequiredLabel>Workflow</RequiredLabel>
           <ChipCombobox
             options={
@@ -687,24 +641,24 @@ export function WorkflowSidebarBody({
             emptyMessage='No deployed workflows'
             maxHeight={260}
             searchable
-            searchPlaceholder='Search workflows...'
+            searchPlaceholder='Search workflows…'
           />
           {showValidation && !selectedWorkflowId && <FieldError message='Select a workflow' />}
         </div>
 
         <FieldDivider />
 
-        <div className='flex flex-col gap-[9.5px]'>
+        <div className='flex flex-col gap-2'>
           <RequiredLabel>{isEditOutputMode ? 'Output' : 'Output columns'}</RequiredLabel>
           <ChipCombobox
             multiSelect={!outputPickerSingleSelect}
             searchable
-            searchPlaceholder='Search outputs...'
+            searchPlaceholder='Search outputs…'
             className='w-full'
             dropdownWidth='trigger'
             maxHeight={280}
             disabled={workflowState.isLoading || blockOutputGroups.length === 0}
-            emptyMessage={workflowState.isLoading ? 'Loading workflow...' : 'No outputs found'}
+            emptyMessage='No outputs'
             // Combobox ignores `options` when `groups` is set (see combobox.tsx),
             // but the prop is required by the type — pass an empty array.
             options={[]}
@@ -728,7 +682,7 @@ export function WorkflowSidebarBody({
           />
           {showValidation && selectedWorkflowId && selectedOutputs.length === 0 && (
             <FieldError
-              message={isEditOutputMode ? 'Pick an output' : 'Pick at least one output column'}
+              message={isEditOutputMode ? 'Select an output' : 'Select at least one output column'}
             />
           )}
         </div>
@@ -737,7 +691,7 @@ export function WorkflowSidebarBody({
           <>
             <FieldDivider />
             <div className='flex items-center justify-between pl-0.5'>
-              <Label htmlFor='workflow-sidebar-auto-run'>Auto-run workflow</Label>
+              <Label htmlFor='workflow-sidebar-auto-run'>Auto-run</Label>
               <Switch
                 id='workflow-sidebar-auto-run'
                 checked={autoRun}
@@ -757,33 +711,13 @@ export function WorkflowSidebarBody({
             )}
             {selectedWorkflowId && (
               <>
-                <div className='flex items-center gap-2.5 px-0.5 pt-3.5 pb-3'>
-                  <DashedDividerLine className='flex-1' />
-                  <button
-                    type='button'
-                    onClick={() => setShowAdvanced((v) => !v)}
-                    className='flex items-center gap-1.5 text-small whitespace-nowrap text-[var(--text-secondary)] hover-hover:text-[var(--text-primary)]'
-                  >
-                    {showAdvanced ? 'Hide additional fields' : 'Show additional fields'}
-                    <ChevronDown
-                      className={cn(
-                        'size-[14px] transition-transform duration-200',
-                        showAdvanced && 'rotate-180'
-                      )}
-                    />
-                  </button>
-                  <DashedDividerLine className='flex-1' />
-                </div>
-                {showAdvanced && (
-                  <>
-                    <InputMappingSection
-                      inputFields={startBlockInputs}
-                      columnOptions={depOptions}
-                      value={inputMappings}
-                      onChange={setInputMappings}
-                    />
-                  </>
-                )}
+                <FieldDivider />
+                <InputMappingSection
+                  inputFields={startBlockInputs}
+                  columnOptions={depOptions}
+                  value={inputMappings}
+                  onChange={setInputMappings}
+                />
               </>
             )}
           </>
@@ -791,23 +725,21 @@ export function WorkflowSidebarBody({
       </div>
 
       <div className='flex items-center justify-end gap-2 border-t border-[var(--border)] px-2 py-3'>
-        <Button
-          variant='default'
-          size='sm'
+        <Chip
+          size='md'
           onClick={onClose}
           className='max-md:pointer-coarse:min-h-11 max-md:pointer-coarse:min-w-11'
         >
           Cancel
-        </Button>
-        <Button
+        </Chip>
+        <Chip
           variant='primary'
-          size='sm'
           onClick={handleSave}
           disabled={saveDisabled}
           className='max-md:pointer-coarse:min-h-11 max-md:pointer-coarse:min-w-11'
         >
-          {saveDisabled ? 'Saving...' : 'Save'}
-        </Button>
+          {saveDisabled ? 'Saving…' : 'Save'}
+        </Chip>
       </div>
     </div>
   )

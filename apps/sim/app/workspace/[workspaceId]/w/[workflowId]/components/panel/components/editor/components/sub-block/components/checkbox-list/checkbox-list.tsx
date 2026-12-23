@@ -94,16 +94,16 @@ export function CheckboxList({
             />
             <Label
               htmlFor={`${blockId}-${subBlockId}-${option.id}`}
-              className='cursor-pointer font-sans text-sm leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-50'
+              className='cursor-pointer font-sans text-sm leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-40'
             >
               {formatDisplayText(option.label, { workflowSearchHighlight })}
             </Label>
             {option.description && (
               <Tooltip.Root>
                 <Tooltip.Trigger asChild>
-                  <CircleInfo className='size-[14px] cursor-default text-[var(--text-muted)]' />
+                  <CircleInfo className='size-3.5 cursor-default text-[var(--text-muted)]' />
                 </Tooltip.Trigger>
-                <Tooltip.Content side='top' align='start' className='max-w-xs'>
+                <Tooltip.Content side='top' align='start'>
                   <p>{option.description}</p>
                 </Tooltip.Content>
               </Tooltip.Root>

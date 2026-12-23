@@ -3,27 +3,21 @@
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react'
 import type { BrowserCredentialMetadata } from '@sim/desktop-bridge'
 import {
-  ArrowLeft,
   Button,
   ChipConfirmModal,
   ChipCopyInput,
   ChipInput,
-  cn,
   Duplicate,
   Eye,
   EyeOff,
   toast,
-  Tooltip,
 } from '@sim/emcn'
 import { BrowserCredentialIcon } from '@/components/browser-credential-icon'
+import { SettingsPanel } from '@/components/settings/settings-panel'
 import { getDesktopBridge } from '@/lib/desktop'
-import {
-  RESOURCE_TILE_BASE,
-  RESOURCE_TILE_PLAIN,
-} from '@/app/workspace/[workspaceId]/components/resource-tile'
+import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { siteLabel } from '@/app/workspace/[workspaceId]/settings/components/browser/utils'
 import { SettingsField } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 
 /** The same focus-independent mask the Secrets page uses for values. */
@@ -54,7 +48,7 @@ interface PasswordDetailProps {
 export function PasswordDetail({ credential, onBack, onForgotten }: PasswordDetailProps) {
   const [revealed, setRevealed] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const [confirmingForget, setConfirmingForget] = useState(false)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const hide = useCallback(() => {
@@ -63,12 +57,8 @@ export function PasswordDetail({ credential, onBack, onForgotten }: PasswordDeta
     setRevealed(null)
   }, [])
 
-  // Nothing revealed may outlive this view, including a switch to another
-  // credential without unmounting.
+  // Nothing revealed may outlive this view.
   useEffect(() => hide, [hide])
-  useEffect(() => {
-    hide()
-  }, [hide])
 
   const toggleReveal = useCallback(async () => {
     if (revealed !== null) {
@@ -85,7 +75,7 @@ export function PasswordDetail({ credential, onBack, onForgotten }: PasswordDeta
       setRevealed(password)
       hideTimer.current = setTimeout(hide, REVEAL_TIMEOUT_MS)
     } catch {
-      toast.error('Could not show that password')
+      toast.error("Couldn't show that password")
     } finally {
       setBusy(false)
     }
@@ -98,13 +88,13 @@ export function PasswordDetail({ credential, onBack, onForgotten }: PasswordDeta
     try {
       await bridge.copy(credential.id)
     } catch {
-      toast.error('Could not copy that password')
+      toast.error("Couldn't copy that password")
     } finally {
       setBusy(false)
     }
   }, [credential.id])
 
-  const forget = useCallback(async () => {
+  const remove = useCallback(async () => {
     const bridge = getDesktopBridge()?.browserCredentials
     if (!bridge) return
     setBusy(true)
@@ -113,7 +103,7 @@ export function PasswordDetail({ credential, onBack, onForgotten }: PasswordDeta
       onForgotten(await bridge.forget(credential.id))
       onBack()
     } catch {
-      toast.error('Could not forget that password')
+      throw new Error("Couldn't delete that password")
     } finally {
       setBusy(false)
     }
@@ -125,103 +115,76 @@ export function PasswordDetail({ credential, onBack, onForgotten }: PasswordDeta
   return (
     <>
       <SettingsPanel
-        back={{ text: 'Passwords', icon: ArrowLeft, onSelect: onBack }}
+        back={{ onSelect: onBack }}
         title={site}
-        description='Encrypted on this device. Chat can sign in with it but never sees the password.'
-        actions={[
-          {
-            id: 'delete',
-            text: 'Forget',
-            onSelect: () => setConfirmingForget(true),
-            disabled: busy,
-          },
-        ]}
+        actions={[deleteAction(() => setConfirmingDelete(true), { disabled: busy })]}
       >
         <SettingsSection label='Login'>
-          <div className='flex flex-col gap-4'>
-            <SettingsField label='Site'>
-              <div className='flex items-center gap-2.5'>
-                <div className={cn(RESOURCE_TILE_BASE, RESOURCE_TILE_PLAIN)}>
-                  <BrowserCredentialIcon icon={credential.icon} />
-                </div>
-                <ChipCopyInput value={credential.origin} copyLabel='Copy site' />
+          <SettingsField label='Site'>
+            <div className='flex items-center gap-2'>
+              <div className='flex size-4 shrink-0 items-center justify-center'>
+                <BrowserCredentialIcon icon={credential.icon} />
               </div>
-            </SettingsField>
+              <ChipCopyInput value={credential.origin} copyLabel='Copy site' />
+            </div>
+          </SettingsField>
 
-            <SettingsField label='Username'>
-              <ChipCopyInput value={credential.username || '—'} copyLabel='Copy username' />
-            </SettingsField>
+          <SettingsField label='Username'>
+            <ChipCopyInput value={credential.username || '—'} copyLabel='Copy username' />
+          </SettingsField>
 
-            <SettingsField label='Password'>
-              <ChipInput
-                readOnly
-                aria-label='Password'
-                value={revealed ?? MASK_PLACEHOLDER}
-                style={revealed ? undefined : MASKED_STYLE}
-                autoComplete='off'
-                spellCheck={false}
-                endAdornment={
-                  <>
-                    <Tooltip.Root>
-                      <Tooltip.Trigger asChild>
-                        <Button
-                          type='button'
-                          variant='quiet'
-                          size='icon'
-                          disabled={busy}
-                          onClick={() => void toggleReveal()}
-                          aria-label={revealed ? 'Hide password' : 'Show password'}
-                        >
-                          {revealed ? (
-                            <EyeOff className='size-[13px]' />
-                          ) : (
-                            <Eye className='size-[13px]' />
-                          )}
-                        </Button>
-                      </Tooltip.Trigger>
-                      <Tooltip.Content>
-                        {revealed ? 'Hide password' : 'Show password'}
-                      </Tooltip.Content>
-                    </Tooltip.Root>
-                    {canCopy && (
-                      <Tooltip.Root>
-                        <Tooltip.Trigger asChild>
-                          <Button
-                            type='button'
-                            variant='quiet'
-                            size='icon'
-                            disabled={busy}
-                            onClick={() => void copy()}
-                            aria-label='Copy password'
-                          >
-                            <Duplicate className='size-[13px]' />
-                          </Button>
-                        </Tooltip.Trigger>
-                        <Tooltip.Content>Copy password</Tooltip.Content>
-                      </Tooltip.Root>
-                    )}
-                  </>
-                }
-              />
-            </SettingsField>
-          </div>
+          <SettingsField label='Password'>
+            <ChipInput
+              readOnly
+              aria-label='Password'
+              value={revealed ?? MASK_PLACEHOLDER}
+              style={revealed ? undefined : MASKED_STYLE}
+              autoComplete='off'
+              spellCheck={false}
+              endAdornment={
+                <>
+                  <Button
+                    type='button'
+                    variant='quiet'
+                    size='icon-sm'
+                    disabled={busy}
+                    onClick={() => void toggleReveal()}
+                    aria-label={revealed ? 'Hide password' : 'Show password'}
+                  >
+                    {revealed ? <EyeOff className='size-3.5' /> : <Eye className='size-3.5' />}
+                  </Button>
+                  {canCopy && (
+                    <Button
+                      type='button'
+                      variant='quiet'
+                      size='icon-sm'
+                      disabled={busy}
+                      onClick={() => void copy()}
+                      aria-label='Copy password'
+                    >
+                      <Duplicate className='size-3.5' />
+                    </Button>
+                  )}
+                </>
+              }
+            />
+          </SettingsField>
         </SettingsSection>
       </SettingsPanel>
 
       <ChipConfirmModal
-        open={confirmingForget}
-        onOpenChange={(open) => !open && setConfirmingForget(false)}
-        title='Forget password'
+        open={confirmingDelete}
+        onOpenChange={(open) => !open && setConfirmingDelete(false)}
+        title='Delete password'
         text={[
-          'Sim will delete the saved password for ',
+          'The saved password for ',
           { text: site, bold: true },
-          '. Your account on that site is not affected.',
+          ' is deleted. Your account on that site is not affected',
         ]}
         confirm={{
-          label: 'Forget',
-          pending: busy,
-          pendingLabel: 'Forgetting...',
-          onClick: () => void forget(),
+          label: 'Delete',
+          pendingLabel: 'Deleting…',
+          onClick: remove,
         }}
       />
     </>

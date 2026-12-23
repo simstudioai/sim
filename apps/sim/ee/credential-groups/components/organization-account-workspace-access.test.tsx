@@ -28,40 +28,77 @@ const hoisted = vi.hoisted(() => ({
 }))
 
 vi.mock('@sim/emcn', () => ({
+  EmptyLine: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  ActivityRow: ({
+    title,
+    detail,
+    onOpen,
+    disabled,
+  }: {
+    title: string
+    detail: ReactNode
+    onOpen: () => void
+    disabled?: boolean
+  }) => (
+    <li data-workspace={title}>
+      <button type='button' onClick={onOpen} disabled={disabled}>
+        {title}
+      </button>
+      {detail}
+    </li>
+  ),
   Chip: ({ children, onClick, disabled }: ComponentProps<'button'>) => (
     <button type='button' onClick={onClick} disabled={disabled}>
       {children}
     </button>
   ),
-  ChipTag: ({ children }: { children: ReactNode }) => <span>{children}</span>,
-  Skeleton: () => <div />,
+  Badge: ({ children }: { children: ReactNode }) => <span>{children}</span>,
   toast: { error: hoisted.toastError, success: hoisted.toastSuccess },
 }))
 vi.mock('@sim/emcn/icons', () => emcnIconsMock)
-vi.mock('@/app/workspace/[workspaceId]/settings/components/settings-panel', () => ({
-  SettingsPanel: ({ children }: { children: ReactNode }) => <>{children}</>,
-}))
-vi.mock('@/hooks/queries/organization-accounts', () => organizationAccountsQueriesMock)
-vi.mock('@/app/workspace/[workspaceId]/settings/components/settings-resource-row', () => ({
-  RESOURCE_LIST_STACK: '',
-  SettingsResourceRow: ({
-    title,
-    trailing,
-    description,
+vi.mock('@/components/settings/settings-panel', () => ({
+  /** The header chips render as buttons so header actions are reachable from tests. */
+  SettingsPanel: ({
+    actions = [],
+    children,
   }: {
-    title: string
-    trailing: ReactNode
-    description: ReactNode
+    actions?: Array<{ label: string; onSelect: () => void; disabled?: boolean }>
+    children?: ReactNode
   }) => (
-    <div data-workspace={title}>
-      {title}
-      {description}
-      {trailing}
-    </div>
+    <>
+      {actions.map((action) => (
+        <button
+          key={action.label}
+          type='button'
+          disabled={action.disabled}
+          onClick={action.onSelect}
+        >
+          {action.label}
+        </button>
+      ))}
+      {children}
+    </>
   ),
 }))
-vi.mock('@/app/workspace/[workspaceId]/settings/components/settings-empty-state', () => ({
-  SettingsEmptyState: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+vi.mock('@/hooks/queries/organization-accounts', () => organizationAccountsQueriesMock)
+vi.mock('@/app/workspace/[workspaceId]/settings/components/settings-list', () => ({
+  SettingsList: ({
+    title,
+    actions,
+    children,
+  }: {
+    title: string
+    actions: ReactNode
+    children: ReactNode
+  }) => (
+    <section>
+      <h2>{title}</h2>
+      {actions}
+      <ul>{children}</ul>
+    </section>
+  ),
+}))
+vi.mock('@/app/workspace/[workspaceId]/settings/components/settings-query-error', () => ({
   SettingsQueryErrorState: ({ error }: { error: Error }) => <div>{error.message}</div>,
 }))
 vi.mock(
@@ -84,17 +121,6 @@ vi.mock(
     ),
   })
 )
-vi.mock('@/app/workspace/[workspaceId]/settings/components/row-actions-menu', () => ({
-  RowActionsMenu: ({ actions }: { actions: Array<{ label: string; onSelect: () => void }> }) => (
-    <div>
-      {actions.map((action) => (
-        <button key={action.label} type='button' onClick={action.onSelect}>
-          {action.label}
-        </button>
-      ))}
-    </div>
-  ),
-}))
 vi.mock('@/ee/credential-groups/components/organization-workspace-grant-modal', () => ({
   OrganizationWorkspaceGrantModal: (
     props: ComponentProps<typeof OrganizationWorkspaceGrantModal>
@@ -206,7 +232,7 @@ it('edits one workspace without changing other workspace grants', async () => {
   expect(editor.rows()).toEqual(['Finance'])
   const finance = editor.container.querySelector('[data-workspace="Finance"]')
   if (!finance) throw new Error('Finance row not found')
-  act(() => editor.button('Edit access', finance).click())
+  act(() => editor.button('Finance', finance).click())
   if (mocks.grantModal?.mode !== 'edit') throw new Error('Edit modal not found')
   expect(mocks.grantModal.grant).toEqual(gmailGrants(['workspace-1'])[0])
   const changed = {
@@ -225,7 +251,7 @@ it.each(['create', 'edit'] as const)(
   'keeps the revision captured when the %s editor opened',
   async (mode) => {
     const editor = renderAccess()
-    act(() => editor.button(mode === 'create' ? 'Add workspace' : 'Edit access').click())
+    act(() => editor.button(mode === 'create' ? 'Add workspace' : 'Finance').click())
     setAccess(gmailGrants(['workspace-1']), 4)
     editor.rerender()
     await act(async () =>

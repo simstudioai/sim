@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useState } from 'react'
-import { Checkbox, ChevronDown, cn, OverflowText } from '@sim/emcn'
+import { Button, CheckboxRow, ChevronDown, cn, OverflowText } from '@sim/emcn'
 
 export interface ForkFileTreeItem {
   id: string
@@ -64,8 +64,8 @@ interface ForkFileTreeProps {
 
 /**
  * Folder ▸ file collapsible tree shared by the fork picker and the sync copy selector, so both
- * surfaces group files identically. Each folder is a tri-state select-all header that expands to
- * its files; files with no folder render at the top level. Files are the only copyable kind that
+ * surfaces group files identically. Each folder is a {@link ForkTreeGroupRow} whose chevron
+ * expands it to its files; files with no folder render at the top level. Files are the only copyable kind that
  * nests - tables, knowledge bases, custom tools, and skills stay flat at the top level.
  */
 export function ForkFileTree({
@@ -77,7 +77,7 @@ export function ForkFileTree({
   disabled = false,
 }: ForkFileTreeProps) {
   return (
-    <div className='flex flex-col gap-1'>
+    <div className='flex flex-col gap-0.5'>
       {folders.map((folder) => (
         <ForkFileFolderRow
           key={folder.id}
@@ -89,11 +89,11 @@ export function ForkFileTree({
         />
       ))}
       {rootFiles.map((file) => (
-        <ForkFileRow
+        <ForkTreeItemRow
           key={file.id}
-          file={file}
+          label={file.label}
           checked={isSelected(file.id)}
-          onToggle={onToggleFile}
+          onToggle={(checked) => onToggleFile(file.id, checked)}
           disabled={disabled}
         />
       ))}
@@ -118,81 +118,119 @@ function ForkFileFolderRow({
 }: ForkFileFolderRowProps) {
   const [expanded, setExpanded] = useState(false)
   const fileIds = folder.files.map((file) => file.id)
-  const total = fileIds.length
-  const selectedCount = fileIds.filter(isSelected).length
-  const headerState = selectedCount === 0 ? false : selectedCount === total ? true : 'indeterminate'
 
   return (
-    <div className='flex flex-col gap-1'>
-      <div className='flex items-center gap-2 text-sm text-[var(--text-body)]'>
-        <Checkbox
-          size='sm'
-          aria-label={`Copy all in ${folder.name}`}
-          checked={headerState}
-          onCheckedChange={() => onToggleMany(fileIds, headerState !== true)}
-          disabled={disabled}
-        />
-        <button
-          type='button'
-          className='flex min-w-0 flex-1 items-center gap-1 text-left hover:text-[var(--text-primary)]'
-          onClick={() => setExpanded((value) => !value)}
-        >
-          <OverflowText
-            label={`${folder.name} (${selectedCount > 0 ? `${selectedCount}/${total}` : total})`}
-            className='flex-1'
+    <div className='flex flex-col gap-0.5'>
+      <ForkTreeGroupRow
+        label={folder.name}
+        total={fileIds.length}
+        selectedCount={fileIds.filter(isSelected).length}
+        onToggle={(checked) => onToggleMany(fileIds, checked)}
+        expanded={expanded}
+        onExpandedChange={setExpanded}
+        disabled={disabled}
+      />
+      {expanded &&
+        folder.files.map((file) => (
+          <ForkTreeItemRow
+            key={file.id}
+            label={file.label}
+            checked={isSelected(file.id)}
+            onToggle={(checked) => onToggleFile(file.id, checked)}
+            disabled={disabled}
+            nested
           />
-          <ChevronDown
-            className={cn(
-              'size-[14px] shrink-0 text-[var(--text-icon)] transition-transform',
-              expanded && 'rotate-180'
-            )}
-          />
-        </button>
-      </div>
-      {expanded ? (
-        <div className='ml-6 flex flex-col gap-0.5'>
-          {folder.files.map((file) => (
-            <ForkFileRow
-              key={file.id}
-              file={file}
-              checked={isSelected(file.id)}
-              onToggle={onToggleFile}
-              disabled={disabled}
-            />
-          ))}
-        </div>
-      ) : null}
+        ))}
     </div>
   )
 }
 
-interface ForkFileRowProps {
-  file: ForkFileTreeItem
-  checked: boolean
-  onToggle: (fileId: string, checked: boolean) => void
+interface ForkTreeGroupRowProps {
+  label: string
+  total: number
+  selectedCount: number
+  /** Chooses or clears the whole group. */
+  onToggle: (checked: boolean) => void
+  expanded: boolean
+  onExpandedChange: (expanded: boolean) => void
   disabled: boolean
 }
 
-function ForkFileRow({ file, checked, onToggle, disabled }: ForkFileRowProps) {
-  const itemId = useId()
+/**
+ * A group in the fork copy pickers (a resource kind, a file folder), one control tall: its
+ * checkbox and label choose the whole group (mixed while only part is chosen), then the chosen
+ * count, then the chevron, which alone expands it.
+ */
+export function ForkTreeGroupRow({
+  label,
+  total,
+  selectedCount,
+  onToggle,
+  expanded,
+  onExpandedChange,
+  disabled,
+}: ForkTreeGroupRowProps) {
+  const id = useId()
+  const state = selectedCount === 0 ? false : selectedCount === total ? true : 'indeterminate'
   return (
-    <label
-      htmlFor={itemId}
-      className={cn(
-        'flex min-w-0 items-center gap-2 rounded-md py-0.5 text-sm text-[var(--text-body)]',
-        disabled
-          ? 'cursor-not-allowed opacity-60'
-          : 'cursor-pointer hover:text-[var(--text-primary)]'
-      )}
+    <CheckboxRow
+      id={id}
+      size='sm'
+      checked={state}
+      onCheckedChange={() => onToggle(state !== true)}
+      disabled={disabled}
+      trailing={
+        <>
+          <span className='shrink-0 text-caption text-[var(--text-muted)] tabular-nums'>
+            {selectedCount > 0 ? `${selectedCount}/${total}` : total}
+          </span>
+          <Button
+            variant='quiet'
+            size='icon-sm'
+            aria-label={`${expanded ? 'Collapse' : 'Expand'} ${label}`}
+            aria-expanded={expanded}
+            onClick={() => onExpandedChange(!expanded)}
+          >
+            <ChevronDown
+              className={cn('size-3.5 transition-transform', expanded && 'rotate-180')}
+            />
+          </Button>
+        </>
+      }
     >
-      <Checkbox
-        id={itemId}
-        size='sm'
-        checked={checked}
-        onCheckedChange={(value) => onToggle(file.id, value === true)}
-        disabled={disabled}
-      />
-      <OverflowText label={file.label} className='flex-1' />
-    </label>
+      <OverflowText label={label} className='flex-1 text-sm text-[var(--text-primary)]' />
+    </CheckboxRow>
+  )
+}
+
+interface ForkTreeItemRowProps {
+  label: string
+  checked: boolean
+  onToggle: (checked: boolean) => void
+  disabled: boolean
+  /** Under a group: indented one checkbox in, so it sits under the group's label. */
+  nested?: boolean
+}
+
+/** One choosable item in the fork copy pickers, one control tall; its label toggles it. */
+export function ForkTreeItemRow({
+  label,
+  checked,
+  onToggle,
+  disabled,
+  nested,
+}: ForkTreeItemRowProps) {
+  const id = useId()
+  return (
+    <CheckboxRow
+      id={id}
+      size='sm'
+      checked={checked}
+      onCheckedChange={(value) => onToggle(value === true)}
+      disabled={disabled}
+      className={cn(nested && 'ml-5.5')}
+    >
+      <OverflowText label={label} className='flex-1 text-sm text-[var(--text-primary)]' />
+    </CheckboxRow>
   )
 }

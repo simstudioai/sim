@@ -26,7 +26,7 @@ export function IntegrationBlockDetailFallback({
     <div className='flex h-full flex-col bg-[var(--bg)]'>
       <div className={PAGE_HEADER_BAR}>
         <ChipLink href={`/workspace/${workspaceId}/integrations`} leftIcon={ArrowLeft}>
-          Integrations
+          Back
         </ChipLink>
       </div>
     </div>

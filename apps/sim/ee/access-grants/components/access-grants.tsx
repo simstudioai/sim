@@ -1,21 +1,25 @@
 'use client'
 
+import { EmptyLine } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { useQueryStates } from 'nuqs'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
+import { SettingsPanel } from '@/components/settings/settings-panel'
+import { useSettingsSubview } from '@/components/settings/use-settings-subview'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { ItemHolders, MemberAccess } from '@/ee/access-grants/components/access-views'
 import { GrantEditor } from '@/ee/access-grants/components/grant-editor'
-import { GrantRows } from '@/ee/access-grants/components/grant-rows'
+import { grantRow } from '@/ee/access-grants/components/grant-rows'
 import { MemberPicker } from '@/ee/access-grants/components/member-picker'
 import {
   accessGrantsSearchParams,
   accessGrantsUrlOptions,
+  CREATE_GRANT_PARAM,
+  GRANT_ID_PARAM,
   NEW_GRANT,
 } from '@/ee/access-grants/components/search-params'
 import { useAccessGrants } from '@/hooks/queries/access-grants'
@@ -30,15 +34,21 @@ interface AccessGrantsProps {
  */
 export function AccessGrants({ organizationId }: AccessGrantsProps) {
   const [params, setParams] = useQueryStates(accessGrantsSearchParams, accessGrantsUrlOptions)
+  const grantView = useSettingsSubview({
+    idParam: GRANT_ID_PARAM,
+    createParam: CREATE_GRANT_PARAM,
+  })
+  const creatingGrant = grantView.creating || grantView.id === NEW_GRANT
+  const openGrantId = creatingGrant ? null : grantView.id
   const grants = useAccessGrants(organizationId)
   const [searchTerm, setSearchTerm] = useSettingsSearch()
 
   /** Opens one view; the page search belongs to the view it was typed in, so it is cleared. */
   const show = (view: Partial<typeof params>, options?: { history: 'replace' }) => {
     setSearchTerm('')
+    grantView.close({ history: 'replace' })
     void setParams(
       {
-        grant: null,
         'access-user': null,
         'access-item': null,
         'access-workspace': null,
@@ -47,9 +57,15 @@ export function AccessGrants({ organizationId }: AccessGrantsProps) {
       options
     )
   }
-  /** Closing a view replaces it, so Back does not reopen what was just closed. */
-  const backToList = () => show({}, { history: 'replace' })
-  const openGrant = (grantId: string) => show({ grant: grantId })
+  /** Closing a view replaces it, so Back does not reopen what was just closed; a grant goes back. */
+  const backToList = () =>
+    grantView.id !== null || grantView.creating
+      ? grantView.close()
+      : show({}, { history: 'replace' })
+  const openGrant = (grantId: string) => {
+    show({})
+    grantView.open(grantId)
+  }
   const viewMember = (userId: string) => show({ 'access-user': userId })
   /** From "Who has this", a person opens at the place the admin was looking at. */
   const viewMemberHere = (userId: string) =>
@@ -58,14 +74,14 @@ export function AccessGrants({ organizationId }: AccessGrantsProps) {
   const setWorkspace = (workspaceId: string | null) =>
     void setParams({ 'access-workspace': workspaceId }, { history: 'replace' })
 
-  if (params.grant) {
+  if (creatingGrant || openGrantId) {
     return (
       <GrantEditor
-        key={params.grant}
+        key={openGrantId ?? NEW_GRANT}
         organizationId={organizationId}
-        grantId={params.grant === NEW_GRANT ? null : params.grant}
+        grantId={openGrantId}
         onBack={backToList}
-        onCreated={(grantId) => void setParams({ grant: grantId }, { history: 'replace' })}
+        onCreated={grantView.showCreated}
         onViewMember={viewMember}
         onViewItem={viewItem}
       />
@@ -101,46 +117,54 @@ export function AccessGrants({ organizationId }: AccessGrantsProps) {
   }
 
   const query = searchTerm.trim().toLowerCase()
-  const matching = (grants.data ?? []).filter(
+  const loadedGrants = isBlockingQueryError(grants) ? undefined : grants.data
+  const matching = (loadedGrants ?? []).filter(
     (grant) =>
       grant.name.toLowerCase().includes(query) || grant.reason.toLowerCase().includes(query)
   )
   return (
     <SettingsPanel
-      search={{ value: searchTerm, onChange: setSearchTerm, placeholder: 'Search grants...' }}
-      actions={[
-        {
-          id: 'create-grant',
-          text: 'Create grant',
-          icon: Plus,
-          variant: 'primary',
-          onSelect: () => show({ grant: NEW_GRANT }),
-        },
-      ]}
+      search={{ value: searchTerm, onChange: setSearchTerm, placeholder: 'Search grants…' }}
+      actions={
+        loadedGrants
+          ? [
+              {
+                id: 'create-grant',
+                label: 'New grant',
+                icon: Plus,
+                variant: 'primary',
+                onSelect: () => {
+                  show({})
+                  grantView.create()
+                },
+              },
+            ]
+          : []
+      }
     >
-      <SettingsSection label='Check access'>
-        <MemberPicker organizationId={organizationId} selected={null} onChange={viewMember} />
-      </SettingsSection>
-      {grants.isError ? (
+      {grants.isError && (
         <SettingsQueryErrorState
           error={grants.error}
-          fallback='Failed to load grants'
+          fallback="Couldn't load grants"
           isRetrying={grants.isFetching}
           onRetry={() => void grants.refetch()}
-          variant='inline'
         />
-      ) : grants.isPending ? (
-        <SettingsEmptyState variant='inline'>Loading grants...</SettingsEmptyState>
-      ) : (
-        <SettingsSection label={`Grants (${matching.length})`}>
-          {matching.length === 0 ? (
-            <SettingsEmptyState variant='inline'>
-              {query ? `No grants matching "${searchTerm.trim()}"` : 'No grants yet'}
-            </SettingsEmptyState>
+      )}
+      {loadedGrants && (
+        <>
+          {query && matching.length === 0 ? (
+            <EmptyLine>No matching grants</EmptyLine>
           ) : (
-            <GrantRows grants={matching} onOpen={openGrant} />
+            <SettingsList empty='No grants yet'>
+              {matching.map((grant) => grantRow(grant, openGrant))}
+            </SettingsList>
           )}
-        </SettingsSection>
+          <SettingsSection label='Check access'>
+            <SettingsRow label='Member'>
+              <MemberPicker organizationId={organizationId} selected={null} onChange={viewMember} />
+            </SettingsRow>
+          </SettingsSection>
+        </>
       )}
     </SettingsPanel>
   )

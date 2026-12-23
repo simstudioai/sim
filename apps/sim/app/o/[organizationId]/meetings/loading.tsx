@@ -1,6 +1,6 @@
 'use client'
 
-import { ChipSwitch } from '@sim/emcn'
+import { ChipTabs } from '@sim/emcn'
 import { Mic } from '@sim/emcn/icons'
 import { noop } from '@sim/utils/helpers'
 import { useQueryStates } from 'nuqs'
@@ -17,16 +17,16 @@ export default function MeetingsLoading() {
         <Resource.Header
           icon={Mic}
           title='Meetings'
-          actions={[{ text: 'Record', icon: Mic, variant: 'primary', onSelect: noop }]}
+          tabs={
+            <ChipTabs
+              aria-label='Meetings shown'
+              value={view}
+              options={MEETING_VIEWS}
+              onChange={noop}
+            />
+          }
+          actions={[{ label: 'Record', icon: Mic, variant: 'primary', onSelect: noop }]}
         />
-        <div className='flex shrink-0 px-4 py-2'>
-          <ChipSwitch
-            aria-label='Meetings shown'
-            value={view}
-            options={MEETING_VIEWS}
-            onChange={noop}
-          />
-        </div>
         <Resource.Table columns={MEETING_COLUMNS[view]} rows={[]} />
       </Resource>
     </div>

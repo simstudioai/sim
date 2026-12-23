@@ -2,11 +2,10 @@
 
 import { useMemo, useState } from 'react'
 import { INTEGRATION_METADATA } from '@sim/deployment-config/integration-metadata'
-import { ArrowRight, cn, OverflowText } from '@sim/emcn'
+import { Section } from '@sim/emcn'
 import { Table } from '@sim/emcn/icons'
 import { stripVersionSuffix } from '@sim/utils/string'
 import { useParams, useRouter } from 'next/navigation'
-import { HomeSection } from '@/components/home/home-section'
 import { GmailIcon, SlackIcon } from '@/components/icons'
 import { isIntegrationPermitted } from '@/lib/integrations/access'
 import {
@@ -17,6 +16,7 @@ import { isServiceConnected, type ServiceProviderIdentity } from '@/lib/oauth/ut
 import { captureEvent } from '@/lib/posthog/client'
 import { ConnectOAuthModal } from '@/app/workspace/[workspaceId]/components/connect-oauth-modal'
 import { unconnectedIntegrations } from '@/app/workspace/[workspaceId]/home/components/suggested-actions/connect-candidates'
+import { HomeActionRow } from '@/app/workspace/[workspaceId]/home/components/suggested-actions/home-action-row'
 import type {
   Action,
   ActionIcon,
@@ -178,6 +178,7 @@ function scoreCandidate(c: Candidate, signals: Signals): number {
 }
 
 const EMPTY_CREDENTIALS: NonNullable<ReturnType<typeof useWorkspaceCredentials>['data']> = []
+
 const EMPTY_SERVICES: NonNullable<ReturnType<typeof useOAuthConnections>['data']> = []
 
 type ServiceInfo = NonNullable<ReturnType<typeof useOAuthConnections>['data']>[number]
@@ -291,20 +292,12 @@ export function SuggestedActions({ onSelectPrompt, organizationId }: SuggestedAc
     workspaceId,
     enabled: Boolean(workspaceId),
   })
-  const { data: services = EMPTY_SERVICES } = useOAuthConnections()
+  const { data: services = EMPTY_SERVICES } = useOAuthConnections({ enabled: Boolean(workspaceId) })
   const { data: tables = [] } = useTablesList(workspaceId)
   const { data: knowledgeBases = [] } = useKnowledgeBasesQuery(workspaceId, {
     enabled: Boolean(workspaceId),
   })
 
-  const [expanded, setExpanded] = useState(true)
-  /**
-   * Collapsible animations are enabled only after the first user toggle, so
-   * the initially-open, server-rendered panel appears at full height on first
-   * paint instead of replaying the open animation and shifting the input
-   * above it.
-   */
-  const [animationsEnabled, setAnimationsEnabled] = useState(false)
   /**
    * OAuth connect modal target. Setting this opens the modal; setting it back
    * to `null` (via `onOpenChange(false)`) closes it. Mirrors the local-state
@@ -364,6 +357,11 @@ export function SuggestedActions({ onSelectPrompt, organizationId }: SuggestedAc
   }, [withheldTypes, canConnect, canCreateTable, canCreateBase, canUseFiles])
 
   const actions = useMemo(() => {
+    // Organization chat has no workspace to connect an integration to or to personalize from.
+    if (!workspaceId)
+      return INITIAL_PROMPTS.filter((prompt) => isCandidateOffered(prompt, policy)).map(
+        toPromptAction
+      )
     const personalized = services.length > 0 && connectedProviders.size > 0
     const initialOffered =
       policy.canConnect &&
@@ -371,7 +369,7 @@ export function SuggestedActions({ onSelectPrompt, organizationId }: SuggestedAc
       INITIAL_PROMPTS.every((prompt) => isCandidateOffered(prompt, policy))
     if (!personalized && initialOffered) return INITIAL_ACTIONS
     return computeActions(services, signals, policy)
-  }, [connectedProviders, services, signals, policy])
+  }, [workspaceId, connectedProviders, services, signals, policy])
 
   const handleSelect = (action: Action, position: number) => {
     if (workspaceId)
@@ -387,10 +385,7 @@ export function SuggestedActions({ onSelectPrompt, organizationId }: SuggestedAc
       onSelectPrompt(action.prompt)
       return
     }
-    if (!workspaceId) {
-      onSelectPrompt(`${action.label}.`)
-      return
-    }
+    if (!workspaceId) return
     const target = resolveOAuthServiceForSlug(action.slug)
     if (!target) return
     if (target.authType === 'oauth') {
@@ -402,47 +397,24 @@ export function SuggestedActions({ onSelectPrompt, organizationId }: SuggestedAc
     )
   }
 
-  const handleToggleExpanded = () => {
-    if (workspaceId)
-      captureEvent(posthog, 'suggested_actions_toggled', {
-        workspace_id: workspaceId,
-        expanded: !expanded,
-      })
-    setAnimationsEnabled(true)
-    setExpanded((prev) => !prev)
-  }
-
+  if (actions.length === 0) return null
   return (
     <>
-      <HomeSection
-        title='Suggested actions'
-        expanded={expanded}
-        animationsEnabled={animationsEnabled}
-        onToggle={handleToggleExpanded}
-      >
-        {actions.map((action, i) => {
-          const Icon = action.icon
-          return (
-            <button
-              key={action.id}
-              type='button'
-              onClick={() => handleSelect(action, i)}
-              className={cn(
-                'flex min-h-11 items-center gap-2 border-[var(--border)] px-2 py-2 text-left transition-colors md:min-h-0 hover-hover:bg-[var(--surface-5)]',
-                i > 0 && 'border-t'
-              )}
-            >
-              <BrandIcon icon={Icon} className='size-[16px] shrink-0' />
-              <OverflowText
+      <div className='mt-8'>
+        <Section label='Suggested actions' empty={null}>
+          {actions.map((action, i) => {
+            const Icon = action.icon
+            return (
+              <HomeActionRow
+                key={action.id}
+                icon={<BrandIcon icon={Icon} className='size-4 shrink-0' />}
                 label={action.label}
-                className='flex-1 text-sm text-[var(--text-body)]'
-                focusTarget='nearest-interactive'
+                onClick={() => handleSelect(action, i)}
               />
-              <ArrowRight className='size-[16px] shrink-0 text-[var(--text-icon)]' />
-            </button>
-          )
-        })}
-      </HomeSection>
+            )
+          })}
+        </Section>
+      </div>
       {oauthTarget && workspaceId && (
         <ConnectOAuthModal
           mode='connect'

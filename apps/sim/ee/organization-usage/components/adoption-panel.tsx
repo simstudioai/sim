@@ -2,13 +2,14 @@
 
 import { useState } from 'react'
 import {
+  activityListClass,
   Avatar,
   BarChart,
   ChartFrame,
-  Chip,
   ChipDropdown,
   cn,
   DashboardMetric,
+  EmptyLine,
   OverflowText,
   scrollFadeAttributes,
   scrollFadeXClass,
@@ -20,17 +21,18 @@ import {
   TableRow,
   useScrollEdges,
 } from '@sim/emcn'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import {
   ADOPTION_MAX_PAGE,
   ADOPTION_SURFACE_LABELS,
   ADOPTION_SURFACES,
   type AdoptionBreakdownDimension,
-  type AdoptionMemberSort,
   type OrganizationAdoptionBreakdown,
   type OrganizationAdoptionMembers,
 } from '@/lib/api/contracts/organization-adoption'
 import { formatDateShort } from '@/lib/core/utils/date-display'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { formatPercent } from '@/ee/organization-usage/components/activity-summary'
 import { USAGE_CHAT_COLOR, USAGE_PALETTE_CLASS } from '@/ee/organization-usage/constants'
@@ -82,37 +84,44 @@ interface AdoptionPanelProps {
 }
 
 export function AdoptionPanel({ organizationId }: AdoptionPanelProps) {
-  const { window, adoptionSort, adoptionPage, adoptionDimension, setState } = useUsageWindow()
+  const { window, adoptionSort, adoptionDimension, setState } = useUsageWindow()
   const summary = useOrganizationAdoptionSummary(organizationId, window)
-  const members = useOrganizationAdoptionMembers(organizationId, window, adoptionSort, adoptionPage)
+  const members = useOrganizationAdoptionMembers(organizationId, window, adoptionSort)
+  const membersBlocked = isBlockingQueryError(members)
+  const membersData = membersBlocked ? undefined : members.data
+  const memberRows = membersData?.pages.flatMap((page) => page.rows)
+  /** The server stops after its last page, which the CSV export shares. */
+  const atMemberCap =
+    (membersData?.pages.length ?? 0) > ADOPTION_MAX_PAGE && membersData?.pages.at(-1)?.hasMore
   const breakdown = useOrganizationAdoptionBreakdown(organizationId, window, adoptionDimension)
 
-  const data = summary.data
+  const summaryBlocked = isBlockingQueryError(summary)
+  const data = summaryBlocked ? undefined : summary.data
   const metrics = [
     {
       label: 'Active, last day',
       value: count(data?.activeMembers.day),
-      description: 'Members active on the last day of the period, or today.',
+      description: 'Members active on the last day of the period, or today',
     },
     {
       label: 'Active, last 7 days',
       value: count(data?.activeMembers.week),
-      description: 'The 7 days ending with the period, or today.',
+      description: 'The 7 days ending with the period, or today',
     },
     {
       label: 'Active, last 28 days',
       value: count(data?.activeMembers.month),
-      description: 'The 28 days ending with the period, or today.',
+      description: 'The 28 days ending with the period, or today',
     },
     {
       label: 'Coverage',
       value: data ? formatPercent(data.coverage) : undefined,
-      description: 'Share of all members active in this period.',
+      description: 'Share of all members active in this period',
     },
     {
       label: 'Stickiness',
       value: data ? formatPercent(data.stickiness) : undefined,
-      description: 'Average daily active members, as a share of members active in this period.',
+      description: 'Average daily active members, as a share of members active in this period',
     },
   ]
   /** Earlier days read as zero until history was recorded, so the chart says where it starts. */
@@ -121,7 +130,7 @@ export function AdoptionPanel({ organizationId }: AdoptionPanelProps) {
   const chartDescription =
     historyStartsOn && periodStartsOn && periodStartsOn < historyStartsOn
       ? `Days are UTC. Activity history starts on ${formatDateShort(historyStartsOn)}.`
-      : 'Days are UTC.'
+      : 'Days are UTC'
   const series = data?.series.map((point) => ({
     timestamp: point.timestamp,
     value: point.activeMembers,
@@ -129,67 +138,77 @@ export function AdoptionPanel({ organizationId }: AdoptionPanelProps) {
 
   return (
     <>
-      <SettingsSection label='Adoption'>
-        <div className={cn('flex flex-col gap-5', USAGE_PALETTE_CLASS)}>
-          <div className='grid grid-cols-[repeat(auto-fit,minmax(min(120px,100%),1fr))] gap-4'>
-            {metrics.map((metric) => (
-              <DashboardMetric
-                key={metric.label}
-                {...metric}
-                value={summary.isError ? '—' : (metric.value ?? '—')}
-                loading={summary.isPending}
+      {!summary.isLoading && (
+        <SettingsSection label='Adoption'>
+          <div className={cn('flex flex-col gap-5', USAGE_PALETTE_CLASS)}>
+            {summary.error && !summaryBlocked && (
+              <SettingsQueryErrorState
+                error={summary.error}
+                fallback="Couldn't load adoption"
+                isRetrying={summary.isFetching}
+                onRetry={() => void summary.refetch()}
               />
-            ))}
-          </div>
-          <ChartFrame
-            title='Daily active members'
-            description={chartDescription}
-            height={CHART_HEIGHT}
-            loading={summary.isPending}
-            error={summary.isError ? 'Failed to load adoption' : undefined}
-            onRetry={() => void summary.refetch()}
-          >
-            <BarChart
-              label=''
-              xAxisFormat='date'
-              height={CHART_HEIGHT}
-              timeZone='UTC'
-              data={series ?? []}
-              color={USAGE_CHAT_COLOR}
-            />
-          </ChartFrame>
-          {data && (
-            <div className='-mx-2'>
-              <Table variant='list'>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead scope='col'>Surface</TableHead>
-                    <TableHead scope='col' className='text-right whitespace-nowrap'>
-                      Active members
-                    </TableHead>
-                    <TableHead scope='col' className='text-right'>
-                      Uses
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {data.surfaces.map((row) => (
-                    <TableRow key={row.surface}>
-                      <TableCell>{ADOPTION_SURFACE_LABELS[row.surface]}</TableCell>
-                      <TableCell className='text-right tabular-nums'>
-                        {row.activeMembers.toLocaleString()}
-                      </TableCell>
-                      <TableCell className='text-right tabular-nums'>
-                        {row.uses.toLocaleString()}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+            )}
+            <div className='grid grid-cols-[repeat(auto-fit,minmax(min(100px,100%),1fr))] gap-4'>
+              {metrics.map((metric) => (
+                <DashboardMetric
+                  key={metric.label}
+                  {...metric}
+                  value={metric.value ?? '—'}
+                  loading={summary.isPending}
+                />
+              ))}
             </div>
-          )}
-        </div>
-      </SettingsSection>
+            <ChartFrame
+              title='Daily active members'
+              description={chartDescription}
+              height={CHART_HEIGHT}
+              loading={summary.isPending}
+              error={summaryBlocked ? "Couldn't load adoption" : undefined}
+              onRetry={() => void summary.refetch()}
+            >
+              <BarChart
+                label=''
+                xAxisFormat='date'
+                height={CHART_HEIGHT}
+                timeZone='UTC'
+                data={series ?? []}
+                color={USAGE_CHAT_COLOR}
+              />
+            </ChartFrame>
+            {data && (
+              <div className={activityListClass}>
+                <Table variant='list'>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead scope='col'>Surface</TableHead>
+                      <TableHead scope='col' className='text-right whitespace-nowrap'>
+                        Active members
+                      </TableHead>
+                      <TableHead scope='col' className='text-right'>
+                        Uses
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {data.surfaces.map((row) => (
+                      <TableRow key={row.surface}>
+                        <TableCell>{ADOPTION_SURFACE_LABELS[row.surface]}</TableCell>
+                        <TableCell className='text-right tabular-nums'>
+                          {row.activeMembers.toLocaleString()}
+                        </TableCell>
+                        <TableCell className='text-right tabular-nums'>
+                          {row.uses.toLocaleString()}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </div>
+        </SettingsSection>
+      )}
 
       <SettingsSection label='Members'>
         <div className='flex flex-col gap-3'>
@@ -198,47 +217,35 @@ export function AdoptionPanel({ organizationId }: AdoptionPanelProps) {
             className='max-w-full self-start'
             options={MEMBER_SORTS}
             value={adoptionSort}
-            onChange={(value) =>
-              void setState({ adoptionSort: value as AdoptionMemberSort, adoptionPage: 0 })
-            }
+            onChange={(value) => void setState({ adoptionSort: value })}
             aria-label='Sort members by'
           />
-          {members.isError ? (
-            <SettingsEmptyState variant='inline'>
-              Failed to load members. <Chip onClick={() => void members.refetch()}>Retry</Chip>
-            </SettingsEmptyState>
-          ) : !members.data ? (
-            <SettingsEmptyState variant='inline'>Loading members...</SettingsEmptyState>
+          {members.error && (membersBlocked || !members.isFetchNextPageError) && (
+            <SettingsQueryErrorState
+              error={members.error}
+              fallback="Couldn't load members"
+              isRetrying={members.isFetching}
+              onRetry={() => void members.refetch()}
+            />
+          )}
+          {!memberRows ? null : memberRows.length === 0 ? (
+            <EmptyLine>No active members in this period</EmptyLine>
           ) : (
-            <AdoptionMembersTable rows={members.data.rows} />
+            <AdoptionMembersTable rows={memberRows} />
           )}
-          {(adoptionPage > 0 || members.data?.hasMore) && (
-            <div className='flex shrink-0 items-center gap-1'>
-              <Chip
-                disabled={adoptionPage === 0 || members.isFetching}
-                onClick={() => void setState({ adoptionPage: adoptionPage - 1 })}
-              >
-                Previous
-              </Chip>
-              <span
-                className='text-caption text-[var(--text-muted)] tabular-nums'
-                aria-live='polite'
-              >
-                {adoptionPage + 1}
-              </span>
-              <Chip
-                disabled={
-                  !members.data?.hasMore || members.isFetching || adoptionPage >= ADOPTION_MAX_PAGE
-                }
-                onClick={() => void setState({ adoptionPage: adoptionPage + 1 })}
-              >
-                Next
-              </Chip>
-            </div>
+          {!membersBlocked && (
+            <SettingsListPagination
+              hasNextPage={members.hasNextPage}
+              isFetchingNextPage={members.isFetchingNextPage}
+              isFetchNextPageError={members.isFetchNextPageError}
+              error={members.error}
+              fetchNextPage={members.fetchNextPage}
+              fallback="Couldn't load more members"
+            />
           )}
-          {adoptionPage >= ADOPTION_MAX_PAGE && members.data?.hasMore && (
+          {atMemberCap && (
             <span className='text-caption text-[var(--text-muted)]'>
-              The list and the CSV export both stop at 10,000 members.
+              The list and the CSV export both stop at 10,000 members
             </span>
           )}
         </div>
@@ -251,26 +258,26 @@ export function AdoptionPanel({ organizationId }: AdoptionPanelProps) {
             className='max-w-full self-start'
             options={DIMENSIONS}
             value={adoptionDimension}
-            onChange={(value) =>
-              void setState({ adoptionDimension: value as AdoptionBreakdownDimension })
-            }
+            onChange={(value) => void setState({ adoptionDimension: value })}
             aria-label='Break adoption down by'
           />
-          {breakdown.isError ? (
-            <SettingsEmptyState variant='inline'>
-              Failed to load the breakdown.{' '}
-              <Chip onClick={() => void breakdown.refetch()}>Retry</Chip>
-            </SettingsEmptyState>
-          ) : !breakdown.data ? (
-            <SettingsEmptyState variant='inline'>Loading breakdown...</SettingsEmptyState>
-          ) : breakdown.data.rows.length === 0 ? (
-            <SettingsEmptyState variant='inline'>No activity in this period.</SettingsEmptyState>
+          {breakdown.isError && (
+            <SettingsQueryErrorState
+              error={breakdown.error}
+              fallback="Couldn't load the breakdown"
+              isRetrying={breakdown.isFetching}
+              onRetry={() => void breakdown.refetch()}
+            />
+          )}
+          {isBlockingQueryError(breakdown) || !breakdown.data ? null : breakdown.data.rows
+              .length === 0 ? (
+            <EmptyLine>No activity in this period</EmptyLine>
           ) : (
             <>
               <AdoptionBreakdownTable rows={breakdown.data.rows} dimension={adoptionDimension} />
               {breakdown.data.truncated && (
                 <span className='text-caption text-[var(--text-muted)]'>
-                  Showing the 500 largest groups.
+                  Showing the 500 largest groups
                 </span>
               )}
             </>
@@ -290,7 +297,7 @@ function AdoptionMembersTable({ rows }: AdoptionMembersTableProps) {
   const [table, setTable] = useState<HTMLTableElement | null>(null)
   const edges = useScrollEdges(table?.parentElement ?? null, { axis: 'x' })
   return (
-    <div className={cn('-mx-2', scrollFadeXClass)} {...scrollFadeAttributes(edges)}>
+    <div className={cn(activityListClass, scrollFadeXClass)} {...scrollFadeAttributes(edges)}>
       <Table ref={setTable} variant='list'>
         <TableHeader>
           <TableRow>
@@ -312,11 +319,11 @@ function AdoptionMembersTable({ rows }: AdoptionMembersTableProps) {
         <TableBody>
           {rows.map((row) => (
             <TableRow key={row.userId}>
-              <TableCell className='max-w-[220px]'>
-                <div className='flex min-w-0 items-center gap-2.5'>
+              <TableCell className='max-w-55'>
+                <div className='flex min-w-0 items-center gap-2'>
                   <Avatar size='xs' name={row.name} src={row.image} aria-hidden />
                   <div className='flex min-w-0 flex-col'>
-                    <OverflowText label={row.name} className='text-sm text-[var(--text-body)]' />
+                    <OverflowText label={row.name} className='text-sm text-[var(--text-primary)]' />
                     <OverflowText
                       label={row.email}
                       className='text-caption text-[var(--text-muted)]'
@@ -324,7 +331,7 @@ function AdoptionMembersTable({ rows }: AdoptionMembersTableProps) {
                   </div>
                 </div>
               </TableCell>
-              <TableCell className='max-w-[160px]'>
+              <TableCell className='max-w-40'>
                 <OverflowText label={row.department ?? '—'} className='text-sm' />
               </TableCell>
               <TableCell className='text-right tabular-nums'>
@@ -355,7 +362,7 @@ function AdoptionBreakdownTable({ rows, dimension }: AdoptionBreakdownTableProps
   const labels = BREAKDOWN_LABELS[dimension]
   const isMcp = dimension !== 'department'
   return (
-    <div className='-mx-2'>
+    <div className={activityListClass}>
       <Table variant='list'>
         <TableHeader>
           <TableRow>
@@ -376,10 +383,10 @@ function AdoptionBreakdownTable({ rows, dimension }: AdoptionBreakdownTableProps
         <TableBody>
           {rows.map((row) => (
             <TableRow key={row.id}>
-              <TableCell className='max-w-[260px]'>
+              <TableCell className='max-w-65'>
                 <OverflowText
                   label={breakdownLabel(dimension, row.label)}
-                  className='text-sm text-[var(--text-body)]'
+                  className='text-sm text-[var(--text-primary)]'
                 />
               </TableCell>
               <TableCell className='text-right tabular-nums'>

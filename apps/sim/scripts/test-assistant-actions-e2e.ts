@@ -8,6 +8,7 @@ import { createDeferred } from '@sim/testing/helpers/deferred'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId, generateShortId } from '@sim/utils/id'
 import { toArray, toRecord } from '@sim/utils/object'
+import { escapeRegExp } from '@sim/utils/string'
 import { makeSignature } from 'better-auth/crypto'
 import postgres from 'postgres'
 import {
@@ -568,7 +569,7 @@ try {
       waitUntil: 'domcontentloaded',
       timeout: 180_000,
     })
-    await page.getByRole('link', { name: 'Open Salesforce integration', exact: true }).click()
+    await page.getByRole('link', { name: /^Salesforce\b/ }).click()
     await expect(page.getByRole('button', { name: 'Add account', exact: true })).toHaveCount(0)
     await expect(page.getByRole('button', { name: /^Reconnect / })).toBeVisible()
     await capture('integration-account-actions')
@@ -592,7 +593,7 @@ try {
       assert.equal(data.account.credentialId, account.credentialId)
       assert.equal(data.tools.length > 0, account.supported, account.name)
       await page
-        .getByRole('link', { name: `Open ${account.name} integration`, exact: true })
+        .getByRole('link', { name: new RegExp(`^${escapeRegExp(account.name)}\\b`) })
         .click()
       const permissions = page.getByRole('textbox', { name: 'Search tools', exact: true })
       if (account.supported) {
@@ -604,16 +605,14 @@ try {
       await capture(`integration-detail-${account.name.toLowerCase().replaceAll(' ', '-')}`)
     }
     await page.goto(`${baseUrl.origin}${root}/integrations`)
-    await expect(
-      page.getByRole('link', { name: 'Open Salesforce integration', exact: true })
-    ).toBeVisible()
+    await expect(page.getByRole('link', { name: /^Salesforce\b/ })).toBeVisible()
     await capture('integrations-desktop')
   })
   await check(
     'A synthetic duplicate-provider fixture isolates permissions and disconnects only the selected account',
     async () => {
       await page.goto(`${baseUrl.origin}${root}/integrations`)
-      await page.getByRole('link', { name: 'Open Jira integration', exact: true }).click()
+      await page.getByRole('link', { name: /^Jira\b/ }).click()
       await expect(page).toHaveURL((url) => url.searchParams.get('integration') === 'source:jira')
       const accountsUrl = page.url()
       const firstAccount = page.getByRole('link', {
@@ -632,21 +631,23 @@ try {
         .getByRole('button', { name: 'Add account', exact: true })
       await expect(addAccount).toBeVisible()
       await capture('integration-multiple-accounts')
+      await expect(page.getByRole('button', { name: /^Disconnect / })).toHaveCount(0)
       for (const [email, other] of [
         ['taylor@acme.example', 'launch-team@acme.example'],
         ['launch-team@acme.example', 'taylor@acme.example'],
       ]) {
+        await page.getByRole('link', { name: `Open ${email} account`, exact: true }).click()
         await page.getByRole('button', { name: `Disconnect ${email}`, exact: true }).click()
         const rowConfirmation = page.getByRole('dialog', { name: 'Disconnect Jira', exact: true })
         await expect(rowConfirmation).toContainText(email)
         await expect(rowConfirmation).not.toContainText(other)
         await rowConfirmation.getByRole('button', { name: 'Cancel', exact: true }).click()
         await expect(rowConfirmation).toBeHidden()
-        assert.equal(page.url(), accountsUrl)
+        await page.goto(accountsUrl)
       }
-      await expect(
-        page.getByRole('button', { name: 'Jira integration actions', exact: true })
-      ).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Actions for Jira', exact: true })).toHaveCount(
+        0
+      )
       await page.setViewportSize({ width: 390, height: 844 })
       await capture('integration-multiple-accounts-mobile')
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
@@ -705,7 +706,7 @@ try {
       assert.equal((await disconnected).status(), 200)
       await expect(confirmation).toBeHidden()
       await expect(
-        page.getByText('This account is no longer connected.', { exact: true })
+        page.getByText('This account is no longer connected', { exact: true })
       ).toBeVisible()
       await expect(page.getByRole('textbox', { name: 'Search tools', exact: true })).toHaveCount(0)
       const states =
@@ -739,7 +740,7 @@ try {
         )
       )
       await page.goto(`${baseUrl.origin}${root}/integrations`)
-      await page.getByRole('link', { name: 'Open Coda integration', exact: true }).click()
+      await page.getByRole('link', { name: /^Coda\b/ }).click()
       await expect(page).toHaveURL((url) => url.searchParams.get('integration') === 'source:coda')
       const detailUrl = page.url()
       const connect = page.getByRole('button', { name: 'Connect Coda', exact: true })
@@ -751,7 +752,7 @@ try {
       forgedUrl.searchParams.set('account', firefliesCredentialId)
       await page.goto(forgedUrl.toString())
       await expect(
-        page.getByText('This account is no longer connected.', { exact: true })
+        page.getByText('This account is no longer connected', { exact: true })
       ).toBeVisible()
       await expect(page.getByRole('button', { name: /^Disconnect / })).toHaveCount(0)
       await expect(page.getByRole('textbox', { name: 'Search tools', exact: true })).toHaveCount(0)
@@ -759,17 +760,13 @@ try {
       try {
         await page.goto(detailUrl)
         await expect(
-          page.getByText('This integration is no longer available.', { exact: true })
+          page.getByText('This integration is no longer available', { exact: true })
         ).toBeVisible()
         await expect(connect).toHaveCount(0)
-        await page.getByRole('link', { name: 'Integrations', exact: true }).first().click()
+        await page.getByRole('link', { name: 'Connect', exact: true }).first().click()
         await expect(page).toHaveURL((url) => !url.searchParams.has('integration'))
-        await expect(
-          page.getByRole('link', { name: 'Open Fireflies integration', exact: true })
-        ).toBeVisible()
-        await expect(
-          page.getByRole('link', { name: 'Open Coda integration', exact: true })
-        ).toHaveCount(0)
+        await expect(page.getByRole('link', { name: /^Fireflies\b/ })).toBeVisible()
+        await expect(page.getByRole('link', { name: /^Coda\b/ })).toHaveCount(0)
         await capture('integration-disabled-empty')
       } finally {
         await sql`update organization_search_integration set approved = true where organization_id = ${organizationId} and connector_type = 'coda'`
@@ -790,8 +787,7 @@ try {
       try {
         await page.goto(`${baseUrl.origin}${root}/integrations`)
         const salesforce = page.getByRole('link', {
-          name: 'Open Salesforce integration',
-          exact: true,
+          name: /^Salesforce\b/,
         })
         await expect(salesforce).toBeVisible()
         await salesforce.click()
@@ -1271,7 +1267,7 @@ try {
         route.request().method() === 'GET' ? route.abort('failed') : route.continue()
       )
       try {
-        await expect(page.getByRole('button', { name: 'Retry', exact: true })).toBeVisible({
+        await expect(page.getByRole('button', { name: 'Try again', exact: true })).toBeVisible({
           timeout: 15_000,
         })
         await expect(reviewCards).toHaveCount(0)
@@ -1279,7 +1275,7 @@ try {
       } finally {
         await page.unroute(reviewUrl)
       }
-      await page.getByRole('button', { name: 'Retry', exact: true }).click()
+      await page.getByRole('button', { name: 'Try again', exact: true }).click()
       await expect(reviewCards).toHaveCount(2)
       await expect(
         reviewCards.nth(0).getByText('Review the support handoff', { exact: true })
@@ -1433,7 +1429,7 @@ try {
         await reviewCards.nth(0).getByRole('button', { name: 'Cancel', exact: true }).focus()
         await page.keyboard.press('Enter')
         await expect.poll(() => decisionRequested).toBe(true)
-        const composer = page.getByRole('textbox', { name: 'Ask Sim', exact: true })
+        const composer = page.getByRole('textbox', { name: 'Message', exact: true })
         await composer.fill('Keep my focus here')
         releaseDecision.resolve()
         assert.equal((await cancellation).status(), 200)
@@ -1469,7 +1465,7 @@ try {
           await page.keyboard.press('Enter')
           await expect.poll(() => decisionRequested).toBe(true)
           if (intent === 'focus') {
-            const composer = page.getByRole('textbox', { name: 'Ask Sim', exact: true })
+            const composer = page.getByRole('textbox', { name: 'Message', exact: true })
             await composer.fill('Continue elsewhere')
             await expect(composer).toBeFocused()
             await composer.evaluate((element) => {
@@ -1691,11 +1687,12 @@ try {
         })
         try {
           await page.reload()
-          await expect(
-            page.getByText('Could not load action history', { exact: true })
-          ).toHaveCount(index + 1, { timeout: 15_000 })
+          await expect(page.getByText("Couldn't load action history", { exact: true })).toHaveCount(
+            index + 1,
+            { timeout: 15_000 }
+          )
           const historyError = page
-            .getByText('Could not load action history', { exact: true })
+            .getByText("Couldn't load action history", { exact: true })
             .last()
           await historyError.hover()
           await page.mouse.wheel(0, -1000)
@@ -1706,7 +1703,7 @@ try {
         } finally {
           await page.unroute(`${receiptsUrl}*`)
         }
-        await page.getByRole('button', { name: 'Retry', exact: true }).first().click()
+        await page.getByRole('button', { name: 'Try again', exact: true }).first().click()
         await expect(
           page
             .getByRole('region', { name: 'Create Jira issue receipt' })
@@ -1732,7 +1729,9 @@ try {
           await captureExpandedReceipt(
             `action-receipt-${fixture.label.toLowerCase().replaceAll(' ', '-')}`,
             receipt.getByRole('button', {
-              name: new RegExp(`^(View|Hide) Create Jira issue receipt: ${fixture.label}$`),
+              name: new RegExp(
+                `^(View|Hide) Create Jira issue receipt: ${escapeRegExp(fixture.label)}$`
+              ),
             })
           )
         }

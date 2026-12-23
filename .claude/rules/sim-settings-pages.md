@@ -3,6 +3,8 @@ description: Settings page layout and SettingsPanel design-system compliance
 paths:
   - "apps/sim/app/workspace/*/settings/**"
   - "apps/sim/app/o/*/settings/**"
+  - "apps/sim/app/account/settings/**"
+  - "apps/sim/app/selfhost/settings/**"
   - "apps/sim/app/workspace/*/{integrations,skills,upgrade}/**"
   - "apps/sim/app/workspace/*/components/{resource-tile,credential-detail}/**"
   - "apps/sim/components/{settings,permissions}/**"
@@ -11,396 +13,143 @@ paths:
 
 # Settings Pages
 
-Workspace and organization `settings/[section]/layout.tsx` own page chrome via
-`SettingsHeaderShell` — a fixed header bar (a left back chip + right-aligned
-action chips), a scroll region, and a centered `max-w-[48rem]` content column led
-by a **title + description from navigation metadata**. The chrome stays mounted
-across section navigation. Its routed title and description are available before
-the section body resolves. Each section renders through the **`SettingsPanel`**
-registrar
-(`@/components/settings/settings-panel`), which feeds
-the shell its header data and renders only the section body. Sections supply
-**data**, never chrome.
+Every settings plane (workspace, organization, account, self-host) shares one shell. `settings/[section]/layout.tsx` owns the chrome through `SettingsHeaderShell` (the account and self-host planes through `StandaloneSettingsShell`), and it stays mounted across section navigation. A section renders through **`SettingsPanel`** (`@/components/settings/settings-panel`), which hands the shell its header data and renders only the body. Sections supply data, never chrome.
 
-Do NOT hand-roll any of these in a settings page — they are owned by the layout
-shell (fed through `SettingsPanel`):
+The shell owns, so a page never hand-rolls:
 
-- `<div className='flex h-full flex-col bg-[var(--bg)]'>` shell
-- the header bar — compose `PAGE_HEADER_BAR` (`@/components/page-header-bar`); never rewrite its padding
-- the scroll container (`min-h-0 flex-1 overflow-y-auto px-6 [scrollbar-gutter:stable_both-edges]`)
-- the content column (`mx-auto … max-w-[48rem] … gap-7`)
-- a title block (`<h1 className='font-medium text-[var(--text-body)] text-lg'>` + `<p className='text-[var(--text-muted)] text-md'>`)
-- the page-level search input
+- the 48px top bar (`PAGE_HEADER_BAR` from `@/components/page-header-bar`) with a bottom divider, holding only the `Settings / Page` breadcrumb, or `Back` on a detail sub-view;
+- the scroll region and the 700px column (`SETTINGS_COLUMN_CLASS` with `SETTINGS_FRAME_ATTRIBUTE`, from `@/components/settings/settings-frame`), 32px under the bar, 24px between the title, the search and each section;
+- the title row: `<h1 className={pageHeadingClassName}>` (24/32, the same on a detail sub-view) with the page's actions on its right;
+- the page search: a 240px field with any filter or sort after it, each quiet (`ChipDropdown variant='ghost'`, `DateRangeFilter variant='ghost'`, the bare sort chip).
 
-## Canonical page shape
+Page copy follows `sim-ui-copy.md`: no page description, no section heading that repeats the page title, and a row description only when it informs.
 
-```tsx
-import { SettingsPanel } from '@/components/settings/settings-panel'
-
-return (
-  <SettingsPanel
-    actions={[{ text: 'Create', icon: Plus, variant: 'primary', onSelect: onCreate }]}
-    search={{ value: searchTerm, onChange: setSearchTerm, placeholder: 'Search …' }}
-  >
-    {/* body only — sections, lists, forms */}
-  </SettingsPanel>
-)
-```
-
-When the page has modal/dialog siblings, wrap them with the panel in a fragment:
+## Page shape
 
 ```tsx
 return (
   <>
-    <SettingsPanel actions={…}>{body}</SettingsPanel>
+    <SettingsPanel
+      actions={[{ label: 'New API key', icon: Plus, onSelect: onCreate }]}
+      search={{ value: searchTerm, onChange: setSearchTerm, placeholder: 'Search API keys…' }}
+    >
+      {/* body only: sections, lists, forms */}
+    </SettingsPanel>
     <SomeModal … />
   </>
 )
 ```
 
-## `SettingsPanel` props
+`SettingsPanel` props:
 
-- `actions?: SettingsAction[]` — right-aligned header chips, **data only**:
-  `{ id?, text, textTone?: 'error', icon?, variant?: 'primary'|'destructive', active?,
-  onSelect, onPrefetch?, disabled?, tooltip? }`.
-  The shell renders each as a `Chip` — never pass JSX, a `<div>`, or `className`
-  (the locked contract: it's structurally impossible to vibe-code a padding
-  change). Multiple/conditional actions are a plain array
-  (`[...(canManage ? [{…}] : []), …]`). Labels are **sentence case** (`Add override`,
-  not `Add Override`). A disabled action that needs to explain itself sets
-  `tooltip` (the shell renders the hover tooltip, disabled chip included). An action
-  that wants to warm a route on hover sets `onPrefetch`; the shell wires it. A label
-  that flips while pending (`Delete` → `Deleting...`) sets a stable `id`, or the chip
-  remounts mid-action. Save/Discard pairs come from the `saveDiscardActions()`
-  helper (spread it into `actions`).
-- `back?: SettingsBackAction` (`{ text, icon?, onSelect }`) — left-aligned back
-  chip for a **detail sub-view** (e.g. a selected MCP server, a permission group,
-  a retention policy). Detail sub-views render through `SettingsPanel` like list
-  pages — they do NOT hand-roll their own shell.
-- `docsLink?: string` — renders the header's `Docs` `ChipLink`.
-- `search?: { value; onChange: (value: string) => void; placeholder?; disabled? }` —
-  renders the canonical search field directly below the title. Pass `setSearchTerm`
-  straight to `onChange`. Use this for a standalone search; if search shares a row
-  with other controls (sort, filters, a date picker), render that whole row in
-  `children` instead and omit the prop.
-- `title?` / `description?` — overrides for the nav-driven defaults. **Only** for a
-  detail sub-view that needs a different heading; normal pages never pass these.
-  A top-level page's header identity must remain stable while its data loads:
-  never replace navigation metadata with client-fetched copy after first paint.
-  Put data-dependent context in the page body instead.
-- `scrollContainerRef?: React.Ref<HTMLDivElement>` — forwards a ref to the scroll
-  region (e.g. programmatic scroll-to-bottom).
+- `actions?: SettingsAction[]`, data only: `MenuAction`'s `label`, `disabled`, `disabledReason` plus `{ id?, icon, textTone?: 'error', variant?: 'primary' | 'destructive', active?, onSelect, onPrefetch? }`. `icon` is required (the verb's mark, below), except on Save and Discard (`id: 'save' | 'discard'`), which stay text-only. Build a shared verb through the `…/components/row-actions` builders (`deleteAction(fn, { label: 'Remove' })`, `editAction`, `openLinkAction`). Every action renders as a quiet `Chip`; `variant` ranks it and never paints a fill, and `destructive` turns red only on hover. Never pass JSX or `className`. Conditional actions are array spreads (`...(canManage ? [{…}] : [])`). A disabled action explains itself with `disabledReason`. A label that flips while pending (`Delete` → `Deleting…`) needs a stable `id`, or the chip remounts.
+- `back?: { onSelect }`: the top bar's `Back` on a detail sub-view. It always reads `Back`.
+- `title?` / `meta?`: accepted only with `back`. `title` is the record's name; `meta` is a data line only (an email, a provider, an owner and date), never prose or a repeat of the body. A top-level page's title comes from navigation and never changes after first paint.
+- `search?: { value, onChange, placeholder?, disabled?, trailing? }`: the page search. Pass `setSearchTerm` straight to `onChange`; a filter or sort for that line goes in `trailing`.
+- `docsLink?`: the header's `Docs` chip, only on SSO and its tabs, Search MCP, and an integration's provider and source details.
+- `scrollContainerRef?`: the scroll region, for programmatic scrolling.
 
-## Title + description live in navigation metadata
+## Adding a page
 
-`apps/sim/components/settings/navigation.ts` is the single source of truth (the
-`settings/navigation.ts` in the route tree is only a re-export shim). Each `SETTINGS_SECTION_REGISTRY` entry's one-line description is
-`unified.description` (a plane projection's `planes.<plane>.description` overrides it where that
-plane's scope differs), or, for a section that exists only on a standalone plane, its
-`planes.<plane>.description`; `SettingsPanel`
-resolves both via `getSettingsSectionMeta(plane, section)` and the
-`SettingsSectionProvider` the settings shell wraps around the active section.
+1. In `apps/sim/components/settings/navigation.ts`, add the id to `UnifiedSettingsSection` and a `SETTINGS_SECTION_REGISTRY` entry with `label`, `icon` and `unified: { id, group, order }`, plus gating flags (`requiresHosted`, `requiresEnterprise`, …). `group` is the sidebar group: `account` (titled Personal), `workspace`, `tools`, `developer`, `enterprise`, `organization` or `platform`. Add `planes` only when the section also exists on a standalone plane.
+2. Register the module in `SECTION_MODULES` (`settings/section-warmers.ts`) and add its case to the `effectiveSection` switch in `settings/[section]/settings.tsx`.
+3. Build the body inside `SettingsPanel`.
+4. Extract client-safe React Query options only when a second consumer or a server boundary needs them; intent warmers reuse those exact options, warm only authorized destinations, and keep `check:tool-registry-boundary` green.
 
-Adding a new settings page:
+## The frame
 
-1. Add the section id to the `UnifiedSettingsSection` union + a `SETTINGS_SECTION_REGISTRY`
-   entry (with `label` **and** its description, as described above) in `components/settings/navigation.ts`. Keep descriptions verb-first, one line,
-   ~40–55 chars, in the product voice (see `.claude/rules/constitution.md`).
-2. Register its module in `SECTION_MODULES` (`settings/section-warmers.ts`) and render it
-   inside the shell's `effectiveSection` switch in `settings/[section]/settings.tsx`.
-3. Build the component body inside `<SettingsPanel>` — no shell, no title block.
-4. When a real second consumer or server boundary needs it, extract client-safe React Query options;
-   otherwise keep them with the hook. Approved intent warmers reuse those exact options and must keep
-   `check-tool-registry-boundary` green. Warm only authorized destinations, preserve the current
-   section during the transition, and follow `sim-react-performance.md` recovery rules; never render
-   temporary default data that will be replaced after load.
+Paper's settings design (Platform: Core "Settings / Preferences", "Settings Section / 700px") is the source.
 
-## Text-scale tokens (no literal pixel sizes)
+- **Controls** are 32px: the column sets `--chip-height`, so never size a chip, dropdown or input by hand.
+- **Column**: 700px; no page widens it. A wide table or chart scrolls inside its card (`overflow-x-auto`); a grid drops to two columns or stacks.
+- **Section**: a 16px medium title 12px above one card (1px `--border`, 12px corners, `--surface-2`). Sections stand 24px apart. No count in the title, no divider under it.
+- **`SettingsSection` card**: 16px top and bottom, 20px sides; each direct child is one row, 24px from the next, with no dividers. A field group (label, control, hint) is one child: wrap it in a `div`.
+- **`SettingsList` card**: 8px top and bottom, 12px sides, so row text lands 20px in, level with a settings row's label.
+- **One card per section**: never a border, tinted box or second card inside a card, and never a `SettingsList` inside a `SettingsSection` (make them siblings).
+- **No bleed offsets** (`-mx-2`, `px-2`, `pl-2`) in a card. A list of rows inside a card beside other content is a `<ul className={activityListClass}>` (emcn), the one sanctioned bleed.
+- **Flat outside the frame**: the card is CSS keyed on the frame attribute, so a portalled dialog or menu, a side panel, or a non-settings page renders `SettingsSection`/`SettingsList` flat. The classes live only in `settings-frame.ts`.
+- **Page-level content** sits on the column, outside any card: the search, `ChipTabs` (the body's first child), a page-wide `EmptyLine`, and `SettingsListPagination` under its list's card.
 
-Settings pages never use a literal `text-[Npx]` class — always a named token from
-the scale in `sim-styling.md` ("Text Scale"). Find stragglers with
-`rg 'text-\[1[0-8]px\]' apps/sim/app/workspace apps/sim/ee`.
+Type follows `sim-styling.md` → "Type, spacing, radii, shadows"; on a settings page a `SettingsRow` description is 13px `text-control` muted, and the 16px section title belongs to the frame. Body chips rest quiet: `primary` only for a dialog footer's main action or a form's own submit.
 
-The two-line list row (title over a muted subtitle — a name + email, a tool name
-+ description, a server name + status) is **not something you build**: it is
-`SettingsResourceRow`, which owns the pairing
-(`text-[var(--text-body)] text-sm` over `text-[var(--text-muted)] text-caption`).
-See "The resource row" below.
+## Rows and lists
 
-For a toggle row (a `Switch` with a title and optional description), use the emcn
-`Label` component for the title — never a hand-rolled `<span>` — paired with
-`Switch`'s `id`/`Label`'s `htmlFor`:
+- **A setting on one line** (a `Switch`, a select, a value) is a `SettingsRow` (`…/components/settings-field`): `label`, `htmlFor` paired with the control's `id`, an optional `description` 4px under the label, the control 24px to the right (a select is 180px, `w-45`). The label column keeps at least 128px, so a short control (a chip, a value, a switch) stays on the label's line at any width; in a section under 416px a select fills the row under its label. A row is at least 40px tall (42px with a description), 24px from the next. Never an ⓘ tooltip holding what a description should say; an on/off setting is a `Switch`, never an On/Off `ChipSwitch`.
+- **A list of records** (keys, members, servers, groups, requests) is a `SettingsList` (`…/components/settings-list`: `title`, `empty`, `actions` as quiet chips, `status` for a read failure in place of the rows (outside the card), `layout='columns'`) of emcn `ActivityRow`s at the default density. Actions follow `sim-styling.md` → "Row actions"; a read-only row passes `<SettingsRowActions subject={…} actions={…} />` (`…/components/row-actions-menu`) as its `actions`.
+- **A person row** is `MemberRow` (`…/components/member-row`); its avatar is `sim-styling.md` → The sanctioned forms (Person).
+- **A row of fields** (the secrets editor, a headers editor) is a key/value grid: the name 240px in mono, the value filling the rest, one `RowActionsMenu` slot per row.
+- A link that leaves settings for a heavy page (a workspace, a chat) does not prefetch: `ChipLink prefetch={false}`, or `render={<Link href={…} prefetch={false} />}` on an `ActivityRow`.
+- A genuine data table with column headers stays a table.
 
 ```tsx
-<div className='flex items-center justify-between'>
-  <div className='flex flex-col gap-1'>
-    <Label htmlFor='my-toggle'>Enable thing</Label>
-    <p className='text-[var(--text-muted)] text-caption'>One-line description.</p>
-  </div>
-  <Switch id='my-toggle' checked={enabled} onCheckedChange={onToggle} />
-</div>
-```
-
-`Label`'s own default styling (`font-medium text-[var(--text-primary)]
-text-small`) already matches the established title treatment — do not add a
-`className` overriding its size/color unless the row genuinely needs something
-different.
-
-`--text-primary`/`--text-secondary` and `--text-body`/`--text-muted` are both real,
-independently-defined tokens (not interchangeable — they resolve to different
-colors) and both see legitimate use across settings pages; this rule only pins
-down the **row title/subtitle** shape above, not every text element on every page.
-
-## The resource row
-
-**`SettingsResourceRow`** (`…/components/settings-resource-row`) is *the* list row
-for every settings resource — and for skills, integrations, and the `ee/` surfaces
-too. It owns the tile, the title/subtitle tokens, the row padding and bleed
-(`-mx-2 … rounded-lg p-2`), the hit area, the focus ring, the navigation chevron,
-and — on activatable rows only — the hover band. Never hand-roll any of it, and never wrap the row in your own
-`<button>` or `<Link>` — that is what `onClick`/`href` are for.
-
-```tsx
-<div className={RESOURCE_LIST_STACK}>
-  {items.map((item) => (
-    <SettingsResourceRow
-      key={item.id}
-      icon={<Wrench className='text-[var(--text-icon)]' />}
-      iconFilled
-      title={item.name}
-      description={item.summary}
-      onClick={() => open(item.id)}   // or href={`…/${item.id}`}
-      clickLabel={`Open ${item.name}`}
-      navigable
+<SettingsList title='Personal' empty='No API keys yet'>
+  {keys.map((key) => (
+    <ActivityRow
+      key={key.id}
+      readOnly
+      title={key.name}
+      detail={key.displayKey}
+      textMetadata={formatLastUsed(key)}
+      actions={
+        <SettingsRowActions
+          subject={key.name}
+          actions={[{ label: 'Delete', icon: Trash, destructive: true, onSelect: () => confirmDelete(key) }]}
+        />
+      }
     />
   ))}
-</div>
+</SettingsList>
 ```
 
-- `icon?` + `iconVariant` — `tile` (default, the 36px bordered tile), `plain` (a
-  bare 14px glyph), `custom` (you supply the whole tile, e.g. the brand-tinted
-  `IntegrationTile`). Omit `icon` entirely for resources with no identity glyph
-  (an API key, a permission group). `iconFilled` uses the skills/tools fill;
-  `iconFill` lets an uploaded image reach the tile edge.
-- `onClick` / `href` — makes the **whole row** activatable via a stretched
-  overlay. Prefer `href` when the destination is a route, so the row keeps
-  prefetch, middle-click, and open-in-new-tab. Always pass `clickLabel` with
-  either — the overlay holds no text, so it is the control's *only* accessible
-  name. The props type requires it whenever `onClick` or `href` is set.
-- `navigable` — appends the one canonical chevron. Set it on rows that open a
-  detail page; leave it off when `onClick` acts in place (revealing a folder).
-  Never import an arrow yourself: `lucide-react` and `@sim/emcn/icons` ship
-  visibly different glyphs, and the row already picked one. A sanctioned bespoke
-  row (below) draws it with `RESOURCE_ROW_ARROW_CLASSES` from the same module.
-- `trailing` vs `badge` — `trailing` is for **interactive** controls (a `Chip`, a
-  `RowActionsMenu`) and sits above the hit area. `badge` is for **decoration** (a
-  status tag) and is click-through. Putting a badge in `trailing` turns the row's
-  right edge into a dead zone.
-- `RESOURCE_LIST_STACK` / `RESOURCE_LIST_GRID` — the single-column and two-up
-  containers. A `SettingsResourceRow` carries its own `-mx-2` bleed and padding,
-  so a container holding one only sets rhythm: never add a second `-mx-2` (they
-  stack into a 16px bleed) and never a different gap. A list of hand-rolled rows
-  is the opposite — there the container owns the bleed. A row inside a
-  fixed-height `overflow-y-auto` box, or a heading that must line up with the
-  section labels under it, passes `flush` to drop the bleed and padding.
-  `RESOURCE_LIST_GRID` budgets its column gap for the bleed (24px of track gap
-  minus 16px of bleed = an 8px gutter); narrowing that gap makes neighbouring
-  rows — and their stretched hit areas — overlap, so a click in the gutter opens
-  the wrong card.
+## Shared primitives
 
-**Three-dots vs. chevron** is not a taste call:
+- **`SettingsSection`** (`…/components/settings-section/settings-section`, no barrel): `label`, with `headerAccessory` beside it and one `action` on the header's right, over the card.
+- **`SettingsField`** (`…/components/settings-field`): a stacked field, the label over its control or read-only value with a `hint` or `error` under it. Pair `htmlFor` with the control's `id`; `breakAll` for a long URL or key. Never hand-roll a label over a field.
+- **Role**: `RoleSelect`, per `sim-styling.md` → The sanctioned forms (Role).
+- **`ChipTabs`** switch a page's views (SSO, Recently deleted, Requests), as the body's first child.
+- **Loading**: until its first read settles, a page body, section or list renders nothing, its title included. No skeletons, no `Loading…` lines (a whole-page gate such as the access check uses `LoadingStatus`).
+- **Header while loading or failed**: the page search stays. A create action (`New …`, `Add …`, `Invite`) appears only once the read behind its list has landed, and stays hidden after that read fails; never show it disabled for loading. Any other action that needs the failed read stays, disabled with a `disabledReason` (`Members haven't loaded`). A command the viewer's role can never use (Save, Revoke, Cancel, Manage, View usage) is left out, never shown disabled; `disabledReason` is for state (loading, nothing left to add, locked, offline), not role (`sim-styling.md` → Row actions → Read-only). A page whose read decides whether it is gated at all (custom blocks, sandboxes) keeps a bare header until it lands.
+- **Empty**: a list's `empty` line; a page-wide one is emcn `EmptyLine`.
+- **`SettingsQueryErrorState`** (`…/components/settings-query-error`: `error`, `fallback`, `isRetrying`, `onRetry`, `inline`) renders `ResourceLoadError`: a notification in the shell, a band in a dialog. Render it whenever the read failed, and never with the list's `empty` line. Hide the data only when `isBlockingQueryError(query)` (`@/lib/api/client/errors`: nothing loaded, or the server refused with 401/403/404); through any other background failure keep cached content, mounted editors and drafts.
+- **`SettingsListPagination`** (`…/components/settings-list-pagination`): loads the next page as the list's end scrolls near, on a spinner, with the error and `Try again` on failure (a focus-only `Load more` keeps it keyboard-reachable). Pass the infinite query's `hasNextPage`, `isFetchingNextPage`, `isFetchNextPageError`, `error`, `fetchNextPage` and a `fallback`.
+- **`ResourceTile`** / `RESOURCE_TILE_BASE` + `RESOURCE_TILE_PLAIN` (`app/workspace/[workspaceId]/components/resource-tile`): the 36px tile, for a detail heading only.
 
-- Opens a **detail page** → `navigable` + a whole-row click, and no `Delete` in
-  the row (it lives in the detail header). The one exception is a connected
-  account in organization Integrations (`integration-detail.tsx`): its row
-  carries **Reconnect** and **Disconnect** chips, because members could not find
-  them behind the account page. Disconnect still confirms.
-- **No detail page** → a `RowActionsMenu` in `trailing`, and no `navigable`
-  chevron. The row may still take an `onClick` for an in-place action — a folder
-  mount reveals itself in Finder and also carries a `...` menu — but a row must
-  never offer both a chevron and a menu.
+## Header actions
 
-## Other shared settings primitives (do not re-roll these)
+Actions read quietest first, destructive last: `[secondary] → Discard → Save → Delete`. `orderHeaderActions()` ranks them (secondary → `id:'discard'` → `variant:'primary'` → `id:'delete'` / `variant:'destructive'`) in `SettingsHeaderShell`, `SettingsActionChips` and `Resource.Header`, so array order does not matter. The bar and action cluster come from `PAGE_HEADER_BAR` and `HEADER_ACTION_CLUSTER`; never re-derive them.
 
-- **`SettingsSection`** (`…/components/settings-section/settings-section` — this
-  directory has no barrel) — muted label, hairline
-  divider, body. Also carries `headerAccessory` and `action` slots. Never
-  re-derive the label/divider chrome; `sim-styling.md` owns those tokens.
-- **`SettingsField`** (`…/components/settings-field`) — a read-only label/value
-  pair in a detail body: muted caption over the value. Pass the value as text and it
-  renders the value paragraph itself; pass a node when the value needs its own
-  presentation (a control, an icon beside the value, status styling).
-- **`SettingsEmptyState`** (`…/components/settings-empty-state`) — the canonical
-  muted status message for empty lists, "no results", loading gates, and failed
-  reads. `variant='fill'` (default) centers in the available height;
-  `variant='inline'` sits in flow. Never hand-roll its layout.
-- **`SettingsQueryErrorState`** (same module) — the muted read-failure message
-  with an accessible alert and retry control. Show an initial failure when data
-  is unavailable; preserve cached content, mounted editors, and unsaved drafts
-  during background failures, using an inline status. Validation and mutation
-  failures retain their error styling.
-- **`RowActionsMenu`** (`…/components/row-actions-menu`) — the trailing `...`
-  actions menu for a list row. Pass `label` (aria-label) and
-  `actions: RowAction[]` (`{ label, onSelect, destructive?, disabled? }`); the
-  component renders the canonical flush `...` trigger + `DropdownMenuContent`.
-  Conditional items become array spreads: `...(canManage ? [{…}] : [])`. Never
-  hand-roll the `<DropdownMenu>` + `<MoreHorizontal>` trigger per page.
-- **`RESOURCE_TILE_BASE`** + one of `RESOURCE_TILE_FILL` / `RESOURCE_TILE_PLAIN`
-  (`app/workspace/[workspaceId]/components/resource-tile` — note: *not* under
-  `settings/`, unlike the other `…/` paths on this page) — the 36px tile chrome, for
-  any tile the row does not draw itself: a detail heading, or a caller-supplied
-  `iconVariant='custom'` tile. `ResourceTile` wraps the filled pairing. Use
-  `RESOURCE_TILE_FILL` for a glyph, `RESOURCE_TILE_PLAIN` for a brand logo or favicon.
+**Delete** a resource from its detail header: `{ id: 'delete', label: 'Delete', onSelect }` behind a `ChipConfirmModal`, a plain chip. `variant: 'destructive'` is only for actions destructive at scale (`Delete all`, `Clear all`, `Sign out all members`). A list row does not carry Delete when the resource has a detail page.
 
+## Save, Discard and the unsaved-changes guard
 
-**One member avatar.** Every member list, owner cell, and ranking renders emcn
-`<Avatar size='xs' name={…} src={…} />` — a 14px photo, or the initial on the
-neutral disc. Pass `aria-hidden` only when the member's name is visibly rendered
-beside it; an email-only row (`MemberRow`) keeps the avatar labelled because it
-carries the name. Never hand-roll an avatar or give a person a `getUserColor`
-hash; per-person colors belong to live collaboration (presence, cursors), where
-the color matches that person's cursor.
+Every editable settings surface uses this one stack; never hand-roll a Save chip, a `beforeunload`, or an unsaved-changes dialog.
 
-## Header action order
-
-Every detail header reads left→right:
-
-```
-← Back        [secondary actions] → Delete → Discard → Save
-```
-
-You do not have to get the array order right — `orderHeaderActions()` ranks them
-(secondary → `id:'delete'` → `id:'discard'` → `variant:'primary'`), order-stable
-within each band, so spreading `saveDiscardActions()` first still renders Save
-last. Three stacks apply it: `SettingsHeaderShell`, `SettingsActionChips`, and
-`Resource.Header` — so tables, files, knowledge and logs get the same ordering
-as settings.
-
-Delete is placed by its **`id`**, not by position, which is why `id:'delete'` is
-required rather than cosmetic: a page with no primary action still must not
-leave a destructive chip in the slot a primary would occupy.
-
-The bar geometry and the action cluster are both single-sourced in
-`@/components/page-header-bar` — `PAGE_HEADER_BAR` (or `Resource.Header`'s
-bordered variant) and `HEADER_ACTION_CLUSTER`. Never re-derive `h-[30px]`,
-`gap-1`, or the lane padding per header.
-Covered by `settings-header-order.test.ts` and `settings-header-shell.test.tsx`
-— the latter pins that a reordered chip still routes to its own handler.
-
-Two consequences worth knowing:
-
-- **The primary chip is always right-most**, and it is not always Save — on a
-  page with no save state it is whatever the primary action is (`Add workflows`,
-  `Import`). Delete still precedes it.
-- `CredentialDetailLayout` takes a `ReactNode`, so the chips you write directly
-  are in your order — only what you route through `SettingsActionChips` /
-  `SaveDiscardChips` is ranked. Put `<SaveDiscardChips>` last (skills, secrets,
-  connected credentials already do).
-
-## Deleting a resource
-
-Delete lives in the **detail header**, as `{ id: 'delete', text: 'Delete',
-onSelect: … }` behind a `ChipConfirmModal` — a **plain chip**, never
-`textTone: 'error'`, and never unconfirmed. In a `SettingsPanel` header it is
-action *data*, never a hand-rolled `<Chip>`; only `CredentialDetailLayout`
-surfaces, which take a `ReactNode`, render one directly. Always set `id: 'delete'`; without a
-stable id the chip remounts when the label flips to `Deleting...`.
-
-`variant: 'destructive'` is reserved for actions that are destructive at
-**scale** — `Delete all` passwords, `Clear all` browsing data, `Sign out all
-members`. Removing the single resource you are already looking at is confirmed
-by the modal, so it does not also need a red chip.
-
-A list row does not carry Delete when the resource has a detail page.
-
-## Save / Discard + unsaved-changes guard
-
-Any settings surface with editable state uses **one** shared stack — never
-hand-roll a Save button, a Discard button, a `beforeunload`, or an "Unsaved
-changes" modal:
-
-- **`saveDiscardActions(config)`** (`@/components/settings/save-discard-actions`)
-  — returns the canonical **Discard + Save** `SettingsAction[]`. **Save is always
-  rendered** (primary), disabled until there is something to save, so every
-  editable surface announces its primary action in the same place and a create
-  form is never a page with no visible way to commit it; **Discard appears only
-  when dirty**. Spread it into a `SettingsPanel` `actions` array, beside any
-  sibling actions (a detail view's Delete / Remove override). Config: `dirty`,
-  `saving`, `onSave`, `onDiscard`, `saveDisabled?`, `saveTooltip?`, `creating?`,
-  `saveLabel?`, `savingLabel?`. Create flows pass `creating` — the
-  Create / Creating... labels come as a pair and can never drift apart.
-  `saveLabel`/`savingLabel` are only for genuinely bespoke wording (SSO's
-  `Update`); never hand-roll the pair to get a create label.
-- **`<SaveDiscardChips {...config} />`** (same module) — the identical rule
-  rendered as chips, for surfaces whose header takes a `ReactNode` instead of
-  action data (`CredentialDetailLayout`: skills, secrets, connected credentials).
-  Both stacks derive from the one function; never hand-roll a Save chip.
-
-`CredentialDetailLayout` stays slot-driven for exactly two reasons: its back
-control is a real `<ChipLink href>` (deep-linkable / middle-clickable, which
-`SettingsBackAction`'s `onSelect` cannot express), and actions like
-`SkillImportButton` own a hidden file input and their own pending state.
-**Everything else in one of those headers should be `SettingsAction` data**
-rendered through `<SettingsActionChips actions={…} />` from
-`@/components/settings/settings-header` — that is the shared chip path, and it
-is what keeps tone/icon/variant/tooltip handling from drifting between the two
-shells. Reach for it before hand-rolling a `Chip`.
-- **`useSettingsUnsavedGuard({ isDirty, navigationBlocked, onDiscard })`** from
-  `@/components/settings/use-settings-unsaved-guard` registers one editor with the
-  shared settings store. Register every full-page draft, including inline creation
-  forms. Dirty computation stays local and derived; fetched defaults stay clean.
-- **`onDiscard` resets the registered draft.** The root `SettingsNavigationGuard`
-  owns the discard dialog, internal link interception, browser Back/Forward, and
-  refresh protection for registered editors. Do not add a per-page dialog or
-  history listener for an editor using this hook. Skill create/detail pages retain
-  their existing `useUnsavedChangesGuard` and local dialog until they migrate to
-  the shared registration.
-- **Native history needs entry indexes.** The Navigation API supplies them for
-  legacy entries. Without it, native traversal to an unindexed entry cannot be
-  cancelled reliably; never guess a direction or rewrite the history stack.
-- **History confirmation authorizes traversal before discarding.** Drafts are
-  discarded only when the browser reports the confirmed traversal, so a no-op
-  Back or Forward retains edits. Known cross-document traversal uses native unload
-  protection. An unknown cross-document target on a classic History browser can
-  require a second native confirmation after the shared dialog.
-- **Detail back controls** call `guard.guardBack(closeFn)`. Other destructive view
-  transitions, such as switching an editor's direction or environment, also use
-  the shared `requestLeave` action before resetting their draft.
-- **`navigationBlocked` covers pending saves and uploads.** The shared guard blocks
-  navigation while requests are pending. Attempts are not queued; retry after they
-  settle. Disable or preserve edits made during requests;
-  failed saves retain drafts, and successful saves only clear committed values.
-- **Call the hook unconditionally, before every early-return gate** (entitlement,
-  loading, or empty-state return), so gated renders preserve hook order.
+- **`saveDiscardActions(config)`** (`@/components/settings/save-discard-actions`) returns Discard + Save as `SettingsAction[]`. Save always renders, disabled until there is something to save; Discard appears only when dirty. Config: `dirty`, `saving`, `onSave`, `onDiscard`, `saveDisabled?`, `saveTooltip?`, `creating?` (the Create / Creating… pair).
+- **`<SaveDiscardChips {...config} />`** (same module) is the same rule as chips, for `CredentialDetailLayout` headers (skills, secrets, connected credentials), which take a `ReactNode` because their back control is a real `<ChipLink href>` and some actions own a file input. Every other chip in those headers is `SettingsAction` data through `<SettingsActionChips>` (`@/components/settings/settings-header`). Put `<SaveDiscardChips>` last.
+- **`useSettingsUnsavedGuard({ isDirty, navigationBlocked, onDiscard })`** (`@/components/settings/use-settings-unsaved-guard`) registers a draft with the root `SettingsNavigationGuard`, which owns the discard dialog, link interception, browser Back/Forward and refresh protection. Call it unconditionally, before any early return. `onDiscard` resets the draft; `navigationBlocked` covers pending saves and uploads. Skill create and detail pages still use `useUnsavedChangesGuard` with their own dialog.
+- A detail's Back calls `guard.guardBack(close)`; any other transition that drops a draft (switching an editor's environment) calls `requestLeave` (`useSettingsDirtyStore`) first.
 
 ## Detail sub-views
 
-A drill-down view reached from a list row (selected MCP server, workflow MCP
-server, permission group, retention policy) renders through
-`SettingsPanel` like a list page: pass `back={{ text, icon: ArrowLeft, onSelect }}`
-for the left back chip, `title` (the entity name), and the header `actions`, then
-render the body. Do NOT hand-roll a shell or header bar; a tab bar renders as the
-first body child. Gate/early-return states (not-entitled, loading, upgrade
-prompts) stay as-is.
+A detail reached from a list row (an MCP server, a permission group, a retention policy) renders through `SettingsPanel` with `back`, `title` and its own `actions`. The open record lives in the URL through **`useSettingsSubview({ idParam, createParam? })`** (`@/components/settings/use-settings-subview`), never in `useState`:
 
-The route-based credential detail (`settings/secrets/[credentialId]`) is the lone
-exception — it lives outside `[section]` and keeps its own `CredentialDetailLayout`.
+- `open(id)` pushes a history entry; `create()` opens the create flow; `showCreated(id)` swaps the form for the record it made without a second entry.
+- `close()` steps back through history when the previous entry is the list, otherwise replaces, so the list is never in history twice and Back from the list leaves the page.
+- Open the detail only when `id` names a loaded record; while the list's first read is pending and `id` or `creating` is set, render nothing.
+- Back calls `close`, through `guard.guardBack` when the detail has a draft.
+
+A route-based detail (the secret detail `settings/secrets/[credentialId]`, credit usage, usage events, a member, a source, a provider or workspace people) lives outside `[section]` and renders through the same header. Its Back, and its `loading.tsx`'s, is `leaveToSettingsPage(router, listHref)` (`@/components/settings/use-settings-browser-navigation`): it prompts for unsaved changes, then steps back when the list is the entry behind, and otherwise replaces, so the list never stacks twice and browser Back from the list never returns to the detail. Never `router.push` the list.
 
 ## Audit checklist
 
-A settings page is design-system-clean when:
-
-- [ ] Its main return is a `<SettingsPanel>` (or `<>…<SettingsPanel>…</>` with modal siblings) — no hand-rolled shell/header/scroll/column.
-- [ ] It renders **no** hand-rolled `<h1>`/description title block — the title comes from nav metadata.
-- [ ] Header chips are in `actions`; a standalone search is in the `search` prop.
-- [ ] Its registry entry has an accurate, consistent-length `description`.
-- [ ] Detail sub-views and entitlement/loading gates keep their own chrome (intentional).
-- [ ] If it has editable state: Save/Discard go through `saveDiscardActions()`, dirty is wired via `useSettingsUnsavedGuard` (called before any early-return gate), and there is **no** hand-rolled Save button / `beforeunload` / "Unsaved changes" modal.
-- [ ] No business logic, handlers, or conditional rendering changed by the migration — except where the shared primitive makes a gate structural (a permission gate becomes `onClick={can ? … : undefined}` + `navigable={can}`, which renders a plain non-interactive row).
-- [ ] No literal `text-[Npx]` classes — named scale tokens only (see "Text-scale tokens" above).
-- [ ] Every **resource** list row (a thing with an identity — a tool, a server, a key, a credential) is a `SettingsResourceRow` in a `RESOURCE_LIST_STACK`/`RESOURCE_LIST_GRID` — no wrapper `<button>`/`<Link>`, no hand-passed arrow, no re-derived title/subtitle spans. Rows with a genuinely different shape stay bespoke, and draw their own arrow with `RESOURCE_ROW_ARROW_CLASSES`: multi-line bodies (inbox tasks), tabular columns (billing invoices, credit usage), grids (secrets), and the member rows (see the avatar note above).
-- [ ] Rows that open a detail page use `navigable` + `clickLabel`; flat records use `RowActionsMenu`. Not both.
-- [ ] Decorative trailing content is in `badge`, not `trailing`.
-- [ ] Labeled sections use `SettingsSection`; read-only fields use `SettingsField`; empty/loading/read-failure messages use `SettingsEmptyState`, with `SettingsQueryErrorState` when offering retry.
-- [ ] Delete is a plain `id:'delete'` header action behind a `ChipConfirmModal`; `destructive` is reserved for bulk actions.
-- [ ] The local gate in the root `CLAUDE.md` ("How your work is checked") passes.
+- [ ] The return is a `SettingsPanel` (with modal siblings in a fragment): no hand-rolled shell, header, title block, scroll region or column.
+- [ ] Header chips are `actions` data; the search is the `search` prop, any filter or sort in `search.trailing`.
+- [ ] Copy follows `sim-ui-copy.md`: no page description, no heading that repeats the title, row descriptions and hints only when they inform.
+- [ ] Every section is one card; every label-and-control line a `SettingsRow`; every list a `SettingsList` of `ActivityRow`s whose actions follow "Row actions".
+- [ ] First load renders nothing; empty is one `empty` line; a read failure is `SettingsQueryErrorState`; pagination is `SettingsListPagination`.
+- [ ] Create actions wait for their read and stay hidden after it fails; the search stays.
+- [ ] A command the viewer's role can never use is hidden, not disabled.
+- [ ] Editable state goes through `saveDiscardActions()` and `useSettingsUnsavedGuard`.
+- [ ] A detail's open record is in the URL through `useSettingsSubview`.
+- [ ] Delete is a plain `id:'delete'` header action behind `ChipConfirmModal`.
+- [ ] The local gate in the root `CLAUDE.md` passes, `check:deleted-styles` included.

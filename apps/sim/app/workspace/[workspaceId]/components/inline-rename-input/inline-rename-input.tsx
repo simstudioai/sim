@@ -1,6 +1,11 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
+import { cn } from '@sim/emcn'
+
+/** The bare rename text field, shared by resource renames and the sidebar's own rows. */
+export const INLINE_RENAME_INPUT_CLASS =
+  'w-full min-w-0 border-0 bg-transparent p-0 text-sm outline-hidden focus:ring-0 focus:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-hidden'
 
 interface InlineRenameInputProps {
   value: string
@@ -23,14 +28,15 @@ interface InlineRenameInputProps {
  * while saving. The only intentional delta is the table-cell `size={...}`
  * auto-width, which the sidebar (full-width row) does not need.
  *
- * The triggering menu uses `onCloseAutoFocus={(e) => e.preventDefault()}`, so the
- * Radix focus-scope teardown never steals focus back from this freshly-focused
- * input. `onSubmit` (from `useInlineRename`) is idempotent via its `doneRef`
+ * The triggering `PositionedMenu` returns focus to its opener only when focus was
+ * lost, so the Radix focus-scope teardown never steals it back from this
+ * freshly-focused input. `onSubmit` (from `useInlineRename`) is idempotent via its `doneRef`
  * guard, so a blur racing an Enter/Escape commit is a harmless no-op.
  *
- * TODO: the resource rename still intermittently unfocuses; the deeper re-render
- * cause (parent remounting the editing cell) is tracked separately. This input is
- * aligned to the proven sidebar pattern as the first step.
+ * A parent that remounts the editing cell replaces this field mid-rename, and
+ * Chromium fires `blur` on a focused element as it leaves the DOM. That blur is
+ * not the person leaving the field, so it never commits: the replacement field
+ * focuses itself and the rename goes on.
  */
 export function InlineRenameInput({
   value,
@@ -40,6 +46,14 @@ export function InlineRenameInput({
   disabled = false,
 }: InlineRenameInputProps) {
   const inputRef = useRef<HTMLInputElement>(null)
+  const unmountingRef = useRef(false)
+
+  useLayoutEffect(() => {
+    unmountingRef.current = false
+    return () => {
+      unmountingRef.current = true
+    }
+  }, [])
 
   useEffect(() => {
     const el = inputRef.current
@@ -55,7 +69,9 @@ export function InlineRenameInput({
       value={value}
       size={Math.max(value.length + 2, 5)}
       onChange={(e) => onChange(e.target.value)}
-      onBlur={onSubmit}
+      onBlur={() => {
+        if (!unmountingRef.current) onSubmit()
+      }}
       onKeyDown={(e) => {
         if (e.key === 'Enter') {
           e.preventDefault()
@@ -66,7 +82,7 @@ export function InlineRenameInput({
         }
       }}
       onClick={(e) => e.stopPropagation()}
-      className='w-full min-w-0 border-0 bg-transparent p-0 text-sm text-[var(--text-body)] outline-hidden focus:ring-0 focus:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-hidden'
+      className={cn(INLINE_RENAME_INPUT_CLASS, 'text-[var(--text-primary)]')}
       maxLength={100}
       disabled={disabled}
       autoComplete='off'

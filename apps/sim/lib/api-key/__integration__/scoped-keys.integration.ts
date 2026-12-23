@@ -1231,6 +1231,7 @@ describe('personal API key scopes in PostgreSQL', () => {
       (await call(listPersonalKeys, '/api/users/me/api-keys')).body as {
         keys: { id: string; scopes: string[] | null }[]
         availableScopes: string[]
+        generalApiUsable: boolean
       }
     const keyCount = async () =>
       (await db.select({ id: apiKey.id }).from(apiKey).where(eq(apiKey.userId, userId))).length
@@ -1320,6 +1321,39 @@ describe('personal API key scopes in PostgreSQL', () => {
       await db.delete(accessGrant).where(eq(accessGrant.id, grantId))
       expect((await list()).availableScopes).toEqual([])
       expect((await create(['api:write'])).status).toBe(403)
+    })
+
+    it('says whether a General API key works anywhere, as using one decides', async () => {
+      const key = await seedKey(['api:write'])
+      const use = () => call(v2ListTables, `/api/v2/tables?workspaceId=${workspaceId}`, { key })
+      expect((await list()).generalApiUsable).toBe(true)
+      expect((await use()).status).toBe(200)
+
+      /** The person's only workspace sits in a group that withholds personal keys. */
+      const groupId = await seedGroup({
+        workspaces: [workspaceId],
+        config: { disablePersonalApiKeys: true },
+      })
+      expect((await list()).generalApiUsable).toBe(false)
+      expect(refusalCode((await use()).body)).toBe('PERSONAL_API_KEYS_DISABLED')
+      /** Creation is still the account's to decide; the page only stops offering it. */
+      expect((await list()).availableScopes).toEqual(['api:read', 'api:write'])
+
+      await db.delete(permissionGroup).where(eq(permissionGroup.id, groupId))
+      await db
+        .update(workspace)
+        .set({ allowPersonalApiKeys: false })
+        .where(eq(workspace.id, workspaceId))
+      try {
+        expect((await list()).generalApiUsable).toBe(false)
+        expect((await use()).status).toBe(403)
+      } finally {
+        await db
+          .update(workspace)
+          .set({ allowPersonalApiKeys: true })
+          .where(eq(workspace.id, workspaceId))
+      }
+      expect((await list()).generalApiUsable).toBe(true)
     })
 
     it('rejects an empty, repeated or unknown scope list', async () => {

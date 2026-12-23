@@ -7,8 +7,8 @@ export function getTimezoneEditBlockedMessage(state: TimezoneState): string | nu
     return 'Your timezone is still loading. Try again in a moment.'
   }
   if (state.status === 'error') {
-    return 'Failed to load your timezone. Try again before editing Date cells.'
+    return "Couldn't load your timezone. Try again before editing Date cells."
   }
   const savedTimezone = sanitizeTimezoneForDisplay(state.savedTimezone ?? '')
-  return `Your saved timezone “${savedTimezone}” is invalid. Update it in Settings → General before editing Date cells.`
+  return `Your saved timezone “${savedTimezone}” is invalid. Update it in Settings → Preferences before editing Date cells.`
 }

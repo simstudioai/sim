@@ -1,3 +1,4 @@
+import { type PanelResizerKey, stepPanelSize } from '@sim/emcn'
 import { TERMINAL_CONFIG } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/terminal/utils'
 import { useDragResize } from '@/hooks/use-drag-resize'
 import { CONTENT_WINDOW_GAP, TERMINAL_HEIGHT } from '@/stores/constants'
@@ -5,12 +6,12 @@ import { useTerminalStore } from '@/stores/terminal'
 
 /** Computes the clamped terminal height for a pointer position */
 function computeTerminalHeight(ev: PointerEvent): number {
-  const maxHeight = Math.max(
-    TERMINAL_HEIGHT.MIN,
-    window.innerHeight * TERMINAL_HEIGHT.MAX_PERCENTAGE
-  )
   const newHeight = window.innerHeight - CONTENT_WINDOW_GAP - ev.clientY
-  return Math.min(Math.max(newHeight, TERMINAL_HEIGHT.MIN), maxHeight)
+  return Math.min(Math.max(newHeight, TERMINAL_HEIGHT.MIN), getMaxTerminalHeight())
+}
+
+function getMaxTerminalHeight(): number {
+  return Math.max(TERMINAL_HEIGHT.MIN, window.innerHeight * TERMINAL_HEIGHT.MAX_PERCENTAGE)
 }
 
 /** The `.terminal-container` element sizes itself from `--terminal-height`. */
@@ -41,12 +42,13 @@ function syncExpandedThreshold(height: number): void {
  * `:root` (a whole-document recalc), and the final height is committed to the
  * store (one re-render + one localStorage write) when the drag ends.
  *
- * @returns Pointer-down handler for the resize handle
+ * @returns The handle's pointer-down and arrow-key handlers, its value and bounds
  */
 export function useTerminalResize() {
+  const terminalHeight = useTerminalStore((s) => s.terminalHeight)
   const setTerminalHeight = useTerminalStore((s) => s.setTerminalHeight)
 
-  return useDragResize({
+  const { handlePointerDown } = useDragResize({
     cursor: 'ns-resize',
     cssVar: '--terminal-height',
     getTarget: getTerminalContainer,
@@ -54,4 +56,24 @@ export function useTerminalResize() {
     commit: setTerminalHeight,
     onApply: syncExpandedThreshold,
   })
+
+  /** The handle sits on the terminal's top edge, so moving it up makes the terminal taller. */
+  const handleStep = (key: PanelResizerKey) => {
+    const current = useTerminalStore.getState().terminalHeight
+    setTerminalHeight(
+      stepPanelSize(key, current, {
+        min: TERMINAL_HEIGHT.MIN,
+        max: getMaxTerminalHeight(),
+        grows: 'up',
+      })
+    )
+  }
+
+  return {
+    handlePointerDown,
+    handleStep,
+    height: terminalHeight,
+    minHeight: TERMINAL_HEIGHT.MIN,
+    maxHeight: typeof window === 'undefined' ? terminalHeight : getMaxTerminalHeight(),
+  }
 }

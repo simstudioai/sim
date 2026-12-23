@@ -1,38 +1,15 @@
 ---
 name: migrate-application-operation
-description: Create or migrate a protected Sim resource operation in the shared Principal and application-use-case architecture across internal APIs, public or versioned APIs, Copilot, and other trusted tool adapters. Use when adding a protected endpoint, tool command, or CRUD method; removing route- or tool-local authorization and business logic; consolidating resource reads or writes behind semantic operation policies; or adding another surface to an existing application operation while preserving contracts, identity, errors, rate limits, audit, analytics, and compatibility behavior. Treat v1, uploads, streams, large bodies, bulk recursion, and polymorphic tools as explicitly scoped special cases.
+description: Create or migrate a protected Sim operation into the shared Principal and application-use-case architecture used by internal APIs, v2 APIs, Copilot, and other tool adapters. Use when adding a protected endpoint, tool command, or CRUD method; moving route- or tool-local authorization or business logic into a use case; or adding another surface to an existing operation.
 ---
 
 # Create Or Migrate Application Operation
 
 Create or migrate one bounded semantic operation at a time. Share authorization and business behavior without forcing internal APIs, public APIs, Copilot, and other tools to share authentication, input schemas, or response shapes.
 
-## Enforce the application boundary
+## The boundary
 
-Apply this invariant:
-
-> Every real operation on persisted or protected data enters through an authorized application use case.
-
-This includes mutations, content and metadata reads, canonical resource lookup, and reference-to-resource resolution when the lookup is authorization-sensitive.
-
-Surface helpers may:
-
-- Normalize an already-authenticated surface context into a `Principal`.
-- Translate aliases or wire arguments into application input.
-- Select a code-defined operation and application use case.
-- Call the application use case.
-- Translate typed results and errors into the surface contract.
-
-Surface helpers must not:
-
-- Query databases or storage.
-- Decide workspace or resource authorization.
-- Implement business transactions.
-- Record semantic audit or shared domain notifications.
-- Infer authoritative identity, workspace, audience, or scope from untrusted arguments.
-- Substitute billing attribution for identity.
-
-A helper that resolves a path is valid only when the actual protected lookup runs through an authorized application resolver. If a helper begins doing real data work, move that work into an application use case.
+Follow CLAUDE.md → Application Operation Boundary: every protected read, write, canonical lookup, or authorization-sensitive reference resolution enters through an authorized application use case. In addition, surface helpers never infer authoritative identity, workspace, audience, or scope from untrusted arguments, and never substitute billing attribution for identity. A helper that resolves a path is valid only when the protected lookup runs through an authorized application resolver; if a helper starts doing real data work, move that work into a use case.
 
 ## Read the foundation first
 
@@ -50,7 +27,7 @@ Read these files completely before editing:
 - `apps/sim/lib/mothership/application/adapter.ts`
 - `apps/sim/lib/mothership/auth/application-delegation.ts`
 
-Use the file domain only as a representative golden slice:
+The file domain is the golden slice:
 
 - `apps/sim/lib/workspace-files/application/operations.ts`
 - `apps/sim/lib/workspace-files/application/authorized-workspace-file-use-case.ts`
@@ -58,7 +35,7 @@ Use the file domain only as a representative golden slice:
 - `apps/sim/lib/mothership/application/execute-file-use-case.ts`
 - `apps/sim/lib/mothership/auth/file-delegation.ts`
 
-Then read the target domain's operation registry, application code, repositories, contracts, adapters, aliases, resume paths, and focused tests. Fail immediately if the shared foundation is absent. Do not recreate it inside the domain.
+Then read the target domain's operation registry, application code, repositories, contracts, adapters, aliases, resume paths, and focused tests. Fail immediately if the shared foundation is absent; do not recreate it inside the domain.
 
 ## Bound the migration
 
@@ -76,11 +53,11 @@ Inventory every entry point for the behavior before editing:
 
 Classify each as `migrate`, `defer`, or `non-goal`. Do not migrate adjacent operations merely because they share a module. Do not modify v1 unless the request explicitly includes it.
 
-Preserve behavior unless the task explicitly changes it. Stop and report a decision when surfaces currently disagree on security or compatibility behavior; do not silently choose one.
+Preserve behavior unless the task explicitly changes it. When surfaces currently disagree on security or compatibility behavior, stop and report a decision; do not silently choose one.
 
 ## Freeze observable behavior before editing
 
-Treat the legacy route or tool as an ordered program, not merely a bag of business logic. Before moving code, write a compact baseline for every in-scope entry point. Pin behavior no existing test covers with a characterization test only where it passes the `test-audit` gate; otherwise record it in the baseline and verify it by hand after the move.
+Treat the legacy route or tool as an ordered program, not a bag of business logic. Before moving code, write a compact baseline for every in-scope entry point. Pin behavior no existing test covers with a characterization test only where it passes the `test-audit` gate; otherwise record it in the baseline and verify it by hand after the move.
 
 Capture all of these when they apply:
 
@@ -103,21 +80,19 @@ legacy parse/normalize
   -> response or redirect catch
 ```
 
-Moving those steps under a wrapper may change behavior even when each individual call is reused. In particular:
+Moving those steps under a wrapper can change behavior even when each call is reused:
 
 - `projectAudit` and `afterSuccess` run only after `execute` returns. They cannot describe earlier committed mutations when a later step throws. Make the compound mutation atomic or define explicit partial-result/failure projection semantics before migrating it.
-- Operation metadata is executable policy. Adding a resource role to a workspace-only legacy read is an authorization change, not an architectural cleanup.
+- Operation metadata is executable policy. Adding a resource role to a workspace-only legacy read is an authorization change, not a cleanup.
 - A shared error policy does not automatically preserve route-local concealment, subclass ordering, browser redirects, or branch-specific messages.
 - A shared contract does not automatically preserve manual `URLSearchParams` normalization or exact legacy response unions.
 - A shared use case may own domain behavior while separate surface presenters still preserve different wire shapes.
 - Per-flow identity is insufficient when another part of the flow remains in browser-global state such as one cookie.
 - Passing a newly supported parameter through old rendering code creates a new security boundary even when the renderer itself is unchanged.
 
-Fail fast if the baseline cannot be established from code, tests, or an explicit product decision. Do not infer that behavior is unimportant because it was previously implicit.
+Fail fast if the baseline cannot be established from code, tests, or an explicit product decision. Implicit behavior is not unimportant behavior.
 
 ## Keep the layers distinct
-
-Use these responsibilities:
 
 1. Authentication adapter: verify the surface credential or trusted execution context and construct a `Principal`.
 2. Route or tool adapter: select rate policy, parse its contract, translate input, call the application use case, and render its own result.
@@ -162,29 +137,13 @@ rename: defineWorkspaceOperation({
 })
 ```
 
-Do not create internal-, public-, or Copilot-specific versions of the same semantic operation. If two callers have materially different business or transactional semantics, define separate semantic operations and use cases and explain the distinction.
+Do not create internal-, public-, or Copilot-specific versions of the same semantic operation. If two callers have materially different business or transactional semantics, define separate operations and use cases and explain the distinction.
 
-Choose principal kinds from actual behavior. Do not accept every principal merely because the use case is shared. Workspace API keys have a write ceiling and cannot satisfy admin operations. The operation definition must fail fast when its role, workspace-key policy, and principal kinds disagree.
+Choose principal kinds from actual behavior, not because the use case is shared. Workspace API keys have a write ceiling and cannot satisfy admin operations.
 
-`capability` is required: a static, operation-declarable capability (not parameterized, not principal-wide), or `'none'` with a `// permission-group-exempt: <reason>` comment directly above it. If `principalKinds` includes `oauth_access_token`, `oauthScope` (`api:read` | `api:write` | `search:read`) is required. `defineWorkspaceOperation` throws at definition time on any violation. See `add-permission-group-item`.
+`capability` is required: a static, operation-declarable capability (not parameterized, not principal-wide), or `'none'` with a `// permission-group-exempt: <reason>` comment directly above it. If `principalKinds` includes `oauth_access_token`, `oauthScope` (`api:read` | `api:write` | `search:read`) is required. `defineWorkspaceOperation` throws at definition time on any violation, including role, workspace-key policy, and principal kinds that disagree. See the `add-permission-group-item` skill.
 
-Route declarations, tool adapters, and use cases must use the same literal operation. Runtime operation selection is permitted only from a trusted, code-defined registry. Never accept an operation ID or permission tag from an HTTP body, model argument, or other untrusted input.
-
-### Unified selector execution is one operation
-
-Dynamic selector dispatch is the deliberate instance of trusted runtime selection. Define and
-authorize `selectors.execute` once: it means "enumerate options while configuring a workflow or
-workspace resource." The browser supplies only a selector key from the exhaustive browser-safe
-manifest, scope, allowlisted context, and list/detail request. After canonical scope authorization,
-the application use case selects the matching attachment from the exhaustive server-only registry.
-
-Provider and internal attachments are trusted implementation adapters under that semantic operation,
-not separate application operations. Do not create one operation per selector, provider, or listing
-endpoint. Attachments may choose only code-defined credential/service binding, destination policy,
-provider primitive, and projection behavior; they must not accept a module, provider, service,
-operation kind, origin, or permission tag from the request. The `selectors.execute` use case owns
-reference resolution, credential authorization, provider invocation, sanitization, and safe result
-projection end to end.
+Route declarations, tool adapters, and use cases use the same literal operation. Runtime operation selection is permitted only from a trusted, code-defined registry. Never accept an operation ID or permission tag from an HTTP body, model argument, or other untrusted input.
 
 ## Implement the application use case
 
@@ -213,7 +172,7 @@ export const renameWidget = defineAuthorizedWorkspaceUseCase({
 
 Adapt the example to the domain's real authorization options; do not copy invented field names.
 
-The wrapper must own this lifecycle:
+The wrapper owns this lifecycle:
 
 1. Reject disallowed principal kinds before protected loading.
 2. Load canonical context and conceal asserted-scope mismatches as required.
@@ -222,74 +181,33 @@ The wrapper must own this lifecycle:
 5. Project audit from authoritative results.
 6. Await shared post-success effects.
 
-Do not call shared authorization, principal audit attribution, or `recordAudit` manually from an ordinary migrated use-case body. Use `projectAudit` only when the operation has semantic audit. Return no audit entries for authoritative no-ops. Keep product analytics such as `captureServerEvent` surface-specific through the adapter's success hook.
+Do not call shared authorization, principal audit attribution, or `recordAudit` manually from an ordinary migrated use-case body. Use `projectAudit` only when the operation has semantic audit, and return no audit entries for authoritative no-ops. Keep product analytics such as `captureServerEvent` surface-specific through the adapter's success hook.
 
-Inspect legacy orchestration before reusing it. If it already authorizes, audits, notifies, or captures analytics, call a lower-level primitive or remove duplicate responsibility for migrated callers.
+Inspect legacy orchestration before reusing it. If it already authorizes, audits, notifies, or captures analytics, call a lower-level primitive or remove the duplicate responsibility for migrated callers.
 
-Application code stays surface-neutral (`check:boundaries`): never `next/server` or `app/api/**`, and never a runtime import of a route contract object, presenter, or Copilot handler (contract types, schemas, and constants are fine); a surface fact, such as a cursor's route, comes in as input. Return domain values and let each surface presenter project its own wire result.
+Application code stays surface-neutral (`check:boundaries`, rule in CLAUDE.md). A surface fact, such as a cursor's route, comes in as input; return domain values and let each surface presenter project its own wire result.
 
 ## Adapt internal APIs
 
 Use `defineInternalJsonRoute` for ordinary JSON routes. Explicitly declare the contract, authentication policy, semantic operation, rate policy, error policy, input mapping, use case, and presenter when the wire result differs.
 
-Use `internalSessionAuth` for session-only routes. Use `createInternalSessionOrExecutorAuth` only when the endpoint genuinely supports signed executor delegation; the semantic operation must then allow `delegated` principals from the `executor` service. Never turn an actorless legacy JWT into a fake session, owner, or user principal.
+Use `internalSessionAuth` for session-only routes. Use `createInternalSessionOrExecutorAuth` only when the endpoint genuinely supports signed executor delegation; the operation must then allow `delegated` principals from the `executor` service. Never turn an actorless legacy JWT into a fake session, owner, or user principal.
 
-The internal adapter owns authentication and internal response envelopes. It must not implement workspace authorization. Preserve internal-only analytics through `onSuccess` after application success.
+The internal adapter owns authentication and internal response envelopes, never workspace authorization. Preserve internal-only analytics through `onSuccess` after application success.
 
 Keep the route module declarative. If several internal routes repeat authentication, parsing, error rendering, or response construction, improve the shared internal route builder instead of adding a domain-specific route wrapper.
 
 ## Adapt public or versioned APIs
 
-Use the appropriate public/versioned route builder, such as `defineV2JsonRoute`, with API-key authentication, explicit semantic operation and rate policy, external error projection, input mapping, application use case, and an external presenter.
+Use the matching builder, such as `defineV2JsonRoute`, with API-key authentication, explicit semantic operation and rate policy, external error projection, input mapping, application use case, and an external presenter. Follow the `v2-api-conventions` skill for the wire contract.
 
 Authentication and HTTP formatting may differ from internal APIs; authorization and business behavior must not. Rate-limit using the credential or principal subject, never a billed owner. Resolve billing attribution only for billing, quota, or legacy required-user fields.
 
-Keep surface contracts separate when their wire shapes differ. Reuse shared primitive schemas and domain validators for invariants such as IDs, names, bounds, and formats. Do not maintain duplicate internal and external schemas merely because the routes are separate; import the same schema when the wire shape is genuinely identical. Never cast one surface response into another.
+Keep surface contracts separate when their wire shapes differ. Reuse shared primitive schemas and domain validators for IDs, names, bounds, and formats, and import the same schema when the wire shape is genuinely identical. Never cast one surface response into another.
 
-Keep v1 middleware and routes unchanged unless explicitly included.
+## Adapt Copilot, other tools, and selectors
 
-## Adapt Copilot
-
-Copilot is a surface adapter, not a separate application layer. If an HTTP or other surface already uses an application use case, Copilot must call that exact use case rather than reimplementing protected business behavior under `lib/mothership`.
-
-Create one domain-level Copilot application adapter with `createCopilotApplicationAdapter` instead of constructing delegated principals in every tool:
-
-```ts
-executeCopilotWidgetUseCase(context, renameWidget, input, { resourceId })
-```
-
-That adapter must:
-
-- Require a trusted server-authored Copilot execution marker.
-- Require the authenticated subject, canonical workspace, tool-call or execution identity, and required audience or lifecycle scope.
-- Construct the shared delegated `Principal` in one place.
-- Optionally bind the canonical resource scope after trusted resolution.
-- Verify that the use case exposes a registered code-defined operation.
-- Use the domain's exact immutable operation registry so operation-object membership and identity are checked centrally.
-- Call the application use case directly.
-
-Never construct authoritative delegation from model-provided workspace IDs, user IDs, operation IDs, resource scope, or permission tags. Model arguments are requested targets only and must be checked against trusted execution context and canonical data.
-
-Tool handlers own argument aliases, resumable legacy names, abort checks, tool-call reporting, and tool-specific presentation. They must not query managers directly for protected operations, manually authorize, or implement protected business behavior. If a Copilot-only compound action expresses real domain behavior, define a surface-neutral domain operation and application use case for it.
-
-A Copilot reference helper may translate a path to a resource only by calling an authorized application resolver under the intended semantic operation. Passing a code-defined operation object is acceptable; passing a model-provided operation string is not. An immediate same-request resolver followed by the operation may reuse one trusted principal, though the application operation still performs its own canonical authorization. Fresh authentication and authorization are required across lifecycle boundaries such as resumed tool calls, executor callbacks, queued or background work, upload control legs and finalization, durable completion, and long-running provider operations. When resolution and execution form one business operation, need a consistent snapshot, or appear repeatedly together, prefer a top-level application use case such as `renameWidgetByReference`.
-
-Surface adapters must not compose protected mutations. An atomic compound action requires one top-level semantic domain operation and application use case that owns the transaction and authoritative result. An explicitly best-effort application command may coordinate multiple operations only when it defines hard input and expansion caps, cancellation checkpoints, partial-result semantics, audit behavior, and rate/quota policy. Keep composition exceptional and explicit; ordinary tools should use the shared execution adapter.
-
-Map expected typed errors to safe tool results. Unknown errors must become generic system/retryable messages while retaining full causes in server logs. Never return raw database or storage errors to the model.
-
-## Adapt other internal or external tools
-
-Treat every tool runtime as a surface adapter:
-
-- Normalize its already-authenticated execution context into an existing `Principal` through one shared adapter for that runtime or domain.
-- Call the same application use case used by HTTP and Copilot surfaces.
-- Preserve the tool protocol's input, output, retry, and cancellation semantics.
-- Keep authoritative workspace and subject scope server-authored.
-
-An internal caller is not automatically trusted to bypass authorization. It must supply an explicit principal or use a deliberately designed service/delegation principal. If the current principal model cannot express its authority, stop and extend the identity model intentionally; do not fall back to an owner, uploader, creator, or arbitrary user ID.
-
-External tool endpoints authenticate at their adapter exactly like public APIs. Do not authenticate again inside the application use case.
+Read `references/copilot-and-tools.md` when an in-scope entry point is a Copilot tool, another tool runtime, or selector dispatch (`selectors.execute`). Copilot calls the exact use case the HTTP surface uses through one domain adapter built with `createCopilotApplicationAdapter`; never build delegation from model-provided IDs, scope, or operation strings.
 
 ## Preserve identity and attribution
 
@@ -317,11 +235,11 @@ Stop and report a missing design rather than weakening identity, authorization, 
 
 ## Test each risk at one boundary
 
-Run the `test-audit` authoring gate before writing any test. Prefer one E2E/integration run over the real boundary; where a use-case unit test is justified, list its failure modes before writing code (CLAUDE.md → Testing). Own each risk at exactly one boundary:
+Run the `test-audit` authoring gate before writing any test (CLAUDE.md → Testing). Own each risk at exactly one boundary:
 
-- Application use-case tests own authorization, principal-kind rejection before canonical loading, workspace assertion mismatch, delegated scope, not found, conflict, no-op, audit derived from authoritative results, and infrastructure failures (storage, rate-limit, provider, or database errors raised by delegated services) propagating as 5xx-mapped errors — never converted to not-found or forbidden.
+- Application use-case tests own authorization, principal-kind rejection before canonical loading, workspace assertion mismatch, delegated scope, not found, conflict, no-op, audit derived from authoritative results, and infrastructure failures (storage, rate-limit, provider, or database errors) propagating as 5xx-mapped errors, never converted to not-found or forbidden.
 - One `*.integration.ts` owns repository semantics: canonical active lookup, workspace-predicated writes, archived resources, authoritative affected rows, and database error propagation.
-- Add a surface test only for a surface-specific risk (for example, a v2 envelope or rate header, a Copilot forged-scope rejection, or a legacy redirect/cookie behavior the characterization baseline pinned). Do not restate the operation registry or the shared builders' auth-before-parse behavior per surface.
+- Add a surface test only for a surface-specific risk (a v2 envelope or rate header, a Copilot forged-scope rejection, a legacy redirect/cookie behavior the baseline pinned). Do not restate the operation registry or the shared builders' auth-before-parse behavior per surface.
 
 Risks that usually earn a test when the change introduces them:
 
@@ -342,13 +260,12 @@ git diff --check
 
 Do not claim a check passed unless it completed successfully.
 
-## Work safely in parallel
+## Work in parallel
 
 - Assign non-overlapping route modules and caller sets. Two methods in one route file are one ownership unit.
 - Treat operation registries, contract families, route policies, and shared surface adapters as merge hotspots.
-- Keep shared core foundations owned by one task; ordinary domain migrations should consume them without modifying them.
-- Preserve unrelated working-tree changes. Never stage proposal docs, lockfile drift, or another agent's edits.
-- Do not commit, push, or open a PR unless requested.
+- Keep shared core foundations owned by one task; ordinary domain migrations consume them without modifying them.
+- Never stage proposal docs, lockfile drift, or another agent's edits. Do not commit, push, or open a PR unless requested.
 
 ## Hand off
 
@@ -360,4 +277,4 @@ Report:
 4. Identity construction and authoritative scope source for each surface.
 5. Files changed and shared merge hotspots.
 6. Tests and checks run with results.
-7. Remaining risks or blockers. Fail fast when an invariant could not be implemented.
+7. Remaining risks or blockers, including any invariant that could not be implemented.

@@ -1,6 +1,7 @@
-import { useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import {
+  ADOPTION_MAX_PAGE,
   type AdoptionBreakdownDimension,
   type AdoptionMemberSort,
   getOrganizationAdoptionBreakdownContract,
@@ -19,12 +20,8 @@ const organizationAdoptionKeys = {
     [...organizationUsageKeys.all(organizationId), 'adoption'] as const,
   summary: (organizationId: string, window: OrganizationUsageWindowKey) =>
     [...organizationAdoptionKeys.all(organizationId), 'summary', window] as const,
-  members: (
-    organizationId: string,
-    window: OrganizationUsageWindowKey,
-    sort: AdoptionMemberSort,
-    page: number
-  ) => [...organizationAdoptionKeys.all(organizationId), 'members', window, sort, page] as const,
+  members: (organizationId: string, window: OrganizationUsageWindowKey, sort: AdoptionMemberSort) =>
+    [...organizationAdoptionKeys.all(organizationId), 'members', window, sort] as const,
   breakdown: (
     organizationId: string,
     window: OrganizationUsageWindowKey,
@@ -50,21 +47,23 @@ export function useOrganizationAdoptionSummary(
   })
 }
 
-/** One page of members with their use of each surface in the period. */
+/** Members with their use of each surface in the period, one page at a time. */
 export function useOrganizationAdoptionMembers(
   organizationId: string,
   window: OrganizationUsageWindowKey,
-  sort: AdoptionMemberSort,
-  page: number
+  sort: AdoptionMemberSort
 ) {
-  return useQuery({
-    queryKey: organizationAdoptionKeys.members(organizationId, window, sort, page),
-    queryFn: ({ signal }) =>
+  return useInfiniteQuery({
+    queryKey: organizationAdoptionKeys.members(organizationId, window, sort),
+    queryFn: ({ pageParam, signal }) =>
       requestJson(listOrganizationAdoptionMembersContract, {
         params: { id: organizationId },
-        query: { ...window, sort, page },
+        query: { ...window, sort, page: pageParam },
         signal,
       }),
+    initialPageParam: 0,
+    getNextPageParam: (lastPage, pages) =>
+      lastPage.hasMore && pages.length <= ADOPTION_MAX_PAGE ? pages.length : undefined,
     enabled: Boolean(organizationId),
     staleTime: ORGANIZATION_ADOPTION_STALE_TIME,
   })

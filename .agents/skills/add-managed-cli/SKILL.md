@@ -1,6 +1,6 @@
 ---
 name: add-managed-cli
-description: Add or upgrade a curated, immutable managed CLI for Sim Function sandboxes, including client-safe catalog metadata, a pinned server-only installation recipe, checksum and executable verification, provider compatibility, PATH propagation, content-addressed image identity, and tests. Use when adding a CLI to the Sandbox managed-CLI selector or changing an existing managed CLI version or recipe.
+description: Add or upgrade a curated managed CLI for Sim Function sandboxes: a versioned immutable ID, client-safe catalog metadata, and a pinned, checksummed server-only install recipe. Use when adding a CLI to the Sandbox managed-CLI selector or changing a managed CLI's version or recipe.
 ---
 
 # Add a Managed CLI
@@ -9,7 +9,7 @@ Add CLIs through the curated registry. Never turn this surface into arbitrary co
 
 ## Read First
 
-Read these live sources before editing; do not copy their current entries into this skill:
+Read these live sources before editing:
 
 1. `apps/sim/lib/execution/remote-sandbox/cli-tools.ts` — persisted IDs and client-safe metadata.
 2. `apps/sim/lib/execution/remote-sandbox/cli-tools.server.ts` — server-only recipes and recipe helpers.
@@ -136,14 +136,3 @@ git diff --check
 ```
 
 For a new recipe, also exercise its install and every verification command in an actual E2B or Daytona sandbox when credentials and network access are available. Report clearly when only registry/unit validation ran.
-
-## Completion Checklist
-
-- [ ] Official immutable Linux x86-64 artifact and SHA-256 verified.
-- [ ] Versioned ID appended; old IDs and recipes retained.
-- [ ] Client metadata is searchable, categorized, unique, and recipe-free.
-- [ ] Server recipe is pinned, integrity-checked, noninteractive, and credential-free.
-- [ ] Every advertised executable has an offline verification command and PATH entry.
-- [ ] Provider compatibility is explicit and accurate.
-- [ ] Catalog, boundary, hash, resolver, type, API-validation, format, and diff checks pass.
-- [ ] Real provider installation was tested, or the missing live verification is disclosed.

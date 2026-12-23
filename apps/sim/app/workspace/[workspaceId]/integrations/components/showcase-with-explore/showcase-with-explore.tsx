@@ -1,7 +1,6 @@
 'use client'
 
 import { Chip } from '@sim/emcn'
-import { ArrowRight } from '@sim/emcn/icons'
 import { useParams, useRouter } from 'next/navigation'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { isIntegrationUsable } from '@/lib/integrations/access'
@@ -19,8 +18,8 @@ interface ShowcaseWithExploreProps {
 }
 
 /**
- * Renders the integrations showcase with an "Explore in chat" CTA pinned into
- * the showcase's bottom-right mask notch. Clicking the CTA seeds the home page
+ * Renders the integrations showcase with an "Explore in chat" button set inside
+ * the frame's bottom-right corner, 6px from its edges. Clicking the CTA seeds the home page
  * chat with `prompt` (via {@link storeCuratedPrompt} so integration names chip)
  * and navigates to the workspace home.
  */
@@ -38,13 +37,12 @@ export function ShowcaseWithExplore({ prompt }: ShowcaseWithExploreProps) {
       />
       {chatEnabled && (
         <Chip
-          active
-          rightIcon={ArrowRight}
+          variant='border-shadow'
           onClick={() => {
             storeCuratedPrompt(prompt)
             router.push(`/workspace/${workspaceId}/home`)
           }}
-          className='absolute right-0 bottom-0'
+          className='absolute right-1.5 bottom-1.5'
         >
           Explore in chat
         </Chip>

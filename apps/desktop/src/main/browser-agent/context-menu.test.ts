@@ -55,7 +55,6 @@ describe('attachAgentContextMenu', () => {
       addToChat: vi.fn(),
       openTab: vi.fn(),
       searchWeb: vi.fn(),
-      defaultZoomFactor: () => BASE_ZOOM_FACTOR,
     })
     const listeners = vi.mocked(contents.on).mock.calls as unknown as [
       string,
@@ -80,7 +79,6 @@ describe('attachAgentContextMenu', () => {
         addToChat: vi.fn(),
         openTab: vi.fn(),
         searchWeb: vi.fn(),
-        defaultZoomFactor: () => BASE_ZOOM_FACTOR,
       })
       const listeners = vi.mocked(contents.on).mock.calls as unknown as [
         string,

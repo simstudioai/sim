@@ -9,7 +9,6 @@ import {
   describeLinkReason,
   OUTCOMES,
 } from '@/app/o/[organizationId]/settings/components/glean-import/organization-copy'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { useGleanOrganizationResults } from '@/hooks/queries/glean-import'
 
 interface LinkResultsModalProps {
@@ -46,16 +45,12 @@ export function LinkResultsModal({ organizationId, runId, onClose }: LinkResults
                     describeLinkReason(outcome, detail) ??
                     describeImported(owner?.name ?? null, notes),
                   ownerName: owner?.name ?? '',
-                  end: (
-                    <Badge variant={OUTCOMES[outcome].variant} size='sm'>
-                      {OUTCOMES[outcome].label}
-                    </Badge>
-                  ),
+                  end: <Badge variant={OUTCOMES[outcome].variant}>{OUTCOMES[outcome].label}</Badge>,
                   isTicked: null,
                 }))}
             />
           ) : results.data === null ? (
-            <p className='py-4 text-sm text-pretty text-[var(--text-body)]'>
+            <p className='py-4 text-sm text-pretty text-[var(--text-primary)]'>
               Another admin started adding links since. Close this, and look at the results when
               that finishes.
             </p>
@@ -65,9 +60,7 @@ export function LinkResultsModal({ organizationId, runId, onClose }: LinkResults
               isRetrying={results.isFetching}
               onRetry={() => void results.refetch()}
             />
-          ) : (
-            <SettingsEmptyState variant='inline'>Loading the links</SettingsEmptyState>
-          )}
+          ) : null}
         </div>
       </ChipModalBody>
     </ChipModal>

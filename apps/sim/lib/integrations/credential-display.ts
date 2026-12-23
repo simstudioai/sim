@@ -210,7 +210,7 @@ export interface CredentialDisplay {
    * service's own richer description, which the page has always shown and which
    * beats restating the title ("Jira" over "Jira integration").
    */
-  detailSubtitle: string
+  detailSubtitle?: string
 }
 
 /**
@@ -232,7 +232,7 @@ export function resolveCredentialDisplay(credential: DisplayableCredential): Cre
       coveredIntegrations: integration ? [integration] : [],
       subtitle: 'Your personal GitLab account',
       detailTitle: 'GitLab',
-      detailSubtitle: 'Only you can use this connection.',
+      detailSubtitle: 'Only you can use this connection',
     }
   }
 
@@ -246,7 +246,6 @@ export function resolveCredentialDisplay(credential: DisplayableCredential): Cre
       coveredIntegrations: [],
       subtitle: 'Connected service',
       detailTitle: credential.displayName,
-      detailSubtitle: 'Connected service',
     }
   }
 

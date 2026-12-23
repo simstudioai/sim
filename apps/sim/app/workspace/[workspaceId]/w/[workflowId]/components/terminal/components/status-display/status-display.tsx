@@ -1,14 +1,13 @@
 'use client'
 
 import { memo } from 'react'
-import { badgeVariants, cn } from '@sim/emcn'
-import { BADGE_STYLE } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/terminal/types'
+import { Badge } from '@sim/emcn'
 
 /**
  * Inline running badge for valid content inside a native terminal row button.
  */
 const RunningBadge = memo(function RunningBadge() {
-  return <span className={cn(badgeVariants({ variant: 'green' }), BADGE_STYLE)}>Running</span>
+  return <Badge variant='green'>Running</Badge>
 })
 
 /**

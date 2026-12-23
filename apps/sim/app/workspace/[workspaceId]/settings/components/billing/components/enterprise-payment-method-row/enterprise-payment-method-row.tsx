@@ -1,11 +1,12 @@
 'use client'
 
-import { Chip, cn, OverflowText, toast } from '@sim/emcn'
+import { Chip, toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryState } from 'nuqs'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { AUTO_PAY_RETURN_PARAM } from '@/lib/api/contracts/organization'
 import { autoPayReturnParam } from '@/app/workspace/[workspaceId]/settings/components/billing/search-params'
+import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import {
   useOrganizationPaymentMethod,
   useStartOrganizationAutoPay,
@@ -42,10 +43,10 @@ export function EnterprisePaymentMethodRow({
   const describe = () => {
     if (!canManage) return 'Managed by organization admins'
     if (isError) return 'Unavailable'
-    if (isPending) return '—'
+    if (isPending) return undefined
     if (autoPay) return `Auto-pay · ${data?.paymentMethod?.label ?? 'payment method on file'}`
     if (isConfirmingAutoPay) return 'Confirming payment method…'
-    return 'Paid by invoice. Add a card or US bank account to pay renewals, seats, and overage automatically.'
+    return 'Paid by invoice; add a card or US bank account to pay automatically'
   }
 
   const handleSetUp = () => {
@@ -60,7 +61,7 @@ export function EnterprisePaymentMethodRow({
         onError: (error) => {
           logger.error('Failed to start auto-pay setup', { error })
           toast.error("Couldn't open payment setup", {
-            description: getErrorMessage(error, 'Try again in a moment.'),
+            description: getUserFacingErrorMessage(error, ''),
           })
         },
       }
@@ -68,33 +69,18 @@ export function EnterprisePaymentMethodRow({
   }
 
   const loaded = !isPending && !isError
-  const promptAutoPay = canManage && !autoPay
 
   return (
-    <div
-      className={cn(
-        'flex items-center justify-between gap-3',
-        promptAutoPay && 'rounded-xl border border-[var(--border)] px-4 py-3'
-      )}
-    >
-      <div className='flex min-w-0 flex-col'>
-        <span className='text-small text-[var(--text-body)]'>Payment method</span>
-        {promptAutoPay ? (
-          <span className='text-caption text-[var(--text-muted)]'>{describe()}</span>
-        ) : (
-          <OverflowText label={describe()} className='text-caption text-[var(--text-muted)]' />
-        )}
-      </div>
+    <SettingsRow label='Payment method' description={describe()}>
       {canManage && (
         <Chip
-          variant={promptAutoPay ? 'primary' : undefined}
-          className='shrink-0'
+          variant='border-shadow'
           disabled={!loaded || startAutoPay.isPending}
           onClick={handleSetUp}
         >
           {autoPay ? 'Update' : 'Set up auto-pay'}
         </Chip>
       )}
-    </div>
+    </SettingsRow>
   )
 }

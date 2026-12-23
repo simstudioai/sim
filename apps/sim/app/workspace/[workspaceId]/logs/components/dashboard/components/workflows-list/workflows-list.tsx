@@ -24,15 +24,13 @@ function WorkflowsListInner({
   onToggleWorkflow,
 }: WorkflowsListProps) {
   return (
-    <div className='flex h-full flex-col overflow-hidden rounded-md bg-[var(--surface-2)] dark:bg-[var(--surface-1)]'>
+    <div className='flex h-full flex-col overflow-hidden rounded-md bg-[var(--surface-1)]'>
       {/* Table header */}
-      <div className='shrink-0 rounded-t-[6px] bg-[var(--surface-3)] px-6 py-2.5 dark:bg-[var(--surface-3)]'>
+      <div className='shrink-0 rounded-t-md bg-[var(--surface-3)] px-6 py-2.5'>
         <div className='flex items-center gap-4'>
-          <span className='w-[160px] shrink-0 text-caption text-[var(--text-tertiary)]'>
-            Workflow
-          </span>
-          <span className='flex-1 text-caption text-[var(--text-tertiary)]'>Logs</span>
-          <span className='w-[100px] shrink-0 pl-4 text-caption text-[var(--text-tertiary)]'>
+          <span className='w-40 shrink-0 text-caption text-[var(--text-muted)]'>Workflow</span>
+          <span className='flex-1 text-caption text-[var(--text-muted)]'>Logs</span>
+          <span className='w-25 shrink-0 pl-4 text-caption text-[var(--text-muted)]'>
             Success rate
           </span>
         </div>
@@ -41,9 +39,7 @@ function WorkflowsListInner({
       {/* Table body - scrollable */}
       <div className='min-h-0 flex-1 overflow-x-hidden overflow-y-auto'>
         {filteredExecutions.length === 0 ? (
-          <div className='flex items-center justify-center py-8'>
-            <span className='text-small text-[var(--text-secondary)]'>No workflows found</span>
-          </div>
+          <p className='px-6 py-2.5 text-sm text-[var(--text-muted)]'>No matching workflows</p>
         ) : (
           <div>
             {filteredExecutions.map((workflow, idx) => {
@@ -58,9 +54,11 @@ function WorkflowsListInner({
                   aria-disabled={!canToggle}
                   tabIndex={canToggle ? 0 : undefined}
                   className={cn(
-                    'flex h-[44px] items-center gap-4 px-6 hover-hover:bg-[var(--surface-3)] dark:hover-hover:bg-[var(--surface-4)]',
+                    'flex h-11 items-center gap-4 px-6',
                     canToggle ? 'cursor-pointer' : 'cursor-default',
-                    isSelected && 'bg-[var(--surface-3)] dark:bg-[var(--surface-4)]'
+                    isSelected
+                      ? 'bg-[var(--surface-active)]'
+                      : 'hover-hover:bg-[var(--surface-hover)]'
                   )}
                   onClick={() => {
                     if (canToggle) {
@@ -73,8 +71,8 @@ function WorkflowsListInner({
                   }}
                 >
                   {/* Workflow name with icon */}
-                  <div className='flex w-[160px] shrink-0 items-center gap-2 pr-2'>
-                    <Workflow className='size-[14px] shrink-0 text-[var(--text-icon)]' />
+                  <div className='flex w-40 shrink-0 items-center gap-2 pr-2'>
+                    <Workflow className='size-3.5 shrink-0 text-[var(--text-icon)]' />
                     <FloatingOverflowText
                       label={workflow.workflowName}
                       className='block truncate text-caption text-[var(--text-primary)]'
@@ -91,7 +89,7 @@ function WorkflowsListInner({
                   </div>
 
                   {/* Success rate */}
-                  <span className='w-[100px] shrink-0 pl-4 text-caption text-[var(--text-primary)]'>
+                  <span className='w-25 shrink-0 pl-4 text-caption text-[var(--text-primary)]'>
                     {workflow.overallSuccessRate.toFixed(1)}%
                   </span>
                 </div>

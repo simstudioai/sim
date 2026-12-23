@@ -13,6 +13,7 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { captureServerEvent } from '@/lib/posthog/server'
 import type { UserAccountOperation } from '@/lib/users/application/operations'
 import { authorizeAccountPreferences } from '@/lib/users/application/preferences-authorization'
+import { personalKeysUsableInAnyWorkspace } from '@/lib/workspaces/application/personal-key-workspaces'
 
 function definePersonalKeyOperation<const Id extends string>(id: Id) {
   const operation = {
@@ -47,13 +48,18 @@ interface PersonalApiKeyMetadata {
 export const listPersonalApiKeys: OperationUseCase<
   typeof personalApiKeyOperations.list,
   Record<string, never>,
-  { keys: PersonalApiKeyMetadata[]; availableScopes: PersonalApiKeyScope[] }
+  {
+    keys: PersonalApiKeyMetadata[]
+    availableScopes: PersonalApiKeyScope[]
+    generalApiUsable: boolean
+  }
 > = {
   operation: personalApiKeyOperations.list,
   async execute({ principal }) {
     const userId = await authorizeAccountPreferences(principal, personalApiKeyOperations.list)
-    const [availableScopes, keys] = await Promise.all([
+    const [availableScopes, generalApiUsable, keys] = await Promise.all([
       listAvailablePersonalKeyScopes(userId),
+      personalKeysUsableInAnyWorkspace(userId),
       db
         .select({
           id: apiKey.id,
@@ -71,6 +77,7 @@ export const listPersonalApiKeys: OperationUseCase<
     ])
     return {
       availableScopes,
+      generalApiUsable,
       keys: await Promise.all(
         keys.map(async ({ key, scopes, ...metadata }) => ({
           ...metadata,

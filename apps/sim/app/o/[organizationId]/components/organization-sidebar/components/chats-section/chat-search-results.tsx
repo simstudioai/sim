@@ -1,15 +1,15 @@
 'use client'
 
 import type { KeyboardEvent, ReactNode } from 'react'
-import { Chip, chipVariants, cn, OverflowText } from '@sim/emcn'
+import { Chip, chipVariants, cn, EmptyLine, OverflowText, Spinner } from '@sim/emcn'
 import type { ChatSearchMatch } from '@/lib/api/contracts/mothership-chats'
 import { organizationChatHref } from '@/app/o/[organizationId]/components/organization-sidebar/hooks'
-import { SectionPlaceholder } from '@/app/workspace/[workspaceId]/components/section-placeholder'
+import { SectionFailure } from '@/app/workspace/[workspaceId]/components/section-placeholder'
 import { ChatNavigationLink } from '@/app/workspace/[workspaceId]/w/components/sidebar/components'
 import { SIDEBAR_ITEM_GAP_CLASS } from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
 import { useOrganizationChatSearch } from '@/hooks/queries/mothership-chats'
 
-const STATUS_ROW_CLASS = 'flex h-[30px] items-center px-2 text-[var(--text-muted)] text-small'
+const STATUS_ROW_CLASS = 'flex h-7.5 items-center px-2 text-sm text-[var(--text-muted)]'
 
 interface SnippetProps {
   snippet: NonNullable<ChatSearchMatch['snippet']>
@@ -24,7 +24,7 @@ export function ChatSearchSnippet({ snippet }: SnippetProps) {
     const from = Math.max(start, at)
     if (from > at) parts.push(snippet.text.slice(at, from))
     parts.push(
-      <mark key={from} className='bg-transparent text-[var(--text-body)]'>
+      <mark key={from} className='bg-transparent text-[var(--text-primary)]'>
         {snippet.text.slice(from, end)}
       </mark>
     )
@@ -66,12 +66,25 @@ export function ChatSearchResults({
   const search = useOrganizationChatSearch(organizationId, query)
   const matches = search.data?.pages.flatMap((page) => page.chats) ?? []
 
-  if (search.isLoadingError) {
-    return <SectionPlaceholder noun='results' failed onRetry={() => void search.refetch()} />
+  if (search.isError && matches.length === 0) {
+    return (
+      <SectionFailure
+        reason="Couldn't search chats"
+        retrying={search.isFetching}
+        onRetry={() => void search.refetch()}
+      />
+    )
   }
-  if (search.isPending) return <div className={STATUS_ROW_CLASS}>Searching…</div>
+  if (search.isPending) {
+    return (
+      <div role='status' className={STATUS_ROW_CLASS}>
+        <Spinner />
+        <span className='sr-only'>Loading</span>
+      </div>
+    )
+  }
   if (matches.length === 0 && !search.hasNextPage) {
-    return <div className={STATUS_ROW_CLASS}>No chats found</div>
+    return <EmptyLine inset='row'>No matching chats</EmptyLine>
   }
 
   function renderMatch(match: ChatSearchMatch) {
@@ -86,10 +99,10 @@ export function ChatSearchResults({
         data-chat-search-result
         className={cn(
           chipVariants({ active: isCurrentRoute, fullWidth: true }),
-          'h-auto min-h-[30px] flex-col items-stretch gap-0.5 py-1.5'
+          'h-auto min-h-7.5 flex-col items-stretch gap-0.5 py-1.5'
         )}
       >
-        <OverflowText label={match.title ?? 'New chat'} className='text-[var(--text-body)]' />
+        <OverflowText label={match.title ?? 'New chat'} className='text-[var(--text-primary)]' />
         {match.snippet && <ChatSearchSnippet snippet={match.snippet} />}
       </ChatNavigationLink>
     )
@@ -104,14 +117,20 @@ export function ChatSearchResults({
       {search.hasNextPage && (
         <Chip
           fullWidth
+          className='text-[var(--text-muted)]'
           disabled={search.isFetchingNextPage}
           onClick={() => void search.fetchNextPage()}
         >
-          {search.isFetchingNextPage
-            ? 'Loading…'
-            : search.isFetchNextPageError
-              ? 'Could not load more. Retry'
-              : 'More chats'}
+          {search.isFetchingNextPage ? (
+            <span role='status'>
+              <Spinner />
+              <span className='sr-only'>Loading</span>
+            </span>
+          ) : search.isFetchNextPageError ? (
+            "Couldn't load chats. Try again"
+          ) : (
+            'More results'
+          )}
         </Chip>
       )}
     </div>

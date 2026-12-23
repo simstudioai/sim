@@ -1,21 +1,27 @@
 'use client'
 
 import { useState } from 'react'
-import { Chip, ChipConfirmModal, ChipSelect, ChipTag, toast } from '@sim/emcn'
-import { X } from '@sim/emcn/icons'
-import { getErrorMessage } from '@sim/utils/errors'
+import {
+  activityListClass,
+  ActivityRow,
+  Chip,
+  ChipConfirmModal,
+  ChipDropdown,
+  EmptyLine,
+  toast,
+} from '@sim/emcn'
 import { PERMISSION_OPTIONS } from '@/components/permissions'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
+import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import type {
   ScimGroupMappingBody,
   ScimGroupMappingView,
 } from '@/lib/api/contracts/organization-scim'
 import type { PermissionGroupWorkspaceRef } from '@/lib/api/contracts/permission-groups'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
+import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
+import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { WorkspacePicker } from '@/ee/access-control/components/workspace-select'
 import {
   type MappingTargetKind,
@@ -77,54 +83,54 @@ function AddMapping({ organizationId, groupId }: AddMappingProps) {
   async function handleAdd() {
     if (!body || upsertMapping.isPending) return
     try {
-      const result = await upsertMapping.mutateAsync({ organizationId, body })
+      await upsertMapping.mutateAsync({ organizationId, body })
       discardMapping()
-      toast.success(
-        `Mapping saved. Checked ${result.reconciledUsers} member${result.reconciledUsers === 1 ? '' : 's'}.`
-      )
+      toast.success('Mapping added')
     } catch (error) {
-      toast.error(getErrorMessage(error, 'Failed to add mapping'))
+      toast.error("Couldn't add mapping", {
+        description: getUserFacingErrorMessage(error, ''),
+      })
     }
   }
 
   return (
-    <div className='flex flex-col gap-2'>
-      <div className='flex flex-wrap items-center gap-2'>
-        <ChipSelect
-          disabled={upsertMapping.isPending}
-          aria-label='Mapping target type'
-          align='start'
-          value={targetKind}
-          onChange={(next) => {
-            discardMapping()
-            setTargetKind(next as MappingTargetKind)
-          }}
-          options={[...TARGET_KIND_OPTIONS]}
-        />
-        {targetKind === 'workspace' && (
-          <>
-            <WorkspacePicker
-              disabled={upsertMapping.isPending}
-              aria-label='Workspace'
-              organizationId={organizationId}
-              placeholder='Choose a workspace'
-              selected={workspace}
-              onChange={setWorkspace}
-            />
-            <ChipSelect
-              disabled={upsertMapping.isPending}
-              aria-label='Workspace permission'
-              align='start'
-              value={permission}
-              onChange={(next) => setPermission(next as WorkspacePermission)}
-              options={[...PERMISSION_OPTIONS]}
-            />
-          </>
-        )}
-        <Chip variant='primary' onClick={handleAdd} disabled={!body || upsertMapping.isPending}>
-          {upsertMapping.isPending ? 'Adding...' : 'Add mapping'}
-        </Chip>
-      </div>
+    <div className='flex flex-wrap items-center gap-2'>
+      <ChipDropdown
+        disabled={upsertMapping.isPending}
+        aria-label='Mapping target type'
+        align='start'
+        value={targetKind}
+        onChange={(next) => {
+          discardMapping()
+          setTargetKind(next)
+        }}
+        options={[...TARGET_KIND_OPTIONS]}
+        matchTriggerWidth={false}
+      />
+      {targetKind === 'workspace' && (
+        <>
+          <WorkspacePicker
+            disabled={upsertMapping.isPending}
+            aria-label='Workspace'
+            organizationId={organizationId}
+            placeholder='Choose a workspace'
+            selected={workspace}
+            onChange={setWorkspace}
+          />
+          <ChipDropdown
+            disabled={upsertMapping.isPending}
+            aria-label='Workspace permission'
+            align='start'
+            value={permission}
+            onChange={setPermission}
+            options={[...PERMISSION_OPTIONS]}
+            matchTriggerWidth={false}
+          />
+        </>
+      )}
+      <Chip variant='border-shadow' onClick={handleAdd} disabled={!body || upsertMapping.isPending}>
+        {upsertMapping.isPending ? 'Adding…' : 'Add mapping'}
+      </Chip>
     </div>
   )
 }
@@ -135,14 +141,9 @@ interface GroupMappingsProps {
 }
 
 export function GroupMappings({ organizationId, active }: GroupMappingsProps) {
-  const {
-    data: groups,
-    isLoading,
-    isError,
-    error,
-    isFetching,
-    refetch,
-  } = useScimGroupMappings(organizationId, active)
+  const mappings = useScimGroupMappings(organizationId, active)
+  const { isLoading, error, isFetching, refetch } = mappings
+  const groups = isBlockingQueryError(mappings) ? undefined : mappings.data
   const deleteMapping = useDeleteScimGroupMapping()
   const [pendingRemoveId, setPendingRemoveId] = useState<string | null>(null)
   const pendingRemove = groups
@@ -150,86 +151,80 @@ export function GroupMappings({ organizationId, active }: GroupMappingsProps) {
     .find((mapping) => mapping.id === pendingRemoveId)
 
   async function handleRemove() {
-    if (!pendingRemove || deleteMapping.isPending) return
-    try {
-      await deleteMapping.mutateAsync({ organizationId, mappingId: pendingRemove.id })
-      setPendingRemoveId(null)
-      toast.success('Mapping removed')
-    } catch (error) {
-      toast.error(getErrorMessage(error, 'Failed to remove mapping'))
-    }
+    if (!pendingRemove) return
+    await deleteMapping.mutateAsync({ organizationId, mappingId: pendingRemove.id })
+    toast.success('Mapping removed')
   }
 
-  if (isLoading) {
-    return <SettingsEmptyState variant='inline'>Loading groups...</SettingsEmptyState>
-  }
-  if (groups === undefined && isError) {
-    return (
-      <SettingsQueryErrorState
-        error={error}
-        fallback='Failed to load directory groups'
-        isRetrying={isFetching}
-        onRetry={() => void refetch()}
-        variant='inline'
-      />
-    )
-  }
-  if (!groups || groups.length === 0) {
-    return (
-      <SettingsEmptyState variant='inline'>
-        No groups yet. Groups appear here once your identity provider pushes them.
-      </SettingsEmptyState>
-    )
-  }
+  if (isLoading) return null
+
+  const body = !groups ? null : groups.length === 0 ? (
+    <EmptyLine>No groups yet</EmptyLine>
+  ) : (
+    groups.map((group) => (
+      <div key={group.id} className='flex flex-col gap-2'>
+        <p className='text-sm text-[var(--text-primary)]'>
+          {`${group.displayName} · ${group.memberCount} member${group.memberCount === 1 ? '' : 's'}`}
+        </p>
+        {group.mappings.length === 0 ? (
+          <EmptyLine>No mappings yet</EmptyLine>
+        ) : (
+          <ul className={activityListClass}>
+            {group.mappings.map((mapping) => (
+              <ActivityRow
+                density='regular'
+                key={mapping.id}
+                readOnly
+                title={describeMapping(mapping)}
+                actions={
+                  <SettingsRowActions
+                    subject={`${describeMapping(mapping)} mapping`}
+                    actions={[
+                      deleteAction(() => setPendingRemoveId(mapping.id), {
+                        label: 'Remove',
+                        disabled: deleteMapping.isPending,
+                      }),
+                    ]}
+                  />
+                }
+              />
+            ))}
+          </ul>
+        )}
+        <AddMapping organizationId={organizationId} groupId={group.id} />
+      </div>
+    ))
+  )
 
   return (
     <>
-      <div className='flex flex-col gap-5'>
-        {groups.map((group) => (
-          <div key={group.id} className='flex flex-col gap-3'>
-            <SettingsResourceRow
-              title={group.displayName}
-              description={`${group.memberCount} member${group.memberCount === 1 ? '' : 's'}`}
-            />
-            <div className='flex flex-col gap-3'>
-              {group.mappings.length > 0 && (
-                <div className='flex flex-wrap gap-1.5'>
-                  {group.mappings.map((mapping) => (
-                    <ChipTag
-                      key={mapping.id}
-                      variant='gray'
-                      rightIcon={X}
-                      rightIconLabel={`Remove ${describeMapping(mapping)} mapping`}
-                      rightIconDisabled={deleteMapping.isPending}
-                      onRightIconClick={() => setPendingRemoveId(mapping.id)}
-                    >
-                      {describeMapping(mapping)}
-                    </ChipTag>
-                  ))}
-                </div>
-              )}
-              <AddMapping organizationId={organizationId} groupId={group.id} />
-            </div>
-          </div>
-        ))}
-      </div>
+      <SettingsSection label='Group mappings'>
+        {error && (
+          <SettingsQueryErrorState
+            error={error}
+            fallback="Couldn't load directory groups"
+            isRetrying={isFetching}
+            onRetry={() => void refetch()}
+          />
+        )}
+        {body}
+      </SettingsSection>
       <ChipConfirmModal
         open={active && pendingRemove !== undefined}
         onOpenChange={(open) => !open && setPendingRemoveId(null)}
         title='Remove mapping'
         text={[
-          'Remove the mapping to ',
+          'Members lose access to ',
           {
             text: pendingRemove ? describeMapping(pendingRemove) : '',
             bold: true,
           },
-          '? Members lose this access unless they also have it another way.',
+          ' unless they also have it another way',
         ]}
         confirm={{
           label: 'Remove',
           onClick: handleRemove,
-          pending: deleteMapping.isPending,
-          pendingLabel: 'Removing...',
+          pendingLabel: 'Removing…',
         }}
       />
     </>

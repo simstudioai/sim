@@ -1,27 +1,18 @@
 import { isAbsolute } from 'node:path'
 import {
-  cloneTerminalSelectedProfile,
-  type DesktopAppearanceTheme,
   type DesktopNotificationPayload,
   type DesktopPreferenceKey,
   type DesktopPreferences,
-  type DesktopZoomPercent,
-  isDesktopAppearanceTheme,
-  isDesktopZoomPercent,
   isMeetingShortcut,
   isQuickChatShortcut,
-  isTerminalAppearanceTheme,
   type MeetingShortcut,
   type MeetingShortcutAction,
   type QuickChatShortcut,
-  type TerminalThemeProfile,
 } from '@sim/desktop-bridge'
 import type { BrowserWindow } from 'electron'
 import { app, Notification } from 'electron'
 import type { ConfigStore, DesktopSettings } from '@/main/config'
 import { isSafeInternalPath } from '@/main/config'
-
-type DesktopAppearanceSettingKey = 'browserTheme' | 'terminalTheme'
 
 const PREFERENCE_KEYS: ReadonlySet<string> = new Set<DesktopPreferenceKey>([
   'notificationsEnabled',
@@ -61,13 +52,6 @@ export interface DesktopSettingsService {
     shortcut: MeetingShortcut | null
   ): DesktopPreferences
   setMeetingSpeakerNames(enabled: boolean): DesktopPreferences
-  setAppearancePreference(
-    key: DesktopAppearanceSettingKey,
-    value: DesktopAppearanceTheme
-  ): DesktopPreferences
-  setBrowserDefaultZoom(zoom: DesktopZoomPercent): DesktopPreferences
-  setTerminalDefaultZoom(zoom: DesktopZoomPercent): DesktopPreferences
-  selectTerminalProfile(profile: TerminalThemeProfile): DesktopPreferences
   chooseBrowserDownloadDirectory(): Promise<DesktopPreferences | null>
   notify(payload: DesktopNotificationPayload): boolean
   applySystemPreferences(): void
@@ -100,14 +84,6 @@ interface DesktopSettingsServiceDeps {
   getMeetingSpeakerNames?: () => DesktopPreferences['meetingSpeakerNames'] | null
   /** Turns naming meeting voices from the meeting app on or off. */
   setMeetingSpeakerNames?: (enabled: boolean) => void
-  /** Repaints current browser tabs when their persisted appearance changes. */
-  setBrowserTheme: (theme: DesktopAppearanceTheme) => void
-  /** Applies a new default zoom to current and future browser tabs. */
-  setBrowserDefaultZoom: (zoom: DesktopZoomPercent) => void
-  /** Applies a new default zoom to current and future terminal tabs. */
-  setTerminalDefaultZoom: (zoom: DesktopZoomPercent) => void
-  /** Notifies renderer chrome after a user-initiated browser appearance change. */
-  onBrowserThemeChanged?: (theme: DesktopAppearanceTheme) => void
   /** Returns the OS Downloads folder used when no custom location is stored. */
   getDefaultBrowserDownloadDirectory: () => string
   /** Shows the OS folder picker, initially focused on the current location. */
@@ -178,11 +154,7 @@ function readPreferences(
   config: ConfigStore,
   defaultBrowserDownloadDirectory: string
 ): DesktopPreferences {
-  const browserTheme = config.get('browserTheme')
-  const browserDefaultZoom = config.get('browserDefaultZoom')
-  const terminalDefaultZoom = config.get('terminalDefaultZoom')
   const storedBrowserDownloadDirectory = config.get('browserDownloadDirectory')
-  const storedTerminalTheme = config.get('terminalTheme')
   return {
     notificationsEnabled: config.get('notificationsEnabled') ?? true,
     notificationSounds: config.get('notificationSounds') ?? true,
@@ -196,15 +168,11 @@ function readPreferences(
     fullFileAccess: config.get('fullFileAccess') === true,
     preventSleepWhileRunning: config.get('preventSleepWhileRunning') ?? true,
     quickChatShortcut: readQuickChatShortcut(config),
-    browserTheme: isDesktopAppearanceTheme(browserTheme) ? browserTheme : 'app',
-    browserDefaultZoom: isDesktopZoomPercent(browserDefaultZoom) ? browserDefaultZoom : 100,
     browserDownloadDirectory:
       typeof storedBrowserDownloadDirectory === 'string' &&
       isAbsolute(storedBrowserDownloadDirectory)
         ? storedBrowserDownloadDirectory
         : defaultBrowserDownloadDirectory,
-    terminalTheme: isTerminalAppearanceTheme(storedTerminalTheme) ? storedTerminalTheme : 'app',
-    terminalDefaultZoom: isDesktopZoomPercent(terminalDefaultZoom) ? terminalDefaultZoom : 100,
   }
 }
 
@@ -222,6 +190,14 @@ function showsRoute(window: BrowserWindow, route: string | undefined): boolean {
     return false
   }
 }
+
+/** The inert values a web build older than this shell still reads; see `DesktopPreferences`. */
+const RETIRED_PREFERENCES = {
+  browserTheme: 'app',
+  browserDefaultZoom: 100,
+  terminalTheme: 'app',
+  terminalDefaultZoom: 100,
+} as const
 
 /**
  * Owns device preferences and their native side effects. Renderer code can
@@ -251,6 +227,7 @@ export function createDesktopSettingsService(
     const meetingSpeakerNames = deps.getMeetingSpeakerNames?.()
     return {
       ...preferences,
+      ...RETIRED_PREFERENCES,
       launchAtLogin: osOwnsLoginItem(platform)
         ? app.getLoginItemSettings().openAtLogin
         : preferences.launchAtLogin,
@@ -310,7 +287,7 @@ export function createDesktopSettingsService(
         deps.config.set('fullFileAccess', false)
         deps.onFullFileAccessChanged?.(read())
         throw new Error(
-          'Could not save file access settings. Your previous setting may return after restarting Sim.'
+          "Couldn't save file access settings. Your previous setting may return after restarting Sim."
         )
       }
       const preferences = read()
@@ -335,31 +312,6 @@ export function createDesktopSettingsService(
     setMeetingSpeakerNames(enabled) {
       persistSetting(deps.config, 'meetingSpeakerNames', enabled)
       deps.setMeetingSpeakerNames?.(enabled)
-      return read()
-    },
-    setAppearancePreference(key, value) {
-      const previousBrowserTheme = key === 'browserTheme' ? readStored().browserTheme : undefined
-      persistSetting(deps.config, key, value)
-      if (key === 'browserTheme') {
-        deps.setBrowserTheme(value)
-        if (value !== previousBrowserTheme) {
-          deps.onBrowserThemeChanged?.(value)
-        }
-      }
-      return read()
-    },
-    setBrowserDefaultZoom(zoom) {
-      persistSetting(deps.config, 'browserDefaultZoom', zoom)
-      deps.setBrowserDefaultZoom(zoom)
-      return read()
-    },
-    setTerminalDefaultZoom(zoom) {
-      persistSetting(deps.config, 'terminalDefaultZoom', zoom)
-      deps.setTerminalDefaultZoom(zoom)
-      return read()
-    },
-    selectTerminalProfile(profile) {
-      persistSetting(deps.config, 'terminalTheme', cloneTerminalSelectedProfile(profile))
       return read()
     },
     async chooseBrowserDownloadDirectory() {
@@ -402,9 +354,6 @@ export function createDesktopSettingsService(
       const preferences = readStored()
       if (!osOwnsLoginItem(platform)) applyLaunchAtLogin(preferences.launchAtLogin)
       deps.setAutoDownloadUpdates(preferences.autoDownloadUpdates)
-      deps.setBrowserTheme(preferences.browserTheme)
-      deps.setBrowserDefaultZoom(preferences.browserDefaultZoom)
-      deps.setTerminalDefaultZoom(preferences.terminalDefaultZoom)
     },
   }
 }

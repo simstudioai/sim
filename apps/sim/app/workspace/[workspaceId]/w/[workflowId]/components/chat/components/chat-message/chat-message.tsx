@@ -1,4 +1,7 @@
 import { useMemo } from 'react'
+import { cn } from '@sim/emcn'
+import { THREAD_USER_BUBBLE_CLASS } from '@/components/chat/thread-classes'
+import { WorkingIndicator } from '@/components/chat/working-indicator'
 import { ChatMessageAttachments } from '@/app/workspace/[workspaceId]/home/components/chat-message-attachments'
 import type { ChatMessageAttachment } from '@/app/workspace/[workspaceId]/home/types'
 import { useThrottledValue } from '@/hooks/use-throttled-value'
@@ -15,10 +18,6 @@ interface ChatMessageProps {
 }
 
 const MAX_WORD_LENGTH = 25
-
-function StreamingIndicator() {
-  return <span className='inline-block h-[14px] w-[6px] animate-pulse bg-current opacity-70' />
-}
 
 /**
  * Component for wrapping long words to prevent overflow
@@ -74,13 +73,13 @@ export function ChatMessage({ message }: ChatMessageProps) {
           <ChatMessageAttachments
             attachments={message.attachments!}
             align='start'
-            className='mb-[4px]'
+            className='mb-1'
           />
         )}
 
         {formattedContent && !formattedContent.startsWith('Uploaded') && (
-          <div className='rounded-[4px] border border-[var(--border-1)] bg-[var(--surface-5)] px-[8px] py-[6px] transition-all duration-200'>
-            <div className='font-sans text-sm leading-[1.25rem] break-words whitespace-pre-wrap text-[var(--text-primary)]'>
+          <div className={cn(THREAD_USER_BUBBLE_CLASS, 'max-w-full')}>
+            <div className='text-sm leading-body break-words whitespace-pre-wrap text-[var(--text-primary)]'>
               <WordWrap text={formattedContent} />
             </div>
           </div>
@@ -90,11 +89,11 @@ export function ChatMessage({ message }: ChatMessageProps) {
   }
 
   return (
-    <div className='w-full max-w-full overflow-hidden pl-[2px] opacity-100 transition-opacity duration-200'>
-      <div className='font-season text-sm leading-[1.25rem] break-words whitespace-pre-wrap text-[var(--text-primary)]'>
+    <div className='w-full max-w-full overflow-hidden pl-0.5 opacity-100 transition-opacity duration-200'>
+      <div className='text-sm leading-body break-words whitespace-pre-wrap text-[var(--text-primary)]'>
         <WordWrap text={formattedContent} />
-        {message.isStreaming && <StreamingIndicator />}
       </div>
+      {message.isStreaming && !formattedContent && <WorkingIndicator />}
     </div>
   )
 }

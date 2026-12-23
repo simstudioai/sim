@@ -601,11 +601,9 @@ function PreviewWorkflowContent({
     return (
       <div
         style={{ height, width }}
-        className='flex items-center justify-center rounded-lg border border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-900'
+        className='flex items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-2)] text-sm text-[var(--text-muted)]'
       >
-        <div className='text-center text-gray-500 dark:text-gray-400'>
-          <div className='text-lg'>Preview not available</div>
-        </div>
+        Preview not available
       </div>
     )
   }

@@ -103,7 +103,8 @@ export function ManageCreditsModal({
       { orgId: organizationId, userId, creditLimit },
       {
         onSuccess: () => onOpenChange(false),
-        onError: (err) => setError(getErrorMessage(err, 'Failed to update credit limit')),
+        onError: (err) =>
+          setError(getErrorMessage(err, "Couldn't update credit limit. Try again.")),
       }
     )
   }
@@ -129,7 +130,7 @@ export function ManageCreditsModal({
         <ChipModalField
           type='copy'
           title={creditsUsedTitle}
-          value={isLoading ? 'Loading…' : creditsUsed}
+          value={isLoading ? '' : creditsUsed}
           copyLabel='Copy credits used'
         />
         {/*
@@ -159,16 +160,16 @@ export function ManageCreditsModal({
           }
           hint={
             isOwner
-              ? 'A limit on the owner also stops scheduled and automated runs. Leave blank for no limit.'
+              ? 'A limit on the owner also stops scheduled and automated runs. Leave blank for no limit'
               : hasNoCapOverride
                 ? defaultLimit === null
                   ? undefined
-                  : 'No limit, even with the organization default.'
+                  : 'No limit, even with the organization default'
                 : currentSetting === null && defaultLabel
                   ? defaultLabel
                   : defaultLimit === null
-                    ? 'Leave blank for no limit.'
-                    : 'Leave blank to use the organization default.'
+                    ? 'Leave blank for no limit'
+                    : 'Leave blank to use the organization default'
           }
           disabled={isLoading || isSaving}
         />

@@ -1,21 +1,23 @@
 'use client'
 
 import { useState } from 'react'
-import { Chip, ChipConfirmModal, ChipLink, Send, toast } from '@sim/emcn'
+import { Chip, ChipConfirmModal, ChipLink, Share, toast } from '@sim/emcn'
 import { ArrowLeft } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
 import { AddPeopleModal } from '@/components/permissions'
+import { ResourceLoadError } from '@/components/resource-states'
 import { SaveDiscardChips } from '@/components/settings/save-discard-actions'
+import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import {
   CredentialDetailHeading,
   CredentialDetailLayout,
-  UnsavedChangesModal,
   useUnsavedChangesGuard,
 } from '@/app/workspace/[workspaceId]/components/credential-detail'
+import { ErrorShell } from '@/app/workspace/[workspaceId]/components/error'
 import { SkillTile } from '@/app/workspace/[workspaceId]/components/skill-tile'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { UnsavedChangesModal } from '@/app/workspace/[workspaceId]/components/unsaved-changes-modal'
 import { SkillEditorsCard } from '@/app/workspace/[workspaceId]/skills/[skillId]/components/skill-editors-card'
 import {
   type SkillFieldErrors,
@@ -46,7 +48,15 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
   const router = useRouter()
   const skillsHref = `/workspace/${workspaceId}/skills`
 
-  const { data: skills = [], isPending, isPlaceholderData } = useSkills(workspaceId)
+  const skillsQuery = useSkills(workspaceId)
+  const {
+    isPending,
+    isPlaceholderData,
+    error: skillsError,
+    isFetching: isSkillsFetching,
+    refetch: refetchSkills,
+  } = skillsQuery
+  const skills = (isBlockingQueryError(skillsQuery) ? undefined : skillsQuery.data) ?? []
   // `keepPreviousData` carries the old cache entry across a workspace-id change,
   // so another workspace's list can read as success with no match — treat that as
   // loading so the detail never flashes "Skill not found"
@@ -126,10 +136,10 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
       toast.success(`Saved "${nameDraft}"`)
     } catch (error) {
       if (isSkillNameConflictError(error)) {
-        setErrors({ name: getErrorMessage(error, 'This skill name is already taken.') })
+        setErrors({ name: getErrorMessage(error, 'This skill name is already taken') })
       } else {
-        toast.error('Failed to save skill', {
-          description: getErrorMessage(error, 'Try again.'),
+        toast.error("Couldn't save skill", {
+          description: getUserFacingErrorMessage(error, ''),
         })
       }
       logger.error('Failed to save skill', error)
@@ -138,7 +148,6 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
 
   const handleConfirmDelete = async () => {
     if (!skill) return
-    setShowDeleteConfirm(false)
     // Optimistic: the skill leaves the list cache before the request resolves, so
     // this surface goes clean mid-flight — release up front, rearm if it fails.
     guard.release()
@@ -147,10 +156,8 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
       router.replace(skillsHref)
     } catch (error) {
       guard.rearm()
-      toast.error('Failed to delete skill', {
-        description: getErrorMessage(error, 'Try again.'),
-      })
       logger.error('Failed to delete skill', error)
+      throw error
     }
   }
 
@@ -168,7 +175,7 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
 
   const back = (
     <ChipLink href={skillsHref} onClick={guard.handleBackClick} leftIcon={ArrowLeft}>
-      Skills
+      Back
     </ChipLink>
   )
 
@@ -179,7 +186,7 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
   const actions =
     skill && canEdit ? (
       <>
-        <Chip leftIcon={Send} onClick={() => setShareOpen(true)}>
+        <Chip leftIcon={Share} onClick={() => setShareOpen(true)}>
           Share
         </Chip>
         <Chip onClick={() => setShowDeleteConfirm(true)} disabled={deleteSkill.isPending}>
@@ -198,20 +205,22 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
   // is gone for a few frames while this surface is still mounted — hold the loading
   // frame through both phases instead of flashing "Skill not found" on the way out.
   if ((skillsLoading || deleteSkill.isPending || deleteSkill.isSuccess) && !skill) {
-    return (
-      <CredentialDetailLayout back={back} actions={actions}>
-        <SettingsEmptyState variant='inline'>Loading...</SettingsEmptyState>
-      </CredentialDetailLayout>
-    )
+    return <CredentialDetailLayout back={back} actions={actions} />
   }
 
-  if (!skill) {
-    return (
-      <CredentialDetailLayout back={back} actions={actions}>
-        <SettingsEmptyState variant='inline'>Skill not found</SettingsEmptyState>
-      </CredentialDetailLayout>
-    )
+  const loadError = skillsError && (
+    <ResourceLoadError
+      message={getUserFacingErrorMessage(skillsError, "Couldn't load skill")}
+      isRetrying={isSkillsFetching}
+      onRetry={() => void refetchSkills()}
+    />
+  )
+
+  if (!skill && loadError) {
+    return <CredentialDetailLayout back={back}>{loadError}</CredentialDetailLayout>
   }
+
+  if (!skill) return <ErrorShell title='Skill not found' />
 
   const readOnly = isBuiltin || !canEdit
   const lockReason = !readOnly
@@ -223,6 +232,7 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
   return (
     <>
       <CredentialDetailLayout back={back} actions={actions}>
+        {loadError}
         <CredentialDetailHeading
           leading={<SkillTile />}
           title={skill.name}
@@ -259,14 +269,12 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
       <ChipConfirmModal
         open={showDeleteConfirm}
         onOpenChange={setShowDeleteConfirm}
-        srTitle='Delete skill'
         title='Delete skill'
-        text={['Delete ', { text: skill.name, bold: true }, '? This cannot be undone.']}
+        text='This cannot be undone'
         confirm={{
           label: 'Delete',
           onClick: handleConfirmDelete,
-          pending: deleteSkill.isPending,
-          pendingLabel: 'Deleting...',
+          pendingLabel: 'Deleting…',
         }}
       />
 

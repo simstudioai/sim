@@ -1,10 +1,20 @@
 'use client'
 
 import { memo, useCallback, useMemo, useRef, useState } from 'react'
-import { chipVariants, cn, OverflowText, RowActions, rowActionsGroupClass } from '@sim/emcn'
+import {
+  chipVariants,
+  cn,
+  OverflowText,
+  RowActions,
+  rowActionsGroupClass,
+  toast,
+  useCopyToClipboard,
+} from '@sim/emcn'
 import { Lock, MoreHorizontal } from '@sim/emcn/icons'
 import Link from 'next/link'
 import { SIM_RESOURCES_DRAG_TYPE } from '@/lib/mothership/resource-types'
+import { parseMoveOptionValue } from '@/app/workspace/[workspaceId]/components/folders/move-options'
+import { INLINE_RENAME_INPUT_CLASS } from '@/app/workspace/[workspaceId]/components/inline-rename-input'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import { SidebarRowAction } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-row-actions'
 import { ContextMenu } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/workflow-list/components/context-menu/context-menu'
@@ -66,6 +76,8 @@ export const WorkflowItem = memo(function WorkflowItem({
     onWorkflowClick,
     onItemDragStart,
     onItemDragEnd,
+    getMoveOptions,
+    onMoveSelection,
   } = useSidebarListContext()
   const selectedWorkflows = useFolderStore((state) => state.selectedWorkflows)
   const updateWorkflowMutation = useUpdateWorkflow()
@@ -169,6 +181,26 @@ export const WorkflowItem = memo(function WorkflowItem({
   const handleOpenInNewTab = useCallback(() => {
     window.open(`/workspace/${workspaceId}/w/${workflow.id}`, '_blank')
   }, [workspaceId, workflow.id])
+
+  const { copy: copyToClipboard } = useCopyToClipboard()
+  const handleCopyId = useCallback(() => {
+    void copyToClipboard(workflow.id).then((copied) => {
+      if (copied) toast.success('ID copied')
+      else toast.error("Couldn't copy ID")
+    })
+  }, [copyToClipboard, workflow.id])
+
+  const handleMove = useCallback(
+    (optionValue: string) => {
+      const selection = capturedSelectionRef.current
+      if (!selection) return
+      onMoveSelection(
+        { workflowIds: selection.workflowIds, folderIds: selection.folderIds },
+        parseMoveOptionValue(optionValue)
+      )
+    },
+    [onMoveSelection]
+  )
 
   const handleToggleLock = useCallback(() => {
     if (inheritedFolderLocked) return
@@ -430,7 +462,7 @@ export const WorkflowItem = memo(function WorkflowItem({
                 onChange={(e) => setEditValue(e.target.value)}
                 onKeyDown={handleKeyDown}
                 onBlur={handleInputBlur}
-                className='w-full min-w-0 border-0 bg-transparent p-0 text-sm text-[var(--text-body)] outline-hidden focus:ring-0 focus:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-hidden'
+                className={INLINE_RENAME_INPUT_CLASS}
                 maxLength={100}
                 disabled={isRenaming}
                 onClick={(e) => {
@@ -444,7 +476,7 @@ export const WorkflowItem = memo(function WorkflowItem({
               />
             ) : (
               <div className='min-w-0' onDoubleClick={handleDoubleClick}>
-                <OverflowText label={workflow.name} className='block text-[var(--text-body)]' />
+                <OverflowText label={workflow.name} className='block' />
               </div>
             )}
             {!isEditing && <Avatars workflowId={workflow.id} />}
@@ -457,7 +489,7 @@ export const WorkflowItem = memo(function WorkflowItem({
             indicator={
               workflow.locked ? (
                 <Lock
-                  className='size-[14px] text-[var(--text-icon)]'
+                  className='size-4 text-[var(--text-icon)]'
                   role='img'
                   aria-label='Workflow is locked'
                   aria-hidden={false}
@@ -466,11 +498,11 @@ export const WorkflowItem = memo(function WorkflowItem({
             }
           >
             <SidebarRowAction
-              aria-label='Workflow options'
+              aria-label={`Actions for ${workflow.name}`}
               onPointerDown={handleMorePointerDown}
               onClick={handleMoreClick}
             >
-              <MoreHorizontal className='size-[16px] text-[var(--text-icon)]' />
+              <MoreHorizontal className='size-4 text-[var(--text-icon)]' />
             </SidebarRowAction>
           </RowActions>
         )}
@@ -482,28 +514,33 @@ export const WorkflowItem = memo(function WorkflowItem({
         menuRef={menuRef}
         onClose={closeMenu}
         onOpenInNewTab={handleOpenInNewTab}
+        onCopyId={!isMixedSelection && selectedWorkflows.size <= 1 ? handleCopyId : undefined}
         onRename={handleStartEdit}
         renameInputRef={inputRef}
         onDuplicate={handleDuplicate}
         onExport={handleExport}
         onDelete={handleOpenDeleteModal}
+        onMove={userPermissions.canEdit && !dragDisabled ? handleMove : undefined}
+        moveOptions={
+          isContextMenuOpen && userPermissions.canEdit && !dragDisabled
+            ? getMoveOptions(capturedSelectionRef.current?.folderIds ?? [])
+            : undefined
+        }
+        disableMove={effectiveLocked}
         showOpenInNewTab={!isMixedSelection && selectedWorkflows.size <= 1}
-        showRename={!isMixedSelection && selectedWorkflows.size <= 1}
-        showDuplicate={true}
+        showRename={userPermissions.canEdit && !isMixedSelection && selectedWorkflows.size <= 1}
+        showDuplicate={userPermissions.canEdit}
         duplicateLockReason={
           canDuplicateSelection ? undefined : 'Unlock the containing folder to duplicate'
         }
-        showExport={true}
-        disableRename={!userPermissions.canEdit || effectiveLocked}
-        disableDuplicate={
-          !userPermissions.canEdit || isDuplicatingSelection || !canDuplicateSelection
-        }
-        disableExport={!userPermissions.canEdit}
+        showExport
+        disableRename={effectiveLocked}
+        disableDuplicate={isDuplicatingSelection || !canDuplicateSelection}
         showDelete={userPermissions.canEdit}
         disableDelete={!canDeleteSelection || effectiveLocked}
         onToggleLock={handleToggleLock}
-        showLock={!isMixedSelection && selectedWorkflows.size <= 1}
-        disableLock={!userPermissions.canAdmin || inheritedFolderLocked}
+        showLock={userPermissions.canAdmin && !isMixedSelection && selectedWorkflows.size <= 1}
+        disableLock={inheritedFolderLocked}
         isLocked={effectiveLocked}
         selectedCount={contextMenuSelectedCount}
       />

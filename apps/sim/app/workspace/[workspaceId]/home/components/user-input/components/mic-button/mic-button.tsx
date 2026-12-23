@@ -54,7 +54,7 @@ function VoiceWaveform({ audioLevels, isListening }: VoiceWaveformProps) {
   }, [audioLevels, isListening, prefersReducedMotion])
 
   return (
-    <svg aria-hidden viewBox='0 0 18 18' className='size-[18px] overflow-hidden'>
+    <svg aria-hidden viewBox='0 0 18 18' className='size-4 overflow-hidden'>
       {Array.from({ length: WAVEFORM_BAR_COUNT }, (_, index) => {
         const x = 3 + index * 3
         return (
@@ -92,7 +92,7 @@ export const MicButton = memo(function MicButton({
           aria-label={isListening ? 'Stop listening' : 'Voice input'}
           aria-pressed={isListening}
           className={cn(
-            'relative size-[28px] overflow-hidden rounded-full p-0 transition-[background-color,color,scale] duration-150 ease-out active:scale-[0.96] motion-reduce:transition-none motion-reduce:active:scale-100',
+            'relative size-7.5 overflow-hidden rounded-full p-0 transition-[background-color,color,scale] duration-150 ease-out active:scale-[0.96] motion-reduce:transition-none motion-reduce:active:scale-100',
             !isListening &&
               'text-[var(--text-icon)] hover-hover:bg-[var(--surface-hover)] hover-hover:text-[var(--text-icon)]'
           )}
@@ -108,7 +108,7 @@ export const MicButton = memo(function MicButton({
           <Mic
             strokeWidth='1.25'
             className={cn(
-              'size-[16px] transition-[opacity,filter,scale] duration-300 [transition-timing-function:cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none',
+              'size-4 transition-[opacity,filter,scale] duration-300 [transition-timing-function:cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none',
               isListening ? 'scale-[0.25] opacity-0 blur-[4px]' : 'scale-100 opacity-100 blur-none'
             )}
           />

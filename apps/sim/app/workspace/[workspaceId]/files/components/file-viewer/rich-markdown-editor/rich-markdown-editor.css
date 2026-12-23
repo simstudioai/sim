@@ -1,27 +1,23 @@
 /*
- * Two classes, both on the ProseMirror root, splitting what a host may own from what it may not.
+ * The editor's node chrome, on the ProseMirror root as `.rich-markdown-nodes`: task-list layout and
+ * checkboxes, selection rings, the gap cursor, image and divider treatment, the highlight mark,
+ * table resize affordances, collaborative carets. It is the same on every surface and no host
+ * re-declares it.
  *
- * `.rich-markdown-nodes` is the editor's node chrome: task-list layout and checkboxes, selection
- * rings, the gap cursor, image and divider treatment, the highlight mark, table resize affordances,
- * collaborative carets. It is the same on every surface and no host re-declares it.
- *
- * `.rich-markdown-prose` is the document type scale and ink — sizes, weights, colours, block rhythm.
+ * Type, ink and block rhythm are not chrome: they come from the shared prose stylesheet
+ * (`app/_styles/prose.css`, `.sim-prose`), which a document and a form field put on the same root.
  * A host that paints its own surface (the canvas Note card, which has its own fill and text colour)
- * takes `surface='bare'`, drops this class, and supplies its own typography instead.
+ * takes `surface='bare'`, drops `.sim-prose`, and supplies its own typography instead.
  *
- * Keep new rules on the right side of that line. A chrome rule that lands in `prose` silently
+ * Keep new rules on the right side of that line. A chrome rule that lands in prose silently
  * disappears on every bare surface: that is how a note's checklists ended up rendering as a native
  * checkbox next to a disc bullet, with the label wrapped onto the following line.
  */
-.rich-markdown-prose {
+/* A prose editor fills its column. The wrap rule restates prose's own over ProseMirror's
+   `word-wrap: break-word`, which is unlayered and so outranks the prose layer. */
+.rich-markdown-nodes.sim-prose {
   flex: 1 1 auto;
   outline: none;
-  color: var(--text-primary);
-  font-family: var(--font-inter);
-  font-size: 15px;
-  font-weight: 400;
-  line-height: 25px;
-  letter-spacing: 0;
   overflow-wrap: anywhere;
 }
 
@@ -35,7 +31,7 @@
 /* One consistent ring for every node that can only be selected as a whole (divider, image,
    code block, table) — so a mouse click and a keyboard NodeSelection look identical. */
 .rich-markdown-nodes .ProseMirror-selectednode {
-  outline: 2px solid var(--brand-secondary);
+  outline: 2px solid var(--brand-blue);
   outline-offset: 2px;
   border-radius: 4px;
 }
@@ -47,7 +43,7 @@
 }
 
 .rich-markdown-nodes .ProseMirror-selectednode img {
-  outline: 2px solid var(--brand-secondary);
+  outline: 2px solid var(--brand-blue);
   outline-offset: -2px;
 }
 
@@ -57,88 +53,6 @@
 .rich-markdown-nodes .mention-chip.ProseMirror-selectednode,
 .rich-markdown-nodes .ProseMirror-selectednode:has(.mention-chip) {
   outline: none;
-}
-
-.rich-markdown-prose > * + * {
-  margin-top: 0.6em;
-}
-
-.rich-markdown-prose > :first-child {
-  margin-top: 0;
-}
-
-.rich-markdown-prose h1,
-.rich-markdown-prose h2,
-.rich-markdown-prose h3,
-.rich-markdown-prose h4,
-.rich-markdown-prose h5,
-.rich-markdown-prose h6 {
-  font-weight: 600;
-  line-height: 1.3;
-  color: var(--text-primary);
-}
-
-.rich-markdown-prose h1 {
-  font-size: 1.6em;
-  margin-top: 1.4em;
-}
-
-.rich-markdown-prose h2 {
-  font-size: 1.3em;
-  margin-top: 1.3em;
-}
-
-.rich-markdown-prose h3 {
-  font-size: 1.1em;
-  margin-top: 1.2em;
-}
-
-.rich-markdown-prose h4 {
-  font-size: 1em;
-  margin-top: 1.1em;
-}
-
-.rich-markdown-prose h5 {
-  font-size: 0.875em;
-  margin-top: 1.1em;
-}
-
-.rich-markdown-prose h6 {
-  font-size: 0.8em;
-  margin-top: 1.1em;
-  color: var(--text-secondary);
-}
-
-/* No explicit `color` on strong/em — an inherited value never beats an element's own explicit rule
- * regardless of the ancestor selector's specificity, so a hardcoded color here would silently win
- * over ANY ambient color a ancestor sets that differs from the prose default (a link's blue, `h6`'s
- * dimmer `--text-secondary`, or any future colored container) — the same failure mode `color:
- * inherit` on the `mark` (highlight) rule below already avoids. Bold/italic text is meant to carry
- * the surrounding color, not reset it; omitting `color` here lets normal CSS inheritance do that
- * correctly in every context, including ones this file doesn't know about yet. */
-.rich-markdown-prose strong {
-  font-weight: 600;
-}
-
-.rich-markdown-prose em {
-  font-style: italic;
-}
-
-/* del/s DO need their own explicit dimmer color (distinct from the surrounding text) as their
- * default — but see the link-color override below for why that must still yield inside a link. */
-.rich-markdown-prose del,
-.rich-markdown-prose s {
-  color: var(--text-tertiary);
-  text-decoration: line-through;
-}
-
-.rich-markdown-prose a {
-  color: var(--brand-secondary);
-  cursor: pointer;
-}
-
-.rich-markdown-prose a:hover {
-  text-decoration: underline;
 }
 
 /* Render the gap cursor (e.g. above a leading divider) as a normal vertical caret rather
@@ -159,25 +73,8 @@
   display: none;
 }
 
-.rich-markdown-prose ul,
-.rich-markdown-prose ol {
-  padding-left: 1.25em;
-}
-
-.rich-markdown-prose ul {
-  list-style: disc;
-}
-
-.rich-markdown-prose ol {
-  list-style: decimal;
-}
-
 .rich-markdown-nodes li > p {
   margin: 0;
-}
-
-.rich-markdown-prose li::marker {
-  color: var(--text-primary);
 }
 
 /* A checklist is not a bulleted list, so this has to outrank whatever the host set on `ul` — hence
@@ -199,12 +96,12 @@
 }
 
 /* One line tall with the box centered, so it aligns with the item's first line. The height has to
-   match whatever line-height the host set — the default is the prose 25px at 15px font, and a host
-   on a different scale (the canvas Note) overrides the variable rather than this rule. */
+   match whatever line-height the host set: the prose stylesheet sets the variable for each density,
+   and a host on its own scale (the canvas Note) sets it too. */
 .rich-markdown-nodes ul[data-type="taskList"] li > label {
   display: flex;
   align-items: center;
-  height: var(--rich-markdown-line-height, 1.6667em);
+  height: var(--rich-markdown-line-height, 1.5em);
   flex-shrink: 0;
   user-select: none;
 }
@@ -219,17 +116,18 @@
   margin: 0;
 }
 
-/* Match the design-system Checkbox (emcn) rather than the platform-native control. */
+/* The design-system Checkbox (emcn, `size='sm'`) that a chat reply's checklist renders, rather than
+   the platform-native control: one box on every surface that shows a checklist. */
 .rich-markdown-nodes ul[data-type="taskList"] input[type="checkbox"] {
   appearance: none;
   -webkit-appearance: none;
   display: inline-grid;
   place-content: center;
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   margin: 0;
-  border: var(--border-width) solid var(--border-1);
-  border-radius: 3px;
+  border: var(--border-width) solid var(--border-control);
+  border-radius: 4px;
   background: transparent;
   cursor: pointer;
 }
@@ -239,71 +137,16 @@
 }
 
 .rich-markdown-nodes ul[data-type="taskList"] input[type="checkbox"]:checked {
-  background-color: var(--text-primary);
-  border-color: var(--text-primary);
+  background-color: var(--surface-primary);
+  border-color: var(--surface-primary);
 }
 
 .rich-markdown-nodes ul[data-type="taskList"] input[type="checkbox"]:checked::after {
   content: "";
   width: 10px;
   height: 10px;
-  background-color: var(--surface-2);
+  background-color: var(--text-inverse);
   clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
-}
-
-.rich-markdown-prose blockquote {
-  border-left: 2px solid var(--border);
-  padding-left: 1rem;
-  color: var(--text-primary);
-  font-style: italic;
-}
-
-/* No explicit `color` — see the strong/em comment above; inline code composites its own font/
- * background/radius over whatever color the surrounding context (link, heading, prose default)
- * already supplies. */
-.rich-markdown-prose code {
-  font-family: var(--font-martian-mono, ui-monospace, monospace);
-  font-size: 0.875em;
-  background: var(--surface-5);
-  border-radius: 4px;
-  padding: 0.125rem 0.375rem;
-}
-
-/* WebKit can leave inline padding outside the line when only overflow-wrap breaks a token. */
-.rich-markdown-prose :not(pre) > code {
-  word-break: break-all;
-}
-
-/* del/s are the one mark that both needs its own explicit default color (dimmer than the prose
- * default, unlike strong/em/code above) AND must still yield it to a link's blue — an inherited
- * value never beats an element's own explicit rule regardless of the ancestor selector's
- * specificity, so without this override a struck-through link would show the dimmer tertiary color
- * instead of the link's blue. Covers both DOM nesting orders since ProseMirror's mark array — and so
- * the render order marks nest in — depends on which was toggled first, not a fixed schema order.
- * Declared after the del/s rule above so it wins on source order too, not just specificity. */
-.rich-markdown-prose a del,
-.rich-markdown-prose a s,
-.rich-markdown-prose del a,
-.rich-markdown-prose s a {
-  color: var(--brand-secondary);
-}
-
-.rich-markdown-prose pre {
-  background: var(--surface-5);
-  border-radius: 8px;
-  padding: 1rem;
-  overflow-x: auto;
-}
-
-/* A rendered Mermaid diagram matches the workflow canvas surface. */
-.rich-markdown-prose .mermaid-diagram-frame {
-  display: flex;
-  justify-content: center;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 1rem;
-  overflow-x: auto;
 }
 
 /* Override ProseMirror's built-in `.ProseMirror pre { white-space: pre-wrap }` (the
@@ -324,34 +167,18 @@
   overflow-wrap: anywhere;
 }
 
-.dark .rich-markdown-prose pre {
-  background: var(--code-bg);
-}
-
-.rich-markdown-prose pre code {
-  background: none;
-  padding: 0;
-  font-size: 13px;
-  line-height: 21px;
-}
-
 /* Raw, unrendered markdown constructs the schema has no real node/mark for (raw HTML blocks,
    comments, footnotes) — held verbatim and re-emitted byte-for-byte on save (./raw-markdown-snippet.ts).
-   Same neutral surface as `code`/`pre` below (no color tint — a tint reads as a warning/error state,
+   Same neutral surface as code (no color tint — a tint reads as a warning/error state,
    which isn't the signal here); the hover "Raw HTML"/"Footnote" badge is what conveys "not interpreted". */
 .rich-markdown-nodes .raw-markdown-block,
 .rich-markdown-nodes .raw-markdown-inline {
-  font-family: var(--font-martian-mono, ui-monospace, monospace);
+  font-family: var(--font-geist-mono, ui-monospace, monospace);
   font-size: 0.875em;
   color: var(--text-muted);
-  background: var(--surface-5);
+  background: var(--code-bg);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-.dark .rich-markdown-nodes .raw-markdown-block,
-.dark .rich-markdown-nodes .raw-markdown-inline {
-  background: var(--code-bg);
 }
 
 .rich-markdown-nodes .raw-markdown-block {
@@ -379,10 +206,6 @@
   border-radius: 1px;
 }
 
-.dark .rich-markdown-nodes hr.rich-leaf-in-selection {
-  box-shadow: 0 0 0 0.4em var(--selection-dark);
-}
-
 .rich-markdown-nodes .rich-leaf-in-selection:has(img) img,
 .rich-markdown-nodes img.rich-leaf-in-selection {
   outline: 2px solid var(--selection-bg);
@@ -390,7 +213,8 @@
   border-radius: 4px;
 }
 
-/* Keep wide tables inside their own viewport. Vertical padding keeps peer labels inside the clip. */
+/* Keep wide tables inside their own viewport. The prose sheet's vertical padding on the wrapper keeps
+ * peer labels inside the clip. */
 .rich-markdown-nodes .tableWrapper {
   max-width: 100%;
   overflow-x: auto;
@@ -410,22 +234,6 @@
   min-width: 80px;
   max-width: 320px;
   overflow-wrap: anywhere;
-}
-
-.rich-markdown-prose .tableWrapper {
-  margin: 0.5rem 0;
-  padding: 0.5rem 0;
-}
-
-.rich-markdown-prose .tableWrapper > table {
-  margin: 0;
-}
-
-/* A diff's links are chips, so they keep their own colour instead of the prose link style. */
-.rich-markdown-prose .diff-embed a,
-.rich-markdown-prose .diff-embed a:hover {
-  color: revert-layer;
-  text-decoration: revert-layer;
 }
 
 /* A dashboard results table sizes its own columns and sits flush in its panel. */
@@ -454,7 +262,7 @@
   top: 0;
   bottom: 0;
   width: 3px;
-  background: var(--brand-secondary);
+  background: var(--brand-blue);
   pointer-events: none;
 }
 
@@ -465,14 +273,6 @@
  */
 .rich-markdown-nodes.resize-cursor {
   cursor: col-resize;
-}
-
-.rich-markdown-prose p.is-editor-empty:first-child::before {
-  content: attr(data-placeholder);
-  color: var(--text-subtle);
-  float: left;
-  height: 0;
-  pointer-events: none;
 }
 
 /*
@@ -490,31 +290,6 @@
   margin: 0 -0.1em;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
-}
-
-/*
- * Field variant (form embed): match the surrounding chip fields' typography exactly —
- * body at the chip `text-sm` (14px) scale and the placeholder at `--text-muted` (not the
- * lighter document `--text-subtle`), so the editor reads as one of the form's fields.
- * The weight drops to a normal 400 as well: the document scale's 430 reads visibly
- * thicker than a `ChipInput`/`ChipTextarea` beside it. Headings, `strong`, and `th`
- * set their own 600, so only body text and the placeholder are affected.
- */
-.rich-markdown-field-prose {
-  font-size: 14px;
-  font-weight: 400;
-  line-height: 22px;
-}
-
-.rich-markdown-field-prose p.is-editor-empty:first-child::before {
-  color: var(--text-muted);
-}
-
-/*
- * A document that is one part of a page, whose own title outranks every heading in it.
- */
-.rich-markdown-page-prose :is(h1, h2, h3, h4, h5, h6, strong) {
-  font-weight: 500;
 }
 
 /*
@@ -553,7 +328,7 @@
 
 .rich-markdown-nodes .collaboration-carets__caret[data-color-slot="2"],
 .rich-markdown-nodes .collaboration-carets__selection[data-color-slot="2"] {
-  --caret-color: var(--brand-secondary);
+  --caret-color: var(--brand-blue);
 }
 
 .rich-markdown-nodes .collaboration-carets__caret[data-color-slot="3"],
@@ -675,23 +450,17 @@
   pointer-events: none;
 }
 
-/* Cmd/Ctrl+F match highlights. Every hit carries the same tint the rest of the app
- * paints a search match with. */
+/* Cmd/Ctrl+F match highlights: the app-wide find tint, shared with chat's find and the
+ * code viewer. The active hit is a stronger fill of the same tint plus an underline,
+ * never a ring: an outline drawn around a run of text traces the line box, so on a
+ * heading it reads as a stray rectangle rather than as emphasis. */
 .rich-markdown-nodes .rich-find-match {
-  background-color: var(--highlight-match-bg);
-  color: var(--highlight-match-text);
+  background-color: var(--highlight-search);
+  color: var(--text-primary);
   border-radius: 2px;
 }
 
-/* The active hit is a stronger fill of the same hue, never a ring: an outline drawn
- * around a run of text traces the line box, so on a heading it reads as a stray
- * rectangle rather than as emphasis. Filling instead keeps the two states one family.
- *
- * The ink is fixed rather than tokenized because the fill is: `--brand-secondary` is
- * the same blue in both themes, so a theme-flipping text token would go white on light
- * blue in dark mode. Same reasoning as the note card's active search mark, which pairs
- * its solid fill with a fixed dark ink for exactly this reason. */
 .rich-markdown-nodes .rich-find-match-active {
-  background-color: var(--brand-secondary);
-  color: var(--color-black);
+  background-color: var(--highlight-search-active);
+  text-decoration: underline 2px var(--warning);
 }

@@ -1,18 +1,15 @@
 'use client'
 
-import { Chip, ChipInput, ChipLink, Skeleton } from '@sim/emcn'
-import { RefreshCw, Search, SquareArrowUpRight } from '@sim/emcn/icons'
+import { ActivityRow, EmptyLine, SearchField } from '@sim/emcn'
+import { Ban, RefreshCw, Undo } from '@sim/emcn/icons'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { ConnectorDocumentFilter } from '@/lib/api/contracts/knowledge/connectors'
 import { getDocumentIndexingStatus } from '@/lib/knowledge/documents/types'
+import { openLinkAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { ConnectorDocumentStatusFilter } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connector-documents/connector-document-status-filter'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
+import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import {
   useConnectorDocuments,
   useExcludeConnectorDocument,
@@ -43,7 +40,9 @@ export function ConnectorDocuments({
     filter,
     search,
   })
-  const { data, hasNextPage, isFetchingNextPage, fetchNextPage } = query
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = query
+  const blocked = isBlockingQueryError(query)
+  const data = blocked ? undefined : query.data
   const isLoading = query.isLoading || query.isPlaceholderData
   const excludeMutation = useExcludeConnectorDocument()
   const restoreMutation = useRestoreConnectorDocument()
@@ -73,12 +72,10 @@ export function ConnectorDocuments({
         {showToolbar && (
           <div className='flex items-center gap-2'>
             {searchControl && (
-              <ChipInput
-                icon={Search}
-                placeholder='Search documents...'
+              <SearchField
+                placeholder='Search documents…'
                 value={searchControl.value}
-                onChange={(event) => searchControl.onChange(event.target.value)}
-                autoComplete='off'
+                onChange={searchControl.onChange}
                 className='min-w-0 flex-1'
               />
             )}
@@ -90,24 +87,19 @@ export function ConnectorDocuments({
             />
           </div>
         )}
-        <div className={RESOURCE_LIST_STACK}>
-          {query.isError && !query.isFetchNextPageError ? (
+        <div className='flex flex-col gap-0.5'>
+          {query.isError && (blocked || !query.isFetchNextPageError) && (
             <SettingsQueryErrorState
               error={query.error}
               isRetrying={query.isFetching}
               onRetry={() => query.refetch()}
-              fallback='Failed to load documents'
-              variant='inline'
+              fallback="Couldn't load documents"
             />
-          ) : isLoading ? (
-            <>
-              <Skeleton className='h-10 w-full rounded-lg' />
-              <Skeleton className='h-10 w-full rounded-lg' />
-            </>
-          ) : visibleDocumentCount === 0 ? (
-            <SettingsEmptyState variant='inline'>
+          )}
+          {blocked || isLoading ? null : visibleDocumentCount === 0 ? (
+            <EmptyLine>
               {search?.trim()
-                ? 'No documents found'
+                ? 'No matching documents'
                 : filter === 'excluded'
                   ? 'No excluded documents'
                   : filter === 'failed'
@@ -115,13 +107,15 @@ export function ConnectorDocuments({
                     : filter === 'skipped'
                       ? 'No skipped documents'
                       : 'No documents yet'}
-            </SettingsEmptyState>
+            </EmptyLine>
           ) : (
             documents.map((doc) => (
-              <SettingsResourceRow
+              <ActivityRow
+                readOnly
+                flush
                 key={doc.id}
                 title={doc.filename}
-                description={
+                detail={
                   getDocumentIndexingStatus(doc) === 'failed'
                     ? 'Indexing failed'
                     : getDocumentIndexingStatus(doc) === 'skipped'
@@ -134,70 +128,54 @@ export function ConnectorDocuments({
                           ? 'Indexing'
                           : undefined
                 }
-                trailing={
-                  <div className='flex items-center gap-2'>
-                    {doc.sourceUrl && (
-                      <ChipLink
-                        href={doc.sourceUrl}
-                        target='_blank'
-                        rel='noopener noreferrer'
-                        leftIcon={SquareArrowUpRight}
-                        aria-label={`Open ${doc.filename}`}
-                      />
-                    )}
-                    {getDocumentIndexingStatus(doc) === 'failed' && !doc.userExcluded && (
-                      <Chip
-                        disabled={isRecoveryPending}
-                        onClick={() => {
+                actions={
+                  <SettingsRowActions
+                    subject={doc.filename}
+                    actions={[
+                      ...(getDocumentIndexingStatus(doc) === 'failed' && !doc.userExcluded
+                        ? [
+                            {
+                              label: 'Retry indexing',
+                              icon: RefreshCw,
+                              primary: true,
+                              disabled: isRecoveryPending,
+                              onSelect: () => {
+                                resetRecoveryErrors()
+                                retryMutation.mutate({
+                                  knowledgeBaseId,
+                                  documentId: doc.id,
+                                  updates: { retryProcessing: true },
+                                })
+                              },
+                            },
+                          ]
+                        : []),
+                      ...(doc.sourceUrl ? [openLinkAction(doc.sourceUrl, 'Open source')] : []),
+                      {
+                        label: doc.userExcluded ? 'Restore' : 'Exclude',
+                        icon: doc.userExcluded ? Undo : Ban,
+                        primary: doc.userExcluded,
+                        disabled: isRecoveryPending,
+                        onSelect: () => {
                           resetRecoveryErrors()
-                          retryMutation.mutate({
-                            knowledgeBaseId,
-                            documentId: doc.id,
-                            updates: { retryProcessing: true },
-                          })
-                        }}
-                      >
-                        Retry indexing
-                      </Chip>
-                    )}
-                    <Chip
-                      leftIcon={doc.userExcluded ? RefreshCw : undefined}
-                      disabled={isRecoveryPending}
-                      onClick={() => {
-                        resetRecoveryErrors()
-                        doc.userExcluded
-                          ? restoreMutation.mutate({
-                              knowledgeBaseId,
-                              connectorId,
-                              documentIds: [doc.id],
-                            })
-                          : excludeMutation.mutate({
-                              knowledgeBaseId,
-                              connectorId,
-                              documentIds: [doc.id],
-                            })
-                      }}
-                    >
-                      {doc.userExcluded ? 'Restore' : 'Exclude'}
-                    </Chip>
-                  </div>
+                          const mutation = doc.userExcluded ? restoreMutation : excludeMutation
+                          mutation.mutate({ knowledgeBaseId, connectorId, documentIds: [doc.id] })
+                        },
+                      },
+                    ]}
+                  />
                 }
               />
             ))
           )}
-          {query.isFetchNextPageError ? (
-            <SettingsQueryErrorState
-              error={query.error}
-              fallback='Failed to load more documents'
-              isRetrying={isFetchingNextPage}
-              onRetry={() => void fetchNextPage()}
-              variant='inline'
-            />
-          ) : !isLoading && hasMoreVisibleDocuments ? (
-            <Chip disabled={isFetchingNextPage} onClick={() => fetchNextPage()}>
-              {isFetchingNextPage ? 'Loading...' : 'Load more documents'}
-            </Chip>
-          ) : null}
+          <SettingsListPagination
+            hasNextPage={!isLoading && hasMoreVisibleDocuments}
+            isFetchingNextPage={isFetchingNextPage}
+            isFetchNextPageError={query.isFetchNextPageError}
+            error={query.error}
+            fetchNextPage={fetchNextPage}
+            fallback="Couldn't load more documents"
+          />
         </div>
       </div>
       {mutationError && (

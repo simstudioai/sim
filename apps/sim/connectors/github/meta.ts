@@ -31,7 +31,6 @@ export const githubConnectorMeta: ConnectorMeta = {
     },
     {
       id: 'branch',
-      setupGroup: 'options',
       title: 'Branch',
       type: 'short-input',
       placeholder: 'e.g. main',
@@ -41,7 +40,6 @@ export const githubConnectorMeta: ConnectorMeta = {
     },
     {
       id: 'pathPrefix',
-      setupGroup: 'options',
       title: 'Path Filter',
       type: 'short-input',
       placeholder: 'e.g. docs/, src/components/',
@@ -49,7 +47,6 @@ export const githubConnectorMeta: ConnectorMeta = {
     },
     {
       id: 'extensions',
-      setupGroup: 'options',
       title: 'File Extensions',
       type: 'short-input',
       placeholder: 'e.g. .md, .txt, .mdx',
@@ -57,7 +54,6 @@ export const githubConnectorMeta: ConnectorMeta = {
     },
     {
       id: 'maxFiles',
-      setupGroup: 'options',
       title: 'Max Files',
       type: 'short-input',
       required: false,

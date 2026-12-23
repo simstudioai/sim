@@ -7,7 +7,6 @@ import {
   ChipConfirmModal,
   chipContentLabelClass,
   chipGeometryClass,
-  ChipInput,
   cn,
   DropdownMenu,
   DropdownMenuContent,
@@ -19,8 +18,7 @@ import {
   OverflowText,
   scrollFadeAttributes,
   scrollFadeClass,
-  Skeleton,
-  toast,
+  SearchField,
   Tooltip,
   useScrollEdges,
 } from '@sim/emcn'
@@ -30,22 +28,22 @@ import {
   PanelLeft,
   Pin,
   Plus,
-  Search,
-  Send,
+  UserPlus,
   Workspaces,
 } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryClient } from '@tanstack/react-query'
 import { IdentityTile } from '@/components/identity-tile/identity-tile'
 import { SettingsGuardedLink } from '@/components/settings/settings-guarded-link'
 import { WorkspaceContextMenu } from '@/components/workspaces/workspace-context-menu'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
+import { formatShortcut } from '@/lib/core/utils/platform'
 import { WORKSPACE_SEARCH_THRESHOLD } from '@/lib/workspaces/constants'
 import { getWorkspaceInitial } from '@/lib/workspaces/initials'
 import { InviteModal } from '@/app/workspace/[workspaceId]/components/invite-modal'
 import { useWorkspacePermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import { SidebarRenameRow } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-rename-row'
+import { SidebarTooltip } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-tooltip'
 import { DeleteModal } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/workflow-list/components/delete-modal/delete-modal'
 import { CreateWorkspaceModal } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/workspace-header/components/create-workspace-modal/create-workspace-modal'
 import { ViewInvitationsMenuItem } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/workspace-header/components/pending-invitations/view-invitations-menu-item'
@@ -420,22 +418,13 @@ function WorkspaceHeaderImpl({
    */
   const handleLeaveWorkspace = async () => {
     if (!leaveTarget) return
-
-    setIsLeaveModalOpen(false)
-    setLeaveTarget(null)
     try {
       await onLeaveWorkspace(leaveTarget.id)
     } catch (error) {
+      // The endpoint refuses standings it can explain (the billing account, the last admin, a
+      // derived organization admin); the confirm shows that reason above its buttons.
       logger.error('Error leaving workspace:', error)
-      /**
-       * The endpoint refuses several standings it can explain — the billing
-       * account, the last admin, a derived organization admin. Logging alone
-       * left the confirm modal sitting open with no indication of why, so the
-       * server's reason is surfaced the way the teammates list surfaces it.
-       */
-      toast.error('Failed to leave workspace', {
-        description: getErrorMessage(error, 'Try again.'),
-      })
+      throw error
     }
   }
 
@@ -456,32 +445,32 @@ function WorkspaceHeaderImpl({
   return (
     <div className='min-w-0 flex-1'>
       {isCollapsed ? (
-        <Chip
-          aria-label='Expand sidebar'
-          onClick={onExpandSidebar}
-          fullWidth
-          className={SIDEBAR_RAIL_CHIP_CLASS}
-          leftAdornment={
-            <div className='relative flex size-[16px] shrink-0 items-center justify-center'>
-              {activeWorkspace ? (
-                <>
-                  <IdentityTile
-                    initial={workspaceInitial}
-                    logoUrl={activeWorkspaceFull?.logoUrl}
-                    alt={activeWorkspaceFull?.name || 'Workspace logo'}
-                    className='group-hover:invisible'
-                  />
-                  <PanelLeft
-                    aria-hidden
-                    className='pointer-events-none invisible absolute inset-0 m-auto size-[16px] rotate-180 text-[var(--text-icon)] group-hover:visible'
-                  />
-                </>
-              ) : (
-                <Skeleton className='size-[16px] rounded-sm' />
-              )}
-            </div>
-          }
-        />
+        <SidebarTooltip label='Expand sidebar' enabled shortcut={formatShortcut('B')}>
+          <Chip
+            aria-label='Expand sidebar'
+            onClick={onExpandSidebar}
+            fullWidth
+            className={SIDEBAR_RAIL_CHIP_CLASS}
+            leftAdornment={
+              <div className='relative flex size-4 shrink-0 items-center justify-center'>
+                {activeWorkspace ? (
+                  <>
+                    <IdentityTile
+                      initial={workspaceInitial}
+                      logoUrl={activeWorkspaceFull?.logoUrl}
+                      alt={activeWorkspaceFull?.name || 'Workspace logo'}
+                      className='group-hover:invisible'
+                    />
+                    <PanelLeft
+                      aria-hidden
+                      className='pointer-events-none invisible absolute inset-0 m-auto size-4 rotate-180 text-[var(--text-icon)] group-hover:visible'
+                    />
+                  </>
+                ) : null}
+              </div>
+            }
+          />
+        </SidebarTooltip>
       ) : isWorkspaceReady ? (
         <DropdownMenu
           open={isWorkspaceMenuOpen}
@@ -535,13 +524,14 @@ function WorkspaceHeaderImpl({
                still bounded by the space Radix measured — at six rows the menu is tall
                enough that a short viewport would otherwise push the footer actions off
                screen with nothing able to scroll to them. */
-            className='flex max-h-[var(--radix-dropdown-menu-content-available-height,400px)] w-64 max-w-[calc(100vw-24px)] flex-col overflow-y-auto'
+            width='menu'
+            className='flex max-h-[var(--radix-dropdown-menu-content-available-height,400px)] max-w-[calc(100vw-24px)] flex-col overflow-y-auto'
           >
             {organizationHref && (
               <>
                 <DropdownMenuItem size='lg' className='shrink-0' asChild>
                   <SettingsGuardedLink href={organizationHref}>
-                    <ArrowLeft className='size-[14px]' />
+                    <ArrowLeft />
                     Back to organization
                   </SettingsGuardedLink>
                 </DropdownMenuItem>
@@ -553,17 +543,16 @@ function WorkspaceHeaderImpl({
             {!isWorkspacesLoading && (
               <>
                 {showSearch && (
-                  <ChipInput
+                  <SearchField
                     ref={searchInputRef}
                     className={cn('shrink-0', organizationHref && 'mt-2')}
-                    icon={Search}
-                    placeholder='Search workspaces...'
+                    placeholder='Search workspaces…'
                     value={workspaceSearch}
-                    onChange={(e) => {
+                    onChange={(value) => {
                       // Typing is keyboard intent, so the cursor appears on the top
                       // result and Enter has a visible target.
                       setIsKeyboardNav(true)
-                      setWorkspaceSearch(e.target.value)
+                      setWorkspaceSearch(value)
                     }}
                     onKeyDown={(e) => {
                       e.stopPropagation()
@@ -601,14 +590,14 @@ function WorkspaceHeaderImpl({
                   }}
                   className={cn(
                     scrollFadeClass,
-                    '-mx-1.5 flex max-h-[200px] flex-col gap-0.5 overflow-y-auto px-1.5 pb-1',
+                    '-mx-1.5 flex max-h-50 flex-col gap-0.5 overflow-y-auto px-1.5 pb-1',
                     showSearch && 'pt-1.5'
                   )}
                   {...scrollFadeAttributes(listEdges)}
                 >
                   {filteredWorkspaces.length === 0 && workspaceSearch && (
-                    <div className='px-2 py-[5px] text-caption text-[var(--text-muted)]'>
-                      No workspaces found
+                    <div className='flex h-7.5 items-center px-2 text-caption leading-4.5 text-[var(--text-muted)]'>
+                      No matching workspaces
                     </div>
                   )}
                   {filteredWorkspaces.map((workspace, idx) => {
@@ -701,13 +690,13 @@ function WorkspaceHeaderImpl({
                                   aria-hidden={false}
                                   role='img'
                                   aria-label='Pinned'
-                                  className='size-[12px] text-[var(--text-icon)]'
+                                  className='size-4 text-[var(--text-icon)]'
                                 />
                               ) : undefined
                             }
                             action={
                               <DropdownMenuItemAction
-                                aria-label='Workspace options'
+                                aria-label={`Actions for ${workspace.name}`}
                                 onPointerDown={() => {
                                   isContextMenuOpeningRef.current = true
                                 }}
@@ -763,7 +752,7 @@ function WorkspaceHeaderImpl({
                       }}
                       disabled={isCreatingWorkspace || !canCreateWorkspace}
                     >
-                      <Plus className='size-[14px]' />
+                      <Plus />
                       New workspace
                     </DropdownMenuItem>
                   </DisabledReasonTooltip>
@@ -780,7 +769,7 @@ function WorkspaceHeaderImpl({
                           setIsInviteModalOpen(true)
                         }}
                       >
-                        <Send className='size-[14px]' />
+                        <UserPlus />
                         Invite teammates
                       </DropdownMenuItem>
                     </DisabledReasonTooltip>
@@ -788,7 +777,7 @@ function WorkspaceHeaderImpl({
                   {organizationWorkspacesHref && (
                     <DropdownMenuItem size='lg' asChild>
                       <SettingsGuardedLink href={organizationWorkspacesHref}>
-                        <Workspaces className='size-[14px]' />
+                        <Workspaces />
                         Browse all workspaces
                       </SettingsGuardedLink>
                     </DropdownMenuItem>
@@ -821,7 +810,7 @@ function WorkspaceHeaderImpl({
               alt={activeWorkspaceFull?.name || 'Workspace logo'}
             />
           ) : (
-            <Skeleton className='size-[16px] shrink-0 rounded-sm' />
+            <span aria-hidden className='size-4 shrink-0' />
           )}
           {!isCollapsed && activeWorkspace?.name && (
             <>
@@ -884,16 +873,16 @@ function WorkspaceHeaderImpl({
       <ChipConfirmModal
         open={isLeaveModalOpen}
         onOpenChange={() => setIsLeaveModalOpen(false)}
-        srTitle='Leave workspace'
         title='Leave workspace'
         text={[
-          'Leave ',
+          'You lose access to every workflow and all data in ',
           { text: leaveTarget?.name ?? 'this workspace', bold: true },
-          '? You will lose access to all its workflows and data. This cannot be undone.',
+          '. This cannot be undone',
         ]}
         confirm={{
           label: 'Leave workspace',
           onClick: handleLeaveWorkspace,
+          pendingLabel: 'Leaving…',
         }}
       />
     </div>

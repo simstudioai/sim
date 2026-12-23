@@ -1087,7 +1087,7 @@ export function useWorkflowExecution() {
           TriggerUtils.getTriggerValidationMessage('chat', 'missing'),
           'validation',
           'validation',
-          'Workflow Validation'
+          'Workflow validation'
         )
       }
 
@@ -1105,7 +1105,7 @@ export function useWorkflowExecution() {
           entry.issue.message,
           'validation',
           'validation',
-          'Workflow Validation'
+          'Workflow validation'
         )
       }
 
@@ -2086,9 +2086,9 @@ export function useWorkflowExecution() {
 
               if (isWorkflowModified) {
                 clearLastExecutionSnapshot(workflowId)
-                toast.error(
-                  'Workflow was modified. Run the workflow again to enable running from block.'
-                )
+                toast.error("Couldn't run from block", {
+                  description: 'The workflow changed. Run it in full first',
+                })
               }
 
               handleExecutionErrorConsole({

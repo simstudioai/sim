@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Button, cn, Combobox, toast } from '@sim/emcn'
+import { Button, cn, Combobox, OverflowText, Spinner, toast } from '@sim/emcn'
 import { X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -191,11 +191,6 @@ function byFolderThenName(
   return folderOrder !== 0 ? folderOrder : a.name.localeCompare(b.name)
 }
 
-/** Uses the shared formatter while preserving exact values below one kilobyte. */
-function workspaceFileSizeLabel(bytes: number): string {
-  return formatFileSize(bytes, { includeBytes: true })
-}
-
 export interface UploadedFile {
   name: string
   path: string
@@ -261,7 +256,7 @@ function SingleFileSelector({
   truncateMiddle,
   workflowSearchHighlight,
 }: SingleFileSelectorProps) {
-  const displayLabel = `${truncateMiddle(file.name, 20, 12)} (${workspaceFileSizeLabel(file.size)})`
+  const displayLabel = `${truncateMiddle(file.name, 20, 12)} (${formatFileSize(file.size)})`
   const [searchQuery, setSearchQuery] = useState('')
   const [isEditing, setIsEditing] = useState(false)
   // When not editing, always show the file's display label. When editing, show the user's query.
@@ -298,7 +293,7 @@ function SingleFileSelector({
         hasMore={hasMore}
         isLoadingMore={isLoadingMore}
         onLoadMore={onLoadMore}
-        placeholder={isLoading ? 'Loading files...' : 'Select or upload file'}
+        placeholder='Select or upload file'
         disabled={disabled}
         editable={true}
         filterOptions={isEditing}
@@ -318,10 +313,11 @@ function SingleFileSelector({
         aria-label='Remove file'
         type='button'
         variant='ghost'
-        className='absolute top-1/2 right-[28px] z-10 size-6 -translate-y-1/2 p-0'
+        size='icon-sm'
+        className='absolute top-1/2 right-7 z-10 -translate-y-1/2'
         onClick={onClear}
       >
-        <X className='size-4 opacity-50 hover-hover:opacity-100' />
+        <X className='size-3.5' />
       </Button>
     </div>
   )
@@ -651,8 +647,8 @@ export function FileUpload({
    */
   const truncateMiddle = (text: string, start = 28, end = 18) => {
     if (!text) return ''
-    if (text.length <= start + end + 3) return text
-    return `${text.slice(0, start)}...${text.slice(-end)}`
+    if (text.length <= start + end + 1) return text
+    return `${text.slice(0, start)}…${text.slice(-end)}`
   }
 
   /**
@@ -736,7 +732,7 @@ export function FileUpload({
       const message = failures.join('; ')
       /** The field's own error is gone once the field has closed. */
       if (fileInputRef.current) setUploadError(message)
-      else toast.error('Failed to upload files', { description: message })
+      else toast.error("Couldn't upload files", { description: message })
     }
 
     if (uploadedFiles.length > 0) {
@@ -746,7 +742,7 @@ export function FileUpload({
         return wasChangedMeanwhile ? undefined : uploadedFiles[0]
       })
       if (!wasAdded) {
-        toast.error('Uploaded files were not added to the block', {
+        toast.error("Couldn't add files to block", {
           description: `Select them from your workspace files: ${uploadedFiles.map((file) => file.name).join(', ')}`,
         })
       }
@@ -834,24 +830,23 @@ export function FileUpload({
     return (
       <div
         key={file.path || ''}
-        className='relative rounded-sm border border-[var(--border-1)] bg-[var(--surface-5)] px-2 py-1.5 dark:bg-[var(--surface-5)] hover-hover:bg-[var(--surface-active)]'
+        className='relative rounded-lg border border-[var(--border-control)] bg-[var(--surface-2)] px-2 py-1.5 hover-hover:tint-hover'
       >
-        <div className='truncate pr-6 text-sm' title={file.name}>
+        <OverflowText label={file.name} className='pr-6 text-sm'>
           <span className='text-[var(--text-primary)]'>
             {formatDisplayText(displayName, { workflowSearchHighlight })}
           </span>
-          <span className='ml-2 text-[var(--text-muted)]'>
-            ({workspaceFileSizeLabel(file.size)})
-          </span>
-        </div>
+          <span className='ml-2 text-[var(--text-muted)]'>({formatFileSize(file.size)})</span>
+        </OverflowText>
         <Button
           aria-label='Remove file'
           type='button'
           variant='ghost'
-          className='absolute top-1/2 right-[4px] size-6 -translate-y-1/2 p-0'
+          size='icon-sm'
+          className='absolute top-1/2 right-1 -translate-y-1/2'
           onClick={(e) => handleRemoveFile(file, e)}
         >
-          <X className='size-4 opacity-50' />
+          <X className='size-3.5' />
         </Button>
       </div>
     )
@@ -861,16 +856,14 @@ export function FileUpload({
     return (
       <div
         key={file.id}
-        className='flex items-center justify-between rounded-sm border border-[var(--border-1)] bg-[var(--surface-5)] px-2 py-1.5 dark:bg-[var(--surface-5)]'
+        className='flex items-center justify-between rounded-lg border border-[var(--border-control)] bg-[var(--surface-2)] px-2 py-1.5'
       >
         <div className='flex-1 truncate pr-2 text-sm'>
           <span className='text-[var(--text-primary)]'>{file.name}</span>
-          <span className='ml-2 text-[var(--text-muted)]'>
-            ({workspaceFileSizeLabel(file.size)})
-          </span>
+          <span className='ml-2 text-[var(--text-muted)]'>({formatFileSize(file.size)})</span>
         </div>
         <div className='flex size-5 shrink-0 items-center justify-center'>
-          <div className='size-3.5 animate-spin rounded-full border-[1.5px] border-current border-t-transparent' />
+          <Spinner />
         </div>
       </div>
     )
@@ -974,19 +967,21 @@ export function FileUpload({
       />
 
       {showCloudStorageWarning && (
-        <div className='mb-2 text-xs text-muted-foreground'>
+        <div className='mb-2 text-caption text-[var(--text-muted)]'>
           File uploads require cloud storage. Ask an admin to set up S3 or Azure Blob.
         </div>
       )}
 
       {folderScopeUploadBlocked && !loadingFolderScope && (
-        <div className='mb-2 text-xs text-muted-foreground'>
-          Choose one available folder to upload a new file.
+        <div className='mb-2 text-caption text-[var(--text-muted)]'>
+          Choose one available folder to upload a new file
         </div>
       )}
 
       {/* Error message */}
-      {uploadError && <div className='mb-2 text-sm text-red-600'>{uploadError}</div>}
+      {uploadError && (
+        <div className='mb-2 text-caption text-[var(--text-error)]'>{uploadError}</div>
+      )}
 
       {unreadableFileWarning && (
         <p className='mb-2 text-caption text-[var(--text-error)]'>{unreadableFileWarning}</p>
@@ -1010,10 +1005,10 @@ export function FileUpload({
                 <Progress
                   value={uploadProgress}
                   className='h-2 w-full'
-                  indicatorClassName='bg-foreground'
+                  indicatorClassName='bg-[var(--text-primary)]'
                 />
-                <div className='mt-1 text-center text-xs text-muted-foreground'>
-                  {uploadProgress < 100 ? 'Uploading...' : 'Upload complete!'}
+                <div className='mt-1 text-center text-caption text-[var(--text-muted)]'>
+                  {uploadProgress < 100 ? 'Uploading…' : 'Upload complete'}
                 </div>
               </div>
             </>
@@ -1031,7 +1026,7 @@ export function FileUpload({
           hasMore={pickerList.hasNextPage}
           isLoadingMore={pickerList.isFetchingNextPage}
           onLoadMore={pickerList.loadMore}
-          placeholder={loadingWorkspaceFiles ? 'Loading files...' : '+ Add More'}
+          placeholder='+ Add More'
           disabled={disabled || loadingWorkspaceFiles}
           editable={true}
           filterOptions={true}
@@ -1060,7 +1055,7 @@ export function FileUpload({
             blockId,
             subBlockId,
             valuePath: [],
-            label: `${truncateMiddle(filesArray[0].name, 20, 12)} (${workspaceFileSizeLabel(filesArray[0].size)})`,
+            label: `${truncateMiddle(filesArray[0].name, 20, 12)} (${formatFileSize(filesArray[0].size)})`,
           })}
         />
       )}
@@ -1075,7 +1070,7 @@ export function FileUpload({
           hasMore={pickerList.hasNextPage}
           isLoadingMore={pickerList.isFetchingNextPage}
           onLoadMore={pickerList.loadMore}
-          placeholder={loadingWorkspaceFiles ? 'Loading files...' : 'Select or upload file'}
+          placeholder='Select or upload file'
           disabled={disabled || loadingWorkspaceFiles}
           editable={true}
           filterOptions={true}

@@ -9,16 +9,23 @@ import {
 } from '@sim/desktop-bridge'
 import { ChipConfirmModal, toast } from '@sim/emcn'
 import { Mic } from '@sim/emcn/icons'
+import type { SettingsAction } from '@/components/settings/settings-header'
 import { explainNoRecorder, getMeetingRecorder } from '@/lib/desktop/meetings'
 import { NO_RECORDER } from '@/app/o/[organizationId]/meetings/recording'
 import { useRecording } from '@/app/o/[organizationId]/meetings/use-recording'
-import type { ResourceAction } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
 import { useRecordingPolicy } from '@/hooks/queries/meeting-recording'
 
 /** Tells the person why Sim Desktop would not do what they asked, if it would not. */
-export function explainRefusal(result: DesktopMeetingActionResult): void {
-  const message = result.ok ? undefined : MEETING_REFUSALS[result.reason]
-  if (message) toast.error(message)
+export function explainRefusal(
+  result: DesktopMeetingActionResult,
+  title = "Couldn't record meeting"
+): void {
+  if (result.ok) return
+  const message = MEETING_REFUSALS[result.reason]
+  if (!message) return
+  toast.error(title, {
+    description: result.reason === 'failed' ? undefined : message.replace(/\.$/, ''),
+  })
 }
 
 function tellNoRecorder(): void {
@@ -60,21 +67,21 @@ export function useRecordMeeting(organizationId: string) {
   }
 
   const forbidden = policy.data?.canRecord === false
-  const action: ResourceAction =
+  const action: SettingsAction =
     recorder && active
       ? {
           id: 'record',
-          text: 'Open recording',
+          label: 'Open recording',
           icon: Mic,
           onSelect: () => void recorder.openWindow(),
         }
       : {
           id: 'record',
-          text: 'Record',
+          label: 'Record',
           icon: Mic,
           variant: 'primary',
           disabled: forbidden,
-          tooltip: forbidden ? MEETING_REFUSALS.access_removed : undefined,
+          disabledReason: forbidden ? MEETING_REFUSALS.access_removed : undefined,
           onSelect: () => void start(),
         }
 
@@ -86,17 +93,17 @@ export function useRecordMeeting(organizationId: string) {
         onThisDevice ? "You're already recording on this Mac" : "You're recording on another Mac"
       }
       text={
-        onThisDevice ? 'Starting a new recording ends that one.' : 'Recording here ends that one.'
+        onThisDevice ? 'Starting a new recording ends that one' : 'Recording here ends that one'
       }
       confirm={{
         label: 'Record here',
         variant: 'primary',
-        onClick: () => void start(true),
+        onClick: () => start(true),
       }}
     />
   )
 
-  return { action, modal, start }
+  return { action, modal }
 }
 
 /**
@@ -109,5 +116,5 @@ export function resumeAction(
 ): (() => Promise<void>) | null {
   const recorder = getMeetingRecorder()
   if (!recorder || !ownRecording || ownRecording.resumableUntil === null) return null
-  return async () => explainRefusal(await recorder.resume())
+  return async () => explainRefusal(await recorder.resume(), "Couldn't resume recording")
 }

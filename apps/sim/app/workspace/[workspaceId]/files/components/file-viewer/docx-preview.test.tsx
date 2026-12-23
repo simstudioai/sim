@@ -182,12 +182,12 @@ describe('DocxPreview', () => {
 
   it('shows a newer version after one that failed to render', async () => {
     await show(await createLinkedDocx('broken', { extraBody: UNRENDERABLE }))
-    expect(container.textContent).toContain('Failed to preview')
+    expect(container.textContent).toContain("Couldn't preview")
     expect(pageText()).toBeUndefined()
 
     await show(await createLinkedDocx('repaired'))
     expect(pageText()).toBe('repaired')
-    expect(container.textContent).not.toContain('Failed to preview')
+    expect(container.textContent).not.toContain("Couldn't preview")
   })
 
   it('fits the widest page, whichever comes first', async () => {

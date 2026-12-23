@@ -3,21 +3,18 @@
 import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Button,
-  cn,
-  ComposerActionButton,
+  Chip,
+  ComposerSubmitButton,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  EmptyLine,
   Input,
-  Popover,
-  PopoverContent,
-  PopoverItem,
-  PopoverScrollArea,
-  PopoverTrigger,
-  scrollFadeAttributes,
-  scrollFadeClass,
   Tooltip,
   Trash,
-  useScrollEdges,
 } from '@sim/emcn'
-import { ArrowUp, CircleAlert, Download, MoreVertical, Paperclip, Square, X } from '@sim/emcn/icons'
+import { CircleAlert, Download, MoreVertical, Paperclip, X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { useShallow } from 'zustand/react/shallow'
@@ -32,6 +29,7 @@ import { CHAT_ACCEPT_ATTRIBUTE } from '@/lib/uploads/utils/validation'
 import { normalizeInputFormatValue } from '@/lib/workflows/input-format'
 import { StartBlockPath, TriggerUtils } from '@/lib/workflows/triggers/triggers'
 import { START_BLOCK_RESERVED_FIELDS } from '@/lib/workflows/types'
+import { AttachedFilesList } from '@/app/workspace/[workspaceId]/home/components/user-input/components/attached-files-list'
 import type { ChatMessageAttachment } from '@/app/workspace/[workspaceId]/home/types'
 import {
   ChatMessage,
@@ -42,6 +40,7 @@ import {
   MAX_CHAT_FILES,
   useChatFileUpload,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/chat/hooks'
+import type { AttachedFile } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/copilot/components/user-input/hooks/use-file-attachments'
 import {
   usePreventZoom,
   useScrollManagement,
@@ -73,18 +72,6 @@ import { useWorkflowStore } from '@/stores/workflows/workflow/store'
 
 const logger = createLogger('FloatingChat')
 
-/**
- * Formats file size in human-readable format
- * @param bytes - Size in bytes
- * @returns Formatted string with appropriate unit (B, KB, MB, GB)
- */
-const formatFileSize = (bytes: number): string => {
-  if (bytes === 0) return '0 B'
-  const units = ['B', 'KB', 'MB', 'GB']
-  const i = Math.floor(Math.log(bytes) / Math.log(1024))
-  return `${Math.round((bytes / 1024 ** i) * 10) / 10} ${units[i]}`
-}
-
 function toChatMessageAttachments(
   uploadedAttachments: UploadedWorkflowAttachment[]
 ): ChatMessageAttachment[] {
@@ -100,69 +87,56 @@ function toChatMessageAttachments(
   })
 }
 
-interface ChatFilePreviewProps {
-  file: ChatFile
-  onRemove: (fileId: string) => void
-}
-
 /**
- * Uses a short-lived object URL only while an image remains in the composer.
- * Successful uploads replace it with the storage-backed URL in message history.
+ * Shapes composer files for the shared attachment chips. A chip shows in the same commit as its
+ * file; a media file's thumbnail follows a commit later, once the effect below makes its object
+ * URL. Each URL lasts as long as its file stays attached, so adding or removing another file never
+ * reloads a thumbnail; a removed file's URL is revoked, and the rest when the chat unmounts.
+ * Successful uploads replace them with storage-backed URLs in message history.
  */
-function ChatFilePreview({ file, onRemove }: ChatFilePreviewProps) {
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+function useComposerAttachments(chatFiles: ChatFile[]): AttachedFile[] {
+  const [previewUrls] = useState(() => new Map<string, string>())
+  const [previewVersion, setPreviewVersion] = useState(0)
 
   useEffect(() => {
-    if (!file.type.startsWith('image/')) return
+    const attached = new Set(chatFiles.map((file) => file.id))
+    let changed = false
+    for (const [id, url] of previewUrls) {
+      if (attached.has(id)) continue
+      URL.revokeObjectURL(url)
+      previewUrls.delete(id)
+      changed = true
+    }
+    for (const file of chatFiles) {
+      const supportsPreview = file.type.startsWith('image/') || file.type.startsWith('video/')
+      if (!supportsPreview || previewUrls.has(file.id)) continue
+      previewUrls.set(file.id, URL.createObjectURL(file.file))
+      changed = true
+    }
+    if (changed) setPreviewVersion((version) => version + 1)
+  }, [chatFiles, previewUrls])
 
-    const objectUrl = URL.createObjectURL(file.file)
-    setPreviewUrl(objectUrl)
-    return () => URL.revokeObjectURL(objectUrl)
-  }, [file.file, file.type])
+  useEffect(
+    () => () => {
+      for (const url of previewUrls.values()) URL.revokeObjectURL(url)
+      previewUrls.clear()
+    },
+    [previewUrls]
+  )
 
-  return (
-    <div
-      className={cn(
-        'group relative shrink-0 overflow-hidden rounded-md bg-[var(--surface-2)] pointer-coarse:flex pointer-coarse:items-center',
-        previewUrl
-          ? 'size-[40px] pointer-coarse:h-12 pointer-coarse:w-auto'
-          : 'flex max-w-[120px] min-w-[80px] items-center justify-center px-2 py-0.5 pointer-coarse:min-h-12'
-      )}
-    >
-      {previewUrl ? (
-        <img
-          src={previewUrl}
-          alt={file.name}
-          className='size-full object-cover pointer-coarse:size-12 pointer-coarse:shrink-0'
-        />
-      ) : (
-        <div className='min-w-0 flex-1'>
-          <div className='truncate text-micro font-medium text-[var(--text-body)]'>{file.name}</div>
-          <div className='text-[9px] text-[var(--text-tertiary)]'>{formatFileSize(file.size)}</div>
-        </div>
-      )}
-
-      <Button
-        aria-label='Remove file'
-        variant='ghost'
-        size='icon'
-        onClick={(event) => {
-          event.stopPropagation()
-          onRemove(file.id)
-        }}
-        className='absolute top-0.5 right-0.5 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:static pointer-coarse:size-11 pointer-coarse:shrink-0 md:pointer-fine:opacity-0'
-      >
-        <span
-          className={cn(
-            'flex items-center justify-center',
-            previewUrl &&
-              'size-4 rounded-full border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-body)]'
-          )}
-        >
-          <X className='size-2.5' />
-        </span>
-      </Button>
-    </div>
+  return useMemo(
+    () =>
+      chatFiles.map((file) => ({
+        id: file.id,
+        name: file.name,
+        size: file.size,
+        type: file.type,
+        path: '',
+        uploading: false,
+        previewUrl: previewUrls.get(file.id),
+      })),
+    // previewVersion re-reads the URL map once the effect above has filled or pruned it.
+    [chatFiles, previewUrls, previewVersion]
   )
 }
 
@@ -236,7 +210,12 @@ interface StartInputFormatField {
  * The modal is constrained by sidebar, panel, and terminal dimensions and persists
  * position across sessions using the floating chat store.
  */
-export function Chat() {
+interface ChatProps {
+  /** False on a locked workflow, where the Start block can't take the chat inputs. */
+  canEditWorkflow: boolean
+}
+
+export function Chat({ canEditWorkflow }: ChatProps) {
   const isMobile = useIsMobile()
   const activeWorkflowId = useWorkflowRegistry((s) => s.activeWorkflowId)
   const blocks = useWorkflowStore((state) => state.blocks)
@@ -301,10 +280,8 @@ export function Chat() {
 
   const [chatMessage, setChatMessage] = useState('')
   const [historyIndex, setHistoryIndex] = useState(-1)
-  const [moreMenuOpen, setMoreMenuOpen] = useState(false)
 
   const inputRef = useRef<HTMLInputElement>(null)
-  const attachmentsRef = useRef<HTMLDivElement>(null)
   const timeoutRef = useRef<NodeJS.Timeout | null>(null)
   const streamReaderRef = useRef<ReadableStreamDefaultReader<Uint8Array> | null>(null)
   const preventZoomRef = usePreventZoom()
@@ -323,9 +300,7 @@ export function Chat() {
     handleDragLeave,
     handleDrop,
   } = useChatFileUpload()
-  const attachmentEdges = useScrollEdges(attachmentsRef, {
-    enabled: isChatOpen && chatFiles.length > 0,
-  })
+  const attachedFiles = useComposerAttachments(chatFiles)
 
   /**
    * Resolves the unified start block for chat execution, if available.
@@ -390,7 +365,10 @@ export function Chat() {
   }, [startBlockId, startBlockInputFormat])
 
   const shouldShowConfigureStartInputsButton =
-    Boolean(startBlockId) && missingStartReservedFields.length > 0
+    canEditWorkflow &&
+    startBlockId !== null &&
+    !blocks[startBlockId]?.locked &&
+    missingStartReservedFields.length > 0
 
   const { isFloatingLayout, updatePosition, updateDimensions } = useFloatLayout({
     ref: preventZoomRef,
@@ -685,7 +663,7 @@ export function Chat() {
         const errorMessage =
           'error' in result && typeof result.error === 'string'
             ? result.error
-            : 'Workflow execution failed.'
+            : 'Workflow execution failed'
         addMessage({
           content: `Error: ${errorMessage}`,
           workflowId: activeWorkflowId,
@@ -904,7 +882,7 @@ export function Chat() {
       ref={preventZoomRef}
       role='dialog'
       aria-label='Chat'
-      className='fixed z-30 flex flex-col overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface-1)] px-2.5 pt-0.5 pb-2 motion-reduce:transition-none max-md:absolute max-md:inset-0! max-md:size-auto! max-md:cursor-default! max-md:rounded-none max-md:border-0 max-md:pb-[max(8px,env(safe-area-inset-bottom))]'
+      className='fixed z-30 flex flex-col overflow-hidden rounded-xl border border-[var(--border-control)] bg-[var(--surface-1)] px-2.5 pt-0.5 pb-2 motion-reduce:transition-none max-md:absolute max-md:inset-0! max-md:size-auto! max-md:cursor-default! max-md:rounded-none max-md:border-0 max-md:pb-[max(8px,env(safe-area-inset-bottom))]'
       style={{
         left: `${actualPosition.x}px`,
         top: `${actualPosition.y}px`,
@@ -936,18 +914,23 @@ export function Chat() {
           onMouseDown={(e) => e.stopPropagation()}
         >
           {shouldShowConfigureStartInputsButton && (
-            <button
-              type='button'
-              className='flex flex-none cursor-pointer items-center rounded-md border border-[var(--border-1)] bg-[var(--surface-5)] px-2.5 py-0.5 font-sans text-caption whitespace-nowrap text-[var(--text-primary)] max-md:pointer-coarse:min-h-11 hover-hover:bg-[var(--surface-active)]'
-              title='Add chat inputs to Start block'
-              onMouseDown={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.stopPropagation()
-                handleConfigureStartInputs()
-              }}
-            >
-              <span className='whitespace-nowrap'>Add inputs</span>
-            </button>
+            <Tooltip.Root>
+              <Tooltip.Trigger asChild>
+                <Chip
+                  size='sm'
+                  variant='border-shadow'
+                  className='flex-none whitespace-nowrap max-md:pointer-coarse:min-h-11'
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    handleConfigureStartInputs()
+                  }}
+                >
+                  Add inputs
+                </Chip>
+              </Tooltip.Trigger>
+              <Tooltip.Content>Add chat inputs to Start block</Tooltip.Content>
+            </Tooltip.Root>
           )}
 
           <OutputSelect
@@ -963,9 +946,8 @@ export function Chat() {
         </div>
 
         <div className='flex shrink-0 items-center gap-2'>
-          {/* More menu with actions */}
-          <Popover size='sm' open={moreMenuOpen} onOpenChange={setMoreMenuOpen}>
-            <PopoverTrigger asChild>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
               <Button
                 aria-label='Chat actions'
                 variant='ghost'
@@ -973,40 +955,31 @@ export function Chat() {
                 className='-m-1.5 max-md:m-0 max-md:size-11'
                 onClick={(e) => e.stopPropagation()}
               >
-                <MoreVertical className='size-[14px]' />
+                <MoreVertical className='size-4' />
               </Button>
-            </PopoverTrigger>
-            <PopoverContent
-              side='bottom'
-              align='end'
-              sideOffset={8}
-              maxHeight={100}
-              style={{ width: '110px', minWidth: '110px' }}
-            >
-              <PopoverScrollArea>
-                <PopoverItem
-                  onClick={() => {
-                    if (activeWorkflowId) exportChatCSV(activeWorkflowId)
-                    setMoreMenuOpen(false)
-                  }}
-                  disabled={workflowMessages.length === 0}
-                >
-                  <Download className='size-[13px]' />
-                  <span>Export</span>
-                </PopoverItem>
-                <PopoverItem
-                  onClick={() => {
-                    if (activeWorkflowId) clearChat(activeWorkflowId)
-                    setMoreMenuOpen(false)
-                  }}
-                  disabled={workflowMessages.length === 0}
-                >
-                  <Trash className='size-[13px]' />
-                  <span>Clear</span>
-                </PopoverItem>
-              </PopoverScrollArea>
-            </PopoverContent>
-          </Popover>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent side='bottom' align='end' sideOffset={8} width='menu'>
+              <DropdownMenuItem
+                onSelect={() => {
+                  if (activeWorkflowId) exportChatCSV(activeWorkflowId)
+                }}
+                disabled={workflowMessages.length === 0}
+              >
+                <Download />
+                Export
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                variant='destructive'
+                onSelect={() => {
+                  if (activeWorkflowId) clearChat(activeWorkflowId)
+                }}
+                disabled={workflowMessages.length === 0}
+              >
+                <Trash />
+                Clear
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
 
           {/* Close button */}
           <Button
@@ -1016,7 +989,7 @@ export function Chat() {
             className='-m-1.5 max-md:m-0 max-md:size-11'
             onClick={handleClose}
           >
-            <X className='size-[16px]' />
+            <X className='size-4' />
           </Button>
         </div>
       </div>
@@ -1026,9 +999,7 @@ export function Chat() {
         {/* Messages */}
         <div className='flex-1 overflow-hidden'>
           {workflowMessages.length === 0 ? (
-            <div className='flex h-full items-center justify-center text-small text-[var(--text-placeholder)]'>
-              No messages yet
-            </div>
+            <EmptyLine className='py-2'>No messages yet</EmptyLine>
           ) : (
             <div ref={scrollAreaRef} className='h-full overflow-x-hidden overflow-y-auto'>
               <div className='w-full max-w-full space-y-2 overflow-hidden py-2'>
@@ -1051,16 +1022,16 @@ export function Chat() {
           {/* Error messages */}
           {uploadErrors.length > 0 && (
             <div>
-              <div className='rounded-lg border border-[var(--terminal-status-error-border)] bg-[var(--terminal-status-error-bg)]'>
+              <div className='mb-2 rounded-lg border border-[var(--terminal-status-error-border)] bg-[var(--terminal-status-error-bg)] p-2'>
                 <div className='flex items-start gap-2'>
-                  <CircleAlert className='mt-0.5 size-3 shrink-0 text-[var(--text-error)]' />
+                  <CircleAlert className='size-4 shrink-0 text-[var(--text-error)]' />
                   <div className='flex-1'>
                     <div className='mb-1 text-caption text-[var(--text-error)]'>
                       File upload error
                     </div>
                     <div className='space-y-1'>
                       {uploadErrors.map((err, idx) => (
-                        <div key={idx} className='text-micro text-[var(--text-error)]'>
+                        <div key={idx} className='text-caption text-[var(--text-error)]'>
                           {err}
                         </div>
                       ))}
@@ -1073,25 +1044,13 @@ export function Chat() {
 
           {/* Combined input container */}
           <div
-            className={`rounded-sm border bg-[var(--surface-5)] py-0 pr-1.5 pl-1 transition-colors ${
-              isDragOver ? 'border-[var(--brand-secondary)]' : 'border-[var(--border-1)]'
+            className={`rounded-lg border bg-[var(--surface-5)] py-0 pr-1.5 pl-1 transition-colors ${
+              isDragOver ? 'border-[var(--brand-blue)]' : 'border-[var(--border-control)]'
             }`}
           >
-            {/* File thumbnails */}
-            {chatFiles.length > 0 && (
-              <div
-                ref={attachmentsRef}
-                className={cn(
-                  'mt-1 pointer-coarse:max-h-[102px] pointer-coarse:overflow-y-auto pointer-coarse:overscroll-contain',
-                  scrollFadeClass
-                )}
-                {...scrollFadeAttributes(attachmentEdges)}
-              >
-                <div className='flex flex-wrap gap-1.5'>
-                  {chatFiles.map((file) => (
-                    <ChatFilePreview key={file.id} file={file} onRemove={removeFile} />
-                  ))}
-                </div>
+            {attachedFiles.length > 0 && (
+              <div className='pt-1.5'>
+                <AttachedFilesList attachedFiles={attachedFiles} onRemoveFile={removeFile} />
               </div>
             )}
 
@@ -1105,61 +1064,29 @@ export function Chat() {
                   setHistoryIndex(-1)
                 }}
                 onKeyDown={handleKeyPress}
-                placeholder={isDragOver ? 'Drop files here...' : 'Type a message...'}
-                className='w-full border-0 bg-transparent pr-[56px] pl-1 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 max-md:min-w-0 max-md:flex-1 max-md:pr-1'
+                placeholder={isDragOver ? 'Drop files here…' : 'Type a message…'}
+                className='w-full border-0 bg-transparent pr-[66px] pl-1 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 max-md:min-w-0 max-md:flex-1 max-md:pr-1'
                 disabled={!activeWorkflowId}
               />
 
               {/* Buttons positioned absolutely on the right */}
-              <div className='absolute top-1/2 right-[2px] flex -translate-y-1/2 items-center gap-2.5 max-md:static max-md:translate-y-0 max-md:gap-1'>
-                <Tooltip.Root>
-                  <Tooltip.Trigger asChild>
-                    <Button
-                      aria-label='Attach file'
-                      variant='ghost'
-                      size={null}
-                      disabled={
-                        !activeWorkflowId || isExecuting || chatFiles.length >= MAX_CHAT_FILES
-                      }
-                      onClick={() => document.getElementById('floating-chat-file-input')?.click()}
-                      className={cn(
-                        'size-[14px] cursor-pointer rounded-md border-0! bg-transparent! p-0 max-md:size-11',
-                        (!activeWorkflowId || isExecuting || chatFiles.length >= MAX_CHAT_FILES) &&
-                          'cursor-not-allowed opacity-50'
-                      )}
-                    >
-                      <Paperclip className='size-3.5!' />
-                    </Button>
-                  </Tooltip.Trigger>
-                  <Tooltip.Content>Attach file</Tooltip.Content>
-                </Tooltip.Root>
+              <div className='absolute top-1/2 right-0.5 flex -translate-y-1/2 items-center gap-1 max-md:static max-md:translate-y-0'>
+                <Chip
+                  shape='round'
+                  iconOnly
+                  leftIcon={Paperclip}
+                  aria-label='Attach file'
+                  disabled={!activeWorkflowId || isExecuting || chatFiles.length >= MAX_CHAT_FILES}
+                  onClick={() => document.getElementById('floating-chat-file-input')?.click()}
+                />
 
-                {isStreaming ? (
-                  <ComposerActionButton
-                    aria-label='Stop generation'
-                    onClick={handleStopStreaming}
-                    size='sm'
-                    className='max-md:size-11'
-                  >
-                    <Square className='size-2.5 fill-white text-white dark:fill-black dark:text-black' />
-                  </ComposerActionButton>
-                ) : (
-                  <ComposerActionButton
-                    aria-label='Send message'
-                    onClick={handleSendMessage}
-                    size='sm'
-                    className='max-md:size-11'
-                    disabled={
-                      (!chatMessage.trim() && chatFiles.length === 0) ||
-                      !activeWorkflowId ||
-                      isExecuting ||
-                      isStreaming
-                    }
-                    active={!!(chatMessage.trim() || chatFiles.length > 0)}
-                  >
-                    <ArrowUp className='size-3.5 text-white dark:text-black' />
-                  </ComposerActionButton>
-                )}
+                <ComposerSubmitButton
+                  running={isStreaming}
+                  onStop={handleStopStreaming}
+                  onSubmit={handleSendMessage}
+                  canSubmit={Boolean(chatMessage.trim() || chatFiles.length > 0)}
+                  disabled={!isStreaming && (!activeWorkflowId || isExecuting)}
+                />
               </div>
             </div>
 

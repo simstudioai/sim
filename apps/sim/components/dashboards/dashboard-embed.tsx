@@ -40,7 +40,7 @@ interface EmbedViewProps {
   workspaceId: string
 }
 
-const NOTICE_CLASS = 'rounded-lg bg-[var(--surface-5)] p-4 dark:bg-[var(--surface-4)]'
+const NOTICE_CLASS = 'rounded-lg bg-[var(--surface-tint)] p-4'
 
 function EmbedMessage({ children, tone = 'muted' }: EmbedMessageProps) {
   return (
@@ -64,9 +64,9 @@ function EmbedMessage({ children, tone = 'muted' }: EmbedMessageProps) {
 export function DashboardEmbed({ source, isStreaming }: DashboardEmbedProps) {
   const params = useParams()
   const workspaceId = typeof params.workspaceId === 'string' ? params.workspaceId : null
-  if (isStreaming) return <EmbedMessage>The chart loads when Sim finishes writing.</EmbedMessage>
+  if (isStreaming) return <EmbedMessage>The chart loads when Sim finishes writing</EmbedMessage>
   if (!workspaceId)
-    return <EmbedMessage>Open this document in its workspace to see live data.</EmbedMessage>
+    return <EmbedMessage>Open this document in its workspace to see live data</EmbedMessage>
   return (
     <DashboardFeatureGate>
       <LiveDashboardEmbed source={source} workspaceId={workspaceId} />
@@ -112,12 +112,9 @@ function EmbedView({ spec, workspaceId }: EmbedViewProps) {
       ? dashboardRangeText(time.range, time.interactions.timeZone)
       : DASHBOARD_RANGE_LABELS[period]
   return (
-    <div
-      ref={rootRef}
-      className='@container/dashboard relative flex flex-col gap-3 pt-8 font-season'
-    >
+    <div ref={rootRef} className='@container/dashboard relative flex flex-col gap-3 pt-8'>
       {spec.title && (
-        <p className='pr-40 text-base font-medium text-[var(--text-primary)]'>{spec.title}</p>
+        <p className='pr-40 text-sm font-medium text-[var(--text-primary)]'>{spec.title}</p>
       )}
       <p className='absolute top-8 right-0 text-caption leading-6 text-[var(--text-muted)]'>
         <Tooltip.Root>
@@ -134,7 +131,7 @@ function EmbedView({ spec, workspaceId }: EmbedViewProps) {
             {' · '}
             <button
               type='button'
-              className='text-[var(--text-muted)] underline-offset-2 transition-colors hover:text-[var(--text-body)] hover:underline'
+              className='text-[var(--text-muted)] underline-offset-2 transition-colors hover:text-[var(--text-primary)] hover:underline'
               onClick={time.reset}
             >
               Reset

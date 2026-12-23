@@ -106,7 +106,7 @@ export function CompareVersionsModal({
             align='start'
             aria-label={`Compare from ${optionLabel(options, sideToValue(base))}`}
           />
-          <ArrowRight className='size-[12px] shrink-0 text-[var(--text-icon)]' />
+          <ArrowRight className='size-3.5 shrink-0 text-[var(--text-icon)]' />
           <ChipDropdown
             options={options}
             value={sideToValue(target)}

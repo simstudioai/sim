@@ -1,26 +1,21 @@
 'use client'
 
 import { useState } from 'react'
-import { ChipInput, ChipSelect, toast } from '@sim/emcn'
-import { ArrowLeft, Database } from '@sim/emcn/icons'
+import { ChipDropdown, ChipInput, toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
-import { toError } from '@sim/utils/errors'
+import { saveDiscardActions } from '@/components/settings/save-discard-actions'
+import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { CreateDataDrainBody } from '@/lib/api/contracts/data-drains'
-import { CredentialDetailHeading } from '@/app/workspace/[workspaceId]/components/credential-detail'
-import { ResourceTile } from '@/app/workspace/[workspaceId]/components/resource-tile'
-import type { SettingsAction } from '@/app/workspace/[workspaceId]/settings/components/settings-header/settings-header'
-import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
+import {
+  SettingsField,
+  SettingsRow,
+} from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
-import { SettingRow } from '@/ee/components/setting-row'
 import { DESTINATION_FORM_REGISTRY } from '@/ee/data-drains/destinations/registry'
 import { useCreateDataDrain } from '@/ee/data-drains/hooks/data-drains'
-import {
-  CADENCE_OPTIONS,
-  DESTINATION_LABELS,
-  DESTINATION_OPTIONS,
-  SOURCE_OPTIONS,
-} from '@/ee/data-drains/labels'
+import { CADENCE_OPTIONS, DESTINATION_OPTIONS, SOURCE_OPTIONS } from '@/ee/data-drains/labels'
 import type { CADENCE_TYPES, SOURCE_TYPES } from '@/ee/data-drains/lib/types'
 import { DESTINATION_TYPES } from '@/ee/data-drains/lib/types'
 
@@ -35,7 +30,7 @@ interface DataDrainCreateProps {
 
 /**
  * Full-page data drain creation rendered as a settings detail sub-view: a back
- * chip, a Create action, and the common fields plus the selected destination's
+ * chip, Discard and Create, and the common fields plus the selected destination's
  * own fields from {@link DESTINATION_FORM_REGISTRY}.
  */
 export function DataDrainCreate({ organizationId, onBack, onCreated }: DataDrainCreateProps) {
@@ -54,7 +49,6 @@ export function DataDrainCreate({ organizationId, onBack, onCreated }: DataDrain
   const spec = DESTINATION_FORM_REGISTRY[destinationType]
   const canSubmit = name.trim().length > 0 && spec.isComplete(destState)
 
-  const submitError = createDrain.error ? toError(createDrain.error).message : null
   const isDirty =
     name.trim().length > 0 ||
     JSON.stringify(destState) !== JSON.stringify(spec.initialState) ||
@@ -94,70 +88,74 @@ export function DataDrainCreate({ organizationId, onBack, onCreated }: DataDrain
       toast.success('Drain created')
       onCreated(drain.id)
     } catch (error) {
-      const message = toError(error).message
-      toast.error('Failed to create drain', { description: message })
-      logger.error('Failed to create data drain', { error: message })
+      toast.error("Couldn't create drain", {
+        description: getUserFacingErrorMessage(error, ''),
+      })
+      logger.error('Failed to create data drain', { error })
     }
   }
 
-  const actions: SettingsAction[] = [
-    {
-      text: createDrain.isPending ? 'Creating...' : 'Create',
-      variant: 'primary',
-      onSelect: handleSubmit,
-      disabled: !canSubmit || createDrain.isPending,
-      tooltip: canSubmit ? undefined : 'Name the drain and complete its destination',
-    },
-  ]
+  const actions = saveDiscardActions({
+    creating: true,
+    dirty: isDirty,
+    saving: createDrain.isPending,
+    onSave: () => void handleSubmit(),
+    onDiscard: resetDraft,
+    saveDisabled: !canSubmit,
+    saveTooltip: canSubmit ? undefined : 'Name the drain and complete its destination',
+  })
 
   return (
     <>
       <SettingsPanel
-        back={{ text: 'Data drains', icon: ArrowLeft, onSelect: () => guard.guardBack(onBack) }}
+        back={{ onSelect: () => guard.guardBack(onBack) }}
         title='New drain'
         actions={actions}
       >
         <fieldset disabled={createDrain.isPending} className='min-w-0'>
-          <div className='flex flex-col gap-7'>
-            <CredentialDetailHeading leading={<ResourceTile icon={Database} />} title='New drain' />
-
+          <div className='flex flex-col gap-6'>
             <SettingsSection label='Drain'>
-              <div className='flex flex-col gap-4'>
-                <SettingRow label='Name' htmlFor='data-drain-name'>
-                  <ChipInput
-                    id='data-drain-name'
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder='Workflow logs export'
-                  />
-                </SettingRow>
-                <SettingRow label='Source'>
-                  <ChipSelect
+              <SettingsField label='Name' htmlFor='data-drain-name'>
+                <ChipInput
+                  id='data-drain-name'
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </SettingsField>
+              <SettingsRow label='Source'>
+                <div className='w-45'>
+                  <ChipDropdown
                     disabled={createDrain.isPending}
                     aria-label='Source'
                     value={source}
                     onChange={(v) => setSource(v as (typeof SOURCE_TYPES)[number])}
                     options={SOURCE_OPTIONS}
                     align='start'
+                    fullWidth
+                    matchTriggerWidth={false}
                   />
-                </SettingRow>
-                <SettingRow label='Cadence'>
-                  <ChipSelect
+                </div>
+              </SettingsRow>
+              <SettingsRow label='Cadence'>
+                <div className='w-45'>
+                  <ChipDropdown
                     disabled={createDrain.isPending}
                     aria-label='Cadence'
                     value={cadence}
                     onChange={(v) => setCadence(v as (typeof CADENCE_TYPES)[number])}
                     options={CADENCE_OPTIONS}
                     align='start'
+                    fullWidth
+                    matchTriggerWidth={false}
                   />
-                </SettingRow>
-              </div>
+                </div>
+              </SettingsRow>
             </SettingsSection>
 
             <SettingsSection label='Destination'>
-              <div className='flex flex-col gap-4'>
-                <SettingRow label='Type'>
-                  <ChipSelect
+              <SettingsRow label='Type'>
+                <div className='w-45'>
+                  <ChipDropdown
                     disabled={createDrain.isPending}
                     aria-label='Destination type'
                     value={destinationType}
@@ -165,22 +163,18 @@ export function DataDrainCreate({ organizationId, onBack, onCreated }: DataDrain
                       handleDestinationChange(v as (typeof DESTINATION_TYPES)[number])
                     }
                     options={DESTINATION_OPTIONS}
-                    displayLabel={DESTINATION_LABELS[destinationType]}
                     align='start'
+                    fullWidth
+                    matchTriggerWidth={false}
                   />
-                </SettingRow>
-                <spec.FormFields
-                  state={destState}
-                  setState={(state) => {
-                    if (!createDrain.isPending) setDestState(state)
-                  }}
-                />
-                {submitError && (
-                  <p role='alert' className='text-caption text-[var(--text-error)]'>
-                    {submitError}
-                  </p>
-                )}
-              </div>
+                </div>
+              </SettingsRow>
+              <spec.FormFields
+                state={destState}
+                setState={(state) => {
+                  if (!createDrain.isPending) setDestState(state)
+                }}
+              />
             </SettingsSection>
           </div>
         </fieldset>

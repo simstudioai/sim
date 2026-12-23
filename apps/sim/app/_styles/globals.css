@@ -1,21 +1,17 @@
 @import "tailwindcss" source(none);
 @import "tw-animate-css";
 
-@plugin "@tailwindcss/typography";
-
 /**
  * Explicit sources rather than v4's automatic detection, so the scanned set
- * stays exactly what the v3 `content` array covered. `lib` styles rendered
- * markdown (`lib/content/mdx.tsx`) and `blocks/icon-color.ts` returns the app's
- * only bare `text-black` candidate — dropping either silently resolves those to
- * nothing.
+ * stays exactly what the v3 `content` array covered. `blocks/icon-color.ts`
+ * returns the app's only bare `text-black` candidate, so dropping `blocks`
+ * silently resolves it to nothing.
  */
 @source "../../app";
 @source "../../components";
 @source "../../blocks";
 @source "../../lib";
 @source "../../ee";
-@source "../../content";
 @source "../../../../packages/emcn/src";
 @source "../../../../packages/workflow-renderer/src";
 
@@ -43,9 +39,13 @@
  */
 @custom-variant hover (&:hover);
 
+/**
+ * A disabled control (`disabled` or `aria-disabled`) never lights on hover. `:where()` keeps
+ * the specificity of a plain `:hover`.
+ */
 @custom-variant hover-hover {
   @media (hover: hover) and (pointer: fine) {
-    &:hover {
+    &:hover:where(:not(:disabled, [aria-disabled="true"])) {
       @slot;
     }
   }
@@ -61,21 +61,16 @@
  */
 @theme inline {
   /**
-   * Pinned to the v3 default stack. v4's own `--font-sans` is an
-   * `-apple-system`-first list, and Preflight resolves the document font through
-   * it, so taking the new default would shift the face on every element that
-   * does not name a font.
+   * One family app-wide: Geist, and Geist Mono for code. `--font-geist` and
+   * `--font-geist-mono` are set on `<body>` by the `next/font` loader
+   * (`app/_styles/fonts/geist/geist.ts`), and by the desktop and extension
+   * shells' own `shell.css`.
    */
   --font-sans:
-    ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol",
-    "Noto Color Emoji";
-
-  --font-season: var(--font-season);
-  --font-body:
-    ui-sans-serif, -apple-system, system-ui, Segoe UI, Helvetica, Apple Color Emoji, Arial,
-    sans-serif, Segoe UI Emoji, Segoe UI Symbol;
+    var(--font-geist, ui-sans-serif), ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji",
+    "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
   --font-mono:
-    var(--font-martian-mono, ui-monospace), SFMono-Regular, Menlo, Monaco, Consolas,
+    var(--font-geist-mono, ui-monospace), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
     "Liberation Mono", "Courier New", monospace;
 
   /**
@@ -100,9 +95,19 @@
   --text-xs: 11px;
   --text-xs--line-height: 1.5;
   --text-caption: 12px;
-  --text-small: 13px;
-  --text-base: 15px;
+  /**
+   * The platform's control type: 13/18 for button labels, menu items, a settings
+   * row's description and a field's label (`text-control`).
+   */
+  --text-control: 13px;
+  --text-control--line-height: 18px;
   --text-md: 16px;
+
+  /** Reading leading for 14px prose (chat, dialog descriptions, the composer): `leading-body`. */
+  --leading-body: 22px;
+
+  /** A page or widget title's letter-spacing (24px and up): `tracking-title`. */
+  --tracking-title: -0.02em;
 
   /**
    * Hairline scale key. Overriding `spacing` rather than `width`/`height` keeps
@@ -112,39 +117,6 @@
    */
   --spacing-px: var(--border-width);
 
-  --color-background: hsl(var(--background));
-  --color-foreground: hsl(var(--foreground));
-  --color-card: hsl(var(--card));
-  --color-card-foreground: hsl(var(--card-foreground));
-  --color-popover: hsl(var(--popover));
-  --color-popover-foreground: hsl(var(--popover-foreground));
-  --color-primary: hsl(var(--primary));
-  --color-primary-foreground: hsl(var(--primary-foreground));
-  --color-secondary: hsl(var(--secondary));
-  --color-secondary-foreground: hsl(var(--secondary-foreground));
-  --color-muted: hsl(var(--muted));
-  --color-muted-foreground: hsl(var(--muted-foreground));
-  --color-accent: hsl(var(--accent));
-  --color-accent-foreground: hsl(var(--accent-foreground));
-  --color-destructive: hsl(var(--destructive));
-  --color-destructive-foreground: hsl(var(--destructive-foreground));
-
-  /**
-   * Neutral border colors are plain hex, not the HSL triplets the shadcn keys
-   * above use — `hsl(var(--border))` would be invalid CSS and get dropped,
-   * leaving the utility to fall through to the `*` border-color rule below by
-   * accident.
-   */
-  --color-border: var(--border);
-  --color-input: hsl(var(--input));
-  --color-ring: hsl(var(--ring));
-
-  --color-chart-1: hsl(var(--chart-1));
-  --color-chart-2: hsl(var(--chart-2));
-  --color-chart-3: hsl(var(--chart-3));
-  --color-chart-4: hsl(var(--chart-4));
-  --color-chart-5: hsl(var(--chart-5));
-
   /**
    * v4 ships its palette in oklch, which renders visibly more saturated than
    * v3's sRGB hex on a P3 display. These are the v3 values for every stock
@@ -152,60 +124,46 @@
    * upgrade changes no rendered colour. Adopting the wider-gamut palette is a
    * design decision to make on its own, not a side effect of the upgrade.
    */
-  --color-amber-50: #fffbeb;
-  --color-amber-200: #fde68a;
   --color-amber-400: #fbbf24;
   --color-amber-500: #f59e0b;
-  --color-amber-600: #d97706;
-  --color-amber-700: #b45309;
-  --color-amber-800: #92400e;
-  --color-amber-900: #78350f;
-  --color-amber-950: #451a03;
   --color-blue-500: #3b82f6;
-  --color-emerald-400: #34d399;
-  --color-emerald-500: #10b981;
-  --color-green-500: #22c55e;
-  --color-purple-500: #a855f7;
-  --color-red-50: #fef2f2;
-  --color-red-300: #fca5a5;
-  --color-red-400: #f87171;
-  --color-red-600: #dc2626;
-  --color-red-700: #b91c1c;
-  --color-red-950: #450a0a;
-  --color-yellow-200: #fef08a;
-  --color-yellow-500: #eab308;
-
   --color-gray-50: #fafafa;
-  --color-gray-100: #f5f5f5;
-  --color-gray-200: #e5e5e5;
-  --color-gray-300: #d4d4d4;
   --color-gray-400: #a3a3a3;
-  --color-gray-500: #737373;
-  --color-gray-600: #525252;
-  --color-gray-700: #404040;
-  --color-gray-800: #262626;
-  --color-gray-900: #171717;
-  --color-gray-950: #0a0a0a;
 
+  /**
+   * The error tint, `--text-error` at 10%: the surface of an inline error notice and of a
+   * destructive action's hover (`bg-error-tint`).
+   */
+  --color-error-tint: color-mix(in srgb, var(--text-error) 10%, transparent);
+
+  /**
+   * The platform's radii: an item's corner (6px: menu rows, tooltips, tags) for
+   * `md`, a control's (8px: buttons, chips, fields, triggers) for `lg`, a menu's or
+   * popover's (10px) for `xl`, a card's (12px) for `card`; `2xl` is Tailwind's
+   * 16px, the dialog's, and `composer` the chat composer's 20px.
+   */
   --radius-xs: 2px;
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+  --radius-card: 12px;
+  --radius-composer: 20px;
 
   /**
    * These names intentionally match the app's own `:root` custom properties, so
    * the value below reads back as a self-reference. It resolves: Tailwind emits
-   * the theme copy inside `@layer theme`, and the app's later unlayered `:root`
-   * declaration outranks any layered one, so the real value always wins. The
+   * the theme copy inside `@layer theme`, and the app's `:root` declaration in
+   * the later `@layer base` outranks it, so the real value always wins. The
    * `inline` substitution then resolves it at the element, which is what lets
    * `.dark` override each shadow.
    */
   --shadow-subtle: var(--shadow-subtle);
   --shadow-medium: var(--shadow-medium);
   --shadow-overlay: var(--shadow-overlay);
+  --shadow-tooltip: var(--shadow-tooltip);
   --shadow-kbd: var(--shadow-kbd);
   --shadow-kbd-sm: var(--shadow-kbd-sm);
-  --shadow-card: var(--shadow-card);
   --shadow-ambient: var(--shadow-ambient);
 
   /**
@@ -214,7 +172,37 @@
    * visibly misaligns with the messages above it — so they read this key rather
    * than repeating a literal.
    */
-  --container-chat: 44rem;
+  --container-chat: 42.5rem;
+
+  /**
+   * The chat transcript: the thread column the messages and the docked composer
+   * share (800px), and the widest a single message bubble grows (640px).
+   * `max-w-thread`, `max-w-message`.
+   */
+  --container-thread: 50rem;
+  --container-message: 40rem;
+
+  /**
+   * The reading column (768px) for catalog pages that read as a list (Integrations, Skills
+   * and Connections) and for the document editors. `max-w-reading`. Deliberately wider than Paper's 680px
+   * `--container-reading`, which is a prose column (a docs article, the command palette):
+   * a catalog row carries an icon, a name, a description and an action, so it takes the
+   * wider list column.
+   */
+  --container-reading: 48rem;
+
+  /**
+   * A page's column and its padding, from the platform registry: the widest
+   * reading column (81rem), 3rem inline, and 54px block (the sidebar's padding,
+   * its control row and a section gap, so a page header starts level with the
+   * sidebar's first row). `max-w-page`, `px-page-inline`, `py-page-block`. The inline gutter is
+   * in the `@theme static` block below, not here.
+   */
+  --container-page: 81rem;
+
+  /** Home's column, narrower than a page's (the dashboard's 1200px). `max-w-home`. */
+  --container-home: 75rem;
+  --spacing-page-block: 54px;
 
   --animate-running-hatch-scroll: running-hatch-scroll 900ms linear infinite;
   --animate-ring-pulse: ring-pulse 1.5s ease-in-out infinite;
@@ -225,16 +213,48 @@
   --animate-collapsible-up: collapsible-up 300ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/** Runtime collaborator colours must exist even without a matching utility class. */
+/**
+ * Runtime collaborator colours must exist even without a matching utility class.
+ *
+ * `--spacing-page-inline` lives here rather than in `@theme inline` so `px-page-inline` reads the
+ * variable instead of a literal `3rem`: a resource page overrides it on its root to cap the title,
+ * options and rows together on a very wide window.
+ */
 @theme static {
+  --spacing-page-inline: 3rem;
   --color-black: #000000;
   --color-white: #ffffff;
   --color-amber-300: #fcd34d;
   --color-orange-400: #fb923c;
   --color-pink-400: #f472b6;
   --color-purple-400: #c084fc;
-  --color-violet-500: #8b5cf6;
-  --color-cool-gray-500: #6b7280;
+}
+
+/**
+ * Hover and active tints that stack over an element's own fill. `--surface-hover`
+ * and `--surface-active` are translucent: set as `background-color` they replace
+ * an opaque resting fill such as `--surface-5`, so the hover disappears in light
+ * mode and reads darker than the card in dark mode. As a background image they
+ * layer on top of whatever fill the element has. Use with a variant:
+ * `hover:tint-hover`, `data-[state=open]:tint-active`. A background image does not
+ * transition, so these tints switch instantly rather than fading.
+ */
+@utility tint-hover {
+  background-image: linear-gradient(var(--surface-hover), var(--surface-hover));
+}
+
+@utility tint-active {
+  background-image: linear-gradient(var(--surface-active), var(--surface-active));
+  /* Forced colours drop background images: mark the state the way `forcedColorsSelectedClass` does. */
+  @media (forced-colors: active) {
+    forced-color-adjust: none;
+    background-color: Highlight;
+    color: HighlightText;
+    outline-color: HighlightText;
+    & * {
+      color: HighlightText !important;
+    }
+  }
 }
 
 /**
@@ -305,7 +325,7 @@
 :root {
   --sidebar-width: 0px; /* 0 outside workspace; blocking script always sets actual value on workspace pages */
   --sidebar-collapsed-width: 48px; /* icon rail on web; desktop overrides to 0 before first paint */
-  --sidebar-expanded-width: 256px; /* SIDEBAR_WIDTH.DEFAULT; the width to restore to, held even while collapsed */
+  --sidebar-expanded-width: 280px; /* the platform sidebar width (17.5rem); the width to restore to, held even while collapsed */
   --desktop-title-bar-height: 0px; /* macOS traffic-light lane; desktop overrides before first paint */
   --workspace-content-title-bar-inset: 0px; /* lane the content pane must leave clear; only non-zero when the pane, not the sidebar, sits under it */
   --desktop-title-bar-inset-x: 0px; /* clearance past the traffic lights; desktop overrides */
@@ -315,18 +335,12 @@
   --panel-width: 320px; /* PANEL_WIDTH.DEFAULT */
   --editor-connections-height: 172px; /* EDITOR_CONNECTIONS_HEIGHT.DEFAULT */
   --terminal-height: 206px; /* TERMINAL_HEIGHT.DEFAULT */
-  /**
-   * Distance between `.workspace-content-shell` and the viewport edge
-   * (CONTENT_WINDOW_GAP). The shell sits flush, so this is zero; it stays
-   * published because surfaces portalled to `<body>` — the toast stack — and
-   * the panel and terminal geometry all read it rather than assuming a value.
-   */
-  --workspace-content-gap: 0px;
   --output-panel-width: 560px; /* OUTPUT_PANEL_WIDTH.DEFAULT */
   /**
-   * Neutral border and divider thickness. Standard-density displays cannot draw
-   * a sub-pixel line crisply, so they keep a full pixel; the hidpi override below
-   * thins it. Consumed by Tailwind's `border*`, `divide-*`, and `h-px`/`w-px`.
+   * Neutral border and divider thickness: one CSS pixel, as the platform draws it.
+   * Line weight comes from the colour (`--border` for dividers, `--border-control`
+   * for a control's or popup's edge). Consumed by Tailwind's `border*`,
+   * `divide-*`, and `h-px`/`w-px`.
    */
   --border-width: 1px;
 
@@ -347,32 +361,17 @@
      letting document order decide. */
   --z-takeover: 500;
   --z-shell-gate: 600;
-
-  /* Shadow scale */
-  --shadow-subtle: 0 2px 4px 0 rgba(0, 0, 0, 0.08);
-  --shadow-medium: 0 4px 12px rgba(0, 0, 0, 0.1);
-  --shadow-overlay: 0 10px 30px rgba(0, 0, 0, 0.11);
-  --shadow-kbd: 0 4px 0 0 rgba(48, 48, 48, 1);
-  --shadow-kbd-sm: 0 2px 0 0 rgba(48, 48, 48, 1);
-  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.04);
-  /**
-   * The scale's around-shape entry: one layer like every other, borrowing
-   * `--shadow-subtle`'s alpha and `--shadow-medium`'s blur, with the y-offset
-   * dropped so the spread lands evenly on all four sides instead of pooling
-   * underneath. For a raised surface that floats in open space (the chat input);
-   * the directional entries above still own menus, cards, and overlays.
-   */
-  --shadow-ambient: 0 0 12px 0 rgba(0, 0, 0, 0.08);
 }
 
 /**
- * One device pixel on high-density displays. Browsers floor a border to whole
- * device pixels, so every value in (0, 1px) collapses to this same hairline and
- * the next drawable step is a full 1px — i.e. double. Line weight between those
- * two is therefore tuned on `--border`, never here.
+ * The workflow canvas keeps its own hairline: one device pixel on
+ * high-density displays (browsers floor a border to whole device pixels, so every
+ * value in (0, 1px) draws the same hairline).
  */
 @media (min-resolution: 2dppx) {
-  :root {
+  .workflow-container,
+  .preview-mode,
+  .workflow-palette {
     --border-width: 0.5px;
   }
 }
@@ -446,14 +445,10 @@ html[data-sim-desktop-title-bar="inset"]
     [contenteditable="true"],
     [role="button"],
     [role="link"],
-    [role="menuitem"],
+    [role^="menuitem"],
     [role="tab"]
   ) {
   -webkit-app-region: no-drag;
-}
-
-.workspace-root {
-  letter-spacing: 0.02em;
 }
 
 /* The pane owns the lane whenever the sidebar is not there to own it: collapsed to
@@ -461,14 +456,6 @@ html[data-sim-desktop-title-bar="inset"]
 .workspace-content-shell[data-sidebar-collapsed],
 .workspace-content-shell[data-content-fullscreen] {
   --workspace-content-title-bar-inset: var(--desktop-title-bar-height);
-}
-
-.workspace-root code,
-.workspace-root kbd,
-.workspace-root samp,
-.workspace-root pre,
-.workspace-root .font-mono {
-  letter-spacing: normal;
 }
 
 .sidebar-container {
@@ -507,13 +494,11 @@ html[data-sim-desktop-title-bar="inset"]
   flex-shrink: 1;
 }
 
-.sidebar-container span,
-.sidebar-container .text-small {
+.sidebar-container span {
   white-space: nowrap;
 }
 
-.sidebar-container[data-collapsed] span,
-.sidebar-container[data-collapsed] .text-small {
+.sidebar-container[data-collapsed] span {
   opacity: 0;
 }
 
@@ -534,7 +519,7 @@ html[data-sim-desktop-title-bar="inset"]
  * Uses brand-secondary color for selection highlighting
  */
 .react-flow__selection {
-  background: rgba(51, 180, 255, 0.08) !important;
+  background: color-mix(in srgb, var(--brand-secondary) 8%, transparent) !important;
   border: 1px solid var(--brand-secondary) !important;
 }
 
@@ -565,27 +550,328 @@ html[data-sim-desktop-title-bar="inset"]
 }
 
 /**
- * Color tokens - single source of truth for all colors
- * Light mode: Warm theme
- * Dark mode: Dark neutral theme
+ * Color tokens - single source of truth for all colors.
+ *
+ * One page color, one quiet tint for hover and fills, one selected step, two
+ * hairlines (a divider and a control's edge), two inks (text and muted), the #06c accent. The app has more surface
+ * and text steps than that, so several names deliberately resolve to the same
+ * value; the names stay because hundreds of call sites read them. Surfaces that
+ * stack on other surfaces are opaque, where an alpha fill would compound; the
+ * hover and selected tints and the lines are translucent, so they keep their
+ * weight on a tinted band or card.
  */
 @layer base {
   :root,
   .light {
-    --bg: #fefefe; /* main canvas - neutral near-white */
-    --surface-1: #fbfbfb; /* sidebar, panels */
-    --surface-2: #ffffff; /* blocks, cards, modals - pure white */
-    --surface-3: #f7f7f7; /* popovers, headers */
-    --surface-4: #f5f5f5; /* buttons base */
-    --surface-5: #f3f3f3; /* inputs, form elements */
-    --surface-6: #e5e5e5; /* popovers, elevated surfaces */
+    --bg: #ffffff; /* page */
+    --surface-1: #ffffff; /* sidebar, panels: the page itself */
+    --surface-2: #ffffff; /* blocks, cards, modals */
+    --surface-3: #f5f5f5; /* headers, bands: the quiet resting tint (4% ink), under the hover step */
+    --surface-4: #f5f5f5; /* buttons base: the quiet resting tint */
+    --surface-5: #f5f5f5; /* segmented tracks, source chips: the quiet resting tint */
+    --surface-6: #ebebeb; /* elevated fill: the selected step */
+    --surface-7: #e0e0e0;
+    /* Role aliases: one name for a fill whose surface step differs by theme, so a call
+       site never swaps steps with `dark:`. Each palette block re-declares them so they
+       follow its own steps. */
+    --surface-tint: var(
+      --surface-5
+    ); /* the quiet resting tint of chips, notices, diff and block rows */
+    --surface-field-tag: var(--surface-6); /* a field badge */
+    --surface-tile: var(--surface-4); /* a resource tile */
+    --surface-code: var(--surface-4); /* a code block set on a details panel */
+    --surface-raised: var(--surface-2); /* the selected segment, raised off its track */
+    /* Hover and selected are the platform's translucent tints, not solid steps, so
+       a row's hover still shows on a tinted card or band. */
+    --surface-hover: #0a0a0a0f; /* hover state */
+    --surface-active: #00000014; /* active/selected state: one step above hover so a selected row holds through hover */
+
+    /* The platform's popup surface: menus, popovers, dialogs, toasts. */
+    --surface-popup: #ffffff;
+
+    /* Primary button fill: the body ink (80% black), solid ink on hover. */
+    --surface-primary: #3b3b3b;
+    --surface-primary-hover: #0a0a0a;
+    /* A switch's tracks: the accent when on, a 3:1 grey when off. */
+    --switch-checked: #0066cc;
+    --switch-unchecked: #858585;
+    --switch-thumb: #ffffff;
+    --switch-thumb-checked: #ffffff;
+    --switch-thumb-edge: #00000014;
+    /* A destructive action's fill, under `--text-inverse` at AA (4.5:1) in both themes. */
+    --destructive-fill: #c83232;
+
+    /* Shadow scale: the platform's elevations. A popup's or dialog's edge is its
+       border, so these are the drop alone. Layered with the colors (not on the
+       unlayered :root above) so `.dark` can override them. */
+    --shadow-subtle: 0 1px 2px #0000000a; /* a control raised off its track */
+    --shadow-medium: 0 10px 15px -3px #0000000f; /* menus, popovers */
+    --shadow-overlay: 0 20px 48px -12px #0000001f; /* modals */
+    --shadow-tooltip: 0 2px 6px #00000026; /* tooltips */
+    --shadow-kbd: 0 4px 0 0 rgba(48, 48, 48, 1);
+    --shadow-kbd-sm: 0 2px 0 0 rgba(48, 48, 48, 1);
+    /**
+     * The raised surface that floats in open space (the chat input): a top
+     * highlight plus a short, even drop.
+     */
+    --shadow-ambient: inset 0 1px 0 #ffffffb3, 0 2px 6px #00000006;
+
+    --workflow-edge: #e0e0e0; /* workflow handles/edges */
+
+    /* Text - neutral: the body ink is 80% black, the muted ink 60%, on white.
+       `--text-secondary`, `--text-tertiary`, `--text-subtle` and `--text-body` are
+       canvas-palette names: here they alias the muted or body ink, but the canvas
+       scope below gives each its own canvas value, so only emcn and the canvas
+       read them. App code writes `--text-muted` and `--text-primary`. */
+    --text-primary: #3b3b3b;
+    --text-muted: #666666;
+    --text-secondary: var(--text-muted);
+    --text-tertiary: var(--text-muted);
+    --text-subtle: var(--text-muted);
+    --text-body: var(--text-primary);
+    --text-icon: var(--text-muted);
+    --text-icon-muted: var(--text-muted);
+
+    --text-inverse: #ffffff;
+    --text-muted-inverse: #9e9e9e;
+    --text-error: #c83232;
+
+    /* Lines. Translucent, so a line keeps its weight on a tinted band or card. */
+    --border: #0000000f; /* dividers, cards, section rules: 6% black */
+    --border-control: #0000001f; /* a control's or popup's edge (fields, outlined buttons, menus, dialogs): 12% black */
+    --border-success: #e0e0e0;
+    /* The keyboard focus ring: 46% ink. */
+    --focus-ring: #0a0a0a75;
+
+    /* Brand & state */
+    --brand-agent: #6f3dfa;
+    --selection: #0066cc;
+    /* The link accent and progress (the checked step, the done state) share the
+       interactive highlight's blue outside the canvas. */
+    --brand-secondary: var(--selection);
+    --brand-blue: var(--selection);
+    --selection-muted: #0066cc47;
+    --warning: #c2410c;
+
+    /* Inverted surface (dark chrome on light page, e.g. tag dropdown) */
+    --surface-inverted: #1b1b1b;
+    --surface-inverted-hover: #363636;
+    --border-inverted: #363636;
+
+    /* Tooltip (true inversion: always opposite of page) */
+    --tooltip-bg: #191919;
+    --tooltip-text: #ffffff;
+    --tooltip-kbd: #cacaca;
+
+    /* Utility */
+    --white: #ffffff;
+
+    /* Code editor (theme-aware) */
+    --code-bg: #f5f5f5;
+    --code-foreground: #191919;
+    --code-line-number: #737373;
+
+    /* Workspace: additional text */
+    --text-placeholder: var(--text-muted);
+
+    /* Status / semantic colors */
+    --caution: #856404;
+
+    /* Terminal status badges */
+    --terminal-status-error-bg: #fef2f2;
+    --terminal-status-error-border: #f87171;
+
+    /* Badge semantic colors */
+    --badge-success-bg: #e7fcee;
+    --badge-success-text: #15803d;
+    --badge-error-bg: #ffecec;
+    --badge-error-text: #c83232;
+    --badge-gray-bg: #f5f5f5;
+    --badge-gray-text: var(--text-muted);
+    --badge-blue-bg: #ebf3fb;
+    --badge-blue-text: #0066cc;
+    --badge-purple-bg: #f7f0ff;
+    --badge-purple-text: #7c3aed;
+    --badge-orange-bg: #fff1e1;
+    --badge-orange-text: #c2410c;
+    --badge-amber-bg: #fff5cc;
+    --badge-amber-text: #856404;
+
+    /* Search/highlight. Find (chat, files, code) paints every hit in a light warning tint and
+     * the current hit in a stronger one with a warning underline, text in `--text-primary`. */
+    --highlight-search-active: color-mix(in srgb, var(--warning) 38%, transparent);
+    --highlight-search: color-mix(in srgb, var(--warning) 20%, transparent);
+    --highlight-match-bg: #bae6fd;
+    --highlight-match-text: #0369a1;
+
+    /* Selection */
+    --selection-bg: #add6ff;
+
+    /* Active indicator */
+    --indicator-active: #4ade80;
+    --indicator-inactive: #b7b7b7;
+    --indicator-seat-filled: #848484;
+
+    /* Scrollbar colors */
+    --scrollbar-thumb-color: #c0c0c0;
+    --scrollbar-thumb-hover-color: #a8a8a8;
+  }
+  .dark {
+    /* Surface */
+    --bg: #141414;
+    --surface-1: #141414;
+    --surface-2: #1c1c1c;
+    --surface-3: #242424;
+    --surface-4: #2b2b2b;
+    --surface-5: #333333;
+    --surface-6: #3a3a3a;
+    --surface-7: #424242;
+    --surface-tint: var(--surface-4);
+    --surface-field-tag: var(--surface-3);
+    --surface-tile: var(--surface-5);
+    --surface-code: var(--surface-3);
+    --surface-raised: var(--surface-6);
+    --surface-hover: #ffffff0f; /* hover state */
+    --surface-active: #ffffff21; /* active/selected state: #333 on the page */
+
+    --surface-popup: #242424;
+
+    --surface-primary: #e6e6e6;
+    --surface-primary-hover: #d4d4d4;
+    --switch-checked: #8abeff;
+    --switch-unchecked: #787878;
+    --switch-thumb: #b0b0b0;
+    --switch-thumb-checked: #141414;
+    --switch-thumb-edge: #383838;
+    --destructive-fill: #f09a9a;
+
+    --workflow-edge: #454545; /* workflow handles/edges */
+
+    /* Text */
+    --text-primary: #e6e6e6;
+    --text-secondary: var(--text-muted);
+    --text-tertiary: var(--text-muted);
+    --text-muted: #b0b0b0;
+    --text-subtle: var(--text-muted);
+    --text-body: #e6e6e6;
+    --text-icon: var(--text-muted);
+    --text-icon-muted: var(--text-muted);
+
+    --text-inverse: #141414;
+    --text-muted-inverse: #a8a8a8;
+    --text-error: #f09a9a;
+
+    /* Lines */
+    --border: #383838;
+    --border-control: #383838;
+    --border-success: #575757;
+    --focus-ring: #8abeff;
+
+    /* Brand & state */
+    --brand-agent: #701ffc;
+    --selection: #8abeff;
+    --brand-secondary: var(--selection);
+    --brand-blue: var(--selection);
+    --selection-muted: #8abeff3d;
+    --warning: #edb27b;
+
+    /* Inverted surface (in dark mode, falls back to standard surfaces) */
+    --surface-inverted: #242424;
+    --border-inverted: #3d3d3d;
+
+    /* Tooltip (true inversion: always opposite of page) */
+    --tooltip-bg: #303030;
+    --tooltip-text: #e6e6e6;
+    --tooltip-kbd: #b0b0b0;
+
+    /* Code editor (dark mode overrides) */
+    --code-bg: #1f1f1f;
+    --code-foreground: #e6e6e6;
+    --code-line-number: #a8a8a8;
+
+    /* Workspace text */
+    --text-placeholder: #a8a8a8;
+
+    /* Status / semantic (dark overrides where needed) */
+    --caution: #edb27b;
+
+    /* Terminal status badges */
+    --terminal-status-error-bg: #491515;
+    --terminal-status-error-border: #883827;
+
+    /* Badge semantic colors */
+    --badge-success-bg: #20382a;
+    --badge-success-text: #8ed5a4;
+    --badge-error-bg: #432a2a;
+    --badge-error-text: #f09a9a;
+    --badge-gray-bg: #ffffff0f;
+    --badge-gray-text: #b0b0b0;
+    --badge-blue-bg: #203047;
+    --badge-blue-text: #8abeff;
+    --badge-purple-bg: #332b43;
+    --badge-purple-text: #c4a6f2;
+    --badge-orange-bg: #3e3024;
+    --badge-orange-text: #edb27b;
+    --badge-amber-bg: rgba(245, 158, 11, 0.2);
+    --badge-amber-text: #fcd34d;
+
+    /* Search/highlight. Find (chat, files, code) paints every hit in a light warning tint and
+     * the current hit in a stronger one with a warning underline, text in `--text-primary`. */
+    --highlight-search-active: color-mix(in srgb, var(--warning) 38%, transparent);
+    --highlight-search: color-mix(in srgb, var(--warning) 20%, transparent);
+    --highlight-match-bg: rgba(51, 180, 255, 0.2);
+    --highlight-match-text: #7dd3fc;
+
+    /* Selection */
+    --selection-bg: #264f78;
+
+    /* Active indicator */
+    --indicator-seat-filled: #969696;
+
+    /* Scrollbar colors */
+    --scrollbar-thumb-color: #5a5a5a;
+    --scrollbar-thumb-hover-color: #6a6a6a;
+
+    /* Shadow scale - dark */
+    --shadow-subtle: 0 1px 2px #0006;
+    --shadow-medium: 0 10px 15px -3px #0006;
+    --shadow-overlay: 0 20px 48px -12px #0006;
+    --shadow-tooltip: 0 2px 8px #00000033;
+    --shadow-ambient: inset 0 1px 0 #ffffff1a, 0 10px 15px -3px #0006;
+  }
+}
+
+/**
+ * The workflow canvas keeps its own palette, as the platform does: the editor
+ * and previews read these values, so blocks, edges, run states, diff rings and
+ * the agent tile paint exactly as before while the app chrome around them moves
+ * to the platform registry. `.workflow-palette` opts in a surface that must match
+ * the canvas, such as the workflow diff's change list, whose added/modified/
+ * removed colors mirror the canvas rings. Menus and popovers portalled out of
+ * the canvas take the app values. `--brand-accent` (the canvas's added/success
+ * green) exists only here: nothing outside the canvas reads it.
+ */
+@layer base {
+  .workflow-container,
+  .preview-mode,
+  .workflow-palette,
+  .dark .light :is(.workflow-container, .preview-mode, .workflow-palette) {
+    --bg: #fefefe;
+    --surface-1: #fbfbfb;
+    --surface-2: #ffffff;
+    --surface-3: #f7f7f7;
+    --surface-4: #f5f5f5;
+    --surface-5: #f3f3f3;
+    --surface-6: #e5e5e5;
     --surface-7: #d9d9d9;
-    --surface-hover: #f2f2f2; /* hover state */
-    --surface-active: #ececec; /* active/selected state */
-
-    --workflow-edge: #e0e0e0; /* workflow handles/edges - matches border-1 */
-
-    /* Text - neutral */
+    --surface-tint: var(--surface-5);
+    --surface-field-tag: var(--surface-6);
+    --surface-tile: var(--surface-4);
+    --surface-code: var(--surface-4);
+    --surface-raised: var(--surface-2);
+    --surface-hover: #f2f2f2;
+    --surface-active: #ececec;
+    --workflow-edge: #e0e0e0;
     --text-primary: #1a1a1a;
     --text-secondary: #525252;
     --text-tertiary: #5c5c5c;
@@ -594,79 +880,27 @@ html[data-sim-desktop-title-bar="inset"]
     --text-body: #434343;
     --text-icon: #5a5a5a;
     --text-icon-muted: #5c5c5c;
-
-    /* Shared ThinkingLoader ink treatment. */
-    --thinking-ink-current: #2c2c2c;
-    --thinking-ink-inner: #2c2c2c;
-    --thinking-ink-outer: #5f5f5f;
-    --thinking-ink-glow: rgba(255, 255, 255, 0.6);
-
     --text-inverse: #ffffff;
     --text-muted-inverse: #a0a0a0;
     --text-error: #ef4444;
-
-    /* Borders / dividers */
     --border: #d8d8d8;
     --border-success: #e0e0e0;
-
-    /** Legacy neutral-border aliases. New work should use --border. */
-    --border-1: var(--border);
-    --border-muted: var(--border);
-
-    /* Brand & state */
     --brand-agent: #6f3dfa;
     --brand-secondary: #33b4ff;
     --brand-accent: #33c482;
-    --brand-accent-hover: #2dac72;
-    /* Progress and completion — the checked step, the done state. Deeper and
-       quieter than --selection, which stays the interactive highlight. */
     --brand-blue: #3b6fe0;
     --selection: #1a5cf6;
     --selection-muted: #1a5cf647;
     --warning: #ea580c;
-
-    /* Inverted surface (dark chrome on light page, e.g. tag dropdown) */
     --surface-inverted: #1b1b1b;
-    --surface-inverted-hover: #363636;
     --border-inverted: #363636;
-
-    /* Tooltip (true inversion: always opposite of page) */
-    --tooltip-bg: #1b1b1b;
-
-    /* Utility */
-    --white: #ffffff;
-
-    /* Code editor (theme-aware) */
     --code-bg: #f5f5f5;
     --code-foreground: #1a1a1a;
     --code-line-number: #737373;
-
-    /* Workspace: additional text */
     --text-placeholder: #8d8d8d;
-    --text-success: #22c55e;
-
-    /* Status / semantic colors */
-    --error: #dc2626;
-    --error-muted: #fecaca;
-    --error-emphasis: #b91c1c;
     --caution: #f59e0b;
-    --success: #22c55e;
-
-    /* Brand extended */
-    --brand-knowledge: #00b0b0;
-    --selection-dark: #264f78;
-
-    /* Terminal status badges */
     --terminal-status-error-bg: #fef2f2;
     --terminal-status-error-border: #f87171;
-    --terminal-status-info-bg: #f7f7f7;
-    --terminal-status-info-border: #a3a3a3;
-    --terminal-status-info-color: #525252;
-    --terminal-status-warning-bg: #fefce8;
-    --terminal-status-warning-border: #facc15;
-    --terminal-status-warning-color: #a16207;
-
-    /* Badge semantic colors */
     --badge-success-bg: #bbf7d0;
     --badge-success-text: #15803d;
     --badge-error-bg: #fecaca;
@@ -675,42 +909,36 @@ html[data-sim-desktop-title-bar="inset"]
     --badge-gray-text: #57534e;
     --badge-blue-bg: #bfdbfe;
     --badge-blue-text: #1d4ed8;
-    --badge-blue-secondary-bg: #bae6fd;
-    --badge-blue-secondary-text: #0369a1;
     --badge-purple-bg: #e9d5ff;
     --badge-purple-text: #7c3aed;
     --badge-orange-bg: #fed7aa;
     --badge-orange-text: #c2410c;
     --badge-amber-bg: #fde68a;
-    --badge-amber-text: #a16207;
-    --badge-teal-bg: #99f6e4;
-    --badge-teal-text: #0f766e;
-    --badge-cyan-bg: #cffafe;
-    --badge-cyan-text: #0891b2;
-    --badge-pink-bg: #fbcfe8;
-    --badge-pink-text: #be185d;
-
-    /* Search/highlight */
-    --highlight-search-active: #f6ad55;
-    --highlight-search: #fcd34d;
+    --badge-amber-text: #854d0e;
+    --highlight-search-active: color-mix(in srgb, var(--warning) 38%, transparent);
+    --highlight-search: color-mix(in srgb, var(--warning) 20%, transparent);
     --highlight-match-bg: #bae6fd;
     --highlight-match-text: #0369a1;
-
-    /* Selection */
     --selection-bg: #add6ff;
-
-    /* Active indicator */
-    --indicator-online: #33c482;
-    --indicator-active: #4ade80;
-    --indicator-inactive: #b7b7b7;
     --indicator-seat-filled: #34b5ff;
-
-    /* Scrollbar colors */
     --scrollbar-thumb-color: #c0c0c0;
     --scrollbar-thumb-hover-color: #a8a8a8;
+    --shadow-subtle: 0 2px 4px 0 rgba(0, 0, 0, 0.08);
+    --shadow-medium: 0 4px 12px rgba(0, 0, 0, 0.1);
+    --shadow-overlay: 0 10px 30px rgba(0, 0, 0, 0.11);
+    --shadow-ambient: 0 0 12px 0 rgba(0, 0, 0, 0.08);
+    /* The canvas's primary fill and switch track. */
+    --surface-primary: #1a1a1a;
+    --surface-primary-hover: #434343;
+    --switch-checked: #1a1a1a;
+    --switch-unchecked: #858585;
+    --switch-thumb: var(--surface-2);
+    --switch-thumb-checked: var(--surface-2);
+    --switch-thumb-edge: transparent;
+    --border-control: var(--border);
+    --focus-ring: var(--brand-blue);
   }
-  .dark {
-    /* Surface */
+  .dark :is(.workflow-container, .preview-mode, .workflow-palette) {
     --bg: #1b1b1b;
     --surface-1: #1e1e1e;
     --surface-2: #232323;
@@ -719,12 +947,14 @@ html[data-sim-desktop-title-bar="inset"]
     --surface-5: #363636;
     --surface-6: #454545;
     --surface-7: #505050;
-    --surface-hover: #262626; /* hover state */
-    --surface-active: #2c2c2c; /* active/selected state */
-
-    --workflow-edge: #454545; /* workflow handles/edges - same as surface-6 in dark */
-
-    /* Text */
+    --surface-tint: var(--surface-4);
+    --surface-field-tag: var(--surface-3);
+    --surface-tile: var(--surface-5);
+    --surface-code: var(--surface-3);
+    --surface-raised: var(--surface-6);
+    --surface-hover: #262626;
+    --surface-active: #2c2c2c;
+    --workflow-edge: #454545;
     --text-primary: #e6e6e6;
     --text-secondary: #cccccc;
     --text-tertiary: #b3b3b3;
@@ -733,78 +963,27 @@ html[data-sim-desktop-title-bar="inset"]
     --text-body: #c1c1c1;
     --text-icon: #969696;
     --text-icon-muted: #949494;
-
-    /* Shared ThinkingLoader ink treatment. */
-    --thinking-ink-current: #d6d6d6;
-    --thinking-ink-inner: #a7a7a7;
-    --thinking-ink-outer: #d6d6d6;
-    --thinking-ink-glow: rgba(255, 255, 255, 0.9);
-
     --text-inverse: #1b1b1b;
     --text-muted-inverse: #b3b3b3;
     --text-error: #ef4444;
-
-    /* Borders / dividers */
     --border: #444444;
     --border-success: #575757;
-
-    /** Legacy neutral-border aliases. New work should use --border. */
-    --border-1: var(--border);
-    --border-muted: var(--border);
-
-    /* Brand & state */
     --brand-agent: #701ffc;
     --brand-secondary: #33b4ff;
     --brand-accent: #33c482;
-    --brand-accent-hover: #2dac72;
-    /* Lifted for contrast on dark surfaces, the same step --selection takes. */
     --brand-blue: #5b8def;
     --selection: #4b83f7;
     --selection-muted: #4b83f759;
     --warning: #ff6600;
-
-    /* Inverted surface (in dark mode, falls back to standard surfaces) */
     --surface-inverted: #242424;
-    --surface-inverted-hover: #363636;
     --border-inverted: #3d3d3d;
-
-    /* Tooltip (true inversion: always opposite of page) */
-    --tooltip-bg: #fdfdfd;
-
-    /* Utility */
-    --white: #ffffff;
-
-    /* Code editor (dark mode overrides) */
     --code-bg: #1f1f1f;
     --code-foreground: #eeeeee;
     --code-line-number: #a8a8a8;
-
-    /* Workspace text */
     --text-placeholder: #8d8d8d;
-    --text-success: #22c55e;
-
-    /* Status / semantic (dark overrides where needed) */
-    --error: #f87171;
-    --error-muted: #f6d2d2;
-    --error-emphasis: #b91c1c;
     --caution: #f59e0b;
-    --success: #22c55e;
-
-    /* Brand extended */
-    --brand-knowledge: #00b0b0;
-    --selection-dark: #264f78;
-
-    /* Terminal status badges */
     --terminal-status-error-bg: #491515;
     --terminal-status-error-border: #883827;
-    --terminal-status-info-bg: #383838;
-    --terminal-status-info-border: #686868;
-    --terminal-status-info-color: #b7b7b7;
-    --terminal-status-warning-bg: #3d3520;
-    --terminal-status-warning-border: #5c4d1f;
-    --terminal-status-warning-color: #d4a72c;
-
-    /* Badge semantic colors */
     --badge-success-bg: rgba(34, 197, 94, 0.2);
     --badge-success-text: #86efac;
     --badge-error-bg: #551a1a;
@@ -813,44 +992,33 @@ html[data-sim-desktop-title-bar="inset"]
     --badge-gray-text: #a8a8a8;
     --badge-blue-bg: rgba(59, 130, 246, 0.2);
     --badge-blue-text: #93c5fd;
-    --badge-blue-secondary-bg: rgba(51, 180, 255, 0.2);
-    --badge-blue-secondary-text: #7dd3fc;
     --badge-purple-bg: rgba(168, 85, 247, 0.2);
     --badge-purple-text: #d8b4fe;
     --badge-orange-bg: rgba(249, 115, 22, 0.2);
     --badge-orange-text: #fdba74;
     --badge-amber-bg: rgba(245, 158, 11, 0.2);
     --badge-amber-text: #fcd34d;
-    --badge-teal-bg: rgba(20, 184, 166, 0.2);
-    --badge-teal-text: #5eead4;
-    --badge-cyan-bg: rgba(14, 165, 233, 0.2);
-    --badge-cyan-text: #7dd3fc;
-    --badge-pink-bg: rgba(236, 72, 153, 0.2);
-    --badge-pink-text: #f9a8d4;
-
-    /* Search/highlight */
-    --highlight-search-active: #f6ad55;
-    --highlight-search: #fcd34d;
+    --highlight-search-active: color-mix(in srgb, var(--warning) 38%, transparent);
+    --highlight-search: color-mix(in srgb, var(--warning) 20%, transparent);
     --highlight-match-bg: rgba(51, 180, 255, 0.2);
     --highlight-match-text: #7dd3fc;
-
-    /* Selection */
     --selection-bg: #264f78;
-
-    /* Active indicator */
-    --indicator-online: #33c482;
-    --indicator-active: #4ade80;
-    --indicator-inactive: #b7b7b7;
     --indicator-seat-filled: #34b5ff;
-
-    /* Scrollbar colors */
     --scrollbar-thumb-color: #5a5a5a;
     --scrollbar-thumb-hover-color: #6a6a6a;
-
-    /* Shadow scale - dark */
+    --shadow-subtle: 0 2px 4px 0 rgba(0, 0, 0, 0.08);
+    --shadow-medium: 0 4px 12px rgba(0, 0, 0, 0.1);
     --shadow-overlay: 0 10px 30px rgba(0, 0, 0, 0.3);
-    /* Same 2.7x light-to-dark alpha step --shadow-overlay takes (0.11 -> 0.3). */
     --shadow-ambient: 0 0 12px 0 rgba(0, 0, 0, 0.22);
+    --surface-primary: #ffffff;
+    --surface-primary-hover: #cccccc;
+    --switch-checked: #e6e6e6;
+    --switch-unchecked: #787878;
+    --switch-thumb: var(--surface-2);
+    --switch-thumb-checked: var(--surface-2);
+    --switch-thumb-edge: transparent;
+    --border-control: var(--border);
+    --focus-ring: var(--brand-blue);
   }
 }
 
@@ -898,7 +1066,7 @@ html[data-sim-desktop-title-bar="inset"]
     min-height: 100vh;
     scrollbar-gutter: stable;
     text-rendering: optimizeSpeed;
-    letter-spacing: 0.28px;
+    letter-spacing: normal;
   }
 
   /* Completes Preflight, which resets h1-h6 to `inherit` but leaves `th` at the
@@ -917,12 +1085,6 @@ html[data-sim-desktop-title-bar="inset"]
     caret-color: var(--text-primary);
   }
 
-  .dark input,
-  .dark textarea,
-  .dark [contenteditable="true"] {
-    caret-color: var(--text-primary);
-  }
-
   ::-webkit-scrollbar {
     width: var(--scrollbar-size);
     height: var(--scrollbar-size);
@@ -934,23 +1096,10 @@ html[data-sim-desktop-title-bar="inset"]
 
   ::-webkit-scrollbar-thumb {
     background-color: var(--scrollbar-thumb-color);
-    border-radius: var(--radius);
+    border-radius: 8px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background-color: var(--scrollbar-thumb-hover-color);
-  }
-
-  /* Dark Mode Global Scrollbar */
-  .dark ::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  .dark ::-webkit-scrollbar-thumb {
-    background-color: var(--scrollbar-thumb-color);
-  }
-
-  .dark ::-webkit-scrollbar-thumb:hover {
     background-color: var(--scrollbar-thumb-hover-color);
   }
 
@@ -958,38 +1107,6 @@ html[data-sim-desktop-title-bar="inset"]
     scrollbar-width: thin;
     scrollbar-color: var(--scrollbar-thumb-color) transparent;
   }
-
-  .dark * {
-    scrollbar-color: var(--scrollbar-thumb-color) transparent;
-  }
-
-  .copilot-scrollable {
-    scrollbar-gutter: stable;
-  }
-}
-
-/**
- * Panel tab styles
- */
-.panel-tab-base {
-  color: var(--base-muted-foreground);
-}
-
-.panel-tab-active {
-  background-color: var(--surface-5);
-  color: var(--text-primary);
-  border-color: var(--border-muted);
-}
-
-.dark .panel-tab-active {
-  background-color: var(--surface-1);
-  color: var(--white);
-  border-color: var(--border-muted);
-}
-
-.panel-tab-inactive:hover {
-  background-color: var(--surface-5);
-  color: var(--text-primary);
 }
 
 /**
@@ -1067,13 +1184,6 @@ html[data-sim-desktop-title-bar="inset"]
 }
 
 /**
- * Dark mode specific overrides
- */
-.dark .bg-red-500 {
-  @apply bg-red-700;
-}
-
-/**
  * Browser input overrides
  */
 input[type="search"]::-webkit-search-cancel-button {
@@ -1130,193 +1240,75 @@ input[type="search"]::-ms-clear {
     background: transparent;
   }
 
-  .gradient-text {
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-  }
-
-  .bg-input-background {
-    background-color: hsl(var(--input-background));
-  }
-
-  .transition-ring {
-    transition-property: box-shadow, transform;
-    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-    transition-duration: 300ms;
-  }
-
   .loading-placeholder::placeholder {
     animation: placeholder-pulse 1.5s ease-in-out infinite;
   }
 
   /**
-   * Panel tab visibility and styling to prevent hydration flash
+   * Until the first tab click, the blocking script in layout.tsx sets `data-panel-active-tab`
+   * from the persisted panel state, so the panel shows that tab's content and paints its
+   * ChipSwitch segment selected (the segmented-control look) before React hydrates.
    */
-  html[data-panel-active-tab="copilot"] .panel-container [data-tab-content="toolbar"],
-  html[data-panel-active-tab="copilot"] .panel-container [data-tab-content="editor"],
-  html[data-panel-active-tab="copilot"] .panel-container [data-tab-content="code"] {
-    display: none !important;
+  html[data-panel-active-tab="copilot"]
+    .panel-container
+    [data-tab-content]:not([data-tab-content="copilot"]),
+  html[data-panel-active-tab="toolbar"]
+    .panel-container
+    [data-tab-content]:not([data-tab-content="toolbar"]),
+  html[data-panel-active-tab="editor"]
+    .panel-container
+    [data-tab-content]:not([data-tab-content="editor"]) {
+    display: none;
   }
 
-  html[data-panel-active-tab="toolbar"] .panel-container [data-tab-content="copilot"],
-  html[data-panel-active-tab="toolbar"] .panel-container [data-tab-content="editor"],
-  html[data-panel-active-tab="toolbar"] .panel-container [data-tab-content="code"] {
-    display: none !important;
+  html[data-panel-active-tab="copilot"]
+    .panel-container
+    [data-panel-tabs]
+    [role="radio"][value="copilot"],
+  html[data-panel-active-tab="toolbar"]
+    .panel-container
+    [data-panel-tabs]
+    [role="radio"][value="toolbar"],
+  html[data-panel-active-tab="editor"]
+    .panel-container
+    [data-panel-tabs]
+    [role="radio"][value="editor"] {
+    background-color: var(--surface-raised);
+    color: var(--text-body);
+    box-shadow:
+      0 0 0 var(--border-width) var(--border-control),
+      var(--shadow-subtle);
   }
 
-  html[data-panel-active-tab="editor"] .panel-container [data-tab-content="copilot"],
-  html[data-panel-active-tab="editor"] .panel-container [data-tab-content="toolbar"],
-  html[data-panel-active-tab="editor"] .panel-container [data-tab-content="code"] {
-    display: none !important;
-  }
-
-  html[data-panel-active-tab="code"] .panel-container [data-tab-content="copilot"],
-  html[data-panel-active-tab="code"] .panel-container [data-tab-content="toolbar"],
-  html[data-panel-active-tab="code"] .panel-container [data-tab-content="editor"] {
-    display: none !important;
-  }
-
-  html[data-panel-active-tab="copilot"] .panel-container [data-tab-button="copilot"] {
-    background-color: var(--border-1) !important;
-    color: var(--text-primary) !important;
-  }
-  html[data-panel-active-tab="copilot"] .panel-container [data-tab-button="toolbar"],
-  html[data-panel-active-tab="copilot"] .panel-container [data-tab-button="editor"],
-  html[data-panel-active-tab="copilot"] .panel-container [data-tab-button="code"] {
-    background-color: transparent !important;
-    color: var(--text-tertiary) !important;
-  }
-
-  html[data-panel-active-tab="toolbar"] .panel-container [data-tab-button="toolbar"] {
-    background-color: var(--border-1) !important;
-    color: var(--text-primary) !important;
-  }
-  html[data-panel-active-tab="toolbar"] .panel-container [data-tab-button="copilot"],
-  html[data-panel-active-tab="toolbar"] .panel-container [data-tab-button="editor"],
-  html[data-panel-active-tab="toolbar"] .panel-container [data-tab-button="code"] {
-    background-color: transparent !important;
-    color: var(--text-tertiary) !important;
-  }
-
-  html[data-panel-active-tab="editor"] .panel-container [data-tab-button="editor"] {
-    background-color: var(--border-1) !important;
-    color: var(--text-primary) !important;
-  }
-  html[data-panel-active-tab="editor"] .panel-container [data-tab-button="copilot"],
-  html[data-panel-active-tab="editor"] .panel-container [data-tab-button="toolbar"],
-  html[data-panel-active-tab="editor"] .panel-container [data-tab-button="code"] {
-    background-color: transparent !important;
-    color: var(--text-tertiary) !important;
-  }
-
-  html[data-panel-active-tab="code"] .panel-container [data-tab-button="code"] {
-    background-color: var(--border-1) !important;
-    color: var(--text-primary) !important;
-  }
-  html[data-panel-active-tab="code"] .panel-container [data-tab-button="copilot"],
-  html[data-panel-active-tab="code"] .panel-container [data-tab-button="toolbar"],
-  html[data-panel-active-tab="code"] .panel-container [data-tab-button="editor"] {
-    background-color: transparent !important;
-    color: var(--text-tertiary) !important;
+  html[data-panel-active-tab="copilot"]
+    .panel-container
+    [data-panel-tabs]
+    [role="radio"]:not([value="copilot"]),
+  html[data-panel-active-tab="toolbar"]
+    .panel-container
+    [data-panel-tabs]
+    [role="radio"]:not([value="toolbar"]),
+  html[data-panel-active-tab="editor"]
+    .panel-container
+    [data-panel-tabs]
+    [role="radio"]:not([value="editor"]) {
+    background-color: transparent;
+    color: var(--text-muted);
+    box-shadow: none;
   }
 }
 
 /**
- * @depricated
- * Legacy globals (light/dark) kept for backward-compat with old classes.
- * Do not modify; remove after migration.
+ * The last values outside the platform scale: the scrollbar's size, and the
+ * brand green of the Agent block and a chat's default accent.
  */
 @layer base {
   :root,
   .light {
-    --background: 0 0% 100%;
-    --foreground: 0 0% 3.9%;
-    --card: 0 0% 99.2%;
-    --card-foreground: 0 0% 3.9%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 3.9%;
-    --primary: 0 0% 11.2%;
-    --primary-foreground: 0 0% 98%;
-    --secondary: 0 0% 96.1%;
-    --secondary-foreground: 0 0% 11.2%;
-    --muted: 0 0% 96.1%;
-    --muted-foreground: 0 0% 46.9%;
-    --accent: 0 0% 92.5%;
-    --accent-foreground: 0 0% 11.2%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
-    --input: 0 0% 89.8%;
-    --input-background: 0 0% 100%;
-    --ring: 0 0% 3.9%;
-    --radius: 0.5rem;
-    --scrollbar-track: 0 0% 85%;
-    --scrollbar-thumb: 0 0% 65%;
-    --scrollbar-thumb-hover: 0 0% 55%;
     --scrollbar-size: 8px;
-    --workflow-background: 0 0% 100%;
-    --card-background: 0 0% 99.2%;
-    --card-border: 0 0% 89.8%;
-    --card-text: 0 0% 3.9%;
-    --card-hover: 0 0% 96.1%;
-    --base-muted-foreground: #737373;
     --brand: #33c482;
     --brand-hover: #2dac72;
   }
-
-  .dark {
-    --background: 0 0% 10.59%;
-    --foreground: 0 0% 98%;
-    --card: 0 0% 9.0%;
-    --card-foreground: 0 0% 98%;
-    --popover: 0 0% 9.0%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 0 0% 11.2%;
-    --primary-foreground: 0 0% 98%;
-    --secondary: 0 0% 12.0%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 0 0% 17.5%;
-    /* --muted-foreground: 0 0% 65.1%; */
-    --accent: 0 0% 17.5%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 98%;
-    --input: 0 0% 16.1%;
-    --input-background: 0 0% 20.78%;
-    --ring: 0 0% 83.9%;
-    --scrollbar-track: 0 0% 17.5%;
-    --scrollbar-thumb: 0 0% 30%;
-    --scrollbar-thumb-hover: 0 0% 40%;
-    --workflow-background: 0 0% 10.59%;
-    --card-background: 0 0% 9.0%;
-    --card-border: 0 0% 22.7%;
-    --card-text: 0 0% 98%;
-    --card-hover: 0 0% 12.0%;
-    --base-muted-foreground: #a3a3a3;
-    --brand: #33c482;
-    --brand-hover: #2dac72;
-  }
-}
-
-/**
- * Remove backticks from inline code in prose (Tailwind Typography default)
- */
-.prose code::before,
-.prose code::after {
-  content: none !important;
-}
-
-/**
- * Remove underlines from heading anchor links in prose
- */
-.prose h1 a,
-.prose h2 a,
-.prose h3 a,
-.prose h4 a,
-.prose h5 a,
-.prose h6 a {
-  text-decoration: none !important;
-  color: inherit !important;
 }
 
 /**
@@ -1353,7 +1345,7 @@ input[type="search"]::-ms-clear {
   height: 12px;
   border-radius: 50%;
   overflow: hidden;
-  background-color: hsl(var(--muted-foreground) / 0.5);
+  background-color: color-mix(in srgb, var(--text-muted) 50%, transparent);
   transition: background-color 0.3s ease;
 }
 
@@ -1368,8 +1360,8 @@ input[type="search"]::-ms-clear {
   border-radius: 50%;
   background: radial-gradient(
     circle,
-    hsl(var(--primary) / 0.9) 0%,
-    hsl(var(--primary) / 0.4) 60%,
+    color-mix(in srgb, var(--text-primary) 90%, transparent) 0%,
+    color-mix(in srgb, var(--text-primary) 40%, transparent) 60%,
     transparent 80%
   );
   animation: smoke-pulse 1.8s ease-in-out infinite;
@@ -1377,31 +1369,9 @@ input[type="search"]::-ms-clear {
 }
 
 .dark .status-indicator.streaming::before {
-  background: #6b7280;
+  background: var(--text-muted);
   opacity: 0.9;
   animation: smoke-pulse 1.8s ease-in-out infinite;
-}
-
-/* MessageContainer loading dot */
-@keyframes growShrink {
-  0%,
-  100% {
-    transform: scale(0.9);
-  }
-  50% {
-    transform: scale(1.1);
-  }
-}
-
-.loading-dot {
-  animation: growShrink 1.5s infinite ease-in-out;
-}
-
-/* Subflow node drag-over styles */
-.loop-node-drag-over,
-.parallel-node-drag-over {
-  box-shadow: 0 0 0 1.75px var(--brand-secondary) !important;
-  border-radius: 8px !important;
 }
 
 /* React Flow v12 no longer emits data-parent-node-id; the app stamps

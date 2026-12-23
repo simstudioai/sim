@@ -1,13 +1,6 @@
 import { type JSX, memo, type MouseEvent, useCallback, useMemo, useRef, useState } from 'react'
-import { Button, cn, Input, Label, Tooltip } from '@sim/emcn'
-import {
-  ArrowLeftRight,
-  ArrowUp,
-  Check,
-  Clipboard,
-  SquareArrowUpRight,
-  TriangleAlert,
-} from '@sim/emcn/icons'
+import { Button, cn, CopyButton, Input, Label, Tooltip } from '@sim/emcn'
+import { ArrowLeftRight, ArrowUp, ArrowUpRight, TriangleAlert } from '@sim/emcn/icons'
 import { isEqual } from 'es-toolkit'
 import type { FilterRule, SortRule } from '@/lib/table/query-builder/constants'
 import type { FallbackModelEntry } from '@/lib/workflows/blocks/fallback-models'
@@ -57,6 +50,7 @@ import {
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components'
 import { MODAL_REGISTRY } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/modal-registry'
 import { useDependsOnGate } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-depends-on-gate'
+import { SUB_BLOCK_ICON_BUTTON_CLASS } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/utils'
 import type { SubBlockConfig } from '@/blocks/types'
 import { useWebhookManagement } from '@/hooks/use-webhook-management'
 
@@ -225,7 +219,7 @@ const textDefault = (
  * @param wandState - State and handlers for the inline AI generate feature
  * @param canonicalToggle - Metadata and handlers for the basic/advanced mode toggle
  * @param canonicalToggleIsDisabled - Whether the canonical toggle is disabled (includes dependsOn gating)
- * @param copyState - State and handler for the copy-to-clipboard button
+ * @param copyValue - The webhook URL the copy button copies; omitted to hide the button
  * @param labelSuffix - Additional content rendered after the label text
  * @returns The label JSX element, or `null` for switch types or when no title is defined
  */
@@ -253,11 +247,7 @@ const renderLabel = (
     onToggle?: () => void
   },
   canonicalToggleIsDisabled?: boolean,
-  copyState?: {
-    showCopyButton: boolean
-    copied: boolean
-    onCopy: () => void
-  },
+  copyValue?: string,
   labelSuffix?: React.ReactNode,
   externalLink?: {
     show: boolean
@@ -272,7 +262,7 @@ const renderLabel = (
     isFieldRequired(config, requiredValues) || config.missingWhen?.(requiredValues ?? {}) === true
   const showWand = wandState?.isWandEnabled && !wandState.isPreview && !wandState.disabled
   const showCanonicalToggle = !!canonicalToggle && !wandState?.isPreview
-  const showCopy = copyState?.showCopyButton && !wandState?.isPreview
+  const showCopy = copyValue !== undefined && !wandState?.isPreview
   const showExternalLink = externalLink?.show && !wandState?.isPreview
   const canonicalToggleDisabledResolved = canonicalToggleIsDisabled ?? canonicalToggle?.disabled
 
@@ -289,7 +279,7 @@ const renderLabel = (
             <Tooltip.Root>
               <Tooltip.Trigger asChild>
                 <span className='inline-flex'>
-                  <TriangleAlert className='size-3 shrink-0 cursor-pointer text-destructive' />
+                  <TriangleAlert className='size-3.5 shrink-0 cursor-pointer text-[var(--text-error)]' />
                 </span>
               </Tooltip.Trigger>
               <Tooltip.Content side='top'>
@@ -300,32 +290,19 @@ const renderLabel = (
       </Label>
       <div className='flex min-w-0 flex-1 items-center justify-end gap-1.5'>
         {showCopy && (
-          <Tooltip.Root>
-            <Tooltip.Trigger asChild>
-              <button
-                type='button'
-                onClick={copyState.onCopy}
-                className='-my-1 flex size-5 items-center justify-center'
-                aria-label='Copy value'
-              >
-                {copyState.copied ? (
-                  <Check className='size-3 text-green-500' />
-                ) : (
-                  <Clipboard className='size-3 text-muted-foreground' />
-                )}
-              </button>
-            </Tooltip.Trigger>
-            <Tooltip.Content side='top'>
-              <p>{copyState.copied ? 'Copied!' : 'Copy'}</p>
-            </Tooltip.Content>
-          </Tooltip.Root>
+          <CopyButton
+            value={copyValue}
+            label='Copy webhook URL'
+            disabled={!copyValue}
+            className='-my-1'
+          />
         )}
         {showWand && (
           <>
             {!wandState.isSearchActive ? (
               <Button
                 variant='active'
-                className='-my-1 h-5 py-0 text-xs'
+                className='-my-1 h-5 py-0 text-caption'
                 onClick={wandState.onSearchClick}
               >
                 Generate
@@ -334,7 +311,7 @@ const renderLabel = (
               <div className='-my-1 flex max-w-[280px] min-w-[120px] flex-1 items-center gap-1'>
                 <Input
                   ref={wandState.searchInputRef}
-                  value={wandState.isStreaming ? 'Generating...' : wandState.searchQuery}
+                  value={wandState.isStreaming ? 'Generating…' : wandState.searchQuery}
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                     wandState.onSearchChange(e.target.value)
                   }
@@ -357,10 +334,10 @@ const renderLabel = (
                   }}
                   disabled={wandState.isStreaming}
                   className={cn(
-                    'h-5 min-w-[80px] flex-1 text-xs',
-                    wandState.isStreaming && 'text-muted-foreground'
+                    'h-5 min-w-[80px] flex-1 text-caption',
+                    wandState.isStreaming && 'text-[var(--text-muted)]'
                   )}
-                  placeholder='Generate with AI...'
+                  placeholder='Generate with AI…'
                 />
                 <Button
                   aria-label='Generate'
@@ -387,11 +364,11 @@ const renderLabel = (
             <Tooltip.Trigger asChild>
               <button
                 type='button'
-                className='flex size-[12px] shrink-0 items-center justify-center bg-transparent p-0'
+                className={SUB_BLOCK_ICON_BUTTON_CLASS}
                 onClick={externalLink?.onClick}
                 aria-label={externalLink?.tooltip}
               >
-                <SquareArrowUpRight className='h-[12px]! w-[12px]! text-[var(--text-secondary)]' />
+                <ArrowUpRight className='size-3.5 text-[var(--text-muted)]' />
               </button>
             </Tooltip.Trigger>
             <Tooltip.Content side='top'>
@@ -404,7 +381,7 @@ const renderLabel = (
             <Tooltip.Trigger asChild>
               <button
                 type='button'
-                className='flex size-[12px] shrink-0 items-center justify-center bg-transparent p-0 disabled:cursor-not-allowed disabled:opacity-50'
+                className={SUB_BLOCK_ICON_BUTTON_CLASS}
                 onClick={canonicalToggle?.onToggle}
                 disabled={canonicalToggleDisabledResolved}
                 aria-label={
@@ -415,10 +392,10 @@ const renderLabel = (
               >
                 <ArrowLeftRight
                   className={cn(
-                    'h-[12px]! w-[12px]!',
+                    'size-3.5',
                     canonicalToggle?.mode === 'advanced'
                       ? 'text-[var(--text-primary)]'
-                      : 'text-[var(--text-secondary)]'
+                      : 'text-[var(--text-muted)]'
                   )}
                 />
               </button>
@@ -509,7 +486,6 @@ function SubBlockComponent({
   const [isValidJson, setIsValidJson] = useState(true)
   const [isSearchActive, setIsSearchActive] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
-  const [copied, setCopied] = useState(false)
   const searchInputRef = useRef<HTMLInputElement>(null)
   const wandControlRef = useRef<WandControlHandlers | null>(null)
 
@@ -530,18 +506,6 @@ function SubBlockComponent({
   }
 
   const isWandEnabled = config.wandConfig?.enabled ?? false
-
-  /**
-   * Handles copying the webhook URL to clipboard.
-   */
-  const handleCopy = useCallback(() => {
-    const textToCopy = webhookManagement?.webhookUrl
-    if (textToCopy) {
-      navigator.clipboard.writeText(textToCopy)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    }
-  }, [webhookManagement?.webhookUrl])
 
   const tableId =
     config.type === 'table-selector' && subBlockValues
@@ -1274,7 +1238,7 @@ function SubBlockComponent({
       onMouseDown={handleMouseDown}
       data-workflow-search-subblock-id={config.id}
       data-workflow-search-canonical-id={config.canonicalParamId ?? config.id}
-      className='subblock-content flex flex-col gap-2.5'
+      className='subblock-content flex flex-col gap-2'
     >
       {renderLabel(
         config,
@@ -1296,13 +1260,9 @@ function SubBlockComponent({
         },
         canonicalToggle,
         Boolean(canonicalToggle?.disabled || disabled || isPreview),
-        {
-          showCopyButton: Boolean(
-            config.showCopyButton && (config.useWebhookUrl || config.providerWebhookUrl)
-          ),
-          copied,
-          onCopy: handleCopy,
-        },
+        config.showCopyButton && (config.useWebhookUrl || config.providerWebhookUrl)
+          ? (webhookManagement?.webhookUrl ?? '')
+          : undefined,
         labelSuffix,
         externalLink
       )}

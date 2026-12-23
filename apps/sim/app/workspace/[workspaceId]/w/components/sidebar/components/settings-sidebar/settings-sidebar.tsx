@@ -2,17 +2,18 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  Badge,
   Chip,
   chipContentIconClass,
-  ChipTag,
   chipVariants,
   cn,
   OverflowText,
   scrollFadeAttributes,
   scrollFadeClass,
+  Section,
   useScrollEdges,
 } from '@sim/emcn'
-import { ArrowUpRight, Building, ChevronLeft, Lock } from '@sim/emcn/icons'
+import { Building, ChevronLeft, Lock } from '@sim/emcn/icons'
 import { useParams, usePathname, useRouter } from 'next/navigation'
 import { useWorkspaceAccessRequestFeatures } from '@/components/access-requests/permission-access-boundary'
 import {
@@ -25,20 +26,21 @@ import {
 import { SettingsIntentLink } from '@/components/settings/settings-intent-link'
 import { useSettingsNavigationState } from '@/components/settings/settings-navigation-provider'
 import { usePendingSettingsSelection } from '@/components/settings/use-pending-settings-selection'
+import { useScrollActiveIntoView } from '@/components/settings/use-scroll-active-into-view'
 import { useSession } from '@/lib/auth/client'
 import { getSubscriptionAccessState } from '@/lib/billing/client'
 import { canViewWorkspaceBillingSettings } from '@/lib/billing/workspace-permissions'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
-import { hasBrowserAgent, hasDesktopSettings, hasTerminal } from '@/lib/desktop'
+import { hasBrowserAgent, hasDesktopSettings } from '@/lib/desktop'
 import { pageAccessConfig } from '@/lib/permission-groups/features'
 import { useWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
 import { useWorkspacePermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
-import type { SettingsSection } from '@/app/workspace/[workspaceId]/settings/navigation'
 import {
   allNavigationItems,
+  resolveSettingsSection,
   sectionConfig,
+  type SettingsSection,
 } from '@/app/workspace/[workspaceId]/settings/navigation'
-import { SidebarSection } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-section'
 import { SidebarTooltip } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-tooltip'
 import {
   SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
@@ -48,11 +50,11 @@ import {
   SIDEBAR_SECTION_GAP_CLASS,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
 import { useForkingAvailable } from '@/hooks/queries/fork-availability'
-import { useGeneralSettings } from '@/hooks/queries/general-settings'
 import { useInboxConfig } from '@/hooks/queries/inbox'
 import { useUserPermissionConfig } from '@/hooks/queries/permission-groups'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { useSettingsNavigation } from '@/hooks/use-settings-navigation'
+import { useSidebarSectionCollapse } from '@/hooks/use-sidebar-section-collapse'
 import { useSettingsDirtyStore } from '@/stores/settings/dirty/store'
 
 interface SettingsSidebarProps {
@@ -81,14 +83,12 @@ export function SettingsSidebar({
   const [desktopSurfaces, setDesktopSurfaces] = useState<Record<DesktopSettingsSurface, boolean>>({
     settings: false,
     browser: false,
-    terminal: false,
   })
 
   const { data: session } = useSession()
   const hostContext = useWorkspaceHostContext()
   const deployment = useDeploymentShape()
   const { hosted, billingEnabled } = deployment
-  const { data: generalSettings } = useGeneralSettings()
   const { data: inboxConfig } = useInboxConfig(workspaceId)
 
   const { config } = usePermissionConfig()
@@ -113,7 +113,6 @@ export function SettingsSidebar({
   const subscriptionAccess = getSubscriptionAccessState(hostContext.ownerBilling)
   const inboxEntitled = inboxConfig?.entitled ?? false
   const hasEnterprisePlan = subscriptionAccess.hasUsableEnterpriseAccess
-  const isEnterprisePlan = subscriptionAccess.isEnterprise
 
   const isSuperUser = session?.user?.role === 'admin'
 
@@ -132,9 +131,6 @@ export function SettingsSidebar({
       if (item.id === 'requests') {
         return Boolean(hostContext.hostOrganizationId)
       }
-      if (item.requiresSelfHosted && hosted) {
-        return false
-      }
 
       if (item.requiresDesktopSurface && !desktopSurfaces[item.requiresDesktopSurface]) {
         return false
@@ -145,10 +141,6 @@ export function SettingsSidebar({
       }
 
       if (item.id === 'billing' && !canViewWorkspaceBillingSettings(hostContext, userId)) {
-        return false
-      }
-
-      if (item.hideForEnterprise && isEnterprisePlan) {
         return false
       }
 
@@ -221,12 +213,6 @@ export function SettingsSidebar({
         return false
       }
 
-      const superUserModeEnabled = generalSettings?.superUserModeEnabled ?? false
-      const effectiveSuperUser = isSuperUser && superUserModeEnabled
-      if (item.requiresSuperUser && !effectiveSuperUser) {
-        return false
-      }
-
       if (item.requiresAdminRole && !isSuperUser) {
         return false
       }
@@ -238,7 +224,6 @@ export function SettingsSidebar({
     hosted,
     billingEnabled,
     hasEnterprisePlan,
-    isEnterprisePlan,
     subscriptionAccess.hasUsableMaxAccess,
     hostContext,
     userId,
@@ -246,7 +231,6 @@ export function SettingsSidebar({
     permissionConfig,
     requestableFeatureKeys,
     isSuperUser,
-    generalSettings?.superUserModeEnabled,
     forkingAvailable,
     canAdminWorkspace,
     desktopSurfaces,
@@ -254,12 +238,18 @@ export function SettingsSidebar({
 
   const segments = pathname?.split('/') ?? []
   const settingsIndex = segments.indexOf('settings')
+  const routeSegment = settingsIndex !== -1 ? segments[settingsIndex + 1] : undefined
   const routeSection: SettingsSection =
-    settingsIndex !== -1 && segments[settingsIndex + 1]
-      ? (segments[settingsIndex + 1] as SettingsSection)
-      : 'general'
+    (routeSegment && resolveSettingsSection(routeSegment)?.id) || 'general'
   const { activeSection, navigateToSection } = usePendingSettingsSelection(routeSection)
   const { signalIntent } = useSettingsNavigationState()
+  const activeGroupKey = navigationItems.find((item) => item.id === activeSection)?.section
+  const activeGroupTitle = sectionConfig.find(({ key }) => key === activeGroupKey)?.title
+  const sectionCollapse = useSidebarSectionCollapse(
+    isCollapsed,
+    'settings',
+    activeGroupTitle ? { id: activeSection, title: activeGroupTitle } : null
+  )
 
   const { popSettingsReturnUrl, getSettingsHref } = useSettingsNavigation()
 
@@ -269,26 +259,23 @@ export function SettingsSidebar({
     })
   }, [requestLeave, router, popSettingsReturnUrl, workspaceId])
 
+  useScrollActiveIntoView(scrollContainerRef, activeSection)
+
   useEffect(() => {
     setDesktopSurfaces({
       settings: hasDesktopSettings(),
       browser: hasBrowserAgent(),
-      terminal: hasTerminal(),
     })
   }, [])
 
   return (
     <>
-      {/* The divider is the pinned block's bottom rule, not the scroll region's top one:
-          the region's edge fade masks its own first pixels, which would erase a rule
-          drawn there exactly when it should show. Same construction as the footer. */}
       <div
         className={cn(
           SIDEBAR_SECTION_GAP_CLASS,
           SIDEBAR_ITEM_GAP_CLASS,
           SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
-          'flex shrink-0 flex-col border-b px-2 transition-colors duration-150',
-          !scrollEdges.top && 'border-transparent'
+          'flex shrink-0 flex-col px-2'
         )}
       >
         <SidebarTooltip label='Back' enabled={showCollapsedTooltips}>
@@ -309,11 +296,12 @@ export function SettingsSidebar({
           SIDEBAR_DIVIDER_PAD_BELOW_CLASS,
           SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
           scrollFadeClass,
-          'flex flex-1 flex-col overflow-x-hidden overflow-y-auto'
+          'flex flex-1 scroll-py-4 flex-col overflow-x-hidden overflow-y-auto'
         )}
         {...scrollFadeAttributes(scrollEdges)}
       >
-        <div ref={scrollContentRef} className='flex flex-col'>
+        {/* The extra bottom padding outlasts the 16px edge fade, so the last item clears the footer. */}
+        <div ref={scrollContentRef} className='flex flex-col pb-2'>
           {sectionConfig
             .map(({ key, title }) => ({
               key,
@@ -327,10 +315,12 @@ export function SettingsSidebar({
                 items.length > 0 || (key === 'organization' && organizationSettingsId)
             )
             .map(({ key, title, items: sectionItems }, index) => (
-              <SidebarSection
+              <Section
                 key={key}
-                title={title}
-                railCollapsed={isCollapsed}
+                label={title}
+                labelClassName='sidebar-collapse-hide'
+                empty={null}
+                collapse={sectionCollapse(title)}
                 className={cn(index > 0 && SIDEBAR_SECTION_GAP_CLASS, 'shrink-0')}
               >
                 <div className={cn(SIDEBAR_ITEM_GAP_CLASS, 'flex flex-col px-2')}>
@@ -352,13 +342,7 @@ export function SettingsSidebar({
                         }}
                       >
                         <Building className={chipContentIconClass} />
-                        <OverflowText
-                          label='Organization'
-                          className='sidebar-collapse-hide text-[var(--text-body)]'
-                        />
-                        <ArrowUpRight
-                          className={cn('sidebar-collapse-hide ml-auto', chipContentIconClass)}
-                        />
+                        <OverflowText label='Organization' className='sidebar-collapse-hide' />
                       </SettingsIntentLink>
                     </SidebarTooltip>
                   )}
@@ -381,16 +365,12 @@ export function SettingsSidebar({
                       (item.id === 'inbox'
                         ? !inboxEntitled
                         : !subscriptionAccess.hasUsableMaxAccess)
-                    const itemClassName = cn(
-                      chipVariants({ active, fullWidth: true }),
-                      SIDEBAR_RAIL_CHIP_CLASS
-                    )
                     const content = (
                       <>
                         <Icon className={chipContentIconClass} />
                         <OverflowText
                           label={item.label}
-                          className='sidebar-collapse-hide text-[var(--text-body)]'
+                          className='sidebar-collapse-hide'
                           tooltipEnabled={!showCollapsedTooltips}
                         />
                         {permissionRestricted && (
@@ -400,48 +380,11 @@ export function SettingsSidebar({
                           />
                         )}
                         {isLocked && (
-                          <ChipTag
-                            variant='mono'
-                            className='sidebar-collapse-hide ml-auto shrink-0'
-                          >
+                          <Badge variant='mono' className='sidebar-collapse-hide ml-auto shrink-0'>
                             Max
-                          </ChipTag>
+                          </Badge>
                         )}
                       </>
-                    )
-
-                    const element = item.externalUrl ? (
-                      <a
-                        href={item.externalUrl}
-                        target='_blank'
-                        rel='noopener noreferrer'
-                        className={itemClassName}
-                      >
-                        {content}
-                      </a>
-                    ) : (
-                      <SettingsIntentLink
-                        data-settings-navigation='managed'
-                        href={href}
-                        replace
-                        scroll={false}
-                        aria-current={active ? 'page' : undefined}
-                        aria-label={
-                          permissionRestricted ? `${item.label}: access required` : undefined
-                        }
-                        className={itemClassName}
-                        onIntent={() => !permissionRestricted && signalIntent(section)}
-                        onNavigate={(event) => {
-                          if (active) {
-                            event.preventDefault()
-                            return
-                          }
-                          event.preventDefault()
-                          requestLeave(() => navigateToSection(section, href))
-                        }}
-                      >
-                        {content}
-                      </SettingsIntentLink>
                     )
 
                     return (
@@ -450,12 +393,36 @@ export function SettingsSidebar({
                         label={item.label}
                         enabled={showCollapsedTooltips}
                       >
-                        {element}
+                        <SettingsIntentLink
+                          data-settings-navigation='managed'
+                          href={href}
+                          replace
+                          scroll={false}
+                          aria-current={active ? 'page' : undefined}
+                          aria-label={
+                            permissionRestricted ? `${item.label}: access required` : undefined
+                          }
+                          className={cn(
+                            chipVariants({ active, fullWidth: true }),
+                            SIDEBAR_RAIL_CHIP_CLASS
+                          )}
+                          onIntent={() => !permissionRestricted && signalIntent(section)}
+                          onNavigate={(event) => {
+                            if (active) {
+                              event.preventDefault()
+                              return
+                            }
+                            event.preventDefault()
+                            requestLeave(() => navigateToSection(section, href))
+                          }}
+                        >
+                          {content}
+                        </SettingsIntentLink>
                       </SidebarTooltip>
                     )
                   })}
                 </div>
-              </SidebarSection>
+              </Section>
             ))}
         </div>
       </div>

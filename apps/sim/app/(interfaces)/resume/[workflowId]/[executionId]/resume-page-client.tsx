@@ -1,30 +1,41 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { AuthButton, AuthStatusContent } from '@sim/auth-ui'
 import {
+  ActivityRow,
   Badge,
-  Button,
   Chip,
+  chipContentIconClass,
+  ChipDropdown,
   ChipInput,
-  ChipSelect,
   ChipTextarea,
   cn,
   Code,
+  EmptyLine,
   Label,
+  pageHeadingClassName,
+  Section,
+  Spinner,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
-  Tooltip,
 } from '@sim/emcn'
 import { RefreshCw } from '@sim/emcn/icons'
 import { formatDateTime } from '@sim/utils/formatting'
 import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
-import { isApiClientError } from '@/lib/api/client/errors'
+import { ResourceLoadError } from '@/components/resource-states'
+import { SETTINGS_FRAME_ATTRIBUTE } from '@/components/settings/settings-frame'
+import { LoadingStatus } from '@/components/ui/loading-status'
+import { isApiClientError, isBlockingQueryError } from '@/lib/api/client/errors'
+import { AuthShell } from '@/app/(auth)/components'
 import { ResumeExecutionUnavailable } from '@/app/(interfaces)/resume/[workflowId]/[executionId]/resume-execution-unavailable'
+import { ResumeFrame } from '@/app/(interfaces)/resume/[workflowId]/[executionId]/resume-frame'
+import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   type PauseContextDetail,
   type PausedExecutionDetail,
@@ -99,11 +110,7 @@ function getStatusLabel(status: string): string {
 }
 
 function StatusBadge({ status }: { status: string }) {
-  return (
-    <Badge variant={STATUS_BADGE_VARIANT[status] ?? 'gray'} size='sm'>
-      {getStatusLabel(status)}
-    </Badge>
-  )
+  return <Badge variant={STATUS_BADGE_VARIANT[status] ?? 'gray'}>{getStatusLabel(status)}</Badge>
 }
 
 const DISPLAY_VALUE_PREVIEW_MAX_CHARS = 5000
@@ -122,15 +129,15 @@ function renderStructuredValuePreview(value: unknown) {
     const prettyPrinted = JSON.stringify(value, null, 2)
     const { text, truncated } = truncateForPreview(prettyPrinted)
     return (
-      <div className='min-w-[220px]'>
+      <div className='min-w-55'>
         <Code.Viewer
           code={truncated ? `${text}\n…` : text}
           language='json'
           wrapText
-          className='max-h-[220px]'
+          className='max-h-55'
         />
         {truncated && (
-          <p className='mt-1 text-[11px] text-[var(--text-muted)]'>
+          <p className='mt-1 text-caption text-[var(--text-muted)]'>
             Showing {DISPLAY_VALUE_PREVIEW_MAX_CHARS.toLocaleString()} of{' '}
             {prettyPrinted.length.toLocaleString()} characters.
           </p>
@@ -142,11 +149,11 @@ function renderStructuredValuePreview(value: unknown) {
   const { text: stringValue, truncated } = truncateForPreview(String(value))
   return (
     <div className='max-w-full'>
-      <div className='inline-flex max-w-full rounded-[6px] border border-[var(--border)] bg-[var(--surface-5)] px-2 py-1 font-mono text-caption leading-4 [word-break:break-word] [white-space:pre-wrap] text-[var(--text-primary)]'>
+      <div className='inline-flex max-w-full rounded-md border border-[var(--border)] bg-[var(--surface-5)] px-2 py-1 font-mono text-caption leading-4 [word-break:break-word] [white-space:pre-wrap] text-[var(--text-primary)]'>
         {truncated ? `${stringValue}…` : stringValue}
       </div>
       {truncated && (
-        <p className='mt-1 text-[11px] text-[var(--text-muted)]'>
+        <p className='mt-1 text-caption text-[var(--text-muted)]'>
           Showing {DISPLAY_VALUE_PREVIEW_MAX_CHARS.toLocaleString()} of{' '}
           {String(value).length.toLocaleString()} characters.
         </p>
@@ -163,14 +170,15 @@ export default function ResumeExecutionPage({
   const router = useRouter()
   const queryClient = useQueryClient()
 
+  const executionQuery = useResumeExecutionDetail(workflowId, executionId)
   const {
-    data: executionDetail,
     error: executionLoadError,
-    isError: executionLoadFailed,
     isLoading: loadingExecution,
     isFetching: refreshingExecution,
     refetch: refetchExecutionDetail,
-  } = useResumeExecutionDetail(workflowId, executionId)
+  } = executionQuery
+  const executionBlocked = isBlockingQueryError(executionQuery)
+  const executionDetail = executionBlocked ? undefined : executionQuery.data
   const pausePoints = executionDetail?.pausePoints ?? []
 
   const defaultContextId = executionDetail
@@ -182,11 +190,18 @@ export default function ResumeExecutionPage({
   const selectedContextId =
     selectedContextIdOverride === undefined ? (defaultContextId ?? null) : selectedContextIdOverride
 
-  const { data: selectedDetail, isLoading: loadingDetail } = usePauseContextDetail(
+  const pauseDetailQuery = usePauseContextDetail(
     workflowId,
     executionId,
     selectedContextId ?? undefined
   )
+  const {
+    error: detailLoadError,
+    isLoading: loadingDetail,
+    isFetching: fetchingDetail,
+    refetch: refetchDetail,
+  } = pauseDetailQuery
+  const selectedDetail = isBlockingQueryError(pauseDetailQuery) ? undefined : pauseDetailQuery.data
   const selectedStatus: PausePointWithQueue['resumeStatus'] =
     selectedDetail?.pausePoint.resumeStatus ?? 'paused'
   const queuePosition = selectedDetail?.pausePoint.queuePosition
@@ -351,15 +366,16 @@ export default function ResumeExecutionPage({
         case 'boolean': {
           const selectValue = value === 'true' || value === 'false' ? value : '__unset__'
           return (
-            <ChipSelect
+            <ChipDropdown
               value={selectValue}
               onChange={(val) => handleFormFieldChange(field.name, val)}
-              placeholder={field.required ? 'Select true or false' : 'Select...'}
+              placeholder={field.required ? 'Select true or false' : 'Select…'}
               options={[
                 ...(field.required ? [] : [{ label: 'Not set', value: '__unset__' }]),
                 { label: 'True', value: 'true' },
                 { label: 'False', value: 'false' },
               ]}
+              matchTriggerWidth={false}
             />
           )
         }
@@ -369,7 +385,7 @@ export default function ResumeExecutionPage({
               type='number'
               value={value}
               onChange={(e) => handleFormFieldChange(field.name, e.target.value)}
-              placeholder={field.placeholder ?? 'Enter a number...'}
+              placeholder={field.placeholder}
               error={Boolean(formErrors[field.name])}
             />
           )
@@ -391,7 +407,7 @@ export default function ResumeExecutionPage({
               <ChipTextarea
                 value={value}
                 onChange={(e) => handleFormFieldChange(field.name, e.target.value)}
-                placeholder={field.placeholder ?? 'Enter value...'}
+                placeholder={field.placeholder}
                 rows={5}
                 error={Boolean(formErrors[field.name])}
               />
@@ -401,7 +417,7 @@ export default function ResumeExecutionPage({
             <ChipInput
               value={value}
               onChange={(e) => handleFormFieldChange(field.name, e.target.value)}
-              placeholder={field.placeholder ?? 'Enter value...'}
+              placeholder={field.placeholder}
               error={Boolean(formErrors[field.name])}
             />
           )
@@ -584,7 +600,7 @@ export default function ResumeExecutionPage({
         resumePayload = parsedInput
       }
     } catch (err: any) {
-      setError(err?.message || 'Failed to resume execution.')
+      setError(err?.message || "Couldn't resume execution.")
       setLoadingAction(false)
       return
     }
@@ -596,7 +612,7 @@ export default function ResumeExecutionPage({
         input: resumePayload,
       })
       if (!ok) {
-        setError(payload.error || 'Failed to resume execution.')
+        setError(payload.error || "Couldn't resume execution.")
         return
       }
       const nextStatus = payload.status === 'queued' ? 'queued' : 'resuming'
@@ -639,7 +655,7 @@ export default function ResumeExecutionPage({
       })
       setMessage(payload.status === 'queued' ? 'Resume queued.' : 'Resume started.')
     } catch (err: any) {
-      setError(err.message || 'Failed to resume execution.')
+      setError(err.message || "Couldn't resume execution.")
     } finally {
       setLoadingAction(false)
     }
@@ -679,43 +695,44 @@ export default function ResumeExecutionPage({
     selectedStatus === 'queued' ||
     (isHumanMode && hasInputFormat && (!isFormComplete || Object.keys(formErrors).length > 0))
 
-  const getBlockName = (pause: PausePointWithQueue) => pause.blockName || 'Human in the Loop'
+  const getBlockName = (pause: PausePointWithQueue) => pause.blockName || 'Human'
 
   if (loadingExecution) {
     return (
-      <Tooltip.Provider>
-        <div className='flex flex-1 items-center justify-center p-6'>
-          <span className='text-small text-[var(--text-secondary)]'>Loading...</span>
+      <ResumeFrame>
+        <div className='flex flex-1 p-6'>
+          <LoadingStatus>Loading execution…</LoadingStatus>
         </div>
-      </Tooltip.Provider>
+      </ResumeFrame>
     )
   }
 
-  if (executionLoadFailed) {
+  if (executionBlocked) {
     if (executionErrorStatus === 401) {
       return (
-        <div className='flex flex-1 items-center justify-center p-6'>
-          <span className='text-small text-[var(--text-secondary)]'>Redirecting to sign in...</span>
-        </div>
+        <ResumeFrame>
+          <div className='flex flex-1 p-6'>
+            <LoadingStatus>Redirecting to sign in…</LoadingStatus>
+          </div>
+        </ResumeFrame>
       )
     }
     if (executionErrorStatus === 403 || executionErrorStatus === 404) {
       return <ResumeExecutionUnavailable />
     }
     return (
-      <div className='flex flex-1 items-center justify-center p-6'>
-        <div className='max-w-[400px] text-center'>
-          <h1 className='mb-2 text-xl text-[var(--text-primary)]'>Failed to load execution</h1>
-          <p className='mb-6 text-sm text-[var(--text-secondary)]'>An unexpected error occurred.</p>
-          <Chip
+      <AuthShell>
+        <AuthStatusContent title="Couldn't load execution">
+          <AuthButton
             variant='primary'
-            disabled={refreshingExecution}
+            loading={refreshingExecution}
+            loadingLabel='Trying again…'
             onClick={() => void refetchExecutionDetail()}
           >
-            {refreshingExecution ? 'Trying again...' : 'Try again'}
-          </Chip>
-        </div>
-      </div>
+            Try again
+          </AuthButton>
+        </AuthStatusContent>
+      </AuthShell>
     )
   }
 
@@ -723,267 +740,242 @@ export default function ResumeExecutionPage({
     return <ResumeExecutionUnavailable />
   }
 
+  const selectPausePoint = (contextId: string) => {
+    setSelectedContextIdOverride(contextId)
+    setError(null)
+    setMessage(null)
+  }
+  const latestResumeEntry = selectedDetail?.pausePoint.latestResumeEntry
+  const submittedInput = latestResumeEntry?.resumeInput
+  const detailLoadNotice = detailLoadError && (
+    <ResourceLoadError
+      message="Couldn't load details"
+      onRetry={() => void refetchDetail()}
+      isRetrying={fetchingDetail}
+    />
+  )
+
   return (
-    <Tooltip.Provider>
-      <div className='mx-auto w-full max-w-[1200px] px-6 py-8'>
-        {/* Header */}
-        <div className='mb-8 flex items-center justify-between'>
-          <h1 className='text-[20px] text-[var(--text-primary)]'>Paused execution</h1>
-          <Tooltip.Root>
-            <Tooltip.Trigger asChild>
-              <Button
-                variant='outline'
-                size='sm'
-                onClick={handleRefreshExecution}
-                disabled={refreshingExecution}
-                className='gap-1.5 px-2.5'
-                aria-label='Refresh execution details'
-              >
-                <RefreshCw className={cn('size-[14px]', refreshingExecution && 'animate-spin')} />
-                Refresh
-              </Button>
-            </Tooltip.Trigger>
-            <Tooltip.Content>Refresh</Tooltip.Content>
-          </Tooltip.Root>
+    <ResumeFrame>
+      <div className='mx-auto w-full max-w-page px-page-inline py-page-block'>
+        {executionLoadError != null && (
+          <div className='mb-6'>
+            <ResourceLoadError
+              message="Couldn't load execution"
+              onRetry={() => void refetchExecutionDetail()}
+              isRetrying={refreshingExecution}
+            />
+          </div>
+        )}
+        <div className='mb-8 flex items-center justify-between gap-4'>
+          <h1 className={pageHeadingClassName}>Paused execution</h1>
+          <Chip
+            onClick={handleRefreshExecution}
+            disabled={refreshingExecution}
+            leftAdornment={
+              refreshingExecution ? <Spinner /> : <RefreshCw className={chipContentIconClass} />
+            }
+          >
+            Refresh
+          </Chip>
         </div>
 
-        {/* Main Layout */}
-        <div className='grid grid-cols-[280px_1fr] gap-6'>
-          {/* Pause Points List */}
-          <div className='overflow-hidden rounded-[8px] border border-[var(--border)] bg-[var(--surface-1)]'>
-            <div className='border-b border-[var(--border)] px-4 py-3'>
-              <Label>Pause points</Label>
-            </div>
-            <div>
-              {pausePoints.length === 0 ? (
-                <div className='px-4 py-8 text-center text-small text-[var(--text-secondary)]'>
-                  No pause points
-                </div>
-              ) : (
-                pausePoints.map((pause) => (
-                  <Button
+        <div
+          className={cn(
+            'grid grid-cols-1 gap-6',
+            pausePoints.length > 1 && 'md:grid-cols-[280px_minmax(0,1fr)]'
+          )}
+        >
+          {pausePoints.length > 1 && (
+            <Section label='Pause points' empty={null}>
+              {pausePoints.map((pause) => {
+                const selected = pause.contextId === selectedContextId
+                return (
+                  <ActivityRow
+                    density='regular'
                     key={pause.contextId}
-                    variant={pause.contextId === selectedContextId ? 'active' : 'ghost'}
-                    onClick={() => {
-                      setSelectedContextIdOverride(pause.contextId)
-                      setError(null)
-                      setMessage(null)
-                    }}
-                    className='w-full justify-between rounded-none px-4 py-3'
-                  >
-                    <span className='text-small'>{getBlockName(pause)}</span>
-                    <StatusBadge status={pause.resumeStatus} />
-                  </Button>
-                ))
-              )}
-            </div>
-          </div>
+                    title={getBlockName(pause)}
+                    textMetadata={<StatusBadge status={pause.resumeStatus} />}
+                    render={
+                      <button
+                        type='button'
+                        aria-current={selected || undefined}
+                        onClick={() => selectPausePoint(pause.contextId)}
+                        className={cn(selected && 'tint-active')}
+                      />
+                    }
+                  />
+                )
+              })}
+            </Section>
+          )}
 
-          {/* Detail Panel */}
-          <div>
-            {loadingDetail && !selectedDetail ? (
-              <div className='flex h-[200px] items-center justify-center rounded-[8px] border border-[var(--border)] bg-[var(--surface-1)]'>
-                <span className='text-small text-[var(--text-secondary)]'>Loading...</span>
+          <div {...SETTINGS_FRAME_ATTRIBUTE} className='flex min-w-0 flex-col gap-6'>
+            {pausePoints.length === 0 ? (
+              <EmptyLine>No pause points</EmptyLine>
+            ) : loadingDetail && !selectedDetail ? (
+              <div className='flex h-50'>
+                <LoadingStatus>Loading details…</LoadingStatus>
               </div>
             ) : !selectedContextId ? (
-              <div className='flex h-[200px] items-center justify-center rounded-[8px] border border-[var(--border)] bg-[var(--surface-1)]'>
-                <span className='text-small text-[var(--text-secondary)]'>
-                  Select a pause point
-                </span>
-              </div>
+              <p className='text-sm text-[var(--text-muted)]'>Select a pause point</p>
             ) : !selectedDetail ? (
-              <div className='flex h-[200px] items-center justify-center rounded-[8px] border border-[var(--border)] bg-[var(--surface-1)]'>
-                <span className='text-small text-[var(--text-secondary)]'>
-                  Failed to load details
-                </span>
-              </div>
+              detailLoadNotice
             ) : (
-              <div className='flex flex-col gap-4'>
-                {/* Status Header */}
-                <div className='flex items-center justify-between rounded-[8px] border border-[var(--border)] bg-[var(--surface-1)] px-4 py-3'>
-                  <div>
-                    <Label>{getBlockName(selectedDetail.pausePoint)}</Label>
-                    <p className='mt-[2px] text-caption text-[var(--text-muted)]'>
-                      Paused at {formatDate(selectedDetail.pausePoint.registeredAt)}
-                    </p>
-                  </div>
-                  <div className='flex items-center gap-2'>
-                    <StatusBadge status={selectedStatus} />
-                    {queuePosition && queuePosition > 0 && (
-                      <Badge variant='gray' size='sm'>
-                        Queue #{queuePosition}
-                      </Badge>
-                    )}
-                  </div>
-                </div>
-
-                {selectedDetail.pausePoint.automaticResumeWaitingReason && (
-                  <div className='rounded-[8px] border border-[var(--border)] bg-[var(--surface-1)] px-4 py-3'>
-                    <Label>Waiting to resume automatically</Label>
-                    <p className='mt-1 text-small text-[var(--text-secondary)]'>
-                      {selectedDetail.pausePoint.automaticResumeWaitingReason}
-                    </p>
-                  </div>
-                )}
-
-                {/* Already resolved - show form fields with submitted values */}
-                {selectedStatus === 'resumed' || selectedStatus === 'failed' ? (
-                  <div className='overflow-hidden rounded-[8px] border border-[var(--border)] bg-[var(--surface-1)]'>
-                    <div className='border-b border-[var(--border)] px-4 py-3'>
-                      <Label>Resume form</Label>
+              <>
+                {detailLoadNotice}
+                <SettingsSection
+                  label={getBlockName(selectedDetail.pausePoint)}
+                  action={
+                    <span className='flex items-center gap-2'>
+                      <StatusBadge status={selectedStatus} />
+                      {queuePosition && queuePosition > 0 && <Badge>Queue #{queuePosition}</Badge>}
+                    </span>
+                  }
+                >
+                  <p className='text-sm text-[var(--text-muted)]'>
+                    Paused at {formatDate(selectedDetail.pausePoint.registeredAt)}
+                  </p>
+                  {selectedDetail.pausePoint.automaticResumeWaitingReason && (
+                    <div className='flex flex-col gap-1'>
+                      <Label>Waiting to resume automatically</Label>
+                      <p className='text-sm text-[var(--text-muted)]'>
+                        {selectedDetail.pausePoint.automaticResumeWaitingReason}
+                      </p>
                     </div>
-                    <div className='flex flex-col gap-4 p-4'>
-                      {selectedStatus === 'failed' &&
-                        selectedDetail.pausePoint.latestResumeEntry?.failureReason && (
-                          <Badge variant='red' size='sm'>
-                            {selectedDetail.pausePoint.latestResumeEntry.failureReason}
-                          </Badge>
-                        )}
-                      {inputFormatFields.length > 0 &&
-                      selectedDetail.pausePoint.latestResumeEntry?.resumeInput ? (
-                        inputFormatFields.map((field) => (
-                          <div key={field.id} className='flex flex-col gap-[9px]'>
-                            <Label>{field.label}</Label>
+                  )}
+                </SettingsSection>
+
+                {selectedStatus === 'resumed' || selectedStatus === 'failed' ? (
+                  <SettingsSection label='Resume form'>
+                    {selectedStatus === 'failed' && latestResumeEntry?.failureReason && (
+                      <p role='alert' className='text-sm text-[var(--text-error)]'>
+                        {latestResumeEntry.failureReason}
+                      </p>
+                    )}
+                    {inputFormatFields.length > 0 && submittedInput ? (
+                      inputFormatFields.map((field) => (
+                        <div key={field.id} className='flex flex-col gap-2'>
+                          <Label>{field.label}</Label>
+                          {field.description && (
+                            <p className='text-caption text-[var(--text-muted)]'>
+                              {field.description}
+                            </p>
+                          )}
+                          {renderDisabledFieldInput(
+                            field,
+                            submittedInput?.submission ?? submittedInput ?? {}
+                          )}
+                        </div>
+                      ))
+                    ) : submittedInput ? (
+                      <ChipTextarea
+                        value={JSON.stringify(submittedInput, null, 2)}
+                        viewOnly
+                        rows={6}
+                      />
+                    ) : (
+                      <EmptyLine>No input provided</EmptyLine>
+                    )}
+                  </SettingsSection>
+                ) : (
+                  <>
+                    <SettingsSection label='Display data'>
+                      {responseStructureRows.length > 0 ? (
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>Field</TableHead>
+                              <TableHead>Type</TableHead>
+                              <TableHead>Value</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {responseStructureRows.map((row) => (
+                              <TableRow key={row.id}>
+                                <TableCell>{row.name}</TableCell>
+                                <TableCell>{row.type}</TableCell>
+                                <TableCell>{renderStructuredValuePreview(row.value)}</TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      ) : (
+                        <EmptyLine>No data to display</EmptyLine>
+                      )}
+                    </SettingsSection>
+
+                    {isHumanMode && hasInputFormat ? (
+                      <SettingsSection label='Resume form'>
+                        {inputFormatFields.map((field) => (
+                          <div key={field.id} className='flex flex-col gap-2'>
+                            <Label>
+                              {field.label}
+                              {field.required && (
+                                <span className='ml-1 text-[var(--text-error)]'>*</span>
+                              )}
+                            </Label>
                             {field.description && (
                               <p className='text-caption text-[var(--text-muted)]'>
                                 {field.description}
                               </p>
                             )}
-                            {renderDisabledFieldInput(
-                              field,
-                              selectedDetail.pausePoint.latestResumeEntry?.resumeInput
-                                ?.submission ??
-                                selectedDetail.pausePoint.latestResumeEntry?.resumeInput ??
-                                {}
+                            {renderFieldInput(field)}
+                            {formErrors[field.name] && (
+                              <p role='alert' className='text-caption text-[var(--text-error)]'>
+                                {formErrors[field.name]}
+                              </p>
                             )}
                           </div>
-                        ))
-                      ) : selectedDetail.pausePoint.latestResumeEntry?.resumeInput ? (
+                        ))}
+                      </SettingsSection>
+                    ) : (
+                      <SettingsSection label='Resume input (JSON)'>
                         <ChipTextarea
-                          value={JSON.stringify(
-                            selectedDetail.pausePoint.latestResumeEntry.resumeInput,
-                            null,
-                            2
-                          )}
-                          viewOnly
-                          rows={6}
-                        />
-                      ) : (
-                        <p className='text-small text-[var(--text-muted)]'>No input provided</p>
-                      )}
-                    </div>
-                  </div>
-                ) : (
-                  <>
-                    {/* Display Data */}
-                    {responseStructureRows.length > 0 ? (
-                      <div className='overflow-hidden rounded-[8px] border border-[var(--border)] bg-[var(--surface-1)]'>
-                        <div className='border-b border-[var(--border)] px-4 py-3'>
-                          <Label>Display data</Label>
-                        </div>
-                        <div className='p-4'>
-                          <Table>
-                            <TableHeader>
-                              <TableRow>
-                                <TableHead>Field</TableHead>
-                                <TableHead>Type</TableHead>
-                                <TableHead>Value</TableHead>
-                              </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                              {responseStructureRows.map((row) => (
-                                <TableRow key={row.id}>
-                                  <TableCell>{row.name}</TableCell>
-                                  <TableCell>{row.type}</TableCell>
-                                  <TableCell>{renderStructuredValuePreview(row.value)}</TableCell>
-                                </TableRow>
-                              ))}
-                            </TableBody>
-                          </Table>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className='overflow-hidden rounded-[8px] border border-[var(--border)] bg-[var(--surface-1)]'>
-                        <div className='border-b border-[var(--border)] px-4 py-3'>
-                          <Label>Display data</Label>
-                        </div>
-                        <div className='p-4'>
-                          <p className='text-small text-[var(--text-muted)]'>No data to display</p>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Resume Form */}
-                    {isHumanMode && hasInputFormat ? (
-                      <div className='overflow-hidden rounded-[8px] border border-[var(--border)] bg-[var(--surface-1)]'>
-                        <div className='border-b border-[var(--border)] px-4 py-3'>
-                          <Label>Resume form</Label>
-                        </div>
-                        <div className='flex flex-col gap-4 p-4'>
-                          {inputFormatFields.map((field) => (
-                            <div key={field.id} className='flex flex-col gap-[9px]'>
-                              <Label>
-                                {field.label}
-                                {field.required && (
-                                  <span className='ml-1 text-[var(--text-error)]'>*</span>
-                                )}
-                              </Label>
-                              {field.description && (
-                                <p className='text-caption text-[var(--text-muted)]'>
-                                  {field.description}
-                                </p>
-                              )}
-                              {renderFieldInput(field)}
-                              {formErrors[field.name] && (
-                                <Badge variant='red' size='sm'>
-                                  {formErrors[field.name]}
-                                </Badge>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    ) : (
-                      <div className='overflow-hidden rounded-[8px] border border-[var(--border)] bg-[var(--surface-1)]'>
-                        <div className='border-b border-[var(--border)] px-4 py-3'>
-                          <Label>Resume input (JSON)</Label>
-                        </div>
-                        <div className='p-4'>
-                          <ChipTextarea
-                            value={resumeInput}
-                            onChange={(e) => {
-                              setResumeInput(e.target.value)
-                              if (selectedContextId) {
-                                resumeInputsRef.current = {
-                                  ...resumeInputsRef.current,
-                                  [selectedContextId]: e.target.value,
-                                }
+                          value={resumeInput}
+                          onChange={(e) => {
+                            setResumeInput(e.target.value)
+                            if (selectedContextId) {
+                              resumeInputsRef.current = {
+                                ...resumeInputsRef.current,
+                                [selectedContextId]: e.target.value,
                               }
-                            }}
-                            placeholder='{"example": "value"}'
-                            rows={6}
-                            spellCheck={false}
-                            className='min-h-[180px] font-mono'
-                          />
-                        </div>
-                      </div>
+                            }
+                          }}
+                          placeholder='{"example": "value"}'
+                          rows={6}
+                          spellCheck={false}
+                          className='min-h-45 font-mono'
+                        />
+                      </SettingsSection>
                     )}
 
-                    {/* Messages */}
-                    {error && <Badge variant='red'>{error}</Badge>}
-                    {message && <Badge variant='green'>{message}</Badge>}
+                    {error && (
+                      <p role='alert' className='text-sm text-[var(--text-error)]'>
+                        {error}
+                      </p>
+                    )}
+                    {message && (
+                      <p role='status' className='text-sm text-[var(--text-muted)]'>
+                        {message}
+                      </p>
+                    )}
 
-                    {/* Action */}
-                    <Button variant='primary' onClick={handleResume} disabled={resumeDisabled}>
-                      {loadingAction ? 'Resuming...' : 'Resume execution'}
-                    </Button>
+                    <Chip
+                      variant='primary'
+                      className='self-end'
+                      onClick={handleResume}
+                      disabled={resumeDisabled}
+                    >
+                      {loadingAction ? 'Resuming…' : 'Resume execution'}
+                    </Chip>
                   </>
                 )}
-              </div>
+              </>
             )}
           </div>
         </div>
       </div>
-    </Tooltip.Provider>
+    </ResumeFrame>
   )
 }

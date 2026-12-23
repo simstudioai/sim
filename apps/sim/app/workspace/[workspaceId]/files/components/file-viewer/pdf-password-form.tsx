@@ -20,7 +20,7 @@ export function PdfPasswordForm({ isIncorrect, onSubmit }: PdfPasswordFormProps)
     return (
       <div className='flex flex-col items-center gap-3'>
         <p className='text-sm text-[var(--text-primary)]'>This PDF is password-protected</p>
-        <Chip autoFocus variant='border' onClick={() => setStatus('reopened')}>
+        <Chip autoFocus variant='border-shadow' onClick={() => setStatus('reopened')}>
           Enter password
         </Chip>
       </div>

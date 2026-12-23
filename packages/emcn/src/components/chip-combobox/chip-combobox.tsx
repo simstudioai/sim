@@ -27,10 +27,7 @@ export function ChipCombobox({ className, ...props }: ComboboxProps) {
   return (
     <Combobox
       {...props}
-      className={cn(
-        'h-[30px] rounded-lg text-[var(--text-body)] dark:bg-[var(--surface-4)]',
-        className
-      )}
+      className={cn('h-[var(--chip-height,30px)] rounded-lg text-[var(--text-body)]', className)}
     />
   )
 }

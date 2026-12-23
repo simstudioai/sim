@@ -2,6 +2,7 @@ import {
   ensureOrganizationAccountsContract,
   getOrganizationAccountsContract,
 } from '@/lib/api/contracts/organization-accounts'
+import { createCredentialGroupInternalErrorPolicy } from '@/lib/api/server/credential-group-routes'
 import {
   defineInternalJsonRoute,
   internalRateLimits,
@@ -12,7 +13,6 @@ import {
   getOrganizationAccountsSettings,
   organizationAccountOperations,
 } from '@/lib/credential-groups/application/organization-accounts'
-import { createCredentialGroupInternalErrorPolicy } from '@/app/api/workspaces/[id]/credential-groups/error-policy'
 
 const errorPolicy = createCredentialGroupInternalErrorPolicy(
   'Failed to load connected accounts',

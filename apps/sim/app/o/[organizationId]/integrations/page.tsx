@@ -15,7 +15,7 @@ import { loadIntegrationConnectionParams } from '@/app/o/[organizationId]/integr
 import { slackSearchIntegrationsPath } from '@/ee/slack-search/lib/onboarding'
 
 export const metadata: Metadata = {
-  title: 'Integrations',
+  title: 'Connect',
   referrer: 'no-referrer',
 }
 

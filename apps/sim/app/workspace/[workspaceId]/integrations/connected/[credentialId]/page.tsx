@@ -3,7 +3,7 @@ import { PermissionAccessBoundary } from '@/components/access-requests/permissio
 import { ConnectedCredentialDetail } from '@/app/workspace/[workspaceId]/integrations/connected/[credentialId]/connected-credential-detail'
 
 export const metadata: Metadata = {
-  title: 'Connected Integration',
+  title: 'Connected integration',
 }
 
 export default async function ConnectedCredentialPage({

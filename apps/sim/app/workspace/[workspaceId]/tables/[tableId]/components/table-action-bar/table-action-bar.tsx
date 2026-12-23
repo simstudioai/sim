@@ -1,9 +1,8 @@
 'use client'
 
-import type React from 'react'
-import { BulkActionButton, cn, Tooltip } from '@sim/emcn'
 import { Eye, PlayOutline, RefreshCw, Square } from '@sim/emcn/icons'
-import { AnimatePresence, domAnimation, LazyMotion, m } from 'framer-motion'
+import { formatCount } from '@sim/utils/formatting'
+import { ResourceActionBar } from '@/app/workspace/[workspaceId]/components/resource/components/action-bar'
 
 interface TableActionBarProps {
   /** Number of (row × group) cells the run/stop buttons would target. Drives
@@ -46,10 +45,10 @@ interface TableActionBarProps {
  * appears when there's anything already completed; both when the selection is
  * mixed.
  *
- * Rendered with `position: absolute` inside the table's container (not
- * `fixed`) so it scopes to the table's bounds — important for embedded mode,
- * where the table sits inside a panel and a fixed-positioned bar would land
- * centered on the whole viewport instead of the panel.
+ * The shared selection bar, `contained` inside the table's container (not the
+ * viewport) so it scopes to the table's bounds — important for embedded mode,
+ * where the table sits inside a panel and a viewport bar would land centered on
+ * the whole viewport instead of the panel.
  */
 export function TableActionBar({
   selectedCellCount,
@@ -69,99 +68,39 @@ export function TableActionBar({
     selectedCellCount > 0 &&
     (showPlay || showRefresh || runningCount > 0 || Boolean(onViewExecution))
   const stopLabel =
-    runningCount === 1 ? 'Stop running workflow' : `Stop ${runningCount} running workflows`
+    runningCount === 1
+      ? 'Stop running workflow'
+      : `Stop ${formatCount(runningCount)} running workflows`
   const playLabel =
-    selectedCellCount === 1 ? 'Run cell' : `Run ${selectedCellCount} empty or failed cells`
-  const refreshLabel = selectedCellCount === 1 ? 'Re-run cell' : `Re-run ${selectedCellCount} cells`
+    selectedCellCount === 1
+      ? 'Run cell'
+      : `Run ${formatCount(selectedCellCount)} empty or failed cells`
+  const refreshLabel =
+    selectedCellCount === 1 ? 'Re-run cell' : `Re-run ${formatCount(selectedCellCount)} cells`
 
   return (
-    <LazyMotion features={domAnimation}>
-      <AnimatePresence>
-        {visible && (
-          <m.div
-            key='table-action-bar'
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 10 }}
-            transition={{ duration: 0.2 }}
-            className={cn(
-              'pointer-events-none absolute bottom-[max(1.5rem,env(safe-area-inset-bottom))] left-1/2 z-50 -translate-x-1/2 max-md:max-w-[calc(100%-2rem)]',
-              className
-            )}
-          >
-            <div className='pointer-events-auto flex items-center gap-2 rounded-[10px] border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1.5'>
-              <span className='px-1 text-small text-[var(--text-secondary)]'>
-                {selectedCellCount === 1
-                  ? 'Selected 1 workflow cell'
-                  : `Selected ${selectedCellCount} workflow cells`}
-              </span>
-
-              <div className='flex shrink-0 items-center gap-[5px]'>
-                {showPlay && (
-                  <ActionIconButton label={playLabel} onClick={onPlay} disabled={isLoading}>
-                    <PlayOutline className='size-[12px]' />
-                  </ActionIconButton>
-                )}
-
-                {showRefresh && (
-                  <ActionIconButton label={refreshLabel} onClick={onRefresh} disabled={isLoading}>
-                    <RefreshCw className='size-[12px]' />
-                  </ActionIconButton>
-                )}
-
-                {runningCount > 0 && (
-                  <ActionIconButton
-                    label={stopLabel}
-                    onClick={onStopWorkflows}
-                    disabled={isLoading}
-                  >
-                    <Square className='size-[12px]' />
-                  </ActionIconButton>
-                )}
-
-                {onViewExecution && (
-                  <ActionIconButton
-                    label='View execution'
-                    onClick={onViewExecution}
-                    disabled={isLoading}
-                  >
-                    <Eye className='size-[12px]' />
-                  </ActionIconButton>
-                )}
-              </div>
-            </div>
-          </m.div>
-        )}
-      </AnimatePresence>
-    </LazyMotion>
-  )
-}
-
-interface ActionIconButtonProps {
-  /** Tooltip text, also used as the button's accessible label. */
-  label: string
-  onClick: () => void
-  disabled: boolean
-  children: React.ReactNode
-}
-
-/**
- * Supplies the table action's tooltip around the shared EMCN bulk-action button.
- */
-function ActionIconButton({ label, onClick, disabled, children }: ActionIconButtonProps) {
-  return (
-    <Tooltip.Root>
-      <Tooltip.Trigger asChild>
-        <BulkActionButton
-          onClick={onClick}
-          disabled={disabled}
-          surface='uniform'
-          aria-label={label}
-        >
-          {children}
-        </BulkActionButton>
-      </Tooltip.Trigger>
-      <Tooltip.Content side='top'>{label}</Tooltip.Content>
-    </Tooltip.Root>
+    <ResourceActionBar
+      contained
+      className={className}
+      selectedCount={visible ? selectedCellCount : 0}
+      isLoading={isLoading}
+      label={
+        selectedCellCount === 1
+          ? 'Selected 1 workflow cell'
+          : `Selected ${formatCount(selectedCellCount)} workflow cells`
+      }
+      actions={[
+        ...(showPlay ? [{ id: 'run', icon: PlayOutline, label: playLabel, onClick: onPlay }] : []),
+        ...(showRefresh
+          ? [{ id: 'rerun', icon: RefreshCw, label: refreshLabel, onClick: onRefresh }]
+          : []),
+        ...(runningCount > 0
+          ? [{ id: 'stop', icon: Square, label: stopLabel, onClick: onStopWorkflows }]
+          : []),
+        ...(onViewExecution
+          ? [{ id: 'view', icon: Eye, label: 'View execution', onClick: onViewExecution }]
+          : []),
+      ]}
+    />
   )
 }

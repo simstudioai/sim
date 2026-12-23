@@ -2,7 +2,6 @@
 
 import { useMemo } from 'react'
 import { cn } from '@sim/emcn'
-import { inter } from '@/app/_styles/fonts/inter/inter'
 import { ContextMentionIcon } from '@/app/workspace/[workspaceId]/home/components/context-mention-icon'
 import { PageContext } from '@/app/workspace/[workspaceId]/home/components/message-content/components/page-context'
 import { ResourceMention } from '@/app/workspace/[workspaceId]/home/components/message-content/components/resource-mention'
@@ -10,10 +9,9 @@ import { computeMentionRanges } from '@/app/workspace/[workspaceId]/home/compone
 import type { ChatMessageContext } from '@/app/workspace/[workspaceId]/home/types'
 
 const USER_MESSAGE_CLASSES =
-  'whitespace-pre-wrap [overflow-wrap:anywhere] text-base text-[var(--text-primary)] leading-[23px] tracking-[0] antialiased'
+  'whitespace-pre-wrap [overflow-wrap:anywhere] text-sm leading-body text-[var(--text-primary)] antialiased'
 
-const COMPACT_CLASSES =
-  'truncate text-small leading-[20px] text-[var(--text-primary)] tracking-[0] antialiased'
+const COMPACT_CLASSES = 'truncate text-sm text-[var(--text-primary)] antialiased'
 
 interface UserMessageContentProps {
   content: string
@@ -39,7 +37,7 @@ function MentionHighlight({ context }: MentionHighlightProps) {
       icon={
         <ContextMentionIcon
           context={context}
-          className='size-[12px] shrink-0 text-[var(--text-icon)]'
+          className='size-3.5 shrink-0 text-[var(--text-icon)]'
         />
       }
     />
@@ -54,7 +52,7 @@ export function UserMessageContent({
   compact = false,
 }: UserMessageContentProps) {
   const trimmed = content.trim()
-  const classes = cn(inter.className, compact ? COMPACT_CLASSES : USER_MESSAGE_CLASSES, className)
+  const classes = cn(compact ? COMPACT_CLASSES : USER_MESSAGE_CLASSES, className)
 
   const ranges = useMemo(() => computeMentionRanges(content, contexts ?? []), [content, contexts])
 
