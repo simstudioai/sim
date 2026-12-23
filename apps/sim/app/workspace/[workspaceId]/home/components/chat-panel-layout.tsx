@@ -1,8 +1,8 @@
 'use client'
 
 import type { ReactNode, Ref } from 'react'
-import { Button, cn, TabStripAction, Tooltip } from '@sim/emcn'
-import { ArrowLeft, Expand, PanelLeft, Shrink, X } from '@sim/emcn/icons'
+import { Button, cn, TabStripAction } from '@sim/emcn'
+import { ArrowLeft, Expand, PanelLeft, Shrink } from '@sim/emcn/icons'
 import {
   RESOURCE_HEADER_CLASSES,
   RESOURCE_TAB_ICON_CLASS,
@@ -114,27 +114,21 @@ export function ChatPanelControls({
   onToggleExpanded,
   onClose,
 }: ChatPanelControlsProps) {
-  const expandLabel = expanded ? 'Restore split view' : `Expand ${label}`
   return (
     <>
-      <Tooltip.Root>
-        <Tooltip.Trigger asChild>
-          <TabStripAction
-            aria-label={expandLabel}
-            onClick={onToggleExpanded}
-            className='max-md:hidden'
-          >
-            {expanded ? (
-              <Shrink className={RESOURCE_TAB_ICON_CLASS} />
-            ) : (
-              <Expand className={RESOURCE_TAB_ICON_CLASS} />
-            )}
-          </TabStripAction>
-        </Tooltip.Trigger>
-        <Tooltip.Content side='bottom'>{expandLabel}</Tooltip.Content>
-      </Tooltip.Root>
+      <TabStripAction
+        aria-label={expanded ? 'Restore split view' : `Expand ${label}`}
+        onClick={onToggleExpanded}
+        className='max-md:hidden'
+      >
+        {expanded ? (
+          <Shrink className={RESOURCE_TAB_ICON_CLASS} />
+        ) : (
+          <Expand className={RESOURCE_TAB_ICON_CLASS} />
+        )}
+      </TabStripAction>
       <TabStripAction aria-label={`Close ${label}`} onClick={onClose} className='max-md:hidden'>
-        <X className={RESOURCE_TAB_ICON_CLASS} />
+        <PanelLeft className={cn(RESOURCE_TAB_ICON_CLASS, '-scale-x-100')} />
       </TabStripAction>
       <TabStripAction aria-label='Back' onClick={onClose} className='md:hidden'>
         <ArrowLeft className={RESOURCE_TAB_ICON_CLASS} />
