@@ -82,12 +82,12 @@ const PROFILE_LOCK_TIMEOUT_MS = 5_000
 /** Eight bound parameters a row keeps a chunk far below Postgres's 65,535-parameter limit. */
 const UPSERT_CHUNK_SIZE = 5_000
 
-type PersonRow = Omit<Person, 'joinedAt' | 'departmentKey'> & {
+type PersonRow = Omit<Person, 'joinedAt'> & {
   joinedMs: number | null
   sortName: string
 }
 
-export type PersonRecord = Omit<Person, 'joinedAt' | 'departmentKey'> & { joinedAt: Date | null }
+export type PersonRecord = Omit<Person, 'joinedAt'> & { joinedAt: Date | null }
 
 const ACTIVE_USER = isNull(user.suspendedAt)
 const SUMMARY_FIELDS = sql`p.id AS "memberId", p.user_id AS "userId", p.name, p.email, p.image, p.title`
@@ -331,20 +331,14 @@ function startedFilter({ startedAfter, startedBefore }: PeopleScope) {
 export async function listPeople(
   organizationId: string,
   {
-    department,
-    departmentKey,
     scope,
     cursorKeys,
     ...peopleScope
   }: PeopleScope & {
-    department?: string
-    departmentKey?: string
     scope?: 'members'
     cursorKeys?: CursorKey[]
   }
-): Promise<KeysetPage<PersonRecord> & { selectedDepartment: string | null }> {
-  if (departmentKey && department)
-    throw new OrchestrationError('validation', 'Choose a department by name or by key.')
+): Promise<KeysetPage<PersonRecord>> {
   if (cursorKeys?.length === 1 && typeof cursorKeys[0] === 'string') {
     const [anchor] = await db.execute<{ name: string }>(sql`
       WITH ${identityRelations(organizationId)} SELECT sort_name AS name FROM links WHERE id=${cursorKeys[0]}
@@ -356,16 +350,10 @@ export async function listPeople(
       )
     cursorKeys = [anchor.name, cursorKeys[0]]
   }
-  const departmentFilter = departmentKey
-    ? eq(sql`encode(sha256(convert_to(p.department,'UTF8')),'hex')`, departmentKey)
-    : department
-      ? eq(sql`p.department`, department)
-      : undefined
   const { underId } = peopleScope
   const where = and(
     ...scopeFilters(peopleScope),
     startedFilter(peopleScope),
-    departmentFilter,
     scope === 'members' ? sql`p.user_id IS NOT NULL` : undefined,
     resumeKeyset(PEOPLE_KEYS, cursorKeys, 'asc')
   )
@@ -387,22 +375,10 @@ export async function listPeople(
     ORDER BY ${sql.join(keysetOrderBy(PEOPLE_KEYS, 'asc'), sql`, `)}
   `)
   const page = keysetPage(PEOPLE_KEYS, rows, PAGE_SIZE)
-  let selectedDepartment = department ?? rows[0]?.department ?? null
-  if (departmentKey && !rows.length && !cursorKeys) {
-    const [selected] = await db.execute<{ name: string }>(sql`
-      WITH ${identityRelations(organizationId)}, ${profileRelations()}
-      SELECT p.department AS name FROM people p WHERE ${departmentFilter} LIMIT 1
-    `)
-    selectedDepartment = selected?.name ?? null
-  }
   const keys = page.nextCursorKeys
   // Oversized names resume from the same member in the scoped directory without sending the name in a URL.
   const nextCursorKeys = keys && Buffer.byteLength(JSON.stringify(keys)) > 512 ? [keys[1]] : keys
-  return {
-    data: page.data.map(toPerson),
-    nextCursorKeys,
-    selectedDepartment: department || departmentKey ? selectedDepartment : null,
-  }
+  return { data: page.data.map(toPerson), nextCursorKeys }
 }
 
 /** The profile fields a count can break people down by, each read as the person's profile shows it. */
@@ -747,7 +723,7 @@ export async function getPerson(
 export async function getChartBranch(
   tx: DbTransaction,
   organizationId: string,
-  focus: { memberId: string } | { userId: string },
+  memberId: string,
   requestedPage: number,
   size: number,
   { withOrgSize = false }: { withOrgSize?: boolean } = {}
@@ -761,13 +737,9 @@ export async function getChartBranch(
     orgSize: number | null
     page: number
   }
-  const predicate =
-    'memberId' in focus
-      ? isPerson(focus.memberId)
-      : sql`l.member_id = (SELECT m.id FROM ${member} m WHERE m.organization_id = ${organizationId} AND m.user_id = ${focus.userId} LIMIT 1)`
   const [row] = await tx.execute<BranchRow>(sql`
     WITH RECURSIVE ${identityRelations(organizationId)},
-    focus AS (SELECT l.* FROM links l WHERE ${predicate} LIMIT 1),
+    focus AS (SELECT l.* FROM links l WHERE ${isPerson(memberId)} LIMIT 1),
     ${withOrgSize ? sql`${descendantRelations(sql`SELECT id FROM focus`)},` : sql``}
     native_ancestors(id, depth) AS (
       SELECT member_id, 0 FROM focus WHERE member_id IS NOT NULL

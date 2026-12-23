@@ -178,7 +178,6 @@
   "organization.meetings.speech_session.open openMeetingSpeechSession",
   "organization.meetings.stop stopMeeting",
   "organization.meetings.summary.retry retryMeetingSummary",
-  "organization.people.chart getPeopleChart",
   "organization_accounts.connect startOrganizationAccountConnection",
   "organization_accounts.personal.reconnect reconnectPersonalOrganizationAccount",
   "organization_billing.payment_method.manage startEnterpriseAutoPaySetup",

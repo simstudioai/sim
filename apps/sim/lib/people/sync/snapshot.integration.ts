@@ -182,9 +182,7 @@ it('builds app-only reporting lines from all direct-report pages, including reve
   expect(people).toHaveLength(3)
   const lead = people.find((person) => person.externalId === manager)
   if (!lead) throw new Error('Missing directory-only manager')
-  const branch = await db.transaction((tx) =>
-    getChartBranch(tx, organizationId, { memberId: lead.id }, 1, 4)
-  )
+  const branch = await db.transaction((tx) => getChartBranch(tx, organizationId, lead.id, 1, 4))
   expect(branch?.person).toMatchObject({ name: 'Director', userId: null })
   expect(branch?.reports.map((report) => report.name)).toEqual(['First report', 'Later report'])
   const person = people.find((person) => person.externalId === worker)

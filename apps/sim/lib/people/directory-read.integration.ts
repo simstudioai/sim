@@ -18,7 +18,6 @@ import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import {
-  getPeopleChart,
   getPeopleGraph,
   getPerson,
   importPeople,
@@ -159,11 +158,9 @@ afterAll(async () => {
 })
 
 it('browses source identities before they have accounts and preserves profile links after a member joins', async () => {
-  const branch = async (memberId: string) =>
-    getPeopleChart.execute({ principal, input: { ...base, memberId, page: 1, size: 4 } })
   const profile = async (memberId: string) =>
     getPerson.execute({ principal, input: { ...base, memberId } })
-  const directory = async (extra: { search?: string; department?: string } = {}) =>
+  const directory = async (extra: { search?: string; fields?: { department: string } } = {}) =>
     (await listPeople.execute({ principal, input: { ...base, ...extra } })).data
   expect((await directory({ search: 'designer' })).map((p) => p.memberId)).toEqual([reportEntry])
   expect((await directory({ search: 'design  DIRECTOR' })).map((p) => p.memberId)).toEqual([
@@ -183,7 +180,7 @@ it('browses source identities before they have accounts and preserves profile li
       })
     ).chain
   ).toMatchObject([{ memberId: bossEntry }])
-  expect((await branch(bossEntry)).reports.map((p) => p.memberId)).toEqual([reportEntry])
+  expect((await profile(bossEntry)).reports.map((p) => p.memberId)).toEqual([reportEntry])
   expect((await profile(reportEntry)).person).toMatchObject({
     userId: null,
     joinedAt: null,
@@ -197,11 +194,11 @@ it('browses source identities before they have accounts and preserves profile li
   await db
     .insert(memberProfile)
     .values({ memberId: bossMember, location: 'Berlin', title: 'Manual title' })
-  expect((await directory({ department: 'Design' })).map((p) => p.memberId)).toEqual([
+  expect((await directory({ fields: { department: 'Design' } })).map((p) => p.memberId)).toEqual([
     bossMember,
     reportEntry,
   ])
-  expect((await branch(bossEntry)).person).toMatchObject({
+  expect((await profile(bossEntry)).person).toMatchObject({
     memberId: bossMember,
     userId: bossId,
     name: 'Directory lead',

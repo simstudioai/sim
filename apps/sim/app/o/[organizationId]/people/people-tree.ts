@@ -318,6 +318,23 @@ export function layoutPeopleChart(
   return { x, y, folded, listed, lines, bounds }
 }
 
+/** Each graph's lowercased search text and names, built once per people array, not per keystroke. */
+const searchIndexes = new WeakMap<readonly GraphPerson[], { texts: string[]; names: string[] }>()
+
+function searchIndexOf(people: readonly GraphPerson[]) {
+  let index = searchIndexes.get(people)
+  if (!index) {
+    index = {
+      texts: people.map((person) =>
+        `${person.name} ${person.email} ${person.title ?? ''} ${person.department ?? ''} ${person.location ?? ''}`.toLowerCase()
+      ),
+      names: people.map((person) => person.name.toLowerCase()),
+    }
+    searchIndexes.set(people, index)
+  }
+  return index
+}
+
 /**
  * Everyone whose name, email, title, department or location holds every word of the query, best
  * first: a name that starts with it, then a name with a word that does, then any other match, each
@@ -327,12 +344,11 @@ export function searchPeopleWeb(people: readonly GraphPerson[], query: string): 
   const terms = query.toLowerCase().split(/\s+/).filter(Boolean)
   if (!terms.length) return []
   const whole = terms.join(' ')
+  const { texts, names } = searchIndexOf(people)
   const ranked: [number, number][] = []
-  people.forEach((person, index) => {
-    const text =
-      `${person.name} ${person.email} ${person.title ?? ''} ${person.department ?? ''} ${person.location ?? ''}`.toLowerCase()
+  texts.forEach((text, index) => {
     if (!terms.every((term) => text.includes(term))) return
-    const name = person.name.toLowerCase()
+    const name = names[index]
     const rank = name.startsWith(whole)
       ? 0
       : name.split(/\s+/).some((word) => word.startsWith(terms[0]))
