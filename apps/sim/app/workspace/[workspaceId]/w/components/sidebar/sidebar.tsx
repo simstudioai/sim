@@ -21,7 +21,6 @@ import {
   scrollFadeClass,
   Section,
   Spinner,
-  toast,
   Upload,
   useScrollEdges,
 } from '@sim/emcn'
@@ -43,7 +42,7 @@ import {
 import { createLogger } from '@sim/logger'
 import { useParams, usePathname, useRouter } from 'next/navigation'
 import { useWorkspaceAccessRequestFeatures } from '@/components/access-requests/permission-access-boundary'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 import type { DesktopChatActivity } from '@/lib/api/contracts/desktop-executor'
 import { useSession } from '@/lib/auth/client'
 import { focusVisibleBrowserOmnibox } from '@/lib/browser-agent/renderer-shortcuts'
@@ -941,10 +940,7 @@ export const Sidebar = memo(function Sidebar({
     if (chatIdsToDelete.length === 1) {
       deleteChatMutation.mutate(chatIdsToDelete[0], {
         onSuccess: onDeleteSuccess,
-        onError: (error) =>
-          toast.error("Couldn't delete chat", {
-            description: getUserFacingErrorMessage(error, ''),
-          }),
+        onError: (error) => toastError("Couldn't delete chat", error),
       })
     } else {
       deleteChatsMutation.mutate(chatIdsToDelete, {
@@ -958,9 +954,7 @@ export const Sidebar = memo(function Sidebar({
           ) {
             router.push(`/workspace/${workspaceId}/home`)
           }
-          toast.error("Couldn't delete chats", {
-            description: getUserFacingErrorMessage(error, ''),
-          })
+          toastError("Couldn't delete chats", error)
         },
       })
     }

@@ -1,11 +1,12 @@
 'use client'
 
-import { ChipDropdown, ChipLink, ChipSwitch, EmptyLine, Info, SearchField, toast } from '@sim/emcn'
+import { ChipDropdown, ChipLink, ChipSwitch, EmptyLine, Info, SearchField } from '@sim/emcn'
 import { ArrowLeft } from '@sim/emcn/icons'
 import { useQueryStates } from 'nuqs'
 import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
-import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
+import { readableData } from '@/lib/api/client/errors'
 import type {
   AssistantToolPermissionsResponse,
   UpdateAssistantToolPermissionsBody,
@@ -85,10 +86,7 @@ export function AccountToolPermissionsContent({
     update.mutate(
       { revision: data.revision, change },
       {
-        onError: (error) =>
-          toast.error("Couldn't save tool permissions", {
-            description: getUserFacingErrorMessage(error, ''),
-          }),
+        onError: (error) => toastError("Couldn't save tool permissions", error),
       }
     )
   }

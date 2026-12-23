@@ -8,7 +8,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   OverflowText,
-  toast,
   Tooltip,
 } from '@sim/emcn'
 import { PanelLeft, Settings, UserPlus } from '@sim/emcn/icons'
@@ -16,6 +15,7 @@ import { useRouter } from 'next/navigation'
 import { IdentityTile } from '@/components/identity-tile/identity-tile'
 import { getOrganizationSettingsHref } from '@/components/settings/navigation'
 import { SettingsGuardedLink } from '@/components/settings/settings-guarded-link'
+import { toastError } from '@/lib/api/client/error-toast'
 import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { formatShortcut } from '@/lib/core/utils/platform'
 import type { OrganizationSurfaceContext } from '@/lib/organizations/surface'
@@ -149,10 +149,7 @@ export function OrganizationHeader({
             if (!file || isUploadingLogo) return
             uploadLogo(file, {
               onSuccess: () => router.refresh(),
-              onError: (error) =>
-                toast.error("Couldn't upload logo", {
-                  description: getUserFacingErrorMessage(error, ''),
-                }),
+              onError: (error) => toastError("Couldn't upload logo", error),
             })
           }}
         />

@@ -16,7 +16,8 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import { getUserFacingErrorMessage, isApiClientError } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
+import { isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import { fileStorageStatusContract } from '@/lib/api/contracts/storage-transfer'
 import {
@@ -1295,10 +1296,7 @@ export function useUploadWorkspaceFile() {
       if (variables.signal?.aborted) return
       logger.error('Failed to upload file:', error)
       if (!variables.skipToast) {
-        toast.error(`Couldn't upload "${variables.file.name}"`, {
-          description: getUserFacingErrorMessage(error, ''),
-          duration: 5000,
-        })
+        toastError(`Couldn't upload "${variables.file.name}"`, error, { duration: 5000 })
       }
     },
   })
@@ -1529,10 +1527,7 @@ export function useRenameWorkspaceFile() {
     onError: (error, variables, context) => {
       if (context) restoreWorkspaceFileReads(queryClient, context.previous)
       if (!variables.quiet) {
-        toast.error("Couldn't rename file", {
-          description: getUserFacingErrorMessage(error, ''),
-          duration: 5000,
-        })
+        toastError("Couldn't rename file", error, { duration: 5000 })
       }
     },
     onSettled: (_data, error, { workspaceId }) =>
@@ -1592,7 +1587,7 @@ export function useRestoreWorkspaceFile() {
       toast.success('File restored')
     },
     onError: (err) => {
-      toast.error("Couldn't restore file", { description: getUserFacingErrorMessage(err, '') })
+      toastError("Couldn't restore file", err)
     },
     onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({ queryKey: recentlyDeletedKeys.lists() })

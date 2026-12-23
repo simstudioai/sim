@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from 'react'
 import { ActivityRow, Chip, toast } from '@sim/emcn'
 import { Check, Plus } from '@sim/emcn/icons'
 import { AgentSkillsIcon } from '@/components/icons'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 import { captureEvent } from '@/lib/posthog/client'
 import { IntegrationSection } from '@/app/workspace/[workspaceId]/integrations/components/integration-section'
 import { useWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
@@ -102,7 +102,7 @@ export function IntegrationSkillsSection({
           description: `"${skill.name}" is already in this workspace`,
         })
       } else {
-        toast.error("Couldn't add skill", { description: getUserFacingErrorMessage(error, '') })
+        toastError("Couldn't add skill", error)
       }
     } finally {
       inFlight.delete(skill.name)

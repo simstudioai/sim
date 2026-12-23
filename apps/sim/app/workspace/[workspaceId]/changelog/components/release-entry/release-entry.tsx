@@ -1,10 +1,11 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { Badge, Chip, cn, EmptyLine, RowActionsMenu, toast } from '@sim/emcn'
+import { Badge, Chip, cn, EmptyLine, RowActionsMenu } from '@sim/emcn'
 import Link from 'next/link'
 import { QueryLoadError } from '@/components/resource-states'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { ChangelogRelease } from '@/lib/api/contracts/changelog'
 import { ReleaseWorkflows } from '@/app/workspace/[workspaceId]/changelog/components/release-workflows/release-workflows'
 import { editAction } from '@/app/workspace/[workspaceId]/components/row-actions'
@@ -57,10 +58,7 @@ export function ReleaseEntry({ workspaceId, release, canEdit, onEditDetails }: R
                   try {
                     await saveRef.current?.()
                   } catch (error) {
-                    if (!saveFailedRef.current)
-                      toast.error("Couldn't save notes", {
-                        description: getUserFacingErrorMessage(error, ''),
-                      })
+                    if (!saveFailedRef.current) toastError("Couldn't save notes", error)
                     saveFailedRef.current = true
                   } finally {
                     setSavingBody(false)
@@ -99,9 +97,7 @@ export function ReleaseEntry({ workspaceId, release, canEdit, onEditDetails }: R
               saveRef={saveRef}
               onSaveError={(error) => {
                 saveFailedRef.current = true
-                toast.error("Couldn't save notes", {
-                  description: getUserFacingErrorMessage(error, ''),
-                })
+                toastError("Couldn't save notes", error)
               }}
             />
           </div>

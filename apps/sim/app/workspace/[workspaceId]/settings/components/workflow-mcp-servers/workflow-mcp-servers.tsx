@@ -21,7 +21,6 @@ import {
   EmptyLine,
   focusRingOutsetClass,
   OverflowText,
-  toast,
 } from '@sim/emcn'
 import { Check, Plus, Server } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
@@ -33,6 +32,7 @@ import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigat
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
+import { toastError } from '@/lib/api/client/error-toast'
 import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { deleteAction, editAction } from '@/app/workspace/[workspaceId]/components/row-actions'
@@ -234,9 +234,7 @@ function ServerDetailView({
       setEditingParameterDescriptions({})
     } catch (err) {
       logger.error('Failed to update tool:', err)
-      toast.error("Couldn't save workflow", {
-        description: getUserFacingErrorMessage(err, ''),
-      })
+      toastError("Couldn't save workflow", err)
     }
   }
 
@@ -366,9 +364,7 @@ function ServerDetailView({
       setShowEditServer(false)
     } catch (err) {
       logger.error('Failed to update server:', err)
-      toast.error("Couldn't save server", {
-        description: getUserFacingErrorMessage(err, ''),
-      })
+      toastError("Couldn't save server", err)
     }
   }
 

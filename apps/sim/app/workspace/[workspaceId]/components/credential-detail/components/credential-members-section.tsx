@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ChipConfirmModal, toast } from '@sim/emcn'
+import { ChipConfirmModal } from '@sim/emcn'
 import { LogOut } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { useRouter } from 'next/navigation'
@@ -11,7 +11,8 @@ import {
   type MemberRole,
 } from '@/components/permissions'
 import { QueryLoadError } from '@/components/resource-states'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import { useSession } from '@/lib/auth/client'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { MemberRow } from '@/app/workspace/[workspaceId]/settings/components/member-row'
@@ -71,9 +72,7 @@ export function CredentialMembersSection({
     try {
       await upsertMember.mutateAsync({ credentialId, userId, role })
     } catch (error) {
-      toast.error("Couldn't update role", {
-        description: getUserFacingErrorMessage(error, ''),
-      })
+      toastError("Couldn't update role", error)
       logger.error('Failed to change member role', error)
     }
   }

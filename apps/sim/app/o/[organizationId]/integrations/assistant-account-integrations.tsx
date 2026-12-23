@@ -1,7 +1,7 @@
 'use client'
 
-import { ActivityRow, ChipDropdown, toast } from '@sim/emcn'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { ActivityRow, ChipDropdown } from '@sim/emcn'
+import { toastError } from '@/lib/api/client/error-toast'
 import type { SearchIntegrationStatus } from '@/lib/api/contracts/knowledge/search-integrations'
 import type { OrganizationAccountsSettings } from '@/lib/api/contracts/organization-accounts'
 import { assistantSearchSourceForProvider } from '@/lib/assistant-actions/providers'
@@ -39,8 +39,7 @@ export function AssistantAccountIntegrations({
   const connect = useConnectOrganizationAccount()
   const reconnect = useReconnectPersonalOrganizationAccount()
   const ensure = useEnsureOrganizationAccounts()
-  const onError = (error: Error) =>
-    toast.error("Couldn't connect account", { description: getUserFacingErrorMessage(error, '') })
+  const onError = (error: Error) => toastError("Couldn't connect account", error)
   const group = data.credentialGroup
   const { providers, visible } = assistantAccountOptions(data, search)
   const query = search.trim().toLowerCase()

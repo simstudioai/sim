@@ -10,9 +10,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   MENU_STYLES,
-  toast,
 } from '@sim/emcn'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 import type { Meeting } from '@/lib/api/contracts/meetings'
 import { useSession } from '@/lib/auth/client'
 import { MEETING_SPEAKER_NAME_MAX_LENGTH } from '@/lib/meetings/constants'
@@ -39,10 +38,7 @@ export function SpeakerNameMenu({ organizationId, meeting, label, name }: Speake
       { label, name: next },
       {
         onSuccess: () => setOpen(false),
-        onError: (error) =>
-          toast.error("Couldn't name speaker", {
-            description: getUserFacingErrorMessage(error, ''),
-          }),
+        onError: (error) => toastError("Couldn't name speaker", error),
       }
     )
   }

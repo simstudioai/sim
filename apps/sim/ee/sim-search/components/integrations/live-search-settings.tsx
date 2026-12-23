@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation'
 import { useQueryState } from 'nuqs'
 import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { toastError } from '@/lib/api/client/error-toast'
 import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type { SearchIntegrationApproval } from '@/lib/api/contracts/knowledge/search-integrations'
 import { assistantAccountOptions } from '@/lib/credential-groups/member-integrations'
@@ -51,8 +52,7 @@ import { usePermissionConfig } from '@/hooks/use-permission-config'
 
 /** A failed source change, in the settings toast form. */
 function toastUpdateError(title: string) {
-  return (error: unknown) =>
-    toast.error(title, { description: getUserFacingErrorMessage(error, '') })
+  return (error: unknown) => toastError(title, error)
 }
 
 export function LiveSearchSettings() {

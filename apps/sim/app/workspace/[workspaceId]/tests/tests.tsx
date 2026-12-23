@@ -1,12 +1,12 @@
 'use client'
 
 import { useMemo } from 'react'
-import { toast } from '@sim/emcn'
 import { PlayOutline, ShieldCheck } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { QueryLoadError, ResourceNoResults } from '@/components/resource-states'
-import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
+import { readableData } from '@/lib/api/client/errors'
 import type { WorkflowTestRecord } from '@/lib/api/contracts/workflow-tests'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { ownerCell } from '@/app/workspace/[workspaceId]/components/resource/components/owner-cell'
@@ -136,10 +136,7 @@ export function Tests({ workspaceId }: TestsProps) {
                     runTests.mutate(
                       { version: 'deployed' },
                       {
-                        onError: (error) =>
-                          toast.error("Couldn't run tests", {
-                            description: getUserFacingErrorMessage(error, ''),
-                          }),
+                        onError: (error) => toastError("Couldn't run tests", error),
                       }
                     ),
                 },

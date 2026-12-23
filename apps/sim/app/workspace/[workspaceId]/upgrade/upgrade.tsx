@@ -1,14 +1,14 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { ArrowLeft, Chip, cn, pageHeadingClassName, toast } from '@sim/emcn'
+import { ArrowLeft, Chip, cn, pageHeadingClassName } from '@sim/emcn'
 import { SIM_SITE_URL } from '@sim/utils/site'
 import { useRouter } from 'next/navigation'
 import { useQueryState } from 'nuqs'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import { PAGE_HEADER_BAR } from '@/components/page-header-bar'
 import { ResourceLoadError } from '@/components/resource-states'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 import { useSession } from '@/lib/auth/client'
 import {
   getUpgradeCardCta,
@@ -159,11 +159,9 @@ export function Upgrade({ workspaceId }: UpgradeProps) {
           ...cta,
           label: `Switch to ${state.isAnnual ? 'annual' : 'monthly'}`,
           onClick: () =>
-            state.handleSwitchInterval(state.isAnnual ? 'year' : 'month').catch((e) =>
-              toast.error("Couldn't switch billing period", {
-                description: getUserFacingErrorMessage(e, ''),
-              })
-            ),
+            state
+              .handleSwitchInterval(state.isAnnual ? 'year' : 'month')
+              .catch((e) => toastError("Couldn't switch billing period", e)),
         }
       }
       return { ...cta, onClick: () => {}, disabled: true }

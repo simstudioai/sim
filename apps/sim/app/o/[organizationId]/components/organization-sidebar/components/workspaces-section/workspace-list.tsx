@@ -9,13 +9,12 @@ import {
   OverflowText,
   RowActions,
   rowActionsGroupClass,
-  toast,
 } from '@sim/emcn'
 import { MoreHorizontal, Pin } from '@sim/emcn/icons'
 import { IdentityTile } from '@/components/identity-tile/identity-tile'
 import { SettingsGuardedLink } from '@/components/settings/settings-guarded-link'
 import { WorkspaceContextMenu } from '@/components/workspaces/workspace-context-menu'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 import { getWorkspaceInitial } from '@/lib/workspaces/initials'
 import { useOrganizationWorkspaces } from '@/app/o/[organizationId]/components/organization-sidebar/hooks/use-organization-workspaces'
 import { SectionPlaceholder } from '@/app/workspace/[workspaceId]/components/section-placeholder'
@@ -47,9 +46,7 @@ export function WorkspaceList({ organizationId, pathname, flyout }: WorkspaceLis
       try {
         await updateWorkspace({ workspaceId, name })
       } catch (error) {
-        toast.error("Couldn't rename workspace", {
-          description: getUserFacingErrorMessage(error, ''),
-        })
+        toastError("Couldn't rename workspace", error)
         throw error
       }
     },
@@ -242,11 +239,11 @@ export function WorkspaceList({ organizationId, pathname, flyout }: WorkspaceLis
               },
               {
                 onError: (error) =>
-                  toast.error(
+                  toastError(
                     pinnedWorkspaceIds.has(selectedWorkspace.id)
                       ? "Couldn't unpin workspace"
                       : "Couldn't pin workspace",
-                    { description: getUserFacingErrorMessage(error, '') }
+                    error
                   ),
               }
             )

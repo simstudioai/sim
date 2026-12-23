@@ -14,7 +14,7 @@ import {
   toast,
 } from '@sim/emcn'
 import { generateId } from '@sim/utils/id'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 import type { AddWorkflowGroupBodyInput } from '@/lib/api/contracts/tables'
 import type { ColumnDefinition, WorkflowGroup, WorkflowGroupOutput } from '@/lib/table'
 import { columnMatchesRef, getColumnId } from '@/lib/table/column-keys'
@@ -188,9 +188,7 @@ export function EnrichmentConfig({
         toast.success(`Saved "${enrichment.name}"`)
         onClose()
       } catch (err) {
-        toast.error("Couldn't save enrichment", {
-          description: getUserFacingErrorMessage(err, ''),
-        })
+        toastError("Couldn't save enrichment", err)
       }
       return
     }
@@ -229,9 +227,7 @@ export function EnrichmentConfig({
       toast.success(`Added "${enrichment.name}"`)
       onClose()
     } catch (err) {
-      toast.error("Couldn't add enrichment", {
-        description: getUserFacingErrorMessage(err, ''),
-      })
+      toastError("Couldn't add enrichment", err)
     }
   }
 

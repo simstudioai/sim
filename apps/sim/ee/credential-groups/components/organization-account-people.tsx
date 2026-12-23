@@ -5,7 +5,8 @@ import { Badge, ChipConfirmModal, EmptyLine, toast } from '@sim/emcn'
 import { Mail, Plus, Send } from '@sim/emcn/icons'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type {
   CredentialGroup,
   CredentialGroupEnrollmentDetail,
@@ -94,8 +95,7 @@ function lacksConnection(
 
 /** A failed row action, in the settings toast form. */
 function toastMutationError(title: string) {
-  return (error: unknown) =>
-    toast.error(title, { description: getUserFacingErrorMessage(error, '') })
+  return (error: unknown) => toastError(title, error)
 }
 
 export function OrganizationAccountPeople({ organizationId }: OrganizationAccountPeopleProps) {

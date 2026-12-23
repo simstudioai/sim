@@ -31,6 +31,7 @@ import { getDocumentIcon } from '@/components/icons/document-icons'
 import { QueryLoadError, ResourceLoadError, ResourceNoResults } from '@/components/resource-states'
 import { type SettingsAction, SettingsActionChip } from '@/components/settings/settings-header'
 import { LoadingStatus } from '@/components/ui/loading-status'
+import { toastError } from '@/lib/api/client/error-toast'
 import {
   getUserFacingErrorMessage,
   isBlockingQueryError,
@@ -1054,9 +1055,7 @@ function FilesContent() {
       .then(uploadBatch)
       .catch((error) => {
         logger.error('Error uploading files:', error)
-        toast.error("Couldn't upload files", {
-          description: getUserFacingErrorMessage(error, ''),
-        })
+        toastError("Couldn't upload files", error)
       })
       .finally(releaseUpload)
     return uploadQueueRef.current
@@ -1163,9 +1162,7 @@ function FilesContent() {
         })
       } catch (err) {
         logger.error('Failed to download file:', err)
-        toast.error(`Couldn't download "${file.name}"`, {
-          description: getUserFacingErrorMessage(err, ''),
-        })
+        toastError(`Couldn't download "${file.name}"`, err)
       }
     },
     [workspaceId]
@@ -1289,9 +1286,7 @@ function FilesContent() {
         await triggerArchiveDownload({ workspaceId, ...selection })
       } catch (err) {
         logger.error('Failed to download selection:', err)
-        toast.error("Couldn't download the selected files", {
-          description: getUserFacingErrorMessage(err, ''),
-        })
+        toastError("Couldn't download the selected files", err)
       } finally {
         archiveDownloadInFlightRef.current = false
         setIsDownloadingArchive(false)
@@ -1461,9 +1456,7 @@ function FilesContent() {
       listRename.startRename(folderRowId(folder.id), folder.name)
     } catch (error) {
       logger.error('Failed to create folder:', error)
-      toast.error("Couldn't create folder", {
-        description: getUserFacingErrorMessage(error, ''),
-      })
+      toastError("Couldn't create folder", error)
     }
   }, [workspaceId, folders, currentFolderId, listRename.startRename, setSearchTerm])
 

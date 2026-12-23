@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Badge, ChipConfirmModal, ChipDropdown, toast } from '@sim/emcn'
+import { Badge, ChipConfirmModal, ChipDropdown } from '@sim/emcn'
 import { Send } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { isOrgAdminRole, isSearchOnlySeat } from '@sim/platform-authz/predicates'
@@ -14,7 +14,7 @@ import {
   workspaceMemberRemovalLockReason,
   workspaceRoleLockReason,
 } from '@/components/permissions'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 import type {
   RosterMember,
   RosterPendingInvitation,
@@ -325,9 +325,7 @@ export function useWorkspaceInvitationActions(organizationId: string | null) {
       onSelect: () =>
         resendInvitation.mutateAsync({ invitationId, workspaceId }).catch((error) => {
           logger.error('Failed to resend invitation', { error })
-          toast.error("Couldn't resend invite", {
-            description: getUserFacingErrorMessage(error, ''),
-          })
+          toastError("Couldn't resend invite", error)
         }),
     },
     deleteAction(() => setPending({ invitationId, workspaceId, email }), {

@@ -6,7 +6,8 @@ import { Plus, Workspaces } from '@sim/emcn/icons'
 import { useQueryState } from 'nuqs'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
+import { readableData } from '@/lib/api/client/errors'
 import type { OrganizationAccountWorkspaceAccess as WorkspaceAccess } from '@/lib/api/contracts/organization-accounts'
 import { ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT } from '@/lib/credential-groups/limits'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
@@ -95,9 +96,7 @@ function WorkspaceAccessForm({ organizationId, access, search }: WorkspaceAccess
       setEditor(null)
       toast.success('Workspace access updated')
     } catch (error) {
-      toast.error("Couldn't update workspace access", {
-        description: getUserFacingErrorMessage(error, ''),
-      })
+      toastError("Couldn't update workspace access", error)
     }
   }
   const saveGrant = (grant: Grant) => {

@@ -1,12 +1,11 @@
 'use client'
 
 import { type MouseEvent, useCallback, useState } from 'react'
-import { toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { filterUndefined } from '@sim/utils/object'
 import { useRouter } from 'next/navigation'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 import { useUpdateWorkspaceCredential, type WorkspaceCredential } from '@/hooks/queries/credentials'
 import { useSettingsDirtyStore } from '@/stores/settings/dirty/store'
 
@@ -183,9 +182,7 @@ export function useCredentialDetailForm({
         return Object.keys(overrides).length ? { ...current, values: overrides } : null
       })
     } catch (error) {
-      toast.error("Couldn't save changes", {
-        description: getUserFacingErrorMessage(error, ''),
-      })
+      toastError("Couldn't save changes", error)
       logger.error('Failed to save credential details', error)
     }
   }, [

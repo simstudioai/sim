@@ -4,7 +4,7 @@ import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 import {
   getMothershipAttachmentPreviewUrl,
   getMothershipAttachmentUrl,
@@ -176,7 +176,7 @@ export function useFileAttachments(props: UseFileAttachmentsProps) {
             : {}),
         })
       } catch (error) {
-        toast.error("Couldn't add files", { description: getUserFacingErrorMessage(error, '') })
+        toastError("Couldn't add files", error)
         return
       }
 
@@ -237,9 +237,7 @@ export function useFileAttachments(props: UseFileAttachmentsProps) {
         } catch (error) {
           if (!controller.signal.aborted) {
             logger.error(`File upload failed: ${error}`)
-            toast.error(`Couldn't upload "${file.name}"`, {
-              description: getUserFacingErrorMessage(error, ''),
-            })
+            toastError(`Couldn't upload "${file.name}"`, error)
           }
           revokePreviewUrl(placeholder.previewUrl)
           updateAttachedFiles((current) => current.filter((file) => file.id !== placeholder.id))

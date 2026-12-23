@@ -15,7 +15,8 @@ import {
   toast,
 } from '@sim/emcn'
 import { QueryLoadError } from '@/components/resource-states'
-import { getUserFacingErrorMessage, isApiClientError, readableData } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
+import { isApiClientError, readableData } from '@/lib/api/client/errors'
 import type { OrganizationConnectionRequestPolicyState } from '@/lib/api/contracts/organization-accounts'
 import {
   CONNECTION_REQUEST_DAILY_LIMIT_DEFAULT,
@@ -99,10 +100,7 @@ export function OrganizationConnectionRequests({
         return
       }
       // The open modal shows other errors itself; only the header switch needs a toast.
-      if (!editing)
-        toast.error("Couldn't update connection requests", {
-          description: getUserFacingErrorMessage(error, ''),
-        })
+      if (!editing) toastError("Couldn't update connection requests", error)
     }
   }
 

@@ -11,12 +11,12 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  toast,
 } from '@sim/emcn'
 import { CircleCheck, Database, Plus } from '@sim/emcn/icons'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
+import { readableData } from '@/lib/api/client/errors'
 import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import {
@@ -82,9 +82,7 @@ export function KnowledgeGraphs({ organizationId }: KnowledgeGraphsProps) {
                               { spaceId: space.id },
                               {
                                 onError: (failure) =>
-                                  toast.error("Couldn't switch knowledge graph", {
-                                    description: getUserFacingErrorMessage(failure, ''),
-                                  }),
+                                  toastError("Couldn't switch knowledge graph", failure),
                               }
                             ),
                         },

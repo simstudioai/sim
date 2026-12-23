@@ -6,7 +6,7 @@ import { Play, Zap } from '@sim/emcn/icons'
 import { formatDateTime } from '@sim/utils/formatting'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 import type { DataDrain } from '@/lib/api/contracts/data-drains'
 import { formatFileSize } from '@/lib/uploads/utils/file'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
@@ -96,9 +96,7 @@ export function DataDrainDetail({ organizationId, drain, onBack }: DataDrainDeta
       })
       toast.success(drain.enabled ? 'Drain disabled' : 'Drain enabled')
     } catch (error) {
-      toast.error("Couldn't update drain", {
-        description: getUserFacingErrorMessage(error, ''),
-      })
+      toastError("Couldn't update drain", error)
     }
   }
 
@@ -107,9 +105,7 @@ export function DataDrainDetail({ organizationId, drain, onBack }: DataDrainDeta
       await runDrain.mutateAsync({ organizationId, drainId: drain.id })
       toast.success('Run queued')
     } catch (error) {
-      toast.error("Couldn't run drain", {
-        description: getUserFacingErrorMessage(error, ''),
-      })
+      toastError("Couldn't run drain", error)
     }
   }
 
@@ -118,9 +114,7 @@ export function DataDrainDetail({ organizationId, drain, onBack }: DataDrainDeta
       await testDrain.mutateAsync({ organizationId, drainId: drain.id })
       toast.success('Connection test passed')
     } catch (error) {
-      toast.error("Couldn't connect to the destination", {
-        description: getUserFacingErrorMessage(error, ''),
-      })
+      toastError("Couldn't connect to the destination", error)
     }
   }
 

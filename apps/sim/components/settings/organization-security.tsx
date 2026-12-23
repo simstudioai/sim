@@ -6,7 +6,8 @@ import { isOrgAdminRole } from '@sim/platform-authz/predicates'
 import dynamic from 'next/dynamic'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
+import { readableData } from '@/lib/api/client/errors'
 import type { OrganizationTwoFactorPolicy } from '@/lib/api/contracts/organization'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
@@ -105,9 +106,7 @@ function OrganizationTwoFactorSection({ organizationId }: OrganizationSecuritySe
       await updatePolicy.mutateAsync({ organizationId, requireTwoFactor: false })
       toast.success('Two-factor authentication is now optional')
     } catch (updateError) {
-      toast.error("Couldn't update the two-factor requirement", {
-        description: getUserFacingErrorMessage(updateError, ''),
-      })
+      toastError("Couldn't update the two-factor requirement", updateError)
     }
   }
 

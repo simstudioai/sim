@@ -15,7 +15,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryClient } from '@tanstack/react-query'
 import { SlackIcon } from '@/components/icons'
 import { LoadingStatus } from '@/components/ui/loading-status'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 import type { WorkspaceCredential } from '@/lib/api/contracts'
 import type { OrganizationCredential } from '@/lib/api/contracts/organization-credentials'
 import { resourceScopeFields, resourceScopeFromOwner } from '@/lib/core/resource-scope'
@@ -374,10 +374,7 @@ export function SlackManagedUsersModal({
         onOpenChange(false)
         reset()
       } catch (failure) {
-        if (!controller.signal.aborted)
-          toast.error("Couldn't connect Slack", {
-            description: getUserFacingErrorMessage(failure, ''),
-          })
+        if (!controller.signal.aborted) toastError("Couldn't connect Slack", failure)
       } finally {
         if (nativeAbort.current === controller) {
           nativeAbort.current = null
@@ -419,9 +416,7 @@ export function SlackManagedUsersModal({
       opened.close()
       popup.current = null
       setPending(false)
-      toast.error("Couldn't start Slack authorization", {
-        description: getUserFacingErrorMessage(authorizationError, ''),
-      })
+      toastError("Couldn't start Slack authorization", authorizationError)
     }
   }
 

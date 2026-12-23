@@ -15,7 +15,6 @@ import {
   OverflowText,
   scrollFadeAttributes,
   scrollFadeClass,
-  toast,
   useScrollEdges,
 } from '@sim/emcn'
 import { ArrowLeft, Share } from '@sim/emcn/icons'
@@ -24,6 +23,7 @@ import { formatDateTime } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
 import { ResourceLoadError } from '@/components/resource-states'
 import { SaveDiscardChips } from '@/components/settings/save-discard-actions'
+import { toastError } from '@/lib/api/client/error-toast'
 import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type { CredentialWorkflowUsage } from '@/lib/api/contracts/credentials'
 import { writeOAuthReturnContext } from '@/lib/credentials/client-state'
@@ -248,9 +248,7 @@ export function ConnectedCredentialDetail({
         })
       }
     } catch (error: unknown) {
-      toast.error("Couldn't reconnect account", {
-        description: getUserFacingErrorMessage(error, ''),
-      })
+      toastError("Couldn't reconnect account", error)
       logger.error('Failed to reconnect OAuth credential', error)
     }
   }

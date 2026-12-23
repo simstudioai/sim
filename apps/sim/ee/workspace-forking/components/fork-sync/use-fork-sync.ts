@@ -3,7 +3,7 @@
 import { type Dispatch, type SetStateAction, useCallback, useMemo, useState } from 'react'
 import { toast } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 import type {
   ForkClearedRef,
   ForkCopyableUnmapped,
@@ -827,10 +827,7 @@ export function useForkSync(params: {
           setReconfig((current) => (current === submittedReconfig ? {} : current))
           toast.success('Mapping saved')
         },
-        onError: (error) =>
-          toast.error("Couldn't save mapping", {
-            description: getUserFacingErrorMessage(error, ''),
-          }),
+        onError: (error) => toastError("Couldn't save mapping", error),
       }
     )
   }
@@ -1063,9 +1060,7 @@ export function useForkSync(params: {
         toast.success(label)
       }
     } catch (error) {
-      toast.error("Couldn't sync", {
-        description: getUserFacingErrorMessage(error, ''),
-      })
+      toastError("Couldn't sync", error)
     }
   }
 

@@ -5,7 +5,8 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { filterUndefined } from '@sim/utils/object'
 import { useQueryClient } from '@tanstack/react-query'
 import { requestRaw } from '@/lib/api/client'
-import { getUserFacingErrorMessage, isApiClientError } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
+import { isApiClientError } from '@/lib/api/client/errors'
 import { wandGenerateStreamContract } from '@/lib/api/contracts'
 import { isAdminRaisedScope } from '@/lib/billing/limit-scope'
 import { readSSEStream } from '@/lib/core/utils/sse'
@@ -324,9 +325,7 @@ export function useWand({
           const message = getErrorMessage(error, '') || 'Generation failed'
           logger.error('Wand generation failed', { error })
           setError(message)
-          toast.error("Couldn't generate", {
-            description: getUserFacingErrorMessage(error, ''),
-          })
+          toastError("Couldn't generate", error)
         }
       } finally {
         setIsLoading(false)

@@ -13,7 +13,8 @@ import {
 import { PERMISSION_OPTIONS } from '@/components/permissions'
 import { QueryLoadError } from '@/components/resource-states'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
-import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
+import { readableData } from '@/lib/api/client/errors'
 import type {
   ScimGroupMappingBody,
   ScimGroupMappingView,
@@ -87,9 +88,7 @@ function AddMapping({ organizationId, groupId }: AddMappingProps) {
       discardMapping()
       toast.success('Mapping added')
     } catch (error) {
-      toast.error("Couldn't add mapping", {
-        description: getUserFacingErrorMessage(error, ''),
-      })
+      toastError("Couldn't add mapping", error)
     }
   }
 

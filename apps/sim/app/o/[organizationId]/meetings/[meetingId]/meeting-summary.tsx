@@ -1,10 +1,10 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
-import { Chip, ChipConfirmModal, toast } from '@sim/emcn'
+import { Chip, ChipConfirmModal } from '@sim/emcn'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import { LoadingStatus } from '@/components/ui'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 import type { Meeting } from '@/lib/api/contracts/meetings'
 import { MEETING_MIN_SPEECH_MS } from '@/lib/meetings/constants'
 import { summaryMarkdown } from '@/lib/meetings/summary/page'
@@ -50,10 +50,7 @@ export function useSummarizeAgain(organizationId: string, meeting: Meeting) {
       meeting.summary?.edited
         ? setConfirming(true)
         : mutation.mutate(false, {
-            onError: (error) =>
-              toast.error("Couldn't regenerate summary", {
-                description: getUserFacingErrorMessage(error, ''),
-              }),
+            onError: (error) => toastError("Couldn't regenerate summary", error),
           }),
     isPending: mutation.isPending,
     modal,
@@ -69,10 +66,7 @@ function RetrySummary({ organizationId, meeting }: SummaryOfMeetingProps) {
       disabled={isPending}
       onClick={() =>
         retry(false, {
-          onError: (error) =>
-            toast.error("Couldn't summarize meeting", {
-              description: getUserFacingErrorMessage(error, ''),
-            }),
+          onError: (error) => toastError("Couldn't summarize meeting", error),
         })
       }
     >

@@ -19,6 +19,7 @@ import { useQueryStates } from 'nuqs'
 import { PermissionAccessBoundary } from '@/components/access-requests/permission-access-boundary'
 import { QueryLoadError, ResourceLoadError, ResourceNoResults } from '@/components/resource-states'
 import type { SettingsAction } from '@/components/settings/settings-header'
+import { toastError } from '@/lib/api/client/error-toast'
 import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import type { TableDefinition } from '@/lib/table'
 import { generateUniqueTableName, MAX_TABLE_BATCH_ITEMS } from '@/lib/table/constants'
@@ -242,10 +243,7 @@ function TablesContent() {
             updates: { name },
           })
           .catch((err: unknown) => {
-            toast.error("Couldn't rename folder", {
-              description: getUserFacingErrorMessage(err, ''),
-              duration: 5000,
-            })
+            toastError("Couldn't rename folder", err, { duration: 5000 })
             throw err
           })
       }
@@ -258,10 +256,7 @@ function TablesContent() {
       updateFolder
         .mutateAsync({ workspaceId, resourceType: 'table', id: folderId, updates: { name } })
         .catch((err: unknown) => {
-          toast.error("Couldn't rename folder", {
-            description: getUserFacingErrorMessage(err, ''),
-            duration: 5000,
-          })
+          toastError("Couldn't rename folder", err, { duration: 5000 })
           throw err
         }),
   })
@@ -955,11 +950,7 @@ function TablesContent() {
       updateFolder.mutate(
         { workspaceId, resourceType: 'table', id: folderId, updates: { parentId } },
         {
-          onError: (err) =>
-            toast.error("Couldn't move folder", {
-              description: getUserFacingErrorMessage(err, ''),
-              duration: 5000,
-            }),
+          onError: (err) => toastError("Couldn't move folder", err, { duration: 5000 }),
         }
       )
     },
@@ -1273,10 +1264,7 @@ function TablesContent() {
       startFolderRename(folder)
     } catch (err) {
       logger.error('Failed to create folder:', err)
-      toast.error("Couldn't create folder", {
-        description: getUserFacingErrorMessage(err, ''),
-        duration: 5000,
-      })
+      toastError("Couldn't create folder", err, { duration: 5000 })
     }
   }, [workspaceId, folders, currentFolderId, createFolderAsync, setSearchTerm, startFolderRename])
 

@@ -1,13 +1,14 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { EmptyLine, toast } from '@sim/emcn'
+import { EmptyLine } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { QueryLoadError } from '@/components/resource-states'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
+import { readableData } from '@/lib/api/client/errors'
 import { CreateKeyModal, KeysList } from '@/app/workspace/[workspaceId]/settings/components/keys'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import {
@@ -97,9 +98,7 @@ export function Copilot() {
                 await deleteKeyMutation.mutateAsync({ keyId: key.id })
               } catch (deleteError) {
                 logger.error('Failed to delete copilot API key', { error: deleteError })
-                toast.error("Couldn't revoke Chat key", {
-                  description: getUserFacingErrorMessage(deleteError, ''),
-                })
+                toastError("Couldn't revoke Chat key", deleteError)
               }
             }}
           />

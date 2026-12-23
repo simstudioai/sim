@@ -1,10 +1,10 @@
 'use client'
 
 import { useCallback, useMemo } from 'react'
-import { toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import type { AddPeopleTarget } from '@/components/permissions'
-import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
+import { readableData } from '@/lib/api/client/errors'
 import type { SkillEditor } from '@/lib/api/contracts'
 import { useRemoveSkillMember, useSkillMembers, useUpsertSkillMember } from '@/hooks/queries/skills'
 
@@ -66,9 +66,7 @@ export function useSkillEditorsController({
         await removeEditorAsync({ skillId, workspaceId, userId })
       } catch (error) {
         logger.error('Failed to remove skill editor', error)
-        toast.error("Couldn't remove editor", {
-          description: getUserFacingErrorMessage(error, ''),
-        })
+        toastError("Couldn't remove editor", error)
       }
     },
     [removeEditorAsync, skillId, workspaceId]

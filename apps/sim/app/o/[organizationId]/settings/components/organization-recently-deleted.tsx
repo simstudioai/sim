@@ -1,10 +1,10 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { toast } from '@sim/emcn'
 import { compareStrings } from '@sim/utils/string'
 import { useRouter } from 'next/navigation'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import {
@@ -78,9 +78,7 @@ export function OrganizationRecentlyDeleted({ organizationId }: OrganizationRece
       await restoreChat.mutateAsync(resource.id)
       setRestored((prev) => new Map(prev).set(resource.id, resource))
     } catch (restoreError) {
-      toast.error("Couldn't restore chat", {
-        description: getUserFacingErrorMessage(restoreError, ''),
-      })
+      toastError("Couldn't restore chat", restoreError)
     } finally {
       setRestoringIds((prev) => {
         const next = new Set(prev)

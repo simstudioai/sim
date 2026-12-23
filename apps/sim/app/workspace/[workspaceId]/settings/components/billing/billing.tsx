@@ -6,6 +6,7 @@ import { formatDate } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
 import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { toastError } from '@/lib/api/client/error-toast'
 import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import { useSession, useSubscription } from '@/lib/auth/client'
 import { ON_DEMAND_UNLIMITED, USAGE_UNAVAILABLE_MESSAGE } from '@/lib/billing/constants'
@@ -351,9 +352,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
       }
     } catch (error) {
       logger.error('Failed to toggle on-demand billing', { error })
-      toast.error("Couldn't update on-demand usage", {
-        description: getUserFacingErrorMessage(error, ''),
-      })
+      toastError("Couldn't update on-demand usage", error)
     }
   }
 
@@ -379,9 +378,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
         onError: (error) => {
           portalWindow?.close()
           logger.error('Failed to open billing portal', { error })
-          toast.error("Couldn't open billing portal", {
-            description: getUserFacingErrorMessage(error, ''),
-          })
+          toastError("Couldn't open billing portal", error)
         },
       }
     )
@@ -401,9 +398,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
       })
     } catch (error) {
       logger.error('Failed to cancel subscription', { error })
-      toast.error("Couldn't cancel subscription", {
-        description: getUserFacingErrorMessage(error, ''),
-      })
+      toastError("Couldn't cancel subscription", error)
     }
   }
 
@@ -419,9 +414,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
       else await refetchSubscription()
     } catch (error) {
       logger.error('Failed to restore subscription', { error })
-      toast.error("Couldn't restore subscription", {
-        description: getUserFacingErrorMessage(error, ''),
-      })
+      toastError("Couldn't restore subscription", error)
     }
   }
 
@@ -672,10 +665,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
                 onClick={() =>
                   endProTrial.mutate(undefined, {
                     onSuccess: () => toast.success('Your paid plan has started'),
-                    onError: (error) =>
-                      toast.error("Couldn't start your paid plan", {
-                        description: getUserFacingErrorMessage(error, ''),
-                      }),
+                    onError: (error) => toastError("Couldn't start your paid plan", error),
                   })
                 }
               >

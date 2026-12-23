@@ -1,14 +1,15 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { Avatar, Chip, ChipTabs, cn, focusRingOutsetClass, OverflowText, toast } from '@sim/emcn'
+import { Avatar, Chip, ChipTabs, cn, focusRingOutsetClass, OverflowText } from '@sim/emcn'
 import { Mic } from '@sim/emcn/icons'
 import { formatDay } from '@sim/utils/formatting'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { QueryLoadError } from '@/components/resource-states'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { MeetingListItem } from '@/lib/api/contracts/meetings'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { MEETING_COLUMNS, MEETING_VIEWS } from '@/app/o/[organizationId]/meetings/columns'
@@ -50,10 +51,7 @@ function RestoreMeeting({ organizationId, meeting }: RestoreMeetingProps) {
       aria-label={`Restore ${meeting.title}`}
       onClick={() =>
         restore(meeting.id, {
-          onError: (error) =>
-            toast.error("Couldn't restore meeting", {
-              description: getUserFacingErrorMessage(error, ''),
-            }),
+          onError: (error) => toastError("Couldn't restore meeting", error),
         })
       }
     >
@@ -91,10 +89,7 @@ export function Meetings({ organizationId }: MeetingsProps) {
       rename.mutateAsync(
         { meetingId, title },
         {
-          onError: (error) =>
-            toast.error("Couldn't rename meeting", {
-              description: getUserFacingErrorMessage(error, ''),
-            }),
+          onError: (error) => toastError("Couldn't rename meeting", error),
         }
       ),
   })
