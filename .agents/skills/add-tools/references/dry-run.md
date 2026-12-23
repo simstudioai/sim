@@ -8,11 +8,13 @@ Rules for the last step of Declaring the effect in `../SKILL.md`.
   `sideEffects.stubbed` with the request you expect (an HTTP tool's `method`, `url` and `body`, or an
   in-process operation's input, credentials redacted), and each `read` must run for real and return
   live data; a read listed there is labelled `write`, unless its entry has `reason: "placeholder"`
-  (it would have sent a stubbed write's placeholder id, so give it a real id). A write missing
+  (it would have sent a stubbed write's placeholder id, so give it a real id) or
+  `reason: "mcp-read-only"` (an MCP server's tool, not a Sim tool). A write missing
   from `stubbed` may not have been reached (an untaken branch, or a block answered by `--mock`),
   so first confirm its block ran in the trace: a reached write is absent only when its block was
-  `--allow`ed and sent it for real, so a reached, unallowed write missing from `stubbed` is
-  labelled `read`. `stubbed` keeps at most
+  `--allow`ed and sent it for real, or when the tool's `readsWhen(params)` is true for that call (a
+  `write` tool sends such a call like a read), so a reached, unallowed write missing from `stubbed`
+  whose `readsWhen` is false or absent is labelled `read`. `stubbed` keeps at most
   50 entries and counts the rest in `sideEffects.omitted.stubbed`, so a write past the cap is
   counted, not missing: test one tool per run, or few enough to fit. An entry's `request` is `null`
   when the run cannot vouch that no secret remains in it, or cannot build it once secrets are

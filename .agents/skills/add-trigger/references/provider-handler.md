@@ -2,6 +2,8 @@
 
 A webhook provider handler with HMAC auth, event matching, input formatting, and idempotency. Keep the signature validator a private function in the handler file.
 
+`matchEvent` calls `is{Service}EventMatch(triggerId, body)`, which the Step 1 `utils.ts` does not include: add it there as `(triggerId: string, body: Record<string, unknown>) => boolean`, true when the payload's event belongs to that trigger.
+
 ```typescript
 import { createLogger } from '@sim/logger'
 import { safeCompare } from '@sim/security/compare'
