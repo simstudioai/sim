@@ -1080,12 +1080,18 @@ struct AXTraversalQueue<Element> {
     /// Whether entries outside closed menus are still unread.
     var contentPending: Bool { priorityIndex < priority.count || contentIndex < content.count }
 }
+/// Up to `limit` elements of a list attribute, and whether the read left any out. An element that counts
+/// children it cannot return (Reminders rows hold one, failing every read with kAXErrorFailure) hides
+/// nothing a later read could see, so only a timeout or a list past `limit` counts as left out.
 func pagedElements(_ element: AXUIElement, name: String, limit: Int) -> ([AXUIElement], Bool) {
     var count = 0
     guard AXUIElementGetAttributeValueCount(element, name as CFString, &count) == .success, count > 0 else { return ([], false) }
     var values: CFArray?
-    guard AXUIElementCopyAttributeValues(element, name as CFString, 0, min(count, limit), &values) == .success else { return ([], true) }
-    return (values as? [AXUIElement] ?? [], count > limit)
+    switch AXUIElementCopyAttributeValues(element, name as CFString, 0, min(count, limit), &values) {
+    case .success: return (values as? [AXUIElement] ?? [], count > limit)
+    case .failure: return ([], false)
+    default: return ([], true)
+    }
 }
 func ancestorPath(_ element: AXUIElement, to root: AXUIElement) throws -> [AXUIElement]? {
     var path: [AXUIElement] = []
