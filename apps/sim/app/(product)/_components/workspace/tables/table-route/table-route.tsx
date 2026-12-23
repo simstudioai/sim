@@ -619,7 +619,7 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
     <>
       <RecordButton label='Rename' icon='I036' onClick={() => setRenamingTable(true)} />
       {canAdmin && (
-        <RecordButton label='Security' icon='lock' onClick={() => setShowLockSettings(true)} />
+        <RecordButton label='Security' icon='I136' onClick={() => setShowLockSettings(true)} />
       )}
       <RecordButton
         label='Delete'

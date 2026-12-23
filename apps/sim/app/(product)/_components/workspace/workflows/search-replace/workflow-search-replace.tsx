@@ -649,7 +649,7 @@ function WorkflowSearchReplacePanel({ focusRef }: WorkflowSearchReplacePanelProp
         <div className={styles.grid}>
           <Button
             label={isReplaceExpanded ? 'Hide replace controls' : 'Show replace controls'}
-            iconLeft={isReplaceExpanded ? 'I051' : 'I090'}
+            iconLeft={isReplaceExpanded ? 'I051' : 'I032'}
             onClick={() => setIsReplaceExpanded((expanded) => !expanded)}
           />
           <div

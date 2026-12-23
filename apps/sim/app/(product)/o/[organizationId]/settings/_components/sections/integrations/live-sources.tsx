@@ -167,7 +167,7 @@ export function LiveSources() {
         ? [{ label: 'Slack app', icon: 'I123' as const, href: slackHref }]
         : []),
       ...(LIVE_SEARCH_SERVICE_PROVIDERS.includes(type) && !meta.serviceAccountOnly
-        ? [{ label: 'Configure', icon: 'I050' as const, onSelect: () => setEditing(integration) }]
+        ? [{ label: 'Configure', icon: 'I116' as const, onSelect: () => setEditing(integration) }]
         : []),
     ]
     return {
@@ -202,10 +202,10 @@ export function LiveSources() {
                   icon: 'I137',
                   href: surfaceHref(surface, '/settings/integrations/secrets'),
                 }
-              : { label: 'Configure', icon: 'I050', onSelect: () => setConfiguringSecrets(true) },
+              : { label: 'Configure', icon: 'I116', onSelect: () => setConfiguringSecrets(true) },
           more:
             secretSource.mode === 'organization'
-              ? [{ label: 'Configure', icon: 'I050', onSelect: () => setConfiguringSecrets(true) }]
+              ? [{ label: 'Configure', icon: 'I116', onSelect: () => setConfiguringSecrets(true) }]
               : [],
           removeConsequence: 'Its organization and member secrets are deleted',
           onRemove: () => removeSecrets(secretSource.id),

@@ -182,9 +182,6 @@
   flex: 1;
   min-width: 0;
 }
-.forward svg {
-  transform: scaleX(-1);
-}
 .website {
   overflow-y: auto;
 }

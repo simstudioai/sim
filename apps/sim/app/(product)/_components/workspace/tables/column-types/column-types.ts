@@ -28,7 +28,7 @@ const COLUMN_TYPE_GLYPHS: Record<string, IconName> = {
   date: 'calendar',
   json: 'type-json',
   select: 'tag',
-  ttl: 'type-ttl',
+  ttl: 'I046',
 }
 
 /** The glyph for a stored column type; an unknown type reads as text, as the registry falls back. */
@@ -47,7 +47,7 @@ const COLUMN_TYPE_OPTIONS: ColumnTypeOption[] = [
     icon: columnTypeGlyph(definition.id),
     maxPerTable: definition.maxPerTable,
   })),
-  { type: 'workflow', label: 'Workflow', icon: 'play' },
+  { type: 'workflow', label: 'Workflow', icon: 'I118' },
 ]
 
 function columnTypeLimitMessage(label: string, maxPerTable: number): string {

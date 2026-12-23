@@ -78,7 +78,7 @@ export function LiveTurnReceipts({
             Action details unavailable
           </p>
           {recovery.failed && (
-            <Button size='sm' disabled={recovery.fetching} onClick={recovery.retry}>
+            <Button size='sm' iconLeft='I065' disabled={recovery.fetching} onClick={recovery.retry}>
               Retry
             </Button>
           )}

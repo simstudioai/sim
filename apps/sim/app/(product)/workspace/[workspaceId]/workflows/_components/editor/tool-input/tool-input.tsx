@@ -1249,12 +1249,14 @@ export const ToolInput = memo(function ToolInput({
                       {
                         id: 'remove',
                         label: 'Remove',
+                        icon: 'I105',
                         disabled: isPreview || disabled,
                         onSelect: () => handleRemoveTool(toolIndex),
                       },
                       {
                         id: 'remove-server',
                         label: `Remove all from ${tool.params?.serverName || 'server'}`,
+                        icon: 'I105',
                         disabled: isPreview || disabled,
                         onSelect: () => handleRemoveAllFromServer(tool.params?.serverId),
                       },

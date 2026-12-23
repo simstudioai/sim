@@ -182,7 +182,7 @@ function AccountActions({
     <>
       {permissionAccounts.map((account) => (
         <Button
-          iconLeft='I050'
+          iconLeft='list-checked'
           key={account.credentialId}
           href={surfaceHref(
             surface,
@@ -208,7 +208,7 @@ function AccountActions({
                 {
                   id: 'connect',
                   label: connecting ? 'Connecting' : accounts.length ? 'Add account' : 'Connect',
-                  icon: 'I074' as const,
+                  icon: accounts.length ? ('I074' as const) : ('I070' as const),
                   disabled: pending || !connectionReady,
                   separatorBefore: accounts.length > 0,
                   onSelect: onConnect,

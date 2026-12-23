@@ -107,7 +107,7 @@ export function LiveIntegrationDetails({
   const [only] = methods
   const connect =
     methods.length === 1 && only ? (
-      <Button iconLeft='link' disabled={pending} onClick={only.onSelect}>
+      <Button iconLeft='I070' disabled={pending} onClick={only.onSelect}>
         {only.oauth ? 'Connect' : only.label}
       </Button>
     ) : methods.length > 1 ? (
@@ -115,7 +115,7 @@ export function LiveIntegrationDetails({
         label='Connect'
         triggerSize='default'
         triggerVariant='outline'
-        icon='link'
+        icon='I070'
         triggerText='Connect'
         disabled={pending}
         actions={methods.map((method) => ({
@@ -126,7 +126,7 @@ export function LiveIntegrationDetails({
       />
     ) : (
       <Button
-        iconLeft='link'
+        iconLeft='I070'
         disabled
         disabledReason={unavailableReason ?? emptyNotice ?? 'Nothing here can be connected'}
       >

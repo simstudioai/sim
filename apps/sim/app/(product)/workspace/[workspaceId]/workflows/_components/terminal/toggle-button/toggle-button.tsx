@@ -11,7 +11,7 @@ export function ToggleButton({ isExpanded, onToggle }: ToggleButtonProps) {
   return (
     <Button
       label={isExpanded ? 'Collapse terminal' : 'Expand terminal'}
-      iconLeft={isExpanded ? 'I051' : 'I090'}
+      iconLeft={isExpanded ? 'I051' : 'I032'}
       size='sm'
       onClick={onToggle}
     />

@@ -600,7 +600,7 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
       {
         id: 'download-code',
         label: 'Download as code',
-        icon: 'I075',
+        icon: 'code',
         disabled: downloadCode.isDownloading,
         onSelect: () => void downloadCode.downloadWorkflowCode(workflow),
       },

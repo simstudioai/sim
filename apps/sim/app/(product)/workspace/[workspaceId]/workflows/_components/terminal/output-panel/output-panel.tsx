@@ -316,13 +316,14 @@ export const OutputPanel = memo(function OutputPanel({
           {
             id: 'copy-selection',
             label: 'Copy selection',
+            icon: 'I006',
             disabled: !menu?.selection,
             onSelect: () => {
               if (menu?.selection) void copy(menu.selection)
             },
           },
-          { id: 'copy-all', label: 'Copy all', onSelect: copyAll },
-          { id: 'search', label: 'Search', onSelect: activateSearch },
+          { id: 'copy-all', label: 'Copy all', icon: 'I006', onSelect: copyAll },
+          { id: 'search', label: 'Search', icon: 'I089', onSelect: activateSearch },
           {
             id: 'structured',
             label: 'Structured view',
@@ -340,6 +341,7 @@ export const OutputPanel = memo(function OutputPanel({
           {
             id: 'clear',
             label: 'Clear console',
+            icon: 'trash',
             separatorBefore: true,
             onSelect: onClearConsole,
           },

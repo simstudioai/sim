@@ -88,7 +88,7 @@ export function Section({
         <Collapsible.Trigger className={styles.title} data-collapsible=''>
           {label}
           <span className={styles.chevron} aria-hidden>
-            <Icon name={collapse.open ? 'I051' : 'I090'} />
+            <Icon name={collapse.open ? 'I051' : 'I032'} />
           </span>
         </Collapsible.Trigger>
       )}

@@ -163,7 +163,7 @@ export function Table({
                 <Button
                   label='Delete row'
                   aria-label={`Delete row ${rowIndex + 1}`}
-                  iconLeft='I105'
+                  iconLeft='trash'
                   onClick={() => deleteRow(rowIndex)}
                 />
               )}

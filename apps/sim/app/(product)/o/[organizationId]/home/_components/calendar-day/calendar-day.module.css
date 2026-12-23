@@ -18,9 +18,6 @@
   block-size: 0;
   gap: var(--gap-item);
 }
-.dayControls [aria-label="Previous day"] svg {
-  transform: scaleX(-1);
-}
 /* Fills what the widget's one height leaves below the toolbar, and scrolls its hours inside it. */
 .viewport {
   position: relative;

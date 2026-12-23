@@ -94,7 +94,7 @@ export function TagEntryRow({
             <Button
               label='Delete tag'
               aria-label={`Delete ${name.toLowerCase()}`}
-              iconLeft='I105'
+              iconLeft='trash'
               size='sm'
               onClick={() => onRemove(tag.id)}
             />

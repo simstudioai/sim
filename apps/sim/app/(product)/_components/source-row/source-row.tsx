@@ -65,7 +65,7 @@ export function SourceRow({ row, onOpen, onSummarize, onLeave }: SourceRowProps)
         {
           id: 'summarize',
           label: 'Summarize',
-          icon: 'I073',
+          icon: 'sparkles',
           onSelect: () => onSummarize(row),
         },
       ]

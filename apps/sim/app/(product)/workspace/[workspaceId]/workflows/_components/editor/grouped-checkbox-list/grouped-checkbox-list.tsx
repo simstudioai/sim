@@ -88,7 +88,7 @@ export function GroupedCheckboxList({
       <Button
         variant='outline'
         size='sm'
-        iconLeft='I050'
+        iconLeft='I116'
         aria-label={`Configure PII types, ${summary.toLowerCase()}`}
         disabled={disabled}
         onClick={() => setOpen(true)}

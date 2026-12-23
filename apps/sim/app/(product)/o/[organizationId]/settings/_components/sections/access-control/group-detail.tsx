@@ -120,7 +120,7 @@ function GroupMembers({ organizationId, group }: GroupMembersProps) {
   return (
     <>
       <SettingsHeaderActions>
-        <Button iconLeft='I074' onClick={() => setAdding(true)}>
+        <Button iconLeft='invite' onClick={() => setAdding(true)}>
           Add members
         </Button>
       </SettingsHeaderActions>

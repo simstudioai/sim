@@ -35,7 +35,7 @@ export function Collapsible({
     <>
       {label}
       <span className={styles.collapsed}>
-        <Icon name='I090' />
+        <Icon name='I032' />
       </span>
       <span className={styles.expanded}>
         <Icon name='I051' />

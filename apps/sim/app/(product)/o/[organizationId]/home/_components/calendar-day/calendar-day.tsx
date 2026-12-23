@@ -138,7 +138,7 @@ export function CalendarDay({ calendar, onDayChange, onReturnToToday, onRetry }:
               Now
             </Button>
           )}
-          <Button iconLeft='I032' label='Previous day' onClick={() => onDayChange(-1)} />
+          <Button iconLeft='I140' label='Previous day' onClick={() => onDayChange(-1)} />
           <Button iconLeft='I032' label='Next day' onClick={() => onDayChange(1)} />
         </div>
       </div>

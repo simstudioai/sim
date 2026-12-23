@@ -14,7 +14,7 @@ const KIND_MARKS: Partial<Record<MentionKind, SuggestionMark>> = {
   table: { name: 'I033' },
   knowledge: { name: 'I004' },
   workflow: { name: 'I118' },
-  skill: { name: 'I127' },
+  skill: { name: 'I044' },
 }
 
 const IMAGE_NAME = /\.(?:png|jpe?g|gif|webp|avif|bmp|ico|svg|heic|heif)$/i

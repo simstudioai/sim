@@ -46,7 +46,7 @@ function ColumnTypeGlyph({ type, isWorkflowColumn, sourceInfo }: ColumnTypeGlyph
     )
   }
   if (sourceInfo?.blockType) return <Icon providerId={sourceInfo.blockType} />
-  return <Icon name='play' />
+  return <Icon name='I118' />
 }
 
 interface ColumnHeaderProps {

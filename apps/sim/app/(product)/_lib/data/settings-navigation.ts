@@ -19,7 +19,7 @@ const LIVE_SETTINGS = [
       {
         key: 'keyboard-shortcuts',
         title: 'Keyboard shortcuts',
-        icon: 'I044',
+        icon: 'keyboard',
         description: 'Move around Sim from the keyboard',
       },
       {
@@ -31,7 +31,7 @@ const LIVE_SETTINGS = [
       {
         key: 'desktop',
         title: 'Desktop',
-        icon: 'I038',
+        icon: 'desktop',
         desktop: 'settings',
         description: 'Manage how the desktop app runs on this computer',
       },
@@ -63,7 +63,7 @@ const LIVE_SETTINGS = [
       {
         key: 'members',
         title: 'Members',
-        icon: 'I139',
+        icon: 'I133',
         description: 'Invite people and manage their roles',
       },
       {
@@ -87,19 +87,19 @@ const LIVE_SETTINGS = [
       {
         key: 'recently-deleted',
         title: 'Recently deleted',
-        icon: 'I053',
+        icon: 'trash',
         description: 'Restore deleted work before it is removed for good',
       },
       {
         key: 'requests',
         title: 'Requests',
-        icon: 'I073',
+        icon: 'lock',
         description: 'Review requests for access',
       },
       {
         key: 'links',
         title: 'Links',
-        icon: 'I041',
+        icon: 'link',
         description: 'Manage your organization’s go links',
       },
       {
@@ -122,13 +122,13 @@ const LIVE_SETTINGS = [
       {
         key: 'access-control',
         title: 'Permission groups',
-        icon: 'I050',
+        icon: 'list-checked',
         description: 'Control what members can use',
       },
       {
         key: 'sso',
         title: 'Single sign-on',
-        icon: 'I137',
+        icon: 'sign-in',
         description: 'Sign members in through your identity provider',
       },
       {
@@ -140,13 +140,13 @@ const LIVE_SETTINGS = [
       {
         key: 'data-retention',
         title: 'Data retention',
-        icon: 'I004',
+        icon: 'I046',
         description: 'Choose how long Sim keeps your data',
       },
       {
         key: 'data-drains',
         title: 'Data drains',
-        icon: 'I117',
+        icon: 'I049',
         description: 'Export your data to your own storage on a schedule',
       },
       {

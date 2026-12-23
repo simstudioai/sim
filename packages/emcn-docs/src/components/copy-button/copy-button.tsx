@@ -30,7 +30,7 @@ export function CopyButton({ text, getText, label = 'Copy code', className }: Co
       : status === 'error'
         ? 'Copy failed. Select and copy the text manually.'
         : ''
-  const glyph = status === 'copied' ? 'I072' : status === 'error' ? 'warning-triangle' : 'I006'
+  const glyph = status === 'copied' ? 'I072' : status === 'error' ? 'warning-circle' : 'I006'
   return (
     <>
       <DocsButton

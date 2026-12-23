@@ -31,6 +31,7 @@ export function continueSignInActions(
       {
         id: 'continue-sign-in',
         label: `Continue in ${first.label}${suffix}`,
+        icon: 'I030',
         separatorBefore: true,
         onSelect: afterClose(() => void continueIn(first)),
       },
@@ -46,6 +47,7 @@ export function continueSignInActions(
     {
       id: 'continue-sign-in',
       label: `Continue in another browser${suffix}`,
+      icon: 'I030',
       separatorBefore: true,
       children: [head, ...tail],
     },

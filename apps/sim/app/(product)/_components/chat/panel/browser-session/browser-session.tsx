@@ -53,28 +53,33 @@ export function BrowserSession({ scopeId, visible }: BrowserSessionProps) {
     {
       id: 'find',
       label: 'Find in page',
+      icon: 'I089',
       onSelect: menu.afterClose(browser.openFind),
     },
     ...continueSignInActions(signIn, menu.afterClose),
     {
       id: 'zoom-in',
       label: 'Zoom in',
+      icon: 'zoom',
       separatorBefore: true,
       onSelect: menu.afterClose(() => menu.zoom('zoom-in')),
     },
     {
       id: 'zoom-out',
       label: 'Zoom out',
+      icon: 'zoom-out',
       onSelect: menu.afterClose(() => menu.zoom('zoom-out')),
     },
     {
       id: 'zoom-reset',
       label: 'Actual size',
+      icon: 'I055',
       onSelect: menu.afterClose(() => menu.zoom('zoom-reset')),
     },
     {
       id: 'fill-password',
       label: 'Fill saved password',
+      icon: 'sign-in',
       separatorBefore: true,
       disabled: !menu.fillAvailable,
       onSelect: menu.afterClose(() => menu.fillPassword(menuAnchor.current)),
@@ -82,17 +87,20 @@ export function BrowserSession({ scopeId, visible }: BrowserSessionProps) {
     {
       id: 'passwords',
       label: 'Passwords',
+      icon: 'I137',
       onSelect: menu.afterClose(() => menu.settings('?browserView=passwords')),
     },
     {
       id: 'import-passwords',
       label: 'Import passwords',
+      icon: 'I117',
       disabled: !menu.canImport,
       onSelect: menu.afterClose(() => menu.settings('?browserImport=1')),
     },
     {
       id: 'browser-settings',
       label: 'Browser settings',
+      icon: 'I116',
       separatorBefore: true,
       onSelect: menu.afterClose(() => menu.settings('')),
     },
@@ -115,7 +123,7 @@ export function BrowserSession({ scopeId, visible }: BrowserSessionProps) {
         <Button label='Back' iconLeft='I093' disabled={!page?.canGoBack} onClick={browser.back} />
         <Button
           label='Forward'
-          iconLeft='I093'
+          iconLeft='arrow-right'
           disabled={!page?.canGoForward}
           onClick={browser.forward}
         />

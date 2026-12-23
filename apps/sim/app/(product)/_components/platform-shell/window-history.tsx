@@ -2,7 +2,6 @@
 
 import { useSyncExternalStore } from 'react'
 import { Button } from '@sim/emcn/button'
-import styles from '@/app/(product)/_components/platform-shell/platform-shell.module.css'
 
 interface WindowHistory extends EventTarget {
   canGoBack: boolean
@@ -27,14 +26,12 @@ export function WindowHistoryButtons() {
   return (
     <>
       <Button label='Back' iconLeft='I093' disabled={!back} onClick={() => window.history.back()} />
-      <span className={styles.forward}>
-        <Button
-          label='Forward'
-          iconLeft='I093'
-          disabled={!forward}
-          onClick={() => window.history.forward()}
-        />
-      </span>
+      <Button
+        label='Forward'
+        iconLeft='arrow-right'
+        disabled={!forward}
+        onClick={() => window.history.forward()}
+      />
     </>
   )
 }

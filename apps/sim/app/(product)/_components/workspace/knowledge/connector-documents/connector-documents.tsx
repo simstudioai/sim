@@ -96,7 +96,7 @@ export function ConnectorDocuments({
       actions.push({
         id: 'retry',
         label: 'Retry',
-        icon: 'I055',
+        icon: 'I065',
         disabled: busy,
         onSelect: () => {
           resetErrors()
@@ -112,7 +112,7 @@ export function ConnectorDocuments({
         ? {
             id: 'restore',
             label: 'Restore',
-            icon: 'I053',
+            icon: 'I055',
             disabled: busy,
             onSelect: () => {
               resetErrors()

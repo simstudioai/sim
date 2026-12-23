@@ -212,7 +212,7 @@ export function ResponseFormat({
                   />
                   <Button
                     label='Delete field'
-                    iconLeft='I105'
+                    iconLeft='trash'
                     size='sm'
                     disabled={isReadOnly}
                     onClick={() => removeField(field.id)}

@@ -1,5 +1,5 @@
 import { Button } from '@sim/emcn/button'
-import type { IconName } from '@sim/emcn/catalog/icon-geometry'
+import type { IconName } from '@sim/emcn/icon'
 import { Section } from '@sim/emcn/section'
 
 export interface RecentItem {

@@ -2,7 +2,7 @@
 
 import { type ReactNode, useState } from 'react'
 import { Button } from '@sim/emcn/button'
-import type { IconName } from '@sim/emcn/catalog/icon-geometry'
+import type { IconName } from '@sim/emcn/icon'
 import { Icon } from '@sim/emcn/icon'
 import { FALLBACK_PROVIDER_MARK, providerMark } from '@sim/emcn/icon/provider-marks'
 import { OverflowText } from '@sim/emcn/overflow-text'
@@ -46,7 +46,7 @@ const KIND_ICON: Record<TraceSpan['kind'], IconName> = {
   parallel: 'I129',
   branch: 'I129',
   workflow: 'I118',
-  block: 'I127',
+  block: 'block',
 }
 
 const PROVIDER_ICON: Partial<Record<string, IconName>> = { slack: 'I123', openai: 'I124' }

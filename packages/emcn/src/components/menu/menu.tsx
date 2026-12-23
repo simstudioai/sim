@@ -234,7 +234,7 @@ function actionRows(actions: readonly MenuAction[]): ReactNode {
                   label='Retry'
                   onClick={action.onRetry}
                 >
-                  <Icon name='I055' />
+                  <Icon name='I065' />
                   <span className={popup.label}>Retry</span>
                 </BaseMenu.Item>
               }

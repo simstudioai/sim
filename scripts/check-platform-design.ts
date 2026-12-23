@@ -30,6 +30,7 @@ import {
   isNativeTitle,
   isSwitchInRow,
   isUnownedLoadFailure,
+  mismatchedIcon,
   titleCaseWords,
 } from './platform-source-rules'
 import { productUsage } from './platform-variant-usage'
@@ -1332,6 +1333,13 @@ function checkJs(file: string, content: string) {
       )
     if (inPlatform && authoredCopy && hasAsciiEllipsis(node))
       reportFileOnce('copy-ellipsis', null, node, 'Write the ellipsis as … in product copy')
+    const mismatch = inPlatform && authoredCopy && authoredData ? mismatchedIcon(node) : undefined
+    if (mismatch)
+      report(
+        'icon-meaning',
+        location(node),
+        `${mismatch.label} takes the glyph it has everywhere, ${mismatch.expected}`
+      )
     if (ownsProductCopy) {
       if (isHandConfirm(node) && !grants('CONFIRM_OWNERS', file))
         report(

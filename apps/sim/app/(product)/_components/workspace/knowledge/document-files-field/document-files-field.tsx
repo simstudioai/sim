@@ -115,7 +115,7 @@ export function DocumentFilesField({
                         <Button
                           label='Retry'
                           aria-label={`Retry ${file.name}`}
-                          iconLeft='I055'
+                          iconLeft='I065'
                           disabled={uploading}
                           onClick={() => onRetry(file)}
                         />

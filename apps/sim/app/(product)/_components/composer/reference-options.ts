@@ -1,4 +1,4 @@
-import type { IconName } from '@sim/emcn/catalog/icon-geometry'
+import type { IconName } from '@sim/emcn/icon'
 import type { ChatContext } from '@/app/(product)/_lib/data/chat-types'
 import type {
   ChatAttachment,
@@ -10,11 +10,11 @@ const GROUP_ICONS: Record<string, IconName> = {
   Workspaces: 'I025',
   Integrations: 'I070',
   Chats: 'I073',
-  Dashboards: 'I025',
+  Dashboards: 'I135',
   Tables: 'I033',
   Files: 'I015',
   'File folders': 'I100',
-  'Knowledge bases': 'I082',
+  'Knowledge bases': 'I004',
   Workflows: 'I118',
   Logs: 'I075',
   Folders: 'I100',

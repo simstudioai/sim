@@ -29,7 +29,7 @@ function blockGlyph(name: string, iconUrl: string | null) {
   return iconUrl ? (
     <Avatar name={name} src={iconUrl} organization size='row' decorative />
   ) : (
-    <Icon name='I025' />
+    <Icon name='block' />
   )
 }
 

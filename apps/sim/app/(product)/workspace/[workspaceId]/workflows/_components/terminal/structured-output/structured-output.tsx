@@ -268,7 +268,7 @@ function NodeHeader({ name, type, isExpanded, isError, summary, onToggle }: Node
         </span>
       )}
       <span className={styles.chevron}>
-        <Icon name={isExpanded ? 'I051' : 'I090'} />
+        <Icon name={isExpanded ? 'I051' : 'I032'} />
       </span>
     </button>
   )

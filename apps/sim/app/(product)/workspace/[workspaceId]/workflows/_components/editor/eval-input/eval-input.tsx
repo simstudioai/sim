@@ -129,7 +129,7 @@ export function EvalInput({
                     />
                     <Button
                       label='Delete metric'
-                      iconLeft='I105'
+                      iconLeft='trash'
                       size='sm'
                       disabled={disabled || metrics.length === 1}
                       onClick={() => removeMetric(metric.id)}

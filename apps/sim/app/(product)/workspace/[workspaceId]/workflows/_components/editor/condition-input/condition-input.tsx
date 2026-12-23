@@ -370,7 +370,7 @@ export function ConditionInput({
                     />
                     <Button
                       label={`Delete ${noun}`}
-                      iconLeft='I105'
+                      iconLeft='trash'
                       size='sm'
                       disabled={disabled || blocks.length <= minBlocks}
                       onClick={() => removeBlock(block.id)}

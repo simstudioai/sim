@@ -222,7 +222,7 @@ export function InputFormat({
                 />
                 <Button
                   label={`Delete ${TITLE.toLowerCase()}`}
-                  iconLeft='I105'
+                  iconLeft='trash'
                   size='sm'
                   disabled={isReadOnly}
                   onClick={() => removeField(field.id)}

@@ -388,7 +388,7 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
       actions.push({
         id: 'edit',
         label: connectorDocument ? 'View' : 'Edit',
-        icon: connectorDocument ? 'I075' : 'I036',
+        icon: connectorDocument ? 'eye' : 'I036',
         disabled: !canEdit && !connectorDocument,
         onSelect: () => setOpenChunk(target.id),
       })

@@ -11,6 +11,7 @@ import {
   isHandConfirm,
   isNativeTitle,
   isUnownedLoadFailure,
+  mismatchedIcon,
   titleCaseWords,
 } from './platform-source-rules'
 
@@ -244,16 +245,39 @@ describe('hasAsciiEllipsis in labels', () => {
   )
 })
 
+describe('mismatchedIcon', () => {
+  it.each([
+    [`const view = <Button iconLeft='share' onClick={share}>Share</Button>`, 'invite'],
+    [`const view = <RecordButton label='Security' icon='lock' onClick={open} />`, 'I136'],
+    [`const action = { id: 'copy', label: 'Copy link', icon: 'link' as const }`, 'I006'],
+    [`const entry = { key: 'members', title: 'Members', icon: 'I025' }`, 'I133'],
+    [`const action = { id: 'delete', label: 'Delete', onSelect: remove }`, 'trash'],
+  ])('flags %s', (source, expected) => {
+    expect(anyNode(source, (node) => mismatchedIcon(node)?.expected === expected)).toBe(true)
+  })
+
+  it.each([
+    `const view = <Button iconLeft='code'>Download as code</Button>`,
+    `const view = <Button iconLeft={copied ? 'I072' : 'I006'}>Copy</Button>`,
+    `const view = <Button iconLeft='I060'>Restore {name}</Button>`,
+    `const view = <Button iconLeft='I053' label='Restore split panel' />`,
+    `const action = { id: 'delete', label: 'Delete', icon, onSelect: remove }`,
+    `const event = { id: 'invite', label: 'Invite' }`,
+  ])('passes %s', (source) => {
+    expect(anyNode(source, (node) => mismatchedIcon(node) !== undefined)).toBe(false)
+  })
+})
+
 describe('isHandBack', () => {
   it.each([
     `const view = <Button variant='quiet' icon='I093' onClick={back}>Back to people</Button>`,
-    `const view = <Button icon='I140' onClick={back}>Logs</Button>`,
+    `const view = <Button iconLeft='I140' onClick={back}>Logs</Button>`,
   ])('flags %s', (source) => {
     expect(anyNode(source, isHandBack)).toBe(true)
   })
 
   it.each([
-    `const view = <IconButton label='Back' icon='I093' onClick={history.back} />`,
+    `const view = <Button label='Back' iconLeft='I093' onClick={history.back} />`,
     `const view = <Button icon='I061' onClick={remove}>Delete</Button>`,
     `const view = <DirectoryBack href='/x' label='Skills' />`,
   ])('passes %s', (source) => {

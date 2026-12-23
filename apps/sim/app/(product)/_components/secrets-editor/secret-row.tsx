@@ -27,7 +27,7 @@ function secretRowActions({
 }): MenuAction[] {
   return [
     ...(onViewDetails
-      ? [{ id: 'details', label: 'View details', icon: 'I075' as const, onSelect: onViewDetails }]
+      ? [{ id: 'details', label: 'View details', icon: 'eye' as const, onSelect: onViewDetails }]
       : []),
     { id: 'copy', label: 'Copy name', icon: 'I006' as const, onSelect: () => copySecretName(name) },
     ...(onDelete

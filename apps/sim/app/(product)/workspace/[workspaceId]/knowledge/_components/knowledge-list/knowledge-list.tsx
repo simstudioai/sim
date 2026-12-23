@@ -866,6 +866,7 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
                   {
                     id: 'delete',
                     label: 'Delete',
+                    icon: 'trash',
                     destructive: true,
                     disabled: !deletableSelection || bulkMove.isPending || bulkDelete.isPending,
                     disabledReason: deletableSelection

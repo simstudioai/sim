@@ -49,7 +49,7 @@ export const glyphs = {
   },
   I004: {
     label: 'database',
-    viewBox: '-1.75 -2.25 24 24',
+    viewBox: '-1.42 -1.93 23.35 23.35',
     draw: (): ReactNode => (
       <>
         <ellipse cx='10.25' cy='4.25' rx='7.5' ry='3.25' />
@@ -82,7 +82,7 @@ export const glyphs = {
   },
   I006: {
     label: 'copy',
-    viewBox: '0 0 24 24',
+    viewBox: '0.17 0.17 22.67 22.67',
     draw: (): ReactNode => (
       <>
         <rect x='8' y='8' width='12' height='12' rx='2' />
@@ -105,7 +105,7 @@ export const glyphs = {
   },
   I008: {
     label: 'thumbs-down',
-    viewBox: '0 0 24 24',
+    viewBox: '-0.68 -0.17 25.32 25.32',
     draw: (): ReactNode => (
       <path d='M17 14V3h4v11h-4Zm0 0-5 8c-2 0-3-1.5-2.5-3.5L10 15H5a2 2 0 0 1-2-2.4l1.4-8A2 2 0 0 1 6.4 3H17' />
     ),
@@ -126,7 +126,7 @@ export const glyphs = {
   },
   I017: {
     label: 'thumbs-up',
-    viewBox: '0 0 24 24',
+    viewBox: '-0.64 -1.16 25.32 25.32',
     draw: (): ReactNode => (
       <path d='M7 10v11H3V10h4Zm0 0 5-8c2 0 3 1.5 2.5 3.5L14 9h5a2 2 0 0 1 2 2.4l-1.4 8A2 2 0 0 1 17.6 21H7' />
     ),
@@ -162,7 +162,7 @@ export const glyphs = {
   },
   I030: {
     label: 'arrow-up-right',
-    viewBox: '2.667 2.667 10.667 10.667',
+    viewBox: '2.67 2.67 10.67 10.67',
     draw: (): ReactNode => <path d='m5 11 6-6H6.5M11 5v4.5' />,
   },
   I032: {
@@ -172,7 +172,7 @@ export const glyphs = {
   },
   I033: {
     label: 'table',
-    viewBox: '-1.75 -2.25 24 24',
+    viewBox: '-2.43 -2.92 25.35 25.35',
     draw: (): ReactNode => (
       <path d='M0.75 3.25C0.75 1.87 1.87 0.75 3.25 0.75H17.25C18.63 0.75 19.75 1.87 19.75 3.25V16.25C19.75 17.63 18.63 18.75 17.25 18.75H3.25C1.87 18.75 0.75 17.63 0.75 16.25V3.25Z M0.75 6.75H19.75 M0.75 12.75H19.75 M10.25 6.75V18.75' />
     ),
@@ -188,24 +188,21 @@ export const glyphs = {
   },
   I036: {
     label: 'pencil',
-    viewBox: '-3.873 -3.873 27.746 27.746',
+    viewBox: '-2.34 -2.34 24.68 24.68',
     draw: (): ReactNode => (
       <path d='M14.25 0.75L19.25 5.75L5.75 19.25H0.75V14.25L14.25 0.75Z M10.75 4.25L15.75 9.25' />
     ),
   },
   I038: {
     label: 'panel',
-    viewBox: '0 0 24 24',
+    viewBox: '-2.42 -2.91 25.32 25.32',
     draw: (): ReactNode => (
-      <>
-        <rect x='3' y='3' width='18' height='18' rx='2.5' />
-        <path d='M15 3v18' />
-      </>
+      <path d='M0.75 3.25C0.75 1.87 1.87 0.75 3.25 0.75H17.25C18.63 0.75 19.75 1.87 19.75 3.25V16.25C19.75 17.63 18.63 18.75 17.25 18.75H3.25C1.87 18.75 0.75 17.63 0.75 16.25V3.25Z M12.25 0.75V18.75' />
     ),
   },
   I041: {
     label: 'globe',
-    viewBox: '-1.75 -2.25 24 24',
+    viewBox: '-0.43 -0.93 21.35 21.35',
     draw: (): ReactNode => (
       <>
         <circle cx='10.25' cy='9.75' r='8' />
@@ -244,7 +241,7 @@ export const glyphs = {
   },
   I047: {
     label: 'help-circle',
-    viewBox: '0 0 24 24',
+    viewBox: '1 1 22 22',
     draw: (): ReactNode => (
       <>
         <circle cx='12' cy='12' r='8.25' />
@@ -254,7 +251,7 @@ export const glyphs = {
   },
   I049: {
     label: 'download',
-    viewBox: '0 0 16 16',
+    viewBox: '1 0.75 14 14',
     draw: (): ReactNode => <path d='M8 2.5v8m-3-3 3 3 3-3M4 13h8' />,
   },
   I050: {
@@ -274,13 +271,13 @@ export const glyphs = {
     draw: (): ReactNode => <path d='M3 6.25L10.25 13.25L17.5 6.25' />,
   },
   I053: {
-    label: 'restore',
+    label: 'collapse',
     viewBox: '0 0 24 24',
     draw: (): ReactNode => <path d='M21 3l-7 7M14 4v6h6M3 21l7-7M4 14h6v6' />,
   },
   I055: {
-    label: 'retry',
-    viewBox: '0 0 24 24',
+    label: 'undo',
+    viewBox: '-0.08 -0.38 24 24',
     draw: (): ReactNode => <path d='M3 10a9 9 0 1 1 2.5 8M3 4v6h6' />,
   },
   I056: {
@@ -311,11 +308,6 @@ export const glyphs = {
       </>
     ),
   },
-  I057: {
-    label: 'App-icon-/-check',
-    viewBox: '-2 -2.75 24 24',
-    draw: (): ReactNode => <path d='M18.25 2.75L7.25 15.75L1.75 10.25' />,
-  },
   I059: {
     label: 'image',
     viewBox: '0 0 24 24',
@@ -329,12 +321,12 @@ export const glyphs = {
   },
   I060: {
     label: 'expand',
-    viewBox: '0 0 24 24',
+    viewBox: '1.32 1.32 21.35 21.35',
     draw: (): ReactNode => <path d='M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7' />,
   },
   I061: {
     label: 'archive',
-    viewBox: '-0.766 -0.766 25.532 25.532',
+    viewBox: '0.01 -0.49 23.99 23.99',
     draw: (): ReactNode => (
       <g>
         <rect x='3' y='3' width='18' height='4' rx='1' />
@@ -342,38 +334,30 @@ export const glyphs = {
       </g>
     ),
   },
-  I064: {
-    label: 'chevron-down',
-    viewBox: '-1.75 -2.25 24 24',
-    draw: (): ReactNode => <path d='M3 6.25L10.25 13.25L17.5 6.25' />,
-  },
   I065: {
     label: 'reload',
-    viewBox: '0 0 24 24',
-    draw: (): ReactNode => <path d='M20 6v5h-5M20 11a8 8 0 1 0-1 6' />,
+    viewBox: '0.07 -0.38 24 24',
+    draw: (): ReactNode => <path d='M21 10a9 9 0 1 0-2.5 8M21 4v6h-6' />,
   },
   I066: {
     label: 'panel-left',
-    viewBox: '-1.75 -2.25 24 24',
+    viewBox: '-2.43 -2.92 25.35 25.35',
     draw: (): ReactNode => (
       <path d='M0.75 3.25C0.75 1.87 1.87 0.75 3.25 0.75H17.25C18.63 0.75 19.75 1.87 19.75 3.25V16.25C19.75 17.63 18.63 18.75 17.25 18.75H3.25C1.87 18.75 0.75 17.63 0.75 16.25V3.25Z M8.25 0.75V18.75' />
     ),
   },
   I069: {
     label: 'rate-response',
-    viewBox: '0 0 24 24',
+    viewBox: '-2.02 -2.03 28.05 28.05',
     draw: (): ReactNode => (
       <path d='M2 7h3v9H2zM5 8l3-6c.5-1 2-.5 2 1v4h3a1.4 1.4 0 0 1 1.4 1.7l-1 5A2 2 0 0 1 11.4 16H5M22 17h-3V8h3zM19 16l-3 6c-.5 1-2 .5-2-1v-3M18 8h-1' />
     ),
   },
   I070: {
     label: 'integration',
-    viewBox: '-1 -1.5 24 24',
+    viewBox: '-1.33 -1.33 26.65 26.65',
     draw: (): ReactNode => (
-      <>
-        <rect x='1.5' y='1' width='12' height='12' rx='2' />
-        <rect x='8.5' y='8' width='12' height='12' rx='2' />
-      </>
+      <path d='M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z' />
     ),
   },
   I072: {
@@ -383,7 +367,7 @@ export const glyphs = {
   },
   I073: {
     label: 'message-square-text',
-    viewBox: '-1.75 -2.25 24 24',
+    viewBox: '-0.08 -0.58 20.65 20.65',
     draw: (): ReactNode => (
       <path d='M17.99 12.33A1.72 1.72 0 0 1 16.27 14.05H5.95L2.51 17.49V3.73A1.72 1.72 0 0 1 4.23 2.01H16.27A1.72 1.72 0 0 1 17.99 3.73Z M5.95 6.31H11.11 M5.95 9.75H14.55' />
     ),
@@ -395,26 +379,21 @@ export const glyphs = {
   },
   I075: {
     label: 'file-text',
-    viewBox: '0 0 24 24',
+    viewBox: '-1.75 -2.25 24 24',
     draw: (): ReactNode => (
-      <path d='M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z M14 3v6h6M8 13h8M8 17h6' />
+      <path d='M12.25 0.75H5.25C4.15 0.75 3.25 1.65 3.25 2.75V16.75C3.25 17.85 4.15 18.75 5.25 18.75H15.25C16.35 18.75 17.25 17.85 17.25 16.75V5.75L12.25 0.75Z M12.25 0.75V5.75H17.25 M7 10.25H13.5 M7 14.25H11.5' />
     ),
-  },
-  I080: {
-    label: 'RangeControl/default',
-    viewBox: '0 0 24 24',
-    draw: (): ReactNode => <path d='m8 10 4 4 4-4' />,
   },
   I082: {
     label: 'book-open',
-    viewBox: '-0.766 -0.766 25.532 25.532',
+    viewBox: '0.01 0.65 23.99 23.99',
     draw: (): ReactNode => (
       <path d='M12 6.5C9.7 4.4 6.5 4 3 4.5V19C6.5 18.5 9.7 19 12 21C14.3 19 17.5 18.5 21 19V4.5C17.5 4 14.3 4.4 12 6.5Z M12 6.5V21' />
     ),
   },
   I083: {
     label: 'mic',
-    viewBox: '-1.75 -2 24 24',
+    viewBox: '-2.08 -2.33 24.65 24.65',
     draw: (): ReactNode => (
       <>
         <rect x='7.25' y='0.75' width='6' height='12' rx='3' />
@@ -501,18 +480,13 @@ export const glyphs = {
   },
   I089: {
     label: 'search',
-    viewBox: '-2.5 -2.5 24 24',
+    viewBox: '-1.83 -1.83 22.65 22.65',
     draw: (): ReactNode => (
       <>
         <circle cx='8.5' cy='8.5' r='7.5' />
         <path d='M14 14L18 18' />
       </>
     ),
-  },
-  I090: {
-    label: 'disclosure-chevron-righ',
-    viewBox: '-1.75 -2.25 24 24',
-    draw: (): ReactNode => <path d='M6.75 2.5L13.75 9.75L6.75 17' />,
   },
   I093: {
     label: 'arrow-left',
@@ -521,7 +495,7 @@ export const glyphs = {
   },
   I100: {
     label: 'folder',
-    viewBox: '-3 -2.25 24 24',
+    viewBox: '-2.33 -1.58 22.65 22.65',
     draw: (): ReactNode => (
       <path d='M3 18.25A2.25 2.25 0 0 1 0.75 16V3.5A2.25 2.25 0 0 1 3 1.25H6.5L9.5 4.75H15A2.25 2.25 0 0 1 17.25 7V16A2.25 2.25 0 0 1 15 18.25Z' />
     ),
@@ -533,7 +507,7 @@ export const glyphs = {
   },
   I104: {
     label: 'home',
-    viewBox: '-3.233 -3.613 26.966 26.966',
+    viewBox: '-2.42 -2.79 25.34 25.34',
     draw: (): ReactNode => (
       <path d='M0.75 9.5L10.25 1L19.75 9.5V16.25C19.75 17.63 18.63 18.75 17.25 18.75H3.25C1.87 18.75 0.75 17.63 0.75 16.25V9.5Z M7.25 18.75V13C7.25 12.45 7.7 12 8.25 12H12.25C12.8 12 13.25 12.45 13.25 13V18.75' />
     ),
@@ -545,14 +519,14 @@ export const glyphs = {
   },
   I106: {
     label: 'bell',
-    viewBox: '0 0 24 24',
+    viewBox: '-1.34 -1.33 26.68 26.68',
     draw: (): ReactNode => (
       <path d='M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9 M10.3 21a1.94 1.94 0 0 0 3.4 0' />
     ),
   },
   I107: {
     label: 'terminal-window',
-    viewBox: '-1.75 -2.25 24 24',
+    viewBox: '-1.08 -1.58 22.65 22.65',
     draw: (): ReactNode => (
       <>
         <path d='M3.75 2.75H16.75A2 2 0 0 1 18.75 4.75V14.75A2 2 0 0 1 16.75 16.75H3.75A2 2 0 0 1 1.75 14.75V4.75A2 2 0 0 1 3.75 2.75Z M1.75 6.75H18.75' />
@@ -604,7 +578,7 @@ export const glyphs = {
   },
   I116: {
     label: 'settings',
-    viewBox: '-1.75 -2.25 24 24',
+    viewBox: '-1.43 -1.93 23.35 23.35',
     draw: (): ReactNode => (
       <>
         <path d='M18.66 7.34A8.75 8.75 0 0 1 18.66 12.16L15.96 12.29A6.25 6.25 0 0 1 15.31 13.42L16.54 15.83A8.75 8.75 0 0 1 12.37 18.24L10.9 15.97A6.25 6.25 0 0 1 9.6 15.97L8.13 18.24A8.75 8.75 0 0 1 3.96 15.83L5.19 13.42A6.25 6.25 0 0 1 4.54 12.29L1.84 12.16A8.75 8.75 0 0 1 1.84 7.34L4.54 7.21A6.25 6.25 0 0 1 5.19 6.08L3.96 3.67A8.75 8.75 0 0 1 8.13 1.26L9.6 3.53A6.25 6.25 0 0 1 10.9 3.53L12.37 1.26A8.75 8.75 0 0 1 16.54 3.67L15.31 6.08A6.25 6.25 0 0 1 15.96 7.21Z' />
@@ -614,14 +588,14 @@ export const glyphs = {
   },
   I117: {
     label: 'upload',
-    viewBox: '-3.233 -3.233 26.966 26.966',
+    viewBox: '-2.42 -2.42 25.34 25.34',
     draw: (): ReactNode => (
       <path d='M0.75 12.75V16.75C0.75 17.85 1.65 18.75 2.75 18.75H17.75C18.85 18.75 19.75 17.85 19.75 16.75V12.75 M10.25 14.75V1.75 M5.25 6.75L10.25 1.75L15.25 6.75' />
     ),
   },
   I118: {
     label: 'workflow',
-    viewBox: '-1.75 -2.25 24 24',
+    viewBox: '-2.43 -2.92 25.35 25.35',
     draw: (): ReactNode => (
       <>
         <rect x='0.75' y='0.75' width='7.5' height='7.5' rx='2' />
@@ -779,7 +753,7 @@ export const glyphs = {
   },
   I126: {
     label: 'MCP',
-    viewBox: '0 0 16 16',
+    viewBox: '-2.57 -2.57 21.13 21.13',
     draw: (): ReactNode => (
       <>
         <g>
@@ -796,14 +770,14 @@ export const glyphs = {
   },
   I127: {
     label: 'Tool',
-    viewBox: '0 0 24 24',
+    viewBox: '-1.33 -1.35 26.68 26.68',
     draw: (): ReactNode => (
       <path d='M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-7.91 7.91a2.12 2.12 0 0 1-3-3l7.91-7.91a6 6 0 0 1 7.94-7.94z' />
     ),
   },
   I128: {
     label: 'Agent',
-    viewBox: '0 0 16 16',
+    viewBox: '0.67 0.67 14.67 14.67',
     draw: (): ReactNode => (
       <>
         <rect x='2.5' y='4' width='11' height='8' rx='2.5' />
@@ -824,28 +798,28 @@ export const glyphs = {
   },
   I130: {
     label: 'Loop',
-    viewBox: '0 0 24 24',
+    viewBox: '-1.32 -1.32 26.65 26.65',
     draw: (): ReactNode => (
       <path d='m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3' />
     ),
   },
   I131: {
     label: 'pin',
-    viewBox: '0 0 24 24',
+    viewBox: '1 1 22 22',
     draw: (): ReactNode => (
       <path d='M8.75 3.75h6.5M10 3.75v5.5l-3.25 3.5v1.5h10.5v-1.5L14 9.25v-5.5M12 14.25v6' />
     ),
   },
   I132: {
     label: 'log-out',
-    viewBox: '-0.766 -0.766 25.532 25.532',
+    viewBox: '0.01 0.01 23.99 23.99',
     draw: (): ReactNode => (
       <path d='m16 17 5-5-5-5M21 12H9M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4' />
     ),
   },
   I133: {
     label: 'users',
-    viewBox: '0 0 24 24',
+    viewBox: '-1.32 -1.32 26.65 26.65',
     draw: (): ReactNode => (
       <>
         <path d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M22 21v-2a4 4 0 0 0-3-3.9M16 3a4 4 0 0 1 0 8' />
@@ -860,7 +834,7 @@ export const glyphs = {
   },
   I135: {
     label: 'bar-chart',
-    viewBox: '0 0 24 24',
+    viewBox: '1.32 1.32 21.35 21.35',
     draw: (): ReactNode => <path d='M4 4v16h16M8 15v-4m5 4V7m5 8v-6' />,
   },
   I136: {
@@ -870,7 +844,7 @@ export const glyphs = {
   },
   I137: {
     label: 'key',
-    viewBox: '0 0 24 24',
+    viewBox: '0 -2 24 24',
     draw: (): ReactNode => (
       <>
         <circle cx='7' cy='10' r='4' />
@@ -885,16 +859,6 @@ export const glyphs = {
       <>
         <rect x='3' y='5' width='18' height='14' rx='2' />
         <path d='M3 10h18' />
-      </>
-    ),
-  },
-  I139: {
-    label: 'members',
-    viewBox: '0 0 24 24',
-    draw: (): ReactNode => (
-      <>
-        <circle cx='9' cy='8' r='3' />
-        <path d='M3 20v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v2M16 5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 4v2' />
       </>
     ),
   },

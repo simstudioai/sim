@@ -26,7 +26,7 @@ export const CORE_TRIGGER_ICONS = {
   copilot: 'I128',
   mothership: 'I128',
   workflow: 'I118',
-  custom_block: 'I127',
+  custom_block: 'block',
   test: 'play',
 } as const satisfies Record<keyof typeof CORE_TRIGGER_LABELS, IconName>
 

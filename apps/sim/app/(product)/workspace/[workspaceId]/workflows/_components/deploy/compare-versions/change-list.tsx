@@ -263,7 +263,7 @@ const BlockCard = memo(function BlockCard({
         <StatusText label={status.label} intent={status.intent} />
         {hasBody && (
           <span className={styles.chevron}>
-            <Icon name={open ? 'I051' : 'I090'} />
+            <Icon name={open ? 'I051' : 'I032'} />
           </span>
         )}
       </button>

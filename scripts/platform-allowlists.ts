@@ -1107,7 +1107,14 @@ const CONFIRM_OWNERS: ReasonedAllowlist = {
 }
 
 /** Views with a hand-built back button (`back-owner`), each held for its design owner. */
-const BACK_OWNERS: ReasonedAllowlist = {}
+const BACK_OWNERS: ReasonedAllowlist = {
+  [`${PRODUCT_ROUTES}_components/chat/panel/panel-launcher.tsx`]:
+    'A new panel tab steps up its own levels, above rows whose edge a page trail does not share',
+  [`${PRODUCT_ROUTES}workspace/[workspaceId]/knowledge/[knowledgeBaseId]/[documentId]/_components/document-view/document-view.tsx`]:
+    "The chunk pager's Previous steps through pages, beside its Next",
+  [`${PRODUCT_ROUTES}_components/sidebar/sidebar.tsx`]:
+    "Settings' sidebar leaves for the app, so it reads Back to app in the organization menu's place",
+}
 
 /**
  * Views with hand-built tabs (`tab-owner`). `Tabs` unmounts a hidden panel and lays out its

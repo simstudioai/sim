@@ -132,6 +132,7 @@ export function BlockMenu({
     add({
       id: 'copy',
       label: 'Copy',
+      icon: 'I006',
       onSelect: () => {
         onCopy()
         onClose()
@@ -140,6 +141,7 @@ export function BlockMenu({
     add({
       id: 'cut',
       label: 'Cut',
+      icon: 'cut',
       disabled: disableEdit,
       onSelect: () => {
         onCut()
@@ -149,6 +151,7 @@ export function BlockMenu({
     add({
       id: 'paste',
       label: 'Paste',
+      icon: 'paste',
       disabled: !userCanEdit || !hasClipboard,
       onSelect: () => {
         onPaste()
@@ -159,6 +162,7 @@ export function BlockMenu({
       add({
         id: 'duplicate',
         label: 'Duplicate',
+        icon: 'duplicate',
         disabled: disableEdit,
         onSelect: () => {
           onDuplicate()
@@ -173,6 +177,7 @@ export function BlockMenu({
       add({
         id: 'toggle-enabled',
         label: hasBlockWithDisabledParent ? 'Parent is disabled' : getToggleEnabledLabel(),
+        icon: allDisabled ? 'enable' : 'disable',
         disabled: disableEdit || hasBlockWithDisabledParent,
         onSelect: () => {
           if (!disableEdit && !hasBlockWithDisabledParent) {
@@ -186,6 +191,7 @@ export function BlockMenu({
       add({
         id: 'remove-from-subflow',
         label: 'Remove from subflow',
+        icon: 'I105',
         disabled: disableEdit,
         onSelect: () => {
           onRemoveFromSubflow()
@@ -197,6 +203,7 @@ export function BlockMenu({
       add({
         id: 'toggle-locked',
         label: hasBlockWithLockedParent ? 'Parent is locked' : getToggleLockedLabel(),
+        icon: 'lock',
         disabled: hasBlockWithLockedParent,
         onSelect: () => {
           if (!hasBlockWithLockedParent) {
@@ -213,6 +220,7 @@ export function BlockMenu({
       add({
         id: 'rename',
         label: 'Rename',
+        icon: 'I036',
         disabled: disableEdit,
         onSelect: () => {
           onRename()
@@ -224,6 +232,7 @@ export function BlockMenu({
       add({
         id: 'add-image',
         label: 'Add image',
+        icon: 'I059',
         disabled: disableEdit,
         onSelect: () => {
           onAddImage()
@@ -237,6 +246,7 @@ export function BlockMenu({
       add({
         id: 'open-editor',
         label: 'Open editor',
+        icon: 'I038',
         onSelect: () => {
           onOpenEditor()
           onClose()
@@ -250,6 +260,7 @@ export function BlockMenu({
       add({
         id: 'run-from-block',
         label: 'Run from block',
+        icon: 'play',
         disabled: !canRunFromBlock || isExecuting,
         disabledReason: runFromBlockDisabledReason,
         onSelect: () => {
@@ -264,6 +275,7 @@ export function BlockMenu({
         add({
           id: 'run-until-block',
           label: 'Run until block',
+          icon: 'pause',
           disabled: isExecuting || runDeniedReason !== undefined,
           disabledReason: runDeniedReason,
           onSelect: () => {
@@ -281,6 +293,7 @@ export function BlockMenu({
     add({
       id: 'delete',
       label: 'Delete',
+      icon: 'trash',
       destructive: true,
       disabled: disableEdit,
       onSelect: () => {

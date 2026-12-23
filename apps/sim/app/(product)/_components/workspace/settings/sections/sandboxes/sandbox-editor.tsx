@@ -111,7 +111,7 @@ function SandboxStatus({
         <StatusTag label={status.label} intent={status.intent} live />
         {failed && onRetry && (
           <Button
-            iconLeft='I055'
+            iconLeft='I065'
             disabled={retrying || retryDisabled}
             disabledReason={retryDisabled ? 'Save or discard changes before retrying' : undefined}
             onClick={onRetry}

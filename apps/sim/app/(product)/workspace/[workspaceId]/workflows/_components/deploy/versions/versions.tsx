@@ -124,7 +124,7 @@ export function Versions({
             {
               id: 'promote',
               label: 'Promote to live',
-              icon: 'I065' as const,
+              icon: 'I023' as const,
               disabled: isPromotingVersion,
               onSelect: () => onPromote(version.version),
             },
@@ -132,7 +132,7 @@ export function Versions({
       {
         id: 'load',
         label: 'Load deployment',
-        icon: 'I053',
+        icon: 'I055',
         onSelect: () => onLoad(version.version),
       },
     ]

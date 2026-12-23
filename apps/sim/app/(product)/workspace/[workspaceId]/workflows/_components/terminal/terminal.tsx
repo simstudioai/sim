@@ -420,12 +420,18 @@ export function Terminal() {
     const actions: MenuAction[] = []
     if (entry.executionId != null) {
       const runId = entry.executionId
-      actions.push({ id: 'copy-run-id', label: 'Copy run ID', onSelect: () => void copy(runId) })
+      actions.push({
+        id: 'copy-run-id',
+        label: 'Copy run ID',
+        icon: 'I006',
+        onSelect: () => void copy(runId),
+      })
     }
     if (chat.available && !entry.success) {
       actions.push({
         id: 'fix-in-chat',
         label: 'Fix in chat',
+        icon: 'I073',
         separatorBefore: actions.length > 0,
         onSelect: () => {
           const error = entry.error ? String(entry.error) : 'Unknown error'
@@ -452,6 +458,7 @@ export function Terminal() {
       {
         id: 'clear',
         label: 'Clear console',
+        icon: 'trash',
         separatorBefore: true,
         onSelect: clearCurrentWorkflowConsole,
       }

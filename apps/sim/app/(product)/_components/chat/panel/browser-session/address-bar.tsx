@@ -18,11 +18,11 @@ import {
 
 type BrowserPanel = ReturnType<typeof useBrowserPanel>
 
-/** A browser-imported icon stays local; a host without one shows a link glyph. */
+/** A browser-imported icon stays local; a host without one shows a globe. */
 function SuggestionIcon({ suggestion }: { suggestion: UrlSuggestion }) {
   const [failedIcon, setFailedIcon] = useState<string | null>(null)
   const icon = suggestion.icon
-  if (!icon || failedIcon === icon) return <Icon name='link' />
+  if (!icon || failedIcon === icon) return <Icon name='I041' />
   return <img src={icon} alt='' className={styles.favicon} onError={() => setFailedIcon(icon)} />
 }
 

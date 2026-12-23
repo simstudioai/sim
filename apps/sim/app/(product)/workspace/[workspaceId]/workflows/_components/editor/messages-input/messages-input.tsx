@@ -217,7 +217,7 @@ export function MessagesInput({
                     <>
                       <Button
                         label='Delete message'
-                        iconLeft='I105'
+                        iconLeft='trash'
                         size='sm'
                         onClick={() => deleteMessage(index)}
                       />

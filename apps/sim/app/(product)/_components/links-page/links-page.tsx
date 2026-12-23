@@ -181,7 +181,7 @@ export function LinksPage({ organizationId }: LinksPageProps) {
           />
         ) : (
           <EmptyState
-            graphic={<Icon name='I041' />}
+            graphic={<Icon name='link' />}
             title='Links'
             description='Create short links like handbook for the pages your team opens most'
           />

@@ -768,7 +768,7 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
                   {
                     id: 'share',
                     label: 'Share',
-                    icon: 'share' as const,
+                    icon: 'invite' as const,
                     onSelect: () => setShareTarget(file),
                   },
                 ]
@@ -1100,6 +1100,7 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
                     {
                       id: 'download',
                       label: 'Download',
+                      icon: 'I049' as const,
                       disabled: downloading,
                       onSelect: () => downloadRows(selection.selected),
                     },
@@ -1111,6 +1112,7 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
                     {
                       id: 'delete',
                       label: 'Delete',
+                      icon: 'trash' as const,
                       destructive: true,
                       disabled: archiveItems.isPending || moveItems.isPending,
                       onSelect: requestBulkDelete,

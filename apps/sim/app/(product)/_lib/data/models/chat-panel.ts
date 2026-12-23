@@ -1,5 +1,5 @@
 import type { FocusEvent, KeyboardEvent, PointerEvent } from 'react'
-import type { IconName } from '@sim/emcn/catalog/icon-geometry'
+import type { IconName } from '@sim/emcn/icon'
 import type { MothershipResource } from '@/lib/mothership/resources/types'
 import type { PlatformResource } from '@/app/(product)/_lib/data/models/chat'
 import type { ComposerController } from '@/app/(product)/_lib/data/models/composer'

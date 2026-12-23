@@ -122,13 +122,11 @@ export function Calendar({ label, start, end, min, max, focusTarget, onSelect }:
   return (
     <div className={styles.calendar}>
       <div className={styles.header}>
-        <span className={styles.previous}>
-          <Button
-            label='Previous month'
-            iconLeft='I032'
-            onClick={() => setCursor(clamp(addMonths(cursor, -1)))}
-          />
-        </span>
+        <Button
+          label='Previous month'
+          iconLeft='I140'
+          onClick={() => setCursor(clamp(addMonths(cursor, -1)))}
+        />
         <span aria-live='polite' data-type='T043'>
           {monthTitle}
         </span>

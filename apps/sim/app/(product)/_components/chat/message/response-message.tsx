@@ -124,7 +124,7 @@ export function ResponseMessage({ turn, startedAt }: ResponseMessageProps) {
             {failure && <p className={styles.paragraph}>{failure}</p>}
             {retry && (
               <PageOverflow>
-                <Button size='sm' iconLeft='I055' onClick={() => retry(turn.id)}>
+                <Button size='sm' iconLeft='I065' onClick={() => retry(turn.id)}>
                   Retry
                 </Button>
               </PageOverflow>

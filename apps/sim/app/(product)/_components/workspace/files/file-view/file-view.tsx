@@ -262,7 +262,7 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
               <>
                 <RecordButton label='Rename' icon='I036' onClick={() => setDialog('rename')} />
                 {shareOffered && (
-                  <RecordButton label='Share' icon='share' onClick={() => setDialog('share')} />
+                  <RecordButton label='Share' icon='invite' onClick={() => setDialog('share')} />
                 )}
                 <RecordButton
                   label='Delete'

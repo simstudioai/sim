@@ -103,7 +103,7 @@ export function FilterRuleRow({
             <Button
               label='Delete condition'
               aria-label={`Delete ${name.toLowerCase()}`}
-              iconLeft='I105'
+              iconLeft='trash'
               size='sm'
               onClick={() => onRemove(rule.id)}
             />

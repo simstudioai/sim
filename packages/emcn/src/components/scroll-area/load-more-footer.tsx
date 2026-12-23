@@ -20,7 +20,7 @@ export function LoadMoreFooter({ state }: LoadMoreFooterProps) {
         <div className={styles.loadStatus} data-type='T043' role='alert'>
           {state.error}
           {retry && (
-            <Button size='sm' iconLeft='I055' onClick={retry}>
+            <Button size='sm' iconLeft='I065' onClick={retry}>
               Retry
             </Button>
           )}

@@ -36,12 +36,12 @@ const RESOURCE_ICONS: Partial<Record<string, IconName>> = {
   table: 'I033',
   workflow: 'I118',
   log: 'I075',
-  knowledgebase: 'I082',
+  knowledgebase: 'I004',
   folder: 'I100',
-  dashboard: 'I025',
+  dashboard: 'I135',
   browser: 'I041',
   terminal: 'I107',
-  sources: 'I082',
+  sources: 'link',
 }
 
 /** Loaded once a launcher opens a workspace page, so a chat that never does never downloads them. */

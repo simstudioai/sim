@@ -13,11 +13,6 @@
   color: var(--color-text);
 }
 
-.previous {
-  display: inline-flex;
-  transform: scaleX(-1);
-}
-
 .grid {
   display: grid;
 }

@@ -135,7 +135,7 @@ export function TraceTree({ label, rows, selectedId, onSelect, onToggle }: Trace
                   aria-expanded={row.expanded}
                   onClick={() => onToggle(row.id, !row.expanded)}
                 >
-                  <Icon name={row.expanded ? 'I051' : 'I090'} />
+                  <Icon name={row.expanded ? 'I051' : 'I032'} />
                 </button>
               )}
               <button

@@ -61,14 +61,12 @@ export function BrowserContent({
           disabled={index === 0}
           onClick={() => setIndex(index - 1)}
         />
-        <div className={styles.forward}>
-          <Button
-            label='Next browser page'
-            iconLeft='I093'
-            disabled={index === history.length - 1}
-            onClick={() => setIndex(index + 1)}
-          />
-        </div>
+        <Button
+          label='Next browser page'
+          iconLeft='arrow-right'
+          disabled={index === history.length - 1}
+          onClick={() => setIndex(index + 1)}
+        />
         <Button
           label='Reload page'
           iconLeft='I065'
@@ -98,6 +96,7 @@ export function BrowserContent({
             {
               id: 'zoom-in',
               label: 'Zoom in',
+              icon: 'zoom',
               separatorBefore: true,
               disabled: !address || step === ZOOM_STEPS.length - 1,
               onSelect: () => setZoom(ZOOM_STEPS[step + 1] ?? zoom),
@@ -105,12 +104,14 @@ export function BrowserContent({
             {
               id: 'zoom-out',
               label: 'Zoom out',
+              icon: 'zoom-out',
               disabled: !address || step === 0,
               onSelect: () => setZoom(ZOOM_STEPS[step - 1] ?? zoom),
             },
             {
               id: 'zoom-reset',
               label: 'Actual size',
+              icon: 'I055',
               disabled: !address || zoom === 100,
               onSelect: () => setZoom(100),
             },

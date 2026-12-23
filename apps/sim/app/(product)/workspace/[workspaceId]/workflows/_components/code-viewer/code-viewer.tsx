@@ -352,7 +352,7 @@ export function CodeViewer({
                 {canFold && (
                   <Button
                     label={collapsed ? 'Expand' : 'Collapse'}
-                    iconLeft={collapsed ? 'I090' : 'I051'}
+                    iconLeft={collapsed ? 'I032' : 'I051'}
                     size='sm'
                     onClick={() => toggle(lineIndex)}
                   />

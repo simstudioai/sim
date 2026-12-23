@@ -105,7 +105,7 @@ export const WorkflowControls = memo(function WorkflowControls() {
           <Button label='Undo' iconLeft='I055' disabled={!canUndo} onClick={() => void undo()} />
         </Tooltip>
         <Tooltip label='Redo (⌘⇧Z)'>
-          <Button label='Redo' iconLeft='I055' disabled={!canRedo} onClick={() => void redo()} />
+          <Button label='Redo' iconLeft='I065' disabled={!canRedo} onClick={() => void redo()} />
         </Tooltip>
 
         <span aria-hidden='true' className={styles.divider} />
@@ -123,6 +123,7 @@ export const WorkflowControls = memo(function WorkflowControls() {
           {
             id: 'hide-canvas-controls',
             label: 'Hide canvas controls',
+            icon: 'eye-off',
             onSelect: () => void handleHide(),
           },
         ]}

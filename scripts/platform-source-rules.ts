@@ -234,12 +234,113 @@ export function isHandConfirm(node: ts.Node): boolean {
   )
 }
 
+/** The glyph a command carries, by the verb its label opens with (`Copy link`, `Delete row`). */
+const VERB_ICONS: ReadonlyMap<string, string> = new Map([
+  ['Archive', 'I061'],
+  ['Configure', 'I116'],
+  ['Copied', 'I072'],
+  ['Copy', 'I006'],
+  ['Delete', 'trash'],
+  ['Disconnect', 'I105'],
+  ['Duplicate', 'duplicate'],
+  ['Invite', 'invite'],
+  ['Reconnect', 'I065'],
+  ['Remove', 'I105'],
+  ['Rename', 'I036'],
+  ['Resend', 'I065'],
+  ['Retry', 'I065'],
+  ['Revoke', 'I105'],
+  ['Share', 'invite'],
+  ['Undo', 'I055'],
+])
+
+/** The glyph a thing or a whole command carries, by its full label, before its verb's. */
+const NAME_ICONS: ReadonlyMap<string, string> = new Map([
+  ['API keys', 'I137'],
+  ['Access', 'I133'],
+  ['Add members', 'invite'],
+  ['Connect', 'I070'],
+  ['Create fork', 'fork'],
+  ['Custom blocks', 'block'],
+  ['Download as code', 'code'],
+  ['Export', 'I049'],
+  ['Files', 'I015'],
+  ['Knowledge bases', 'I004'],
+  ['Links', 'link'],
+  ['Logs', 'I075'],
+  ['MCP servers', 'I126'],
+  ['Members', 'I133'],
+  ['People', 'I133'],
+  ['Recently deleted', 'trash'],
+  ['Redo', 'I065'],
+  ['Request access', 'lock'],
+  ['Request provider', 'lock'],
+  ['Requests', 'lock'],
+  ['Restore', 'I055'],
+  ['Secrets', 'I137'],
+  ['Security', 'I136'],
+  ['Settings', 'I116'],
+  ['Tables', 'I033'],
+  ['Teammates', 'I133'],
+  ['Workflow', 'I118'],
+  ['Workflows', 'I118'],
+  ['Workspace forks', 'fork'],
+  ['Workspaces', 'I025'],
+])
+
+/** An object property's literal string value, past `as const`. */
+function literalProperty(node: ts.ObjectLiteralExpression, name: string): string | undefined {
+  const value = node.properties.find(
+    (property): property is ts.PropertyAssignment =>
+      ts.isPropertyAssignment(property) && property.name.getText() === name
+  )?.initializer
+  const expression = value && ts.isAsExpression(value) ? value.expression : value
+  return expression && ts.isStringLiteralLike(expression) ? expression.text : undefined
+}
+
+/** A menu row written out in full that names neither an `icon` nor a `leading` mark. */
+function isBareRow(node: ts.ObjectLiteralExpression): boolean {
+  const names = new Set(node.properties.map((property) => property.name?.getText()))
+  return names.has('id') && names.has('onSelect') && !names.has('icon') && !names.has('leading')
+}
+
+/** The literal label and glyph a control, menu row or list entry pairs; a bare row's glyph is empty. */
+function labelledIcon(node: ts.Node): { label?: string; icon?: string } {
+  if (ts.isObjectLiteralExpression(node))
+    return {
+      label: literalProperty(node, 'label') ?? literalProperty(node, 'title'),
+      icon: isBareRow(node) ? '' : literalProperty(node, 'icon'),
+    }
+  if (!ts.isJsxOpeningElement(node) && !ts.isJsxSelfClosingElement(node)) return {}
+  const children = ts.isJsxOpeningElement(node) ? node.parent.children : []
+  const text = children.every(ts.isJsxText)
+    ? children
+        .map((child) => child.text)
+        .join('')
+        .trim()
+    : undefined
+  return {
+    label: literalAttribute(node, 'label') ?? text,
+    icon: literalAttribute(node, 'iconLeft') ?? literalAttribute(node, 'icon'),
+  }
+}
+
+/** A known command or thing with another meaning's glyph, or a menu row with none, and the glyph it takes. */
+export function mismatchedIcon(node: ts.Node): { label: string; expected: string } | undefined {
+  const { label, icon } = labelledIcon(node)
+  if (!label || icon === undefined) return
+  const expected = NAME_ICONS.get(label) ?? VERB_ICONS.get(label.split(' ', 1)[0])
+  if (expected && expected !== icon) return { label, expected }
+}
+
 /** A text `Button` or `Chip` led by a back glyph: a way back that `DirectoryBack` or `DetailHeader` owns. */
 export function isHandBack(node: ts.Node): boolean {
   if (!ts.isJsxOpeningElement(node) && !ts.isJsxSelfClosingElement(node)) return false
-  const icon = literalAttribute(node, 'icon')
+  const icon = literalAttribute(node, 'iconLeft') ?? literalAttribute(node, 'icon')
   return (
-    (tagName(node) === 'Button' || tagName(node) === 'Chip') && (icon === 'I093' || icon === 'I140')
+    (tagName(node) === 'Button' || tagName(node) === 'Chip') &&
+    literalAttribute(node, 'label') === undefined &&
+    (icon === 'I093' || icon === 'I140')
   )
 }
 

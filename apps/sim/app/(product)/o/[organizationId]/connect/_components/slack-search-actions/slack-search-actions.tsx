@@ -29,7 +29,7 @@ export function SlackSearchActions({ organizationId, token, userId }: SlackSearc
       {!handoff.retried &&
         (handoff.ready ? (
           <Button
-            iconLeft='I055'
+            iconLeft='I065'
             variant='primary'
             disabled={handoff.retrying}
             onClick={handoff.retry}

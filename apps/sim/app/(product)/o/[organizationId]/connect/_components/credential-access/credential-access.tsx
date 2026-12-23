@@ -258,6 +258,7 @@ export function CredentialAccess({ credential, viewer, access }: CredentialAcces
                         : member.status === 'pending'
                           ? 'Cancel invitation'
                           : 'Remove',
+                      icon: own ? 'I132' : 'I105',
                       destructive: true,
                       disabled: !proposed([member.id], null),
                       disabledReason:

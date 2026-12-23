@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { Button } from '@sim/emcn/button'
-import type { IconName } from '@sim/emcn/catalog/icon-geometry'
+import type { IconName } from '@sim/emcn/icon'
 import { SearchField } from '@sim/emcn/search-field'
 import { useDesktopHost } from '@/app/(product)/_components/desktop-host/desktop-host'
 import styles from '@/app/(product)/_components/settings-navigation/settings-navigation.module.css'

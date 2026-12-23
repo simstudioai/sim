@@ -65,6 +65,7 @@ export function CanvasMenu({
       {
         id: 'undo',
         label: 'Undo',
+        icon: 'I055',
         disabled: disableEdit || !canUndo,
         onSelect: () => {
           onUndo()
@@ -74,6 +75,7 @@ export function CanvasMenu({
       {
         id: 'redo',
         label: 'Redo',
+        icon: 'I065',
         disabled: disableEdit || !canRedo,
         onSelect: () => {
           onRedo()
@@ -83,6 +85,7 @@ export function CanvasMenu({
       {
         id: 'paste',
         label: 'Paste',
+        icon: 'paste',
         disabled: disableEdit || !hasClipboard,
         onSelect: () => {
           onPaste()
@@ -93,6 +96,7 @@ export function CanvasMenu({
       {
         id: 'add-block',
         label: 'Add block',
+        icon: 'I074',
         separatorBefore: true,
         disabled: disableEdit,
         onSelect: () => {
@@ -103,6 +107,7 @@ export function CanvasMenu({
       {
         id: 'auto-layout',
         label: 'Auto layout',
+        icon: 'I118',
         disabled: autoLayout.disabled,
         disabledReason: autoLayout.disabledReason,
         onSelect: () => {
@@ -115,6 +120,7 @@ export function CanvasMenu({
       actions.push({
         id: 'toggle-workflow-lock',
         label: allBlocksLocked ? 'Unlock workflow' : 'Lock workflow',
+        icon: 'lock',
         disabled: !hasBlocks,
         onSelect: () => {
           onToggleWorkflowLock()
@@ -126,6 +132,7 @@ export function CanvasMenu({
       {
         id: 'fit-to-view',
         label: 'Fit to view',
+        icon: 'I060',
         onSelect: () => {
           onFitToView()
           onClose()
@@ -135,6 +142,7 @@ export function CanvasMenu({
       {
         id: 'search-replace',
         label: 'Search and replace',
+        icon: 'I089',
         separatorBefore: true,
         onSelect: () => {
           onOpenSearchReplace()
@@ -144,6 +152,7 @@ export function CanvasMenu({
       {
         id: 'open-logs',
         label: 'Open logs',
+        icon: 'I075',
         onSelect: () => {
           onOpenLogs()
           onClose()
@@ -152,6 +161,7 @@ export function CanvasMenu({
       {
         id: 'toggle-variables',
         label: isVariablesOpen ? 'Close variables' : 'Open variables',
+        icon: 'type-json',
         onSelect: () => {
           onToggleVariables()
           onClose()

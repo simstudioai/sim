@@ -318,7 +318,7 @@ export function HostedMcpDetails({
         detail={server.description}
         actions={
           <Button
-            iconLeft='link'
+            iconLeft='I070'
             disabled={!canEdit}
             disabledReason='You need write access to this workspace to connect a server'
             onClick={() => setConnecting(true)}

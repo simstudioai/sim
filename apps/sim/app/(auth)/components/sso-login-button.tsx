@@ -30,7 +30,7 @@ export function SSOLoginButton({
       disabled={disabled}
       onClick={handleSSOClick}
       className={className}
-      leftIcon={() => <Icon name='lock' />}
+      leftIcon={() => <Icon name='sign-in' />}
     >
       {variant === 'primary' ? 'Continue with SSO' : 'SSO'}
     </Chip>

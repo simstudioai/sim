@@ -1,4 +1,4 @@
-import type { IconName } from '@sim/emcn/catalog/icon-geometry'
+import type { IconName } from '@sim/emcn/icon'
 import type { WorkspaceHostContext } from '@/lib/api/contracts/workspaces'
 import type { BooleanPermissionGroupConfigKey } from '@/lib/permission-groups/features'
 
@@ -37,7 +37,7 @@ const WORKSPACE_SETTINGS = [
       {
         key: 'requests',
         title: 'Requests',
-        icon: 'I073',
+        icon: 'lock',
         description: 'Review requests for access in this workspace',
         mutate: 'read',
       },
@@ -57,7 +57,7 @@ const WORKSPACE_SETTINGS = [
       {
         key: 'workflow-mcp-servers',
         title: 'MCP servers',
-        icon: 'I118',
+        icon: 'I126',
         description: 'Serve your deployed workflows as MCP tools',
         mutate: 'write',
       },
@@ -69,7 +69,7 @@ const WORKSPACE_SETTINGS = [
       {
         key: 'api-keys',
         title: 'Sim API keys',
-        icon: 'I041',
+        icon: 'I137',
         description: 'Manage the keys your apps use to call the Sim API',
         mutate: 'admin',
         restrictedBy: 'hideApiKeysTab',
@@ -82,14 +82,14 @@ const WORKSPACE_SETTINGS = [
       {
         key: 'forks',
         title: 'Workspace forks',
-        icon: 'I129',
+        icon: 'fork',
         description: 'Copy this workspace and keep its forks in sync',
         mutate: 'admin',
       },
       {
         key: 'custom-blocks',
         title: 'Custom blocks',
-        icon: 'I025',
+        icon: 'block',
         description: 'Publish deployed workflows as reusable blocks',
         mutate: 'admin',
       },

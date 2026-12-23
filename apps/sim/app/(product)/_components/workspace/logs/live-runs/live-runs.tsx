@@ -55,7 +55,7 @@ export function LiveRuns({ workspaceId, integrationTriggers }: LiveRunsProps) {
           ? {
               id: 'retry',
               label: commands.retrying ? 'Retrying…' : 'Retry',
-              icon: 'I055',
+              icon: 'I065',
               disabled: commands.retrying,
               onSelect: () => void commands.retry(workflowId, target.executionId),
             }

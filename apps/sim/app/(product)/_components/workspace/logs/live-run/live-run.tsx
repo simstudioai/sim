@@ -185,7 +185,7 @@ export function LiveRun({ workspaceId, executionId, back }: LiveRunProps) {
           )}
           {retryable && workflowId && (
             <Button
-              iconLeft='I055'
+              iconLeft='I065'
               variant='outline'
               size='sm'
               disabled={commands.retrying}

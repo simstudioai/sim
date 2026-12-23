@@ -90,7 +90,7 @@ function TreeItem({
       <div className={styles.row}>
         <Button
           size='sm'
-          iconLeft={expanded ? 'I051' : 'I090'}
+          iconLeft={expanded ? 'I051' : 'I032'}
           label={`${expanded ? 'Collapse' : 'Expand'} ${node.label}`}
           onClick={() => setExpanded((value) => !value)}
         />

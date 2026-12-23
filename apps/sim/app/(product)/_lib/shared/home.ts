@@ -1,4 +1,4 @@
-import type { IconName } from '@sim/emcn/catalog/icon-geometry'
+import type { IconName } from '@sim/emcn/icon'
 
 export interface CalendarMeeting {
   id: string

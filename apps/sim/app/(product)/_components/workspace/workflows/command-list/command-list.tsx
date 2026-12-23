@@ -35,7 +35,7 @@ const commands: CommandItem[] = [
   },
   {
     label: 'Logs',
-    icon: 'I082',
+    icon: 'I075',
     shortcut: 'L',
   },
   {

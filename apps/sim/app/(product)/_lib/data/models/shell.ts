@@ -1,4 +1,4 @@
-import type { IconName } from '@sim/emcn/catalog/icon-geometry'
+import type { IconName } from '@sim/emcn/icon'
 import type { PlatformOrganization } from '@/app/(product)/_lib/data/organization-model'
 import type { Appearance } from '@/app/(product)/_lib/navigation'
 import type { SettingsSearchEntry } from '@/app/(product)/_lib/shared/settings-search'

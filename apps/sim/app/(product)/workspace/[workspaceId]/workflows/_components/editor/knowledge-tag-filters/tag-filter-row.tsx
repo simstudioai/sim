@@ -125,7 +125,7 @@ export function TagFilterRow({
             <Button
               label='Delete filter'
               aria-label={`Delete ${name.toLowerCase()}`}
-              iconLeft='I105'
+              iconLeft='trash'
               size='sm'
               onClick={() => onRemove(filter.id)}
             />

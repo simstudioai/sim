@@ -403,7 +403,7 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
           onSelect: () => setTaggingId(document.id),
         })
       if (canEdit && getDocumentIndexingStatus(document) === 'failed')
-        actions.push({ id: 'retry', label: 'Retry', icon: 'I055', onSelect: () => retry(document) })
+        actions.push({ id: 'retry', label: 'Retry', icon: 'I065', onSelect: () => retry(document) })
     }
     const enables = multiple ? disabledCount > 0 : !document.enabled
     actions.push({
@@ -700,6 +700,7 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
                         {
                           id: 'new-documents',
                           label: 'New documents',
+                          icon: 'I117',
                           disabled: !canEdit,
                           onSelect: () => setUploading(true),
                         },

@@ -58,7 +58,7 @@ export function SubBlockLabel({
           {config.type === 'code' && config.language === 'json' && !isValidJson && !isStreaming && (
             <Tooltip label='Invalid JSON'>
               <span className={styles.invalid} role='img' aria-label='Invalid JSON'>
-                <Icon name='warning-triangle' />
+                <Icon name='warning-circle' />
               </span>
             </Tooltip>
           )}

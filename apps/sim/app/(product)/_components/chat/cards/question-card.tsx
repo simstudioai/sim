@@ -99,7 +99,7 @@ export function QuestionCard({ questions, answers: stored, onSubmit }: QuestionC
             <>
               <Button
                 label='Previous question'
-                iconLeft='I093'
+                iconLeft='I140'
                 disabled={step === 0}
                 onClick={() => setStep(step - 1)}
               />
@@ -108,7 +108,7 @@ export function QuestionCard({ questions, answers: stored, onSubmit }: QuestionC
               </span>
               <Button
                 label='Next question'
-                iconLeft='I090'
+                iconLeft='I032'
                 disabled={isLast}
                 onClick={() => setStep(step + 1)}
               />

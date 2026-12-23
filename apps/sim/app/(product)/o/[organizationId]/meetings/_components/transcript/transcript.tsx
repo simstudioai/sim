@@ -285,7 +285,7 @@ export function Transcript({
             />
           }
         >
-          <Button iconLeft='I006' onClick={() => void copy()}>
+          <Button iconLeft={clipboard.copied ? 'I072' : 'I006'} onClick={() => void copy()}>
             {clipboard.copied ? 'Copied' : 'Copy transcript'}
           </Button>
         </ControlBar>

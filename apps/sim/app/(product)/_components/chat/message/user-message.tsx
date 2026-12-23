@@ -51,7 +51,7 @@ export function UserMessage({ turn }: UserMessageProps) {
         <div className={styles.userActions} role='status'>
           <span className={styles.time}>{DELIVERY_LABELS[turn.delivery]}</span>
           {turn.delivery === 'failed' && retryMessage && (
-            <Button iconLeft='I055' size='sm' onClick={() => retryMessage(turn.id)}>
+            <Button iconLeft='I065' size='sm' onClick={() => retryMessage(turn.id)}>
               Retry
             </Button>
           )}

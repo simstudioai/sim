@@ -150,7 +150,7 @@ export function SearchPopup({
             {search?.error ? (
               <PopupFailure
                 message={search.error}
-                retry={retry && <PopupCommand icon='I055' label='Retry' onSelect={retry} />}
+                retry={retry && <PopupCommand icon='I065' label='Retry' onSelect={retry} />}
               />
             ) : (
               search?.loading && <PopupLoading />

@@ -1,4 +1,4 @@
-import type { IconName } from '@sim/emcn/catalog/icon-geometry'
+import type { IconName } from '@sim/emcn/icon'
 import { FALLBACK_PROVIDER_MARK, providerMark } from '@sim/emcn/icon/provider-marks'
 import type { RecentItem } from '@sim/emcn-platform/recent-items'
 import { getWallClockParts, isValidTimezone, zonedWallClock } from '@sim/utils/timezone'

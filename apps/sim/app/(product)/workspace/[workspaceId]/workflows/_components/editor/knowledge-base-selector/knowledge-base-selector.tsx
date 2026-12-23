@@ -99,7 +99,7 @@ export function KnowledgeBaseSelector({
         duplicateNames
       )
       labels.set(knowledgeBase.id, label)
-      return { value: knowledgeBase.id, label, leading: <Icon name='I082' /> }
+      return { value: knowledgeBase.id, label, leading: <Icon name='I004' /> }
     })
     return { options: rows, labelById: labels }
   }, [combined, knowledgeBaseFolders])
@@ -133,7 +133,7 @@ export function KnowledgeBaseSelector({
           {selected.map((knowledgeBase, index) => (
             <li key={knowledgeBase.id}>
               <ItemCard
-                icon='I082'
+                icon='I004'
                 name={formatDisplayText(labelOf(knowledgeBase), {
                   workflowSearchHighlight: getWorkflowSearchLabelHighlight({
                     activeSearchTarget,
@@ -190,7 +190,7 @@ export function KnowledgeBaseSelector({
             options={options}
             value={selectedIds[0] ?? null}
             selectedLabel={selected[0] ? labelOf(selected[0]) : selectedIds[0]}
-            selectedLeading={selectedIds[0] ? <Icon name='I082' /> : undefined}
+            selectedLeading={selectedIds[0] ? <Icon name='I004' /> : undefined}
             onValueChange={(next) => {
               if (editable && next !== null) setStoreValue(next)
             }}

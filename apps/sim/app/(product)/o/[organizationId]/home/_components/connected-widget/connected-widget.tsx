@@ -108,7 +108,13 @@ function connectOption(
   const actions: [MenuAction, ...MenuAction[]] = [
     first,
     ...rest,
-    { id: 'another', label: 'Use another account', separatorBefore: true, onSelect: onConnect },
+    {
+      id: 'another',
+      label: 'Use another account',
+      icon: 'I074',
+      separatorBefore: true,
+      onSelect: onConnect,
+    },
   ]
   return { label, icon, onConnect, actions }
 }
@@ -118,7 +124,11 @@ function connectOption(
  * Home reads checked, under the account's name when there are several.
  */
 function changeCalendarAction({ state, choose, retry }: HomeCalendarChoice): MenuAction {
-  const group = { id: 'change-calendar', label: 'Change calendar' }
+  const group = {
+    id: 'change-calendar',
+    label: 'Change calendar',
+    icon: 'calendar',
+  } as const
   if (state.status === 'loading' || (state.status === 'error' && state.retrying))
     return { ...group, loading: true, children: [] }
   if (state.status === 'error')
@@ -157,13 +167,16 @@ export function ConnectedWidget<T>({
   // The host offers Change calendar for as long as the calendar is connected, so it stays while a
   // day loads or fails to.
   const choice = actions.calendars
-  const menu: MenuAction[] = [{ id: 'hide', label: `Hide ${noun}`, onSelect: onHide }]
+  const menu: MenuAction[] = [
+    { id: 'hide', label: `Hide ${noun}`, icon: 'eye-off', onSelect: onHide },
+  ]
   if (choice) menu.push(changeCalendarAction(choice))
   for (const account of connected) {
     menu.push({
       id: `disconnect-${account.id}`,
       destructive: true,
       label: `Disconnect ${several ? account.label : noun}`,
+      icon: 'I105',
       separatorBefore: account === connected[0],
       onSelect: () => setDisconnecting(account),
     })

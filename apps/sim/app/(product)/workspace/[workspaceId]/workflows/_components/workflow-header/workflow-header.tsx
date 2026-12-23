@@ -334,7 +334,7 @@ export function WorkflowControls({ workspaceId, workflowId }: WorkflowHeaderProp
       )}
       <RecordButton
         label='Download as code'
-        icon='I075'
+        icon='code'
         disabled={isDownloading}
         onClick={() => {
           if (workflow) void downloadWorkflowCode({ id: workflowId, name: workflow.name })

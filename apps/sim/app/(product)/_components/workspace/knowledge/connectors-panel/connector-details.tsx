@@ -94,7 +94,11 @@ export function ConnectorDetails({
       footer={
         editing && (
           <>
-            {form.docsUrl && <Button href={form.docsUrl}>Setup guide</Button>}
+            {form.docsUrl && (
+              <Button iconLeft='I082' href={form.docsUrl}>
+                Setup guide
+              </Button>
+            )}
             <Button disabled={form.saving} onClick={onBack}>
               Cancel
             </Button>

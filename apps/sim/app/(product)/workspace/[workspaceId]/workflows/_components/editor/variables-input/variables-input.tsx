@@ -266,7 +266,7 @@ export function VariablesInput({
                 />
                 <Button
                   label='Delete variable'
-                  iconLeft='I105'
+                  iconLeft='trash'
                   size='sm'
                   disabled={isReadOnly}
                   onClick={() => removeAssignment(assignment.id)}

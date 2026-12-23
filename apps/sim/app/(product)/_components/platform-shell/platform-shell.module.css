@@ -180,8 +180,3 @@
     grid-column: 1;
   }
 }
-
-.forward {
-  display: flex;
-  transform: scaleX(-1);
-}

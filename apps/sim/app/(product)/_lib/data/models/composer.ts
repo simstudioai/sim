@@ -1,5 +1,5 @@
 import type { DragEvent } from 'react'
-import type { IconName } from '@sim/emcn/catalog/icon-geometry'
+import type { IconName } from '@sim/emcn/icon'
 import type { SkillListStatus } from '@/app/(product)/_lib/data/chat-mentions'
 import type { ChatContext, FileAttachmentForApi } from '@/app/(product)/_lib/data/chat-types'
 import type { CommandSearch } from '@/app/(product)/_lib/data/models/search'

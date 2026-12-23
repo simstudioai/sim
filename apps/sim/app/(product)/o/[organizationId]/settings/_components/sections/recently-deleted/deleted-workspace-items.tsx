@@ -3,8 +3,8 @@
 import { useState } from 'react'
 import { ActivityRow } from '@sim/emcn/activity-row'
 import { Button } from '@sim/emcn/button'
-import type { IconName } from '@sim/emcn/catalog/icon-geometry'
 import { EmptyState } from '@sim/emcn/empty-state'
+import type { IconName } from '@sim/emcn/icon'
 import { Icon } from '@sim/emcn/icon'
 import { Menu } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
@@ -71,7 +71,7 @@ const TYPE_ICON: Record<DeletedType, IconName> = {
   knowledge_folder: 'I100',
   table_folder: 'I100',
   table: 'I033',
-  knowledge: 'I082',
+  knowledge: 'I004',
   file: 'I015',
 }
 
