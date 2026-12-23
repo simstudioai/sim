@@ -14,7 +14,7 @@ export default function OrganizationNotFound() {
     <ErrorShell
       headingLevel='h1'
       title='Page not found'
-      description="It may be in a workspace you can't access; ask an admin for access"
+      description="This page doesn't exist or has been moved"
     >
       <Chip variant='border-shadow' onClick={() => router.back()}>
         Back
