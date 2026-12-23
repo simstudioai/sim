@@ -6,7 +6,6 @@ import { createLogger, setRequestAuth } from '@sim/logger'
 import { sha256Hex } from '@sim/security/hash'
 import { eq, inArray, sql } from 'drizzle-orm'
 import { isAccountBlocked } from '@/lib/auth/ban'
-import { logOAuthLoginsEnded } from '@/lib/auth/oauth-login-end'
 import {
   OAUTH_ACCESS_TOKEN_PREFIX,
   OAUTH_API_READ_SCOPE,
@@ -182,33 +181,16 @@ export async function verifyOAuthAccessToken(
  * minted them (`session_id` is set null on delete), so deleting sessions alone leaves them
  * rotatable. Consents are kept, so a legitimate client re-authorizes without a new consent prompt.
  */
-export async function revokeUserOAuthGrants(userId: string, tx?: DbOrTx): Promise<number> {
-  return revokeOAuthGrantsForUsers([userId], tx)
+export async function revokeUserOAuthGrants(userId: string, database: DbOrTx = db): Promise<void> {
+  await revokeOAuthGrantsForUsers([userId], database)
 }
 
-async function deleteGrantsForUsers(database: DbOrTx, userIds: readonly string[]): Promise<number> {
-  const families = await database
-    .delete(oauthTokenFamily)
-    .where(inArray(oauthTokenFamily.userId, [...userIds]))
-    .returning({ id: oauthTokenFamily.id })
-  await database.delete(oauthAccessToken).where(inArray(oauthAccessToken.userId, [...userIds]))
-  return families.length
-}
-
-/**
- * {@link revokeUserOAuthGrants} for many users at once: one statement per table, not per user.
- * Returns how many logins (refresh families) it deleted. Without `tx` it runs in its own
- * transaction and logs the ended logins after commit. With a caller's `tx` it can't know whether
- * the deletes will commit, so it logs nothing: those logins end without a login-end line unless
- * the caller logs the returned count after its own commit.
- */
+/** {@link revokeUserOAuthGrants} for many users at once: one statement per table, not per user. */
 export async function revokeOAuthGrantsForUsers(
   userIds: readonly string[],
-  tx?: DbOrTx
-): Promise<number> {
-  if (userIds.length === 0) return 0
-  if (tx) return deleteGrantsForUsers(tx, userIds)
-  const families = await db.transaction((own) => deleteGrantsForUsers(own, userIds))
-  logOAuthLoginsEnded('grants_revoked', families)
-  return families
+  database: DbOrTx = db
+): Promise<void> {
+  if (userIds.length === 0) return
+  await database.delete(oauthTokenFamily).where(inArray(oauthTokenFamily.userId, [...userIds]))
+  await database.delete(oauthAccessToken).where(inArray(oauthAccessToken.userId, [...userIds]))
 }

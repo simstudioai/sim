@@ -1,11 +1,10 @@
-import { oauthAccessToken, oauthConsent, oauthTokenFamily } from '@sim/db/schema'
+import { oauthAccessToken, oauthConsent } from '@sim/db/schema'
 import { dbChainMockFns, resetDbChainMock } from '@sim/testing'
 import {
   createPersonalApiKeyPrincipal,
   createSessionPrincipal,
 } from '@sim/testing/factories/principal.factory'
 import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
-import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import type { SQL } from 'drizzle-orm'
 import { PgDialect } from 'drizzle-orm/pg-core'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -27,7 +26,6 @@ const mocks = {
   select: dbChainMockFns.select,
 }
 
-const loginEnds = getMockLogger('OAuthTokenFamily').info
 const session = createSessionPrincipal()
 const personalKey = createPersonalApiKeyPrincipal()
 
@@ -39,17 +37,9 @@ function selectChain(rows: unknown[]) {
     where: vi.fn<(predicate: SQL | undefined) => unknown>(),
     orderBy: vi.fn(),
     limit: vi.fn(),
-    for: vi.fn(),
     then: (resolve: (value: unknown) => unknown) => Promise.resolve(rows).then(resolve),
   }
-  for (const method of [
-    chain.from,
-    chain.innerJoin,
-    chain.where,
-    chain.orderBy,
-    chain.limit,
-    chain.for,
-  ]) {
+  for (const method of [chain.from, chain.innerJoin, chain.where, chain.orderBy, chain.limit]) {
     method.mockReturnValue(chain)
   }
   return chain
@@ -129,29 +119,12 @@ describe('authorized apps', () => {
     }
   )
 
-  /** Two consents (one per reference) for the client; families are deleted for both. */
-  function revokeTransaction(deletedFamilies: unknown[]) {
+  it('removes the consent and both token kinds in one transaction, and records the audit', async () => {
     const deleted: unknown[] = []
     const tx = {
-      select: () =>
-        selectChain([
-          { id: 'consent-1', name: 'Sim CLI' },
-          { id: 'consent-2', name: 'Sim CLI' },
-        ]),
-      delete: (table: unknown) => ({
-        where: (clause: unknown) => {
-          deleted.push([table, clause])
-          return {
-            returning: async () => (table === oauthTokenFamily ? deletedFamilies : []),
-          }
-        },
-      }),
+      select: () => selectChain([{ id: 'consent-1', name: 'Sim CLI' }]),
+      delete: (table: unknown) => ({ where: (clause: unknown) => deleted.push([table, clause]) }),
     }
-    return { deleted, tx }
-  }
-
-  it('removes the consent and both token kinds in one transaction, and records the audit', async () => {
-    const { deleted, tx } = revokeTransaction([{ id: 'family-1' }, { id: 'family-2' }])
     mocks.transaction.mockImplementation(async (run: (t: unknown) => unknown) => run(tx))
 
     await expect(
@@ -163,15 +136,7 @@ describe('authorized apps', () => {
      * and refresh token tables leaves the counts identical while deleting the
      * rows whose revocation is what makes a replayed token detectable.
      */
-    expect(deleted.map(([table]) => table)).toEqual([
-      oauthTokenFamily,
-      oauthConsent,
-      oauthAccessToken,
-    ])
-    expect(loginEnds).toHaveBeenCalledExactlyOnceWith('OAuth token family ended', {
-      reason: 'revoked_by_user',
-      families: 2,
-    })
+    expect(deleted.map(([table]) => table)).toEqual([oauthConsent, oauthAccessToken])
     expect(mocks.recordAudit).toHaveBeenCalledWith(
       expect.objectContaining({
         actorId: 'user-1',
@@ -180,21 +145,5 @@ describe('authorized apps', () => {
         resourceName: 'Sim CLI',
       })
     )
-  })
-
-  it('logs no ended login when the revoke transaction rolls back after its deletes', async () => {
-    const { deleted, tx } = revokeTransaction([{ id: 'family-1' }])
-    mocks.transaction.mockImplementation(async (run: (t: unknown) => unknown) => {
-      await run(tx)
-      throw new Error('commit failed')
-    })
-
-    await expect(
-      revokeAuthorizedAppUseCase.execute({ principal: session, input: { clientId: 'sim-cli' } })
-    ).rejects.toThrow('commit failed')
-
-    expect(deleted).toHaveLength(3)
-    expect(loginEnds).not.toHaveBeenCalled()
-    expect(mocks.recordAudit).not.toHaveBeenCalled()
   })
 })

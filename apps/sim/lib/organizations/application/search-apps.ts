@@ -10,14 +10,13 @@ import {
 } from '@sim/db/schema'
 import { chunkArray } from '@sim/utils/helpers'
 import { compareStrings } from '@sim/utils/string'
-import { and, asc, eq, gt, gte, inArray, isNotNull, max, sql } from 'drizzle-orm'
+import { and, eq, gt, gte, inArray, isNotNull, max, sql } from 'drizzle-orm'
 import { union } from 'drizzle-orm/pg-core'
 import {
   ORGANIZATION_SEARCH_APP_ACTIVITY_DAYS,
   ORGANIZATION_SEARCH_APP_CLIENTS_MAX,
   type OrganizationSearchApp,
 } from '@/lib/api/contracts/organization-search-apps'
-import { logOAuthLoginsEnded } from '@/lib/auth/oauth-login-end'
 import { OAUTH_SEARCH_READ_SCOPE, oauthScopeSatisfies } from '@/lib/auth/oauth-provider'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbTransaction } from '@/lib/db/types'
@@ -271,36 +270,27 @@ export const listOrganizationSearchApps = defineOrganizationConfigurationUseCase
  * or not (so the ones it holds stop working). Each statement names at most
  * {@link REVOKE_CLIENTS_PER_STATEMENT} clients. Returns the members and
  * clients whose live grants this call removed, so a revoke racing another
- * reports only its own, and how many logins it deleted. Consents are locked
- * before families, the order refresh takes them in.
+ * reports only its own.
  */
 async function revokeClientGrants(
   tx: DbTransaction,
   clientIds: string[],
   organizationId: string
-): Promise<{ members: Set<string>; clients: Set<string>; endedLogins: number }> {
+): Promise<{ members: Set<string>; clients: Set<string> }> {
   const members = organizationMemberIds(organizationId)
   const now = new Date()
   const revoked = { members: new Set<string>(), clients: new Set<string>() }
-  let endedLogins = 0
   for (const batch of chunkArray(clientIds, REVOKE_CLIENTS_PER_STATEMENT)) {
-    await tx
-      .select({ id: oauthConsent.id })
-      .from(oauthConsent)
+    const consents = await tx
+      .delete(oauthConsent)
       .where(and(inArray(oauthConsent.clientId, batch), inArray(oauthConsent.userId, members)))
-      .orderBy(asc(oauthConsent.id))
-      .for('update')
+      .returning({ userId: oauthConsent.userId, clientId: oauthConsent.clientId })
     const families = await tx
       .delete(oauthTokenFamily)
       .where(
         and(inArray(oauthTokenFamily.clientId, batch), inArray(oauthTokenFamily.userId, members))
       )
       .returning({ userId: oauthTokenFamily.userId, clientId: oauthTokenFamily.clientId })
-    endedLogins += families.length
-    const consents = await tx
-      .delete(oauthConsent)
-      .where(and(inArray(oauthConsent.clientId, batch), inArray(oauthConsent.userId, members)))
-      .returning({ userId: oauthConsent.userId, clientId: oauthConsent.clientId })
     const tokens = await tx
       .delete(oauthAccessToken)
       .where(
@@ -318,7 +308,7 @@ async function revokeClientGrants(
       revoked.clients.add(clientId)
     }
   }
-  return { ...revoked, endedLogins }
+  return revoked
 }
 
 /**
@@ -338,8 +328,7 @@ export const revokeOrganizationSearchApp = defineOrganizationConfigurationUseCas
   async execute({ input }: { input: { organizationId: string; key: string } }) {
     const { organizationId, key } = input
     const shown = new Set((await readMemberClientActivity(organizationId)).shown)
-    const ended = { logins: 0 }
-    const result = await db.transaction(async (tx) => {
+    return db.transaction(async (tx) => {
       const app = await resolveAppClients(tx, organizationId, key, shown)
       if (!app) {
         throw new OrchestrationError(
@@ -352,7 +341,6 @@ export const revokeOrganizationSearchApp = defineOrganizationConfigurationUseCas
       if (revoked.members.size === 0) {
         throw new OrchestrationError('not_found', `${app.label} was already revoked`)
       }
-      ended.logins = revoked.endedLogins
       return {
         key,
         label: app.label,
@@ -360,8 +348,6 @@ export const revokeOrganizationSearchApp = defineOrganizationConfigurationUseCas
         revokedClients: revoked.clients.size,
       }
     })
-    logOAuthLoginsEnded('revoked_by_organization', ended.logins)
-    return result
   },
   projectAudit: ({ result }) => ({
     action: AuditAction.OAUTH_APP_REVOKED,

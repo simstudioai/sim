@@ -20,9 +20,6 @@ export type OAuthLoginEndReason =
       | 'consume_race'
     >
   | 'revoked_by_client'
-  | 'revoked_by_user'
-  | 'revoked_by_organization'
-  | 'grants_revoked'
   | 'issuance_failed'
 
 /**
