@@ -53,3 +53,10 @@ export const clearSearchHistoryContract = defineRouteContract({
   params: searchHistoryParamsSchema,
   response: { mode: 'json', schema: z.object({ success: z.literal(true) }) },
 })
+export const removeSearchHistorySourcesContract = defineRouteContract({
+  method: 'DELETE',
+  path: '/api/organizations/[id]/search/history/sources',
+  params: searchHistoryParamsSchema,
+  body: z.object({ urls: z.array(z.string().min(1).max(4096)).min(1).max(SEARCH_HISTORY_LIMIT) }),
+  response: { mode: 'json', schema: z.object({ success: z.literal(true) }) },
+})

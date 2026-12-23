@@ -11,7 +11,7 @@ import { ExtensionHeader } from '@/app/extension/[workspaceId]/header'
 import { extensionChatParam } from '@/app/extension/[workspaceId]/search-params'
 import { useExtensionComposer } from '@/app/extension/hooks/use-composer'
 import ExtensionLoading from '@/app/extension/loading'
-import { ExtensionSessionExpired } from '@/app/extension/providers'
+import { ExtensionSessionExpired, useExtensionIdentity } from '@/app/extension/providers'
 import { ExtensionUnavailable } from '@/app/extension/unavailable'
 import { OrganizationConversation } from '@/app/o/[organizationId]/components/organization-conversation'
 import { OrganizationProvider } from '@/app/o/[organizationId]/providers/organization-provider'
@@ -84,6 +84,7 @@ function ExtensionOrganizationChat({
   selectedChatId,
   setSelectedChatId,
 }: ExtensionOrganizationChatProps) {
+  const { origins } = useExtensionIdentity()
   const [, setResource] = useQueryState(resourceParam.key, {
     ...resourceParam.parser,
     ...resourceUrlKeys,
@@ -149,7 +150,7 @@ function ExtensionOrganizationChat({
         chatId={initialChatId ?? undefined}
         requestMode={requestMode}
         panelOptions={{
-          homeLayout: true,
+          homeLayout: { origins },
           draftNamespace: 'new-tab',
           onChatIdResolved,
           onNavigateToChat: selectChat,

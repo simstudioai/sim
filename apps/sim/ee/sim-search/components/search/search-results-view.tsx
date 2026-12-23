@@ -2,8 +2,7 @@ import type { ReactNode } from 'react'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import type { SearchResource } from '@/lib/mothership/generated/resources'
 import { OrganizationLanding } from '@/app/o/[organizationId]/components/organization-landing'
-import { GetStarted } from '@/app/o/[organizationId]/home/components/get-started/get-started'
-import { HomeRecents } from '@/app/o/[organizationId]/home/components/home-recents'
+import { HomeSections } from '@/app/o/[organizationId]/home/components/home-sections'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { KnowledgeSearchResults } from '@/app/workspace/[workspaceId]/home/components/knowledge-search-results'
 import { SourceOpenSurfaceProvider } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-history-context'
@@ -21,8 +20,8 @@ interface SearchResultsViewProps {
 }
 
 /**
- * Home's Search mode, in Home's frame: the greeting over the field, then the starter section and
- * recents, or the results once there is a query. Results hang from the field's left edge.
+ * Home's Search mode, in Home's frame: the greeting over the field, then Home's sections, or the
+ * results once there is a query. Results hang from the field's left edge.
  * Its results and the recents under the field both count opens toward the `search` surface.
  */
 export function SearchResultsView({
@@ -52,10 +51,7 @@ export function SearchResultsView({
             />
           </div>
         ) : (
-          <>
-            <GetStarted />
-            <HomeRecents />
-          </>
+          <HomeSections />
         )}
       </OrganizationLanding>
     </SourceOpenSurfaceProvider>

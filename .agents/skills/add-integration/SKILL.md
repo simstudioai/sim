@@ -136,7 +136,7 @@ Do not search for icons yourself. At the end, ask the user to paste the service'
 `export function {Service}Icon(props: SVGProps<SVGSVGElement>)` to `apps/sim/components/icons.tsx`,
 spreading `props` onto the `<svg>` and keeping the original `viewBox` (`add-block` → Icon Requirement).
 
-The icon renders inside its `bgColor` tile and bare on a neutral page (home **Suggested actions**)
+The icon renders inside its `bgColor` tile and bare on a neutral page (an integration page's templates)
 in light and dark mode:
 
 - **Monochrome** mark: `fill='currentColor'`, not `#fff`/`#000000`; it inherits the right color in
@@ -145,8 +145,8 @@ in light and dark mode:
   near-white) only if the bare icon should adopt a brand tint.
 - A large white body with a tiny vivid accent still vanishes bare: convert the body to `currentColor`.
 
-`bun run check:bare-icons` flags purely monochrome hazards; eyeball partial-accent logos in the
-suggested-actions list in both modes.
+`bun run check:bare-icons` flags purely monochrome hazards; eyeball partial-accent logos on an
+integration page's templates in both modes.
 
 ## Step 5: Create Triggers (Optional)
 

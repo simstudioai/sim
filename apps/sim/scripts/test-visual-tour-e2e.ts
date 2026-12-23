@@ -1376,6 +1376,7 @@ async function seedDatabase(): Promise<string> {
              (${teammateMemberIds[1]}, 'Support Specialist', 'Support', 'Lisbon', ${teammateMemberIds[0]})`
     await seedMeeting(tx)
     await seedLinks(tx)
+    await seedSearchHistory(tx)
     await seedRecords(tx)
     await seedSettingsLists(tx)
     await seedOutsiders(tx)
@@ -1415,6 +1416,41 @@ async function seedLinks(tx: postgres.TransactionSql) {
       'https://docs.example.com/roadmap', 'The product roadmap', 42, ${ownerId}),
       (${generateId()}, ${organizationId}, ${longName}, ${longName.replace(/-/g, '')},
       ${longUrl}, null, 3, ${ownerId})`
+}
+
+/**
+ * The owner's Recents: documents opened from Search beside the seeded chats, two messages from one
+ * channel that collapse into one chip, and a title long enough to truncate.
+ */
+async function seedSearchHistory(tx: postgres.TransactionSql) {
+  const viewedAt = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000).toISOString()
+  await tx`insert into organization_search_history (organization_id, user_id, sources, queries)
+    values (${organizationId}, ${ownerId}, ${tx.json([
+      {
+        url: 'https://docs.example.com/launch-plan',
+        title: 'Launch plan',
+        siteName: 'Google Docs',
+        connectorType: 'google_docs',
+        viewedAt: viewedAt(5),
+      },
+      {
+        url: 'https://northwind.slack.com/archives/C1/p1',
+        title: '#launch',
+        connectorType: 'slack',
+        viewedAt: viewedAt(20),
+      },
+      {
+        url: 'https://northwind.slack.com/archives/C1/p2',
+        title: '#launch',
+        connectorType: 'slack',
+        viewedAt: viewedAt(30),
+      },
+      {
+        url: 'https://docs.example.com/quarterly-planning-handbook',
+        title: `Quarterly planning handbook for the whole operations team ${LONG_NAME}`,
+        viewedAt: viewedAt(90),
+      },
+    ])}, ${tx.json([])})`
 }
 
 /**

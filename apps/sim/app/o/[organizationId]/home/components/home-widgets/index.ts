@@ -1,1 +1,6 @@
-export { CustomizeHomeMenu, HomeWidgets, useHomeWidgetChoices } from './home-widgets'
+export {
+  CustomizeHomeMenu,
+  type HomeWidgetChoices,
+  HomeWidgets,
+  useHomeWidgetChoices,
+} from './home-widgets'

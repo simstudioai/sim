@@ -1,8 +1,10 @@
 'use client'
 
-import { type ReactNode, useEffect } from 'react'
-import { cn, Section } from '@sim/emcn'
+import { useEffect } from 'react'
+import { cn, focusRingClass, OverflowText, Section } from '@sim/emcn'
 import { Circle, CircleCheck } from '@sim/emcn/icons'
+import { SettingsGuardedLink } from '@/components/settings/settings-guarded-link'
+import { useSettingsNavigationTarget } from '@/components/settings/settings-navigation-provider'
 import { OAUTH_SEARCH_READ_SCOPE, oauthScopeSatisfies } from '@/lib/auth/oauth-provider'
 import {
   liveSearchProviderForCredential,
@@ -10,7 +12,6 @@ import {
 } from '@/lib/knowledge/search/live-provider-catalog'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
-import { HomeActionRow } from '@/app/workspace/[workspaceId]/home/components/suggested-actions'
 import { useAuthorizedApps } from '@/hooks/queries/oauth-provider'
 import { useOrganizationAccounts } from '@/hooks/queries/organization-accounts'
 import { useSearchIntegrations } from '@/hooks/queries/search-integrations'
@@ -146,40 +147,49 @@ function useStartSteps(): StartStep[] | null {
   return steps.map((step) => ({ ...step, href: hrefs[step.id], complete: completed[step.id] }))
 }
 
-interface GetStartedProps {
-  /** What the section gives way to once every step is done, such as the mode's suggested actions. */
-  done?: ReactNode
-}
-
 /**
- * The organization's starter section: the onboarding steps alone while any is open, then `done`.
- * Nothing shows until the steps are read, so a finished organization never flashes them.
+ * The organization's onboarding steps, under Home's composer while any is still to do. Nothing
+ * shows until the steps are read, so a finished organization never flashes them. Each step is a
+ * 30px row: the row hover tint, its mark and a one-line label, muted and announced once done.
  */
-export function GetStarted({ done = null }: GetStartedProps) {
+export function GetStarted() {
   const steps = useStartSteps()
-  if (steps === null) return null
-  if (steps.length === 0) return done
+  // The Chrome new tab opens settings in a tab of their own, outside its frame.
+  const target = useSettingsNavigationTarget()
+  if (!steps?.length) return null
   return (
     <div className='mt-8'>
       <Section label='Get started' empty={null}>
         {steps.map((step) => {
           const Mark = step.complete ? CircleCheck : Circle
           return (
-            <HomeActionRow
+            <SettingsGuardedLink
               key={step.id}
               href={step.href}
-              label={step.label}
-              done={step.complete}
-              icon={
-                <Mark
-                  aria-hidden
-                  className={cn(
-                    'size-4 shrink-0',
-                    step.complete ? 'text-[var(--brand-blue)]' : 'text-[var(--text-icon)]'
-                  )}
-                />
-              }
-            />
+              target={target}
+              rel={target === '_blank' ? 'noopener noreferrer' : undefined}
+              className={cn(
+                'flex min-h-11 items-center gap-2 rounded-lg px-2 text-left transition-colors md:h-7.5 md:min-h-0 hover-hover:bg-[var(--surface-hover)]',
+                focusRingClass
+              )}
+            >
+              <Mark
+                aria-hidden
+                className={cn(
+                  'size-4 shrink-0',
+                  step.complete ? 'text-[var(--brand-blue)]' : 'text-[var(--text-icon)]'
+                )}
+              />
+              <OverflowText
+                label={step.label}
+                className={cn(
+                  'flex-1 text-sm',
+                  step.complete ? 'text-[var(--text-muted)]' : 'text-[var(--text-primary)]'
+                )}
+                focusTarget='nearest-interactive'
+              />
+              {step.complete && <span className='sr-only'> (done)</span>}
+            </SettingsGuardedLink>
           )
         })}
       </Section>

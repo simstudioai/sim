@@ -34,10 +34,8 @@ import {
 } from '@/lib/uploads/shared/assistant-images'
 import OrganizationChatLoading from '@/app/o/[organizationId]/chat/[chatId]/loading'
 import { OrganizationLanding } from '@/app/o/[organizationId]/components/organization-landing'
-import { HomeRecents } from '@/app/o/[organizationId]/home/components/home-recents'
 import {
   CustomizeHomeMenu,
-  HomeWidgets,
   useHomeWidgetChoices,
 } from '@/app/o/[organizationId]/home/components/home-widgets'
 import {
@@ -57,7 +55,6 @@ import {
 import { SearchIntegrationConnection } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags/search-integration-connection'
 import { MothershipChat } from '@/app/workspace/[workspaceId]/home/components/mothership-chat'
 import { SourcesResourceContent } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/sources-resource-content'
-import { SuggestedActions } from '@/app/workspace/[workspaceId]/home/components/suggested-actions'
 import {
   UserInput,
   type UserInputHandle,
@@ -93,12 +90,10 @@ import { useHydrated } from '@/hooks/use-hydrated'
 import { useMothershipDraftsStore } from '@/stores/mothership-drafts/store'
 import type { ChatContext } from '@/stores/panel'
 
-/** The onboarding steps, loaded with the landing of the conversation on screen. */
-const GetStarted = dynamic(
+/** What Home shows under the composer, loaded with the landing of the conversation on screen. */
+const HomeSections = dynamic(
   () =>
-    import('@/app/o/[organizationId]/home/components/get-started/get-started').then(
-      (m) => m.GetStarted
-    ),
+    import('@/app/o/[organizationId]/home/components/home-sections').then((m) => m.HomeSections),
   { loading: () => null }
 )
 
@@ -127,7 +122,8 @@ interface OrganizationConversationProps {
   onNew?: () => void
   newPending?: boolean
   panelOptions?: {
-    homeLayout?: boolean
+    /** The Chrome new tab's Home layout, with the new tab extension's origins for Most visited. */
+    homeLayout?: { origins: readonly string[] }
     header: ReactNode
     attachments?: ReactNode
     resourceActions?: ReactNode
@@ -351,7 +347,7 @@ function OrganizationConversationContent({
   const { mutate: markRead } = useMarkMothershipChatRead({ organizationId: organization.id })
   const firstName = userName?.split(' ')[0] ?? ''
   const widgetChoices = useHomeWidgetChoices(
-    active && !hasChat && !compact && !embedded && requestMode !== 'assistant'
+    active && !hasChat && !compact && requestMode !== 'assistant'
   )
 
   useEffect(() => {
@@ -516,13 +512,6 @@ function OrganizationConversationContent({
       />
     </ChatSurfaceProvider>
   )
-  const suggestedActions = (
-    <SuggestedActions
-      organizationId={organization.id}
-      onSelectPrompt={(prompt) => composerRef.current?.populatePrompt(prompt)}
-    />
-  )
-  const starters = !embedded && active ? <GetStarted done={suggestedActions} /> : suggestedActions
 
   const content = (
     <div
@@ -591,18 +580,20 @@ function OrganizationConversationContent({
           firstName={firstName || undefined}
           header={header}
           action={
-            requestMode !== 'assistant' && !embedded ? (
-              <CustomizeHomeMenu choices={widgetChoices} />
-            ) : undefined
+            requestMode !== 'assistant' ? <CustomizeHomeMenu choices={widgetChoices} /> : undefined
           }
         >
           {composer}
-          {requestMode === 'assistant' ? !embedded && active && <GetStarted /> : starters}
-          {!embedded && active && (
-            <>
-              <HomeRecents />
-              <HomeWidgets choices={widgetChoices} />
-            </>
+          {active && (
+            <HomeSections
+              widgets={widgetChoices}
+              newTab={
+                panelOptions?.homeLayout && {
+                  origins: panelOptions.homeLayout.origins,
+                  onOpenChat: panelOptions.onNavigateToChat,
+                }
+              }
+            />
           )}
         </OrganizationLanding>
       )}

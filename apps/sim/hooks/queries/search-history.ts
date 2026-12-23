@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
+import type { ContractJsonResponse } from '@/lib/api/contracts'
 import {
-  clearSearchHistoryContract,
   listSearchHistoryContract,
   type RecordSearchHistoryBody,
   recordSearchHistoryContract,
+  removeSearchHistorySourcesContract,
 } from '@/lib/api/contracts/knowledge/search-history'
 import {
   SEARCH_HISTORY_STALE_TIME,
@@ -21,12 +22,37 @@ export function useSearchHistory(organizationId: string | undefined, userId: str
   })
 }
 
-export function useClearSearchHistory(organizationId: string, userId: string) {
+type SearchHistory = ContractJsonResponse<typeof listSearchHistoryContract>
+
+/** Takes sources off Recents at once and puts them back if the server refuses. */
+export function useRemoveSearchHistorySources(
+  organizationId: string | undefined,
+  userId: string | undefined
+) {
   const queryClient = useQueryClient()
+  const queryKey = searchHistoryKeys.list(organizationId, userId)
   return useMutation({
-    mutationFn: () => requestJson(clearSearchHistoryContract, { params: { id: organizationId } }),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: searchHistoryKeys.list(organizationId, userId) }),
+    mutationFn: (urls: readonly string[]) => {
+      if (!organizationId) throw new Error('Search history needs an organization')
+      return requestJson(removeSearchHistorySourcesContract, {
+        params: { id: organizationId },
+        body: { urls: [...urls] },
+      })
+    },
+    onMutate: async (urls) => {
+      await queryClient.cancelQueries({ queryKey })
+      const previous = queryClient.getQueryData<SearchHistory>(queryKey)
+      if (previous)
+        queryClient.setQueryData<SearchHistory>(queryKey, {
+          ...previous,
+          sources: previous.sources.filter((source) => !urls.includes(source.url)),
+        })
+      return { previous }
+    },
+    onError: (_error, _urls, context) => {
+      if (context?.previous) queryClient.setQueryData(queryKey, context.previous)
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey }),
   })
 }
 
