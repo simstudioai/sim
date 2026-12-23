@@ -626,9 +626,7 @@ try {
       await expect(firstAccount).toBeVisible()
       await expect(secondAccount).toBeVisible()
       await expect(page.getByRole('textbox', { name: 'Search tools', exact: true })).toHaveCount(0)
-      const addAccount = page
-        .locator('section', { has: page.getByText('Accounts', { exact: true }) })
-        .getByRole('button', { name: 'Add account', exact: true })
+      const addAccount = page.getByRole('button', { name: 'Add account', exact: true })
       await expect(addAccount).toBeVisible()
       await capture('integration-multiple-accounts')
       await expect(page.getByRole('button', { name: /^Disconnect / })).toHaveCount(0)

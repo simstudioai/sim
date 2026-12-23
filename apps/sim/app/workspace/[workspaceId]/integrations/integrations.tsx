@@ -1,7 +1,7 @@
 'use client'
 
 import { type ComponentType, useMemo, useRef, useState } from 'react'
-import { ActivityRow, ChipDropdown, EmptyLine } from '@sim/emcn'
+import { ActivityRow, EmptyLine } from '@sim/emcn'
 import { useParams } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import {
@@ -13,7 +13,6 @@ import { ResourceLoadError, ResourceNoResults } from '@/components/resource-stat
 import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import {
   blockTypeToIconMap,
-  formatIntegrationType,
   type Integration,
   INTEGRATIONS,
   resolveCredentialDisplay,
@@ -23,6 +22,7 @@ import { IntegrationTabsHeader } from '@/app/workspace/[workspaceId]/components/
 import { ResourceOptions } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
 import { READING_OPTIONS_CLASS } from '@/app/workspace/[workspaceId]/components/resource/reading-column'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
+import { IntegrationCategoryFilter } from '@/app/workspace/[workspaceId]/integrations/components/integration-category-filter'
 import { IntegrationSection } from '@/app/workspace/[workspaceId]/integrations/components/integration-section'
 import { useSavedTokenExpiryLabel } from '@/app/workspace/[workspaceId]/integrations/hooks/use-saved-token-expiry-label'
 import { useScrollRestoration } from '@/app/workspace/[workspaceId]/integrations/hooks/use-scroll-restoration'
@@ -299,13 +299,8 @@ function IntegrationsContent() {
               placeholder: 'Search integrations…',
             }}
             asideEnd={
-              <ChipDropdown
-                variant='ghost'
-                align='end'
-                options={categoryOptions.map((category) => ({
-                  value: category,
-                  label: category === ALL_CATEGORY ? category : formatIntegrationType(category),
-                }))}
+              <IntegrationCategoryFilter
+                categories={categoryOptions}
                 value={selectedCategory}
                 onChange={(category) => void setIntegrationFilters({ category })}
               />

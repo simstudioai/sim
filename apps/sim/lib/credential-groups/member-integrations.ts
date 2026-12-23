@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react'
+import { INTEGRATION_METADATA } from '@sim/deployment-config/integration-metadata'
 import type { SearchIntegrationStatus } from '@/lib/api/contracts/knowledge/search-integrations'
 import type { OrganizationAccountsSettings } from '@/lib/api/contracts/organization-accounts'
 import { assistantSearchSourceForProvider } from '@/lib/assistant-actions/providers'
@@ -10,6 +11,7 @@ import {
   getCredentialGroupProviderService,
 } from '@/lib/credential-groups/providers'
 import { hasSlackSearchUserScopes } from '@/lib/credential-groups/slack-managed-user-scopes'
+import { getIntegrationsForCredentialProvider } from '@/lib/integrations/credential-display'
 import { LIVE_SEARCH_SCOPE_FIELDS } from '@/lib/knowledge/live/policy-schema'
 import {
   LIVE_SEARCH_SOURCE_TYPES,
@@ -54,6 +56,10 @@ export interface MemberIntegration {
   provider: string
   name: string
   icon: ComponentType<{ className?: string }>
+  /** The app's catalog description. */
+  description: string
+  /** The catalog category it files under (an `IntegrationType`), or null when the catalog has none. */
+  category: string | null
   accounts: MemberIntegrationAccount[]
   permissionAccountIds: string[]
   reconnectAccountIds: string[]
@@ -61,9 +67,41 @@ export interface MemberIntegration {
     | { optionId: string }
     | { mcpServerId: string }
     | { savedProviderId: 'jama-service-account' | 'flow-service-account' }
+  /**
+   * What an `optionId` connection asks the provider for, shown for review before it starts: the
+   * OAuth provider id and its scopes.
+   */
+  consent?: { providerId: string; scopes: readonly string[] }
   ready: boolean
   managed?: boolean
-  description?: string
+  /** Why it can't be connected, or how access works, once the Search policies have loaded. */
+  availability?: string
+}
+
+const CATEGORY_BY_NAME: ReadonlyMap<string, string> = new Map(
+  INTEGRATION_METADATA.map((integration) => [
+    integration.name.toLowerCase(),
+    integration.integrationType,
+  ])
+)
+
+/** The catalog category of an app: its credential's first integration, else the same-named one. */
+function catalogCategory(name: string, providerId: string | undefined) {
+  const integration = providerId ? getIntegrationsForCredentialProvider(providerId)[0] : undefined
+  return integration?.integrationType ?? CATEGORY_BY_NAME.get(name.toLowerCase()) ?? null
+}
+
+type CredentialGroupOption = NonNullable<
+  OrganizationAccountsSettings['credentialGroup']
+>['options'][number]
+
+/** The provider and scopes an option's OAuth connection requests. */
+function optionConsent(option: CredentialGroupOption) {
+  const service = getCredentialGroupProviderService(option.provider)
+  return {
+    providerId: service.providerId,
+    scopes: ('requiredScopes' in option && option.requiredScopes) || service.scopes,
+  }
 }
 
 type MemberIntegrationAccount =
@@ -104,6 +142,8 @@ export function memberIntegrationEntries(
         provider,
         name: meta.name,
         icon: meta.icon,
+        description: meta.description,
+        category: catalogCategory(meta.name, savedProviderId),
         accounts: savedAccounts,
         ready,
         permissionAccountIds: [],
@@ -112,7 +152,7 @@ export function memberIntegrationEntries(
           ready && savedAccounts.length < CREDENTIAL_GROUP_ACCOUNTS_PER_PROVIDER_LIMIT
             ? { savedProviderId }
             : undefined,
-        description: !policies
+        availability: !policies
           ? undefined
           : approval?.available === false
             ? 'Currently unavailable'
@@ -169,7 +209,7 @@ export function memberIntegrationEntries(
       (mcp || (memberProvider !== null && data.availableProviders.includes(memberProvider))) &&
       group?.status === 'active' &&
       (options.length > 0 || servers.length > 0)
-    const description =
+    const availability =
       provider === 'gitlab'
         ? 'Access follows project permissions'
         : !policies
@@ -190,10 +230,15 @@ export function memberIntegrationEntries(
       provider,
       name: meta.name,
       icon: meta.icon,
+      description: meta.description,
+      category: catalogCategory(
+        meta.name,
+        memberProvider ? getCredentialGroupProviderId(memberProvider) : undefined
+      ),
       accounts,
       ready,
       managed: provider === 'gitlab',
-      description,
+      availability,
       permissionAccountIds: accounts
         .filter((account) => permissionIds.has(account.credentialId))
         .map((account) => account.credentialId),
@@ -212,6 +257,7 @@ export function memberIntegrationEntries(
         : option
           ? { optionId: option.id }
           : undefined,
+      consent: !server && option ? optionConsent(option) : undefined,
     })
   }
   const { providers, configured } = assistantAccountOptions(data, '')
@@ -242,15 +288,18 @@ export function memberIntegrationEntries(
       provider,
       name: service.name,
       icon: service.icon,
+      description: service.description,
+      category: catalogCategory(service.name, service.providerId),
       accounts,
       ready: readyOptions.length > 0,
-      description:
+      availability:
         source && !policies
           ? undefined
           : readyOptions.length
             ? undefined
             : 'Connections unavailable',
       connectionTarget: target ? { optionId: target.id } : undefined,
+      consent: target ? optionConsent(target) : undefined,
       permissionAccountIds: accounts
         .filter((account) => permissionIds.has(account.credentialId))
         .map((account) => account.credentialId),

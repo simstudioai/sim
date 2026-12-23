@@ -27,7 +27,7 @@ export function OrganizationIntegrations({
   useOAuthReturnRouter()
   useDesktopOAuthConnectListener()
   const { organization } = useOrganizationContext()
-  const [{ q: search }, setFilters] = useQueryStates(
+  const [{ q: search, category }, setFilters] = useQueryStates(
     connectionsSearchParsers,
     connectionsSearchUrlKeys
   )
@@ -40,6 +40,9 @@ export function OrganizationIntegrations({
       search={sourceSearch}
       navigationSearch={search}
       onSearchChange={setSearch}
+      category={category}
+      onCategoryChange={(next) => void setFilters({ category: next })}
+      onClearFilters={() => void setFilters({ q: '', category: null })}
       action={
         slackOnboarding && (
           <SlackSearchActions organizationId={organization.id} {...slackOnboarding} />
