@@ -376,7 +376,6 @@ it('removes cached private history when access is denied during revalidation', a
         viewedAt: new Date().toISOString(),
       },
     ],
-    queries: [{ query: 'private query', searchedAt: new Date().toISOString() }],
   })
   await act(async () => {
     root.render(

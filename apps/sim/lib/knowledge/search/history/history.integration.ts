@@ -5,9 +5,9 @@ import { and, eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SEARCH_HISTORY_LIMIT } from '@/lib/knowledge/search/history/limits'
 import {
-  clearSearchHistory,
   listSearchHistory,
   recordSearchHistory,
+  removeSearchHistorySources,
 } from '@/ee/sim-search/application/search-history'
 
 vi.mock('@/lib/knowledge/access/availability', () => ({
@@ -69,7 +69,7 @@ describe('private search navigation history', () => {
     expect((await listSearchHistory.execute({ principal, input })).sources).toMatchObject([source])
     expect(
       await listSearchHistory.execute({ principal: { ...principal, userId: userIds[1] }, input })
-    ).toEqual({ sources: [], queries: [] })
+    ).toEqual({ sources: [] })
     const secondPrincipal = { ...principal, userId: userIds[1] }
     await recordSearchHistory.execute({
       principal: secondPrincipal,
@@ -81,7 +81,10 @@ describe('private search navigation history', () => {
     expect(
       (await listSearchHistory.execute({ principal, input })).sources.map((item) => item.url)
     ).toEqual([source.url])
-    await clearSearchHistory.execute({ principal: secondPrincipal, input })
+    await removeSearchHistorySources.execute({
+      principal: secondPrincipal,
+      input: { ...input, urls: [source.url, 'https://example.com/other'] },
+    })
     expect(
       (await listSearchHistory.execute({ principal, input })).sources.map((item) => item.url)
     ).toEqual([source.url])
@@ -94,7 +97,7 @@ describe('private search navigation history', () => {
       .where(eq(member.userId, principal.userId))
     expect(
       await listSearchHistory.execute({ principal, input: { organizationId: orgIds[1] } })
-    ).toEqual({ sources: [], queries: [] })
+    ).toEqual({ sources: [] })
     await db
       .update(member)
       .set({ organizationId: orgIds[0] })
@@ -103,11 +106,15 @@ describe('private search navigation history', () => {
       .delete(member)
       .where(and(eq(member.userId, userIds[1]), eq(member.organizationId, orgIds[0])))
     const outsider = { ...principal, userId: userIds[1] }
-    for (const operation of [listSearchHistory, clearSearchHistory]) {
-      await expect(operation.execute({ principal: outsider, input })).rejects.toMatchObject({
-        code: 'not_found',
+    await expect(listSearchHistory.execute({ principal: outsider, input })).rejects.toMatchObject({
+      code: 'not_found',
+    })
+    await expect(
+      removeSearchHistorySources.execute({
+        principal: outsider,
+        input: { ...input, urls: [source.url] },
       })
-    }
+    ).rejects.toMatchObject({ code: 'not_found' })
     await expect(
       recordSearchHistory.execute({
         principal: outsider,
@@ -133,11 +140,7 @@ describe('private search navigation history', () => {
     )
   })
 
-  it('deduplicates and bounds concurrent visits without losing unrelated queries', async () => {
-    await recordSearchHistory.execute({
-      principal,
-      input: { ...input, event: { kind: 'query', query: 'launch' } },
-    })
+  it('deduplicates and bounds concurrent visits', async () => {
     for (let batch = 0; batch < 6; batch++) {
       await Promise.all(
         Array.from({ length: 4 }, (_, offset) =>
@@ -171,25 +174,23 @@ describe('private search navigation history', () => {
       url: 'https://example.com/23',
       title: 'Updated title',
     })
-    expect(result.queries.map((item) => item.query)).toEqual(['launch'])
-    await clearSearchHistory.execute({ principal, input })
-    expect(await listSearchHistory.execute({ principal, input })).toEqual({
-      sources: [],
-      queries: [],
+    await removeSearchHistorySources.execute({
+      principal,
+      input: { ...input, urls: ['https://example.com/23'] },
     })
+    expect(
+      (await listSearchHistory.execute({ principal, input })).sources.map((item) => item.url)
+    ).not.toContain('https://example.com/23')
   })
 
-  it('excludes expired navigation and rejects executable or credential-bearing URLs', async () => {
+  it('excludes expired navigation, drops stored queries and rejects unsafe URLs', async () => {
     await db.insert(organizationSearchHistory).values({
       ...input,
       userId: principal.userId,
       sources: [{ ...source, viewedAt: '2020-01-01T00:00:00.000Z' }],
-      queries: [{ query: 'old query', searchedAt: '2020-01-01T00:00:00.000Z' }],
+      queries: [{ query: 'old query', searchedAt: new Date().toISOString() }],
     })
-    expect(await listSearchHistory.execute({ principal, input })).toEqual({
-      sources: [],
-      queries: [],
-    })
+    expect(await listSearchHistory.execute({ principal, input })).toEqual({ sources: [] })
     for (const url of ['javascript:alert(1)', 'https://user:secret@example.com']) {
       await expect(
         recordSearchHistory.execute({

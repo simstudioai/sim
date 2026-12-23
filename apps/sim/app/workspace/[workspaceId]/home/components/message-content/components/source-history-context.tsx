@@ -10,13 +10,11 @@ import type { SourceTagData } from '@/app/workspace/[workspaceId]/home/component
 
 interface SourceHistoryContextValue {
   recordSource: (source: ViewedSearchSource) => void
-  recordQuery: (query: string) => void
   recordOpen: (connectorType: string | undefined, surface: SearchOpenSurface | undefined) => void
 }
 /** No-ops outside an organization, whose provider (`ee/sim-search`) records Search history. */
 export const SourceHistoryContext = createContext<SourceHistoryContextValue>({
   recordSource: noop,
-  recordQuery: noop,
   recordOpen: noop,
 })
 /** Where the sources below it are opened from; none outside an organization's Search surfaces. */
@@ -36,13 +34,9 @@ export function SourceOpenSurfaceProvider({ surface, children }: SourceOpenSurfa
   )
 }
 
-export function useSearchHistoryActions() {
-  return useContext(SourceHistoryContext)
-}
-
 /** Native, keyboard and middle-click navigation share the same source-open boundary. */
 export function useSourceNavigation(source: SourceTagData) {
-  const { recordSource, recordOpen } = useSearchHistoryActions()
+  const { recordSource, recordOpen } = useContext(SourceHistoryContext)
   const surface = useContext(SourceOpenSurfaceContext)
   return useCallback(
     (event: MouseEvent<HTMLAnchorElement>) => {

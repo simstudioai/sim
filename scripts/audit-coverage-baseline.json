@@ -122,7 +122,6 @@
   "knowledge.imports.cancel cancelKnowledgeImport",
   "knowledge.imports.create createKnowledgeImport",
   "knowledge.imports.parts createKnowledgeImportParts",
-  "knowledge.search.history.clear clearSearchHistory",
   "knowledge.search.history.record recordSearchHistory",
   "knowledge.search.open.record recordSearchOpen",
   "knowledge.search.personal-integrations.connect connectPersonalSearchIntegration",
