@@ -653,6 +653,25 @@ describe('administrator-managed GitLab group search with CSV permissions', () =>
       expect(mocks.search).not.toHaveBeenCalled()
       expect(signals).toMatchObject({ 'gitlab.skipped_project_not_covered': 1 })
     })
+    it('asks GitLab about the group only when it holds the project named', async () => {
+      const groupChecks = () =>
+        client.json.mock.calls.filter(([path]) => path === '/api/v4/groups/7')
+
+      await named('team/other')
+      expect(groupChecks()).toHaveLength(0)
+
+      mocks.search.mockResolvedValue(hit('issues'))
+      await named('team/repo')
+      expect(groupChecks()).toHaveLength(1)
+    })
+    it('still refuses a project the group holds once GitLab has moved the group', async () => {
+      client.json.mockImplementation(async (path: string) =>
+        path === '/api/v4/groups/7' ? { id: 7, full_path: 'elsewhere' } : project
+      )
+
+      await expect(named('team/repo')).rejects.toThrow('refresh')
+      expect(mocks.search).not.toHaveBeenCalled()
+    })
     it('answers a project the viewer is not granted as one the group does not hold', async () => {
       mocks.grants.mockResolvedValue(new Set())
       const denied = await named('team/repo')
@@ -1275,7 +1294,15 @@ describe('GitLab group sources searched together', () => {
       { ...groupSource('source-h', { ref: 'main' }), token: 'token-a' },
       { ...groupSource('source-j', { ref: 'main' }), token: 'token-a' },
       { ...groupSource('source-i', { host: 'bad host' }), token: 'token-a' },
+      { ...groupSource('source-k'), token: 'token-a' },
+      { ...groupSource('source-l'), token: 'token-a' },
+      { ...groupSource('source-m'), token: 'token-a' },
     ]
+    /** The sources that share a host, token and settings. */
+    const shared = () =>
+      rows().filter(({ id }) =>
+        ['source-a', 'source-b', 'source-c', 'source-k', 'source-l', 'source-m'].includes(id)
+      )
     beforeEach(() => {
       mocks.metadata.mockImplementation(async (ids: string[]) =>
         ids.map((connectorId) => ({
@@ -1297,7 +1324,14 @@ describe('GitLab group sources searched together', () => {
       expect(accounts.map(({ id, memberAccountIds }) => [id, memberAccountIds])).toEqual([
         [
           'gitlab-source:source-a',
-          ['gitlab-source:source-a', 'gitlab-source:source-b', 'gitlab-source:source-c'],
+          [
+            'gitlab-source:source-a',
+            'gitlab-source:source-b',
+            'gitlab-source:source-c',
+            'gitlab-source:source-k',
+            'gitlab-source:source-l',
+            'gitlab-source:source-m',
+          ],
         ],
         ['gitlab-source:source-d', undefined],
         ['gitlab-source:source-e', undefined],
@@ -1310,13 +1344,30 @@ describe('GitLab group sources searched together', () => {
     })
     it('leaves a source that grants the viewer nothing out of the account', async () => {
       featureFlagsMockFns.mockIsFeatureEnabled.mockResolvedValue(true)
-      mocks.granting.mockResolvedValue(new Set(['source-a', 'source-c']))
+      mocks.granting.mockResolvedValue(
+        new Set(['source-a', 'source-c', 'source-k', 'source-l', 'source-m'])
+      )
 
-      const accounts = await list(rows().slice(0, 3))
+      const accounts = await list(shared())
 
       expect(accounts.map(({ memberAccountIds }) => memberAccountIds)).toEqual([
-        ['gitlab-source:source-a', 'gitlab-source:source-c'],
+        ['source-a', 'source-c', 'source-k', 'source-l', 'source-m'].map(
+          (id) => `gitlab-source:${id}`
+        ),
       ])
+    })
+    it('lists fewer than five sources the viewer is granted one by one, as each searches its own group exactly', async () => {
+      featureFlagsMockFns.mockIsFeatureEnabled.mockResolvedValue(true)
+      mocks.granting.mockResolvedValue(new Set(['source-a', 'source-c', 'source-k', 'source-l']))
+
+      const accounts = await list(shared())
+
+      expect(accounts.map(({ id, memberAccountIds }) => [id, memberAccountIds])).toEqual(
+        ['source-a', 'source-c', 'source-k', 'source-l'].map((id) => [
+          `gitlab-source:${id}`,
+          undefined,
+        ])
+      )
     })
     it('lists every source as its own account when the organization does not search them together', async () => {
       const accounts = await list(rows())
@@ -1784,6 +1835,100 @@ describe('GitLab group sources searched together', () => {
         backend: 'gitlab-source:source-a/instance',
       })
     })
+    describe('when GitLab ranks issues the viewer cannot see first', () => {
+      /** GitLab's issue rows: seventeen of the first page of twenty in projects no group grants, then visible ones. */
+      const issuePages: Record<string, Array<[number, number]>> = {
+        '1': [
+          ...Array.from({ length: 17 }, (_, row): [number, number] => [
+            row % 2 ? 99 : 44,
+            101 + row,
+          ]),
+          [42, 6],
+          [43, 7],
+          [42, 8],
+        ],
+        '2': [[43, 9]],
+      }
+      beforeEach(async () => {
+        const { searchGitLab } = await vi.importActual<
+          typeof import('@/lib/knowledge/live/gitlab')
+        >('@/lib/knowledge/live/gitlab')
+        mocks.search.mockImplementation(searchGitLab)
+        const resolveRest = client.json.getMockImplementation()
+        client.json.mockImplementation(
+          async (path: string, options?: { query?: Record<string, string> }) => {
+            if (path !== '/api/v4/search') return resolveRest?.(path, options)
+            if (options?.query?.scope !== 'issues') return []
+            return (issuePages[options.query.page ?? ''] ?? []).map(([project, iid]) => ({
+              iid,
+              project_id: project,
+              title: 'Atlas',
+              confidential: false,
+              web_url: `https://gitlab.example.com/${projectPath(project) ?? 'other/repo'}/-/issues/${iid}`,
+            }))
+          }
+        )
+      })
+      const issueSearches = () =>
+        client.json.mock.calls.flatMap(([path, options]) =>
+          path === '/api/v4/search' && options?.query?.scope === 'issues' ? [options.query] : []
+        )
+      const ids = (page: { documents: Array<{ container?: string; id: string }> }) =>
+        page.documents.map(({ container, id }) => `${container}#${id}`)
+
+      it('fills the page from one larger request per collection, never a second page', async () => {
+        const page = await (await combined()).search(issues)
+
+        expect(ids(page)).toEqual(['42#6', '43#7'])
+        expect(issueSearches()).toEqual([expect.objectContaining({ per_page: '20', page: '1' })])
+      })
+      it('asks for no more rows than the response size allows, however large the page', async () => {
+        await (await combined()).search({ ...issues, limit: 50 })
+
+        expect(issueSearches()).toEqual([expect.objectContaining({ per_page: '40', page: '1' })])
+      })
+      it('continues where the page stopped in GitLab’s rows, skipping and repeating none', async () => {
+        const current = await combined()
+        const pages = []
+        let cursor: string | undefined
+        do {
+          const page = await current.search({
+            ...issues,
+            native: { provider: 'gitlab', query: 'atlas', cursor },
+          })
+          pages.push(ids(page))
+          cursor = page.nextCursor
+        } while (cursor && pages.length < 5)
+
+        expect(pages).toEqual([['42#6', '43#7'], ['42#8'], ['43#9']])
+        expect(issueSearches().map(({ page, per_page }) => [page, per_page])).toEqual([
+          ['1', '20'],
+          ['1', '20'],
+          ['2', '20'],
+        ])
+      })
+      it.each([
+        ['asks for fewer rows than its share', { fetchSize: 1 }],
+        ['skips past the rows it asked for', { positionSkip: 20 }],
+        ['skips rows of a page it read in full', { fetchSize: undefined, positionSkip: 1 }],
+      ])('refuses a continuation that %s', async (_case, change) => {
+        const page = await (await combined()).search(issues)
+        const cursor = JSON.parse(
+          Buffer.from(String(page.nextCursor).slice('g1.'.length), 'base64url').toString()
+        )
+        if ('fetchSize' in change) cursor.fetchSize = change.fetchSize
+        if ('positionSkip' in change)
+          cursor.positions.find((position: unknown) => position !== null).skip = change.positionSkip
+        const forged = `g1.${Buffer.from(JSON.stringify(cursor)).toString('base64url')}`
+
+        await expect(
+          (await combined()).search({
+            ...issues,
+            native: { provider: 'gitlab', query: 'atlas', cursor: forged },
+          })
+        ).rejects.toThrow('Restart the search')
+      })
+    })
     describe('code from projects that must be opened to check', () => {
       const codeIn = (...projects: number[]) =>
         mocks.search.mockImplementation(async (_client, input) =>
@@ -1867,7 +2012,7 @@ describe('GitLab group sources searched together', () => {
           }
         })
 
-        const page = await (await combined()).search(issues)
+        const page = await (await combined()).search({ ...issues, limit: 20 })
 
         expect(requested().filter((path) => /^\/api\/v4\/projects\/\d+$/.test(path))).toHaveLength(
           5

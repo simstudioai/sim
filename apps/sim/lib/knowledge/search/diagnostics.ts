@@ -275,6 +275,8 @@ type SearchProviderSignal =
   | 'gitlab.rows_visible'
   /** Rows a GitLab session's page returned, before the search verifies them. */
   | 'gitlab.rows_page'
+  /** Group sources a combined GitLab search covered. */
+  | 'gitlab.combined_members'
   /** A GitLab search named a project no searched group holds or the viewer is not granted. */
   | 'gitlab.skipped_project_not_covered'
   /** A GitLab search named a collection the source does not serve. */
@@ -285,6 +287,8 @@ type SearchProviderSignal =
   | 'gitlab.any_term_ran'
   /** Rows GitLab returned for any of the words, before Sim's permission checks. */
   | 'gitlab.any_term_rows_returned'
+  /** Of those, rows in projects the viewer is granted, through a group that still matches. */
+  | 'gitlab.any_term_rows_granted'
   /** Results holding some of the words that the page gained. */
   | 'gitlab.any_term_matches'
   /** An empty page could have been searched for any of the words, but the caller allows no second look. */
