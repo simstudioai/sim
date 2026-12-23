@@ -1,4 +1,6 @@
 import { createLogger } from '@sim/logger'
+import { failureLogLevel } from '@/lib/core/errors/failure-log'
+import { UserFailure } from '@/lib/core/errors/user-failure'
 import { createCopilotManagedOAuthPrincipal } from '@/lib/credentials/application/copilot-managed-oauth-delegation'
 import { bindExecutorManagedOAuthDelegation } from '@/lib/credentials/application/managed-oauth-delegation'
 import { authorizePersonalCredential } from '@/lib/credentials/application/personal-credentials'
@@ -137,13 +139,15 @@ export async function resolveExecutorCredentialToken(
     if (result.code === OAUTH_CREDENTIAL_REVOKED) {
       throw new CredentialRevokedError(message)
     }
-    logger.error('Credential token resolution failed', {
+    // A 403 is the caller not being a member of the credential, which only its admin can change.
+    const failure = result.status === 403 ? new UserFailure(message) : new Error(message)
+    logger[failureLogLevel(failure)]('Credential token resolution failed', {
       requestId,
       status: result.status,
       credentialId,
       code: result.code,
     })
-    throw new Error(message)
+    throw failure
   }
 
   return result.token

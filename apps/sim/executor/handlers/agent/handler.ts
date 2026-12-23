@@ -3348,7 +3348,8 @@ export class AgentBlockHandler implements BlockHandler {
         ...this.createResponseMetadata(result),
       }
     } catch {
-      logger.error(
+      // The model's output, not Sim's fault, and the block continues with its plain text.
+      logger.warn(
         'LLM did not adhere to structured response format',
         projectAgentDiagnosticMetadata(
           ctx,
