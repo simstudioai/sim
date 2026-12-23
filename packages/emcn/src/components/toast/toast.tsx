@@ -739,15 +739,19 @@ export function ToastProvider({ children }: { children?: ReactNode }) {
       })
     }
     measure()
+    // A surface can move without resizing (a scrolled pane, a composer docking on a new route);
+    // only while a toast shows, and at most once a frame.
     const observer = new ResizeObserver(scheduleMeasure)
     for (const surface of surfaces) observer.observe(surface)
     window.addEventListener('resize', scheduleMeasure)
+    window.addEventListener('scroll', scheduleMeasure, { capture: true, passive: true })
     return () => {
       observer.disconnect()
       window.removeEventListener('resize', scheduleMeasure)
+      window.removeEventListener('scroll', scheduleMeasure, { capture: true })
       if (frame !== null) cancelAnimationFrame(frame)
     }
-  }, [viewportBoundary, hasToasts, surfacesVersion, containerHeight])
+  }, [viewportBoundary, hasToasts, surfacesVersion, containerHeight, pathname])
 
   const timersRef = useRef<Map<
     string,
