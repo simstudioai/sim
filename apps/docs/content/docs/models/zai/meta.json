@@ -1,6 +1,7 @@
 {
   "title": "Z.ai",
   "pages": [
+    "glm-5-4",
     "glm-5-3",
     "glm-5-3-flashx",
     "glm-5-3-flash",
@@ -18,6 +19,7 @@
     "glm-4-32b-0414-128k"
   ],
   "labels": {
+    "glm-5-4": "GLM 5.4",
     "glm-5-3": "GLM 5.3",
     "glm-5-3-flashx": "GLM 5.3 Flashx",
     "glm-5-3-flash": "GLM 5.3 Flash",
