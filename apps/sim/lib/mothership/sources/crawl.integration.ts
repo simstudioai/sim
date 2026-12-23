@@ -1090,7 +1090,8 @@ describe('refreshing documents', () => {
     linear.addTeam({ id: 'eng', name: 'Engineering' })
     const poison = linear.addIssue({ team: 'eng', title: 'Poison' })
     linear.addIssue({ team: 'eng', title: 'Hello' })
-    memory.status = 503
+    /** Nothing is delivered yet, and no attempt is spent. */
+    memory.status = 401
     await list(ada)
     await refresh()
     memory.status = 200
@@ -1106,6 +1107,66 @@ describe('refreshing documents', () => {
     expect((await items(organizationId))[poison.id]).toMatchObject({
       attempts: 1,
     })
+  })
+
+  it.each([
+    ['given their new access', 'retag'],
+    ['taken away', 'remove'],
+  ] as const)(
+    'has every other document %s while the memory fails one of them',
+    async (_what, action) => {
+      const [ada, bob] = [await addConfluence(), await addConfluence()]
+      const pages = Array.from({ length: 45 }, (_, n) =>
+        confluence.add({ id: `p${n}`, readers: [ada.credentialId, bob.credentialId] })
+      )
+      await list(ada, bob)
+      await refresh()
+      expect(Object.keys(memory.readableBy(bob.token))).toHaveLength(45)
+      /** Bob loses every page, and for a removal so does Ada; a second listing agrees each time. */
+      const keep = action === 'retag' ? [ada.credentialId] : []
+      for (const page of pages) page.readers = keep
+      await list(bob, bob)
+      if (action === 'remove') await list(ada, ada)
+      /** The memory fails any request holding p0's change, and p0 leads every claim. */
+      memory.reject = (item) =>
+        item.action === action && item.externalId === 'p0' ? 503 : undefined
+      await db
+        .update(assistantSourceItem)
+        .set({
+          refreshAt: sql`CASE WHEN ${assistantSourceItem.externalId} = 'p0'
+            THEN ${new Date(0).toISOString()}::timestamp
+            ELSE ${new Date(1000).toISOString()}::timestamp END`,
+        })
+        .where(eq(assistantSourceItem.isDocument, true))
+      await refresh()
+      expect(Object.keys(memory.readableBy(bob.token))).toEqual(['p0'])
+      const p0 = (await items(organizationId)).p0
+      expect(p0.refreshAt?.getTime()).toBeGreaterThan(Date.now())
+    }
+  )
+
+  it("gives the rest of a team's issues their new access while the memory fails one of them", async () => {
+    const [ada, bob] = [await addLinear(), await addLinear()]
+    const deals = linear.addTeam({
+      id: 'deals',
+      name: 'Deals',
+      members: [ada.credentialId, bob.credentialId],
+    })
+    const [first, ...rest] = ['a', 'b', 'c', 'd'].map((title) =>
+      linear.addIssue({ team: 'deals', title })
+    )
+    await list(ada, bob)
+    await refresh()
+    expect(Object.keys(memory.readableBy(bob.token))).toHaveLength(4)
+    deals.members = [ada.credentialId]
+    await list(bob, bob)
+    memory.reject = (item) =>
+      item.action === 'retag' && item.externalId === first.id ? 503 : undefined
+    await refresh()
+    expect(Object.keys(memory.readableBy(bob.token))).toEqual([first.id])
+    expect(Object.keys(memory.readableBy(ada.token)).sort()).toEqual(
+      [first, ...rest].map(({ id }) => id).sort()
+    )
   })
 
   it('waits out a provider outage however many tries it lasts, rather than give up on a document', async () => {

@@ -123,14 +123,30 @@ class DocumentsOffError extends SourcePausedError {
   }
 }
 
+/**
+ * The memory failed a request, by an outage, a timeout or a lost answer, rather than refusing what it
+ * held. One failing alone is taken for its item's trouble, and that item is put off; several in a
+ * row are an outage, which stops the run.
+ */
+class MemoryFailedError extends SourcePausedError {
+  constructor() {
+    super('The memory failed a request')
+    this.name = 'MemoryFailedError'
+  }
+}
+
+/** Items in a row the memory fails before that is taken for an outage. */
+const MAX_MEMORY_FAILURES = 3
+
 /** What one worker knows while it works on a few of one source's items. */
 interface Batch {
   provider: SourceProvider
   /**
-   * Whether the memory has said it takes no documents, for the rest of this run, and until when the
-   * provider asked the source to wait, which holds for everything the run did not reach.
+   * Whether the memory has said it takes no documents, for the rest of this run; until when the
+   * provider asked the source to wait, which holds for everything the run did not reach; and how
+   * many items in a row the memory has failed.
    */
-  run: { isDocumentsOff: boolean; waitUntil?: Date }
+  run: { isDocumentsOff: boolean; waitUntil?: Date; memoryFailures: number }
   observers: Map<string, SourceObserver[]>
   /**
    * When the observers were loaded, which is what everything the batch delivers says it observed,
@@ -185,7 +201,7 @@ async function refreshSourceItems(
   }
   return withResourceOutboundScope({ organizationId }, async () => {
     let refreshed = 0
-    const run: Batch['run'] = { isDocumentsOff: false }
+    const run: Batch['run'] = { isDocumentsOff: false, memoryFailures: 0 }
     while (Date.now() < stopAt) {
       signal?.throwIfAborted()
       const rows = await claimDueItems(scope, CLAIM_SIZE)
@@ -204,8 +220,10 @@ async function refreshSourceItems(
         }
         await refreshBatch(batch, rows, left)
       } catch (error) {
-        if (error instanceof SourcePausedError) break
-        throw error
+        if (!(error instanceof SourcePausedError)) throw error
+        if (error instanceof MemoryFailedError)
+          logger.warn('The memory failed several items in a row, so the source waits', scope)
+        break
       } finally {
         /** Whatever was not reached stays due, and the next claim need not wait for the lease. */
         refreshed += rows.length - left.size
@@ -237,14 +255,15 @@ async function refreshBatch(
      * says.
      */
     const waitForDocuments = async () => {
-      const changes = await (
-        row.deliveredParts && row.deliveredVersion !== row.version
+      let changes: ItemChanges = {}
+      try {
+        changes = await (row.deliveredParts && row.deliveredVersion !== row.version
           ? takeOutOldCopy(row, batch.signal)
-          : passOnAccessAlone(batch, row)
-      ).catch((passing: unknown) => {
+          : passOnAccessAlone(batch, row))
+        batch.run.memoryFailures = 0
+      } catch (passing) {
         if (isStop(batch, passing)) throw passing
-        return {}
-      })
+      }
       await finishItems([row], new Date(Date.now() + DOCUMENTS_OFF_MS), changes)
       left.delete(row)
     }
@@ -255,6 +274,7 @@ async function refreshBatch(
     try {
       if (row.isDocument) await refreshDocument(batch, row)
       else await refreshPlace(batch, row)
+      batch.run.memoryFailures = 0
     } catch (error) {
       if (error instanceof DocumentsOffError && row.isDocument) {
         batch.run.isDocumentsOff = true
@@ -282,12 +302,14 @@ async function refreshBatch(
           itemId: row.id,
           error: describeError(error),
         })
-      const changes = row.isDocument
-        ? await passOnAccessAlone(batch, row).catch((passing: unknown) => {
-            if (isStop(batch, passing)) throw passing
-            return {}
-          })
-        : {}
+      /** Where the memory failed it, passing access on again would only fail with it. */
+      const changes =
+        row.isDocument && !(error instanceof MemoryFailedError)
+          ? await passOnAccessAlone(batch, row).catch((passing: unknown) => {
+              if (isStop(batch, passing)) throw passing
+              return {}
+            })
+          : {}
       await postpone(row, failure, changes)
     }
     left.delete(row)
@@ -357,9 +379,15 @@ async function deliver(
     const answered = await deliverSourceItems(organizationId, request, signal).catch(
       (error: unknown) => {
         if (isRefusalOfItems(error)) throw error
-        if (error instanceof SourceDeliveryError && error.status < 500 && !error.isUnavailable)
-          logger.error('The memory refused a delivery whatever it held', { status: error.status })
-        throw new SourcePausedError()
+        /** A refusal of the caller, or a service that does not take this, stops everything. */
+        if (error instanceof SourceDeliveryError && (error.status < 500 || error.isUnavailable)) {
+          if (!error.isUnavailable)
+            logger.error('The memory refused a delivery whatever it held', {
+              status: error.status,
+            })
+          throw new SourcePausedError()
+        }
+        throw new MemoryFailedError()
       }
     )
     if ([...answered.values()].includes('off')) throw new DocumentsOffError()
@@ -430,13 +458,7 @@ async function passOnAccess(batch: Batch, documents: SourceItemRow[]): Promise<S
     else settled.push(row)
   }
   await finishItems(settled, rereadOf, { attempts: 0 })
-  try {
-    await removeDocuments(lost, batch.observedAt, batch.signal)
-  } catch (error) {
-    if (isStop(batch, error)) throw error
-    for (const row of lost)
-      await alone(batch, row, () => removeDocuments([row], batch.observedAt, batch.signal))
-  }
+  await together(batch, lost, (rows) => removeDocuments(rows, batch.observedAt, batch.signal))
   for (const row of leftOver)
     await alone(batch, row, async () => {
       const changes = await takeOutLeftParts(row, batch.observedAt, batch.signal)
@@ -489,22 +511,66 @@ async function takeOutUnsettledCopies(batch: Batch, rows: SourceItemRow[]): Prom
     if (isTakenBack(outcomes.get(row.id))) await recordChanges(row, UNDELIVERED)
 }
 
-/** What ends a whole batch rather than one item of it. */
-const isStop = (batch: Batch, error: unknown) =>
-  error instanceof SourcePausedError || batch.signal?.aborted === true
+/**
+ * Whether a failure ends the whole batch rather than one item of it. A request the memory failed is
+ * counted, and ends the batch only once several items in a row have failed.
+ */
+function isStop(batch: Batch, error: unknown): boolean {
+  if (batch.signal?.aborted) return true
+  if (error instanceof MemoryFailedError) return ++batch.run.memoryFailures >= MAX_MEMORY_FAILURES
+  return error instanceof SourcePausedError
+}
 
-/** Settles one item, putting it off when that fails for reasons of its own. */
-async function alone(batch: Batch, row: SourceItemRow, work: () => Promise<void>): Promise<void> {
-  try {
-    await work()
-  } catch (error) {
-    if (isStop(batch, error)) throw error
+/** What becomes of an item that could not be settled by itself. */
+type PutOff = (row: SourceItemRow, error: unknown) => Promise<void> | void
+
+/** A claimed item is put off, a little longer each time. */
+const putOffClaimed: PutOff = async (row, error) => {
+  if (!(error instanceof MemoryFailedError))
     logger.error('An item could not be settled', {
       itemId: row.id,
       error: describeError(error),
     })
-    await postpone(row, failureOf(error), {})
+  await postpone(row, failureOf(error), {})
+}
+
+/** Settles one item, putting it off when that fails for reasons of its own. */
+async function alone(
+  batch: Batch,
+  row: SourceItemRow,
+  work: () => Promise<void>,
+  putOff: PutOff = putOffClaimed
+): Promise<void> {
+  try {
+    await work()
+    batch.run.memoryFailures = 0
+  } catch (error) {
+    if (isStop(batch, error)) throw error
+    await putOff(row, error)
   }
+}
+
+/**
+ * Settles items in one request, then one at a time if that fails, so that one the memory cannot take
+ * holds up none of the rest. The failed request is not counted: whose trouble it was is not known.
+ */
+async function together(
+  batch: Batch,
+  rows: SourceItemRow[],
+  work: (rows: SourceItemRow[]) => Promise<void>,
+  putOff: PutOff = putOffClaimed
+): Promise<void> {
+  if (rows.length > 1) {
+    try {
+      await work(rows)
+      batch.run.memoryFailures = 0
+      return
+    } catch (error) {
+      if (!(error instanceof MemoryFailedError) && isStop(batch, error)) throw error
+      batch.signal?.throwIfAborted()
+    }
+  }
+  for (const row of rows) await alone(batch, row, () => work([row]), putOff)
 }
 
 /**
@@ -653,6 +719,7 @@ interface ItemFailure {
  * nothing of the item, so it is waited out however long it lasts.
  */
 function failureOf(error: unknown): ItemFailure {
+  if (error instanceof MemoryFailedError) return { kind: 'unavailable', isOwn: false }
   if (error instanceof SourceCallError) return { kind: error.kind, isOwn: error.isRefusal }
   if (error instanceof SourceDeliveryError) return { kind: 'rejected', isOwn: true }
   return { kind: 'failed', isOwn: true }
@@ -868,8 +935,7 @@ async function refreshPlace(batch: Batch, row: SourceItemRow): Promise<void> {
     return finishItems([row], null, GONE)
   }
   if (!inheritsAccess(provider)) return finishItems([row], null, { attempts: 0 })
-  if (!(await retagPlace(row, observers, batch.observedAt, stopAt, batch.signal)))
-    return finishItems([row], new Date())
+  if (!(await retagPlace(batch, row, observers))) return finishItems([row], new Date())
   const passedOn = { deliveredAccess: accessHash(observers), attempts: 0 }
   const nextAt = row.progress?.nextAt ? new Date(row.progress.nextAt) : null
   if (nextAt && nextAt.getTime() > Date.now()) return finishItems([row], nextAt, passedOn)
@@ -882,13 +948,15 @@ async function refreshPlace(batch: Batch, row: SourceItemRow): Promise<void> {
   )
 }
 
-/** Gives every document in a place the place's access. False when the time ran out first. */
+/**
+ * Gives every document in a place the place's access. One that cannot be given it keeps what is on
+ * record and is asked for, to be put off by itself, so it holds up neither the rest of the place nor
+ * its listing. False when the time ran out first.
+ */
 async function retagPlace(
+  batch: Batch,
   place: SourceItemRow,
-  observers: readonly SourceObserver[],
-  observedAt: string,
-  stopAt: number,
-  signal?: AbortSignal
+  observers: readonly SourceObserver[]
 ): Promise<boolean> {
   const hash = accessHash(observers)
   if (place.deliveredAccess === hash) return true
@@ -916,8 +984,30 @@ async function retagPlace(
       .orderBy(asc(assistantSourceItem.parentExternalId), asc(assistantSourceItem.id))
       .limit(MAX_DELIVERY_ITEMS)
     if (!stale.length) return true
-    const outcomes = await retag(place.organizationId, stale, observers, observedAt, signal)
-    const ids = stale.map((row) => row.id)
+    const outcomes = new Map<string, SourceOutcome>()
+    const failed: string[] = []
+    await together(
+      batch,
+      stale,
+      async (rows) => {
+        const answered = await retag(
+          place.organizationId,
+          rows,
+          observers,
+          batch.observedAt,
+          batch.signal
+        )
+        for (const [id, outcome] of answered) outcomes.set(id, outcome)
+      },
+      (row, error) => {
+        logger.warn('A document could not be given its place access', {
+          itemId: row.id,
+          error: describeError(error),
+        })
+        failed.push(row.id)
+      }
+    )
+    const ids = stale.flatMap(({ id }) => (outcomes.has(id) ? [id] : []))
     const missing = ids.filter((id) => outcomes.get(id) === 'missing')
     /** One the memory holds something newer of keeps its old access on record, and goes again. */
     const isStale = (id: string) => outcomes.get(id) === 'stale'
@@ -928,9 +1018,10 @@ async function retagPlace(
         .set({ deliveredAccess: hash })
         .where(inArray(assistantSourceItem.id, taken))
     await requestItems(ids.filter(isStale), new Date(Date.now() + MINUTE_MS))
+    await requestItems(failed, new Date())
     await makeUnsaved(missing)
-    after = ids[ids.length - 1]
-    if (Date.now() > stopAt) return false
+    after = stale[stale.length - 1].id
+    if (Date.now() > batch.stopAt) return false
   }
 }
 
