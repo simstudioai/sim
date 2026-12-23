@@ -178,7 +178,7 @@ describe('searchZoomMcp', () => {
     await searching
   })
 
-  it('logs the key names of the search response, never its values', async () => {
+  it('logs only allowed key names of the search response, never its values', async () => {
     const marker = 'privatemarker'
     const numericKey = '85123456789'
     const categories = ['scheduled_upcoming', 'history', marker, 'history']
@@ -190,8 +190,8 @@ describe('searchZoomMcp', () => {
       deep_url: `https://zoom.us/meeting/${marker}`,
       join_url: `https://zoom.us/j/1?pwd=${marker}`,
       [numericKey]: marker,
-      // A key on fewer than half the rows is per-row data, like a map keyed by meeting.
-      ...(index ? {} : { [marker]: marker }),
+      // A lowercase key that is data, and an optional link on a single row.
+      ...(index ? {} : { [marker]: marker, recording_url: 'https://zoom.us/rec/share/x' }),
     }))
     const client: ManagedSearchMcpClient = {
       async call(name, args) {
@@ -199,7 +199,7 @@ describe('searchZoomMcp', () => {
           return {
             meetings: rows,
             next_page_token: marker,
-            privateMarker: marker,
+            [marker]: marker,
             [numericKey]: marker,
           }
         return assetsFor(String(args.meetingId))
@@ -224,10 +224,11 @@ describe('searchZoomMcp', () => {
               'join_url',
               'meeting_category',
               'meeting_uuid',
+              'recording_url',
               'topic',
             ],
             droppedKeyCount: 4,
-            linkKeys: { deep_url: true, join_url: false },
+            linkKeys: { deep_url: true, join_url: false, recording_url: true },
             knownCategories: { history: true, scheduled_upcoming: true, schedule_expired: false },
             otherCategoryCount: 1,
           },

@@ -416,8 +416,6 @@ interface ProviderTrace {
 }
 
 const MAX_RESPONSE_SHAPES = 4
-const MAX_SHAPE_KEYS = 30
-const SHAPE_KEY = /^[a-z][a-z_]{0,47}$/
 
 /**
  * Key names of one provider search response, never its values. Temporary diagnostic, removed once
@@ -425,12 +423,14 @@ const SHAPE_KEY = /^[a-z][a-z_]{0,47}$/
  */
 interface ProviderResponseShape {
   queryIndex?: number
+  /** The allowed envelope keys the response had. */
   envelopeKeys: string[]
   rowCount: number
+  /** The allowed row keys any row had. */
   rowKeys: string[]
-  /** Keys not logged: not lowercase words, past the cap, or (rows) in fewer than half the rows. */
+  /** Distinct keys outside the allowed names, counted and never named. */
   droppedKeyCount: number
-  /** Row keys that held an `https://` string: `true` when none of those strings had `pwd=`. */
+  /** Allowed row keys that held an `https://` string: `true` when none of those strings had `pwd=`. */
   linkKeys: Record<string, boolean>
   /** Whether any row had each category the caller expects. */
   knownCategories: Record<string, boolean>
@@ -438,16 +438,11 @@ interface ProviderResponseShape {
   otherCategoryCount: number
 }
 
-/** Loggable keys seen at least `minCount` times, and how many distinct keys were dropped. */
-function shapeKeys(keys: string[], minCount: number): { kept: string[]; dropped: number } {
-  const counts = new Map<string, number>()
-  for (const key of keys) counts.set(key, (counts.get(key) ?? 0) + 1)
-  const kept = [...counts]
-    .filter(([key, count]) => SHAPE_KEY.test(key) && count >= minCount)
-    .map(([key]) => key)
-    .sort(compareStrings)
-    .slice(0, MAX_SHAPE_KEYS)
-  return { kept, dropped: counts.size - kept.length }
+/** The allowed keys among `keys`, sorted, and how many distinct others there were. */
+function allowedKeys(keys: Iterable<string>, allowed: readonly string[]) {
+  const seen = new Set(keys)
+  const kept = allowed.filter((key) => seen.has(key)).sort(compareStrings)
+  return { kept, dropped: seen.size - kept.length }
 }
 
 /**
@@ -620,32 +615,37 @@ export function recordSearchProviderSignal(signal: SearchProviderSignal, count =
 }
 
 /**
- * Records the key names of a search response and its rows, once per call, on the provider summary.
- * Values never leave this function: only lowercase key names, whether a key held a password-free
- * `https://` link, and which of `knownCategories` appeared under `categoryKey`. Temporary (SIM-2003).
+ * Records which of the allowed key names a search response and its rows had, once per call, on the
+ * provider summary. Only names from the caller's fixed lists are ever logged, never values: whether
+ * an allowed key held a password-free `https://` link, and which of `knownCategories` appeared
+ * under `categoryKey`. Temporary (SIM-2003).
  */
 export function recordSearchProviderResponseShape(
   envelope: Record<string, unknown>,
   rows: readonly unknown[],
-  categoryKey: string,
-  knownCategories: readonly string[]
+  shape: {
+    envelopeKeys: readonly string[]
+    rowKeys: readonly string[]
+    categoryKey: string
+    knownCategories: readonly string[]
+  }
 ): void {
   const provider = providers.getStore()
   if (!provider || provider.responseShapes.length >= MAX_RESPONSE_SHAPES) return
   const records = rows.slice(0, 300).filter(isRecordLike)
-  const envelopeKeys = shapeKeys(Object.keys(envelope), 1)
-  const rowKeys = shapeKeys(
+  const envelopeKeys = allowedKeys(Object.keys(envelope), shape.envelopeKeys)
+  const rowKeys = allowedKeys(
     records.flatMap((row) => Object.keys(row)),
-    records.length / 2
+    shape.rowKeys
   )
   const linkKeys: Record<string, boolean> = {}
   for (const row of records)
-    for (const key of rowKeys.kept) {
+    for (const key of shape.rowKeys) {
       const value = row[key]
       if (typeof value === 'string' && value.startsWith('https://'))
         linkKeys[key] = (linkKeys[key] ?? true) && !value.includes('pwd=')
     }
-  const categories = records.map((row) => row[categoryKey])
+  const categories = records.map((row) => row[shape.categoryKey])
   const queryIndex = currentQueries.getStore()
   provider.responseShapes.push({
     ...(queryIndex === undefined ? {} : { queryIndex }),
@@ -655,10 +655,10 @@ export function recordSearchProviderResponseShape(
     droppedKeyCount: envelopeKeys.dropped + rowKeys.dropped,
     linkKeys,
     knownCategories: Object.fromEntries(
-      knownCategories.map((known) => [known, categories.includes(known)])
+      shape.knownCategories.map((known) => [known, categories.includes(known)])
     ),
     otherCategoryCount: categories.filter(
-      (category) => typeof category !== 'string' || !knownCategories.includes(category)
+      (category) => typeof category !== 'string' || !shape.knownCategories.includes(category)
     ).length,
   })
 }
