@@ -184,8 +184,8 @@ export interface AgentTab {
   /** Closing this tab while active shows its opener, until the user switches tabs (as in Chrome). */
   returnToOpenerOnClose?: boolean
   /**
-   * A sign-in hop: a crossing from Sim put this tab on another site and nobody navigated it since,
-   * so the crossing back into Sim replaces it in place instead of leaving it behind.
+   * A sign-in hop: a crossing or popup window from Sim put this tab on another site, so a sign-in
+   * return into Sim replaces it in place instead of leaving it behind.
    */
   routeHop?: boolean
   /** A user action asked for this page to take focus once it is on screen. */
@@ -2891,11 +2891,12 @@ function openTabWithUrl(
     background = false,
     referrer,
   }: { agentOwned: boolean; background?: boolean; referrer?: Referrer }
-): void {
-  if (!parseHttpUrl(url)) return
+): AgentTab | undefined {
+  if (!parseHttpUrl(url)) return undefined
   try {
     const tab = openLinkTab(opener, url, { agentOwned, background })
     void tab.view.webContents.loadURL(url, { httpReferrer: referrer }).catch(() => {})
+    return tab
   } catch (error) {
     logger.warn('Could not open a link in a new browser tab', {
       error: getErrorMessage(error),
@@ -3002,6 +3003,14 @@ function initializeTabView(
     configureBrowserDownloads(contents.session)
     configureBrowserPasskeys(contents.session)
   } else configureAgentPartition(contents.session)
+  // A sign-in comes back to Sim through a redirect or an authorization response; a link does not.
+  let redirectedTo: string | undefined
+  contents.on('did-start-navigation', ({ isMainFrame, isSameDocument }) => {
+    if (isMainFrame && !isSameDocument) redirectedTo = undefined
+  })
+  contents.on('did-redirect-navigation', ({ isMainFrame, url }) => {
+    if (isMainFrame) redirectedTo = url
+  })
   const routeNavigation = (url: string, method: string): boolean => {
     if (!/^https?:\/\//i.test(url) || !browserAppSession) return false
     const wantsAppSession = isAppOrigin(url, browserAppSession.origin)
@@ -3012,7 +3021,9 @@ function initializeTabView(
     /** Never turn a form POST or a method-preserving redirect into a GET in another session. */
     if (method !== 'GET') return true
     try {
-      return withBrowserScope(scopeId, () => routeToOtherSession(contents, url))
+      return withBrowserScope(scopeId, () =>
+        routeToOtherSession(contents, url, url === redirectedTo || isAuthorizationResponse(url))
+      )
     } catch (error) {
       logger.warn('Could not route browser navigation to its session', {
         error: getErrorMessage(error),
@@ -3160,11 +3171,18 @@ function initializeTabView(
         return { action: 'deny' }
       }
       if (!adopt) {
-        openTabWithUrl(contents, details.url, {
+        const tab = openTabWithUrl(contents, details.url, {
           agentOwned,
           background,
           referrer: details.referrer,
         })
+        // A Sim page's popup window onto another site is a sign-in window, as an adopted one is.
+        const opener = tabForContents(contents)
+        if (tab && opener && appOrigin && details.disposition === 'new-window') {
+          tab.openerTabId = opener.id
+          tab.returnToOpenerOnClose = true
+          tab.routeHop = true
+        }
         return { action: 'deny' }
       }
       return {
@@ -3981,19 +3999,25 @@ function openRoutedTab(source: AgentTab, url: string, agentOwned: boolean): Agen
   return target
 }
 
+/** An OAuth authorization response (RFC 6749 §4.1.2), which some providers return by script. */
+function isAuthorizationResponse(url: string): boolean {
+  const params = parseHttpUrl(url)?.searchParams
+  return Boolean(params?.has('state') && (params.has('code') || params.has('error')))
+}
+
 /**
  * Takes a GET that crosses the session boundary out of `contents`, loading it in the other
- * session. A tab with nothing to come back to (no page yet, or a sign-in hop an earlier crossing
- * or popup opened) changes session in place, keeping its id and opener, so a flow that bounces
- * between Sim and a provider leaves no tab behind. Any other tab keeps its page and history and
+ * session. A tab with nothing to come back to (no page yet, or a sign-in hop returning to Sim)
+ * changes session in place, keeping its id and opener, so a flow that bounces between Sim and a
+ * provider leaves no tab behind. Any other tab keeps its page and history and
  * opens the URL in a tab that returns to it when closed. Stopping the source ends its load as a
  * plain abort: refusing the request instead would commit an error entry at the URL that moved.
  */
-function routeToOtherSession(contents: WebContents, url: string): boolean {
+function routeToOtherSession(contents: WebContents, url: string, signInReturn: boolean): boolean {
   const tab = tabForContents(contents)
   if (!tab) return false
   const leavingSim = Boolean(agentAppOrigin(contents))
-  if (hasCommittedPage(contents) && !tab.routeHop) {
+  if (hasCommittedPage(contents) && !(tab.routeHop && signInReturn)) {
     const target = openRoutedTab(tab, url, agentOwnsPopupFrom(contents))
     target.routeHop = leavingSim
     contents.stop()

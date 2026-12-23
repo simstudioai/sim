@@ -277,6 +277,12 @@ const test = base.extend<{ tools: BrowserTools }, { toolsSite: ToolsSite }>({
             return reply(302, { Location: `${fixture.site}/consent` })
           case '/consent':
             return reply(200, { 'Content-Type': 'text/html' }, CONSENT_FIXTURE)
+          case '/script-consent':
+            return reply(
+              200,
+              { 'Content-Type': 'text/html' },
+              `<!doctype html><title>Consent fixture</title><button onclick="location.href = '${fixture.origin}/connected?code=c&state=s'">Allow</button>`
+            )
           case '/consent-granted':
             return reply(302, { Location: `${fixture.origin}/connected` })
           case '/connected':
@@ -1224,25 +1230,63 @@ test.describe('browser tools', () => {
         start: 'signIn()',
       },
       { openerUrl: `${origin}/workspace`, start: "location.href = '/sign-in'" },
+      {
+        openerUrl: `${origin}/form`,
+        start: `void window.open('${site}/consent', 'auth', 'width=400,height=400')`,
+      },
+      {
+        openerUrl: `${origin}/click`,
+        start: `void window.open('${site}/script-consent', 'auth', 'width=400,height=400')`,
+        consent: `${site}/script-consent`,
+        allow: "document.querySelector('button').click()",
+      },
     ]
-    for (const { openerUrl, start } of flows) {
+    for (const {
+      openerUrl,
+      start,
+      consent = `${site}/consent`,
+      allow = "document.querySelector('a').click()",
+    } of flows) {
       await tools.run('browser_open_url', { url: openerUrl })
       const before = await tools.tabs()
       const opener = before.tabs.find((tab) => tab.url === openerUrl)
       if (!opener) throw new Error(`No tab at ${openerUrl}`)
       await selectTabInPanel(tools, opener.tabId)
       await tools.inPage(openerUrl, start)
-      await expect.poll(() => tools.pollPage(`${site}/consent`, 'true')).toBe(true)
+      await expect.poll(() => tools.pollPage(consent, 'true')).toBe(true)
       expect((await tools.tabs()).tabs).toHaveLength(before.tabs.length + 1)
 
-      await tools.inPage(`${site}/consent`, "document.querySelector('a').click()")
+      await tools.inPage(consent, allow)
       await expect.poll(async () => (await tools.tabs()).tabs.length).toBe(before.tabs.length)
       const after = await tools.tabs()
       expect(after.activeTabId).toBe(opener.tabId)
       expect(after.tabs.find((tab) => tab.tabId === opener.tabId)).toMatchObject({ url: openerUrl })
       expect(after.tabs.find((tab) => tab.tabId === opener.tabId)?.issue).toBeUndefined()
-      expect(await pageUrls(tools)).not.toContain(`${site}/consent`)
+      expect(await pageUrls(tools)).not.toContain(consent)
     }
+  })
+
+  test('keeps the history of a site tab whose link leads back into Sim', async ({
+    tools,
+    toolsSite,
+  }) => {
+    const { origin, site } = toolsSite
+    await tools.run('browser_open_url', { url: `${origin}/workspace` })
+    await tools.inPage(`${origin}/workspace`, `location.href = '${site}/landing'`)
+    await expect.poll(() => tools.pollPage(`${site}/landing`, 'true')).toBe(true)
+    await tools.inPage(`${site}/landing`, "location.href = '/other'")
+    await expect.poll(() => tools.pollPage(`${site}/other`, 'true')).toBe(true)
+    const before = (await tools.tabs()).tabs.length
+
+    await tools.inPage(`${site}/other`, `location.href = '${origin}/private-chat'`)
+    await expect.poll(() => tools.pollPage(`${origin}/private-chat`, 'true')).toBe(true)
+    expect((await tools.tabs()).tabs).toHaveLength(before + 1)
+    expect(
+      await tools.app.evaluate(({ webContents }, url) => {
+        const page = webContents.getAllWebContents().find((contents) => contents.getURL() === url)
+        return page?.navigationHistory.getAllEntries().map((entry) => entry.url)
+      }, `${site}/other`)
+    ).toEqual([`${site}/landing`, `${site}/other`])
   })
 
   test('follows a first page that redirects into Sim in the same tab', async ({
