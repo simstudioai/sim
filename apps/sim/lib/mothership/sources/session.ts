@@ -58,17 +58,16 @@ export function refused(
 ): SourceCallError {
   const said = `${message} ${JSON.stringify(data ?? '')}`
   if (status === 429 || retryAfterMs !== undefined || RATE_LIMITED.test(said))
-    return new SourceCallError(
-      'rate_limited',
-      message,
-      retryAfterMs === undefined ? undefined : Math.min(retryAfterMs, MAX_PROVIDER_WAIT_MS)
-    )
+    return new SourceCallError('rate_limited', message, {
+      retryAfterMs:
+        retryAfterMs === undefined ? undefined : Math.min(retryAfterMs, MAX_PROVIDER_WAIT_MS),
+    })
   /** A connection missing a scope is reconnected, not taken as unable to see one item. */
   if (status === 401 || (status === 403 && SCOPE_MISSING.test(said)))
     return new SourceCallError('unauthorized', message)
   if (status === 403 || status === 404 || status === 410 || goneMessage?.test(message))
     return new SourceCallError('gone', message)
-  return new SourceCallError('failed', message)
+  return new SourceCallError('failed', message, { status })
 }
 
 export interface SourceAccountConnection {
@@ -128,7 +127,9 @@ export async function openSourceSession(
       })
     } catch (error) {
       if (!(error instanceof ProviderCapacityDeferredError)) throw error
-      throw new SourceCallError('rate_limited', error.message, error.retryAfterMs)
+      throw new SourceCallError('rate_limited', error.message, {
+        retryAfterMs: error.retryAfterMs,
+      })
     }
   }
 

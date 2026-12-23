@@ -1108,6 +1108,36 @@ describe('refreshing documents', () => {
     })
   })
 
+  it('waits out a provider outage however many tries it lasts, rather than give up on a document', async () => {
+    const ada = await addLinear()
+    linear.addTeam({ id: 'eng', name: 'Engineering' })
+    const issue = linear.addIssue({ team: 'eng', title: 'Plan', description: 'Version 1' })
+    await list(ada)
+    await refresh()
+    linear.change(issue, { description: 'Version 2' })
+    await passInterval()
+    /** One failure short of being given up on, Linear is down for it once more. */
+    await db
+      .update(assistantSourceItem)
+      .set({ attempts: 7 })
+      .where(eq(assistantSourceItem.externalId, issue.id))
+    linear.refuse = ({ body }) =>
+      /issue\s*\(\s*id/.test(String(body.query))
+        ? Response.json({ message: 'Unavailable' }, { status: 503 })
+        : undefined
+    await refresh()
+    linear.refuse = undefined
+    const { refreshAt } = (await items(organizationId))[issue.id]
+    expect(refreshAt?.getTime()).toBeLessThanOrEqual(Date.now() + 6 * HOUR_MS)
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 6 * HOUR_MS + 60_000 })
+    try {
+      await refresh()
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(memory.readableBy(ada.token)[issue.id]).toContain('Version 2')
+  })
+
   it('calls none but the tools its provider declares', async () => {
     const ada = await addLinear()
     linear.addTeam({ id: 'eng', name: 'Engineering' })

@@ -77,9 +77,12 @@ const OVERLAP_MS = 10 * MINUTE_MS
 /** A busy place is listed every hour and a quiet one less and less often, down to twice a day. */
 const MIN_DISCOVERY_MS = HOUR_MS
 const MAX_DISCOVERY_MS = 12 * HOUR_MS
+/** Refusals of an item in a row before it is given up on. */
 const MAX_ATTEMPTS = 8
-/** When a document that could not be read is tried again, unless it changes before. */
+/** When a document that was refused that often is tried again, unless it changes before. */
 const GIVEN_UP_MS = 28 * DAY_MS
+/** The longest an item that keeps failing waits between tries. */
+const MAX_BACKOFF_MS = 6 * HOUR_MS
 /** How many people have to be told that a document is gone before it is taken to be deleted. */
 const MAX_WITNESSES = 3
 /** The most connections asked for one item in one batch. */
@@ -273,8 +276,8 @@ async function refreshBatch(
        * One item that cannot be read, or cannot be taken as it is, must not hold up the rest, nor
        * lead every later claim and fail it again. Who can open a document is passed on even so.
        */
-      const kind = refusal?.kind ?? (error instanceof SourceDeliveryError ? 'rejected' : 'failed')
-      if (kind === 'failed')
+      const failure = failureOf(error)
+      if (failure.kind === 'failed')
         logger.error('An item failed', {
           itemId: row.id,
           error: describeError(error),
@@ -285,7 +288,7 @@ async function refreshBatch(
             return {}
           })
         : {}
-      await postpone(row, kind, changes)
+      await postpone(row, failure, changes)
     }
     left.delete(row)
   }
@@ -500,7 +503,7 @@ async function alone(batch: Batch, row: SourceItemRow, work: () => Promise<void>
       itemId: row.id,
       error: describeError(error),
     })
-    await postpone(row, error instanceof SourceDeliveryError ? 'rejected' : 'failed', {})
+    await postpone(row, failureOf(error), {})
   }
 }
 
@@ -638,10 +641,31 @@ async function openOnce(batch: Batch, observer: SourceObserver): Promise<SourceS
   return session
 }
 
-/** Puts an item off after it could not be read or taken. */
-async function postpone(row: SourceItemRow, kind: string, changes: ItemChanges): Promise<void> {
+/** Why an item could not be read or taken, and whether that was a refusal of the item itself. */
+interface ItemFailure {
+  kind: string
+  isOwn: boolean
+}
+
+/**
+ * Only a refusal of the item, by the provider or the memory, or a failure of the crawler's own,
+ * counts towards giving up on it. An outage, a timeout or a connection to authorize again says
+ * nothing of the item, so it is waited out however long it lasts.
+ */
+function failureOf(error: unknown): ItemFailure {
+  if (error instanceof SourceCallError) return { kind: error.kind, isOwn: error.isRefusal }
+  if (error instanceof SourceDeliveryError) return { kind: 'rejected', isOwn: true }
+  return { kind: 'failed', isOwn: true }
+}
+
+/** Puts an item off after it could not be read or taken, a little longer each time. */
+async function postpone(
+  row: SourceItemRow,
+  { kind, isOwn }: ItemFailure,
+  changes: ItemChanges
+): Promise<void> {
   const attempts = row.attempts + 1
-  const givenUp = attempts >= MAX_ATTEMPTS
+  const givenUp = isOwn && attempts >= MAX_ATTEMPTS
   logger.warn('An item could not be refreshed', {
     itemId: row.id,
     provider: row.provider,
@@ -653,10 +677,7 @@ async function postpone(row: SourceItemRow, kind: string, changes: ItemChanges):
     ? row.isDocument
       ? GIVEN_UP_MS
       : MAX_DISCOVERY_MS
-    : backoffWithJitter(attempts, null, {
-        baseMs: MINUTE_MS,
-        maxMs: 6 * HOUR_MS,
-      })
+    : backoffWithJitter(attempts, null, { baseMs: MINUTE_MS, maxMs: MAX_BACKOFF_MS })
   await finishItems([row], new Date(Date.now() + wait), {
     ...changes,
     attempts: givenUp ? 0 : attempts,

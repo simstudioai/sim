@@ -175,12 +175,26 @@ type SourceFailure = 'gone' | 'rate_limited' | 'unauthorized' | 'failed'
 
 /** A provider call that did not answer, and what that says about the account or the item. */
 export class SourceCallError extends Error {
+  readonly retryAfterMs?: number
+  /** The provider's HTTP status, where it answered with one. */
+  readonly status?: number
+
   constructor(
     readonly kind: SourceFailure,
     message: string,
-    readonly retryAfterMs?: number
+    { retryAfterMs, status }: { retryAfterMs?: number; status?: number } = {}
   ) {
     super(message)
     this.name = 'SourceCallError'
+    this.retryAfterMs = retryAfterMs
+    this.status = status
+  }
+
+  /**
+   * Whether the provider refused the request for this item, as a 400 does. An outage, a timeout or a
+   * connection to authorize again says nothing of the item, and passes.
+   */
+  get isRefusal(): boolean {
+    return this.kind === 'failed' && this.status !== undefined && this.status < 500
   }
 }
