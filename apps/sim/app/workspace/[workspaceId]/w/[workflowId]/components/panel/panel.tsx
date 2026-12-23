@@ -37,6 +37,7 @@ import {
 } from '@/components/access-requests/request-access-action'
 import { VariableIcon } from '@/components/icons'
 import { getMyAccessRequestHref } from '@/lib/access-requests/navigation'
+import { toastError } from '@/lib/api/client/error-toast'
 import { requestJson } from '@/lib/api/client/request'
 import { createWorkflowCopilotChatContract } from '@/lib/api/contracts/copilot'
 import { getWorkflowSourceContract } from '@/lib/api/contracts/workflow-source'
@@ -632,7 +633,7 @@ export const Panel = memo(function Panel() {
       logger.info('Workflow exported as JSON')
     } catch (error) {
       logger.error('Failed to export workflow as JSON:', error)
-      toast.error("Couldn't export workflow")
+      toastError("Couldn't export workflow", error)
     } finally {
       setIsExporting(false)
       setIsMenuOpen(false)
@@ -653,7 +654,7 @@ export const Panel = memo(function Panel() {
       downloadFile(data.files[SOURCE_ENTRY_FILE] ?? '', filename, 'text/typescript')
     } catch (error) {
       logger.error('Failed to download workflow source', { error })
-      toast.error("Couldn't download code")
+      toastError("Couldn't download code", error)
     } finally {
       setIsExporting(false)
       setIsMenuOpen(false)

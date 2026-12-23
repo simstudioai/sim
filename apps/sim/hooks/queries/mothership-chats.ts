@@ -1,4 +1,3 @@
-import { toast } from '@sim/emcn'
 import { toError } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import { isRecordLike } from '@sim/utils/object'
@@ -16,6 +15,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
+import { toastError } from '@/lib/api/client/error-toast'
 import { isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import {
@@ -931,10 +931,10 @@ function chatEffortMutationOptions(queryClient: QueryClient, chatId: string | un
       if (!chatId) return undefined
       return { pick: useMothershipEffortStore.getState().setChatEffort(chatId, effort) }
     },
-    onError: (_error, _effort, context) => {
+    onError: (error, _effort, context) => {
       if (!chatId || !context) return
       if (useMothershipEffortStore.getState().dropChatEffort(chatId, context.pick)) {
-        toast.error("Couldn't change reasoning effort")
+        toastError("Couldn't change reasoning effort", error)
       }
     },
     onSuccess: (_data, effort) => {
