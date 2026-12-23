@@ -52,7 +52,7 @@ export const listPeople = defineAuthorizedOrganizationUseCase({
       repository.PeopleScope & {
         department?: string
         departmentKey?: string
-        scope?: 'roots' | 'members'
+        scope?: 'members'
         cursorKeys?: CursorKey[]
       }
   >) => repository.listPeople(input.organizationId, input),
@@ -138,16 +138,6 @@ export const getPeopleGraph = defineAuthorizedOrganizationUseCase({
   authorizeResource: authorizeDirectory,
   execute: ({ input, context }: OrganizationUseCaseContext<OrganizationInput>) =>
     repository.getPeopleGraph(input.organizationId, context.userId),
-})
-
-/** The departments people belong to, with head counts, for filtering the People page. */
-export const listDepartments = defineAuthorizedOrganizationUseCase({
-  operation: peopleOperations.listDepartments,
-  authorizeResource: authorizeDirectory,
-  execute: ({
-    input,
-  }: OrganizationUseCaseContext<OrganizationInput & { search?: string; offset?: number }>) =>
-    repository.listDepartments(input.organizationId, input),
 })
 
 /**

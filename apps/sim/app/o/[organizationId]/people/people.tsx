@@ -9,6 +9,7 @@ import { QueryLoadError } from '@/components/resource-states'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { LoadingStatus } from '@/components/ui'
 import { readableData } from '@/lib/api/client/errors'
+import { PEOPLE_GRAPH_MAX_PEOPLE } from '@/lib/api/contracts/people'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { PEOPLE_SEARCH_MAX_LENGTH } from '@/lib/people/validation'
 import { PeopleImportModal } from '@/app/o/[organizationId]/people/people-import-modal'
@@ -131,6 +132,12 @@ export function People({ organizationId }: PeopleProps) {
         actions={actions}
       />
       {graph.error && <QueryLoadError query={graph} fallback="Couldn't load people" />}
+      {data?.truncated && (
+        <p className='shrink-0 px-4 pb-2 text-sm text-[var(--text-muted)] md:px-page-inline'>
+          Showing the top {PEOPLE_GRAPH_MAX_PEOPLE.toLocaleString()} people by reporting level;
+          people further down aren't in the chart or its search
+        </p>
+      )}
       {people && tree ? (
         people.length ? (
           <div className='relative flex min-h-0 flex-1'>
