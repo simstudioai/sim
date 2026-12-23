@@ -8,31 +8,13 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
-  useState,
 } from 'react'
-import {
-  Button,
-  Chip,
-  ChipSwitch,
-  cn,
-  Code,
-  CopyButton,
-  DetailsPanel,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  Duplicate,
-  focusRingClass,
-  PositionedMenu,
-  Redo,
-  Search as SearchIcon,
-  useCopyToClipboard,
-} from '@sim/emcn'
-import { ArrowUpRight, ChevronUp, Search, Workflow, Wrench, X } from '@sim/emcn/icons'
+import { Button, ChipSwitch, cn, CopyButton, DetailsPanel, focusRingClass, Redo } from '@sim/emcn'
+import { ArrowUpRight, ChevronUp, Workflow, Wrench, X } from '@sim/emcn/icons'
 import { formatDuration } from '@sim/utils/formatting'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryState } from 'nuqs'
-import { createPortal } from 'react-dom'
 import { ResourceLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui/loading-status'
 import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
@@ -45,8 +27,8 @@ import { formatDayTime } from '@/lib/core/utils/date-display'
 import { filterHiddenOutputKeys } from '@/lib/logs/execution/trace-spans/trace-spans'
 import { isTerminalWorkflowExecutionStatus, type TraceSpan } from '@/lib/logs/types'
 import { sendMothershipMessage } from '@/lib/mothership/events'
-import { FindBar } from '@/app/workspace/[workspaceId]/components/find-bar'
 import { FileCards } from '@/app/workspace/[workspaceId]/logs/components/log-details/components/file-download'
+import { SearchableCodeViewer } from '@/app/workspace/[workspaceId]/logs/components/log-details/components/searchable-code-viewer'
 import { TraceView } from '@/app/workspace/[workspaceId]/logs/components/log-details/components/trace-view'
 import { useLogDetailsResize } from '@/app/workspace/[workspaceId]/logs/hooks'
 import {
@@ -62,7 +44,6 @@ import {
   workflowEditorPath,
 } from '@/app/workspace/[workspaceId]/logs/utils'
 import { useLogTraceSpans } from '@/hooks/queries/logs'
-import { useCodeViewerFeatures } from '@/hooks/use-code-viewer'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { formatCost } from '@/providers/utils'
 import type { ChatContext } from '@/stores/panel'
@@ -86,116 +67,13 @@ function finishedRunOf(log: WorkflowLogRow) {
 
 const WorkflowOutputSection = memo(
   function WorkflowOutputSection({ output }: { output: Record<string, unknown> }) {
-    const contentRef = useRef<HTMLDivElement>(null)
-    const { copy } = useCopyToClipboard()
-
-    const [isContextMenuOpen, setIsContextMenuOpen] = useState(false)
-    const [contextMenuPosition, setContextMenuPosition] = useState({ x: 0, y: 0 })
-
-    const {
-      isSearchActive,
-      searchQuery,
-      setSearchQuery,
-      matchCount,
-      currentMatchIndex,
-      activateSearch,
-      closeSearch,
-      goToNextMatch,
-      goToPreviousMatch,
-      handleMatchCountChange,
-      searchInputRef,
-    } = useCodeViewerFeatures({ contentRef })
-
     const jsonString = useMemo(() => JSON.stringify(output, null, 2), [output])
-
-    function handleContextMenu(e: React.MouseEvent) {
-      e.preventDefault()
-      e.stopPropagation()
-      setContextMenuPosition({ x: e.clientX, y: e.clientY })
-      setIsContextMenuOpen(true)
-    }
-
-    function handleCopy() {
-      copy(jsonString)
-      setIsContextMenuOpen(false)
-    }
-
-    function handleSearch() {
-      activateSearch()
-      setIsContextMenuOpen(false)
-    }
-
     return (
       <div className='relative flex min-w-0 flex-col overflow-hidden'>
-        <div ref={contentRef} onContextMenu={handleContextMenu} className='relative'>
-          <Code.Viewer
-            code={jsonString}
-            language='json'
-            className='max-h-[300px] min-h-0 max-w-full rounded-md border-0 bg-[var(--surface-code)]! [word-break:break-all]'
-            wrapText
-            searchQuery={isSearchActive ? searchQuery : undefined}
-            currentMatchIndex={currentMatchIndex}
-            onMatchCountChange={handleMatchCountChange}
-          />
-          {/* Glass action buttons overlay */}
-          {!isSearchActive && (
-            <div className='absolute top-[7px] right-[6px] z-10 flex gap-1'>
-              <CopyButton value={jsonString} variant='default' />
-              <Chip
-                aria-label='Search'
-                type='button'
-                variant='border-shadow'
-                size='sm'
-                iconOnly
-                onClick={(e) => {
-                  e.stopPropagation()
-                  activateSearch()
-                }}
-                leftIcon={Search}
-              />
-            </div>
-          )}
-        </div>
-
-        {/* Search Overlay */}
-        {isSearchActive && (
-          <div role='presentation' className='contents' onClick={(e) => e.stopPropagation()}>
-            <FindBar
-              ariaLabel='Find in output'
-              query={searchQuery}
-              onQueryChange={setSearchQuery}
-              onNext={goToNextMatch}
-              onPrev={goToPreviousMatch}
-              onClose={closeSearch}
-              count={matchCount}
-              currentIndex={currentMatchIndex}
-              truncated={false}
-              isLoading={false}
-              inputRef={searchInputRef}
-            />
-          </div>
-        )}
-
-        {/* Context Menu - rendered in portal to avoid transform/overflow clipping */}
-        {typeof document !== 'undefined' &&
-          createPortal(
-            <PositionedMenu
-              open={isContextMenuOpen}
-              position={contextMenuPosition}
-              onClose={() => setIsContextMenuOpen(false)}
-            >
-              <DropdownMenuItem onSelect={handleCopy}>
-                <Duplicate />
-                Copy
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={handleSearch}>
-                <SearchIcon />
-                Search
-              </DropdownMenuItem>
-            </PositionedMenu>,
-            document.body
-          )}
+        <SearchableCodeViewer
+          code={jsonString}
+          className='max-h-[300px] min-h-0 max-w-full rounded-md border-0 bg-[var(--surface-code)]! [word-break:break-all]'
+        />
       </div>
     )
   },

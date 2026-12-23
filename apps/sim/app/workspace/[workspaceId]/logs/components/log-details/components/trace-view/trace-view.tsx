@@ -1,29 +1,11 @@
 'use client'
 
-import type React from 'react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  Button,
-  ChevronDown,
-  Chip,
-  cn,
-  Code,
-  CopyButton,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  Duplicate,
-  PanelResizer,
-  PositionedMenu,
-  Search as SearchIcon,
-  SearchField,
-  Tooltip,
-  useCopyToClipboard,
-} from '@sim/emcn'
-import { ChevronsDownUp, ChevronsUpDown, Search } from '@sim/emcn/icons'
+import { Button, ChevronDown, cn, CopyButton, PanelResizer, SearchField, Tooltip } from '@sim/emcn'
+import { ChevronsDownUp, ChevronsUpDown } from '@sim/emcn/icons'
 import { formatDuration } from '@sim/utils/formatting'
-import { createPortal } from 'react-dom'
 import type { TraceSpan } from '@/lib/logs/types'
-import { FindBar } from '@/app/workspace/[workspaceId]/components/find-bar'
+import { SearchableCodeViewer } from '@/app/workspace/[workspaceId]/logs/components/log-details/components/searchable-code-viewer'
 import {
   adjustBgForContrast,
   formatCostAmount,
@@ -40,7 +22,6 @@ import {
 import { RunStatusText } from '@/app/workspace/[workspaceId]/logs/utils'
 import { BlockTile } from '@/blocks/block-tile'
 import { isCustomBlockType } from '@/blocks/custom/build-config'
-import { useCodeViewerFeatures } from '@/hooks/use-code-viewer'
 
 /**
  * Why a custom block's steps are not shown under it. `granted` is deliberately absent —
@@ -407,47 +388,12 @@ function DetailCodeSection({
   defaultOpen?: boolean
 }) {
   const [isOpen, setIsOpen] = useState(defaultOpen)
-  const [isContextMenuOpen, setIsContextMenuOpen] = useState(false)
-  const [contextMenuPosition, setContextMenuPosition] = useState({ x: 0, y: 0 })
-  const { copy } = useCopyToClipboard()
-  const contentRef = useRef<HTMLDivElement>(null)
-
-  const {
-    isSearchActive,
-    searchQuery,
-    setSearchQuery,
-    matchCount,
-    currentMatchIndex,
-    activateSearch,
-    closeSearch,
-    goToNextMatch,
-    goToPreviousMatch,
-    handleMatchCountChange,
-    searchInputRef,
-  } = useCodeViewerFeatures({ contentRef })
 
   const jsonString = useMemo(() => {
     if (data == null) return ''
     if (typeof data === 'string') return data
     return JSON.stringify(data, null, 2)
   }, [data])
-
-  function handleContextMenu(e: React.MouseEvent) {
-    e.preventDefault()
-    e.stopPropagation()
-    setContextMenuPosition({ x: e.clientX, y: e.clientY })
-    setIsContextMenuOpen(true)
-  }
-
-  function handleCopy() {
-    copy(jsonString)
-    setIsContextMenuOpen(false)
-  }
-
-  function handleSearch() {
-    activateSearch()
-    setIsContextMenuOpen(false)
-  }
 
   return (
     <div className='relative flex min-w-0 flex-col gap-1.5'>
@@ -482,72 +428,10 @@ function DetailCodeSection({
         />
       </div>
       {isOpen && (
-        <>
-          <div ref={contentRef} onContextMenu={handleContextMenu} className='relative'>
-            <Code.Viewer
-              code={jsonString}
-              language='json'
-              className='max-w-full rounded-md border-0 bg-[var(--surface-code)]! [word-break:break-all]'
-              wrapText
-              searchQuery={isSearchActive ? searchQuery : undefined}
-              currentMatchIndex={currentMatchIndex}
-              onMatchCountChange={handleMatchCountChange}
-            />
-            {!isSearchActive && (
-              <div className='absolute top-[7px] right-[6px] z-10 flex gap-1'>
-                <CopyButton value={jsonString} variant='default' />
-                <Chip
-                  aria-label='Search'
-                  type='button'
-                  variant='border-shadow'
-                  size='sm'
-                  iconOnly
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    activateSearch()
-                  }}
-                  leftIcon={Search}
-                />
-              </div>
-            )}
-          </div>
-          {isSearchActive && (
-            <div role='presentation' className='contents' onClick={(e) => e.stopPropagation()}>
-              <FindBar
-                ariaLabel='Find in output'
-                query={searchQuery}
-                onQueryChange={setSearchQuery}
-                onNext={goToNextMatch}
-                onPrev={goToPreviousMatch}
-                onClose={closeSearch}
-                count={matchCount}
-                currentIndex={currentMatchIndex}
-                truncated={false}
-                isLoading={false}
-                inputRef={searchInputRef}
-              />
-            </div>
-          )}
-          {typeof document !== 'undefined' &&
-            createPortal(
-              <PositionedMenu
-                open={isContextMenuOpen}
-                position={contextMenuPosition}
-                onClose={() => setIsContextMenuOpen(false)}
-              >
-                <DropdownMenuItem onSelect={handleCopy}>
-                  <Duplicate />
-                  Copy
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={handleSearch}>
-                  <SearchIcon />
-                  Search
-                </DropdownMenuItem>
-              </PositionedMenu>,
-              document.body
-            )}
-        </>
+        <SearchableCodeViewer
+          code={jsonString}
+          className='max-w-full rounded-md border-0 bg-[var(--surface-code)]! [word-break:break-all]'
+        />
       )}
     </div>
   )
