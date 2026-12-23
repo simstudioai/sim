@@ -1,3 +1,4 @@
+import type { BrowserNavigationRefusal } from '@sim/browser-protocol'
 import { createLogger } from '@sim/logger'
 import { DEFAULT_DNS_TIMEOUT_MS, DnsTimeoutError, resolveHostAddresses } from '@sim/security/dns'
 import {
@@ -12,9 +13,13 @@ import { parseHttpUrl } from '@/main/navigation'
 
 const logger = createLogger('BrowserAgentUrlGuard')
 
+/** Why the guard refused an address the user could have meant to reach. */
+export type UrlGuardRefusal = Extract<BrowserNavigationRefusal, 'private-network'> | 'unresolved'
+
 export interface UrlGuardResult {
   ok: boolean
   error?: string
+  refusal?: UrlGuardRefusal
 }
 
 const OK: UrlGuardResult = { ok: true }
@@ -58,6 +63,7 @@ function isBlockedAddress(ip: string): boolean {
 const BLOCKED: UrlGuardResult = {
   ok: false,
   error: 'That address points to a private or internal network and was blocked.',
+  refusal: 'private-network',
 }
 
 /**
@@ -111,7 +117,7 @@ export async function checkAgentUrl(rawUrl: string): Promise<UrlGuardResult> {
       host,
       error: getErrorMessage(error),
     })
-    return { ok: false, error: 'That address could not be resolved.' }
+    return { ok: false, error: 'That address could not be resolved.', refusal: 'unresolved' }
   }
 
   return OK

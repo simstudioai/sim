@@ -1,17 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { UrlGuardResult } from '@/main/browser-agent/url-guard'
 
 vi.mock('electron', () => import('@/test/electron-mock'))
 const guards = vi.hoisted(() => ({
-  checkAgentUrl: vi.fn(async () => ({ ok: true })),
+  checkAgentUrl: vi.fn(async (): Promise<UrlGuardResult> => ({ ok: true })),
   isBlockedRequestUrl: vi.fn(() => false),
   isBlockedSubresourceUrl: vi.fn(async () => false),
   subresourceNeedsResolution: vi.fn(() => true),
 }))
 vi.mock('@/main/browser-agent/url-guard', () => guards)
 
-import { WebContentsView } from 'electron'
+import { net, type WebContents, WebContentsView } from 'electron'
 import { registerAgentNavigation, registerAgentWebContents } from '@/main/browser-agent/registry'
-import { allowBrowserRequest, handleBrowserRequest } from '@/main/browser-agent/request-policy'
+import {
+  allowBrowserRequest,
+  explainRefusedNavigation,
+  handleBrowserRequest,
+} from '@/main/browser-agent/request-policy'
+import { agentSecrets } from '@/main/browser-credentials/agent-secrets'
 
 describe('authenticated browser request policy', () => {
   beforeEach(() => {
@@ -136,5 +142,45 @@ describe('authenticated browser request policy', () => {
       callback
     )
     await vi.waitFor(() => expect(callback).toHaveBeenCalledExactlyOnceWith({ cancel: true }))
+  })
+
+  describe('explaining a refused page load', () => {
+    const refused = (url: string) => ({
+      kind: 'load-error' as const,
+      code: -20,
+      description: 'ERR_BLOCKED_BY_CLIENT',
+      url,
+    })
+    const loadPage = (contents: WebContents, url: string) =>
+      allowBrowserRequest({ webContents: contents, url, method: 'GET', resourceType: 'mainFrame' })
+
+    it('reports a host that cannot be looked up while offline as offline', async () => {
+      const contents = new WebContentsView().webContents
+      const url = 'https://gone.example/'
+      guards.checkAgentUrl.mockResolvedValue({ ok: false, refusal: 'unresolved' })
+      vi.mocked(net.isOnline).mockReturnValueOnce(false)
+
+      expect(await loadPage(contents, url)).toBe(false)
+      expect(explainRefusedNavigation(contents, refused(url))).toMatchObject({
+        code: -106,
+        description: 'ERR_INTERNET_DISCONNECTED',
+      })
+    })
+
+    it('reports an address carrying a filled password as refused for that, matched by its redacted form', async () => {
+      const contents = new WebContentsView().webContents
+      agentSecrets.rememberAgentFill('hunter22', contents, 'https://example.com')
+      try {
+        const url = 'https://example.com/next?pw=hunter22'
+        expect(await loadPage(contents, url)).toBe(false)
+        const issue = explainRefusedNavigation(
+          contents,
+          refused(agentSecrets.redact(url, contents))
+        )
+        expect(issue).toMatchObject({ code: -20, refusal: 'password-in-address' })
+      } finally {
+        agentSecrets.clear()
+      }
+    })
   })
 })

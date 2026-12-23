@@ -90,7 +90,7 @@ import {
   registerAgentNavigation,
   registerAgentWebContents,
 } from '@/main/browser-agent/registry'
-import { handleBrowserRequest } from '@/main/browser-agent/request-policy'
+import { explainRefusedNavigation, handleBrowserRequest } from '@/main/browser-agent/request-policy'
 import {
   keepSessionCookiesAcrossRestarts,
   withSessionCookieLifetime,
@@ -154,8 +154,6 @@ export interface AgentTab {
   /** The document (by commit time) that answered the unload probe with possible unsaved work. */
   keptLoadedDocumentAt?: number
   pageIssue?: BrowserPageIssue
-  syntheticForward?: { url: string; baseHistoryIndex: number }
-  preserveSyntheticForwardOnNextNavigation?: boolean
   recoveringUnresponsive?: boolean
   pendingMediaPermission?: PendingMediaPermission
   /**
@@ -2488,8 +2486,7 @@ export function recordPageLoadFailure(
   if ((issue.code === -2 || issue.code === -3) && routedNavigations.has(contents)) return
   const tab = tabForContents(contents)
   if (!tab) return
-  tab.pageIssue = issue
-  tab.syntheticForward = undefined
+  tab.pageIssue = explainRefusedNavigation(contents, issue)
   publishPageIssue(tab, true)
 }
 
@@ -2502,72 +2499,21 @@ export function notePageLoadStarted(contents: WebContents): void {
   if (changed) publishPageIssue(tab)
 }
 
-function notePageNavigationStarted(contents: WebContents): void {
-  const tab = tabForContents(contents)
-  if (!tab) return
-  if (tab.preserveSyntheticForwardOnNextNavigation) {
-    tab.preserveSyntheticForwardOnNextNavigation = false
-  } else {
-    tab.syntheticForward = undefined
-  }
-}
-
-/** Includes Sim's failed-navigation entry in the browser's Back availability. */
-export function canGoBack(contents: WebContents): boolean {
-  return (
-    pageIssueForContents(contents)?.kind === 'load-error' || contents.navigationHistory.canGoBack()
-  )
-}
-
-/** Includes a dismissed failed navigation in the browser's Forward availability. */
-export function canGoForward(contents: WebContents): boolean {
-  return (
-    Boolean(tabForContents(contents)?.syntheticForward) || contents.navigationHistory.canGoForward()
-  )
-}
-
-/** Traverses backward while preserving a failed navigation as a forward entry. */
+/**
+ * Traverses backward through native history. A failed load commits an error
+ * entry of its own, as in Chrome, so Back leaves it for the page before it and
+ * Forward retries it.
+ */
 export function goBack(contents: WebContents): boolean {
-  const tab = tabForContents(contents)
-  if (!tab) return false
-  if (tab.pageIssue?.kind === 'load-error') {
-    prepareExplicitNavigation(contents)
-    tab.syntheticForward = {
-      url: tab.pageIssue.url,
-      baseHistoryIndex: contents.navigationHistory.getActiveIndex(),
-    }
-    tab.pageIssue = undefined
-    publishPageIssue(tab)
-    return true
-  }
-  if (!contents.navigationHistory.canGoBack()) return false
+  if (!tabForContents(contents) || !contents.navigationHistory.canGoBack()) return false
   prepareExplicitNavigation(contents)
-  tab.preserveSyntheticForwardOnNextNavigation = Boolean(tab.syntheticForward)
   contents.navigationHistory.goBack()
   return true
 }
 
-/** Traverses forward through native history before retrying a failed navigation. */
+/** Traverses forward through native history, retrying a failed entry it reaches. */
 export function goForward(contents: WebContents): boolean {
-  const tab = tabForContents(contents)
-  if (!tab) return false
-  const syntheticForward = tab.syntheticForward
-  if (syntheticForward) {
-    if (
-      contents.navigationHistory.getActiveIndex() < syntheticForward.baseHistoryIndex &&
-      contents.navigationHistory.canGoForward()
-    ) {
-      prepareExplicitNavigation(contents)
-      tab.preserveSyntheticForwardOnNextNavigation = true
-      contents.navigationHistory.goForward()
-      return true
-    }
-    prepareExplicitNavigation(contents)
-    tab.syntheticForward = undefined
-    void contents.loadURL(syntheticForward.url).catch(() => {})
-    return true
-  }
-  if (!contents.navigationHistory.canGoForward()) return false
+  if (!tabForContents(contents) || !contents.navigationHistory.canGoForward()) return false
   prepareExplicitNavigation(contents)
   contents.navigationHistory.goForward()
   return true
@@ -3091,8 +3037,8 @@ function initializeTabView(
     defaultZoomFactor: getBrowserDefaultZoomFactor,
     history: () =>
       withBrowserScope(scopeId, () => ({
-        canGoBack: canGoBack(contents),
-        canGoForward: canGoForward(contents),
+        canGoBack: contents.navigationHistory.canGoBack(),
+        canGoForward: contents.navigationHistory.canGoForward(),
       })),
     navigate: (kind) => withBrowserScope(scopeId, () => userNavigate(contents, kind)),
   })
@@ -3276,7 +3222,6 @@ function initializeTabView(
         reason: details.reason,
         url: tab.pendingRestoreUrl || contents.getURL(),
       }
-      tab.syntheticForward = undefined
       logger.warn('Browser tab renderer exited', { reason: details.reason })
       publishPageIssue(tab, true)
     })
@@ -3470,7 +3415,6 @@ function initializeTabView(
         if (!details.isSameDocument) revokeTabMediaPermissions(tab)
         else if (settleMediaPermission(tab, false)) publishPageIssue(tab)
       }
-      notePageNavigationStarted(contents)
       events?.onTabNavigated(contents, false)
     })
   )
@@ -3958,7 +3902,6 @@ function unloadTab(tab: AgentTab): void {
   tab.pendingRestoreUrl = url
   tab.restoreHistory = restoreHistory
   tab.restoreTitle = restoreTitle
-  tab.syntheticForward = undefined
   events?.onTabsChanged()
 }
 
