@@ -1427,7 +1427,6 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       gate: 'app-origin',
       requires: 'browser',
       requiresAccountData: true,
-      usesBrowserProfile: false,
       denied: { sites: [] },
       handler: () => getRecentSites(),
     },

@@ -1258,6 +1258,21 @@ describe('registerIpcHandlers', () => {
     subscribe.mockRestore()
   })
 
+  it("shows no recently visited sites while a held profile's owner is unconfirmed", async () => {
+    const recent = vi.spyOn(browserDriver, 'getRecentSites').mockReturnValue({
+      sites: [{ hostname: 'previous-owner.example', lastVisitedAt: '2026-12-01T00:00:00.000Z' }],
+    })
+    deps.browserProfileReady = () => Promise.resolve(false)
+    const { invoke } = collectHandlers()
+
+    await expect(invoke.get('browser-agent:get-recent-sites')?.(activeAppEvent)).resolves.toEqual({
+      sites: [],
+    })
+    expect(recent).not.toHaveBeenCalled()
+
+    recent.mockRestore()
+  })
+
   it('judges the click when a browser call arrives, not after a slow profile check', async () => {
     const tabsState = { scopeId: 'chat-slow-check', tabs: [], activeTabId: '1' }
     const tabContents = { loadURL: vi.fn(async () => {}), isDestroyed: () => false }
