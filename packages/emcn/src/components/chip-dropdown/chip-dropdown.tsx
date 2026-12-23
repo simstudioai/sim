@@ -106,9 +106,9 @@ interface ChipDropdownBaseProps<T extends string> extends Omit<
   displayLabel?: ReactNode
   /** The options are being read: the menu shows one unworded spinner row. */
   loading?: boolean
-  /** Why the options could not be read: the menu shows it over a `Try again` row. */
+  /** Why the options could not be read: the menu shows it over a `Retry` row. */
   error?: string | null
-  /** Re-reads the options; renders the `Try again` row under `error`. */
+  /** Re-reads the options; renders the `Retry` row under `error`. */
   onRetry?: () => void
   /** Renders a search field at the top of the menu that filters options by label and `searchTerms`. */
   searchable?: boolean

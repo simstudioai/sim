@@ -17,7 +17,7 @@ export function MenuLoadingRow() {
   )
 }
 
-/** Why a menu's or picker's rows did not arrive, in a heading's place above its `Try again` row. */
+/** Why a menu's or picker's rows did not arrive, in a heading's place above its `Retry` row. */
 export function MenuErrorLine({ children }: { children: ReactNode }) {
   return (
     <div role='alert' className={MENU_STYLES.error}>
@@ -26,7 +26,7 @@ export function MenuErrorLine({ children }: { children: ReactNode }) {
   )
 }
 
-/** `Try again` as a row of a list that is not a Radix menu (the Combobox listbox). */
+/** `Retry` as a row of a list that is not a Radix menu (the Combobox listbox). */
 export function MenuRetryRow({ onRetry }: { onRetry: () => void }) {
   return (
     <button
@@ -43,7 +43,7 @@ export function MenuRetryRow({ onRetry }: { onRetry: () => void }) {
       }}
     >
       <RefreshCw className='size-4 shrink-0 text-[var(--text-icon)]' />
-      Try again
+      Retry
     </button>
   )
 }
@@ -51,9 +51,9 @@ export function MenuRetryRow({ onRetry }: { onRetry: () => void }) {
 interface DropdownMenuStatusProps {
   /** The rows are being read: one unworded spinner row. */
   loading?: boolean
-  /** Why the read failed: the line over a `Try again` row. */
+  /** Why the read failed: the line over a `Retry` row. */
   error?: string | null
-  /** Re-reads the rows. The `Try again` row keeps the menu open. */
+  /** Re-reads the rows. The `Retry` row keeps the menu open. */
   onRetry?: () => void
   /** The menu's rows, shown once the read settles without an error. */
   children?: ReactNode
@@ -61,7 +61,7 @@ interface DropdownMenuStatusProps {
 
 /**
  * A menu's loading and failure states in place of its rows: a spinner row while `loading`,
- * then on `error` the reason over a `Try again` row (when `onRetry` is given), else `children`.
+ * then on `error` the reason over a `Retry` row (when `onRetry` is given), else `children`.
  */
 export function DropdownMenuStatus({ loading, error, onRetry, children }: DropdownMenuStatusProps) {
   if (loading) return <MenuLoadingRow />
@@ -77,7 +77,7 @@ export function DropdownMenuStatus({ loading, error, onRetry, children }: Dropdo
           }}
         >
           <RefreshCw />
-          Try again
+          Retry
         </DropdownMenuItem>
       )}
     </>

@@ -156,7 +156,7 @@ export interface ComboboxProps
   multiSelect?: boolean
   /** The options are being read: the list shows one unworded spinner row. */
   isLoading?: boolean
-  /** Why the options could not be read: shown over a `Try again` row when `onRetry` is given. */
+  /** Why the options could not be read: shown over a `Retry` row when `onRetry` is given. */
   error?: string | null
   /** Re-reads the options after `error`. */
   onRetry?: () => void
@@ -790,7 +790,7 @@ const Combobox = memo(
                 <span className='sr-only'>Loading</span>
               </>
             ) : error ? (
-              'Try again'
+              'Retry'
             ) : (
               continuationLabel
             )}
