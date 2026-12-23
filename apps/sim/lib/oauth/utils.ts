@@ -1021,6 +1021,15 @@ function unqualifiedGraphScope(scope: string): string {
   return prefix ? scope.slice(prefix.length) : scope
 }
 
+/** A Graph `X.ReadWrite[.All]` grant includes `X.Read[.All]`, which a token may not list. */
+function withImpliedGraphReads(scopes: string[]): string[] {
+  const implied = scopes.flatMap((scope) => {
+    const match = /^(.+)\.ReadWrite(\..+)?$/.exec(scope)
+    return match ? [`${match[1]}.Read${match[2] ?? ''}`] : []
+  })
+  return [...scopes, ...implied]
+}
+
 /**
  * Scopes Sim's connect flow requests for `providerId` today that a connection's stored grant lacks:
  * what reconnecting would grant. Informational: a connection keeps working for the tools its
@@ -1043,7 +1052,7 @@ export function getMissingConnectionScopes(
   if (!service) return []
   const optionalScopes = new Set(service.optionalScopes ?? [])
   return getMissingRequiredScopes(
-    { scopes: granted.map(unqualifiedGraphScope) },
+    { scopes: withImpliedGraphReads(granted.map(unqualifiedGraphScope)) },
     service.scopes.filter((scope) => !optionalScopes.has(scope))
   )
 }

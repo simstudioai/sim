@@ -368,8 +368,8 @@ export function ConnectedCredentialDetail({
         {!credential.needsReconnect && credential.missingScopes?.length ? (
           <DetailSection title='Permissions'>
             <span className='text-small text-[var(--text-secondary)]'>
-              Some newer actions need permissions this connection doesn't have. Reconnect to grant
-              them.
+              Some newer actions need permissions this connection doesn't have.{' '}
+              {isAdmin ? 'Reconnect to grant them.' : 'Ask a credential admin to reconnect it.'}
             </span>
           </DetailSection>
         ) : null}

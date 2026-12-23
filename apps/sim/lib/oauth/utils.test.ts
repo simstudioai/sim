@@ -90,6 +90,11 @@ describe('getMissingConnectionScopes', () => {
       'outlook',
       outlookRequired.replace('Mail.Send', 'https://graph.microsoft.com/Mail.Send'),
     ],
+    [
+      'a Graph read scope its read-write grant includes',
+      'outlook',
+      outlookRequired.replace(' Mail.Read ', ' '),
+    ],
     ['a grant the provider did not report', 'google-email', null],
     ['a blank grant', 'google-email', ' , '],
     ['Dataverse, whose scopes depend on its environment', 'microsoft-dataverse', 'openid'],
