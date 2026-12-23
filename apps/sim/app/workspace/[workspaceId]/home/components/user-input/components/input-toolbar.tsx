@@ -2,17 +2,13 @@
 
 import type { ReactNode, RefObject } from 'react'
 import { cn } from '@sim/emcn'
-import {
-  ModelSelector,
-  type ModelSelectorOptions,
-} from '@/app/workspace/[workspaceId]/home/components/user-input/components/model-selector'
+import { ModelSelector } from '@/app/workspace/[workspaceId]/home/components/user-input/components/model-selector'
 
 interface InputToolbarProps {
   leadingControls: ReactNode
   showModelSelector?: boolean
   plan?: boolean
   selectionControl?: ReactNode
-  modelSelectorOptions?: ModelSelectorOptions
   voiceControl?: ReactNode
   beforeSubmitControl?: ReactNode
   submitControl?: ReactNode
@@ -29,7 +25,6 @@ export function InputToolbar({
   showModelSelector = true,
   plan = false,
   selectionControl,
-  modelSelectorOptions,
   voiceControl,
   beforeSubmitControl,
   submitControl,
@@ -76,8 +71,7 @@ export function InputToolbar({
           <>
             {(selectionControl || showModelSelector || voiceControl) && (
               <div className='flex items-center gap-[inherit]'>
-                {selectionControl ??
-                  (showModelSelector && <ModelSelector plan={plan} {...modelSelectorOptions} />)}
+                {selectionControl ?? (showModelSelector && <ModelSelector plan={plan} />)}
                 {voiceControl}
               </div>
             )}

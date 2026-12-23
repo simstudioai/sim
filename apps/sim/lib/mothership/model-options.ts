@@ -27,39 +27,26 @@ const SIMPLE_EFFORT_VALUES: ReadonlySet<MothershipEffort> = new Set([
   'xhigh',
 ])
 
-/** The efforts the simple picker offers, labeled with the effort each one sends. */
+/** The efforts the Build picker offers, labeled with the effort each one sends. */
 export const MOTHERSHIP_SIMPLE_EFFORT_OPTIONS = MOTHERSHIP_EFFORT_OPTIONS.filter((option) =>
   SIMPLE_EFFORT_VALUES.has(option.value)
 )
 
 /**
- * Shared by the visible controls, send path and server admission so hidden preferences cannot leak.
- * Without the model picker, Build leaves routing to the worker and Plan selects its Opus default.
+ * Shared by the visible controls, send path and server admission. Build leaves routing to the
+ * worker, so its selection is always empty and replaces any model a client sends; Plan selects
+ * its Opus default.
  */
 export function resolveMothershipModelSettings(
-  settings: { effort?: MothershipEffort; modelSelection?: ModelSelection },
-  advanced: boolean,
+  effortChoice: MothershipEffort | undefined,
   plan = false
 ): { effort: MothershipEffort; modelSelection: ModelSelection | undefined } {
-  const defaultEffort = plan ? 'medium' : DEFAULT_MOTHERSHIP_EFFORT
-  let effort = settings.effort ?? defaultEffort
+  let effort = effortChoice ?? DEFAULT_MOTHERSHIP_EFFORT
   // No served model reasons at `none`; a pick stored before it was retired runs at the nearest effort.
   if (effort === 'none') effort = 'low'
-  if (!advanced) {
-    if (!plan && effort === 'max') effort = 'xhigh'
-    return {
-      effort,
-      modelSelection: plan ? { model: 'claude-opus-5-5', fastMode: false } : undefined,
-    }
+  if (!plan && effort === 'max') effort = 'xhigh'
+  return {
+    effort,
+    modelSelection: plan ? { model: 'claude-opus-5-5', fastMode: false } : undefined,
   }
-  const modelSelection = normalizeModelSelection(
-    settings.modelSelection ?? { model: plan ? 'claude-opus-5-5' : 'gpt-6-astra', fastMode: false }
-  )
-  return { effort, modelSelection }
-}
-
-/** A stored pick on the current catalog: Opus 5 reads as Opus 5.5, which has no Fast mode. */
-export function normalizeModelSelection(stored: ModelSelection): ModelSelection {
-  const model = stored.model === 'claude-opus-5' ? 'claude-opus-5-5' : stored.model
-  return { model, fastMode: model === 'claude-opus-5-5' ? false : stored.fastMode }
 }

@@ -16,14 +16,10 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useComposerSubmission } from '@/hooks/use-composer-submission'
 import type { useSpeechToText } from '@/hooks/use-speech-to-text'
-import {
-  useMothershipEffortStore,
-  useMothershipPlanEffortStore,
-} from '@/stores/mothership-effort/store'
+import { useMothershipEffortStore } from '@/stores/mothership-effort/store'
 
 const mocks = vi.hoisted(() => ({
   plan: false,
-  advanced: false,
   speech: vi.fn<typeof useSpeechToText>(),
   toggleListening: vi.fn(),
   resetTranscript: vi.fn(),
@@ -85,9 +81,7 @@ let container: HTMLDivElement
 let queryClient: QueryClient
 
 beforeEach(() => {
-  mocks.advanced = false
   useMothershipEffortStore.getState().reset()
-  useMothershipPlanEffortStore.getState().reset()
   mocks.plan = false
   vi.clearAllMocks()
   mocks.organizationSkills.mockImplementation(
@@ -201,7 +195,6 @@ async function render(
             dashboards: false,
             'workflow-tests': false,
             changelog: false,
-            'mothership-model-selector': mocks.advanced,
             'mothership-plan-mode': mocks.plan,
           }}
         >
@@ -294,7 +287,6 @@ it.each([false, true])(
               dashboards: false,
               'workflow-tests': false,
               changelog: false,
-              'mothership-model-selector': mocks.advanced,
               'mothership-plan-mode': mocks.plan,
             }}
           >
@@ -371,7 +363,6 @@ async function renderWhileSkillsLoad() {
             dashboards: false,
             'workflow-tests': false,
             changelog: false,
-            'mothership-model-selector': false,
             'mothership-plan-mode': false,
           }}
         >

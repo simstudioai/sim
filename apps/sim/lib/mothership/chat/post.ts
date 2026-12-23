@@ -64,7 +64,7 @@ import {
   MOTHERSHIP_DESKTOP_EXECUTOR_HEADER,
 } from '@/lib/mothership/constants'
 import { prepareCopilotEnvironmentContext } from '@/lib/mothership/environment-context'
-import { isMothershipModelSelectorEnabled, isPlanModeEnabled } from '@/lib/mothership/feature-flags'
+import { isPlanModeEnabled } from '@/lib/mothership/feature-flags'
 import { AssistantSearchLevel } from '@/lib/mothership/generated/assistant'
 import {
   type ChatContextItem,
@@ -157,6 +157,7 @@ const ChatMessageSchema = z
     commands: z.array(z.string()).optional(),
     userTimezone: z.string().optional(),
     effort: z.enum(['none', 'low', 'medium', 'high', 'xhigh', 'max']).optional(),
+    /** Build and Plan replace it with their own default; older clients may still send one. */
     modelSelection: ModelSelectionSchema.optional(),
     clientCapabilities: z.array(z.string()).optional(),
     desktopCapabilities: z
@@ -812,16 +813,8 @@ export async function handleUnifiedChatPost(req: NextRequest) {
     const body = ChatMessageSchema.parse(await req.json())
     // Admission records a send's own effort as the chat's explicit choice.
     const effortChoice = body.mode === 'assistant' ? undefined : body.effort
-    let modelSelectorEnabled = false
-    if (body.mode !== 'assistant') {
-      const [selectorEnabled, planEnabled] = await Promise.all([
-        isMothershipModelSelectorEnabled(),
-        body.mode === 'plan' ? isPlanModeEnabled(authenticatedUserId) : false,
-      ])
-      modelSelectorEnabled = selectorEnabled
-      if (body.mode === 'plan' && !planEnabled)
-        return createBadRequestResponse('Plan mode is disabled')
-    }
+    if (body.mode === 'plan' && !(await isPlanModeEnabled(authenticatedUserId)))
+      return createBadRequestResponse('Plan mode is disabled')
     if (
       body.mode === 'assistant' &&
       (body.workflowId ||
@@ -1029,11 +1022,7 @@ export async function handleUnifiedChatPost(req: NextRequest) {
         Object.assign(
           body,
           resolveMothershipModelSettings(
-            {
-              effort: effortChoice ?? currentChat?.effort ?? undefined,
-              modelSelection: body.modelSelection,
-            },
-            modelSelectorEnabled,
+            effortChoice ?? currentChat?.effort ?? undefined,
             body.mode === 'plan'
           )
         )

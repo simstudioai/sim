@@ -36,7 +36,6 @@ import {
   type CopilotEnvironmentContext,
   prepareCopilotEnvironmentContext,
 } from '@/lib/mothership/environment-context'
-import { isMothershipModelSelectorEnabled } from '@/lib/mothership/feature-flags'
 import {
   MothershipStreamV1CompletionStatus,
   MothershipStreamV1EventType,
@@ -1457,8 +1456,8 @@ async function withEnterpriseByokKey(
   const byokApiKey = await resolveEnterpriseByokKey(workspaceId)
   const refreshed = omit(payload, [
     'byokApiKey',
-    /** The hidden hosted default must not override the customer-key provider pin. */
-    ...(byokApiKey && !(await isMothershipModelSelectorEnabled()) ? ['modelSelection'] : []),
+    /** A hosted model pick must not override the customer-key provider pin. */
+    ...(byokApiKey ? ['modelSelection'] : []),
   ])
   return byokApiKey ? { ...refreshed, byokApiKey } : refreshed
 }

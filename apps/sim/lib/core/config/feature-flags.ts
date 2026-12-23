@@ -84,12 +84,6 @@ const FEATURE_FLAGS = {
       'counts against, or is stopped by, a usage limit. Organization targeting only; AppConfig-only.',
     fallback: null,
   },
-  'mothership-model-selector': {
-    description:
-      'Show the Mothership model selector, model-specific effort levels, and Fast for supported ' +
-      'models. Global on/off only; disabled uses Astra with simplified effort labels.',
-    fallback: 'MSHIP_MODEL_SELECTOR',
-  },
   'agent-memory-history': {
     description:
       'Capture durable Workflow Agent tool history and continue existing retries. Supports workspace rollout targeting; version-aware memory storage remains active when capture is disabled.',

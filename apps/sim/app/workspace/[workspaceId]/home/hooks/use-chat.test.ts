@@ -20,10 +20,6 @@ import type { ContentBlock } from '@/app/workspace/[workspaceId]/home/types'
 
 nextNavigationMockFns.mockUsePathname.mockReturnValue('/workspace/workspace-1/home')
 
-vi.mock('@/app/workspace/[workspaceId]/providers/feature-flags-provider', () => ({
-  useFeatureFlag: () => false,
-}))
-
 vi.mock('next/navigation', () => nextNavigationMock)
 
 describe('selectDeletedWorkflowResources', () => {

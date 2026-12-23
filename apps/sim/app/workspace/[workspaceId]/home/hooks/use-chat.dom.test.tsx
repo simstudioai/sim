@@ -48,10 +48,6 @@ const {
     >(),
 }))
 
-vi.mock('@/app/workspace/[workspaceId]/providers/feature-flags-provider', () => ({
-  useFeatureFlag: () => false,
-}))
-
 vi.mock('next/navigation', () => nextNavigationMock)
 vi.mock('@/lib/desktop', () => libDesktopMock)
 vi.mock('@/lib/mothership/tools/client/local-filesystem', () => ({

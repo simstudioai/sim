@@ -1,21 +1,14 @@
 import type { ComponentType } from 'react'
 import { Chip, DropdownMenuTrigger, OverflowText, Tooltip } from '@sim/emcn'
-import { ChevronDown } from '@sim/emcn/icons'
 
 interface ModelSettingTriggerProps {
   label: string
   valueLabel: string
   icon: ComponentType<{ className?: string }>
-  showChevron?: boolean
 }
 
 /** Keeps one accessible trigger while replacing its label with an icon in narrow composers. */
-export function ModelSettingTrigger({
-  label,
-  valueLabel,
-  icon: Icon,
-  showChevron = false,
-}: ModelSettingTriggerProps) {
+export function ModelSettingTrigger({ label, valueLabel, icon: Icon }: ModelSettingTriggerProps) {
   return (
     <Tooltip.Root preferAbove>
       <Tooltip.Trigger asChild>
@@ -33,9 +26,6 @@ export function ModelSettingTrigger({
                     className='text-sm text-[var(--text-icon)]'
                     focusTarget='nearest-interactive'
                   />
-                  {showChevron && (
-                    <ChevronDown className='size-[14px] shrink-0 text-[var(--text-icon)]' />
-                  )}
                 </span>
               </>
             }
