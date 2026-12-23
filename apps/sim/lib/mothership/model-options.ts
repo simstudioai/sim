@@ -1,6 +1,6 @@
 import type { ChatRequest, ModelSelection } from '@/lib/mothership/generated/protocol'
 
-/** Shared model and effort choices for chat and the Sim Chat block. */
+/** Effort choices for chat and the Sim Chat block; model choices for the Sim Chat block. */
 export type MothershipEffort = NonNullable<ChatRequest['effort']>
 
 export const MOTHERSHIP_EFFORT_OPTIONS: Array<{ value: MothershipEffort; label: string }> = [
@@ -32,21 +32,16 @@ export const MOTHERSHIP_SIMPLE_EFFORT_OPTIONS = MOTHERSHIP_EFFORT_OPTIONS.filter
   SIMPLE_EFFORT_VALUES.has(option.value)
 )
 
-/**
- * Shared by the visible controls, send path and server admission. Build leaves routing to the
- * worker, so its selection is always empty and replaces any model a client sends; Plan selects
- * its Opus default.
- */
-export function resolveMothershipModelSettings(
+/** Plan runs on Opus; Build leaves the model to the worker. */
+export const PLAN_MODEL_SELECTION: ModelSelection = { model: 'claude-opus-5-5', fastMode: false }
+
+/** The effort a chat runs at, shared by the effort control and server admission. */
+export function resolveMothershipEffort(
   effortChoice: MothershipEffort | undefined,
   plan = false
-): { effort: MothershipEffort; modelSelection: ModelSelection | undefined } {
-  let effort = effortChoice ?? DEFAULT_MOTHERSHIP_EFFORT
+): MothershipEffort {
+  const effort = effortChoice ?? DEFAULT_MOTHERSHIP_EFFORT
   // No served model reasons at `none`; a pick stored before it was retired runs at the nearest effort.
-  if (effort === 'none') effort = 'low'
-  if (!plan && effort === 'max') effort = 'xhigh'
-  return {
-    effort,
-    modelSelection: plan ? { model: 'claude-opus-5-5', fastMode: false } : undefined,
-  }
+  if (effort === 'none') return 'low'
+  return !plan && effort === 'max' ? 'xhigh' : effort
 }

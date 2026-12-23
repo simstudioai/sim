@@ -359,7 +359,7 @@ export function Composer({
       ) : (
         <InputToolbar
           plan={requestMode === 'plan'}
-          showModelSelector={!imagesOnly}
+          showEffortSelector={!imagesOnly}
           leadingControls={leadingControls}
           voiceControl={voiceControl}
           submitControl={submitControl}

@@ -376,8 +376,6 @@ describe('handleUnifiedChatPost', () => {
     { mode: 'agent', assistantSearchLevel: 'max' },
     { mode: 'assistant', assistantSearchLevel: 'custom-provider' },
     { mode: 'assistant', assistantSearchLevel: 'adaptive', assistantFast: false },
-    { mode: 'assistant', assistantSearchLevel: 'max', modelSelection: { model: 'gpt-6-astra' } },
-    { mode: 'assistant', assistantFast: true, modelSelection: { model: 'gpt-6-astra' } },
   ])('refuses invalid Fast Search admission before creating a chat: %j', async (options) => {
     const response = await handleUnifiedChatPost(
       new NextRequest('http://localhost/api/mothership/chat', {
@@ -388,6 +386,25 @@ describe('handleUnifiedChatPost', () => {
     expect(response.status).toBe(400)
     expect(resolveOrCreateChat).not.toHaveBeenCalled()
     expect(admitTurn).not.toHaveBeenCalled()
+  })
+
+  it('never lets an Assistant request choose the model', async () => {
+    getSession.mockResolvedValue({ user: { id: 'user-1' }, session: { id: 'session-1' } })
+    const response = await handleUnifiedChatPost(
+      new NextRequest('http://localhost/api/mothership/chat', {
+        method: 'POST',
+        body: JSON.stringify({
+          message: 'Find the policy',
+          organizationId: 'org-1',
+          mode: 'assistant',
+          modelSelection: { model: 'gpt-6-sol', fastMode: true },
+        }),
+      })
+    )
+    expect(response.status).toBe(200)
+    expect(buildCopilotRequestPayload).toHaveBeenCalledWith(
+      expect.objectContaining({ mode: 'assistant', modelSelection: undefined })
+    )
   })
 
   it('runs a private organization Assistant with its own billing scope and no workspace authority', async () => {

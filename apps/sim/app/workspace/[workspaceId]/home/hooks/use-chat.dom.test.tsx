@@ -101,7 +101,7 @@ import {
 } from '@/lib/mothership/resources/types'
 import { ChatSurfaceProvider } from '@/app/workspace/[workspaceId]/home/components/chat-surface-context'
 import { collectCitedMessageSources } from '@/app/workspace/[workspaceId]/home/components/message-content/message-sources'
-import { ModelSelector } from '@/app/workspace/[workspaceId]/home/components/user-input/components/model-selector'
+import { EffortSelector } from '@/app/workspace/[workspaceId]/home/components/user-input/components/effort-selector'
 import {
   readQueuedSendHandoffState,
   writeQueuedSendHandoffState,
@@ -530,12 +530,12 @@ function renderComposerSwap(): {
     return result.messages.length > 0 ? (
       <section key='chat'>
         <ChatSurfaceProvider chatId={result.resolvedChatId}>
-          <ModelSelector />
+          <EffortSelector />
         </ChatSurfaceProvider>
       </section>
     ) : (
       <main key='empty'>
-        <ModelSelector />
+        <EffortSelector />
       </main>
     )
   }

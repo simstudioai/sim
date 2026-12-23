@@ -2,11 +2,11 @@
 
 import type { ReactNode, RefObject } from 'react'
 import { cn } from '@sim/emcn'
-import { ModelSelector } from '@/app/workspace/[workspaceId]/home/components/user-input/components/model-selector'
+import { EffortSelector } from '@/app/workspace/[workspaceId]/home/components/user-input/components/effort-selector'
 
 interface InputToolbarProps {
   leadingControls: ReactNode
-  showModelSelector?: boolean
+  showEffortSelector?: boolean
   plan?: boolean
   selectionControl?: ReactNode
   voiceControl?: ReactNode
@@ -22,7 +22,7 @@ interface InputToolbarProps {
 /** Shared control order for organization and workspace chat inputs. */
 export function InputToolbar({
   leadingControls,
-  showModelSelector = true,
+  showEffortSelector = true,
   plan = false,
   selectionControl,
   voiceControl,
@@ -69,9 +69,9 @@ export function InputToolbar({
       >
         {trailingControls ?? (
           <>
-            {(selectionControl || showModelSelector || voiceControl) && (
+            {(selectionControl || showEffortSelector || voiceControl) && (
               <div className='flex items-center gap-[inherit]'>
-                {selectionControl ?? (showModelSelector && <ModelSelector plan={plan} />)}
+                {selectionControl ?? (showEffortSelector && <EffortSelector plan={plan} />)}
                 {voiceControl}
               </div>
             )}
