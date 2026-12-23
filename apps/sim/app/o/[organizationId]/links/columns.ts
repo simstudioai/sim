@@ -14,4 +14,4 @@ export const SIM_LINK_COLUMNS = [
 export const SIM_LINKS_SEARCH_PLACEHOLDER = 'Search links…'
 
 export const INSTALL_EXTENSION_ACTION = { label: 'Install Sim for Chrome', icon: Globe } as const
-export const NEW_SIM_LINK_ACTION = { label: 'New link', icon: Plus, variant: 'primary' } as const
+export const NEW_SIM_LINK_ACTION = { label: 'New link', icon: Plus } as const

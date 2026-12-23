@@ -79,7 +79,6 @@ export function useRecordMeeting(organizationId: string) {
           id: 'record',
           label: 'Record',
           icon: Mic,
-          variant: 'primary',
           disabled: forbidden,
           disabledReason: forbidden ? MEETING_REFUSALS.access_removed : undefined,
           onSelect: () => void start(),
