@@ -2247,7 +2247,7 @@ const READS = {
   customTools: /^\/api\/tools\/custom$/,
   mcp: /^\/api\/mcp\/servers$/,
   recentlyDeleted: /^\/api\/workspaces\/[^/]+\/recently-deleted$/,
-  peopleChart: /^\/api\/organizations\/[^/]+\/people\/chart$/,
+  peopleGraph: /^\/api\/organizations\/[^/]+\/people\/graph$/,
   person: /^\/api\/organizations\/[^/]+\/people\/[^/]+$/,
   meetings: /^\/api\/organizations\/[^/]+\/meetings$/,
   links: /^\/api\/organizations\/[^/]+\/sim-links$/,
@@ -2420,9 +2420,9 @@ function buildSteps(editorWorkflowId: string | undefined) {
     { area: 'org', page: 'people', path: `${org}/people`, ready: shows('Jordan Lee') },
     {
       area: 'org',
-      page: 'people-directory',
-      path: `${org}/people?view=directory`,
-      ready: shows('Head of Operations'),
+      page: 'people-search',
+      path: `${org}/people?search=Jordan`,
+      ready: shows('1 person'),
     },
     {
       area: 'org',
@@ -3136,8 +3136,8 @@ function buildStressQueues(
     { area: 'org', page: 'people', path: `${org}/people`, ready: shows('Teammate 006') },
     {
       area: 'org',
-      page: 'people-directory',
-      path: `${org}/people?view=directory`,
+      page: 'people-search',
+      path: `${org}/people?search=Teammate`,
       ready: shows('Teammate 006'),
     },
     // The member list pages, so the seeded crowd's addresses mark it loaded, not one name.
@@ -3584,7 +3584,7 @@ function buildStressQueues(
       `${ws}/settings/recently-deleted`,
       READS.recentlyDeleted
     ),
-    failed('org', 'people', `${org}/people`, READS.peopleChart),
+    failed('org', 'people', `${org}/people`, READS.peopleGraph),
     failed('org', 'person', `${org}/people/${teammateMemberIds[0]}`, READS.person),
     failed('org', 'links', `${org}/links`, READS.links),
     failed('orgsettings', 'workspaces', `${org}/settings/workspaces`, READS.orgWorkspaces),
@@ -3625,7 +3625,7 @@ function buildStressQueues(
     held('workspace', 'document', documentPath, READS.chunks),
     held('settings', 'teammates', `${ws}/settings/teammates`, READS.teammates),
     held('settings', 'apikeys', `${ws}/settings/apikeys`, READS.apiKeys),
-    held('org', 'people', `${org}/people`, READS.peopleChart),
+    held('org', 'people', `${org}/people`, READS.peopleGraph),
     held('org', 'meetings', `${org}/meetings`, READS.meetings),
     held('orgsettings', 'members', `${org}/settings/members`, READS.members),
   ]

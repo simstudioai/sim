@@ -5,16 +5,12 @@ import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { usePeople } from '@/hooks/queries/people'
 import { useDebounce } from '@/hooks/use-debounce'
 
-/** Shared, paginated directory search for chart navigation and editing a person's manager. */
-export function usePeoplePicker(
-  organizationId: string,
-  scope?: 'roots' | 'members',
-  excludeMemberId?: string
-) {
+/** Paginated search over the organization's members, for choosing a person's manager. */
+export function usePeoplePicker(organizationId: string, excludeMemberId?: string) {
   const [search, setSearch] = useState('')
   const [open, setOpen] = useState(false)
   const term = useDebounce(search.trim(), SEARCH_DEBOUNCE_MS)
-  const query = usePeople(organizationId, term, '', { scope, enabled: open })
+  const query = usePeople(organizationId, term, { scope: 'members', enabled: open })
   const waiting = search.trim() !== term || query.isPlaceholderData
   const people =
     waiting || query.isRefetchError

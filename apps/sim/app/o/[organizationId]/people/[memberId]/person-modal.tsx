@@ -50,7 +50,7 @@ export function PersonModal({ organizationId, person, onClose }: PersonModalProp
    * Only a stored manager who is suspended has an id and no name.
    */
   const [managerName, setManagerName] = useState(person.manager?.name ?? null)
-  const { people, pickerProps } = usePeoplePicker(organizationId, 'members', person.memberId)
+  const { people, pickerProps } = usePeoplePicker(organizationId, person.memberId)
   const managerLabel = draft.managerMemberId ? (managerName ?? 'Suspended member') : 'No manager'
 
   const change = <K extends keyof PersonBody>(field: K, value: PersonBody[K]) => {
