@@ -29,7 +29,6 @@ import {
   usePromptEditor,
 } from '@/app/workspace/[workspaceId]/home/components/user-input/components/prompt-editor'
 import { handleMothershipAddContextEvent } from '@/app/workspace/[workspaceId]/home/components/user-input/mothership-context-event'
-import { useMothershipResize } from '@/app/workspace/[workspaceId]/home/hooks/use-mothership-resize'
 import { FeatureFlagsProvider } from '@/app/workspace/[workspaceId]/providers/feature-flags-provider'
 import { useBrowserSessionStore } from '@/stores/browser-session/store'
 
@@ -82,7 +81,7 @@ function Composer() {
 
 function Chat() {
   return (
-    <section className='flex min-w-[min(400px,100%)] flex-1 flex-col gap-3 p-4' aria-label='Chat'>
+    <section className='flex min-w-0 flex-1 flex-col gap-3 p-4' aria-label='Chat'>
       <div className='flex flex-1 flex-col justify-end gap-3'>
         <WaitForUserCard
           toolCallId='visual-review-wait'
@@ -131,7 +130,6 @@ function BrowserTabStrip() {
 function Fixture() {
   const { setTheme } = useTheme()
   const [ready, setReady] = useState(false)
-  const panel = useMothershipResize(SCOPE, { userId: 'visual-review', collapsed: false })
   useEffect(() => {
     ;(globalThis as FixtureGlobals).setFixtureTheme = setTheme
   }, [setTheme])
@@ -143,13 +141,11 @@ function Fixture() {
     <div className='h-screen' data-ready={ready || undefined}>
       <ChatPanelLayout
         collapsed={false}
+        expanded={false}
         label='resource view'
-        onToggle={() => undefined}
-        onResize={panel.handleResizePointerDown}
-        onResizeStep={panel.handleResizeStep}
-        onResizeFocus={panel.handleResizeFocus}
+        onOpen={() => undefined}
         panel={
-          <ChatPanelContent ref={panel.mothershipRef} collapsed={false}>
+          <ChatPanelContent collapsed={false} expanded={false}>
             {ready && (
               <div className='flex min-h-0 flex-1 flex-col'>
                 <BrowserTabStrip />

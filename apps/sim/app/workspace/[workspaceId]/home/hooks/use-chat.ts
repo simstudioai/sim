@@ -143,7 +143,6 @@ import { getWorkflowById, getWorkflows } from '@/hooks/queries/utils/workflow-ca
 import { getWorkflowListQueryOptions } from '@/hooks/queries/utils/workflow-list-query'
 import { workflowKeys } from '@/hooks/queries/workflows'
 import { snapAllSmoothText } from '@/hooks/use-smooth-text'
-import { useChatPanelStore } from '@/stores/chat-panel/store'
 import { useChatPlanModalStore } from '@/stores/modals/chat-plan/store'
 import { useMothershipEffortStore } from '@/stores/mothership-effort/store'
 import {
@@ -1396,7 +1395,6 @@ export function useChat(
       chatIdRef.current = chatId
       const resolvedDesktopScopeId = desktopChatScopeId(scopeKey, chatId)
       if (wasPending) {
-        useChatPanelStore.getState().migrate(pendingDesktopScopeId, resolvedDesktopScopeId)
         // Leaving the new chat. An admitted send has already moved the pick onto its chat; any
         // other way out (a Stop before admission, a recovered handoff) must not carry it into
         // the next new chat.
@@ -1999,7 +1997,6 @@ export function useChat(
               return
             }
 
-            useChatPanelStore.getState().migrate(previousDesktopScopeId, resolvedChatId)
             await migrateDesktopChatScopes(previousDesktopScopeId, resolvedChatId)
             if (pendingChatKey) {
               useMothershipQueueStore.getState().migrate(pendingChatKey, resolvedChatId)
