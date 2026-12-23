@@ -32,7 +32,7 @@ import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigat
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { deleteAction, editAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
@@ -110,18 +110,17 @@ function ServerDetailView({
 }: ServerDetailViewProps) {
   const serverQuery = useWorkflowMcpServer(workspaceId, serverId)
   const { isLoading, isFetching, error, refetch } = serverQuery
-  const data = isBlockingQueryError(serverQuery) ? undefined : serverQuery.data
+  const data = readableData(serverQuery)
   const deployedWorkflowsQuery = useDeployedWorkflows(workspaceId)
   const { isLoading: isLoadingWorkflows, error: deployedWorkflowsError } = deployedWorkflowsQuery
-  const deployedWorkflows =
-    (isBlockingQueryError(deployedWorkflowsQuery) ? undefined : deployedWorkflowsQuery.data) ?? []
+  const deployedWorkflows = readableData(deployedWorkflowsQuery) ?? []
   const deleteToolMutation = useDeleteWorkflowMcpTool()
   const addToolMutation = useAddWorkflowMcpTool()
   const updateToolMutation = useUpdateWorkflowMcpTool()
   const updateServerMutation = useUpdateWorkflowMcpServer()
 
   const apiKeysQuery = useApiKeys(workspaceId, 'workspace')
-  const apiKeysData = isBlockingQueryError(apiKeysQuery) ? undefined : apiKeysQuery.data
+  const apiKeysData = readableData(apiKeysQuery)
   const [showCreateApiKeyModal, setShowCreateApiKeyModal] = useState(false)
 
   const existingKeyNames = (apiKeysData?.workspaceKeys ?? []).map((key) => key.name)
@@ -882,11 +881,10 @@ export function WorkflowMcpServers() {
 
   const serversQuery = useWorkflowMcpServers(workspaceId)
   const { isLoading, isFetching, error, refetch } = serversQuery
-  const serversData = isBlockingQueryError(serversQuery) ? undefined : serversQuery.data
+  const serversData = readableData(serversQuery)
   const servers = serversData ?? []
   const deployedWorkflowsQuery = useDeployedWorkflows(workspaceId)
-  const deployedWorkflows =
-    (isBlockingQueryError(deployedWorkflowsQuery) ? undefined : deployedWorkflowsQuery.data) ?? []
+  const deployedWorkflows = readableData(deployedWorkflowsQuery) ?? []
   const deleteServerMutation = useDeleteWorkflowMcpServer()
 
   const [searchTerm, setSearchTerm] = useSettingsSearch()

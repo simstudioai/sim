@@ -12,7 +12,7 @@ import {
 } from '@sim/emcn'
 import { Link, ShieldCheck } from '@sim/emcn/icons'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type { OrganizationDomain } from '@/lib/api/contracts/organization'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
@@ -73,7 +73,7 @@ export function VerifiedDomainsSection({
 }: VerifiedDomainsSectionProps) {
   const domainsQuery = useOrganizationDomains(organizationId, { enabled: active })
   const { error, isFetching, refetch } = domainsQuery
-  const data = isBlockingQueryError(domainsQuery) ? undefined : domainsQuery.data
+  const data = readableData(domainsQuery)
   const addDomain = useAddOrganizationDomain()
   const removeDomain = useRemoveOrganizationDomain()
   const verifyDomain = useVerifyOrganizationDomain()

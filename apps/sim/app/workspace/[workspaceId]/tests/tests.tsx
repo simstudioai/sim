@@ -6,7 +6,7 @@ import { PlayOutline, ShieldCheck } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { ResourceLoadError, ResourceNoResults } from '@/components/resource-states'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type { WorkflowTestRecord } from '@/lib/api/contracts/workflow-tests'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { ownerCell } from '@/app/workspace/[workspaceId]/components/resource/components/owner-cell'
@@ -69,7 +69,7 @@ export function Tests({ workspaceId }: TestsProps) {
   const debouncedSearch = useSearchFilterValue(search, SEARCH_DEBOUNCE_MS)
   const { sort, dir, activeSort, onSort, onClear } = useUrlSort(testsSortParams, testsUrlKeys)
   const query = useWorkflowTests(workspaceId)
-  const testsData = isBlockingQueryError(query) ? undefined : query.data
+  const testsData = readableData(query)
   const { data: members } = useWorkspaceMembersQuery(workspaceId)
   const runTests = useRunWorkflowTests(workspaceId)
 

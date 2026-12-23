@@ -24,7 +24,7 @@ import { ResourceLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui/loading-status'
 import { hasEnded } from '@/lib/access-grants/end-date'
 import type { AccessRequestApplyOutcome } from '@/lib/access-requests/schemas'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import { useAccessRequestPreview, useResolveAccessRequest } from '@/hooks/queries/access-requests'
 import { useOrganizationWorkspacesByIds } from '@/hooks/queries/permission-groups'
 
@@ -53,7 +53,7 @@ export function AccessRequestReview({
   const [chosenPermission, setChosenPermission] = useState<PermissionType | null>(null)
   // A failed re-read keeps the last preview in view; only a refused one hides it. Applying still
   // waits for a successful read (`pending`, `apply`), since the fingerprint must be current.
-  const data = isBlockingQueryError(preview) ? undefined : preview.data
+  const data = readableData(preview)
   const membership = data?.resolutionKind === 'workspace_membership' ? data.membership : null
   const workspaceBudget =
     data?.resolutionKind === 'workspace_usage_limit' ? data.workspaceBudget : null

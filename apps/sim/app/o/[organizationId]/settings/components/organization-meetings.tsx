@@ -2,7 +2,7 @@
 
 import { Switch, toast } from '@sim/emcn'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type { UpdateMeetingSettingsBody } from '@/lib/api/contracts/meeting-settings'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
@@ -16,7 +16,7 @@ interface OrganizationMeetingsProps {
 export function OrganizationMeetings({ organizationId }: OrganizationMeetingsProps) {
   const meetingSettings = useMeetingSettings(organizationId)
   const { error, isFetching, refetch } = meetingSettings
-  const settings = isBlockingQueryError(meetingSettings) ? undefined : meetingSettings.data
+  const settings = readableData(meetingSettings)
   const update = useUpdateMeetingSettings()
 
   const save = async (patch: UpdateMeetingSettingsBody) => {

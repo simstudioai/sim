@@ -2,7 +2,7 @@
 
 import { activityListClass, ActivityRow, Avatar, cn } from '@sim/emcn'
 import { formatDay } from '@sim/utils/formatting'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import type { OrganizationHomeEmail } from '@/lib/api/contracts/organization-home'
 import {
   type AccountWidgetConnection,
@@ -67,7 +67,7 @@ export function EmailWidget({ organizationId, userId, connection }: EmailWidgetP
     { enabled: connection.connected }
   )
   if (isHomeReadRefused(email.error)) return null
-  const data = isBlockingQueryError(email) ? undefined : email.data
+  const data = readableData(email)
   const threads = data?.threads ?? []
   const now = Date.now()
   return (

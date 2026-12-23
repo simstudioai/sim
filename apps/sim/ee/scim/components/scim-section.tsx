@@ -5,7 +5,7 @@ import { Badge, Chip, ChipCopyInput, ChipDropdown, EmptyLine, Switch, toast } fr
 import { formatRelativeTime } from '@sim/utils/formatting'
 import { SEAT_CLASS_OPTIONS } from '@/components/permissions'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type {
   ScimActivityEntry,
   ScimConnectionSettingsInput,
@@ -57,7 +57,7 @@ interface ActivityListProps {
 function ActivityList({ organizationId, active, actions }: ActivityListProps) {
   const activity = useScimActivity(organizationId, active)
   const { isLoading, error, isFetching, refetch } = activity
-  const entries = isBlockingQueryError(activity) ? undefined : activity.data
+  const entries = readableData(activity)
   if (isLoading) return null
 
   return (
@@ -296,7 +296,7 @@ export function ScimSection({ organizationId, onOpenDomains, active }: ScimSecti
   const available = features.scim
   const scim = useScimConnection(organizationId, available && active)
   const { isLoading, error, isFetching, refetch } = scim
-  const data = isBlockingQueryError(scim) ? undefined : scim.data
+  const data = readableData(scim)
   const configure = useConfigureScimConnection()
   const navigationBlocked = useSettingsDirtyStore((state) => state.navigationBlocked)
 

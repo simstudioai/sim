@@ -1,6 +1,6 @@
 'use client'
 
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import type { ConnectorDocumentFilter } from '@/lib/api/contracts/knowledge/connectors'
 import { ConnectorDocumentStatusFilter } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connector-documents/connector-document-status-filter'
 import { ConnectorDocuments } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connector-documents/connector-documents'
@@ -43,7 +43,7 @@ export function ConnectorDocumentsTabFilter({
     <ConnectorDocumentStatusFilter
       filter={filter}
       onFilterChange={onFilterChange}
-      counts={isBlockingQueryError(query) ? undefined : query.data?.pages[0]?.counts}
+      counts={readableData(query)?.pages[0]?.counts}
       isLoading={query.isLoading || query.isPlaceholderData}
     />
   )

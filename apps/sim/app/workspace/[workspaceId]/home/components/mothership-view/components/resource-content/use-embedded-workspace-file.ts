@@ -1,4 +1,4 @@
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import { useWorkspaceFileAtPath, useWorkspaceFileRecord } from '@/hooks/queries/workspace-files'
 
 /**
@@ -9,7 +9,7 @@ import { useWorkspaceFileAtPath, useWorkspaceFileRecord } from '@/hooks/queries/
 export function useEmbeddedWorkspaceFile(workspaceId: string, fileId: string, filePath?: string) {
   const record = useWorkspaceFileRecord(workspaceId, fileId)
   const atPath = useWorkspaceFileAtPath(workspaceId, filePath, { enabled: record.data === null })
-  const recordFile = isBlockingQueryError(record) ? undefined : record.data
+  const recordFile = readableData(record)
   return {
     file: recordFile ?? atPath.file,
     isResolving: record.isFetching || atPath.isFetching,

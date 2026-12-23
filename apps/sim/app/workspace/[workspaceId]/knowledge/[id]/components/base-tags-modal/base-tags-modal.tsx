@@ -22,7 +22,7 @@ import { Plus, Trash } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { formatCount } from '@sim/utils/formatting'
 import { getDocumentIcon } from '@/components/icons/document-icons'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import type { TagUsageData } from '@/lib/api/contracts/knowledge'
 import {
   FIELD_TYPE_LABELS,
@@ -114,7 +114,7 @@ export function BaseTagsModal({ open, onOpenChange, knowledgeBaseId }: BaseTagsM
 
   const tagUsageQuery = useTagUsageQuery(knowledgeBaseId, { enabled: open })
   const refetchTagUsage = tagUsageQuery.refetch
-  const tagUsage = isBlockingQueryError(tagUsageQuery) ? undefined : tagUsageQuery.data
+  const tagUsage = readableData(tagUsageQuery)
   const tagUsageError = tagUsageQuery.isError && (
     <SettingsQueryErrorState
       error={tagUsageQuery.error}

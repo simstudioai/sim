@@ -2,7 +2,7 @@
 
 import { type ReactNode, useState } from 'react'
 import { Chip } from '@sim/emcn'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import type { WorkspaceBudgetData } from '@/lib/api/contracts/workspace-budgets'
 import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
@@ -23,7 +23,7 @@ export function WorkspaceBudgetSection({
   const [modalOpen, setModalOpen] = useState(false)
   const budgetQuery = useOrganizationWorkspaceBudget(organizationId, workspaceId)
   const { error, isError, isFetching, refetch } = budgetQuery
-  const data = isBlockingQueryError(budgetQuery) ? undefined : budgetQuery.data
+  const data = readableData(budgetQuery)
 
   /**
    * A deleted workspace, still listed for its past usage, has no budget to manage, and a member

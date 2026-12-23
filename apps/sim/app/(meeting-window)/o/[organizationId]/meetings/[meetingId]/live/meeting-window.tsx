@@ -24,7 +24,7 @@ import { EmptyState } from '@/components/empty-state/empty-state'
 import { PublicPageHeader, PublicPageTitle } from '@/components/public-page'
 import { ResourceLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type { Meeting } from '@/lib/api/contracts/meetings'
 import { getMeetingWindow } from '@/lib/desktop/meetings'
 import { organizationRoutes } from '@/lib/navigation/paths'
@@ -364,7 +364,7 @@ export function MeetingWindow({ organizationId, meetingId }: MeetingWindowProps)
   const recording = latest?.meetingId === meetingId ? latest : null
   const query = useMeeting(organizationId, meetingId)
   const refused = isRefused(query.error)
-  const meeting = isBlockingQueryError(query) ? undefined : query.data
+  const meeting = readableData(query)
   const pageHref = organizationRoutes(organizationId).meeting(meetingId)
   const [panel, setPanel] = useState<Panel | null>(null)
   const [line, setLine] = useState<number | null>(null)

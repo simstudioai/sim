@@ -4,7 +4,7 @@ import { useCallback, useMemo } from 'react'
 import { toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import type { AddPeopleTarget } from '@/components/permissions'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type { SkillEditor } from '@/lib/api/contracts'
 import { useRemoveSkillMember, useSkillMembers, useUpsertSkillMember } from '@/hooks/queries/skills'
 
@@ -45,7 +45,7 @@ export function useSkillEditorsController({
 }: UseSkillEditorsControllerParams): SkillEditorsController {
   const membersQuery = useSkillMembers(skillId, { enabled })
   const { isPending: editorsLoading, error, isFetching: editorsFetching, refetch } = membersQuery
-  const data = isBlockingQueryError(membersQuery) ? undefined : membersQuery.data
+  const data = readableData(membersQuery)
   const editors = data ?? NO_EDITORS
   const { mutateAsync: upsertEditorAsync } = useUpsertSkillMember()
   const { mutateAsync: removeEditorAsync } = useRemoveSkillMember()

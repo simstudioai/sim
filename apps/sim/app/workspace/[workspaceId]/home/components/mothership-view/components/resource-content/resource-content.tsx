@@ -13,8 +13,8 @@ import { LoadingStatus } from '@/components/ui/loading-status'
 import {
   getUserFacingErrorMessage,
   isApiClientError,
-  isBlockingQueryError,
   isNotFoundRead,
+  readableData,
 } from '@/lib/api/client/errors'
 import type { MothershipTableViewContext } from '@/lib/api/contracts/mothership-resources'
 import { useSession } from '@/lib/auth/client'
@@ -752,7 +752,7 @@ function ResolveEmbeddedWorkflow({ workspaceId, workflowId }: EmbeddedWorkflowPr
     queryFn: ({ signal }) => fetchWorkflowEnvelope(workflowId, signal),
     staleTime: WORKFLOW_STATE_STALE_TIME,
   })
-  const canonical = isBlockingQueryError(canonicalQuery) ? undefined : canonicalQuery.data
+  const canonical = readableData(canonicalQuery)
   useEffect(() => {
     if (!canonical || canonical.workspaceId !== workspaceId || canonical.archivedAt) return
     /** Only the authorized detail can seed missing sidebar metadata, including its real folder. */
@@ -899,7 +899,7 @@ interface EmbeddedProjectFileProps {
  */
 export function EmbeddedProjectFile({ projectId, fileId }: EmbeddedProjectFileProps) {
   const projectFileQuery = useProjectFile(projectId, fileId)
-  const projectFile = isBlockingQueryError(projectFileQuery) ? undefined : projectFileQuery.data
+  const projectFile = readableData(projectFileQuery)
   const contentSource = useMemo(
     () => createProjectFileContentSource(projectId, fileId),
     [projectId, fileId]
@@ -947,8 +947,8 @@ function EmbeddedFolder({ workspaceId, folderId }: EmbeddedFolderProps) {
   const openInternalLink = useOpenInternalLink()
   const folders = useFolders(workspaceId)
   const workflows = useWorkflows(workspaceId)
-  const folderList = isBlockingQueryError(folders) ? undefined : folders.data
-  const workflowList = (isBlockingQueryError(workflows) ? undefined : workflows.data) ?? []
+  const folderList = readableData(folders)
+  const workflowList = readableData(workflows) ?? []
 
   const folder = folderList?.find((f) => f.id === folderId)
   const folderWorkflows = workflowList.filter((w) => w.folderId === folderId)
@@ -1013,7 +1013,7 @@ function useEmbeddedLog(workspaceId: string, logId: string, executionId?: string
 function EmbeddedLog({ workspaceId, logId, executionId, onNotFound }: EmbeddedLogProps) {
   const logQuery = useEmbeddedLog(workspaceId, logId, executionId)
   const { isLoading, error } = logQuery
-  const log = isBlockingQueryError(logQuery) ? undefined : logQuery.data
+  const log = readableData(logQuery)
 
   const onNotFoundRef = useRef(onNotFound)
   onNotFoundRef.current = onNotFound

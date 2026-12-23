@@ -10,7 +10,7 @@ import {
   type ComboboxOption,
 } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import type { ConnectorAccessMode } from '@/lib/api/contracts/knowledge/connectors'
 import { type ResourceScope, resourceScopeFields } from '@/lib/core/resource-scope'
 import { asServiceAccountProviderId } from '@/lib/credentials/service-account-provider-ids'
@@ -213,8 +213,7 @@ export function ConnectorSettingsFields({
     error: credentialsError,
     refetch: refetchCredentials,
   } = credentialsQuery
-  const rawCredentials =
-    (isBlockingQueryError(credentialsQuery) ? undefined : credentialsQuery.data) ?? []
+  const rawCredentials = readableData(credentialsQuery) ?? []
   useCredentialRefreshTriggers(refetchCredentials, providerId ?? '', scope)
   const [browseCredentialId, setBrowseCredentialId] = useState<string | null>(null)
   const selectorCredentialId = isGitHubInstallationSource

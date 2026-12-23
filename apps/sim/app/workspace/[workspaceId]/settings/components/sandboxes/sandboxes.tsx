@@ -10,7 +10,7 @@ import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type { SandboxDependencyIssue } from '@/lib/api/contracts/sandboxes'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
@@ -55,7 +55,7 @@ export function Sandboxes() {
 
   const sandboxesQuery = useSandboxes(workspaceId)
   const { isLoading, isFetching, error, refetch } = sandboxesQuery
-  const data = isBlockingQueryError(sandboxesQuery) ? undefined : sandboxesQuery.data
+  const data = readableData(sandboxesQuery)
   const createSandbox = useCreateSandbox()
   const updateSandbox = useUpdateSandbox()
   const deleteSandbox = useDeleteSandbox()

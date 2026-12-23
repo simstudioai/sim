@@ -13,7 +13,7 @@ import {
 import { EmptyState } from '@/components/empty-state/empty-state'
 import { ResourceLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { formatEventTime } from '@/app/o/[organizationId]/meetings/format'
 import { useLinkCalendarEvent, useMeetingCalendarEvents } from '@/hooks/queries/meetings'
@@ -29,7 +29,7 @@ interface LinkEventModalProps {
 /** Picks a meeting's event from those around it on its owner's calendars. */
 export function LinkEventModal({ organizationId, meetingId, onClose }: LinkEventModalProps) {
   const nearby = useMeetingCalendarEvents(organizationId, meetingId)
-  const data = isBlockingQueryError(nearby) ? undefined : nearby.data
+  const data = readableData(nearby)
   const link = useLinkCalendarEvent(organizationId, meetingId)
 
   const connect = (label: string) => (

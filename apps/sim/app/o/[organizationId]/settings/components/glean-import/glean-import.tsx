@@ -10,6 +10,7 @@ import {
   getUserFacingErrorMessage,
   isApiClientError,
   isBlockingQueryError,
+  readableData,
 } from '@/lib/api/client/errors'
 import type {
   GleanImport as GleanImportState,
@@ -162,7 +163,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
   ]
   /** The page's whole content, so this is the one thing to say about what did not load. */
   const isReportMissing = showsReport && isBlockingQueryError(reportQuery)
-  const report = isBlockingQueryError(reportQuery) ? undefined : reportQuery.data
+  const report = readableData(reportQuery)
   const isGoing = isRunGoing(run)
   /** On, and registered: what is missing is at most the person's own sign-in. */
   const canConnect = state.enabled && state.connection !== 'not_registered'

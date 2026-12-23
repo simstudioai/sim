@@ -5,7 +5,7 @@ import { isOrgAdminRole } from '@sim/platform-authz/predicates'
 import { formatDate } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import { useSession, useSubscription } from '@/lib/auth/client'
 import { ON_DEMAND_UNLIMITED, USAGE_UNAVAILABLE_MESSAGE } from '@/lib/billing/constants'
 import { formatCreditCost } from '@/lib/billing/credits/conversion'
@@ -147,9 +147,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
     isLoading: isSubscriptionLoading,
     refetch: refetchSubscription,
   } = subscriptionQuery
-  const subscriptionData = isBlockingQueryError(subscriptionQuery)
-    ? undefined
-    : subscriptionQuery.data
+  const subscriptionData = readableData(subscriptionQuery)
   const billingOrganizationId = isOrganizationScope ? (organizationId ?? null) : null
   const marketplaceBilling = useAwsMarketplaceBilling(billingOrganizationId)
   const { billedThroughMarketplace } = marketplaceBilling
@@ -164,9 +162,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
     isLoading: isOrgBillingLoading,
     refetch: refetchOrganizationBilling,
   } = organizationBillingQuery
-  const organizationBillingData = isBlockingQueryError(organizationBillingQuery)
-    ? undefined
-    : organizationBillingQuery.data
+  const organizationBillingData = readableData(organizationBillingQuery)
 
   // A disabled query still returns its cached data, so a no-longer-sponsored org would keep it.
   const sponsored = isOrganizationScope && organizationBillingData?.data.sponsored === true
@@ -179,7 +175,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
     isFetching: isSponsorshipFetching,
     refetch: refetchSponsorship,
   } = sponsorshipQuery
-  const sponsorshipData = isBlockingQueryError(sponsorshipQuery) ? undefined : sponsorshipQuery.data
+  const sponsorshipData = readableData(sponsorshipQuery)
   const sponsorship = sponsored ? (sponsorshipData ?? null) : null
 
   const updateUserLimit = useUpdateUsageLimit()
@@ -261,7 +257,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
       ? (billingOrganizationId ?? undefined)
       : undefined,
   })
-  const invoicesData = isBlockingQueryError(invoicesQuery) ? undefined : invoicesQuery.data
+  const invoicesData = readableData(invoicesQuery)
 
   const planIncludedAmount =
     subscription.isOrgScoped && organizationBilling

@@ -7,7 +7,7 @@ import { useParams } from 'next/navigation'
 import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import { customBlockIdParam } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
@@ -26,9 +26,9 @@ export function CustomBlocks() {
 
   const entitlement = useCanPublishCustomBlock(workspaceId)
   const { isPending, failureReason, error: entitlementError, isFetching, refetch } = entitlement
-  const canManage = isBlockingQueryError(entitlement) ? undefined : entitlement.data
+  const canManage = readableData(entitlement)
   const blocksQuery = useCustomBlocks(workspaceId)
-  const blocks = (isBlockingQueryError(blocksQuery) ? undefined : blocksQuery.data) ?? []
+  const blocks = readableData(blocksQuery) ?? []
   const { data: workspaces = [] } = useWorkspacesQuery()
 
   /** Publishing requires admin on a source workspace; viewing remains workspace-scoped. */

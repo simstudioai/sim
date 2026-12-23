@@ -16,7 +16,7 @@ import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { leaveToSettingsPage } from '@/components/settings/use-settings-browser-navigation'
-import { isApiClientError, isBlockingQueryError } from '@/lib/api/client/errors'
+import { isApiClientError, readableData } from '@/lib/api/client/errors'
 import {
   AddPeopleModal,
   CredentialMembersSection,
@@ -58,8 +58,7 @@ export function SecretDetail({ workspaceId, credentialId }: SecretDetailProps) {
 
   const credentialQuery = useWorkspaceCredential(credentialId)
   const { isPending, error, isFetching, refetch } = credentialQuery
-  const credential =
-    (isBlockingQueryError(credentialQuery) ? undefined : credentialQuery.data) ?? null
+  const credential = readableData(credentialQuery) ?? null
   const isAdmin = credential?.role === 'admin'
   const isPersonal = credential?.type === 'env_personal'
 

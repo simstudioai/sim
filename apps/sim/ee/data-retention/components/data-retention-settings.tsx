@@ -23,7 +23,7 @@ import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type { RetentionOverride } from '@/lib/api/contracts/primitives'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import {
@@ -1084,7 +1084,7 @@ function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetenti
 export function DataRetentionSettings({ organizationId: orgId }: DataRetentionSettingsProps) {
   const retention = useOrganizationRetention(orgId)
   const { error, isLoading, isFetching, refetch } = retention
-  const data = isBlockingQueryError(retention) ? undefined : retention.data
+  const data = readableData(retention)
   const workspaces = useWorkspacesQuery(Boolean(orgId))
   const { billingEnabled } = useDeploymentShape()
 
@@ -1131,7 +1131,7 @@ export function DataRetentionSettings({ organizationId: orgId }: DataRetentionSe
         key={orgId}
         initialData={data}
         orgId={orgId}
-        workspaces={isBlockingQueryError(workspaces) ? undefined : workspaces.data}
+        workspaces={readableData(workspaces)}
       />
     </>
   )

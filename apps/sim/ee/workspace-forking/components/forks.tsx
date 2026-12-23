@@ -8,7 +8,7 @@ import { useParams, useRouter } from 'next/navigation'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import type { ForkLineageChildApi, ForkLineageNodeApi } from '@/lib/api/contracts/workspace-fork'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
@@ -131,7 +131,7 @@ export function Forks() {
   const { navigateToSettings } = useSettingsNavigation()
   const requestLeave = useSettingsDirtyStore((state) => state.requestLeave)
   const lineage = useForkLineage(workspaceId, canUseForking)
-  const lineageData = isBlockingQueryError(lineage) ? undefined : lineage.data
+  const lineageData = readableData(lineage)
   const rollback = useRollbackFork()
   const unlink = useUnlinkFork()
 

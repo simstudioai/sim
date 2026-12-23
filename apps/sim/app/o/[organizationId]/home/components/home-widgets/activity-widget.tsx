@@ -5,7 +5,7 @@ import { ChartFrame, ChipDropdown, LineChart } from '@sim/emcn'
 import { formatCount } from '@sim/utils/formatting'
 import { getBrowserTimezone, zonedWallClock } from '@sim/utils/timezone'
 import { ResourceLoadError } from '@/components/resource-states'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import { Widget } from '@/app/o/[organizationId]/home/components/home-widgets/widget'
 import { useOrganizationActivitySummary } from '@/hooks/queries/organization-activity'
 import { isHomeReadRefused } from '@/hooks/queries/organization-home'
@@ -49,7 +49,7 @@ interface ActivityWidgetProps {
 export function ActivityWidget({ organizationId }: ActivityWidgetProps) {
   const [range, setRange] = useState<RangeDays>(RANGE_DAYS[0])
   const { summary } = useTasksRunSummary(organizationId)
-  const data = isBlockingQueryError(summary) ? undefined : summary.data
+  const data = readableData(summary)
   const points = (data?.series ?? []).slice(-range).map((point) => ({
     timestamp: point.timestamp,
     value: point.workflowRuns + point.chatRuns,

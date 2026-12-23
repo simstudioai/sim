@@ -11,7 +11,7 @@ import { RequestAccessAction } from '@/components/access-requests/request-access
 import { EmptyState } from '@/components/empty-state/empty-state'
 import { HEADER_ACTION_CLUSTER, PAGE_HEADER_BAR } from '@/components/page-header-bar'
 import { ResourceLoadError } from '@/components/resource-states'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import {
   blockTypeToIconMap,
@@ -89,7 +89,7 @@ export function IntegrationBlockDetail({ integration, workspaceId }: Integration
       onRetry={() => void accessRequests.refetch()}
     />
   )
-  const accessRequestsData = isBlockingQueryError(accessRequests) ? undefined : accessRequests.data
+  const accessRequestsData = readableData(accessRequests)
 
   if (access === 'requestable' && !accessRequestsData) {
     return (
@@ -186,8 +186,7 @@ function IntegrationBlockDetailContent({ integration, workspaceId }: Integration
     workspaceId,
     enabled: Boolean(workspaceId),
   })
-  const credentials =
-    (isBlockingQueryError(credentialsQuery) ? undefined : credentialsQuery.data) ?? []
+  const credentials = readableData(credentialsQuery) ?? []
 
   useScrollRestoration(scrollContainerRef, { ready: !credentialsQuery.isPending })
 

@@ -15,7 +15,7 @@ import { TimeSeriesChart } from '@/components/charts/time-series-chart'
 import { useDashboardInteractions } from '@/components/dashboards/dashboard-interactions'
 import { ResourceLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui/loading-status'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type { QueryTableAnalyticsResponse } from '@/lib/api/contracts/table-analytics'
 import type { ChartAnnotations, ChartHighlight } from '@/lib/charts/annotations'
 import { buildChartRenderOption, horizontalBarChartHeight } from '@/lib/charts/option'
@@ -115,7 +115,7 @@ export function DashboardPanel({
     refreshedAt: now,
   })
   const title = 'stat' in block ? block.stat : 'chart' in block ? block.chart : block.table
-  const data = isBlockingQueryError(query) ? undefined : query.data
+  const data = readableData(query)
   const metric = data?.rows[0]?.[data.columns[0]]
   const metricOperation = source.aggregate && Object.values(source.aggregate)[0]?.op
   const option =

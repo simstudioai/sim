@@ -1,7 +1,7 @@
 'use client'
 
 import { Switch, toast } from '@sim/emcn'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
@@ -18,7 +18,7 @@ interface InactiveReportToggleProps {
 export function InactiveReportToggle({ organizationId }: InactiveReportToggleProps) {
   const report = useInactiveWorkspaceReport(organizationId)
   const update = useSetInactiveWorkspaceReport()
-  const data = isBlockingQueryError(report) ? undefined : report.data
+  const data = readableData(report)
   const loadError = report.error && (
     <SettingsQueryErrorState
       error={report.error}

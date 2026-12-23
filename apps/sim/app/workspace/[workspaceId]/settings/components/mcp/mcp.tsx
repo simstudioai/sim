@@ -19,7 +19,7 @@ import { McpIcon } from '@/components/icons'
 import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import { getWorkflowStateContract } from '@/lib/api/contracts/workflows'
 import { getManagedMcpConnectorIcon } from '@/lib/credential-groups/managed-mcp-connector-icons'
@@ -199,15 +199,14 @@ export function MCP() {
     error: serversError,
     refetch: refetchServers,
   } = serversQuery
-  const serversData = isBlockingQueryError(serversQuery) ? undefined : serversQuery.data
+  const serversData = readableData(serversQuery)
   const servers = serversData ?? []
   const { data: mcpToolsData = [], toolsStateByServer } = useMcpToolsQuery(workspaceId)
   const storedToolsQuery = useStoredMcpTools(workspaceId, {
     enabled: selectedServerId !== null,
   })
   const refetchStoredTools = storedToolsQuery.refetch
-  const storedTools =
-    (isBlockingQueryError(storedToolsQuery) ? undefined : storedToolsQuery.data) ?? []
+  const storedTools = readableData(storedToolsQuery) ?? []
   const forceRefreshToolsMutation = useForceRefreshMcpTools()
   const forceRefreshTools = forceRefreshToolsMutation.mutate
   const createServerMutation = useCreateMcpServer()

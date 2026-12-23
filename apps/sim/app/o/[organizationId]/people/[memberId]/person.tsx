@@ -5,7 +5,7 @@ import { ActivityRow, Avatar, Chip, ChipLink, EmptyLine } from '@sim/emcn'
 import { ArrowLeft, Pencil, Settings, Users } from '@sim/emcn/icons'
 import Link from 'next/link'
 import { useQueryStates } from 'nuqs'
-import { isApiClientError, isBlockingQueryError } from '@/lib/api/client/errors'
+import { isApiClientError, readableData } from '@/lib/api/client/errors'
 import type { PersonSummary } from '@/lib/api/contracts/people'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { PersonModal } from '@/app/o/[organizationId]/people/[memberId]/person-modal'
@@ -93,7 +93,7 @@ export function Person({ organizationId, memberId }: PersonProps) {
   const originQuery = serializePeopleView({ ...origin, view: origin.view ?? 'directory' })
   const notFound = isApiClientError(query.error) && query.error.status === 404
   // A transient refresh failure keeps the loaded profile and any edit open on it; a refusal does not.
-  const data = isBlockingQueryError(query) ? undefined : query.data
+  const data = readableData(query)
 
   const chartHref = serializePeopleView(routes.people, {
     ...origin,

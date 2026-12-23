@@ -6,7 +6,7 @@ import { useParams } from 'next/navigation'
 import { type SecretRowAccess, SecretsEditor } from '@/components/secrets/secrets-editor'
 import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
@@ -34,7 +34,7 @@ export function SecretsManager() {
     type: 'env_workspace',
     enabled: Boolean(workspaceId),
   })
-  const credentials = isBlockingQueryError(credentialsQuery) ? undefined : credentialsQuery.data
+  const credentials = readableData(credentialsQuery)
   const { userPermissions: permission } = useUserPermissionsContext()
   const queryClient = useQueryClient()
   const isAdmin = permission === 'admin'
@@ -43,8 +43,8 @@ export function SecretsManager() {
     canAdmin: isAdmin,
   })
   const readBlocked = isBlockingQueryError(personal) || isBlockingQueryError(workspace)
-  const personalVariables = isBlockingQueryError(personal) ? undefined : personal.data
-  const workspaceVariables = isBlockingQueryError(workspace) ? undefined : workspace.data?.workspace
+  const personalVariables = readableData(personal)
+  const workspaceVariables = readableData(workspace)?.workspace
   const rowAccess = useMemo(() => {
     const byKey = new Map((credentials ?? []).map((credential) => [credential.envKey, credential]))
     const access = new Map<string, SecretRowAccess>()

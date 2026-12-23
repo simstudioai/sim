@@ -13,7 +13,7 @@ import {
 } from '@sim/emcn'
 import { ChevronLeft, ChevronRight } from '@sim/emcn/icons'
 import { getBrowserTimezone, zonedWallClock } from '@sim/utils/timezone'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import type { HomeWidgetAccount } from '@/lib/api/contracts/organization-home'
 import {
   type AccountWidgetConnection,
@@ -59,7 +59,7 @@ interface ChangeCalendarItemsProps {
  * account's name when there are several, with the one Home shows checked.
  */
 function ChangeCalendarItems({ calendars, picks, onPick }: ChangeCalendarItemsProps) {
-  const data = isBlockingQueryError(calendars) ? undefined : calendars.data
+  const data = readableData(calendars)
   const options = data?.calendars ?? []
   const accounts = (data?.accounts ?? []).filter((account) =>
     options.some((option) => option.credentialId === account.credentialId)
@@ -147,7 +147,7 @@ export function CalendarWidget({ organizationId, userId, connection }: CalendarW
   )
   const calendars = useOrganizationHomeCalendars(viewer, { enabled: menuOpen })
   if (isHomeReadRefused(calendar.error)) return null
-  const schedule = isBlockingQueryError(calendar) ? undefined : calendar.data
+  const schedule = readableData(calendar)
   const toolbar = (
     <div className='flex items-center gap-0.5'>
       <span className='px-1 text-caption text-[var(--text-muted)]' aria-live='polite'>

@@ -13,7 +13,7 @@ import {
 } from '@/components/permissions'
 import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import type { WorkspacePermission } from '@/lib/api/contracts/workspaces'
 import { buildUpgradeHref } from '@/lib/billing/upgrade-reasons'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
@@ -93,11 +93,11 @@ export function Teammates() {
     isFetching: permissionsFetching,
     refetch: refetchPermissions,
   } = permissionsQuery
-  const permissions = isBlockingQueryError(permissionsQuery) ? undefined : permissionsQuery.data
+  const permissions = readableData(permissionsQuery)
   const invitationsQuery = usePendingInvitations(workspaceId)
-  const invitations = isBlockingQueryError(invitationsQuery) ? undefined : invitationsQuery.data
+  const invitations = readableData(invitationsQuery)
   const workspacesQuery = useWorkspacesQuery()
-  const workspaces = isBlockingQueryError(workspacesQuery) ? undefined : workspacesQuery.data
+  const workspaces = readableData(workspacesQuery)
 
   const router = useRouter()
   const queryClient = useQueryClient()

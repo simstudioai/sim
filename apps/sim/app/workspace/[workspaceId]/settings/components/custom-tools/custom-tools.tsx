@@ -8,7 +8,7 @@ import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigat
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import { customToolIdParam } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
@@ -36,7 +36,7 @@ export function CustomTools() {
 
   const customTools = useCustomTools(workspaceId)
   const { isPending, isPlaceholderData, isFetching, error, refetch } = customTools
-  const data = isBlockingQueryError(customTools) ? undefined : customTools.data
+  const data = readableData(customTools)
   const tools = data ?? []
   // Placeholder data is another workspace's tools reading as success — treat it as
   // loading, or a deep-linked id resolves against the workspace the user just left.

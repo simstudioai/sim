@@ -31,7 +31,7 @@ import { useRouter } from 'next/navigation'
 import { ResourceLoadError } from '@/components/resource-states'
 import { SETTINGS_FRAME_ATTRIBUTE } from '@/components/settings/settings-frame'
 import { LoadingStatus } from '@/components/ui/loading-status'
-import { isApiClientError, isBlockingQueryError } from '@/lib/api/client/errors'
+import { isApiClientError, isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import { AuthShell } from '@/app/(auth)/components'
 import { ResumeExecutionUnavailable } from '@/app/(interfaces)/resume/[workflowId]/[executionId]/resume-execution-unavailable'
 import { ResumeFrame } from '@/app/(interfaces)/resume/[workflowId]/[executionId]/resume-frame'
@@ -201,7 +201,7 @@ export default function ResumeExecutionPage({
     isFetching: fetchingDetail,
     refetch: refetchDetail,
   } = pauseDetailQuery
-  const selectedDetail = isBlockingQueryError(pauseDetailQuery) ? undefined : pauseDetailQuery.data
+  const selectedDetail = readableData(pauseDetailQuery)
   const selectedStatus: PausePointWithQueue['resumeStatus'] =
     selectedDetail?.pausePoint.resumeStatus ?? 'paused'
   const queuePosition = selectedDetail?.pausePoint.queuePosition

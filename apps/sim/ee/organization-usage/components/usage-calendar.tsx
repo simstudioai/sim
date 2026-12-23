@@ -1,7 +1,7 @@
 'use client'
 
 import { ChartFrame } from '@sim/emcn'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { UsageHeatmap } from '@/ee/organization-usage/components/usage-heatmap'
@@ -17,7 +17,7 @@ interface UsageCalendarProps {
 export function UsageCalendar({ organizationId, timezone, workspaceId }: UsageCalendarProps) {
   const calendar = useOrganizationUsageCalendar(organizationId, timezone, workspaceId)
   if (calendar.isPending) return null
-  const data = isBlockingQueryError(calendar) ? undefined : calendar.data
+  const data = readableData(calendar)
   return (
     <SettingsSection label='Usage heatmap'>
       {calendar.error && data && (

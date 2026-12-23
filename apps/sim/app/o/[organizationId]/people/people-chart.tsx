@@ -23,11 +23,7 @@ import { useQueryStates } from 'nuqs'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import { ResourceLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
-import {
-  getUserFacingErrorMessage,
-  isApiClientError,
-  isBlockingQueryError,
-} from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, isApiClientError, readableData } from '@/lib/api/client/errors'
 import { CHART_REPORTS_PAGE_SIZE } from '@/lib/api/contracts/people'
 import { ChartCanvas } from '@/app/o/[organizationId]/people/chart-canvas'
 import { ChartEmptyState } from '@/app/o/[organizationId]/people/chart-empty-state'
@@ -109,7 +105,7 @@ export function PeopleChart({ organizationId }: PeopleChartProps) {
   const chart = usePeopleChart(organizationId, focus, Math.max(1, Math.min(page, 1_000_000)))
   const notFound = isApiClientError(chart.error) && chart.error.status === 404
   // A transient refresh failure keeps the chart on screen; a refusal replaces it.
-  const branch = isBlockingQueryError(chart) ? undefined : chart.data
+  const branch = readableData(chart)
   const profileQuery = serializePeopleView({
     ...origin,
     view: 'chart',

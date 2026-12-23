@@ -25,7 +25,7 @@ import {
   useScrollEdges,
 } from '@sim/emcn'
 import { formatDay } from '@sim/utils/formatting'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import type { GleanImportAdoptionMember } from '@/lib/api/contracts/glean-import'
 import { countLabel } from '@/lib/core/utils/count-label'
 import { organizationRoutes } from '@/lib/navigation/paths'
@@ -180,9 +180,7 @@ function AdoptionMembers({ organizationId, state }: AdoptionMembersProps) {
   const list = useGleanImportAdoptionMembers(organizationId, state)
   const [table, setTable] = useState<HTMLTableElement | null>(null)
   const edges = useScrollEdges(table?.parentElement ?? null, { axis: 'x' })
-  const members = isBlockingQueryError(list)
-    ? undefined
-    : list.data?.pages.flatMap((page) => page.members)
+  const members = readableData(list)?.pages.flatMap((page) => page.members)
   if (!members) {
     return list.isError ? (
       <SettingsQueryErrorState

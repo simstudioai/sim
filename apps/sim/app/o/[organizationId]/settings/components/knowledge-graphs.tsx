@@ -15,7 +15,7 @@ import {
 } from '@sim/emcn'
 import { CircleCheck, Database, Plus } from '@sim/emcn/icons'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
@@ -32,7 +32,7 @@ interface KnowledgeGraphsProps {
 export function KnowledgeGraphs({ organizationId }: KnowledgeGraphsProps) {
   const spaces = useMemorySpaces(organizationId)
   const { error, isFetching, refetch } = spaces
-  const data = isBlockingQueryError(spaces) ? undefined : spaces.data
+  const data = readableData(spaces)
   const select = useSelectMemorySpace(organizationId)
   const [creating, setCreating] = useState(false)
   return (

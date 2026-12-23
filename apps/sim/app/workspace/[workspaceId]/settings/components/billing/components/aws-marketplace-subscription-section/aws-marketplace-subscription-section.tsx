@@ -2,7 +2,7 @@
 
 import { Badge } from '@sim/emcn'
 import { formatDate } from '@sim/utils/formatting'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
@@ -27,7 +27,7 @@ export function AwsMarketplaceSubscriptionSection({
 }: AwsMarketplaceSubscriptionSectionProps) {
   const licensesQuery = useAwsMarketplaceLicenses(organizationId)
   const { error, isFetching, refetch } = licensesQuery
-  const licenses = isBlockingQueryError(licensesQuery) ? undefined : licensesQuery.data
+  const licenses = readableData(licensesQuery)
   const errorState = error && (
     <SettingsQueryErrorState
       error={error}

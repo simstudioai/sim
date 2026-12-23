@@ -12,7 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from '@sim/emcn'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import type { SearchRequestGrouping } from '@/lib/billing/search-requests/types'
 import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
@@ -59,7 +59,7 @@ export function SearchRequestsPanel({ organizationId }: SearchRequestsPanelProps
   const { window, searchGroup, setState } = useUsageWindow()
   const requests = useOrganizationSearchRequests(organizationId, window, searchGroup)
   const { error, isError, isFetching, refetch } = requests
-  const data = isBlockingQueryError(requests) ? undefined : requests.data
+  const data = readableData(requests)
 
   return (
     <SettingsSection label='Search requests'>

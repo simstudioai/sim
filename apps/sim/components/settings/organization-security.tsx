@@ -5,7 +5,7 @@ import { ChipConfirmModal, ChipCopyInput, EmptyLine, Switch, toast } from '@sim/
 import { isOrgAdminRole } from '@sim/platform-authz/predicates'
 import dynamic from 'next/dynamic'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type { OrganizationTwoFactorPolicy } from '@/lib/api/contracts/organization'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
@@ -185,7 +185,7 @@ function OrganizationNetworkSection({ organizationId }: OrganizationSecuritySett
       onRetry={() => void refetch()}
     />
   )
-  const data = isBlockingQueryError(network) ? undefined : network.data
+  const data = readableData(network)
   if (!data || data.mode === 'unavailable') return loadError
 
   return (

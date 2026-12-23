@@ -6,7 +6,7 @@ import { Plus, RefreshCw, Unlink } from '@sim/emcn/icons'
 import { useQueryState } from 'nuqs'
 import { SlackIcon } from '@/components/icons'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { slackSetupResultParam } from '@/app/o/[organizationId]/settings/components/search-params'
 import {
@@ -29,7 +29,7 @@ export function OrganizationSearchSlack() {
   const { toast } = useToast()
   const { organization, viewer } = useOrganizationContext()
   const installations = useSlackSearchInstallations(viewer.isAdmin ? organization.id : undefined)
-  const installationsData = isBlockingQueryError(installations) ? undefined : installations.data
+  const installationsData = readableData(installations)
   const configure = useConfigureSlackSearch()
   const remove = useRemoveSlackSearch()
   const [setupResult, setSetupResult] = useQueryState(

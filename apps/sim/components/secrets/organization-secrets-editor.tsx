@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { SecretsEditor } from '@/components/secrets/secrets-editor'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import type { SecretSourceMode } from '@/lib/organization-secrets/validation'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
@@ -30,7 +30,7 @@ export function OrganizationSecretsEditor({ mode, backHref }: OrganizationSecret
         ? routes.settingsSection('integrations')
         : (backHref ?? routes.integrations),
   }
-  const data = isBlockingQueryError(secrets) ? undefined : secrets.data
+  const data = readableData(secrets)
   const errorState = secrets.error && (
     <SettingsQueryErrorState
       error={secrets.error}

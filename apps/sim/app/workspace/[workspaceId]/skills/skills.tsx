@@ -8,7 +8,7 @@ import { useParams, useRouter } from 'next/navigation'
 import { useQueryState } from 'nuqs'
 import { AgentSkillsIcon } from '@/components/icons'
 import { ResourceNoResults } from '@/components/resource-states'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import { IntegrationTabsHeader } from '@/app/workspace/[workspaceId]/components/integration-tabs-header'
 import { ResourceOptions } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
 import { READING_OPTIONS_CLASS } from '@/app/workspace/[workspaceId]/components/resource/reading-column'
@@ -45,7 +45,7 @@ export function Skills() {
 
   const skillsQuery = useSkills(workspaceId)
   const { error, isFetching, refetch } = skillsQuery
-  const data = isBlockingQueryError(skillsQuery) ? undefined : skillsQuery.data
+  const data = readableData(skillsQuery)
   const skills = data ?? []
   // The host context, not the socket-aware permissions provider: skills save over HTTP, and the
   // provider would pull the realtime client into this page.
