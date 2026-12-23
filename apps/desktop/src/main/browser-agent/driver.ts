@@ -24,6 +24,7 @@ import {
   BROWSER_UPLOAD_MAX_FILES,
   type BrowserDataKind,
   type BrowserKnownSessionsState,
+  type BrowserPageIssue,
   type BrowserPageState,
   type BrowserPanelAction,
   type BrowserTabsState,
@@ -629,8 +630,8 @@ function pageStateFor(contents: WebContents, tabId: string): BrowserPageState {
     url: issue?.url ?? contents.getURL(),
     title: issue?.kind === 'load-error' ? '' : contents.getTitle(),
     loading: issue ? false : contents.isLoadingMainFrame(),
-    canGoBack: session.canGoBack(contents),
-    canGoForward: session.canGoForward(contents),
+    canGoBack: contents.navigationHistory.canGoBack(),
+    canGoForward: contents.navigationHistory.canGoForward(),
     ...(issue ? { issue } : {}),
     ...(mediaPermissionRequest ? { mediaPermissionRequest } : {}),
     ...(dialog ? { dialog } : {}),
@@ -725,8 +726,11 @@ function instrumentTab(contents: WebContents): void {
       pushTabsState()
     })
   )
+  // A failed navigation commits an error page and reports it here. A plain
+  // did-fail-load also fires when a committed page's body is cut short, which
+  // leaves that page rendered, as Chrome does.
   contents.on(
-    'did-fail-load',
+    'did-fail-provisional-load',
     inScope((_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
       if (!isMainFrame || errorCode === 0 || errorCode === -3) return
       session.recordPageLoadFailure(contents, {
@@ -1711,7 +1715,7 @@ function waitForLoadComplete(
       signal?.removeEventListener('abort', finish)
       contents.removeListener('did-start-loading', start)
       contents.removeListener('did-stop-loading', finish)
-      contents.removeListener('did-fail-load', fail)
+      contents.removeListener('did-fail-provisional-load', fail)
       contents.removeListener('destroyed', destroyed)
       clearTimeout(startGrace)
       clearTimeout(timer)
@@ -1757,7 +1761,7 @@ function waitForLoadComplete(
     }, 100)
     contents.on('did-start-loading', start)
     contents.on('did-stop-loading', finish)
-    contents.on('did-fail-load', fail)
+    contents.on('did-fail-provisional-load', fail)
     contents.on('destroyed', destroyed)
     signal?.addEventListener('abort', finish)
   })
@@ -1827,10 +1831,18 @@ async function navigationResult(
   await sleep(NAVIGATION_SETTLE_MS)
   if (contents.isDestroyed()) throw new ToolError('The tab was closed during navigation.')
   const issue = session.pageIssueForContents(contents)
-  if (issue?.kind === 'load-error') {
-    throw new ToolError(`The page failed to load (${issue.description || issue.code}).`)
-  }
+  if (issue?.kind === 'load-error') throw new ToolError(loadErrorMessage(issue))
   return { url: contents.getURL(), title: contents.getTitle() }
+}
+
+function loadErrorMessage(issue: Extract<BrowserPageIssue, { kind: 'load-error' }>): string {
+  if (issue.refusal === 'private-network') {
+    return 'The page is on a private or internal network, which the browser does not open.'
+  }
+  if (issue.refusal === 'password-in-address') {
+    return 'The page tried to send a password the agent filled inside a web address, so it was blocked.'
+  }
+  return `The page failed to load (${issue.description || issue.code}).`
 }
 
 async function loadAgentCheckedUrlAndGetResult(
@@ -1853,8 +1865,15 @@ async function loadAgentCheckedUrlAndGetResult(
       candidate.code === 'ERR_ABORTED' ||
       candidate.errno === -3 ||
       /ERR_ABORTED/i.test(getErrorMessage(error))
-    if (!routineAbort && session.navigationTarget(contents) === contents) {
-      throw new ToolError(`The page failed to load (${getErrorMessage(error)}).`)
+    // loadURL also rejects when a committed page's body is cut short, and that page stands. A
+    // navigation that failed recorded its issue on did-fail-provisional-load, before this rejection.
+    const issue = session.pageIssueForContents(contents)
+    if (
+      !routineAbort &&
+      issue?.kind === 'load-error' &&
+      session.navigationTarget(contents) === contents
+    ) {
+      throw new ToolError(loadErrorMessage(issue))
     }
     // Redirect/client-abort races can reject the initiating promise even
     // though a replacement navigation committed. Accept only concrete URL
@@ -2965,13 +2984,13 @@ async function executeToolInner(
       assertCurrentExecution()
       let completion: Promise<void>
       if (tool === 'browser_go_back') {
-        if (!session.canGoBack(contents)) {
+        if (!contents.navigationHistory.canGoBack()) {
           throw new ToolError('Cannot go back — no earlier history entry.')
         }
         completion = waitForLoadComplete(contents, NAVIGATION_TIMEOUT_MS)
         session.goBack(contents)
       } else {
-        if (!session.canGoForward(contents)) {
+        if (!contents.navigationHistory.canGoForward()) {
           throw new ToolError('Cannot go forward — no later history entry.')
         }
         completion = waitForLoadComplete(contents, NAVIGATION_TIMEOUT_MS)

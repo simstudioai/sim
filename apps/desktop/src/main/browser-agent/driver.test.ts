@@ -758,8 +758,9 @@ describe('executeTool', () => {
     await driver.executeTool('chat-test', 'browser_open_tab', {})
     const contents = session.requireTab().view.webContents
     const eventHandlers = (contents.on as unknown as ReturnType<typeof vi.fn>).mock.calls
-    const failLoad = eventHandlers.find(([eventName]) => eventName === 'did-fail-load')?.[1] as
-      ((...args: unknown[]) => void) | undefined
+    const failLoad = eventHandlers.find(
+      ([eventName]) => eventName === 'did-fail-provisional-load'
+    )?.[1] as ((...args: unknown[]) => void) | undefined
     const failedUrl = 'http://localhost:3004/login'
 
     onPageState.mockClear()
@@ -783,14 +784,6 @@ describe('executeTool', () => {
 
     vi.mocked(contents.loadURL).mockClear()
     await driver.handlePanelAction('chat-test', { action: 'reload' })
-    expect(contents.loadURL).toHaveBeenCalledWith(failedUrl)
-
-    vi.mocked(contents.loadURL).mockClear()
-    await driver.executeTool('chat-test', 'browser_go_back', {})
-    expect(session.pageIssueForContents(contents)).toBeUndefined()
-    expect(session.canGoForward(contents)).toBe(true)
-
-    await driver.executeTool('chat-test', 'browser_go_forward', {})
     expect(contents.loadURL).toHaveBeenCalledWith(failedUrl)
   })
 

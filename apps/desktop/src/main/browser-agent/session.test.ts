@@ -82,13 +82,6 @@ interface MockView {
     capturePage: ReturnType<typeof vi.fn>
     findInPage: ReturnType<typeof vi.fn>
     stopFindInPage: ReturnType<typeof vi.fn>
-    navigationHistory: {
-      canGoBack: ReturnType<typeof vi.fn>
-      canGoForward: ReturnType<typeof vi.fn>
-      getActiveIndex: ReturnType<typeof vi.fn>
-      goBack: ReturnType<typeof vi.fn>
-      goForward: ReturnType<typeof vi.fn>
-    }
   }
   setBackgroundColor: ReturnType<typeof vi.fn>
   setBounds: ReturnType<typeof vi.fn>
@@ -899,40 +892,6 @@ describe('browser-agent session', () => {
     })
     expect(restoredTab).not.toBe(tab)
     expect(restoredTab?.pendingRestoreUrl).toBe('https://retained.example/')
-  })
-
-  it('treats a failed navigation as a synthetic Back and Forward history entry', async () => {
-    const mockContents = (session.ensureTab().view as unknown as MockView).webContents
-    const contents = mockContents as unknown as WebContents
-    mockContents.getURL.mockReturnValue('https://example.com/committed')
-    mockContents.navigationHistory.getActiveIndex.mockReturnValue(3)
-    session.recordPageLoadFailure(contents, {
-      kind: 'load-error',
-      code: -102,
-      description: 'ERR_CONNECTION_REFUSED',
-      url: 'https://example.com/failed',
-    })
-
-    expect(session.canGoBack(contents)).toBe(true)
-    expect(session.listTabs()[0]).toMatchObject({
-      url: 'https://example.com/failed',
-      issue: { kind: 'load-error' },
-    })
-
-    expect(session.goBack(contents)).toBe(true)
-    expect(session.listTabs()[0]).toMatchObject({ url: 'https://example.com/committed' })
-    expect(session.listTabs()[0]).not.toHaveProperty('issue')
-    expect(session.canGoForward(contents)).toBe(true)
-
-    mockContents.navigationHistory.getActiveIndex.mockReturnValue(2)
-    mockContents.navigationHistory.canGoForward.mockReturnValue(true)
-    expect(session.goForward(contents)).toBe(true)
-    expect(mockContents.navigationHistory.goForward).toHaveBeenCalledTimes(1)
-    mainFrameNavigationStarted(mockContents)
-
-    mockContents.navigationHistory.getActiveIndex.mockReturnValue(3)
-    expect(session.goForward(contents)).toBe(true)
-    expect(mockContents.loadURL).toHaveBeenCalledWith('https://example.com/failed')
   })
 
   it('recovers unresponsive tabs and clears the issue when Chromium responds again', () => {
