@@ -851,8 +851,11 @@ describe('executeTool', () => {
   it('keeps agent-opened target-blank tabs agent-owned after dispatch ends', async () => {
     driver = freshDriver()
     await driver.executeTool('chat-test', 'browser_open_tab', {})
-    const source = session.requireTab().view.webContents
+    const sourceTab = session.requireTab()
+    const source = sourceTab.view.webContents
     session.setAutomationActive(true)
+    // The agent's click on the link, as its input dispatch records it.
+    sourceTab.lastAgentInputAt = Date.now()
     const openWindow = vi.mocked(source.setWindowOpenHandler).mock.calls[0]?.[0] as (details: {
       url: string
     }) => { action: string; createWindow?: (options: object) => unknown }

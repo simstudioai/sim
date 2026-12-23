@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -453,6 +453,48 @@ describe('createSessionLifecycleCoordinator', () => {
     })
     await expect(coordinator.signOut()).resolves.toBe(false)
     expect(clearBrowserProfile).toHaveBeenCalledOnce()
+  })
+
+  it('tells crash recovery to wipe the browser once the person signs out, even mid-expiry', async () => {
+    const cookiesOn = vi.fn()
+    let releaseClear = () => {}
+    const marker = () =>
+      JSON.parse(readFileSync(join(recoveryDirectory, 'teardown-required.json'), 'utf8')) as {
+        keepsBrowserProfile?: boolean
+      }
+    const clearStorageData = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          releaseClear = resolve
+        })
+    )
+    const coordinator = createSessionLifecycleCoordinator({
+      appSession: {
+        cookies: { on: cookiesOn, flushStore: vi.fn(async () => {}) },
+        flushStorageData: vi.fn(),
+        clearStorageData,
+        clearCache: vi.fn(async () => {}),
+        fetch: vi.fn(async () => Response.json(null)),
+      } as unknown as Session,
+      origin: () => APP,
+      events: { filePath: '/tmp/events.log', record: vi.fn() },
+      stopLocalActions: vi.fn(),
+      clearHandoffState: vi.fn(async () => {}),
+      deleteUnsent: vi.fn(async () => {}),
+      clearBrowserProfile: vi.fn(async () => {}),
+      keepBrowserProfile: () => true,
+      disownBrowserProfile: vi.fn(),
+      getWindows: () => [],
+    })
+    cookiesOn.mock.calls[0][1]({}, { name: 'better-auth.session_token' }, 'expired', true)
+    // Held past the browser step, which kept the profile.
+    await vi.waitFor(() => expect(clearStorageData).toHaveBeenCalled())
+    expect(marker().keepsBrowserProfile).toBe(true)
+
+    void coordinator.signOut()
+    expect(marker().keepsBrowserProfile).toBeUndefined()
+    releaseClear()
+    await expect(coordinator.awaitTeardown()).resolves.toBe(true)
   })
 
   it('wipes the browser when a session ends with no owner to keep it for', async () => {

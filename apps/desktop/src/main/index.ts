@@ -18,6 +18,7 @@ import {
   shell,
 } from 'electron'
 import {
+  accountDataTeardownKeepsBrowserProfile,
   beginAccountDataTeardown,
   captureAccountDataGeneration,
   completeDeploymentScopedTeardown,
@@ -1241,9 +1242,12 @@ function main(): void {
       if (!origin) {
         logger.error('Account-data recovery marker does not contain a trusted origin')
       }
-      // A session that ended by itself leaves the browser profile to its owner.
+      // Only a session that ended by itself, as its marker says, keeps the browser for its owner.
       const keepsBrowser =
-        kind === 'account' && browserProfileHasOwner(config) && holdBrowserProfile()
+        kind === 'account' &&
+        accountDataTeardownKeepsBrowserProfile() &&
+        browserProfileHasOwner(config) &&
+        holdBrowserProfile()
       const stores = [
         {
           label: 'built-in browser sessions',

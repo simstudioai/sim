@@ -1472,6 +1472,7 @@ async function execInPage<Args extends unknown[], Result>(
       ) {
         throw new Error('The frame no longer belongs to the active browser tab')
       }
+      if (userGesture) session.noteAgentGesture(contents)
       return (await cdp.evaluateInIsolatedFrame(contents, frame, expression, userGesture)) as Result
     }
     /** Unit-test frame doubles omit Electron's immutable frameTreeNodeId. */

@@ -2114,6 +2114,22 @@ describe('browser-agent session', () => {
     expect(flushStorageData).toHaveBeenCalled()
   })
 
+  it("refuses repeated popups from the agent's page after one agent input", () => {
+    const tab = session.addAutomationTab('https://example.com/agent')
+    const contents = tabContents(tab)
+    session.setAutomationActive(true)
+    try {
+      const openWindow = contents.setWindowOpenHandler.mock.calls[0]?.[0] as PopupHandler
+      expect(openWindow({ url: 'https://example.com/unprompted' })).toEqual({ action: 'deny' })
+      // The agent's click, as its input dispatch records it.
+      tab.lastAgentInputAt = Date.now()
+      expect(openWindow({ url: 'https://example.com/sign-in' })).toMatchObject({ action: 'allow' })
+      expect(openWindow({ url: 'https://example.com/again' })).toEqual({ action: 'deny' })
+    } finally {
+      session.setAutomationActive(false)
+    }
+  })
+
   it('refuses a popup the page opens without a click or key', () => {
     const source = tabContents(session.ensureTab())
     const openWindow = source.setWindowOpenHandler.mock.calls[0]?.[0] as PopupHandler

@@ -173,7 +173,7 @@ export interface AgentTab {
   lastUserActivationAt?: number
   /** When the current document committed; activation before it belonged to another page. */
   documentCommittedAt?: number
-  /** When a popup last used up the page's activation; see popupHasActivation. */
+  /** The activation a popup last used up; see popupHasActivation. */
   popupActivationSpentAt?: number
   /** Last click or keypress the agent dispatched; activation belongs to whoever acted last. */
   lastAgentInputAt?: number
@@ -2862,12 +2862,24 @@ function popupHasActivation(contents: WebContents): boolean {
   const tab = tabForContents(contents)
   if (!tab) return false
   const spentBefore = Math.max(tab.documentCommittedAt ?? 0, tab.popupActivationSpentAt ?? 0)
-  const activated = [tab.lastUserActivationAt, tab.lastAgentInputAt].some(
-    (at) => at !== undefined && at > spentBefore && withinWindow(at, USER_ACTIVATION_WINDOW_MS)
+  const unspent = [tab.lastUserActivationAt, tab.lastAgentInputAt].filter(
+    (at): at is number =>
+      at !== undefined && at > spentBefore && withinWindow(at, USER_ACTIVATION_WINDOW_MS)
   )
-  // One popup per click, as Chrome consumes the activation, so a click cannot open a burst.
-  if (activated) tab.popupActivationSpentAt = Date.now()
-  return activated
+  if (unspent.length === 0) return false
+  // One popup per click, as Chrome consumes the activation, so a click cannot open a burst. The
+  // click's own time is what is spent, so the next click counts even within the same millisecond.
+  tab.popupActivationSpentAt = Math.max(...unspent)
+  return true
+}
+
+/**
+ * Records a scripted click or key the agent gave the page a gesture for, as
+ * its dispatched input is recorded, so the popup it opens is allowed.
+ */
+export function noteAgentGesture(contents: WebContents): void {
+  const tab = tabForContents(contents)
+  if (tab) tab.lastAgentInputAt = Date.now()
 }
 
 /** The document a refused popup was last logged for, so a page opening them in a loop logs once. */
@@ -3236,7 +3248,7 @@ function initializeTabView(
   contents.setWindowOpenHandler((details) =>
     withBrowserScope(scopeId, () => {
       const agentOwned = agentOwnsPopupFrom(contents)
-      if (!agentOwned && !popupHasActivation(contents)) {
+      if (!popupHasActivation(contents)) {
         notePopupBlocked(contents)
         return { action: 'deny' }
       }

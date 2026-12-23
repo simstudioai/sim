@@ -6,6 +6,7 @@ import { BrowserWindow } from 'electron'
 import {
   beginAccountDataTeardown,
   completeAccountDataTeardown,
+  markAccountDataTeardownSignedOut,
   waitForAccountDataMutations,
 } from '@/main/account-data-generation'
 import { APP_ENTRY_ROUTE } from '@/main/app-routes'
@@ -325,10 +326,12 @@ export async function tearDownSession(
   events: EventRecorder,
   settleBrowserProfile: () => Promise<void>,
   revokeSession: () => Promise<void>,
-  stopLocalActions?: () => void
+  stopLocalActions?: () => void,
+  /** A session that ended by itself: recovery after a crash keeps the browser profile. */
+  keepsBrowserProfile = false
 ): Promise<void> {
   stopLocalActions?.()
-  if (!beginAccountDataTeardown('account', origin)) {
+  if (!beginAccountDataTeardown('account', origin, { keepsBrowserProfile })) {
     throw new Error('Could not persist account-data recovery marker.')
   }
   events.record('sign_out')
@@ -452,22 +455,33 @@ export function createSessionLifecycleCoordinator(
     lastTeardownSucceeded = false
     return false
   }
-  /** Set when the sign-out could not mark the profile disowned; the wipe then counts as failed. */
+  /** Set when the sign-out could not be recorded on disk; the wipe then counts as failed. */
   let disownFailed = false
+  /**
+   * Records on disk that this is a sign-out: the profile disowned and shut, and
+   * the recovery marker of a teardown already under way told to wipe. Each is
+   * attempted whether or not the other fails.
+   */
+  const recordSignOut = (): boolean => {
+    let recorded = markAccountDataTeardownSignedOut()
+    try {
+      deps.disownBrowserProfile()
+    } catch {
+      recorded = false
+    }
+    return recorded
+  }
   /** A sign-out deletes what is unsent and wipes the browser; an ending session keeps both. */
   const markSignedOut = () => {
     deletesUnsent = true
-    try {
-      deps.disownBrowserProfile()
-      disownFailed = false
-    } catch {
-      disownFailed = true
-    }
+    disownFailed = !recordSignOut()
   }
   /** Wipes the profile for a sign-out, failing if it was never marked disowned on disk. */
   const wipeBrowserProfile = async () => {
+    // Retried first, so a crash mid-wipe finds the sign-out on disk.
+    const recorded = !disownFailed || recordSignOut()
     await deps.clearBrowserProfile()
-    if (disownFailed) deps.disownBrowserProfile()
+    if (!recorded) throw new Error('The sign-out could not be recorded for crash recovery.')
   }
   const runTeardown = (signedOut: boolean): Promise<boolean> => {
     if (teardownPromise) return teardownPromise
@@ -507,7 +521,8 @@ export function createSessionLifecycleCoordinator(
           await revokeAppSession(win, origin)
         }
       },
-      deps.stopLocalActions
+      deps.stopLocalActions,
+      !deletesUnsent
     )
       .then(() => {
         for (const win of deps.getWindows()) {

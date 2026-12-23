@@ -83,7 +83,9 @@ describe('checkAgentUrl', () => {
     // Chromium answers *.localhost with loopback itself; macOS getaddrinfo has no such name.
     mockLookup.mockRejectedValue(Object.assign(new Error('not found'), { code: 'ENOTFOUND' }))
     expect((await checkAgentUrl('http://app.localhost:5173/')).ok).toBe(true)
-    await expect(isBlockedSubresourceUrl('http://api.app.localhost:5173/x')).resolves.toBe(false)
+    await expect(
+      blocked('http://api.app.localhost:5173/x', { from: 'http://app.localhost:5173/' })
+    ).resolves.toBe(false)
   })
 
   it('still blocks a host that resolves to the LAN alongside loopback', async () => {

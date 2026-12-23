@@ -1281,7 +1281,7 @@ test.describe('browser tools', () => {
       const opener = before.tabs.find((tab) => tab.url === openerUrl)
       if (!opener) throw new Error(`No tab at ${openerUrl}`)
       await selectTabInPanel(tools, opener.tabId)
-      await tools.inPage(openerUrl, start)
+      await tools.asUser(openerUrl, start)
       await expect.poll(() => tools.pollPage(consent, 'true')).toBe(true)
       expect((await tools.tabs()).tabs).toHaveLength(before.tabs.length + 1)
 
