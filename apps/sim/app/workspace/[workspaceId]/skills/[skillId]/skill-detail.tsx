@@ -1,24 +1,22 @@
 'use client'
 
 import { useState } from 'react'
-import { Chip, ChipConfirmModal, ChipLink, Share, toast } from '@sim/emcn'
-import { ArrowLeft } from '@sim/emcn/icons'
+import { ChipConfirmModal, toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
+import { DetailsPage } from '@/components/details-header/details-header'
+import { AgentSkillsIcon } from '@/components/icons'
 import { AddPeopleModal } from '@/components/permissions'
 import { ResourceLoadError } from '@/components/resource-states'
-import { SaveDiscardChips } from '@/components/settings/save-discard-actions'
+import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { toastError } from '@/lib/api/client/error-toast'
 import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
-import {
-  CredentialDetailHeading,
-  CredentialDetailLayout,
-  useUnsavedChangesGuard,
-} from '@/app/workspace/[workspaceId]/components/credential-detail'
+import { useUnsavedChangesGuard } from '@/app/workspace/[workspaceId]/components/credential-detail'
 import { ErrorShell } from '@/app/workspace/[workspaceId]/components/error'
-import { SkillTile } from '@/app/workspace/[workspaceId]/components/skill-tile'
+import { deleteAction, shareAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { UnsavedChangesModal } from '@/app/workspace/[workspaceId]/components/unsaved-changes-modal'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import { SkillEditorsCard } from '@/app/workspace/[workspaceId]/skills/[skillId]/components/skill-editors-card'
 import {
   type SkillFieldErrors,
@@ -40,10 +38,9 @@ interface SkillDetailProps {
 }
 
 /**
- * Full-page skill detail, mirroring the integration credential detail surface:
- * a fixed action bar (Share / Delete / Discard / Save), a heading, editable Name /
- * Description / Content sections, and the Skill Editors roster. Non-editors
- * and built-in template skills render read-only.
+ * Full-page skill detail: Back, the skill with its commands (Share, Discard, Save, then Delete),
+ * editable Name / Description / Content sections, and the Skill Editors roster. Non-editors and
+ * built-in template skills render read-only; commands pause while the connection is down.
  */
 export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
   const router = useRouter()
@@ -73,6 +70,7 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
     enabled: !!skill && !isBuiltin,
   })
   const canEdit = !isBuiltin && !!skill?.canEdit
+  const { editPausedReason } = useUserPermissionsContext()
 
   const [nameDraft, setNameDraft] = useState('')
   const [descriptionDraft, setDescriptionDraft] = useState('')
@@ -172,39 +170,35 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
     return true
   }
 
-  const back = (
-    <ChipLink href={skillsHref} onClick={guard.handleBackClick} leftIcon={ArrowLeft}>
-      Back
-    </ChipLink>
-  )
-
   const handleDiscard = () => {
     if (skill) seedDrafts(skill)
   }
 
-  const actions =
-    skill && canEdit ? (
-      <>
-        <Chip leftIcon={Share} onClick={() => setShareOpen(true)}>
-          Share
-        </Chip>
-        <Chip onClick={() => setShowDeleteConfirm(true)} disabled={deleteSkill.isPending}>
-          Delete
-        </Chip>
-        <SaveDiscardChips
-          dirty={isDirty}
-          saving={updateSkill.isPending}
-          onSave={handleSave}
-          onDiscard={handleDiscard}
-        />
-      </>
-    ) : null
+  const paused = { disabled: Boolean(editPausedReason), disabledReason: editPausedReason }
+  const actions = canEdit
+    ? [
+        shareAction(() => setShareOpen(true), paused),
+        deleteAction(() => setShowDeleteConfirm(true), {
+          disabled: deleteSkill.isPending || paused.disabled,
+          disabledReason: editPausedReason,
+        }),
+        ...saveDiscardActions({
+          dirty: isDirty,
+          saving: updateSkill.isPending,
+          onSave: handleSave,
+          onDiscard: handleDiscard,
+          saveDisabled: paused.disabled,
+          saveTooltip: editPausedReason,
+        }),
+      ]
+    : undefined
+  const header = { backHref: skillsHref, onBack: guard.handleBackClick }
 
   // A delete is optimistic and settles before `router.replace` commits, so the row
   // is gone for a few frames while this surface is still mounted — hold the loading
   // frame through both phases instead of flashing "Skill not found" on the way out.
   if ((skillsLoading || deleteSkill.isPending || deleteSkill.isSuccess) && !skill) {
-    return <CredentialDetailLayout back={back} actions={actions} />
+    return <DetailsPage {...header} />
   }
 
   const loadError = skillsError && (
@@ -216,27 +210,30 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
   )
 
   if (!skill && loadError) {
-    return <CredentialDetailLayout back={back}>{loadError}</CredentialDetailLayout>
+    return <DetailsPage {...header}>{loadError}</DetailsPage>
   }
 
   if (!skill) return <ErrorShell title='Skill not found' />
 
-  const readOnly = isBuiltin || !canEdit
-  const lockReason = !readOnly
-    ? null
-    : isBuiltin
-      ? 'Built-in skills are read-only'
-      : 'Only skill editors can edit this skill'
+  const readOnly = isBuiltin || !canEdit || paused.disabled
+  const lockReason = isBuiltin
+    ? 'Built-in skills are read-only'
+    : !canEdit
+      ? 'Only skill editors can edit this skill'
+      : (editPausedReason ?? null)
 
   return (
     <>
-      <CredentialDetailLayout back={back} actions={actions}>
+      <DetailsPage
+        {...header}
+        subject={{
+          title: skill.name,
+          leading: <AgentSkillsIcon />,
+          detail: isBuiltin ? 'Built-in skill' : skill.description,
+          actions,
+        }}
+      >
         {loadError}
-        <CredentialDetailHeading
-          leading={<SkillTile />}
-          title={skill.name}
-          subtitle={isBuiltin ? 'Built-in skill' : skill.description}
-        />
 
         <SkillFields
           name={nameDraft}
@@ -263,7 +260,7 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
         />
 
         {!isBuiltin && <SkillEditorsCard editors={editors} canEdit={canEdit} />}
-      </CredentialDetailLayout>
+      </DetailsPage>
 
       <ChipConfirmModal
         open={showDeleteConfirm}

@@ -1,19 +1,17 @@
 'use client'
 
 import { useState } from 'react'
-import { ChipLink, EmptyLine, toast } from '@sim/emcn'
-import { ArrowLeft } from '@sim/emcn/icons'
+import { EmptyLine, toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
-import { SaveDiscardChips } from '@/components/settings/save-discard-actions'
+import { DetailsPage } from '@/components/details-header/details-header'
+import { AgentSkillsIcon } from '@/components/icons'
+import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { toastError } from '@/lib/api/client/error-toast'
-import { CredentialDetailHeading } from '@/app/workspace/[workspaceId]/components/credential-detail/components/credential-detail-heading'
-import { CredentialDetailLayout } from '@/app/workspace/[workspaceId]/components/credential-detail/components/credential-detail-layout'
 import { useUnsavedChangesGuard } from '@/app/workspace/[workspaceId]/components/credential-detail/hooks/use-unsaved-changes-guard'
-import { SkillTile } from '@/app/workspace/[workspaceId]/components/skill-tile'
 import { UnsavedChangesModal } from '@/app/workspace/[workspaceId]/components/unsaved-changes-modal'
-import { useWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import {
   type SkillFieldErrors,
   SkillFields,
@@ -26,7 +24,6 @@ import {
   validateSkillName,
 } from '@/app/workspace/[workspaceId]/skills/components/utils'
 import { useCreateSkill } from '@/hooks/queries/skills'
-import { useUserPermissions } from '@/hooks/use-user-permissions'
 
 const logger = createLogger('SkillCreate')
 
@@ -35,15 +32,15 @@ interface SkillCreateProps {
 }
 
 /**
- * Full-page skill creation, mirroring the skill detail surface: a fixed action
- * bar (Import / Discard / Create), a heading, and the editable Name / Description /
- * Content sections. Importing a SKILL.md prefills all three fields in place.
+ * Full-page skill creation, mirroring the skill detail surface: Back, the new skill with its
+ * commands (Import, Discard, Create), and the editable Name / Description / Content sections.
+ * Importing a SKILL.md prefills all three fields in place.
  */
 export function SkillCreate({ workspaceId }: SkillCreateProps) {
   const router = useRouter()
   const skillsHref = `/workspace/${workspaceId}/skills`
   /** The list hides New skill from read-only members; a direct link gets the reason, not a form that fails. */
-  const { canEdit } = useUserPermissions(useWorkspaceHostContext().viewer.permission)
+  const { hasEditRole, editPausedReason } = useUserPermissionsContext()
 
   const createSkill = useCreateSkill()
 
@@ -113,40 +110,45 @@ export function SkillCreate({ workspaceId }: SkillCreateProps) {
     return true
   }
 
-  const back = (
-    <ChipLink href={skillsHref} onClick={guard.handleBackClick} leftIcon={ArrowLeft}>
-      Back
-    </ChipLink>
-  )
+  const header = { backHref: skillsHref, onBack: guard.handleBackClick }
 
-  if (!canEdit) {
+  if (!hasEditRole) {
     return (
-      <CredentialDetailLayout back={back}>
+      <DetailsPage {...header}>
         <EmptyLine>Creating skills needs write access. Ask your admin</EmptyLine>
-      </CredentialDetailLayout>
+      </DetailsPage>
     )
   }
 
   const handleDiscard = () => seedDrafts({ name: '', description: '', content: '' })
 
-  const actions = (
-    <>
-      <SkillImportButton onImport={seedDrafts} disabled={createSkill.isPending} />
-      <SaveDiscardChips
-        dirty={isDirty}
-        saving={createSkill.isPending}
-        onSave={handleCreate}
-        onDiscard={handleDiscard}
-        creating
-      />
-    </>
-  )
+  const paused = Boolean(editPausedReason)
 
   return (
     <>
-      <CredentialDetailLayout back={back} actions={actions}>
-        <CredentialDetailHeading leading={<SkillTile />} title='New skill' />
-
+      <DetailsPage
+        {...header}
+        subject={{
+          title: 'New skill',
+          leading: <AgentSkillsIcon />,
+          controls: (
+            <SkillImportButton
+              onImport={seedDrafts}
+              disabled={createSkill.isPending || paused}
+              disabledReason={editPausedReason}
+            />
+          ),
+          actions: saveDiscardActions({
+            dirty: isDirty,
+            saving: createSkill.isPending,
+            onSave: handleCreate,
+            onDiscard: handleDiscard,
+            creating: true,
+            saveDisabled: paused,
+            saveTooltip: editPausedReason,
+          }),
+        }}
+      >
         <SkillFields
           name={nameDraft}
           description={descriptionDraft}
@@ -166,10 +168,11 @@ export function SkillCreate({ workspaceId }: SkillCreateProps) {
           errors={errors}
           contentKey={contentSeed}
           workspaceId={workspaceId}
-          disabled={createSkill.isPending}
+          disabled={createSkill.isPending || paused}
+          lockReason={editPausedReason}
           onPasteText={handleContentPaste}
         />
-      </CredentialDetailLayout>
+      </DetailsPage>
 
       <UnsavedChangesModal
         open={guard.showUnsavedAlert}

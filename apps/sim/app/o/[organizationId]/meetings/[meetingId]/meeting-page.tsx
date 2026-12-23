@@ -6,28 +6,16 @@ import {
   Chip,
   ChipTabs,
   cn,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-  MenuActionItems,
+  RowActionsMenu,
   scrollFadeAttributes,
   scrollFadeClass,
   useScrollEdges,
 } from '@sim/emcn'
-import {
-  Calendar,
-  FileText,
-  MessageSquareText,
-  Mic,
-  MoreHorizontal,
-  Pencil,
-  RefreshCw,
-  Share,
-  Trash,
-} from '@sim/emcn/icons'
+import { Calendar, FileText, MessageSquareText, Mic, RefreshCw } from '@sim/emcn/icons'
 import { formatDay } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
+import { DetailsHeader } from '@/components/details-header/details-header'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import { QueryLoadError } from '@/components/resource-states'
 import { toastError } from '@/lib/api/client/error-toast'
@@ -36,7 +24,6 @@ import type { Meeting } from '@/lib/api/contracts/meetings'
 import { getMeetingRecorder } from '@/lib/desktop/meetings'
 import { MEETING_IMPORT_SOURCE_NAMES } from '@/lib/meetings/constants'
 import { organizationRoutes } from '@/lib/navigation/paths'
-import { DetailsHeader } from '@/app/o/[organizationId]/components/details-header'
 import { AskPanel } from '@/app/o/[organizationId]/meetings/[meetingId]/ask-panel'
 import { LinkEventModal } from '@/app/o/[organizationId]/meetings/[meetingId]/link-event-modal'
 import MeetingLoading from '@/app/o/[organizationId]/meetings/[meetingId]/loading'
@@ -60,6 +47,11 @@ import { useRecording } from '@/app/o/[organizationId]/meetings/use-recording'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { InlineRenameInput } from '@/app/workspace/[workspaceId]/components/inline-rename-input'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
+import {
+  deleteAction,
+  renameAction,
+  shareAction,
+} from '@/app/workspace/[workspaceId]/components/row-actions'
 import {
   hasSpeech,
   isRecording,
@@ -195,73 +187,51 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
               {description}
             </span>
           ),
-          actions: (
-            <>
-              {meeting.isOwner && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Chip iconOnly leftIcon={MoreHorizontal} aria-label='Meeting actions' />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent
-                    align='end'
-                    width='menu'
-                    // Rename starts once the menu has handed focus back, so the field keeps it.
-                    onCloseAutoFocus={(event) => {
-                      if (!renameOnClose.current) return
-                      renameOnClose.current = false
-                      event.preventDefault()
-                      startRename(meeting.id, meeting.title)
-                    }}
-                  >
-                    <MenuActionItems
-                      actions={() => [
-                        {
-                          kind: 'rename',
-                          label: 'Rename',
-                          icon: Pencil,
-                          onSelect: () => {
-                            renameOnClose.current = true
-                          },
-                        },
-                        canLinkEvent && {
-                          label: 'Link calendar event',
-                          icon: Calendar,
-                          onSelect: () => setLinkingEvent(true),
-                        },
-                        canRegenerate && {
-                          label: 'Regenerate summary',
-                          icon: RefreshCw,
-                          onSelect: regenerate.start,
-                          disabled: regenerate.isPending,
-                        },
-                        stopped && {
-                          label: 'Delete',
-                          icon: Trash,
-                          destructive: true,
-                          onSelect: () => setDeleting(true),
-                        },
-                      ]}
-                    />
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
-              {recorder && isBeingRecorded && (
-                <Chip leftIcon={Mic} onClick={() => void recorder.openWindow()}>
-                  Open recording
-                </Chip>
-              )}
-              {resume && (
-                <Chip leftIcon={Mic} onClick={() => void resume()}>
-                  Resume
-                </Chip>
-              )}
-              {meeting.isOwner && stopped && (
-                <Chip leftIcon={Share} onClick={() => setSharing(true)}>
-                  Share
-                </Chip>
-              )}
-            </>
+          controls: meeting.isOwner && (
+            <RowActionsMenu
+              label='Meeting actions'
+              // Rename starts once the menu has handed focus back, so the field keeps it.
+              onCloseAutoFocus={(event) => {
+                if (!renameOnClose.current) return
+                renameOnClose.current = false
+                event.preventDefault()
+                startRename(meeting.id, meeting.title)
+              }}
+              actions={() => [
+                renameAction(() => {
+                  renameOnClose.current = true
+                }),
+                canLinkEvent && {
+                  label: 'Link calendar event',
+                  icon: Calendar,
+                  onSelect: () => setLinkingEvent(true),
+                },
+                canRegenerate && {
+                  label: 'Regenerate summary',
+                  icon: RefreshCw,
+                  onSelect: regenerate.start,
+                  disabled: regenerate.isPending,
+                },
+                stopped && deleteAction(() => setDeleting(true)),
+              ]}
+            />
           ),
+          actions: [
+            ...(recorder && isBeingRecorded
+              ? [
+                  {
+                    id: 'open-recording',
+                    label: 'Open recording',
+                    icon: Mic,
+                    onSelect: () => void recorder.openWindow(),
+                  },
+                ]
+              : []),
+            ...(resume
+              ? [{ id: 'resume', label: 'Resume', icon: Mic, onSelect: () => void resume() }]
+              : []),
+            ...(meeting.isOwner && stopped ? [shareAction(() => setSharing(true))] : []),
+          ],
         }}
         tabs={
           hasViews && (

@@ -3,6 +3,7 @@
 import { type ReactNode, useState } from 'react'
 import { activityListClass, ActivityRow, Chip, EmptyLine, toast } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
+import { DetailsPage } from '@/components/details-header/details-header'
 import { toastError } from '@/lib/api/client/error-toast'
 import type { MemberIntegration } from '@/lib/credential-groups/member-integrations'
 import {
@@ -13,10 +14,6 @@ import { liveSearchSavedMemberProvider } from '@/lib/knowledge/live/source-catal
 import { AccountConnectionActions } from '@/app/o/[organizationId]/integrations/account-connection-actions'
 import { AccountToolPermissionsContent } from '@/app/o/[organizationId]/integrations/accounts/[credentialId]/tool-permissions'
 import { ConnectOAuthModal } from '@/app/workspace/[workspaceId]/components/connect-oauth-modal'
-import {
-  CredentialDetailHeading,
-  CredentialDetailLayout,
-} from '@/app/workspace/[workspaceId]/components/credential-detail'
 import { SavedSearchCredentialModal } from '@/app/workspace/[workspaceId]/integrations/components/saved-search-credential-modal'
 import { SettingsField } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
@@ -31,7 +28,8 @@ interface IntegrationDetailProps {
   integration: MemberIntegration
   accountId: string | null
   accountHref: (accountId: string) => string
-  back: ReactNode
+  /** Where Back goes: the account's integration, or the list. */
+  backHref: string
   children?: ReactNode
 }
 
@@ -72,7 +70,7 @@ export function IntegrationDetail({
   integration,
   accountId,
   accountHref,
-  back,
+  backHref,
   children,
 }: IntegrationDetailProps) {
   const connect = useConnectOrganizationAccount()
@@ -97,7 +95,16 @@ export function IntegrationDetail({
       ? integration.availability
       : undefined
   const connectionPending = connect.isPending || reconnect.isPending
-  const canConnect = Boolean(target) && integration.ready && !connectionPending
+  /** Why Connect is unavailable: the organization's policy, the account limit, or a connection in flight. */
+  const connectReason = !integration.ready
+    ? (integration.availability ?? 'Not available')
+    : !target
+      ? empty
+        ? 'Not available'
+        : 'Account limit reached'
+      : connectionPending
+        ? 'Connecting…'
+        : undefined
 
   const startConnection = () => {
     if (!target || 'savedProviderId' in target) return
@@ -149,26 +156,34 @@ export function IntegrationDetail({
   )
 
   return (
-    <CredentialDetailLayout
-      back={back}
-      actions={
-        !integration.managed && !accountId && (empty || target) ? (
-          <Chip leftIcon={Plus} disabled={!canConnect} onClick={handleConnect}>
-            {empty ? `Connect ${integration.name}` : 'Add account'}
-          </Chip>
-        ) : undefined
-      }
+    <DetailsPage
+      backHref={backHref}
+      subject={{
+        title: integration.name,
+        detail: integration.description,
+        leading: <BrandIcon icon={integration.icon} />,
+      }}
     >
       {children}
-      <CredentialDetailHeading
-        title={integration.name}
-        subtitle={integration.description}
-        leading={<BrandIcon icon={integration.icon} className='size-8 shrink-0' />}
-      />
       {integration.managed ? (
         <EmptyLine>Organization managed</EmptyLine>
       ) : (
-        <SettingsSection label={accountId ? 'Account' : 'Accounts'}>
+        <SettingsSection
+          label={accountId ? 'Account' : 'Accounts'}
+          action={
+            !accountId && (
+              <Chip
+                leftIcon={Plus}
+                disabled={connectReason !== undefined}
+                disabledReason={connectReason}
+                onClick={handleConnect}
+                aria-label={empty ? `Connect ${integration.name}` : undefined}
+              >
+                {empty ? 'Connect' : 'Add account'}
+              </Chip>
+            )
+          }
+        >
           {accountId && !selected ? (
             <EmptyLine>This account is no longer connected</EmptyLine>
           ) : empty ? (
@@ -239,6 +254,6 @@ export function IntegrationDetail({
           onCreated={() => setSavedConnection(null)}
         />
       )}
-    </CredentialDetailLayout>
+    </DetailsPage>
   )
 }

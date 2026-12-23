@@ -1,9 +1,9 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { activityListClass, ActivityRow, ChipLink, EmptyLine } from '@sim/emcn'
-import { ArrowLeft } from '@sim/emcn/icons'
+import { activityListClass, ActivityRow, EmptyLine } from '@sim/emcn'
 import { useQueryStates } from 'nuqs'
+import { DetailsPage } from '@/components/details-header/details-header'
 import { QueryLoadError, ResourceNoResults } from '@/components/resource-states'
 import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import {
@@ -21,7 +21,6 @@ import {
   genericSecretSourceDetail,
   GenericSecretSourceRow,
 } from '@/app/o/[organizationId]/settings/components/integrations/generic-secret-source'
-import { CredentialDetailLayout } from '@/app/workspace/[workspaceId]/components/credential-detail'
 import { READING_FRAME_CLASS } from '@/app/workspace/[workspaceId]/components/resource/reading-column'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import {
@@ -116,11 +115,7 @@ export function LiveMemberIntegrations({
     </>
   )
   if (integration) {
-    const back = (
-      <ChipLink href={href(account ? integration : null)} leftIcon={ArrowLeft}>
-        Back
-      </ChipLink>
-    )
+    const backHref = href(account ? integration : null)
     if (selected && !status) {
       return (
         <IntegrationDetail
@@ -129,14 +124,14 @@ export function LiveMemberIntegrations({
           integration={selected}
           accountId={account}
           accountHref={(credentialId) => href(selected.id, credentialId)}
-          back={back}
+          backHref={backHref}
         >
           {errors}
         </IntegrationDetail>
       )
     }
     return (
-      <CredentialDetailLayout back={back}>
+      <DetailsPage backHref={backHref}>
         {status ?? (
           <>
             {errors}
@@ -153,7 +148,7 @@ export function LiveMemberIntegrations({
             )}
           </>
         )}
-      </CredentialDetailLayout>
+      </DetailsPage>
     )
   }
   const query = search.trim().toLowerCase()

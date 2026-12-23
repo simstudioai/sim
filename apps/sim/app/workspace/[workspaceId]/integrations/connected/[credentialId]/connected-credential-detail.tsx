@@ -3,11 +3,9 @@
 import { type ComponentType, useCallback, useMemo, useRef, useState } from 'react'
 import {
   Badge,
-  Chip,
   ChipConfirmModal,
   ChipCopyInput,
   ChipInput,
-  ChipLink,
   ChipModalField,
   ChipTextarea,
   cn,
@@ -17,12 +15,14 @@ import {
   scrollFadeClass,
   useScrollEdges,
 } from '@sim/emcn'
-import { ArrowLeft, Share } from '@sim/emcn/icons'
+import { RefreshCw, Unlink } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { formatDateTime } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
+import { DetailsPage } from '@/components/details-header/details-header'
 import { ResourceLoadError } from '@/components/resource-states'
-import { SaveDiscardChips } from '@/components/settings/save-discard-actions'
+import { saveDiscardActions } from '@/components/settings/save-discard-actions'
+import type { SettingsAction } from '@/components/settings/settings-header'
 import { toastError } from '@/lib/api/client/error-toast'
 import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type { CredentialWorkflowUsage } from '@/lib/api/contracts/credentials'
@@ -31,16 +31,11 @@ import { resolveCredentialDisplay } from '@/lib/integrations/credential-display'
 import { ConnectOAuthModal } from '@/app/workspace/[workspaceId]/components/connect-oauth-modal'
 import {
   AddPeopleModal,
-  CredentialDetailHeading,
-  CredentialDetailLayout,
   CredentialMembersSection,
   DetailSection,
   useCredentialDetailForm,
 } from '@/app/workspace/[workspaceId]/components/credential-detail'
-import {
-  RESOURCE_TILE_BASE,
-  RESOURCE_TILE_PLAIN,
-} from '@/app/workspace/[workspaceId]/components/resource-tile'
+import { shareAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { ConnectPersonalTokenModal } from '@/app/workspace/[workspaceId]/integrations/components/connect-personal-token-modal'
 import {
   ConnectServiceAccountModal,
@@ -264,58 +259,52 @@ export function ConnectedCredentialDetail({
     router.push(integrationsHref)
   }
 
-  const back = (
-    <ChipLink href={integrationsHref} onClick={form.handleBackClick} leftIcon={ArrowLeft}>
-      Back
-    </ChipLink>
-  )
-
-  const actions =
-    credential && isAdmin ? (
-      <>
-        {(credential.type === 'oauth' ||
-          credential.type === 'service_account' ||
-          credential.type === 'personal_token') && (
-          <Chip
-            onClick={
-              credential.type === 'service_account' || credential.type === 'personal_token'
-                ? () => setReconnectOpen(true)
-                : credential.providerId === 'quickbooks'
-                  ? () => setReconnectOpen(true)
-                  : handleReconnectOAuth
-            }
-            disabled={
-              connectOAuthService.isPending ||
-              connectMicrosoftDataverseOAuthService.isPending ||
-              dataverseBinding.isPending
-            }
-            leftIcon={display?.icon ?? undefined}
-          >
-            Reconnect
-          </Chip>
-        )}
-        {credential.type !== 'personal_token' && (
-          <Chip leftIcon={Share} onClick={() => setIsShareModalOpen(true)}>
-            Share
-          </Chip>
-        )}
-        <Chip
-          onClick={() => setShowDeleteConfirmDialog(true)}
-          disabled={deleteCredential.isPending}
-        >
-          Disconnect
-        </Chip>
-        <SaveDiscardChips
-          dirty={form.isDirty}
-          saving={form.isSaving}
-          onSave={form.save}
-          onDiscard={form.discard}
-        />
-      </>
-    ) : null
+  const reconnectable =
+    credential?.type === 'oauth' ||
+    credential?.type === 'service_account' ||
+    credential?.type === 'personal_token'
+  const actions: SettingsAction[] | undefined =
+    credential && isAdmin
+      ? [
+          ...(reconnectable
+            ? [
+                {
+                  id: 'reconnect',
+                  label: 'Reconnect',
+                  icon: RefreshCw,
+                  onSelect:
+                    credential.type === 'oauth' && credential.providerId !== 'quickbooks'
+                      ? () => void handleReconnectOAuth()
+                      : () => setReconnectOpen(true),
+                  disabled:
+                    connectOAuthService.isPending ||
+                    connectMicrosoftDataverseOAuthService.isPending ||
+                    dataverseBinding.isPending,
+                },
+              ]
+            : []),
+          ...(credential.type !== 'personal_token'
+            ? [shareAction(() => setIsShareModalOpen(true))]
+            : []),
+          {
+            id: 'delete',
+            label: 'Disconnect',
+            icon: Unlink,
+            onSelect: () => setShowDeleteConfirmDialog(true),
+            disabled: deleteCredential.isPending,
+          },
+          ...saveDiscardActions({
+            dirty: form.isDirty,
+            saving: form.isSaving,
+            onSave: form.save,
+            onDiscard: form.discard,
+          }),
+        ]
+      : undefined
+  const header = { backHref: integrationsHref, onBack: form.handleBackClick }
 
   if (credentialsLoading && !credential) {
-    return <CredentialDetailLayout back={back} actions={actions} />
+    return <DetailsPage {...header} />
   }
 
   const loadError = credentialsError && (
@@ -327,14 +316,14 @@ export function ConnectedCredentialDetail({
   )
 
   if (!credential && loadError) {
-    return <CredentialDetailLayout back={back}>{loadError}</CredentialDetailLayout>
+    return <DetailsPage {...header}>{loadError}</DetailsPage>
   }
 
   if (!credential) {
     return (
-      <CredentialDetailLayout back={back} actions={actions}>
+      <DetailsPage {...header}>
         <EmptyLine>Credential not found</EmptyLine>
-      </CredentialDetailLayout>
+      </DetailsPage>
     )
   }
 
@@ -343,23 +332,16 @@ export function ConnectedCredentialDetail({
 
   return (
     <>
-      <CredentialDetailLayout back={back} actions={actions}>
+      <DetailsPage
+        {...header}
+        subject={{
+          title: headingTitle,
+          leading: display?.icon ? <BrandIcon icon={display.icon} /> : undefined,
+          detail: display?.detailSubtitle,
+          actions,
+        }}
+      >
         {loadError}
-        <CredentialDetailHeading
-          leading={
-            display?.icon ? (
-              <BrandIcon icon={display.icon} className='size-8 shrink-0' />
-            ) : (
-              <div className={cn(RESOURCE_TILE_BASE, RESOURCE_TILE_PLAIN)}>
-                <span className='text-sm text-[var(--text-muted)]'>
-                  {resolveProviderLabel(credential.providerId).slice(0, 1) || '?'}
-                </span>
-              </div>
-            )
-          }
-          title={headingTitle}
-          subtitle={display?.detailSubtitle}
-        />
 
         {credential.needsReconnect && (
           <DetailSection title='Status'>
@@ -427,7 +409,7 @@ export function ConnectedCredentialDetail({
             </span>
           </DetailSection>
         )}
-      </CredentialDetailLayout>
+      </DetailsPage>
 
       <ChipConfirmModal
         open={showDeleteConfirmDialog}

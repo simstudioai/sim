@@ -2,7 +2,7 @@
 
 import { type ReactNode, useState } from 'react'
 import { Chip, ChipConfirmModal, ChipDropdown, Switch } from '@sim/emcn'
-import { CircleAlert } from '@sim/emcn/icons'
+import { CircleAlert, Trash } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { toastError } from '@/lib/api/client/error-toast'
@@ -124,7 +124,12 @@ function LoadedSetup({
             description={registered ? undefined : "Members can't sign in until Glean is set up"}
           >
             {registered ? (
-              <Chip variant='border-shadow' destructiveHover onClick={() => setDialog('remove')}>
+              <Chip
+                variant='border-shadow'
+                leftIcon={Trash}
+                destructiveHover
+                onClick={() => setDialog('remove')}
+              >
                 Remove
               </Chip>
             ) : (

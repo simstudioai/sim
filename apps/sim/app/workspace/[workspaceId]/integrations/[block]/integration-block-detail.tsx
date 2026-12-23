@@ -1,16 +1,17 @@
 'use client'
 
 import { type ReactNode, useEffect, useRef, useState } from 'react'
-import { ActivityRow, Badge, Chip, ChipDropdown, ChipLink, cn } from '@sim/emcn'
-import { ArrowLeft, Plus } from '@sim/emcn/icons'
+import { ActivityRow, Badge, ChipDropdown } from '@sim/emcn'
+import { Plus } from '@sim/emcn/icons'
 import { stripVersionSuffix } from '@sim/utils/string'
 import { useRouter } from 'next/navigation'
 import { useQueryState } from 'nuqs'
 import { useWorkspaceAccessRequestFeatures } from '@/components/access-requests/permission-access-boundary'
 import { RequestAccessAction } from '@/components/access-requests/request-access-action'
+import { DetailsHeader, DetailsPage } from '@/components/details-header/details-header'
 import { EmptyState } from '@/components/empty-state/empty-state'
-import { HEADER_ACTION_CLUSTER, PAGE_HEADER_BAR } from '@/components/page-header-bar'
 import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
+import type { SettingsAction } from '@/components/settings/settings-header'
 import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import {
@@ -22,9 +23,6 @@ import {
 import { isIntegrationPermitted } from '@/lib/integrations/access'
 import { credentialProviderMatchesService } from '@/lib/oauth'
 import { ConnectOAuthModal } from '@/app/workspace/[workspaceId]/components/connect-oauth-modal'
-import { CredentialDetailHeading } from '@/app/workspace/[workspaceId]/components/credential-detail/components/credential-detail-heading'
-import { RESOURCE_TILE_BASE } from '@/app/workspace/[workspaceId]/components/resource-tile'
-import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { IntegrationBlockDetailFallback } from '@/app/workspace/[workspaceId]/integrations/[block]/integration-block-detail-fallback'
 import { IntegrationSkillsSection } from '@/app/workspace/[workspaceId]/integrations/[block]/integration-skills-section'
 import { connectParam } from '@/app/workspace/[workspaceId]/integrations/[block]/search-params'
@@ -40,7 +38,6 @@ import {
 } from '@/app/workspace/[workspaceId]/integrations/connect-route'
 import { useScrollRestoration } from '@/app/workspace/[workspaceId]/integrations/hooks/use-scroll-restoration'
 import { BrandIcon } from '@/blocks/brand-icon'
-import { getTileIconColorClass } from '@/blocks/icon-color'
 import { storeCuratedPrompt } from '@/blocks/integration-matcher'
 import { getSuggestedSkillsForBlock } from '@/blocks/skills'
 import { getTemplatesForBlock, type OwnedBlockTemplate } from '@/blocks/templates'
@@ -141,11 +138,7 @@ function IntegrationAccessNotice({
 }: IntegrationAccessNoticeProps) {
   return (
     <div className='flex h-full flex-col bg-[var(--bg)]'>
-      <div className={PAGE_HEADER_BAR}>
-        <ChipLink href={`/workspace/${workspaceId}/integrations`} leftIcon={ArrowLeft}>
-          Back
-        </ChipLink>
-      </div>
+      <DetailsHeader backHref={`/workspace/${workspaceId}/integrations`} />
       <EmptyState title={title} description={description} action={action} />
     </div>
   )
@@ -290,14 +283,30 @@ function IntegrationBlockDetailContent({ integration, workspaceId }: Integration
     router.push(`/workspace/${workspaceId}/home`)
   }
 
+  const connectAction: SettingsAction | undefined = singleConnectOption
+    ? {
+        id: 'connect',
+        label:
+          singleConnectOption.value === CONNECT_MODE.oauth
+            ? 'Add to Sim'
+            : singleConnectOption.label,
+        icon: Plus,
+        onSelect: () => handleSelectConnectOption(singleConnectOption.value),
+      }
+    : !oauthService && chatEnabled
+      ? { id: 'connect', label: 'Add to Sim', icon: Plus, onSelect: handleAddInChat }
+      : undefined
+
   return (
-    <div className='flex h-full flex-col bg-[var(--bg)]'>
-      <div className={PAGE_HEADER_BAR}>
-        <ChipLink href={`/workspace/${workspaceId}/integrations`} leftIcon={ArrowLeft}>
-          Back
-        </ChipLink>
-        <div className={cn('ml-auto', HEADER_ACTION_CLUSTER)}>
-          {connectOptions.length > 1 ? (
+    <DetailsPage
+      backHref={`/workspace/${workspaceId}/integrations`}
+      scrollRef={scrollContainerRef}
+      subject={{
+        title: integration.name,
+        detail: integration.description,
+        leading: Icon ? <BrandIcon icon={Icon} /> : undefined,
+        controls:
+          connectOptions.length > 1 ? (
             <ChipDropdown
               leftIcon={Plus}
               placeholder='Add to Sim'
@@ -306,24 +315,12 @@ function IntegrationBlockDetailContent({ integration, workspaceId }: Integration
               onChange={handleSelectConnectOption}
               matchTriggerWidth={false}
             />
-          ) : singleConnectOption ? (
-            <Chip
-              leftIcon={Plus}
-              onClick={() => handleSelectConnectOption(singleConnectOption.value)}
-            >
-              {singleConnectOption.value === CONNECT_MODE.oauth
-                ? 'Add to Sim'
-                : singleConnectOption.label}
-            </Chip>
-          ) : oauthService ? (
+          ) : oauthService && !singleConnectOption ? (
             <Badge>Unavailable</Badge>
-          ) : chatEnabled ? (
-            <Chip leftIcon={Plus} onClick={handleAddInChat}>
-              Add to Sim
-            </Chip>
-          ) : null}
-        </div>
-      </div>
+          ) : undefined,
+        actions: connectAction && [connectAction],
+      }}
+    >
       {personalTokenAvailable && (
         <ConnectPersonalTokenModal
           open={personalTokenOpen}
@@ -357,60 +354,41 @@ function IntegrationBlockDetailContent({ integration, workspaceId }: Integration
           oauthServiceId={oauthService?.providerId}
         />
       )}
-      <Resource.Body width='page' ref={scrollContainerRef} className='gap-8'>
-        <CredentialDetailHeading
-          leading={
-            Icon ? (
-              <BrandIcon icon={Icon} className='size-8 shrink-0' />
-            ) : (
-              <div
-                className={cn(RESOURCE_TILE_BASE, getTileIconColorClass(integration.bgColor))}
-                style={{ background: integration.bgColor }}
-              >
-                {integration.name.charAt(0)}
-              </div>
-            )
-          }
-          title={integration.name}
-          subtitle={integration.description}
+      {credentialsQuery.error && (
+        <QueryLoadError query={credentialsQuery} fallback="Couldn't load connected accounts" />
+      )}
+
+      {connectedCredentials.length > 0 && (
+        <IntegrationSection label='Connected'>
+          {connectedCredentials.map((credential) => (
+            <ActivityRow
+              key={credential.id}
+              leading={Icon && <BrandIcon icon={Icon} />}
+              title={credential.displayName}
+              detail={credential.description || resolveCredentialDisplay(credential).subtitle}
+              href={`/workspace/${workspaceId}/integrations/connected/${credential.id}`}
+            />
+          ))}
+        </IntegrationSection>
+      )}
+
+      {suggestedSkills.length > 0 && (
+        <IntegrationSkillsSection
+          skills={suggestedSkills}
+          workspaceId={workspaceId}
+          integrationType={integration.type}
         />
+      )}
 
-        {credentialsQuery.error && (
-          <QueryLoadError query={credentialsQuery} fallback="Couldn't load connected accounts" />
-        )}
-
-        {connectedCredentials.length > 0 && (
-          <IntegrationSection label='Connected'>
-            {connectedCredentials.map((credential) => (
-              <ActivityRow
-                key={credential.id}
-                leading={Icon && <BrandIcon icon={Icon} />}
-                title={credential.displayName}
-                detail={credential.description || resolveCredentialDisplay(credential).subtitle}
-                href={`/workspace/${workspaceId}/integrations/connected/${credential.id}`}
-              />
-            ))}
-          </IntegrationSection>
-        )}
-
-        {suggestedSkills.length > 0 && (
-          <IntegrationSkillsSection
-            skills={suggestedSkills}
-            workspaceId={workspaceId}
-            integrationType={integration.type}
-          />
-        )}
-
-        {/* Every template hands its prompt to Chat, so the section has no destination without it. */}
-        {chatEnabled && matchingTemplates.length > 0 && (
-          <TemplatesSection
-            integration={integration}
-            templates={matchingTemplates}
-            workspaceId={workspaceId}
-          />
-        )}
-      </Resource.Body>
-    </div>
+      {/* Every template hands its prompt to Chat, so the section has no destination without it. */}
+      {chatEnabled && matchingTemplates.length > 0 && (
+        <TemplatesSection
+          integration={integration}
+          templates={matchingTemplates}
+          workspaceId={workspaceId}
+        />
+      )}
+    </DetailsPage>
   )
 }
 

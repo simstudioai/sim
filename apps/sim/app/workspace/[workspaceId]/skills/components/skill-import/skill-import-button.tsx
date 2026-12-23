@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react'
 import { Chip, Spinner, toast } from '@sim/emcn'
+import { Upload } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import {
   type ParsedSkill,
@@ -12,6 +13,7 @@ import {
 interface SkillImportButtonProps {
   onImport: (data: ParsedSkill) => void
   disabled?: boolean
+  disabledReason?: string
 }
 
 /**
@@ -19,7 +21,11 @@ interface SkillImportButtonProps {
  * the OS file picker directly — no field on the page — and reports failures as
  * a toast, since the action bar has no room for an inline error.
  */
-export function SkillImportButton({ onImport, disabled = false }: SkillImportButtonProps) {
+export function SkillImportButton({
+  onImport,
+  disabled = false,
+  disabledReason,
+}: SkillImportButtonProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [importing, setImporting] = useState(false)
 
@@ -38,7 +44,12 @@ export function SkillImportButton({ onImport, disabled = false }: SkillImportBut
 
   return (
     <>
-      <Chip onClick={() => inputRef.current?.click()} disabled={disabled || importing}>
+      <Chip
+        leftIcon={Upload}
+        onClick={() => inputRef.current?.click()}
+        disabled={disabled || importing}
+        disabledReason={disabledReason}
+      >
         {importing ? <Spinner /> : 'Import'}
       </Chip>
       <input

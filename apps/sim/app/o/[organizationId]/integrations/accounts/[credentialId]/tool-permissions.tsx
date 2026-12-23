@@ -1,8 +1,8 @@
 'use client'
 
-import { ChipDropdown, ChipLink, ChipSwitch, EmptyLine, Info, SearchField } from '@sim/emcn'
-import { ArrowLeft } from '@sim/emcn/icons'
+import { ChipDropdown, ChipSwitch, EmptyLine, Info, SearchField } from '@sim/emcn'
 import { useQueryStates } from 'nuqs'
+import { DetailsPage } from '@/components/details-header/details-header'
 import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
 import { toastError } from '@/lib/api/client/error-toast'
@@ -14,10 +14,6 @@ import type {
 import { resolveCredentialDisplay } from '@/lib/integrations/credential-display'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { integrationViewParsers } from '@/app/o/[organizationId]/integrations/search-params'
-import {
-  CredentialDetailHeading,
-  CredentialDetailLayout,
-} from '@/app/workspace/[workspaceId]/components/credential-detail'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { BrandIcon } from '@/blocks/brand-icon'
 import {
@@ -41,35 +37,44 @@ interface AccountToolPermissionsProps {
   credentialId: string
 }
 
+/** One account's tool permissions as its own page: Back, the account, then its tools. */
 export function AccountToolPermissions({
   organizationId,
   credentialId,
 }: AccountToolPermissionsProps) {
+  const data = readableData(useAssistantToolPermissions(organizationId, credentialId))
+  const display = data
+    ? resolveCredentialDisplay({ ...data.account, type: 'managed_oauth' })
+    : undefined
   return (
-    <CredentialDetailLayout
-      back={
-        <ChipLink href={organizationRoutes(organizationId).integrations} leftIcon={ArrowLeft}>
-          Connect
-        </ChipLink>
+    <DetailsPage
+      backHref={organizationRoutes(organizationId).integrations}
+      subject={
+        data && {
+          title: display?.detailTitle ?? data.account.providerId,
+          detail: data.account.displayName,
+          leading: display?.icon ? <BrandIcon icon={display.icon} /> : undefined,
+        }
       }
     >
       <AccountToolPermissionsContent
         organizationId={organizationId}
         credentialId={credentialId}
-        showHeading
+        standalone
       />
-    </CredentialDetailLayout>
+    </DetailsPage>
   )
 }
 
 interface AccountToolPermissionsContentProps extends AccountToolPermissionsProps {
-  showHeading?: boolean
+  /** Its own page, which says it is loading; inside an integration's page it loads quietly. */
+  standalone?: boolean
 }
 
 export function AccountToolPermissionsContent({
   organizationId,
   credentialId,
-  showHeading = false,
+  standalone = false,
 }: AccountToolPermissionsContentProps) {
   const query = useAssistantToolPermissions(organizationId, credentialId)
   const update = useUpdateAssistantToolPermissions(organizationId, credentialId)
@@ -78,9 +83,6 @@ export function AccountToolPermissionsContent({
     setParams({ tools: value }, options)
   )
   const data = readableData(query)
-  const display = data
-    ? resolveCredentialDisplay({ ...data.account, type: 'managed_oauth' })
-    : undefined
   const save = (change: UpdateAssistantToolPermissionsBody['change']) => {
     if (!data || update.isPending) return
     update.mutate(
@@ -95,22 +97,11 @@ export function AccountToolPermissionsContent({
     <>
       {query.error && <QueryLoadError query={query} fallback="Couldn't load tool permissions" />}
       {!data ? (
-        !query.error && showHeading && <LoadingStatus>Loading tool permissions…</LoadingStatus>
+        !query.error && standalone && <LoadingStatus>Loading tool permissions…</LoadingStatus>
       ) : (
         <div className='flex flex-col gap-7'>
-          {(showHeading || !data.canAutoApprove || !data.account.active) && (
+          {(!data.canAutoApprove || !data.account.active) && (
             <div className='flex flex-col gap-3'>
-              {showHeading && (
-                <CredentialDetailHeading
-                  title={display?.detailTitle ?? data.account.providerId}
-                  subtitle={data.account.displayName}
-                  leading={
-                    display?.icon ? (
-                      <BrandIcon icon={display.icon} className='size-8 shrink-0' />
-                    ) : undefined
-                  }
-                />
-              )}
               {!data.canAutoApprove && (
                 <p className='text-caption text-[var(--text-muted)]'>
                   Your organization requires approval before tools run
