@@ -641,7 +641,7 @@ function WorkflowSearchReplacePanel({ focusRef }: WorkflowSearchReplacePanelProp
             ref={searchInputRef}
             className='col-start-2'
             value={query}
-            placeholder='Search…'
+            placeholder='Find'
             onKeyDown={(event) => {
               if (event.key !== 'Enter') return
               event.preventDefault()

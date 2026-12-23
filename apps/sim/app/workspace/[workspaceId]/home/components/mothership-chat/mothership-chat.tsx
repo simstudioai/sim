@@ -355,7 +355,7 @@ const UserMessageRow = memo(function UserMessageRow({
       </div>
       {content && (
         <div className='flex opacity-0 transition-opacity group-hover/user:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100'>
-          <MessageCopyButton label='Copy sent message' getContent={() => content} />
+          <MessageCopyButton getContent={() => content} />
         </div>
       )}
     </div>
