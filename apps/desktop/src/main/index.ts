@@ -486,6 +486,7 @@ function main(): void {
       await clearAgentBrowserProfile()
       desktopChatSessions.clearComponent('browser')
     },
+    closeBrowser: closeAgentBrowserSession,
   })
 
   function ensureAppSession(): Session {

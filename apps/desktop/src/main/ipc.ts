@@ -476,6 +476,11 @@ interface ChannelSpecBase {
   /** Requires a recent trusted input event for every call, or only selected argument shapes. */
   needsUserActivation?: boolean | ((args: readonly unknown[]) => boolean)
   /**
+   * Whether a call opens, loads, reads or fills from the built-in browser's profile, so it waits
+   * for the profile's owner to be settled; every `browser-` channel does unless it says otherwise.
+   */
+  usesBrowserProfile?: false | ((args: readonly unknown[]) => boolean)
+  /**
    * Why this channel's `gate` or `requires` deviates from the rest of its
    * name family. Required by `check:desktop-ipc` for any channel that does,
    * so a new channel cannot quietly opt out of its family's surface toggle.
@@ -1293,6 +1298,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     },
     'browser-agent:cancel-tool': {
       kind: 'invoke',
+      usesBrowserProfile: false,
       gate: 'app-origin',
       requires: 'browser',
       passSender: true,
@@ -1312,6 +1318,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     },
     'browser-agent:cancel-active-tool': {
       kind: 'invoke',
+      usesBrowserProfile: false,
       gate: 'app-origin',
       requires: 'browser',
       passSender: true,
@@ -1609,6 +1616,8 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     },
     'browser-agent:set-panel-bounds': {
       kind: 'send',
+      // Hiding shows nothing; showing restores the panel's saved tabs.
+      usesBrowserProfile: ([bounds]) => bounds !== null,
       gate: 'app-origin',
       requires: 'browser',
       passSender: true,
@@ -1656,6 +1665,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     },
     'browser-agent:set-panel-focused': {
       kind: 'send',
+      usesBrowserProfile: false,
       gate: 'app-origin',
       requires: 'browser',
       passSender: true,
@@ -1676,6 +1686,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     },
     'browser-agent:set-theme': {
       kind: 'send',
+      usesBrowserProfile: false,
       gate: 'app-origin',
       requires: 'browser',
       handler: (theme) => {
@@ -1706,6 +1717,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     },
     'browser-agent:stop-find': {
       kind: 'send',
+      usesBrowserProfile: false,
       gate: 'app-origin',
       requires: 'browser',
       passSender: true,
@@ -2618,26 +2630,36 @@ export function registerIpcHandlers(deps: IpcDeps): void {
 
   const features = desktopFeatures(deps.platform ?? process.platform, deps.osVersion)
 
+  const usesBrowserProfile = (channel: string, spec: ChannelSpec, args: readonly unknown[]) =>
+    spec.usesBrowserProfile === undefined
+      ? channel.startsWith('browser-')
+      : spec.usesBrowserProfile !== false && spec.usesBrowserProfile(args)
+  const browserProfileReady = (channel: string, spec: ChannelSpec, args: readonly unknown[]) =>
+    usesBrowserProfile(channel, spec, args) ? deps.browserProfileReady() : true
+  /**
+   * How many calls each sender got past the gate on a channel that only sometimes waits, so one
+   * held there (a show) cannot land after a later one that went straight through (a hide). One
+   * count per sender, not per channel, while panel bounds are the only such channel.
+   */
+  const passedGate = new WeakMap<WebContents, number>()
+
   for (const [channel, spec] of Object.entries(channels)) {
     if (spec.platformFeature && !features[spec.platformFeature]) continue
-    // Every browser channel opens, loads, reads or fills from the browser's profile.
-    const usesBrowserProfile = channel.startsWith('browser-')
     if (spec.kind === 'invoke') {
       ipcMain.handle(channel, async (event, ...args) => {
-        if (usesBrowserProfile) {
-          const ready = deps.browserProfileReady()
-          if (ready !== true && !(await ready)) return spec.denied
+        // The click belongs to the moment the call arrived, not to after the profile check.
+        if (
+          requiresUserActivation(spec.needsUserActivation, args) &&
+          !senderHasUserGesture(event)
+        ) {
+          return spec.denied
         }
+        const ready = browserProfileReady(channel, spec, args)
+        if (ready !== true && !(await ready)) return spec.denied
         if (
           !senderAllowed(event, spec.gate) ||
           !featureAllowed(spec.requires) ||
           !accountDataAllowed(spec)
-        ) {
-          return spec.denied
-        }
-        if (
-          requiresUserActivation(spec.needsUserActivation, args) &&
-          !senderHasUserGesture(event)
         ) {
           return spec.denied
         }
@@ -2882,15 +2904,20 @@ export function registerIpcHandlers(deps: IpcDeps): void {
           }
           spec.handler(...(spec.passSender ? [event.sender, ...args] : args))
         }
-        const ready = usesBrowserProfile ? deps.browserProfileReady() : true
+        const passedAtArrival = passedGate.get(event.sender) ?? 0
+        const sometimesWaits = typeof spec.usesBrowserProfile === 'function'
+        const ready = browserProfileReady(channel, spec, args)
         if (ready === true) {
+          if (sometimesWaits) passedGate.set(event.sender, passedAtArrival + 1)
           handle()
           return
         }
         // Held in arrival order until the profile's owner is settled, then checked as if it had
-        // just arrived, and dropped if the profile stays shut.
+        // just arrived, and dropped if the profile stays shut or a later call went past it.
         void ready.then((open) => {
-          if (open && !event.sender.isDestroyed()) handle()
+          if (!open || event.sender.isDestroyed()) return
+          if (sometimesWaits && passedGate.get(event.sender) !== passedAtArrival) return
+          handle()
         })
       })
     }

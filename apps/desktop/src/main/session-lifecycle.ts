@@ -58,11 +58,14 @@ function isSessionCookieName(name: string): boolean {
  * organization's idle timeout keeps short is every read of it; answering that
  * resend with another read would never stop. Electron reports a resend as an
  * `overwrite` removal followed by the set, so only a real removal forgets the token.
+ * The token already stored counts as known, so a launch's first resend is no change.
  */
 export function onSessionTokenChanged(session: Session, onChange: () => void): void {
   let token: string | undefined
+  let seen = false
   session.cookies.on('changed', (_event, cookie, cause, removed) => {
     if (!isSessionCookieName(cookie.name)) return
+    seen = true
     if (removed) {
       if (cause !== 'overwrite') token = undefined
       return
@@ -71,6 +74,12 @@ export function onSessionTokenChanged(session: Session, onChange: () => void): v
     token = cookie.value
     onChange()
   })
+  void session.cookies
+    .get({})
+    .then((cookies) => {
+      if (!seen) token = cookies.find((cookie) => isSessionCookieName(cookie.name))?.value
+    })
+    .catch((error: unknown) => logger.warn('Could not read the stored session token', { error }))
 }
 
 /**
