@@ -47,6 +47,7 @@ const ORIGIN_SCOPED_SETTINGS: readonly (keyof DesktopSettings)[] = [
   'browserKnownSites',
   'browserProfileOwner',
   'browserProfileAwaitsOwner',
+  'browserProfileCheckPending',
 ]
 
 export interface ServerWindowDeps {

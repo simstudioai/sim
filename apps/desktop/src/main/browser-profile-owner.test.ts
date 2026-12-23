@@ -46,20 +46,26 @@ describe('built-in browser profile owner', () => {
     expect(clearProfile).toHaveBeenCalledOnce()
   })
 
-  it('wipes a held profile when whoever signed in next cannot be read', async () => {
+  it('keeps a held profile while whoever signed in cannot be read, and wipes it for someone else', async () => {
     await followBrowserProfileOwner(config, 'user-a', async () => {})
     holdBrowserProfileForOwner(config)
     const clearProfile = vi.fn(async () => {})
     const next = relaunched()
     await followBrowserProfileOwner(next, null, clearProfile)
-    expect(clearProfile).toHaveBeenCalledOnce()
+    expect(clearProfile).not.toHaveBeenCalled()
+    expect(next.get('browserProfileAwaitsOwner')).toBe(true)
 
-    // Emptied, it goes to whoever is read next; then an unreadable read (offline, a token
-    // rotation) changes nothing.
     await followBrowserProfileOwner(next, 'user-b', clearProfile)
-    await followBrowserProfileOwner(next, null, clearProfile)
     expect(clearProfile).toHaveBeenCalledOnce()
     expect(browserProfileHasOwner(relaunched())).toBe(true)
+  })
+
+  it('wipes a profile signed out of even when whoever signed in cannot be read', async () => {
+    await followBrowserProfileOwner(config, 'user-a', async () => {})
+    disownBrowserProfile(config)
+    const clearProfile = vi.fn(async () => {})
+    await followBrowserProfileOwner(relaunched(), null, clearProfile)
+    expect(clearProfile).toHaveBeenCalledOnce()
   })
 
   it('keeps a held profile once its owner is confirmed back', async () => {
@@ -117,6 +123,7 @@ describe('built-in browser profile owner', () => {
       readUser: async () => 'user-b',
       signingOut: () => false,
       clearProfile,
+      closeBrowser: vi.fn(),
     })
     void swap.follow()
     const ready = swap.ready()
@@ -132,21 +139,19 @@ describe('built-in browser profile owner', () => {
     expect(swap.ready()).toBe(true)
   })
 
-  it('reads a new session again before wiping, and wipes when it still cannot be read', async () => {
+  it('reads a new session again before holding the profile for its owner', async () => {
     vi.useFakeTimers()
     try {
       await followBrowserProfileOwner(config, 'user-a', async () => {})
       const clearProfile = vi.fn(async () => {})
-      const reads = ['unreadable', 'user-a']
-      const readUser = vi.fn(async () => {
-        const next = reads.shift()
-        return next === 'user-a' ? 'user-a' : null
-      })
+      const reads: (string | null)[] = [null, 'user-a']
+      const readUser = vi.fn(async () => reads.shift() ?? null)
       const gate = createBrowserProfileGate({
         config,
         readUser,
         signingOut: () => false,
         clearProfile,
+        closeBrowser: vi.fn(),
       })
       void gate.follow()
       const ready = gate.ready()
@@ -154,26 +159,160 @@ describe('built-in browser profile owner', () => {
       await expect(ready).resolves.toBe(true)
       expect(readUser).toHaveBeenCalledTimes(2)
       expect(clearProfile).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 
-      const unreadable = createBrowserProfileGate({
+  it('keeps the profile shut and intact while a new session cannot be read, then follows who it is', async () => {
+    vi.useFakeTimers()
+    try {
+      await followBrowserProfileOwner(config, 'user-a', async () => {})
+      const clearProfile = vi.fn(async () => {})
+      const closeBrowser = vi.fn()
+      let user: string | null = null
+      const readUser = vi.fn(async () => user)
+      const gate = createBrowserProfileGate({
         config,
-        readUser: async () => null,
+        readUser,
         signingOut: () => false,
         clearProfile,
+        closeBrowser,
       })
-      void unreadable.follow()
-      let opened: boolean | undefined
-      void Promise.resolve(unreadable.ready()).then((value) => {
-        opened = value
-      })
-      await vi.advanceTimersByTimeAsync(3_999)
-      expect(opened).toBeUndefined()
-      await vi.advanceTimersByTimeAsync(1)
-      await vi.waitFor(() => expect(opened).toBe(true))
+      void gate.follow()
+      const ready = gate.ready()
+      await vi.advanceTimersByTimeAsync(4_000)
+      await expect(ready).resolves.toBe(false)
+      expect(clearProfile).not.toHaveBeenCalled()
+      expect(closeBrowser).toHaveBeenCalledOnce()
+      expect(browserProfileHasOwner(relaunched())).toBe(true)
+
+      // Using the browser reads the account again, but not while the last read is recent.
+      const reads = readUser.mock.calls.length
+      await expect(gate.ready()).resolves.toBe(false)
+      expect(readUser).toHaveBeenCalledTimes(reads)
+      await vi.advanceTimersByTimeAsync(5_000)
+      await expect(gate.ready()).resolves.toBe(false)
+      expect(readUser).toHaveBeenCalledTimes(reads + 1)
+
+      user = 'user-a'
+      await vi.advanceTimersByTimeAsync(5_000)
+      await expect(gate.ready()).resolves.toBe(true)
+      expect(clearProfile).not.toHaveBeenCalled()
+
+      user = null
+      void gate.follow()
+      await vi.advanceTimersByTimeAsync(4_000)
+      user = 'user-b'
+      await vi.advanceTimersByTimeAsync(5_000)
+      await expect(gate.ready()).resolves.toBe(true)
       expect(clearProfile).toHaveBeenCalledOnce()
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('finishes a new session check a quit interrupted before opening the profile at launch', async () => {
+    vi.useFakeTimers()
+    try {
+      await followBrowserProfileOwner(config, 'user-a', async () => {})
+      createBrowserProfileGate({
+        config,
+        readUser: () => new Promise(() => {}),
+        signingOut: () => false,
+        clearProfile: vi.fn(async () => {}),
+        closeBrowser: vi.fn(),
+      }).follow()
+
+      // Relaunched with the new token already stored, so only the launch check runs.
+      const clearProfile = vi.fn(async () => {})
+      const launch = createBrowserProfileGate({
+        config: relaunched(),
+        readUser: async () => null,
+        signingOut: () => false,
+        clearProfile,
+        closeBrowser: vi.fn(),
+      })
+      void launch.follow({ shut: false })
+      const ready = launch.ready()
+      expect(ready).not.toBe(true)
+      await vi.advanceTimersByTimeAsync(4_000)
+      await expect(ready).resolves.toBe(false)
+      expect(clearProfile).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('leaves a profile with no recorded owner open and intact when a new session cannot be read', async () => {
+    vi.useFakeTimers()
+    try {
+      const clearProfile = vi.fn(async () => {})
+      const closeBrowser = vi.fn()
+      let user: string | null = null
+      const gate = createBrowserProfileGate({
+        config,
+        readUser: async () => user,
+        signingOut: () => false,
+        clearProfile,
+        closeBrowser,
+      })
+      void gate.follow()
+      const ready = gate.ready()
+      await vi.advanceTimersByTimeAsync(4_000)
+      await expect(ready).resolves.toBe(true)
+      expect(clearProfile).not.toHaveBeenCalled()
+      expect(closeBrowser).not.toHaveBeenCalled()
+      expect(browserProfileHasOwner(relaunched())).toBe(false)
+
+      user = 'user-a'
+      await gate.follow({ shut: false })
+      expect(clearProfile).not.toHaveBeenCalled()
+      expect(browserProfileHasOwner(relaunched())).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('stays shut for a newer session while an older check confirms the owner', async () => {
+    await followBrowserProfileOwner(config, 'user-a', async () => {})
+    let answerNewer: (userId: string) => void = () => {}
+    const readUser = vi
+      .fn<() => Promise<string | null | undefined>>()
+      .mockResolvedValueOnce('user-a')
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            answerNewer = resolve
+          })
+      )
+    const clearProfile = vi.fn(async () => {})
+    const gate = createBrowserProfileGate({
+      config,
+      readUser,
+      signingOut: () => false,
+      clearProfile,
+      closeBrowser: vi.fn(),
+    })
+    void gate.follow()
+    let early: boolean | undefined
+    void Promise.resolve(gate.ready()).then((value) => {
+      early = value
+    })
+    void gate.follow()
+    await vi.waitFor(() => expect(readUser).toHaveBeenCalledTimes(2))
+    let late: boolean | undefined
+    void Promise.resolve(gate.ready()).then((value) => {
+      late = value
+    })
+    await Promise.resolve()
+    expect(early).toBeUndefined()
+    expect(late).toBeUndefined()
+
+    answerNewer('user-b')
+    await vi.waitFor(() => expect(late).toBe(true))
+    expect(early).toBe(true)
+    expect(clearProfile).toHaveBeenCalledOnce()
   })
 
   it('keeps the browser shut after a sign-out whose wipe failed, and wipes at the next check', async () => {
@@ -186,6 +325,7 @@ describe('built-in browser profile owner', () => {
       readUser: async () => undefined,
       signingOut: () => false,
       clearProfile,
+      closeBrowser: vi.fn(),
     })
     await gate.follow({ shut: false })
     await expect(gate.ready()).resolves.toBe(false)
@@ -195,6 +335,7 @@ describe('built-in browser profile owner', () => {
       readUser: async () => 'user-a',
       signingOut: () => false,
       clearProfile,
+      closeBrowser: vi.fn(),
     })
     void signedIn.follow()
     await expect(signedIn.ready()).resolves.toBe(true)
@@ -217,6 +358,7 @@ describe('built-in browser profile owner', () => {
       readUser: () => new Promise(() => {}),
       signingOut: () => false,
       clearProfile: vi.fn(async () => {}),
+      closeBrowser: vi.fn(),
     })
     void launch.follow({ shut: false })
     expect(launch.ready()).toBe(true)
@@ -229,7 +371,13 @@ describe('built-in browser profile owner', () => {
     ) {
       return {
         clearProfile,
-        gate: createBrowserProfileGate({ config, readUser, signingOut: () => false, clearProfile }),
+        gate: createBrowserProfileGate({
+          config,
+          readUser,
+          signingOut: () => false,
+          clearProfile,
+          closeBrowser: vi.fn(),
+        }),
       }
     }
 

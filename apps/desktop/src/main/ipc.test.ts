@@ -1289,6 +1289,111 @@ describe('registerIpcHandlers', () => {
     peek.mockRestore()
   })
 
+  it('judges the click when a browser call arrives, not after a slow profile check', async () => {
+    const tabsState = { scopeId: 'chat-slow-check', tabs: [], activeTabId: '1' }
+    const tabContents = { loadURL: vi.fn(async () => {}), isDestroyed: () => false }
+    const add = vi.spyOn(browserSession, 'addTab').mockReturnValue({
+      view: { webContents: tabContents },
+    } as never)
+    const peek = vi.spyOn(browserSession, 'peekTabsState').mockReturnValue(tabsState)
+    const { invoke } = collectHandlers()
+    await invoke.get('browser-agent:activate-scope')?.(activeAppEvent, 'chat-slow-check')
+    let confirm: (owned: boolean) => void = () => {}
+    deps.browserProfileReady = () =>
+      new Promise<boolean>((resolve) => {
+        confirm = resolve
+      })
+
+    const opened = invoke.get('browser-agent:open-url')?.(
+      activeAppEvent,
+      CANONICAL_BROWSER_URL_INPUT,
+      'chat-slow-check'
+    )
+    // The account read outlasts the click's window before the owner is confirmed.
+    vi.advanceTimersByTime(10_000)
+    confirm(true)
+    await expect(opened).resolves.toEqual(tabsState)
+    expect(add).toHaveBeenCalledOnce()
+
+    add.mockRestore()
+    peek.mockRestore()
+  })
+
+  it('hides the browser at once while the profile gate is shut, and drops a move it overtook', async () => {
+    const { invoke, on } = collectHandlers()
+    await invoke.get('browser-agent:activate-scope')?.(activeAppEvent, 'chat-hide')
+    let open: (ready: boolean) => void = () => {}
+    deps.browserProfileReady = () =>
+      new Promise<boolean>((resolve) => {
+        open = resolve
+      })
+    const bounds = { x: 0, y: 0, width: 400, height: 300 }
+    const setBounds = on.get('browser-agent:set-panel-bounds')
+    setBounds?.(activeAppEvent, bounds, undefined, 'chat-hide')
+    setBounds?.(activeAppEvent, null, undefined, 'chat-hide')
+    expect(deps.browserPanel.setBounds).toHaveBeenCalledOnce()
+    expect(deps.browserPanel.setBounds).toHaveBeenLastCalledWith(
+      activeSender.sender,
+      null,
+      undefined,
+      'chat-hide'
+    )
+
+    open(true)
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(deps.browserPanel.setBounds).toHaveBeenCalledOnce()
+  })
+
+  it("leaves a window's show held at the profile gate to the panel when another window hides", async () => {
+    const { invoke, on } = collectHandlers()
+    await invoke.get('browser-agent:activate-scope')?.(activeAppEvent, 'chat-two-windows')
+    await invoke.get('browser-agent:activate-scope')?.(appEvent, 'chat-two-windows')
+    let open: (ready: boolean) => void = () => {}
+    deps.browserProfileReady = () =>
+      new Promise<boolean>((resolve) => {
+        open = resolve
+      })
+    const bounds = { x: 0, y: 0, width: 400, height: 300 }
+    const setBounds = on.get('browser-agent:set-panel-bounds')
+    setBounds?.(activeAppEvent, bounds, undefined, 'chat-two-windows')
+    // The panel refuses a hide from a window that does not hold it, so this one cannot undo the show.
+    setBounds?.(appEvent, null, undefined, 'chat-two-windows')
+
+    open(true)
+    await vi.waitFor(() =>
+      expect(deps.browserPanel.setBounds).toHaveBeenLastCalledWith(
+        activeSender.sender,
+        bounds,
+        undefined,
+        'chat-two-windows'
+      )
+    )
+  })
+
+  it('shows the browser once the profile gate opens when nothing overtook the show', async () => {
+    const { invoke, on } = collectHandlers()
+    await invoke.get('browser-agent:activate-scope')?.(activeAppEvent, 'chat-show')
+    let open: (ready: boolean) => void = () => {}
+    deps.browserProfileReady = () =>
+      new Promise<boolean>((resolve) => {
+        open = resolve
+      })
+    const bounds = { x: 0, y: 0, width: 400, height: 300 }
+    on.get('browser-agent:set-panel-bounds')?.(activeAppEvent, bounds, undefined, 'chat-show')
+    expect(deps.browserPanel.setBounds).not.toHaveBeenCalled()
+
+    open(true)
+    await vi.waitFor(() =>
+      expect(deps.browserPanel.setBounds).toHaveBeenCalledWith(
+        activeSender.sender,
+        bounds,
+        undefined,
+        'chat-show'
+      )
+    )
+  })
+
   it('checks a browser message held behind the profile gate again once the gate opens', async () => {
     const { invoke, on } = collectHandlers()
     const panelAction = vi.spyOn(browserDriver, 'handlePanelAction').mockResolvedValue()

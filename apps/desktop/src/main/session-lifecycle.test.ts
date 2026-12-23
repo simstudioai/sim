@@ -48,14 +48,21 @@ describe('onSessionTokenChanged', () => {
     removed: boolean
   ) => void
 
-  function watch() {
+  const token = { name: '__Secure-better-auth.session_token', domain: 'sim.ai' }
+
+  function watch(stored: string[] = []) {
     let listener: CookieListener = () => {}
     const session = {
-      cookies: { on: (_name: string, fn: CookieListener) => (listener = fn) },
+      cookies: {
+        on: (_name: string, fn: CookieListener) => (listener = fn),
+        get: async () => [
+          { name: 'theme', value: 'dark' },
+          ...stored.map((value) => ({ ...token, value })),
+        ],
+      },
     } as unknown as Session
     const onChange = vi.fn()
     onSessionTokenChanged(session, onChange)
-    const token = { name: '__Secure-better-auth.session_token', domain: 'sim.ai' }
     return {
       onChange,
       // Electron reports a set as an overwrite removal, then the set.
@@ -73,6 +80,23 @@ describe('onSessionTokenChanged', () => {
     cookies.set('token-a')
     cookies.set('token-a')
     expect(cookies.onChange).toHaveBeenCalledOnce()
+  })
+
+  it('ignores the stored token re-sent after launch, and reports a different one', async () => {
+    const cookies = watch(['token-a'])
+    await Promise.resolve()
+    cookies.set('token-a')
+    expect(cookies.onChange).not.toHaveBeenCalled()
+    cookies.set('token-b')
+    expect(cookies.onChange).toHaveBeenCalledOnce()
+  })
+
+  it('reports a token set before the stored one was read', async () => {
+    const cookies = watch(['token-a'])
+    cookies.set('token-b')
+    await Promise.resolve()
+    cookies.set('token-a')
+    expect(cookies.onChange).toHaveBeenCalledTimes(2)
   })
 
   it('reports a rotated token, and a token set again after it was removed', () => {
