@@ -2560,6 +2560,34 @@ describe('browser-agent session', () => {
     await vi.waitFor(() => expect(second.item.resume).toHaveBeenCalledOnce())
   })
 
+  it('resumes a download whose progress update arrives while its destination is being claimed', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'sim-browser-downloads-'))
+    const claim = deferred<void>()
+    const claimFile = vi.fn(() => claim.promise)
+    const probes: ReturnType<typeof deferred<number>>[] = []
+    const getFreeDiskBytes = vi.fn(() => {
+      const probe = deferred<number>()
+      probes.push(probe)
+      return probe.promise
+    })
+    session = freshSession(win, {}, undefined, {
+      getDirectory: () => directory,
+      getFreeDiskBytes,
+      claimFile,
+    })
+    const contents = (session.ensureTab().view as unknown as MockView).webContents
+    const download = mockDownloadItem({ filename: 'claimed-late.pdf', totalBytes: 100 })
+
+    startMockDownload(contents, download)
+    await vi.waitFor(() => expect(claimFile).toHaveBeenCalledOnce())
+    download.emitUpdated()
+    claim.resolve()
+    await vi.waitFor(() => expect(getFreeDiskBytes).toHaveBeenCalledOnce())
+    probes[0].resolve(Number.MAX_SAFE_INTEGER)
+
+    await vi.waitFor(() => expect(download.item.resume).toHaveBeenCalledOnce())
+  })
+
   it('stops an unknown-size download immediately when its received bytes cross the cap', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'sim-browser-downloads-'))
     session = freshSession(win, {}, undefined, {

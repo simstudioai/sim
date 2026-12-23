@@ -664,6 +664,11 @@ interface ActiveBrowserDownload {
   diskCheckInFlight: boolean
   lastDiskCheckAt: number
   /**
+   * Set when the admission check resumes the paused item. Progress checks wait for it, since one
+   * in flight would make admission return early and leave the item paused for good.
+   */
+  admitted: boolean
+  /**
    * Electron's download delegate opens a native Save dialog unless a path is
    * set before `will-download` returns, so bytes land in this randomly named
    * dot-file (hidden on POSIX) and move to the asynchronously allocated
@@ -947,7 +952,10 @@ function checkBrowserDownloadDiskSpace(
         publishActiveBrowserDownload(active)
         return
       }
-      if (check === 'admission' && active.download.state === 'progressing') active.item.resume()
+      if (check === 'admission' && active.download.state === 'progressing') {
+        active.admitted = true
+        active.item.resume()
+      }
     })
     .catch((error) => {
       if (isDiskCheckStale(active)) return
@@ -2154,6 +2162,7 @@ function configureBrowserDownloads(ses: Session): void {
       item,
       diskCheckInFlight: false,
       lastDiskCheckAt: 0,
+      admitted: false,
       stagingPath,
       /** Replaced below by the allocation, whose callbacks need this record to exist first. */
       destination: Promise.resolve(null),
@@ -2180,7 +2189,7 @@ function configureBrowserDownloads(ses: Session): void {
         if (limitReason) cancelBrowserDownloadForLimit(active, limitReason)
         else {
           download.state = 'progressing'
-          if (active.savePath) checkBrowserDownloadDiskSpace(active, 'progress')
+          if (active.admitted) checkBrowserDownloadDiskSpace(active, 'progress')
         }
       }
 
