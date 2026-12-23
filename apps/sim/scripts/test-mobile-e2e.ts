@@ -1085,7 +1085,7 @@ async function exerciseViewport(
             .toBe(viewport.width)
           await capture(page, `${browserName}-phone-column-config`)
           await columnConfig.getByRole('button', { name: 'Close', exact: true }).tap()
-          await expect(columnConfig).not.toBeInViewport()
+          await expect(columnConfig).toHaveCount(0)
           for (const [name, dialogName] of [
             ['Workflow', 'Add workflow'],
             ['Enrichments', 'Enrichments'],
@@ -1099,7 +1099,7 @@ async function exerciseViewport(
               .toBe(viewport.width)
             await capture(page, `${browserName}-phone-${name.toLowerCase()}-config`)
             await configuration.getByRole('button', { name: 'Close', exact: true }).tap()
-            await expect(configuration).not.toBeInViewport()
+            await expect(configuration).toHaveCount(0)
           }
           await expectNoOverflow(page)
         }
@@ -1119,7 +1119,7 @@ async function exerciseViewport(
         })
         await capture(page, `${browserName}-phone-log-details`)
         await details.getByRole('button', { name: 'Close', exact: true }).tap()
-        await expect(details).not.toBeInViewport()
+        await expect(details).toHaveCount(0)
       })
 
       await check(`${prefix}/standalone settings sections remain accessible`, page, async () => {

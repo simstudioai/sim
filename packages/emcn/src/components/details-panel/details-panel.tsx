@@ -15,7 +15,10 @@ export interface DetailsPanelResize extends Pick<
 }
 
 export interface DetailsPanelProps extends HTMLAttributes<HTMLDivElement> {
-  /** Slide the panel into view; closed content stays mounted but inert. */
+  /**
+   * Slide the panel into view. Closed content stays mounted but inert and unnamed, so a closed
+   * panel never competes with an open one for its landmark name.
+   */
   open: boolean
   /** Controlled width, including responsive CSS expressions such as clamp(). */
   width: NonNullable<CSSProperties['width']>
@@ -35,7 +38,20 @@ export interface DetailsPanelProps extends HTMLAttributes<HTMLDivElement> {
  * </DetailsPanel>
  */
 export const DetailsPanel = forwardRef<HTMLDivElement, DetailsPanelProps>(
-  ({ open, width, resize, className, style, children, ...props }, ref) => {
+  (
+    {
+      open,
+      width,
+      resize,
+      className,
+      style,
+      children,
+      'aria-label': ariaLabel,
+      'aria-labelledby': ariaLabelledBy,
+      ...props
+    },
+    ref
+  ) => {
     const cssWidth = typeof width === 'number' ? `${width}px` : width
     const widthStyle = { '--details-panel-width': cssWidth } as CSSProperties
     const { width: _styleWidth, ...panelStyle } = style ?? {}
@@ -57,6 +73,8 @@ export const DetailsPanel = forwardRef<HTMLDivElement, DetailsPanelProps>(
         <div
           {...props}
           ref={ref}
+          aria-label={open ? ariaLabel : undefined}
+          aria-labelledby={open ? ariaLabelledBy : undefined}
           inert={!open || props.inert}
           className={cn(
             'absolute top-0 right-0 bottom-0 z-[var(--z-dropdown)] w-full overflow-hidden border-l bg-[var(--bg)] transition-transform duration-200 ease-out motion-reduce:transition-none md:w-[var(--details-panel-width)]',
