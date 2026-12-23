@@ -183,6 +183,26 @@ describe('McpService connection reuse wiring', () => {
     expect(mockDisconnect).toHaveBeenCalledTimes(1)
   })
 
+  /** SIM-2005: a managed session reloaded the grant its caller had just loaded, a second DB round trip. */
+  it('opens a managed session with the caller-loaded grant and keeps the reload for a challenge', async () => {
+    dbChainMockFns.limit.mockResolvedValue([{ ...SERVER_ROW, authType: 'oauth' }])
+    const initialProvider = {}
+    const loadProvider = vi.fn().mockResolvedValue({})
+    await mcpService.openManagedMcpSession(
+      SERVER_ROW.id,
+      { kind: 'workspace', workspaceId: WORKSPACE_ID },
+      { credentialId: 'personal-grant', loadProvider, initialProvider: initialProvider as never },
+      new AbortController().signal
+    )
+
+    expect(loadProvider).not.toHaveBeenCalled()
+    expect(MockMcpClient).toHaveBeenCalledWith(
+      expect.objectContaining({
+        oauthCredentials: { credentialId: 'personal-grant', loadProvider, initialProvider },
+      })
+    )
+  })
+
   it('leases from the pool (keyed by server+workspace+user) and never disconnects on a hit', async () => {
     await mcpService.executeTool(USER_ID, 'server-1', { name: 'do', arguments: {} }, WORKSPACE_ID)
 
