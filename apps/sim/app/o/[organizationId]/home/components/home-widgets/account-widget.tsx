@@ -230,8 +230,9 @@ interface AccountWidgetFrameProps {
 /**
  * The frame both account widgets share: the provider's mark before the title, then one muted line
  * for every state but the content (connect, not allowed, reconnect), with the action that state
- * calls for in the header rather than in the line. A failed read is the shared load error with its
- * own Try again. Until the first read settles only the header shows.
+ * calls for in the header rather than in the line. A failed read, or an account whose provider
+ * could not be reached, is the shared load error with its own Try again. Until the first read
+ * settles only the header shows.
  */
 export function AccountWidgetFrame({
   label,
@@ -315,13 +316,14 @@ export function AccountWidgetFrame({
         empty={line}
       >
         {ready && children}
-        {connection.connected && read.isError && (
-          <ResourceLoadError
-            message={`Couldn't load your ${noun}`}
-            onRetry={read.refetch}
-            isRetrying={read.isRetrying}
-          />
-        )}
+        {connection.connected &&
+          (read.isError || accounts.some((account) => account.state === 'unavailable')) && (
+            <ResourceLoadError
+              message={`Couldn't load your ${noun}`}
+              onRetry={read.refetch}
+              isRetrying={read.isRetrying}
+            />
+          )}
       </Widget>
       {ready && <AccountNotes accounts={accounts} />}
     </div>
