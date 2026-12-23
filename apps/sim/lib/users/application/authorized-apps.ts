@@ -1,6 +1,6 @@
 import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
-import { oauthAccessToken, oauthClient, oauthConsent } from '@sim/db/schema'
+import { oauthAccessToken, oauthClient, oauthConsent, oauthTokenFamily } from '@sim/db/schema'
 import { and, eq, or } from 'drizzle-orm'
 import {
   keysetColumns,
@@ -12,6 +12,7 @@ import {
   timestampKey,
 } from '@/lib/api/list-query'
 import { memberOrganizationMetadata } from '@/lib/auth/member-organization-metadata'
+import { logOAuthLoginsEnded } from '@/lib/auth/oauth-login-end'
 import type { OperationUseCase } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { requireUserAccountPrincipal } from '@/lib/users/application/authorization'
@@ -137,9 +138,14 @@ export const revokeAuthorizedAppUseCase: OperationUseCase<
         .limit(1)
       if (!consent) return null
 
+      const endedLogins = await tx
+        .select({ id: oauthTokenFamily.id })
+        .from(oauthTokenFamily)
+        .where(eq(oauthTokenFamily.consentId, consent.id))
       await tx
         .delete(oauthConsent)
         .where(and(eq(oauthConsent.userId, userId), eq(oauthConsent.clientId, clientId)))
+      logOAuthLoginsEnded('revoked_by_user', endedLogins.length)
       await tx
         .delete(oauthAccessToken)
         .where(and(eq(oauthAccessToken.userId, userId), eq(oauthAccessToken.clientId, clientId)))

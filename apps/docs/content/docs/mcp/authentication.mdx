@@ -9,7 +9,7 @@ Use OAuth for an app that supports browser sign-in, and an API key for a client 
 
 ## OAuth
 
-On first connection, your app opens Sim in the browser to sign in and approve its access. The app gets a one-hour access token. With `offline_access`, it can refresh access for up to 30 days from the first approval; after that, sign in again.
+On first connection, your app opens Sim in the browser to sign in and approve its access. The app gets a one-hour access token. With `offline_access`, it refreshes access on its own. The sign-in stays active while the app refreshes at least once every 30 days, for up to 90 days from the first approval; after that, sign in again.
 
 The approval screen names the app and its access:
 

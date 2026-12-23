@@ -9,6 +9,7 @@ import {
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { and, asc, inArray, lt } from 'drizzle-orm'
+import { logOAuthLoginsEnded } from '@/lib/auth/oauth-login-end'
 
 const logger = createLogger('CleanupOAuthTokens')
 
@@ -108,6 +109,7 @@ async function deleteExpiredFamilyBatch(
       .delete(oauthTokenFamily)
       .where(and(inArray(oauthTokenFamily.id, familyIds), lt(oauthTokenFamily.expiresAt, cutoff)))
       .returning({ id: oauthTokenFamily.id })
+    logOAuthLoginsEnded('expired', deleted.length)
     return deleted.length
   })
 }

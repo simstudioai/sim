@@ -17,6 +17,7 @@ import {
   ORGANIZATION_SEARCH_APP_CLIENTS_MAX,
   type OrganizationSearchApp,
 } from '@/lib/api/contracts/organization-search-apps'
+import { logOAuthLoginsEnded } from '@/lib/auth/oauth-login-end'
 import { OAUTH_SEARCH_READ_SCOPE, oauthScopeSatisfies } from '@/lib/auth/oauth-provider'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbTransaction } from '@/lib/db/types'
@@ -280,7 +281,15 @@ async function revokeClientGrants(
   const members = organizationMemberIds(organizationId)
   const now = new Date()
   const revoked = { members: new Set<string>(), clients: new Set<string>() }
+  let endedLogins = 0
   for (const batch of chunkArray(clientIds, REVOKE_CLIENTS_PER_STATEMENT)) {
+    const [{ count: batchLogins }] = await tx
+      .select({ count: sql<number>`count(*)::int` })
+      .from(oauthTokenFamily)
+      .where(
+        and(inArray(oauthTokenFamily.clientId, batch), inArray(oauthTokenFamily.userId, members))
+      )
+    endedLogins += batchLogins
     const consents = await tx
       .delete(oauthConsent)
       .where(and(inArray(oauthConsent.clientId, batch), inArray(oauthConsent.userId, members)))
@@ -308,6 +317,7 @@ async function revokeClientGrants(
       revoked.clients.add(clientId)
     }
   }
+  logOAuthLoginsEnded('revoked_by_organization', endedLogins)
   return revoked
 }
 

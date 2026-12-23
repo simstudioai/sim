@@ -6,6 +6,7 @@ import { createLogger, setRequestAuth } from '@sim/logger'
 import { sha256Hex } from '@sim/security/hash'
 import { eq, inArray, sql } from 'drizzle-orm'
 import { isAccountBlocked } from '@/lib/auth/ban'
+import { logOAuthLoginsEnded } from '@/lib/auth/oauth-login-end'
 import {
   OAUTH_ACCESS_TOKEN_PREFIX,
   OAUTH_API_READ_SCOPE,
@@ -191,6 +192,10 @@ export async function revokeOAuthGrantsForUsers(
   database: DbOrTx = db
 ): Promise<void> {
   if (userIds.length === 0) return
-  await database.delete(oauthTokenFamily).where(inArray(oauthTokenFamily.userId, [...userIds]))
+  const families = await database
+    .delete(oauthTokenFamily)
+    .where(inArray(oauthTokenFamily.userId, [...userIds]))
+    .returning({ id: oauthTokenFamily.id })
+  logOAuthLoginsEnded('grants_revoked', families.length)
   await database.delete(oauthAccessToken).where(inArray(oauthAccessToken.userId, [...userIds]))
 }
