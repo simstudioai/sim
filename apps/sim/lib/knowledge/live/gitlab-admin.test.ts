@@ -1405,6 +1405,24 @@ describe('GitLab group sources searched together', () => {
         )
       }
     )
+    it.each([0, 10])(
+      'lists each source alone when the host’s snapshots report no imported projects, granting the viewer %i each',
+      async (granted) => {
+        featureFlagsMockFns.mockIsFeatureEnabled.mockResolvedValue(true)
+        mocks.imported.mockImplementation(
+          async (ids: string[]) => new Map(ids.map((id) => [id, 0]))
+        )
+        mocks.granted.mockImplementation(
+          async (ids: string[]) => new Map(ids.map((id) => [id, granted]))
+        )
+
+        const accounts = await list(shared())
+
+        expect(accounts.map(({ id, memberAccountIds }) => [id, memberAccountIds])).toEqual(
+          shared().map(({ id }) => [`gitlab-source:${id}`, undefined])
+        )
+      }
+    )
     it('lists every source as its own account when the organization does not search them together', async () => {
       const accounts = await list(rows())
 

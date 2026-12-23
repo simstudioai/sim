@@ -197,16 +197,17 @@ export async function readConnectorPermissionMetadata(
   return result
 }
 
-/** The length of one array field of each connector's snapshot metadata, without returning it. */
+/** The length of one array field of each connector's snapshot metadata, without returning it; 0 when it is not an array. */
 export async function countConnectorMetadataItems(
   connectorIds: readonly string[],
   field: string
 ): Promise<Map<string, number>> {
   const table = knowledgeConnectorPermissionSnapshot
+  const value = sql`${table.metadata} -> ${field}::text`
   const rows = await db
     .select({
       connectorId: table.connectorId,
-      items: sql<number>`coalesce(jsonb_array_length(${table.metadata} -> ${field}::text), 0)`,
+      items: sql<number>`case when jsonb_typeof(${value}) = 'array' then jsonb_array_length(${value}) else 0 end`,
     })
     .from(table)
     .where(inArray(table.connectorId, [...connectorIds]))

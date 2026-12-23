@@ -276,7 +276,7 @@ async function sourceSets(
   for (const entries of candidates) {
     const viewerProjects = entries.reduce((sum, { id }) => sum + (granted.get(id) ?? 0), 0)
     const hostTotal = hostProjects.get(entries[0].host) ?? 0
-    if (viewerProjects / hostTotal < MIN_COMBINED_GRANTED_SHARE) continue
+    if (!hostTotal || viewerProjects / hostTotal < MIN_COMBINED_GRANTED_SHARE) continue
     const ids = entries.map((entry) => entry.id).sort(compareStrings)
     for (const id of ids) sets.set(id, ids)
   }
