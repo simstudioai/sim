@@ -89,14 +89,34 @@ interface OmniboxSources {
   inlineAutocomplete?: boolean
 }
 
+/** A dotted hostname in any script (`bücher.de`, `пример.рф`), localhost, or an IP literal. */
 const HOST_LIKE_INPUT =
-  /^([a-z0-9-]+(\.[a-z0-9-]+)+|localhost|\d{1,3}(\.\d{1,3}){3}|\[[0-9a-f:]+\])(:\d+)?([/?#].*)?$/i
+  /^([\p{L}\p{M}\p{N}-]+(\.[\p{L}\p{M}\p{N}-]+)+|localhost|\d{1,3}(\.\d{1,3}){3}|\[[0-9a-f:]+\])(:\d+)?([/?#].*)?$/iu
+
+/**
+ * Loopback hosts, which take http:// since local dev servers rarely speak TLS. Chromium resolves
+ * every `*.localhost` name to loopback itself, as RFC 6761 reserves them.
+ */
+const LOOPBACK_INPUT =
+  /^(([a-z0-9-]+\.)*localhost|127\.\d{1,3}\.\d{1,3}\.\d{1,3}|\[::1\])(:\d+)?([/?#]|$)/i
 
 /** Whether an omnibox value should search rather than navigate directly. */
 export function isSearchQueryInput(raw: string): boolean {
   const input = raw.trim()
   if (!input || /^https?:\/\//i.test(input)) return false
   return input.includes(' ') || !HOST_LIKE_INPUT.test(input)
+}
+
+/**
+ * Omnibox-style resolution for the URL bar: explicit schemes pass through, host-looking input
+ * becomes a URL (http:// for loopback, https:// otherwise), and everything else runs as a Google
+ * search, like any browser's address bar.
+ */
+export function resolveUrlBarInput(raw: string): string {
+  const input = raw.trim()
+  if (/^https?:\/\//i.test(input)) return input
+  if (isSearchQueryInput(input)) return googleSearchUrl(input)
+  return `${LOOPBACK_INPUT.test(input) ? 'http' : 'https'}://${input}`
 }
 
 function timestamp(value: string | undefined): number {

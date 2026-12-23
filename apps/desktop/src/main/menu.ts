@@ -43,8 +43,6 @@ export interface MenuDeps {
   platform?: NodeJS.Platform
 }
 
-type MenuClick = NonNullable<MenuItemConstructorOptions['click']>
-
 /** The items both platforms' menus are assembled from. */
 interface SharedMenuItems {
   viewSubmenu: MenuItemConstructorOptions[]
@@ -61,8 +59,6 @@ interface SharedMenuItems {
   newChatItem: MenuItemConstructorOptions
   quickChatItem: MenuItemConstructorOptions
   closeWindowItem: MenuItemConstructorOptions
-  goBack: MenuClick
-  goForward: MenuClick
 }
 
 /**
@@ -79,6 +75,7 @@ export function buildMenuTemplate(deps: MenuDeps): MenuItemConstructorOptions[] 
 }
 
 function sharedMenuItems(deps: MenuDeps): SharedMenuItems {
+  const isWindows = (deps.platform ?? process.platform) === 'win32'
   /** Utility windows must not redirect resource commands into the hidden main window. */
   const focusedMainOrFallback = (focusedWindow: unknown): BrowserWindow | null => {
     if (focusedWindow instanceof BrowserWindow) {
@@ -168,16 +165,18 @@ function sharedMenuItems(deps: MenuDeps): SharedMenuItems {
     /**
      * The shell has no browser chrome, so an in-window integration connect
      * that leaves the app origin (the IdP's consent page) is otherwise a
-     * one-way door for anyone who decides not to finish it.
+     * one-way door for anyone who decides not to finish it. Each platform
+     * gets its own history keys, as in Chrome: Ctrl+[ and Ctrl+] are no
+     * browser keys off macOS, and editors such as Google Docs bind them.
      */
     {
       label: 'Back',
-      accelerator: 'CmdOrCtrl+[',
+      accelerator: isWindows ? 'Alt+Left' : 'CmdOrCtrl+[',
       click: traverseHistory('back'),
     },
     {
       label: 'Forward',
-      accelerator: 'CmdOrCtrl+]',
+      accelerator: isWindows ? 'Alt+Right' : 'CmdOrCtrl+]',
       click: traverseHistory('forward'),
     },
     {
@@ -354,8 +353,6 @@ function sharedMenuItems(deps: MenuDeps): SharedMenuItems {
     newChatItem,
     quickChatItem,
     closeWindowItem,
-    goBack: traverseHistory('back'),
-    goForward: traverseHistory('forward'),
   }
 }
 
@@ -373,8 +370,6 @@ function buildWindowsMenu({
   newChatItem,
   quickChatItem,
   closeWindowItem,
-  goBack,
-  goForward,
 }: SharedMenuItems): MenuItemConstructorOptions[] {
   return [
     {
@@ -399,22 +394,7 @@ function buildWindowsMenu({
     { role: 'editMenu' },
     {
       label: '&View',
-      submenu: [
-        ...viewSubmenu,
-        // Alt+Left/Right are the Windows browser-history keys; hidden so View keeps one row each.
-        {
-          label: 'Back',
-          accelerator: 'Alt+Left',
-          visible: false,
-          click: goBack,
-        },
-        {
-          label: 'Forward',
-          accelerator: 'Alt+Right',
-          visible: false,
-          click: goForward,
-        },
-      ],
+      submenu: viewSubmenu,
     },
     // No windowMenu role: off macOS it carries a Close item bound to Ctrl+W,
     // which would steal the hidden Close Tab accelerator.

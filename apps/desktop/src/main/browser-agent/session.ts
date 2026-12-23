@@ -109,6 +109,7 @@ import {
   resourceTabTargetIndex,
   zoomActionForShortcut,
 } from '@/main/resource-shortcuts'
+import type { PageKey } from '@/shared/page-keys'
 
 const logger = createLogger('BrowserAgentSession')
 
@@ -211,8 +212,11 @@ function isViewClosed(view: WebContentsView): boolean {
   return !contents || contents.isDestroyed()
 }
 
-/** A browser key the page gets first, named by its letter as the browser preload reports it. */
-type PageKey = 'f' | 'e'
+/** A closed tab, as Reopen Closed Tab brings it back. */
+interface ClosedTab {
+  url: string
+  history?: { entries: NavigationEntry[]; index: number }
+}
 
 interface PendingPageKey {
   timer: ReturnType<typeof setTimeout>
@@ -291,6 +295,8 @@ export interface AgentSessionEvents {
  * must never outlive the reports.
  */
 const MAX_RECENTLY_CLOSED_TABS = 10
+/** History entries a closed tab keeps on each side of its page, as Chrome's tab restore does. */
+const MAX_CLOSED_TAB_HISTORY_SIDE = 6
 const MAX_LIVE_TABS_PER_SCOPE = 32
 const MAX_LIVE_TABS_GLOBAL = 96
 /**
@@ -336,7 +342,16 @@ const USER_ACTIVATION_WINDOW_MS = 5_000
 type BrowserShortcut =
   'focus-omnibox' | 'new-tab' | 'close-tab' | 'find' | 'reload' | 'hard-reload' | UserOnlyShortcut
 
-type UserOnlyShortcut = 'back' | 'forward' | 'previous-tab' | 'next-tab' | 'stop' | 'ask-about-page'
+type UserOnlyShortcut =
+  | 'back'
+  | 'forward'
+  | 'previous-tab'
+  | 'next-tab'
+  | 'stop'
+  | 'ask-about-page'
+  | 'print'
+  | 'find-next'
+  | 'find-previous'
 /** Shortcuts that move the user's history, tabs, or load; keystrokes the agent sends never trigger them. */
 const USER_ONLY_SHORTCUTS: ReadonlySet<BrowserShortcut> = new Set<UserOnlyShortcut>([
   'back',
@@ -345,6 +360,9 @@ const USER_ONLY_SHORTCUTS: ReadonlySet<BrowserShortcut> = new Set<UserOnlyShortc
   'next-tab',
   'stop',
   'ask-about-page',
+  'print',
+  'find-next',
+  'find-previous',
 ])
 
 function isUserOnlyShortcut(shortcut: BrowserShortcut): shortcut is UserOnlyShortcut {
@@ -380,6 +398,7 @@ function browserShortcutForInput(
 
   if (input.alt) {
     if (input.shift || otherModifier) return null
+    if (!isMac && !input.control && input.key.toLowerCase() === 'd') return 'focus-omnibox'
     const arrow = input.key === 'ArrowLeft' ? 'left' : input.key === 'ArrowRight' ? 'right' : null
     if (!arrow) return null
     // As in Chrome, these win even inside a text field.
@@ -398,6 +417,10 @@ function browserShortcutForInput(
     if (input.shift || input.control) return 'hard-reload'
     return input.meta ? null : 'reload'
   }
+  if (!isMac && !input.control && !input.meta) {
+    if (input.key === 'F3') return input.shift ? 'find-previous' : 'find-next'
+    if (input.key === 'F6' && !input.shift) return 'focus-omnibox'
+  }
   if (!primaryModifier || otherModifier) return null
 
   if (!isMac && !input.shift && (input.key === 'PageUp' || input.key === 'PageDown')) {
@@ -405,6 +428,7 @@ function browserShortcutForInput(
   }
   const key = input.key.toLowerCase()
   if (key === 'r') return input.shift ? 'hard-reload' : 'reload'
+  if (key === 'g') return input.shift ? 'find-previous' : 'find-next'
   if (input.shift) {
     if (!isMac) return null
     // Physical key: Shift turns the bracket into a brace on most layouts.
@@ -423,6 +447,8 @@ function browserShortcutForInput(
       return 'find'
     case 'e':
       return 'ask-about-page'
+    case 'p':
+      return 'print'
     default:
       return null
   }
@@ -430,7 +456,7 @@ function browserShortcutForInput(
 
 interface BrowserScopeState {
   tabs: AgentTab[]
-  recentlyClosedTabUrls: string[]
+  recentlyClosedTabs: ClosedTab[]
   activeTabId: string | null
   automationTabId: string | null
   visibleTabUserSelected: boolean
@@ -465,6 +491,8 @@ interface BrowserScopeState {
    */
   findingTabId: string | null
   findingRequestId: number | null
+  /** What that find is looking for, so the page's own find-next key can step it. */
+  findingQuery: string
   /**
    * When the user last clicked, scrolled or typed in the tab the agent drives, and in which tab:
    * activity in a tab the agent no longer drives (closed, replaced) holds nothing up.
@@ -475,7 +503,7 @@ interface BrowserScopeState {
 function createBrowserScopeState(): BrowserScopeState {
   return {
     tabs: [],
-    recentlyClosedTabUrls: [],
+    recentlyClosedTabs: [],
     activeTabId: null,
     automationTabId: null,
     visibleTabUserSelected: false,
@@ -494,6 +522,7 @@ function createBrowserScopeState(): BrowserScopeState {
     automationNeedsAttention: false,
     findingTabId: null,
     findingRequestId: null,
+    findingQuery: '',
     userIntervention: null,
   }
 }
@@ -576,9 +605,7 @@ function bindToBrowserScope<Args extends unknown[], Result>(
  * Array proxy retained to keep the tab-management code readable while every
  * operation resolves against the AsyncLocalStorage-bound chat scope.
  */
-function scopedArray<Key extends 'tabs' | 'recentlyClosedTabUrls'>(
-  key: Key
-): BrowserScopeState[Key] {
+function scopedArray<Key extends 'tabs' | 'recentlyClosedTabs'>(key: Key): BrowserScopeState[Key] {
   return new Proxy([] as unknown[], {
     get: (_target, property) => {
       const array = browserScopeState()[key] as unknown[]
@@ -591,7 +618,7 @@ function scopedArray<Key extends 'tabs' | 'recentlyClosedTabUrls'>(
 }
 
 const tabs = scopedArray('tabs')
-const recentlyClosedTabUrls = scopedArray('recentlyClosedTabUrls')
+const recentlyClosedTabs = scopedArray('recentlyClosedTabs')
 const currentScope = new Proxy({} as BrowserScopeState, {
   get: (_target, property) =>
     browserScopeState()[
@@ -1453,7 +1480,7 @@ function isActivationOnlyBrowserScope(scopeId: string): boolean {
   return (
     state?.activationOnly === true &&
     state.tabs.length === 0 &&
-    state.recentlyClosedTabUrls.length === 0 &&
+    state.recentlyClosedTabs.length === 0 &&
     state.activeTabId === null &&
     state.automationTabId === null &&
     state.nextTabId === 1 &&
@@ -2690,8 +2717,8 @@ function openRendererFind(): void {
 }
 
 /**
- * Gives the page the user's find or ask-about-page key first, as Chrome does with find: a
- * document editor's own binding (Docs find, Notion's inline code on Mod+E) keeps it, and Sim acts
+ * Gives the page the user's find, ask-about-page, print or find-next key first, as Chrome does:
+ * a document editor's own binding (Docs find and print, Notion's inline code on Mod+E) keeps it, and Sim acts
  * only when the page leaves it alone. The browser preload reports that from the top-level
  * document. With focus inside a web frame the preload never sees the key, so the frame (Docs
  * types into one) is left to handle it; a built-in viewer's frame, such as the PDF viewer's, has
@@ -2742,6 +2769,7 @@ function stopFindOnTab(tabId: string | null): void {
   if (currentScope.findingTabId === tabId) {
     currentScope.findingTabId = null
     currentScope.findingRequestId = null
+    currentScope.findingQuery = ''
   }
 }
 
@@ -2779,6 +2807,7 @@ export function findInActiveTab(request: BrowserFindRequest): void {
     stopFindOnTab(currentScope.findingTabId)
   }
   currentScope.findingTabId = tab.id
+  currentScope.findingQuery = request.query
   currentScope.findingRequestId = tab.view.webContents.findInPage(request.query, {
     forward: request.forward,
     // Electron's name is misleading: true begins a new finding session, while
@@ -3304,10 +3333,34 @@ function initializeTabView(
           awaitPageKey(tab, 'e', () => void addPageToChat(contents))
           return
         }
+        if (shortcut === 'print') {
+          awaitPageKey(tab, 'p', () => contents.print({ printBackground: true }))
+          return
+        }
+        if (shortcut === 'find-next' || shortcut === 'find-previous') {
+          // Only a find running on this page claims the key; otherwise it is the page's.
+          if (tab.id !== currentScope.findingTabId) return
+          const step = () =>
+            findInActiveTab({
+              query: currentScope.findingQuery,
+              forward: shortcut === 'find-next',
+              newSession: false,
+            })
+          // F3 is no page key; Mod+G is, as an editor's go-to-line or its own find next.
+          if (input.key === 'F3') {
+            event.preventDefault()
+            step()
+          } else {
+            awaitPageKey(tab, 'g', step)
+          }
+          return
+        }
         event.preventDefault()
         runTabShortcut(tab, shortcut)
         return
       }
+      // The agent's keys never pull the user's focus into Sim's address bar.
+      if (shortcut === 'focus-omnibox' && agentInput) return
       if (shortcut === 'find' && !agentInput && tab) {
         awaitPageKey(tab, 'f', () => openFindForTab(tab))
         return
@@ -3900,6 +3953,14 @@ function holdsUnrestorableState(contents: WebContents): Promise<boolean> {
     .catch(() => true)
 }
 
+/** A page's back/forward list, with scroll and form state, as a fresh view loads it back. */
+function liveHistory(contents: WebContents): NonNullable<AgentTab['restoreHistory']> {
+  return {
+    entries: contents.navigationHistory.getAllEntries(),
+    index: contents.navigationHistory.getActiveIndex(),
+  }
+}
+
 /**
  * Swaps an idle tab's view for one that has never navigated, which has no
  * renderer process, and closes the old page. The tab stays listed with its
@@ -3909,10 +3970,7 @@ function holdsUnrestorableState(contents: WebContents): Promise<boolean> {
 function unloadTab(tab: AgentTab): void {
   const contents = tab.view.webContents
   const url = contents.getURL()
-  const restoreHistory = {
-    entries: contents.navigationHistory.getAllEntries(),
-    index: contents.navigationHistory.getActiveIndex(),
-  }
+  const restoreHistory = liveHistory(contents)
   const restoreTitle = contents.getTitle()
   dismissFind(tab.id)
   // A tab's URL always belongs to the session its view was created in.
@@ -4255,21 +4313,48 @@ export function requireAutomationTab(): AgentTab {
   return tab
 }
 
+/**
+ * What Reopen Closed Tab brings back: the page the tab showed, which is the failed address when
+ * an error page was up, and the restorable history around it.
+ */
+function closedTabOf(tab: AgentTab, contents: WebContents): ClosedTab {
+  const url = sanitizeRestorableUrl(tab.pageIssue?.url ?? tabUrl(tab)) ?? 'about:blank'
+  const full = tab.pendingRestoreUrl ? tab.restoreHistory : liveHistory(contents)
+  const active = full?.entries[full.index]
+  if (!full || !active) return { url }
+  const entries = full.entries
+    .slice(
+      Math.max(0, full.index - MAX_CLOSED_TAB_HISTORY_SIDE),
+      full.index + MAX_CLOSED_TAB_HISTORY_SIDE + 1
+    )
+    .filter((entry) => sanitizeRestorableUrl(entry.url) === entry.url)
+  const index = entries.indexOf(active)
+  return index < 0 ? { url } : { url, history: { entries, index } }
+}
+
 /** Restores the most recently closed regular tab for the current app session. */
 export function reopenClosedTab(): AgentTab | null {
   restoreBrowserSession()
-  const url = recentlyClosedTabUrls.shift()
-  if (!url) return null
+  const closed = recentlyClosedTabs.shift()
+  if (!closed) return null
 
   currentScope.visibleTabUserSelected = true
+  const { url, history } = closed
   const tab = addTabInternal({ url })
   if (url !== 'about:blank') {
     // No checkAgentUrl here, unlike the tool-driven navigations: the stored
-    // URL was already sanitized to http(s) on close, and the partition's
+    // URLs were already sanitized to http(s) on close, and the partition's
     // onBeforeRequest still runs the full DNS-resolving SSRF check on the
     // document load. Pre-checking would only buy a nicer error, and there is
     // no model to report one to — this path is a user keystroke.
-    void tab.view.webContents.loadURL(url).catch(() => {})
+    const contents = tab.view.webContents
+    const load = history
+      ? restoreTabHistory(contents, history).then(() => {
+          // A page that failed before committing is not in the history; load it on top.
+          if (history.entries[history.index].url !== url) return contents.loadURL(url)
+        })
+      : contents.loadURL(url)
+    void load.catch(() => {})
   }
   return tab
 }
@@ -4383,9 +4468,9 @@ function removeTab(
   discardPendingTabRestore(tab)
   revokeTabMediaPermissions(tab, false)
   if (contents) {
-    recentlyClosedTabUrls.unshift(sanitizeRestorableUrl(tabUrl(tab)) ?? 'about:blank')
-    if (recentlyClosedTabUrls.length > MAX_RECENTLY_CLOSED_TABS) {
-      recentlyClosedTabUrls.length = MAX_RECENTLY_CLOSED_TABS
+    recentlyClosedTabs.unshift(closedTabOf(tab, contents))
+    if (recentlyClosedTabs.length > MAX_RECENTLY_CLOSED_TABS) {
+      recentlyClosedTabs.length = MAX_RECENTLY_CLOSED_TABS
     }
   }
   const transferBrowserFocus =
@@ -4579,7 +4664,7 @@ function closeLiveTabs(): void {
       tab.view.webContents.close()
     }
   }
-  recentlyClosedTabUrls.length = 0
+  recentlyClosedTabs.length = 0
   currentScope.activeTabId = null
   currentScope.automationTabId = null
   currentScope.automationActive = false
