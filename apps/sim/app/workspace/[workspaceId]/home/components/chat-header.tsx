@@ -1,6 +1,6 @@
 'use client'
 
-import { Chip } from '@sim/emcn'
+import { Chip, OverflowText } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { type MothershipChatOwner, useMothershipChatName } from '@/hooks/queries/mothership-chats'
 
@@ -13,15 +13,15 @@ interface ChatHeaderProps {
 }
 
 /**
- * Every chat's top bar, workspace and organization alike: the chat's name, then New. The panel
- * toggle overlays its end.
+ * Every chat's top bar, workspace and organization alike: the chat's name in a button's regular
+ * type, fading into a tooltip when it runs long, then New. The panel toggle overlays its end.
  */
 export function ChatHeader({ owner, chatId, onNew, newPending = false }: ChatHeaderProps) {
   const name = useMothershipChatName(owner, chatId)
   return (
     <>
-      <h1 className='min-h-5 min-w-0 flex-1 truncate text-sm font-medium text-[var(--text-primary)]'>
-        {name}
+      <h1 className='flex min-h-5 min-w-0 flex-1 text-sm text-[var(--text-primary)]'>
+        {name && <OverflowText label={name} />}
       </h1>
       {onNew && (
         <Chip

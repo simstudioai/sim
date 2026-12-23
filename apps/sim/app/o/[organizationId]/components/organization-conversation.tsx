@@ -558,9 +558,7 @@ function OrganizationConversationContent({
             onRetryLoad={chat.retryChatHistory}
             isRetryingLoad={chat.isRetryingChatHistory}
             onSubmit={send}
-            onStopGeneration={() => {
-              void chat.stopGeneration()
-            }}
+            onStopGeneration={handleStopGeneration}
             messageQueue={chat.messageQueue}
             editingQueuedId={chat.editingQueuedId}
             dispatchingHeadId={chat.dispatchingHeadId}
