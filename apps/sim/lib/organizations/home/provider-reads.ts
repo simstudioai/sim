@@ -52,6 +52,19 @@ const OUTLOOK_EVENT_FIELDS = [
 const UNKNOWN_SENDER = 'Unknown sender'
 const NO_SUBJECT = '(No subject)'
 
+/**
+ * The tools whose requests each read below sends. A widget runs a read only when the viewer's
+ * permission group denies none of them, so `deniedTools` binds Home as it binds the assistant.
+ */
+export const HOME_READ_TOOL_IDS = {
+  gmailThreads: [gmailListThreadsV2Tool.id, gmailGetThreadV2Tool.id],
+  outlookMessages: [outlookReadTool.id],
+  googleCalendarDay: [googleCalendarListTool.id],
+  outlookCalendarDay: [outlookCalendarListEventsTool.id],
+  googleCalendars: [googleCalendarListCalendarsTool.id],
+  outlookCalendars: [outlookListCalendarsTool.id],
+} as const
+
 type HomeProviderFailure =
   /** The provider rejected this access token; a refreshed one may still work. */
   | 'token_rejected'

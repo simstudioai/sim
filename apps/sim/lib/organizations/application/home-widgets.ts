@@ -38,6 +38,7 @@ import {
 import {
   type GmailThreadCursor,
   gmailThreadsStillNeeded,
+  HOME_READ_TOOL_IDS,
   type HomeCalendarEvent,
   type HomeCalendarOption,
   type HomeCalendarWindow,
@@ -52,6 +53,7 @@ import {
   readOutlookMessages,
 } from '@/lib/organizations/home/provider-reads'
 import { canConnectSearchIntegrations } from '@/lib/organizations/surface'
+import { createToolAccessGate } from '@/lib/permission-groups/operation-access'
 
 const logger = createLogger('OrganizationHomeWidgets')
 
@@ -123,7 +125,11 @@ interface ViewerAccountRead extends ProviderTokenInput {
   withToken: AccountTokenRead
 }
 
-type ViewerAccountReader<T> = (accessToken: string, account: ViewerAccountRead) => Promise<T[]>
+/** A provider's read for a widget, and the tools whose requests it sends. */
+interface ViewerAccountReader<T> {
+  tools: readonly string[]
+  read: (accessToken: string, account: ViewerAccountRead) => Promise<T[]>
+}
 
 /**
  * Reads the viewer's own accounts for a widget. The account list is scoped to the acting user's
@@ -147,6 +153,8 @@ async function readViewerAccounts<T>(
   // The member Integrations page's rule, less what the use case established before running this.
   if (!memberScoped || !canConnectSearchIntegrations(config))
     throw new OrchestrationError('forbidden', 'Integrations are not available to you here')
+  // A provider counts as allowed while any of its tools is, so each read also checks its own tools.
+  const isToolAllowed = createToolAccessGate(config?.deniedTools)
   // The boundary the assistant's direct tools answer to, which a widget must not sidestep. Read
   // fresh on each widget read, so a revoked approval or a tightened policy applies on the next one.
   const [owned, isProviderContentReadable] = await Promise.all([
@@ -160,8 +168,10 @@ async function readViewerAccounts<T>(
   const candidates = accounts
     .flatMap((account) => {
       const provider = findCredentialGroupProviderFromProviderId(account.providerId)
-      const read = provider && readers[provider]
-      return provider && read ? [{ ...account, provider, read }] : []
+      const reader = provider && readers[provider]
+      if (!provider || !reader) return []
+      const offered = allowed.includes(provider) && reader.tools.every(isToolAllowed)
+      return [{ ...account, provider, offered, read: reader.read }]
     })
     .sort((left, right) => compareStrings(left.credentialId, right.credentialId))
   if (candidates.length === 0) return { accounts: [], rows: [] }
@@ -173,13 +183,8 @@ async function readViewerAccounts<T>(
     ])
   )
 
-  const isReadable = ({
-    provider,
-    providerId,
-    status,
-    credentialId,
-  }: (typeof candidates)[number]) =>
-    allowed.includes(provider) &&
+  const isReadable = ({ offered, providerId, status, credentialId }: (typeof candidates)[number]) =>
+    offered &&
     readable.get(providerId) === true &&
     status !== 'needs_reauth' &&
     ownedIds.has(credentialId)
@@ -192,7 +197,7 @@ async function readViewerAccounts<T>(
 
   const results = await Promise.all(
     candidates.map(async (candidate) => {
-      const { credentialId, displayName, provider, providerId, status, read } = candidate
+      const { credentialId, displayName, offered, providerId, status, read } = candidate
       const settled = (state: HomeWidgetAccount['state'], rows: T[] = []) => ({
         account: {
           credentialId,
@@ -201,7 +206,7 @@ async function readViewerAccounts<T>(
         },
         rows: rows.map((row) => ({ ...row, credentialId })),
       })
-      if (!allowed.includes(provider) || !readable.get(providerId)) return settled('not_offered')
+      if (!offered || !readable.get(providerId)) return settled('not_offered')
       if (status === 'needs_reauth') return settled('needs_reauth')
       if (!ownedIds.has(credentialId)) return settled('not_offered')
       if (!toRead.has(credentialId)) return settled('not_read')
@@ -282,16 +287,22 @@ export const readOrganizationHomeEmail = defineOrganizationAccountsUseCase({
     const result = await readViewerAccounts<HomeEmailThread>(
       { context, principal },
       {
-        gmail: async (accessToken, account) => {
-          const { threads, cursor } = await readGmailThreads({
-            accessToken,
-            signal,
-            count: Math.ceil(HOME_EMAIL_THREAD_LIMIT / account.readableAccounts),
-          })
-          cursors.set(account.credentialId, { ...cursor, account })
-          return threads
+        gmail: {
+          tools: HOME_READ_TOOL_IDS.gmailThreads,
+          read: async (accessToken, account) => {
+            const { threads, cursor } = await readGmailThreads({
+              accessToken,
+              signal,
+              count: Math.ceil(HOME_EMAIL_THREAD_LIMIT / account.readableAccounts),
+            })
+            cursors.set(account.credentialId, { ...cursor, account })
+            return threads
+          },
         },
-        outlook: (accessToken) => readOutlookMessages({ accessToken, signal }),
+        outlook: {
+          tools: HOME_READ_TOOL_IDS.outlookMessages,
+          read: (accessToken) => readOutlookMessages({ accessToken, signal }),
+        },
       }
     )
     await readRemainingGmailThreads(result, cursors, signal)
@@ -372,14 +383,20 @@ export const readOrganizationHomeCalendar = defineOrganizationAccountsUseCase({
     const { accounts, rows } = await readViewerAccounts<HomeCalendarEvent>(
       { context, principal },
       {
-        'google-calendar': (accessToken, account) =>
-          readPickedCalendar(pick(account), (calendarId) =>
-            readGoogleCalendarDay({ accessToken, signal, window, calendarId })
-          ),
-        outlook: (accessToken, account) =>
-          readPickedCalendar(pick(account), (calendarId) =>
-            readOutlookCalendarDay({ accessToken, signal, window, calendarId })
-          ),
+        'google-calendar': {
+          tools: HOME_READ_TOOL_IDS.googleCalendarDay,
+          read: (accessToken, account) =>
+            readPickedCalendar(pick(account), (calendarId) =>
+              readGoogleCalendarDay({ accessToken, signal, window, calendarId })
+            ),
+        },
+        outlook: {
+          tools: HOME_READ_TOOL_IDS.outlookCalendarDay,
+          read: (accessToken, account) =>
+            readPickedCalendar(pick(account), (calendarId) =>
+              readOutlookCalendarDay({ accessToken, signal, window, calendarId })
+            ),
+        },
       }
     )
     return {
@@ -400,8 +417,14 @@ export const listOrganizationHomeCalendars = defineOrganizationAccountsUseCase({
     const { accounts, rows } = await readViewerAccounts<HomeCalendarOption>(
       { context, principal },
       {
-        'google-calendar': (accessToken) => listGoogleCalendars({ accessToken, signal }),
-        outlook: (accessToken) => listOutlookCalendars({ accessToken, signal }),
+        'google-calendar': {
+          tools: HOME_READ_TOOL_IDS.googleCalendars,
+          read: (accessToken) => listGoogleCalendars({ accessToken, signal }),
+        },
+        outlook: {
+          tools: HOME_READ_TOOL_IDS.outlookCalendars,
+          read: (accessToken) => listOutlookCalendars({ accessToken, signal }),
+        },
       }
     )
     return { accounts, calendars: rows }

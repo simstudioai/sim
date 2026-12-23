@@ -509,6 +509,37 @@ describe('what a widget reports', () => {
     expect(tokens).not.toContain(`Bearer token-for-${memberGmail}`)
   })
 
+  it('stops reading mail whose read tool the permission group denies, though other tools of its provider stay allowed', async () => {
+    const tokens = serveProviders()
+    permissionGroup.config = {
+      ...DEFAULT_PERMISSION_GROUP_CONFIG,
+      deniedTools: ['gmail_get_thread_v2'],
+    }
+    const email = await readOrganizationHomeEmail.execute({ principal: session(memberId), input })
+    expect(email.accounts.find((a) => a.credentialId === memberGmail)?.state).toBe('not_offered')
+    expect(email.accounts.find((a) => a.credentialId === memberOutlook)?.state).toBe('ready')
+    expect(tokens).not.toContain(`Bearer token-for-${memberGmail}`)
+  })
+
+  it('stops reading a calendar whose read tool the permission group denies, leaving that account’s mail', async () => {
+    const tokens = serveProviders()
+    permissionGroup.config = {
+      ...DEFAULT_PERMISSION_GROUP_CONFIG,
+      deniedTools: ['outlook_calendar_list_events'],
+    }
+    const calendar = await readOrganizationHomeCalendar.execute({
+      principal: session(memberId),
+      input: day,
+    })
+    expect(calendar.accounts.find((a) => a.credentialId === memberOutlook)?.state).toBe(
+      'not_offered'
+    )
+    expect(calendar.accounts.find((a) => a.credentialId === memberCalendar)?.state).toBe('ready')
+    expect(tokens).not.toContain(`Bearer token-for-${memberOutlook}`)
+    const email = await readOrganizationHomeEmail.execute({ principal: session(memberId), input })
+    expect(email.accounts.find((a) => a.credentialId === memberOutlook)?.state).toBe('ready')
+  })
+
   it('refuses a member whose permission group withholds Search, before any provider', async () => {
     serveProviders()
     permissionGroup.config = { ...DEFAULT_PERMISSION_GROUP_CONFIG, hideKnowledgeBaseTab: true }
