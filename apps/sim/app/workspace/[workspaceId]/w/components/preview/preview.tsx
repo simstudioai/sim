@@ -81,7 +81,7 @@ export function Preview({ workflowState, autoSelectLeftmost = true }: PreviewPro
 
   return (
     <PreviewScope>
-      <div className='relative flex h-full w-full overflow-hidden'>
+      <div className='relative flex size-full overflow-hidden'>
         <div role='presentation' className='h-full flex-1'>
           <PreviewWorkflow
             workflowState={workflowState}
