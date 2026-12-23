@@ -17,6 +17,7 @@ import {
   cn,
   Library,
   Spinner,
+  toast,
   useNativeSurfaceOcclusionReady,
   useOverlayPresence,
 } from '@sim/emcn'
@@ -164,7 +165,7 @@ function SearchModalContent({
   pageContext: routeContext = null,
   hasEditRole = false,
   hasAdminRole = false,
-  editPaused = false,
+  editPausedReason,
   onCreateWorkflow,
   onCreateFolder,
   onImportWorkflow,
@@ -310,11 +311,15 @@ function SearchModalContent({
   const actions = useMemo((): ActionItem[] => {
     const list: ActionItem[] = []
     const invoke = (id: string) => () => invokeCommand(id)
-    /** An edit command runs only while the connection allows edits, like the page's own control. */
+    /**
+     * An edit command runs only while the connection allows edits. The palette has no disabled
+     * row, so a paused one reports the reason the page's own control shows.
+     */
     const whileEditable =
       (run: () => void): (() => void) =>
       () => {
-        if (!editPaused) run()
+        if (editPausedReason) toast.info(editPausedReason)
+        else run()
       }
     const edit = (id: string) => whileEditable(invoke(id))
     /** The open record's Copy ID, as its row menu offers it. */
@@ -682,7 +687,7 @@ function SearchModalContent({
     currentWorkflowId,
     hasEditRole,
     hasAdminRole,
-    editPaused,
+    editPausedReason,
     pageContext,
     onCreateWorkflow,
     onCreateFolder,
