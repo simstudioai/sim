@@ -33,6 +33,8 @@ const mocks = vi.hoisted(() => ({
   grants: vi.fn(),
   metadata: vi.fn(),
   granting: vi.fn(),
+  imported: vi.fn(),
+  granted: vi.fn(),
 }))
 vi.mock('@/lib/core/config/feature-flags', () => featureFlagsMock)
 vi.mock('@/lib/knowledge/access/scope', () => knowledgeAccessScopeMock)
@@ -42,6 +44,8 @@ vi.mock('@/connectors/gitlab/permission-config/repository', async (importOrigina
 }))
 vi.mock('@/lib/knowledge/connectors/permission-store', () => ({
   connectorsGrantingSubject: mocks.granting,
+  countConnectorMetadataItems: mocks.imported,
+  countGrantedCollections: mocks.granted,
   hasConnectorPermissionGrant: mocks.grant,
   readConnectorPermissionGrants: mocks.grants,
   readConnectorPermissionMetadata: mocks.metadata,
@@ -1315,6 +1319,8 @@ describe('GitLab group sources searched together', () => {
         }))
       )
       mocks.granting.mockImplementation(async (ids: string[]) => new Set(ids))
+      mocks.imported.mockImplementation(async (ids: string[]) => new Map(ids.map((id) => [id, 10])))
+      mocks.granted.mockImplementation(async (ids: string[]) => ids.length * 10)
     })
     it('lists CSV group sources sharing a host, token and settings as one account', async () => {
       featureFlagsMockFns.mockIsFeatureEnabled.mockResolvedValue(true)
@@ -1369,6 +1375,77 @@ describe('GitLab group sources searched together', () => {
         ])
       )
     })
+    it.each([
+      { granted: 999, combined: false },
+      { granted: 1000, combined: true },
+    ])(
+      'combines sources granting the viewer $granted of the host’s 10,000 imported projects: $combined',
+      async ({ granted, combined }) => {
+        featureFlagsMockFns.mockIsFeatureEnabled.mockResolvedValue(true)
+        const ids = shared().map(({ id }) => id)
+        mocks.granting.mockResolvedValue(new Set(ids))
+        mocks.imported.mockResolvedValue(
+          new Map([...ids.map((id): [string, number] => [id, 200]), ['source-big', 8800]])
+        )
+        mocks.granted.mockResolvedValue(granted)
+
+        const accounts = await list([
+          ...shared(),
+          { ...groupSource('source-big'), token: 'token-a' },
+        ])
+
+        expect(accounts.map(({ id, memberAccountIds }) => [id, memberAccountIds])).toEqual(
+          combined
+            ? [['gitlab-source:source-a', ids.map((id) => `gitlab-source:${id}`)]]
+            : ids.map((id) => [`gitlab-source:${id}`, undefined])
+        )
+      }
+    )
+    it('counts a project granted through several overlapping groups once toward the viewer’s share', async () => {
+      featureFlagsMockFns.mockIsFeatureEnabled.mockResolvedValue(true)
+      const ids = shared().map(({ id }) => id)
+      mocks.granting.mockResolvedValue(new Set(ids))
+      mocks.imported.mockResolvedValue(
+        new Map([...ids.map((id): [string, number] => [id, 100]), ['source-big', 4400]])
+      )
+      mocks.granted.mockResolvedValue(100)
+
+      const accounts = await list([...shared(), { ...groupSource('source-big'), token: 'token-a' }])
+
+      expect(mocks.granted.mock.calls).toEqual([[ids, own]])
+      expect(accounts.map(({ id, memberAccountIds }) => [id, memberAccountIds])).toEqual(
+        ids.map((id) => [`gitlab-source:${id}`, undefined])
+      )
+    })
+    it('lists each source alone while any group source on the host has no known catalog size', async () => {
+      featureFlagsMockFns.mockIsFeatureEnabled.mockResolvedValue(true)
+      const ids = shared().map(({ id }) => id)
+      mocks.granting.mockResolvedValue(new Set(ids))
+      mocks.imported.mockResolvedValue(new Map(ids.map((id): [string, number] => [id, 200])))
+      mocks.granted.mockResolvedValue(1000)
+
+      const accounts = await list([...shared(), { ...groupSource('source-big'), token: 'token-a' }])
+
+      expect(accounts.map(({ id, memberAccountIds }) => [id, memberAccountIds])).toEqual(
+        ids.map((id) => [`gitlab-source:${id}`, undefined])
+      )
+    })
+    it.each([0, 10])(
+      'lists each source alone when the host’s snapshots report no imported projects, granting the viewer %i each',
+      async (granted) => {
+        featureFlagsMockFns.mockIsFeatureEnabled.mockResolvedValue(true)
+        mocks.imported.mockImplementation(
+          async (ids: string[]) => new Map(ids.map((id) => [id, 0]))
+        )
+        mocks.granted.mockImplementation(async (ids: string[]) => ids.length * granted)
+
+        const accounts = await list(shared())
+
+        expect(accounts.map(({ id, memberAccountIds }) => [id, memberAccountIds])).toEqual(
+          shared().map(({ id }) => [`gitlab-source:${id}`, undefined])
+        )
+      }
+    )
     it('lists every source as its own account when the organization does not search them together', async () => {
       const accounts = await list(rows())
 
