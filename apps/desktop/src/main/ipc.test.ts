@@ -1345,6 +1345,29 @@ describe('registerIpcHandlers', () => {
     expect(deps.browserPanel.setBounds).toHaveBeenCalledOnce()
   })
 
+  it('shows the browser once the profile gate opens when nothing overtook the show', async () => {
+    const { invoke, on } = collectHandlers()
+    await invoke.get('browser-agent:activate-scope')?.(activeAppEvent, 'chat-show')
+    let open: (ready: boolean) => void = () => {}
+    deps.browserProfileReady = () =>
+      new Promise<boolean>((resolve) => {
+        open = resolve
+      })
+    const bounds = { x: 0, y: 0, width: 400, height: 300 }
+    on.get('browser-agent:set-panel-bounds')?.(activeAppEvent, bounds, undefined, 'chat-show')
+    expect(deps.browserPanel.setBounds).not.toHaveBeenCalled()
+
+    open(true)
+    await vi.waitFor(() =>
+      expect(deps.browserPanel.setBounds).toHaveBeenCalledWith(
+        activeSender.sender,
+        bounds,
+        undefined,
+        'chat-show'
+      )
+    )
+  })
+
   it('checks a browser message held behind the profile gate again once the gate opens', async () => {
     const { invoke, on } = collectHandlers()
     const panelAction = vi.spyOn(browserDriver, 'handlePanelAction').mockResolvedValue()

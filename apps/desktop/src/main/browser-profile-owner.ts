@@ -41,10 +41,11 @@ export function browserProfileHasOwner(config: OwnerConfig): boolean {
 
 /**
  * Keeps the profile shut for its owner, after their session ended by itself or
- * while a new session cannot be read, until a sign-in proves who is back.
+ * while a new session cannot be read, until a sign-in proves who is back. A
+ * profile with no recorded owner is held for no one, so the next check wipes it.
  */
 export function holdBrowserProfileForOwner(config: OwnerConfig): void {
-  write(config, readOwner(config), true)
+  write(config, readOwner(config) ?? null, true)
 }
 
 /**
@@ -96,22 +97,21 @@ export interface BrowserProfileGate {
   /**
    * Checks who is signed in against the profile's owner; see
    * {@link followBrowserProfileOwner}. Checks run one at a time. A check for a
-   * new session token holds the profile from the moment it is asked for until
-   * it reads who signed in: a sign-in can replace the account without a
-   * sign-out first. The launch check does not, since the owner was settled for
-   * the session the app last ran with, or the profile is still held.
+   * new session token shuts the gate until it settles: a sign-in can replace
+   * the account without a sign-out first. The launch check does not, since the
+   * owner was settled for the session the app last ran with, unless a quit
+   * interrupted a shutting check, which it then finishes as one.
    */
   follow(options?: { shut?: boolean }): Promise<void>
   /**
-   * Whether the profile may be used: `true` at once unless it is held, for an
-   * owner whose session ended or while a new session is checked, otherwise
-   * once the checks settle. A held profile stays shut until the owner is
-   * confirmed or it is wiped, so whoever signs in next never sees a page,
-   * cookie or password of the previous owner's. A shutting check makes up to
-   * three account reads, a few seconds apart, plus any check queued ahead of
-   * it; an account it still cannot read keeps the profile held and closes its
-   * pages. Asking while held reads the account again, at most every few
-   * seconds.
+   * Whether the profile may be used: `true` at once unless a shutting check is
+   * under way or the profile is held for its owner, otherwise once every check
+   * settles. A held profile stays shut until the owner is confirmed or it is
+   * wiped, so whoever signs in next never sees a page, cookie or password of
+   * the previous owner's. A shutting check makes up to three account reads, a
+   * few seconds apart, plus any check queued ahead of it; an account it still
+   * cannot read holds the profile and closes its pages. Asking while held
+   * reads the account again, at most every few seconds.
    */
   ready(): true | Promise<boolean>
 }
@@ -132,51 +132,70 @@ export function createBrowserProfileGate(deps: {
 }): BrowserProfileGate {
   let checks: Promise<void> = Promise.resolve()
   let pendingChecks = 0
+  let shuttingChecks = 0
   let lastCheckedAt = 0
   const held = () => deps.config.get('browserProfileAwaitsOwner') === true
+  /** On disk only for a quit mid-check: in memory, `shuttingChecks` already keeps the gate shut. */
+  const markShuttingCheck = (pending: boolean) => {
+    deps.config.set('browserProfileCheckPending', pending || undefined)
+    if (!deps.config.flush()) logger.warn('Could not persist a built-in browser account check')
+  }
   const follow: BrowserProfileGate['follow'] = ({ shut = true } = {}) => {
-    // Held on disk before the read, so a quit or crash mid-check leaves it shut at the next launch.
-    if (shut && !deps.signingOut()) {
-      try {
-        holdBrowserProfileForOwner(deps.config)
-      } catch (error) {
-        logger.error('Could not hold the built-in browser while a new session is checked', {
-          error,
-        })
-      }
-    }
+    const shuts = shut || deps.config.get('browserProfileCheckPending') === true
     pendingChecks++
+    if (shuts && shuttingChecks++ === 0) markShuttingCheck(true)
     checks = checks
       .then(async () => {
         if (deps.signingOut()) return
         let userId = await deps.readUser()
-        for (const delayMs of shut ? UNREADABLE_ACCOUNT_RETRY_MS : []) {
+        for (const delayMs of shuts ? UNREADABLE_ACCOUNT_RETRY_MS : []) {
           if (userId !== null) break
           await sleep(delayMs)
           userId = await deps.readUser()
         }
         if (userId === undefined || deps.signingOut()) return
-        // A new session nobody can name stays out of the last owner's open pages until it can be.
-        if (userId === null && shut) deps.closeBrowser()
+        // A new session nobody can name stays out of the last owner's profile until it can be.
+        if (userId === null && shuts) {
+          try {
+            holdBrowserProfileForOwner(deps.config)
+          } finally {
+            deps.closeBrowser()
+          }
+        }
         await followBrowserProfileOwner(deps.config, userId, deps.clearProfile)
       })
       .catch((error: unknown) =>
-        logger.error('Could not clear the built-in browser for a different account', { error })
+        logger.error('Could not settle who the built-in browser belongs to', { error })
       )
       .finally(() => {
         pendingChecks--
+        if (shuts && --shuttingChecks === 0) markShuttingCheck(false)
         lastCheckedAt = Date.now()
       })
     return checks
   }
+  /** Waits out every check, including any queued while waiting, so none is answered early. */
+  const settled = async (): Promise<boolean> => {
+    let last: Promise<void>
+    do {
+      last = checks
+      await last
+    } while (last !== checks)
+    return !held()
+  }
   return {
     follow,
     ready() {
-      if (!held()) return true
-      if (pendingChecks === 0 && Date.now() - lastCheckedAt >= HELD_RECHECK_INTERVAL_MS) {
+      if (shuttingChecks === 0 && !held()) return true
+      const sinceLastCheck = Date.now() - lastCheckedAt
+      // A clock stepped back reads as negative, which must not hold off rereading for that long.
+      if (
+        pendingChecks === 0 &&
+        (sinceLastCheck < 0 || sinceLastCheck >= HELD_RECHECK_INTERVAL_MS)
+      ) {
         void follow({ shut: false })
       }
-      return checks.then(() => !held())
+      return settled()
     },
   }
 }

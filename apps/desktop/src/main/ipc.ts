@@ -2916,7 +2916,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
         // just arrived, and dropped if the profile stays shut or a later call went past it.
         void ready.then((open) => {
           if (!open || event.sender.isDestroyed()) return
-          if (sometimesWaits && passedGate.get(event.sender) !== passedAtArrival) return
+          if (sometimesWaits && (passedGate.get(event.sender) ?? 0) !== passedAtArrival) return
           handle()
         })
       })

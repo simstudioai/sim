@@ -212,28 +212,77 @@ describe('built-in browser profile owner', () => {
     }
   })
 
-  it('keeps the profile shut after a quit in the middle of a new session check', async () => {
-    await followBrowserProfileOwner(config, 'user-a', async () => {})
-    createBrowserProfileGate({
-      config,
-      readUser: () => new Promise(() => {}),
-      signingOut: () => false,
-      clearProfile: vi.fn(async () => {}),
-      closeBrowser: vi.fn(),
-    }).follow()
+  it('finishes a new session check a quit interrupted before opening the profile at launch', async () => {
+    vi.useFakeTimers()
+    try {
+      await followBrowserProfileOwner(config, 'user-a', async () => {})
+      createBrowserProfileGate({
+        config,
+        readUser: () => new Promise(() => {}),
+        signingOut: () => false,
+        clearProfile: vi.fn(async () => {}),
+        closeBrowser: vi.fn(),
+      }).follow()
 
-    // Relaunched with the new token already stored, so only the launch check runs.
+      // Relaunched with the new token already stored, so only the launch check runs.
+      const clearProfile = vi.fn(async () => {})
+      const launch = createBrowserProfileGate({
+        config: relaunched(),
+        readUser: async () => null,
+        signingOut: () => false,
+        clearProfile,
+        closeBrowser: vi.fn(),
+      })
+      void launch.follow({ shut: false })
+      const ready = launch.ready()
+      expect(ready).not.toBe(true)
+      await vi.advanceTimersByTimeAsync(4_000)
+      await expect(ready).resolves.toBe(false)
+      expect(clearProfile).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('stays shut for a newer session while an older check confirms the owner', async () => {
+    await followBrowserProfileOwner(config, 'user-a', async () => {})
+    let answerNewer: (userId: string) => void = () => {}
+    const readUser = vi
+      .fn<() => Promise<string | null | undefined>>()
+      .mockResolvedValueOnce('user-a')
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            answerNewer = resolve
+          })
+      )
     const clearProfile = vi.fn(async () => {})
-    const launch = createBrowserProfileGate({
-      config: relaunched(),
-      readUser: async () => null,
+    const gate = createBrowserProfileGate({
+      config,
+      readUser,
       signingOut: () => false,
       clearProfile,
       closeBrowser: vi.fn(),
     })
-    void launch.follow({ shut: false })
-    await expect(launch.ready()).resolves.toBe(false)
-    expect(clearProfile).not.toHaveBeenCalled()
+    void gate.follow()
+    let early: boolean | undefined
+    void Promise.resolve(gate.ready()).then((value) => {
+      early = value
+    })
+    void gate.follow()
+    await vi.waitFor(() => expect(readUser).toHaveBeenCalledTimes(2))
+    let late: boolean | undefined
+    void Promise.resolve(gate.ready()).then((value) => {
+      late = value
+    })
+    await Promise.resolve()
+    expect(early).toBeUndefined()
+    expect(late).toBeUndefined()
+
+    answerNewer('user-b')
+    await vi.waitFor(() => expect(late).toBe(true))
+    expect(early).toBe(true)
+    expect(clearProfile).toHaveBeenCalledOnce()
   })
 
   it('keeps the browser shut after a sign-out whose wipe failed, and wipes at the next check', async () => {
