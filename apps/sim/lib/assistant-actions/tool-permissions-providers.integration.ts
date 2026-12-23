@@ -8,10 +8,12 @@ import {
   withAssistantActionExecution,
 } from '@/lib/assistant-actions/execution-scope'
 import {
+  calendarCredentialId,
   chatId,
   decide,
   deliver,
   docsCredentialId,
+  driveCredentialId,
   jiraCredentialId,
   organizationId,
   ownerId,
@@ -44,26 +46,33 @@ vi.hoisted(() => {
 
 registerToolPermissionsFixture()
 
-/** Records every Google API request and answers each with `payload`; anything else is refused. */
+/**
+ * Records every Google API request, over the pinned transport or the egress `fetch`, and answers
+ * each with `payload`. Other pinned requests are refused; other `fetch` calls pass through.
+ */
 function interceptGoogle(payload: Record<string, unknown>) {
   const requests: Request[] = []
-  const provider = vi
+  const answer = (request: Request) => {
+    requests.push(request.clone())
+    return Response.json(payload)
+  }
+  const isGoogle = (url: string) => new URL(url).hostname.endsWith('googleapis.com')
+  const pinned = vi
     .spyOn(providerTransport, 'secureFetchWithPinnedIP')
     .mockImplementation(async (url, _ip, options) => {
-      const request = new Request(url, {
-        method: options.method,
-        headers: options.headers,
-        body: typeof options.body === 'string' ? options.body : undefined,
-      })
-      if (!new URL(request.url).hostname.endsWith('googleapis.com'))
-        throw new Error('Unexpected provider request')
-      requests.push(request.clone())
-      const response = Response.json(payload)
+      if (!isGoogle(url)) throw new Error('Unexpected provider request')
+      const response = answer(
+        new Request(url, {
+          method: options.method,
+          headers: options.headers,
+          body: typeof options.body === 'string' ? options.body : undefined,
+        })
+      )
       return {
         status: 200,
         statusText: 'OK',
         ok: true,
-        url: request.url,
+        url,
         headers: new providerTransport.SecureFetchHeaders({
           'content-type': 'application/json',
         }),
@@ -73,7 +82,20 @@ function interceptGoogle(payload: Record<string, unknown>) {
         arrayBuffer: () => response.arrayBuffer(),
       }
     })
-  return { requests, provider }
+  const passThrough = globalThis.fetch
+  const direct = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const request = new Request(input, init)
+    return isGoogle(request.url) ? answer(request) : passThrough(input, init)
+  })
+  return {
+    requests,
+    provider: {
+      mockRestore: () => {
+        pinned.mockRestore()
+        direct.mockRestore()
+      },
+    },
+  }
 }
 
 describe('Assistant Google Docs delivery', () => {
@@ -123,74 +145,201 @@ describe('Assistant Google Docs delivery', () => {
   )
 })
 
-describe('Assistant Google Sheets delivery', () => {
+describe('Assistant Google Workspace delivery', () => {
+  const event = {
+    id: 'fixture-event',
+    status: 'confirmed',
+    attendees: [
+      { email: 'owner@example.test', self: true, responseStatus: 'accepted', comment: 'On my way' },
+    ],
+  }
+  const file = { id: 'fixture-file', name: 'Reviewed name', mimeType: 'text/plain' }
+  const sheet = {
+    spreadsheetId: 'fixture-sheet',
+    properties: { title: 'Reviewed title' },
+    replies: [{ addSheet: { properties: { sheetId: 7, title: 'Summary' } } }],
+  }
+  const grid = [
+    ['Name', 'Score'],
+    ['Ada', 3],
+  ]
   it.each([
     {
       toolId: 'google_sheets_create_spreadsheet_v2',
+      credential: sheetsCredentialId,
       args: { title: 'Original title', sheetTitles: ['Data', 'Summary'] },
       edits: { title: 'Reviewed title' },
-      url: 'https://sheets.googleapis.com/v4/spreadsheets',
-      body: {
-        properties: { title: 'Reviewed title' },
-        sheets: [
-          { properties: { title: 'Data', index: 0 } },
-          { properties: { title: 'Summary', index: 1 } },
-        ],
+      payload: sheet,
+      write: {
+        method: 'POST',
+        path: '/v4/spreadsheets',
+        body: {
+          properties: { title: 'Reviewed title' },
+          sheets: [
+            { properties: { title: 'Data', index: 0 } },
+            { properties: { title: 'Summary', index: 1 } },
+          ],
+        },
       },
     },
     {
       toolId: 'google_sheets_append_v2',
-      args: {
-        spreadsheetId: 'fixture-sheet',
-        sheetName: 'Data',
-        values: [
-          ['Name', 'Score'],
-          ['Ada', 3],
-        ],
-      },
-      url: 'https://sheets.googleapis.com/v4/spreadsheets/fixture-sheet/values/Data:append?valueInputOption=USER_ENTERED',
-      body: {
-        values: [
-          ['Name', 'Score'],
-          ['Ada', 3],
-        ],
+      credential: sheetsCredentialId,
+      args: { spreadsheetId: 'fixture-sheet', sheetName: 'Data', values: grid },
+      payload: sheet,
+      write: {
+        method: 'POST',
+        path: '/v4/spreadsheets/fixture-sheet/values/Data:append',
+        body: { values: grid },
       },
     },
     {
       toolId: 'google_sheets_add_sheet_v2',
+      credential: sheetsCredentialId,
       args: { spreadsheetId: 'fixture-sheet', title: 'Original tab' },
       edits: { title: 'Summary' },
-      url: 'https://sheets.googleapis.com/v4/spreadsheets/fixture-sheet:batchUpdate',
-      body: { requests: [{ addSheet: { properties: { title: 'Summary' } } }] },
+      payload: sheet,
+      write: {
+        method: 'POST',
+        path: '/v4/spreadsheets/fixture-sheet:batchUpdate',
+        body: { requests: [{ addSheet: { properties: { title: 'Summary' } } }] },
+      },
     },
-  ])(
-    '$toolId sends the reviewed arguments with the owner account token',
-    async ({ toolId, args, edits, url, body }) => {
-      const { requests, provider } = interceptGoogle({
-        spreadsheetId: 'fixture-sheet',
-        properties: { title: 'Reviewed title' },
-        replies: [{ addSheet: { properties: { sheetId: 7, title: 'Summary' } } }],
-      })
-      try {
-        const call = await prepare(toolId, { credential: sheetsCredentialId, ...args })
-        const proposal = (await review()).actions.find(
-          (action) => action.toolCallId === call.toolCallId
-        )
-        if (!proposal) throw new Error('Expected a pending spreadsheet review')
-        await decide(call.toolCallId, proposal.proposalVersion, 'allow', edits)
-        const result = await deliver(call)
-        expect(result.status, JSON.stringify(result)).toBe('success')
-        expect(requests).toHaveLength(1)
-        const [request] = requests
-        expect(request.method).toBe('POST')
-        expect(request.url).toBe(url)
+    {
+      toolId: 'google_sheets_format_cells_v2',
+      credential: sheetsCredentialId,
+      args: { spreadsheetId: 'fixture-sheet', sheetId: 0, range: 'A1:B1', bold: true },
+      payload: sheet,
+      write: {
+        method: 'POST',
+        path: '/v4/spreadsheets/fixture-sheet:batchUpdate',
+        body: {
+          requests: [
+            { repeatCell: { cell: { userEnteredFormat: { textFormat: { bold: true } } } } },
+          ],
+        },
+      },
+    },
+    {
+      toolId: 'google_calendar_create_v2',
+      credential: calendarCredentialId,
+      args: {
+        summary: 'Original title',
+        startDateTime: '2027-01-05T10:00:00-08:00',
+        endDateTime: '2027-01-05T10:30:00-08:00',
+        attendees: ['guest@example.test'],
+        sendUpdates: 'all',
+      },
+      edits: { summary: 'Reviewed title' },
+      payload: event,
+      write: {
+        method: 'POST',
+        path: '/calendar/v3/calendars/primary/events',
+        query: { sendUpdates: 'all' },
+        body: { summary: 'Reviewed title' },
+      },
+    },
+    {
+      toolId: 'google_calendar_quick_add_v2',
+      credential: calendarCredentialId,
+      args: { text: 'Original text', sendUpdates: 'all' },
+      edits: { text: 'Design review tomorrow at 3pm' },
+      payload: event,
+      write: {
+        method: 'POST',
+        path: '/calendar/v3/calendars/primary/events/quickAdd',
+        query: { text: 'Design review tomorrow at 3pm', sendUpdates: 'all' },
+      },
+    },
+    {
+      toolId: 'google_calendar_update_v2',
+      credential: calendarCredentialId,
+      args: { eventId: 'fixture-event', summary: 'Original title', sendUpdates: 'all' },
+      edits: { summary: 'Moved title' },
+      payload: event,
+      write: {
+        method: 'PATCH',
+        path: '/calendar/v3/calendars/primary/events/fixture-event',
+        query: { sendUpdates: 'all' },
+        body: { summary: 'Moved title' },
+      },
+    },
+    {
+      toolId: 'google_calendar_respond_v2',
+      credential: calendarCredentialId,
+      args: { eventId: 'fixture-event', responseStatus: 'accepted', comment: 'Original note' },
+      edits: { comment: 'On my way' },
+      payload: event,
+      write: {
+        method: 'PATCH',
+        path: '/calendar/v3/calendars/primary/events/fixture-event',
+        body: {
+          attendees: [
+            { email: 'owner@example.test', responseStatus: 'accepted', comment: 'On my way' },
+          ],
+        },
+      },
+    },
+    {
+      toolId: 'google_drive_create_folder',
+      credential: driveCredentialId,
+      args: { fileName: 'Original name', folderSelector: 'fixture-parent' },
+      edits: { fileName: 'Reviewed name' },
+      payload: file,
+      write: {
+        method: 'POST',
+        path: '/drive/v3/files',
+        body: {
+          name: 'Reviewed name',
+          mimeType: 'application/vnd.google-apps.folder',
+          parents: ['fixture-parent'],
+        },
+      },
+    },
+    {
+      toolId: 'google_drive_upload',
+      credential: driveCredentialId,
+      args: {
+        fileName: 'Original name',
+        content: 'Name,Score\nAda,3',
+        folderSelector: 'fixture-parent',
+      },
+      edits: { fileName: 'Reviewed name' },
+      payload: file,
+      write: {
+        method: 'POST',
+        path: '/upload/drive/v3/files',
+        contains: ['"name":"Reviewed name"', '"parents":["fixture-parent"]', 'Name,Score\nAda,3'],
+      },
+    },
+  ])('$toolId sends the reviewed write with the owner account token', async (row) => {
+    const { requests, provider } = interceptGoogle(row.payload)
+    try {
+      const call = await prepare(row.toolId, { credential: row.credential, ...row.args })
+      const proposal = (await review()).actions.find(
+        (action) => action.toolCallId === call.toolCallId
+      )
+      if (!proposal) throw new Error('Expected a pending action review')
+      await decide(call.toolCallId, proposal.proposalVersion, 'allow', row.edits)
+      const result = await deliver(call)
+      expect(result.status, JSON.stringify(result)).toBe('success')
+      for (const request of requests)
         expect(request.headers.get('authorization')).toBe('Bearer assistant-fixture-token')
-        expect(await request.json()).toMatchObject(body)
-      } finally {
-        provider.mockRestore()
-      }
+      const writes = requests.filter((request) => request.method !== 'GET')
+      expect(writes).toHaveLength(1)
+      const [write] = writes
+      const url = new URL(write.url)
+      expect(write.method).toBe(row.write.method)
+      expect(url.pathname).toBe(row.write.path)
+      for (const [name, value] of Object.entries(row.write.query ?? {}))
+        expect(url.searchParams.get(name)).toBe(value)
+      const body = await write.text()
+      if (row.write.body) expect(JSON.parse(body)).toMatchObject(row.write.body)
+      for (const fragment of row.write.contains ?? []) expect(body).toContain(fragment)
+    } finally {
+      provider.mockRestore()
     }
-  )
+  })
 })
 
 describe('Assistant writes cannot escape their admitted invocation', () => {

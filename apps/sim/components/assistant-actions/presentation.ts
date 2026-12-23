@@ -30,13 +30,29 @@ export function assistantActionFieldPresentation(field: PresentedAction['fields'
 const PRESENTATIONS: Record<string, { title: string; primary: string[] }> = {
   gmail_draft_v2: { title: 'Draft email', primary: ['subject', 'body'] },
   gmail_send_v2: { title: 'Send email', primary: ['subject', 'body'] },
+  google_calendar_create_v2: {
+    title: 'Create calendar event',
+    primary: ['summary', 'startDateTime', 'endDateTime', 'attendees'],
+  },
+  google_calendar_quick_add_v2: { title: 'Create calendar event', primary: ['text'] },
+  google_calendar_respond_v2: { title: 'Reply to invite', primary: ['responseStatus', 'comment'] },
+  google_calendar_update_v2: {
+    title: 'Update calendar event',
+    primary: ['summary', 'startDateTime', 'endDateTime', 'attendees'],
+  },
   google_docs_create: { title: 'Create Google Doc', primary: ['title', 'content'] },
   google_docs_write: { title: 'Update Google Doc', primary: ['content'] },
+  google_drive_create_folder: { title: 'Create Drive folder', primary: ['fileName'] },
+  google_drive_upload: { title: 'Save file to Drive', primary: ['fileName', 'content'] },
   google_sheets_add_sheet_v2: { title: 'Add sheet to spreadsheet', primary: ['title'] },
   google_sheets_append_v2: { title: 'Add rows to spreadsheet', primary: ['values'] },
   google_sheets_create_spreadsheet_v2: {
     title: 'Create Google Sheet',
     primary: ['title', 'sheetTitles'],
+  },
+  google_sheets_format_cells_v2: {
+    title: 'Format spreadsheet cells',
+    primary: ['bold', 'backgroundColor', 'numberFormatType'],
   },
   google_sheets_write_v2: { title: 'Update spreadsheet', primary: ['values'] },
   jira_add_comment: { title: 'Add Jira comment', primary: ['body'] },

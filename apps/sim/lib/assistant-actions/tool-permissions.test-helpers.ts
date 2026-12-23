@@ -66,9 +66,13 @@ export const jiraCredentialId = generateId()
 export const docsCredentialId = generateId()
 /** Owner's Google Sheets account with the provider's current required scopes. */
 export const sheetsCredentialId = generateId()
+/** Owner's Google Calendar account with the provider's current required scopes. */
+export const calendarCredentialId = generateId()
+/** Owner's Google Drive account with the provider's current required scopes. */
+export const driveCredentialId = generateId()
 /** Owner's Salesforce account whose token set includes a refresh token. */
 export const salesforceCredentialId = generateId()
-/** Credential group holding the Gmail, second Gmail, Jira, Docs, Sheets, and Salesforce options. */
+/** Credential group holding the Gmail, second Gmail, Jira, Google Workspace, and Salesforce options. */
 export const groupId = generateId()
 /** Owner's completed enrollment in the fixture credential group. */
 export const enrollmentId = generateId()
@@ -158,11 +162,19 @@ export const change = (revision: number, policy: 'allow' | 'ask' | 'block') =>
 /** Seeds the shared organization, accounts, and run once per file and resets per-test state. */
 export function registerToolPermissionsFixture() {
   beforeAll(async () => {
-    const [jiraPolicy, docsPolicy, sheetsPolicy, salesforcePolicy] = await Promise.all(
-      (['jira', 'google-docs', 'google-sheets', 'salesforce'] as const).map((provider) =>
-        getCredentialGroupProviderAdapter(provider).getPolicy(undefined, {})
+    const [jiraPolicy, docsPolicy, sheetsPolicy, calendarPolicy, drivePolicy, salesforcePolicy] =
+      await Promise.all(
+        (
+          [
+            'jira',
+            'google-docs',
+            'google-sheets',
+            'google-calendar',
+            'google-drive',
+            'salesforce',
+          ] as const
+        ).map((provider) => getCredentialGroupProviderAdapter(provider).getPolicy(undefined, {}))
       )
-    )
     const gmailPolicy = { authorizationAppId: 'fixture', requiredScopes: [], scopeVersion: 1 }
     await db.insert(user).values(
       [ownerId, otherUserId].map((id) => ({
@@ -202,6 +214,8 @@ export function registerToolPermissionsFixture() {
           ['jira', 'jira', jiraPolicy],
           ['google-docs', 'google-docs', docsPolicy],
           ['google-sheets', 'google-sheets', sheetsPolicy],
+          ['google-calendar', 'google-calendar', calendarPolicy],
+          ['google-drive', 'google-drive', drivePolicy],
           ['salesforce', 'salesforce', salesforcePolicy],
         ] as const
       ).map(([id, provider, policy]) => ({
@@ -238,6 +252,8 @@ export function registerToolPermissionsFixture() {
           [jiraCredentialId, 'jira', 'Fixture Jira account', jiraPolicy],
           [docsCredentialId, 'google-docs', 'Fixture Docs account', docsPolicy],
           [sheetsCredentialId, 'google-sheets', 'Fixture Sheets account', sheetsPolicy],
+          [calendarCredentialId, 'google-calendar', 'Fixture Calendar account', calendarPolicy],
+          [driveCredentialId, 'google-drive', 'Fixture Drive account', drivePolicy],
         ] as const
       ).map(([id, providerId, displayName, policy]) => ({
         id,
@@ -314,7 +330,7 @@ export function registerToolPermissionsFixture() {
       }))
     )
     await db.insert(organizationSearchIntegration).values(
-      ['jira', 'google_drive'].map((connectorType) => ({
+      ['jira', 'google_drive', 'google_calendar'].map((connectorType) => ({
         organizationId,
         connectorType,
         approved: true,

@@ -101,7 +101,7 @@ export const quickAddTool: ToolConfig<
     sendUpdates: {
       type: 'string',
       required: false,
-      visibility: 'user-only',
+      visibility: 'user-or-llm',
       description: 'How to send updates to attendees: all, externalOnly, or none',
     },
   },
@@ -205,6 +205,15 @@ export const quickAddV2Tool: ToolConfig<
   description: 'Create events from natural language text.',
   version: '2.0.0',
   effect: 'write',
+  assistant: {
+    version: 1,
+    reviewFields: [
+      { name: 'calendarId', label: 'Calendar', target: true },
+      { name: 'text', label: 'Event', editable: true },
+      { name: 'attendees', label: 'Guests' },
+      { name: 'sendUpdates', label: 'Email guests' },
+    ],
+  },
   oauth: quickAddTool.oauth,
   params: quickAddTool.params,
   request: quickAddTool.request,
