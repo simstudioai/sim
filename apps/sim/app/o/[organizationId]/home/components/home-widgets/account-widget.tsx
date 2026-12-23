@@ -1,6 +1,6 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import {
   Chip,
   DropdownMenu,
@@ -13,7 +13,10 @@ import { ChevronDown } from '@sim/emcn/icons'
 import { ResourceLoadError } from '@/components/resource-states'
 import { toastError } from '@/lib/api/client/error-toast'
 import type { HomeWidgetAccount } from '@/lib/api/contracts/organization-home'
-import { memberIntegrationEntries } from '@/lib/credential-groups/member-integrations'
+import {
+  type MemberIntegration,
+  memberIntegrationEntries,
+} from '@/lib/credential-groups/member-integrations'
 import {
   type CredentialGroupProvider,
   findCredentialGroupProviderFromProviderId,
@@ -22,6 +25,7 @@ import {
 import { HOME_WIDGET_ACCOUNT_LIMIT } from '@/lib/organizations/home/limits'
 import { Widget } from '@/app/o/[organizationId]/home/components/home-widgets/widget'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
+import { ConnectOAuthModal } from '@/app/workspace/[workspaceId]/components/connect-oauth-modal'
 import {
   useConnectOrganizationAccount,
   useOrganizationAccounts,
@@ -41,6 +45,9 @@ interface ConnectTarget {
   provider: CredentialGroupProvider
   optionId: string
   name: string
+  icon: MemberIntegration['icon']
+  /** What the connection asks the provider for, reviewed before it starts, as on Connect. */
+  consent: MemberIntegration['consent']
 }
 
 /** How the viewer can use one account widget: the apps they may connect, and whether they have. */
@@ -93,6 +100,8 @@ export function useAccountWidgetConnections(
           provider,
           optionId: target.optionId,
           name: getCredentialGroupProviderService(provider).name,
+          icon: entry.icon,
+          consent: entry.consent,
         })
     }
     const owned = (data.viewerAccounts ?? []).flatMap((account) => {
@@ -159,39 +168,64 @@ interface ConnectActionProps {
   targets: readonly ConnectTarget[]
 }
 
-/** Connect in the header: the one app straight away, or a menu of them. */
+/**
+ * Connect in the header: the one app straight away, or a menu of them. An OAuth app opens the same
+ * access review organization Connect shows before the provider.
+ */
 function ConnectAction({ targets }: ConnectActionProps) {
   const { organization } = useOrganizationContext()
   const connect = useConnectOrganizationAccount()
+  const [reviewing, setReviewing] = useState<ConnectTarget | null>(null)
   if (targets.length === 0) return null
-  const run = (target: ConnectTarget) =>
+  const start = (target: ConnectTarget) =>
     connect.mutate(
       { organizationId: organization.id, optionId: target.optionId },
       {
         onError: (error) => toastError(`Couldn't connect ${target.name}`, error),
       }
     )
+  const run = (target: ConnectTarget) => (target.consent ? setReviewing(target) : start(target))
+  const review = reviewing?.consent && (
+    <ConnectOAuthModal
+      mode='reauthorize'
+      open
+      onOpenChange={(open) => {
+        if (!open) setReviewing(null)
+      }}
+      providerId={reviewing.consent.providerId}
+      requiredScopes={reviewing.consent.scopes}
+      serviceName={reviewing.name}
+      serviceIcon={reviewing.icon}
+      onConnect={() => start(reviewing)}
+    />
+  )
   if (targets.length === 1)
     return (
-      <Chip disabled={connect.isPending} onClick={() => run(targets[0])}>
-        Connect {targets[0].name}
-      </Chip>
+      <>
+        <Chip disabled={connect.isPending} onClick={() => run(targets[0])}>
+          Connect {targets[0].name}
+        </Chip>
+        {review}
+      </>
     )
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Chip rightIcon={ChevronDown} disabled={connect.isPending}>
-          Connect
-        </Chip>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align='end' width='menu'>
-        {targets.map((target) => (
-          <DropdownMenuItem key={target.optionId} onSelect={() => run(target)}>
-            {target.name}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Chip rightIcon={ChevronDown} disabled={connect.isPending}>
+            Connect
+          </Chip>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align='end' width='menu'>
+          {targets.map((target) => (
+            <DropdownMenuItem key={target.optionId} onSelect={() => run(target)}>
+              {target.name}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {review}
+    </>
   )
 }
 
