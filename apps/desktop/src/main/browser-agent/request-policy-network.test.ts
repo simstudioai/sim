@@ -6,13 +6,8 @@ vi.mock('electron', () => import('@/test/electron-mock'))
 const { mockLookup } = vi.hoisted(() => ({ mockLookup: vi.fn() }))
 vi.mock('node:dns/promises', () => ({ default: { lookup: mockLookup } }))
 
-import { allowBrowserRequest as allowRequest } from '@/main/browser-agent/request-policy'
+import { allowBrowserRequest } from '@/main/browser-agent/request-policy'
 import { clearHostVerdictCache } from '@/main/browser-agent/url-guard'
-
-/** A session that reaches every host directly, as most networks do. */
-const DIRECT_SESSION = { resolveProxy: async () => 'DIRECT' }
-const allowBrowserRequest = (details: Parameters<typeof allowRequest>[0]) =>
-  allowRequest(details, DIRECT_SESSION)
 
 type ResourceType = Parameters<typeof allowBrowserRequest>[0]['resourceType']
 

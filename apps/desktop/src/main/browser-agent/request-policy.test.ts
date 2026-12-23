@@ -11,16 +11,11 @@ vi.mock('@/main/browser-agent/url-guard', () => guards)
 import { net, type WebContents, WebContentsView } from 'electron'
 import { registerAgentNavigation, registerAgentWebContents } from '@/main/browser-agent/registry'
 import {
-  allowBrowserRequest as allowRequest,
+  allowBrowserRequest,
   explainRefusedNavigation,
   handleBrowserRequest,
 } from '@/main/browser-agent/request-policy'
 import { agentSecrets } from '@/main/browser-credentials/agent-secrets'
-
-/** A session that reaches every host directly, as most networks do. */
-const DIRECT_SESSION = { resolveProxy: async () => 'DIRECT' }
-const allowBrowserRequest = (details: Parameters<typeof allowRequest>[0]) =>
-  allowRequest(details, DIRECT_SESSION)
 
 describe('authenticated browser request policy', () => {
   beforeEach(() => {
@@ -137,7 +132,6 @@ describe('authenticated browser request policy', () => {
     })
     handleBrowserRequest(
       { url: 'https://example.com', method: 'GET', resourceType: 'mainFrame' },
-      DIRECT_SESSION,
       callback
     )
     await vi.waitFor(() => expect(callback).toHaveBeenCalledExactlyOnceWith({ cancel: true }))

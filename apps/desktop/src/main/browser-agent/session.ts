@@ -96,7 +96,7 @@ import {
   keepSessionCookiesAcrossRestarts,
   withSessionCookieLifetime,
 } from '@/main/browser-agent/session-cookies'
-import { clearHostVerdictCache, type NavigationRequest } from '@/main/browser-agent/url-guard'
+import { clearHostVerdictCache } from '@/main/browser-agent/url-guard'
 import { agentSecrets } from '@/main/browser-credentials/agent-secrets'
 import { attachClientHints } from '@/main/client-hints'
 import type { BrowserSessionSnapshot } from '@/main/desktop-chat-session-store'
@@ -2064,7 +2064,7 @@ function configureAgentPartition(ses: Session): void {
   ses.setPermissionRequestHandler(browserPermissions.request)
   ses.setPermissionCheckHandler(browserPermissions.check)
   ses.webRequest.onBeforeRequest((details, callback) => {
-    handleBrowserRequest(details, ses, callback)
+    handleBrowserRequest(details, callback)
   })
   configureBrowserDownloads(ses)
 }
@@ -4971,18 +4971,6 @@ export function activeTab(): AgentTab | null {
   const tab = tabs.find((entry) => entry.id === currentScope.activeTabId) ?? null
   if (!tab || isViewClosed(tab.view)) return null
   return tab
-}
-
-/**
- * Who the driver's up-front URL checks resolve for: the automation tab, or the
- * agent partition before there is one.
- */
-export function automationNavigationRequest(): NavigationRequest {
-  const contents = automationTab()?.view.webContents
-  if (contents && !contents.isDestroyed()) {
-    return { requester: contents.id, session: contents.session }
-  }
-  return { session: electronSession.fromPartition(AGENT_PARTITION) }
 }
 
 export function automationTab(): AgentTab | null {

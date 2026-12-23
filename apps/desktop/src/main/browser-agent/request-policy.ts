@@ -5,7 +5,6 @@ import { agentAppOrigin, routeAgentNavigation } from '@/main/browser-agent/regis
 import {
   checkAgentUrl,
   isBlockedSubresourceUrl,
-  type ProxyResolver,
   type UrlGuardRefusal,
 } from '@/main/browser-agent/url-guard'
 import { agentSecrets } from '@/main/browser-credentials/agent-secrets'
@@ -74,14 +73,8 @@ export function explainRefusedNavigation(
   return { ...issue, ...(net.isOnline() ? NAME_NOT_RESOLVED : INTERNET_DISCONNECTED) }
 }
 
-/**
- * The same network guard applies to isolated and authenticated browser views.
- * `session` is the one the request goes out through.
- */
-export async function allowBrowserRequest(
-  details: BrowserRequest,
-  session: ProxyResolver
-): Promise<boolean> {
+/** The same network guard applies to isolated and authenticated browser views. */
+export async function allowBrowserRequest(details: BrowserRequest): Promise<boolean> {
   if (details.resourceType === 'mainFrame' && details.webContents) {
     refusedNavigations.delete(details.webContents)
   }
@@ -110,10 +103,7 @@ export async function allowBrowserRequest(
     return false
   }
   if (details.resourceType === 'mainFrame') {
-    const guard = await checkAgentUrl(details.url, {
-      requester: details.webContentsId,
-      session,
-    })
+    const guard = await checkAgentUrl(details.url, details.webContentsId)
     if (guard.refusal) noteRefusedNavigation(details, guard.refusal)
     return guard.ok
   }
@@ -132,7 +122,6 @@ export async function allowBrowserRequest(
   return !(await isBlockedSubresourceUrl(details.url, {
     resourceType: details.resourceType,
     requester: details.webContentsId,
-    session,
     // Whoever made the request, so a public frame inside a local page stays public; the tab's
     // document only when Chromium names no initiator.
     documentUrl: () =>
@@ -144,7 +133,6 @@ export async function allowBrowserRequest(
 /** A loader may disappear while DNS resolves; answer once without an unhandled rejection. */
 export function handleBrowserRequest(
   details: BrowserRequest,
-  session: ProxyResolver,
   callback: (response: { cancel: boolean }) => void
 ): void {
   const finish = (allowed: boolean) => {
@@ -154,5 +142,5 @@ export function handleBrowserRequest(
       logger.warn('Browser request ended before its guard completed')
     }
   }
-  void allowBrowserRequest(details, session).then(finish, () => finish(false))
+  void allowBrowserRequest(details).then(finish, () => finish(false))
 }

@@ -19,9 +19,6 @@ import {
   type PageRequest,
 } from '@/main/browser-agent/url-guard'
 
-/** A session that reaches every host directly, as most networks do. */
-const DIRECT = { session: { resolveProxy: async () => 'DIRECT' } }
-
 /**
  * Lookups a test leaves hanging. A hung lookup keeps its DNS slot until it
  * answers, as getaddrinfo keeps its thread, so each is answered after its test.
@@ -51,7 +48,6 @@ const blocked = (
   isBlockedSubresourceUrl(url, {
     resourceType: 'xhr',
     documentUrl: () => from ?? undefined,
-    ...DIRECT,
     ...request,
   })
 
@@ -62,16 +58,16 @@ describe('checkAgentUrl', () => {
   })
 
   it('rejects non-http(s) schemes without resolving', async () => {
-    const result = await checkAgentUrl('file:///etc/passwd', DIRECT)
+    const result = await checkAgentUrl('file:///etc/passwd')
     expect(result.ok).toBe(false)
     expect(mockLookup).not.toHaveBeenCalled()
   })
 
   it('blocks private IP literals without resolving', async () => {
-    expect((await checkAgentUrl('http://169.254.169.254/latest/meta-data', DIRECT)).ok).toBe(false)
-    expect((await checkAgentUrl('http://10.0.0.5/', DIRECT)).ok).toBe(false)
-    expect((await checkAgentUrl('http://192.168.1.1/', DIRECT)).ok).toBe(false)
-    expect((await checkAgentUrl('http://[fd00::1]/', DIRECT)).ok).toBe(false)
+    expect((await checkAgentUrl('http://169.254.169.254/latest/meta-data')).ok).toBe(false)
+    expect((await checkAgentUrl('http://10.0.0.5/')).ok).toBe(false)
+    expect((await checkAgentUrl('http://192.168.1.1/')).ok).toBe(false)
+    expect((await checkAgentUrl('http://[fd00::1]/')).ok).toBe(false)
     expect(mockLookup).not.toHaveBeenCalled()
   })
 
@@ -79,15 +75,15 @@ describe('checkAgentUrl', () => {
     // The panel exists to browse from this machine, and the agent already has
     // an unrestricted shell on it. The LAN and the metadata endpoint above are
     // a different matter and stay blocked.
-    expect((await checkAgentUrl('http://127.0.0.1:3000/', DIRECT)).ok).toBe(true)
-    expect((await checkAgentUrl('http://[::1]:3000/', DIRECT)).ok).toBe(true)
+    expect((await checkAgentUrl('http://127.0.0.1:3000/')).ok).toBe(true)
+    expect((await checkAgentUrl('http://[::1]:3000/')).ok).toBe(true)
     expect(mockLookup).not.toHaveBeenCalled()
   })
 
   it('opens a *.localhost dev server the system resolver does not know', async () => {
     // Chromium answers *.localhost with loopback itself; macOS getaddrinfo has no such name.
     mockLookup.mockRejectedValue(Object.assign(new Error('not found'), { code: 'ENOTFOUND' }))
-    expect((await checkAgentUrl('http://app.localhost:5173/', DIRECT)).ok).toBe(true)
+    expect((await checkAgentUrl('http://app.localhost:5173/')).ok).toBe(true)
     await expect(
       blocked('http://api.app.localhost:5173/x', { from: 'http://app.localhost:5173/' })
     ).resolves.toBe(false)
@@ -98,24 +94,24 @@ describe('checkAgentUrl', () => {
       { address: '127.0.0.1', family: 4 },
       { address: '192.168.0.9', family: 4 },
     ])
-    expect((await checkAgentUrl('http://sneaky.test/', DIRECT)).ok).toBe(false)
+    expect((await checkAgentUrl('http://sneaky.test/')).ok).toBe(false)
   })
 
   it('blocks hostnames that resolve to a private address (DNS rebinding)', async () => {
     mockLookup.mockResolvedValue([{ address: '10.1.2.3', family: 4 }])
-    expect((await checkAgentUrl('https://rebind.evil.test/', DIRECT)).ok).toBe(false)
+    expect((await checkAgentUrl('https://rebind.evil.test/')).ok).toBe(false)
   })
 
   it('fails closed when DNS resolution fails', async () => {
     mockLookup.mockRejectedValue(new Error('ENOTFOUND'))
-    expect((await checkAgentUrl('https://nope.invalid/', DIRECT)).ok).toBe(false)
+    expect((await checkAgentUrl('https://nope.invalid/')).ok).toBe(false)
   })
 
   it('fails closed when the DNS lookup exceeds the deadline', async () => {
     vi.useFakeTimers()
     try {
       mockLookup.mockImplementation(hangingLookup)
-      const pending = checkAgentUrl('https://slow.test/', DIRECT)
+      const pending = checkAgentUrl('https://slow.test/')
       await vi.advanceTimersByTimeAsync(5_000)
       expect((await pending).ok).toBe(false)
     } finally {
@@ -247,6 +243,18 @@ describe('isBlockedSubresourceUrl', () => {
     }
     await Promise.all(verdicts)
     expect(peak).toBe(2)
+
+    // One page alone gets one at a time, so another tab always has the other.
+    const single = Array.from({ length: 2 }, (_, index) =>
+      blocked(`https://single-${index}.example/app.js`, { requester: 7 })
+    )
+    await vi.waitFor(() => expect(mockLookup).toHaveBeenCalledTimes(10))
+    await sleep(0)
+    expect(mockLookup).toHaveBeenCalledTimes(10)
+    releases.splice(0).forEach((release) => release())
+    await vi.waitFor(() => expect(mockLookup).toHaveBeenCalledTimes(11))
+    releases.splice(0).forEach((release) => release())
+    await Promise.all(single)
   })
 
   it('holds a slot until a hung lookup really ends, not just until its deadline', async () => {
@@ -289,23 +297,29 @@ describe('isBlockedSubresourceUrl', () => {
     const workers = Array.from({ length: 4 }, (_, index) =>
       blocked(`https://worker-${index}.example/a.js`)
     )
-    // Every slot a subresource may take is held by a lookup that will not come back.
+    // Both slots a subresource may take are held by lookups that will not come back.
     await vi.waitFor(() => expect(mockLookup.mock.calls.length).toBeGreaterThanOrEqual(2))
     await sleep(0)
-    const navigation = checkAgentUrl('https://quiet.example/', { ...DIRECT, requester: 2 })
+    const navigation = checkAgentUrl('https://quiet.example/', 2)
     await vi.waitFor(() => expect(pending.has('quiet.example')).toBe(true))
     pending.get('quiet.example')?.()
     await expect(navigation).resolves.toMatchObject({ ok: true })
     // Nor by another page's lookup for the same host, waiting for a subresource slot.
     const popular = blocked('https://popular.example/a.js', { requester: 5 })
-    const toPopular = checkAgentUrl('https://popular.example/', { ...DIRECT, requester: 3 })
+    const toPopular = checkAgentUrl('https://popular.example/', 3)
     await vi.waitFor(() => expect(pending.has('popular.example')).toBe(true))
     pending.get('popular.example')?.()
     pending.delete('popular.example')
     await expect(toPopular).resolves.toMatchObject({ ok: true })
 
-    // The flooding tab itself can still leave: its navigation goes ahead of its own queue.
-    const leaving = checkAgentUrl('https://away.example/', { ...DIRECT, requester: 1 })
+    // The flooding tab itself can still leave, even waiting for a slot behind its full queue.
+    const elsewhere = checkAgentUrl('https://elsewhere.example/', 4)
+    await vi.waitFor(() => expect(pending.has('elsewhere.example')).toBe(true))
+    const leaving = checkAgentUrl('https://away.example/', 1)
+    await sleep(0)
+    expect(pending.has('away.example')).toBe(false)
+    pending.get('elsewhere.example')?.()
+    await expect(elsewhere).resolves.toMatchObject({ ok: true })
     await vi.waitFor(() => expect(pending.has('away.example')).toBe(true))
     pending.get('away.example')?.()
     await expect(leaving).resolves.toMatchObject({ ok: true })
@@ -319,9 +333,43 @@ describe('isBlockedSubresourceUrl', () => {
       await sleep(0)
     }
     const verdicts = await Promise.all(flood)
-    expect(verdicts.filter((verdict) => verdict).length).toBe(30 - 2 - 16)
+    expect(verdicts.filter((verdict) => verdict).length).toBe(30 - 1 - 16)
     await expect(popular).resolves.toBe(false)
     await expect(Promise.all(workers)).resolves.toEqual([false, false, false, false])
+  })
+
+  it('leaves another tab a slot of each kind while a page navigates to a hanging host', async () => {
+    const pending = new Map<string, () => void>()
+    mockLookup.mockImplementation(
+      (host: string) =>
+        new Promise((resolve) => {
+          pending.set(host, () => resolve([{ address: '93.184.216.34', family: 4 }]))
+        })
+    )
+    const hanging = [
+      blocked('https://hang-a.example/a.js', { requester: 1 }),
+      blocked('https://hang-b.example/b.js', { requester: 1 }),
+    ]
+    const leaving = checkAgentUrl('https://hang-nav.example/', 1)
+    await vi.waitFor(() => expect(pending.has('hang-nav.example')).toBe(true))
+
+    const otherPage = blocked('https://other.example/app.js', { requester: 2 })
+    await vi.waitFor(() => expect(pending.has('other.example')).toBe(true))
+    pending.get('other.example')?.()
+    await expect(otherPage).resolves.toBe(false)
+    const otherNavigation = checkAgentUrl('https://other-next.example/', 2)
+    await vi.waitFor(() => expect(pending.has('other-next.example')).toBe(true))
+    pending.get('other-next.example')?.()
+    await expect(otherNavigation).resolves.toMatchObject({ ok: true })
+
+    for (let round = 0; round < 5; round++) {
+      for (const [host, release] of pending) {
+        pending.delete(host)
+        release()
+      }
+      await sleep(0)
+    }
+    await expect(Promise.all([...hanging, leaving])).resolves.toEqual([false, false, { ok: true }])
   })
 
   it('fails closed when the host does not resolve, without caching that', async () => {
@@ -342,86 +390,5 @@ describe('isBlockedSubresourceUrl', () => {
     await blocked('https://host-0.example/a.js')
     await blocked('https://host-299.example/a.js')
     expect(mockLookup).toHaveBeenCalledTimes(1)
-  })
-})
-
-describe('on a network that resolves names only through a proxy', () => {
-  const notFound = Object.assign(new Error('getaddrinfo ENOTFOUND'), { code: 'ENOTFOUND' })
-  const through = (rules: string) => ({
-    session: { resolveProxy: vi.fn(async (_url: string) => rules) },
-  })
-
-  beforeEach(() => {
-    clearHostVerdictCache()
-    mockLookup.mockRejectedValue(notFound)
-  })
-
-  it('opens a host only the proxy can resolve, and asks once for its page', async () => {
-    const proxied = through('PROXY proxy.corp:3128; DIRECT')
-    await expect(checkAgentUrl('https://example.com/', proxied)).resolves.toEqual({ ok: true })
-    // A WebSocket takes the proxy of its HTTP counterpart.
-    await expect(
-      blocked('wss://example.com/socket', { ...proxied, from: 'https://example.com/' })
-    ).resolves.toBe(false)
-    await expect(
-      blocked('https://example.com/app.js', { ...proxied, from: 'https://example.com/' })
-    ).resolves.toBe(false)
-    await expect(checkAgentUrl('https://example.com/next', proxied)).resolves.toEqual({ ok: true })
-    expect(proxied.session.resolveProxy.mock.calls).toEqual([
-      ['https://example.com/'],
-      ['https://example.com/socket'],
-    ])
-  })
-
-  it.each(['HTTPS proxy.corp:443', 'SOCKS5 proxy.corp:1080'])(
-    'counts %s as a proxy that resolves the name',
-    async (rules) => {
-      await expect(checkAgentUrl('https://example.com/', through(rules))).resolves.toEqual({
-        ok: true,
-      })
-    }
-  )
-
-  it.each(['DIRECT', 'SOCKS proxy.corp:1080', 'DIRECT; PROXY proxy.corp:3128'])(
-    'still reports the host as unresolved when the session goes %s',
-    async (rules) => {
-      await expect(checkAgentUrl('https://example.com/', through(rules))).resolves.toMatchObject({
-        ok: false,
-        refusal: 'unresolved',
-      })
-      await expect(blocked('https://example.com/a.js', through(rules))).resolves.toBe(true)
-    }
-  )
-
-  it('fails closed when the proxy lookup does not answer', async () => {
-    vi.useFakeTimers()
-    try {
-      const session = { resolveProxy: () => new Promise<string>(() => {}) }
-      const pending = checkAgentUrl('https://example.com/', { session })
-      await vi.advanceTimersByTimeAsync(2_000)
-      await expect(pending).resolves.toMatchObject({ ok: false, refusal: 'unresolved' })
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-
-  it('still blocks a name that resolves here to a private address', async () => {
-    mockLookup.mockResolvedValue([{ address: '10.0.0.5', family: 4 }])
-    const proxied = through('PROXY proxy.corp:3128')
-    await expect(checkAgentUrl('https://intranet.example/', proxied)).resolves.toMatchObject({
-      ok: false,
-      refusal: 'private-network',
-    })
-    await expect(checkAgentUrl('http://10.0.0.5/', proxied)).resolves.toMatchObject({ ok: false })
-    expect(proxied.session.resolveProxy).not.toHaveBeenCalled()
-  })
-
-  it('does not ask the proxy when the resolver fails for another reason', async () => {
-    mockLookup.mockRejectedValue(Object.assign(new Error('refused'), { code: 'ECONNREFUSED' }))
-    const proxied = through('PROXY proxy.corp:3128')
-    await expect(checkAgentUrl('https://example.com/', proxied)).resolves.toMatchObject({
-      ok: false,
-    })
-    expect(proxied.session.resolveProxy).not.toHaveBeenCalled()
   })
 })

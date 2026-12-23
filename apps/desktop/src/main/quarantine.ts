@@ -5,6 +5,11 @@ import { isRecordLike } from '@sim/utils/object'
 import type { DownloadItem } from 'electron'
 
 const logger = createLogger('DesktopQuarantine')
+/**
+ * How long a download waits to be marked before it moves on unmarked, as on a
+ * stalled volume. The native work keeps its threadpool thread until the volume answers.
+ */
+const QUARANTINE_TIMEOUT_MS = 5_000
 
 interface NativeQuarantine {
   quarantineFile: (path: string, sourceUrl: string, referrerUrl: string) => Promise<boolean>
@@ -44,7 +49,9 @@ function provenanceUrl(raw: string, redact: (text: string) => string): string {
     return ''
   }
   if (url.protocol === 'blob:' || url.protocol === 'filesystem:') {
-    return url.origin === 'null' ? '' : `${url.origin}/`
+    // A filesystem: URL's own origin is opaque; its creator is the URL inside it.
+    const origin = url.protocol === 'blob:' ? url.origin : URL.parse(url.pathname)?.origin
+    return origin && origin !== 'null' ? `${origin}/` : ''
   }
   if (url.origin === 'null') return ''
   // Redaction writes `[redacted]`, which is not valid in a path, so it is escaped.
@@ -56,8 +63,9 @@ function provenanceUrl(raw: string, redact: (text: string) => string): string {
  * Marks a finished download as coming from the internet, so macOS Gatekeeper
  * checks it on first open and Finder shows where it came from, as for a file
  * Chrome or Safari downloaded, which Electron does not do on macOS. Best
- * effort: a failure is logged and never fails the download. `redact` strikes
- * secrets from the recorded address.
+ * effort: a failure, or no answer within {@link QUARANTINE_TIMEOUT_MS}, is
+ * logged and never fails the download. `redact` strikes secrets from the
+ * recorded address.
  */
 export async function quarantineDownload(
   path: string,
@@ -67,16 +75,26 @@ export async function quarantineDownload(
   if (process.platform !== 'darwin' || !process.versions.electron) return
   const bridge = loadNative()
   if (!bridge) return
+  let timer: NodeJS.Timeout | undefined
   try {
     const referrer = provenanceUrl(item.getInitiatorOrigin(), redact)
     const source = provenanceUrl(item.getURLChain().at(-1) ?? item.getURL(), redact) || referrer
-    if (!(await bridge.quarantineFile(path, source, referrer))) {
-      throw new Error('The file could not be marked')
-    }
+    const marked = await Promise.race([
+      bridge.quarantineFile(path, source, referrer === source ? '' : referrer),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error('Marking the file timed out')),
+          QUARANTINE_TIMEOUT_MS
+        )
+      }),
+    ])
+    if (!marked) throw new Error('The file could not be marked')
   } catch (error) {
     logger.warn('Could not quarantine a download', {
       error: getErrorMessage(error),
       filename: item.getFilename(),
     })
+  } finally {
+    clearTimeout(timer)
   }
 }

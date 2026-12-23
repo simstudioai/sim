@@ -2964,7 +2964,7 @@ async function executeToolInner(
       // page-initiated navigations); this pre-check exists because loadURL's
       // rejection is swallowed below, so a blocked nav would otherwise surface
       // as a blank page with no error.
-      const guard = await checkAgentUrl(url, session.automationNavigationRequest())
+      const guard = await checkAgentUrl(url, session.automationTab()?.view.webContents.id)
       if (!guard.ok) {
         throw new ToolError(guard.error ?? 'That address was blocked.')
       }
@@ -2981,7 +2981,7 @@ async function executeToolInner(
       // checkpoint/resume cycles for browser_navigate then browser_snapshot.
       const url = requireStr(params, 'url')
       invalidateSnapshot()
-      const guard = await checkAgentUrl(url, session.automationNavigationRequest())
+      const guard = await checkAgentUrl(url, session.automationTab()?.view.webContents.id)
       if (!guard.ok) {
         throw new ToolError(guard.error ?? 'That address was blocked.')
       }
@@ -3037,7 +3037,7 @@ async function executeToolInner(
       invalidateSnapshot()
       const url = str(params, 'url')
       if (url) {
-        const guard = await checkAgentUrl(url, session.automationNavigationRequest())
+        const guard = await checkAgentUrl(url, session.automationTab()?.view.webContents.id)
         if (!guard.ok) {
           throw new ToolError(guard.error ?? 'That address was blocked.')
         }

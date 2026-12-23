@@ -1,9 +1,8 @@
 import type { BrowserNavigationRefusal } from '@sim/browser-protocol'
 import { createLogger } from '@sim/logger'
-import { DEFAULT_DNS_TIMEOUT_MS, resolveHostAddresses } from '@sim/security/dns'
+import { DEFAULT_DNS_TIMEOUT_MS, DnsTimeoutError, resolveHostAddresses } from '@sim/security/dns'
 import { isIpLiteral, isLoopbackIp, isPrivateIp, unwrapIpv6Brackets } from '@sim/security/ssrf'
 import { getErrorMessage } from '@sim/utils/errors'
-import type { Session } from 'electron'
 import { LRUCache } from 'lru-cache'
 import { parseHttpUrl } from '@/main/navigation'
 
@@ -45,15 +44,6 @@ const BLOCKED: UrlGuardResult = {
   refusal: 'private-network',
 }
 
-/** The session a request goes out through, which knows whether it reaches the host via a proxy. */
-export type ProxyResolver = Pick<Session, 'resolveProxy'>
-
-export interface NavigationRequest {
-  /** The tab's contents id, so its lookups wait in its own lane; absent before a tab exists. */
-  requester?: number
-  session: ProxyResolver
-}
-
 /**
  * SSRF guard for agent-browser navigation. The embedded browser is a
  * general-purpose surface driven by model/tool input, so a navigation to a
@@ -64,19 +54,18 @@ export interface NavigationRequest {
  * loopback, which is allowed (see {@link addressClass}).
  *
  * IP literals are classified directly; hostnames are DNS-resolved (or read from
- * a verdict {@link isBlockedSubresourceUrl} settled moments ago) and every returned
- * address is checked. Resolution failure fails CLOSED (blocks) unless the
- * session sends the host through a proxy: we can't confirm the host is public,
- * and Chromium resolves independently, so it could still reach a private
- * address our lookup missed — matching `validateUrlWithDNS` in `apps/sim`. The
- * residual DNS-rebinding TOCTOU window (our lookup vs Chromium's) is only fully
- * closable with egress firewalling; {@link isBlockedSubresourceUrl} covers what
- * a page loads.
+ * a verdict {@link isBlockedSubresourceUrl} settled in the last 30 seconds) and every returned
+ * address is checked. Resolution failure fails CLOSED (blocks): we can't
+ * confirm the host is public, and Chromium resolves independently, so it could
+ * still reach a private address our lookup missed — matching
+ * `validateUrlWithDNS` in `apps/sim`. The residual DNS-rebinding TOCTOU window
+ * (our lookup vs Chromium's) is only fully closable with egress firewalling;
+ * {@link isBlockedSubresourceUrl} covers what a page loads.
+ *
+ * `requester` is the tab's contents id, so the lookup waits in that tab's lane;
+ * absent before a tab exists.
  */
-export async function checkAgentUrl(
-  rawUrl: string,
-  request: NavigationRequest
-): Promise<UrlGuardResult> {
+export async function checkAgentUrl(rawUrl: string, requester?: number): Promise<UrlGuardResult> {
   const url = parseHttpUrl(rawUrl)
   if (!url) {
     return { ok: false, error: 'URL must be absolute and start with http:// or https://' }
@@ -90,10 +79,8 @@ export async function checkAgentUrl(
   let hostClass: HostClass
   try {
     hostClass = await classifyHost(host, {
-      requester: request.requester ?? SHARED_REQUESTER,
+      requester: requester ?? SHARED_REQUESTER,
       navigation: true,
-      url: url.href,
-      session: request.session,
     })
   } catch (error) {
     // Fail closed: an unresolved host can't be confirmed public, and Chromium
@@ -160,11 +147,15 @@ function isLoopbackName(host: string): boolean {
  * hostnames cannot stall the settings write or the credential vault.
  */
 const MAX_CONCURRENT_DNS_LOOKUPS = 3
-/**
- * Slots only a top-level navigation may take, so a page and its workers leaving
- * subresource lookups hanging cannot hold navigations off.
- */
+/** Slots only a top-level navigation may take, so subresource lookups left hanging cannot hold navigations off. */
 const NAVIGATION_ONLY_DNS_LOOKUPS = 1
+/**
+ * Lookups of each kind (navigation, subresource) one requester may have at
+ * once, so a page leaving lookups hanging, even while navigating to a hanging
+ * host, still leaves another tab a slot of each kind, unless its workers (which
+ * share one lane) leave one hanging too.
+ */
+const MAX_CONCURRENT_DNS_LOOKUPS_PER_REQUESTER = 1
 const MAX_QUEUED_DNS_LOOKUPS = 64
 /** One page's share of the queue, so a hostile page cannot fill it for every other tab. */
 const MAX_QUEUED_DNS_LOOKUPS_PER_REQUESTER = 16
@@ -175,6 +166,12 @@ type DnsRequester = number
 const SHARED_REQUESTER: DnsRequester = -1
 
 let activeDnsLookups = 0
+let activeSubresourceLookups = 0
+/** Lookups each requester has running, by kind; a requester with none has no entry. */
+const activeDnsLookupsByRequester = new Map<
+  DnsRequester,
+  { navigation: number; subresource: number }
+>()
 let queuedDnsLookups = 0
 interface DnsLookupWaiter {
   grant: () => void
@@ -186,39 +183,50 @@ interface DnsLookupWaiter {
  */
 const dnsLookupWaiters = new Map<DnsRequester, DnsLookupWaiter[]>()
 
-function canStartDnsLookup(navigation: boolean): boolean {
-  const slots = navigation
-    ? MAX_CONCURRENT_DNS_LOOKUPS
-    : MAX_CONCURRENT_DNS_LOOKUPS - NAVIGATION_ONLY_DNS_LOOKUPS
-  return activeDnsLookups < slots
+function kindOf(navigation: boolean): 'navigation' | 'subresource' {
+  return navigation ? 'navigation' : 'subresource'
 }
 
-/**
- * A lookup that never got a slot. Not a `DnsTimeoutError`: the resolver
- * gave no answer because it was never asked, so it says nothing about the name.
- */
-function queueTimeout(host: string): Error {
-  return new Error(`DNS lookup for ${host} waited too long for a slot`)
+function canStartDnsLookup({ requester, navigation }: DnsLookupLane): boolean {
+  const held = activeDnsLookupsByRequester.get(requester)?.[kindOf(navigation)] ?? 0
+  return (
+    activeDnsLookups < MAX_CONCURRENT_DNS_LOOKUPS &&
+    (navigation ||
+      activeSubresourceLookups < MAX_CONCURRENT_DNS_LOOKUPS - NAVIGATION_ONLY_DNS_LOOKUPS) &&
+    held < MAX_CONCURRENT_DNS_LOOKUPS_PER_REQUESTER
+  )
+}
+
+function startDnsLookup({ requester, navigation }: DnsLookupLane): void {
+  activeDnsLookups++
+  if (!navigation) activeSubresourceLookups++
+  const held = activeDnsLookupsByRequester.get(requester) ?? { navigation: 0, subresource: 0 }
+  held[kindOf(navigation)]++
+  activeDnsLookupsByRequester.set(requester, held)
 }
 
 async function acquireDnsLookupSlot(
   host: string,
-  { requester, navigation }: DnsLookupLane,
+  lane: DnsLookupLane,
   deadline: number
 ): Promise<void> {
-  if (canStartDnsLookup(navigation) && (navigation || !dnsLookupWaiters.has(requester))) {
-    activeDnsLookups++
+  const { requester, navigation } = lane
+  // A subresource keeps its place behind the tab's earlier subresources; a navigation goes first.
+  const queuedAhead = dnsLookupWaiters.get(requester)?.some((waiter) => !waiter.navigation)
+  if (canStartDnsLookup(lane) && (navigation || !queuedAhead)) {
+    startDnsLookup(lane)
     return
   }
   const queue = dnsLookupWaiters.get(requester) ?? []
   if (
     queuedDnsLookups >= MAX_QUEUED_DNS_LOOKUPS ||
-    queue.length >= MAX_QUEUED_DNS_LOOKUPS_PER_REQUESTER
+    // A page's own navigation never counts against the share its subresources filled.
+    (!navigation && queue.length >= MAX_QUEUED_DNS_LOOKUPS_PER_REQUESTER)
   ) {
     throw new Error('DNS lookup queue is full')
   }
   const remainingMs = deadline - Date.now()
-  if (remainingMs <= 0) throw queueTimeout(host)
+  if (remainingMs <= 0) throw new DnsTimeoutError(host)
 
   await new Promise<void>((resolve, reject) => {
     const waiter: DnsLookupWaiter = {
@@ -236,7 +244,7 @@ async function acquireDnsLookupSlot(
         queuedDnsLookups--
         if (waiting.length === 0) dnsLookupWaiters.delete(requester)
       }
-      reject(queueTimeout(host))
+      reject(new DnsTimeoutError(host))
     }, remainingMs)
     if (navigation) queue.unshift(waiter)
     else queue.push(waiter)
@@ -245,21 +253,36 @@ async function acquireDnsLookupSlot(
   })
 }
 
-/** Frees a slot and hands it to the next waiting requester whose turn it can start. */
-function releaseDnsLookupSlot(): void {
+/** Frees `lane`'s slot, then starts every waiter that now can, one requester at a time in turn. */
+function releaseDnsLookupSlot({ requester, navigation }: DnsLookupLane): void {
   activeDnsLookups--
+  if (!navigation) activeSubresourceLookups--
+  const held = activeDnsLookupsByRequester.get(requester)
+  if (held) {
+    held[kindOf(navigation)]--
+    if (held.navigation + held.subresource === 0) activeDnsLookupsByRequester.delete(requester)
+  }
+  let granted = grantNextDnsLookup()
+  while (granted) granted = grantNextDnsLookup()
+}
+
+/** Starts the first waiter, requester by requester, that can start; false when none can. */
+function grantNextDnsLookup(): boolean {
   for (const [waiting, queue] of [...dnsLookupWaiters]) {
-    const next = queue[0]
-    if (!next || !canStartDnsLookup(next.navigation)) continue
-    queue.shift()
+    const index = queue.findIndex((waiter) =>
+      canStartDnsLookup({ requester: waiting, navigation: waiter.navigation })
+    )
+    if (index < 0) continue
+    const [next] = queue.splice(index, 1)
     queuedDnsLookups--
     // To the back of the line, so the next freed slot goes to someone else first.
     dnsLookupWaiters.delete(waiting)
     if (queue.length > 0) dnsLookupWaiters.set(waiting, queue)
-    activeDnsLookups++
+    startDnsLookup({ requester: waiting, navigation: next.navigation })
     next.grant()
-    return
+    return true
   }
+  return false
 }
 
 /**
@@ -271,11 +294,11 @@ function releaseDnsLookupSlot(): void {
 async function resolveHostAddressesBounded(host: string, lane: DnsLookupLane) {
   const deadline = Date.now() + DEFAULT_DNS_TIMEOUT_MS
   await acquireDnsLookupSlot(host, lane, deadline)
-  const release = releaseDnsLookupSlot
+  const release = () => releaseDnsLookupSlot(lane)
   const remainingMs = deadline - Date.now()
   if (remainingMs <= 0) {
     release()
-    throw queueTimeout(host)
+    throw new DnsTimeoutError(host)
   }
   return resolveHostAddresses(host, { timeoutMs: remainingMs, onLookupSettled: release })
 }
@@ -286,62 +309,11 @@ interface DnsLookupLane {
   navigation: boolean
 }
 
-/** A lookup with what it needs to ask the session about a proxy when the name does not resolve. */
-interface HostLookup extends DnsLookupLane {
-  url: string
-  session: ProxyResolver
-}
-
-/** The local resolver's answers on a network that reaches the internet only through a proxy. */
-const NAME_FAILURE_CODES: ReadonlySet<string> = new Set(['ENOTFOUND', 'EAI_AGAIN', 'DNS_TIMEOUT'])
-const PROXY_LOOKUP_TIMEOUT_MS = 2_000
-/**
- * Proxies Chromium hands the hostname to rather than resolving it itself. SOCKS
- * (v4) and DIRECT resolve locally, which is the lookup that just failed.
- */
-const NAME_FORWARDING_PROXIES: ReadonlySet<string> = new Set(['PROXY', 'HTTPS', 'SOCKS5'])
-
-/**
- * Whether the session sends `rawUrl` through a proxy that resolves the name, so
- * Chromium never resolves it here and a name only the proxy knows is reachable
- * the way it is in Chrome. Fails closed on any error or after
- * {@link PROXY_LOOKUP_TIMEOUT_MS}.
- */
-async function sendsThroughProxy(rawUrl: string, session: ProxyResolver): Promise<boolean> {
-  let timer: NodeJS.Timeout | undefined
-  try {
-    // WebSockets take the proxy of their HTTP counterpart.
-    const rules = await Promise.race([
-      session.resolveProxy(rawUrl.replace(/^ws/i, 'http')),
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(
-          () => reject(new Error('Proxy lookup timed out')),
-          PROXY_LOOKUP_TIMEOUT_MS
-        )
-      }),
-    ])
-    const first = rules.split(';')[0]?.trim().split(/\s+/)[0]?.toUpperCase() ?? ''
-    return NAME_FORWARDING_PROXIES.has(first)
-  } catch {
-    return false
-  } finally {
-    clearTimeout(timer)
-  }
-}
-
-async function resolveHostClass(host: string, lookup: HostLookup): Promise<HostClass> {
-  try {
-    const { addresses } = await resolveHostAddressesBounded(host, lookup)
-    const classes = addresses.map(addressClass)
-    if (classes.includes('private')) return 'private'
-    return classes.includes('loopback') ? 'loopback' : 'public'
-  } catch (error) {
-    const code = (error as { code?: unknown }).code
-    if (typeof code === 'string' && NAME_FAILURE_CODES.has(code)) {
-      if (await sendsThroughProxy(lookup.url, lookup.session)) return 'public'
-    }
-    throw error
-  }
+async function resolveHostClass(host: string, lane: DnsLookupLane): Promise<HostClass> {
+  const { addresses } = await resolveHostAddressesBounded(host, lane)
+  const classes = addresses.map(addressClass)
+  if (classes.includes('private')) return 'private'
+  return classes.includes('loopback') ? 'loopback' : 'public'
 }
 
 /**
@@ -350,12 +322,9 @@ async function resolveHostClass(host: string, lookup: HostLookup): Promise<HostC
  * Deliberately short: a DNS rebind should not stay authorized past roughly the
  * life of a page view, and bounded because a hostile page can name unlimited
  * hostnames. A failed lookup rejects and is not cached, so a resolver hiccup
- * does not block a host for the rest of the window. A host only a proxy
- * resolves is cached as public, so its page does not wait out the local
- * resolver on every request; keyed by host alone, as every browser session
- * uses the system proxy settings.
+ * does not block a host for the rest of the window.
  */
-const hostClasses = new LRUCache<string, HostClass, HostLookup>({
+const hostClasses = new LRUCache<string, HostClass, DnsLookupLane>({
   max: 256,
   ttl: 30_000,
   fetchMethod: (host, _stale, { context }) => resolveHostClass(host, context),
@@ -367,7 +336,7 @@ export function clearHostVerdictCache(): void {
 }
 
 /** A host's class; `lookup` is null for a request type that skips resolution. */
-async function classifyHost(host: string, lookup: HostLookup | null): Promise<HostClass> {
+async function classifyHost(host: string, lookup: DnsLookupLane | null): Promise<HostClass> {
   if (isIpLiteral(host)) return addressClass(host)
   if (isLoopbackName(host)) return 'loopback'
   if (!lookup) return 'public'
@@ -385,7 +354,6 @@ export interface PageRequest {
   resourceType: string
   /** The tab's contents id; requests without one (workers) share a turn. */
   requester?: number
-  session: ProxyResolver
   /**
    * The page the request is made for: the initiator's origin, or the tab's top
    * document when there is none. Read only for a request to this machine,
@@ -432,8 +400,7 @@ function isLoopbackDocument(documentUrl: string | undefined): boolean {
  *
  * Fails closed on a resolver error, for the same reason {@link checkAgentUrl}
  * does: an unresolved host cannot be confirmed public, and Chromium resolves
- * independently. A host the session sends through a proxy is the exception,
- * since Chromium then never resolves it here.
+ * independently.
  */
 export async function isBlockedSubresourceUrl(
   rawUrl: string,
@@ -450,8 +417,6 @@ export async function isBlockedSubresourceUrl(
         : {
             requester: request.requester ?? SHARED_REQUESTER,
             navigation: false,
-            url: rawUrl,
-            session: request.session,
           }
     )
   } catch (error) {
