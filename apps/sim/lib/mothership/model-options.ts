@@ -1,6 +1,6 @@
 import type { ChatRequest, ModelSelection } from '@/lib/mothership/generated/protocol'
 
-/** Effort choices for chat and the Sim Chat block; model choices for the Sim Chat block. */
+/** A reasoning effort a chat or the Sim Chat block can run at. */
 export type MothershipEffort = NonNullable<ChatRequest['effort']>
 
 export const MOTHERSHIP_EFFORT_OPTIONS: Array<{ value: MothershipEffort; label: string }> = [

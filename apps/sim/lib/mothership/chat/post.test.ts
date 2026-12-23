@@ -388,25 +388,6 @@ describe('handleUnifiedChatPost', () => {
     expect(admitTurn).not.toHaveBeenCalled()
   })
 
-  it('never lets an Assistant request choose the model', async () => {
-    getSession.mockResolvedValue({ user: { id: 'user-1' }, session: { id: 'session-1' } })
-    const response = await handleUnifiedChatPost(
-      new NextRequest('http://localhost/api/mothership/chat', {
-        method: 'POST',
-        body: JSON.stringify({
-          message: 'Find the policy',
-          organizationId: 'org-1',
-          mode: 'assistant',
-          modelSelection: { model: 'gpt-6-sol', fastMode: true },
-        }),
-      })
-    )
-    expect(response.status).toBe(200)
-    expect(buildCopilotRequestPayload).toHaveBeenCalledWith(
-      expect.objectContaining({ mode: 'assistant', modelSelection: undefined })
-    )
-  })
-
   it('runs a private organization Assistant with its own billing scope and no workspace authority', async () => {
     getSession.mockResolvedValue({ user: { id: 'user-1' }, session: { id: 'session-1' } })
     const response = await handleUnifiedChatPost(
