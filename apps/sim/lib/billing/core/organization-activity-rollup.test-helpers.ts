@@ -305,46 +305,60 @@ export async function legacySummary(testCase: Case, timezone: string) {
   return summarizeActivityDays(await readActivityDays(scope, timezone), timestamps, bucket)
 }
 
-/** Asserts the served summary equals the legacy summary for every case in each zone. */
+/** Every case in each zone, labelled, in the order assertions report them. */
+function zonedCases(timezones: string[]) {
+  return timezones.flatMap((timezone) =>
+    cases(timezone).map((testCase) => ({ testCase, timezone }))
+  )
+}
+
+/**
+ * Asserts the served summary equals the legacy summary for every case in each zone. The reads run
+ * concurrently; the assertions run afterwards, in case order.
+ */
 export async function expectSummariesMatch(timezones: string[], expectation: Expectation = {}) {
-  for (const timezone of timezones) {
-    for (const testCase of cases(timezone)) {
-      expect(
-        await servedSummary(testCase, timezone, expectation),
-        `${testCase.name} in ${timezone}`
-      ).toEqual(await legacySummary(testCase, timezone))
-    }
-  }
+  const compared = await Promise.all(
+    zonedCases(timezones).map(async ({ testCase, timezone }) => ({
+      label: `${testCase.name} in ${timezone}`,
+      served: await servedSummary(testCase, timezone, expectation),
+      legacy: await legacySummary(testCase, timezone),
+    }))
+  )
+  for (const { label, served, legacy } of compared) expect(served, label).toEqual(legacy)
 }
 
 /**
  * Asserts every breakdown page, for each dimension and sort, matches the legacy read for every case
- * in each zone.
+ * in each zone. Cases read concurrently; the assertions run afterwards, in case order.
  */
 export async function expectBreakdownsMatch(
   timezones: string[],
   { served: mustServe = true }: Expectation = {}
 ) {
-  for (const timezone of timezones) {
-    for (const testCase of cases(timezone)) {
+  const compared = await Promise.all(
+    zonedCases(timezones).map(async ({ testCase, timezone }) => {
       const scope = scopeOf(testCase)
+      const pages: { label: string; legacy: unknown; rollup: unknown }[] = []
       for (const dimension of ACTIVITY_DIMENSIONS) {
         for (const sort of ACTIVITY_SORTS) {
           for (let page = 0; ; page++) {
             const legacy = await readActivityBreakdown(scope, dimension, sort, page)
-            const label = `${testCase.name} ${dimension}/${sort} page ${page} in ${timezone}`
             const rollup = await readRollupActivityBreakdown(scope, dimension, sort, page)
-            if (mustServe) expect(rollup, `${label} served`).not.toBeNull()
-            const served = rollup ?? legacy
-            expect(
-              served,
-              `${testCase.name} ${dimension}/${sort} page ${page} in ${timezone}`
-            ).toEqual(legacy)
+            pages.push({
+              label: `${testCase.name} ${dimension}/${sort} page ${page} in ${timezone}`,
+              legacy,
+              rollup,
+            })
             if (!legacy.hasMore) break
           }
         }
       }
-    }
+      return pages
+    })
+  )
+  for (const { label, legacy, rollup } of compared.flat()) {
+    if (mustServe) expect(rollup, `${label} served`).not.toBeNull()
+    expect(rollup ?? legacy, label).toEqual(legacy)
   }
 }
 

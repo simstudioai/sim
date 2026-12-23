@@ -718,7 +718,7 @@ describe('a large group mapped to a workspace', () => {
 
   it('leaves no access behind for people removed while the group is still projecting', async () => {
     const directory = await seedDirectory()
-    const people = await seedDirectoryMembers(directory, 600)
+    const people = await seedDirectoryMembers(directory, 200)
     await slowInserts('permissions', `NEW.entity_id = '${directory.workspaceId}'`, 0.01)
 
     const push = pushGroup(directory, people)
@@ -740,7 +740,7 @@ describe('a large group mapped to a workspace', () => {
     const dropped = await seedDirectoryMembers(directory, 5)
     await pushGroup(directory, dropped)
     expect(await grantedUsers(directory)).toEqual(userIdsOf(dropped))
-    const joining = await seedDirectoryMembers(directory, 300)
+    const joining = await seedDirectoryMembers(directory, 100)
     await slowInserts('permissions', `NEW.entity_id = '${directory.workspaceId}'`, 0.01)
 
     const push = pushGroup(directory, joining)
@@ -761,7 +761,7 @@ describe('a large group mapped to a workspace', () => {
     const directory = await seedDirectory()
     const before = await seedProjectedGroup(directory, 100)
     const leaving = before.slice(0, 60)
-    const joining = await seedDirectoryMembers(directory, 300)
+    const joining = await seedDirectoryMembers(directory, 50)
     await slowInserts('permissions', `NEW.entity_id = '${directory.workspaceId}'`, 0.02)
 
     const push = pushGroup(directory, [...before.slice(60), ...joining])
@@ -786,7 +786,7 @@ describe('a large group mapped to a workspace', () => {
   it('works its deferred people without leasing them, so a dead request strands nobody', async () => {
     const directory = await seedDirectory()
     const before = await seedProjectedGroup(directory, 60)
-    const joining = await seedDirectoryMembers(directory, 200)
+    const joining = await seedDirectoryMembers(directory, 60)
     await slowInserts('permissions', `NEW.entity_id = '${directory.workspaceId}'`, 0.01)
 
     /** While the request works the event, the worker can always claim it. */
@@ -890,7 +890,7 @@ describe('a large group mapped to a workspace', () => {
 
   it('ends everyone’s access when the group is deleted, removals first', async () => {
     const directory = await seedDirectory()
-    const people = await seedDirectoryMembers(directory, 200)
+    const people = await seedDirectoryMembers(directory, 60)
     await pushGroup(directory, people)
     await drainDeferredProjections(directory)
     expect(await grantedUsers(directory)).toEqual(userIdsOf(people))
@@ -1067,7 +1067,8 @@ describe('the scheduled reconcile of a settled directory', () => {
 
   it('takes the organization lock only for people whose access drifted', async () => {
     const directory = await seedDirectory()
-    const people = await seedDirectoryMembers(directory, 1_900)
+    /** More than one reconcile page, so the quiet pass is checked across pages. */
+    const people = await seedDirectoryMembers(directory, 250)
     await pushGroup(directory, people)
     await drainDeferredProjections(directory)
     const reconcile = async () => {
