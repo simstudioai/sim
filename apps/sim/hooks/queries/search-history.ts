@@ -3,8 +3,8 @@ import { requestJson } from '@/lib/api/client/request'
 import type { ContractJsonResponse } from '@/lib/api/contracts'
 import {
   listSearchHistoryContract,
-  type RecordSearchHistoryBody,
   recordSearchHistoryContract,
+  type ViewedSearchSource,
   removeSearchHistorySourcesContract,
 } from '@/lib/api/contracts/knowledge/search-history'
 import {
@@ -59,8 +59,11 @@ export function useRemoveSearchHistorySources(
 export function useRecordSearchHistory(organizationId: string, userId: string | undefined) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (body: RecordSearchHistoryBody) =>
-      requestJson(recordSearchHistoryContract, { params: { id: organizationId }, body }),
+    mutationFn: (source: ViewedSearchSource) =>
+      requestJson(recordSearchHistoryContract, {
+        params: { id: organizationId },
+        body: { kind: 'source', source },
+      }),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: searchHistoryKeys.list(organizationId, userId) }),
   })

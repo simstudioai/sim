@@ -25,13 +25,7 @@ export const searchHistoryOperations = {
     principalKinds: ['session'],
     capability: 'knowledge.use',
   }),
-  clear: defineOrganizationOperation({
-    id: 'knowledge.search.history.clear',
-    minimumRole: 'member',
-    principalKinds: ['session'],
-    capability: 'knowledge.use',
-  }),
-  // audit-exempt: edits the person's own private navigation history, as record and clear do.
+  // audit-exempt: edits the person's own private navigation history, as record does.
   removeSources: defineOrganizationOperation({
     id: 'knowledge.search.history.remove_sources',
     minimumRole: 'member',
@@ -65,17 +59,9 @@ export const recordSearchHistory = defineAuthorizedOrganizationUseCase({
   operation: searchHistoryOperations.record,
   authorizeResource: ({ context }) => requireOrganizationSearchAvailable(context.organizationId),
   async execute({ input, context }: OrganizationUseCaseContext<RecordSearchHistoryInput>) {
-    if (input.event.kind === 'source' && !isKnowledgeSourceUrl(input.event.source.url))
+    if (!isKnowledgeSourceUrl(input.event.source.url))
       throw new OrchestrationError('validation', 'Source URL must be HTTP(S) without credentials')
     await updateSearchHistory(context, input.event)
-    return { success: true as const }
-  },
-})
-export const clearSearchHistory = defineAuthorizedOrganizationUseCase({
-  operation: searchHistoryOperations.clear,
-  authorizeResource: ({ context }) => requireOrganizationSearchAvailable(context.organizationId),
-  async execute({ context }: OrganizationUseCaseContext<SearchHistoryInput>) {
-    await updateSearchHistory(context, null)
     return { success: true as const }
   },
 })

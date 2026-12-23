@@ -26,15 +26,8 @@ export function SourceHistoryProvider({
   const recordSource = useCallback(
     (source: ViewedSearchSource) => {
       if (userId && source.url.length <= 4096 && isKnowledgeSourceUrl(source.url)) {
-        mutate({ kind: 'source', source })
+        mutate(source)
       }
-    },
-    [userId, mutate]
-  )
-  const recordQuery = useCallback(
-    (query: string) => {
-      if (userId && query.trim() && query.trim().length <= 4000)
-        mutate({ kind: 'query', query: query.trim() })
     },
     [userId, mutate]
   )
@@ -45,9 +38,6 @@ export function SourceHistoryProvider({
     },
     [organizationId, userId, countOpen]
   )
-  const value = useMemo(
-    () => ({ recordSource, recordQuery, recordOpen }),
-    [recordSource, recordQuery, recordOpen]
-  )
+  const value = useMemo(() => ({ recordSource, recordOpen }), [recordSource, recordOpen])
   return <SourceHistoryContext.Provider value={value}>{children}</SourceHistoryContext.Provider>
 }

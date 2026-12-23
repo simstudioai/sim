@@ -12,7 +12,6 @@ import {
   organizationHomeUrlKeys,
 } from '@/app/o/[organizationId]/home/search-params'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
-import { useSearchHistoryActions } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-history-context'
 import { MicButton } from '@/app/workspace/[workspaceId]/home/components/user-input/components/mic-button/mic-button'
 import { MicrophonePermissionHelp } from '@/app/workspace/[workspaceId]/home/components/user-input/components/microphone-permission-help/microphone-permission-help'
 import { SearchResultsView } from '@/ee/sim-search/components/search/search-results-view'
@@ -121,13 +120,11 @@ interface SearchModeProps {
 /** Home's Search mode: document results for the query in the URL, under Home's header row. */
 export function SearchMode({ userId, firstName, header, onSummarize }: SearchModeProps) {
   const { organization } = useOrganizationContext()
-  const { recordQuery } = useSearchHistoryActions()
   const queryClient = useQueryClient()
   const [{ q }, setParams] = useQueryStates(organizationHomeParsers, organizationHomeUrlKeys)
   const submit = (draft: string) => {
     const next = draft.trim()
     if (!next) return
-    recordQuery(next)
     if (next === q.trim()) {
       void queryClient.invalidateQueries({
         queryKey: knowledgeKeys.searchQuery(
