@@ -26,7 +26,7 @@ import {
 import {
   connectorsGrantingSubject,
   countConnectorMetadataItems,
-  countConnectorPermissionGrants,
+  countGrantedCollections,
   hasConnectorPermissionGrant,
   readConnectorPermissionGrants,
   writeConnectorPermissions,
@@ -509,7 +509,7 @@ describe('permission import persistence and access', () => {
     expect(await hasConnectorPermissionGrant(connectorId, 'project:11', bob)).toBe(true)
   })
 
-  it('counts the distinct active projects each source grants a reader, and each source’s imported projects', async () => {
+  it('counts the distinct active projects sources grant a reader together, and each source’s imported projects', async () => {
     const alice = 'u:alice@fixture.test'
     const bob = 'u:bob@fixture.test'
     const ids: string[] = []
@@ -555,22 +555,17 @@ describe('permission import persistence and access', () => {
       field: 'projectPermissions',
       content: 'engineering/allowed,1\n',
     })
-    expect(await countConnectorPermissionGrants([published], alice)).toEqual(
-      new Map([[published, 2]])
-    )
+    expect(await countGrantedCollections([published], alice)).toBe(2)
     await publish(published, importId, 1, [metadata.projects[0]])
     /** The same project granted under a second path must still count once. */
     await db
       .insert(grants)
       .values({ importId, projectPath: 'engineering/renamed', userId: '1', groupKey: 'project:11' })
 
-    expect(await countConnectorPermissionGrants(ids, alice)).toEqual(
-      new Map([
-        [direct, 2],
-        [published, 1],
-      ])
-    )
-    expect(await countConnectorPermissionGrants(ids, bob)).toEqual(new Map([[direct, 1]]))
+    expect(await countGrantedCollections([published], alice)).toBe(1)
+    /** Project 11, granted to alice by both sources, counts once across them. */
+    expect(await countGrantedCollections([direct, published], alice)).toBe(2)
+    expect(await countGrantedCollections(ids, bob)).toBe(1)
     expect(await countConnectorMetadataItems(ids, 'projects')).toEqual(
       new Map([
         [direct, 2],

@@ -116,18 +116,20 @@ export async function connectorsGrantingSubject(
   return granted
 }
 
-/** How many collections of each connector among `connectorIds` grant the reader's subject. */
-export async function countConnectorPermissionGrants(
+/**
+ * How many distinct collections the connectors among `connectorIds` grant the reader's subject
+ * together, so a collection granted through several of them counts once.
+ */
+export async function countGrantedCollections(
   connectorIds: readonly string[],
   subjectToken: string
-): Promise<Map<string, number>> {
+): Promise<number> {
   const table = activeConnectorPermissionGrants()
-  const rows = await db
-    .select({ connectorId: table.connectorId, granted: countDistinct(table.groupKey) })
+  const [row] = await db
+    .select({ granted: countDistinct(table.groupKey) })
     .from(table)
     .where(and(eq(table.subjectToken, subjectToken), inArray(table.connectorId, [...connectorIds])))
-    .groupBy(table.connectorId)
-  return new Map(rows.map((row) => [row.connectorId, row.granted]))
+  return row?.granted ?? 0
 }
 
 /** Returns grants only for the bounded, canonical collections requested by the authorized caller. */

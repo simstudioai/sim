@@ -18,7 +18,7 @@ import { groupToken, userTokenEmail } from '@/lib/knowledge/access/tokens'
 import {
   connectorsGrantingSubject,
   countConnectorMetadataItems,
-  countConnectorPermissionGrants,
+  countGrantedCollections,
   hasConnectorPermissionGrant,
   readConnectorPermissionGrants,
   readConnectorPermissionMetadata,
@@ -160,7 +160,8 @@ export async function listAdminGitLabAccounts(
     .catch(uncheckedGrants)
   const own = csv?.length ? await viewerToken(owner, userId).catch(uncheckedGrants) : undefined
   const hidden =
-    (csv && own && (await ungrantedSources(csv, own).catch(uncheckedGrants))) ?? new Set<string>()
+    (csv && own ? await ungrantedSources(csv, own).catch(uncheckedGrants) : undefined) ??
+    new Set<string>()
   const listed = rows.filter((source) => !hidden.has(source.id))
   const sets = csv
     ? await sourceSets(owner, rows, listed, csv, own).catch((error: unknown) => {
@@ -216,7 +217,9 @@ const MIN_COMBINED_GROUPS = 5
  * all of them, sorted by ID. The first is the ID of the account that searches them. A source
  * limited to one branch, or whose host or token cannot be read, is listed alone, as is every
  * source of a set granting the viewer under {@link MIN_COMBINED_GRANTED_SHARE} of the projects
- * the organization imported from its host.
+ * the organization imported from its host. A project the set grants through several overlapping
+ * groups counts once for the viewer; the host total still counts it once per group importing it,
+ * which only lowers the share and so errs toward searching each group alone.
  */
 async function sourceSets(
   owner: ResourceOwner,
@@ -261,9 +264,13 @@ async function sourceSets(
       groupSources.map(({ id }) => id),
       'projects'
     ),
-    countConnectorPermissionGrants(
-      candidates.flat().map(({ id }) => id),
-      own
+    Promise.all(
+      candidates.map((entries) =>
+        countGrantedCollections(
+          entries.map(({ id }) => id),
+          own
+        )
+      )
     ),
   ])
   const hostProjects = new Map<string, number>()
@@ -273,8 +280,8 @@ async function sourceSets(
       hostProjects.set(host, (hostProjects.get(host) ?? 0) + (imported.get(id) ?? 0))
     } catch {}
   }
-  for (const entries of candidates) {
-    const viewerProjects = entries.reduce((sum, { id }) => sum + (granted.get(id) ?? 0), 0)
+  for (const [index, entries] of candidates.entries()) {
+    const viewerProjects = granted[index]
     const hostTotal = hostProjects.get(entries[0].host) ?? 0
     if (!hostTotal || viewerProjects / hostTotal < MIN_COMBINED_GRANTED_SHARE) continue
     const ids = entries.map((entry) => entry.id).sort(compareStrings)
