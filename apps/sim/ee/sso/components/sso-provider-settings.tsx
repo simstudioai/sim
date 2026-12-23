@@ -370,7 +370,7 @@ export function SsoProviderSettings({
         out.push('Issuer URL must use HTTPS.')
       }
     } catch {
-      out.push('Enter a valid issuer URL, like https://your-identity-provider.com/oauth2/default.')
+      out.push('Enter a valid issuer URL, like https://your-identity-provider.com/oauth2/default')
     }
     return out
   }
@@ -380,7 +380,7 @@ export function SsoProviderSettings({
     if (!value || !value.trim()) return ['Domain is required.']
     if (/^https?:\/\//i.test(value.trim())) out.push('Leave out the protocol (https://).')
     if (!/^[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(value.trim()))
-      out.push('Enter a valid domain, like company.com.')
+      out.push('Enter a valid domain, like company.com')
     return out
   }
 

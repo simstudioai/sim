@@ -568,8 +568,8 @@ export function BYOK() {
     : undefined
 
   const lastKeyDeleteMessage = isOrganizationScope
-    ? 'Workspaces using this key switch to another key if one is available.'
-    : 'This workspace switches to another key if one is available.'
+    ? 'Workspaces using this key switch to another key if one is available'
+    : 'This workspace switches to another key if one is available'
 
   return (
     <SettingsPanel

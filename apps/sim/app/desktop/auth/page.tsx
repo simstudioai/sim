@@ -29,7 +29,7 @@ function InvalidRequest() {
   return (
     <DesktopHandoffShell
       title='Sign-in link incomplete'
-      description='Open the Sim desktop app and choose Sign in to start again.'
+      description='Open the Sim desktop app and choose Sign in to start again'
     />
   )
 }

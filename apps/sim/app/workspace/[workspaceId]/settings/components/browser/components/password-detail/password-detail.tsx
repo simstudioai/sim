@@ -94,7 +94,7 @@ export function PasswordDetail({ credential, onBack, onForgotten }: PasswordDeta
     }
   }, [credential.id])
 
-  const remove = useCallback(async () => {
+  const remove = async () => {
     const bridge = getDesktopBridge()?.browserCredentials
     if (!bridge) return
     setBusy(true)
@@ -107,7 +107,7 @@ export function PasswordDetail({ credential, onBack, onForgotten }: PasswordDeta
     } finally {
       setBusy(false)
     }
-  }, [credential.id, hide, onBack, onForgotten])
+  }
 
   const site = siteLabel(credential.origin)
   // Absent where the OS clipboard keeps history Sim cannot clear (Windows).

@@ -1,5 +1,5 @@
 import { memo, useMemo, useState } from 'react'
-import { handleKeyboardActivation } from '@sim/emcn'
+import { cn, handleKeyboardActivation } from '@sim/emcn'
 import {
   type SegmentSelectionMode,
   useDashboardSegments,
@@ -85,11 +85,14 @@ function StatusBarInner({
               role='button'
               tabIndex={0}
               aria-pressed={isSelected}
-              className={`h-6 flex-1 rounded-sm ${color} ${hoverBrightness} cursor-pointer transition-all ${
+              className={cn(
+                'h-6 flex-1 cursor-pointer rounded-sm transition-all',
+                color,
+                hoverBrightness,
                 isSelected
                   ? 'relative z-10 scale-105 shadow-xs ring-1 ring-[var(--text-muted)]'
                   : 'relative z-0'
-              }`}
+              )}
               aria-label={`Segment ${i + 1}`}
               onMouseEnter={() => setHoverIndex(i)}
               onMouseDown={(e) => {
@@ -112,9 +115,10 @@ function StatusBarInner({
 
       {hoverIndex !== null && segments[hoverIndex] && (
         <div
-          className={`pointer-events-none absolute z-20 w-max -translate-x-1/2 rounded-xl border border-[var(--border)] bg-[var(--surface-popup)] px-2 py-1.5 text-center text-caption whitespace-nowrap shadow-medium ${
-            preferBelow ? '' : '-translate-y-full'
-          }`}
+          className={cn(
+            'pointer-events-none absolute z-20 w-max -translate-x-1/2 rounded-xl border border-[var(--border)] bg-[var(--surface-popup)] px-2 py-1.5 text-center text-caption whitespace-nowrap shadow-medium',
+            !preferBelow && '-translate-y-full'
+          )}
           style={{
             left: `${((hoverIndex + 0.5) / (segments.length || 1)) * 100}%`,
             top: preferBelow ? '100%' : 0,

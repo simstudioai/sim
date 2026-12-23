@@ -6,7 +6,7 @@ import { Search } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import Image from 'next/image'
 import { AgentIcon } from '@/components/icons'
-import { isMacPlatform } from '@/lib/core/utils/platform'
+import { formatShortcut, isMacPlatform } from '@/lib/core/utils/platform'
 import { useResourceRouter } from '@/app/workspace/[workspaceId]/components/resource/resource-navigation'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import { usePreventZoom } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks'
@@ -22,8 +22,10 @@ interface CommandItem {
   label: string
   /** Icon component rendered beside the label */
   icon: React.ComponentType<{ className?: string }>
-  /** Keyboard shortcut keys (can be single or array for multiple keys) */
-  shortcut: string | string[]
+  /** The key pressed with the primary modifier */
+  shortcut: string
+  /** Whether Shift is held too */
+  shift?: boolean
 }
 
 /**
@@ -33,7 +35,8 @@ const commands: CommandItem[] = [
   {
     label: 'New agent',
     icon: AgentIcon,
-    shortcut: ['⇧', 'A'],
+    shortcut: 'A',
+    shift: true,
   },
   {
     label: 'Logs',
@@ -56,7 +59,6 @@ export function CommandList() {
   const router = useResourceRouter()
   const openSearchModal = useSearchModalStore((s) => s.open)
   const preventZoomRef = usePreventZoom()
-  const primaryModifier = isMacPlatform() ? '⌘' : 'Ctrl'
 
   /**
    * Handle click on a command row.
@@ -180,7 +182,8 @@ export function CommandList() {
 
         {commands.map((command) => {
           const Icon = command.icon
-          const shortcuts = Array.isArray(command.shortcut) ? command.shortcut : [command.shortcut]
+          const shortcut = formatShortcut(command.shortcut, { shift: command.shift })
+          const keys = isMacPlatform() ? Array.from(shortcut) : shortcut.split('+')
           return (
             <div
               key={command.label}
@@ -205,19 +208,13 @@ export function CommandList() {
 
               {/* Right side: Keyboard Shortcut */}
               <div className='flex items-center gap-1'>
-                <Button
-                  className='min-w-6.5 py-0.75 text-caption group-hover:-translate-y-0.5 group-hover:text-[var(--text-primary)] group-hover:shadow-kbd hover-hover:translate-y-0 hover-hover:text-[var(--text-tertiary)] hover-hover:shadow-kbd-sm'
-                  variant='3d'
-                >
-                  <span>{primaryModifier}</span>
-                </Button>
-                {shortcuts.map((shortcut) => (
+                {keys.map((key) => (
                   <Button
-                    key={shortcut}
-                    className='w-6.5 py-0.75 text-caption group-hover:-translate-y-0.5 group-hover:text-[var(--text-primary)] group-hover:shadow-kbd hover-hover:translate-y-0 hover-hover:text-[var(--text-tertiary)] hover-hover:shadow-kbd-sm'
+                    key={key}
+                    className='min-w-6.5 py-0.75 text-caption group-hover:-translate-y-0.5 group-hover:text-[var(--text-primary)] group-hover:shadow-kbd hover-hover:translate-y-0 hover-hover:text-[var(--text-tertiary)] hover-hover:shadow-kbd-sm'
                     variant='3d'
                   >
-                    {shortcut}
+                    {key}
                   </Button>
                 ))}
               </div>

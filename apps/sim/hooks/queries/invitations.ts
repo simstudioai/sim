@@ -533,7 +533,7 @@ export function useUpdateWorkspacePermissions() {
        */
       const issue = extractValidationIssues(error)[0]?.message
       toast.error("Couldn't update role", {
-        description: issue ?? getUserFacingErrorMessage(error, 'Try again.'),
+        description: issue ?? getUserFacingErrorMessage(error, ''),
       })
     },
     onSettled: (_data, _error, variables) => {
