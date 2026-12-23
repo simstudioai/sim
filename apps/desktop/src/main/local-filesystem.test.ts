@@ -671,6 +671,25 @@ describe('LocalFilesystemService', () => {
     expect(dataOf(await restarted.handle({ operation: 'list_mounts' }))).toEqual({ mounts: [] })
   })
 
+  it('keeps a remembered unavailable folder when asked to forget a URL of another scheme', async () => {
+    const grantStore = new MemoryGrantStore()
+    const grant = {
+      id: 'unplugged',
+      name: 'Drive',
+      rootPath: '/Volumes/Missing/Drive',
+      dev: '1',
+      ino: '2',
+    }
+    grantStore.grants = [grant]
+    const restarted = new LocalFilesystemService({ grantStore })
+    await restarted.initialize()
+
+    await expect(
+      restarted.handle({ operation: 'forget_mount', uri: 'https://unplugged/' })
+    ).resolves.toMatchObject({ ok: false, code: 'INVALID_URI' })
+    expect(grantStore.grants).toEqual([grant])
+  })
+
   it('checks remembered folders past one hung share, but never more than two shares at once', async () => {
     const grantStore = new MemoryGrantStore()
     const granted = await mount(
