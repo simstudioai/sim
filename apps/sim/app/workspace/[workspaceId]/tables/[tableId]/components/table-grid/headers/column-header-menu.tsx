@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { cn, focusRingClass } from '@sim/emcn'
+import { cn, focusRingClass, Tooltip } from '@sim/emcn'
 import { ChevronDown } from '@sim/emcn/icons'
 import type { SortDirection, WorkflowGroup } from '@/lib/table'
 import { HeaderLabel } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/table-grid/headers/header-label'
@@ -348,18 +348,23 @@ export const ColumnHeaderMenu = React.memo(function ColumnHeaderMenu({
               className='ml-1.5 text-control text-[var(--text-primary)]'
             />
           </button>
-          <button
-            type='button'
-            className={cn(
-              'flex h-full shrink-0 cursor-pointer items-center pr-2.5 pl-0.5 text-[var(--text-muted)] opacity-0 transition-opacity group-hover:opacity-100 hover:text-[var(--text-primary)] focus-visible:opacity-100 max-md:min-w-8 max-md:justify-center max-md:opacity-100 pointer-coarse:opacity-100',
-              focusRingClass
-            )}
-            onClick={handleChevronClick}
-            draggable={false}
-            aria-label='Column options'
-          >
-            <ChevronDown className='size-3.5 shrink-0' />
-          </button>
+          <Tooltip.Root>
+            <Tooltip.Trigger asChild>
+              <button
+                type='button'
+                className={cn(
+                  'flex h-full shrink-0 cursor-pointer items-center pr-2.5 pl-0.5 text-[var(--text-muted)] opacity-0 transition-opacity group-hover:opacity-100 hover:text-[var(--text-primary)] focus-visible:opacity-100 max-md:min-w-8 max-md:justify-center max-md:opacity-100 pointer-coarse:opacity-100',
+                  focusRingClass
+                )}
+                onClick={handleChevronClick}
+                draggable={false}
+                aria-label='Column options'
+              >
+                <ChevronDown className='size-3.5 shrink-0' />
+              </button>
+            </Tooltip.Trigger>
+            <Tooltip.Content>Column options</Tooltip.Content>
+          </Tooltip.Root>
           <ColumnOptionsMenu
             open={menuOpen}
             onOpenChange={setMenuOpen}
