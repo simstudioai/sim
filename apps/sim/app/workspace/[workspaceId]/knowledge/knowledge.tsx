@@ -2,15 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ChipDropdownOption } from '@sim/emcn'
-import {
-  Avatar,
-  Chip,
-  ChipConfirmModal,
-  ChipDropdown,
-  toast,
-  Tooltip,
-  useCopyToClipboard,
-} from '@sim/emcn'
+import { Avatar, Chip, ChipConfirmModal, ChipDropdown, toast, Tooltip } from '@sim/emcn'
 import { Database, FolderPlus, Pencil, Plus, Trash } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { useParams, useRouter } from 'next/navigation'
@@ -76,6 +68,7 @@ import {
 import { resourceListState } from '@/app/workspace/[workspaceId]/components/resource/resource-list-state'
 import { selectionLabel } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
 import { useResourceRowSelection } from '@/app/workspace/[workspaceId]/components/resource/use-resource-row-selection'
+import { copyRecordId } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { BaseTagsModal } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/base-tags-modal'
 import {
   CreateBaseModal,
@@ -898,16 +891,10 @@ function KnowledgeContent() {
     setIsTagsModalOpen(true)
   }, [])
 
-  const { copy: copyToClipboard } = useCopyToClipboard()
-
   const handleCopyId = useCallback(() => {
     const kb = activeKnowledgeBaseRef.current
-    if (!kb) return
-    void copyToClipboard(kb.id).then((copied) => {
-      if (copied) toast.success('ID copied')
-      else toast.error("Couldn't copy ID")
-    })
-  }, [copyToClipboard])
+    if (kb) copyRecordId(kb.id)
+  }, [])
 
   const handleExport = useCallback(() => {
     const kb = activeKnowledgeBaseRef.current
@@ -973,12 +960,8 @@ function KnowledgeContent() {
 
   const handleCopyFolderId = useCallback(() => {
     const folder = activeFolderRef.current
-    if (!folder) return
-    void copyToClipboard(folder.id).then((copied) => {
-      if (copied) toast.success('ID copied')
-      else toast.error("Couldn't copy ID")
-    })
-  }, [copyToClipboard])
+    if (folder) copyRecordId(folder.id)
+  }, [])
 
   const handleRequestFolderDelete = useCallback(() => {
     if (!canEdit || !activeFolderRef.current || !canDeleteFolder(activeFolderRef.current.id)) {

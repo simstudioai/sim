@@ -10,7 +10,6 @@ import {
   RowActions,
   rowActionsGroupClass,
   toast,
-  useCopyToClipboard,
 } from '@sim/emcn'
 import { ChevronRight, Folder, FolderOpen, Lock, MoreHorizontal } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
@@ -21,6 +20,7 @@ import { SIM_RESOURCES_DRAG_TYPE } from '@/lib/mothership/resource-types'
 import { generateSubfolderName } from '@/lib/workspaces/naming'
 import { parseMoveOptionValue } from '@/app/workspace/[workspaceId]/components/folders/move-options'
 import { INLINE_RENAME_INPUT_CLASS } from '@/app/workspace/[workspaceId]/components/inline-rename-input'
+import { copyRecordId } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import { SidebarRowAction } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-row-actions'
 import { ContextMenu } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/workflow-list/components/context-menu/context-menu'
@@ -212,13 +212,7 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
     }
   }, [createFolderMutation, workspaceId, folder.id, effectiveLocked, expandFolder])
 
-  const { copy: copyToClipboard } = useCopyToClipboard()
-  const handleCopyId = useCallback(() => {
-    void copyToClipboard(folder.id).then((copied) => {
-      if (copied) toast.success('ID copied')
-      else toast.error("Couldn't copy ID")
-    })
-  }, [copyToClipboard, folder.id])
+  const handleCopyId = useCallback(() => copyRecordId(folder.id), [folder.id])
 
   const handleMove = useCallback(
     (optionValue: string) => {

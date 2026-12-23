@@ -74,10 +74,12 @@ export function copyLinkAction(
 
 /** Copies a record's ID and toasts the outcome: what every Copy ID command runs. */
 export function copyRecordId(id: string): void {
-  writeTextToClipboard(id).then(
-    () => toast.success('ID copied'),
-    () => toast.error("Couldn't copy ID")
-  )
+  const failed = () => toast.error("Couldn't copy ID")
+  try {
+    writeTextToClipboard(id).then(() => toast.success('ID copied'), failed)
+  } catch {
+    failed()
+  }
 }
 
 /** Copy ID, or another copied value (`Copy content`, `Copy name`). */

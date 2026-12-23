@@ -1,20 +1,13 @@
 'use client'
 
 import { memo, useCallback, useMemo, useRef, useState } from 'react'
-import {
-  chipVariants,
-  cn,
-  OverflowText,
-  RowActions,
-  rowActionsGroupClass,
-  toast,
-  useCopyToClipboard,
-} from '@sim/emcn'
+import { chipVariants, cn, OverflowText, RowActions, rowActionsGroupClass } from '@sim/emcn'
 import { Lock, MoreHorizontal } from '@sim/emcn/icons'
 import Link from 'next/link'
 import { SIM_RESOURCES_DRAG_TYPE } from '@/lib/mothership/resource-types'
 import { parseMoveOptionValue } from '@/app/workspace/[workspaceId]/components/folders/move-options'
 import { INLINE_RENAME_INPUT_CLASS } from '@/app/workspace/[workspaceId]/components/inline-rename-input'
+import { copyRecordId } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import { SidebarRowAction } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-row-actions'
 import { ContextMenu } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/workflow-list/components/context-menu/context-menu'
@@ -182,13 +175,7 @@ export const WorkflowItem = memo(function WorkflowItem({
     window.open(`/workspace/${workspaceId}/w/${workflow.id}`, '_blank')
   }, [workspaceId, workflow.id])
 
-  const { copy: copyToClipboard } = useCopyToClipboard()
-  const handleCopyId = useCallback(() => {
-    void copyToClipboard(workflow.id).then((copied) => {
-      if (copied) toast.success('ID copied')
-      else toast.error("Couldn't copy ID")
-    })
-  }, [copyToClipboard, workflow.id])
+  const handleCopyId = useCallback(() => copyRecordId(workflow.id), [workflow.id])
 
   const handleMove = useCallback(
     (optionValue: string) => {

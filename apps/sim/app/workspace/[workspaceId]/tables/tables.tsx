@@ -10,7 +10,6 @@ import {
   Plus,
   toast,
   Upload,
-  useCopyToClipboard,
 } from '@sim/emcn'
 import { FolderPlus, Pencil, Table as TableIcon, Trash } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
@@ -76,6 +75,7 @@ import {
 import { resourceListState } from '@/app/workspace/[workspaceId]/components/resource/resource-list-state'
 import { selectionLabel } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
 import { useResourceRowSelection } from '@/app/workspace/[workspaceId]/components/resource/use-resource-row-selection'
+import { copyRecordId } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useRegisterGlobalCommands } from '@/app/workspace/[workspaceId]/providers/global-commands-provider'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import {
@@ -166,12 +166,6 @@ function TablesContent() {
   const userPermissions = useUserPermissionsContext()
   const canEdit = userPermissions.canEdit === true
   const { hasEditRole, editPausedReason } = userPermissions
-  const { copy: copyToClipboard } = useCopyToClipboard()
-  const copyId = (id: string) =>
-    void copyToClipboard(id).then((copied) => {
-      if (copied) toast.success('ID copied')
-      else toast.error("Couldn't copy ID")
-    })
 
   // Joined for the live tables list: a `workspace-tables-changed` broadcast (fanned out by the table
   // mutation service) invalidates the list so this view refetches without waiting for staleness.
@@ -1479,7 +1473,7 @@ function TablesContent() {
             window.open(`/workspace/${workspaceId}/tables/${activeTable.id}`, '_blank')
         }}
         onCopyId={() => {
-          if (activeTable) copyId(activeTable.id)
+          if (activeTable) copyRecordId(activeTable.id)
         }}
         onDelete={hasEditRole ? handleDeleteTableFromMenu : undefined}
         onRename={
@@ -1512,7 +1506,7 @@ function TablesContent() {
           if (activeFolder) startFolderRename(activeFolder)
         }}
         onCopyId={() => {
-          if (activeFolder) copyId(activeFolder.id)
+          if (activeFolder) copyRecordId(activeFolder.id)
         }}
         onDelete={handleDeleteFolderFromMenu}
         onTogglePin={handleTogglePin}
