@@ -99,6 +99,15 @@ function atlassianPerson(role: LiveContributionRole, value: unknown) {
     providerUserId: string(person.accountId),
   })
 }
+
+/** A page or blog post row without an ID: readable in kind, but Sim cannot open it. */
+function isMalformedPage(row: unknown): boolean {
+  const record = object(row)
+  const content = Object.keys(object(record.content)).length ? object(record.content) : record
+  const kind = string(content.type)
+  return (kind === 'page' || kind === 'blogpost') && !string(content.id)
+}
+
 /**
  * Maps a CQL search hit to a readable document, or `undefined` for kinds the v2 page and blog
  * post reads cannot open. Native CQL can match attachments, comments, whiteboards, folders,
@@ -174,6 +183,8 @@ export async function atlassianSiteId(
 interface SitePage {
   documents: NativeDocument[]
   excluded: boolean
+  /** A page or blog post the provider returned without an ID, a match Sim missed. */
+  unreadable: boolean
   next?: string
   ranking?: 'relevance' | 'unavailable'
 }
@@ -358,6 +369,7 @@ export async function searchAtlassian(
             })
             .map((row) => issue(row, cloudId, origin)),
           excluded: false,
+          unreadable: false,
           next: string(data.nextPageToken) || undefined,
         }
       }
@@ -385,6 +397,7 @@ export async function searchAtlassian(
         return {
           documents,
           excluded: documents.length < rows.length,
+          unreadable: rows.some(isMalformedPage),
           next: next
             ? (new URL(next, 'https://api.atlassian.com').searchParams.get('cursor') ?? undefined)
             : undefined,
@@ -414,10 +427,12 @@ export async function searchAtlassian(
   })
   const documents = interleaveByRank(pages.map((result) => result.documents))
   const excluded = pages.some((result) => result.excluded)
+  const unreadable = pages.some((result) => result.unreadable)
   return {
     documents,
+    /** Excluded matches are kinds Sim cannot read, filtered out by design rather than missed. */
     partial:
-      excluded ||
+      unreadable ||
       pages.some((result) => result.ranking === 'unavailable') ||
       (!input.native?.project && allSites.length > selected.length),
     hasMore: pages.some((result) => Boolean(result.next) || result.ranking === 'relevance'),

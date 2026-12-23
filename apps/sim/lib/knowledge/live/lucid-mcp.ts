@@ -200,7 +200,12 @@ export async function searchLucidMcp(
   return {
     documents: read.documents,
     hasMore: capped,
-    partial: dropped || capped || localDates || read.interrupted,
+    /**
+     * Lucid applies the start date itself, so only an end date checked on a capped candidate list
+     * can miss matches; more candidates than were read is `hasMore`, and date sorting over them is
+     * flagged where the order is applied.
+     */
+    partial: dropped || read.interrupted || (capped && Boolean(bounds.end)),
     message: `Lucid finds documents by title keywords, with up to 200 relevance-ranked candidates from the provider and at most 10 current metadata reads. Previews are metadata, not diagram evidence. For shape text, find a document, then set project to its UUID or Lucid URL. No search continuation is available.${
       localDates
         ? ' Dates use current modification timestamps; sorting and the end-date filter cover only the retrieved candidates, not the entire account.'
