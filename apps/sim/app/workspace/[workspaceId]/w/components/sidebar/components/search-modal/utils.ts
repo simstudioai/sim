@@ -184,8 +184,8 @@ export interface SearchModalProps {
   hasEditRole?: boolean
   /** The viewer's role can administer, whatever the connection: Deploy shows on it. */
   hasAdminRole?: boolean
-  /** The connection has paused editing: the edit commands stay listed and do nothing. */
-  editPaused?: boolean
+  /** Why the connection has paused editing: the edit commands stay listed and toast it when run. */
+  editPausedReason?: string
   onCreateWorkflow?: () => void
   onCreateFolder?: () => void
   onImportWorkflow?: () => void
