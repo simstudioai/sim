@@ -1123,7 +1123,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
   const alongsideGroupCheck = async <T>(run: () => Promise<T>): Promise<T> => {
     if (combined) return run()
     const checked = checkSingleGroup()
-    if (groupRefused.signal.aborted || MOVED_GROUPS.has(movedKey)) await checked
+    if (groupRefused.signal.aborted) await checked
     checked.catch(() => {})
     const outcome = run().then(
       (value) => ({ value }),

@@ -23,7 +23,7 @@ const logger = createLogger('CleanupOAuthTokens')
 export const OAUTH_TOKEN_RETENTION_DAYS = 7
 
 /**
- * Each family can cascade into 1,001 retained refresh generations. Keep its
+ * Each family can cascade into 10,001 retained refresh generations. Keep its
  * batch small independently of direct access-token deletion.
  */
 const OAUTH_FAMILY_SWEEP_LIMIT = 10
