@@ -1733,7 +1733,9 @@ function waitForLoadComplete(
       if (settled) return
       settled = true
       cleanup()
-      reject(new ToolError('The tab was closed during navigation.'))
+      // A tab that changed session in place closes its old page; the load goes on in the new one.
+      if (session.navigationTarget(contents) !== contents) resolve()
+      else reject(new ToolError('The tab was closed during navigation.'))
     }
     const fail = (
       _event: unknown,
@@ -1819,7 +1821,10 @@ function firstPageLoad(signal: AbortSignal, maxWaitMs: number): Promise<void> | 
   if (!contents || contents.isDestroyed() || !contents.isLoading()) return null
   const url = contents.getURL()
   if (url !== '' && url !== 'about:blank') return null
-  return waitForLoadComplete(contents, maxWaitMs, signal)
+  return waitForLoadComplete(contents, maxWaitMs, signal).then(() => {
+    const target = session.navigationTarget(contents)
+    return target === contents ? undefined : waitForLoadComplete(target, maxWaitMs, signal)
+  })
 }
 
 async function navigationResult(

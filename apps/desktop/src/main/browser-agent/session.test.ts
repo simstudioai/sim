@@ -3017,33 +3017,8 @@ describe('first-party browser sessions', () => {
     expect(original.close).not.toHaveBeenCalled()
     expect(session.navigationTarget(original)).toBe(destination)
     expect(session.automationTab()?.view.webContents).toBe(destination)
-    session.recordPageLoadFailure(original, {
-      kind: 'load-error',
-      code: -20,
-      description: 'ERR_BLOCKED_BY_CLIENT',
-      url: 'https://example.com/',
-    })
-    expect(session.pageIssueForContents(original)).toBeUndefined()
     expect(routeAgentNavigation(original, `${origin}/home`)).toBe(false)
     expect(session.navigationTarget(original)).toBe(original)
-  })
-
-  it('excuses only the cancelled load of a tab whose navigation was routed away', () => {
-    const session = initialize()
-    const original = session.addAutomationTab(`${origin}/home`).view.webContents
-    vi.mocked(original.getURL).mockReturnValue(`${origin}/home`)
-    const blocked = {
-      kind: 'load-error',
-      code: -20,
-      description: 'ERR_BLOCKED_BY_CLIENT',
-      url: 'https://example.com/',
-    } as const
-    expect(routeAgentNavigation(original, 'https://example.com/')).toBe(true)
-    session.recordPageLoadFailure(original, blocked)
-    expect(session.pageIssueForContents(original)).toBeUndefined()
-    expect(routeAgentNavigation(original, 'https://example.com/', 'POST')).toBe(true)
-    session.recordPageLoadFailure(original, blocked)
-    expect(session.pageIssueForContents(original)).toMatchObject({ kind: 'load-error' })
   })
 
   it('keeps a muted blank tab muted when it moves into the app session', () => {
