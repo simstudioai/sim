@@ -2665,6 +2665,25 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     color: '#4285F4',
     models: [
       {
+        id: 'gemini-helium',
+        pricing: {
+          input: 1.5,
+          cachedInput: 0.075,
+          output: 7.5,
+          updatedAt: '2026-12-22',
+        },
+        capabilities: {
+          thinking: {
+            levels: ['minimal', 'low', 'medium', 'high', 'xhigh'],
+            default: 'high',
+          },
+          maxOutputTokens: 65536,
+        },
+        contextWindow: 1048576,
+        releaseDate: '2026-12-18',
+        recommended: true,
+      },
+      {
         id: 'gemini-4-neon',
         pricing: {
           input: 3,
@@ -3071,6 +3090,11 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
       toolUsageControl: true,
     },
     models: [
+      {
+        mirrorOf: 'gemini-helium',
+        id: 'vertex/gemini-helium',
+        pricing: { updatedAt: '2026-12-22' },
+      },
       {
         mirrorOf: 'gemini-4-neon',
         id: 'vertex/gemini-4-neon',
