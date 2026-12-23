@@ -244,6 +244,7 @@ describe('resolveUrlBarInput', () => {
 
   it('opens a *.localhost dev server over http, like localhost itself', () => {
     expect(resolveUrlBarInput('app.localhost:5173')).toBe('http://app.localhost:5173')
+    expect(resolveUrlBarInput('bücher.localhost:5173')).toBe('http://bücher.localhost:5173')
     expect(resolveUrlBarInput('localhost:3000/x')).toBe('http://localhost:3000/x')
     expect(resolveUrlBarInput('notlocalhost.com')).toBe('https://notlocalhost.com')
   })

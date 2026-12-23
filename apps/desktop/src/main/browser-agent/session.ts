@@ -3340,12 +3340,15 @@ function initializeTabView(
         if (shortcut === 'find-next' || shortcut === 'find-previous') {
           // Only a find running on this page claims the key; otherwise it is the page's.
           if (tab.id !== currentScope.findingTabId) return
-          const step = () =>
+          const step = () => {
+            // The user may have moved the find to another tab while the page had the key.
+            if (tab.id !== currentScope.findingTabId || tab.id !== currentScope.activeTabId) return
             findInActiveTab({
               query: currentScope.findingQuery,
               forward: shortcut === 'find-next',
               newSession: false,
             })
+          }
           // F3 is no page key; Mod+G is, as an editor's go-to-line or its own find next.
           if (input.key === 'F3') {
             event.preventDefault()
@@ -4349,10 +4352,19 @@ export function reopenClosedTab(): AgentTab | null {
     // no model to report one to — this path is a user keystroke.
     const contents = tab.view.webContents
     const load = history
-      ? restoreTabHistory(contents, history).then(() => {
-          // A page that failed before committing is not in the history; load it on top.
-          if (history.entries[history.index].url !== url) return contents.loadURL(url)
-        })
+      ? restoreTabHistory(contents, history).then(
+          () => {
+            // A page that failed before committing is not in the history; load it on top.
+            if (history.entries[history.index].url !== url) return contents.loadURL(url)
+          },
+          (error: unknown) => {
+            // A newer navigation (-3), a Stop or a closed tab (-2) ended the restore; leave it.
+            const errno = (error as { errno?: unknown } | null)?.errno
+            if (contents.isDestroyed() || errno === -3 || errno === -2) return
+            // A history that no longer loads still reopens the page the tab showed.
+            return contents.loadURL(url)
+          }
+        )
       : contents.loadURL(url)
     void load.catch(() => {})
   }

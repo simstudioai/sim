@@ -9,7 +9,7 @@ import {
   onBrowserFindResult,
   stopBrowserFind,
 } from '@/lib/browser-agent/transport'
-import { hasPrimaryModifier } from '@/lib/core/utils/platform'
+import { hasPrimaryModifier, isMacPlatform } from '@/lib/core/utils/platform'
 
 interface BrowserFindBarProps {
   scopeId: string
@@ -171,10 +171,14 @@ export function BrowserFindBar({
             dismiss()
             return
           }
-          // Enter, F3 and Mod+G, each with Shift for the previous match, as in Chrome.
+          // Enter, Mod+G and (off macOS) F3, each with Shift for the previous match, as in Chrome.
           const stepsFind =
             event.key === 'Enter' ||
-            event.key === 'F3' ||
+            (event.key === 'F3' &&
+              !isMacPlatform() &&
+              !event.ctrlKey &&
+              !event.metaKey &&
+              !event.altKey) ||
             (hasPrimaryModifier(event) && !event.altKey && event.key.toLowerCase() === 'g')
           if (!stepsFind) return
           event.preventDefault()

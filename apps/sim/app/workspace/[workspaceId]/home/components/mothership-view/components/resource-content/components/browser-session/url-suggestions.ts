@@ -98,7 +98,7 @@ const HOST_LIKE_INPUT =
  * every `*.localhost` name to loopback itself, as RFC 6761 reserves them.
  */
 const LOOPBACK_INPUT =
-  /^(([a-z0-9-]+\.)*localhost|127\.\d{1,3}\.\d{1,3}\.\d{1,3}|\[::1\])(:\d+)?([/?#]|$)/i
+  /^(([\p{L}\p{M}\p{N}-]+\.)*localhost|127\.\d{1,3}\.\d{1,3}\.\d{1,3}|\[::1\])(:\d+)?([/?#]|$)/iu
 
 /** Whether an omnibox value should search rather than navigate directly. */
 export function isSearchQueryInput(raw: string): boolean {
