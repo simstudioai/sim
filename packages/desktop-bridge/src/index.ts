@@ -1175,6 +1175,16 @@ interface SimDesktopSettingsApi {
   notify(payload: DesktopNotificationPayload): Promise<boolean>
   /** Shows a native folder picker and persists the selected browser download location. */
   chooseBrowserDownloadDirectory(): Promise<DesktopPreferences | null>
+  /**
+   * Inert: the browser and terminal theme and default-zoom settings are gone. Each resolves to the
+   * current preferences and changes nothing. Kept so a web build from before their removal, which
+   * calls them without a guard, keeps working in a newer shell. Remove with `onAppearanceThemeChanged`
+   * and `onDefaultZoomChanged`.
+   */
+  setBrowserTheme?(theme: unknown): Promise<DesktopPreferences>
+  setBrowserDefaultZoom?(zoom: unknown): Promise<DesktopPreferences>
+  setTerminalTheme?(theme: unknown): Promise<DesktopPreferences>
+  setTerminalDefaultZoom?(zoom: unknown): Promise<DesktopPreferences>
 }
 
 /**
