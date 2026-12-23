@@ -476,6 +476,39 @@ async function openUploadTarget(
       },
       { url, framed: framed && !inTopFrame, expression }
     )
+  /**
+   * Sends the upload frame to `path` and returns once its new document has loaded, waiting in the
+   * main process: a frame evaluation issued while the frame is replaced can stall or throw, and
+   * `expect.poll` retries neither.
+   */
+  const navigateFrame = async (path: string) => {
+    await tools.app.evaluate(
+      ({ webContents }, { url, path }) => {
+        const contents = webContents.getAllWebContents().find((page) => page.getURL() === url)
+        if (!contents) throw new Error(`No page at ${url}`)
+        ;(
+          globalThis as typeof globalThis & { uploadFrameLoaded?: Promise<void> }
+        ).uploadFrameLoaded = new Promise((resolve) => {
+          const onLoad = (_event: unknown, isMainFrame: boolean) => {
+            if (isMainFrame || !contents.mainFrame.frames[0]?.url.endsWith(path)) return
+            contents.off('did-frame-finish-load', onLoad)
+            resolve()
+          }
+          contents.on('did-frame-finish-load', onLoad)
+        })
+      },
+      { url, path }
+    )
+    // From the host page, which stays put, so no call targets the frame while it is replaced.
+    await evaluate(
+      `document.querySelector('iframe').contentWindow.location.replace(${JSON.stringify(path)})`,
+      true
+    )
+    await tools.app.evaluate(
+      () =>
+        (globalThis as typeof globalThis & { uploadFrameLoaded?: Promise<void> }).uploadFrameLoaded
+    )
+  }
   await expect.poll(() => evaluate('typeof window.uploadTestState')).toBe('function')
   if (kind === 'oopif') {
     expect(
@@ -487,7 +520,7 @@ async function openUploadTarget(
     ).toBe(true)
   }
   const { outline } = (await tools.run('browser_snapshot')) as { outline: string }
-  return { elementId: refFor(outline, 'Upload original'), evaluate }
+  return { elementId: refFor(outline, 'Upload original'), evaluate, navigateFrame }
 }
 
 /** The first pixel of a screenshot, as [red, green, blue]. */
@@ -704,7 +737,7 @@ test.describe('browser tools', () => {
       tools,
       toolsSite,
     }) => {
-      const { elementId, evaluate } = await openUploadTarget(
+      const { elementId, evaluate, navigateFrame } = await openUploadTarget(
         tools,
         toolsSite.site,
         mutation === 'navigate-frame' ? 'same-origin' : 'root'
@@ -713,9 +746,8 @@ test.describe('browser tools', () => {
       toolsSite.beforeUploadResponse = async () => {
         if (mutation === 'navigate-frame') {
           await evaluate('parent.previousUploadInput = document.querySelector("#original")')
-          await evaluate('location.replace("/upload-target?after=1")')
-          await expect.poll(() => evaluate('location.search')).toBe('?after=1')
-          await expect.poll(() => evaluate('typeof window.uploadTestState')).toBe('function')
+          await navigateFrame('/upload-target?after=1')
+          expect(await evaluate('typeof window.uploadTestState')).toBe('function')
         } else {
           await evaluate(`window.mutateUploadTarget(${JSON.stringify(mutation)})`)
         }
