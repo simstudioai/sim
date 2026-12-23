@@ -10,7 +10,11 @@ export default function WorkspaceNotFound() {
   const homeHref = workspaceId ? `/workspace/${workspaceId}` : '/'
 
   return (
-    <ErrorShell headingLevel='h1' title='Page not found'>
+    <ErrorShell
+      headingLevel='h1'
+      title='Page not found'
+      description="It may be in a workspace you can't access; ask an admin for access"
+    >
       <Chip variant='border-shadow' onClick={() => router.back()}>
         Back
       </Chip>
