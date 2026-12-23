@@ -1417,6 +1417,85 @@ describe('refreshing documents', () => {
     })
   })
 
+  it('starts a listing over once the page it saved is refused', async () => {
+    const ada = await addLinear()
+    linear.addTeam({ id: 'eng', name: 'Engineering' })
+    await list(ada)
+    await refresh()
+    const issue = linear.addIssue({ team: 'eng', title: 'New' })
+    /** A listing stopped part way, at a page Linear no longer takes. */
+    await db
+      .update(assistantSourceItem)
+      .set({
+        refreshAt: new Date(0),
+        progress: sql`jsonb_set(${assistantSourceItem.progress} - 'nextAt', '{run}',
+          ${JSON.stringify({ startedAt: new Date().toISOString(), cursor: 'dead' })}::jsonb)`,
+      })
+      .where(eq(assistantSourceItem.externalId, 'eng'))
+    linear.refuse = ({ body }) =>
+      JSON.stringify(body.variables ?? {}).includes('"dead"')
+        ? Response.json({ errors: [{ message: 'Invalid cursor' }] }, { status: 400 })
+        : undefined
+    await refresh()
+    await refresh()
+    expect(Object.keys(memory.readableBy(ada.token))).toEqual([issue.id])
+  })
+
+  it('asks Jira the same query for every page of a listing, however long it runs', async () => {
+    const ada = await bind(await addPerson(organizationId), 'jira')
+    /** As Jira does, a page token is good only for the query it was given with. */
+    const tokens = new Map<string, string>()
+    const issue = (key: string) => ({
+      id: key,
+      key,
+      fields: {
+        summary: key,
+        description: text('Every quarter'),
+        updated: '2026-01-02T03:04:05.000+0000',
+        project: { id: '10', key: 'OPS', name: 'Operations' },
+        status: { name: 'Done' },
+      },
+    })
+    providers.on('api.atlassian.com', ({ url }) => {
+      if (url.pathname.endsWith('accessible-resources'))
+        return [
+          {
+            id: '11111111-1111-4111-8111-111111111111',
+            url: 'https://acme.atlassian.net',
+            scopes: ['read:jira-work'],
+          },
+        ]
+      if (url.pathname.endsWith('/project/search'))
+        return { values: [{ id: '10', key: 'OPS', name: 'Operations' }], isLast: true }
+      if (url.pathname.endsWith('/comment'))
+        return { total: 0, startAt: 0, maxResults: 50, comments: [] }
+      const jql = url.searchParams.get('jql') ?? ''
+      const key = jql.match(/issuekey = "([^"]+)"/)?.[1]
+      if (key) return { isLast: true, issues: [issue(key)] }
+      const token = url.searchParams.get('nextPageToken')
+      if (!token) {
+        tokens.set('page-2', jql)
+        /** The next page is asked for a few minutes later. */
+        vi.setSystemTime(Date.now() + 3 * 60_000)
+        return { issues: [issue('OPS-1')], nextPageToken: 'page-2' }
+      }
+      if (tokens.get(token) !== jql)
+        return Response.json(
+          { errorMessages: ['The provided next page token is invalid or expired.'] },
+          { status: 400 }
+        )
+      return { isLast: true, issues: [issue('OPS-2')] }
+    })
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() })
+    try {
+      await list(ada)
+      await refreshDueItems(Date.now() + 30 * 60_000)
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(Object.keys(memory.readableBy(ada.token)).sort()).toEqual(['OPS-1', 'OPS-2'])
+  })
+
   it('gives an issue that moved to another team the access of that team', async () => {
     const [ada, bob] = [
       await bind(await addPerson(organizationId), 'linear'),

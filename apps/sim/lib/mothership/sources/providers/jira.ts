@@ -92,10 +92,12 @@ export const jiraSource: SourceProvider = {
 
   /**
    * Restricted issues are listed too: one that was read before its restriction is read again for it,
-   * and so dropped. Jira reads dates in the account's time zone, so the time is given as minutes ago.
+   * and so dropped. Jira reads dates in the account's time zone, so the time is given as minutes ago,
+   * counted from the listing's start: a page token holds only for the query it came with, so every
+   * page asks the same.
    */
-  async discover(session, place, { since, cursor }) {
-    const minutes = Math.ceil((Date.now() - since.getTime()) / 60_000) + 1
+  async discover(session, place, { since, startedAt, cursor }) {
+    const minutes = Math.ceil((startedAt.getTime() - since.getTime()) / 60_000) + 1
     const output = await (
       await siteCalls(session, 'Jira', place.tenant)
     )('jira_search_issues', {

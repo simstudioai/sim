@@ -313,13 +313,16 @@ async function refreshBatch(
           error: describeError(error),
         })
       /** Where the memory failed it, passing access on again would only fail with it. */
-      const changes =
-        row.isDocument && !(error instanceof MemoryFailedError)
-          ? await passOnAccessAlone(batch, row).catch((passing: unknown) => {
+      const changes = !row.isDocument
+        ? refusal
+          ? startOver(row)
+          : {}
+        : error instanceof MemoryFailedError
+          ? {}
+          : await passOnAccessAlone(batch, row).catch((passing: unknown) => {
               if (isStop(batch, passing)) throw passing
               return {}
             })
-          : {}
       await postpone(row, failure, changes)
     }
     left.delete(row)
@@ -327,6 +330,16 @@ async function refreshBatch(
 }
 
 const observersOf = (batch: Batch, row: SourceItemRow) => batch.observers.get(row.id) ?? []
+
+/**
+ * A place whose provider failed its listing where it was taken up again lists from the start next
+ * time: the provider may no longer take the page it saved, which can expire or be tied to its query.
+ */
+function startOver(row: SourceItemRow): ItemChanges {
+  if (!row.progress?.run) return {}
+  const { run, ...progress } = row.progress
+  return { progress }
+}
 
 /** Removes the memory's copy of a document that changed since, to be saved anew. */
 async function takeOutOldCopy(row: SourceItemRow, signal?: AbortSignal): Promise<ItemChanges> {
@@ -1056,7 +1069,11 @@ async function discoverDocuments(
   let cursor = progress.run?.cursor
   let changedAt = progress.changedAt ?? startedAt
   while (provider.discover) {
-    const page = await provider.discover(session, row, { since, cursor })
+    const page = await provider.discover(session, row, {
+      since,
+      startedAt: new Date(startedAt),
+      cursor,
+    })
     const { changed } = await recordNodes(
       db,
       { organizationId: row.organizationId, provider },

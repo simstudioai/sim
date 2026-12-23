@@ -116,13 +116,14 @@ export interface SourceProvider {
   /** The kinds of document it has, where it keeps them. */
   documents?: readonly string[]
   /**
-   * Lists a place's documents changed since a time. A provider has this when everyone who can see a
-   * place can open what is in it, so its documents carry the place's access and not their own.
+   * Lists a place's documents changed since a time, a page at a time from the listing's start. A
+   * provider has this when everyone who can see a place can open what is in it, so its documents
+   * carry the place's access and not their own.
    */
   discover?(
     session: SourceSession,
     place: SourceRef & { tenant: string },
-    page: { since: Date; cursor?: string }
+    page: { since: Date; startedAt: Date; cursor?: string }
   ): Promise<{ nodes: SourceNode[]; cursor?: string }>
   /**
    * The longest a settled document goes without being read again, where documents take their
