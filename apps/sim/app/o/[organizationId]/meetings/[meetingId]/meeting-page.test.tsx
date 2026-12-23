@@ -11,7 +11,6 @@ import { noop } from '@sim/utils/helpers'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { SettingsAction } from '@/components/settings/settings-header'
 
 const { refetch } = vi.hoisted(() => ({ refetch: vi.fn() }))
 
@@ -77,14 +76,7 @@ vi.mock('@/app/o/[organizationId]/meetings/[meetingId]/ask-panel', () => ({
   ),
 }))
 vi.mock('@/app/workspace/[workspaceId]/components/resource/resource', () => ({
-  Resource: Object.assign(({ children }: { children: React.ReactNode }) => children, {
-    Header: ({ trailActions = [] }: { trailActions?: SettingsAction[] }) =>
-      trailActions.map(({ label, active, onSelect }) => (
-        <button key={label} type='button' aria-pressed={active} onClick={onSelect}>
-          {label}
-        </button>
-      )),
-  }),
+  Resource: ({ children }: { children: React.ReactNode }) => children,
 }))
 
 import { MeetingPage } from '@/app/o/[organizationId]/meetings/[meetingId]/meeting-page'

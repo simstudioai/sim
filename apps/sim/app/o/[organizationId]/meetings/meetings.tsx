@@ -62,7 +62,7 @@ function RestoreMeeting({ organizationId, meeting }: RestoreMeetingProps) {
 
 const EMPTY_LINE: Record<MeetingView, string> = {
   mine: 'No meetings yet',
-  shared: 'No shared meetings yet',
+  shared: 'No meetings shared with you yet',
   deleted: 'No deleted meetings',
 }
 
@@ -115,29 +115,31 @@ export function Meetings({ organizationId }: MeetingsProps) {
         cells: {
           title: {
             label: meeting.title,
-            content: (
-              <span className='flex min-w-0 items-center gap-2 text-[var(--text-primary)]'>
-                {view === 'deleted' ? (
-                  <>
-                    <OverflowText label={meeting.title} />
-                    <RestoreMeeting organizationId={organizationId} meeting={meeting} />
-                  </>
-                ) : (
-                  <>
-                    <Link
-                      href={meetingHref(meeting.id)}
-                      prefetch={false}
-                      onClick={(event) => event.stopPropagation()}
-                      className={cn('min-w-0 rounded-md', focusRingOutsetClass)}
-                    >
-                      <OverflowText label={meeting.title} focusTarget='nearest-interactive' />
-                    </Link>
-                    <MeetingStatus status={meeting.status} />
-                  </>
-                )}
-              </span>
-            ),
+            content:
+              view === 'deleted' ? undefined : (
+                <Link
+                  href={meetingHref(meeting.id)}
+                  prefetch={false}
+                  onClick={(event) => event.stopPropagation()}
+                  className={cn(
+                    'min-w-0 rounded-md text-[var(--text-primary)]',
+                    focusRingOutsetClass
+                  )}
+                >
+                  <OverflowText label={meeting.title} focusTarget='nearest-interactive' />
+                </Link>
+              ),
           },
+          status:
+            meeting.status === 'ready'
+              ? {}
+              : {
+                  content: (
+                    <span className='text-control'>
+                      <MeetingStatus status={meeting.status} />
+                    </span>
+                  ),
+                },
           summary: { label: meeting.gist },
           owner: {
             icon: <Avatar size='xs' name={meeting.owner.name} aria-hidden />,
@@ -146,6 +148,9 @@ export function Meetings({ organizationId }: MeetingsProps) {
           date: { label: formatDay(meeting.startedAt) },
           length: { label: formatMeetingLength(meeting.startedAt, meeting.endedAt) },
           deleted: { label: meeting.deletedAt && formatDay(meeting.deletedAt) },
+          restore: {
+            content: <RestoreMeeting organizationId={organizationId} meeting={meeting} />,
+          },
         },
       }))
     )

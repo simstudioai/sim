@@ -423,7 +423,7 @@ export function MeetingWindow({ organizationId, meetingId }: MeetingWindowProps)
             meeting &&
             (meeting.status !== 'ready' || panelChips) && (
               <div className='flex flex-wrap items-center gap-1'>
-                <div className='mr-auto flex'>
+                <div className='mr-auto flex text-sm'>
                   <MeetingStatus status={meeting.status} />
                 </div>
                 {panelChips}

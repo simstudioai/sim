@@ -2697,6 +2697,17 @@ function buildSteps(editorWorkflowId: string | undefined) {
       ready: shows('Launch review'),
     },
     {
+      area: 'org',
+      page: 'meeting-actions',
+      state: 'data',
+      path: `${org}/meetings/${meetingId}`,
+      ready: shows('Launch review'),
+      act: async (page) => {
+        await page.getByRole('button', { name: 'Meeting actions' }).click()
+        await expect(page.getByRole('menu').filter({ visible: true }).first()).toBeVisible()
+      },
+    },
+    {
       area: 'account',
       page: 'general',
       state: 'data',
