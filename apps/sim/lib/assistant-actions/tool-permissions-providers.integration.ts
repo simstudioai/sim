@@ -65,7 +65,10 @@ function interceptGoogle(payload: Record<string, unknown>) {
         new Request(url, {
           method: options.method,
           headers: options.headers,
-          body: typeof options.body === 'string' ? options.body : undefined,
+          body:
+            options.body === undefined || typeof options.body === 'string'
+              ? options.body
+              : new Uint8Array(options.body),
         })
       )
       return {
