@@ -13,6 +13,9 @@ import {
   DropdownMenuItem,
   DropdownMenuItemLabel,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
   OverflowText,
 } from '@sim/emcn'
@@ -21,6 +24,7 @@ import { useRouter } from 'next/navigation'
 import { SlackIcon } from '@/components/icons'
 import { SettingsIntentLink } from '@/components/settings/settings-intent-link'
 import { signOutAndRedirect } from '@/lib/auth/sign-out'
+import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { getDesktopUpdates, isDesktopApp } from '@/lib/desktop'
 import { rememberSettingsReturnUrl } from '@/lib/navigation/settings-return'
 import { SidebarTooltip } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-tooltip'
@@ -63,25 +67,35 @@ function DesktopUpdateIcon({ className }: { className?: string }) {
 }
 
 /**
- * The macOS installer, or null inside the desktop app and on any other OS: macOS is the
- * only published build. The route redirects to this deployment's newest release.
+ * Help's Download apps submenu, on Sim Cloud in a Mac's browser only: macOS is the only published
+ * build, and the route redirects to the newest release. Read when the menu opens, since the server
+ * can't know the OS.
  */
-function desktopDownloadUrl(): string | null {
-  if (isDesktopApp()) return null
+function DownloadAppsItem() {
+  const { hosted } = useDeploymentShape()
   // iPadOS reports itself as a Mac, but with touch.
   const isMac = /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints <= 1
-  return isMac ? '/api/desktop/update/download?platform=mac' : null
-}
-
-/** Help's Download apps row; read when the menu opens, since the server can't know the OS. */
-function DownloadAppsItem() {
-  const url = desktopDownloadUrl()
-  if (!url) return null
+  if (!hosted || !isMac || isDesktopApp()) return null
   return (
-    <DropdownMenuItem onSelect={() => window.location.assign(url)}>
-      <Download />
-      Download apps
-    </DropdownMenuItem>
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger>
+        <Download />
+        Download apps
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent>
+        <DropdownMenuItem
+          onSelect={() =>
+            window.open(
+              '/api/desktop/update/download?platform=mac',
+              '_blank',
+              'noopener,noreferrer'
+            )
+          }
+        >
+          Sim for macOS
+        </DropdownMenuItem>
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
   )
 }
 
