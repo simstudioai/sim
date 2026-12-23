@@ -1,8 +1,9 @@
 'use client'
 
 import { useState } from 'react'
-import { Chip, OverflowText, toast } from '@sim/emcn'
+import { Chip, OverflowText } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
+import { toastError } from '@/lib/api/client/error-toast'
 import { answerWaitForUser, readWaitForUserOutcome } from '@/lib/mothership/tools/wait-for-user'
 import { InteractionCard } from '@/app/workspace/[workspaceId]/home/components/message-content/components/interaction-card'
 
@@ -39,7 +40,7 @@ export function WaitForUserCard({ toolCallId, reason, waiting, output }: WaitFor
       await answerWaitForUser(toolCallId, { answer: 'done' })
     } catch (error) {
       logger.warn('Failed to finish the wait for the user', { toolCallId, error })
-      toast.error("Couldn't tell Sim you're done")
+      toastError("Couldn't tell Sim you're done", error)
       setSending(false)
     }
   }

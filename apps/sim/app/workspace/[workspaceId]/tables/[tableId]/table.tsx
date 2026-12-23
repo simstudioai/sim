@@ -1201,7 +1201,7 @@ export function Table({
       })
     } catch (err) {
       logger.error('Failed to export table:', err)
-      toast.error("Couldn't export table")
+      toastError("Couldn't export table", err)
     }
   }, [tableData, workspaceId])
 
@@ -1375,7 +1375,7 @@ export function Table({
       ...(hasAdminRole
         ? [
             {
-              label: 'Table security',
+              label: 'Security',
               icon: Lock,
               onSelect: () => setShowLockSettings(true),
               ...paused,

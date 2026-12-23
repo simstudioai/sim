@@ -1202,7 +1202,7 @@ function TablesContent() {
       }
     } catch (err) {
       logger.error('Error uploading CSV:', err)
-      toast.error("Couldn't import CSV")
+      toastError("Couldn't import CSV", err)
     } finally {
       releaseUpload()
       setUploadProgress({ completed: 0, total: 0 })
@@ -1368,7 +1368,7 @@ function TablesContent() {
       if (status === 'processing') toast.success('Export started')
     } catch (err) {
       logger.error('Failed to export table:', err)
-      toast.error("Couldn't export table")
+      toastError("Couldn't export table", err)
     }
   }
 

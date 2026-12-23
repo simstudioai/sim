@@ -11,6 +11,7 @@ import { useVirtualizer } from '@tanstack/react-virtual'
 import { useParams } from 'next/navigation'
 import { ResourceLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui/loading-status'
+import { toastError } from '@/lib/api/client/error-toast'
 import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { RunLimit, RunMode, TableFindMatch } from '@/lib/api/contracts/tables'
 import { attachSelectionContextToClipboard } from '@/lib/mothership/chat/selection-clipboard'
@@ -1759,7 +1760,7 @@ export function TableGrid({
     } catch (error) {
       isAppendingRowRef.current = false
       logger.error('Failed to load remaining rows before appending', { error })
-      toast.error("Couldn't load all rows", { duration: 5000 })
+      toastError("Couldn't load all rows", error, { duration: 5000 })
       return
     }
 
@@ -2998,7 +2999,7 @@ export function TableGrid({
           await chunkBatchUpdates(batchUpdates, batchUpdateAsyncRef.current)
         })().catch((error) => {
           logger.error('Failed to clear selected cells', { error })
-          toast.error("Couldn't clear cells")
+          toastError("Couldn't clear cells", error)
         })
         return
       }
@@ -3264,7 +3265,7 @@ export function TableGrid({
             await chunkBatchUpdates(batchUpdates, batchUpdateAsyncRef.current)
           })().catch((error) => {
             logger.error('Failed to clear column values', { error })
-            toast.error("Couldn't clear column values")
+            toastError("Couldn't clear column values", error)
           })
           return
         }
@@ -3288,7 +3289,7 @@ export function TableGrid({
         }
         void chunkBatchUpdates(batchUpdates, batchUpdateAsyncRef.current).catch((error) => {
           logger.error('Failed to clear selected cells', { error })
-          toast.error("Couldn't clear cells")
+          toastError("Couldn't clear cells", error)
         })
         if (undoCells.length > 0) {
           pushUndoRef.current({ type: 'clear-cells', cells: undoCells })
@@ -3651,7 +3652,7 @@ export function TableGrid({
       e.clipboardData?.setData('text/plain', lines.join('\n'))
       void chunkBatchUpdates(batchUpdates, batchUpdateAsyncRef.current).catch((error) => {
         logger.error('Failed to cut selected cells', { error })
-        toast.error("Couldn't cut")
+        toastError("Couldn't cut", error)
       })
       if (undoCells.length > 0) {
         pushUndoRef.current({ type: 'clear-cells', cells: undoCells })
