@@ -173,6 +173,9 @@ async function withDocumentNavigation<T>(
     if (documentNavigations.get(page) === navigation) documentNavigations.delete(page)
   }
   await page.waitForLoadState('load', { timeout: 360_000 })
+  // A streamed page parks late segments in hidden `<div id="S:n">` copies and swaps them in on a
+  // timer after the document loads, so until then a locator can match a second, hidden copy.
+  await expect(page.locator('div[hidden][id^="S:"]')).toHaveCount(0)
   return result
 }
 
@@ -285,13 +288,8 @@ async function seed(): Promise<string> {
   return encodeURIComponent(`${sessionToken}.${await makeSignature(sessionToken, authSecret)}`)
 }
 
-/**
- * The rendered workspace content shell. While a streamed page is still arriving, React parks the
- * next segment's markup, shell included, in a hidden `<div id="S:n">` until it swaps it in, so the
- * class alone can match a second, hidden copy.
- */
 function contentShell(page: Page): Locator {
-  return page.locator('.workspace-content-shell').filter({ visible: true })
+  return page.locator('.workspace-content-shell')
 }
 
 async function visit(page: Page, route: string) {
