@@ -195,7 +195,6 @@ async function run() {
   await check('members see everyone in their organization, and no one else does', async () => {
     const { people } = await api(ada, '', {})
     assert(Array.isArray(people) && people.length === 3, `Expected 3 people, got ${people}`)
-    assert.deepEqual((await api(ada, '/departments', {})).departments, [])
     await api({ ...outsider, orgId }, '', { expected: 404 })
     await api({ ...outsider, orgId }, `/${ada.memberId}`, { expected: 404 })
     await api(outsider, `/${ada.memberId}`, { expected: 404 })
@@ -375,11 +374,6 @@ async function run() {
   })
 
   await check('search and department filters narrow the list', async () => {
-    const { departments } = await api(ada, '/departments', {})
-    assert.deepEqual(departments, [
-      { name: 'Platform', count: 2 },
-      { name: 'Leadership', count: 1 },
-    ])
     const platform = await api(ada, '?department=Platform', {})
     assert.equal((platform.people as unknown[]).length, 2)
     const kernel = await api(ada, '?search=kernel', {})
@@ -569,23 +563,21 @@ async function run() {
   })
 
   const unlinked = await seedMember(teamOrg, 'member', 'Rae Dunn')
-  await check(
-    'top-level teams exclude individual members and include leaders whose manager is suspended',
-    async () => {
-      const roots = async () =>
-        ((await api(lead, '?scope=roots', {})).people as { memberId: string }[]).map(
-          (p) => p.memberId
-        )
-      assert.deepEqual(await roots(), [lead.memberId])
-      await sql`update "user" set suspended_at = now() where id = ${lead.userId}`
-      const visible = (await api(teammates[0], '?scope=roots', {})).people as { memberId: string }[]
-      assert.deepEqual(
-        visible.map((p) => p.memberId),
-        [teammates[0].memberId]
-      )
+  await check('the graph puts a leader whose manager is suspended at the top', async () => {
+    type GraphPerson = { memberId: string; managerId: string | null }
+    const graphOf = async (viewer: Member) =>
+      (await api(viewer, '/graph', {})).people as GraphPerson[]
+    const before = await graphOf(lead)
+    assert.equal(before.find((p) => p.memberId === teammates[0].memberId)?.managerId, lead.memberId)
+    await sql`update "user" set suspended_at = now() where id = ${lead.userId}`
+    try {
+      const after = await graphOf(teammates[0])
+      assert(!after.some((p) => p.memberId === lead.memberId), 'A suspended member is left out')
+      assert.equal(after.find((p) => p.memberId === teammates[0].memberId)?.managerId, null)
+    } finally {
       await sql`update "user" set suspended_at = null where id = ${lead.userId}`
     }
-  )
+  })
 
   const screenshotDir = process.env.PEOPLE_E2E_SCREENSHOT_DIR
   if (screenshotDir)

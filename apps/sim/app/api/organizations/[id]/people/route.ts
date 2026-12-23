@@ -16,7 +16,7 @@ function cursorScope(
   search: string | undefined,
   department: string | undefined,
   departmentKey: string | undefined,
-  scope?: 'roots' | 'members'
+  scope?: 'members'
 ) {
   return cursorScopeKey(cursorRoute(listPeopleContract, { id }), {
     search,

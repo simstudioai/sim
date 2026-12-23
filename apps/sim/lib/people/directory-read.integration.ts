@@ -19,9 +19,9 @@ import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import {
   getPeopleChart,
+  getPeopleGraph,
   getPerson,
   importPeople,
-  listDepartments,
   listPeople,
   updatePerson,
 } from '@/lib/people/application/use-cases'
@@ -163,7 +163,7 @@ it('browses source identities before they have accounts and preserves profile li
     getPeopleChart.execute({ principal, input: { ...base, memberId, page: 1, size: 4 } })
   const profile = async (memberId: string) =>
     getPerson.execute({ principal, input: { ...base, memberId } })
-  const directory = async (extra: { search?: string; scope?: 'roots'; department?: string } = {}) =>
+  const directory = async (extra: { search?: string; department?: string } = {}) =>
     (await listPeople.execute({ principal, input: { ...base, ...extra } })).data
   expect((await directory({ search: 'designer' })).map((p) => p.memberId)).toEqual([reportEntry])
   expect((await directory({ search: 'design  DIRECTOR' })).map((p) => p.memberId)).toEqual([
@@ -183,11 +183,6 @@ it('browses source identities before they have accounts and preserves profile li
       })
     ).chain
   ).toMatchObject([{ memberId: bossEntry }])
-  expect((await directory({ scope: 'roots' })).map((p) => p.memberId)).toEqual([bossEntry])
-  expect((await listDepartments.execute({ principal, input: base })).data).toContainEqual({
-    name: 'Design',
-    count: 2,
-  })
   expect((await branch(bossEntry)).reports.map((p) => p.memberId)).toEqual([reportEntry])
   expect((await profile(reportEntry)).person).toMatchObject({
     userId: null,
@@ -372,6 +367,9 @@ it('treats a person their source names as their own manager as a leader, never t
   expect(headProfile.chain).toEqual([])
   expect(headProfile.reports.map((p) => p.memberId)).toEqual([teammate])
   expect(headProfile.totalReports).toBe(1)
-  const roots = await listPeople.execute({ principal, input: { ...base, scope: 'roots' } })
-  expect(roots.data.map((p) => p.memberId)).toContain(head)
+  const graph = await getPeopleGraph.execute({ principal, input: base })
+  expect(graph.people).toContainEqual(expect.objectContaining({ memberId: head, managerId: null }))
+  expect(graph.people).toContainEqual(
+    expect.objectContaining({ memberId: teammate, managerId: head })
+  )
 })

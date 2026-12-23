@@ -148,18 +148,6 @@ function identityRelations(organizationId: string) {
   `
 }
 
-/** A leader has visible reports and no visible manager, including when their stored manager is suspended. */
-const ROOT_LINKS = sql`
-  root_links AS (
-    SELECT id, member_id, directory_id, manager_id, sort_name FROM (
-      SELECT l.*, ref.self, bool_or(ref.self) OVER node AS present, bool_or(NOT ref.self) OVER node AS has_reports
-      FROM links l CROSS JOIN LATERAL (VALUES (l.id,true), (l.manager_id,false)) ref(key,self)
-      WINDOW node AS (PARTITION BY ref.key)
-    ) nodes GROUP BY id, member_id, directory_id, manager_id, sort_name
-    HAVING bool_or(self AND has_reports) AND NOT bool_or(NOT self AND present)
-  ),
-`
-
 /** Whether the `links` row `l` is the person an account or directory ID names. */
 function isPerson(personId: string) {
   return sql`(l.id = ${personId} OR l.directory_id = ${personId})`
@@ -351,7 +339,7 @@ export async function listPeople(
   }: PeopleScope & {
     department?: string
     departmentKey?: string
-    scope?: 'roots' | 'members'
+    scope?: 'members'
     cursorKeys?: CursorKey[]
   }
 ): Promise<KeysetPage<PersonRecord> & { selectedDepartment: string | null }> {
@@ -381,11 +369,10 @@ export async function listPeople(
     scope === 'members' ? sql`p.user_id IS NOT NULL` : undefined,
     resumeKeyset(PEOPLE_KEYS, cursorKeys, 'asc')
   )
-  const roots = scope === 'roots'
   const rows = await db.execute<PersonRow>(sql`
-    WITH RECURSIVE ${identityRelations(organizationId)}, ${roots ? ROOT_LINKS : sql``}
+    WITH RECURSIVE ${identityRelations(organizationId)},
       ${underId ? underRelations(underId) : sql``}
-      ${profileRelations(roots ? sql`root_links` : underId ? sql`under_links` : sql`links`)},
+      ${profileRelations(underId ? sql`under_links` : sql`links`)},
     page AS MATERIALIZED (
       SELECT p.* FROM people p ${where ? sql`WHERE ${where}` : sql``}
       ORDER BY ${sql.join(keysetOrderBy(PEOPLE_KEYS, 'asc'), sql`, `)} LIMIT ${PAGE_SIZE + 1}
@@ -661,27 +648,6 @@ export async function listPeopleChanges(
   }
 }
 
-type Department = { name: string; count: number }
-
-export async function listDepartments(
-  organizationId: string,
-  { search, offset = 0 }: { search?: string; offset?: number }
-) {
-  if (!Number.isSafeInteger(offset) || offset < 0)
-    throw new OrchestrationError('validation', 'Invalid department page offset.')
-  const term = search?.trim()
-  const rows = await db.execute<Department>(sql`
-    WITH ${identityRelations(organizationId)}, ${profileRelations()}
-    SELECT p.department AS name, count(*)::int AS count FROM people p
-    WHERE p.department IS NOT NULL ${term ? sql`AND ${searchFilter(sql`p.department`, term)}` : sql``}
-    GROUP BY p.department ORDER BY count DESC, p.department LIMIT ${PAGE_SIZE + 1} OFFSET ${offset}
-  `)
-  return {
-    data: rows.slice(0, PAGE_SIZE),
-    nextOffset: rows.length > PAGE_SIZE ? offset + PAGE_SIZE : null,
-  }
-}
-
 /** A directory person as an expert search names them. */
 export type DirectoryIdentity = Pick<
   PersonRecord,
@@ -900,7 +866,9 @@ export async function getPeopleGraph(
     ),
     ${profileRelations(sql`ranked`)}
     SELECT p.id AS "memberId", p.manager_id AS "managerId", left(p.name, ${GRAPH_TEXT_MAX_LENGTH}) AS name,
-      left(p.title, ${GRAPH_TEXT_MAX_LENGTH}) AS title, left(p.department, ${GRAPH_TEXT_MAX_LENGTH}) AS department,
+      p.email, left(p.title, ${GRAPH_TEXT_MAX_LENGTH}) AS title,
+      left(p.department, ${GRAPH_TEXT_MAX_LENGTH}) AS department,
+      left(p.location, ${GRAPH_TEXT_MAX_LENGTH}) AS location,
       CASE WHEN length(p.image) <= ${GRAPH_IMAGE_MAX_LENGTH} THEN p.image END AS image,
       coalesce(p.user_id = ${viewerUserId}, false) AS viewer
     FROM people p ORDER BY p.depth NULLS LAST, p.sort_name, p.id
@@ -908,13 +876,9 @@ export async function getPeopleGraph(
   const kept = rows.slice(0, PEOPLE_GRAPH_MAX_PEOPLE)
   const ids = new Set(kept.map((person) => person.memberId))
   return {
-    people: kept.map(({ memberId, managerId, name, title, department, image }) => ({
-      memberId,
+    people: kept.map(({ viewer, managerId, ...person }) => ({
+      ...person,
       managerId: managerId && ids.has(managerId) ? managerId : null,
-      name,
-      title,
-      department,
-      image,
     })),
     truncated: rows.length > PEOPLE_GRAPH_MAX_PEOPLE,
     viewerId: kept.find((person) => person.viewer)?.memberId ?? null,

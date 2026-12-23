@@ -66,7 +66,7 @@ export const listPeopleContract = defineRouteContract({
   path: '/api/organizations/[id]/people',
   params,
   query: z.object({
-    scope: z.enum(['roots', 'members']).optional(),
+    scope: z.enum(['members']).optional(),
     search: z.string().max(PEOPLE_SEARCH_MAX_LENGTH).optional(),
     department: z.string().max(DIRECTORY_TEXT_MAX_LENGTH).optional(),
     departmentKey: departmentKey.optional(),
@@ -77,30 +77,6 @@ export const listPeopleContract = defineRouteContract({
     schema: z.object({
       people: z.array(personSchema),
       selectedDepartment: z.string().nullable(),
-      nextCursor: z.string().nullable(),
-    }),
-  },
-})
-
-export const listDepartmentsContract = defineRouteContract({
-  method: 'GET',
-  path: '/api/organizations/[id]/people/departments',
-  params,
-  query: z.object({
-    search: z.string().max(PEOPLE_SEARCH_MAX_LENGTH).optional(),
-    cursor: z.string().min(1).max(1024).optional(),
-  }),
-  response: {
-    mode: 'json',
-    schema: z.object({
-      /** Largest first. */
-      departments: z.array(
-        z.object({
-          name: z.string(),
-          count: z.number().int(),
-          departmentKey: departmentKey.optional(),
-        })
-      ),
       nextCursor: z.string().nullable(),
     }),
   },
@@ -158,8 +134,11 @@ export const getPeopleGraphContract = defineRouteContract({
             /** Null for someone at the top, and for someone whose manager isn't shown. */
             managerId: z.string().nullable(),
             name: z.string(),
+            /** Searched in the chart, so finding someone by address needs no other read. */
+            email: z.string(),
             title: z.string().nullable(),
             department: z.string().nullable(),
+            location: z.string().nullable(),
             image: z.string().nullable(),
           })
         )

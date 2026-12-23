@@ -7,7 +7,7 @@ export const boundedSearch = (value: string) =>
 
 /**
  * `focus` is the person picked in the chart, their card open; `search` lights everyone whose name,
- * title or department matches.
+ * email, title, department or location matches.
  */
 export const peopleParsers = {
   panel: parseAsStringLiteral(['sync'] as const),

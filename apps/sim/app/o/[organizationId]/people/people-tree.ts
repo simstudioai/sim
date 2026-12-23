@@ -319,8 +319,9 @@ export function layoutPeopleChart(
 }
 
 /**
- * Everyone whose name, title or department holds every word of the query, best first: a name that
- * starts with it, then a name with a word that does, then any other match, each in the graph's order.
+ * Everyone whose name, email, title, department or location holds every word of the query, best
+ * first: a name that starts with it, then a name with a word that does, then any other match, each
+ * in the graph's order.
  */
 export function searchPeopleWeb(people: readonly GraphPerson[], query: string): number[] {
   const terms = query.toLowerCase().split(/\s+/).filter(Boolean)
@@ -328,7 +329,8 @@ export function searchPeopleWeb(people: readonly GraphPerson[], query: string): 
   const whole = terms.join(' ')
   const ranked: [number, number][] = []
   people.forEach((person, index) => {
-    const text = `${person.name} ${person.title ?? ''} ${person.department ?? ''}`.toLowerCase()
+    const text =
+      `${person.name} ${person.email} ${person.title ?? ''} ${person.department ?? ''} ${person.location ?? ''}`.toLowerCase()
     if (!terms.every((term) => text.includes(term))) return
     const name = person.name.toLowerCase()
     const rank = name.startsWith(whole)
