@@ -1,20 +1,13 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { useRouter } from 'next/navigation'
-import { organizationRoutes } from '@/lib/navigation/paths'
 import type { OrganizationSurfaceContext } from '@/lib/organizations/surface'
-import { HomeRecents } from '@/app/o/[organizationId]/home/components/home-recents'
+import { HomeSections } from '@/app/o/[organizationId]/home/components/home-sections'
 import {
   CustomizeHomeMenu,
-  HomeWidgets,
   useHomeWidgetChoices,
 } from '@/app/o/[organizationId]/home/components/home-widgets'
-import { serializeOrganizationHome } from '@/app/o/[organizationId]/home/search-params'
-import {
-  OrganizationProvider,
-  useOrganizationContext,
-} from '@/app/o/[organizationId]/providers/organization-provider'
+import { OrganizationProvider } from '@/app/o/[organizationId]/providers/organization-provider'
 
 interface OrganizationScopeProps {
   context: OrganizationSurfaceContext
@@ -33,44 +26,42 @@ function OrganizationScope({ context, children }: OrganizationScopeProps) {
   )
 }
 
-function Sections() {
-  const router = useRouter()
-  const { organization } = useOrganizationContext()
-  const choices = useHomeWidgetChoices(true)
-  const searchOrganization = (query: string) =>
-    router.push(
-      serializeOrganizationHome(organizationRoutes(organization.id).home, {
-        mode: 'search',
-        q: query,
-      })
-    )
-  return (
-    <>
-      <HomeRecents onSearch={searchOrganization} />
-      <HomeWidgets choices={choices} />
-    </>
-  )
+interface SectionsProps {
+  workspaceId: string
+}
+
+function OrganizationSections({ workspaceId }: SectionsProps) {
+  return <HomeSections workspaceId={workspaceId} widgets={useHomeWidgetChoices(true)} />
 }
 
 function CustomizeMenu() {
   return <CustomizeHomeMenu choices={useHomeWidgetChoices(true)} />
 }
 
-interface OrganizationHomeSectionsProps {
-  context: OrganizationSurfaceContext
+interface WorkspaceHomeSectionsProps extends SectionsProps {
+  /** The workspace's organization, or null when the viewer is not its member. */
+  context: OrganizationSurfaceContext | null
 }
 
-/** Org Home's Recents and widgets under workspace Home's composer, for the organization's members. */
-export function OrganizationHomeSections({ context }: OrganizationHomeSectionsProps) {
+/**
+ * Home's sections under workspace Home's composer: the workspace's chats in Recents, and for the
+ * organization's members its Get started, Search documents and widgets too.
+ */
+export function WorkspaceHomeSections({ context, workspaceId }: WorkspaceHomeSectionsProps) {
+  if (!context) return <HomeSections workspaceId={workspaceId} />
   return (
     <OrganizationScope context={context}>
-      <Sections />
+      <OrganizationSections workspaceId={workspaceId} />
     </OrganizationScope>
   )
 }
 
+interface OrganizationHomeCustomizeProps {
+  context: OrganizationSurfaceContext
+}
+
 /** Customize Home beside workspace Home's greeting, over the same widgets. */
-export function OrganizationHomeCustomize({ context }: OrganizationHomeSectionsProps) {
+export function OrganizationHomeCustomize({ context }: OrganizationHomeCustomizeProps) {
   return (
     <OrganizationScope context={context}>
       <CustomizeMenu />

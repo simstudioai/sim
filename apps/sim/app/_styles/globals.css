@@ -167,7 +167,7 @@
   --shadow-ambient: var(--shadow-ambient);
 
   /**
-   * The home/chat reading column. The heading, input, suggested actions,
+   * The home/chat reading column. The heading, input,
    * transcript, and its skeleton must all share one value or the footer input
    * visibly misaligns with the messages above it — so they read this key rather
    * than repeating a literal.

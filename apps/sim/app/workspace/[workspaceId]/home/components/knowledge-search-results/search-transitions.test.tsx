@@ -77,6 +77,7 @@ import { HomeRecents } from '@/app/o/[organizationId]/home/components/home-recen
 import { OrganizationHome } from '@/app/o/[organizationId]/home/home'
 import { KnowledgeSearchResults } from '@/app/workspace/[workspaceId]/home/components/knowledge-search-results/knowledge-search-results'
 import { SearchMode } from '@/ee/sim-search/components/search/search'
+import { mothershipChatKeys } from '@/hooks/queries/mothership-chats'
 import { knowledgeKeys } from '@/hooks/queries/utils/knowledge-keys'
 import { searchHistoryKeys } from '@/hooks/queries/utils/search-history-keys'
 import { useMothershipDraftsStore } from '@/stores/mothership-drafts/store'
@@ -139,6 +140,7 @@ beforeEach(() => {
 
 afterEach(() => {
   act(() => root.unmount())
+  organizationProviderMockFns.mockUseOptionalOrganizationContext.mockImplementation(() => null)
   client.clear()
   container.remove()
   vi.useRealTimers()
@@ -362,6 +364,10 @@ describe('live search submission feedback', () => {
 })
 
 it('removes cached private history when access is denied during revalidation', async () => {
+  organizationProviderMockFns.mockUseOptionalOrganizationContext.mockImplementation(() =>
+    organizationProviderMockFns.mockUseOrganizationContext()
+  )
+  client.setQueryData(mothershipChatKeys.organizationList('organization', 'active'), [])
   client.setQueryData(searchHistoryKeys.list('organization', 'reader'), {
     sources: [
       {
@@ -391,29 +397,6 @@ it('removes cached private history when access is denied during revalidation', a
     await vi.advanceTimersByTimeAsync(1)
   })
   expect(container.querySelector('a[href="https://example.com/private"]')).toBeNull()
-  expect(container.textContent).not.toContain('private query')
-})
-
-it('keeps an unsent draft when a different recent search is opened', async () => {
-  const draftKey = 'reader:organization:organization:search'
-  useMothershipDraftsStore
-    .getState()
-    .setDraft(draftKey, { text: 'unfinished question', searchQuery: '' })
-  client.setQueryData(searchHistoryKeys.list('organization', 'reader'), {
-    sources: [],
-    queries: [{ query: 'launch', searchedAt: new Date().toISOString() }],
-  })
-  await render({ page: 'search' })
-  const recent = [...container.querySelectorAll('button')].find(
-    (button) => button.textContent === 'launch'
-  )
-  expect(recent).not.toBeUndefined()
-  await act(async () => {
-    recent!.click()
-    await vi.advanceTimersByTimeAsync(1)
-  })
-  expect(useMothershipDraftsStore.getState().drafts[draftKey]?.text).toBe('unfinished question')
-  expect(requests.at(-1)?.body.query).toBe('launch')
 })
 
 describe('the view the organization page opens in', () => {

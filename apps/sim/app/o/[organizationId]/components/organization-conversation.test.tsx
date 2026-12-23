@@ -77,12 +77,8 @@ vi.mock('@/hooks/queries/mothership-chats', () => ({
 vi.mock('@/app/workspace/[workspaceId]/home/components/user-input', () => ({
   UserInput: mocks.composer,
 }))
-vi.mock('@/app/workspace/[workspaceId]/home/components/suggested-actions', () => ({
-  SuggestedActions: ({ onSelectPrompt }: { onSelectPrompt: (prompt: string) => void }) => (
-    <button onClick={() => onSelectPrompt('Create a CRM with sample data.')}>
-      Suggested actions
-    </button>
-  ),
+vi.mock('@/app/o/[organizationId]/home/components/home-sections', () => ({
+  HomeSections: () => null,
 }))
 vi.mock('@/hooks/queries/kb/connectors', () => kbConnectorsQueriesMock)
 vi.mock('@/hooks/queries/api-keys', () => ({ useApiKeys: mocks.apiKeys }))

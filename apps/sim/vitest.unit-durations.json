@@ -536,7 +536,6 @@
   "apps/sim/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/terminal-session/terminal-session.test.ts": 0.56,
   "apps/sim/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/terminal-session/use-terminal-close-confirmation.test.tsx": 0.4,
   "apps/sim/app/workspace/[workspaceId]/home/components/queued-messages/queued-messages.dom.test.tsx": 0.77,
-  "apps/sim/app/workspace/[workspaceId]/home/components/suggested-actions/connect-candidates.test.ts": 0.05,
   "apps/sim/app/workspace/[workspaceId]/home/components/user-input/chip-selection.test.ts": 0.03,
   "apps/sim/app/workspace/[workspaceId]/home/components/user-input/components/plus-menu-dropdown/resource-mention-items.test.ts": 0.05,
   "apps/sim/app/workspace/[workspaceId]/home/components/user-input/components/prompt-editor/use-prompt-editor.test.tsx": 1.74,

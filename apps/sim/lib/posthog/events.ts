@@ -609,19 +609,6 @@ export interface PostHogEventMap {
   }
 
   /**
-   * A home-page suggested action was clicked. `action_id` is the candidate id
-   * (e.g. `integrate-gmail`).
-   */
-  suggested_action_clicked: {
-    workspace_id: string
-    kind: 'prompt' | 'integration'
-    action_id: string
-    label: string
-    position: number
-    connected_provider_count: number
-  }
-
-  /**
    * A curated "suggested skill" was added to the workspace from an integration's
    * detail page. `position` is the skill's index within the integration's list.
    */

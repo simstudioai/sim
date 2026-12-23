@@ -1618,6 +1618,34 @@ try {
         await tab.reload()
         const draft = home.getByRole('textbox', { name: 'Message', exact: true })
         await expect(draft).toBeVisible({ timeout: 120_000 })
+        // Most visited stays off until turned on from the extension's own page, where Chrome
+        // grants the permission; Chrome's prompt cannot be answered here, so it is stood in for.
+        const showMostVisited = tab.getByRole('button', { name: 'Show most visited' })
+        await expect(showMostVisited).toBeVisible()
+        await expect(home.getByText('Most visited', { exact: true })).toHaveCount(0)
+        await tab.evaluate(() => {
+          let granted = false
+          chrome.permissions.contains = (async () => granted) as typeof chrome.permissions.contains
+          chrome.permissions.request = (async () => {
+            granted = true
+            return true
+          }) as typeof chrome.permissions.request
+          Object.defineProperty(chrome, 'topSites', {
+            configurable: true,
+            value: {
+              get: async () => [
+                { url: 'https://example.com/', title: 'Example Domain' },
+                { url: 'javascript:alert(1)', title: 'Not a site' },
+              ],
+            },
+          })
+        })
+        await showMostVisited.click()
+        await expect(
+          home.getByRole('link', { name: 'Example Domain', exact: true })
+        ).toHaveAttribute('href', 'https://example.com/')
+        await expect(home.getByText('Not a site', { exact: true })).toHaveCount(0)
+        await expect(showMostVisited).toBeHidden()
         await screenshot('new-tab-home', tab)
         await draft.fill('Compare the launch notes')
         await expect(home.getByRole('button', { name: 'Send message', exact: true })).toBeEnabled()

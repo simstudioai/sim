@@ -38,7 +38,7 @@ const WIDGET_LABELS: Record<OrganizationHomeWidget, string> = {
 
 const NO_CHOICES: readonly string[] = []
 
-interface HomeWidgetChoices {
+export interface HomeWidgetChoices {
   /** The widgets this viewer may see here, hidden ones included. */
   available: readonly OrganizationHomeWidget[]
   isHidden: (widget: OrganizationHomeWidget) => boolean

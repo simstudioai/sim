@@ -43,6 +43,27 @@ export type PageSnapshot = z.infer<typeof pageSnapshotSchema>
 
 const envelope = { channel: z.literal('sim-extension'), version: z.literal(1) }
 
+/** The most a new tab shows of Chrome's most visited sites. */
+const TOP_SITES_MAX = 8
+
+/** A most visited site the new tab passes to Sim Home: an http(s) address without credentials. */
+const topSiteSchema = z.strictObject({
+  url: z
+    .string()
+    .max(2_048)
+    .refine((value) => {
+      try {
+        const url = new URL(value)
+        return (
+          (url.protocol === 'https:' || url.protocol === 'http:') && !url.username && !url.password
+        )
+      } catch {
+        return false
+      }
+    }, 'Expected a web address without credentials'),
+  title: z.string().max(512),
+})
+
 const extensionActionSchema = z.enum([
   'capture-page',
   'capture-selection',
@@ -54,6 +75,8 @@ export type ExtensionAction = z.infer<typeof extensionActionSchema>
 export const appToExtensionMessageSchema = z.discriminatedUnion('type', [
   z.strictObject({ ...envelope, type: z.literal('theme'), theme: z.enum(['light', 'dark']) }),
   z.strictObject({ ...envelope, type: z.literal('signed-in') }),
+  /** Sim Home asks the new tab for Chrome's most visited sites; it answers only once allowed. */
+  z.strictObject({ ...envelope, type: z.literal('top-sites-request') }),
   z.strictObject({ ...envelope, type: z.literal('ready'), sessionId: z.uuid() }),
   z.strictObject({ ...envelope, type: z.literal('composer-focused'), sessionId: z.uuid() }),
   z.strictObject({ ...envelope, type: z.literal('unavailable'), sessionId: z.uuid() }),
@@ -85,6 +108,11 @@ export const appToExtensionMessageSchema = z.discriminatedUnion('type', [
 export type AppToExtensionMessage = z.infer<typeof appToExtensionMessageSchema>
 
 export const extensionToAppMessageSchema = z.discriminatedUnion('type', [
+  z.strictObject({
+    ...envelope,
+    type: z.literal('top-sites'),
+    sites: z.array(topSiteSchema).max(TOP_SITES_MAX),
+  }),
   z.strictObject({ ...envelope, type: z.literal('focus-composer'), sessionId: z.uuid() }),
   z.strictObject({ ...envelope, type: z.literal('connected'), sessionId: z.uuid() }),
   z.strictObject({

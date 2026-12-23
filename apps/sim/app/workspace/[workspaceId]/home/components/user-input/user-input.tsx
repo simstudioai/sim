@@ -63,7 +63,6 @@ import type {
 import { useFileAttachments } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/copilot/components/user-input/hooks'
 import type { AttachedFile } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/copilot/components/user-input/hooks/use-file-attachments'
 import { filterContextsPresentInMessage } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/copilot/components/user-input/utils'
-import { mentionifyIntegrations } from '@/blocks/integration-matcher'
 import { isSkillListLoading, useOrganizationSkills } from '@/hooks/queries/skills'
 import { useChatInputFocus } from '@/hooks/use-chat-input-focus'
 import { useComposerSubmission } from '@/hooks/use-composer-submission'
@@ -110,12 +109,6 @@ interface UserInputProps {
 
 export interface UserInputHandle {
   loadQueuedMessage: (msg: QueuedMessage) => void
-  /** Populates the textarea with a CURATED prompt (suggested action, template,
-   * etc. — never free-form user prose), running it through `mentionifyIntegrations`
-   * (bare `Slack` → `@Slack`) and then auto-mention chipification so integration
-   * names chip with brand icons. Focuses the input and places the caret at the
-   * end. Does NOT submit. Safe to call with the same text twice in a row. */
-  populatePrompt: (text: string) => void
   /** Attaches an excerpt of an earlier chat message for the next message to reply to,
    * then focuses the input. Attaching the same excerpt again is a no-op. */
   attachQuote: (quote: ChatQuoteContext) => void
@@ -483,15 +476,6 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
         if (hasUnavailableContexts) toast.info(UNAVAILABLE_CONTEXT_NOTICE)
         filesRef.current.restoreAttachedFiles((msg.fileAttachments ?? []).map(toAttachedFile))
         currentEditor.focusAtEnd()
-      },
-      populatePrompt: (text: string) => {
-        // `text` is a curated prompt, so opt its bare integration names into
-        // `@`-mention form before chipification (the auto-mention pipeline only
-        // chips already-`@`-prefixed names). Curated prompts arriving via the
-        // `defaultValue` seed are mentionified at their producer instead, since
-        // that path is also reused for free-form landing prose.
-        editorRef.current.setValue(mentionifyIntegrations(text))
-        editorRef.current.focusAtEnd()
       },
       attachQuote: (quote: ChatQuoteContext) => editorRef.current.attachQuote(quote),
       focus: () => editorRef.current.focusAtEnd(),

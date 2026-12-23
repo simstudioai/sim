@@ -21,7 +21,6 @@ import { ChatHeader } from '@/app/workspace/[workspaceId]/home/components/chat-h
 import { ChatPlanNotice } from '@/app/workspace/[workspaceId]/home/components/chat-plan-notice'
 import { ChatResourcePanel } from '@/app/workspace/[workspaceId]/home/components/chat-resource-panel'
 import { RESOURCE_HEADER_CLASSES } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-tabs/resource-tab-controls'
-import { SuggestedActions } from '@/app/workspace/[workspaceId]/home/components/suggested-actions'
 import { HomeFallback } from '@/app/workspace/[workspaceId]/home/home-fallback'
 import { sendPayload } from '@/app/workspace/[workspaceId]/home/hooks/send-queue-policy'
 import { useChatErrorToast } from '@/app/workspace/[workspaceId]/home/hooks/use-chat-error-toast'
@@ -39,7 +38,7 @@ import { useMarkMothershipChatRead } from '@/hooks/queries/mothership-chats'
 import { useOAuthReturnRouter } from '@/hooks/use-oauth-return'
 import { usePostHog } from '@/hooks/use-posthog'
 import type { ChatContext } from '@/stores/panel'
-import { ChatSurfaceProvider, CreditsChip, UserInput, type UserInputHandle } from './components'
+import { ChatSurfaceProvider, CreditsChip, UserInput } from './components'
 import { getMothershipUseChatOptions, useChat } from './hooks'
 import type {
   FileAttachmentForApi,
@@ -66,13 +65,13 @@ const MothershipChat = dynamic(() => loadMothershipChat().then((m) => m.Mothersh
   ),
 })
 /**
- * Org Home's Recents, widgets and Customize Home, for a workspace in an organization. Loaded only
- * then, so a workspace outside one never downloads them.
+ * Home's sections under the composer and Customize Home, loaded on demand so the composer paints
+ * without them.
  */
 const loadOrganizationHomeSections = () =>
   import('@/app/workspace/[workspaceId]/home/components/organization-home-sections')
-const OrganizationHomeSections = dynamic(
-  () => loadOrganizationHomeSections().then((m) => m.OrganizationHomeSections),
+const WorkspaceHomeSections = dynamic(
+  () => loadOrganizationHomeSections().then((m) => m.WorkspaceHomeSections),
   { loading: () => null }
 )
 const OrganizationHomeCustomize = dynamic(
@@ -84,9 +83,11 @@ interface OrganizationPartProps {
   context: Promise<OrganizationSurfaceContext | null>
 }
 
-function OrganizationSections({ context }: OrganizationPartProps) {
-  const resolved = use(context)
-  return resolved && <OrganizationHomeSections context={resolved} />
+function OrganizationSections({
+  context,
+  workspaceId,
+}: OrganizationPartProps & { workspaceId: string }) {
+  return <WorkspaceHomeSections context={use(context)} workspaceId={workspaceId} />
 }
 
 function OrganizationCustomize({ context }: OrganizationPartProps) {
@@ -133,7 +134,6 @@ function HomeContent({ chatId, userName, userId, organizationContext }: HomeProp
   const [initialPrompt, setInitialPrompt] = useState('')
   const hasCheckedLandingStorageRef = useRef(false)
   const initialViewInputRef = useRef<HTMLDivElement>(null)
-  const initialViewUserInputRef = useRef<UserInputHandle>(null)
 
   const [isInputEntering, setIsInputEntering] = useState(false)
 
@@ -478,7 +478,6 @@ function HomeContent({ chatId, userName, userId, organizationContext }: HomeProp
                 onContextRemove={handleInitialContextRemove}
               >
                 <UserInput
-                  ref={initialViewUserInputRef}
                   requestMode={selectedMode}
                   onPlanChange={
                     planEnabled
@@ -492,14 +491,13 @@ function HomeContent({ chatId, userName, userId, organizationContext }: HomeProp
                   onStopGeneration={handleStopGeneration}
                 />
               </ChatSurfaceProvider>
-              <SuggestedActions
-                onSelectPrompt={(prompt) => initialViewUserInputRef.current?.populatePrompt(prompt)}
-              />
             </div>
-            {organizationContext && (
+            {organizationContext ? (
               <Suspense fallback={null}>
-                <OrganizationSections context={organizationContext} />
+                <OrganizationSections context={organizationContext} workspaceId={workspaceId} />
               </Suspense>
+            ) : (
+              <WorkspaceHomeSections context={null} workspaceId={workspaceId} />
             )}
           </OrganizationLanding>
         ) : (
