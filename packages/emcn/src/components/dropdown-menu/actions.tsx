@@ -92,7 +92,7 @@ type MenuActionTarget =
           /** Runs as the submenu opens, to start loading rows it shows a spinner for. */
           onOpen?: () => void
           loading?: boolean
-          /** Why the rows didn't load, over a Try again row that runs `onRetry`. */
+          /** Why the rows didn't load, over a Retry row that runs `onRetry`. */
           error?: string
           onRetry?: () => void
           onSelect?: never

@@ -39,7 +39,7 @@ A shared component's description or hint slot is optional and reserves no space 
 
 - **Sentence case** everywhere: titles, labels, buttons, menu items, nav entries (`Add override`, `Credential groups`). Proper nouns keep their capitals (`Sim API keys`, `BYOK`, `Single sign-on`).
 - **Failures** read `Couldn't …` (`Couldn't save secrets`), never `Failed to` or `Could not`.
-- **Retry** is `Try again`, except a domain re-run (`Run again`).
+- **Retry** is `Try again`, except a domain re-run (`Run again`) and the retry row of a menu or picker whose rows failed to load (`Retry`, the shared `DropdownMenuStatus`, `MenuRetryRow` and Combobox rows).
 - **A way back** reads `Back`, visible label and aria-label alike, never `Back to X` or `Go back`. Leaving the app or the flow keeps its destination (`Back to Sim`, `Back to chat` in the extension, Auth's `Back to sign in`).
 - **One-line copy** has no trailing period: empty lines, hints, tooltips, toasts, one-sentence confirm bodies.
 - **Apostrophes** are straight (`'`), never `’`.

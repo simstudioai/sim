@@ -377,7 +377,7 @@ async function run() {
           await visit(page, workspaceId, `/knowledge/${knowledgeBaseId}`)
           await expect(page.getByText('No documents yet')).toBeVisible({ timeout: 180_000 })
           await newConnector.click()
-          const retry = picker.getByRole('button', { name: 'Try again' })
+          const retry = picker.getByRole('button', { name: 'Retry' })
           await expect(retry).toBeVisible()
           await page.unroute(discovery)
           await page.route(discovery, async (route) => {
