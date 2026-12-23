@@ -4918,6 +4918,7 @@ type CreateServiceAccountCredentialResponseRef0 = {
   providerId: string | null
   accountId: string | null
   hasServiceAccountKey: boolean
+  missingScopes?: Array<string>
   role: 'admin' | 'member'
   createdAt: string
   updatedAt: string
@@ -12965,6 +12966,7 @@ type ListCredentialsResponseRef0 = {
   providerId: string | null
   accountId: string | null
   hasServiceAccountKey: boolean
+  missingScopes?: Array<string>
   role: 'admin' | 'member'
   createdAt: string
   updatedAt: string
@@ -21241,6 +21243,7 @@ type UpdateCredentialResponseRef0 = {
   providerId: string | null
   accountId: string | null
   hasServiceAccountKey: boolean
+  missingScopes?: Array<string>
   role: 'admin' | 'member'
   createdAt: string
   updatedAt: string

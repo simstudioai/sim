@@ -48,6 +48,12 @@ const v2CredentialSchema = z
     hasServiceAccountKey: z
       .boolean()
       .describe('Whether a service-account payload is stored. Its contents are never returned.'),
+    missingScopes: z
+      .array(z.string())
+      .optional()
+      .describe(
+        'OAuth only: scopes Sim now requests when connecting this provider that this connection was not granted. Reconnecting grants them. Informational: the connection keeps working for the tools its scopes cover. Absent when none are missing or the provider does not report granted scopes.'
+      ),
     role: workspaceCredentialRoleSchema.describe('Caller role for the credential.'),
     createdAt: v2TimestampSchema.describe('ISO 8601 timestamp when the credential was created.'),
     updatedAt: v2TimestampSchema.describe(

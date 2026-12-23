@@ -365,6 +365,15 @@ export function ConnectedCredentialDetail({
           </DetailSection>
         )}
 
+        {!credential.needsReconnect && credential.missingScopes?.length ? (
+          <DetailSection title='Permissions'>
+            <span className='text-small text-[var(--text-secondary)]'>
+              Some newer actions need permissions this connection doesn't have. Reconnect to grant
+              them.
+            </span>
+          </DetailSection>
+        ) : null}
+
         <DetailSection title='Credential ID'>
           <ChipCopyInput id='credential-id' value={credential.id} copyLabel='Copy credential ID' />
         </DetailSection>

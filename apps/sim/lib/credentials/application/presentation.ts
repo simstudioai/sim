@@ -6,10 +6,23 @@ import {
   requireOrdinaryCredentialType,
 } from '@/lib/credentials/access'
 import type { CredentialRow, VisibleWorkspaceCredential } from '@/lib/credentials/queries'
+import { getMissingConnectionScopes } from '@/lib/oauth/utils'
 
 type PublicCredentialSource =
   | VisibleWorkspaceCredential
   | (CredentialRow & { hasServiceAccountKey: boolean; role: 'admin' | 'member' })
+
+/**
+ * `missingScopes` for an OAuth connection whose stored grant lacks scopes the connect flow now
+ * requests, or nothing. Informational: the connection keeps working for the tools it covers.
+ */
+function missingScopesOf(
+  row: Pick<VisibleWorkspaceCredential, 'type' | 'providerId' | 'grantedScope'>
+): { missingScopes?: string[] } {
+  if (row.type !== 'oauth') return {}
+  const missingScopes = getMissingConnectionScopes(row.providerId, row.grantedScope)
+  return missingScopes.length > 0 ? { missingScopes } : {}
+}
 
 /** Serializes connection metadata field by field so encrypted columns can never reach the wire. */
 export function toV2Credential(row: PublicCredentialSource): V2Credential {
@@ -25,6 +38,7 @@ export function toV2Credential(row: PublicCredentialSource): V2Credential {
     providerId: row.providerId,
     accountId: row.accountId,
     hasServiceAccountKey: row.hasServiceAccountKey,
+    ...missingScopesOf(row),
     role: row.role,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -42,7 +56,7 @@ function savedTokenExpiresAt(row: CredentialRow | VisibleWorkspaceCredential): D
 
 /** Serializes credential metadata for the internal workspace surface. */
 export function toWorkspaceCredential(
-  row: CredentialRow | VisibleWorkspaceCredential,
+  row: (CredentialRow & { grantedScope?: string | null }) | VisibleWorkspaceCredential,
   access?: CredentialActorContext
 ): WorkspaceCredential {
   if (!row.workspaceId && !(row.type === 'personal_token' && row.organizationId))
@@ -73,6 +87,7 @@ export function toWorkspaceCredential(
     ...(row.type === 'oauth' && 'refreshRevokedAt' in row && row.refreshRevokedAt
       ? { needsReconnect: true }
       : {}),
+    ...missingScopesOf(row),
     createdBy: row.createdBy,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
