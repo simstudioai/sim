@@ -1,7 +1,12 @@
+import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NativeSearchError } from '@/lib/knowledge/live/http'
 import type { ManagedSearchMcpClient } from '@/lib/knowledge/live/managed-mcp'
 import { readZoomMcp, searchZoomMcp } from '@/lib/knowledge/live/zoom-mcp'
+import {
+  withSearchDiagnostics,
+  withSearchProviderDiagnostics,
+} from '@/lib/knowledge/search/diagnostics'
 
 const IDS = ['fixtureMeetingAAA1', 'fixtureMeetingBBB2', 'fixtureMeetingCCC3']
 
@@ -171,6 +176,69 @@ describe('searchZoomMcp', () => {
     const searching = expect(searchZoomMcp(client, INPUT)).rejects.toBe(reconnect)
     await vi.advanceTimersByTimeAsync(1000)
     await searching
+  })
+
+  it('logs the key names of the search response, never its values', async () => {
+    const marker = 'privatemarker'
+    const numericKey = '85123456789'
+    const categories = ['scheduled_upcoming', 'history', marker, 'history']
+    const rows = categories.map((category, index) => ({
+      meeting_uuid: IDS[index % IDS.length],
+      meeting_category: category,
+      topic: `${marker} topic`,
+      host_email: `${marker}@example.com`,
+      deep_url: `https://zoom.us/meeting/${marker}`,
+      join_url: `https://zoom.us/j/1?pwd=${marker}`,
+      [numericKey]: marker,
+      // A key on fewer than half the rows is per-row data, like a map keyed by meeting.
+      ...(index ? {} : { [marker]: marker }),
+    }))
+    const client: ManagedSearchMcpClient = {
+      async call(name, args) {
+        if (name === 'search_meetings')
+          return {
+            meetings: rows,
+            next_page_token: marker,
+            privateMarker: marker,
+            [numericKey]: marker,
+          }
+        return assetsFor(String(args.meetingId))
+      },
+    }
+    await withSearchDiagnostics({}, () =>
+      withSearchProviderDiagnostics({ provider: 'zoom' }, () =>
+        searchZoomMcp(client, INPUT).catch(() => undefined)
+      )
+    )
+    const logs = getMockLogger('KnowledgeSearchDiagnostics')
+    expect(logs.info).toHaveBeenCalledWith(
+      'Live search provider completed',
+      expect.objectContaining({
+        responseShapes: [
+          {
+            envelopeKeys: ['meetings', 'next_page_token'],
+            rowCount: 4,
+            rowKeys: [
+              'deep_url',
+              'host_email',
+              'join_url',
+              'meeting_category',
+              'meeting_uuid',
+              'topic',
+            ],
+            droppedKeyCount: 4,
+            linkKeys: { deep_url: true, join_url: false },
+            knownCategories: { history: true, scheduled_upcoming: true, schedule_expired: false },
+            otherCategoryCount: 1,
+          },
+        ],
+      })
+    )
+    const logged = JSON.stringify(
+      Object.values(logs).flatMap((method) => (vi.isMockFunction(method) ? method.mock.calls : []))
+    ).toLowerCase()
+    expect(logged).not.toContain(marker)
+    expect(logged).not.toContain(numericKey)
   })
 
   it('reports the provider error when it refused every asset read', async () => {

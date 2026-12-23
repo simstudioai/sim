@@ -6,6 +6,7 @@ import { NativeSearchError, object } from '@/lib/knowledge/live/http'
 import type { ManagedSearchMcpClient } from '@/lib/knowledge/live/managed-mcp'
 import { isMcpToolError } from '@/lib/knowledge/live/managed-mcp-payload'
 import type { NativeDocument, NativePage, NativeSearchInput } from '@/lib/knowledge/live/types'
+import { recordSearchProviderResponseShape } from '@/lib/knowledge/search/diagnostics'
 
 const MAX_CANDIDATES = 10
 const MAX_CONTENT_BYTES = 512 * 1024
@@ -109,6 +110,12 @@ export async function searchZoomMcp(
       ...(filters?.endDate ? { to: new Date(filters.endDate).toISOString() } : {}),
       ...(input.native?.cursor ? { next_page_token: input.native.cursor } : {}),
     })
+  )
+  recordSearchProviderResponseShape(
+    result,
+    Array.isArray(result.meetings) ? result.meetings : [],
+    'meeting_category',
+    ['history', 'scheduled_upcoming', 'schedule_expired']
   )
   if (!Array.isArray(result.meetings) || result.meetings.length > 300)
     invalid('Zoom returned an unsupported or oversized meeting page.')

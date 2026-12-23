@@ -1,7 +1,8 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
-import { toRecord } from '@sim/utils/object'
+import { isRecordLike, toRecord } from '@sim/utils/object'
+import { compareStrings } from '@sim/utils/string'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import type {
   GitLabSearchKind,
@@ -411,6 +412,42 @@ interface ProviderTrace {
   requestCount: number
   failedRequestCount: number
   signals: Partial<Record<SearchProviderSignal, number>>
+  responseShapes: ProviderResponseShape[]
+}
+
+const MAX_RESPONSE_SHAPES = 4
+const MAX_SHAPE_KEYS = 30
+const SHAPE_KEY = /^[a-z][a-z_]{0,47}$/
+
+/**
+ * Key names of one provider search response, never its values. Temporary diagnostic, removed once
+ * Zoom's undocumented `search_meetings` shape is known (SIM-2003).
+ */
+interface ProviderResponseShape {
+  queryIndex?: number
+  envelopeKeys: string[]
+  rowCount: number
+  rowKeys: string[]
+  /** Keys not logged: not lowercase words, past the cap, or (rows) in fewer than half the rows. */
+  droppedKeyCount: number
+  /** Row keys that held an `https://` string: `true` when none of those strings had `pwd=`. */
+  linkKeys: Record<string, boolean>
+  /** Whether any row had each category the caller expects. */
+  knownCategories: Record<string, boolean>
+  /** Rows whose category is none of the expected ones. */
+  otherCategoryCount: number
+}
+
+/** Loggable keys seen at least `minCount` times, and how many distinct keys were dropped. */
+function shapeKeys(keys: string[], minCount: number): { kept: string[]; dropped: number } {
+  const counts = new Map<string, number>()
+  for (const key of keys) counts.set(key, (counts.get(key) ?? 0) + 1)
+  const kept = [...counts]
+    .filter(([key, count]) => SHAPE_KEY.test(key) && count >= minCount)
+    .map(([key]) => key)
+    .sort(compareStrings)
+    .slice(0, MAX_SHAPE_KEYS)
+  return { kept, dropped: counts.size - kept.length }
 }
 
 /**
@@ -531,6 +568,7 @@ export async function withSearchProviderDiagnostics<T>(
     requestCount: 0,
     failedRequestCount: 0,
     signals: {},
+    responseShapes: [],
   }
   return providers.run(provider, async () => {
     let failure: ReturnType<typeof describeFailure> | undefined
@@ -561,6 +599,7 @@ export async function withSearchProviderDiagnostics<T>(
         pendingRequestCount: provider.pendingRequestCount,
         omittedRequestCount: provider.requestCount - provider.requests.length,
         ...(Object.keys(provider.signals).length ? { signals: provider.signals } : {}),
+        ...(provider.responseShapes.length ? { responseShapes: provider.responseShapes } : {}),
       })
     }
   })
@@ -578,6 +617,50 @@ export function recordSearchProviderResult(result: ProviderResult, error?: unkno
 export function recordSearchProviderSignal(signal: SearchProviderSignal, count = 1): void {
   const provider = providers.getStore()
   if (provider) provider.signals[signal] = (provider.signals[signal] ?? 0) + count
+}
+
+/**
+ * Records the key names of a search response and its rows, once per call, on the provider summary.
+ * Values never leave this function: only lowercase key names, whether a key held a password-free
+ * `https://` link, and which of `knownCategories` appeared under `categoryKey`. Temporary (SIM-2003).
+ */
+export function recordSearchProviderResponseShape(
+  envelope: Record<string, unknown>,
+  rows: readonly unknown[],
+  categoryKey: string,
+  knownCategories: readonly string[]
+): void {
+  const provider = providers.getStore()
+  if (!provider || provider.responseShapes.length >= MAX_RESPONSE_SHAPES) return
+  const records = rows.slice(0, 300).filter(isRecordLike)
+  const envelopeKeys = shapeKeys(Object.keys(envelope), 1)
+  const rowKeys = shapeKeys(
+    records.flatMap((row) => Object.keys(row)),
+    records.length / 2
+  )
+  const linkKeys: Record<string, boolean> = {}
+  for (const row of records)
+    for (const key of rowKeys.kept) {
+      const value = row[key]
+      if (typeof value === 'string' && value.startsWith('https://'))
+        linkKeys[key] = (linkKeys[key] ?? true) && !value.includes('pwd=')
+    }
+  const categories = records.map((row) => row[categoryKey])
+  const queryIndex = currentQueries.getStore()
+  provider.responseShapes.push({
+    ...(queryIndex === undefined ? {} : { queryIndex }),
+    envelopeKeys: envelopeKeys.kept,
+    rowCount: rows.length,
+    rowKeys: rowKeys.kept,
+    droppedKeyCount: envelopeKeys.dropped + rowKeys.dropped,
+    linkKeys,
+    knownCategories: Object.fromEntries(
+      knownCategories.map((known) => [known, categories.includes(known)])
+    ),
+    otherCategoryCount: categories.filter(
+      (category) => typeof category !== 'string' || !knownCategories.includes(category)
+    ).length,
+  })
 }
 
 /** Native query ordinals distinguish parallel requests without retaining their query text. */
