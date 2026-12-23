@@ -25,6 +25,8 @@ export default function MeetingsLoading() {
               onChange={noop}
             />
           }
+        />
+        <Resource.Options
           actions={[{ label: 'Record', icon: Mic, variant: 'primary', onSelect: noop }]}
         />
         <Resource.Table columns={MEETING_COLUMNS[view]} rows={[]} />

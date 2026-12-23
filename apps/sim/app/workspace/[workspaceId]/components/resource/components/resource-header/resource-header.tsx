@@ -89,21 +89,12 @@ interface ResourceHeaderProps {
   title?: string
   breadcrumbs?: BreadcrumbItem[]
   /**
-   * The open record's own commands (Rename, Tags, Share, Security, then Delete), as quiet chips
-   * right after the last crumb. Only on a nested page, and only once the record has loaded: a
-   * pending leaf (`'…'`) hides them.
+   * The open record's own commands (Duplicate, Rename, Tags, Share, Security, then Delete), as
+   * quiet chips at the right end of the trail's line. Only on a nested page, and only once the
+   * record has loaded: a pending leaf (`'…'`) hides them. Commands that work on what the page
+   * holds (its make/add actions, Export, Filter, Sort) belong on `Resource.Options` instead.
    */
   trailActions?: SettingsAction[]
-  /** Strict top-right action chips: the page's make/add actions. */
-  actions?: SettingsAction[]
-  /**
-   * Supplementary right-aligned content rendered before `actions` — custom
-   * widgets that cannot collapse into the strict {@link SettingsAction} chip
-   * contract, e.g. the table editor's run/stop control, an import-progress
-   * menu, or presence avatars. Anything that fits the chip contract belongs
-   * in `actions`; never stuff primary actions in here.
-   */
-  aside?: ReactNode
   /**
    * The page's view switch (`ChipTabs` or `ChipLink`s), under the header. Every page puts its view
    * tabs here, so the same control sits in the same place everywhere; never in `aside`.
@@ -118,22 +109,21 @@ interface ResourceHeaderProps {
 }
 
 /**
- * The page header every resource page wears: a borderless top lane (the path on the left, the
- * page's make/add actions on the right, as on settings).
+ * The page header every resource page wears: a borderless top lane holding where you are and the
+ * commands on that thing. The page's own make/add actions sit at the end of its control bar
+ * (`Resource.Options`), never here.
  *
- * A single crumb, or none, is a root page: the lane holds only the actions and a title at the page
- * heading size names the page (on a phone, the top bar names it instead). On a nested page (an
- * open record or folder) there is no title: the lane carries the whole trail, the last crumb names
- * the record (its rename field replaces it in place), and the record's own commands follow it as
- * `trailActions`.
+ * A single crumb, or none, is a root page: the lane is empty and a title at the page heading size
+ * names the page (on a phone, the top bar names it instead). On a nested page (an open record or
+ * folder) there is no title: the lane carries the whole trail, the last crumb names the record
+ * (its rename field replaces it in place), and the record's own commands sit at the lane's right
+ * end as `trailActions`.
  */
 export const ResourceHeader = memo(function ResourceHeader({
   icon: Icon,
   title,
   breadcrumbs,
   trailActions,
-  actions,
-  aside,
   tabs,
   breadcrumbDrop,
   reading = false,
@@ -146,7 +136,6 @@ export const ResourceHeader = memo(function ResourceHeader({
   const trail = hasBreadcrumbs ? (leafPending ? breadcrumbs.slice(0, -1) : breadcrumbs) : []
   /** With a path popover on the first crumb, a phone shows only it and the leaf. */
   const collapseMiddleOnMobile = (trail[0]?.icon ?? Icon) != null
-  const hasActions = Boolean(aside) || (actions != null && actions.length > 0)
   const showTrailActions = hasBreadcrumbs && !leafPending && trailActions && trailActions.length > 0
 
   /**
@@ -175,8 +164,8 @@ export const ResourceHeader = memo(function ResourceHeader({
           PAGE_HEADER_BAR,
           'justify-between gap-x-2',
           reading && 'md:px-page-inline',
-          // A phone's top bar names the page, so a bar with nothing else to hold leaves no blank row.
-          !hasBreadcrumbs && !hasActions && 'max-md:hidden'
+          // A phone's top bar names the page, so a root page's empty bar leaves no blank row.
+          !hasBreadcrumbs && 'max-md:hidden'
         )}
       >
         <div className='flex min-w-0 flex-1 items-center gap-1 overflow-hidden'>
@@ -227,31 +216,12 @@ export const ResourceHeader = memo(function ResourceHeader({
               })}
             </nav>
           )}
-          {showTrailActions && (
-            <div className='flex shrink-0 items-center gap-1'>
-              {orderHeaderActions(trailActions).map(({ action }) => (
-                <SettingsActionChip
-                  key={action.id ?? action.label}
-                  action={action}
-                  mobileIconOnly
-                />
-              ))}
-            </div>
-          )}
         </div>
         <div className={cn(HEADER_ACTION_CLUSTER, 'ml-auto max-w-full shrink-0')}>
-          {hasActions && (
-            <>
-              {aside}
-              {orderHeaderActions(actions).map(({ action }) => (
-                <SettingsActionChip
-                  key={action.id ?? action.label}
-                  action={action}
-                  mobileIconOnly
-                />
-              ))}
-            </>
-          )}
+          {showTrailActions &&
+            orderHeaderActions(trailActions).map(({ action }) => (
+              <SettingsActionChip key={action.id ?? action.label} action={action} mobileIconOnly />
+            ))}
         </div>
       </div>
       {hasBreadcrumbs ? (

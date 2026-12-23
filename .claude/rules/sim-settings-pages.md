@@ -116,7 +116,7 @@ Type follows `sim-styling.md` → "Type, spacing, radii, shadows"; on a settings
 
 ## Header actions
 
-Actions read quietest first, destructive last: `[secondary] → Discard → Save → Delete`. `orderHeaderActions()` ranks them (secondary → `id:'discard'` → `variant:'primary'` → `id:'delete'` / `variant:'destructive'`) in `SettingsHeaderShell`, `SettingsActionChips` and `Resource.Header`, so array order does not matter. The bar and action cluster come from `PAGE_HEADER_BAR` and `HEADER_ACTION_CLUSTER`; never re-derive them.
+Actions read quietest first, destructive last: `[secondary] → Discard → Save → Delete`. `orderHeaderActions()` ranks them (secondary → `id:'discard'` → `variant:'primary'` → `id:'delete'` / `variant:'destructive'`) in `SettingsHeaderShell`, `SettingsActionChips`, `Resource.Header` `trailActions` and `Resource.Options` `actions`, so array order does not matter. The bar and action cluster come from `PAGE_HEADER_BAR` and `HEADER_ACTION_CLUSTER`; never re-derive them.
 
 **Delete** a resource from its detail header: `{ id: 'delete', label: 'Delete', onSelect }` behind a `ChipConfirmModal`, a plain chip. `variant: 'destructive'` is only for actions destructive at scale (`Delete all`, `Clear all`, `Sign out all members`). A list row does not carry Delete when the resource has a detail page.
 

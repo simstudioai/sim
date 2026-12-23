@@ -63,7 +63,7 @@ export function TestDetail({ workspaceId, name }: TestTarget) {
           },
           { label: query.data?.test.title ?? name },
         ]}
-        actions={[
+        trailActions={[
           {
             label:
               previewMode === 'editor' ? 'Split' : previewMode === 'split' ? 'Preview' : 'Edit',

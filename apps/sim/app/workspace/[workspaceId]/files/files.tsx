@@ -1809,7 +1809,7 @@ function FilesContent() {
       : `${uploadProgress.completed}/${uploadProgress.total}`
     : 'Upload'
 
-  const headerActionsConfig = useMemo<SettingsAction[]>(
+  const pageActions = useMemo<SettingsAction[]>(
     () =>
       hasEditRole
         ? [
@@ -2173,7 +2173,7 @@ function FilesContent() {
       <>
         {/* The room provider scopes "who's in this file" presence to the open document: the
             editor (inside FileViewer) publishes the server-authenticated roster and the
-            header's FileDocAvatars reads it — both must be descendants. */}
+            control bar's FileDocAvatars reads it — both must be descendants. */}
         <FileDocRoomProvider>
           <FileControlsProvider>
             <Resource>
@@ -2181,7 +2181,6 @@ function FilesContent() {
                 icon={FILES_HEADER.rootIcon}
                 breadcrumbs={fileDetailBreadcrumbs}
                 trailActions={fileTrailActions}
-                aside={<FileDocAvatars />}
               />
               <Resource.Options
                 aside={
@@ -2196,10 +2195,17 @@ function FilesContent() {
                 }
                 asideEnd={<FileControlsSlot />}
                 trailing={
-                  <SettingsActionChip
-                    action={{ label: 'Download', icon: Download, onSelect: handleDownloadSelected }}
-                    mobileIconOnly
-                  />
+                  <>
+                    <FileDocAvatars />
+                    <SettingsActionChip
+                      action={{
+                        label: 'Download',
+                        icon: Download,
+                        onSelect: handleDownloadSelected,
+                      }}
+                      mobileIconOnly
+                    />
+                  </>
                 }
               />
               {fileLoadError}
@@ -2269,13 +2275,13 @@ function FilesContent() {
           breadcrumbs={listBreadcrumbs}
           trailActions={listFolderActions}
           breadcrumbDrop={rowDragDropConfig.breadcrumb}
-          actions={headerActionsConfig}
         />
         <Resource.Options
           search={searchConfig}
           sort={sortConfig}
           filterTags={filterTags}
           filter={filterConfig}
+          actions={pageActions}
         />
         <Resource.Table
           columns={isSearching ? SEARCH_COLUMNS : COLUMNS}

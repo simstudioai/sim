@@ -12,7 +12,7 @@ import {
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
 
 /**
- * The static visual shape of a header action chip. The loading fallback only
+ * The static visual shape of a control-bar action chip. The loading fallback only
  * needs the chrome (label/icon/variant/active) — handlers are no-ops during a
  * route transition — so the dynamic `onSelect`/`disabled` are intentionally
  * omitted. The chrome fields of a {@link SettingsAction}.
@@ -36,7 +36,7 @@ interface ResourceChromeFallbackProps {
   columns?: readonly ResourceColumn[]
   /** Screen-reader label for the spinner of a body without `columns`, naming what loads: `Loading table…`. */
   loadingLabel?: string
-  /** The page's exact header action chips (handlers wired to a no-op). */
+  /** The page's exact control-bar action chips (handlers wired to a no-op). */
   actions?: readonly ChromeActionSpec[]
   /** The page's view tabs under the title, with a static value and a no-op handler. */
   tabs?: ReactNode
@@ -56,8 +56,8 @@ interface ResourceChromeFallbackProps {
 
 /**
  * Route-transition fallback rendered by each resource route's `loading.tsx`. It
- * paints the REAL resource chrome — the header (icon/title or breadcrumbs + the
- * page's exact action chips), the options bar (search + the Filter/Sort chips),
+ * paints the REAL resource chrome — the header (icon/title or breadcrumbs), the options bar
+ * (search, the Filter/Sort chips and the page's exact action chips),
  * and the table's column headers — with an empty body (or, without a table, the loading spinner)
  * and no-op handlers, so a navigation never shows a blank frame or a skeleton. Only the breadcrumb leaf
  * and the row data are unknown at load; everything else matches the loaded page.
@@ -79,19 +79,7 @@ export function ResourceChromeFallback({
 }: ResourceChromeFallbackProps) {
   return (
     <Resource>
-      <Resource.Header
-        icon={icon}
-        title={title}
-        breadcrumbs={breadcrumbs}
-        actions={actions?.map((action) => ({
-          label: action.label,
-          icon: action.icon,
-          variant: action.variant,
-          active: action.active,
-          onSelect: noop,
-        }))}
-        tabs={tabs}
-      />
+      <Resource.Header icon={icon} title={title} breadcrumbs={breadcrumbs} tabs={tabs} />
       <Resource.Options
         search={
           searchPlaceholder !== undefined
@@ -107,6 +95,13 @@ export function ResourceChromeFallback({
         sort={hasSort ? { options: [], active: null, onSort: noop } : undefined}
         filter={hasFilter ? { content: null } : undefined}
         trailing={optionsTrailing}
+        actions={actions?.map((action) => ({
+          label: action.label,
+          icon: action.icon,
+          variant: action.variant,
+          active: action.active,
+          onSelect: noop,
+        }))}
         inert={optionsTrailing !== undefined}
       />
       {columns ? (

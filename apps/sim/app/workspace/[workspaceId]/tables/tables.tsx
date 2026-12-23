@@ -1279,7 +1279,7 @@ function TablesContent() {
     },
   ])
 
-  const headerActions: SettingsAction[] = useMemo(
+  const pageActions: SettingsAction[] = useMemo(
     () => [
       ...(hasEditRole && canCreateTable && !tablesBlocked
         ? [
@@ -1331,7 +1331,10 @@ function TablesContent() {
 
   // Stable identities so the memoized Resource.Header / Resource.Options / Resource.Table can
   // actually bail — inline object/element props would defeat their memo.
-  const headerAside = useMemo(() => <ImportProgressMenu workspaceId={workspaceId} />, [workspaceId])
+  const importProgress = useMemo(
+    () => <ImportProgressMenu workspaceId={workspaceId} />,
+    [workspaceId]
+  )
 
   const actionBar = useMemo(
     () => (
@@ -1379,8 +1382,6 @@ function TablesContent() {
           title={ROOT_LABEL}
           breadcrumbs={breadcrumbs}
           trailActions={openFolderActions}
-          actions={headerActions}
-          aside={headerAside}
           breadcrumbDrop={rowDragDropConfig.breadcrumb}
         />
         <Resource.Options
@@ -1388,6 +1389,8 @@ function TablesContent() {
           sort={sortConfig}
           filterTags={filterTags}
           filter={filterConfig}
+          aside={importProgress}
+          actions={pageActions}
         />
         {error && (
           <ResourceLoadError

@@ -178,61 +178,7 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
               }
             : { label: meeting.title },
         ]}
-        trailActions={
-          meeting.isOwner
-            ? [
-                {
-                  label: 'Rename',
-                  icon: Pencil,
-                  onSelect: () => startRename(meeting.id, meeting.title),
-                },
-                ...(stopped
-                  ? [{ label: 'Share', icon: Share, onSelect: () => setSharing(true) }]
-                  : []),
-                ...(canLinkEvent
-                  ? [
-                      {
-                        label: 'Link calendar event',
-                        icon: Calendar,
-                        onSelect: () => setLinkingEvent(true),
-                      },
-                    ]
-                  : []),
-                ...(canRegenerate
-                  ? [
-                      {
-                        label: 'Regenerate summary',
-                        icon: RefreshCw,
-                        onSelect: regenerate.start,
-                        disabled: regenerate.isPending,
-                      },
-                    ]
-                  : []),
-                ...(stopped
-                  ? [
-                      {
-                        id: 'delete',
-                        label: 'Delete',
-                        icon: Trash,
-                        variant: 'destructive' as const,
-                        onSelect: () => setDeleting(true),
-                      },
-                    ]
-                  : []),
-              ]
-            : undefined
-        }
-        tabs={
-          meeting.isOwner ? (
-            <ChipTabs
-              aria-label='Meeting view'
-              value={shownTab}
-              options={MEETING_TABS}
-              onChange={(next) => void setPanel({ tab: next })}
-            />
-          ) : undefined
-        }
-        actions={[
+        trailActions={[
           ...(recorder && isBeingRecorded
             ? [
                 {
@@ -274,7 +220,59 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
           ...(resume
             ? [{ id: 'resume', label: 'Resume', icon: Mic, onSelect: () => void resume() }]
             : []),
+          ...(meeting.isOwner
+            ? [
+                {
+                  label: 'Rename',
+                  icon: Pencil,
+                  onSelect: () => startRename(meeting.id, meeting.title),
+                },
+                ...(stopped
+                  ? [{ label: 'Share', icon: Share, onSelect: () => setSharing(true) }]
+                  : []),
+                ...(canLinkEvent
+                  ? [
+                      {
+                        label: 'Link calendar event',
+                        icon: Calendar,
+                        onSelect: () => setLinkingEvent(true),
+                      },
+                    ]
+                  : []),
+                ...(canRegenerate
+                  ? [
+                      {
+                        label: 'Regenerate summary',
+                        icon: RefreshCw,
+                        onSelect: regenerate.start,
+                        disabled: regenerate.isPending,
+                      },
+                    ]
+                  : []),
+                ...(stopped
+                  ? [
+                      {
+                        id: 'delete',
+                        label: 'Delete',
+                        icon: Trash,
+                        variant: 'destructive' as const,
+                        onSelect: () => setDeleting(true),
+                      },
+                    ]
+                  : []),
+              ]
+            : []),
         ]}
+        tabs={
+          meeting.isOwner ? (
+            <ChipTabs
+              aria-label='Meeting view'
+              value={shownTab}
+              options={MEETING_TABS}
+              onChange={(next) => void setPanel({ tab: next })}
+            />
+          ) : undefined
+        }
       />
       <div className='@container flex min-h-0 flex-1'>
         <div

@@ -336,8 +336,8 @@ interface ResourceProps {
  * logs, and the detail editors). Consumers import only `Resource` and fill the
  * defined slots as children:
  *
- * - `Resource.Header` — required, the top bar (title/breadcrumbs + action chips)
- * - `Resource.Options` — required, the search/filter/sort toolbar
+ * - `Resource.Header` — required, the top bar (title, or the trail and the record's own commands)
+ * - `Resource.Options` — required, the control bar (search, filter, sort, then the page's actions)
  * - `Resource.Table` — optional; or `Resource.Body` for any custom body (list, chart, document)
  *
  * Invariant: the shell renders identically for every consumer. Consumers supply
