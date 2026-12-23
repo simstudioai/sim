@@ -1386,15 +1386,27 @@ export function Table({
   )
 
   /** A reader gets no record commands; a lock leaves its command disabled, with the reason. */
-  const canEdit = userPermissions.canEdit === true
+  const { hasEditRole, hasAdminRole, editPausedReason } = userPermissions
   const deleteLocked = tableData?.locks.deleteLocked ?? false
-  const trailActions = useMemo(
-    (): SettingsAction[] => [
-      ...(canEdit ? [{ label: 'Rename', icon: Pencil, onSelect: handleStartTableRename }] : []),
-      ...(userPermissions.canAdmin
-        ? [{ label: 'Table security', icon: Lock, onSelect: () => setShowLockSettings(true) }]
+  const trailActions = useMemo((): SettingsAction[] => {
+    const paused = { disabled: Boolean(editPausedReason), disabledReason: editPausedReason }
+    const deleteDisabledReason =
+      editPausedReason ?? (deleteLocked ? LOCK_TOOLTIPS.delete : undefined)
+    return [
+      ...(hasEditRole
+        ? [{ label: 'Rename', icon: Pencil, onSelect: handleStartTableRename, ...paused }]
         : []),
-      ...(canEdit
+      ...(hasAdminRole
+        ? [
+            {
+              label: 'Table security',
+              icon: Lock,
+              onSelect: () => setShowLockSettings(true),
+              ...paused,
+            },
+          ]
+        : []),
+      ...(hasEditRole
         ? [
             {
               id: 'delete',
@@ -1402,19 +1414,25 @@ export function Table({
               icon: Trash,
               variant: 'destructive' as const,
               onSelect: onRequestDeleteTable,
-              disabled: deleteLocked,
-              disabledReason: deleteLocked ? LOCK_TOOLTIPS.delete : undefined,
+              disabled: Boolean(deleteDisabledReason),
+              disabledReason: deleteDisabledReason,
             },
           ]
         : []),
-    ],
-    [canEdit, handleStartTableRename, userPermissions.canAdmin, onRequestDeleteTable, deleteLocked]
-  )
+    ]
+  }, [
+    hasEditRole,
+    hasAdminRole,
+    editPausedReason,
+    handleStartTableRename,
+    onRequestDeleteTable,
+    deleteLocked,
+  ])
 
   const insertLocked = tableData?.locks.insertLocked ?? false
   const headerActions = useMemo(
     (): SettingsAction[] =>
-      canEdit && tableAvailable
+      hasEditRole && tableAvailable
         ? [
             {
               label: 'Import CSV',
@@ -1422,12 +1440,12 @@ export function Table({
               onSelect: onRequestImportCsv,
               // An import always inserts, so the insert lock disables it outright rather than
               // letting the dialog run to a server-side 423.
-              disabled: insertLocked,
-              disabledReason: insertLocked ? LOCK_TOOLTIPS.insert : undefined,
+              disabled: Boolean(editPausedReason) || insertLocked,
+              disabledReason: editPausedReason ?? (insertLocked ? LOCK_TOOLTIPS.insert : undefined),
             },
           ]
         : [],
-    [canEdit, tableAvailable, onRequestImportCsv, insertLocked]
+    [hasEditRole, editPausedReason, tableAvailable, onRequestImportCsv, insertLocked]
   )
 
   const rowCount = tableData?.rowCount ?? 0

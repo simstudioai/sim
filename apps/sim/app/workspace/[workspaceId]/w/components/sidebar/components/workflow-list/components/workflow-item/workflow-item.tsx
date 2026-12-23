@@ -81,7 +81,7 @@ export const WorkflowItem = memo(function WorkflowItem({
   } = useSidebarListContext()
   const selectedWorkflows = useFolderStore((state) => state.selectedWorkflows)
   const updateWorkflowMutation = useUpdateWorkflow()
-  const userPermissions = useUserPermissionsContext()
+  const { hasEditRole, hasAdminRole, editPausedReason } = useUserPermissionsContext()
   const isSelected = selectedWorkflows.has(workflow.id)
 
   const { data: foldersById = {} } = useFolderMap(workspaceId)
@@ -434,6 +434,15 @@ export const WorkflowItem = memo(function WorkflowItem({
     [shouldPreventClickRef, workflow.id, onWorkflowClick, isEditing]
   )
 
+  /** Built only while the menu is open, from the selection captured when it opened. */
+  const moveOptions = useMemo(
+    () =>
+      isContextMenuOpen && hasEditRole
+        ? getMoveOptions(capturedSelectionRef.current?.folderIds ?? [])
+        : undefined,
+    [isContextMenuOpen, hasEditRole, getMoveOptions]
+  )
+
   return (
     <>
       <Link
@@ -520,26 +529,30 @@ export const WorkflowItem = memo(function WorkflowItem({
         onDuplicate={handleDuplicate}
         onExport={handleExport}
         onDelete={handleOpenDeleteModal}
-        onMove={userPermissions.canEdit && !dragDisabled ? handleMove : undefined}
-        moveOptions={
-          isContextMenuOpen && userPermissions.canEdit && !dragDisabled
-            ? getMoveOptions(capturedSelectionRef.current?.folderIds ?? [])
-            : undefined
-        }
+        onMove={hasEditRole ? handleMove : undefined}
+        moveOptions={moveOptions}
         disableMove={effectiveLocked}
         showOpenInNewTab={!isMixedSelection && selectedWorkflows.size <= 1}
-        showRename={userPermissions.canEdit && !isMixedSelection && selectedWorkflows.size <= 1}
-        showDuplicate={userPermissions.canEdit}
+        showRename={hasEditRole && !isMixedSelection && selectedWorkflows.size <= 1}
+        showDuplicate={hasEditRole}
         duplicateLockReason={
           canDuplicateSelection ? undefined : 'Unlock the containing folder to duplicate'
         }
         showExport
         disableRename={effectiveLocked}
         disableDuplicate={isDuplicatingSelection || !canDuplicateSelection}
-        showDelete={userPermissions.canEdit}
+        showDelete={hasEditRole}
         disableDelete={!canDeleteSelection || effectiveLocked}
+        deleteDisabledReason={
+          effectiveLocked
+            ? 'Unlock to delete'
+            : canDeleteSelection
+              ? undefined
+              : 'A workspace keeps at least one workflow'
+        }
+        editPausedReason={editPausedReason}
         onToggleLock={handleToggleLock}
-        showLock={userPermissions.canAdmin && !isMixedSelection && selectedWorkflows.size <= 1}
+        showLock={hasAdminRole && !isMixedSelection && selectedWorkflows.size <= 1}
         disableLock={inheritedFolderLocked}
         isLocked={effectiveLocked}
         selectedCount={contextMenuSelectedCount}

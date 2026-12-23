@@ -28,6 +28,8 @@ interface FolderContextMenuProps {
   canEdit: boolean
   canDelete?: boolean
   deleteDisabledReason?: string
+  /** Set while the connection pauses editing: the edit commands stay, disabled with this reason. */
+  editPausedReason?: string
   selectedCount: number
 }
 
@@ -58,9 +60,11 @@ export const FolderContextMenu = memo(function FolderContextMenu({
   canEdit,
   canDelete = canEdit,
   deleteDisabledReason,
+  editPausedReason,
   selectedCount,
 }: FolderContextMenuProps) {
   const single = selectedCount <= 1
+  const paused = { disabled: Boolean(editPausedReason), disabledReason: editPausedReason }
   return (
     <PositionedMenu
       open={isOpen}
@@ -70,14 +74,14 @@ export const FolderContextMenu = memo(function FolderContextMenu({
         single && pinAction(onTogglePin, pinned),
         single && openInNewTabAction(onOpenInNewTab),
         single && onCopyId && copyIdAction(onCopyId),
-        canEdit && single && renameAction(onRename),
-        canEdit && moveToAction(moveOptions, onMove, { count: selectedCount }),
+        canEdit && single && renameAction(onRename, paused),
+        canEdit && moveToAction(moveOptions, onMove, { count: selectedCount, ...paused }),
         canEdit &&
           canDelete &&
           deleteAction(onDelete, {
             count: selectedCount,
-            disabled: Boolean(deleteDisabledReason),
-            disabledReason: deleteDisabledReason,
+            disabled: Boolean(editPausedReason ?? deleteDisabledReason),
+            disabledReason: editPausedReason ?? deleteDisabledReason,
           }),
       ]}
     />

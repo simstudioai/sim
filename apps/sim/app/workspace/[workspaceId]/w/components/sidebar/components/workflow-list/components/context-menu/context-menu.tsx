@@ -66,6 +66,10 @@ interface ContextMenuProps {
   /** Why Duplicate is disabled, when a locked folder is the reason. */
   duplicateLockReason?: string
   disableDelete?: boolean
+  /** Why Delete is disabled; give it whenever `disableDelete` is set. */
+  deleteDisabledReason?: string
+  /** Set while the connection pauses editing: every edit command stays, disabled with this reason. */
+  editPausedReason?: string
   disableCreate?: boolean
   disableCreateFolder?: boolean
   onLeave?: () => void
@@ -132,6 +136,8 @@ export function ContextMenu({
   disableDuplicate = false,
   duplicateLockReason,
   disableDelete = false,
+  deleteDisabledReason,
+  editPausedReason,
   disableCreate = false,
   disableCreateFolder = false,
   onLeave,
@@ -153,6 +159,7 @@ export function ContextMenu({
    * from an earlier interaction is still live must not steal focus back into it.
    */
   const justSelectedRenameRef = useRef(false)
+  const paused = Boolean(editPausedReason)
 
   return (
     <PositionedMenu
@@ -203,8 +210,8 @@ export function ContextMenu({
           onDuplicate &&
           duplicateAction(onDuplicate, {
             count: selectedCount,
-            disabled: disableDuplicate,
-            disabledReason: duplicateLockReason,
+            disabled: paused || disableDuplicate,
+            disabledReason: editPausedReason ?? duplicateLockReason,
           }),
         showRename &&
           onRename &&
@@ -213,7 +220,10 @@ export function ContextMenu({
               justSelectedRenameRef.current = true
               onRename()
             },
-            { disabled: disableRename, disabledReason: isLocked ? 'Unlock to rename' : undefined }
+            {
+              disabled: paused || disableRename,
+              disabledReason: editPausedReason ?? (isLocked ? 'Unlock to rename' : undefined),
+            }
           ),
         showUploadLogo &&
           onUploadLogo && {
@@ -224,20 +234,22 @@ export function ContextMenu({
           },
         moveToAction(moveOptions, onMove, {
           count: selectedCount,
-          disabled: disableMove,
-          disabledReason: disableMove && isLocked ? 'Unlock to move' : undefined,
+          disabled: paused || disableMove,
+          disabledReason:
+            editPausedReason ?? (disableMove && isLocked ? 'Unlock to move' : undefined),
         }),
         showLock &&
           onToggleLock &&
           lockAction(onToggleLock, isLocked, {
-            disabled: disableLock,
-            disabledReason: 'Locked by its folder',
+            disabled: paused || disableLock,
+            disabledReason: editPausedReason ?? (disableLock ? 'Locked by its folder' : undefined),
           }),
         showCreate &&
           onCreate && {
             label: 'New workflow',
             icon: Plus,
-            disabled: disableCreate,
+            disabled: paused || disableCreate,
+            disabledReason: editPausedReason,
             onSelect: onCreate,
             separatorBefore: true,
           },
@@ -246,7 +258,8 @@ export function ContextMenu({
             label: 'New folder',
             icon: FolderPlus,
             separatorBefore: !(showCreate && onCreate),
-            disabled: disableCreateFolder,
+            disabled: paused || disableCreateFolder,
+            disabledReason: editPausedReason,
             onSelect: onCreateFolder,
           },
         showLeave &&
@@ -261,12 +274,8 @@ export function ContextMenu({
           onDelete &&
           deleteAction(onDelete, {
             count: selectedCount,
-            disabled: disableDelete,
-            disabledReason: !disableDelete
-              ? undefined
-              : isLocked
-                ? 'Unlock to delete'
-                : 'A workspace keeps at least one workflow',
+            disabled: paused || disableDelete,
+            disabledReason: editPausedReason ?? (disableDelete ? deleteDisabledReason : undefined),
           }),
       ]}
     />

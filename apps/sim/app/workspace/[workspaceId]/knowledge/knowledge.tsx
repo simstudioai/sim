@@ -247,8 +247,14 @@ function KnowledgeContent() {
 
   const userPermissions = useUserPermissionsContext()
   const canEdit = userPermissions.canEdit === true
-  const canEditRef = useRef(canEdit)
-  canEditRef.current = canEdit
+  const { hasEditRole, hasAdminRole, editPausedReason } = userPermissions
+  /** What the role allows, whatever the connection: decides which commands show. */
+  const rolePermissions = useMemo(
+    () => ({ canEdit: hasEditRole, canAdmin: hasAdminRole }),
+    [hasEditRole, hasAdminRole]
+  )
+  const hasEditRoleRef = useRef(hasEditRole)
+  hasEditRoleRef.current = hasEditRole
 
   const { mutateAsync: updateKnowledgeBaseMutation } = useUpdateKnowledgeBase()
   const deleteKnowledgeBase = useDeleteKnowledgeBase()
@@ -285,8 +291,8 @@ function KnowledgeContent() {
     return ancestors
   }, [knowledgeBases, folderById])
   const canDeleteFolder = useCallback(
-    (folderId: string) => canEdit && !searchIndexFolders.has(folderId),
-    [canEdit, searchIndexFolders]
+    (folderId: string) => hasEditRole && !searchIndexFolders.has(folderId),
+    [hasEditRole, searchIndexFolders]
   )
 
   const createFolder = useCreateFolder()
@@ -500,7 +506,7 @@ function KnowledgeContent() {
     (e: React.MouseEvent) => {
       const target = e.target as HTMLElement
       if (
-        !canEdit ||
+        !hasEditRole ||
         target.closest('[data-resource-row]') ||
         target.closest('button, input, a, [role="button"]')
       ) {
@@ -508,7 +514,7 @@ function KnowledgeContent() {
       }
       handleListContextMenu(e)
     },
-    [canEdit, handleListContextMenu]
+    [hasEditRole, handleListContextMenu]
   )
 
   const handleOpenCreateModal = useCallback(() => {
@@ -810,11 +816,11 @@ function KnowledgeContent() {
     [selectedRowIds]
   )
   const canDeleteSelection =
-    canEdit &&
+    hasEditRole &&
     selectedKnowledgeBaseIds.every((id) =>
       canDeleteKnowledgeBase(
         knowledgeBases.find((base) => base.id === id),
-        userPermissions
+        rolePermissions
       )
     ) &&
     selectedFolderIds.every(canDeleteFolder)
@@ -852,7 +858,7 @@ function KnowledgeContent() {
        * highlighted. Right-clicking inside it leaves the selection alone and the menu switches
        * its move/delete entries to the bulk handlers.
        */
-      if (canEditRef.current && !selectedRowIdsRef.current.has(rowId)) replaceSelection([rowId])
+      if (hasEditRoleRef.current && !selectedRowIdsRef.current.has(rowId)) replaceSelection([rowId])
 
       const parsed = parseFolderedRowId(rowId)
       if (parsed.kind === 'folder') {
@@ -975,16 +981,18 @@ function KnowledgeContent() {
   }, [copyToClipboard])
 
   const handleRequestFolderDelete = useCallback(() => {
-    if (!activeFolderRef.current || !canDeleteFolder(activeFolderRef.current.id)) return
+    if (!canEdit || !activeFolderRef.current || !canDeleteFolder(activeFolderRef.current.id)) {
+      return
+    }
     setFolderPendingDelete(activeFolderRef.current)
-  }, [canDeleteFolder])
+  }, [canEdit, canDeleteFolder])
 
   const folderPendingDeleteRef = useRef(folderPendingDelete)
   folderPendingDeleteRef.current = folderPendingDelete
 
   const handleConfirmFolderDelete = useCallback(async () => {
     const folder = folderPendingDeleteRef.current
-    if (!folder || !canDeleteFolder(folder.id)) return
+    if (!canEdit || !folder || !canDeleteFolder(folder.id)) return
     await deleteFolder.mutateAsync({
       workspaceId,
       resourceType: FOLDER_RESOURCE_TYPE,
@@ -998,7 +1006,7 @@ function KnowledgeContent() {
     if (currentFolderIdRef.current === folder.id) {
       setCurrentFolderId(folder.parentId, { history: 'replace' })
     }
-  }, [workspaceId, openFolder, canDeleteFolder])
+  }, [workspaceId, openFolder, canEdit, canDeleteFolder])
 
   const descendantsByFolderId = useMemo(() => buildDescendantIndex(folders), [folders])
 
@@ -1150,7 +1158,7 @@ function KnowledgeContent() {
     selectedKnowledgeBaseIds.length + selectedFolderIds.length > MAX_KNOWLEDGE_BATCH_ITEMS
 
   const handleBulkDelete = useCallback(() => {
-    if (!canDeleteSelection) return
+    if (!canEdit || !canDeleteSelection) return
     if (selectedKnowledgeBaseIds.length === 0 && selectedFolderIds.length === 0) return
     if (exceedsBatchCap) {
       toast.error("Couldn't delete items", {
@@ -1159,10 +1167,10 @@ function KnowledgeContent() {
       return
     }
     setIsBulkDeleteModalOpen(true)
-  }, [selectedKnowledgeBaseIds, selectedFolderIds, exceedsBatchCap, canDeleteSelection])
+  }, [selectedKnowledgeBaseIds, selectedFolderIds, exceedsBatchCap, canEdit, canDeleteSelection])
 
   const confirmBulkDelete = useCallback(async () => {
-    if (!canDeleteSelection) return
+    if (!canEdit || !canDeleteSelection) return
     const result = await bulkDeleteKnowledgeBases.mutateAsync({
       knowledgeBaseIds: selectedKnowledgeBaseIds,
       folderIds: selectedFolderIds,
@@ -1170,7 +1178,7 @@ function KnowledgeContent() {
     clearSelection()
     reportBulkOutcome(result, 'delete')
     // mutation objects are unstable; mutateAsync is stable in v5
-  }, [selectedKnowledgeBaseIds, selectedFolderIds, clearSelection, canDeleteSelection])
+  }, [selectedKnowledgeBaseIds, selectedFolderIds, clearSelection, canEdit, canDeleteSelection])
 
   /**
    * Destinations for the action bar's move menu. Every selected folder — and everything beneath
@@ -1240,16 +1248,25 @@ function KnowledgeContent() {
 
   const headerActions: SettingsAction[] = useMemo(
     () =>
-      canEdit
+      hasEditRole
         ? [
             {
               label: 'New folder',
               icon: FolderPlus,
               onSelect: handleCreateFolder,
-              disabled: createFolder.isPending,
+              disabled: Boolean(editPausedReason) || createFolder.isPending,
+              disabledReason: editPausedReason,
             },
             ...(canCreateBase && !isBlocked
-              ? [{ label: 'New knowledge base', icon: Plus, onSelect: handleOpenCreateModal }]
+              ? [
+                  {
+                    label: 'New knowledge base',
+                    icon: Plus,
+                    onSelect: handleOpenCreateModal,
+                    disabled: Boolean(editPausedReason),
+                    disabledReason: editPausedReason,
+                  },
+                ]
               : []),
           ]
         : [],
@@ -1257,7 +1274,8 @@ function KnowledgeContent() {
       handleOpenCreateModal,
       handleCreateFolder,
       createFolder.isPending,
-      canEdit,
+      hasEditRole,
+      editPausedReason,
       canCreateBase,
       isBlocked,
     ]
@@ -1296,26 +1314,29 @@ function KnowledgeContent() {
 
   const openFolderActions: SettingsAction[] | undefined = useMemo(() => {
     const folder = breadcrumbs[breadcrumbs.length - 1]
-    if (!canEdit || !folder) return undefined
+    if (!hasEditRole || !folder) return undefined
+    const deleteDisabledReason =
+      editPausedReason ??
+      (searchIndexFolders.has(folder.id) ? 'Delete the search knowledge base first' : undefined)
     return [
       {
         label: 'Rename',
         icon: Pencil,
         onSelect: () => breadcrumbRenameRef.current.startRename(folder.id, folder.name),
+        disabled: Boolean(editPausedReason),
+        disabledReason: editPausedReason,
       },
       {
         id: 'delete',
         label: 'Delete',
         icon: Trash,
         variant: 'destructive',
-        disabled: searchIndexFolders.has(folder.id),
-        disabledReason: searchIndexFolders.has(folder.id)
-          ? 'Delete the search knowledge base first'
-          : undefined,
+        disabled: Boolean(deleteDisabledReason),
+        disabledReason: deleteDisabledReason,
         onSelect: () => setFolderPendingDelete(folder),
       },
     ]
-  }, [breadcrumbs, canEdit, searchIndexFolders])
+  }, [breadcrumbs, hasEditRole, editPausedReason, searchIndexFolders])
 
   const searchConfig: SearchConfig = useMemo(
     () => ({
@@ -1433,16 +1454,18 @@ function KnowledgeContent() {
     () => (
       <ResourceActionBar
         selectedCount={selectedRowIds.size}
-        onMove={canEdit ? handleBulkMove : undefined}
-        moveOptions={canEdit ? bulkMoveOptions : undefined}
+        onMove={hasEditRole ? handleBulkMove : undefined}
+        moveOptions={hasEditRole ? bulkMoveOptions : undefined}
         onDelete={canDeleteSelection ? handleBulkDelete : undefined}
+        editPausedReason={editPausedReason}
         isLoading={bulkMoveKnowledgeBases.isPending || bulkDeleteKnowledgeBases.isPending}
         maxSelectable={MAX_KNOWLEDGE_BATCH_ITEMS}
       />
     ),
     [
       selectedRowIds.size,
-      canEdit,
+      hasEditRole,
+      editPausedReason,
       canDeleteSelection,
       handleBulkMove,
       bulkMoveOptions,
@@ -1548,7 +1571,7 @@ function KnowledgeContent() {
               />
             ) : undefined
           }
-          selectable={canEdit ? selectableConfig : undefined}
+          selectable={hasEditRole ? selectableConfig : undefined}
           rowDragDrop={rowDragDropConfig}
           onRowClick={handleRowClick}
           onRowContextMenu={handleRowContextMenu}
@@ -1563,6 +1586,7 @@ function KnowledgeContent() {
         onAddKnowledgeBase={canCreateBase && !isBlocked ? handleOpenCreateModal : undefined}
         onAddFolder={handleCreateFolder}
         disableAddFolder={createFolder.isPending}
+        editPausedReason={editPausedReason}
       />
 
       {activeKnowledgeBase && (
@@ -1571,23 +1595,24 @@ function KnowledgeContent() {
           position={rowContextMenuPosition}
           onClose={closeRowContextMenu}
           onOpenInNewTab={handleOpenInNewTab}
-          onViewTags={canEdit ? handleViewTags : undefined}
+          onViewTags={hasEditRole ? handleViewTags : undefined}
           onCopyId={handleCopyId}
           onExport={isCapabilityAllowed('knowledge.export') ? handleExport : undefined}
           onTogglePin={handleToggleBasePin}
           pinned={pinnedBaseIds.has(activeKnowledgeBase.id)}
-          onRename={canEdit ? handleRename : undefined}
+          onRename={hasEditRole ? handleRename : undefined}
           onDelete={
-            canEdit &&
+            hasEditRole &&
             (hasMultiSelection
               ? canDeleteSelection
               : !activeKnowledgeBase.isSearchIndex ||
-                canDeleteKnowledgeBase(activeKnowledgeBase, userPermissions))
+                canDeleteKnowledgeBase(activeKnowledgeBase, rolePermissions))
               ? handleDeleteFromMenu
               : undefined
           }
-          onMove={canEdit ? handleMoveKnowledgeBaseFromMenu : undefined}
+          onMove={hasEditRole ? handleMoveKnowledgeBaseFromMenu : undefined}
           moveOptions={activeMoveOptions}
+          editPausedReason={editPausedReason}
           selectedCount={selectedRowIds.size}
         />
       )}
@@ -1605,8 +1630,9 @@ function KnowledgeContent() {
           pinned={pinnedFolderIds.has(activeFolder.id)}
           onMove={handleMoveFolderFromMenu}
           moveOptions={activeFolderMoveOptions}
-          canEdit={canEdit}
-          canDelete={hasMultiSelection ? canDeleteSelection : canEdit}
+          canEdit={hasEditRole}
+          canDelete={hasMultiSelection ? canDeleteSelection : hasEditRole}
+          editPausedReason={editPausedReason}
           deleteDisabledReason={
             searchIndexFolders.has(activeFolder.id)
               ? 'Delete the search knowledge base first'

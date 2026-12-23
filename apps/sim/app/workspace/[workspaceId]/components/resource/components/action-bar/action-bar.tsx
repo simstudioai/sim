@@ -21,6 +21,7 @@ interface BulkBarAction {
   label: string
   onClick: () => void
   disabled?: boolean
+  disabledReason?: string
 }
 
 interface ActionButtonProps {
@@ -28,6 +29,7 @@ interface ActionButtonProps {
   label: string
   onClick: () => void
   disabled?: boolean
+  disabledReason?: string
   destructiveHover?: boolean
 }
 
@@ -36,6 +38,7 @@ function ActionButton({
   label,
   onClick,
   disabled,
+  disabledReason,
   destructiveHover,
 }: ActionButtonProps) {
   return (
@@ -43,6 +46,7 @@ function ActionButton({
       aria-label={label}
       onClick={onClick}
       disabled={disabled}
+      disabledReason={disabledReason}
       destructiveHover={destructiveHover}
     >
       <Icon className='size-4' />
@@ -63,6 +67,8 @@ export interface ResourceActionBarProps {
   onMove?: (optionValue: string) => void
   moveOptions?: MoveOptionNode[]
   onDelete?: () => void
+  /** Set while the connection pauses editing: Move to and Delete stay, disabled with this reason. */
+  editPausedReason?: string
   /** Disables every action while a bulk mutation is in flight. */
   isLoading?: boolean
   /**
@@ -100,6 +106,7 @@ export function ResourceActionBar({
   onMove,
   moveOptions,
   onDelete,
+  editPausedReason,
   isLoading = false,
   maxSelectable,
   contained = false,
@@ -109,6 +116,7 @@ export function ResourceActionBar({
 
   const exceedsLimit = maxSelectable !== undefined && selectedCount > maxSelectable
   const actionsDisabled = isLoading || exceedsLimit
+  const editDisabled = actionsDisabled || Boolean(editPausedReason)
 
   return (
     <div
@@ -138,6 +146,7 @@ export function ResourceActionBar({
               label={action.label}
               onClick={action.onClick}
               disabled={actionsDisabled || action.disabled}
+              disabledReason={action.disabledReason}
             />
           ))}
           {onDownload && (
@@ -151,7 +160,11 @@ export function ResourceActionBar({
           {onMove && moveOptions && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <BulkActionButton aria-label='Move to' disabled={actionsDisabled}>
+                <BulkActionButton
+                  aria-label='Move to'
+                  disabled={editDisabled}
+                  disabledReason={editPausedReason}
+                >
                   <FolderInput className='size-4' />
                 </BulkActionButton>
               </DropdownMenuTrigger>
@@ -170,7 +183,8 @@ export function ResourceActionBar({
               icon={Trash}
               label='Delete'
               onClick={onDelete}
-              disabled={actionsDisabled}
+              disabled={editDisabled}
+              disabledReason={editPausedReason}
               destructiveHover
             />
           )}

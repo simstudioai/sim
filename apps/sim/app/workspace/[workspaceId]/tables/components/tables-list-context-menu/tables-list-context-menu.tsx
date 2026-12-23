@@ -13,6 +13,8 @@ interface TablesListContextMenuProps {
   disableCreate?: boolean
   disableCreateFolder?: boolean
   disableUpload?: boolean
+  /** Set while the connection pauses editing: every item stays, disabled with this reason. */
+  editPausedReason?: string
 }
 
 export function TablesListContextMenu({
@@ -25,6 +27,7 @@ export function TablesListContextMenu({
   disableCreate = false,
   disableCreateFolder = false,
   disableUpload = false,
+  editPausedReason,
 }: TablesListContextMenuProps) {
   return (
     <PositionedMenu
@@ -35,19 +38,22 @@ export function TablesListContextMenu({
         onUploadCsv && {
           label: 'Import CSV',
           icon: Upload,
-          disabled: disableUpload,
+          disabled: Boolean(editPausedReason) || disableUpload,
+          disabledReason: editPausedReason,
           onSelect: onUploadCsv,
         },
         onCreateFolder && {
           label: 'New folder',
           icon: FolderPlus,
-          disabled: disableCreateFolder,
+          disabled: Boolean(editPausedReason) || disableCreateFolder,
+          disabledReason: editPausedReason,
           onSelect: onCreateFolder,
         },
         onCreateTable && {
           label: 'New table',
           icon: Plus,
-          disabled: disableCreate,
+          disabled: Boolean(editPausedReason) || disableCreate,
+          disabledReason: editPausedReason,
           onSelect: onCreateTable,
         },
       ]}

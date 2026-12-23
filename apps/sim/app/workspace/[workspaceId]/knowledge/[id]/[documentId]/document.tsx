@@ -371,7 +371,8 @@ export function Document({
   } = useContextMenu()
 
   const isConnectorDocument = Boolean(documentData?.connectorId)
-  const chunksReadOnly = !userPermissions.canEdit || isConnectorDocument
+  const chunksReadOnly = !userPermissions.hasEditRole || isConnectorDocument
+  const { editPausedReason } = userPermissions
   const effectiveDocumentName = documentData?.filename || documentName || 'Document'
   /**
    * Breadcrumb labels. Fall back to the canonical '…' placeholder while names
@@ -643,7 +644,7 @@ export function Document({
 
   const trailActions = useMemo<SettingsAction[]>(
     () =>
-      userPermissions.canEdit
+      userPermissions.hasEditRole
         ? [
             { label: 'Rename', icon: Pencil, onSelect: handleStartDocRename },
             { label: 'Tags', icon: TagIcon, onSelect: handleShowTags },
@@ -651,12 +652,22 @@ export function Document({
               id: 'delete',
               label: 'Delete',
               icon: Trash,
-              variant: 'destructive',
+              variant: 'destructive' as const,
               onSelect: handleShowDeleteDoc,
             },
-          ]
+          ].map((action) => ({
+            ...action,
+            disabled: Boolean(editPausedReason),
+            disabledReason: editPausedReason,
+          }))
         : [],
-    [userPermissions.canEdit, handleStartDocRename, handleShowTags, handleShowDeleteDoc]
+    [
+      userPermissions.hasEditRole,
+      editPausedReason,
+      handleStartDocRename,
+      handleShowTags,
+      handleShowDeleteDoc,
+    ]
   )
 
   const handleNewChunk = useCallback(() => {
@@ -886,7 +897,7 @@ export function Document({
       const chunk = displayChunks.find((c) => c.id === rowId)
       if (!chunk) return
 
-      if (userPermissions.canEdit && !isConnectorDocument) {
+      if (userPermissions.hasEditRole && !isConnectorDocument) {
         const isCurrentlySelected = selectedChunks.has(chunk.id)
 
         if (!isCurrentlySelected) {
@@ -901,7 +912,7 @@ export function Document({
       displayChunks,
       selectedChunks,
       baseHandleContextMenu,
-      userPermissions.canEdit,
+      userPermissions.hasEditRole,
       isConnectorDocument,
     ]
   )
@@ -912,7 +923,7 @@ export function Document({
 
   /** A new chunk is the only empty-space action, so anyone who can't add one gets no menu. */
   const handleEmptyContextMenu = (e: React.MouseEvent) => {
-    if (!userPermissions.canEdit || cannotAddChunk) return
+    if (!userPermissions.hasEditRole || cannotAddChunk) return
     setContextMenuChunkId(null)
     baseHandleContextMenu(e)
   }
@@ -1136,12 +1147,13 @@ export function Document({
         disabled: !canNavigateNext,
       },
     ]
-    if (canEdit && !isConnectorDocument) {
+    if (userPermissions.hasEditRole && !isConnectorDocument) {
       actions.push({
         id: 'save',
         label: saveLabel,
         onSelect: handleSaveClick,
-        disabled: !isDirty || saveStatus === 'saving',
+        disabled: !canEdit || !isDirty || saveStatus === 'saving',
+        disabledReason: editPausedReason,
       })
     }
     return actions
@@ -1150,7 +1162,9 @@ export function Document({
     canNavigatePrev,
     handleNavigateNextChunk,
     canNavigateNext,
+    userPermissions.hasEditRole,
     canEdit,
+    editPausedReason,
     isConnectorDocument,
     saveLabel,
     handleSaveClick,
@@ -1284,14 +1298,16 @@ export function Document({
     icon: Plus,
     onSelect: handleNewChunk,
     onPrefetch: cannotAddChunk ? undefined : prefetchChunkEditor,
-    disabled: !documentData || cannotAddChunk,
+    disabled: !documentData || Boolean(editPausedReason) || cannotAddChunk,
     disabledReason: !documentData
       ? "The document hasn't loaded"
-      : cannotAddChunk
-        ? isConnectorDocument
-          ? 'Synced documents are read-only'
-          : 'Processing failed'
-        : undefined,
+      : editPausedReason
+        ? editPausedReason
+        : cannotAddChunk
+          ? isConnectorDocument
+            ? 'Synced documents are read-only'
+            : 'Processing failed'
+          : undefined,
   }
 
   return (
@@ -1301,7 +1317,7 @@ export function Document({
           icon={FileText}
           breadcrumbs={breadcrumbs}
           trailActions={trailActions}
-          actions={userPermissions.canEdit ? [newChunkAction] : []}
+          actions={userPermissions.hasEditRole ? [newChunkAction] : []}
         />
         <Resource.Options
           inert={!documentData}
@@ -1442,6 +1458,7 @@ export function Document({
         onAddChunk={handleNewChunk}
         disableAddChunk={cannotAddChunk}
         readOnly={chunksReadOnly}
+        editPausedReason={editPausedReason}
       />
     </>
   )

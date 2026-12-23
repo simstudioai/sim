@@ -14,6 +14,8 @@ interface FilesListContextMenuProps {
   disableCreate?: boolean
   disableCreateFolder?: boolean
   disableUpload?: boolean
+  /** Set while the connection pauses editing: every item stays, disabled with this reason. */
+  editPausedReason?: string
 }
 
 export const FilesListContextMenu = memo(function FilesListContextMenu({
@@ -26,6 +28,7 @@ export const FilesListContextMenu = memo(function FilesListContextMenu({
   disableCreate = false,
   disableCreateFolder = false,
   disableUpload = false,
+  editPausedReason,
 }: FilesListContextMenuProps) {
   return (
     <PositionedMenu
@@ -36,19 +39,22 @@ export const FilesListContextMenu = memo(function FilesListContextMenu({
         onUploadFile && {
           label: 'Upload',
           icon: Upload,
-          disabled: disableUpload,
+          disabled: Boolean(editPausedReason) || disableUpload,
+          disabledReason: editPausedReason,
           onSelect: onUploadFile,
         },
         onCreateFolder && {
           label: 'New folder',
           icon: FolderPlus,
-          disabled: disableCreateFolder,
+          disabled: Boolean(editPausedReason) || disableCreateFolder,
+          disabledReason: editPausedReason,
           onSelect: onCreateFolder,
         },
         onCreateFile && {
           label: 'New file',
           icon: Plus,
-          disabled: disableCreate,
+          disabled: Boolean(editPausedReason) || disableCreate,
+          disabledReason: editPausedReason,
           onSelect: onCreateFile,
         },
       ]}

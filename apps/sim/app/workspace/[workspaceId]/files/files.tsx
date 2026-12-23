@@ -320,6 +320,11 @@ function FilesContent() {
     typeof params?.fileId === 'string' && params.fileId.length > 0 ? params.fileId : null
   const userPermissions = useUserPermissionsContext()
   const canEdit = userPermissions.canEdit === true
+  const { hasEditRole, editPausedReason } = userPermissions
+  const editPaused = useMemo(
+    () => ({ disabled: Boolean(editPausedReason), disabledReason: editPausedReason }),
+    [editPausedReason]
+  )
   const { isCapabilityAllowed } = usePermissionConfig()
   const canDownloadArchive = isCapabilityAllowed('files.bulk_download')
   const { copy: copyToClipboard } = useCopyToClipboard()
@@ -1357,11 +1362,11 @@ function FilesContent() {
   /** The open file's own commands, after its crumb. Download sits on the control bar. */
   const fileTrailActions = useMemo(
     (): SettingsAction[] =>
-      canEdit
+      hasEditRole
         ? [
-            { label: 'Rename', icon: Pencil, onSelect: handleStartHeaderRename },
+            { label: 'Rename', icon: Pencil, onSelect: handleStartHeaderRename, ...editPaused },
             ...(canShareSelected
-              ? [{ label: 'Share', icon: Share, onSelect: handleShareSelected }]
+              ? [{ label: 'Share', icon: Share, onSelect: handleShareSelected, ...editPaused }]
               : []),
             {
               id: 'delete',
@@ -1369,10 +1374,18 @@ function FilesContent() {
               icon: Trash,
               variant: 'destructive' as const,
               onSelect: handleDeleteSelected,
+              ...editPaused,
             },
           ]
         : [],
-    [canEdit, canShareSelected, handleShareSelected, handleStartHeaderRename, handleDeleteSelected]
+    [
+      hasEditRole,
+      editPaused,
+      canShareSelected,
+      handleShareSelected,
+      handleStartHeaderRename,
+      handleDeleteSelected,
+    ]
   )
 
   const handleDiscardChanges = () => {
@@ -1596,7 +1609,7 @@ function FilesContent() {
     (e: React.MouseEvent) => {
       const target = e.target as HTMLElement
       if (
-        !canEdit ||
+        !hasEditRole ||
         target.closest('[data-resource-row]') ||
         target.closest('button, input, a, [role="button"]')
       ) {
@@ -1604,7 +1617,7 @@ function FilesContent() {
       }
       handleListContextMenu(e)
     },
-    [canEdit, handleListContextMenu]
+    [hasEditRole, handleListContextMenu]
   )
 
   const handleListUploadFile = useCallback(() => {
@@ -1812,26 +1825,29 @@ function FilesContent() {
 
   const headerActionsConfig = useMemo<SettingsAction[]>(
     () =>
-      canEdit
+      hasEditRole
         ? [
             {
               label: uploadButtonLabel,
               icon: Upload,
               onSelect: handleUploadClick,
-              disabled: uploading,
+              disabled: editPaused.disabled || uploading,
+              disabledReason: editPausedReason,
             },
             {
               label: 'New folder',
               icon: FolderPlus,
               onSelect: handleCreateFolder,
-              disabled: createFolder.isPending,
+              disabled: editPaused.disabled || createFolder.isPending,
+              disabledReason: editPausedReason,
             },
             {
               label: 'New file',
               icon: Plus,
               onSelect: handleCreateFile,
               onPrefetch: prefetchFileViewer,
-              disabled: uploading || creatingFile,
+              disabled: editPaused.disabled || uploading || creatingFile,
+              disabledReason: editPausedReason,
             },
           ]
         : [],
@@ -1841,7 +1857,9 @@ function FilesContent() {
       handleCreateFolder,
       handleCreateFile,
       createFolder.isPending,
-      canEdit,
+      hasEditRole,
+      editPaused.disabled,
+      editPausedReason,
       uploading,
       creatingFile,
     ]
@@ -1910,12 +1928,13 @@ function FilesContent() {
 
   const listFolderActions = useMemo(
     (): SettingsAction[] | undefined =>
-      openListFolder && canEdit
+      openListFolder && hasEditRole
         ? [
             {
               label: 'Rename',
               icon: Pencil,
               onSelect: () => breadcrumbRename.startRename(openListFolder.id, openListFolder.name),
+              ...editPaused,
             },
             {
               id: 'delete',
@@ -1930,10 +1949,11 @@ function FilesContent() {
                 })
                 setShowDeleteConfirm(true)
               },
+              ...editPaused,
             },
           ]
         : undefined,
-    [openListFolder, canEdit, breadcrumbRename.startRename]
+    [openListFolder, hasEditRole, editPaused, breadcrumbRename.startRename]
   )
 
   const memberOptions: ChipDropdownOption[] = useMemo(
@@ -2330,9 +2350,10 @@ function FilesContent() {
                 onDownload={
                   canDownloadArchive || isSingleFileSelected ? handleBulkDownload : undefined
                 }
-                onMove={canEdit ? handleContextMenuMove : undefined}
-                moveOptions={canEdit ? contextMenuMoveOptions : undefined}
-                onDelete={canEdit ? handleBulkDelete : undefined}
+                onMove={hasEditRole ? handleContextMenuMove : undefined}
+                moveOptions={hasEditRole ? contextMenuMoveOptions : undefined}
+                onDelete={hasEditRole ? handleBulkDelete : undefined}
+                editPausedReason={editPausedReason}
                 isLoading={
                   bulkArchiveItems.isPending || moveItems.isPending || isDownloadingArchive
                 }
@@ -2360,6 +2381,7 @@ function FilesContent() {
         disableCreate={uploading || creatingFile}
         disableCreateFolder={createFolder.isPending}
         disableUpload={uploading}
+        editPausedReason={editPausedReason}
       />
 
       <FileRowContextMenu
@@ -2378,7 +2400,7 @@ function FilesContent() {
         onDelete={handleContextMenuDelete}
         onMove={handleContextMenuMove}
         onShare={
-          canEdit &&
+          hasEditRole &&
           contextMenuItem?.kind === 'file' &&
           canOpenFileShare(contextMenuItem.file, isCapabilityAllowed)
             ? handleContextMenuShare
@@ -2387,7 +2409,8 @@ function FilesContent() {
         onTogglePin={handleContextMenuTogglePin}
         pinned={isContextMenuItemPinned}
         moveOptions={contextMenuMoveOptions}
-        canEdit={canEdit}
+        canEdit={hasEditRole}
+        editPausedReason={editPausedReason}
         selectedCount={selectedRowIds.size}
       />
 

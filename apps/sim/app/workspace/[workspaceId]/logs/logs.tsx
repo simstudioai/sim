@@ -757,8 +757,9 @@ export default function Logs() {
         onNavigatePrev={handleNavigatePrev}
         hasNext={selectedLogIndex >= 0 && selectedLogIndex < logs.length - 1}
         hasPrev={selectedLogIndex > 0}
-        onRetryExecution={userPermissions.canEdit ? handleRetrySidebarExecution : undefined}
+        onRetryExecution={userPermissions.hasEditRole ? handleRetrySidebarExecution : undefined}
         isRetryPending={retryExecution.isPending}
+        editPausedReason={userPermissions.editPausedReason}
         onActiveTabChange={handleActiveTabChange}
       />
     </>
@@ -1117,7 +1118,8 @@ export default function Logs() {
         onOpenWorkflow={handleOpenWorkflow}
         onCancelExecution={handleCancelExecution}
         onRetryExecution={handleRetryExecution}
-        canEdit={userPermissions.canEdit}
+        canEdit={userPermissions.hasEditRole}
+        editPausedReason={userPermissions.editPausedReason}
         isCancelPending={cancelExecution.isPending}
         cancelPendingExecutionId={cancelExecution.variables?.executionId}
         isRetryPending={retryExecution.isPending}

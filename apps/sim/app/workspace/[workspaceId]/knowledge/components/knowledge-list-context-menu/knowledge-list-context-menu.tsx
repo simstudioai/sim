@@ -11,6 +11,8 @@ interface KnowledgeListContextMenuProps {
   onAddKnowledgeBase?: () => void
   onAddFolder?: () => void
   disableAddFolder?: boolean
+  /** Set while the connection pauses editing: every item stays, disabled with this reason. */
+  editPausedReason?: string
 }
 
 /**
@@ -24,6 +26,7 @@ export const KnowledgeListContextMenu = memo(function KnowledgeListContextMenu({
   onAddKnowledgeBase,
   onAddFolder,
   disableAddFolder = false,
+  editPausedReason,
 }: KnowledgeListContextMenuProps) {
   return (
     <PositionedMenu
@@ -34,12 +37,15 @@ export const KnowledgeListContextMenu = memo(function KnowledgeListContextMenu({
         onAddFolder && {
           label: 'New folder',
           icon: FolderPlus,
-          disabled: disableAddFolder,
+          disabled: Boolean(editPausedReason) || disableAddFolder,
+          disabledReason: editPausedReason,
           onSelect: onAddFolder,
         },
         onAddKnowledgeBase && {
           label: 'New knowledge base',
           icon: Plus,
+          disabled: Boolean(editPausedReason),
+          disabledReason: editPausedReason,
           onSelect: onAddKnowledgeBase,
         },
       ]}

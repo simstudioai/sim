@@ -165,6 +165,7 @@ function TablesContent() {
 
   const userPermissions = useUserPermissionsContext()
   const canEdit = userPermissions.canEdit === true
+  const { hasEditRole, editPausedReason } = userPermissions
   const { copy: copyToClipboard } = useCopyToClipboard()
   const copyId = (id: string) =>
     void copyToClipboard(id).then((copied) => {
@@ -621,14 +622,16 @@ function TablesContent() {
   }, [selectedTableIds, selectedFolderIds, tables, folderById])
 
   const openFolderActions: SettingsAction[] | undefined = useMemo(() => {
-    if (!currentFolderId || !canEdit) return undefined
+    if (!currentFolderId || !hasEditRole) return undefined
     const folder = folderById.get(currentFolderId)
     if (!folder) return undefined
+    const paused = { disabled: Boolean(editPausedReason), disabledReason: editPausedReason }
     return [
       {
         label: 'Rename',
         icon: Pencil,
         onSelect: () => breadcrumbRename.startRename(folder.id, folder.name),
+        ...paused,
       },
       {
         id: 'delete',
@@ -643,9 +646,10 @@ function TablesContent() {
           setActiveFolder(folder)
           setIsDeleteFolderDialogOpen(true)
         },
+        ...paused,
       },
     ]
-  }, [currentFolderId, folderById, canEdit, breadcrumbRename.startRename])
+  }, [currentFolderId, folderById, hasEditRole, editPausedReason, breadcrumbRename.startRename])
 
   const currentFolderEditing = useMemo(() => {
     if (!currentFolderId || breadcrumbRename.editingId !== currentFolderId) return undefined
@@ -837,7 +841,7 @@ function TablesContent() {
     (e: React.MouseEvent) => {
       const target = e.target as HTMLElement
       if (
-        !canEdit ||
+        !hasEditRole ||
         target.closest('[data-resource-row]') ||
         target.closest('button, input, a, [role="button"]')
       ) {
@@ -845,7 +849,7 @@ function TablesContent() {
       }
       handleListContextMenu(e)
     },
-    [canEdit, handleListContextMenu]
+    [hasEditRole, handleListContextMenu]
   )
 
   const handleRowClick = useCallback(
@@ -883,7 +887,7 @@ function TablesContent() {
        * highlighted. Right-clicking inside it leaves the selection alone and the menu switches
        * its move/delete entries to the bulk handlers.
        */
-      if (canEdit && !selectedRowIds.has(rowId)) replaceSelection([rowId])
+      if (hasEditRole && !selectedRowIds.has(rowId)) replaceSelection([rowId])
       if (item.kind === 'folder') {
         setActiveFolder(item.folder)
         setActiveTable(null)
@@ -893,7 +897,7 @@ function TablesContent() {
       }
       handleRowCtxMenu(e)
     },
-    [resolveRowItem, handleRowCtxMenu, canEdit, selectedRowIds, replaceSelection]
+    [resolveRowItem, handleRowCtxMenu, hasEditRole, selectedRowIds, replaceSelection]
   )
 
   /** Move targets for a table: every folder, since a table has no subtree. */
@@ -1296,33 +1300,36 @@ function TablesContent() {
 
   const headerActions: SettingsAction[] = useMemo(
     () => [
-      ...(canEdit && canCreateTable && !tablesBlocked
+      ...(hasEditRole && canCreateTable && !tablesBlocked
         ? [
             {
               label: uploadButtonLabel,
               icon: Upload,
               onSelect: () => csvInputRef.current?.click(),
-              disabled: uploading,
+              disabled: Boolean(editPausedReason) || uploading,
+              disabledReason: editPausedReason,
             },
           ]
         : []),
-      ...(canEdit
+      ...(hasEditRole
         ? [
             {
               label: 'New folder',
               icon: FolderPlus,
               onSelect: handleCreateFolder,
-              disabled: createFolder.isPending,
+              disabled: Boolean(editPausedReason) || createFolder.isPending,
+              disabledReason: editPausedReason,
             },
           ]
         : []),
-      ...(canEdit && canCreateTable && !tablesBlocked
+      ...(hasEditRole && canCreateTable && !tablesBlocked
         ? [
             {
               label: 'New table',
               icon: Plus,
               onSelect: handleCreateTable,
-              disabled: uploading || createTable.isPending,
+              disabled: Boolean(editPausedReason) || uploading || createTable.isPending,
+              disabledReason: editPausedReason,
             },
           ]
         : []),
@@ -1332,7 +1339,8 @@ function TablesContent() {
       tablesBlocked,
       uploadButtonLabel,
       uploading,
-      canEdit,
+      hasEditRole,
+      editPausedReason,
       handleCreateFolder,
       handleCreateTable,
       createFolder.isPending,
@@ -1348,16 +1356,18 @@ function TablesContent() {
     () => (
       <ResourceActionBar
         selectedCount={selectedRowIds.size}
-        onMove={canEdit ? handleBulkMove : undefined}
-        moveOptions={canEdit ? bulkMoveOptions : undefined}
-        onDelete={canEdit ? handleBulkDelete : undefined}
+        onMove={hasEditRole ? handleBulkMove : undefined}
+        moveOptions={hasEditRole ? bulkMoveOptions : undefined}
+        onDelete={hasEditRole ? handleBulkDelete : undefined}
+        editPausedReason={editPausedReason}
         isLoading={bulkMoveTables.isPending || bulkDeleteTables.isPending}
         maxSelectable={MAX_TABLE_BATCH_ITEMS}
       />
     ),
     [
       selectedRowIds.size,
-      canEdit,
+      hasEditRole,
+      editPausedReason,
       handleBulkMove,
       bulkMoveOptions,
       handleBulkDelete,
@@ -1429,7 +1439,7 @@ function TablesContent() {
               />
             ) : undefined
           }
-          selectable={canEdit ? selectableConfig : undefined}
+          selectable={hasEditRole ? selectableConfig : undefined}
           rowDragDrop={rowDragDropConfig}
           onRowClick={handleRowClick}
           onRowContextMenu={handleRowContextMenu}
@@ -1457,6 +1467,7 @@ function TablesContent() {
         disableCreate={createTable.isPending}
         disableCreateFolder={createFolder.isPending}
         disableUpload={uploading}
+        editPausedReason={editPausedReason}
       />
 
       <TableContextMenu
@@ -1470,20 +1481,21 @@ function TablesContent() {
         onCopyId={() => {
           if (activeTable) copyId(activeTable.id)
         }}
-        onDelete={canEdit ? handleDeleteTableFromMenu : undefined}
+        onDelete={hasEditRole ? handleDeleteTableFromMenu : undefined}
         onRename={
-          canEdit
+          hasEditRole
             ? () => {
                 if (activeTable) listRename.startRename(activeTable.id, activeTable.name)
               }
             : undefined
         }
-        onImportCsv={canEdit ? () => setIsImportDialogOpen(true) : undefined}
+        onImportCsv={hasEditRole ? () => setIsImportDialogOpen(true) : undefined}
         onExportCsv={canExportTable ? handleExportTableFromMenu : undefined}
         onTogglePin={handleTogglePin}
         pinned={activeTable ? pinnedTableIds.has(activeTable.id) : false}
-        onMove={canEdit ? handleMoveTableFromMenu : undefined}
-        moveOptions={canEdit ? activeMoveOptions : undefined}
+        onMove={hasEditRole ? handleMoveTableFromMenu : undefined}
+        moveOptions={hasEditRole ? activeMoveOptions : undefined}
+        editPausedReason={editPausedReason}
         selectedCount={selectedRowIds.size}
       />
 
@@ -1505,9 +1517,10 @@ function TablesContent() {
         onDelete={handleDeleteFolderFromMenu}
         onTogglePin={handleTogglePin}
         pinned={activeFolder ? pinnedFolderIds.has(activeFolder.id) : false}
-        onMove={canEdit ? handleMoveFolderFromMenu : undefined}
-        moveOptions={canEdit ? activeFolderMoveOptions : undefined}
-        canEdit={canEdit}
+        onMove={hasEditRole ? handleMoveFolderFromMenu : undefined}
+        moveOptions={hasEditRole ? activeFolderMoveOptions : undefined}
+        canEdit={hasEditRole}
+        editPausedReason={editPausedReason}
         selectedCount={selectedRowIds.size}
       />
 

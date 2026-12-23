@@ -31,6 +31,8 @@ interface ChunkContextMenuProps {
   selectedCount: number
   enabledCount?: number
   disabledCount?: number
+  /** Set while the connection pauses editing: the edit commands stay, disabled with this reason. */
+  editPausedReason?: string
 }
 
 /**
@@ -55,6 +57,7 @@ export function ChunkContextMenu({
   selectedCount,
   enabledCount = 0,
   disabledCount = 0,
+  editPausedReason,
 }: ChunkContextMenuProps) {
   const toggleLabel = selectionToggleActionLabel({
     selectedCount,
@@ -64,6 +67,7 @@ export function ChunkContextMenu({
   })
 
   const single = selectedCount <= 1
+  const paused = { disabled: Boolean(editPausedReason), disabledReason: editPausedReason }
 
   return (
     <PositionedMenu
@@ -76,15 +80,15 @@ export function ChunkContextMenu({
               single && onOpenInNewTab && openInNewTabAction(onOpenInNewTab),
               single && onCopyContent && copyIdAction(onCopyContent, 'Copy content'),
               single && onEdit && (readOnly ? openAction(onEdit, 'View') : editAction(onEdit)),
-              onToggleEnabled && toggleEnabledAction(toggleLabel, onToggleEnabled),
-              onDelete && deleteAction(onDelete, { count: selectedCount }),
+              onToggleEnabled && toggleEnabledAction(toggleLabel, onToggleEnabled, paused),
+              onDelete && deleteAction(onDelete, { count: selectedCount, ...paused }),
             ]
           : [
               onAddChunk && {
                 label: 'New chunk',
                 icon: Plus,
-                disabled: disableAddChunk,
-                disabledReason: 'Processing failed',
+                disabled: paused.disabled || disableAddChunk,
+                disabledReason: editPausedReason ?? 'Processing failed',
                 onSelect: onAddChunk,
               },
             ]

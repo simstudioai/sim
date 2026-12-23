@@ -29,7 +29,7 @@ export default function WorkflowsPage() {
     refetch,
   } = useWorkflows(workspaceId)
   const { handleCreateWorkflow, isCreatingWorkflow } = useWorkflowOperations({ workspaceId })
-  const { canEdit } = useUserPermissionsContext()
+  const { hasEditRole, editPausedReason } = useUserPermissionsContext()
 
   // An id rather than the filtered array: `data` defaults to a fresh `[]` while
   // the query has no data, so an array dependency would re-fire this on every
@@ -75,18 +75,19 @@ export default function WorkflowsPage() {
             <div className='flex flex-col items-center gap-3 text-center text-[var(--text-muted)]'>
               <div>
                 <p className='text-control'>No workflows yet</p>
-                {!canEdit && (
+                {!hasEditRole && (
                   <p className='mt-1 text-caption'>Ask a workspace admin to create one</p>
                 )}
               </div>
               {/* The create mutation navigates optimistically, so offering it
                   without write access would strand a read-only member on a
                   workflow the server declined to create. */}
-              {canEdit && (
+              {hasEditRole && (
                 <Chip
                   variant='primary'
                   onClick={handleCreateWorkflow}
-                  disabled={isCreatingWorkflow}
+                  disabled={Boolean(editPausedReason) || isCreatingWorkflow}
+                  disabledReason={editPausedReason}
                 >
                   {isCreatingWorkflow ? 'Creating…' : 'New workflow'}
                 </Chip>
