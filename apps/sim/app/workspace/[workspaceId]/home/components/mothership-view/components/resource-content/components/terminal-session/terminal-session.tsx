@@ -69,8 +69,8 @@ function hideMountedMenuSurfaces(): void {
 
 /**
  * How long the panel must stop changing size before the PTY is told about it.
- * Long enough to cover a divider drag, short enough that a deliberate resize
- * still feels immediate.
+ * Long enough to cover a window resize or the panel expanding, short enough that
+ * a deliberate resize still feels immediate.
  */
 const RESIZE_SETTLE_MS = 120
 
@@ -379,10 +379,10 @@ const TerminalView = memo(function TerminalView({
     // Resizing is debounced, and deliberately not applied to hidden tabs.
     //
     // Every distinct column count reaches the shell as a SIGWINCH and makes it
-    // repaint its prompt. Dragging the panel divider produces a new width each
-    // frame, so fitting on every observation walks the shell through dozens of
-    // widths — which is the flickering, scrolling, newline-spewing mess. Only
-    // the size the drag settles on is worth telling the PTY about.
+    // repaint its prompt. Resizing the window produces a new width each frame,
+    // so fitting on every observation walks the shell through dozens of widths
+    // — which is the flickering, scrolling, newline-spewing mess. Only the size
+    // it settles on is worth telling the PTY about.
     //
     // Hidden tabs are skipped because they measure 0x0, and fitting that would
     // resize their PTY to nonsense. They refit on activation.
