@@ -8,7 +8,7 @@ import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { setChatEffort } from '@/lib/mothership/chat/application/set-effort'
 import { getAccessibleCopilotChatWithMessages } from '@/lib/mothership/chat/lifecycle'
-import { resolveMothershipModelSettings } from '@/lib/mothership/model-options'
+import { resolveMothershipEffort } from '@/lib/mothership/model-options'
 
 const planFlag = vi.hoisted(() => {
   const previous = process.env.MOTHERSHIP_BENCHMARK_ENABLED
@@ -37,8 +37,7 @@ async function loadEffort(chatId: string) {
 
 /** What the next turn of this chat runs at when the send names no effort. */
 async function nextTurnEffort(chatId: string) {
-  return resolveMothershipModelSettings({ effort: (await loadEffort(chatId)) ?? undefined }, false)
-    .effort
+  return resolveMothershipEffort((await loadEffort(chatId)) ?? undefined)
 }
 
 beforeAll(async () => {

@@ -648,7 +648,6 @@ export const env = createEnv({
     PEOPLE:                                z.boolean().optional(),                 // Fallback for the `people` feature flag off AppConfig
     GITLAB_COMBINED_GROUP_SEARCH:          z.boolean().optional(),                 // Fallback for the `gitlab-combined-group-search` feature flag off AppConfig
     ACTIVITY_ROLLUP_BACKFILL_ROWS_PER_SECOND: z.coerce.number().int().positive().optional(), // Source rows the activity rollup backfill reads per second (default 20000)
-    MSHIP_MODEL_SELECTOR: z.boolean().optional(),
     INBOX_ENABLED:                         z.boolean().optional(),                 // Enable inbox (Sim Mailer) on self-hosted (bypasses hosted requirements)
     SANDBOXES_ENABLED:                     z.boolean().optional(),                 // Enable custom sandboxes on self-hosted (bypasses hosted requirements)
 

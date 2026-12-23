@@ -64,7 +64,6 @@ import {
 import { sendMothershipMessage } from '@/lib/mothership/events'
 import type { AssistantSearchLevel } from '@/lib/mothership/generated/assistant'
 import { WAIT_FOR_USER_TOOL } from '@/lib/mothership/generated/protocol'
-import { resolveMothershipModelSettings } from '@/lib/mothership/model-options'
 import {
   isTerminalStreamStatus,
   parsePersistedStreamEventEnvelopeJson,
@@ -126,7 +125,6 @@ import { useNativeActiveTabIds } from '@/app/workspace/[workspaceId]/home/hooks/
 import { useMothershipChatOlderMessages } from '@/app/workspace/[workspaceId]/home/hooks/use-mothership-chat-older-messages'
 import { resolveEffectiveResourceId } from '@/app/workspace/[workspaceId]/home/resource-view-policy'
 import { ToolCallStatus } from '@/app/workspace/[workspaceId]/home/types'
-import { useFeatureFlag } from '@/app/workspace/[workspaceId]/providers/feature-flags-provider'
 import {
   fetchMothershipChatActiveStreamId,
   fetchMothershipChatHistory,
@@ -147,10 +145,7 @@ import { workflowKeys } from '@/hooks/queries/workflows'
 import { snapAllSmoothText } from '@/hooks/use-smooth-text'
 import { useChatPanelStore } from '@/stores/chat-panel/store'
 import { useChatPlanModalStore } from '@/stores/modals/chat-plan/store'
-import {
-  useMothershipEffortStore,
-  useMothershipPlanEffortStore,
-} from '@/stores/mothership-effort/store'
+import { useMothershipEffortStore } from '@/stores/mothership-effort/store'
 import {
   liveQueueKey,
   liveQueuePosition,
@@ -776,7 +771,6 @@ export function useChat(
   options?: UseChatOptions
 ): UseChatReturn {
   const { toast } = useToast()
-  const modelSelectorEnabled = useFeatureFlag('mothership-model-selector')
   const workspaceId = typeof owner === 'string' ? owner : undefined
   const organizationId = typeof owner === 'string' ? undefined : owner.organizationId
   const scopeKey = typeof owner === 'string' ? owner : `organization:${owner.organizationId}`
@@ -4084,19 +4078,7 @@ export function useChat(
             // subagent) — the server gates the features on these flags.
             ...desktopChatCapabilities,
             userTimezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-            ...(options?.requestMode !== 'assistant'
-              ? {
-                  modelSelection: resolveMothershipModelSettings(
-                    (options?.requestMode === 'plan'
-                      ? useMothershipPlanEffortStore
-                      : useMothershipEffortStore
-                    ).getState(),
-                    modelSelectorEnabled,
-                    options?.requestMode === 'plan'
-                  ).modelSelection,
-                  ...(effortChoice ? { effort: effortChoice } : {}),
-                }
-              : {}),
+            ...(effortChoice ? { effort: effortChoice } : {}),
           }),
           signal: abortController.signal,
         }).catch((error: unknown) => {
@@ -4431,7 +4413,6 @@ export function useChat(
       chatPlanRequired,
       queryClient,
       upsertChatHistory,
-      modelSelectorEnabled,
       processSSEStream,
       finalize,
       resumeOrFinalize,

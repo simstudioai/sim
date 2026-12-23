@@ -9,7 +9,7 @@ import { getActiveOrganizationId } from '@/lib/auth/session-response'
 import { isChangelogEnabled } from '@/lib/changelog/feature-flag'
 import { isDashboardsEnabled } from '@/lib/dashboards/feature-flag'
 import { hasDesktopBackgroundExecutor } from '@/lib/desktop/executor/availability'
-import { isMothershipModelSelectorEnabled, isPlanModeEnabled } from '@/lib/mothership/feature-flags'
+import { isPlanModeEnabled } from '@/lib/mothership/feature-flags'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { resolveOrganizationLanding } from '@/lib/organizations/surface'
 import { isProjectsEnabled } from '@/lib/projects/rollout.server'
@@ -101,7 +101,6 @@ async function WorkspaceContent({
   const [
     cookieStore,
     ,
-    modelSelectorEnabled,
     planModeEnabled,
     organizationHref,
     dashboardsEnabled,
@@ -119,7 +118,6 @@ async function WorkspaceContent({
       hostContext,
       activeOrganizationId
     ),
-    isMothershipModelSelectorEnabled(),
     isPlanModeEnabled(session.user.id).catch(() => false),
     resolveOrganizationLanding(session.user.id, activeOrganizationId).then((organizationId) =>
       organizationId ? organizationRoutes(organizationId).root : null
@@ -142,7 +140,6 @@ async function WorkspaceContent({
           dashboards: dashboardsEnabled,
           'workflow-tests': workflowTestsEnabled,
           changelog: changelogEnabled,
-          'mothership-model-selector': modelSelectorEnabled,
           'mothership-plan-mode': planModeEnabled,
           projects: projectsEnabled,
         }}

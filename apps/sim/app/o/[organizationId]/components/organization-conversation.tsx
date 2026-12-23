@@ -43,7 +43,6 @@ import { SearchIntegrationConnection } from '@/app/workspace/[workspaceId]/home/
 import { MothershipChat } from '@/app/workspace/[workspaceId]/home/components/mothership-chat'
 import { SourcesResourceContent } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/sources-resource-content'
 import { SuggestedActions } from '@/app/workspace/[workspaceId]/home/components/suggested-actions'
-import type { ModelSelectorOptions } from '@/app/workspace/[workspaceId]/home/components/user-input/components/model-selector'
 import { HomeFallback } from '@/app/workspace/[workspaceId]/home/home-fallback'
 import {
   getMothershipUseChatOptions,
@@ -110,7 +109,6 @@ interface OrganizationConversationProps {
     attachments?: ReactNode
     resourceActions?: ReactNode
     toolbarActions?: ReactNode
-    modelSelectorOptions?: ModelSelectorOptions
     onChatIdResolved: (chatId: string) => void
     onNavigateToChat: (chatId: string) => void
     prepareSubmission?: PrepareChatSubmission
@@ -479,7 +477,6 @@ function OrganizationConversationContent({
       attachments={panelOptions?.attachments}
       resourceActions={panelOptions?.resourceActions}
       toolbarActions={panelOptions?.toolbarActions}
-      modelSelectorOptions={panelOptions?.modelSelectorOptions}
       onPlanChange={
         !hasChat && destinationMode === 'agent' && planEnabled
           ? () => setPlanning((value) => !value)

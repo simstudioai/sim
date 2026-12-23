@@ -60,7 +60,6 @@ async function render(projects: boolean) {
             dashboards: false,
             'workflow-tests': false,
             changelog: false,
-            'mothership-model-selector': false,
             'mothership-plan-mode': false,
             projects,
           }}
