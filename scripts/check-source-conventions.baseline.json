@@ -423,7 +423,6 @@
   "text-size-literal": {},
   "static-inline-style": {
     "apps/sim/app/workspace/[workspaceId]/components/presence/presence-avatars.tsx": 1,
-    "apps/sim/app/workspace/[workspaceId]/logs/logs.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/settings/components/byok/byok-key-manager.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/settings/components/mcp/components/mcp-server-form-modal/mcp-server-form-modal.tsx": 3,
     "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/command-list/command-list.tsx": 1,
@@ -639,7 +638,7 @@
     "apps/sim/app/workspace/[workspaceId]/knowledge/page.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/logs/components/log-details/components/trace-view/trace-view.tsx": 4,
     "apps/sim/app/workspace/[workspaceId]/logs/components/log-details/log-details.tsx": 1,
-    "apps/sim/app/workspace/[workspaceId]/logs/logs.tsx": 4,
+    "apps/sim/app/workspace/[workspaceId]/logs/logs.tsx": 3,
     "apps/sim/app/workspace/[workspaceId]/page.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/providers/block-visibility-loader.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/providers/custom-blocks-loader.tsx": 1,

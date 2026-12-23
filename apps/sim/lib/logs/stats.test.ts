@@ -112,9 +112,12 @@ describe('resolveLogStatsWindow', () => {
   })
 })
 
+/** Every workflow, every bucket: no cut applies. */
+const EVERY_BUCKET = { maxWorkflows: Number.POSITIVE_INFINITY, includeEmpty: true }
+
 describe('buildDashboardStats', () => {
   it('materializes every bucket, including the empty ones', () => {
-    const { stats } = buildDashboardStats([row({ segmentIndex: 1 })], window, 2)
+    const { stats } = buildDashboardStats([row({ segmentIndex: 1 })], window, 2, EVERY_BUCKET)
 
     expect(stats.workflows).toHaveLength(1)
     expect(stats.workflows[0].segments).toHaveLength(2)
@@ -134,7 +137,8 @@ describe('buildDashboardStats', () => {
         row({ workflowName: 'Alpha', totalExecutions: 3, avgDurationMs: 300 }),
       ],
       window,
-      1
+      1,
+      EVERY_BUCKET
     )
 
     expect(stats.workflows[0].segments[0].avgDurationMs).toBe(250)
@@ -145,7 +149,8 @@ describe('buildDashboardStats', () => {
     const { stats } = buildDashboardStats(
       [row({ totalExecutions: 0, successfulExecutions: 0, avgDurationMs: 0 })],
       window,
-      1
+      1,
+      EVERY_BUCKET
     )
 
     expect(stats.workflows[0].overallSuccessRate).toBe(100)
@@ -174,7 +179,8 @@ describe('buildDashboardStats', () => {
         }),
       ],
       window,
-      1
+      1,
+      EVERY_BUCKET
     )
 
     expect(stats.workflows.map((wf) => wf.workflowName)).toEqual(['Zulu', 'Alpha', 'Bravo'])
@@ -190,7 +196,10 @@ describe('buildDashboardStats', () => {
       })
     )
 
-    const { stats, workflowsTruncated } = buildDashboardStats(rows, window, 1, { maxWorkflows: 2 })
+    const { stats, workflowsTruncated } = buildDashboardStats(rows, window, 1, {
+      ...EVERY_BUCKET,
+      maxWorkflows: 2,
+    })
 
     expect(workflowsTruncated).toBe(true)
     expect(stats.workflows).toHaveLength(2)
@@ -219,7 +228,10 @@ describe('buildDashboardStats', () => {
     const toISOString = vi.spyOn(Date.prototype, 'toISOString')
 
     try {
-      const { stats } = buildDashboardStats(rows, window, segmentCount, { maxWorkflows: 2 })
+      const { stats } = buildDashboardStats(rows, window, segmentCount, {
+        ...EVERY_BUCKET,
+        maxWorkflows: 2,
+      })
 
       expect(stats.workflows).toHaveLength(2)
       expect(stats.workflows[0].segments).toHaveLength(segmentCount)
@@ -241,7 +253,7 @@ describe('buildDashboardStats', () => {
       [row({ segmentIndex: 1, totalExecutions: 3, successfulExecutions: 2 })],
       window,
       2,
-      { includeEmpty: false }
+      { ...EVERY_BUCKET, includeEmpty: false }
     )
 
     expect(stats.workflows[0].segments).toEqual([
@@ -275,7 +287,7 @@ describe('buildDashboardStats handled errors', () => {
       ],
       window,
       2,
-      { includeHandledErrors: true }
+      { ...EVERY_BUCKET, includeHandledErrors: true }
     )
 
     expect(stats.handledErrorRuns).toBe(3)

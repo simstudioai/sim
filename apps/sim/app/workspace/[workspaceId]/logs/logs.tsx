@@ -917,7 +917,6 @@ export default function Logs() {
       value: currentInput,
       onChange: handleSearchInputChange,
       placeholder: 'Search logs…',
-      fixedWidth: true,
       inputRef: searchInputRef,
       onKeyDown: handleSearchKeyDown,
       onFocus: handleSearchFocus,

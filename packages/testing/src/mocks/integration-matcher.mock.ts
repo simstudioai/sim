@@ -2,7 +2,7 @@ import { vi } from 'vitest'
 
 /**
  * Static mock module for `@/blocks/integration-matcher` that knows no integrations, so tests never
- * load the block registry: the matcher has no regex and `mentionifyIntegrations` returns its input.
+ * load the block registry: the matcher has no regex.
  *
  * @example
  * ```ts
@@ -13,5 +13,4 @@ import { vi } from 'vitest'
  */
 export const integrationMatcherMock = {
   getIntegrationMatcher: vi.fn(() => ({ regex: null, byName: new Map() })),
-  mentionifyIntegrations: vi.fn((text: string) => text),
 }

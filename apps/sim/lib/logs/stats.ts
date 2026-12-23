@@ -80,21 +80,16 @@ export interface BuildDashboardStatsOptions {
    * counted", which reads as "none".
    */
   includeHandledErrors?: boolean
+  /** Largest number of per-workflow series to return. */
+  maxWorkflows: number
   /**
-   * Largest number of per-workflow series to return. Omitted means every
-   * workflow.
+   * Whether buckets with no runs are materialized: `true` is a dense series, `false` publishes
+   * only the buckets that hold at least one run (never more than `segmentCount` of them), so a
+   * handful of runs on a wide window is a handful of entries rather than `segmentCount`
+   * near-identical zero rows. The totals, `segmentMs`, and each bucket's `timestamp` are
+   * unaffected: an omitted bucket contributed nothing to any of them.
    */
-  maxWorkflows?: number
-  /**
-   * Whether buckets with no runs are materialized. Defaults to `true`, a
-   * dense series. `false` publishes only the
-   * buckets that hold at least one run — never more than `segmentCount` of
-   * them — so a handful of runs on a wide window is a handful of entries rather
-   * than `segmentCount` near-identical zero rows. The totals, `segmentMs`, and
-   * each bucket's `timestamp` are unaffected: an omitted bucket contributed
-   * nothing to any of them.
-   */
-  includeEmpty?: boolean
+  includeEmpty: boolean
 }
 
 export interface DashboardStatsResult {
@@ -124,10 +119,10 @@ export function buildDashboardStats(
   rows: readonly LogStatsSegmentRow[],
   window: LogStatsWindow,
   segmentCount: number,
-  options: BuildDashboardStatsOptions = {}
+  options: BuildDashboardStatsOptions
 ): DashboardStatsResult {
   const { startTime, endTime, segmentMs } = window
-  const includeEmpty = options.includeEmpty !== false
+  const { includeEmpty } = options
   const segmentTimestamp = (index: number) =>
     new Date(startTime.getTime() + index * segmentMs).toISOString()
 
@@ -244,8 +239,7 @@ export function buildDashboardStats(
     })
   }
 
-  const workflowsTruncated =
-    options.maxWorkflows !== undefined && accumulated.length > options.maxWorkflows
+  const workflowsTruncated = accumulated.length > options.maxWorkflows
   const retained = workflowsTruncated ? accumulated.slice(0, options.maxWorkflows) : accumulated
 
   /**

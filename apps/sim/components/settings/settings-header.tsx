@@ -45,13 +45,11 @@ const COLLAPSED_DESKTOP_TOP_LEVEL_INSET =
  * The one contract for a header action, on a settings page or a resource page: every action
  * renders as a {@link SettingsActionChip}, so consumers describe intent through these fields and
  * the action row looks identical everywhere. Omit `variant` for the quiet chip; use
- * `primary`/`destructive` for emphasis, and `active` for a selected toggle (the Logs/Dashboard
- * view switch).
+ * `primary`/`destructive` for emphasis.
  */
 export type SettingsAction = Pick<MenuAction, 'label' | 'disabled' | 'disabledReason'> & {
   textTone?: 'error'
   variant?: 'primary' | 'destructive'
-  active?: boolean
   onSelect: () => void
   /** Runs on hover or focus, to start loading what `onSelect` opens before the press. */
   onPrefetch?: () => void
@@ -145,7 +143,6 @@ function computeSignature(config: SettingsHeaderConfig | null): string {
       action.id ?? '',
       action.textTone ?? '',
       action.variant ?? '',
-      action.active ?? false,
       action.disabled ?? false,
       action.icon ? 1 : 0,
       action.disabledReason ?? '',
@@ -224,7 +221,6 @@ export function SettingsActionChip({
 }: SettingsActionChipProps) {
   return (
     <Chip
-      active={action.active}
       leftIcon={action.icon}
       mobileIconOnly={mobileIconOnly}
       onClick={onSelect}

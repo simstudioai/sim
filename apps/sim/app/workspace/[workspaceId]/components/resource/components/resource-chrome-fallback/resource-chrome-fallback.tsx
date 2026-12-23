@@ -13,11 +13,11 @@ import {
 
 /**
  * The static visual shape of a control-bar action chip. The loading fallback only
- * needs the chrome (label/icon/variant/active) — handlers are no-ops during a
+ * needs the chrome (label/icon/variant) — handlers are no-ops during a
  * route transition — so the dynamic `onSelect`/`disabled` are intentionally
  * omitted. The chrome fields of a {@link SettingsAction}.
  */
-export type ChromeActionSpec = Pick<SettingsAction, 'label' | 'variant' | 'active'> & {
+export type ChromeActionSpec = Pick<SettingsAction, 'label' | 'variant'> & {
   icon: MenuIcon
 }
 
@@ -42,8 +42,6 @@ interface ResourceChromeFallbackProps {
   tabs?: ReactNode
   /** Search placeholder. Omit to hide the search box (matches a page with no search). */
   searchPlaceholder?: string
-  /** Hold the search at its fixed width, as a page passing `search.fixedWidth` does. */
-  searchFixedWidth?: boolean
   /** The page's controls beside the search (`Resource.Options` `aside`), with no-op handlers. */
   aside?: ReactNode
   /** Paint the Sort chip (its menu never opens during the fallback, so the option list is irrelevant). */
@@ -71,7 +69,6 @@ export function ResourceChromeFallback({
   actions,
   tabs,
   searchPlaceholder,
-  searchFixedWidth,
   aside,
   hasSort = false,
   hasFilter = false,
@@ -83,12 +80,7 @@ export function ResourceChromeFallback({
       <Resource.Options
         search={
           searchPlaceholder !== undefined
-            ? {
-                value: '',
-                onChange: noop,
-                placeholder: searchPlaceholder,
-                fixedWidth: searchFixedWidth,
-              }
+            ? { value: '', onChange: noop, placeholder: searchPlaceholder }
             : undefined
         }
         aside={aside}
@@ -99,7 +91,6 @@ export function ResourceChromeFallback({
           label: action.label,
           icon: action.icon,
           variant: action.variant,
-          active: action.active,
           onSelect: noop,
         }))}
         inert={optionsTrailing !== undefined}

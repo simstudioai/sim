@@ -84,11 +84,6 @@ export interface SearchConfig {
   onClearAll?: () => void
   dropdown?: ReactNode
   dropdownRef?: React.RefObject<HTMLDivElement | null>
-  /**
-   * Holds the field at 224px instead of filling the bar, so labelled scope dropdowns
-   * (passed as `aside`) can follow it on the same edge, as on Logs.
-   */
-  fixedWidth?: boolean
 }
 
 /**
@@ -224,7 +219,7 @@ export const ResourceOptions = memo(function ResourceOptions({
             className={cn(
               'flex min-w-0 flex-wrap items-center gap-1.5 @4xl/options:shrink-0 @4xl/options:flex-nowrap',
               search && '@max-4xl/options:contents',
-              search && !hasEnd && !search.fixedWidth && 'ml-auto',
+              search && !hasEnd && 'ml-auto',
               !hasEnd && '-mr-2'
             )}
           >
@@ -330,7 +325,6 @@ const SearchSection = memo(function SearchSection({ search }: SearchSectionProps
     <div
       className={cn(
         'relative flex min-w-0 flex-1 max-md:pointer-coarse:min-h-11',
-        search.fixedWidth && '@4xl/options:w-56 @4xl/options:flex-none',
         chipGeometryClass,
         chipFieldSurfaceClass
       )}
@@ -378,7 +372,6 @@ const SearchSection = memo(function SearchSection({ search }: SearchSectionProps
           ref={search.dropdownRef}
           className={cn(
             'absolute top-full left-0 z-[var(--z-dropdown)] mt-1.5 w-full',
-            search.fixedWidth && 'md:w-80',
             MENU_STYLES.surface
           )}
         >

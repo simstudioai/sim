@@ -49,7 +49,6 @@ export default function LogsLoading() {
       title='Logs'
       columns={LOG_COLUMNS}
       searchPlaceholder='Search logs…'
-      searchFixedWidth
       aside={scopeControls}
       hasSort
       hasFilter
