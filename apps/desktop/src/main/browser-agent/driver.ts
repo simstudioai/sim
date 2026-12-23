@@ -27,6 +27,7 @@ import {
   type BrowserPageIssue,
   type BrowserPageState,
   type BrowserPanelAction,
+  type BrowserRecentSitesState,
   type BrowserTabsState,
   type BrowserToolName,
   normalizeBrowserWaitForTimeoutMs,
@@ -1119,6 +1120,11 @@ export function suspendBrowserScope(scopeId: string): boolean {
   if (state) retireDriverScopeState(state)
   driverScopeStates.delete(resolved)
   return true
+}
+
+/** Websites the built-in browser visited recently, for Home's recently visited row. */
+export function getRecentSites(): BrowserRecentSitesState {
+  return knownSessions ? knownSessions.recentSites() : { sites: [] }
 }
 
 export async function getKnownSessions(): Promise<BrowserKnownSessionsState> {

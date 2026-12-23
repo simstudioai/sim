@@ -25,6 +25,7 @@ import type {
   BrowserPanelBounds,
   BrowserPanelSnapshot,
   BrowserPanelSnapshotEncoding,
+  BrowserRecentSitesState,
   BrowserTabsState,
   BrowserTheme,
   BrowserToolName,
@@ -397,6 +398,12 @@ export interface SimDesktopBrowserAgentApi {
    * that predate search suggestions remain supported.
    */
   getSearchSuggestions?(query: string): Promise<string[]>
+  /**
+   * Websites the built-in browser visited recently, newest first; empty while
+   * the browser is switched off. Optional while installed shells that predate
+   * it remain supported.
+   */
+  getRecentSites?(): Promise<BrowserRecentSitesState>
   /**
    * Erase browsing data from the dedicated profile and resolve the resulting
    * session list. Pass the kinds to clear; omit for all of them. Saved

@@ -55,6 +55,7 @@ import {
   disposeBrowserScope,
   executeTool,
   getKnownSessions,
+  getRecentSites,
   handlePanelAction,
   migrateBrowserScope,
   releaseBrowserToolQueueBoundary,
@@ -1420,6 +1421,15 @@ export function registerIpcHandlers(deps: IpcDeps): void {
         "read/reset of the surface's own data; gating it on the surface would strand the browsing trail with no way to inspect or erase it",
       denied: { sessions: [] },
       handler: () => getKnownSessions(),
+    },
+    'browser-agent:get-recent-sites': {
+      kind: 'invoke',
+      gate: 'app-origin',
+      requires: 'browser',
+      requiresAccountData: true,
+      usesBrowserProfile: false,
+      denied: { sites: [] },
+      handler: () => getRecentSites(),
     },
     'browser-agent:search-suggestions': {
       kind: 'invoke',
