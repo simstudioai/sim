@@ -38,6 +38,14 @@ export const addSheetV2Tool: ToolConfig<
   version: '2.0.0',
   effect: 'write',
 
+  assistant: {
+    version: 1,
+    reviewFields: [
+      { name: 'spreadsheetId', label: 'Spreadsheet', target: true },
+      { name: 'title', label: 'Sheet name', editable: true },
+    ],
+  },
+
   oauth: {
     required: true,
     provider: 'google-sheets',

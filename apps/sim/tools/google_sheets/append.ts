@@ -167,6 +167,15 @@ export const appendV2Tool: ToolConfig<GoogleSheetsV2ToolParams, GoogleSheetsV2Ap
   version: '2.0.0',
   effect: 'write',
 
+  assistant: {
+    version: 1,
+    reviewFields: [
+      { name: 'spreadsheetId', label: 'Spreadsheet', target: true },
+      { name: 'sheetName', label: 'Sheet', target: true },
+      { name: 'values', label: 'Rows' },
+    ],
+  },
+
   oauth: {
     required: true,
     provider: 'google-sheets',

@@ -19,6 +19,7 @@ import {
   registerToolPermissionsFixture,
   review,
   salesforceCredentialId,
+  sheetsCredentialId,
 } from '@/lib/assistant-actions/tool-permissions.test-helpers'
 import * as providerTransport from '@/lib/core/security/input-validation.server'
 import { credentialGroupScopePolicyVersion } from '@/lib/credential-groups/provider-adapter'
@@ -43,37 +44,46 @@ vi.hoisted(() => {
 
 registerToolPermissionsFixture()
 
+/** Records every Google API request and answers each with `payload`; anything else is refused. */
+function interceptGoogle(payload: Record<string, unknown>) {
+  const requests: Request[] = []
+  const provider = vi
+    .spyOn(providerTransport, 'secureFetchWithPinnedIP')
+    .mockImplementation(async (url, _ip, options) => {
+      const request = new Request(url, {
+        method: options.method,
+        headers: options.headers,
+        body: typeof options.body === 'string' ? options.body : undefined,
+      })
+      if (!new URL(request.url).hostname.endsWith('googleapis.com'))
+        throw new Error('Unexpected provider request')
+      requests.push(request.clone())
+      const response = Response.json(payload)
+      return {
+        status: 200,
+        statusText: 'OK',
+        ok: true,
+        url: request.url,
+        headers: new providerTransport.SecureFetchHeaders({
+          'content-type': 'application/json',
+        }),
+        body: response.body,
+        text: () => response.text(),
+        json: () => response.json(),
+        arrayBuffer: () => response.arrayBuffer(),
+      }
+    })
+  return { requests, provider }
+}
+
 describe('Assistant Google Docs delivery', () => {
   it.each([false, true])(
     'creates the reviewed content in one write (markdown=%s)',
     async (markdown) => {
-      const requests: Request[] = []
-      const provider = vi
-        .spyOn(providerTransport, 'secureFetchWithPinnedIP')
-        .mockImplementation(async (url, _ip, options) => {
-          const request = new Request(url, {
-            method: options.method,
-            headers: options.headers,
-            body: typeof options.body === 'string' ? options.body : undefined,
-          })
-          if (!new URL(request.url).hostname.endsWith('googleapis.com'))
-            throw new Error('Unexpected provider request')
-          requests.push(request.clone())
-          const response = Response.json({ id: 'fixture-document', name: 'Reviewed title' })
-          return {
-            status: 200,
-            statusText: 'OK',
-            ok: true,
-            url: request.url,
-            headers: new providerTransport.SecureFetchHeaders({
-              'content-type': 'application/json',
-            }),
-            body: response.body,
-            text: () => response.text(),
-            json: () => response.json(),
-            arrayBuffer: () => response.arrayBuffer(),
-          }
-        })
+      const { requests, provider } = interceptGoogle({
+        id: 'fixture-document',
+        name: 'Reviewed title',
+      })
       try {
         const call = await prepare('google_docs_create', {
           credential: docsCredentialId,
@@ -106,6 +116,76 @@ describe('Assistant Google Docs delivery', () => {
         expect(body).not.toContain('Original content')
         await deliver(call)
         expect(requests).toHaveLength(1)
+      } finally {
+        provider.mockRestore()
+      }
+    }
+  )
+})
+
+describe('Assistant Google Sheets delivery', () => {
+  it.each([
+    {
+      toolId: 'google_sheets_create_spreadsheet_v2',
+      args: { title: 'Original title', sheetTitles: ['Data', 'Summary'] },
+      edits: { title: 'Reviewed title' },
+      url: 'https://sheets.googleapis.com/v4/spreadsheets',
+      body: {
+        properties: { title: 'Reviewed title' },
+        sheets: [
+          { properties: { title: 'Data', index: 0 } },
+          { properties: { title: 'Summary', index: 1 } },
+        ],
+      },
+    },
+    {
+      toolId: 'google_sheets_append_v2',
+      args: {
+        spreadsheetId: 'fixture-sheet',
+        sheetName: 'Data',
+        values: [
+          ['Name', 'Score'],
+          ['Ada', 3],
+        ],
+      },
+      url: 'https://sheets.googleapis.com/v4/spreadsheets/fixture-sheet/values/Data:append?valueInputOption=USER_ENTERED',
+      body: {
+        values: [
+          ['Name', 'Score'],
+          ['Ada', 3],
+        ],
+      },
+    },
+    {
+      toolId: 'google_sheets_add_sheet_v2',
+      args: { spreadsheetId: 'fixture-sheet', title: 'Original tab' },
+      edits: { title: 'Summary' },
+      url: 'https://sheets.googleapis.com/v4/spreadsheets/fixture-sheet:batchUpdate',
+      body: { requests: [{ addSheet: { properties: { title: 'Summary' } } }] },
+    },
+  ])(
+    '$toolId sends the reviewed arguments with the owner account token',
+    async ({ toolId, args, edits, url, body }) => {
+      const { requests, provider } = interceptGoogle({
+        spreadsheetId: 'fixture-sheet',
+        properties: { title: 'Reviewed title' },
+        replies: [{ addSheet: { properties: { sheetId: 7, title: 'Summary' } } }],
+      })
+      try {
+        const call = await prepare(toolId, { credential: sheetsCredentialId, ...args })
+        const proposal = (await review()).actions.find(
+          (action) => action.toolCallId === call.toolCallId
+        )
+        if (!proposal) throw new Error('Expected a pending spreadsheet review')
+        await decide(call.toolCallId, proposal.proposalVersion, 'allow', edits)
+        const result = await deliver(call)
+        expect(result.status, JSON.stringify(result)).toBe('success')
+        expect(requests).toHaveLength(1)
+        const [request] = requests
+        expect(request.method).toBe('POST')
+        expect(request.url).toBe(url)
+        expect(request.headers.get('authorization')).toBe('Bearer assistant-fixture-token')
+        expect(await request.json()).toMatchObject(body)
       } finally {
         provider.mockRestore()
       }

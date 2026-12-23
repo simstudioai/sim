@@ -32,6 +32,12 @@ const PRESENTATIONS: Record<string, { title: string; primary: string[] }> = {
   gmail_send_v2: { title: 'Send email', primary: ['subject', 'body'] },
   google_docs_create: { title: 'Create Google Doc', primary: ['title', 'content'] },
   google_docs_write: { title: 'Update Google Doc', primary: ['content'] },
+  google_sheets_add_sheet_v2: { title: 'Add sheet to spreadsheet', primary: ['title'] },
+  google_sheets_append_v2: { title: 'Add rows to spreadsheet', primary: ['values'] },
+  google_sheets_create_spreadsheet_v2: {
+    title: 'Create Google Sheet',
+    primary: ['title', 'sheetTitles'],
+  },
   google_sheets_write_v2: { title: 'Update spreadsheet', primary: ['values'] },
   jira_add_comment: { title: 'Add Jira comment', primary: ['body'] },
   jira_create_sprint: { title: 'Create Jira sprint', primary: ['name', 'goal'] },
