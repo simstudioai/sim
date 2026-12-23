@@ -1081,8 +1081,9 @@ struct AXTraversalQueue<Element> {
     var contentPending: Bool { priorityIndex < priority.count || contentIndex < content.count }
 }
 /// Up to `limit` elements of a list attribute, and whether the read left any out. An element that counts
-/// children it cannot return (Reminders rows hold one, failing every read with kAXErrorFailure) hides
-/// nothing a later read could see, so only a timeout or a list past `limit` counts as left out.
+/// children it never returns (each Reminders row holds one, failing every read with kAXErrorFailure)
+/// would otherwise mark every read of the app partial, so that failure reads as no children; any other
+/// error, such as a timeout, or a list past `limit` counts as left out.
 func pagedElements(_ element: AXUIElement, name: String, limit: Int) -> ([AXUIElement], Bool) {
     var count = 0
     guard AXUIElementGetAttributeValueCount(element, name as CFString, &count) == .success, count > 0 else { return ([], false) }
