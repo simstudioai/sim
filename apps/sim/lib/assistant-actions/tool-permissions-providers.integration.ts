@@ -143,6 +143,22 @@ describe('Assistant Google Docs delivery', () => {
   )
 })
 
+/** One reviewed Google Workspace write and the provider requests it must send, in order. */
+interface WorkspaceWrite {
+  toolId: string
+  credential: string
+  args: Record<string, unknown>
+  edits?: Record<string, string>
+  payload: Record<string, unknown>
+  writes: {
+    method: string
+    path: string
+    query?: Record<string, string>
+    body?: Record<string, unknown>
+    contains?: string[]
+  }[]
+}
+
 describe('Assistant Google Workspace delivery', () => {
   const event = {
     id: 'fixture-event',
@@ -161,35 +177,39 @@ describe('Assistant Google Workspace delivery', () => {
     ['Name', 'Score'],
     ['Ada', 3],
   ]
-  it.each([
+  it.each<WorkspaceWrite>([
     {
       toolId: 'google_sheets_create_spreadsheet_v2',
       credential: sheetsCredentialId,
       args: { title: 'Original title', sheetTitles: ['Data', 'Summary'] },
       edits: { title: 'Reviewed title' },
       payload: sheet,
-      write: {
-        method: 'POST',
-        path: '/v4/spreadsheets',
-        body: {
-          properties: { title: 'Reviewed title' },
-          sheets: [
-            { properties: { title: 'Data', index: 0 } },
-            { properties: { title: 'Summary', index: 1 } },
-          ],
+      writes: [
+        {
+          method: 'POST',
+          path: '/v4/spreadsheets',
+          body: {
+            properties: { title: 'Reviewed title' },
+            sheets: [
+              { properties: { title: 'Data', index: 0 } },
+              { properties: { title: 'Summary', index: 1 } },
+            ],
+          },
         },
-      },
+      ],
     },
     {
       toolId: 'google_sheets_append_v2',
       credential: sheetsCredentialId,
       args: { spreadsheetId: 'fixture-sheet', sheetName: 'Data', values: grid },
       payload: sheet,
-      write: {
-        method: 'POST',
-        path: '/v4/spreadsheets/fixture-sheet/values/Data:append',
-        body: { values: grid },
-      },
+      writes: [
+        {
+          method: 'POST',
+          path: '/v4/spreadsheets/fixture-sheet/values/Data:append',
+          body: { values: grid },
+        },
+      ],
     },
     {
       toolId: 'google_sheets_add_sheet_v2',
@@ -197,26 +217,30 @@ describe('Assistant Google Workspace delivery', () => {
       args: { spreadsheetId: 'fixture-sheet', title: 'Original tab' },
       edits: { title: 'Summary' },
       payload: sheet,
-      write: {
-        method: 'POST',
-        path: '/v4/spreadsheets/fixture-sheet:batchUpdate',
-        body: { requests: [{ addSheet: { properties: { title: 'Summary' } } }] },
-      },
+      writes: [
+        {
+          method: 'POST',
+          path: '/v4/spreadsheets/fixture-sheet:batchUpdate',
+          body: { requests: [{ addSheet: { properties: { title: 'Summary' } } }] },
+        },
+      ],
     },
     {
       toolId: 'google_sheets_format_cells_v2',
       credential: sheetsCredentialId,
       args: { spreadsheetId: 'fixture-sheet', sheetId: 0, range: 'A1:B1', bold: true },
       payload: sheet,
-      write: {
-        method: 'POST',
-        path: '/v4/spreadsheets/fixture-sheet:batchUpdate',
-        body: {
-          requests: [
-            { repeatCell: { cell: { userEnteredFormat: { textFormat: { bold: true } } } } },
-          ],
+      writes: [
+        {
+          method: 'POST',
+          path: '/v4/spreadsheets/fixture-sheet:batchUpdate',
+          body: {
+            requests: [
+              { repeatCell: { cell: { userEnteredFormat: { textFormat: { bold: true } } } } },
+            ],
+          },
         },
-      },
+      ],
     },
     {
       toolId: 'google_calendar_create_v2',
@@ -230,12 +254,14 @@ describe('Assistant Google Workspace delivery', () => {
       },
       edits: { summary: 'Reviewed title' },
       payload: event,
-      write: {
-        method: 'POST',
-        path: '/calendar/v3/calendars/primary/events',
-        query: { sendUpdates: 'all' },
-        body: { summary: 'Reviewed title' },
-      },
+      writes: [
+        {
+          method: 'POST',
+          path: '/calendar/v3/calendars/primary/events',
+          query: { sendUpdates: 'all' },
+          body: { summary: 'Reviewed title' },
+        },
+      ],
     },
     {
       toolId: 'google_calendar_quick_add_v2',
@@ -243,11 +269,13 @@ describe('Assistant Google Workspace delivery', () => {
       args: { text: 'Original text', sendUpdates: 'all' },
       edits: { text: 'Design review tomorrow at 3pm' },
       payload: event,
-      write: {
-        method: 'POST',
-        path: '/calendar/v3/calendars/primary/events/quickAdd',
-        query: { text: 'Design review tomorrow at 3pm', sendUpdates: 'all' },
-      },
+      writes: [
+        {
+          method: 'POST',
+          path: '/calendar/v3/calendars/primary/events/quickAdd',
+          query: { text: 'Design review tomorrow at 3pm', sendUpdates: 'all' },
+        },
+      ],
     },
     {
       toolId: 'google_calendar_update_v2',
@@ -255,12 +283,14 @@ describe('Assistant Google Workspace delivery', () => {
       args: { eventId: 'fixture-event', summary: 'Original title', sendUpdates: 'all' },
       edits: { summary: 'Moved title' },
       payload: event,
-      write: {
-        method: 'PATCH',
-        path: '/calendar/v3/calendars/primary/events/fixture-event',
-        query: { sendUpdates: 'all' },
-        body: { summary: 'Moved title' },
-      },
+      writes: [
+        {
+          method: 'PATCH',
+          path: '/calendar/v3/calendars/primary/events/fixture-event',
+          query: { sendUpdates: 'all' },
+          body: { summary: 'Moved title' },
+        },
+      ],
     },
     {
       toolId: 'google_calendar_respond_v2',
@@ -268,15 +298,17 @@ describe('Assistant Google Workspace delivery', () => {
       args: { eventId: 'fixture-event', responseStatus: 'accepted', comment: 'Original note' },
       edits: { comment: 'On my way' },
       payload: event,
-      write: {
-        method: 'PATCH',
-        path: '/calendar/v3/calendars/primary/events/fixture-event',
-        body: {
-          attendees: [
-            { email: 'owner@example.test', responseStatus: 'accepted', comment: 'On my way' },
-          ],
+      writes: [
+        {
+          method: 'PATCH',
+          path: '/calendar/v3/calendars/primary/events/fixture-event',
+          body: {
+            attendees: [
+              { email: 'owner@example.test', responseStatus: 'accepted', comment: 'On my way' },
+            ],
+          },
         },
-      },
+      ],
     },
     {
       toolId: 'google_drive_create_folder',
@@ -284,15 +316,17 @@ describe('Assistant Google Workspace delivery', () => {
       args: { fileName: 'Original name', folderSelector: 'fixture-parent' },
       edits: { fileName: 'Reviewed name' },
       payload: file,
-      write: {
-        method: 'POST',
-        path: '/drive/v3/files',
-        body: {
-          name: 'Reviewed name',
-          mimeType: 'application/vnd.google-apps.folder',
-          parents: ['fixture-parent'],
+      writes: [
+        {
+          method: 'POST',
+          path: '/drive/v3/files',
+          body: {
+            name: 'Reviewed name',
+            mimeType: 'application/vnd.google-apps.folder',
+            parents: ['fixture-parent'],
+          },
         },
-      },
+      ],
     },
     {
       toolId: 'google_drive_upload',
@@ -304,13 +338,21 @@ describe('Assistant Google Workspace delivery', () => {
       },
       edits: { fileName: 'Reviewed name' },
       payload: file,
-      write: {
-        method: 'POST',
-        path: '/upload/drive/v3/files',
-        contains: ['"name":"Reviewed name"', '"parents":["fixture-parent"]', 'Name,Score\nAda,3'],
-      },
+      writes: [
+        {
+          method: 'POST',
+          path: '/drive/v3/files',
+          body: { name: 'Reviewed name', parents: ['fixture-parent'] },
+        },
+        {
+          method: 'PATCH',
+          path: '/upload/drive/v3/files/fixture-file',
+          query: { uploadType: 'media' },
+          contains: ['Name,Score\nAda,3'],
+        },
+      ],
     },
-  ])('$toolId sends the reviewed write with the owner account token', async (row) => {
+  ])('$toolId sends the reviewed writes with the owner account token', async (row) => {
     const { requests, restore } = interceptGoogle(row.payload)
     try {
       const call = await prepare(row.toolId, { credential: row.credential, ...row.args })
@@ -324,16 +366,18 @@ describe('Assistant Google Workspace delivery', () => {
       for (const request of requests)
         expect(request.headers.get('authorization')).toBe('Bearer assistant-fixture-token')
       const writes = requests.filter((request) => request.method !== 'GET')
-      expect(writes).toHaveLength(1)
-      const [write] = writes
-      const url = new URL(write.url)
-      expect(write.method).toBe(row.write.method)
-      expect(url.pathname).toBe(row.write.path)
-      for (const [name, value] of Object.entries(row.write.query ?? {}))
-        expect(url.searchParams.get(name)).toBe(value)
-      const body = await write.text()
-      if (row.write.body) expect(JSON.parse(body)).toMatchObject(row.write.body)
-      for (const fragment of row.write.contains ?? []) expect(body).toContain(fragment)
+      expect(writes.map((write) => [write.method, new URL(write.url).pathname])).toEqual(
+        row.writes.map((write) => [write.method, write.path])
+      )
+      for (const [index, expected] of row.writes.entries()) {
+        const write = writes[index]
+        const url = new URL(write.url)
+        for (const [name, value] of Object.entries(expected.query ?? {}))
+          expect(url.searchParams.get(name)).toBe(value)
+        const body = await write.text()
+        if (expected.body) expect(JSON.parse(body)).toMatchObject(expected.body)
+        for (const fragment of expected.contains ?? []) expect(body).toContain(fragment)
+      }
     } finally {
       restore()
     }
