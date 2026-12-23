@@ -9,7 +9,7 @@ export const createSpreadsheetV2Tool: ToolConfig<
   GoogleSheetsV2CreateSpreadsheetResponse
 > = {
   id: 'google_sheets_create_spreadsheet_v2',
-  name: 'Create Spreadsheet V2',
+  name: 'Create Spreadsheet',
   description: 'Create a new Google Sheets spreadsheet',
   version: '2.0.0',
   effect: 'write',

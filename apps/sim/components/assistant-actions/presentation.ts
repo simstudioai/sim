@@ -6,10 +6,22 @@ type PresentedAction = Pick<
   'toolId' | 'name' | 'fields'
 >
 
-const CONTENT_TYPE_LABELS = new Map([
-  ['text', 'Plain text'],
-  ['html', 'HTML'],
-])
+const VALUE_LABELS: Record<string, Map<string, string>> = {
+  contentType: new Map([
+    ['text', 'Plain text'],
+    ['html', 'HTML'],
+  ]),
+  responseStatus: new Map([
+    ['accepted', 'Yes'],
+    ['declined', 'No'],
+    ['tentative', 'Maybe'],
+  ]),
+  sendUpdates: new Map([
+    ['all', 'All guests'],
+    ['externalOnly', 'Guests outside Google Calendar'],
+    ['none', 'No one'],
+  ]),
+}
 
 /** Readable labels and enum text leave the reviewed invocation unchanged. */
 export function assistantActionFieldPresentation(field: PresentedAction['fields'][number]) {
@@ -19,10 +31,7 @@ export function assistantActionFieldPresentation(field: PresentedAction['fields'
   return {
     label:
       field.label === field.name ? humanizeDisplayIdentifier(identifier, 'sentence') : field.label,
-    value:
-      field.name === 'contentType'
-        ? (CONTENT_TYPE_LABELS.get(field.value) ?? field.value)
-        : field.value,
+    value: VALUE_LABELS[field.name]?.get(field.value) ?? field.value,
   }
 }
 
