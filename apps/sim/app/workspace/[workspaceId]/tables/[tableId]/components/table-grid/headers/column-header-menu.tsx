@@ -20,6 +20,8 @@ interface ColumnHeaderMenuProps {
   schemaLockedReason?: string
   /** Why deleting is unavailable; disables the destructive column row. */
   deleteLockedReason?: string
+  /** Why editing is paused; disables Pin and Hide, which no table lock covers. */
+  editPausedReason?: string
   isRenaming: boolean
   isColumnSelected: boolean
   renameValue: string
@@ -72,6 +74,7 @@ export const ColumnHeaderMenu = React.memo(function ColumnHeaderMenu({
   readOnly,
   schemaLockedReason,
   deleteLockedReason,
+  editPausedReason,
   isRenaming,
   isColumnSelected,
   renameValue,
@@ -366,6 +369,7 @@ export const ColumnHeaderMenu = React.memo(function ColumnHeaderMenu({
             onOpenConfig={onOpenConfig}
             schemaLockedReason={schemaLockedReason}
             deleteLockedReason={deleteLockedReason}
+            editPausedReason={editPausedReason}
             onInsertLeft={onInsertLeft}
             onInsertRight={onInsertRight}
             onDeleteColumn={onDeleteColumn}
