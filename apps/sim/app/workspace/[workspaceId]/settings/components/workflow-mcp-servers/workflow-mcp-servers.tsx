@@ -21,6 +21,7 @@ import {
   EmptyLine,
   focusRingOutsetClass,
   OverflowText,
+  Tooltip,
 } from '@sim/emcn'
 import { Check, Plus, Server } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
@@ -487,6 +488,7 @@ function ServerDetailView({
                   key={tool.id}
                   title={tool.toolName}
                   detail={tool.toolDescription || undefined}
+                  disabled={Boolean(pausedReason)}
                   onOpen={() => handleOpenToolEdit(tool)}
                   actions={
                     <SettingsRowActions
@@ -584,14 +586,26 @@ function ServerDetailView({
                           {canManage && (
                             <>
                               , or{' '}
-                              <button
-                                type='button'
-                                disabled={Boolean(pausedReason)}
-                                onClick={() => setShowCreateApiKeyModal(true)}
-                                className='underline hover-hover:text-[var(--text-primary)]'
-                              >
-                                create one now
-                              </button>
+                              <Tooltip.Root>
+                                <Tooltip.Trigger asChild>
+                                  <button
+                                    type='button'
+                                    aria-disabled={pausedReason ? true : undefined}
+                                    onClick={() => {
+                                      if (!pausedReason) setShowCreateApiKeyModal(true)
+                                    }}
+                                    className={cn(
+                                      'underline',
+                                      pausedReason
+                                        ? 'cursor-not-allowed text-[var(--text-muted)]'
+                                        : 'hover-hover:text-[var(--text-primary)]'
+                                    )}
+                                  >
+                                    create one now
+                                  </button>
+                                </Tooltip.Trigger>
+                                {pausedReason && <Tooltip.Content>{pausedReason}</Tooltip.Content>}
+                              </Tooltip.Root>
                             </>
                           )}
                         </>
