@@ -59,6 +59,8 @@ export const MessageActions = memo(function MessageActions({
   const { chatId, copyOnly, onNavigateToChat } = useChatSurface()
   const [copiedRequestId, setCopiedRequestId] = useState(false)
   const [pendingFeedback, setPendingFeedback] = useState<'up' | 'down' | null>(null)
+  /** The rating given this session; it isn't read back, so it resets on reload. */
+  const [rating, setRating] = useState<'up' | 'down' | null>(null)
   const [feedbackText, setFeedbackText] = useState('')
   const requestIdTimeoutRef = useRef<number | null>(null)
   const submitFeedback = useSubmitCopilotFeedback()
@@ -103,6 +105,7 @@ export const MessageActions = memo(function MessageActions({
 
   const handleSubmitFeedback = () => {
     if (!pendingFeedback || !chatId || !userQuery) return
+    setRating(pendingFeedback)
     const text = feedbackText.trim()
     if (!text) {
       setPendingFeedback(null)
@@ -176,20 +179,22 @@ export const MessageActions = memo(function MessageActions({
               variant='quiet'
               size='icon'
               aria-label='Good response'
+              aria-pressed={rating === 'up'}
               onClick={() => handleFeedbackClick('up')}
               className={BUTTON_CLASS}
             >
-              <ThumbsUp className={ICON_CLASS} />
+              <ThumbsUp className={cn(ICON_CLASS, rating === 'up' && 'fill-current')} />
             </Button>
             <Button
               type='button'
               variant='quiet'
               size='icon'
               aria-label='Bad response'
+              aria-pressed={rating === 'down'}
               onClick={() => handleFeedbackClick('down')}
               className={BUTTON_CLASS}
             >
-              <ThumbsDown className={ICON_CLASS} />
+              <ThumbsDown className={cn(ICON_CLASS, rating === 'down' && 'fill-current')} />
             </Button>
           </>
         )}
