@@ -186,6 +186,8 @@ beforeEach(() => {
     canAdmin: true,
     canEdit: true,
     canRead: true,
+    hasAdminRole: true,
+    hasEditRole: true,
     userPermissions: 'admin',
   })
   useSettingsDirtyStore.getState().reset()
