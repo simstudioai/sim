@@ -89,11 +89,16 @@ import {
   removeFixtures,
 } from '@/lib/mothership/sources/fixtures.test-helpers'
 import { refreshDueItems } from '@/lib/mothership/sources/item-refresh'
-import { listDueSources, makeItemDue, makeItemReadAgain } from '@/lib/mothership/sources/items'
+import {
+  listDueSources,
+  makeItemDue,
+  makeItemReadAgain,
+  observeItems,
+} from '@/lib/mothership/sources/items'
 import { FakeLinear } from '@/lib/mothership/sources/linear.test-helpers'
 import { SOURCE_PROVIDERS } from '@/lib/mothership/sources/providers'
 import { openSourceSession } from '@/lib/mothership/sources/session'
-import { seePlace } from '@/lib/mothership/sources/sightings'
+import { witnessOf } from '@/lib/mothership/sources/sightings'
 import { FakeSlack, slackTime } from '@/lib/mothership/sources/slack.test-helpers'
 
 const HOUR_MS = 60 * 60_000
@@ -603,7 +608,7 @@ describe('a listing that finds less than before', () => {
       .select()
       .from(assistantSourceItem)
       .where(eq(assistantSourceItem.externalId, 'folder-0'))
-    await seePlace(db, SOURCE_PROVIDERS['google-drive'], account, first.id)
+    await observeItems(db, SOURCE_PROVIDERS['google-drive'], witnessOf(account), [first.id])
 
     drive.files = every.slice(5, 10)
     await list(ada)

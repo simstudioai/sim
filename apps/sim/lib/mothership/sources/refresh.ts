@@ -29,7 +29,7 @@ import {
 import { SOURCE_PROVIDERS, sourceProvider } from '@/lib/mothership/sources/providers'
 import { linearWorkspaceOf } from '@/lib/mothership/sources/providers/linear'
 import { openSourceSession } from '@/lib/mothership/sources/session'
-import { seePlace, witnessOf } from '@/lib/mothership/sources/sightings'
+import { witnessOf } from '@/lib/mothership/sources/sightings'
 import {
   type DocumentSource,
   GLOBAL_TENANT,
@@ -305,9 +305,9 @@ async function save(
   const { organizationId } = account
   const { node } = document
   const scope = { organizationId, provider: provider.key, tenant: node.tenant }
-  const place =
-    inheritsAccess(provider) && node.parent && (await findActiveItem(scope, node.parent))
-  if (inheritsAccess(provider) && !place) return null
+  /** Only a listing shows who sees a place; reading one of its documents does not. */
+  if (inheritsAccess(provider) && !(node.parent && (await findActiveItem(scope, node.parent))))
+    return null
   const itemId = await db.transaction(async (tx) => {
     /** An account opted out or withdrawn as the document was read takes nothing from the read. */
     const current = await lockFoundAccount(tx, account)
@@ -317,7 +317,6 @@ async function save(
       { organizationId, provider, account: witnessOf(current) },
       [node]
     )
-    if (place) await seePlace(tx, provider, current, place.id)
     return ids[0]
   })
   if (!itemId) return null

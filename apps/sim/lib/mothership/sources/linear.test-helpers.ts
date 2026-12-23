@@ -18,6 +18,8 @@ export interface FakeIssue {
   team: string
   updatedAt: string
   comments: Array<{ author: string; body: string }>
+  /** The connections a private team shares this one issue with, outside the team. */
+  sharedWith?: string[]
 }
 
 /** A Linear workspace that shows each person what Linear would: their teams, and those teams' issues. */
@@ -65,7 +67,10 @@ export class FakeLinear {
     const query = String(body.query)
     const sent = JSON.stringify(body.variables ?? {})
     const teams = this.teams.filter(({ members }) => !members || members.includes(token))
-    const visible = this.issues.filter((issue) => teams.some(({ id }) => id === issue.team))
+    const visible = this.issues.filter(
+      (issue) =>
+        teams.some(({ id }) => id === issue.team) || issue.sharedWith?.includes(token) === true
+    )
     /** Linear takes an issue's key where it takes its id. */
     const named = visible.find(
       ({ id, identifier }) => sent.includes(`"${id}"`) || sent.includes(`"${identifier}"`)

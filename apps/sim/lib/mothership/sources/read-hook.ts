@@ -13,7 +13,7 @@ import { expediteItem, findActiveItem, recordNodes } from '@/lib/mothership/sour
 import { SOURCE_PROVIDERS } from '@/lib/mothership/sources/providers'
 import { SOURCE_READ_TOOLS } from '@/lib/mothership/sources/read-tools'
 import { openSourceSession } from '@/lib/mothership/sources/session'
-import { seePlace, witnessOf } from '@/lib/mothership/sources/sightings'
+import { witnessOf } from '@/lib/mothership/sources/sightings'
 import { inheritsAccess, keepsDocuments, type SourceProvider } from '@/lib/mothership/sources/types'
 
 /** A connection the crawler isn't bound to is remembered briefly, so its reads cost no query. */
@@ -92,9 +92,12 @@ export async function recordSourceRead({
     provider: provider.key,
     tenant: read.tenant || subjectTokenTenant(accountToken),
   }
-  const place =
-    inheritsAccess(provider) && read.parent && (await findActiveItem(scope, read.parent))
-  if (inheritsAccess(provider) && !place) return
+  /**
+   * A read is no proof of seeing its place: a private team can share one issue with someone outside
+   * it. Only a listing shows who sees a place, so a read records the document and nothing more.
+   */
+  if (inheritsAccess(provider) && !(read.parent && (await findActiveItem(scope, read.parent))))
+    return
   const known = await findActiveItem(scope, read)
   await db.transaction(async (tx) => {
     /** An account opted out or withdrawn since it was found takes nothing more from the read. */
@@ -111,7 +114,6 @@ export async function recordSourceRead({
         meta: read.meta ?? known?.meta ?? undefined,
       },
     ])
-    if (place) await seePlace(tx, provider, current, place.id)
     await expediteItem(tx, itemId)
   })
 }

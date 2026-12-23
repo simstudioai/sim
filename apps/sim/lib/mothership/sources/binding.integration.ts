@@ -1198,10 +1198,15 @@ describe('what the assistant reads for someone', () => {
     await refresh()
     expect(memory.readableBy(mine.token)).toEqual({})
 
+    /** Reading it shows nothing of its team: only the next listing does. */
     deals.members = [mine.credentialId, theirs.credentialId]
     const asked = { issueId: issue.id }
     await read(mine.credentialId, 'linear_get_issue', asked)
     await deliverEvents()
+    await refresh()
+    expect(memory.placesOf(mine.token)).toEqual([])
+    expect(memory.readableBy(mine.token)).toEqual({})
+    await list(mine)
     await refresh()
     expect(memory.placesOf(mine.token)).toEqual(['Deals'])
     expect(Object.keys(memory.readableBy(mine.token))).toEqual([issue.id])
@@ -1215,6 +1220,27 @@ describe('what the assistant reads for someone', () => {
     await read(mine.credentialId, 'linear_get_issue', asked)
     await refresh()
     expect(memory.readableBy(mine.token)[issue.id]).toContain('Nine')
+  })
+
+  it('opens nothing of a private team to someone it shares one issue with', async () => {
+    const mine = await bind(ada, 'linear')
+    const theirs = await bind(grace, 'linear')
+    linear.addTeam({ id: 'deals', name: 'Deals', members: [theirs.credentialId] })
+    const shared = linear.addIssue({
+      team: 'deals',
+      title: 'Price?',
+      sharedWith: [mine.credentialId],
+    })
+    linear.addIssue({ team: 'deals', title: 'Margins' })
+    await list(mine, theirs)
+    await refresh()
+    await read(mine.credentialId, 'linear_get_issue', { issueId: shared.id })
+    await deliverEvents()
+    await refresh()
+    await list(mine)
+    await refresh()
+    expect(memory.placesOf(mine.token)).toEqual([])
+    expect(memory.readableBy(mine.token)).toEqual({})
   })
 
   it('says nothing of accounts the crawler is not bound to, or of other tools', async () => {
@@ -1402,10 +1428,16 @@ describe('what the assistant reads for someone', () => {
       }
     )
     expect(result).toMatchObject({ success: true })
+    /** The read is recorded, under the team a listing found, and shows nothing of the team. */
     await vi.waitFor(async () => {
-      await deliverEvents()
-      expect(memory.placesOf(mine.token)).toEqual(['Deals'])
+      const [row] = await db
+        .select()
+        .from(assistantSourceItem)
+        .where(eq(assistantSourceItem.externalId, issue.id))
+      expect(row).toMatchObject({ parentExternalId: 'deals' })
     })
+    await deliverEvents()
+    expect(memory.placesOf(mine.token)).toEqual([])
   })
 })
 
