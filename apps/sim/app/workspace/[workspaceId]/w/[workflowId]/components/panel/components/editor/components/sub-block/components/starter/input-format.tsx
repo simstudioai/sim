@@ -39,7 +39,7 @@ import {
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/starter/input-format-files'
 import { TagDropdown } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/tag-dropdown/tag-dropdown'
 import { getActiveWorkflowSearchHighlight } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
-import { useRowActions } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-row-actions'
+import { useCardRowEditing } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-card-row-editing'
 import { useSubBlockInput } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-input'
 import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
 import { SUB_BLOCK_ICON_BUTTON_CLASS } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/utils'
@@ -138,7 +138,7 @@ function FieldFormat({
   const value = isPreview ? previewValue : storeValue
   const fields: Field[] = Array.isArray(value) && value.length > 0 ? value : [fallbackField]
   const isReadOnly = isPreview || disabled
-  const rowActions = useRowActions(isPreview, isReadOnly)
+  const rowEditing = useCardRowEditing(isPreview, isReadOnly)
 
   const renderFieldLabel = (label: string) => <Label className='text-control'>{label}</Label>
 
@@ -427,12 +427,12 @@ function FieldFormat({
       aria-label={`${title} ${index + 1}`}
       onToggle={() => toggleCollapse(field.id)}
       actions={
-        rowActions.hidden ? undefined : (
+        rowEditing.hidden ? undefined : (
           <>
             <Button
               variant='ghost'
-              disabled={Boolean(rowActions.blockedReason)}
-              disabledReason={rowActions.blockedReason}
+              disabled={Boolean(rowEditing.blockedReason)}
+              disabledReason={rowEditing.blockedReason}
               onClick={addField}
               className='h-auto p-0'
             >
@@ -441,8 +441,8 @@ function FieldFormat({
             </Button>
             <Button
               variant='ghost'
-              disabled={Boolean(rowActions.blockedReason)}
-              disabledReason={rowActions.blockedReason}
+              disabled={Boolean(rowEditing.blockedReason)}
+              disabledReason={rowEditing.blockedReason}
               onClick={() => removeField(field.id)}
               className='h-auto p-0 text-[var(--text-error)] hover-hover:text-[var(--text-error)] hover-hover:opacity-90'
             >

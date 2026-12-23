@@ -20,7 +20,7 @@ import {
   getActiveWorkflowSearchHighlight,
   getWorkflowSearchLabelHighlight,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
-import { useRowActions } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-row-actions'
+import { useCardRowEditing } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-card-row-editing'
 import type { useSubBlockInput } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-input'
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
 import { useAccessibleReferencePrefixes } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-accessible-reference-prefixes'
@@ -59,7 +59,7 @@ export function FilterRuleRow({
   onToggleCollapse,
   inputController,
 }: FilterRuleRowProps) {
-  const rowActions = useRowActions(isPreview, isReadOnly)
+  const rowEditing = useCardRowEditing(isPreview, isReadOnly)
   const activeSearchTarget = useActiveSearchTarget()
   const accessiblePrefixes = useAccessibleReferencePrefixes(blockId)
   const valueInputRef = useRef<HTMLInputElement>(null)
@@ -112,12 +112,12 @@ export function FilterRuleRow({
       aria-label={`Condition ${index + 1}`}
       onToggle={() => onToggleCollapse(rule.id)}
       actions={
-        rowActions.hidden ? undefined : (
+        rowEditing.hidden ? undefined : (
           <>
             <Button
               variant='ghost'
-              disabled={Boolean(rowActions.blockedReason)}
-              disabledReason={rowActions.blockedReason}
+              disabled={Boolean(rowEditing.blockedReason)}
+              disabledReason={rowEditing.blockedReason}
               onClick={onAdd}
               className='h-auto p-0'
             >
@@ -126,8 +126,8 @@ export function FilterRuleRow({
             </Button>
             <Button
               variant='ghost'
-              disabled={Boolean(rowActions.blockedReason)}
-              disabledReason={rowActions.blockedReason}
+              disabled={Boolean(rowEditing.blockedReason)}
+              disabledReason={rowEditing.blockedReason}
               onClick={() => onRemove(rule.id)}
               className='h-auto p-0 text-[var(--text-error)] hover-hover:text-[var(--text-error)]'
             >

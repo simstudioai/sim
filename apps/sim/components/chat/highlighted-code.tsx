@@ -3,7 +3,7 @@ import 'prismjs/components/prism-typescript'
 import 'prismjs/components/prism-yaml'
 import '@sim/emcn/components/code/code.css'
 import { LRUCache } from 'lru-cache'
-import { HighlightedLines } from '@/app/workspace/[workspaceId]/home/components/message-content/components/chat-content/highlighted-lines'
+import { HighlightedLines } from '@/components/chat/highlighted-lines'
 
 const LANG_ALIASES: Record<string, string> = {
   js: 'javascript',

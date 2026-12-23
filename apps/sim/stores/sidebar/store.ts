@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { isTabletViewport } from '@/hooks/use-is-mobile'
 import { SIDEBAR_WIDTH } from '@/stores/constants'
 import type { SidebarState } from '@/stores/sidebar/types'
 
@@ -40,14 +41,9 @@ function clampSidebarWidth(width: number): number {
 function applySidebarWidths(expandedWidth: number, collapsed: boolean, tabletOpen: boolean) {
   if (typeof window === 'undefined') return
   const expanded = Number.isFinite(expandedWidth) ? expandedWidth : SIDEBAR_WIDTH.DEFAULT
-  const tablet = window.innerWidth >= 768 && window.innerWidth < 1024
-  const occupied = tablet
-    ? tabletOpen
-      ? expanded
-      : 0
-    : collapsed
-      ? getCollapsedSidebarWidth()
-      : expanded
+  let occupied = expanded
+  if (isTabletViewport()) occupied = tabletOpen ? expanded : 0
+  else if (collapsed) occupied = getCollapsedSidebarWidth()
   const root = document.documentElement
   root.style.setProperty('--sidebar-expanded-width', `${expanded}px`)
   root.style.setProperty('--sidebar-width', `${occupied}px`)

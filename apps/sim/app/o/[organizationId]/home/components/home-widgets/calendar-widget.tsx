@@ -13,7 +13,7 @@ import {
 } from '@sim/emcn'
 import { ChevronLeft, ChevronRight } from '@sim/emcn/icons'
 import { getBrowserTimezone, zonedWallClock } from '@sim/utils/timezone'
-import { readableData } from '@/lib/api/client/errors'
+import { isRefusedReadError, readableData } from '@/lib/api/client/errors'
 import type { HomeWidgetAccount } from '@/lib/api/contracts/organization-home'
 import {
   type AccountWidgetConnection,
@@ -21,7 +21,6 @@ import {
 } from '@/app/o/[organizationId]/home/components/home-widgets/account-widget'
 import { CalendarTimeline } from '@/app/o/[organizationId]/home/components/home-widgets/calendar-timeline'
 import {
-  isHomeReadRefused,
   useOrganizationHomeCalendar,
   useOrganizationHomeCalendars,
 } from '@/hooks/queries/organization-home'
@@ -146,7 +145,7 @@ export function CalendarWidget({ organizationId, userId, connection }: CalendarW
     { enabled: connection.connected }
   )
   const calendars = useOrganizationHomeCalendars(viewer, { enabled: menuOpen })
-  if (isHomeReadRefused(calendar.error)) return null
+  if (isRefusedReadError(calendar.error, { includeSignedOut: false })) return null
   const schedule = readableData(calendar)
   const toolbar = (
     <div className='flex items-center gap-0.5'>

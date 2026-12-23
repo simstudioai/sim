@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { SIDEBAR_WIDTH } from '@/stores/constants'
 import { readCollapsedCookie, useSidebarStore } from '@/stores/sidebar/store'
 
@@ -28,7 +28,23 @@ describe('readCollapsedCookie', () => {
   })
 })
 
+/** jsdom evaluates no media queries: answer a `(Apx <= width < Bpx)` range from `innerWidth`. */
+function matchWidthRange(query: string): MediaQueryList {
+  const range = /^\((\d+)px <= width < (\d+)px\)$/.exec(query)
+  const width = window.innerWidth
+  const matches = range ? width >= Number(range[1]) && width < Number(range[2]) : false
+  return { matches, media: query } as MediaQueryList
+}
+
 describe('sidebar width CSS variables', () => {
+  const originalMatchMedia = window.matchMedia
+  beforeAll(() => {
+    window.matchMedia = matchWidthRange
+  })
+  afterAll(() => {
+    window.matchMedia = originalMatchMedia
+  })
+
   beforeEach(() => {
     document.documentElement.style.removeProperty('--sidebar-width')
     document.documentElement.style.removeProperty('--sidebar-expanded-width')

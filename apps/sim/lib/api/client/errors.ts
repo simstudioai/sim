@@ -41,10 +41,18 @@ function readErrorStatus(error: unknown): number | undefined {
   return undefined
 }
 
+interface RefusedReadOptions {
+  /** Count a 401 (signed out) as refused; a widget that hides on refusal passes `false`. */
+  includeSignedOut?: boolean
+}
+
 /** The server refused the read: signed out (401), forbidden (403) or gone (404). */
-export function isRefusedReadError(error: unknown): boolean {
+export function isRefusedReadError(
+  error: unknown,
+  { includeSignedOut = true }: RefusedReadOptions = {}
+): boolean {
   const status = readErrorStatus(error)
-  return status === 401 || status === 403 || status === 404
+  return (includeSignedOut && status === 401) || status === 403 || status === 404
 }
 
 interface QueryErrorState {

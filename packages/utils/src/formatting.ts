@@ -222,6 +222,26 @@ export function formatRelativeTime(
   return diff > 0 ? `${span} ago` : `in ${span}`
 }
 
+/**
+ * When a message arrived, the way an inbox lists it: the time for today's (`2:15 PM`), the
+ * weekday within six days (`Tue`), then {@link formatDay}. An invalid date reads as nothing.
+ */
+export function formatReceivedAt(
+  value: Date | string | number,
+  now: Date | number = Date.now()
+): string {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  const today = new Date(now)
+  if (today.toDateString() === date.toDateString()) {
+    return date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+  }
+  if (today.getTime() - date.getTime() < 6 * DAY_MS) {
+    return date.toLocaleDateString(undefined, { weekday: 'short' })
+  }
+  return formatDay(date, now)
+}
+
 /** A count grouped the one way every row and label shows it: `1,234`. */
 export function formatCount(count: number): string {
   return count.toLocaleString('en-US')

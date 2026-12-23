@@ -8,7 +8,6 @@ interface InputToolbarProps {
   leadingControls: ReactNode
   showEffortSelector?: boolean
   plan?: boolean
-  selectionControl?: ReactNode
   voiceControl?: ReactNode
   beforeSubmitControl?: ReactNode
   submitControl?: ReactNode
@@ -24,7 +23,6 @@ export function InputToolbar({
   leadingControls,
   showEffortSelector = true,
   plan = false,
-  selectionControl,
   voiceControl,
   beforeSubmitControl,
   submitControl,
@@ -69,9 +67,9 @@ export function InputToolbar({
       >
         {trailingControls ?? (
           <>
-            {(selectionControl || showEffortSelector || voiceControl) && (
+            {(showEffortSelector || voiceControl) && (
               <div className='flex items-center gap-[inherit]'>
-                {selectionControl ?? (showEffortSelector && <EffortSelector plan={plan} />)}
+                {showEffortSelector && <EffortSelector plan={plan} />}
                 {voiceControl}
               </div>
             )}

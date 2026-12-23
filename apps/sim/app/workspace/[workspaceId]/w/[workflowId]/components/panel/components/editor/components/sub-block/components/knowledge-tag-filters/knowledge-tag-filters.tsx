@@ -21,8 +21,8 @@ import { type FilterFieldType, getOperatorsForFieldType } from '@/lib/knowledge/
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
 import { TagDropdown } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/tag-dropdown/tag-dropdown'
 import { getActiveWorkflowSearchHighlight } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
+import { useCardRowEditing } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-card-row-editing'
 import { useDependsOnGate } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-depends-on-gate'
-import { useRowActions } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-row-actions'
 import { useSubBlockInput } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-input'
 import { parseJsonArrayValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/utils'
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
@@ -116,7 +116,7 @@ export function KnowledgeTagFilters({
   const parsedFilters = parseFilters(currentValue)
   const filters: TagFilter[] = parsedFilters.length > 0 ? parsedFilters : [createDefaultFilter()]
   const isReadOnly = isPreview || disabled
-  const rowActions = useRowActions(isPreview, isReadOnly)
+  const rowEditing = useCardRowEditing(isPreview, isReadOnly)
 
   /**
    * Updates the store with new filters
@@ -240,12 +240,12 @@ export function KnowledgeTagFilters({
       collapsed={filter.collapsed}
       onToggle={() => toggleCollapse(filter.id)}
       actions={
-        rowActions.hidden ? undefined : (
+        rowEditing.hidden ? undefined : (
           <>
             <Button
               variant='ghost'
-              disabled={Boolean(rowActions.blockedReason)}
-              disabledReason={rowActions.blockedReason}
+              disabled={Boolean(rowEditing.blockedReason)}
+              disabledReason={rowEditing.blockedReason}
               onClick={addFilter}
               className='h-auto p-0'
             >
@@ -254,8 +254,8 @@ export function KnowledgeTagFilters({
             </Button>
             <Button
               variant='ghost'
-              disabled={Boolean(rowActions.blockedReason)}
-              disabledReason={rowActions.blockedReason}
+              disabled={Boolean(rowEditing.blockedReason)}
+              disabledReason={rowEditing.blockedReason}
               onClick={() => removeFilter(filter.id)}
               className='h-auto p-0 text-[var(--text-error)] hover-hover:text-[var(--text-error)]'
             >
