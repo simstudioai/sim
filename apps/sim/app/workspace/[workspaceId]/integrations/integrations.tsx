@@ -297,7 +297,6 @@ function IntegrationsContent() {
               value: urlSearchTerm,
               onChange: setSearchTerm,
               placeholder: 'Search integrations…',
-              fixedWidth: true,
             }}
             asideEnd={
               <ChipDropdown
