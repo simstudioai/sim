@@ -33,7 +33,7 @@ type ReasoningEffort = NonNullable<ChatCompletionPayload['reasoning_effort']>
  * calls, and every `stream: false` request) turn thinking off, trading reasoning on those
  * calls for a request that cannot fail on the mode.
  */
-const STREAM_ONLY_THINKING_MODELS: ReadonlySet<string> = new Set(['qwen3.8-27b'])
+const STREAM_ONLY_THINKING_MODELS: ReadonlySet<string> = new Set(['qwen4-35b-a3b', 'qwen3.8-27b'])
 
 /**
  * Maps the Agent block's thinking settings onto Model Studio's request fields for one call.
