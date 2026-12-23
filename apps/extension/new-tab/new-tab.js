@@ -35,6 +35,8 @@ function topSite({ url, title }) {
 async function sendTopSites() {
   if (!homeWantsTopSites) return
   const granted = await chrome.permissions.contains(MOST_VISITED).catch(() => false)
+  // Home may have let go while the permission was read.
+  if (!homeWantsTopSites) return
   showMostVisited.hidden = granted
   const sites = granted
     ? (await chrome.topSites.get().catch(() => []))
@@ -62,6 +64,11 @@ window.addEventListener('message', (event) => {
   if (data.type === 'top-sites-request') {
     homeWantsTopSites = true
     void sendTopSites()
+    return
+  }
+  if (data.type === 'top-sites-release') {
+    homeWantsTopSites = false
+    showMostVisited.hidden = true
     return
   }
   if (data.type !== 'theme') return
