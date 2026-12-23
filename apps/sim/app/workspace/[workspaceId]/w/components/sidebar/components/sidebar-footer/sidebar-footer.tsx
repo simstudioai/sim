@@ -21,7 +21,7 @@ import { useRouter } from 'next/navigation'
 import { SlackIcon } from '@/components/icons'
 import { SettingsIntentLink } from '@/components/settings/settings-intent-link'
 import { signOutAndRedirect } from '@/lib/auth/sign-out'
-import { getDesktopUpdates } from '@/lib/desktop'
+import { getDesktopUpdates, isDesktopApp } from '@/lib/desktop'
 import { rememberSettingsReturnUrl } from '@/lib/navigation/settings-return'
 import { SidebarTooltip } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-tooltip'
 import {
@@ -59,6 +59,33 @@ function DesktopUpdateIcon({ className }: { className?: string }) {
           artwork itself, not merely its SVG box, inside the avatar-sized circle. */}
       <Download className='size-2.5' viewBox='-1.75 -1.75 24 24' />
     </div>
+  )
+}
+
+/**
+ * The desktop installer for this browser's OS, or null inside the desktop app and on
+ * an OS there is no build for. The route redirects to this deployment's newest release.
+ */
+function desktopDownloadUrl(): string | null {
+  if (isDesktopApp()) return null
+  const userAgent = navigator.userAgent
+  if (/Windows/.test(userAgent)) return '/api/desktop/update/download?platform=windows'
+  // iPadOS reports itself as a Mac, but with touch.
+  if (/Macintosh/.test(userAgent) && navigator.maxTouchPoints <= 1) {
+    return '/api/desktop/update/download?platform=mac'
+  }
+  return null
+}
+
+/** Help's Download apps row; read when the menu opens, since the server can't know the OS. */
+function DownloadAppsItem() {
+  const url = desktopDownloadUrl()
+  if (!url) return null
+  return (
+    <DropdownMenuItem onSelect={() => window.location.assign(url)}>
+      <Download />
+      Download apps
+    </DropdownMenuItem>
   )
 }
 
@@ -277,6 +304,7 @@ export function SidebarFooter({
             <DropdownMenuSeparator />
           </>
         )}
+        <DownloadAppsItem />
         <DropdownMenuItem onSelect={onOpenDocs}>
           <BookOpen />
           Documentation
