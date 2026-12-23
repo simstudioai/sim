@@ -7,9 +7,6 @@ import type { OrganizationHomeCalendar } from '@/lib/api/contracts/organization-
 type CalendarEvent = OrganizationHomeCalendar['events'][number]
 
 const MINUTE_MS = 60_000
-const DAY_MINUTES = 24 * 60
-/** One grid row per minute, so an hour is 60px: twice a control's height. */
-const HOURS = Array.from({ length: 24 }, (_, hour) => hour)
 /** A short meeting still needs room for its name and time. */
 const MIN_MEETING_MINUTES = 30
 const MAX_MEETING_LANES = 3
@@ -25,10 +22,10 @@ interface Meeting {
 }
 
 /** A timed event's place in the day, clipped to the window it was read for. */
-function toMeeting(event: CalendarEvent, windowStart: number): Meeting {
+function toMeeting(event: CalendarEvent, windowStart: number, dayMinutes: number): Meeting {
   const start = Math.max(0, (Date.parse(event.startAt) - windowStart) / MINUTE_MS)
-  const end = Math.min(DAY_MINUTES, (Date.parse(event.endAt) - windowStart) / MINUTE_MS)
-  const startMinute = Math.min(DAY_MINUTES - 1, Math.floor(start))
+  const end = Math.min(dayMinutes, (Date.parse(event.endAt) - windowStart) / MINUTE_MS)
+  const startMinute = Math.min(dayMinutes - 1, Math.floor(start))
   return { event, startMinute, duration: Math.max(1, Math.round(end - startMinute)) }
 }
 
@@ -127,11 +124,17 @@ interface CalendarTimelineProps {
 export function CalendarTimeline({ calendar, timeZone }: CalendarTimelineProps) {
   const viewport = useRef<HTMLDivElement>(null)
   const windowStart = Date.parse(calendar.window.startAt)
+  /**
+   * The rail's rows, one per minute of the window (an hour is 60px, twice a control's height): 23
+   * or 25 hours on a day the clocks change.
+   */
+  const dayMinutes = Math.round((Date.parse(calendar.window.endAt) - windowStart) / MINUTE_MS)
+  const hours = Array.from({ length: Math.ceil(dayMinutes / 60) }, (_, hour) => hour)
   const nowMinute = useNowMinute(calendar.window)
   const allDay = calendar.events.filter((event) => event.allDay)
   const meetings = calendar.events
     .filter((event) => !event.allDay)
-    .map((event) => toMeeting(event, windowStart))
+    .map((event) => toMeeting(event, windowStart, dayMinutes))
   const lanes = meetingLanes(meetings)
   const firstMinute = meetings.reduce<number | null>(
     (first, meeting) =>
@@ -181,9 +184,10 @@ export function CalendarTimeline({ calendar, timeZone }: CalendarTimelineProps) 
       )}
       <div
         data-rail
-        className='grid grid-cols-[--spacing(12)_minmax(0,1fr)] grid-rows-[repeat(1440,1px)] gap-x-1 py-2'
+        className='grid grid-cols-[--spacing(12)_minmax(0,1fr)] gap-x-1 py-2'
+        style={{ gridTemplateRows: `repeat(${dayMinutes}, 1px)` }}
       >
-        {HOURS.map((hour) => (
+        {hours.map((hour) => (
           <span
             key={hour}
             data-day-start={hour * 60 === DEFAULT_SCROLL_MINUTE || undefined}
@@ -213,7 +217,7 @@ export function CalendarTimeline({ calendar, timeZone }: CalendarTimelineProps) 
                 gridRow: gridRow(
                   meeting.startMinute,
                   Math.min(
-                    DAY_MINUTES - meeting.startMinute,
+                    dayMinutes - meeting.startMinute,
                     Math.max(meeting.duration, MIN_MEETING_MINUTES)
                   )
                 ),
