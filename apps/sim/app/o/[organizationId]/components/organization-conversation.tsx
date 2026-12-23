@@ -1,6 +1,14 @@
 'use client'
 
-import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import { ChipModal, ChipModalHeader, cn, toast } from '@sim/emcn'
 import { toRecord } from '@sim/utils/object'
 import { useQueryClient } from '@tanstack/react-query'
@@ -55,6 +63,7 @@ import {
   type UserInputHandle,
 } from '@/app/workspace/[workspaceId]/home/components/user-input'
 import { HomeFallback } from '@/app/workspace/[workspaceId]/home/home-fallback'
+import { chatUrl } from '@/app/workspace/[workspaceId]/home/hooks/chat-url'
 import {
   getMothershipUseChatOptions,
   useChat,
@@ -185,25 +194,43 @@ function OrganizationConversationContent({
   const { q, source, updated, from, to } = searchParams
   const controller = useResourcePanelController({ ownsUrl: active })
   const queryClient = useQueryClient()
+  const showResolvedChat = (id: string) =>
+    window.history.replaceState(
+      null,
+      '',
+      destinationMode === 'assistant'
+        ? serializeSearchConversation(organizationRoutes(organization.id).searchChat(id), {
+            ...searchParams,
+            mode: 'assistant',
+            resource: controller.activeResourceState[0],
+          })
+        : chatUrl({ organizationId: organization.id }, id, destinationMode)
+    )
+  /** A chat admitted while its mode is hidden takes the URL only once that mode is shown again. */
+  const hiddenResolvedChatId = useRef<string | null>(null)
   const chat = useChat({ organizationId: organization.id }, chatId, {
     ...getMothershipUseChatOptions({
       requestMode,
-      getChatUrl:
-        destinationMode === 'assistant'
-          ? (id) =>
-              serializeSearchConversation(organizationRoutes(organization.id).searchChat(id), {
-                ...searchParams,
-                mode: active ? 'assistant' : 'search',
-                resource: controller.activeResourceState[0],
-              })
-          : undefined,
       onResourceEvent: controller.onResourceEvent,
       activeResourceState: controller.activeResourceState,
     }),
     ...(panelOptions
       ? { projectsDesktopTabs: false, onChatIdResolved: panelOptions.onChatIdResolved }
-      : {}),
+      : {
+          onChatIdResolved: (id: string) => {
+            if (active) showResolvedChat(id)
+            else hiddenResolvedChatId.current = id
+          },
+        }),
   })
+  const showHiddenResolvedChat = useEffectEvent(() => {
+    if (!hiddenResolvedChatId.current) return
+    showResolvedChat(hiddenResolvedChatId.current)
+    hiddenResolvedChatId.current = null
+  })
+  useEffect(() => {
+    if (active) showHiddenResolvedChat()
+  }, [active])
   const newDraftId = !embedded && destinationMode === 'assistant' ? 'search-assistant' : 'home'
   const draftPrefix = panelOptions ? `${panelOptions.draftNamespace}:` : ''
   const initialDraftKey = `${draftPrefix}${userId}:organization:${organization.id}:${chatId ?? newDraftId}`

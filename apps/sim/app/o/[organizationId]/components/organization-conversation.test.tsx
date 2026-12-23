@@ -52,7 +52,7 @@ vi.mock('@tanstack/react-query', () => reactQueryMock)
 vi.mock('@/app/workspace/[workspaceId]/home/hooks/use-resource-panel', () => ({
   useResourcePanelController: () => ({
     onResourceEvent: undefined,
-    activeResourceState: undefined,
+    activeResourceState: [mocks.activeResource, mocks.selectResource],
     activeResourceParam: mocks.activeResource,
     setActiveResourceUrl: mocks.selectResource,
   }),
@@ -187,4 +187,50 @@ it('isolates saved drafts by user, organization, and conversation', async () => 
   })
   const otherOrganization = await draftKey('chat-a')
   expect(new Set([chatA, otherUser, otherOrganization]).size).toBe(3)
+})
+
+it('keeps the shown mode in the URL when a hidden conversation admits its chat', async () => {
+  window.history.replaceState(null, '', '/o/organization-a/home?mode=search')
+  const admitted: Array<(chatId: string) => void> = []
+  mocks.chat.mockImplementation(
+    (
+      _owner: unknown,
+      _chatId: unknown,
+      options: { onChatIdResolved?: (chatId: string) => void; getChatUrl?: (id: string) => string }
+    ) => {
+      // useChat's new-chat URL contract: the surface's callback, else its URL, else the chat path.
+      admitted.push((chatId) => {
+        if (options.onChatIdResolved) return options.onChatIdResolved(chatId)
+        const url = options.getChatUrl?.(chatId) ?? `/o/organization-a/chat/${chatId}`
+        window.history.replaceState(null, '', url)
+      })
+      return {
+        messages: [{ id: 'sent', role: 'user', content: 'Hello' }],
+        resources: [],
+        isChatHistoryPending: false,
+        sendMessage: mocks.send,
+      }
+    }
+  )
+  const show = (requestMode: 'agent' | 'assistant', active: boolean) =>
+    act(async () =>
+      renderHome(<OrganizationConversation requestMode={requestMode} active={active} />)
+    )
+  const location = () => `${window.location.pathname}${window.location.search}`
+
+  await show('agent', false)
+  await act(async () => admitted.at(-1)?.('agent-chat'))
+  expect(location()).toBe('/o/organization-a/home?mode=search')
+  await show('agent', true)
+  expect(location()).toBe('/o/organization-a/chat/agent-chat')
+
+  await act(async () => root.unmount())
+  root = createRoot(container)
+  window.history.replaceState(null, '', '/o/organization-a/home?mode=agent')
+  await show('assistant', false)
+  await act(async () => admitted.at(-1)?.('assistant-chat'))
+  expect(location()).toBe('/o/organization-a/home?mode=agent')
+  await show('assistant', true)
+  expect(location()).toBe('/o/organization-a/search/chat/assistant-chat?mode=assistant')
+  window.history.replaceState(null, '', '/')
 })
