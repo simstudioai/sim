@@ -620,17 +620,11 @@ export interface BrowserKnownSessionsState {
 }
 
 /**
- * A website the built-in browser visited recently: hostname and visit time
- * only. Paths, titles, and session evidence never cross the desktop bridge.
+ * Recently visited websites, newest first: hostname and visit time only. Paths,
+ * titles, and session evidence never cross the desktop bridge.
  */
-export interface BrowserRecentSite {
-  hostname: string
-  lastVisitedAt: string
-}
-
-/** Recently visited websites, newest first. */
 export interface BrowserRecentSitesState {
-  sites: BrowserRecentSite[]
+  sites: Array<{ hostname: string; lastVisitedAt: string }>
 }
 
 /** Longest query sent to search; Google ignores anything past its own limit anyway. */

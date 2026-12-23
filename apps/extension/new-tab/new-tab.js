@@ -4,6 +4,13 @@ const retry = document.getElementById('retry')
 const home = new URL(frame.dataset.src)
 let initialized = false
 
+// Chrome's most visited sites, read only once the person turns them on from this page: Chrome
+// asks for the permission from a click here, never from Sim Home inside the frame.
+const MOST_VISITED = { permissions: ['topSites'] }
+const TOP_SITES_MAX = 8
+const showMostVisited = document.getElementById('most-visited')
+let homeWantsTopSites = false
+
 function loadHome() {
   initialized = false
   homeWantsTopSites = false
@@ -13,13 +20,6 @@ function loadHome() {
   frame.src = home.href
 }
 retry.addEventListener('click', loadHome)
-
-// Chrome's most visited sites, read only once the person turns them on from this page: Chrome
-// asks for the permission from a click here, never from Sim Home inside the frame.
-const MOST_VISITED = { permissions: ['topSites'] }
-const TOP_SITES_MAX = 8
-const showMostVisited = document.getElementById('most-visited')
-let homeWantsTopSites = false
 
 function topSite({ url, title }) {
   try {
