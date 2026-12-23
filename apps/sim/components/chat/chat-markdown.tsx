@@ -30,9 +30,9 @@ import { extractTextContent } from '@/lib/core/utils/react-node-text'
  * public deployed chat's first load) carries neither; until then the block shows its code unstyled.
  */
 const HighlightedCode = lazy(() =>
-  import('@/app/workspace/[workspaceId]/home/components/message-content/components/chat-content/highlighted-code').then(
-    ({ HighlightedCode }) => ({ default: HighlightedCode })
-  )
+  import('@/components/chat/highlighted-code').then(({ HighlightedCode }) => ({
+    default: HighlightedCode,
+  }))
 )
 
 export const MARKDOWN_REMARK_PLUGINS = [

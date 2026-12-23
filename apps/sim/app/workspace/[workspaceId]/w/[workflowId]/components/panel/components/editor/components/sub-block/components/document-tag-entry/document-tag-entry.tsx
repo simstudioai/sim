@@ -21,8 +21,8 @@ import { FIELD_TYPE_LABELS, getPlaceholderForFieldType } from '@/lib/knowledge/c
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
 import { TagDropdown } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/tag-dropdown/tag-dropdown'
 import { getActiveWorkflowSearchHighlight } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
+import { useCardRowEditing } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-card-row-editing'
 import { useDependsOnGate } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-depends-on-gate'
-import { useRowActions } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-row-actions'
 import { useSubBlockInput } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-input'
 import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
 import { parseJsonArrayValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/utils'
@@ -113,7 +113,7 @@ export function DocumentTagEntry({
   const parsedTags = parseTags(currentValue)
   const tags: DocumentTag[] = parsedTags.length > 0 ? parsedTags : [createDefaultTag()]
   const isReadOnly = isPreview || disabled
-  const rowActions = useRowActions(isPreview, isReadOnly)
+  const rowEditing = useCardRowEditing(isPreview, isReadOnly)
 
   // Get tag names already used (case-insensitive)
   const usedTagNames = useMemo(() => {
@@ -238,14 +238,14 @@ export function DocumentTagEntry({
       aria-label={`Tag ${index + 1}`}
       onToggle={() => toggleCollapse(tag.id)}
       actions={
-        rowActions.hidden ? undefined : (
+        rowEditing.hidden ? undefined : (
           <>
             <Button
               variant='ghost'
               onClick={addTag}
-              disabled={Boolean(rowActions.blockedReason) || !canAddMoreTags}
+              disabled={Boolean(rowEditing.blockedReason) || !canAddMoreTags}
               disabledReason={
-                rowActions.blockedReason ?? (canAddMoreTags ? undefined : 'No more tags to add')
+                rowEditing.blockedReason ?? (canAddMoreTags ? undefined : 'No more tags to add')
               }
               className='h-auto p-0'
             >
@@ -254,8 +254,8 @@ export function DocumentTagEntry({
             </Button>
             <Button
               variant='ghost'
-              disabled={Boolean(rowActions.blockedReason)}
-              disabledReason={rowActions.blockedReason}
+              disabled={Boolean(rowEditing.blockedReason)}
+              disabledReason={rowEditing.blockedReason}
               onClick={() => removeTag(tag.id)}
               className='h-auto p-0 text-[var(--text-error)] hover-hover:text-[var(--text-error)]'
             >

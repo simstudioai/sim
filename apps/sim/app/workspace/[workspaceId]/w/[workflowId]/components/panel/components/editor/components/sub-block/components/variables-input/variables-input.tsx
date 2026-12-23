@@ -26,7 +26,7 @@ import {
   getActiveWorkflowSearchHighlight,
   getWorkflowSearchLabelHighlight,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
-import { useRowActions } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-row-actions'
+import { useCardRowEditing } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-card-row-editing'
 import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
 import { SUB_BLOCK_ICON_BUTTON_CLASS } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/utils'
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
@@ -135,7 +135,7 @@ export function VariablesInput({
   const rawValue = isPreview ? previewValue : storeValue
   const assignments: VariableAssignment[] = parseVariableAssignments(rawValue)
   const isReadOnly = isPreview || disabled
-  const rowActions = useRowActions(isPreview, isReadOnly)
+  const rowEditing = useCardRowEditing(isPreview, isReadOnly)
 
   const getAvailableVariablesFor = (currentAssignmentId: string) => {
     const otherSelectedIds = new Set(
@@ -388,14 +388,14 @@ export function VariablesInput({
                   collapsed={collapsed}
                   onToggle={() => toggleCollapse(assignment.id)}
                   actions={
-                    rowActions.hidden ? undefined : (
+                    rowEditing.hidden ? undefined : (
                       <>
                         <Button
                           variant='ghost'
                           onClick={addAssignment}
-                          disabled={Boolean(rowActions.blockedReason) || allVariablesAssigned}
+                          disabled={Boolean(rowEditing.blockedReason) || allVariablesAssigned}
                           disabledReason={
-                            rowActions.blockedReason ??
+                            rowEditing.blockedReason ??
                             (allVariablesAssigned ? 'No more variables to assign' : undefined)
                           }
                           className='h-auto p-0'
@@ -405,8 +405,8 @@ export function VariablesInput({
                         </Button>
                         <Button
                           variant='ghost'
-                          disabled={Boolean(rowActions.blockedReason)}
-                          disabledReason={rowActions.blockedReason}
+                          disabled={Boolean(rowEditing.blockedReason)}
+                          disabledReason={rowEditing.blockedReason}
                           onClick={() => removeAssignment(assignment.id)}
                           className='h-auto p-0 text-[var(--text-error)] hover-hover:text-[var(--text-error)]'
                         >

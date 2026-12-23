@@ -13,7 +13,7 @@ import { Plus } from '@sim/emcn/icons'
 import type { SortRule } from '@/lib/table/query-builder/constants'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
 import { getWorkflowSearchLabelHighlight } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
-import { useRowActions } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-row-actions'
+import { useCardRowEditing } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-card-row-editing'
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
 
 interface SortRuleRowProps {
@@ -45,7 +45,7 @@ export function SortRuleRow({
   onUpdate,
   onToggleCollapse,
 }: SortRuleRowProps) {
-  const rowActions = useRowActions(isPreview, isReadOnly)
+  const rowEditing = useCardRowEditing(isPreview, isReadOnly)
   const activeSearchTarget = useActiveSearchTarget()
   const getDirectionLabel = (value: string) => {
     const option = directionOptions.find((dir) => dir.value === value)
@@ -72,12 +72,12 @@ export function SortRuleRow({
       aria-label={`Sort ${index + 1}`}
       onToggle={() => onToggleCollapse(rule.id)}
       actions={
-        rowActions.hidden ? undefined : (
+        rowEditing.hidden ? undefined : (
           <>
             <Button
               variant='ghost'
-              disabled={Boolean(rowActions.blockedReason)}
-              disabledReason={rowActions.blockedReason}
+              disabled={Boolean(rowEditing.blockedReason)}
+              disabledReason={rowEditing.blockedReason}
               onClick={onAdd}
               className='h-auto p-0'
             >
@@ -86,8 +86,8 @@ export function SortRuleRow({
             </Button>
             <Button
               variant='ghost'
-              disabled={Boolean(rowActions.blockedReason)}
-              disabledReason={rowActions.blockedReason}
+              disabled={Boolean(rowEditing.blockedReason)}
+              disabledReason={rowEditing.blockedReason}
               onClick={() => onRemove(rule.id)}
               className='h-auto p-0 text-[var(--text-error)] hover-hover:text-[var(--text-error)]'
             >

@@ -5,10 +5,9 @@ import { ChartFrame, ChipDropdown, LineChart } from '@sim/emcn'
 import { formatCount } from '@sim/utils/formatting'
 import { getBrowserTimezone, zonedWallClock } from '@sim/utils/timezone'
 import { ResourceLoadError } from '@/components/resource-states'
-import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
+import { isBlockingQueryError, isRefusedReadError, readableData } from '@/lib/api/client/errors'
 import { Widget } from '@/app/o/[organizationId]/home/components/home-widgets/widget'
 import { useOrganizationActivitySummary } from '@/hooks/queries/organization-activity'
-import { isHomeReadRefused } from '@/hooks/queries/organization-home'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const RANGE_DAYS = [7, 30, 90] as const
@@ -38,7 +37,7 @@ export function useTasksRunSummary(organizationId: string, enabled = true) {
     { preset: 'custom', startDate: daysBefore(endDate, READ_DAYS - 1), endDate, timezone },
     { enabled }
   )
-  return { summary, refused: isHomeReadRefused(summary.error) }
+  return { summary, refused: isRefusedReadError(summary.error, { includeSignedOut: false }) }
 }
 
 interface ActivityWidgetProps {

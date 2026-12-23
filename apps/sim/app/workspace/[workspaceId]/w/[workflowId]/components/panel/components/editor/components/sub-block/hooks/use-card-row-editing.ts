@@ -5,7 +5,7 @@ import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/provide
  * edit; otherwise shown, and disabled with a reason while the block is read-only (locked, or the
  * connection is down).
  */
-export function useRowActions(isPreview: boolean, isReadOnly: boolean) {
+export function useCardRowEditing(isPreview: boolean, isReadOnly: boolean) {
   const { hasEditRole, editPausedReason } = useUserPermissionsContext()
   return {
     hidden: isPreview || !hasEditRole,

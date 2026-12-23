@@ -9,7 +9,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import { isApiClientError } from '@/lib/api/client/errors'
+import { isRefusedReadError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import {
   getOrganizationHomeCalendarContract,
@@ -100,24 +100,22 @@ export function useOrganizationHomeCalendars(
 const EMAIL_REFUSED = 1
 const CALENDAR_REFUSED = 2
 
-/** Whether a Home read was refused outright (403/404), which hides its widget rather than failing it. */
-export function isHomeReadRefused(error: unknown) {
-  return isApiClientError(error) && (error.status === 403 || error.status === 404)
-}
-
 /**
  * Drops the cached refusals under `queryKey`. A refused widget is hidden, so its query has no
  * observer and an invalidation alone would neither refetch it nor clear the error: after a
  * connect or disconnect the widget would stay hidden until the cache expired.
  */
 export function clearRefusedHomeReads(client: QueryClient, queryKey: QueryKey) {
-  client.removeQueries({ queryKey, predicate: (query) => isHomeReadRefused(query.state.error) })
+  client.removeQueries({
+    queryKey,
+    predicate: (query) => isRefusedReadError(query.state.error, { includeSignedOut: false }),
+  })
 }
 
 function anyRefused(cache: QueryCache, queryKey: QueryKey, exact = false) {
   return cache
     .findAll({ queryKey, exact })
-    .some((query: Query) => isHomeReadRefused(query.state.error))
+    .some((query: Query) => isRefusedReadError(query.state.error, { includeSignedOut: false }))
 }
 
 /**
