@@ -1,8 +1,7 @@
 'use client'
 
-import { type ComponentType, useCallback, useMemo, useRef, useState } from 'react'
-import { ActivityRow, Badge, ChipDropdown, EmptyLine } from '@sim/emcn'
-import { Lock } from '@sim/emcn/icons'
+import { type ComponentType, useMemo, useRef, useState } from 'react'
+import { ActivityRow, ChipDropdown, EmptyLine } from '@sim/emcn'
 import { useParams } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import {
@@ -25,13 +24,10 @@ import { ResourceOptions } from '@/app/workspace/[workspaceId]/components/resour
 import { READING_OPTIONS_CLASS } from '@/app/workspace/[workspaceId]/components/resource/reading-column'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { IntegrationSection } from '@/app/workspace/[workspaceId]/integrations/components/integration-section'
-import { ShowcaseWithExplore } from '@/app/workspace/[workspaceId]/integrations/components/showcase-with-explore'
 import { useSavedTokenExpiryLabel } from '@/app/workspace/[workspaceId]/integrations/hooks/use-saved-token-expiry-label'
 import { useScrollRestoration } from '@/app/workspace/[workspaceId]/integrations/hooks/use-scroll-restoration'
 import {
   ALL_CATEGORY,
-  CONNECTED_LABEL,
-  FEATURED_LABEL,
   integrationsParsers,
   integrationsUrlKeys,
 } from '@/app/workspace/[workspaceId]/integrations/search-params'
@@ -40,29 +36,15 @@ import { useWorkspaceCredentials, type WorkspaceCredential } from '@/hooks/queri
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
 import { useIntegrationAccess } from '@/hooks/use-integration-access'
 
-/** Slugs surfaced in the pinned Featured section, in display order. */
-const FEATURED_SLUGS = ['slack', 'gmail', 'jira', 'github', 'google-sheets', 'hubspot'] as const
+/** Every catalogued integration, A–Z: the Available section before access, category and search. */
+const CATALOG: readonly Integration[] = [...INTEGRATIONS].sort((a, b) =>
+  a.name.localeCompare(b.name)
+)
 
-const FEATURED_INTEGRATIONS: readonly Integration[] = (() => {
-  const bySlug = new Map(INTEGRATIONS.map((i) => [i.slug, i]))
-  return FEATURED_SLUGS.map((slug) => bySlug.get(slug)).filter(
-    (i): i is Integration => i !== undefined
-  )
-})()
-
-const ALL_CATEGORY_SECTIONS: readonly { label: string; integrations: Integration[] }[] = (() => {
-  const grouped = new Map<string, Integration[]>()
-  for (const integration of INTEGRATIONS) {
-    if (!integration.integrationType) continue
-    const bucket = grouped.get(integration.integrationType)
-    if (bucket) bucket.push(integration)
-    else grouped.set(integration.integrationType, [integration])
-  }
-  return Array.from(grouped, ([label, items]) => ({
-    label,
-    integrations: [...items].sort((a, b) => a.name.localeCompare(b.name)),
-  })).sort((a, b) => a.label.localeCompare(b.label))
-})()
+/** The category filter's choices, A–Z, from the integrations' types. */
+const CATEGORIES: readonly string[] = [
+  ...new Set(CATALOG.map((integration) => integration.integrationType)),
+].sort((a, b) => a.localeCompare(b))
 
 interface IntegrationItemProps {
   slug: string
@@ -92,9 +74,7 @@ function IntegrationItem({
     detail: unavailable
       ? 'Unavailable in this deployment. Ask your admin'
       : description || undefined,
-    textMetadata: restricted ? (
-      <Lock className='size-3.5 text-[var(--text-icon)]' aria-hidden />
-    ) : undefined,
+    textMetadata: restricted ? 'Restricted' : undefined,
     disabled: unavailable,
   } as const
   return onRequestAccess ? (
@@ -144,15 +124,7 @@ function ConnectedItem({
       leading={<BrandIcon icon={Icon} />}
       title={name}
       detail={description}
-      textMetadata={
-        needsReconnect ? (
-          <Badge variant='amber' dot>
-            Reconnect needed
-          </Badge>
-        ) : (
-          expiryLabel || undefined
-        )
-      }
+      textMetadata={needsReconnect ? 'Reconnect needed' : expiryLabel || undefined}
       href={href}
     />
   )
@@ -258,132 +230,51 @@ function IntegrationsContent() {
    * a requestable one stays listed as a locked row while requests are paused.
    * Nothing is listed until the access policy has loaded.
    */
-  const isListed = useCallback(
-    (blockType: string) => {
-      const access = getAccess(blockType)
-      return isIntegrationPermitted(access) || access === 'requestable'
-    },
-    [getAccess]
-  )
-
-  const listedFeatured = useMemo(
-    () => FEATURED_INTEGRATIONS.filter((integration) => isListed(integration.type)),
-    [isListed]
-  )
-
-  const listedCategorySections = useMemo(
+  const listedIntegrations = useMemo(
     () =>
-      ALL_CATEGORY_SECTIONS.flatMap((section) => {
-        const integrations = section.integrations.filter((integration) =>
-          isListed(integration.type)
-        )
-        return integrations.length > 0 ? [{ label: section.label, integrations }] : []
+      CATALOG.filter((integration) => {
+        const access = getAccess(integration.type)
+        return isIntegrationPermitted(access) || access === 'requestable'
       }),
-    [isListed]
-  )
-
-  const setSelectedCategory = useCallback(
-    (category: string) => {
-      setIntegrationFilters({ category })
-    },
-    [setIntegrationFilters]
+    [getAccess]
   )
 
   const categoryOptions = [
     ALL_CATEGORY,
-    ...(connectedItems.length > 0 ? [CONNECTED_LABEL] : []),
-    ...(listedFeatured.length > 0 ? [FEATURED_LABEL] : []),
-    ...listedCategorySections.map((section) => section.label),
+    ...CATEGORIES.filter((category) =>
+      listedIntegrations.some((integration) => integration.integrationType === category)
+    ),
   ]
 
   /**
-   * A category the viewer's integration policy leaves empty is not offered, so a
-   * link or a policy change that points at one falls back to All. Connected stays
-   * selected while its rows load so the page does not flash All first.
+   * A category the viewer's integration policy leaves empty is not offered, so a link or a
+   * policy change that points at one, or at no category at all, falls back to All.
    */
-  const selectedCategory =
-    categoryOptions.includes(urlCategory) ||
-    (urlCategory === CONNECTED_LABEL && (credentialsLoading || !isAccessReady))
-      ? urlCategory
-      : ALL_CATEGORY
-
+  const selectedCategory = categoryOptions.includes(urlCategory) ? urlCategory : ALL_CATEGORY
   const isAllCategorySelected = selectedCategory === ALL_CATEGORY
-  const isFeaturedSelected = selectedCategory === FEATURED_LABEL
-  const isConnectedSelected = selectedCategory === CONNECTED_LABEL
+  const normalizedSearch = urlSearchTerm.trim().toLowerCase()
 
-  const filteredCategorySections = useMemo(() => {
-    // Connected-only view: integration sections are suppressed entirely.
-    if (isConnectedSelected) return []
+  const visibleIntegrations = listedIntegrations.filter(
+    (integration) =>
+      (isAllCategorySelected || integration.integrationType === selectedCategory) &&
+      (!normalizedSearch ||
+        integration.name.toLowerCase().includes(normalizedSearch) ||
+        integration.description.toLowerCase().includes(normalizedSearch))
+  )
 
-    const normalizedSearch = urlSearchTerm.trim().toLowerCase()
-    const matchesSearch = (integration: Integration) =>
-      !normalizedSearch ||
-      integration.name.toLowerCase().includes(normalizedSearch) ||
-      integration.description.toLowerCase().includes(normalizedSearch)
-
-    if (isFeaturedSelected) {
-      const items = listedFeatured.filter(matchesSearch)
-      return items.length > 0 ? [{ label: FEATURED_LABEL, integrations: items }] : []
-    }
-
-    const matchesCategory = (integration: Integration) =>
-      isAllCategorySelected || integration.integrationType === selectedCategory
-
-    // Featured is a curated home-row pin: hide it during search so results
-    // are not duplicated between the Featured section and the category list.
-    const featured = normalizedSearch ? [] : listedFeatured.filter(matchesCategory)
-    const featuredSection =
-      featured.length > 0 ? [{ label: FEATURED_LABEL, integrations: featured }] : []
-
-    const categorySections = listedCategorySections
-      .filter((section) => isAllCategorySelected || section.label === selectedCategory)
-      .map((section) => ({
-        label: section.label,
-        integrations: section.integrations.filter(matchesSearch),
-      }))
-      .filter((section) => section.integrations.length > 0)
-
-    return [...featuredSection, ...categorySections]
-  }, [
-    listedFeatured,
-    listedCategorySections,
-    isAllCategorySelected,
-    isConnectedSelected,
-    isFeaturedSelected,
-    urlSearchTerm,
-    selectedCategory,
-  ])
-
-  const visibleConnectedItems = useMemo(() => {
-    // Featured-only view: Connected is suppressed (mirror behavior of the
-    // Featured-only branch above, which renders only the Featured section).
-    if (isFeaturedSelected) return []
-
-    const normalizedSearch = urlSearchTerm.trim().toLowerCase()
-    return connectedItems.filter((item) => {
-      const matchesCategory =
-        isAllCategorySelected || isConnectedSelected || item.integrationType === selectedCategory
-      if (!matchesCategory) return false
-      if (!normalizedSearch) return true
-      return (
+  const visibleConnectedItems = connectedItems.filter(
+    (item) =>
+      (isAllCategorySelected || item.integrationType === selectedCategory) &&
+      (!normalizedSearch ||
         item.name.toLowerCase().includes(normalizedSearch) ||
         item.description.toLowerCase().includes(normalizedSearch) ||
-        item.searchText.toLowerCase().includes(normalizedSearch)
-      )
-    })
-  }, [
-    connectedItems,
-    isAllCategorySelected,
-    isConnectedSelected,
-    isFeaturedSelected,
-    urlSearchTerm,
-    selectedCategory,
-  ])
+        item.searchText.toLowerCase().includes(normalizedSearch))
+  )
 
   const showNoResults =
     isAccessReady &&
-    Boolean(urlSearchTerm.trim() || !isAllCategorySelected) &&
-    filteredCategorySections.length === 0 &&
+    Boolean(normalizedSearch || !isAllCategorySelected) &&
+    visibleIntegrations.length === 0 &&
     visibleConnectedItems.length === 0
 
   return (
@@ -399,7 +290,6 @@ function IntegrationsContent() {
         />
       )}
       <Resource.Body width='reading' ref={scrollContainerRef} className='gap-6 pt-4'>
-        <ShowcaseWithExplore prompt='Explain the integrations in Sim and what I should connect.' />
         <div className={READING_OPTIONS_CLASS}>
           <ResourceOptions
             inset={false}
@@ -407,27 +297,25 @@ function IntegrationsContent() {
               value: urlSearchTerm,
               onChange: setSearchTerm,
               placeholder: 'Search integrations…',
+              fixedWidth: true,
             }}
             asideEnd={
               <ChipDropdown
                 variant='ghost'
                 align='end'
-                options={(categoryOptions.includes(selectedCategory)
-                  ? categoryOptions
-                  : [...categoryOptions, selectedCategory]
-                ).map((category) => ({
+                options={categoryOptions.map((category) => ({
                   value: category,
                   label: category === ALL_CATEGORY ? category : formatIntegrationType(category),
                 }))}
                 value={selectedCategory}
-                onChange={setSelectedCategory}
+                onChange={(category) => void setIntegrationFilters({ category })}
               />
             }
           />
         </div>
         <div className='flex flex-col gap-8'>
           {visibleConnectedItems.length > 0 && (
-            <IntegrationSection label={CONNECTED_LABEL}>
+            <IntegrationSection label='Connected'>
               {visibleConnectedItems.map((item) => (
                 <ConnectedItem
                   key={item.credential.id}
@@ -461,9 +349,9 @@ function IntegrationsContent() {
             />
           )}
 
-          {filteredCategorySections.map((section) => (
-            <IntegrationSection key={section.label} label={formatIntegrationType(section.label)}>
-              {section.integrations.map((integration) => {
+          {visibleIntegrations.length > 0 && (
+            <IntegrationSection label='Available'>
+              {visibleIntegrations.map((integration) => {
                 const Icon = blockTypeToIconMap[integration.type]
                 if (!Icon) return null
                 const access = getAccess(integration.type)
@@ -486,7 +374,7 @@ function IntegrationsContent() {
                 )
               })}
             </IntegrationSection>
-          ))}
+          )}
 
           {showNoResults && (
             <EmptyLine>

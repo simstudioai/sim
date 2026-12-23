@@ -3,7 +3,6 @@
 import { useEffect, useRef } from 'react'
 import { ActivityRow, EmptyLine } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
-import dynamic from 'next/dynamic'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryState } from 'nuqs'
 import { AgentSkillsIcon } from '@/components/icons'
@@ -26,15 +25,6 @@ import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
 import { useUserPermissions } from '@/hooks/use-user-permissions'
 
 const SKILLS_LABEL = 'Skills'
-
-/** Split out so the integration catalog it draws stays off this page's first load. */
-const ShowcaseWithExplore = dynamic(
-  () =>
-    import('@/app/workspace/[workspaceId]/integrations/components/showcase-with-explore').then(
-      (m) => m.ShowcaseWithExplore
-    ),
-  { ssr: false, loading: () => <div className='h-36' /> }
-)
 
 export function Skills() {
   const params = useParams()
@@ -92,7 +82,6 @@ export function Skills() {
     <div className='flex h-full flex-col bg-[var(--bg)]'>
       <IntegrationTabsHeader active='skills' workspaceId={workspaceId} />
       <Resource.Body width='reading' className='gap-6 pt-4'>
-        <ShowcaseWithExplore prompt='Explain the skills in Sim and which ones I should add to my agents.' />
         <div className={READING_OPTIONS_CLASS}>
           <ResourceOptions
             inset={false}
