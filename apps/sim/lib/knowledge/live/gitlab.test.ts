@@ -700,7 +700,7 @@ describe('GitLab group code search', () => {
     }
   }
   /** Moves past the time a refused fork option is left out for. */
-  const waitOutRefusal = () => vi.advanceTimersByTimeAsync(60_001)
+  const waitOutRefusal = () => vi.advanceTimersByTimeAsync(60 * 60 * 1000 + 1)
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
     vi.spyOn(performance, 'now').mockImplementation(() => Date.now())
@@ -713,7 +713,7 @@ describe('GitLab group code search', () => {
   const paths = (page: { documents: Array<{ title?: string }> }) =>
     page.documents.map((document) => document.title)
 
-  it('leaves out a fork option the backend just refused, then sends both searches at once', async () => {
+  it('leaves out a fork option the backend refused within the hour, then sends both searches at once', async () => {
     const gitlabGroup = backend(7, { accepts: () => false })
     const first = await searchGitLab(gitlabGroup.client, codeSearch('cache'), {
       groupId: 7,
@@ -728,6 +728,14 @@ describe('GitLab group code search', () => {
     expect(gitlabGroup.sent).toEqual([false])
     expect(paths(recent)).toEqual(paths(first))
     expect(gitlabGroup.takeMostInFlight()).toBe(1)
+
+    await vi.advanceTimersByTimeAsync(59 * 60 * 1000)
+    gitlabGroup.sent.length = 0
+    await searchGitLab(gitlabGroup.client, codeSearch('cache'), {
+      groupId: 7,
+      backend: 'source-a/7',
+    })
+    expect(gitlabGroup.sent).toEqual([false])
 
     await waitOutRefusal()
     gitlabGroup.sent.length = 0
