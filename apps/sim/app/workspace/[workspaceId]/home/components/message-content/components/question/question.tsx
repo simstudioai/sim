@@ -10,6 +10,7 @@ import {
   ChevronLeft,
   ChevronRight,
   cn,
+  Tooltip,
   X,
 } from '@sim/emcn'
 import {
@@ -363,20 +364,25 @@ export function QuestionDisplay({
           }
           trailing={
             !isMulti ? (
-              <button
-                type='button'
-                aria-label='Submit answer'
-                disabled={!canSubmitFreeText}
-                onClick={submitSingleFreeText}
-                className='disabled:cursor-default'
-              >
-                <ArrowRight
-                  className={cn(
-                    'size-4 shrink-0 transition-colors',
-                    canSubmitFreeText ? 'text-[var(--text-primary)]' : 'text-[var(--text-icon)]'
-                  )}
-                />
-              </button>
+              <Tooltip.Root>
+                <Tooltip.Trigger asChild>
+                  <button
+                    type='button'
+                    aria-label='Submit answer'
+                    disabled={!canSubmitFreeText}
+                    onClick={submitSingleFreeText}
+                    className='disabled:cursor-default'
+                  >
+                    <ArrowRight
+                      className={cn(
+                        'size-4 shrink-0 transition-colors',
+                        canSubmitFreeText ? 'text-[var(--text-primary)]' : 'text-[var(--text-icon)]'
+                      )}
+                    />
+                  </button>
+                </Tooltip.Trigger>
+                <Tooltip.Content>Submit answer</Tooltip.Content>
+              </Tooltip.Root>
             ) : undefined
           }
           type='text'

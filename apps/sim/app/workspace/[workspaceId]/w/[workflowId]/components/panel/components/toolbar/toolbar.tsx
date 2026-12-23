@@ -21,6 +21,7 @@ import {
   handleKeyboardActivation,
   Info,
   OverflowText,
+  Tooltip,
 } from '@sim/emcn'
 import { ChevronDown, Lock, Search } from '@sim/emcn/icons'
 import { RequestAccessModal } from '@/components/access-requests/request-access-action'
@@ -871,14 +872,19 @@ export const Toolbar = memo(
           <h2 className='text-sm text-[var(--text-primary)]'>Toolbar</h2>
           <div className='flex shrink-0 items-center gap-2'>
             {!isSearchActive ? (
-              <Button
-                variant='ghost'
-                className='p-0'
-                aria-label='Search toolbar'
-                onClick={focusSearch}
-              >
-                <Search className='size-3.5' />
-              </Button>
+              <Tooltip.Root>
+                <Tooltip.Trigger asChild>
+                  <Button
+                    variant='ghost'
+                    className='p-0'
+                    aria-label='Search toolbar'
+                    onClick={focusSearch}
+                  >
+                    <Search className='size-3.5' />
+                  </Button>
+                </Tooltip.Trigger>
+                <Tooltip.Content>Search toolbar</Tooltip.Content>
+              </Tooltip.Root>
             ) : (
               <input
                 ref={searchInputRef}

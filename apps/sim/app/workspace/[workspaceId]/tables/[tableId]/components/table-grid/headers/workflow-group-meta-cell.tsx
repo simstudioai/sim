@@ -13,6 +13,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
   PositionedMenu,
+  Tooltip,
 } from '@sim/emcn'
 import {
   ArrowDown,
@@ -546,16 +547,21 @@ export function WorkflowGroupMetaCell({
             </LockedMenuRow>
           ) : (
             <DropdownMenu open={runMenuOpen} onOpenChange={setRunMenuOpen}>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type='button'
-                  className='flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm text-[var(--text-muted)] transition-colors hover-hover:bg-[var(--surface-hover)]'
-                  onClick={(e) => e.stopPropagation()}
-                  aria-label='Run group'
-                >
-                  <PlayOutline className='size-2.5' />
-                </button>
-              </DropdownMenuTrigger>
+              <Tooltip.Root>
+                <Tooltip.Trigger asChild>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type='button'
+                      className='flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm text-[var(--text-muted)] transition-colors hover-hover:bg-[var(--surface-hover)]'
+                      onClick={(e) => e.stopPropagation()}
+                      aria-label='Run group'
+                    >
+                      <PlayOutline className='size-2.5' />
+                    </button>
+                  </DropdownMenuTrigger>
+                </Tooltip.Trigger>
+                <Tooltip.Content>Run group</Tooltip.Content>
+              </Tooltip.Root>
               <DropdownMenuContent
                 align='start'
                 side='bottom'
