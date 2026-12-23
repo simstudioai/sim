@@ -242,6 +242,31 @@ describe('searchZoomMcp', () => {
     expect(logged).not.toContain(numericKey)
   })
 
+  it('logs the row keys of a page that lists its meetings under another field', async () => {
+    const client: ManagedSearchMcpClient = {
+      async call() {
+        return { items: [{ meeting_uuid: IDS[0], topic: 'private' }] }
+      },
+    }
+    await withSearchDiagnostics({}, () =>
+      withSearchProviderDiagnostics({ provider: 'zoom' }, () =>
+        searchZoomMcp(client, INPUT).catch(() => undefined)
+      )
+    )
+    expect(getMockLogger('KnowledgeSearchDiagnostics').info).toHaveBeenCalledWith(
+      'Live search provider completed',
+      expect.objectContaining({
+        responseShapes: [
+          expect.objectContaining({
+            envelopeKeys: ['items'],
+            rowCount: 1,
+            rowKeys: ['meeting_uuid', 'topic'],
+          }),
+        ],
+      })
+    )
+  })
+
   it('reports the provider error when it refused every asset read', async () => {
     await expect(
       searchZoomMcp(

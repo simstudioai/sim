@@ -158,7 +158,10 @@ export async function searchZoomMcp(
       ...(input.native?.cursor ? { next_page_token: input.native.cursor } : {}),
     })
   )
-  recordSearchProviderResponseShape(result, Array.isArray(result.meetings) ? result.meetings : [], {
+  const rows = ['meetings', 'items', 'results', 'data']
+    .map((key) => result[key])
+    .find(Array.isArray)
+  recordSearchProviderResponseShape(result, rows ?? [], {
     envelopeKeys: ZOOM_SEARCH_ENVELOPE_KEYS,
     rowKeys: ZOOM_SEARCH_ROW_KEYS,
     categoryKey: 'meeting_category',
