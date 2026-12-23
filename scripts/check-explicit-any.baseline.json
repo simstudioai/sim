@@ -1086,7 +1086,7 @@
     "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/list-item.test.ts": 1,
     "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/rich-markdown-field.test.tsx": 2,
     "apps/sim/app/workspace/[workspaceId]/home/components/knowledge-search-results/knowledge-search-results.tsx": 1,
-    "apps/sim/app/workspace/[workspaceId]/home/components/knowledge-search-results/search-transitions.test.tsx": 13,
+    "apps/sim/app/workspace/[workspaceId]/home/components/knowledge-search-results/search-transitions.test.tsx": 12,
     "apps/sim/app/workspace/[workspaceId]/home/components/message-content/components/chat-content/external-link.test.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/home/components/message-content/components/source-chip/source-icon.test.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/home/components/message-content/components/special-tags/special-tags.test.tsx": 2,

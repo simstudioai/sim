@@ -636,6 +636,7 @@ async function exerciseViewport(
               composer.evaluate((element) => {
                 let ancestor = element.parentElement
                 while (ancestor) {
+                  if (ancestor.querySelector('h1')) break
                   if (
                     ancestor.scrollHeight > ancestor.clientHeight &&
                     getComputedStyle(ancestor).overflowY === 'auto'
@@ -661,6 +662,18 @@ async function exerciseViewport(
               )
             try {
               await page.setViewportSize({ width, height: 520 })
+              // Home's sections under the composer load per account, so an empty test workspace
+              // can fit the screen; give its scroller room so both scroll boundaries are real.
+              const homeScrolls = await heading.evaluate((element) => {
+                let ancestor = element.parentElement
+                while (ancestor && getComputedStyle(ancestor).overflowY !== 'auto') {
+                  ancestor = ancestor.parentElement
+                }
+                if (!ancestor) return false
+                ancestor.style.paddingBottom = '100vh'
+                return ancestor.scrollHeight > ancestor.clientHeight
+              })
+              assert(homeScrolls, 'Home must scroll for its boundaries to be checked')
               await composer.fill('A draft line\n'.repeat(30))
               await expect
                 .poll(async () => (await readScroll().catch(() => null))?.max ?? 0, {

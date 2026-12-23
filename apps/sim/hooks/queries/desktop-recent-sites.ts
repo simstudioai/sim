@@ -7,6 +7,10 @@ const desktopRecentSiteKeys = {
   all: ['desktop-recent-sites'] as const,
 }
 
+async function fetchRecentSites() {
+  return (await getDesktopBridge()?.browserAgent.getRecentSites?.())?.sites ?? []
+}
+
 /**
  * The sites the desktop app's built-in browser visited last, newest first. Empty outside the desktop
  * app, in a shell that predates the read, and while the built-in browser is switched off. Read again
@@ -16,7 +20,7 @@ export function useDesktopRecentSites() {
   const getRecentSites = getDesktopBridge()?.browserAgent.getRecentSites
   return useQuery({
     queryKey: desktopRecentSiteKeys.all,
-    queryFn: async () => (await getDesktopBridge()?.browserAgent.getRecentSites?.())?.sites ?? [],
+    queryFn: fetchRecentSites,
     enabled: Boolean(getRecentSites),
     staleTime: 0,
   })

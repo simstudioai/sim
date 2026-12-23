@@ -56,7 +56,7 @@ function SiteTiles({ label, sites, target, onOpen }: SiteTilesProps) {
               </span>
               <OverflowText
                 label={site.name}
-                className='w-full text-center text-caption text-[var(--text-secondary)]'
+                className='w-full text-center text-caption text-[var(--text-muted)]'
               />
             </a>
           ))}

@@ -50,7 +50,9 @@ async function show(data: ArrayBuffer) {
   binary.data = data
   const file = { id: 'file-1', key: 'key-1', size: 1, updatedAt: new Date(0) }
   await act(async () => {
-    root.render(<DocxPreview file={file as WorkspaceFileRecord} workspaceId='ws-1' />)
+    root.render(
+      <DocxPreview file={file as WorkspaceFileRecord} workspaceId='ws-1' enableFind={false} />
+    )
   })
   await settle()
 }
