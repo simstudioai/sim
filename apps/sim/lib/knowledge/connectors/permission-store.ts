@@ -199,7 +199,10 @@ export async function readConnectorPermissionMetadata(
   return result
 }
 
-/** The length of one array field of each connector's snapshot metadata, without returning it; 0 when it is not an array. */
+/**
+ * The length of one array field of each connector's snapshot metadata, without returning it. A
+ * connector whose field is missing or not an array is left out, so callers treat its size as unknown.
+ */
 export async function countConnectorMetadataItems(
   connectorIds: readonly string[],
   field: string
@@ -211,10 +214,15 @@ export async function countConnectorMetadataItems(
     const rows = await db
       .select({
         connectorId: table.connectorId,
-        items: sql<number>`case when jsonb_typeof(${value}) = 'array' then jsonb_array_length(${value}) else 0 end`,
+        items: sql<number>`jsonb_array_length(${value})`,
       })
       .from(table)
-      .where(inArray(table.connectorId, connectorIds.slice(offset, offset + 1000)))
+      .where(
+        and(
+          inArray(table.connectorId, connectorIds.slice(offset, offset + 1000)),
+          sql`jsonb_typeof(${value}) = 'array'`
+        )
+      )
     for (const row of rows) counts.set(row.connectorId, Number(row.items))
   }
   return counts
