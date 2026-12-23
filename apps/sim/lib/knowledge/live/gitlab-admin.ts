@@ -1102,8 +1102,8 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
   const checkSingleGroup = () => {
     if (combined) return Promise.resolve()
     singleGroupChecked ??= (async () => {
-      if (MOVED_GROUPS.has(movedKey)) throw groupMoved()
       try {
+        if (MOVED_GROUPS.has(movedKey)) throw groupMoved()
         if (!(await groupMatches(first))) {
           MOVED_GROUPS.set(movedKey, true)
           throw groupMoved()
