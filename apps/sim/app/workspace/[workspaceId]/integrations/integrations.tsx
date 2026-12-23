@@ -22,7 +22,10 @@ import { IntegrationTabsHeader } from '@/app/workspace/[workspaceId]/components/
 import { ResourceOptions } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
 import { READING_OPTIONS_CLASS } from '@/app/workspace/[workspaceId]/components/resource/reading-column'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
-import { IntegrationCategoryFilter } from '@/app/workspace/[workspaceId]/integrations/components/integration-category-filter'
+import {
+  integrationCategoryFilter,
+  integrationCategoryOptions,
+} from '@/app/workspace/[workspaceId]/integrations/components/integration-category-filter'
 import { IntegrationSection } from '@/app/workspace/[workspaceId]/integrations/components/integration-section'
 import { useSavedTokenExpiryLabel } from '@/app/workspace/[workspaceId]/integrations/hooks/use-saved-token-expiry-label'
 import { useScrollRestoration } from '@/app/workspace/[workspaceId]/integrations/hooks/use-scroll-restoration'
@@ -40,11 +43,6 @@ import { useIntegrationAccess } from '@/hooks/use-integration-access'
 const CATALOG: readonly Integration[] = [...INTEGRATIONS].sort((a, b) =>
   a.name.localeCompare(b.name)
 )
-
-/** The category filter's choices, A–Z, from the integrations' types. */
-const CATEGORIES: readonly string[] = [
-  ...new Set(CATALOG.map((integration) => integration.integrationType)),
-].sort((a, b) => a.localeCompare(b))
 
 interface IntegrationItemProps {
   slug: string
@@ -239,12 +237,9 @@ function IntegrationsContent() {
     [getAccess]
   )
 
-  const categoryOptions = [
-    ALL_CATEGORY,
-    ...CATEGORIES.filter((category) =>
-      listedIntegrations.some((integration) => integration.integrationType === category)
-    ),
-  ]
+  const categoryOptions = integrationCategoryOptions(
+    listedIntegrations.map((integration) => integration.integrationType)
+  )
 
   /**
    * A category the viewer's integration policy leaves empty is not offered, so a link or a
@@ -252,6 +247,11 @@ function IntegrationsContent() {
    */
   const selectedCategory = categoryOptions.includes(urlCategory) ? urlCategory : ALL_CATEGORY
   const isAllCategorySelected = selectedCategory === ALL_CATEGORY
+  const categoryFilter = integrationCategoryFilter({
+    categories: categoryOptions,
+    value: selectedCategory,
+    onChange: (category) => void setIntegrationFilters({ category }),
+  })
   const normalizedSearch = urlSearchTerm.trim().toLowerCase()
 
   const visibleIntegrations = listedIntegrations.filter(
@@ -298,13 +298,8 @@ function IntegrationsContent() {
               onChange: setSearchTerm,
               placeholder: 'Search integrations…',
             }}
-            asideEnd={
-              <IntegrationCategoryFilter
-                categories={categoryOptions}
-                value={selectedCategory}
-                onChange={(category) => void setIntegrationFilters({ category })}
-              />
-            }
+            filter={categoryFilter.filter}
+            filterTags={categoryFilter.filterTags}
           />
         </div>
         <div className='flex flex-col gap-8'>
