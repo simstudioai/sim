@@ -130,8 +130,9 @@ target once per process. Every rule in this file applies in both modes.
 - IPC message handlers for `execute`, `cancel`, `fetchResponse`,
   `brokerResponse`
 
-The worker has **no logger**: errors and diagnostics flow through IPC to the
-host, which has `@sim/logger`. `createLogger` or console logging in the worker
-would pull in the app's config and env.
+The worker has **no host-side logger**: errors and diagnostics, including the
+isolate's own console output, flow through IPC to the host, which has
+`@sim/logger`. Adding `createLogger` or `@sim/logger` to the worker would pull in
+the app's config and env.
 
 Anything else is suspect.
