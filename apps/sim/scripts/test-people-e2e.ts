@@ -739,7 +739,7 @@ async function run() {
         await page.keyboard.press('Enter')
         await page.getByRole('link', { name: /^Maya Chen\b/ }).click()
         const backToResults = page
-          .getByRole('link', { name: 'People', exact: true })
+          .getByRole('link', { name: 'Back', exact: true })
           .and(page.locator('a[href*="search=Amara"]'))
         await backToResults.click()
         await expect(directorySearch).toHaveValue('Amara')
@@ -791,7 +791,7 @@ async function run() {
         await page.goto(chartOrigin.href)
         await focused('Felix Ward').click()
         await page
-          .getByRole('link', { name: 'People', exact: true })
+          .getByRole('link', { name: 'Back', exact: true })
           .and(page.locator('a[href*="department=Engineering"]'))
           .click()
         await page.waitForURL(

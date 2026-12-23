@@ -679,7 +679,7 @@ try {
           expected
         )
       }
-      await page.getByRole('link', { name: 'Jira', exact: true }).click()
+      await page.getByRole('link', { name: 'Back', exact: true }).click()
       await expect(firstAccount).toBeVisible()
       await firstAccount.click()
       await expect(policy.getByRole('radio', { name: 'Ask', exact: true })).toBeChecked()
