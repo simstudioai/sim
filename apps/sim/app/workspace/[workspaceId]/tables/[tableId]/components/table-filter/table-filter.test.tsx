@@ -73,7 +73,7 @@ describe('TableFilter', () => {
     })
     const equalsOption = Array.from(
       document.querySelectorAll<HTMLElement>('[role^="menuitem"]')
-    ).find((item) => item.textContent?.trim() === 'equals')
+    ).find((item) => item.textContent?.trim() === '=equals')
     act(() => equalsOption?.click())
 
     expect(valueInput()).not.toBeNull()

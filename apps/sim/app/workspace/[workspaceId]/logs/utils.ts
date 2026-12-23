@@ -180,6 +180,13 @@ const CORE_TRIGGER_ICONS: Record<CoreTriggerType, ComponentType<SVGProps<SVGSVGE
   test: Play,
 }
 
+/** A trigger's 16px mark: a core trigger's glyph, or an integration trigger's brand mark. */
+export function getTriggerIcon(
+  trigger: string
+): ComponentType<SVGProps<SVGSVGElement>> | undefined {
+  return isCoreTrigger(trigger) ? CORE_TRIGGER_ICONS[trigger] : getBlockDisplay(trigger)?.icon
+}
+
 interface TriggerLabelProps {
   trigger: string
   /** Type size; the label inherits it otherwise. */
@@ -192,9 +199,7 @@ interface TriggerLabelProps {
  */
 export function TriggerLabel({ trigger, className }: TriggerLabelProps) {
   const metadata = getIntegrationMetadata(trigger)
-  const IconComponent = isCoreTrigger(trigger)
-    ? CORE_TRIGGER_ICONS[trigger]
-    : getBlockDisplay(trigger)?.icon
+  const IconComponent = getTriggerIcon(trigger)
 
   return React.createElement(
     'span',
