@@ -22,6 +22,7 @@ import { ChevronLeft, ChevronRight, Search } from '@sim/emcn/icons'
 import { useQueryStates } from 'nuqs'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import { QueryLoadError } from '@/components/resource-states'
+import type { SettingsAction } from '@/components/settings/settings-header'
 import { LoadingStatus } from '@/components/ui'
 import { isApiClientError, readableData } from '@/lib/api/client/errors'
 import { CHART_REPORTS_PAGE_SIZE } from '@/lib/api/contracts/people'
@@ -40,6 +41,8 @@ import { useIsMobile } from '@/hooks/use-is-mobile'
 
 interface PeopleChartProps {
   organizationId: string
+  /** The page's actions (Sync directory, Import), at the end of the control bar. */
+  actions?: SettingsAction[]
 }
 
 interface FindPersonProps {
@@ -96,7 +99,7 @@ function ReportingPath({ children }: ReportingPathProps) {
   )
 }
 
-export function PeopleChart({ organizationId }: PeopleChartProps) {
+export function PeopleChart({ organizationId, actions }: PeopleChartProps) {
   const { organization } = useOrganizationContext()
   const [origin, setView] = useQueryStates(peopleParsers, peopleUrlKeys)
   const { focus, page } = origin
@@ -183,6 +186,7 @@ export function PeopleChart({ organizationId }: PeopleChartProps) {
             </div>
           </>
         }
+        actions={actions}
       />
       {chart.error && !notFound && (
         <QueryLoadError query={chart} fallback="Couldn't load the org chart" />

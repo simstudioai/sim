@@ -9,7 +9,7 @@ import dynamic from 'next/dynamic'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { ResourceLoadError, ResourceNoResults } from '@/components/resource-states'
-import type { SettingsAction } from '@/components/settings/settings-header'
+import { type SettingsAction, SettingsActionChip } from '@/components/settings/settings-header'
 import { LoadingStatus } from '@/components/ui/loading-status'
 import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import { getDocumentIndexingStatus } from '@/lib/knowledge/documents/types'
@@ -1116,52 +1116,64 @@ export function Document({
     [saveLabel, handleSaveClick, isDirty, saveStatus]
   )
 
-  /** Where an open chunk's Tokenizer and token count sit in the header, before Save. */
+  /** Where an open chunk's Tokenizer and token count sit on its control bar, before Save. */
   const [chunkStatusElement, setChunkStatusElement] = useState<HTMLElement | null>(null)
   const chunkStatusSlot = useMemo(
     () => <div ref={setChunkStatusElement} className='contents' />,
     []
   )
 
-  const editorActions = useMemo<SettingsAction[]>(() => {
-    const actions: SettingsAction[] = [
-      {
-        label: 'Previous chunk',
-        icon: ChevronUp,
-        onSelect: handleNavigatePrev,
-        disabled: !canNavigatePrev,
-      },
-      {
-        label: 'Next chunk',
-        icon: ChevronDown,
-        onSelect: handleNavigateNextChunk,
-        disabled: !canNavigateNext,
-      },
+  /** Previous and Next lead the open chunk's control bar; Save ends it. */
+  const chunkNavigation = useMemo(
+    () => (
+      <>
+        <SettingsActionChip
+          action={{
+            label: 'Previous chunk',
+            icon: ChevronUp,
+            onSelect: handleNavigatePrev,
+            disabled: !canNavigatePrev,
+          }}
+          mobileIconOnly
+        />
+        <SettingsActionChip
+          action={{
+            label: 'Next chunk',
+            icon: ChevronDown,
+            onSelect: handleNavigateNextChunk,
+            disabled: !canNavigateNext,
+          }}
+          mobileIconOnly
+        />
+      </>
+    ),
+    [handleNavigatePrev, canNavigatePrev, handleNavigateNextChunk, canNavigateNext]
+  )
+
+  const editorActions = useMemo<SettingsAction[]>(
+    () =>
+      userPermissions.hasEditRole && !isConnectorDocument
+        ? [
+            {
+              id: 'save',
+              label: saveLabel,
+              onSelect: handleSaveClick,
+              disabled: !canEdit || !isDirty || saveStatus === 'saving',
+              disabledReason: editPausedReason,
+            },
+          ]
+        : [],
+    [
+      userPermissions.hasEditRole,
+      canEdit,
+      editPausedReason,
+      isConnectorDocument,
+      saveLabel,
+      handleSaveClick,
+      isDirty,
+      saveStatus,
     ]
-    if (userPermissions.hasEditRole && !isConnectorDocument) {
-      actions.push({
-        id: 'save',
-        label: saveLabel,
-        onSelect: handleSaveClick,
-        disabled: !canEdit || !isDirty || saveStatus === 'saving',
-        disabledReason: editPausedReason,
-      })
-    }
-    return actions
-  }, [
-    handleNavigatePrev,
-    canNavigatePrev,
-    handleNavigateNextChunk,
-    canNavigateNext,
-    userPermissions.hasEditRole,
-    canEdit,
-    editPausedReason,
-    isConnectorDocument,
-    saveLabel,
-    handleSaveClick,
-    isDirty,
-    saveStatus,
-  ])
+  )
 
   /**
    * Ahead of the editor branches on purpose — `selectedChunkId` renders the chunk editor
@@ -1209,12 +1221,8 @@ export function Document({
     return (
       <>
         <Resource>
-          <Resource.Header
-            icon={FileText}
-            breadcrumbs={newChunkBreadcrumbs}
-            actions={createActions}
-            aside={chunkStatusSlot}
-          />
+          <Resource.Header icon={FileText} breadcrumbs={newChunkBreadcrumbs} />
+          <Resource.Options trailing={chunkStatusSlot} actions={createActions} />
           {loadErrors}
           <ChunkEditor
             key='new-chunk'
@@ -1245,6 +1253,7 @@ export function Document({
       return (
         <Resource>
           <Resource.Header icon={FileText} breadcrumbs={loadingBreadcrumbs} />
+          <Resource.Options inert aside={chunkNavigation} />
           {loadErrors}
           {isChunkViewBlocked ? null : <LoadingStatus>Loading chunk…</LoadingStatus>}
         </Resource>
@@ -1254,11 +1263,11 @@ export function Document({
     return (
       <>
         <Resource>
-          <Resource.Header
-            icon={FileText}
-            breadcrumbs={editChunkBreadcrumbs}
+          <Resource.Header icon={FileText} breadcrumbs={editChunkBreadcrumbs} />
+          <Resource.Options
+            aside={chunkNavigation}
+            trailing={chunkStatusSlot}
             actions={editorActions}
-            aside={chunkStatusSlot}
           />
           {loadErrors}
           <ChunkEditor
@@ -1304,18 +1313,14 @@ export function Document({
   return (
     <>
       <Resource onContextMenu={handleEmptyContextMenu}>
-        <Resource.Header
-          icon={FileText}
-          breadcrumbs={breadcrumbs}
-          trailActions={trailActions}
-          actions={userPermissions.hasEditRole ? [newChunkAction] : []}
-        />
+        <Resource.Header icon={FileText} breadcrumbs={breadcrumbs} trailActions={trailActions} />
         <Resource.Options
           inert={!documentData}
           search={searchConfig}
           sort={sortConfig}
           filterTags={filterTags}
           filter={{ content: filterContent }}
+          actions={userPermissions.hasEditRole ? [newChunkAction] : undefined}
         />
         {loadErrors}
         <Resource.Table

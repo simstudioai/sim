@@ -5,6 +5,7 @@ import { ChipTabs } from '@sim/emcn'
 import { RefreshCw, Users } from '@sim/emcn/icons'
 import dynamic from 'next/dynamic'
 import { useQueryStates } from 'nuqs'
+import type { SettingsAction } from '@/components/settings/settings-header'
 import { LoadingStatus } from '@/components/ui'
 import { IMPORT_PEOPLE_ACTION } from '@/app/o/[organizationId]/people/columns'
 import { PeopleDirectory } from '@/app/o/[organizationId]/people/people-directory'
@@ -40,6 +41,22 @@ export function People({ organizationId }: PeopleProps) {
   const openSync = () => void setView({ panel: 'sync' }, { history: 'push' })
   const currentView = view ?? (search || department || departmentKey ? 'directory' : 'chart')
 
+  const actions: SettingsAction[] = viewer.isAdmin
+    ? [
+        {
+          id: 'sync',
+          label: 'Sync directory',
+          icon: RefreshCw,
+          onSelect: openSync,
+        },
+        {
+          ...IMPORT_PEOPLE_ACTION,
+          id: 'import',
+          onSelect: () => setImportOpen(true),
+        },
+      ]
+    : []
+
   const viewSwitch = (
     <ChipTabs
       aria-label='People view'
@@ -51,36 +68,15 @@ export function People({ organizationId }: PeopleProps) {
 
   return (
     <Resource>
-      <Resource.Header
-        icon={Users}
-        title='People'
-        tabs={viewSwitch}
-        actions={
-          viewer.isAdmin
-            ? [
-                {
-                  id: 'sync',
-                  label: 'Sync directory',
-                  icon: RefreshCw,
-                  onSelect: openSync,
-                },
-                {
-                  ...IMPORT_PEOPLE_ACTION,
-                  id: 'import',
-                  onSelect: () => setImportOpen(true),
-                },
-              ]
-            : []
-        }
-      />
+      <Resource.Header icon={Users} title='People' tabs={viewSwitch} />
       {/* Without its own boundary, the chart's lazy chunk holds the page's boundary, header
-          included, unhydrated, and React drops clicks on its actions until the chunk loads. */}
+          included, unhydrated, and React drops clicks on its tabs until the chunk loads. */}
       {currentView === 'chart' ? (
         <Suspense fallback={<LoadingStatus>Loading org chart…</LoadingStatus>}>
-          <PeopleChart organizationId={organizationId} />
+          <PeopleChart organizationId={organizationId} actions={actions} />
         </Suspense>
       ) : (
-        <PeopleDirectory organizationId={organizationId} />
+        <PeopleDirectory organizationId={organizationId} actions={actions} />
       )}
       {importOpen && !panel && viewer.isAdmin && (
         <PeopleImportModal organizationId={organizationId} onClose={() => setImportOpen(false)} />

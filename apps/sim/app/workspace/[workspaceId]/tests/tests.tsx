@@ -121,9 +121,10 @@ export function Tests({ workspaceId }: TestsProps) {
 
   return (
     <Resource>
-      <Resource.Header
-        icon={ShieldCheck}
-        title='Tests'
+      <Resource.Header icon={ShieldCheck} title='Tests' />
+      <Resource.Options
+        search={searchConfig}
+        sort={sortConfig}
         actions={
           canEdit
             ? [
@@ -144,7 +145,6 @@ export function Tests({ workspaceId }: TestsProps) {
             : undefined
         }
       />
-      <Resource.Options search={searchConfig} sort={sortConfig} />
       <Resource.Table
         columns={TEST_COLUMNS}
         rows={rows}

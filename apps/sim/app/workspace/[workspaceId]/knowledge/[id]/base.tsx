@@ -975,7 +975,7 @@ export function KnowledgeBase({
     ]
   )
 
-  const headerActions: SettingsAction[] = useMemo(
+  const pageActions: SettingsAction[] = useMemo(
     () => [
       ...(canAddConnector && userPermissions.hasEditRole && knowledgeBase
         ? [
@@ -1263,7 +1263,6 @@ export function KnowledgeBase({
           icon={FOLDERED_RESOURCE_HEADERS.knowledge_base.rootIcon}
           breadcrumbs={breadcrumbs}
           trailActions={trailActions}
-          actions={headerActions}
         />
         <Resource.Options
           inert={!knowledgeBase}
@@ -1276,6 +1275,7 @@ export function KnowledgeBase({
           filter={filterContent ? { content: filterContent } : undefined}
           filterTags={filterTags}
           aside={connectorBadges}
+          actions={pageActions}
         />
         {knowledgeBaseError && (
           <ResourceLoadError

@@ -152,9 +152,10 @@ export function SimLinks({ organizationId }: SimLinksProps) {
 
   return (
     <Resource>
-      <Resource.Header
-        icon={Link}
-        title='Links'
+      <Resource.Header icon={Link} title='Links' />
+      <Resource.Options
+        search={searchConfig}
+        sort={sortConfig}
         actions={[
           ...(hosted
             ? [
@@ -167,7 +168,6 @@ export function SimLinks({ organizationId }: SimLinksProps) {
           ...(loadBlocked ? [] : [{ ...NEW_SIM_LINK_ACTION, id: 'create', onSelect: startCreate }]),
         ]}
       />
-      <Resource.Options search={searchConfig} sort={sortConfig} />
       {links.error && (loadBlocked || !links.isFetchNextPageError) && (
         <QueryLoadError query={links} fallback="Couldn't load links" />
       )}

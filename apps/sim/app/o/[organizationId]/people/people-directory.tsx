@@ -7,6 +7,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { QueryLoadError, ResourceNoResults } from '@/components/resource-states'
+import type { SettingsAction } from '@/components/settings/settings-header'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { PersonSummary } from '@/lib/api/contracts/people'
 import { organizationRoutes } from '@/lib/navigation/paths'
@@ -45,9 +46,11 @@ function personCell(person: PersonSummary) {
 
 interface PeopleProps {
   organizationId: string
+  /** The page's actions (Sync directory, Import), at the end of the control bar. */
+  actions?: SettingsAction[]
 }
 
-export function PeopleDirectory({ organizationId }: PeopleProps) {
+export function PeopleDirectory({ organizationId, actions }: PeopleProps) {
   const router = useRouter()
   const [origin, setView] = useQueryStates(peopleParsers, peopleUrlKeys)
   const { search, department, departmentKey } = origin
@@ -140,6 +143,7 @@ export function PeopleDirectory({ organizationId }: PeopleProps) {
     <>
       <Resource.Options
         search={searchConfig}
+        actions={actions}
         filter={{
           active: hasDepartment,
           content: (

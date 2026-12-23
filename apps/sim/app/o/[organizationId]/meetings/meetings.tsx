@@ -196,8 +196,8 @@ export function Meetings({ organizationId }: MeetingsProps) {
             onChange={(next) => void setView({ view: next })}
           />
         }
-        actions={[action]}
       />
+      <Resource.Options actions={[action]} />
       {meetings.error && (loadBlocked || !meetings.isFetchNextPageError) && (
         <QueryLoadError query={meetings} fallback="Couldn't load meetings" />
       )}

@@ -1218,7 +1218,7 @@ function KnowledgeContent() {
     bodyDropFolderId: isSearching ? undefined : currentFolderId,
   })
 
-  const headerActions: SettingsAction[] = useMemo(
+  const pageActions: SettingsAction[] = useMemo(
     () =>
       hasEditRole
         ? [
@@ -1506,7 +1506,6 @@ function KnowledgeContent() {
           title={ROOT_BREADCRUMB_LABEL}
           breadcrumbs={listBreadcrumbs}
           trailActions={openFolderActions}
-          actions={headerActions}
           breadcrumbDrop={rowDragDropConfig.breadcrumb}
         />
         <Resource.Options
@@ -1514,6 +1513,7 @@ function KnowledgeContent() {
           sort={sortConfig}
           filterTags={filterTags}
           filter={filterConfig}
+          actions={pageActions}
         />
         {error && (
           <ResourceLoadError

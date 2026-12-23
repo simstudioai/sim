@@ -228,9 +228,8 @@ export function Table({
   useTableEventStream({ tableId, workspaceId, onUsageLimitReached })
 
   // Live table presence (cell-selection carets + avatars). Runs in both modes so the
-  // mothership chat panel shows collaborators' live selections too. The avatar stack lives
-  // only in the `!embedded` Resource.Header, so the embedded panel gets carets without avatars
-  // for free — matching the panel's own-chrome layout.
+  // mothership chat panel shows collaborators' live selections too. The avatar stack shows only
+  // on the page's control bar, so the embedded panel gets carets without avatars.
   const { otherUsers: presenceUsers, remoteSelections, emitCellSelection } = useTableRoom(tableId)
 
   const [slideout, dispatch] = useReducer(slideoutReducer, { kind: 'none' })
@@ -1407,7 +1406,7 @@ export function Table({
   ])
 
   const insertLocked = tableData?.locks.insertLocked ?? false
-  const headerActions = useMemo(
+  const pageActions = useMemo(
     (): SettingsAction[] =>
       hasEditRole && tableAvailable
         ? [
@@ -1572,19 +1571,24 @@ export function Table({
     [filterOpen, effectiveFilter, handleToggleFilter]
   )
 
-  const runStatus =
-    embedded && (selection.totalRunning > 0 || selection.hasActiveDispatch) ? (
-      <RunStatusControl
-        running={selection.totalRunning}
-        queueing={!selection.hasRunningCell}
-        onStopAll={onStopAll}
-        isStopping={cancelRunsMutation.isPending}
-      />
-    ) : null
-
-  /** Right-aligned slot: the embedded view's run control, or the page's Export. Left `undefined`
-   *  when absent so the options bar doesn't render an empty flex row. */
-  const optionsTrailing = runStatus || (embedded ? undefined : exportChip)
+  const running = selection.totalRunning > 0 || selection.hasActiveDispatch
+  /** The run control (Stop all), then Export, at the bar's end before Import CSV. The embedded
+   *  panel leaves out Export, as before. */
+  const exportControl = embedded ? undefined : exportChip
+  const optionsTrailing =
+    running || exportControl ? (
+      <>
+        {running && (
+          <RunStatusControl
+            running={selection.totalRunning}
+            queueing={!selection.hasRunningCell}
+            onStopAll={onStopAll}
+            isStopping={cancelRunsMutation.isPending}
+          />
+        )}
+        {exportControl}
+      </>
+    ) : undefined
 
   useEffect(() => {
     if (!embedded || !onViewContextChange || !tableAvailable || !viewsAvailable) return
@@ -1611,23 +1615,6 @@ export function Table({
           icon={FOLDERED_RESOURCE_HEADERS.table.rootIcon}
           breadcrumbs={breadcrumbs}
           trailActions={trailActions}
-          actions={headerActions}
-          aside={
-            <div className='flex items-center gap-1.5'>
-              {presenceUsers.length > 0 && (
-                <PresenceAvatars users={presenceUsers} className='mr-1' />
-              )}
-              <ImportProgressMenu workspaceId={workspaceId} tableId={tableId} />
-              {selection.totalRunning > 0 || selection.hasActiveDispatch ? (
-                <RunStatusControl
-                  running={selection.totalRunning}
-                  queueing={!selection.hasRunningCell}
-                  onStopAll={onStopAll}
-                  isStopping={cancelRunsMutation.isPending}
-                />
-              ) : null}
-            </div>
-          }
         />
       )}
       {viewsError && tableAvailable && (
@@ -1637,30 +1624,33 @@ export function Table({
           onRetry={() => void refetchViews()}
         />
       )}
-      {/* Sort + filter render in both modes. In embedded (mothership) mode there's no
-            Resource.Header, so the run/stop control rides in the options bar — pinned
-            right, opposite the menu cluster. */}
+      {/* The control bar renders in both modes; the embedded (mothership) panel has no header
+          and leaves out presence, import progress and Import CSV, as before. */}
       <Resource.Options
         inert={!tableData}
         sort={sortConfig}
         filter={filterConfig}
         filterTags={filterTags}
         aside={
-          viewsAvailable ? (
-            <ViewsMenu
-              views={views}
-              activeViewId={activeView?.id ?? null}
-              onSelect={handleSelectView}
-              onRename={handleRenameView}
-              onSetDefault={handleSetDefaultView}
-              onDelete={handleDeleteView}
-              onNewView={handleNewView}
-              canEdit={userPermissions.hasEditRole}
-              editPausedReason={userPermissions.editPausedReason}
-            />
-          ) : (
-            VIEWS_MENU_PLACEHOLDER
-          )
+          <>
+            {!embedded && presenceUsers.length > 0 && <PresenceAvatars users={presenceUsers} />}
+            {!embedded && <ImportProgressMenu workspaceId={workspaceId} tableId={tableId} />}
+            {viewsAvailable ? (
+              <ViewsMenu
+                views={views}
+                activeViewId={activeView?.id ?? null}
+                onSelect={handleSelectView}
+                onRename={handleRenameView}
+                onSetDefault={handleSetDefaultView}
+                onDelete={handleDeleteView}
+                onNewView={handleNewView}
+                canEdit={userPermissions.hasEditRole}
+                editPausedReason={userPermissions.editPausedReason}
+              />
+            ) : (
+              VIEWS_MENU_PLACEHOLDER
+            )}
+          </>
         }
         asideEnd={
           <ColumnsMenu
@@ -1671,6 +1661,7 @@ export function Table({
           />
         }
         trailing={optionsTrailing}
+        actions={embedded ? undefined : pageActions}
       />
       {filterOpen && (
         <TableFilter

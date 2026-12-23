@@ -90,29 +90,26 @@ export function Skills() {
 
   return (
     <div className='flex h-full flex-col bg-[var(--bg)]'>
-      <IntegrationTabsHeader
-        active='skills'
-        workspaceId={workspaceId}
-        actions={
-          canEdit
-            ? [
-                {
-                  id: 'add',
-                  label: 'New skill',
-                  icon: Plus,
-                  onSelect: () => router.push(`${skillsHref}/new`),
-                  disabled: !data,
-                },
-              ]
-            : []
-        }
-      />
+      <IntegrationTabsHeader active='skills' workspaceId={workspaceId} />
       <Resource.Body width='reading' className='gap-6 pt-4'>
         <ShowcaseWithExplore prompt='Explain the skills in Sim and which ones I should add to my agents.' />
         <div className={READING_OPTIONS_CLASS}>
           <ResourceOptions
             inset={false}
             search={{ value: searchTerm, onChange: setSearchTerm, placeholder: 'Search skills…' }}
+            actions={
+              canEdit
+                ? [
+                    {
+                      id: 'add',
+                      label: 'New skill',
+                      icon: Plus,
+                      onSelect: () => router.push(`${skillsHref}/new`),
+                      disabled: !data,
+                    },
+                  ]
+                : []
+            }
           />
         </div>
         <div className='flex flex-col gap-8'>

@@ -34,6 +34,7 @@ interface LiveMemberIntegrationsProps {
   navigationSearch: string
   onSearchChange: (value: string) => void
   intro?: ReactNode
+  /** A page action that is not a plain chip (Slack onboarding's), at the end of the control bar. */
   action?: ReactNode
 }
 
@@ -129,7 +130,7 @@ export function LiveMemberIntegrations({
   return (
     <Resource>
       <div className={READING_FRAME_CLASS}>
-        <Resource.Header reading icon={Integration} title='Connect' aside={action} />
+        <Resource.Header reading icon={Integration} title='Connect' />
         <Resource.Options
           search={{
             value: navigationSearch,
@@ -137,6 +138,7 @@ export function LiveMemberIntegrations({
             onClearAll: () => onSearchChange(''),
             placeholder: 'Search connections…',
           }}
+          trailing={action}
         />
       </div>
       <Resource.Body width='reading' className='gap-8'>

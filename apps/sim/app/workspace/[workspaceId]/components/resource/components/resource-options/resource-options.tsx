@@ -23,6 +23,11 @@ import {
   Search,
   X,
 } from '@sim/emcn'
+import {
+  orderHeaderActions,
+  type SettingsAction,
+  SettingsActionChip,
+} from '@/components/settings/settings-header'
 import { FloatingOverflowText } from '@/app/workspace/[workspaceId]/components/resource/components/floating-overflow-text'
 
 const SEARCH_ICON = (
@@ -105,10 +110,10 @@ interface ResourceOptionsProps {
   /**
    * Lightweight control rendered immediately to the LEFT of the filter/sort
    * cluster, forming one group with it — e.g. the knowledge view's
-   * connected-source badge or the table editor's embedded run/stop control. With
-   * a search the group is pushed right (opposite the search); without one it
-   * stays left-aligned (the embedded table editor). Keep it to badges/status
-   * widgets; primary actions belong in the header's `actions`.
+   * connected-source badges, or the table's presence avatars, import progress and
+   * views menu. With a search the group is pushed right (opposite the search);
+   * without one it stays left-aligned (the table editor). Keep it to badges,
+   * status widgets and view controls; actions belong in `trailing` or `actions`.
    */
   aside?: ReactNode
   /**
@@ -119,10 +124,17 @@ interface ResourceOptionsProps {
   asideEnd?: ReactNode
   /**
    * Control pinned to the far RIGHT of the bar, opposite the filter/sort cluster —
-   * e.g. the table editor's Save-view button. Unlike `aside` it is a real action,
-   * so it is separated from the menu group rather than joined to it.
+   * e.g. the table editor's Stop all and Export, or a file's Download. Unlike
+   * `aside` it is a real action, so it is separated from the menu group rather
+   * than joined to it.
    */
   trailing?: ReactNode
+  /**
+   * The page's actions on what it holds (New table, Upload, Import CSV, Run all, …), as quiet
+   * chips at the bar's right end after `trailing`, the main action last and a destructive one
+   * after it. The record's own commands (Rename, Share, Delete) sit on the header's trail instead.
+   */
+  actions?: SettingsAction[]
   /**
    * The bar's own page gutter and spacing. Off inside a reading column, whose gutter and gap
    * already place it.
@@ -144,6 +156,7 @@ export const ResourceOptions = memo(function ResourceOptions({
   aside,
   asideEnd,
   trailing,
+  actions,
   inset = true,
   inert = false,
 }: ResourceOptionsProps) {
@@ -160,7 +173,8 @@ export const ResourceOptions = memo(function ResourceOptions({
 
   const sortChip = sort?.active && sort.onClear ? sort : null
   const hasChips = Boolean(filterTags?.length) || sortChip !== null
-  const hasContent = search || sort || filter || aside || asideEnd || trailing || hasChips
+  const hasEnd = Boolean(trailing) || Boolean(actions?.length)
+  const hasContent = search || sort || filter || aside || asideEnd || hasEnd || hasChips
   if (!hasContent) return null
   const hasMenus = Boolean(aside) || Boolean(filter) || Boolean(sort) || Boolean(asideEnd)
 
@@ -202,22 +216,24 @@ export const ResourceOptions = memo(function ResourceOptions({
             {sortChip && <SortChip config={sortChip} />}
           </div>
         )}
-        {/* `ml-auto` moves to `trailing` when present so the menu cluster stays put
-            and only the trailing action is pushed to the far edge. The last chip outsets its
-            padding so its label ends on the table's edge. */}
+        {/* `ml-auto` moves to the end group when present so the menu cluster stays put and
+            only the trailing controls and actions are pushed to the far edge. The last chip
+            outsets its padding so its label ends on the table's edge. */}
         {hasMenus && (
           <div
             className={cn(
               'flex min-w-0 flex-wrap items-center gap-1.5 @4xl/options:shrink-0 @4xl/options:flex-nowrap',
               search && '@max-4xl/options:contents',
-              search && !trailing && !search.fixedWidth && 'ml-auto',
-              !trailing && '-mr-2'
+              search && !hasEnd && !search.fixedWidth && 'ml-auto',
+              !hasEnd && '-mr-2'
             )}
           >
             {aside && (
+              // `empty:hidden`: a status widget that renders nothing (no imports running) leaves
+              // no blank row on a narrow bar.
               <div
                 className={cn(
-                  'flex min-w-0 flex-wrap items-center gap-1.5 @4xl/options:flex-nowrap',
+                  'flex min-w-0 flex-wrap items-center gap-1.5 empty:hidden @4xl/options:flex-nowrap',
                   search && '@max-4xl/options:order-last @max-4xl/options:basis-full'
                 )}
               >
@@ -292,8 +308,13 @@ export const ResourceOptions = memo(function ResourceOptions({
             {asideEnd}
           </div>
         )}
-        {trailing && (
-          <div className='-mr-2 ml-auto flex shrink-0 items-center gap-1.5'>{trailing}</div>
+        {hasEnd && (
+          <div className='-mr-2 ml-auto flex shrink-0 items-center gap-1'>
+            {trailing}
+            {orderHeaderActions(actions).map(({ action }) => (
+              <SettingsActionChip key={action.id ?? action.label} action={action} mobileIconOnly />
+            ))}
+          </div>
         )}
       </div>
     </div>
