@@ -18,9 +18,7 @@ import {
   FloatingTooltip,
   isTextClipped,
   Spinner,
-  toast,
   Tooltip,
-  useCopyToClipboard,
   useFloatingTooltip,
 } from '@sim/emcn'
 import { Pencil, Plus, TagIcon, Trash, Upload, X } from '@sim/emcn/icons'
@@ -71,6 +69,7 @@ import type {
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { resourceListState } from '@/app/workspace/[workspaceId]/components/resource/resource-list-state'
+import { copyRecordId } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { SearchHighlight } from '@/app/workspace/[workspaceId]/components/search-highlight/search-highlight'
 import { DocumentTagsModal } from '@/app/workspace/[workspaceId]/knowledge/[id]/[documentId]/components'
 import {
@@ -278,7 +277,6 @@ export function KnowledgeBase({
 
   useOAuthReturnForKBConnectors(id)
   const userPermissions = useUserPermissionsContext()
-  const { copy: copyToClipboard } = useCopyToClipboard()
   const { isCapabilityAllowed } = usePermissionConfig()
   const { hasChoices: canAddConnector } = useKnowledgeConnectorAccess({
     scope: { kind: 'workspace', workspaceId },
@@ -1491,11 +1489,7 @@ export function KnowledgeBase({
         }
         onCopyId={
           contextMenuDocument && selectedDocumentCount === 1
-            ? () =>
-                void copyToClipboard(contextMenuDocument.id).then((copied) => {
-                  if (copied) toast.success('ID copied')
-                  else toast.error("Couldn't copy ID")
-                })
+            ? () => copyRecordId(contextMenuDocument.id)
             : undefined
         }
         onOpenSource={

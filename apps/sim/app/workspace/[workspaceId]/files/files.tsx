@@ -100,6 +100,7 @@ import {
 import { resourceListState } from '@/app/workspace/[workspaceId]/components/resource/resource-list-state'
 import { selectionLabel } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
 import { useResourceRowSelection } from '@/app/workspace/[workspaceId]/components/resource/use-resource-row-selection'
+import { copyRecordId } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { UnsavedChangesModal } from '@/app/workspace/[workspaceId]/components/unsaved-changes-modal'
 import { DeleteConfirmModal } from '@/app/workspace/[workspaceId]/files/components/delete-confirm-modal'
 import { FileRowContextMenu } from '@/app/workspace/[workspaceId]/files/components/file-row-context-menu'
@@ -1502,14 +1503,9 @@ function FilesContent() {
 
   const handleContextMenuCopyId = useCallback(() => {
     const item = contextMenuItemRef.current
-    if (item) {
-      void copyToClipboard(item.id).then((copied) => {
-        if (copied) toast.success('ID copied')
-        else toast.error("Couldn't copy ID")
-      })
-    }
+    if (item) copyRecordId(item.id)
     closeContextMenu()
-  }, [closeContextMenu, copyToClipboard])
+  }, [closeContextMenu])
 
   const handleContextMenuDownload = useCallback(() => {
     const item = contextMenuItemRef.current
