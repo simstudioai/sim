@@ -77,6 +77,8 @@ export const appToExtensionMessageSchema = z.discriminatedUnion('type', [
   z.strictObject({ ...envelope, type: z.literal('signed-in') }),
   /** Sim Home asks the new tab for Chrome's most visited sites; it answers only once allowed. */
   z.strictObject({ ...envelope, type: z.literal('top-sites-request') }),
+  /** Sim Home stopped showing them, as when a chat opens in the new tab: Show most visited hides. */
+  z.strictObject({ ...envelope, type: z.literal('top-sites-release') }),
   z.strictObject({ ...envelope, type: z.literal('ready'), sessionId: z.uuid() }),
   z.strictObject({ ...envelope, type: z.literal('composer-focused'), sessionId: z.uuid() }),
   z.strictObject({ ...envelope, type: z.literal('unavailable'), sessionId: z.uuid() }),

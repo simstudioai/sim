@@ -93,7 +93,8 @@ interface ChromeMostVisitedProps {
 /**
  * Chrome's most visited sites, on the Sim New Tab. The extension reads them only once the person
  * turns them on from its own page (Show most visited), then passes them in; Home asks for them when
- * it shows, and shows nothing until they arrive. A tile replaces the new tab, as Chrome's do.
+ * it shows, shows nothing until they arrive, and lets go when it leaves so the extension hides Show
+ * most visited. A tile replaces the new tab, as Chrome's do.
  */
 export function ChromeMostVisited({ origins }: ChromeMostVisitedProps) {
   const [sites, setSites] = useState<Site[]>([])
@@ -111,13 +112,15 @@ export function ChromeMostVisited({ origins }: ChromeMostVisitedProps) {
       )
     }
     window.addEventListener('message', onMessage)
-    const request: AppToExtensionMessage = {
-      channel: 'sim-extension',
-      version: 1,
-      type: 'top-sites-request',
+    const post = (type: 'top-sites-request' | 'top-sites-release') => {
+      const message: AppToExtensionMessage = { channel: 'sim-extension', version: 1, type }
+      for (const origin of origins) window.parent.postMessage(message, origin)
     }
-    for (const origin of origins) window.parent.postMessage(request, origin)
-    return () => window.removeEventListener('message', onMessage)
+    post('top-sites-request')
+    return () => {
+      window.removeEventListener('message', onMessage)
+      post('top-sites-release')
+    }
   }, [origins])
   return <SiteTiles label='Most visited' target='_top' sites={sites} />
 }
