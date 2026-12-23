@@ -1099,7 +1099,7 @@ describe('the scheduled reconcile of a settled directory', () => {
     expect(repair.report).toMatchObject({ grantsAdded: 1 })
     expect(repair.lockingTransactions).toBe(1)
     expect(await grantedUsers(directory)).toEqual(userIdsOf(people))
-  }, 600_000)
+  }, 120_000)
 })
 
 describe('the backstops', () => {

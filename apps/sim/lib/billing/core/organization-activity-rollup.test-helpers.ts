@@ -305,7 +305,7 @@ export async function legacySummary(testCase: Case, timezone: string) {
   return summarizeActivityDays(await readActivityDays(scope, timezone), timestamps, bucket)
 }
 
-/** Every case in each zone, labelled, in the order assertions report them. */
+/** Every case in each zone, in the order assertions report them. */
 function zonedCases(timezones: string[]) {
   return timezones.flatMap((timezone) =>
     cases(timezone).map((testCase) => ({ testCase, timezone }))
