@@ -32,6 +32,12 @@ Pin the chart with `--version`. Each chart version installs its `appVersion` rel
 
 Read every entry between your current release and the target. Chart-only value changes are in the chart's [CHANGELOG](https://github.com/simstudioai/sim/blob/main/helm/sim/CHANGELOG.md); read every chart version you cross.
 
+### v0.9.90
+
+| Change | What to do |
+| --- | --- |
+| `ACTIVITY_ROLLUP_MAINTENANCE` and `ORGANIZATION_ACTIVITY_ROLLUP_READS` are no longer read: the `activity-rollup` cron always maintains the hourly activity summaries, and the organization Activity tab reads them where they cover the window, reading workflow runs directly otherwise. | Remove both variables, and keep the `activity-rollup` cron enabled. The first backfill reads past runs at `ACTIVITY_ROLLUP_BACKFILL_ROWS_PER_SECOND` (default 20000); lower it if that load is too much for your database. |
+
 ### v0.9.86
 
 | Change | What to do |
