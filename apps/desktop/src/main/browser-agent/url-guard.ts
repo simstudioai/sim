@@ -175,6 +175,8 @@ const activeDnsLookupsByRequester = new Map<
 let queuedDnsLookups = 0
 interface DnsLookupWaiter {
   grant: () => void
+  /** Drops the waiter from its line and fails its lookup. */
+  cancel: (error: Error) => void
   navigation: boolean
 }
 /**
@@ -218,6 +220,13 @@ async function acquireDnsLookupSlot(
     return
   }
   const queue = dnsLookupWaiters.get(requester) ?? []
+  // A tab waits for one navigation at most: a newer one replaces it, as it replaces the page load.
+  // The shared lane is not one tab (each task browser's pre-tab checks wait there), so it keeps all.
+  const supersededNavigation =
+    navigation && requester !== SHARED_REQUESTER
+      ? queue.find((waiter) => waiter.navigation)
+      : undefined
+  supersededNavigation?.cancel(new Error('A newer navigation replaced this one'))
   if (
     queuedDnsLookups >= MAX_QUEUED_DNS_LOOKUPS ||
     // A page's own navigation never counts against the share its subresources filled.
@@ -234,18 +243,20 @@ async function acquireDnsLookupSlot(
         clearTimeout(timer)
         resolve()
       },
+      cancel: (error) => {
+        clearTimeout(timer)
+        const waiting = dnsLookupWaiters.get(requester)
+        const index = waiting?.indexOf(waiter) ?? -1
+        if (waiting && index >= 0) {
+          waiting.splice(index, 1)
+          queuedDnsLookups--
+          if (waiting.length === 0) dnsLookupWaiters.delete(requester)
+        }
+        reject(error)
+      },
       navigation,
     }
-    const timer = setTimeout(() => {
-      const waiting = dnsLookupWaiters.get(requester)
-      const index = waiting?.indexOf(waiter) ?? -1
-      if (waiting && index >= 0) {
-        waiting.splice(index, 1)
-        queuedDnsLookups--
-        if (waiting.length === 0) dnsLookupWaiters.delete(requester)
-      }
-      reject(new DnsTimeoutError(host))
-    }, remainingMs)
+    const timer = setTimeout(() => waiter.cancel(new DnsTimeoutError(host)), remainingMs)
     if (navigation) queue.unshift(waiter)
     else queue.push(waiter)
     queuedDnsLookups++

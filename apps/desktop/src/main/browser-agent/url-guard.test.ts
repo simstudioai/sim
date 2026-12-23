@@ -372,6 +372,50 @@ describe('isBlockedSubresourceUrl', () => {
     await expect(Promise.all([...hanging, leaving])).resolves.toEqual([false, false, { ok: true }])
   })
 
+  it('keeps one waiting navigation per tab, the newest, so a tab cannot fill the queue', async () => {
+    const pending = new Map<string, () => void>()
+    mockLookup.mockImplementation(
+      (host: string) =>
+        new Promise((resolve) => {
+          pending.set(host, () => resolve([{ address: '93.184.216.34', family: 4 }]))
+        })
+    )
+    // Every slot is held, so each navigation below has to wait.
+    const held = [
+      blocked('https://held-a.example/a.js', { requester: 1 }),
+      blocked('https://held-b.example/b.js', { requester: 2 }),
+      checkAgentUrl('https://held-nav.example/', 3),
+    ]
+    await vi.waitFor(() => expect(pending.size).toBe(3))
+
+    const navigations = Array.from({ length: 70 }, (_, index) =>
+      checkAgentUrl(`https://nav-${index}.example/`, 1)
+    )
+    // The older ones are replaced, not queued: another tab still gets a place in line.
+    const otherTab = blocked('https://other.example/app.js', { requester: 4 })
+    // Checks made before a tab exists share a lane across task browsers, so neither replaces the other.
+    const pretab = [
+      checkAgentUrl('https://pretab-a.example/'),
+      checkAgentUrl('https://pretab-b.example/'),
+    ]
+    await expect(Promise.all(navigations.slice(0, 69))).resolves.toEqual(
+      Array.from({ length: 69 }, () => expect.objectContaining({ ok: false }))
+    )
+
+    for (let round = 0; round < 5; round++) {
+      for (const [host, release] of pending) {
+        pending.delete(host)
+        release()
+      }
+      await sleep(0)
+    }
+    await expect(navigations[69]).resolves.toMatchObject({ ok: true })
+    await expect(Promise.all(pretab)).resolves.toEqual([{ ok: true }, { ok: true }])
+    await expect(otherTab).resolves.toBe(false)
+    await expect(Promise.all(held)).resolves.toEqual([false, false, { ok: true }])
+    expect(mockLookup).not.toHaveBeenCalledWith('nav-0.example', expect.anything())
+  })
+
   it('fails closed when the host does not resolve, without caching that', async () => {
     mockLookup.mockRejectedValueOnce(new Error('ENOTFOUND'))
     await expect(blocked('https://flaky.example/a.js')).resolves.toBe(true)

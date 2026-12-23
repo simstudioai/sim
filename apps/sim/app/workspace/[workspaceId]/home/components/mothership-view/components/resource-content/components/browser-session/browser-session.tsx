@@ -774,8 +774,11 @@ export function BrowserSession({
   const openFind = useCallback(() => {
     setFindOpen(true)
     requestAnimationFrame(() => {
-      findInputRef.current?.focus()
-      findInputRef.current?.select()
+      const input = findInputRef.current
+      // Already focused means the user is typing into the bar that just opened, selected on mount.
+      if (!input || document.activeElement === input) return
+      input.focus()
+      input.select()
     })
   }, [])
 

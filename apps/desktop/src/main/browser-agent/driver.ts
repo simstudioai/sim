@@ -3037,7 +3037,8 @@ async function executeToolInner(
       invalidateSnapshot()
       const url = str(params, 'url')
       if (url) {
-        const guard = await checkAgentUrl(url, session.automationTab()?.view.webContents.id)
+        // The tab does not exist yet, so its check waits in the shared lane, not the current tab's.
+        const guard = await checkAgentUrl(url)
         if (!guard.ok) {
           throw new ToolError(guard.error ?? 'That address was blocked.')
         }
