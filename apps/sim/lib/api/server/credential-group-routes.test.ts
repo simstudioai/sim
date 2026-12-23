@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { createCredentialGroupInternalErrorPolicy } from '@/lib/api/server/credential-group-routes'
 import { McpError, McpOauthTimeoutError } from '@/lib/mcp/types'
-import { createCredentialGroupInternalErrorPolicy } from '@/app/api/workspaces/[id]/credential-groups/error-policy'
 
 describe('createCredentialGroupInternalErrorPolicy', () => {
   const policy = createCredentialGroupInternalErrorPolicy('Failed to connect account')
