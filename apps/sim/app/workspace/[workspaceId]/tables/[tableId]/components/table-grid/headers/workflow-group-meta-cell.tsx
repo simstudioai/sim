@@ -94,8 +94,11 @@ interface ColumnOptionsMenuProps {
   onRunColumnLimited?: (max: number) => void
   /** When set, surfaces a "Run N selected rows" item above Run all. */
   onRunColumnSelected?: () => void
-  /** Why the run actions can't run right now (editing paused); Run stays, disabled with it. */
-  runPausedReason?: string
+  /**
+   * Why editing is paused. Run, Pin and Hide stay in the menu, disabled with it; the schema and
+   * delete rows get it through their own reasons.
+   */
+  editPausedReason?: string
   selectedRowCount?: number
   /** Table-scoped run items honor the active filter; when true the labels say
    *  "filtered rows" so the narrowed scope is visible. */
@@ -142,7 +145,7 @@ export function ColumnOptionsMenu({
   onRunColumnIncomplete,
   onRunColumnLimited,
   onRunColumnSelected,
-  runPausedReason,
+  editPausedReason,
   selectedRowCount = 0,
   hasActiveFilter = false,
   onViewWorkflow,
@@ -152,9 +155,9 @@ export function ColumnOptionsMenu({
   isPinned,
   onPinToggle,
 }: ColumnOptionsMenuProps) {
-  // Hiding a workflow output leaves the data alone, so no lock covers it.
+  // Hiding a workflow output leaves the data alone, so no lock covers it; a pause still does.
   const destructiveReason =
-    deleteLabel === 'Hide column' ? undefined : (schemaLockedReason ?? deleteLockedReason)
+    deleteLabel === 'Hide column' ? editPausedReason : (schemaLockedReason ?? deleteLockedReason)
   const showRunActions = Boolean(onRunColumnAll && onRunColumnIncomplete)
   const showRunSelected = Boolean(onRunColumnSelected) && selectedRowCount > 0
   const runLabels = runMenuLabels(hasActiveFilter)
@@ -168,8 +171,8 @@ export function ColumnOptionsMenu({
     >
       {showRunActions && (
         <DropdownMenuSub>
-          <LockedMenuRow reason={runPausedReason}>
-            <DropdownMenuSubTrigger disabled={Boolean(runPausedReason)}>
+          <LockedMenuRow reason={editPausedReason}>
+            <DropdownMenuSubTrigger disabled={Boolean(editPausedReason)}>
               <PlayOutline />
               Run
             </DropdownMenuSubTrigger>
@@ -239,10 +242,15 @@ export function ColumnOptionsMenu({
         </DropdownMenuItem>
       </LockedMenuRow>
       {onPinToggle && (
-        <DropdownMenuItem onSelect={() => onPinToggle(column.key)}>
-          {isPinned ? <PinOff /> : <Pin />}
-          {isPinned ? 'Unpin column' : 'Pin column'}
-        </DropdownMenuItem>
+        <LockedMenuRow reason={editPausedReason}>
+          <DropdownMenuItem
+            disabled={Boolean(editPausedReason)}
+            onSelect={() => onPinToggle(column.key)}
+          >
+            {isPinned ? <PinOff /> : <Pin />}
+            {isPinned ? 'Unpin column' : 'Pin column'}
+          </DropdownMenuItem>
+        </LockedMenuRow>
       )}
       {/* Stops acting on this column and starts creating siblings — `Edit column`
             above always renders (disabled or not), so the rule is always backed. */}
@@ -305,8 +313,8 @@ interface WorkflowGroupMetaCellProps {
   /** Why deleting is unavailable; disables the destructive column row. */
   deleteLockedReason?: string
   onRunColumn?: (groupId: string, mode?: RunMode, rowIds?: string[], limit?: RunLimit) => void
-  /** Why the group can't run right now (editing paused); Run stays, disabled with it. */
-  runPausedReason?: string
+  /** Why editing is paused; Run and the options menu's Pin stay, disabled with it. */
+  editPausedReason?: string
   onInsertLeft?: (columnName: string) => void
   onInsertRight?: (columnName: string) => void
   onDeleteColumn?: (columnName: string) => void
@@ -362,7 +370,7 @@ export function WorkflowGroupMetaCell({
   schemaLockedReason,
   deleteLockedReason,
   onRunColumn,
-  runPausedReason,
+  editPausedReason,
   onInsertLeft,
   onInsertRight,
   onDeleteColumn,
@@ -525,8 +533,8 @@ export function WorkflowGroupMetaCell({
         )}
         <HeaderLabel label={name} className='text-caption text-[var(--text-muted)]' />
         {onRunColumn &&
-          (runPausedReason ? (
-            <LockedMenuRow reason={runPausedReason}>
+          (editPausedReason ? (
+            <LockedMenuRow reason={editPausedReason}>
               <button
                 type='button'
                 disabled
@@ -590,7 +598,7 @@ export function WorkflowGroupMetaCell({
           onRunColumnIncomplete={onRunColumn ? handleRunIncomplete : undefined}
           onRunColumnLimited={onRunColumn ? handleRunLimited : undefined}
           onRunColumnSelected={onRunColumn && selectedCount > 0 ? handleRunSelected : undefined}
-          runPausedReason={runPausedReason}
+          editPausedReason={editPausedReason}
           selectedRowCount={selectedCount}
           hasActiveFilter={hasActiveFilter}
           onViewWorkflow={onViewWorkflow ? () => onViewWorkflow(workflowId) : undefined}

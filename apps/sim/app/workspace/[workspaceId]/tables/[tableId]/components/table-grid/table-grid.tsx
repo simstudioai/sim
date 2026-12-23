@@ -4817,7 +4817,7 @@ export function TableGrid({
                                 onRunColumn={
                                   userPermissions.hasEditRole ? handleRunColumn : undefined
                                 }
-                                runPausedReason={userPermissions.editPausedReason}
+                                editPausedReason={userPermissions.editPausedReason}
                                 hasActiveFilter={Boolean(effectiveFilter)}
                                 selectedRowIds={selectedRowIds}
                                 // Every locked action passes its blocked handler rather
@@ -4966,6 +4966,7 @@ export function TableGrid({
                             onOpenConfig={handleConfigureColumn}
                             schemaLockedReason={schemaLockedReason}
                             deleteLockedReason={deleteLockedReason}
+                            editPausedReason={userPermissions.editPausedReason}
                             onViewWorkflow={handleViewWorkflow}
                             onSortColumn={onSortColumn}
                             onClearSort={onClearSort}
