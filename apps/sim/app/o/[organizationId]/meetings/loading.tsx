@@ -26,9 +26,7 @@ export default function MeetingsLoading() {
             />
           }
         />
-        <Resource.Options
-          actions={[{ label: 'Record', icon: Mic, variant: 'primary', onSelect: noop }]}
-        />
+        <Resource.Options actions={[{ label: 'Record', icon: Mic, onSelect: noop }]} />
         <Resource.Table columns={MEETING_COLUMNS[view]} rows={[]} />
       </Resource>
     </div>
