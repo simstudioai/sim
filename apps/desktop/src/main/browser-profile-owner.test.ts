@@ -244,6 +244,36 @@ describe('built-in browser profile owner', () => {
     }
   })
 
+  it('leaves a profile with no recorded owner open and intact when a new session cannot be read', async () => {
+    vi.useFakeTimers()
+    try {
+      const clearProfile = vi.fn(async () => {})
+      const closeBrowser = vi.fn()
+      let user: string | null = null
+      const gate = createBrowserProfileGate({
+        config,
+        readUser: async () => user,
+        signingOut: () => false,
+        clearProfile,
+        closeBrowser,
+      })
+      void gate.follow()
+      const ready = gate.ready()
+      await vi.advanceTimersByTimeAsync(4_000)
+      await expect(ready).resolves.toBe(true)
+      expect(clearProfile).not.toHaveBeenCalled()
+      expect(closeBrowser).not.toHaveBeenCalled()
+      expect(browserProfileHasOwner(relaunched())).toBe(false)
+
+      user = 'user-a'
+      await gate.follow({ shut: false })
+      expect(clearProfile).not.toHaveBeenCalled()
+      expect(browserProfileHasOwner(relaunched())).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('stays shut for a newer session while an older check confirms the owner', async () => {
     await followBrowserProfileOwner(config, 'user-a', async () => {})
     let answerNewer: (userId: string) => void = () => {}

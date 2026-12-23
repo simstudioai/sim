@@ -1345,6 +1345,32 @@ describe('registerIpcHandlers', () => {
     expect(deps.browserPanel.setBounds).toHaveBeenCalledOnce()
   })
 
+  it("leaves a window's show held at the profile gate to the panel when another window hides", async () => {
+    const { invoke, on } = collectHandlers()
+    await invoke.get('browser-agent:activate-scope')?.(activeAppEvent, 'chat-two-windows')
+    await invoke.get('browser-agent:activate-scope')?.(appEvent, 'chat-two-windows')
+    let open: (ready: boolean) => void = () => {}
+    deps.browserProfileReady = () =>
+      new Promise<boolean>((resolve) => {
+        open = resolve
+      })
+    const bounds = { x: 0, y: 0, width: 400, height: 300 }
+    const setBounds = on.get('browser-agent:set-panel-bounds')
+    setBounds?.(activeAppEvent, bounds, undefined, 'chat-two-windows')
+    // The panel refuses a hide from a window that does not hold it, so this one cannot undo the show.
+    setBounds?.(appEvent, null, undefined, 'chat-two-windows')
+
+    open(true)
+    await vi.waitFor(() =>
+      expect(deps.browserPanel.setBounds).toHaveBeenLastCalledWith(
+        activeSender.sender,
+        bounds,
+        undefined,
+        'chat-two-windows'
+      )
+    )
+  })
+
   it('shows the browser once the profile gate opens when nothing overtook the show', async () => {
     const { invoke, on } = collectHandlers()
     await invoke.get('browser-agent:activate-scope')?.(activeAppEvent, 'chat-show')

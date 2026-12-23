@@ -2638,8 +2638,9 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     usesBrowserProfile(channel, spec, args) ? deps.browserProfileReady() : true
   /**
    * How many calls each sender got past the gate on a channel that only sometimes waits, so one
-   * held there (a show) cannot land after a later one that went straight through (a hide). One
-   * count per sender, not per channel, while panel bounds are the only such channel.
+   * held there (a show) cannot land after its own later one that went straight through (a hide).
+   * Per sender: the panel itself decides between windows, and refuses a hide from one that does not
+   * hold it. One count per sender, not per channel, while panel bounds are the only such channel.
    */
   const passedGate = new WeakMap<WebContents, number>()
 

@@ -41,11 +41,11 @@ export function browserProfileHasOwner(config: OwnerConfig): boolean {
 
 /**
  * Keeps the profile shut for its owner, after their session ended by itself or
- * while a new session cannot be read, until a sign-in proves who is back. A
- * profile with no recorded owner is held for no one, so the next check wipes it.
+ * while a new session cannot be read, until a sign-in proves who is back. Only
+ * for a profile that has an owner: one without would stay shut for no one.
  */
 export function holdBrowserProfileForOwner(config: OwnerConfig): void {
-  write(config, readOwner(config) ?? null, true)
+  write(config, readOwner(config), true)
 }
 
 /**
@@ -110,8 +110,8 @@ export interface BrowserProfileGate {
    * wiped, so whoever signs in next never sees a page, cookie or password of
    * the previous owner's. A shutting check makes up to three account reads, a
    * few seconds apart, plus any check queued ahead of it; an account it still
-   * cannot read holds the profile and closes its pages. Asking while held
-   * reads the account again, at most every few seconds.
+   * cannot read holds a profile that has an owner and closes its pages. Asking
+   * while held reads the account again, at most every few seconds.
    */
   ready(): true | Promise<boolean>
 }
@@ -154,8 +154,8 @@ export function createBrowserProfileGate(deps: {
           userId = await deps.readUser()
         }
         if (userId === undefined || deps.signingOut()) return
-        // A new session nobody can name stays out of the last owner's profile until it can be.
-        if (userId === null && shuts) {
+        // A new session nobody can name stays out of an owner's profile; one with no owner stays open.
+        if (userId === null && shuts && browserProfileHasOwner(deps.config)) {
           try {
             holdBrowserProfileForOwner(deps.config)
           } finally {
