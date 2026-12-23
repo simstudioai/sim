@@ -47,6 +47,12 @@ document.getElementById('go').onclick = () => document.documentElement.requestFu
 )
 document.onfullscreenchange = () => { if (!document.fullscreenElement) document.title = 'exited' }
 </script>`,
+  '/popups': `<!doctype html><title>popups</title>
+<button id="open" style="width:200px;height:80px" onclick="window.open('/opened')">Open</button>
+<script>for (let i = 0; i < 5; i++) window.open('/ad-' + i)</script>`,
+  '/nag': `<!doctype html><title>nag</title>
+<button id="nag" style="width:200px;height:80px"
+  onclick="for (let i = 0; i < 3; i++) alert('nag ' + i); document.title = 'nagged'">Nag</button>`,
 }
 
 type Bridge = DesktopBridge & { pageDialog?: BrowserPageDialog | null }
@@ -411,6 +417,46 @@ test.describe('browser page parity with Chrome', () => {
     await expect.poll(() => visiblePage<boolean>('loading')).toBe(true)
     await inPage({ kind: 'key', keyCode: 'Escape' })
     await expect.poll(() => visiblePage<boolean>('loading'), { timeout: 3_000 }).toBe(false)
+  })
+
+  /** Every page whose address starts with `prefix`, wherever it opened. */
+  const pagesAt = (prefix: string) =>
+    app.evaluate(
+      ({ webContents }, prefix) =>
+        webContents
+          .getAllWebContents()
+          .filter((contents) => !contents.isDestroyed() && contents.getURL().startsWith(prefix))
+          .map((contents) => contents.getURL()),
+      prefix
+    )
+
+  test('a page opens tabs only from a click, as Chrome blocks popups without one', async () => {
+    await navigate('/popups')
+    await inPage({ kind: 'click', selector: '#open' })
+    // Popups are decided in order, so once the clicked one opened the on-load ones were decided.
+    await expect.poll(() => pagesAt(`${site}/opened`)).toHaveLength(1)
+    expect(await pagesAt(`${site}/ad-`)).toEqual([])
+  })
+
+  test('a page alerting in a loop can be stopped from its dialog', async () => {
+    await app.evaluate(({ dialog }) => {
+      const fixture = globalThis as typeof globalThis & { dialogCheckboxes?: string[] }
+      fixture.dialogCheckboxes = []
+      // The native sheet cannot be clicked from a test: tick its checkbox whenever it offers one.
+      dialog.showMessageBox = (async (...args: unknown[]) => {
+        const options = args.at(-1) as Electron.MessageBoxOptions
+        fixture.dialogCheckboxes?.push(options.checkboxLabel ?? '')
+        return { response: 0, checkboxChecked: Boolean(options.checkboxLabel) }
+      }) as typeof dialog.showMessageBox
+    })
+    await navigate('/nag')
+    await inPage({ kind: 'click', selector: '#nag' })
+    await expect.poll(pageTitle).toBe('nagged')
+    expect(
+      await app.evaluate(
+        () => (globalThis as typeof globalThis & { dialogCheckboxes?: string[] }).dialogCheckboxes
+      )
+    ).toEqual(['', 'Prevent this page from creating additional dialogs'])
   })
 
   test("a page's fullscreen fills the browser panel and Escape leaves it", async () => {

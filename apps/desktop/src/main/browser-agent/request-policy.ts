@@ -4,9 +4,7 @@ import { net, type OnBeforeRequestListenerDetails, type WebContents } from 'elec
 import { agentAppOrigin, routeAgentNavigation } from '@/main/browser-agent/registry'
 import {
   checkAgentUrl,
-  isBlockedRequestUrl,
   isBlockedSubresourceUrl,
-  subresourceNeedsResolution,
   type UrlGuardRefusal,
 } from '@/main/browser-agent/url-guard'
 import { agentSecrets } from '@/main/browser-credentials/agent-secrets'
@@ -15,7 +13,7 @@ import { isAppOrigin } from '@/main/navigation'
 const logger = createLogger('BrowserRequestPolicy')
 type BrowserRequest = Pick<
   OnBeforeRequestListenerDetails,
-  'url' | 'resourceType' | 'webContents' | 'method'
+  'url' | 'resourceType' | 'webContents' | 'webContentsId' | 'initiatorOrigin' | 'method'
 >
 
 /**
@@ -101,19 +99,32 @@ export async function allowBrowserRequest(details: BrowserRequest): Promise<bool
   if (appOrigin && details.resourceType === 'mainFrame' && !isAppOrigin(details.url, appOrigin)) {
     return false
   }
-  if (details.resourceType === 'mainFrame' || details.resourceType === 'subFrame') {
+  if (details.resourceType === 'mainFrame') {
     const guard = await checkAgentUrl(details.url)
     if (guard.refusal) noteRefusedNavigation(details, guard.refusal)
     return guard.ok
   }
+  let protocol: string
   try {
-    if (!SUBRESOURCE_PROTOCOLS.has(new URL(details.url).protocol)) return false
+    protocol = new URL(details.url).protocol
   } catch {
     return false
   }
-  return subresourceNeedsResolution(details.resourceType)
-    ? !(await isBlockedSubresourceUrl(details.url))
-    : !isBlockedRequestUrl(details.url)
+  const allowedProtocol =
+    details.resourceType === 'subFrame'
+      ? protocol === 'http:' || protocol === 'https:'
+      : SUBRESOURCE_PROTOCOLS.has(protocol)
+  if (!allowedProtocol) return false
+  const contents = details.webContents
+  return !(await isBlockedSubresourceUrl(details.url, {
+    resourceType: details.resourceType,
+    requester: details.webContentsId,
+    // Whoever made the request, so a public frame inside a local page stays public; the tab's
+    // document only when Chromium names no initiator.
+    documentUrl: () =>
+      details.initiatorOrigin ||
+      (contents && !contents.isDestroyed() ? contents.getURL() : undefined),
+  }))
 }
 
 /** A loader may disappear while DNS resolves; answer once without an unhandled rejection. */

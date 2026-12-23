@@ -311,18 +311,19 @@ async function revokeAppSession(win: BrowserWindow, origin: string): Promise<voi
  * the app partition plus any pending handoff secrets — the desktop analogue of
  * a browser profile sign-out.
  *
- * The embedded browser has its own partition, which this clears too: it holds
- * the signed-in user's cookies for third-party sites, so leaving it behind
- * would hand the next account on this machine a set of live sessions. Injected
- * rather than imported, so this module does not pull the whole browser-agent
- * subsystem — and its module-load side effects — into the auth path.
+ * The embedded browser has its own partition, which `settleBrowserProfile`
+ * clears on a sign-out: it holds the signed-in user's cookies for third-party
+ * sites, so leaving it behind would hand the next account on this machine a
+ * set of live sessions. Injected rather than imported, so this module does not
+ * pull the whole browser-agent subsystem — and its module-load side effects —
+ * into the auth path.
  */
 export async function tearDownSession(
   session: Session,
   origin: string,
   clearHandoffState: () => void | Promise<void>,
   events: EventRecorder,
-  clearBrowserProfile: () => Promise<void>,
+  settleBrowserProfile: () => Promise<void>,
   revokeSession: () => Promise<void>,
   stopLocalActions?: () => void
 ): Promise<void> {
@@ -348,11 +349,17 @@ export async function tearDownSession(
   }
 
   await clear('Local account-state teardown failed', clearHandoffState)
-  await clear('Browser profile teardown failed', clearBrowserProfile)
+  await clear('Browser profile teardown failed', settleBrowserProfile)
   await clear('App partition storage teardown failed', () =>
     session.clearStorageData({ storages: [...CLEARED_STORAGES] })
   )
   await clear('App partition cache teardown failed', () => session.clearCache())
+  // Chromium writes deletions to disk on its own schedule; a crash before then would bring the
+  // signed-out session back on the next launch, after the recovery marker is gone.
+  await clear('App partition flush failed', async () => {
+    session.flushStorageData()
+    await session.cookies.flushStore()
+  })
 
   if (failures.length > 0) {
     throw new AggregateError(failures, 'One or more account-data stores could not be cleared.')
@@ -374,6 +381,14 @@ interface SessionLifecycleDeps {
   deleteUnsent: () => void | Promise<void>
   /** Clears the embedded browser's own partition. See {@link tearDownSession}. */
   clearBrowserProfile: () => Promise<void>
+  /**
+   * A session that ended by itself leaves the browser profile for its owner:
+   * closes its live pages and reports true, or false when it has no owner to
+   * keep it for and must be cleared.
+   */
+  keepBrowserProfile: () => boolean
+  /** Records, before anything is erased, that a sign-out is wiping the browser profile. */
+  disownBrowserProfile: () => void
 }
 
 export interface SessionLifecycleCoordinator {
@@ -386,8 +401,8 @@ export interface SessionLifecycleCoordinator {
    */
   signOut(): Promise<boolean>
   /**
-   * A page is about to sign out, so a session that ends soon was signed out of. Only
-   * {@link SessionLifecycleDeps.deleteUnsent} depends on it, and nothing happens by itself.
+   * A page is about to sign out, so a session that ends soon was signed out of: what is
+   * unsent is deleted and the browser profile wiped. Nothing happens by itself.
    */
   expectSignOut(): void
   /** Waits for an active teardown without allowing shutdown to hang indefinitely. */
@@ -423,6 +438,8 @@ export function createSessionLifecycleCoordinator(
   /** Whether the teardown under way deletes what is unsent, and whether it has come to that yet. */
   let deletesUnsent = false
   let pastUnsent = false
+  /** Whether the teardown under way left the browser profile for its owner. */
+  let browserKept = false
   const failed = (error: unknown): false => {
     logger.error('Session teardown failed; refusing to report a clean sign-out', { error })
     void showShellDialog({
@@ -435,9 +452,29 @@ export function createSessionLifecycleCoordinator(
     lastTeardownSucceeded = false
     return false
   }
+  /** Set when the sign-out could not mark the profile disowned; the wipe then counts as failed. */
+  let disownFailed = false
+  /** A sign-out deletes what is unsent and wipes the browser; an ending session keeps both. */
+  const markSignedOut = () => {
+    deletesUnsent = true
+    try {
+      deps.disownBrowserProfile()
+      disownFailed = false
+    } catch {
+      disownFailed = true
+    }
+  }
+  /** Wipes the profile for a sign-out, failing if it was never marked disowned on disk. */
+  const wipeBrowserProfile = async () => {
+    await deps.clearBrowserProfile()
+    if (disownFailed) deps.disownBrowserProfile()
+  }
   const runTeardown = (signedOut: boolean): Promise<boolean> => {
     if (teardownPromise) return teardownPromise
-    deletesUnsent = signedOut || performance.now() < signOutExpectedUntil
+    deletesUnsent = false
+    disownFailed = false
+    browserKept = false
+    if (signedOut || performance.now() < signOutExpectedUntil) markSignedOut()
     pastUnsent = false
     signOutExpectedUntil = 0
     teardownSettled = false
@@ -455,7 +492,11 @@ export function createSessionLifecycleCoordinator(
         }
       },
       deps.events,
-      deps.clearBrowserProfile,
+      // Decided here rather than when teardown began: a page's sign-out can arrive after its cookie.
+      async () => {
+        browserKept = !deletesUnsent && deps.keepBrowserProfile()
+        if (!browserKept) await wipeBrowserProfile()
+      },
       // One revoke, not one per window: every window shares the partition's
       // single session, so the first on-origin renderer can speak for all of
       // them and the rest would be no-ops against an already-deleted row.
@@ -512,11 +553,13 @@ export function createSessionLifecycleCoordinator(
 
   const signOut = (): Promise<boolean> => {
     // The cookie of a page that signs out can go before the page says so.
-    if (teardownPromise && !pastUnsent) deletesUnsent = true
+    if (teardownPromise && !pastUnsent) markSignedOut()
     if (!teardownPromise || !pastUnsent) return runTeardown(true)
+    markSignedOut()
     return teardownPromise.then((clean) =>
       Promise.resolve()
         .then(deps.deleteUnsent)
+        .then(() => (browserKept ? wipeBrowserProfile() : undefined))
         .then(() => clean, failed)
     )
   }

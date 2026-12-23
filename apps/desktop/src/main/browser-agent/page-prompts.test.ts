@@ -28,6 +28,7 @@ import {
 import { registerAgentWebContents } from '@/main/browser-agent/registry'
 
 const PAGE = 'https://meet.example'
+const APP_ORIGIN = 'https://sim.example'
 
 interface Context {
   promptsEnabled: boolean
@@ -189,17 +190,28 @@ describe('client certificates', () => {
   const first = certificate('sha256/first', 'Personal')
   const work = certificate('sha256/work', 'Work badge')
 
-  function request(contents: WebContents | null, list: Certificate[], url = 'https://mtls.corp') {
+  // Electron passes the TLS server's host:port, never a URL.
+  function request(
+    contents: WebContents | null,
+    list: Certificate[],
+    hostAndPort = 'mtls.corp:443'
+  ) {
     const event = { preventDefault: vi.fn() }
     const callback = vi.fn()
-    handleSelectClientCertificate(event, contents, url, list, callback)
+    handleSelectClientCertificate(() => APP_ORIGIN, event, contents, hostAndPort, list, callback)
     return { event, callback }
   }
 
-  it("leaves the main window on Electron's default", () => {
-    const { event, callback } = request({ isDestroyed: () => false } as WebContents, [first])
-    expect(event.preventDefault).not.toHaveBeenCalled()
-    expect(callback).not.toHaveBeenCalled()
+  it("keeps Electron's default only for the Sim server outside browser tabs", () => {
+    const windowContents = { isDestroyed: () => false } as WebContents
+    const simServer = request(windowContents, [first], 'sim.example:443')
+    expect(simServer.event.preventDefault).not.toHaveBeenCalled()
+    expect(simServer.callback).not.toHaveBeenCalled()
+
+    const mcpSignIn = request(windowContents, [first], 'idp.example:443')
+    expect(mcpSignIn.event.preventDefault).toHaveBeenCalled()
+    expect(mcpSignIn.callback).toHaveBeenCalledExactlyOnceWith()
+    expect(request(null, [first]).callback).toHaveBeenCalledExactlyOnceWith()
   })
 
   it('sends no certificate when there is none, or no renderer to ask', () => {
@@ -222,7 +234,7 @@ describe('client certificates', () => {
 
     expect(request(agentContents(session), [first, work]).callback).toHaveBeenCalledWith(work)
     expect(
-      request(agentContents(session), [first, work], 'https://other.corp').callback
+      request(agentContents(session), [first, work], 'other.corp:443').callback
     ).not.toHaveBeenCalled()
 
     const otherSession = {} as Session
@@ -357,9 +369,10 @@ describe('accepting an answer', () => {
       { kind: 'client-certificate', choiceId: 'sha256/first' },
       (contents: WebContents, callback: () => void) =>
         handleSelectClientCertificate(
+          () => APP_ORIGIN,
           { preventDefault: () => {} },
           contents,
-          'https://mtls.corp',
+          'mtls.corp:443',
           [{ fingerprint: 'sha256/first', subjectName: 'Personal' } as Certificate],
           callback
         ),

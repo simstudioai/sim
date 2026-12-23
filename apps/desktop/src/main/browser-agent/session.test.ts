@@ -176,6 +176,14 @@ function tabContents(tab: { view: unknown } | null | undefined): MockView['webCo
   return (tab.view as MockView).webContents
 }
 
+/** The user's click on a page, the activation it needs to open a popup. */
+function clickPage(contents: { on: { mock: { calls: unknown[][] } } }): void {
+  const handler = contents.on.mock.calls.find(([event]) => event === 'before-mouse-event')?.[1] as
+    ((_event: unknown, mouse: { type: string }) => void) | undefined
+  if (!handler) throw new Error('no mouse listener bound')
+  handler({}, { type: 'mouseDown' })
+}
+
 function mainFrameNavigationStarted(
   contents: MockView['webContents'],
   isSameDocument = false,
@@ -249,6 +257,7 @@ interface MockDownloadHarness {
     pause: ReturnType<typeof vi.fn>
     resume: ReturnType<typeof vi.fn>
     cancel: ReturnType<typeof vi.fn>
+    canResume: ReturnType<typeof vi.fn>
     on: ReturnType<typeof vi.fn>
     once: ReturnType<typeof vi.fn>
   }
@@ -294,6 +303,7 @@ function mockDownloadItem({
     pause: vi.fn(),
     resume: vi.fn(),
     cancel: vi.fn(),
+    canResume: vi.fn(() => false),
     on: vi.fn(),
     once: vi.fn(),
   }
@@ -1189,6 +1199,7 @@ describe('browser-agent session', () => {
     expect(contents.session.setPermissionCheckHandler).toHaveBeenCalled()
 
     const openHandler = contents.setWindowOpenHandler.mock.calls[0][0] as PopupHandler
+    clickPage(contents)
     const popup = openHandler({ url: 'https://example.com/popup' })
     expect(popup).toMatchObject({ action: 'allow', outlivesOpener: true })
     const adopted = popup.createWindow?.({ webContents: {} as never })
@@ -1214,6 +1225,7 @@ describe('browser-agent session', () => {
     const source = (session.ensureTab().view as unknown as MockView).webContents
     const openWindow = source.setWindowOpenHandler.mock.calls[0]?.[0] as PopupHandler
 
+    clickPage(source)
     openWindow({ url: 'https://example.com/later' }).createWindow?.({})
     const popup = tabContents(session.activeTab())
     expect(popup).not.toBe(source)
@@ -1232,6 +1244,7 @@ describe('browser-agent session', () => {
     )
     try {
       const url = 'https://other.example/?p=picked-secret'
+      clickPage(source)
       openWindow({ url }).createWindow?.({})
       const opened = tabContents(session.activeTab())
       expect(opened).not.toBe(source)
@@ -2066,10 +2079,14 @@ describe('browser-agent session', () => {
     const clearStorageData = vi.fn(async () => {})
     const clearCache = vi.fn(async () => {})
     const clearAuthCache = vi.fn(async () => {})
+    const flushStorageData = vi.fn()
+    const flushStore = vi.fn(async () => {})
     vi.mocked(electronSession.fromPartition).mockReturnValue({
       clearStorageData,
       clearCache,
       clearAuthCache,
+      flushStorageData,
+      cookies: { flushStore },
     } as unknown as ReturnType<typeof electronSession.fromPartition>)
     const { persistence, snapshots } = memoryBrowserPersistence()
     session = freshSession(win, {}, persistence)
@@ -2090,6 +2107,25 @@ describe('browser-agent session', () => {
     expect(clearCache).toHaveBeenCalled()
     // Chromium keeps typed HTTP sign-in credentials outside storage and cache.
     expect(clearAuthCache).toHaveBeenCalled()
+    // Written to disk before sign-out reports done, so a crash cannot restore the sign-ins.
+    expect(flushStore.mock.invocationCallOrder[0]).toBeGreaterThan(
+      clearStorageData.mock.invocationCallOrder[0]
+    )
+    expect(flushStorageData).toHaveBeenCalled()
+  })
+
+  it('refuses a popup the page opens without a click or key', () => {
+    const source = tabContents(session.ensureTab())
+    const openWindow = source.setWindowOpenHandler.mock.calls[0]?.[0] as PopupHandler
+    for (let index = 0; index < 5; index++) {
+      expect(openWindow({ url: `https://example.com/ad-${index}` })).toEqual({ action: 'deny' })
+    }
+    expect(session.listTabs()).toHaveLength(1)
+
+    clickPage(source)
+    expect(openWindow({ url: 'https://example.com/sign-in' })).toMatchObject({ action: 'allow' })
+    // The click is spent on the first popup, as in Chrome.
+    expect(openWindow({ url: 'https://example.com/ad' })).toEqual({ action: 'deny' })
   })
 
   it('hides the panel when the renderer stops renewing its bounds lease', async () => {
@@ -2356,6 +2392,33 @@ describe('browser-agent session', () => {
       expect.objectContaining({ filename: 'interrupted.bin', state: 'interrupted' }),
       expect.objectContaining({ filename: 'cancelled.bin', state: 'cancelled' }),
     ])
+  })
+
+  it('stops a download Chromium leaves interrupted for the user, freeing its slot and files', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'sim-browser-downloads-'))
+    session = freshSession(win, {}, undefined, {
+      getDirectory: () => directory,
+      getFreeDiskBytes: () => Number.MAX_SAFE_INTEGER,
+    })
+    const contents = (session.ensureTab().view as unknown as MockView).webContents
+    const stalled = mockDownloadItem({ filename: 'stalled.bin', totalBytes: 100 })
+    startMockDownload(contents, stalled)
+    await vi.waitFor(() => expect(stalled.item.resume).toHaveBeenCalledOnce())
+    writeFileSync(expectOnlyStagingSavePath(stalled.item, directory), 'partial')
+
+    // A network or server failure: resumable, so Electron never emits 'done' by itself.
+    stalled.item.canResume.mockReturnValue(true)
+    stalled.emitUpdated('interrupted')
+    expect(stalled.item.cancel).toHaveBeenCalledOnce()
+    stalled.emitDone('cancelled')
+
+    await vi.waitFor(() => expect(readdirSync(directory)).toEqual([]))
+    expect(session.getBrowserDownloadsState('chat-test').downloads).toEqual([
+      expect.objectContaining({ filename: 'stalled.bin', state: 'interrupted' }),
+    ])
+    const next = [mockDownloadItem({ filename: 'a.bin' }), mockDownloadItem({ filename: 'b.bin' })]
+    for (const download of next) startMockDownload(contents, download)
+    for (const download of next) expect(download.item.cancel).not.toHaveBeenCalled()
   })
 
   it('rejects a declared download above the byte cap with safe visible metadata', () => {
@@ -2991,10 +3054,13 @@ describe('first-party browser sessions', () => {
 
   it("opens a deferred blank popup in its opener's session", () => {
     const session = initialize()
-    const opener = session.addAutomationTab(`${origin}/home`).view.webContents
+    const openerTab = session.addAutomationTab(`${origin}/home`)
+    const opener = openerTab.view.webContents
     Object.assign(opener, { session: appSession })
     const openWindow = vi.mocked(opener.setWindowOpenHandler).mock.calls[0]?.[0] as PopupHandler
 
+    session.switchTab(openerTab.id)
+    clickPage(opener as unknown as MockView['webContents'])
     const popup = openWindow({ url: 'about:blank', disposition: 'background-tab' }).createWindow?.(
       {}
     ) as WebContents

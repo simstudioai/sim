@@ -371,6 +371,11 @@ export interface IpcDeps {
   allowHttpLocalhost: () => boolean
   /** False while local account-data persistence is unavailable or teardown must be retried. */
   accountDataAvailable: () => boolean
+  /**
+   * Whether the built-in browser's profile may be used; a promise while the
+   * account signed in is checked against its owner. See `BrowserProfileGate`.
+   */
+  browserProfileReady: () => true | Promise<boolean>
   /** Whether a frame URL is one of the bundled pages allowed to control the shell. */
   isLocalPageUrl: (url: string) => boolean
   retryLoad: (sender: WebContents) => void
@@ -502,12 +507,14 @@ function isLocalPageSender(
 }
 
 /**
- * Compared by parsed origin, not `startsWith`. This is the renderer-to-main
- * boundary, and prefix matching admits lookalike hosts — see the warning on
- * {@link isAppOrigin}.
+ * A Sim window on the app origin. Compared by parsed origin, not `startsWith`:
+ * this is the renderer-to-main boundary, and prefix matching admits lookalike
+ * hosts — see the warning on {@link isAppOrigin}. A browser tab showing a Sim
+ * page shares the origin but not the trust: it runs only the browser preload,
+ * so its renderer has no business on these channels.
  */
 function isAppOriginSender(event: IpcMainEvent | IpcMainInvokeEvent, appOrigin: string): boolean {
-  return isAppOrigin(event.senderFrame?.url ?? '', appOrigin)
+  return isAppOrigin(event.senderFrame?.url ?? '', appOrigin) && !isAgentWebContents(event.sender)
 }
 
 function localFilesystemRequestNeedsUserActivation(request: unknown): boolean {
@@ -2613,8 +2620,14 @@ export function registerIpcHandlers(deps: IpcDeps): void {
 
   for (const [channel, spec] of Object.entries(channels)) {
     if (spec.platformFeature && !features[spec.platformFeature]) continue
+    // Every browser channel opens, loads, reads or fills from the browser's profile.
+    const usesBrowserProfile = channel.startsWith('browser-')
     if (spec.kind === 'invoke') {
       ipcMain.handle(channel, async (event, ...args) => {
+        if (usesBrowserProfile) {
+          const ready = deps.browserProfileReady()
+          if (ready !== true && !(await ready)) return spec.denied
+        }
         if (
           !senderAllowed(event, spec.gate) ||
           !featureAllowed(spec.requires) ||
@@ -2852,20 +2865,33 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       })
     } else {
       ipcMain.on(channel, (event, ...args) => {
-        if (
-          !senderAllowed(event, spec.gate) ||
-          !featureAllowed(spec.requires) ||
-          !accountDataAllowed(spec)
-        ) {
-          return
-        }
+        // The click belongs to the moment the message arrived; the rest can change while it waits.
         if (
           requiresUserActivation(spec.needsUserActivation, args) &&
           !senderHasUserGesture(event)
         ) {
           return
         }
-        spec.handler(...(spec.passSender ? [event.sender, ...args] : args))
+        const handle = () => {
+          if (
+            !senderAllowed(event, spec.gate) ||
+            !featureAllowed(spec.requires) ||
+            !accountDataAllowed(spec)
+          ) {
+            return
+          }
+          spec.handler(...(spec.passSender ? [event.sender, ...args] : args))
+        }
+        const ready = usesBrowserProfile ? deps.browserProfileReady() : true
+        if (ready === true) {
+          handle()
+          return
+        }
+        // Held in arrival order until the profile's owner is settled, then checked as if it had
+        // just arrived, and dropped if the profile stays shut.
+        void ready.then((open) => {
+          if (open && !event.sender.isDestroyed()) handle()
+        })
       })
     }
   }

@@ -134,9 +134,10 @@ describe('probeSession', () => {
 })
 
 describe('tearDownSession', () => {
-  it('revokes server-side first, then local secrets and the browser profile, then the web session', async () => {
+  it('revokes server-side first, then local secrets and the browser profile, then the web session, then writes it to disk', async () => {
     // Order is load-bearing: the server-side revoke needs the partition's
-    // session cookie, which clearStorageData destroys.
+    // session cookie, which clearStorageData destroys; and a crash before the
+    // flush would bring the erased session back once the recovery marker is gone.
     const order: string[] = []
     const session = {
       clearStorageData: vi.fn(async () => {
@@ -145,6 +146,14 @@ describe('tearDownSession', () => {
       clearCache: vi.fn(async () => {
         order.push('cache')
       }),
+      flushStorageData: vi.fn(() => {
+        order.push('flush storage')
+      }),
+      cookies: {
+        flushStore: vi.fn(async () => {
+          order.push('flush cookies')
+        }),
+      },
     } as unknown as Session
 
     await tearDownSession(
@@ -165,7 +174,15 @@ describe('tearDownSession', () => {
       }
     )
 
-    expect(order).toEqual(['revoke', 'local', 'browser', 'session', 'cache'])
+    expect(order).toEqual([
+      'revoke',
+      'local',
+      'browser',
+      'session',
+      'cache',
+      'flush storage',
+      'flush cookies',
+    ])
   })
 
   it('stops runtime work without erasing local data when the recovery marker cannot be written', async () => {
@@ -207,7 +224,12 @@ describe('tearDownSession', () => {
     // Offline sign-out must not strand the user signed in locally.
     const clearStorageData = vi.fn(async () => {})
     const clearCache = vi.fn(async () => {})
-    const session = { clearStorageData, clearCache } as unknown as Session
+    const session = {
+      clearStorageData,
+      clearCache,
+      flushStorageData: vi.fn(),
+      cookies: { flushStore: vi.fn(async () => {}) },
+    } as unknown as Session
 
     await expect(
       tearDownSession(
@@ -233,7 +255,8 @@ describe('createSessionLifecycleCoordinator', () => {
     const clearStorageData = vi.fn(async () => {})
     const clearCache = vi.fn(async () => {})
     const session = {
-      cookies: { on: cookiesOn },
+      cookies: { on: cookiesOn, flushStore: vi.fn(async () => {}) },
+      flushStorageData: vi.fn(),
       webRequest: { onCompleted: webRequestOnCompleted },
       clearStorageData,
       clearCache,
@@ -250,6 +273,8 @@ describe('createSessionLifecycleCoordinator', () => {
       clearHandoffState,
       deleteUnsent: vi.fn(async () => {}),
       clearBrowserProfile: vi.fn(async () => {}),
+      keepBrowserProfile: () => true,
+      disownBrowserProfile: vi.fn(),
       getWindows: () => [first, second],
     })
 
@@ -290,7 +315,8 @@ describe('createSessionLifecycleCoordinator', () => {
       const clearHandoffState = vi.fn(async () => {})
       const coordinator = createSessionLifecycleCoordinator({
         appSession: {
-          cookies: { on: vi.fn() },
+          cookies: { on: vi.fn(), flushStore: vi.fn(async () => {}) },
+          flushStorageData: vi.fn(),
           clearStorageData: vi.fn(async () => {}),
           clearCache: vi.fn(async () => {}),
         } as unknown as Session,
@@ -300,6 +326,8 @@ describe('createSessionLifecycleCoordinator', () => {
         clearHandoffState,
         deleteUnsent: vi.fn(async () => {}),
         clearBrowserProfile: vi.fn(async () => {}),
+        keepBrowserProfile: () => true,
+        disownBrowserProfile: vi.fn(),
         getWindows: () => [win],
       })
       if (trigger === 'menu') {
@@ -332,58 +360,125 @@ describe('createSessionLifecycleCoordinator', () => {
     ['a page signing out loses its session first', ['cookie', 'navigation'], 1],
     ['a page said it was about to, and goes somewhere else', ['page', 'cookie'], 1],
     ['a page said so long ago, and nothing came of it', ['page', 'an hour', 'cookie'], 0],
-  ])('deletes what is unsent only when signing out: %s', async (_what, signals, deletions) => {
-    const cookiesOn = vi.fn()
-    const win = new BrowserWindow()
-    let releaseClear = () => {}
-    const deleteUnsent = vi.fn(async () => {})
+  ])(
+    'deletes what is unsent and the browser only when signing out: %s',
+    async (_what, signals, deletions) => {
+      const cookiesOn = vi.fn()
+      const win = new BrowserWindow()
+      let releaseClear = () => {}
+      const deleteUnsent = vi.fn(async () => {})
+      const clearBrowserProfile = vi.fn(async () => {})
+      const keepBrowserProfile = vi.fn(() => true)
+      const disownBrowserProfile = vi.fn()
+      const coordinator = createSessionLifecycleCoordinator({
+        appSession: {
+          cookies: { on: cookiesOn, flushStore: vi.fn(async () => {}) },
+          flushStorageData: vi.fn(),
+          // Holds teardown open past the browser step, so a sign-out can land after it.
+          clearStorageData: vi.fn(
+            () =>
+              new Promise<void>((resolve) => {
+                releaseClear = resolve
+              })
+          ),
+          clearCache: vi.fn(async () => {}),
+          fetch: vi.fn(async () => Response.json(null)),
+        } as unknown as Session,
+        origin: () => APP,
+        events: { filePath: '/tmp/events.log', record: vi.fn() },
+        stopLocalActions: vi.fn(),
+        clearHandoffState: vi.fn(async () => {}),
+        deleteUnsent,
+        clearBrowserProfile,
+        keepBrowserProfile,
+        disownBrowserProfile,
+        getWindows: () => [win],
+      })
+      coordinator.attachWindow(win)
+      const navigation = vi
+        .mocked(win.webContents.on)
+        .mock.calls.find(([event]) => String(event) === 'did-navigate-in-page')?.[1] as unknown as (
+        event: unknown,
+        url: string
+      ) => void
+      for (const signal of signals) {
+        if (signal === 'cookie') {
+          cookiesOn.mock.calls[0][1]({}, { name: 'better-auth.session_token' }, 'expired', true)
+        } else if (signal === 'page') {
+          coordinator.expectSignOut()
+          continue
+        } else if (signal === 'an hour') {
+          const now = performance.now()
+          vi.spyOn(performance, 'now').mockImplementation(() => now + 3_600_000)
+          continue
+        } else if (signal === 'menu') {
+          void coordinator.signOut()
+        } else {
+          navigation({}, `${APP}/login?fromLogout=true`)
+        }
+        await vi.waitFor(() => expect(coordinator.isTeardownActive()).toBe(true))
+      }
+      await vi.waitFor(() => {
+        releaseClear()
+        expect(coordinator.isTeardownActive()).toBe(false)
+      })
+      expect(deleteUnsent).toHaveBeenCalledTimes(deletions)
+      // The profile, with its site sign-ins and saved passwords, waits for its owner.
+      expect(clearBrowserProfile).toHaveBeenCalledTimes(deletions)
+      expect(disownBrowserProfile.mock.calls.length > 0).toBe(deletions > 0)
+      if (deletions === 0) expect(keepBrowserProfile).toHaveBeenCalledOnce()
+    }
+  )
+
+  it('does not call it a clean sign-out when the browser profile was never marked disowned', async () => {
+    const clearBrowserProfile = vi.fn(async () => {})
     const coordinator = createSessionLifecycleCoordinator({
       appSession: {
-        cookies: { on: cookiesOn },
+        cookies: { on: vi.fn(), flushStore: vi.fn(async () => {}) },
+        flushStorageData: vi.fn(),
         clearStorageData: vi.fn(async () => {}),
         clearCache: vi.fn(async () => {}),
+      } as unknown as Session,
+      origin: () => APP,
+      events: { filePath: '/tmp/events.log', record: vi.fn() },
+      stopLocalActions: vi.fn(),
+      clearHandoffState: vi.fn(async () => {}),
+      deleteUnsent: vi.fn(async () => {}),
+      clearBrowserProfile,
+      keepBrowserProfile: () => true,
+      disownBrowserProfile: () => {
+        throw new Error('settings unwritable')
+      },
+      getWindows: () => [],
+    })
+    await expect(coordinator.signOut()).resolves.toBe(false)
+    expect(clearBrowserProfile).toHaveBeenCalledOnce()
+  })
+
+  it('wipes the browser when a session ends with no owner to keep it for', async () => {
+    const cookiesOn = vi.fn()
+    const clearBrowserProfile = vi.fn(async () => {})
+    const coordinator = createSessionLifecycleCoordinator({
+      appSession: {
+        cookies: { on: cookiesOn, flushStore: vi.fn(async () => {}) },
+        clearStorageData: vi.fn(async () => {}),
+        clearCache: vi.fn(async () => {}),
+        flushStorageData: vi.fn(),
         fetch: vi.fn(async () => Response.json(null)),
       } as unknown as Session,
       origin: () => APP,
       events: { filePath: '/tmp/events.log', record: vi.fn() },
       stopLocalActions: vi.fn(),
       clearHandoffState: vi.fn(async () => {}),
-      deleteUnsent,
-      clearBrowserProfile: () =>
-        new Promise((resolve) => {
-          releaseClear = resolve
-        }),
-      getWindows: () => [win],
+      deleteUnsent: vi.fn(async () => {}),
+      clearBrowserProfile,
+      keepBrowserProfile: () => false,
+      disownBrowserProfile: vi.fn(),
+      getWindows: () => [],
     })
-    coordinator.attachWindow(win)
-    const navigation = vi
-      .mocked(win.webContents.on)
-      .mock.calls.find(([event]) => String(event) === 'did-navigate-in-page')?.[1] as unknown as (
-      event: unknown,
-      url: string
-    ) => void
-    for (const signal of signals) {
-      if (signal === 'cookie') {
-        cookiesOn.mock.calls[0][1]({}, { name: 'better-auth.session_token' }, 'expired', true)
-      } else if (signal === 'page') {
-        coordinator.expectSignOut()
-        continue
-      } else if (signal === 'an hour') {
-        const now = performance.now()
-        vi.spyOn(performance, 'now').mockImplementation(() => now + 3_600_000)
-        continue
-      } else if (signal === 'menu') {
-        void coordinator.signOut()
-      } else {
-        navigation({}, `${APP}/login?fromLogout=true`)
-      }
-      await vi.waitFor(() => expect(coordinator.isTeardownActive()).toBe(true))
-    }
-    await vi.waitFor(() => {
-      releaseClear()
-      expect(coordinator.isTeardownActive()).toBe(false)
-    })
-    expect(deleteUnsent).toHaveBeenCalledTimes(deletions)
+    cookiesOn.mock.calls[0][1]({}, { name: 'better-auth.session_token' }, 'expired', true)
+    await vi.waitFor(() => expect(clearBrowserProfile).toHaveBeenCalledOnce())
+    await expect(coordinator.awaitTeardown()).resolves.toBe(true)
   })
 
   it('does not call it a clean sign-out when what was unsent survives it', async () => {
@@ -391,7 +486,8 @@ describe('createSessionLifecycleCoordinator', () => {
     let releaseClear = () => {}
     const coordinator = createSessionLifecycleCoordinator({
       appSession: {
-        cookies: { on: cookiesOn },
+        cookies: { on: cookiesOn, flushStore: vi.fn(async () => {}) },
+        flushStorageData: vi.fn(),
         clearStorageData: vi.fn(async () => {}),
         clearCache: vi.fn(async () => {}),
         fetch: vi.fn(async () => Response.json(null)),
@@ -407,6 +503,8 @@ describe('createSessionLifecycleCoordinator', () => {
         new Promise((resolve) => {
           releaseClear = resolve
         }),
+      keepBrowserProfile: () => false,
+      disownBrowserProfile: vi.fn(),
       getWindows: () => [],
     })
     cookiesOn.mock.calls[0][1]({}, { name: 'better-auth.session_token' }, 'expired', true)
@@ -425,7 +523,8 @@ describe('createSessionLifecycleCoordinator', () => {
     const win = new BrowserWindow()
     const coordinator = createSessionLifecycleCoordinator({
       appSession: {
-        cookies: { on: vi.fn() },
+        cookies: { on: vi.fn(), flushStore: vi.fn(async () => {}) },
+        flushStorageData: vi.fn(),
         clearStorageData: vi.fn(async () => {
           throw new Error('storage locked')
         }),
@@ -437,6 +536,8 @@ describe('createSessionLifecycleCoordinator', () => {
       clearHandoffState: vi.fn(async () => {}),
       deleteUnsent: vi.fn(async () => {}),
       clearBrowserProfile: vi.fn(() => browserClear),
+      keepBrowserProfile: () => true,
+      disownBrowserProfile: vi.fn(),
       getWindows: () => [win],
     })
 
