@@ -66,7 +66,7 @@ export function ChatSearchResults({
   const search = useOrganizationChatSearch(organizationId, query)
   const matches = search.data?.pages.flatMap((page) => page.chats) ?? []
 
-  if (search.isError && matches.length === 0) {
+  if (search.isLoadingError) {
     return (
       <SectionFailure
         reason="Couldn't search chats"

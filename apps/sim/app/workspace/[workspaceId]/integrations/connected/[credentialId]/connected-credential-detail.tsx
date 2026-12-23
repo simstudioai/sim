@@ -377,7 +377,7 @@ export function ConnectedCredentialDetail({
           <DetailSection title='Permissions'>
             <span className='text-sm text-[var(--text-muted)]'>
               Some newer actions need permissions this connection doesn't have.{' '}
-              {isAdmin ? 'Reconnect to grant them.' : 'Ask your admin to reconnect it.'}
+              {isAdmin ? 'Reconnect to grant them.' : 'Ask a credential admin to reconnect it.'}
             </span>
           </DetailSection>
         ) : null}
