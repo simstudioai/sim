@@ -31,6 +31,7 @@ import {
   AssistantActionReviewMessage,
   useHasAssistantActionReview,
 } from '@/components/assistant-actions'
+import { MessageCopyButton } from '@/components/chat/message-copy-button'
 import { THREAD_USER_BUBBLE_CLASS } from '@/components/chat/thread-classes'
 import { ResourceLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui/loading-status'
@@ -194,7 +195,7 @@ const LAYOUT_STYLES = {
       'mt-[var(--workspace-content-title-bar-inset)] min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 md:px-6 [overflow-anchor:none] [scrollbar-gutter:stable_both-edges]',
     sizer: 'relative mx-auto w-full max-w-thread',
     rowGap: 'pb-6',
-    userRow: 'flex flex-col items-end gap-2',
+    userRow: 'group/user flex flex-col items-end gap-2',
     attachmentWidth: 'max-w-message',
     userBubble: THREAD_USER_BUBBLE_CLASS,
     assistantRow: 'group/msg',
@@ -207,7 +208,7 @@ const LAYOUT_STYLES = {
       'min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 pt-2 pb-4 [overflow-anchor:none]',
     sizer: 'relative w-full',
     rowGap: 'pb-4',
-    userRow: 'flex flex-col items-end gap-2 pt-2',
+    userRow: 'group/user flex flex-col items-end gap-2 pt-2',
     attachmentWidth: 'max-w-[80%]',
     userBubble: cn(THREAD_USER_BUBBLE_CLASS, 'max-w-[80%]'),
     assistantRow: 'group/msg',
@@ -352,6 +353,11 @@ const UserMessageRow = memo(function UserMessageRow({
       <div className={bubbleClassName} data-chat-find-content>
         <UserMessageContent content={content} contexts={contexts} />
       </div>
+      {content && (
+        <div className='flex opacity-0 transition-opacity group-hover/user:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100'>
+          <MessageCopyButton label='Copy sent message' getContent={() => content} />
+        </div>
+      )}
     </div>
   )
 })
