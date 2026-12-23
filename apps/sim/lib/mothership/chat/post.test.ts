@@ -866,6 +866,26 @@ describe('handleUnifiedChatPost', () => {
     }
   )
 
+  it('runs an allowed Plan send on Opus at its effort, whatever model an older tab names', async () => {
+    flags.plan.mockResolvedValue(true)
+    const response = await handleUnifiedChatPost(
+      new NextRequest('http://localhost/api/mothership/chat', {
+        method: 'POST',
+        body: JSON.stringify({
+          message: 'Plan it',
+          workspaceId: 'ws-1',
+          mode: 'plan',
+          effort: 'max',
+          modelSelection: { model: 'gpt-6-sol', fastMode: true },
+        }),
+      })
+    )
+    expect(response.status).toBe(200)
+    const { requestPayload } = createSSEStream.mock.lastCall?.[0] ?? {}
+    expect(requestPayload?.effort).toBe('max')
+    expect(requestPayload?.modelSelection).toEqual({ model: 'claude-opus-5-5', fastMode: false })
+  })
+
   it.each([
     { stored: null, sent: undefined, runs: 'medium' },
     { stored: 'medium', sent: undefined, runs: 'medium' },
