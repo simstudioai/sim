@@ -127,6 +127,7 @@ import {
   MAX_LOGIN_NAME_LENGTH,
   MAX_SECRET_VALUE_LENGTH,
 } from '@/shared/browser-credentials'
+import { isPageKey } from '@/shared/page-keys'
 import { type DesktopFeatures, desktopFeatures } from '@/shared/platform-features'
 
 const logger = createLogger('DesktopIpc')
@@ -1969,7 +1970,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
         fillCoordinator()?.notePasswordTyped(sender as WebContents, { origin, fieldId, password })
       },
     },
-    // The browser preload's word on whether the page kept the user's find or ask-about-page key.
+    // The browser preload's word on whether the page kept the user's page key (see isPageKey).
     // Main acts on it only while that keypress is pending, so a page can at most decline it.
     'browser-agent:page-key': {
       kind: 'send',
@@ -1979,7 +1980,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       requires: 'browser',
       passSender: true,
       handler: (sender, key, handled) => {
-        if ((key === 'f' || key === 'e') && typeof handled === 'boolean') {
+        if (isPageKey(key) && typeof handled === 'boolean') {
           notePageKeyFromPage(sender as WebContents, key, handled)
         }
       },

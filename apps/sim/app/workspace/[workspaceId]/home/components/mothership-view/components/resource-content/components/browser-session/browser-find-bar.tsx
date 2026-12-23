@@ -1,6 +1,6 @@
 'use client'
 
-import { type RefObject, useCallback, useEffect, useState } from 'react'
+import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import type { BrowserFindResult } from '@sim/browser-protocol'
 import { Button, ChipInput } from '@sim/emcn'
 import { ArrowDown, ArrowUp, Search, X } from '@sim/emcn/icons'
@@ -9,6 +9,7 @@ import {
   onBrowserFindResult,
   stopBrowserFind,
 } from '@/lib/browser-agent/transport'
+import { hasPrimaryModifier, isMacPlatform } from '@/lib/core/utils/platform'
 
 interface BrowserFindBarProps {
   scopeId: string
@@ -17,6 +18,10 @@ interface BrowserFindBarProps {
    * the way pressing it twice in Chrome does.
    */
   inputRef: RefObject<HTMLInputElement | null>
+  /** The query the bar last closed with; a reopened bar starts from it, as Chrome's does. */
+  initialQuery: string
+  /** Receives the query as the bar closes, so typing never re-renders the panel. */
+  onQueryKept: (query: string) => void
   onClose: () => void
 }
 
@@ -28,9 +33,16 @@ interface BrowserFindBarProps {
  * Kept in the browser chrome beside the omnibox: a renderer element floating
  * over the native page would sit underneath its WebContentsView.
  */
-export function BrowserFindBar({ inputRef, onClose, scopeId }: BrowserFindBarProps) {
-  const [query, setQuery] = useState('')
+export function BrowserFindBar({
+  inputRef,
+  initialQuery,
+  onQueryKept,
+  onClose,
+  scopeId,
+}: BrowserFindBarProps) {
+  const [query, setQuery] = useState(initialQuery)
   const [result, setResult] = useState<BrowserFindResult | null>(null)
+  const keptQueryRef = useRef(initialQuery)
 
   useEffect(() => onBrowserFindResult(setResult, scopeId), [scopeId])
 
@@ -38,6 +50,11 @@ export function BrowserFindBar({ inputRef, onClose, scopeId }: BrowserFindBarPro
   // to survive every unmount path — panel teardown and tab close included.
   // Focus-neutral: an unmount here is the panel going away, not a dismissal.
   useEffect(() => () => stopBrowserFind(false, scopeId), [scopeId])
+
+  useEffect(() => {
+    const kept = keptQueryRef
+    return () => onQueryKept(kept.current)
+  }, [onQueryKept])
 
   /**
    * Dismissal proper. Stops the find with focus handed back to the page before
@@ -72,6 +89,11 @@ export function BrowserFindBar({ inputRef, onClose, scopeId }: BrowserFindBarPro
     },
     [scopeId]
   )
+
+  // A bar reopened with the last query lights its matches again, as Chrome's does.
+  useEffect(() => {
+    if (initialQuery !== '') runFind(initialQuery, 'none')
+  }, [initialQuery, runFind])
 
   const step = useCallback(
     (direction: 'forward' | 'back') => {
@@ -136,6 +158,7 @@ export function BrowserFindBar({ inputRef, onClose, scopeId }: BrowserFindBarPro
         }
         onChange={(event) => {
           setQuery(event.target.value)
+          keptQueryRef.current = event.target.value
           runFind(event.target.value, 'none')
         }}
         onKeyDown={(event) => {
@@ -148,7 +171,16 @@ export function BrowserFindBar({ inputRef, onClose, scopeId }: BrowserFindBarPro
             dismiss()
             return
           }
-          if (event.key !== 'Enter') return
+          // Enter, Mod+G and (off macOS) F3, each with Shift for the previous match, as in Chrome.
+          const stepsFind =
+            event.key === 'Enter' ||
+            (event.key === 'F3' &&
+              !isMacPlatform() &&
+              !event.ctrlKey &&
+              !event.metaKey &&
+              !event.altKey) ||
+            (hasPrimaryModifier(event) && !event.altKey && event.key.toLowerCase() === 'g')
+          if (!stepsFind) return
           event.preventDefault()
           step(event.shiftKey ? 'back' : 'forward')
         }}

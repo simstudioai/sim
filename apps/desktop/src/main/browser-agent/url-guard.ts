@@ -60,6 +60,16 @@ function guardHost(rawUrl: string): string | null {
 function isBlockedAddress(ip: string): boolean {
   return isPrivateIp(ip) && !isLoopbackIp(ip)
 }
+
+/**
+ * `localhost` and every `*.localhost` name. Chromium answers them with loopback itself, never
+ * asking DNS (RFC 6761), so they are loopback whatever a lookup here would say, and most system
+ * resolvers know no `app.localhost` at all.
+ */
+function isLocalhostName(host: string): boolean {
+  return host === 'localhost' || host.endsWith('.localhost')
+}
+
 const BLOCKED: UrlGuardResult = {
   ok: false,
   error: 'That address points to a private or internal network and was blocked.',
@@ -103,6 +113,7 @@ export async function checkAgentUrl(rawUrl: string): Promise<UrlGuardResult> {
     }
     return OK
   }
+  if (isLocalhostName(host)) return OK
 
   try {
     const { addresses } = await resolveHostAddressesBounded(host)
@@ -270,6 +281,7 @@ export async function isBlockedSubresourceUrl(rawUrl: string): Promise<boolean> 
   const host = guardHost(rawUrl)
   if (!host) return false
   if (isIpLiteral(host)) return isBlockedAddress(host)
+  if (isLocalhostName(host)) return false
 
   const cached = hostVerdicts.get(host)
   if (cached && Date.now() < cached.expiry) return cached.verdict

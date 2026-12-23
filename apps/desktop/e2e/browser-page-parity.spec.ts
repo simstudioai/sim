@@ -36,6 +36,8 @@ const PAGES: Record<string, string> = {
   '/image':
     '<!doctype html><title>image</title><img id="pic" src="/pixel.png" width="200" height="200">',
   '/links': '<!doctype html><title>links</title><a id="link" href="/landing">Landing</a>',
+  '/video':
+    '<!doctype html><title>video</title><video id="clip" src="/clip.webm" width="200" height="120" controls></video>',
   '/fullscreen': `<!doctype html><title>fullscreen</title>
 <button id="go" style="width:200px;height:80px">Fullscreen</button>
 <script>
@@ -184,6 +186,13 @@ test.describe('browser page parity with Chrome', () => {
   }
 
   const pageUrl = () => visiblePage<string>('url')
+  const tabs = () =>
+    shell.evaluate(
+      async (scope) =>
+        (await (globalThis as Bridge).simDesktop.browserAgent.activateScope(scope)).tabs,
+      SCOPE
+    )
+  const tabUrls = async () => (await tabs()).map((tab) => tab.url)
   const pageTitle = () => visiblePage<string>('title')
   const pageDialog = () => shell.evaluate(() => (globalThis as Bridge).pageDialog ?? null)
 
@@ -315,6 +324,43 @@ test.describe('browser page parity with Chrome', () => {
     await openPageMenu('#link')
     await choosePageMenuItem('Open Link in New Tab')
     await expect.poll(() => referrers).toEqual([`${site}/links`])
+  })
+
+  test('the page menu on a video offers its address, as on an image', async () => {
+    await navigate('/video')
+    const labels = await openPageMenu('#clip')
+    expect(labels).toEqual(
+      expect.arrayContaining(['Open Video in New Tab', 'Save Video', 'Copy Video Address'])
+    )
+    await choosePageMenuItem('Open Video in New Tab')
+    await expect.poll(tabUrls).toContain(`${site}/clip.webm`)
+  })
+
+  test('Reopen Closed Tab brings back the closed page with its history', async () => {
+    await navigate('/first')
+    await navigate('/second')
+    await authorizer.execute(shell, SCOPE, 'browser_open_tab', { url: `${site}/other` })
+    const closing = (await tabs()).find((tab) => tab.url === `${site}/second`)
+    expect(closing).toBeDefined()
+    await panelAction({ action: 'close-tab', tabId: closing?.tabId })
+    await expect.poll(pageUrl).not.toBe(`${site}/second`)
+
+    await app.evaluate(({ BrowserWindow, Menu }) => {
+      const win = BrowserWindow.getAllWindows()[0]
+      const find = (menu: Electron.Menu | null): Electron.MenuItem | undefined =>
+        menu?.items
+          .map((item) => (item.label === 'Reopen Closed Tab' ? item : find(item.submenu ?? null)))
+          .find(Boolean)
+      const item = find(Menu.getApplicationMenu())
+      if (!item) throw new Error('No Reopen Closed Tab item')
+      item.click(undefined, win, win.webContents)
+    })
+    await expect.poll(pageUrl).toBe(`${site}/second`)
+    const history = await app.evaluate(() => {
+      const contents = (globalThis as MainFixture).visibleView?.()?.webContents
+      return contents?.navigationHistory.getAllEntries().map((entry) => entry.url)
+    })
+    expect(history?.slice(-2)).toEqual([`${site}/first`, `${site}/second`])
   })
 
   test('tab keys, and history keys off macOS, typed in the page follow Chrome', async () => {
