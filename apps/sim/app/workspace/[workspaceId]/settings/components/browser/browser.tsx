@@ -72,9 +72,10 @@ export function Browser() {
   /** The desktop app deep-links `?browserView=passwords` and `?browserImport=1`; keep both keys. */
   const passwordsSubview = useSettingsSubview({ idParam: 'browserView' })
   const [importParam, setImportParam] = useQueryState('browserImport')
+  const [passwordParam] = useQueryState('password')
   const openImport = importParam === '1'
   const showPasswords =
-    passwordsSubview.id === PASSWORDS_VIEW || openImport || searchParams.get('password') !== null
+    passwordsSubview.id === PASSWORDS_VIEW || openImport || passwordParam !== null
   const [confirming, setConfirming] = useState<DataRow | 'all' | null>(
     searchParams.get('browserClear') === '1' ? 'all' : null
   )

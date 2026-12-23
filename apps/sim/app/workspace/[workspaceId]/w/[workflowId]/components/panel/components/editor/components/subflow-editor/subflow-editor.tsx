@@ -251,9 +251,10 @@ export function SubflowEditor({
 
       {hasIncomingConnections && (
         <div
-          className={`connections-section flex shrink-0 flex-col overflow-hidden border-[var(--border)] border-t${
-            !isResizing ? ' transition-[height] duration-100 ease-out' : ''
-          }`}
+          className={cn(
+            'connections-section flex shrink-0 flex-col overflow-hidden border-t border-[var(--border)]',
+            !isResizing && 'transition-[height] duration-100 ease-out'
+          )}
           style={{ height: `${connectionsHeight}px` }}
         >
           <div className='relative'>
@@ -283,9 +284,10 @@ export function SubflowEditor({
             aria-label={isConnectionsAtMinHeight ? 'Expand connections' : 'Collapse connections'}
           >
             <ChevronUp
-              className={`size-3.5 transition-transform${
-                !isConnectionsAtMinHeight ? ' rotate-180' : ''
-              }`}
+              className={cn(
+                'size-3.5 transition-transform',
+                !isConnectionsAtMinHeight && 'rotate-180'
+              )}
             />
             <div className='text-control text-[var(--text-primary)]'>Connections</div>
           </div>

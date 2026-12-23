@@ -16,6 +16,7 @@ import {
   ChipModalHeader,
   ChipSwitch,
   ChipTabs,
+  cn,
   type ComboboxOption,
   EmptyLine,
   focusRingOutsetClass,
@@ -541,7 +542,10 @@ function ServerDetailView({
                         overlay: activeConfigTab === 'cursor' && (
                           <a
                             href={getCursorInstallUrl(server.isPublic, server.name)}
-                            className={`absolute top-1.5 right-2 inline-flex rounded-md bg-[var(--surface-5)] ring-[length:var(--border-width)] ring-[var(--border)] ${focusRingOutsetClass}`}
+                            className={cn(
+                              'absolute top-1.5 right-2 inline-flex rounded-md bg-[var(--surface-5)] ring-[length:var(--border-width)] ring-[var(--border)]',
+                              focusRingOutsetClass
+                            )}
                           >
                             <img
                               src='https://cursor.com/deeplink/mcp-install-dark.svg'

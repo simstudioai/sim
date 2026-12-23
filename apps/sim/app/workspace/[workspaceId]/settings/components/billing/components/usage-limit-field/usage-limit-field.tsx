@@ -161,7 +161,7 @@ export function UsageLimitField({
             onChange={(e) => setDraft(e.target.value)}
             placeholder={
               currentLimit == null
-                ? 'Enter monthly usage limit'
+                ? undefined
                 : currentLimit >= ON_DEMAND_UNLIMITED
                   ? 'No usage limit'
                   : String(dollarsToCredits(currentLimit))

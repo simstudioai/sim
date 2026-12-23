@@ -469,7 +469,6 @@ export function DocumentTagsModal({
                 value={editTagForm.value}
                 onChange={(e) => {
                   const val = e.target.value
-                  // Allow empty, digits, decimal point, and negative sign
                   if (val === '' || /^-?\d*\.?\d*$/.test(val)) {
                     setEditTagForm({ ...editTagForm, value: val })
                   }

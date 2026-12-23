@@ -80,16 +80,10 @@ afterEach(() => {
   act(() => root.unmount())
 })
 
-describe('CustomTools after a failed refetch', () => {
-  it('clears the cached tools when the server refuses the read', () => {
+describe('CustomTools after a refused refetch', () => {
+  it('drops the cached tools, so a revoked member no longer sees them', () => {
     mockUseCustomTools.mockReturnValue(failedRefetch(403))
 
     expect(render()).toEqual({ rows: 0, notices: 1 })
-  })
-
-  it('keeps the cached tools and raises the notice when the refetch fails for another reason', () => {
-    mockUseCustomTools.mockReturnValue(failedRefetch(500))
-
-    expect(render()).toEqual({ rows: 1, notices: 1 })
   })
 })

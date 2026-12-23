@@ -4,6 +4,7 @@ import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState }
 import {
   Button,
   Chip,
+  cn,
   ComposerSubmitButton,
   DropdownMenu,
   DropdownMenuContent,
@@ -1044,9 +1045,10 @@ export function Chat({ canEditWorkflow }: ChatProps) {
 
           {/* Combined input container */}
           <div
-            className={`rounded-lg border bg-[var(--surface-5)] py-0 pr-1.5 pl-1 transition-colors ${
+            className={cn(
+              'rounded-lg border bg-[var(--surface-5)] py-0 pr-1.5 pl-1 transition-colors',
               isDragOver ? 'border-[var(--brand-blue)]' : 'border-[var(--border-control)]'
-            }`}
+            )}
           >
             {attachedFiles.length > 0 && (
               <div className='pt-1.5'>
