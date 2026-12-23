@@ -139,8 +139,10 @@ export async function resolveExecutorCredentialToken(
     if (result.code === OAUTH_CREDENTIAL_REVOKED) {
       throw new CredentialRevokedError(message)
     }
-    // A 403 is the caller not being a member of the credential, which only its admin can change.
-    const failure = result.status === 403 ? new UserFailure(message) : new Error(message)
+    // An uncoded 403 is the caller not being a member of the credential, which only its admin can
+    // change; a coded one (a missing managed-credential delegation) is Sim's own context failing.
+    const failure =
+      result.status === 403 && !result.code ? new UserFailure(message) : new Error(message)
     logger[failureLogLevel(failure)]('Credential token resolution failed', {
       requestId,
       status: result.status,

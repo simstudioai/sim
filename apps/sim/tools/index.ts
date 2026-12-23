@@ -26,6 +26,7 @@ import {
 } from '@/lib/core/errors/database-query-error'
 import {
   classifyFailure,
+  failureLogLevel,
   inheritFailureMarks,
   logFailureOnce,
   markFailureKind,
@@ -2411,7 +2412,7 @@ async function executeToolImplementation(
       } catch (error: any) {
         // A revoked credential is the user's to reconnect; the resolver already logged it.
         if (!(error instanceof CredentialRevokedError)) {
-          logger.error(`Error fetching access token for ${toolId}:`, {
+          logger[failureLogLevel(error)](`Error fetching access token for ${toolId}:`, {
             requestId,
             error: toError(error).message,
           })
