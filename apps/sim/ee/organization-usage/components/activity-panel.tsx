@@ -2,9 +2,9 @@
 
 import { Chip, ChipDropdown, EmptyLine } from '@sim/emcn'
 import { ArrowLeft } from '@sim/emcn/icons'
+import { QueryLoadError } from '@/components/resource-states'
 import { isApiClientError, isBlockingQueryError } from '@/lib/api/client/errors'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { ActivitySummary } from '@/ee/organization-usage/components/activity-summary'
 import { ActivityTable } from '@/ee/organization-usage/components/activity-table'
@@ -105,12 +105,7 @@ export function ActivityPanel({ organizationId }: ActivityPanelProps) {
             )}
           </div>
           {breakdown.error && (breakdownBlocked || !breakdown.isFetchNextPageError) && (
-            <SettingsQueryErrorState
-              error={breakdown.error}
-              fallback="Couldn't load the breakdown"
-              isRetrying={breakdown.isFetching}
-              onRetry={() => void breakdown.refetch()}
-            />
+            <QueryLoadError query={breakdown} fallback="Couldn't load the breakdown" />
           )}
           {!rows ? null : rows.length === 0 ? (
             <EmptyLine>No activity in this period</EmptyLine>

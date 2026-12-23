@@ -6,6 +6,7 @@ import { ChipLink, EmptyLine, toast } from '@sim/emcn'
 import { ArrowUpRight, Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { useParams } from 'next/navigation'
+import { ResourceLoadError } from '@/components/resource-states'
 import {
   canMutateWorkspaceSettingsSection,
   getAccountSettingsHref,
@@ -22,7 +23,6 @@ import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/provide
 import { apiKeyTags } from '@/app/workspace/[workspaceId]/settings/components/api-keys/utils'
 import { KeysList } from '@/app/workspace/[workspaceId]/settings/components/keys'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { useApiKeys, useDeleteApiKey } from '@/hooks/queries/api-keys'
@@ -157,9 +157,8 @@ export function ApiKeys({ scope }: ApiKeysProps) {
         actions={actions}
       >
         {!workspaceKeysDenied && apiKeysError && (
-          <SettingsQueryErrorState
-            error={apiKeysError}
-            fallback="Couldn't load API keys"
+          <ResourceLoadError
+            message={getUserFacingErrorMessage(apiKeysError, "Couldn't load API keys")}
             isRetrying={isFetchingKeys}
             onRetry={() => void refetchApiKeys()}
           />

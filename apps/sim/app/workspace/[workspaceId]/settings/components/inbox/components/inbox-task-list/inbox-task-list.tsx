@@ -7,6 +7,7 @@ import { formatRelativeTime } from '@sim/utils/formatting'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
+import { QueryLoadError } from '@/components/resource-states'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
 import {
   inboxTaskParsers,
@@ -14,7 +15,6 @@ import {
 } from '@/app/workspace/[workspaceId]/settings/components/inbox/search-params'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { useInboxTasks } from '@/hooks/queries/inbox'
 
 const STATUS_BADGES: Record<
@@ -60,11 +60,9 @@ export function InboxTaskList() {
   return (
     <>
       {error && (loadBlocked || !tasksQuery.isFetchNextPageError) && (
-        <SettingsQueryErrorState
-          error={error}
+        <QueryLoadError
+          query={{ error, isFetching, refetch }}
           fallback="Couldn't load email tasks"
-          isRetrying={isFetching}
-          onRetry={() => void refetch()}
         />
       )}
       {!tasksData ? null : filteredTasks.length === 0 && isFiltered ? (

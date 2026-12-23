@@ -35,7 +35,8 @@ import { MiniMaxIcon } from '@/components/icons/minimax'
 import { NebiusIcon } from '@/components/icons/nebius'
 import { QwenIcon } from '@/components/icons/qwen'
 import { ThinkingMachinesIcon } from '@/components/icons/thinking-machines'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { ResourceLoadError } from '@/components/resource-states'
+import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import type {
   OrganizationUsageBreakdown,
   OrganizationUsageBreakdownRow,
@@ -46,7 +47,6 @@ import {
   SettingsRowActions,
 } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { USAGE_TAB_EMPTY_COPY } from '@/ee/organization-usage/constants'
 
 /**
@@ -170,9 +170,8 @@ export function UsageConsumers({
   const loadBlocked = isBlockingQueryError({ isError: Boolean(error), error, data: breakdown })
   const shown = loadBlocked ? undefined : breakdown
   const loadError = error && (
-    <SettingsQueryErrorState
-      error={error}
-      fallback="Couldn't load usage"
+    <ResourceLoadError
+      message={getUserFacingErrorMessage(error, "Couldn't load usage")}
       isRetrying={isRetrying}
       onRetry={onRetry}
     />

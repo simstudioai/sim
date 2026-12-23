@@ -14,11 +14,11 @@ import {
   toast,
 } from '@sim/emcn'
 import { CircleCheck, Database, Plus } from '@sim/emcn/icons'
+import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import {
   useCreateMemorySpace,
   useMemorySpaces,
@@ -51,11 +51,9 @@ export function KnowledgeGraphs({ organizationId }: KnowledgeGraphsProps) {
       }
     >
       {error && (
-        <SettingsQueryErrorState
-          error={error}
+        <QueryLoadError
+          query={{ error, isFetching, refetch }}
           fallback="Couldn't load knowledge graphs"
-          isRetrying={isFetching}
-          onRetry={() => void refetch()}
         />
       )}
       {!data ? null : (

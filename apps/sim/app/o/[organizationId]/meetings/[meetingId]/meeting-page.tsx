@@ -25,7 +25,7 @@ import { formatDay } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { EmptyState } from '@/components/empty-state/empty-state'
-import { ResourceLoadError } from '@/components/resource-states'
+import { QueryLoadError } from '@/components/resource-states'
 import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type { Meeting } from '@/lib/api/contracts/meetings'
 import { getMeetingRecorder } from '@/lib/desktop/meetings'
@@ -390,11 +390,7 @@ export function MeetingPage({ organizationId, meetingId }: MeetingPageProps) {
   const refused = isRefused(query.error)
   const meeting = readableData(query)
   const loadError = query.error && (
-    <ResourceLoadError
-      message={getUserFacingErrorMessage(query.error, "Couldn't load this meeting")}
-      onRetry={() => void query.refetch()}
-      isRetrying={query.isFetching}
-    />
+    <QueryLoadError query={query} fallback="Couldn't load this meeting" />
   )
   // A failed check keeps the page as it was; a refusal takes it away.
   if (meeting)

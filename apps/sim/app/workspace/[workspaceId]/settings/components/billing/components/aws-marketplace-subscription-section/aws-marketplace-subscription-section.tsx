@@ -2,9 +2,9 @@
 
 import { Badge } from '@sim/emcn'
 import { formatDate } from '@sim/utils/formatting'
+import { QueryLoadError } from '@/components/resource-states'
 import { readableData } from '@/lib/api/client/errors'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useAwsMarketplaceLicenses } from '@/hooks/queries/aws-marketplace'
 
@@ -29,11 +29,9 @@ export function AwsMarketplaceSubscriptionSection({
   const { error, isFetching, refetch } = licensesQuery
   const licenses = readableData(licensesQuery)
   const errorState = error && (
-    <SettingsQueryErrorState
-      error={error}
+    <QueryLoadError
+      query={{ error, isFetching, refetch }}
       fallback="Couldn't load your AWS Marketplace subscription"
-      isRetrying={isFetching}
-      onRetry={() => void refetch()}
     />
   )
   if (!licenses?.length) return errorState

@@ -5,6 +5,7 @@ import { ActivityRow, ChipConfirmModal, EmptyLine, toast } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { useParams } from 'next/navigation'
 import { CodeIcon } from '@/components/icons'
+import { QueryLoadError } from '@/components/resource-states'
 import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { SettingsPanel } from '@/components/settings/settings-panel'
@@ -30,7 +31,6 @@ import {
   toSubmittedLines,
 } from '@/app/workspace/[workspaceId]/settings/components/sandboxes/utils'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { SettingsUpgradeNotice } from '@/app/workspace/[workspaceId]/settings/components/settings-upgrade-notice'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
@@ -236,12 +236,7 @@ export function Sandboxes() {
   }
 
   const loadError = error && (
-    <SettingsQueryErrorState
-      error={error}
-      fallback="Couldn't load sandboxes"
-      isRetrying={isFetching}
-      onRetry={() => void refetch()}
-    />
+    <QueryLoadError query={{ error, isFetching, refetch }} fallback="Couldn't load sandboxes" />
   )
 
   if (error && data === undefined) {

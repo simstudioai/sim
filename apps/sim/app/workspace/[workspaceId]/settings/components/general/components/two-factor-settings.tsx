@@ -14,6 +14,7 @@ import {
   toast,
 } from '@sim/emcn'
 import { Ban, KeySquare, Phone, RefreshCw } from '@sim/emcn/icons'
+import { QueryLoadError } from '@/components/resource-states'
 import {
   BACKUP_CODES_HINT,
   describeTwoFactorError,
@@ -29,7 +30,6 @@ import { useSession } from '@/lib/auth/client'
 import { getActiveOrganizationId } from '@/lib/auth/session-response'
 import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import {
   useConfirmTwoFactorSetup,
   useDisableTwoFactor,
@@ -94,11 +94,9 @@ export function TwoFactorSettings() {
     <>
       <SettingsRow label='Two-factor authentication' description={enabled ? 'On' : undefined}>
         {passwordAccount.isError && passwordUnknown ? (
-          <SettingsQueryErrorState
-            error={passwordAccount.error}
+          <QueryLoadError
+            query={passwordAccount}
             fallback="Couldn't load your sign-in methods. Try again."
-            isRetrying={passwordAccount.isFetching}
-            onRetry={() => void passwordAccount.refetch()}
           />
         ) : enabled ? (
           <>

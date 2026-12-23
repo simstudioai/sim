@@ -10,13 +10,13 @@ import {
   type ComboboxOption,
   Tooltip,
 } from '@sim/emcn'
+import { QueryLoadError } from '@/components/resource-states'
 import { readableData } from '@/lib/api/client/errors'
 import type { ConnectorAccessMode } from '@/lib/api/contracts/knowledge/connectors'
 import { type ResourceScope, resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import { supportsConnectorAccessMode } from '@/lib/knowledge/connectors/access-modes'
 import { slackSearchSetupHref } from '@/lib/knowledge/connectors/search-setup-navigation'
 import { connectorMemberProvider } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connector-access-field/connector-access'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { isConnectorCredentialTypeAllowed } from '@/connectors/auth'
 import type { ConnectorMeta } from '@/connectors/types'
 import { useSourceAccounts } from '@/hooks/queries/source-accounts'
@@ -200,12 +200,7 @@ export function ConnectorAccessField({
           )}
 
           {showSlackSetup && accountsQuery.isError && (
-            <SettingsQueryErrorState
-              error={accountsQuery.error}
-              fallback="Couldn't check Slack setup"
-              isRetrying={accountsQuery.isFetching}
-              onRetry={() => void accountsQuery.refetch()}
-            />
+            <QueryLoadError query={accountsQuery} fallback="Couldn't check Slack setup" />
           )}
           {showSlackSetup && accountsData && !configured && (
             <SlackMemberSetup

@@ -4,11 +4,11 @@ import { useMemo, useState } from 'react'
 import { EmptyLine, toast } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
+import { QueryLoadError } from '@/components/resource-states'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import { CreateKeyModal, KeysList } from '@/app/workspace/[workspaceId]/settings/components/keys'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import {
   useCopilotKeys,
@@ -80,11 +80,9 @@ export function Copilot() {
         actions={actions}
       >
         {error && (
-          <SettingsQueryErrorState
-            error={error}
+          <QueryLoadError
+            query={{ error, isFetching, refetch }}
             fallback="Couldn't load Chat keys"
-            isRetrying={isFetching}
-            onRetry={() => void refetch()}
           />
         )}
         {!data ? null : showNoResults ? (

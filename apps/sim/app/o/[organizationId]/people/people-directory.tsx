@@ -6,8 +6,8 @@ import { RefreshCw } from '@sim/emcn/icons'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
-import { ResourceLoadError, ResourceNoResults } from '@/components/resource-states'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { QueryLoadError, ResourceNoResults } from '@/components/resource-states'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { PersonSummary } from '@/lib/api/contracts/people'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { PEOPLE_SEARCH_MAX_LENGTH } from '@/lib/people/validation'
@@ -190,11 +190,7 @@ export function PeopleDirectory({ organizationId }: PeopleProps) {
         filterTags={filterTags}
       />
       {people.error && (loadBlocked || !people.isFetchNextPageError) && (
-        <ResourceLoadError
-          message={getUserFacingErrorMessage(people.error, "Couldn't load people")}
-          onRetry={() => void people.refetch()}
-          isRetrying={people.isFetching}
-        />
+        <QueryLoadError query={people} fallback="Couldn't load people" />
       )}
       <Resource.Table
         virtualized

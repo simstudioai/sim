@@ -2,9 +2,9 @@
 
 import { type ReactNode, useState } from 'react'
 import { Chip } from '@sim/emcn'
-import { readableData } from '@/lib/api/client/errors'
+import { ResourceLoadError } from '@/components/resource-states'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type { WorkspaceBudgetData } from '@/lib/api/contracts/workspace-budgets'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { WorkspaceBudgetMeter } from '@/ee/organization-usage/components/workspace-budget-meter'
 import { WorkspaceBudgetModal } from '@/ee/organization-usage/components/workspace-budget-modal'
@@ -99,9 +99,8 @@ function BudgetBody({
 }: Omit<BudgetSectionProps, 'label' | 'action'>) {
   if (!budget) {
     return error ? (
-      <SettingsQueryErrorState
-        error={error}
-        fallback="Couldn't load the budget"
+      <ResourceLoadError
+        message={getUserFacingErrorMessage(error, "Couldn't load the budget")}
         isRetrying={isRetrying}
         onRetry={onRetry}
       />
@@ -110,9 +109,8 @@ function BudgetBody({
   return (
     <div className='flex flex-col gap-3'>
       {error ? (
-        <SettingsQueryErrorState
-          error={error}
-          fallback="Couldn't refresh the budget"
+        <ResourceLoadError
+          message={getUserFacingErrorMessage(error, "Couldn't refresh the budget")}
           isRetrying={isRetrying}
           onRetry={onRetry}
         />

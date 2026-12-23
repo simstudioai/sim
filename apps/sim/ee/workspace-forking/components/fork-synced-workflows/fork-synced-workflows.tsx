@@ -2,8 +2,8 @@
 
 import { useMemo, useState } from 'react'
 import { EmptyLine, toast } from '@sim/emcn'
+import { ResourceLoadError } from '@/components/resource-states'
 import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import {
   ForkTreeGroupRow,
   ForkTreeItemRow,
@@ -152,9 +152,11 @@ export function ForkSyncedWorkflows({ workspaceId }: ForkSyncedWorkflowsProps) {
   if (isLoading) return null
 
   const loadError = (workflowsQuery.isError || foldersQuery.isError) && (
-    <SettingsQueryErrorState
-      error={workflowsQuery.error ?? foldersQuery.error}
-      fallback="Couldn't load workflows"
+    <ResourceLoadError
+      message={getUserFacingErrorMessage(
+        workflowsQuery.error ?? foldersQuery.error,
+        "Couldn't load workflows"
+      )}
       isRetrying={workflowsQuery.isFetching || foldersQuery.isFetching}
       onRetry={() => {
         if (workflowsQuery.isError) void workflowsQuery.refetch()

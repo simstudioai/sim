@@ -3,6 +3,7 @@
 import { type ReactNode, useState } from 'react'
 import { ActivityRow, ChipCopyInput, EmptyLine } from '@sim/emcn'
 import { useRouter } from 'next/navigation'
+import { QueryLoadError } from '@/components/resource-states'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import type { SettingsAction, SettingsBackAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
@@ -25,7 +26,6 @@ import { useConnectorActions } from '@/app/workspace/[workspaceId]/knowledge/[id
 import { ConnectorSettingsFields } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/edit-connector-modal/connector-settings-fields'
 import { useConnectorSettingsForm } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/edit-connector-modal/use-connector-settings-form'
 import { SettingsField } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 import {
@@ -70,12 +70,7 @@ export function OrganizationSourceDetail({ connectorId }: OrganizationSourceDeta
         {isApiClientError(failedQuery.error) && failedQuery.error.status === 404 ? (
           <EmptyLine>Connection not found</EmptyLine>
         ) : (
-          <SettingsQueryErrorState
-            error={failedQuery.error}
-            isRetrying={failedQuery.isFetching}
-            onRetry={() => void failedQuery.refetch()}
-            fallback="Couldn't load connection"
-          />
+          <QueryLoadError query={failedQuery} fallback="Couldn't load connection" />
         )}
       </SettingsPanel>
     )
@@ -109,12 +104,7 @@ export function OrganizationSourceDetail({ connectorId }: OrganizationSourceDeta
       backHref={organizationRoutes(organization.id).searchProvider(detail.data.connectorType)}
       queryError={
         failedQuery ? (
-          <SettingsQueryErrorState
-            error={failedQuery.error}
-            isRetrying={failedQuery.isFetching}
-            onRetry={() => void failedQuery.refetch()}
-            fallback="Couldn't refresh connection"
-          />
+          <QueryLoadError query={failedQuery} fallback="Couldn't refresh connection" />
         ) : undefined
       }
     />
@@ -158,12 +148,7 @@ function SourceDetailContent({ connector, scope, backHref, queryError }: SourceD
   if (integrations.isError && isRefusedReadError(integrations.error))
     return (
       <SettingsPanel back={{ onSelect: onBack }} title='Connection'>
-        <SettingsQueryErrorState
-          error={integrations.error}
-          isRetrying={integrations.isFetching}
-          onRetry={() => void integrations.refetch()}
-          fallback="Couldn't load integration status"
-        />
+        <QueryLoadError query={integrations} fallback="Couldn't load integration status" />
       </SettingsPanel>
     )
   const integrationsData = readableData(integrations)
@@ -171,12 +156,7 @@ function SourceDetailContent({ connector, scope, backHref, queryError }: SourceD
     <>
       {queryError}
       {integrations.error && (
-        <SettingsQueryErrorState
-          error={integrations.error}
-          isRetrying={integrations.isFetching}
-          onRetry={() => void integrations.refetch()}
-          fallback="Couldn't load integration status"
-        />
+        <QueryLoadError query={integrations} fallback="Couldn't load integration status" />
       )}
       {integrationsData?.find((item) => item.connectorType === connector.connectorType)
         ?.approved === false && (

@@ -1,8 +1,8 @@
 'use client'
 
 import { ChartFrame } from '@sim/emcn'
+import { QueryLoadError } from '@/components/resource-states'
 import { readableData } from '@/lib/api/client/errors'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { UsageHeatmap } from '@/ee/organization-usage/components/usage-heatmap'
 import { useOrganizationUsageCalendar } from '@/hooks/queries/organization-usage'
@@ -21,12 +21,7 @@ export function UsageCalendar({ organizationId, timezone, workspaceId }: UsageCa
   return (
     <SettingsSection label='Usage heatmap'>
       {calendar.error && data && (
-        <SettingsQueryErrorState
-          error={calendar.error}
-          fallback="Couldn't load daily usage"
-          isRetrying={calendar.isFetching}
-          onRetry={() => void calendar.refetch()}
-        />
+        <QueryLoadError query={calendar} fallback="Couldn't load daily usage" />
       )}
       {!data ? (
         <ChartFrame

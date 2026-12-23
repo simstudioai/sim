@@ -5,6 +5,7 @@ import { ActivityRow, ChipConfirmModal, EmptyLine, toast } from '@sim/emcn'
 import { ArrowUpRight, Clock, Plus, Undo, Unlink } from '@sim/emcn/icons'
 import dynamic from 'next/dynamic'
 import { useParams, useRouter } from 'next/navigation'
+import { QueryLoadError } from '@/components/resource-states'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
@@ -21,7 +22,6 @@ import {
   SettingsRowActions,
 } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { ForkActivityPanel } from '@/ee/workspace-forking/components/fork-activity-panel/fork-activity-panel'
@@ -289,14 +289,7 @@ export function Forks() {
               : []),
           ]}
         >
-          {lineage.isError && (
-            <SettingsQueryErrorState
-              error={lineage.error}
-              fallback="Couldn't load forks"
-              isRetrying={lineage.isFetching}
-              onRetry={() => void lineage.refetch()}
-            />
-          )}
+          {lineage.isError && <QueryLoadError query={lineage} fallback="Couldn't load forks" />}
           {!lineageData ? null : (
             <>
               {parentVisible && parent !== null && (

@@ -3,6 +3,7 @@
 import { ChipDropdown, EmptyLine } from '@sim/emcn'
 import { useParams } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
+import { QueryLoadError } from '@/components/resource-states'
 import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { readableData } from '@/lib/api/client/errors'
@@ -17,7 +18,6 @@ import {
   inboxTaskParsers,
   inboxTaskUrlKeys,
 } from '@/app/workspace/[workspaceId]/settings/components/inbox/search-params'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { SettingsUpgradeNotice } from '@/app/workspace/[workspaceId]/settings/components/settings-upgrade-notice'
 import { useInboxConfig } from '@/hooks/queries/inbox'
@@ -55,11 +55,9 @@ export function Inbox() {
   }
 
   const loadError = error && (
-    <SettingsQueryErrorState
-      error={error}
+    <QueryLoadError
+      query={{ error, isFetching, refetch }}
       fallback="Couldn't load Sim Mailer settings"
-      isRetrying={isFetching}
-      onRetry={() => void refetch()}
     />
   )
 

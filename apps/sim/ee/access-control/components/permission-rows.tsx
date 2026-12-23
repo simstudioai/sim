@@ -15,11 +15,11 @@ import {
 } from '@sim/emcn'
 import { ChevronDown } from '@sim/emcn/icons'
 import { CohereIcon, FalIcon } from '@/components/icons'
+import { QueryLoadError } from '@/components/resource-states'
 import type { AccessRequestTarget, PermissionGroupAccessState } from '@/lib/access-requests/targets'
 import { readableData } from '@/lib/api/client/errors'
 import type { PermissionGroupPlatformFeature } from '@/lib/permission-groups/features'
 import type { MODEL_VENDORS } from '@/lib/permission-groups/model-vendors'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { getTileIconColorClass } from '@/blocks/icon-color'
 import type { BlockConfig } from '@/blocks/types'
 import {
@@ -278,12 +278,7 @@ function DynamicProviderModels({ provider, workspaceId, ...controls }: DynamicPr
   const data = readableData(models)
   const items = useMemo(() => (data?.models ?? []).map((id) => ({ id, label: id })), [data?.models])
   const errorState = error && (
-    <SettingsQueryErrorState
-      error={error}
-      fallback="Couldn't load models"
-      isRetrying={isFetching}
-      onRetry={() => void refetch()}
-    />
+    <QueryLoadError query={{ error, isFetching, refetch }} fallback="Couldn't load models" />
   )
   if (!data && !isPending) return errorState
   return (

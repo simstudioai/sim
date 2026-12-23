@@ -13,7 +13,6 @@ export {
   scopeFolderedItems,
 } from './folder-search-scope'
 export { FOLDERED_RESOURCE_HEADERS, folderedResourceListHref } from './foldered-resources'
-export { FoldersLoadError } from './folders-load-error'
 export type { MoveOptionNode } from './move-options'
 export {
   buildDescendantIndex,

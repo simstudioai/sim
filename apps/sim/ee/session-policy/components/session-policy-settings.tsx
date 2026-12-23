@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { ChipConfirmModal, ChipInput, toast } from '@sim/emcn'
 import { LogOut } from '@sim/emcn/icons'
+import { QueryLoadError } from '@/components/resource-states'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
@@ -14,7 +15,6 @@ import {
 } from '@/lib/api/contracts/organization'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   type SessionPolicyResponse,
@@ -231,11 +231,9 @@ export function SessionPolicySettings({ organizationId }: SessionPolicySettingsP
   }
 
   const errorState = error && (
-    <SettingsQueryErrorState
-      error={error}
+    <QueryLoadError
+      query={{ error, isFetching, refetch }}
       fallback="Couldn't load session policy"
-      isRetrying={isFetching}
-      onRetry={() => void refetch()}
     />
   )
 

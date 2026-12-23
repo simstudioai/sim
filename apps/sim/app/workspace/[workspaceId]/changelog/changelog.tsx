@@ -4,8 +4,8 @@ import { useState } from 'react'
 import { EmptyLine, useScrollEdges } from '@sim/emcn'
 import { Rss } from '@sim/emcn/icons'
 import { PermissionAccessBoundary } from '@/components/access-requests/permission-access-boundary'
-import { ResourceLoadError } from '@/components/resource-states'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { QueryLoadError } from '@/components/resource-states'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { ChangelogRelease } from '@/lib/api/contracts/changelog'
 import {
   ReleaseDetailsModal,
@@ -46,11 +46,7 @@ function ChangelogContent({ workspaceId }: ChangelogProps) {
     <Resource>
       <Resource.Header icon={Rss} title='Changelog' />
       {query.error && (loadBlocked || !query.isFetchNextPageError) && (
-        <ResourceLoadError
-          message={getUserFacingErrorMessage(query.error, "Couldn't load the changelog")}
-          isRetrying={query.isFetching}
-          onRetry={() => void query.refetch()}
-        />
+        <QueryLoadError query={query} fallback="Couldn't load the changelog" />
       )}
       {!data ? null : releases.length === 0 ? (
         <EmptyLine inset='page'>No releases yet</EmptyLine>

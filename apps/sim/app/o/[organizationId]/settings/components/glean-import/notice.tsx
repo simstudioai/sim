@@ -1,6 +1,6 @@
 import type { ComponentType, ReactNode } from 'react'
 import { Banner } from '@sim/emcn'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
+import { ResourceLoadError } from '@/components/resource-states'
 
 interface NoticeProps {
   /** A failure reads in the error tone and is announced; anything else is a quiet status. */
@@ -64,12 +64,5 @@ interface LoadFailedProps {
 
 /** In place of what could not be loaded, in plain words: a server's answer can be a bare status. */
 export function LoadFailed({ message, isRetrying, onRetry }: LoadFailedProps) {
-  return (
-    <SettingsQueryErrorState
-      error={null}
-      fallback={message}
-      isRetrying={isRetrying}
-      onRetry={onRetry}
-    />
-  )
+  return <ResourceLoadError message={message} isRetrying={isRetrying} onRetry={onRetry} />
 }

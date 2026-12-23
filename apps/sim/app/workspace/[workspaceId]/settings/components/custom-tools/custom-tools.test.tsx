@@ -38,8 +38,8 @@ vi.mock('@/components/settings/settings-panel', () => ({
 vi.mock('@/app/workspace/[workspaceId]/settings/components/settings-list', () => ({
   SettingsList: ({ children }: { children?: ReactNode }) => <ul>{children}</ul>,
 }))
-vi.mock('@/app/workspace/[workspaceId]/settings/components/settings-query-error', () => ({
-  SettingsQueryErrorState: () => <div data-testid='load-notice' />,
+vi.mock('@/components/resource-states', () => ({
+  QueryLoadError: () => <div data-testid='load-notice' />,
 }))
 
 import { CustomTools } from '@/app/workspace/[workspaceId]/settings/components/custom-tools/custom-tools'

@@ -2,10 +2,10 @@
 
 import { useState } from 'react'
 import { ChipConfirmModal, Switch, toast } from '@sim/emcn'
+import { QueryLoadError } from '@/components/resource-states'
 import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type { OrganizationSsoPolicy } from '@/lib/api/contracts/organization'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useOrganizationSsoPolicy, useUpdateOrganizationSsoPolicy } from '@/ee/sso/hooks/sso-policy'
 
@@ -42,11 +42,9 @@ export function RequireSsoSection({ organizationId }: RequireSsoSectionProps) {
 
   /** A failed read must say so rather than leaving the requirement looking absent. */
   const errorState = error && (
-    <SettingsQueryErrorState
-      error={error}
+    <QueryLoadError
+      query={{ error, isFetching, refetch }}
       fallback="Couldn't load the sign-in requirement"
-      isRetrying={isFetching}
-      onRetry={() => void refetch()}
     />
   )
 

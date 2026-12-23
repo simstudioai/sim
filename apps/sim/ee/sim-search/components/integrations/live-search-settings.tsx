@@ -5,6 +5,7 @@ import { ActivityRow, ChipConfirmModal, EmptyLine, toast } from '@sim/emcn'
 import { Plus, Settings, ShieldCheck, Users } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { useQueryState } from 'nuqs'
+import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type { SearchIntegrationApproval } from '@/lib/api/contracts/knowledge/search-integrations'
@@ -39,7 +40,6 @@ import {
   SettingsRowActions,
 } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { BrandIcon } from '@/blocks/brand-icon'
 import { LiveSearchPolicyModal } from '@/ee/sim-search/components/integrations/live-search-policy-modal'
@@ -273,9 +273,8 @@ export function LiveSearchSettings() {
             }
             status={
               sourcesError ? (
-                <SettingsQueryErrorState
-                  error={sourcesError}
-                  fallback="Couldn't load sources"
+                <ResourceLoadError
+                  message={getUserFacingErrorMessage(sourcesError, "Couldn't load sources")}
                   isRetrying={policies.isFetching || secrets.isFetching}
                   onRetry={() => {
                     void policies.refetch()
@@ -367,12 +366,7 @@ export function LiveSearchSettings() {
           ready={availability.isIntegrationAvailabilityReady}
           feedback={
             accounts.error ? (
-              <SettingsQueryErrorState
-                error={accounts.error}
-                fallback="Couldn't check account availability"
-                isRetrying={accounts.isFetching}
-                onRetry={() => void accounts.refetch()}
-              />
+              <QueryLoadError query={accounts} fallback="Couldn't check account availability" />
             ) : null
           }
           onClose={() => setAdding(false)}

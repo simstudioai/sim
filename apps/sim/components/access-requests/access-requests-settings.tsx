@@ -13,6 +13,7 @@ import {
   accessRequestUrlOptions,
 } from '@/components/access-requests/search-params'
 import { ACCESS_REQUEST_STATUS_LABELS } from '@/components/access-requests/status'
+import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { ACCESS_REQUEST_MAX_SEARCH_LENGTH } from '@/lib/access-requests/constants'
 import {
@@ -25,7 +26,6 @@ import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import {
   ACCESS_REQUEST_PAGE_SIZE,
   useDiscoverAccessRequestPages,
@@ -160,12 +160,7 @@ export function AccessRequestsSettings({
       {tabs}
       {requestsPaused && <EmptyLine>Access requests are paused for your organization</EmptyLine>}
       {currentQuery.error && (currentBlocked || !currentQuery.isFetchNextPageError) && (
-        <SettingsQueryErrorState
-          error={currentQuery.error}
-          fallback="Couldn't load access requests"
-          isRetrying={currentQuery.isFetching}
-          onRetry={() => void currentQuery.refetch()}
-        />
+        <QueryLoadError query={currentQuery} fallback="Couldn't load access requests" />
       )}
       {searchPending || !currentData ? null : view === 'requests' ? (
         <>

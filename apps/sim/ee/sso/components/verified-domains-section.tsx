@@ -11,6 +11,7 @@ import {
   toast,
 } from '@sim/emcn'
 import { Link, ShieldCheck } from '@sim/emcn/icons'
+import { QueryLoadError } from '@/components/resource-states'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type { OrganizationDomain } from '@/lib/api/contracts/organization'
@@ -18,7 +19,6 @@ import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actio
 import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsField } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   useAddOrganizationDomain,
@@ -135,11 +135,9 @@ export function VerifiedDomainsSection({
     <>
       <div className='flex flex-col gap-6'>
         {error && (
-          <SettingsQueryErrorState
-            error={error}
+          <QueryLoadError
+            query={{ error, isFetching, refetch }}
             fallback="Couldn't load verified domains"
-            isRetrying={isFetching}
-            onRetry={() => void refetch()}
           />
         )}
         {data && (

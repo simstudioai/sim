@@ -4,14 +4,14 @@ import { useMemo } from 'react'
 import { ActivityRow, Badge, EmptyLine } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { useParams } from 'next/navigation'
+import { ResourceLoadError } from '@/components/resource-states'
 import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
-import { readableData } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import { customBlockIdParam } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { getCustomBlockIcon } from '@/blocks/custom/custom-block-icon'
 import { CustomBlockDetail } from '@/ee/custom-blocks/components/custom-block-detail'
@@ -72,9 +72,8 @@ export function CustomBlocks() {
   if (loadError && canManage === undefined) {
     return (
       <SettingsPanel>
-        <SettingsQueryErrorState
-          error={loadError}
-          fallback="Couldn't load custom blocks"
+        <ResourceLoadError
+          message={getUserFacingErrorMessage(loadError, "Couldn't load custom blocks")}
           isRetrying={isFetching}
           onRetry={() => void refetch()}
         />
@@ -83,9 +82,8 @@ export function CustomBlocks() {
   }
 
   const refreshErrorState = entitlementError && (
-    <SettingsQueryErrorState
-      error={entitlementError}
-      fallback="Couldn't load custom blocks"
+    <ResourceLoadError
+      message={getUserFacingErrorMessage(entitlementError, "Couldn't load custom blocks")}
       isRetrying={isFetching}
       onRetry={() => void refetch()}
     />

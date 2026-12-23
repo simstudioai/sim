@@ -1,9 +1,9 @@
 'use client'
 
 import { useMemo } from 'react'
+import type { LoadErrorQuery } from '@/components/resource-states'
 import type { ServedFolderResourceType } from '@/lib/api/contracts/folders'
 import { breadcrumbFolderChain } from '@/app/workspace/[workspaceId]/components/folders/folder-breadcrumbs'
-import type { FoldersRead } from '@/app/workspace/[workspaceId]/components/folders/folders-load-error'
 import { useFolders } from '@/hooks/queries/folders'
 import type { WorkflowFolder } from '@/stores/folders/types'
 
@@ -48,8 +48,11 @@ export interface FolderAncestors {
    * holds its trail until then, so the crumbs land together, and a failed read still lets it go.
    */
   foldersSettled: boolean
-  /** The folder read itself, for the list's {@link FoldersLoadError}. */
-  foldersRead: FoldersRead
+  /**
+   * The folder read itself, for the list's load notice: without its folders every item filed in
+   * one is hidden, so a failure raises it beside the list's own.
+   */
+  foldersRead: LoadErrorQuery
 }
 
 const EMPTY_FOLDERS: WorkflowFolder[] = []

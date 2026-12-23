@@ -4,9 +4,9 @@ import { type MouseEvent, useEffect, useRef, useState } from 'react'
 import { Button, Chip, cn, ComposerSubmitButton } from '@sim/emcn'
 import { X } from '@sim/emcn/icons'
 import { noop } from '@sim/utils/helpers'
-import { ResourceLoadError } from '@/components/resource-states'
+import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
-import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import type { Meeting } from '@/lib/api/contracts/meetings'
 import { useSession } from '@/lib/auth/client'
 import { getMeetingRecorder } from '@/lib/desktop/meetings'
@@ -217,11 +217,7 @@ export function Ask(props: AskProps) {
     <>
       {chat.error && (
         <div className='px-4'>
-          <ResourceLoadError
-            message={getUserFacingErrorMessage(chat.error, "Couldn't load the chat")}
-            onRetry={() => void chat.refetch()}
-            isRetrying={chat.isFetching}
-          />
+          <QueryLoadError query={chat} fallback="Couldn't load the chat" />
         </div>
       )}
       {chatId ? (

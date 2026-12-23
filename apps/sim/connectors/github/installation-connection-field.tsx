@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
 import { Chip, ChipCombobox, ChipModalError, ChipModalField } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
+import { ResourceLoadError } from '@/components/resource-states'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { Credential } from '@/lib/oauth'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 
 interface GitHubInstallationConnectionFieldProps {
   installations: Credential[]
@@ -53,9 +54,8 @@ export function GitHubInstallationConnectionField({
           </Chip>
         </div>
       ) : error && installations.length === 0 ? (
-        <SettingsQueryErrorState
-          error={error}
-          fallback='Could not load GitHub connections'
+        <ResourceLoadError
+          message={getUserFacingErrorMessage(error, 'Could not load GitHub connections')}
           isRetrying={isFetching}
           onRetry={onRetry}
         />

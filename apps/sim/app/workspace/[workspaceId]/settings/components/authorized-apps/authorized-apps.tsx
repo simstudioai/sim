@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { ActivityRow, ChipConfirmModal, EmptyLine, toast } from '@sim/emcn'
 import { formatDate } from '@sim/utils/formatting'
+import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
 import { summarizeOAuthAccess } from '@/lib/auth/oauth-provider'
@@ -10,7 +11,6 @@ import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actio
 import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { useAuthorizedApps, useRevokeAuthorizedApp } from '@/hooks/queries/oauth-provider'
 
@@ -57,12 +57,7 @@ export function AuthorizedApps({ onBack }: AuthorizedAppsProps) {
         }}
       >
         {apps.error && (loadBlocked || !apps.isFetchNextPageError) && (
-          <SettingsQueryErrorState
-            error={apps.error}
-            fallback="Couldn't load authorized apps"
-            isRetrying={apps.isFetching}
-            onRetry={() => void apps.refetch()}
-          />
+          <QueryLoadError query={apps} fallback="Couldn't load authorized apps" />
         )}
         {loadBlocked || apps.isPending ? null : list.length === 0 && searchTerm.trim() ? (
           <EmptyLine>No matching apps</EmptyLine>

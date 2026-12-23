@@ -12,6 +12,7 @@ import {
 } from '@sim/desktop-bridge'
 import { Switch, toast } from '@sim/emcn'
 import { usePathname, useRouter } from 'next/navigation'
+import { ResourceLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { getDesktopBridge, getDesktopPlatform, getDesktopShellVersion } from '@/lib/desktop'
 import { ComputerUseSettings } from '@/app/workspace/[workspaceId]/settings/components/desktop/computer-use'
@@ -19,7 +20,6 @@ import { LocalFolders } from '@/app/workspace/[workspaceId]/settings/components/
 import { ShortcutRow } from '@/app/workspace/[workspaceId]/settings/components/desktop/shortcut-row'
 import { TerminalSettings } from '@/app/workspace/[workspaceId]/settings/components/desktop/terminal-settings'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useDesktopPreferenceMutation } from '@/hooks/use-desktop-preference-mutation'
 import { useDesktopUpdateState } from '@/hooks/use-desktop-update-state'
@@ -123,9 +123,8 @@ export function Desktop() {
   if (!preferences) {
     return loadFailed ? (
       <SettingsPanel>
-        <SettingsQueryErrorState
-          error={null}
-          fallback="Couldn't load desktop settings"
+        <ResourceLoadError
+          message="Couldn't load desktop settings"
           isRetrying={false}
           onRetry={() => {
             setLoadFailed(false)

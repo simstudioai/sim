@@ -17,8 +17,7 @@ vi.mock('@sim/emcn', () => ({ ...emcnMock, Chip: () => null, useInsideModal: () 
 vi.mock('@sim/emcn/icons', () => emcnIconsMock)
 vi.mock('@/lib/api/client/request', () => apiClientRequestMock)
 
-import { LoadFailureNotices } from '@/components/resource-states'
-import { FoldersLoadError } from '@/app/workspace/[workspaceId]/components/folders/folders-load-error'
+import { LoadFailureNotices, QueryLoadError } from '@/components/resource-states'
 import { useFolderAncestors } from '@/app/workspace/[workspaceId]/components/folders/use-folder-ancestors'
 
 const { mockRequestJson } = apiClientRequestMockFns
@@ -34,7 +33,8 @@ function FolderedList() {
     workspaceId: 'ws-1',
     folderId: null,
   })
-  return <FoldersLoadError read={ancestry.foldersRead} />
+  const read = ancestry.foldersRead
+  return read.error ? <QueryLoadError query={read} fallback="Couldn't load folders" /> : null
 }
 
 afterEach(() => {

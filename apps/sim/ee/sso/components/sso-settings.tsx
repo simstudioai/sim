@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { ChipConfirmModal, ChipTabs, EmptyLine, toast } from '@sim/emcn'
 import { useQueryStates } from 'nuqs'
+import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
 import { readableData } from '@/lib/api/client/errors'
@@ -11,7 +12,6 @@ import {
   ssoSettingsParsers,
   ssoSettingsUrlKeys,
 } from '@/app/o/[organizationId]/settings/components/sso/search-params'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { ScimSection } from '@/ee/scim/components/scim-section'
 import { RequireSsoSection } from '@/ee/sso/components/require-sso-section'
 import { SsoProviderList } from '@/ee/sso/components/sso-provider-list'
@@ -109,12 +109,7 @@ function OrganizationSsoSettings({ organizationId }: SSOProps) {
   if (billingEnabled && !billingData) {
     return (
       <SettingsPanel>
-        <SettingsQueryErrorState
-          error={billing.error}
-          fallback="Couldn't load organization access"
-          isRetrying={billing.isFetching}
-          onRetry={() => void billing.refetch()}
-        />
+        <QueryLoadError query={billing} fallback="Couldn't load organization access" />
       </SettingsPanel>
     )
   }
@@ -130,12 +125,7 @@ function OrganizationSsoSettings({ organizationId }: SSOProps) {
   return (
     <div className='flex flex-col gap-6'>
       {billing.error != null && (
-        <SettingsQueryErrorState
-          error={billing.error}
-          fallback="Couldn't refresh organization access"
-          isRetrying={billing.isFetching}
-          onRetry={() => void billing.refetch()}
-        />
+        <QueryLoadError query={billing} fallback="Couldn't refresh organization access" />
       )}
       <ChipTabs
         options={SETTINGS_TABS.filter(
@@ -148,12 +138,7 @@ function OrganizationSsoSettings({ organizationId }: SSOProps) {
 
       <div hidden={tab !== 'sign-in'}>
         {providers.error && (
-          <SettingsQueryErrorState
-            error={providers.error}
-            fallback="Couldn't load single sign-on settings"
-            isRetrying={providers.isFetching}
-            onRetry={() => void providers.refetch()}
-          />
+          <QueryLoadError query={providers} fallback="Couldn't load single sign-on settings" />
         )}
         {!providersData ? (
           tab === 'sign-in' && <SettingsPanel docsLink={DOCS_LINKS['sign-in']} />

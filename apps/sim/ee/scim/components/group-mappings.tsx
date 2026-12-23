@@ -11,6 +11,7 @@ import {
   toast,
 } from '@sim/emcn'
 import { PERMISSION_OPTIONS } from '@/components/permissions'
+import { QueryLoadError } from '@/components/resource-states'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type {
@@ -20,7 +21,6 @@ import type {
 import type { PermissionGroupWorkspaceRef } from '@/lib/api/contracts/permission-groups'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { WorkspacePicker } from '@/ee/access-control/components/workspace-select'
 import {
@@ -200,11 +200,9 @@ export function GroupMappings({ organizationId, active }: GroupMappingsProps) {
     <>
       <SettingsSection label='Group mappings'>
         {error && (
-          <SettingsQueryErrorState
-            error={error}
+          <QueryLoadError
+            query={{ error, isFetching, refetch }}
             fallback="Couldn't load directory groups"
-            isRetrying={isFetching}
-            onRetry={() => void refetch()}
           />
         )}
         {body}

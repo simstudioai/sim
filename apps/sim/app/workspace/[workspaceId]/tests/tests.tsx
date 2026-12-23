@@ -5,7 +5,7 @@ import { toast } from '@sim/emcn'
 import { PlayOutline, ShieldCheck } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
-import { ResourceLoadError, ResourceNoResults } from '@/components/resource-states'
+import { QueryLoadError, ResourceNoResults } from '@/components/resource-states'
 import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type { WorkflowTestRecord } from '@/lib/api/contracts/workflow-tests'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
@@ -117,13 +117,7 @@ export function Tests({ workspaceId }: TestsProps) {
   const sortConfig: SortConfig = { options: SORT_OPTIONS, active: activeSort, onSort, onClear }
   const running = runTests.isPending || (testsData ?? []).some((test) => test.status === 'running')
 
-  const loadError = query.error && (
-    <ResourceLoadError
-      message={getUserFacingErrorMessage(query.error, "Couldn't load tests")}
-      isRetrying={query.isFetching}
-      onRetry={() => void query.refetch()}
-    />
-  )
+  const loadError = query.error && <QueryLoadError query={query} fallback="Couldn't load tests" />
 
   return (
     <Resource>

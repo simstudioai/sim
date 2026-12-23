@@ -3,12 +3,12 @@
 import { EmptyLine } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { useQueryStates } from 'nuqs'
+import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
 import { readableData } from '@/lib/api/client/errors'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { ItemHolders, MemberAccess } from '@/ee/access-grants/components/access-views'
@@ -142,14 +142,7 @@ export function AccessGrants({ organizationId }: AccessGrantsProps) {
           : []
       }
     >
-      {grants.isError && (
-        <SettingsQueryErrorState
-          error={grants.error}
-          fallback="Couldn't load grants"
-          isRetrying={grants.isFetching}
-          onRetry={() => void grants.refetch()}
-        />
-      )}
+      {grants.isError && <QueryLoadError query={grants} fallback="Couldn't load grants" />}
       {loadedGrants && (
         <>
           {query && matching.length === 0 ? (

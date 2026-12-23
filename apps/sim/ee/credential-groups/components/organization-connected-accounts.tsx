@@ -3,9 +3,9 @@
 import { ChipTabs, EmptyLine } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { useQueryStates } from 'nuqs'
+import { ResourceLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { readableData } from '@/lib/api/client/errors'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import { OrganizationAccountPeople } from '@/ee/credential-groups/components/organization-account-people'
 import { OrganizationAccountProviders } from '@/ee/credential-groups/components/organization-account-providers'
 import { OrganizationAccountWorkspaceAccess } from '@/ee/credential-groups/components/organization-account-workspace-access'
@@ -28,9 +28,8 @@ export function OrganizationConnectedAccounts({
   const data = readableData(accounts)
   const error = accounts.error ?? ensure.error
   const errorState = error && (
-    <SettingsQueryErrorState
-      error={error}
-      fallback="Couldn't load credential groups"
+    <ResourceLoadError
+      message={getUserFacingErrorMessage(error, "Couldn't load credential groups")}
       isRetrying={accounts.isFetching || ensure.isPending}
       onRetry={() => {
         ensure.reset()

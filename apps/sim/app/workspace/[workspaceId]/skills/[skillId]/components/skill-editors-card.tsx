@@ -1,10 +1,11 @@
 'use client'
 
 import { SKILL_EDITOR_ROLE_OPTIONS, skillEditorLockReason } from '@/components/permissions'
+import { ResourceLoadError } from '@/components/resource-states'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { MemberRow } from '@/app/workspace/[workspaceId]/settings/components/member-row'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { RoleSelect } from '@/app/workspace/[workspaceId]/settings/components/team-management/components/role-select/role-select'
 import type { SkillEditorsController } from '@/app/workspace/[workspaceId]/skills/components/skill-members'
 
@@ -31,9 +32,8 @@ export function SkillEditorsCard({ editors, canEdit }: SkillEditorsCardProps) {
       title='Skill editors'
       status={
         editors.editorsError ? (
-          <SettingsQueryErrorState
-            error={editors.editorsError}
-            fallback="Couldn't load editors"
+          <ResourceLoadError
+            message={getUserFacingErrorMessage(editors.editorsError, "Couldn't load editors")}
             isRetrying={editors.editorsFetching}
             onRetry={editors.refetchEditors}
           />

@@ -3,13 +3,13 @@
 import { ActivityRow, EmptyLine, type MenuIcon } from '@sim/emcn'
 import { Check, Database, Trash, Undo } from '@sim/emcn/icons'
 import { formatDate } from '@sim/utils/formatting'
+import { QueryLoadError } from '@/components/resource-states'
 import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import type { ReviewDocumentData } from '@/lib/api/contracts/knowledge/document-review'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import DocumentReviewLoading from '@/app/workspace/[workspaceId]/knowledge/review/loading'
 import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   type DocumentReviewAnswer,
@@ -95,12 +95,7 @@ function ReviewSection({
   return (
     <SettingsSection label={title}>
       {loadFailed && (
-        <SettingsQueryErrorState
-          error={query.error}
-          fallback={`Couldn't load ${title.toLowerCase()}`}
-          isRetrying={query.isFetching}
-          onRetry={() => query.refetch()}
-        />
+        <QueryLoadError query={query} fallback={`Couldn't load ${title.toLowerCase()}`} />
       )}
       {documents.length === 0 ? (
         !loadFailed && <EmptyLine>{emptyLabel}</EmptyLine>

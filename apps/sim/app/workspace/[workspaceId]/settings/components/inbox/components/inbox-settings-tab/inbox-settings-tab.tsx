@@ -18,12 +18,12 @@ import {
 } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { useParams } from 'next/navigation'
+import { ResourceLoadError } from '@/components/resource-states'
 import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   useAddInboxSender,
@@ -137,9 +137,8 @@ export function InboxSettingsTab() {
           empty={sendersData ? 'No allowed senders yet' : undefined}
           status={
             sendersError ? (
-              <SettingsQueryErrorState
-                error={sendersError}
-                fallback="Couldn't load allowed senders"
+              <ResourceLoadError
+                message={getUserFacingErrorMessage(sendersError, "Couldn't load allowed senders")}
                 isRetrying={sendersFetching}
                 onRetry={() => void refetchSenders()}
               />

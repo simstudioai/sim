@@ -10,13 +10,13 @@ import {
   MEMBER_ROLE_OPTIONS,
   type MemberRole,
 } from '@/components/permissions'
+import { QueryLoadError } from '@/components/resource-states'
 import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import { useSession } from '@/lib/auth/client'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { MemberRow } from '@/app/workspace/[workspaceId]/settings/components/member-row'
 import type { RowAction } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { RoleSelect } from '@/app/workspace/[workspaceId]/settings/components/team-management/components/role-select/role-select'
 import {
   useLeaveCredential,
@@ -84,12 +84,7 @@ export function CredentialMembersSection({
   }
 
   const loadError = roster.error && (
-    <SettingsQueryErrorState
-      error={roster.error}
-      fallback="Couldn't load members"
-      isRetrying={roster.isFetching}
-      onRetry={() => void roster.refetch()}
-    />
+    <QueryLoadError query={roster} fallback="Couldn't load members" />
   )
 
   if (isBlockingQueryError(roster)) return loadError

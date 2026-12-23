@@ -3,6 +3,7 @@
 import { ActivityRow, EmptyLine } from '@sim/emcn'
 import { Wrench } from '@sim/emcn/icons'
 import { McpIcon } from '@/components/icons'
+import { QueryLoadError } from '@/components/resource-states'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { SecretReferenceResourcePayload } from '@/lib/api/contracts'
 import {
@@ -10,7 +11,6 @@ import {
   mcpServerIdParam,
 } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { focusBlockParam } from '@/app/workspace/[workspaceId]/w/[workflowId]/search-params'
 import { getBlockDisplay } from '@/blocks/display'
 import { useSecretReferences } from '@/hooks/queries/credentials'
@@ -80,12 +80,7 @@ export function SecretReferencesPanel({
   }
 
   const loadError = isError && (
-    <SettingsQueryErrorState
-      error={error}
-      fallback="Couldn't load references"
-      isRetrying={isFetching}
-      onRetry={() => void refetch()}
-    />
+    <QueryLoadError query={{ error, isFetching, refetch }} fallback="Couldn't load references" />
   )
 
   if (isBlockingQueryError(references) || !data) return loadError || null

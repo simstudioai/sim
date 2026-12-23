@@ -4,6 +4,7 @@ import { ActivityRow, EmptyLine } from '@sim/emcn'
 import { Plus, Wrench } from '@sim/emcn/icons'
 import dynamic from 'next/dynamic'
 import { useParams } from 'next/navigation'
+import { QueryLoadError } from '@/components/resource-states'
 import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
@@ -12,7 +13,6 @@ import { readableData } from '@/lib/api/client/errors'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import { customToolIdParam } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { useCustomTools } from '@/hooks/queries/custom-tools'
 
@@ -104,12 +104,7 @@ export function CustomTools() {
       actions={actions}
     >
       {error && (
-        <SettingsQueryErrorState
-          error={error}
-          fallback="Couldn't load tools"
-          isRetrying={isFetching}
-          onRetry={() => void refetch()}
-        />
+        <QueryLoadError query={{ error, isFetching, refetch }} fallback="Couldn't load tools" />
       )}
       {!data || isLoading ? null : showNoResults ? (
         <EmptyLine>No matching tools</EmptyLine>

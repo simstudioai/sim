@@ -28,6 +28,7 @@ import { createLogger } from '@sim/logger'
 import { useParams } from 'next/navigation'
 import { useQueryState } from 'nuqs'
 import { McpIcon } from '@/components/icons'
+import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
 import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
@@ -49,7 +50,6 @@ import {
   SettingsRow,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { CreateWorkflowMcpServerModal } from '@/app/workspace/[workspaceId]/settings/components/workflow-mcp-servers/components'
@@ -396,11 +396,9 @@ function ServerDetailView({
   if (!data) {
     return (
       <SettingsPanel back={{ onSelect: onBack }}>
-        <SettingsQueryErrorState
-          error={error}
+        <QueryLoadError
+          query={{ error, isFetching, refetch }}
           fallback="Couldn't load server details"
-          isRetrying={isFetching}
-          onRetry={() => void refetch()}
         />
       </SettingsPanel>
     )
@@ -444,17 +442,17 @@ function ServerDetailView({
         }
       >
         {error && (
-          <SettingsQueryErrorState
-            error={error}
+          <QueryLoadError
+            query={{ error, isFetching, refetch }}
             fallback="Couldn't load server details"
-            isRetrying={isFetching}
-            onRetry={() => void refetch()}
           />
         )}
         {deployedWorkflowsError && (
-          <SettingsQueryErrorState
-            error={deployedWorkflowsError}
-            fallback="Couldn't load deployed workflows"
+          <ResourceLoadError
+            message={getUserFacingErrorMessage(
+              deployedWorkflowsError,
+              "Couldn't load deployed workflows"
+            )}
             isRetrying={deployedWorkflowsQuery.isFetching}
             onRetry={() => void deployedWorkflowsQuery.refetch()}
           />
@@ -1004,11 +1002,9 @@ export function WorkflowMcpServers() {
         actions={actions}
       >
         {error && (
-          <SettingsQueryErrorState
-            error={error}
+          <QueryLoadError
+            query={{ error, isFetching, refetch }}
             fallback="Couldn't load MCP servers"
-            isRetrying={isFetching}
-            onRetry={() => void refetch()}
           />
         )}
         {!serversData || isLoading ? null : showNoResults ? (

@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { EmptyLine, toast } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
+import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import {
@@ -10,7 +11,6 @@ import {
   ORGANIZATION_API_KEY_SCOPE_LABELS,
 } from '@/app/o/[organizationId]/settings/components/organization-api-keys/create-organization-api-key-modal'
 import { KeysList } from '@/app/workspace/[workspaceId]/settings/components/keys'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import {
   useDeleteOrganizationApiKey,
@@ -48,22 +48,10 @@ export function OrganizationApiKeys({ organizationId }: OrganizationApiKeysProps
         }
       >
         {keys.isError && data === undefined ? (
-          <SettingsQueryErrorState
-            error={keys.error}
-            fallback="Couldn't load API keys"
-            isRetrying={keys.isFetching}
-            onRetry={() => void keys.refetch()}
-          />
+          <QueryLoadError query={keys} fallback="Couldn't load API keys" />
         ) : !data ? null : (
           <>
-            {keys.isError && (
-              <SettingsQueryErrorState
-                error={keys.error}
-                fallback="Couldn't refresh API keys"
-                isRetrying={keys.isFetching}
-                onRetry={() => void keys.refetch()}
-              />
-            )}
+            {keys.isError && <QueryLoadError query={keys} fallback="Couldn't refresh API keys" />}
             {term && matching.length === 0 ? (
               <EmptyLine>No matching API keys</EmptyLine>
             ) : (

@@ -13,9 +13,9 @@ import {
   ChipModalFooter,
   ChipModalHeader,
 } from '@sim/emcn'
-import { ResourceLoadError } from '@/components/resource-states'
+import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
-import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import type { PeopleSyncConfig, PeopleSyncStatus } from '@/lib/api/contracts/people-sync'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { countLabel } from '@/lib/core/utils/count-label'
@@ -244,11 +244,7 @@ export function DirectorySyncModal({ organizationId, onClose }: DirectorySyncMod
       <ChipModalBody>
         {query.error && (
           <div className='px-2'>
-            <ResourceLoadError
-              message={getUserFacingErrorMessage(query.error, "Couldn't load directory connection")}
-              isRetrying={query.isFetching}
-              onRetry={() => void query.refetch()}
-            />
+            <QueryLoadError query={query} fallback="Couldn't load directory connection" />
           </div>
         )}
         {query.isPending ? (

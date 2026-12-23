@@ -81,8 +81,9 @@ vi.mock('@sim/emcn', () => ({
   ),
 }))
 
-vi.mock('@/app/workspace/[workspaceId]/settings/components/settings-query-error', () => ({
-  SettingsQueryErrorState: ({ fallback }: { fallback: string }) => <p role='alert'>{fallback}</p>,
+vi.mock('@/components/resource-states', () => ({
+  QueryLoadError: ({ fallback }: { fallback: string }) => <p role='alert'>{fallback}</p>,
+  ResourceLoadError: ({ message }: { message: string }) => <p role='alert'>{message}</p>,
 }))
 
 vi.mock('@/components/settings/navigation', () => ({

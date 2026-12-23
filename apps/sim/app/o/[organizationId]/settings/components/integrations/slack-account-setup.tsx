@@ -3,7 +3,8 @@
 import { useEffect } from 'react'
 import { ChipModalField } from '@sim/emcn'
 import { useQueryState } from 'nuqs'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
+import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import {
   searchSetupParam,
   searchSetupReturnParam,
@@ -11,7 +12,6 @@ import {
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { connectedAccountsParam } from '@/app/o/[organizationId]/settings/components/integrations/search-params'
 import { SourceSetupModal } from '@/app/o/[organizationId]/settings/components/integrations/source-setup-modal'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SlackManagedUsersModal } from '@/ee/credential-groups/components/slack-managed-users-modal'
 import {
   useEnsureOrganizationAccounts,
@@ -59,14 +59,7 @@ export function OrganizationSlackAccountSetup() {
   if (group)
     return (
       <>
-        {accounts.error && (
-          <SettingsQueryErrorState
-            error={accounts.error}
-            fallback="Couldn't load Slack setup"
-            isRetrying={accounts.isFetching}
-            onRetry={() => void accounts.refetch()}
-          />
-        )}
+        {accounts.error && <QueryLoadError query={accounts} fallback="Couldn't load Slack setup" />}
         <SlackManagedUsersModal
           open
           organizationId={organization.id}
@@ -92,9 +85,8 @@ export function OrganizationSlackAccountSetup() {
   return (
     <SourceSetupModal title='Set up Slack app' srTitle='Set up Slack app' onClose={close}>
       <ChipModalField type='custom' title='Slack app'>
-        <SettingsQueryErrorState
-          error={error}
-          fallback="Couldn't load Slack setup"
+        <ResourceLoadError
+          message={getUserFacingErrorMessage(error, "Couldn't load Slack setup")}
           isRetrying={accounts.isFetching || setupPending}
           onRetry={() =>
             accounts.error

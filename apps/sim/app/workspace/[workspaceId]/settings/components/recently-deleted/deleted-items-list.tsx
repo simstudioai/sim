@@ -4,7 +4,9 @@ import type { ComponentProps } from 'react'
 import { ActivityRow, ChipTabs, cn, EmptyLine } from '@sim/emcn'
 import { Undo } from '@sim/emcn/icons'
 import { formatDate } from '@sim/utils/formatting'
+import { ResourceLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { RecentlyDeletedFilter } from '@/lib/api/contracts/recently-deleted'
 import {
   type ColumnOption,
@@ -16,7 +18,6 @@ import type { MothershipResourceType } from '@/app/workspace/[workspaceId]/home/
 import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 
 export type DeletedResourceType =
   | 'workflow'
@@ -183,9 +184,8 @@ export function DeletedItemsList({
       )}
 
       {loadError ? (
-        <SettingsQueryErrorState
-          error={loadError}
-          fallback={`Couldn't load deleted ${noun}`}
+        <ResourceLoadError
+          message={getUserFacingErrorMessage(loadError, `Couldn't load deleted ${noun}`)}
           isRetrying={isRetrying}
           onRetry={onRetry}
         />

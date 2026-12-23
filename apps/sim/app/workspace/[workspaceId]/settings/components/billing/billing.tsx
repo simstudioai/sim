@@ -4,6 +4,7 @@ import { createLogger } from '@sim/logger'
 import { isOrgAdminRole } from '@sim/platform-authz/predicates'
 import { formatDate } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
+import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import { useSession, useSubscription } from '@/lib/auth/client'
@@ -51,7 +52,6 @@ import { getSubscriptionPermissions } from '@/app/workspace/[workspaceId]/settin
 import { SeatsSection } from '@/app/workspace/[workspaceId]/settings/components/seats-section'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useAwsMarketplaceBilling } from '@/hooks/queries/aws-marketplace'
 import {
@@ -429,9 +429,8 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
   if (isOrganizationScope ? !organizationBilling : !subscriptionData?.data) {
     return (
       <SettingsPanel>
-        <SettingsQueryErrorState
-          error={billingError}
-          fallback="Couldn't load billing information"
+        <ResourceLoadError
+          message={getUserFacingErrorMessage(billingError, "Couldn't load billing information")}
           isRetrying={isFetching}
           onRetry={() => {
             if (isOrganizationScope) void refetchOrganizationBilling()
@@ -520,9 +519,8 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
   return (
     <SettingsPanel>
       {billingError && (
-        <SettingsQueryErrorState
-          error={billingError}
-          fallback="Couldn't load billing information"
+        <ResourceLoadError
+          message={getUserFacingErrorMessage(billingError, "Couldn't load billing information")}
           isRetrying={isFetching}
           onRetry={() => {
             if (isOrganizationScope) void refetchOrganizationBilling()
@@ -531,9 +529,11 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
         />
       )}
       {marketplaceBilling.error && (
-        <SettingsQueryErrorState
-          error={marketplaceBilling.error}
-          fallback="Couldn't check AWS Marketplace billing"
+        <ResourceLoadError
+          message={getUserFacingErrorMessage(
+            marketplaceBilling.error,
+            "Couldn't check AWS Marketplace billing"
+          )}
           isRetrying={marketplaceBilling.isRetrying}
           onRetry={marketplaceBilling.retry}
         />
@@ -638,9 +638,11 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
           // Settled without a sponsorship (an error, or none while the summary still says
           // sponsored): say so and offer a retry. Every other Subscription row is for unsponsored
           // plans, so the section is left out rather than painted empty.
-          <SettingsQueryErrorState
-            error={sponsorshipError}
-            fallback="Couldn't load the sponsorship details"
+          <ResourceLoadError
+            message={getUserFacingErrorMessage(
+              sponsorshipError,
+              "Couldn't load the sponsorship details"
+            )}
             isRetrying={isSponsorshipFetching}
             onRetry={() => void refetchSponsorship()}
           />
@@ -748,12 +750,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
       )}
 
       {!subscription.isFree && invoicesQuery.error && (
-        <SettingsQueryErrorState
-          error={invoicesQuery.error}
-          fallback="Couldn't load invoices"
-          isRetrying={invoicesQuery.isFetching}
-          onRetry={() => void invoicesQuery.refetch()}
-        />
+        <QueryLoadError query={invoicesQuery} fallback="Couldn't load invoices" />
       )}
 
       {!subscription.isFree && invoices.length > 0 && (

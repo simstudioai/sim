@@ -55,9 +55,14 @@ import { MiniMaxIcon } from '@/components/icons/minimax'
 import { NebiusIcon } from '@/components/icons/nebius'
 import { QwenIcon } from '@/components/icons/qwen'
 import { ThinkingMachinesIcon } from '@/components/icons/thinking-machines'
+import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
 import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
+import {
+  getUserFacingErrorMessage,
+  isBlockingQueryError,
+  readableData,
+} from '@/lib/api/client/errors'
 import { type BYOKProviderId, maxByokKeysForProvider } from '@/lib/api/contracts/byok-keys'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { SITE_URL } from '@/lib/core/utils/urls'
@@ -75,7 +80,6 @@ import {
   type BYOKProviderSection,
 } from '@/app/workspace/[workspaceId]/settings/components/byok/byok-key-manager'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import {
@@ -587,17 +591,14 @@ export function BYOK() {
       )}
       {scopeNotice && <EmptyLine>{scopeNotice}</EmptyLine>}
       {!isOrganizationScope && inheritedStatus.isError && (
-        <SettingsQueryErrorState
-          error={inheritedStatus.error}
+        <QueryLoadError
+          query={inheritedStatus}
           fallback="Couldn't load which keys come from your organization"
-          isRetrying={inheritedStatus.isFetching}
-          onRetry={() => void inheritedStatus.refetch()}
         />
       )}
       {keysError && (
-        <SettingsQueryErrorState
-          error={keysError}
-          fallback="Couldn't load provider keys"
+        <ResourceLoadError
+          message={getUserFacingErrorMessage(keysError, "Couldn't load provider keys")}
           isRetrying={activeQuery.isFetching}
           onRetry={() => void activeQuery.refetch()}
         />

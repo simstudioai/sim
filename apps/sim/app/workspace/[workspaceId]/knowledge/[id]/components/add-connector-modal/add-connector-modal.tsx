@@ -22,7 +22,8 @@ import { ArrowLeft, Plus } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import { RequestAccessAction } from '@/components/access-requests/request-access-action'
 import { useKnowledgeConnectorAccess } from '@/components/access-requests/use-knowledge-connector-access'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
+import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import type { ConnectorData } from '@/lib/api/contracts/knowledge/connectors'
 import { type ResourceScope, resourceScopeFields } from '@/lib/core/resource-scope'
 import { asServiceAccountProviderId } from '@/lib/credentials/service-account-provider-ids'
@@ -63,7 +64,6 @@ import {
 } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/consts'
 import { useConnectorConfigFields } from '@/app/workspace/[workspaceId]/knowledge/[id]/hooks/use-connector-config-fields'
 import { useConnectorScope } from '@/app/workspace/[workspaceId]/knowledge/[id]/hooks/use-connector-scope'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { BrandIcon, withBrandIcon } from '@/blocks/brand-icon'
 import {
   getConnectorApiKeyConfig,
@@ -505,9 +505,8 @@ export function AddConnectorModal({
           disabled={isCreating}
         />
         {!showCredentialPicker && credentialsError && (
-          <SettingsQueryErrorState
-            error={credentialsError}
-            fallback="Couldn't load accounts"
+          <ResourceLoadError
+            message={getUserFacingErrorMessage(credentialsError, "Couldn't load accounts")}
             isRetrying={credentialsFetching}
             onRetry={() => void refetchCredentials()}
           />
@@ -827,11 +826,9 @@ export function AddConnectorModal({
                   )}
                   <li className='list-none'>
                     {connectorAccess.hasFailed ? (
-                      <SettingsQueryErrorState
-                        error={connectorAccess.discovery.error}
-                        isRetrying={connectorAccess.discovery.isFetching}
+                      <QueryLoadError
+                        query={connectorAccess.discovery}
                         fallback="Couldn't load sources"
-                        onRetry={() => void connectorAccess.discovery.refetch()}
                       />
                     ) : (
                       !connectorAccess.discovery.isLoading &&
@@ -852,10 +849,12 @@ export function AddConnectorModal({
               )}
               {integrationAvailabilityError && (
                 <ChipModalField type='custom' title='Connection options'>
-                  <SettingsQueryErrorState
-                    error={integrationAvailabilityError}
+                  <ResourceLoadError
+                    message={getUserFacingErrorMessage(
+                      integrationAvailabilityError,
+                      "Couldn't load connection options"
+                    )}
                     isRetrying={isIntegrationAvailabilityFetching}
-                    fallback="Couldn't load connection options"
                     onRetry={() => void refetchIntegrationAvailability()}
                   />
                 </ChipModalField>
@@ -928,9 +927,11 @@ export function AddConnectorModal({
                       }
                     >
                       {credentialsError && (
-                        <SettingsQueryErrorState
-                          error={credentialsError}
-                          fallback="Couldn't load accounts"
+                        <ResourceLoadError
+                          message={getUserFacingErrorMessage(
+                            credentialsError,
+                            "Couldn't load accounts"
+                          )}
                           isRetrying={credentialsFetching}
                           onRetry={() => void refetchCredentials()}
                         />

@@ -11,9 +11,9 @@ import {
   EmptyLine,
 } from '@sim/emcn'
 import { ArrowUpRight } from '@sim/emcn/icons'
-import { ResourceLoadError } from '@/components/resource-states'
+import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
-import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import type { PeopleSyncIssuePreview, PeopleSyncStatus } from '@/lib/api/contracts/people-sync'
 import { countLabel } from '@/lib/core/utils/count-label'
 import {
@@ -130,11 +130,7 @@ export function DirectorySyncWarnings({
       <ChipModalBody>
         {query.error && (
           <div className='px-2'>
-            <ResourceLoadError
-              message={getUserFacingErrorMessage(query.error, "Couldn't load sync warnings")}
-              isRetrying={query.isFetching}
-              onRetry={() => void query.refetch()}
-            />
+            <QueryLoadError query={query} fallback="Couldn't load sync warnings" />
           </div>
         )}
         {query.isPending ? (

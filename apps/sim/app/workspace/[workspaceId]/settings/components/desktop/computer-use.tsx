@@ -9,12 +9,12 @@ import {
 import { ActivityRow, Chip, ChipConfirmModal, Switch, toast } from '@sim/emcn'
 import { useParams } from 'next/navigation'
 import { ComputerUseActivity } from '@/components/computer-use/activity'
+import { ResourceLoadError } from '@/components/resource-states'
 import { getDesktopBridge } from '@/lib/desktop'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { type ComputerUseOwner, useComputerUseAvailability } from '@/hooks/queries/computer-use'
 import { useComputerUseStatus } from '@/hooks/use-computer-use-status'
@@ -116,9 +116,8 @@ function ComputerUseSettingsControls() {
           )}
         </div>
         {error && (
-          <SettingsQueryErrorState
-            error={null}
-            fallback="Couldn't reach the computer use helper"
+          <ResourceLoadError
+            message="Couldn't reach the computer use helper"
             isRetrying={isRetrying}
             onRetry={() => {
               setIsRetrying(true)

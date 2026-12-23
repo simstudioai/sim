@@ -5,6 +5,7 @@ import { Chip, ChipDropdown, ChipLink, ChipModalField, ChipSwitch, toast } from 
 import { Plus } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
+import { QueryLoadError } from '@/components/resource-states'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { SearchIntegrationApproval } from '@/lib/api/contracts/knowledge/search-integrations'
 import { connectorDisplayName } from '@/lib/knowledge/connectors/search-connectors'
@@ -21,7 +22,6 @@ import {
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { SourceSetupModal } from '@/app/o/[organizationId]/settings/components/integrations/source-setup-modal'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { useUpdateSearchIntegration } from '@/ee/sim-search/hooks/search-integrations'
 import { useSearchSources } from '@/hooks/queries/kb/connectors'
 
@@ -233,12 +233,7 @@ function ServiceAccountSource({
           />
         )}
         {sources.isError && (sourcesBlocked || !sources.isFetchNextPageError) && (
-          <SettingsQueryErrorState
-            error={sources.error}
-            fallback="Couldn't load connections"
-            isRetrying={sources.isFetching}
-            onRetry={() => void sources.refetch()}
-          />
+          <QueryLoadError query={sources} fallback="Couldn't load connections" />
         )}
         {!sourcesBlocked && (
           <SettingsListPagination {...sources} fallback="Couldn't load more connections" />

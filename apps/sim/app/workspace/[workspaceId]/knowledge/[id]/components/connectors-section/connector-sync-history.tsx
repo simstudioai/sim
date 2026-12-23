@@ -2,6 +2,7 @@
 
 import { ActivityRow, cn, EmptyLine } from '@sim/emcn'
 import { format } from 'date-fns'
+import { QueryLoadError } from '@/components/resource-states'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type {
   ConnectorData,
@@ -14,7 +15,6 @@ import {
   CONNECTOR_SYNC_STALE_LOCK_TTL_MS,
   MEMBER_SYNC_STALE_LOCK_TTL_MS,
 } from '@/lib/knowledge/connectors/sync-limits'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { useConnectorDetail } from '@/hooks/queries/kb/connectors'
 
 interface ConnectorSyncHistoryProps {
@@ -35,12 +35,7 @@ export function ConnectorSyncHistory({
   const isLoading = !detail && (query.isLoading || query.isPlaceholderData)
   const data = detail ?? query.data
   const loadError = !detail && query.isError && (
-    <SettingsQueryErrorState
-      error={query.error}
-      fallback="Couldn't load sync history"
-      isRetrying={query.isFetching}
-      onRetry={() => void query.refetch()}
-    />
+    <QueryLoadError query={query} fallback="Couldn't load sync history" />
   )
   if (!detail && isBlockingQueryError(query)) return loadError
   return (

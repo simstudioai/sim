@@ -25,6 +25,7 @@ import {
   useScrollEdges,
 } from '@sim/emcn'
 import { formatDay } from '@sim/utils/formatting'
+import { QueryLoadError } from '@/components/resource-states'
 import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import type { GleanImportAdoptionMember } from '@/lib/api/contracts/glean-import'
 import { countLabel } from '@/lib/core/utils/count-label'
@@ -32,7 +33,6 @@ import { organizationRoutes } from '@/lib/navigation/paths'
 import { useOptionalOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-query-error'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useUsageWindow } from '@/ee/organization-usage/hooks/use-usage-window'
 import {
@@ -73,12 +73,7 @@ export function GleanImportAdoption({ organizationId }: GleanImportAdoptionProps
   const loadBlocked = isBlockingQueryError(adoption)
   const data = loadBlocked ? undefined : adoption.data
   const loadError = adoption.error && (
-    <SettingsQueryErrorState
-      error={adoption.error}
-      fallback="Couldn't load the Glean import"
-      isRetrying={adoption.isFetching}
-      onRetry={() => void adoption.refetch()}
-    />
+    <QueryLoadError query={adoption} fallback="Couldn't load the Glean import" />
   )
   if (isSetUp && loadBlocked) return loadError
   if (isSetUp && adoption.isPending) return null
@@ -182,22 +177,10 @@ function AdoptionMembers({ organizationId, state }: AdoptionMembersProps) {
   const edges = useScrollEdges(table?.parentElement ?? null, { axis: 'x' })
   const members = readableData(list)?.pages.flatMap((page) => page.members)
   if (!members) {
-    return list.isError ? (
-      <SettingsQueryErrorState
-        error={list.error}
-        fallback="Couldn't load members"
-        isRetrying={list.isFetching}
-        onRetry={() => void list.refetch()}
-      />
-    ) : null
+    return list.isError ? <QueryLoadError query={list} fallback="Couldn't load members" /> : null
   }
   const refreshError = list.isError && !list.isFetchNextPageError && (
-    <SettingsQueryErrorState
-      error={list.error}
-      fallback="Couldn't refresh members"
-      isRetrying={list.isFetching}
-      onRetry={() => void list.refetch()}
-    />
+    <QueryLoadError query={list} fallback="Couldn't refresh members" />
   )
   if (members.length === 0) {
     return refreshError || <EmptyLine>No matching members</EmptyLine>
