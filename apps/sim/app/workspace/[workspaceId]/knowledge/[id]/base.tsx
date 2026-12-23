@@ -21,7 +21,7 @@ import {
   Tooltip,
   useFloatingTooltip,
 } from '@sim/emcn'
-import { Pencil, Plus, TagIcon, Trash, Upload, X } from '@sim/emcn/icons'
+import { OperatorGlyph, Pencil, Plus, TagIcon, Trash, Upload, X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { formatCount } from '@sim/utils/formatting'
@@ -1755,6 +1755,7 @@ function TagFilterSection({ tagDefinitions, entries, onChange }: TagFilterSectio
           const operatorOptions: ChipDropdownOption[] = operators.map((op) => ({
             value: op.value,
             label: op.label,
+            iconElement: <OperatorGlyph operator={op.value} />,
           }))
 
           return (
