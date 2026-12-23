@@ -570,9 +570,6 @@ describe('permission import persistence and access', () => {
       new Map([
         [direct, 2],
         [published, 1],
-        [unlisted, 0],
-        [object, 0],
-        [scalar, 0],
       ])
     )
     expect((await countConnectorMetadataItems([unsaved], 'projects')).size).toBe(0)
