@@ -2,9 +2,8 @@
 
 import { useState } from 'react'
 import { useConsentManager } from '@c15t/nextjs/headless'
-import { toast } from '@sim/emcn'
 import { SIM_SITE_URL } from '@sim/utils/site'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 import { CONSENT_LINK_CLASS, ConsentPreferences } from '@/app/_shell/consent/consent-preferences'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
@@ -31,9 +30,7 @@ export function CookiePreferences() {
       await saveConsents('custom', { uiSource: 'settings' })
     } catch (error) {
       revert()
-      toast.error("Couldn't save your cookie preferences", {
-        description: getUserFacingErrorMessage(error, ''),
-      })
+      toastError("Couldn't save your cookie preferences", error)
     } finally {
       setSaving(false)
     }

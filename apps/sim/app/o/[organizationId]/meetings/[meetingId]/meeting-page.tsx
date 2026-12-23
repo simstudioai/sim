@@ -8,7 +8,6 @@ import {
   cn,
   scrollFadeAttributes,
   scrollFadeClass,
-  toast,
   useScrollEdges,
 } from '@sim/emcn'
 import {
@@ -26,7 +25,8 @@ import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import { QueryLoadError } from '@/components/resource-states'
-import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
+import { readableData } from '@/lib/api/client/errors'
 import type { Meeting } from '@/lib/api/contracts/meetings'
 import { getMeetingRecorder } from '@/lib/desktop/meetings'
 import { MEETING_IMPORT_SOURCE_NAMES } from '@/lib/meetings/constants'
@@ -108,10 +108,7 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
         rename.mutateAsync(
           { meetingId: meeting.id, title },
           {
-            onError: (error) =>
-              toast.error("Couldn't rename meeting", {
-                description: getUserFacingErrorMessage(error, ''),
-              }),
+            onError: (error) => toastError("Couldn't rename meeting", error),
           }
         ),
     })

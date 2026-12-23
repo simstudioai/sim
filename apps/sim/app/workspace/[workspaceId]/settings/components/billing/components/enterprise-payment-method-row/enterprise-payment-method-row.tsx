@@ -1,9 +1,9 @@
 'use client'
 
-import { Chip, toast } from '@sim/emcn'
+import { Chip } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { useQueryState } from 'nuqs'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 import { AUTO_PAY_RETURN_PARAM } from '@/lib/api/contracts/organization'
 import { autoPayReturnParam } from '@/app/workspace/[workspaceId]/settings/components/billing/search-params'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
@@ -60,9 +60,7 @@ export function EnterprisePaymentMethodRow({
         },
         onError: (error) => {
           logger.error('Failed to start auto-pay setup', { error })
-          toast.error("Couldn't open payment setup", {
-            description: getUserFacingErrorMessage(error, ''),
-          })
+          toastError("Couldn't open payment setup", error)
         },
       }
     )

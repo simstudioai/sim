@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { isGeneralApiScope, type PersonalApiKeyScope } from '@sim/db/personal-api-key-scopes'
-import { ChipLink, EmptyLine, toast } from '@sim/emcn'
+import { ChipLink, EmptyLine } from '@sim/emcn'
 import { ArrowUpRight, Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { useParams } from 'next/navigation'
@@ -13,6 +13,7 @@ import {
 } from '@/components/settings/navigation'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { toastError } from '@/lib/api/client/error-toast'
 import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import type { ApiKey } from '@/lib/api/contracts/api-keys'
 import { useSession } from '@/lib/auth/client'
@@ -126,9 +127,7 @@ export function ApiKeys({ scope }: ApiKeysProps) {
       await deleteApiKeyMutation.mutateAsync({ workspaceId, keyId: key.id, keyType: scope })
     } catch (error) {
       logger.error('Error deleting API key:', { error })
-      toast.error("Couldn't revoke API key", {
-        description: getUserFacingErrorMessage(error, ''),
-      })
+      toastError("Couldn't revoke API key", error)
       refetchApiKeys()
     }
   }

@@ -1,8 +1,9 @@
 'use client'
 
-import { Switch, toast } from '@sim/emcn'
+import { Switch } from '@sim/emcn'
 import { QueryLoadError } from '@/components/resource-states'
-import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
+import { readableData } from '@/lib/api/client/errors'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
@@ -41,10 +42,7 @@ export function InactiveReportToggle({ organizationId }: InactiveReportTogglePro
               update.mutate(
                 { organizationId, enabled },
                 {
-                  onError: (error) =>
-                    toast.error("Couldn't save the report setting", {
-                      description: getUserFacingErrorMessage(error, ''),
-                    }),
+                  onError: (error) => toastError("Couldn't save the report setting", error),
                 }
               )
             }

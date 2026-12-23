@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChipInput, toast } from '@sim/emcn'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 import { ON_DEMAND_UNLIMITED } from '@/lib/billing/constants'
 import {
   creditsToDollars,
@@ -118,9 +118,7 @@ export function UsageLimitField({
     // Store dollars; the input is credits. Convert once at the boundary.
     const limitDollars = creditsToDollars(parsedCredits)
     const onError = (error: unknown) => {
-      toast.error("Couldn't update usage limit", {
-        description: getUserFacingErrorMessage(error, ''),
-      })
+      toastError("Couldn't update usage limit", error)
     }
 
     const onSuccess = () => setDraft((current) => (current === debouncedDraft ? null : current))

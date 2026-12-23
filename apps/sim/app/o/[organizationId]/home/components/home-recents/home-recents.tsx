@@ -10,13 +10,13 @@ import {
   scrollFadeAttributes,
   scrollFadeXClass,
   Section,
-  toast,
   useScrollEdges,
 } from '@sim/emcn'
 import { Clock } from '@sim/emcn/icons'
 import { useQueryStates } from 'nuqs'
 import { ResourceLoadError } from '@/components/resource-states'
-import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
+import { readableData } from '@/lib/api/client/errors'
 import type { ViewedSearchSource } from '@/lib/api/contracts/knowledge/search-history'
 import {
   organizationHomeParsers,
@@ -124,10 +124,7 @@ export function HomeRecents({ onSearch }: HomeRecentsProps) {
             disabled={clear.isPending}
             onClick={() =>
               clear.mutate(undefined, {
-                onError: (error) =>
-                  toast.error("Couldn't clear recents", {
-                    description: getUserFacingErrorMessage(error, ''),
-                  }),
+                onError: (error) => toastError("Couldn't clear recents", error),
               })
             }
           >

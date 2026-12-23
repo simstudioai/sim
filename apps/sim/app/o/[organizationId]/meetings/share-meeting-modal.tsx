@@ -16,7 +16,7 @@ import {
   ShareDialogPeople,
   ShareDialogPerson,
 } from '@/components/share-dialog'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 import type { ContractJsonResponse } from '@/lib/api/contracts'
 import type { listMeetingSharesContract } from '@/lib/api/contracts/meeting-shares'
 import type { MeetingListItem } from '@/lib/api/contracts/meetings'
@@ -58,8 +58,7 @@ function SharedPersonRow({
         if (sent) onEmailSent()
         else toast.error("Couldn't send email")
       },
-      onError: (error) =>
-        toast.error("Couldn't send email", { description: getUserFacingErrorMessage(error, '') }),
+      onError: (error) => toastError("Couldn't send email", error),
     })
 
   return (
@@ -73,10 +72,7 @@ function SharedPersonRow({
           aria-label={`Remove ${person.name}`}
           onClick={() =>
             unshare.mutate(person.userId, {
-              onError: (error) =>
-                toast.error("Couldn't remove person", {
-                  description: getUserFacingErrorMessage(error, ''),
-                }),
+              onError: (error) => toastError("Couldn't remove person", error),
             })
           }
         >

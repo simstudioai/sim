@@ -1,7 +1,7 @@
 'use client'
 
-import { Switch, toast } from '@sim/emcn'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { Switch } from '@sim/emcn'
+import { toastError } from '@/lib/api/client/error-toast'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { useUpdateForkSyncDefault } from '@/ee/workspace-forking/hooks/workspace-fork'
 
@@ -38,10 +38,7 @@ export function ForkSyncDefaultToggle({
           updateDefault.mutate(
             { workspaceId, body: { excludeNewWorkflows: !sync } },
             {
-              onError: (error) =>
-                toast.error("Couldn't update the fork sync default", {
-                  description: getUserFacingErrorMessage(error, ''),
-                }),
+              onError: (error) => toastError("Couldn't update the fork sync default", error),
             }
           )
         }

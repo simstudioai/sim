@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { useQueryClient } from '@tanstack/react-query'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 import type { McpOauthCallbackMessage, McpOauthCallbackReason } from '@/lib/mcp/oauth'
 import { useStartMcpOauth } from '@/hooks/queries/mcp'
 import { mcpKeys } from '@/hooks/queries/utils/mcp-keys'
@@ -248,9 +248,7 @@ export function useMcpOauthPopup({ workspaceId }: UseMcpOauthPopupProps) {
         } catch {}
         decConnecting(serverId) // this attempt ends; any prior flow keeps its own count
         logger.error('Failed to start MCP OAuth', e)
-        toast.error("Couldn't start authorization", {
-          description: getUserFacingErrorMessage(e, ''),
-        })
+        toastError("Couldn't start authorization", e)
       } finally {
         starting.delete(serverId)
       }

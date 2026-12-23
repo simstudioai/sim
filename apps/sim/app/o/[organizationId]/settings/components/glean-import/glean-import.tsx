@@ -1,11 +1,12 @@
 'use client'
 
 import { type ReactNode, useEffect, useRef, useState } from 'react'
-import { Chip, ChipTabs, EmptyLine, toast } from '@sim/emcn'
+import { Chip, ChipTabs, EmptyLine } from '@sim/emcn'
 import { CircleAlert, CirclePause, Plus, RefreshCw, Search, Upload } from '@sim/emcn/icons'
 import { useQueryState } from 'nuqs'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { toastError } from '@/lib/api/client/error-toast'
 import {
   getUserFacingErrorMessage,
   isApiClientError,
@@ -184,11 +185,11 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
   const startRun = (body: StartGleanImportRunBody) =>
     start.mutate(body, {
       onError: (error) =>
-        toast.error(
+        toastError(
           body.action === 'preview'
             ? "Couldn't look through your Glean"
             : "Couldn't start the import",
-          { description: getUserFacingErrorMessage(error, '') }
+          error
         ),
     })
   const lookThrough = () => startRun({ action: 'preview' })
@@ -209,10 +210,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
       if (isOver()) void refresh()
       else if (isConnectOpenRef.current)
         setConnectError(getUserFacingErrorMessage(error, "Couldn't connect Glean"))
-      else
-        toast.error("Couldn't connect Glean", {
-          description: getUserFacingErrorMessage(error, ''),
-        })
+      else toastError("Couldn't connect Glean", error)
       return
     }
     if (!isOver()) {

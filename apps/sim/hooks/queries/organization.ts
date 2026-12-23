@@ -1,4 +1,3 @@
-import { toast } from '@sim/emcn'
 import {
   hashKey,
   type InfiniteData,
@@ -11,7 +10,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 import { requestJson } from '@/lib/api/client/request'
 import type { ContractBodyInput, ContractJsonResponse } from '@/lib/api/contracts'
 import {
@@ -387,9 +386,7 @@ export function useUpdateOrganizationMember() {
       })
     },
     onError: (error) => {
-      toast.error("Couldn't update member", {
-        description: getUserFacingErrorMessage(error, ''),
-      })
+      toastError("Couldn't update member", error)
     },
     onSettled: (_data, _error, variables) => {
       if (variables.seatClass !== undefined) {
@@ -576,9 +573,7 @@ export function useUpdateInvitation() {
       })
     },
     onError: (error) => {
-      toast.error("Couldn't update invitation", {
-        description: getUserFacingErrorMessage(error, ''),
-      })
+      toastError("Couldn't update invitation", error)
     },
     onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({
@@ -614,9 +609,7 @@ export function useCancelInvitation() {
       })
     },
     onError: (error) => {
-      toast.error("Couldn't revoke invitation", {
-        description: getUserFacingErrorMessage(error, ''),
-      })
+      toastError("Couldn't revoke invitation", error)
     },
     onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({
@@ -652,9 +645,7 @@ export function useResendInvitation() {
       })
     },
     onError: (error) => {
-      toast.error("Couldn't resend invitation", {
-        description: getUserFacingErrorMessage(error, ''),
-      })
+      toastError("Couldn't resend invitation", error)
     },
     onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({

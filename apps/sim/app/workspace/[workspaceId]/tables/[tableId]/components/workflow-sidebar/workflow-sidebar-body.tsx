@@ -14,11 +14,8 @@ import {
 } from '@sim/emcn'
 import { ArrowUpRight } from '@sim/emcn/icons'
 import { generateId } from '@sim/utils/id'
-import {
-  findValidationIssue,
-  getUserFacingErrorMessage,
-  isValidationError,
-} from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
+import { findValidationIssue, isValidationError } from '@/lib/api/client/errors'
 import type {
   AddWorkflowGroupBodyInput,
   UpdateWorkflowGroupBodyInput,
@@ -517,9 +514,7 @@ export function WorkflowSidebarBody({
           setNameError(nameIssue.message)
           return
         }
-        toast.error("Couldn't save workflow", {
-          description: getUserFacingErrorMessage(err, ''),
-        })
+        toastError("Couldn't save workflow", err)
       }
     }
   }

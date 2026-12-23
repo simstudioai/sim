@@ -32,11 +32,8 @@ import { useParams, useRouter } from 'next/navigation'
 import { useQueryState } from 'nuqs'
 import { QueryLoadError, ResourceNoResults } from '@/components/resource-states'
 import { SettingsActionChip } from '@/components/settings/settings-header'
-import {
-  getUserFacingErrorMessage,
-  isBlockingQueryError,
-  readableData,
-} from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import type { WorkflowLogRow, WorkflowLogSummary } from '@/lib/api/contracts/logs'
 import { dollarsToCredits } from '@/lib/billing/credits/conversion'
 import { getContextMenuPosition } from '@/lib/core/utils/context-menu'
@@ -568,9 +565,7 @@ export default function Logs() {
       await cancelExecution.mutateAsync({ workflowId, executionId })
       toast.success('Run stopped')
     } catch (error) {
-      toast.error("Couldn't stop run", {
-        description: getUserFacingErrorMessage(error, ''),
-      })
+      toastError("Couldn't stop run", error)
     }
   }, [contextMenuLog, userPermissions.canEdit])
 
@@ -584,9 +579,7 @@ export default function Logs() {
         await retryExecution.mutateAsync({ workflowId, executionId })
         toast.success('Run started')
       } catch (error) {
-        toast.error("Couldn't start run", {
-          description: getUserFacingErrorMessage(error, ''),
-        })
+        toastError("Couldn't start run", error)
       }
     },
     [userPermissions.canEdit]
@@ -623,9 +616,7 @@ export default function Logs() {
     try {
       await activeViewRefetchRef.current()
     } catch (error) {
-      toast.error("Couldn't refresh logs", {
-        description: getUserFacingErrorMessage(error, ''),
-      })
+      toastError("Couldn't refresh logs", error)
     } finally {
       setIsRefreshing(false)
     }

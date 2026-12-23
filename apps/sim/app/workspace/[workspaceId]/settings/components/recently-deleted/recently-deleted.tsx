@@ -1,11 +1,11 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { toast } from '@sim/emcn'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { ServedFolderResourceType } from '@/lib/api/contracts/folders'
 import {
   RECENTLY_DELETED_TYPES_BY_FILTER,
@@ -197,10 +197,7 @@ export function RecentlyDeleted() {
     setRestoringIds((prev) => new Set(prev).add(resource.id))
     /** Table, file and file-folder restores toast their own failures; the rest report here. */
     const reportFailure = {
-      onError: (error: unknown) =>
-        toast.error(`Couldn't restore ${resource.name}`, {
-          description: getUserFacingErrorMessage(error, ''),
-        }),
+      onError: (error: unknown) => toastError(`Couldn't restore ${resource.name}`, error),
     }
 
     try {

@@ -6,7 +6,7 @@ import { createLogger } from '@sim/logger'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 import type { CreateDataDrainBody } from '@/lib/api/contracts/data-drains'
 import {
   SettingsField,
@@ -88,9 +88,7 @@ export function DataDrainCreate({ organizationId, onBack, onCreated }: DataDrain
       toast.success('Drain created')
       onCreated(drain.id)
     } catch (error) {
-      toast.error("Couldn't create drain", {
-        description: getUserFacingErrorMessage(error, ''),
-      })
+      toastError("Couldn't create drain", error)
       logger.error('Failed to create data drain', { error })
     }
   }

@@ -1,16 +1,7 @@
 'use client'
 
 import { Fragment, useEffect, useRef, useState } from 'react'
-import {
-  ActivityRow,
-  Badge,
-  Chip,
-  ChipConfirmModal,
-  cn,
-  EmptyLine,
-  toast,
-  Tooltip,
-} from '@sim/emcn'
+import { ActivityRow, Badge, Chip, ChipConfirmModal, cn, EmptyLine, Tooltip } from '@sim/emcn'
 import { Eye, EyeOff, Plus, RefreshCw } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -20,6 +11,7 @@ import { ResourceLoadError } from '@/components/resource-states'
 import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
+import { toastError } from '@/lib/api/client/error-toast'
 import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import { getWorkflowStateContract } from '@/lib/api/contracts/workflows'
@@ -332,9 +324,7 @@ export function MCP() {
       }
     } catch (error) {
       logger.error('Failed to refresh MCP server:', error)
-      toast.error("Couldn't refresh MCP server", {
-        description: getUserFacingErrorMessage(error, ''),
-      })
+      toastError("Couldn't refresh MCP server", error)
     }
   }
 

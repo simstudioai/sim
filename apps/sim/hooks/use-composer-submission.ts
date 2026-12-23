@@ -2,7 +2,7 @@
 
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { toast } from '@sim/emcn'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 import type { ChatContext } from '@/stores/panel'
 
 type CommitSubmission = () => undefined | false
@@ -81,10 +81,7 @@ export function useComposerSubmission({ scope, mode }: UseComposerSubmissionProp
           if (commit() !== false) clear()
         })
         .catch((error: unknown) => {
-          if (active.current === result)
-            toast.error("Couldn't attach the current page", {
-              description: getUserFacingErrorMessage(error, ''),
-            })
+          if (active.current === result) toastError("Couldn't attach the current page", error)
         })
         .finally(() => {
           if (active.current === result) {

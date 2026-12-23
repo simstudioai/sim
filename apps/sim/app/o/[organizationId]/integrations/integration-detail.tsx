@@ -2,7 +2,7 @@
 
 import { type ReactNode, useState } from 'react'
 import { activityListClass, ActivityRow, Chip, EmptyLine, toast } from '@sim/emcn'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 import type { MemberIntegration } from '@/lib/credential-groups/member-integrations'
 import {
   credentialGroupGrantSpansSites,
@@ -75,8 +75,7 @@ export function IntegrationDetail({
 }: IntegrationDetailProps) {
   const connect = useConnectOrganizationAccount()
   const reconnect = useReconnectPersonalOrganizationAccount()
-  const onError = (error: Error) =>
-    toast.error("Couldn't connect account", { description: getUserFacingErrorMessage(error, '') })
+  const onError = (error: Error) => toastError("Couldn't connect account", error)
   const selected = accountId
     ? integration.accounts.find((account) => account.credentialId === accountId)
     : integration.accounts.length === 1

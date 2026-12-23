@@ -7,7 +7,8 @@ import { useQueryState } from 'nuqs'
 import { SlackIcon } from '@/components/icons'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
+import { readableData } from '@/lib/api/client/errors'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { slackSetupResultParam } from '@/app/o/[organizationId]/settings/components/search-params'
 import {
@@ -157,9 +158,7 @@ export function OrganizationSearchSlack() {
                             },
                             {
                               onError: (error) =>
-                                toast.error("Couldn't update the Slack connection", {
-                                  description: getUserFacingErrorMessage(error, ''),
-                                }),
+                                toastError("Couldn't update the Slack connection", error),
                             }
                           ),
                         {

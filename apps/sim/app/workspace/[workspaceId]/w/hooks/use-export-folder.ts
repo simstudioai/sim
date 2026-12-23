@@ -1,7 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
-import { toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 import {
   collectSelectedFolders,
   collectWorkflowsInFolder,
@@ -116,9 +115,7 @@ export function useExportFolder({ workspaceId, folderId, onSuccess }: UseExportF
       onSuccess?.()
     } catch (error) {
       logger.error('Error exporting folder:', { error })
-      toast.error("Couldn't export", {
-        description: getUserFacingErrorMessage(error, ''),
-      })
+      toastError("Couldn't export", error)
     } finally {
       setIsExporting(false)
     }

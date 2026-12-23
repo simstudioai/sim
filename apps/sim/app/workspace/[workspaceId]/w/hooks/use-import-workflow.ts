@@ -1,9 +1,8 @@
 import { useCallback, useRef, useState } from 'react'
-import { toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 import { captureEvent } from '@/lib/posthog/client'
 import { loadImportExport } from '@/lib/workflows/operations/load-import-export'
 import { useCreateFolder } from '@/hooks/queries/folders'
@@ -198,9 +197,7 @@ export function useImportWorkflow({ workspaceId }: UseImportWorkflowProps) {
               if (workflowId) importedWorkflowIds.push(workflowId)
             } catch (error) {
               logger.error(`Failed to import ${workflow.name}:`, error)
-              toast.error(`Couldn't import ${workflow.name}`, {
-                description: getUserFacingErrorMessage(error, ''),
-              })
+              toastError(`Couldn't import ${workflow.name}`, error)
             }
           }
         } else if (jsonFiles.length > 0) {
@@ -212,9 +209,7 @@ export function useImportWorkflow({ workspaceId }: UseImportWorkflowProps) {
               if (workflowId) importedWorkflowIds.push(workflowId)
             } catch (error) {
               logger.error(`Failed to import ${workflow.name}:`, error)
-              toast.error(`Couldn't import ${workflow.name}`, {
-                description: getUserFacingErrorMessage(error, ''),
-              })
+              toastError(`Couldn't import ${workflow.name}`, error)
             }
           }
         }
@@ -236,9 +231,7 @@ export function useImportWorkflow({ workspaceId }: UseImportWorkflowProps) {
         }
       } catch (error) {
         logger.error('Failed to import workflows:', error)
-        toast.error("Couldn't import workflows", {
-          description: getUserFacingErrorMessage(error, ''),
-        })
+        toastError("Couldn't import workflows", error)
       } finally {
         setIsImporting(false)
 

@@ -12,11 +12,8 @@ import {
   toast,
 } from '@sim/emcn'
 import { DEFAULT_CURRENCY_CODE, resolveCurrencyCode } from '@sim/table-cells/currency'
-import {
-  findValidationIssue,
-  getUserFacingErrorMessage,
-  isValidationError,
-} from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
+import { findValidationIssue, isValidationError } from '@/lib/api/client/errors'
 import type { ColumnDefinition, SelectOption } from '@/lib/table'
 import { getCurrencyOptions } from '@/lib/table/currency-format'
 import { useLogDetailsResize } from '@/app/workspace/[workspaceId]/logs/hooks'
@@ -255,9 +252,7 @@ function ColumnConfigBody({
           setNameError(nameIssue.message)
           return
         }
-        toast.error("Couldn't save column", {
-          description: getUserFacingErrorMessage(err, ''),
-        })
+        toastError("Couldn't save column", err)
       }
     }
   }

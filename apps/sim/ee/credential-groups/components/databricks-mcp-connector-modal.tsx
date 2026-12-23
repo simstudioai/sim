@@ -13,7 +13,7 @@ import {
 import { getErrorMessage } from '@sim/utils/errors'
 import { DatabricksIcon } from '@/components/icons'
 import { LoadingStatus } from '@/components/ui/loading-status'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 import type { OrganizationAccountsSettings } from '@/lib/api/contracts/organization-accounts'
 import {
   useAddOrganizationAccountMcpProvider,
@@ -75,9 +75,7 @@ export function DatabricksMcpConnectorModal({
       toast.success(adding ? 'Databricks added' : 'Databricks configuration saved')
       onOpenChange(false)
     } catch (submitError) {
-      toast.error("Couldn't save Databricks", {
-        description: getUserFacingErrorMessage(submitError, ''),
-      })
+      toastError("Couldn't save Databricks", submitError)
     }
   }
 

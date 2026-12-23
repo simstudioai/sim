@@ -20,7 +20,7 @@ import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 import type { SsoProviderView, SsoRegistrationBody } from '@/lib/api/contracts/auth'
 import { SSO_TRUSTED_PROVIDERS } from '@/lib/auth/sso/constants'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
@@ -517,9 +517,7 @@ export function SsoProviderSettings({
       setShowErrors(false)
       setIsReplacingClientSecret(false)
     } catch (err) {
-      toast.error("Couldn't save identity provider", {
-        description: getUserFacingErrorMessage(err, ''),
-      })
+      toastError("Couldn't save identity provider", err)
       logger.error('Failed to configure SSO provider', { error: err })
     }
   }

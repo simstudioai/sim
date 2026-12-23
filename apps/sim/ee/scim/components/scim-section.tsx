@@ -6,7 +6,8 @@ import { formatRelativeTime } from '@sim/utils/formatting'
 import { SEAT_CLASS_OPTIONS } from '@/components/permissions'
 import { QueryLoadError } from '@/components/resource-states'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
-import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
+import { readableData } from '@/lib/api/client/errors'
 import type {
   ScimActivityEntry,
   ScimConnectionSettingsInput,
@@ -119,9 +120,7 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
     try {
       await configure.mutateAsync({ organizationId, settings })
     } catch (error) {
-      toast.error("Couldn't update setting", {
-        description: getUserFacingErrorMessage(error, ''),
-      })
+      toastError("Couldn't update setting", error)
     }
   }
 
@@ -135,9 +134,7 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
       setIssuedSecret(result.secret)
       setCredentialExpiry('never')
     } catch (error) {
-      toast.error("Couldn't issue token", {
-        description: getUserFacingErrorMessage(error, ''),
-      })
+      toastError("Couldn't issue token", error)
     }
   }
 
@@ -146,9 +143,7 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
       await revokeCredential.mutateAsync({ organizationId, credentialId })
       toast.success('Token revoked')
     } catch (error) {
-      toast.error("Couldn't revoke token", {
-        description: getUserFacingErrorMessage(error, ''),
-      })
+      toastError("Couldn't revoke token", error)
     }
   }
 
@@ -162,9 +157,7 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
           : `Checked ${report.reconciledUsers} members and corrected ${corrections} grant${corrections === 1 ? '' : 's'}`
       )
     } catch (error) {
-      toast.error("Couldn't reconcile", {
-        description: getUserFacingErrorMessage(error, ''),
-      })
+      toastError("Couldn't reconcile", error)
     }
   }
 
@@ -317,9 +310,7 @@ export function ScimSection({ organizationId, onOpenDomains, active }: ScimSecti
       await configure.mutateAsync({ organizationId, status: next ? 'active' : 'disabled' })
       toast.success(next ? 'Directory provisioning enabled' : 'Directory provisioning disabled')
     } catch (error) {
-      toast.error("Couldn't update directory provisioning", {
-        description: getUserFacingErrorMessage(error, ''),
-      })
+      toastError("Couldn't update directory provisioning", error)
     }
   }
 

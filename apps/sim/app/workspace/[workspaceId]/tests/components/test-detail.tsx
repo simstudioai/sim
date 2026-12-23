@@ -1,12 +1,12 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { toast } from '@sim/emcn'
 import { Columns2, Eye, Pencil, PlayOutline, ShieldCheck } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import { ResourceLoadError } from '@/components/resource-states'
+import { toastError } from '@/lib/api/client/error-toast'
 import {
   getUserFacingErrorMessage,
   isBlockingQueryError,
@@ -100,8 +100,7 @@ export function useTestRunAction({ workspaceId, name, running }: TestRunActionIn
       runTests.mutate(
         { version: VERSION, names: [name] },
         {
-          onError: (error) =>
-            toast.error("Couldn't run test", { description: getUserFacingErrorMessage(error, '') }),
+          onError: (error) => toastError("Couldn't run test", error),
         }
       ),
   }

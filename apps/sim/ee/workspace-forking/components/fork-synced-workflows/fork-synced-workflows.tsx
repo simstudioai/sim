@@ -1,8 +1,9 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { EmptyLine, toast } from '@sim/emcn'
+import { EmptyLine } from '@sim/emcn'
 import { ResourceLoadError } from '@/components/resource-states'
+import { toastError } from '@/lib/api/client/error-toast'
 import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import {
   ForkTreeGroupRow,
@@ -134,10 +135,7 @@ export function ForkSyncedWorkflows({ workspaceId }: ForkSyncedWorkflowsProps) {
     updateSynced.mutate(
       { workspaceId, body: { workflowIds: changed, forkSyncExcluded: !synced } },
       {
-        onError: (error) =>
-          toast.error("Couldn't update synced workflows", {
-            description: getUserFacingErrorMessage(error, ''),
-          }),
+        onError: (error) => toastError("Couldn't update synced workflows", error),
       }
     )
   }

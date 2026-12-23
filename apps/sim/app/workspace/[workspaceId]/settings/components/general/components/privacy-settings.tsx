@@ -1,7 +1,7 @@
 'use client'
 
-import { Switch, toast } from '@sim/emcn'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { Switch } from '@sim/emcn'
+import { toastError } from '@/lib/api/client/error-toast'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import {
   getBrowserTelemetryPreference,
@@ -34,9 +34,7 @@ export function PrivacySettings() {
       setBrowserTelemetryPreference(checked)
     } catch (error) {
       setBrowserTelemetryPreference(previous)
-      toast.error("Couldn't save your telemetry preference", {
-        description: getUserFacingErrorMessage(error, ''),
-      })
+      toastError("Couldn't save your telemetry preference", error)
     }
   }
 

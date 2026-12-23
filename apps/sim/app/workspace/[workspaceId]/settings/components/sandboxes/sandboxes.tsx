@@ -11,7 +11,8 @@ import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
-import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
+import { readableData } from '@/lib/api/client/errors'
 import type { SandboxDependencyIssue } from '@/lib/api/contracts/sandboxes'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
@@ -158,9 +159,7 @@ export function Sandboxes() {
         setSystemPackageIssues(lineIssues.field === 'systemPackages' ? lineIssues.issues : [])
         return
       }
-      toast.error("Couldn't save sandbox", {
-        description: getUserFacingErrorMessage(error, ''),
-      })
+      toastError("Couldn't save sandbox", error)
     }
   }, [
     current,
@@ -203,9 +202,7 @@ export function Sandboxes() {
       })
       toast.success('Sandbox build queued')
     } catch (error) {
-      toast.error("Couldn't retry the build", {
-        description: getUserFacingErrorMessage(error, ''),
-      })
+      toastError("Couldn't retry the build", error)
     }
   }, [
     canAdmin,

@@ -13,6 +13,7 @@ import {
 import { Link, ShieldCheck } from '@sim/emcn/icons'
 import { QueryLoadError } from '@/components/resource-states'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
+import { toastError } from '@/lib/api/client/error-toast'
 import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type { OrganizationDomain } from '@/lib/api/contracts/organization'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
@@ -98,9 +99,7 @@ export function VerifiedDomainsSection({
       setNewDomain((current) => (current.trim() === value ? '' : current))
       toast.success(`${value} added`)
     } catch (error) {
-      toast.error("Couldn't add domain", {
-        description: getUserFacingErrorMessage(error, ''),
-      })
+      toastError("Couldn't add domain", error)
     }
   }
 

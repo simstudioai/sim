@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { toast } from '@sim/emcn'
 import { useRouter } from 'next/navigation'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import type { OrganizationChat } from '@/app/o/[organizationId]/components/organization-sidebar/hooks/use-organization-chats'
 import { serializeOrganizationHome } from '@/app/o/[organizationId]/home/search-params'
@@ -59,9 +58,7 @@ export function useOrganizationChatActions({
       try {
         await renameChat({ chatId, title })
       } catch (error) {
-        toast.error("Couldn't rename chat", {
-          description: getUserFacingErrorMessage(error, ''),
-        })
+        toastError("Couldn't rename chat", error)
         throw error
       }
     },
@@ -153,9 +150,10 @@ export function useOrganizationChatActions({
           setChatIdsToDelete((ids) => ids.filter((id) => !deletedIds.has(id)))
           redirectIfDeleted(error.deletedChatIds)
         }
-        toast.error(chatsToDelete.length === 1 ? "Couldn't delete chat" : "Couldn't delete chats", {
-          description: getUserFacingErrorMessage(error, ''),
-        })
+        toastError(
+          chatsToDelete.length === 1 ? "Couldn't delete chat" : "Couldn't delete chats",
+          error
+        )
       },
     }
     if (chatsToDelete.length === 1) {
@@ -187,9 +185,7 @@ export function useOrganizationChatActions({
       { chatId, pinned: !chatPinned },
       {
         onError: (error) =>
-          toast.error(chatPinned ? "Couldn't unpin chat" : "Couldn't pin chat", {
-            description: getUserFacingErrorMessage(error, ''),
-          }),
+          toastError(chatPinned ? "Couldn't unpin chat" : "Couldn't pin chat", error),
       }
     )
   }, [chatId, chatPinned, pinChat])
@@ -197,20 +193,14 @@ export function useOrganizationChatActions({
   const markRead = useCallback(() => {
     if (!chatId) return
     readChat(chatId, {
-      onError: (error) =>
-        toast.error("Couldn't mark chat as read", {
-          description: getUserFacingErrorMessage(error, ''),
-        }),
+      onError: (error) => toastError("Couldn't mark chat as read", error),
     })
   }, [chatId, readChat])
 
   const markUnread = useCallback(() => {
     if (!chatId) return
     unreadChat(chatId, {
-      onError: (error) =>
-        toast.error("Couldn't mark chat as unread", {
-          description: getUserFacingErrorMessage(error, ''),
-        }),
+      onError: (error) => toastError("Couldn't mark chat as unread", error),
     })
   }, [chatId, unreadChat])
 

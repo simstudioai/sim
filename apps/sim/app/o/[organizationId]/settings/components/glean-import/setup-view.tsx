@@ -1,11 +1,12 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
-import { Chip, ChipConfirmModal, ChipDropdown, Switch, toast } from '@sim/emcn'
+import { Chip, ChipConfirmModal, ChipDropdown, Switch } from '@sim/emcn'
 import { CircleAlert } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
+import { readableData } from '@/lib/api/client/errors'
 import type {
   GleanImportSettings,
   UpdateGleanImportSettingsBody,
@@ -99,10 +100,7 @@ function LoadedSetup({
       onSuccess: () => {
         if (body.enabled !== undefined) router.refresh()
       },
-      onError: (error) =>
-        toast.error("Couldn't save the setup", {
-          description: getUserFacingErrorMessage(error, ''),
-        }),
+      onError: (error) => toastError("Couldn't save the setup", error),
     })
 
   const describeImporting = () => {

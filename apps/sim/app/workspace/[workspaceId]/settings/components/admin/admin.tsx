@@ -16,7 +16,8 @@ import { useQueryStates } from 'nuqs'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { MothershipEnvironment } from '@/lib/api/contracts'
 import { useSession } from '@/lib/auth/client'
 import { countLabel } from '@/lib/core/utils/count-label'
@@ -151,9 +152,7 @@ export function Admin() {
         {
           onError: (error) => {
             setImpersonatingUserId(null)
-            toast.error("Couldn't impersonate user", {
-              description: getUserFacingErrorMessage(error, ''),
-            })
+            toastError("Couldn't impersonate user", error)
           },
           onSuccess: async () => {
             recordImpersonation(email)
@@ -173,10 +172,7 @@ export function Admin() {
       { workflowId: sourceId, targetWorkspaceId: targetId },
       {
         onSuccess: discardImport,
-        onError: (error) =>
-          toast.error("Couldn't import workflow", {
-            description: getUserFacingErrorMessage(error, ''),
-          }),
+        onError: (error) => toastError("Couldn't import workflow", error),
       }
     )
   }
@@ -245,10 +241,7 @@ export function Admin() {
             { userId: u.id, email: u.email },
             {
               onSuccess: () => toast.success(`Password reset email sent to ${u.email}`),
-              onError: (error) =>
-                toast.error("Couldn't send password reset email", {
-                  description: getUserFacingErrorMessage(error, ''),
-                }),
+              onError: (error) => toastError("Couldn't send password reset email", error),
             }
           )
         },
@@ -282,10 +275,7 @@ export function Admin() {
               unbanUser.mutate(
                 { userId: u.id },
                 {
-                  onError: (error) =>
-                    toast.error("Couldn't unban user", {
-                      description: getUserFacingErrorMessage(error, ''),
-                    }),
+                  onError: (error) => toastError("Couldn't unban user", error),
                 }
               ),
             disabled,

@@ -9,7 +9,6 @@ import {
   EmptyLine,
   Label,
   Switch,
-  toast,
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { useQueryState } from 'nuqs'
@@ -25,7 +24,8 @@ import {
   type PermissionGroupAccessState,
   validateAccessRequestTarget,
 } from '@/lib/access-requests/targets'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import {
   isFeatureInertForGroup,
@@ -475,9 +475,7 @@ export function GroupDetail({
       }))
     } catch (error) {
       logger.error('Failed to save permission group', error)
-      toast.error("Couldn't save changes", {
-        description: getUserFacingErrorMessage(error, ''),
-      })
+      toastError("Couldn't save changes", error)
     }
   }
 
@@ -514,9 +512,7 @@ export function GroupDetail({
         logger.error('Failed to update workspace scope', error)
         if (seq !== scopeWriteSeqRef.current) return
         setViewingGroup(previous)
-        toast.error("Couldn't update workspaces", {
-          description: getUserFacingErrorMessage(error, ''),
-        })
+        toastError("Couldn't update workspaces", error)
       }
     },
     [viewingGroup, organizationId, updatePermissionGroup]
@@ -541,9 +537,7 @@ export function GroupDetail({
         }))
       } catch (error) {
         logger.error('Failed to toggle default group', error)
-        toast.error("Couldn't update the default group", {
-          description: getUserFacingErrorMessage(error, ''),
-        })
+        toastError("Couldn't update the default group", error)
       }
     },
     [viewingGroup.id, organizationId, updatePermissionGroup]

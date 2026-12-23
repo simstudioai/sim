@@ -9,13 +9,12 @@ import {
   OverflowText,
   RowActions,
   rowActionsGroupClass,
-  toast,
 } from '@sim/emcn'
 import { ChevronRight, Folder, FolderOpen, Lock, MoreHorizontal } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { useRouter } from 'next/navigation'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 import { SIM_RESOURCES_DRAG_TYPE } from '@/lib/mothership/resource-types'
 import { generateSubfolderName } from '@/lib/workspaces/naming'
 import { parseMoveOptionValue } from '@/app/workspace/[workspaceId]/components/folders/move-options'
@@ -206,9 +205,7 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
       }
     } catch (error) {
       logger.error('Failed to create folder:', error)
-      toast.error("Couldn't create folder", {
-        description: getUserFacingErrorMessage(error, ''),
-      })
+      toastError("Couldn't create folder", error)
     }
   }, [createFolderMutation, workspaceId, folder.id, effectiveLocked, expandFolder])
 

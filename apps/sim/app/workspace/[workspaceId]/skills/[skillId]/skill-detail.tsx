@@ -9,6 +9,7 @@ import { useRouter } from 'next/navigation'
 import { AddPeopleModal } from '@/components/permissions'
 import { ResourceLoadError } from '@/components/resource-states'
 import { SaveDiscardChips } from '@/components/settings/save-discard-actions'
+import { toastError } from '@/lib/api/client/error-toast'
 import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import {
   CredentialDetailHeading,
@@ -138,9 +139,7 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
       if (isSkillNameConflictError(error)) {
         setErrors({ name: getErrorMessage(error, 'This skill name is already taken') })
       } else {
-        toast.error("Couldn't save skill", {
-          description: getUserFacingErrorMessage(error, ''),
-        })
+        toastError("Couldn't save skill", error)
       }
       logger.error('Failed to save skill', error)
     }

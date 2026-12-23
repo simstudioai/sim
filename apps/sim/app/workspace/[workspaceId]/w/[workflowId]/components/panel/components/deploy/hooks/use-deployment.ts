@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react'
 import { toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 import { runPreDeployChecks } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/deploy/hooks/predeploy-checks'
 import { useDeployWorkflow } from '@/hooks/queries/deployments'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
@@ -76,9 +76,7 @@ export function useDeployment({ workflowId, isDeployed, deployReadiness }: UseDe
         if (useWorkflowRegistry.getState().activeWorkflowId !== workflowId) {
           return { success: false, shouldOpenModal: false }
         }
-        toast.error("Couldn't deploy workflow", {
-          description: getUserFacingErrorMessage(error, ''),
-        })
+        toastError("Couldn't deploy workflow", error)
         return { success: false, shouldOpenModal: false }
       }
 

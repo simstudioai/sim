@@ -1,9 +1,10 @@
 'use client'
 
-import { Switch, toast } from '@sim/emcn'
+import { Switch } from '@sim/emcn'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
+import { readableData } from '@/lib/api/client/errors'
 import type { UpdateMeetingSettingsBody } from '@/lib/api/contracts/meeting-settings'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
@@ -23,9 +24,7 @@ export function OrganizationMeetings({ organizationId }: OrganizationMeetingsPro
     try {
       await update.mutateAsync({ organizationId, patch })
     } catch (updateError) {
-      toast.error("Couldn't save meeting settings", {
-        description: getUserFacingErrorMessage(updateError, ''),
-      })
+      toastError("Couldn't save meeting settings", updateError)
     }
   }
 

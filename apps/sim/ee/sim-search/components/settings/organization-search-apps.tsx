@@ -4,7 +4,8 @@ import { useState } from 'react'
 import { ActivityRow, ChipConfirmModal, OverflowText, toast } from '@sim/emcn'
 import { formatRelativeTime } from '@sim/utils/formatting'
 import { QueryLoadError } from '@/components/resource-states'
-import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
+import { readableData } from '@/lib/api/client/errors'
 import {
   ORGANIZATION_SEARCH_APP_ACTIVITY_DAYS,
   ORGANIZATION_SEARCH_APP_CLIENTS_MAX,
@@ -75,10 +76,7 @@ export function OrganizationSearchApps({ organizationId }: OrganizationSearchApp
     revoke.mutate(key, {
       onSuccess: ({ revokedMembers }) =>
         toast.success(`Revoked ${label} for ${plural(revokedMembers, 'member')}`),
-      onError: (error) =>
-        toast.error("Couldn't revoke access", {
-          description: getUserFacingErrorMessage(error, ''),
-        }),
+      onError: (error) => toastError("Couldn't revoke access", error),
       onSettled: () => setPending(null),
     })
   }

@@ -24,7 +24,8 @@ import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
-import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
+import { readableData } from '@/lib/api/client/errors'
 import type { RetentionOverride } from '@/lib/api/contracts/primitives'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import {
@@ -993,9 +994,7 @@ function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetenti
       toast.success('Workspace override saved')
     } catch (error) {
       logger.error('Failed to save data retention policy', { error })
-      toast.error("Couldn't save retention policy", {
-        description: getUserFacingErrorMessage(error, ''),
-      })
+      toastError("Couldn't save retention policy", error)
     }
   }
 

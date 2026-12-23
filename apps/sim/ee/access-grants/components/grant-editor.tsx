@@ -35,6 +35,7 @@ import {
   MAX_ACCESS_GRANT_MEMBERS_PER_CALL,
 } from '@/lib/access-grants/constants'
 import { describeEnd, hasEnded } from '@/lib/access-grants/end-date'
+import { toastError } from '@/lib/api/client/error-toast'
 import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
@@ -348,9 +349,7 @@ function GrantForm({
       setDraft(saved)
     } catch (error) {
       logger.error('Failed to save access grant', error)
-      toast.error("Couldn't save grant", {
-        description: getUserFacingErrorMessage(error, ''),
-      })
+      toastError("Couldn't save grant", error)
     }
   }
 

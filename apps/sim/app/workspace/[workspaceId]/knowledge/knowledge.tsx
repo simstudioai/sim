@@ -10,7 +10,7 @@ import { useQueryStates } from 'nuqs'
 import { PermissionAccessBoundary } from '@/components/access-requests/permission-access-boundary'
 import { QueryLoadError, ResourceLoadError, ResourceNoResults } from '@/components/resource-states'
 import type { SettingsAction } from '@/components/settings/settings-header'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 import { MAX_KNOWLEDGE_BATCH_ITEMS } from '@/lib/knowledge/constants'
 import type { KnowledgeBaseData } from '@/lib/knowledge/types'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
@@ -456,9 +456,7 @@ function KnowledgeContent() {
             updates: { name },
           })
         } catch (renameError) {
-          toast.error("Couldn't rename folder", {
-            description: getUserFacingErrorMessage(renameError, ''),
-          })
+          toastError("Couldn't rename folder", renameError)
           throw renameError
         }
       }
@@ -483,9 +481,7 @@ function KnowledgeContent() {
           updates: { name },
         })
       } catch (renameError) {
-        toast.error("Couldn't rename folder", {
-          description: getUserFacingErrorMessage(renameError, ''),
-        })
+        toastError("Couldn't rename folder", renameError)
         throw renameError
       }
     },
@@ -933,9 +929,7 @@ function KnowledgeContent() {
       listRenameRef.current.startRename(folderRowId(folder.id), folder.name)
     } catch (createError) {
       logger.error('Failed to create folder', createError)
-      toast.error("Couldn't create folder", {
-        description: getUserFacingErrorMessage(createError, ''),
-      })
+      toastError("Couldn't create folder", createError)
     }
   }, [workspaceId])
 
@@ -1042,9 +1036,7 @@ function KnowledgeContent() {
         })
       } catch (moveError) {
         logger.error('Failed to move folder', moveError)
-        toast.error("Couldn't move folder", {
-          description: getUserFacingErrorMessage(moveError, ''),
-        })
+        toastError("Couldn't move folder", moveError)
       }
     },
     // mutation objects are unstable; mutateAsync is stable in v5
@@ -1058,9 +1050,7 @@ function KnowledgeContent() {
         await updateKnowledgeBaseMutation({ knowledgeBaseId, updates: { folderId } })
       } catch (moveError) {
         logger.error('Failed to move knowledge base', moveError)
-        toast.error("Couldn't move knowledge base", {
-          description: getUserFacingErrorMessage(moveError, ''),
-        })
+        toastError("Couldn't move knowledge base", moveError)
       }
     },
     [updateKnowledgeBaseMutation]

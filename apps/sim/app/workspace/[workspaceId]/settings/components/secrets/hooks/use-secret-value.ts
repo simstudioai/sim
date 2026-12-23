@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 import { useSession } from '@/lib/auth/client'
 import type { WorkspaceCredential } from '@/hooks/queries/credentials'
 import {
@@ -89,9 +89,7 @@ export function useSecretValue({ workspaceId, credential }: UseSecretValueParams
       }
       return true
     } catch (error) {
-      toast.error("Couldn't save value", {
-        description: getUserFacingErrorMessage(error, ''),
-      })
+      toastError("Couldn't save value", error)
       logger.error('Failed to save secret value', error)
       return false
     }

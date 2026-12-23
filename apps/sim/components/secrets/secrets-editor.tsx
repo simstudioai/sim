@@ -9,7 +9,7 @@ import { useRouter } from 'next/navigation'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 import { setRecordValue } from '@/lib/core/utils/records'
 import {
   clearPendingCredentialCreateRequest,
@@ -895,9 +895,7 @@ export function SecretsEditor({
       }
     } catch (error) {
       logger.error('Failed to save environment variables:', error)
-      toast.error("Couldn't save secrets", {
-        description: getUserFacingErrorMessage(error, ''),
-      })
+      toastError("Couldn't save secrets", error)
     }
   }
 

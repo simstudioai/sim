@@ -1,11 +1,12 @@
 'use client'
 
 import { useState } from 'react'
-import { EmptyLine, toast } from '@sim/emcn'
+import { EmptyLine } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
+import { readableData } from '@/lib/api/client/errors'
 import {
   CreateOrganizationApiKeyModal,
   ORGANIZATION_API_KEY_SCOPE_LABELS,
@@ -63,11 +64,9 @@ export function OrganizationApiKeys({ organizationId }: OrganizationApiKeysProps
                   tags: apiKey.scopes.map((scope) => ORGANIZATION_API_KEY_SCOPE_LABELS[scope]),
                 }))}
                 onRevoke={(apiKey) =>
-                  deleteKey.mutateAsync({ organizationId, keyId: apiKey.id }).catch((error) =>
-                    toast.error("Couldn't revoke API key", {
-                      description: getUserFacingErrorMessage(error, ''),
-                    })
-                  )
+                  deleteKey
+                    .mutateAsync({ organizationId, keyId: apiKey.id })
+                    .catch((error) => toastError("Couldn't revoke API key", error))
                 }
               />
             )}

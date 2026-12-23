@@ -8,11 +8,10 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   RowActionsTrigger,
-  toast,
 } from '@sim/emcn'
 import { ChevronDown } from '@sim/emcn/icons'
 import { ResourceLoadError } from '@/components/resource-states'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 import type { HomeWidgetAccount } from '@/lib/api/contracts/organization-home'
 import { memberIntegrationEntries } from '@/lib/credential-groups/member-integrations'
 import {
@@ -169,10 +168,7 @@ function ConnectAction({ targets }: ConnectActionProps) {
     connect.mutate(
       { organizationId: organization.id, optionId: target.optionId },
       {
-        onError: (error) =>
-          toast.error(`Couldn't connect ${target.name}`, {
-            description: getUserFacingErrorMessage(error, ''),
-          }),
+        onError: (error) => toastError(`Couldn't connect ${target.name}`, error),
       }
     )
   if (targets.length === 1)
@@ -265,10 +261,7 @@ export function AccountWidgetFrame({
         disabled={reconnect.isPending}
         onSelect={() =>
           reconnect.mutate(account.credentialId, {
-            onError: (error) =>
-              toast.error(`Couldn't reconnect ${account.displayName}`, {
-                description: getUserFacingErrorMessage(error, ''),
-              }),
+            onError: (error) => toastError(`Couldn't reconnect ${account.displayName}`, error),
           })
         }
       >

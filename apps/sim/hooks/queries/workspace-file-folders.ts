@@ -1,6 +1,6 @@
 import { toast } from '@sim/emcn'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 import { requestJson } from '@/lib/api/client/request'
 import {
   bulkArchiveWorkspaceFileItemsContract,
@@ -176,7 +176,7 @@ export function useUpdateWorkspaceFileFolder() {
           context.previous
         )
       }
-      toast.error("Couldn't update folder", { description: getUserFacingErrorMessage(err, '') })
+      toastError("Couldn't update folder", err)
     },
     onSettled: (_data, _error, variables) => {
       invalidateWorkspaceFileBrowsers(queryClient, variables.workspaceId)
@@ -209,7 +209,7 @@ export function useMoveWorkspaceFileItems() {
       )
     },
     onError: (error) => {
-      toast.error("Couldn't move items", { description: getUserFacingErrorMessage(error, '') })
+      toastError("Couldn't move items", error)
     },
     onSettled: (_data, _error, variables) => {
       invalidateWorkspaceFileBrowsers(queryClient, variables.workspaceId)
@@ -251,7 +251,7 @@ export function useRestoreWorkspaceFileFolder() {
       toast.success('Folder restored')
     },
     onError: (err) => {
-      toast.error("Couldn't restore folder", { description: getUserFacingErrorMessage(err, '') })
+      toastError("Couldn't restore folder", err)
     },
     onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({ queryKey: recentlyDeletedKeys.lists() })

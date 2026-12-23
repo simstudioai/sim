@@ -26,11 +26,8 @@ import {
 import type { SettingsAction, SettingsBackAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { leaveToSettingsPage } from '@/components/settings/use-settings-browser-navigation'
-import {
-  getUserFacingErrorMessage,
-  isApiClientError,
-  isBlockingQueryError,
-} from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
+import { isApiClientError, isBlockingQueryError } from '@/lib/api/client/errors'
 import type { RosterMemberDetail } from '@/lib/api/contracts/organization'
 import { useSession } from '@/lib/auth/client'
 import { organizationRoutes } from '@/lib/navigation/paths'
@@ -132,9 +129,7 @@ function MemberDetailContent({ detail, back, membersHref }: MemberDetailContentP
         })
     } catch (error) {
       logger.error('Failed to find member workspace', { error })
-      toast.error("Couldn't open member workspace", {
-        description: getUserFacingErrorMessage(error, ''),
-      })
+      toastError("Couldn't open member workspace", error)
     }
   }
 

@@ -10,6 +10,7 @@ import { useParams, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { ResourceLoadError } from '@/components/resource-states'
 import { type SettingsAction, SettingsActionChip } from '@/components/settings/settings-header'
+import { toastError } from '@/lib/api/client/error-toast'
 import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { MothershipTableViewContext } from '@/lib/api/contracts/mothership-resources'
 import type { RunLimit, RunMode, TableViewWire } from '@/lib/api/contracts/tables'
@@ -519,10 +520,7 @@ export function Table({
         updateViewMutation.mutate(
           { viewId, configPatch: patch },
           {
-            onError: (error) =>
-              toast.error("Couldn't save layout", {
-                description: getUserFacingErrorMessage(error, ''),
-              }),
+            onError: (error) => toastError("Couldn't save layout", error),
           }
         )
         return
@@ -571,10 +569,7 @@ export function Table({
         { viewId, configPatch },
         {
           onSuccess: () => releasePersistedViewState(viewId, configPatch),
-          onError: (error) =>
-            toast.error("Couldn't save view", {
-              description: getUserFacingErrorMessage(error, ''),
-            }),
+          onError: (error) => toastError("Couldn't save view", error),
         }
       )
     },
@@ -832,10 +827,7 @@ export function Table({
     updateViewMutation.mutate(
       { viewId, isDefault: true },
       {
-        onError: (error) =>
-          toast.error("Couldn't set default view", {
-            description: getUserFacingErrorMessage(error, ''),
-          }),
+        onError: (error) => toastError("Couldn't set default view", error),
       }
     )
   }, [])
@@ -869,10 +861,7 @@ export function Table({
         { viewId, configPatch },
         {
           onSuccess: () => releasePersistedViewState(viewId, configPatch),
-          onError: (error) =>
-            toast.error("Couldn't save view", {
-              description: getUserFacingErrorMessage(error, ''),
-            }),
+          onError: (error) => toastError("Couldn't save view", error),
         }
       )
     },
@@ -924,10 +913,7 @@ export function Table({
         updateViewMutation.mutate(
           { viewId: target, configPatch: patch },
           {
-            onError: (error) =>
-              toast.error("Couldn't save layout", {
-                description: getUserFacingErrorMessage(error, ''),
-              }),
+            onError: (error) => toastError("Couldn't save layout", error),
           }
         )
         return
@@ -949,10 +935,7 @@ export function Table({
         { viewId: viewModal.viewId, name },
         {
           onSuccess: () => setViewModal(null),
-          onError: (error) =>
-            toast.error("Couldn't rename view", {
-              description: getUserFacingErrorMessage(error, ''),
-            }),
+          onError: (error) => toastError("Couldn't rename view", error),
         }
       )
       return
@@ -980,10 +963,7 @@ export function Table({
           // the `view` write above into one URL update.
           applyViewConfig(view.config)
         },
-        onError: (error) =>
-          toast.error("Couldn't create view", {
-            description: getUserFacingErrorMessage(error, ''),
-          }),
+        onError: (error) => toastError("Couldn't create view", error),
       }
     )
   }
@@ -1002,10 +982,7 @@ export function Table({
           const defaultView = views.find((view) => view.isDefault && view.id !== viewId)
           setTableParams({ view: defaultView?.id ?? ALL_VIEW_PARAM })
         },
-        onError: (error) =>
-          toast.error("Couldn't delete view", {
-            description: getUserFacingErrorMessage(error, ''),
-          }),
+        onError: (error) => toastError("Couldn't delete view", error),
       })
     },
     [activeViewId, views, setTableParams]

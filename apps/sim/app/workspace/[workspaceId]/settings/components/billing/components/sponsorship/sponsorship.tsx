@@ -16,7 +16,7 @@ import {
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { useQueryState } from 'nuqs'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 import type { OrganizationSponsorship } from '@/lib/api/contracts/sponsorship'
 import { SPONSORSHIP_SETUP_RETURN_PARAM } from '@/lib/api/contracts/sponsorship'
 import {
@@ -113,8 +113,7 @@ export function useSponsorshipActions(
           },
           onError: (error) => {
             logger.error('Failed to confirm sponsorship continuation', { error })
-            toast.error("Couldn't continue on paid", {
-              description: getUserFacingErrorMessage(error, ''),
+            toastError("Couldn't continue on paid", error, {
               action: { label: 'Try again', onClick: confirmSetup },
             })
           },
@@ -387,9 +386,7 @@ function ContinueModal({ organizationId, sponsorship, open, onOpenChange }: Cont
         },
         onError: (error) => {
           logger.error('Failed to start sponsorship card setup', { error })
-          toast.error("Couldn't open card setup", {
-            description: getUserFacingErrorMessage(error, ''),
-          })
+          toastError("Couldn't open card setup", error)
         },
       }
     )

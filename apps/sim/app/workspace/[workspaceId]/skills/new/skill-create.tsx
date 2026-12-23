@@ -7,7 +7,7 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
 import { SaveDiscardChips } from '@/components/settings/save-discard-actions'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 import { CredentialDetailHeading } from '@/app/workspace/[workspaceId]/components/credential-detail/components/credential-detail-heading'
 import { CredentialDetailLayout } from '@/app/workspace/[workspaceId]/components/credential-detail/components/credential-detail-layout'
 import { useUnsavedChangesGuard } from '@/app/workspace/[workspaceId]/components/credential-detail/hooks/use-unsaved-changes-guard'
@@ -86,9 +86,7 @@ export function SkillCreate({ workspaceId }: SkillCreateProps) {
       if (isSkillNameConflictError(error)) {
         setErrors({ name: getErrorMessage(error, 'This skill name is already taken') })
       } else {
-        toast.error("Couldn't create skill", {
-          description: getUserFacingErrorMessage(error, ''),
-        })
+        toastError("Couldn't create skill", error)
       }
       logger.error('Failed to create skill', error)
     }

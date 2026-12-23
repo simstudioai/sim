@@ -1,8 +1,7 @@
 'use client'
 import { useCallback, useEffect, useState } from 'react'
-import { toast } from '@sim/emcn'
 import { useQueryClient } from '@tanstack/react-query'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 import { requestJson } from '@/lib/api/client/request'
 import { billingSwitchPlanContract } from '@/lib/api/contracts/subscription'
 import type { WorkspaceHostContext } from '@/lib/api/contracts/workspaces'
@@ -133,9 +132,7 @@ export function useUpgradeState({
             : {}),
         })
       } catch (error) {
-        toast.error("Couldn't upgrade", {
-          description: getUserFacingErrorMessage(error, ''),
-        })
+        toastError("Couldn't upgrade", error)
       }
     },
     [handleUpgrade, hostContext.hostOrganizationId, isAnnual]
@@ -184,7 +181,7 @@ export function useUpgradeState({
       })
       await refreshBillingState()
     } catch (e) {
-      toast.error("Couldn't upgrade", { description: getUserFacingErrorMessage(e, '') })
+      toastError("Couldn't upgrade", e)
     }
   }, [subscription.isTeam, isAnnual, refreshBillingState, workspaceId])
 
@@ -200,9 +197,7 @@ export function useUpgradeState({
       })
       await refreshBillingState()
     } catch (e) {
-      toast.error("Couldn't switch plan", {
-        description: getUserFacingErrorMessage(e, ''),
-      })
+      toastError("Couldn't switch plan", e)
     }
   }, [subscription.plan, subscription.isTeam, refreshBillingState, workspaceId])
 
