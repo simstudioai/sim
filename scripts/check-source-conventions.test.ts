@@ -616,6 +616,7 @@ describe('inline-props', () => {
       'export function useRowState({ id }: { id: string }) { return id }',
       'export default function Page({ params }: { params: Promise<{ id: string }> }) { return null }',
       'export function useRow({ id }: { id?: string } = {}) { return id }',
+      'const Typed: React.FC<{ id: string }> = ({ id }) => null',
     ].join('\n')
     expect(hits(COMPONENT, source, 'inline-props')).toEqual([
       'Row',
@@ -625,10 +626,18 @@ describe('inline-props', () => {
       'useRowState',
       'Page',
       'useRow',
+      'Typed',
     ])
     expect(
       hits(COMPONENT, 'export default memo(({ id }: { id: string }) => null)', 'inline-props')
     ).toEqual(['Default'])
+    // Alone in a file, so no other declaration form can be what admits it.
+    expect(hits(COMPONENT, 'let Row = ({ id }: { id: string }) => null', 'inline-props')).toEqual([
+      'Row',
+    ])
+    expect(
+      hits(COMPONENT, 'const limit = 1, Row = ({ id }: { id: string }) => null', 'inline-props')
+    ).toEqual(['Row'])
   })
 
   it('leaves named props, helpers, other params, other apps and tests alone', () => {

@@ -1005,6 +1005,17 @@ function findWorkspaceQueryFanouts(file: string, program: Node): Violation[] {
 const COMPONENT_NAME = /^[A-Z][A-Za-z0-9]*$/
 const HOOK_NAME = /^use[A-Z0-9]/
 const COMPONENT_WRAPPERS = new Set(['memo', 'forwardRef'])
+const COMPONENT_TYPES = new Set(['FC', 'FunctionComponent'])
+
+/** `const Row: FC<{ id: string }> = …`: the props are the component type's first argument. */
+function hasInlineComponentType(id: Node): boolean {
+  const type = (id.typeAnnotation as Node | undefined)?.typeAnnotation as Node | undefined
+  if (type?.type !== 'TSTypeReference') return false
+  const typeName = type.typeName as Node
+  const name = typeName.type === 'TSQualifiedName' ? (typeName.right as Node).name : typeName.name
+  const first = ((type.typeParameters as Node | undefined)?.params as Node[] | undefined)?.[0]
+  return COMPONENT_TYPES.has(name as string) && first?.type === 'TSTypeLiteral'
+}
 
 /** `memo(fn)` and `forwardRef(fn)` hold the component itself. */
 function wrappedComponent(init: Node | undefined): Node | undefined {
@@ -1043,7 +1054,14 @@ function findInlineProps(file: string, program: Node): Violation[] {
       const name = ((declaration.id as Node | null | undefined)?.name as string) ?? 'Default'
       check(name, wrappedComponent(unwrap(declaration)))
     } else if (node.type === 'VariableDeclarator' && (node.id as Node).type === 'Identifier') {
-      check((node.id as Node).name as string, wrappedComponent(unwrap(node.init as Node)))
+      const id = node.id as Node
+      if (component && hasInlineComponentType(id)) {
+        violations.push({ rule: 'inline-props', file, line: lineOf(id), detail: id.name as string })
+        const fn = wrappedComponent(unwrap(node.init as Node))
+        if (fn) seen.add(fn)
+        return
+      }
+      check(id.name as string, wrappedComponent(unwrap(node.init as Node)))
     } else if (
       (node.type === 'FunctionDeclaration' || node.type === 'FunctionExpression') &&
       node.id
@@ -1085,8 +1103,8 @@ export function findViolations(file: string, source: string): Violation[] {
     inSim && !test && !isBarrel(file) && /\bexport\s*(?:type\s*)?(?:\*|\{)/.test(source)
   const wantsRouteAudit = isApi && source.includes('recordAudit')
   const wantsFanout = inSim && !test && /\buse(?:Suspense)?Queries\b/.test(source)
-  const wantsInlineProps =
-    inSim && !test && /\b(?:function|const)\s+(?:use)?[A-Z]|export\s+default\b/.test(source)
+  // Components and hooks take too many declaration forms for a reliable text gate.
+  const wantsInlineProps = inSim && !test
   if (!(
     wantsRelative ||
     wantsTextSize ||
