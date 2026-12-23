@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-22",
+  "updatedAt": "2026-12-23",
   "integrations": [
     {
       "type": "onepassword",
@@ -15261,8 +15261,8 @@
       "type": "humanless",
       "slug": "humanless",
       "name": "Humanless",
-      "description": "Create a test email inbox or check its status",
-      "longDescription": "Give each staging test its own email address. Create a one-hour Humanless inbox and check its status before reusing it.",
+      "description": "Check agent identities or create a temporary inbox",
+      "longDescription": "Check email, SMS and TOTP channels, expiry, pause status and owner approval before an agent runs. Create a temporary email identity for a new task.",
       "bgColor": "#F7F8F8",
       "iconName": "HumanlessIcon",
       "docsUrl": "https://docs.sim.ai/integrations/humanless",
@@ -15272,8 +15272,8 @@
           "description": "Create a one-hour email inbox for a staging test. Uses plan allowance or prepaid credits."
         },
         {
-          "name": "Get Inbox Status",
-          "description": "Check whether a test inbox is still active before reusing it."
+          "name": "Get Identity Status",
+          "description": "Check identity status, channels, expiry and approval policy before an agent task."
         }
       ],
       "operationCount": 2,
@@ -15284,7 +15284,7 @@
       "category": "tools",
       "integrationType": "devops",
       "tags": ["automation", "monitoring"],
-      "updatedAt": "2026-12-22"
+      "updatedAt": "2026-12-23"
     },
     {
       "type": "hunter",

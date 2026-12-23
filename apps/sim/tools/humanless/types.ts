@@ -13,5 +13,13 @@ export interface CreateInboxResponse extends ToolResponse {
 }
 
 export interface GetInboxResponse extends ToolResponse {
-  output: { status: string; expiresAt: string | null }
+  output: {
+    status: string
+    expiresAt: string | null
+    hasEmail: boolean
+    hasSms: boolean
+    hasTotp: boolean
+    paused: boolean
+    requiresApproval: boolean | null
+  }
 }

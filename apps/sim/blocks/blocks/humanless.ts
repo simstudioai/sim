@@ -5,9 +5,9 @@ import { AuthMode, IntegrationType } from '@/blocks/types'
 export const HumanlessBlock: BlockConfig = {
   type: 'humanless',
   name: 'Humanless',
-  description: 'Create a test email inbox or check its status',
+  description: 'Check agent identities or create a temporary inbox',
   longDescription:
-    'Give each staging test its own email address. Create a one-hour Humanless inbox and check its status before reusing it.',
+    'Check email, SMS and TOTP channels, expiry, pause status and owner approval before an agent runs. Create a temporary email identity for a new task.',
   docsLink: 'https://docs.sim.ai/integrations/humanless',
   category: 'tools',
   integrationType: IntegrationType.DevOps,
@@ -19,7 +19,7 @@ export const HumanlessBlock: BlockConfig = {
     sentences: {
       byOperation: {
         create_inbox: ['Create a test inbox'],
-        get_inbox: [{ text: 'Check inbox', field: 'identityId', core: true }],
+        get_inbox: [{ text: 'Check identity', field: 'identityId', core: true }],
       },
     },
   },
@@ -32,7 +32,7 @@ export const HumanlessBlock: BlockConfig = {
       value: () => 'create_inbox',
       options: [
         { label: 'Create Inbox', id: 'create_inbox' },
-        { label: 'Get Inbox Status', id: 'get_inbox' },
+        { label: 'Get Identity Status', id: 'get_inbox' },
       ],
     },
     {
@@ -48,7 +48,7 @@ export const HumanlessBlock: BlockConfig = {
       id: 'identityId',
       title: 'Identity ID',
       type: 'short-input',
-      placeholder: 'Inbox UUID from Create Inbox',
+      placeholder: 'Humanless identity UUID',
       required: true,
       condition: { field: 'operation', value: 'get_inbox' },
     },
@@ -61,15 +61,23 @@ export const HumanlessBlock: BlockConfig = {
     },
   },
   inputs: {
-    operation: { type: 'string', description: 'Inbox operation' },
+    operation: { type: 'string', description: 'Identity operation' },
     oauthCredential: { type: 'string', description: 'Saved Humanless API key' },
-    identityId: { type: 'string', description: 'Inbox UUID' },
+    identityId: { type: 'string', description: 'Identity UUID' },
   },
   outputs: {
+    hasEmail: { type: 'boolean', description: 'Email channel enabled' },
+    hasSms: { type: 'boolean', description: 'SMS channel enabled' },
+    hasTotp: { type: 'boolean', description: 'TOTP channel enabled' },
+    paused: { type: 'boolean', description: 'Identity reported as paused' },
+    requiresApproval: {
+      type: 'boolean',
+      description: 'Owner approval required for incoming codes, or null if unknown',
+    },
     identityId: { type: 'string', description: 'Created inbox UUID' },
     email: { type: 'string', description: 'Test address' },
-    status: { type: 'string', description: 'Inbox status' },
-    expiresAt: { type: 'string', description: 'Inbox expiration time' },
+    status: { type: 'string', description: 'Identity status' },
+    expiresAt: { type: 'string', description: 'Identity expiration time' },
   },
 }
 

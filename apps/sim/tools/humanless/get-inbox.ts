@@ -10,8 +10,8 @@ import type { ToolConfig } from '@/tools/types'
 
 export const humanlessGetInboxTool: ToolConfig<GetInboxParams, GetInboxResponse> = {
   id: 'humanless_get_inbox',
-  name: 'Humanless Get Inbox Status',
-  description: 'Check whether a test inbox is still active before reusing it.',
+  name: 'Humanless Get Identity Status',
+  description: 'Check identity status, channels, expiry and approval policy before an agent task.',
   version: '1.0.0',
   effect: 'read',
   errorExtractor: ErrorExtractorId.NESTED_ERROR_OBJECT,
@@ -22,7 +22,7 @@ export const humanlessGetInboxTool: ToolConfig<GetInboxParams, GetInboxResponse>
       type: 'string',
       required: true,
       visibility: 'user-or-llm',
-      description: 'Inbox UUID from Create Inbox',
+      description: 'Humanless identity UUID',
     },
   },
   request: {
@@ -31,15 +31,36 @@ export const humanlessGetInboxTool: ToolConfig<GetInboxParams, GetInboxResponse>
     headers: humanlessHeaders,
   },
   transformResponse: async (response) => {
-    const { status, expires_at, channels } = await response.json()
-    if (!channels?.includes('email') || !status) throw new Error('Expected a Humanless email inbox')
-    return { success: true, output: { status, expiresAt: expires_at ?? null } }
+    const { status, expires_at, channels, paused, require_approval } = await response.json()
+    if (!Array.isArray(channels) || !['active', 'expired', 'deleted'].includes(status))
+      throw new Error('Expected a Humanless identity')
+    return {
+      success: true,
+      output: {
+        status,
+        expiresAt: expires_at ?? null,
+        hasEmail: channels.includes('email'),
+        hasSms: channels.includes('sms'),
+        hasTotp: channels.includes('totp'),
+        paused: Boolean(paused),
+        requiresApproval: typeof require_approval === 'boolean' ? require_approval : null,
+      },
+    }
   },
   outputs: {
-    status: { type: 'string', description: 'Inbox status (active, expired, or deleted)' },
+    hasEmail: { type: 'boolean', description: 'Email channel enabled' },
+    hasSms: { type: 'boolean', description: 'SMS channel enabled' },
+    hasTotp: { type: 'boolean', description: 'TOTP channel enabled' },
+    paused: { type: 'boolean', description: 'Identity reported as paused' },
+    requiresApproval: {
+      type: 'boolean',
+      description: 'Owner approval required for incoming codes, or null if unknown',
+      nullable: true,
+    },
+    status: { type: 'string', description: 'Identity status (active, expired, or deleted)' },
     expiresAt: {
       type: 'string',
-      description: 'Expiration time, or null for a persistent inbox',
+      description: 'Expiration time, or null for a persistent identity',
       nullable: true,
     },
   },

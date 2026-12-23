@@ -31,6 +31,30 @@ describe('Humanless inboxes', () => {
     const persistent = await get(Response.json({ ...data, expires_at: null }))
     expect(persistent.output.expiresAt).toBeNull()
     expect(humanlessGetInboxTool.outputs?.expiresAt).toMatchObject({ nullable: true })
-    expect(result.output).toEqual({ status: 'active', expiresAt: data.expires_at })
+    expect(result.output).toMatchObject({ status: 'active', expiresAt: data.expires_at })
+    expect(result.output).not.toHaveProperty('totp_secret')
+  })
+  it('checks a paused SMS and TOTP identity without returning phone or seed', async () => {
+    const get = humanlessGetInboxTool.transformResponse
+    if (!get) throw new Error('Missing identity transform')
+    const result = await get(
+      Response.json({
+        status: 'active',
+        channels: ['sms', 'totp'],
+        paused: { reason: 'private' },
+        require_approval: true,
+        totp_secret: 'private',
+        phone: 'private',
+      })
+    )
+    expect(result.output).toEqual({
+      status: 'active',
+      expiresAt: null,
+      hasEmail: false,
+      hasSms: true,
+      hasTotp: true,
+      paused: true,
+      requiresApproval: true,
+    })
   })
 })
