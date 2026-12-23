@@ -92,6 +92,8 @@ export interface DesktopToolRunnerDeps {
     cancelTool(scopeId: string, toolCallId: string): boolean
     hasSession(scopeId: string): boolean
     restoreScope(scopeId: string): void
+    /** Whether the browser's profile may be used; see `BrowserProfileGate`. */
+    profileReady(): true | Promise<boolean>
   }
   terminal: {
     executeTool(
@@ -166,6 +168,11 @@ export function createDesktopToolRunner(deps: DesktopToolRunnerDeps): DesktopToo
     tool: BrowserToolName
   ): Promise<DesktopToolCompletion> {
     if (!deps.preferences().browserEnabled) return surfaceOff('the built-in browser')
+    if (!(await deps.browser.profileReady())) {
+      return browserToolFailure(
+        'The built-in browser is unavailable until this account is confirmed.'
+      )
+    }
     if (browserToolNeedsLivePage(tool) && !deps.browser.hasSession(call.chatId)) {
       try {
         deps.browser.restoreScope(call.chatId)

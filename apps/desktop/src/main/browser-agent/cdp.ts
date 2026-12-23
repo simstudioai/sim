@@ -15,6 +15,7 @@ import { interruptibleSleep } from '@sim/utils/helpers'
 import { isRecordLike } from '@sim/utils/object'
 import { truncateAtCodePoint } from '@sim/utils/string'
 import type { NativeImage, WebContents, WebFrameMain } from 'electron'
+import { withinWindow } from '@/main/input-activity'
 
 const logger = createLogger('BrowserAgentCdp')
 
@@ -338,13 +339,20 @@ function handleDebuggerEvent(
     }
     const accept = type === 'beforeunload' || requested?.accept === true
     void answerDialog(contents, { accept }, parentSessionId).then((handled) => {
-      if (handled) logger.info('Handled page dialog', { type, accept })
-      else logger.warn('Could not handle page dialog', { type })
+      if (!handled) logger.warn('Could not handle page dialog', { type })
+      else if (!withinWindow(lastDialogLogAt.get(contents) ?? 0, DIALOG_LOG_INTERVAL_MS)) {
+        lastDialogLogAt.set(contents, Date.now())
+        logger.info('Handled page dialog', { type, accept })
+      }
       callbacks?.onDialog({ type, message, handled, accepted: handled && accept })
     })
     return
   }
 }
+
+/** A page answering alerts in a loop logs one line a second, not one per alert. */
+const DIALOG_LOG_INTERVAL_MS = 1_000
+const lastDialogLogAt = new WeakMap<WebContents, number>()
 
 /**
  * Electron shows a native sheet for every alert and confirm, and an answer sent over CDP resolves

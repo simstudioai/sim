@@ -139,6 +139,10 @@ export interface DesktopSettings {
    * are persisted here.
    */
   browserKnownSites?: BrowserKnownSiteSetting[]
+  /** The user the built-in browser's profile belongs to; see `browser-profile-owner.ts`. */
+  browserProfileOwner?: string | null
+  /** The profile was kept when its owner's session ended, and waits for the next sign-in. */
+  browserProfileAwaitsOwner?: boolean
 }
 
 export type OriginValidation = { ok: true; origin: string } | { ok: false; error: string }

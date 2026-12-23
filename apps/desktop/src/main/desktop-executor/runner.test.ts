@@ -40,6 +40,7 @@ function runner(overrides: Partial<DesktopToolRunnerDeps> = {}) {
       cancelTool: vi.fn(),
       hasSession: () => true,
       restoreScope: vi.fn(),
+      profileReady: () => true,
     },
     terminal: { executeTool: vi.fn(), cancelTool: vi.fn(async () => true) },
     localFiles: {

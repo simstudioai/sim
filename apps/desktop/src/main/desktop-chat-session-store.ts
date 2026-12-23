@@ -537,6 +537,25 @@ export class DesktopChatSessionStore {
     }
   }
 
+  /**
+   * Erases one kind of descriptor everywhere and keeps the other, on disk
+   * before it returns. A session that ends by itself keeps the browser tabs
+   * for their owner and loses the terminals; a profile wiped for someone else
+   * loses its tabs. A store that cannot be read is cleared whole instead.
+   */
+  clearComponent(component: 'browser' | 'terminal'): void {
+    if (!this.initialize()) {
+      this.clear()
+      return
+    }
+    for (const [key, entry] of this.entries) {
+      delete entry[component]
+      if (!entry.browser && !entry.terminal) this.entries.delete(key)
+    }
+    this.dirty = true
+    if (!this.flush()) throw new Error('Task resource state could not be rewritten.')
+  }
+
   /** Deletes both the encrypted file and every in-memory descriptor. */
   clear(): void {
     this.cancelScheduledWrite()

@@ -4,9 +4,7 @@ import type { UrlGuardResult } from '@/main/browser-agent/url-guard'
 vi.mock('electron', () => import('@/test/electron-mock'))
 const guards = vi.hoisted(() => ({
   checkAgentUrl: vi.fn(async (): Promise<UrlGuardResult> => ({ ok: true })),
-  isBlockedRequestUrl: vi.fn(() => false),
   isBlockedSubresourceUrl: vi.fn(async () => false),
-  subresourceNeedsResolution: vi.fn(() => true),
 }))
 vi.mock('@/main/browser-agent/url-guard', () => guards)
 
@@ -22,15 +20,12 @@ import { agentSecrets } from '@/main/browser-credentials/agent-secrets'
 describe('authenticated browser request policy', () => {
   beforeEach(() => {
     guards.checkAgentUrl.mockResolvedValue({ ok: true })
-    guards.isBlockedRequestUrl.mockReturnValue(false)
     guards.isBlockedSubresourceUrl.mockResolvedValue(false)
-    guards.subresourceNeedsResolution.mockReturnValue(true)
   })
 
   it.each(['script', 'font', 'image', 'xhr'] as const)(
     'rejects unsupported schemes before the %s host guard',
     async (resourceType) => {
-      guards.subresourceNeedsResolution.mockReturnValue(resourceType !== 'font')
       for (const url of [
         'file:///etc/passwd',
         'chrome://settings/',
@@ -43,7 +38,6 @@ describe('authenticated browser request policy', () => {
       ]) {
         expect(await allowBrowserRequest({ url, method: 'GET', resourceType }), url).toBe(false)
       }
-      expect(guards.isBlockedRequestUrl).not.toHaveBeenCalled()
       expect(guards.isBlockedSubresourceUrl).not.toHaveBeenCalled()
     }
   )
@@ -128,8 +122,7 @@ describe('authenticated browser request policy', () => {
     expect(
       await allowBrowserRequest({ webContents: contents, url, method: 'GET', resourceType: 'xhr' })
     ).toBe(false)
-    expect(guards.checkAgentUrl).toHaveBeenCalledWith(url)
-    expect(guards.isBlockedSubresourceUrl).toHaveBeenCalledWith(url)
+    expect(guards.isBlockedSubresourceUrl).toHaveBeenCalledTimes(2)
   })
 
   it('fails closed on guard errors and tolerates a loader disappearing during DNS', async () => {

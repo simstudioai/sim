@@ -27,9 +27,17 @@ const MIME_EXTENSIONS: Record<string, string> = {
 }
 
 /**
- * Strips path separators and control characters from a server- or
- * blob-suggested filename so it can never escape the chosen directory. On
- * Windows it also becomes a name NTFS stores exactly as spelled.
+ * C0 and C1 controls, plus the bidirectional marks and overrides that let a
+ * name like `invoice\u202Efdp.exe` display as `invoiceexe.pdf`.
+ */
+const UNSAFE_FILENAME_CHARACTERS =
+  /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g
+
+/**
+ * Strips path separators, control characters and bidi overrides from a server-
+ * or blob-suggested filename so it can never escape the chosen directory or
+ * disguise its extension. On Windows it also becomes a name NTFS stores
+ * exactly as spelled.
  */
 export function sanitizeFilename(
   name: string,
@@ -37,7 +45,7 @@ export function sanitizeFilename(
 ): string {
   const cleaned = name
     .replace(/[/\\]/g, '_')
-    .replace(/[\u0000-\u001f]/g, '')
+    .replace(UNSAFE_FILENAME_CHARACTERS, '')
     .replace(/^\.+/, '')
     .trim()
     .slice(0, MAX_FILENAME_LENGTH)

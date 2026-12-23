@@ -33,6 +33,7 @@ import { truncateAtCodePoint } from '@sim/utils/string'
 import type {
   BrowserWindow,
   BrowserWindowConstructorOptions,
+  ClearStorageDataOptions,
   CookiesSetDetails,
   DownloadItem,
   Input,
@@ -172,6 +173,8 @@ export interface AgentTab {
   lastUserActivationAt?: number
   /** When the current document committed; activation before it belonged to another page. */
   documentCommittedAt?: number
+  /** The activation a popup last used up; see popupHasActivation. */
+  popupActivationSpentAt?: number
   /** Last click or keypress the agent dispatched; activation belongs to whoever acted last. */
   lastAgentInputAt?: number
   /**
@@ -2163,7 +2166,14 @@ function configureBrowserDownloads(ses: Session): void {
     item.on('updated', (_updatedEvent, state) => {
       updateDownloadProgress(download, item)
       if (state === 'interrupted') {
-        download.state = 'interrupted'
+        // Chromium resumes transient failures itself; one it leaves to the user never emits
+        // 'done', so it would hold its slot, placeholder and staging file indefinitely.
+        if (item.canResume()) {
+          cancelBrowserDownloadForLimit(
+            active,
+            'Stopped: the download was interrupted before it finished'
+          )
+        } else download.state = 'interrupted'
       } else {
         const limitReason = browserDownloadSizeLimitReasonForItem(item)
         if (limitReason) cancelBrowserDownloadForLimit(active, limitReason)
@@ -2842,6 +2852,46 @@ export function stopFindInActiveTab(focusPage: boolean): void {
   if (tab) tab.view.webContents.focus()
 }
 
+/**
+ * Whether this document may open a popup: the user's click or key on it, or the
+ * agent's own input, within Chromium's activation lifetime. Electron has no
+ * popup blocker, so without this a page could open tabs in a loop on load and
+ * pull focus to each one; Chrome blocks those too.
+ */
+function popupHasActivation(contents: WebContents): boolean {
+  const tab = tabForContents(contents)
+  if (!tab) return false
+  const spentBefore = Math.max(tab.documentCommittedAt ?? 0, tab.popupActivationSpentAt ?? 0)
+  const unspent = [tab.lastUserActivationAt, tab.lastAgentInputAt].filter(
+    (at): at is number =>
+      at !== undefined && at > spentBefore && withinWindow(at, USER_ACTIVATION_WINDOW_MS)
+  )
+  if (unspent.length === 0) return false
+  // One popup per click, as Chrome consumes the activation, so a click cannot open a burst. The
+  // click's own time is what is spent, so the next click counts even within the same millisecond.
+  tab.popupActivationSpentAt = Math.max(...unspent)
+  return true
+}
+
+/**
+ * Records a scripted click or key the agent gave the page a gesture for, as
+ * its dispatched input is recorded, so the popup it opens is allowed.
+ */
+export function noteAgentGesture(contents: WebContents): void {
+  const tab = tabForContents(contents)
+  if (tab) tab.lastAgentInputAt = Date.now()
+}
+
+/** The document a refused popup was last logged for, so a page opening them in a loop logs once. */
+const loggedPopupBlocks = new WeakMap<WebContents, number>()
+
+function notePopupBlocked(contents: WebContents): void {
+  const committedAt = tabForContents(contents)?.documentCommittedAt ?? 0
+  if (loggedPopupBlocks.get(contents) === committedAt) return
+  loggedPopupBlocks.set(contents, committedAt)
+  logger.info('Blocked a popup the page opened without a user gesture')
+}
+
 /** Whether a popup can become an opener-keeping tab: blank (Chromium puts it in the opener's session) or same-session http(s), within the tab limits. */
 function canAdoptPopup(opener: WebContents, url: string): boolean {
   if (!hasTabCapacity()) return false
@@ -2984,10 +3034,19 @@ function createTabView(url?: string, popup?: AdoptedPopup): WebContentsView {
  * user actions instead (see focusPageForUser).
  * `disableHtmlFullscreenWindowResize`: a page's fullscreen fills the browser
  * panel, never the Sim window.
+ * `safeDialogs`: the user's alerts are native sheets on the Sim window, so a
+ * page that alerts in a loop would hold it; from the second one the sheet
+ * offers to stop the page's dialogs, as Chrome does.
+ * `FileSystemAccessLocal`: Electron grants a picked file only through the
+ * permission check, which tabs deny, so `showOpenFilePicker` failed after the
+ * user chose a file. Without it sites fall back to `<input type=file>`.
  */
 const AGENT_TAB_WEB_PREFERENCES = {
   focusOnNavigation: false,
   disableHtmlFullscreenWindowResize: true,
+  safeDialogs: true,
+  safeDialogsMessage: 'Prevent this page from creating additional dialogs',
+  disableBlinkFeatures: 'FileSystemAccessLocal',
 } as const
 
 function createFreshTabView(appSession: BrowserAppSession | undefined): WebContentsView {
@@ -3189,6 +3248,10 @@ function initializeTabView(
   contents.setWindowOpenHandler((details) =>
     withBrowserScope(scopeId, () => {
       const agentOwned = agentOwnsPopupFrom(contents)
+      if (!popupHasActivation(contents)) {
+        notePopupBlocked(contents)
+        return { action: 'deny' }
+      }
       const background = details.disposition === 'background-tab'
       // Its request would be refused too; denied here, the address never reaches the tab strip.
       if (agentSecrets.watches(contents) && agentSecrets.contains(details.url))
@@ -4765,6 +4828,13 @@ export async function clearProfileStorage(): Promise<void> {
   await ses.clearStorageData()
   await ses.clearCache()
   await clearBrowserSignIns(ses)
+  await flushToDisk(ses)
+}
+
+/** Chromium writes deletions on its own schedule; a crash first would restore the sign-ins. */
+async function flushToDisk(ses: Session): Promise<void> {
+  ses.flushStorageData()
+  await ses.cookies.flushStore()
 }
 
 /**
@@ -4787,7 +4857,6 @@ const SITE_DATA_STORAGES = [
   'indexdb',
   'localstorage',
   'shadercache',
-  'websql',
   'serviceworkers',
   'cachestorage',
 ] as const
@@ -4801,12 +4870,13 @@ const SITE_DATA_STORAGES = [
  */
 export async function clearAgentData(kinds: readonly BrowserDataKind[]): Promise<void> {
   const ses = electronSession.fromPartition(AGENT_PARTITION)
-  const storages: string[] = []
+  const storages: NonNullable<ClearStorageDataOptions['storages']> = []
   if (kinds.includes('cookies')) storages.push('cookies')
   if (kinds.includes('site-data')) storages.push(...SITE_DATA_STORAGES)
 
   if (storages.length > 0) {
-    await ses.clearStorageData({ storages } as Parameters<Session['clearStorageData']>[0])
+    await ses.clearStorageData({ storages })
+    await flushToDisk(ses)
   }
   if (kinds.includes('cookies')) {
     await ses.clearAuthCache()

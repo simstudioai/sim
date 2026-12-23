@@ -45,6 +45,8 @@ const SERVER_WINDOW_PARTITION = 'server-selection'
 const ORIGIN_SCOPED_SETTINGS: readonly (keyof DesktopSettings)[] = [
   'lastRoute',
   'browserKnownSites',
+  'browserProfileOwner',
+  'browserProfileAwaitsOwner',
 ]
 
 export interface ServerWindowDeps {

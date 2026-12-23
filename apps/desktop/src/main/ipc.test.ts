@@ -323,6 +323,7 @@ describe('registerIpcHandlers', () => {
       chooseDirectory: vi.fn(async () => null),
     })
     deps = {
+      browserProfileReady: () => true,
       appOrigin: () => APP,
       getExecutorDevice: () => null,
       platform: 'darwin',
@@ -1249,6 +1250,70 @@ describe('registerIpcHandlers', () => {
 
     add.mockRestore()
     peek.mockRestore()
+  })
+
+  it('opens nothing of a held browser profile until the account signed in is confirmed', async () => {
+    const tabsState = { scopeId: 'chat-held', tabs: [], activeTabId: '1' }
+    const tabContents = { loadURL: vi.fn(async () => {}), isDestroyed: () => false }
+    const add = vi.spyOn(browserSession, 'addTab').mockReturnValue({
+      view: { webContents: tabContents },
+    } as never)
+    const peek = vi.spyOn(browserSession, 'peekTabsState').mockReturnValue(tabsState)
+    let confirm: (owned: boolean) => void = () => {}
+    deps.browserProfileReady = () =>
+      new Promise<boolean>((resolve) => {
+        confirm = resolve
+      })
+    const { invoke } = collectHandlers()
+    const open = () =>
+      invoke.get('browser-agent:open-url')?.(
+        activeAppEvent,
+        CANONICAL_BROWSER_URL_INPUT,
+        'chat-held'
+      )
+
+    // Someone else signed in: the check ends in a wipe, and nothing loaded before it.
+    const beforeWipe = open()
+    await Promise.resolve()
+    expect(add).not.toHaveBeenCalled()
+    confirm(false)
+    await expect(beforeWipe).resolves.toEqual({ scopeId: '', tabs: [], activeTabId: null })
+    expect(add).not.toHaveBeenCalled()
+
+    deps.browserProfileReady = () => true
+    await invoke.get('browser-agent:activate-scope')?.(activeAppEvent, 'chat-held')
+    await expect(open()).resolves.toEqual(tabsState)
+    expect(add).toHaveBeenCalledOnce()
+
+    add.mockRestore()
+    peek.mockRestore()
+  })
+
+  it('checks a browser message held behind the profile gate again once the gate opens', async () => {
+    const { invoke, on } = collectHandlers()
+    const panelAction = vi.spyOn(browserDriver, 'handlePanelAction').mockResolvedValue()
+    await invoke.get('browser-agent:activate-scope')?.(activeAppEvent, 'chat-held-send')
+    let open: (ready: boolean) => void = () => {}
+    deps.browserProfileReady = () =>
+      new Promise<boolean>((resolve) => {
+        open = resolve
+      })
+    const action = { action: 'switch-tab', tabId: '1' }
+    on.get('browser-agent:panel-action')?.(activeAppEvent, action, 'chat-held-send')
+    expect(panelAction).not.toHaveBeenCalled()
+
+    // Account data was torn down while it waited: it never runs.
+    deps.accountDataAvailable = () => false
+    open(true)
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(panelAction).not.toHaveBeenCalled()
+
+    deps.accountDataAvailable = () => true
+    on.get('browser-agent:panel-action')?.(activeAppEvent, action, 'chat-held-send')
+    open(true)
+    await vi.waitFor(() => expect(panelAction).toHaveBeenCalledOnce())
+    panelAction.mockRestore()
   })
 
   it('denies browser scope rekeys unless the sender owns a provisional source', async () => {

@@ -173,6 +173,11 @@ interface BrowserTools extends Shell {
   inPage<T = unknown>(url: string, code: string): Promise<T>
   /** `inPage` for polling: undefined while no page has that URL. */
   pollPage<T = unknown>(url: string, code: string): Promise<T | undefined>
+  /**
+   * `inPage` right after the user's click on the page, which a page needs to open a popup. The
+   * page has to be the tab on screen, as one the user can click.
+   */
+  asUser<T = unknown>(url: string, code: string): Promise<T>
 }
 
 async function openShell(app: ElectronApplication): Promise<Page> {
@@ -236,6 +241,24 @@ function browserTools(
       ),
     inPage: (url, code) => pageScript(url, code, true),
     pollPage: (url, code) => pageScript(url, code, false),
+    async asUser(url, code) {
+      await app.evaluate(async ({ webContents }, url) => {
+        const contents = webContents
+          .getAllWebContents()
+          .find((page) => page.getURL() === url || page.getURL().startsWith(`${url}?`))
+        if (!contents) throw new Error(`No page at ${url}`)
+        // Main notes the click when it routes it, which input sent from here does not wait for.
+        const noted = new Promise<void>((resolve) =>
+          contents.once('before-mouse-event', () => resolve())
+        )
+        // The body's margin, so the click lands on nothing the page reacts to.
+        for (const type of ['mouseDown', 'mouseUp'] as const) {
+          contents.sendInputEvent({ type, x: 2, y: 2, button: 'left', clickCount: 1 })
+        }
+        await noted
+      }, url)
+      return pageScript(url, code, true)
+    },
   }
 }
 
@@ -846,7 +869,8 @@ test.describe('browser tools', () => {
     const openerTabId = (await tools.tabs()).tabs.find((tab) => tab.url === openerUrl)?.tabId
     expect(openerTabId).toBeTruthy()
 
-    await tools.inPage(openerUrl, 'signIn()')
+    await selectTabInPanel(tools, openerTabId ?? '')
+    await tools.asUser(openerUrl, 'signIn()')
     await expect
       .poll(() => tools.pollPage(openerUrl, '({ ...document.body.dataset })'))
       .toMatchObject({ handle: 'true', blank: 'ready' })
@@ -871,7 +895,9 @@ test.describe('browser tools', () => {
     await tools.run('browser_open_url', { url: openerUrl })
     await tools.run('browser_open_tab', { url: `${site}/other` })
     const otherTabId = (await tools.tabs()).tabs.find((tab) => tab.url === `${site}/other`)?.tabId
-    await tools.inPage(openerUrl, 'signIn()')
+    const openerTabId = (await tools.tabs()).tabs.find((tab) => tab.url === openerUrl)?.tabId
+    await selectTabInPanel(tools, openerTabId ?? '')
+    await tools.asUser(openerUrl, 'signIn()')
     await expect
       .poll(async () => (await tools.tabs()).tabs.map((tab) => tab.url))
       .toContain(`${popupOrigin}/authorize`)
@@ -1029,11 +1055,11 @@ test.describe('browser tools', () => {
   test('keeps data: popups denied', async ({ tools, toolsSite }) => {
     const openerUrl = `${toolsSite.site}/popups`
     await tools.run('browser_open_url', { url: openerUrl })
-    expect(await tools.inPage(openerUrl, "String(window.open('data:text/html,x') !== null)")).toBe(
+    expect(await tools.asUser(openerUrl, "String(window.open('data:text/html,x') !== null)")).toBe(
       'false'
     )
     // The handler decides popups in order, so once this one is listed the data: popup was decided.
-    await tools.inPage(openerUrl, `void window.open('${toolsSite.site}/sentinel')`)
+    await tools.asUser(openerUrl, `void window.open('${toolsSite.site}/sentinel')`)
     await expect
       .poll(async () => (await tools.tabs()).tabs.map((tab) => tab.url))
       .toContain(`${toolsSite.site}/sentinel`)
@@ -1047,15 +1073,18 @@ test.describe('browser tools', () => {
     const { site, popupOrigin } = toolsSite
     const openerUrl = `${site}/popups`
     await tools.run('browser_open_url', { url: openerUrl })
-    await tools.inPage(openerUrl, "document.getElementById('same-session').requestSubmit()")
+    await tools.asUser(openerUrl, "document.getElementById('same-session').requestSubmit()")
     await expect
       .poll(() => tools.pollPage(`${popupOrigin}/echo`, 'document.title'))
       .toBe('POST note=hello')
 
     const before = (await tools.tabs()).tabs.length
-    await tools.inPage(openerUrl, "document.getElementById('cross-session').requestSubmit()")
+    // The posted tab came to the front; the user goes back to the form to submit the other one.
+    const openerTabId = (await tools.tabs()).tabs.find((tab) => tab.url === openerUrl)?.tabId
+    await selectTabInPanel(tools, openerTabId ?? '')
+    await tools.asUser(openerUrl, "document.getElementById('cross-session').requestSubmit()")
     // The handler decides popups in order, so once this one is listed the post was decided.
-    await tools.inPage(openerUrl, `void window.open('${site}/sentinel')`)
+    await tools.asUser(openerUrl, `void window.open('${site}/sentinel')`)
     await expect
       .poll(async () => (await tools.tabs()).tabs.map((tab) => tab.url))
       .toContain(`${site}/sentinel`)
@@ -1070,7 +1099,7 @@ test.describe('browser tools', () => {
     const { origin } = toolsSite
     const openerUrl = `${origin}/popups?next=${encodeURIComponent(`${origin}/authorize`)}`
     await tools.run('browser_open_url', { url: openerUrl })
-    await tools.inPage(openerUrl, 'signIn()')
+    await tools.asUser(openerUrl, 'signIn()')
     await expect
       .poll(async () => (await tools.tabs()).tabs.map((tab) => tab.url))
       .toContain(`${origin}/authorize`)
@@ -1252,7 +1281,7 @@ test.describe('browser tools', () => {
       const opener = before.tabs.find((tab) => tab.url === openerUrl)
       if (!opener) throw new Error(`No tab at ${openerUrl}`)
       await selectTabInPanel(tools, opener.tabId)
-      await tools.inPage(openerUrl, start)
+      await tools.asUser(openerUrl, start)
       await expect.poll(() => tools.pollPage(consent, 'true')).toBe(true)
       expect((await tools.tabs()).tabs).toHaveLength(before.tabs.length + 1)
 
