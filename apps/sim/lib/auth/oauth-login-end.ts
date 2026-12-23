@@ -25,7 +25,11 @@ export type OAuthLoginEndReason =
   | 'grants_revoked'
   | 'issuance_failed'
 
-/** Logs one line for logins that ended together. Carries no token, user or organization. */
+/**
+ * Logs one line for logins that ended together. Call it only after the delete
+ * has committed, with the count of family rows that delete returned, so a
+ * rolled-back delete leaves no line. Carries no token, user or organization.
+ */
 export function logOAuthLoginsEnded(reason: OAuthLoginEndReason, families = 1): void {
   if (families === 0) return
   logger.info('OAuth token family ended', { reason, families })

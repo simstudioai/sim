@@ -48,7 +48,7 @@ Waiting for you to approve in the browser…
 
 The login uses an authorization code, Proof Key for Code Exchange (PKCE), and a loopback redirect. The browser returns a one-time code; the terminal exchanges it for tokens over its own connection. Tokens are stored in `~/.sim/credentials` with `0600` permissions.
 
-Access tokens last one hour. Each renewal keeps the login active for another 30 days, up to 90 days from sign-in. After 30 days without use, or 90 days in all, log out and sign in again.
+Access tokens last one hour. The login stays active while it is used at least every 30 days, for up to 90 days from sign-in. A client that refreshes very often may need to sign in again sooner. When the login ends, log out and sign in again.
 
 <Callout type="warn">
 Only approve a consent request you reached by running `sim login` yourself. An unprompted consent page or a link sent by someone else does not belong to your login.

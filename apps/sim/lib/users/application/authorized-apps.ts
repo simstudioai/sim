@@ -1,7 +1,7 @@
 import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
 import { oauthAccessToken, oauthClient, oauthConsent, oauthTokenFamily } from '@sim/db/schema'
-import { and, eq, or } from 'drizzle-orm'
+import { and, asc, eq, inArray, or } from 'drizzle-orm'
 import {
   keysetColumns,
   keysetPage,
@@ -116,7 +116,9 @@ export interface RevokeAuthorizedAppInput {
  * (so the next authorize asks again), every live refresh token (so the app
  * cannot mint another access token), and every access token (so the ones it
  * holds stop working on the next request). The plugin's own delete-consent
- * endpoint removes only the first, which is why this lives here.
+ * endpoint removes only the first, which is why this lives here. Consents are
+ * locked before their families, the order refresh takes them in, and the
+ * families are deleted explicitly so the count logged after commit is exact.
  */
 export const revokeAuthorizedAppUseCase: OperationUseCase<
   typeof userAccountOperations.revokeAuthorizedApp,
@@ -129,29 +131,38 @@ export const revokeAuthorizedAppUseCase: OperationUseCase<
     const userId = principal.userId
     const clientId = input.clientId
 
+    const ended = { logins: 0 }
     const revoked = await db.transaction(async (tx) => {
-      const [consent] = await tx
+      const consents = await tx
         .select({ id: oauthConsent.id, name: oauthClient.name })
         .from(oauthConsent)
         .innerJoin(oauthClient, eq(oauthConsent.clientId, oauthClient.clientId))
         .where(and(eq(oauthConsent.userId, userId), eq(oauthConsent.clientId, clientId)))
-        .limit(1)
+        .orderBy(asc(oauthConsent.id))
+        .for('update', { of: oauthConsent })
+      const [consent] = consents
       if (!consent) return null
 
-      const endedLogins = await tx
-        .select({ id: oauthTokenFamily.id })
-        .from(oauthTokenFamily)
-        .where(eq(oauthTokenFamily.consentId, consent.id))
+      const families = await tx
+        .delete(oauthTokenFamily)
+        .where(
+          inArray(
+            oauthTokenFamily.consentId,
+            consents.map(({ id }) => id)
+          )
+        )
+        .returning({ id: oauthTokenFamily.id })
+      ended.logins = families.length
       await tx
         .delete(oauthConsent)
         .where(and(eq(oauthConsent.userId, userId), eq(oauthConsent.clientId, clientId)))
-      logOAuthLoginsEnded('revoked_by_user', endedLogins.length)
       await tx
         .delete(oauthAccessToken)
         .where(and(eq(oauthAccessToken.userId, userId), eq(oauthAccessToken.clientId, clientId)))
 
       return { clientId, name: consent.name ?? clientId }
     })
+    logOAuthLoginsEnded('revoked_by_user', ended.logins)
 
     if (!revoked) throw new OrchestrationError('not_found', 'Authorized app not found')
 

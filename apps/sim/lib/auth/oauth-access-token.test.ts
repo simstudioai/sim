@@ -1,5 +1,12 @@
 import { setRequestAuth } from '@sim/logger'
-import { dbChainMockFns, queueTableRows, resetDbChainMock, schemaMock } from '@sim/testing'
+import {
+  dbChainMock,
+  dbChainMockFns,
+  queueTableRows,
+  resetDbChainMock,
+  schemaMock,
+} from '@sim/testing'
+import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@sim/security/hash', () => ({ sha256Hex: (value: string) => `hash:${value}` }))
@@ -7,8 +14,11 @@ vi.mock('@sim/security/hash', () => ({ sha256Hex: (value: string) => `hash:${val
 import {
   InvalidOAuthAccessTokenError,
   parseBearerToken,
+  revokeOAuthGrantsForUsers,
   verifyOAuthAccessToken,
 } from '@/lib/auth/oauth-access-token'
+
+const loginEnds = getMockLogger('OAuthTokenFamily').info
 
 function row(overrides: Record<string, unknown> = {}) {
   return {
@@ -187,5 +197,41 @@ describe('verifyOAuthAccessToken', () => {
         verifyOAuthAccessToken('sim_oat_other', { resource, allowUnboundApiTokens: true })
       ).rejects.toMatchObject({ reason: 'wrong_resource' })
     }
+  })
+})
+
+describe('revokeOAuthGrantsForUsers', () => {
+  beforeEach(() => {
+    resetDbChainMock()
+    dbChainMockFns.returning.mockResolvedValueOnce([{ id: 'family-1' }, { id: 'family-2' }])
+  })
+
+  it('logs the logins its own transaction deleted once that transaction commits', async () => {
+    await expect(revokeOAuthGrantsForUsers(['user-1', 'user-2'])).resolves.toBe(2)
+
+    expect(dbChainMockFns.transaction).toHaveBeenCalledOnce()
+    expect(loginEnds).toHaveBeenCalledExactlyOnceWith('OAuth token family ended', {
+      reason: 'grants_revoked',
+      families: 2,
+    })
+  })
+
+  it('logs nothing when its own transaction rolls back after the deletes', async () => {
+    dbChainMockFns.transaction.mockImplementationOnce(async (run: (tx: unknown) => unknown) => {
+      await run(dbChainMock.db)
+      throw new Error('commit failed')
+    })
+
+    await expect(revokeOAuthGrantsForUsers(['user-1'])).rejects.toThrow('commit failed')
+
+    expect(dbChainMockFns.delete).toHaveBeenCalledTimes(2)
+    expect(loginEnds).not.toHaveBeenCalled()
+  })
+
+  it("returns the count but logs nothing inside a caller's transaction, whose commit it can't see", async () => {
+    await expect(revokeOAuthGrantsForUsers(['user-1'], dbChainMock.db)).resolves.toBe(2)
+
+    expect(dbChainMockFns.transaction).not.toHaveBeenCalled()
+    expect(loginEnds).not.toHaveBeenCalled()
   })
 })

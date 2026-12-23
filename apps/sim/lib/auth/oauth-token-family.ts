@@ -385,6 +385,7 @@ export async function rotateOAuthRefreshToken(
   const nextRefreshId = generateId()
   const nextAccessId = generateId()
   const replay: { token?: RefreshTokenRow } = {}
+  const ended: { reason?: OAuthLoginEndReason; families: number } = { families: 0 }
 
   const result = await database.transaction<OAuthProtocolResult<OAuthTokenPair>>(async (tx) => {
     await acquireOrganizationUserMutationLocks(tx, {
@@ -497,8 +498,12 @@ export async function rotateOAuthRefreshToken(
     const familyExpired =
       family.expiresAt <= rotationTime || familyLifetimeCap(family.createdAt) <= rotationTime
     const endLogin = async (reason: OAuthLoginEndReason) => {
-      await tx.delete(oauthTokenFamily).where(eq(oauthTokenFamily.id, family.id))
-      logOAuthLoginsEnded(reason)
+      const deleted = await tx
+        .delete(oauthTokenFamily)
+        .where(eq(oauthTokenFamily.id, family.id))
+        .returning({ id: oauthTokenFamily.id })
+      ended.reason = reason
+      ended.families = deleted.length
     }
     const currentToken = await readRefreshToken(tx, tokenHash)
     if (
@@ -657,6 +662,7 @@ export async function rotateOAuthRefreshToken(
     }
   })
 
+  if (ended.reason) logOAuthLoginsEnded(ended.reason, ended.families)
   if (replay.token) {
     await recordOAuthGrantAudit({
       event: 'refresh_token_reused',
@@ -692,7 +698,7 @@ export async function revokeOAuthToken(
       return { success: true, value: undefined }
     }
 
-    const grant = { ended: false }
+    const grant = { families: 0 }
     const result = await database.transaction<OAuthProtocolResult<undefined>>(async (tx) => {
       await tx
         .select({ id: user.id })
@@ -751,11 +757,11 @@ export async function revokeOAuthToken(
         .delete(oauthTokenFamily)
         .where(eq(oauthTokenFamily.id, family.id))
         .returning({ id: oauthTokenFamily.id })
-      grant.ended = deleted.length > 0
-      logOAuthLoginsEnded('revoked_by_client', deleted.length)
+      grant.families = deleted.length
       return { success: true, value: undefined }
     })
-    if (grant.ended) {
+    if (grant.families > 0) {
+      logOAuthLoginsEnded('revoked_by_client', grant.families)
       await recordOAuthGrantAudit({
         event: 'revoked_by_client',
         userId: provisionalToken.userId,

@@ -51,7 +51,7 @@ async function deleteExpiredFamilyBatch(
   staleFamilies: StaleFamilyCandidate[],
   cutoff: Date
 ): Promise<number> {
-  return db.transaction(async (tx) => {
+  const deletedFamilies = await db.transaction(async (tx) => {
     const userIds = [...new Set(staleFamilies.map((family) => family.userId))]
     const sessionIds = [
       ...new Set(
@@ -109,9 +109,10 @@ async function deleteExpiredFamilyBatch(
       .delete(oauthTokenFamily)
       .where(and(inArray(oauthTokenFamily.id, familyIds), lt(oauthTokenFamily.expiresAt, cutoff)))
       .returning({ id: oauthTokenFamily.id })
-    logOAuthLoginsEnded('expired', deleted.length)
     return deleted.length
   })
+  logOAuthLoginsEnded('expired', deletedFamilies)
+  return deletedFamilies
 }
 
 /**

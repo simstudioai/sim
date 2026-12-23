@@ -1,4 +1,10 @@
-import { dbChainMockFns, queueTableRows, resetDbChainMock, schemaMock } from '@sim/testing'
+import {
+  dbChainMock,
+  dbChainMockFns,
+  queueTableRows,
+  resetDbChainMock,
+  schemaMock,
+} from '@sim/testing'
 import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
 import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import {
@@ -309,6 +315,24 @@ describe('OAuth login lifetime', () => {
       reason: 'expired',
       families: 1,
     })
+  })
+
+  it('logs no ended login when the refusal deletes the login but the transaction rolls back', async () => {
+    queueGrant(
+      null,
+      ['api:read', 'offline_access'],
+      { expiresAt: daysAhead(20) },
+      { createdAt: daysAgo(91), expiresAt: daysAhead(20) }
+    )
+    dbChainMockFns.transaction.mockImplementationOnce(async (run: (tx: unknown) => unknown) => {
+      await run(dbChainMock.db)
+      throw new Error('commit failed')
+    })
+
+    await expect(rotate()).rejects.toThrow('commit failed')
+
+    expect(dbChainMockFns.delete).toHaveBeenCalledTimes(1)
+    expect(loginEnds).not.toHaveBeenCalled()
   })
 
   it('treats an old generation that outlived its own expiry as reuse while the login is live', async () => {
