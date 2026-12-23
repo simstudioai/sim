@@ -413,7 +413,13 @@ export async function searchAtlassian(
         return exact
       try {
         const ranked = await searchPages(relevance)
-        return { ...ranked, next: undefined, ranking: 'relevance' }
+        // A page the all-terms search returned but Sim could not open stays a miss after ranking.
+        return {
+          ...ranked,
+          unreadable: ranked.unreadable || exact.unreadable,
+          next: undefined,
+          ranking: 'relevance',
+        }
       } catch {
         // A cancelled search stops here; any other failure keeps the all-terms page.
         input.signal?.throwIfAborted()

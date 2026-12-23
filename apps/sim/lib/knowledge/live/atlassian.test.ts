@@ -368,6 +368,13 @@ describe('Confluence plain search ranking', () => {
     expect(page.nextCursor).toBeUndefined()
   })
 
+  it('still reports a page the all-terms search returned without an ID after relevance ranking', async () => {
+    const api = confluence({ ids: ['old-1', ''], more: true }, ['best', 'next'])
+    const page = await searchAtlassian(api, 'confluence', query)
+    expect(page.documents.map((document) => document.id)).toEqual(['best', 'next'])
+    expect(page.partial).toBe(true)
+  })
+
   it.each([
     ['a provider refusal', new NativeSearchError('rate_limited', 'Rate limited.', 30)],
     ['a request timeout', new Error('Request timed out after 10000ms')],

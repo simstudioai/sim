@@ -156,50 +156,6 @@ describe('search pipeline diagnostics', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
-  it("tells a refused native query apart from Sim's own without logging either query", async () => {
-    const refusal = new NativeSearchError(
-      'unavailable',
-      'Rejected (400).',
-      undefined,
-      400,
-      'provider_http_error'
-    )
-    const limited = new NativeSearchError('rate_limited', 'Too many requests.', 5, 429)
-    await withSearchDiagnostics({}, () =>
-      withSearchProviderDiagnostics({ provider: 'confluence', accountIndex: 0 }, async () => {
-        recordSearchProviderResult(
-          { queryIndex: 0, status: 'unavailable', resultCount: 0 },
-          refusal.refusing('private native query')
-        )
-        recordSearchProviderResult(
-          { queryIndex: 1, status: 'unavailable', resultCount: 0 },
-          refusal
-        )
-        recordSearchProviderResult(
-          { queryIndex: 2, status: 'rate_limited', resultCount: 0 },
-          limited.refusing('private native query')
-        )
-      })
-    )
-    expect(logs.info).toHaveBeenCalledWith(
-      'Live search provider completed',
-      expect.objectContaining({
-        results: [
-          expect.objectContaining({
-            failure: { reason: 'provider_http_error', httpStatus: 400, nativeQueryRefused: true },
-          }),
-          expect.objectContaining({
-            failure: { reason: 'provider_http_error', httpStatus: 400 },
-          }),
-          expect.objectContaining({
-            failure: expect.not.objectContaining({ nativeQueryRefused: true }),
-          }),
-        ],
-      })
-    )
-    expect(JSON.stringify(logs.info.mock.calls)).not.toContain('private native query')
-  })
-
   it('records preview failures that settle after the search has returned', async () => {
     const pending = createDeferred<void>()
     let request: Promise<unknown> | undefined

@@ -509,10 +509,6 @@ function describeFailure(error: unknown) {
     ...(errorCode === undefined ? {} : { code: errorCode }),
     ...(causeCode === undefined ? {} : { causeCode }),
     ...(refusal === undefined ? {} : { refusal }),
-    /** The provider rejected the caller's own native query, not a query Sim generated. */
-    ...(typeof record.refusedQuery === 'string' && (httpStatus === 400 || httpStatus === 422)
-      ? { nativeQueryRefused: true }
-      : {}),
   }
 }
 
