@@ -1,6 +1,6 @@
 'use client'
 
-import type { ReactNode, RefObject } from 'react'
+import { isValidElement, type ReactElement, type ReactNode, type RefObject } from 'react'
 import { Popover as BasePopover } from '@base-ui/react/popover'
 import { Button, type ButtonIcon } from '#emcn/components/button/button'
 import { ButtonSlot } from '#emcn/components/button/trigger-slot'
@@ -14,20 +14,26 @@ type PopoverProps = {
   label: string
   /** The trigger's name, where it differs from the popover it opens. */
   triggerLabel?: string
-  presentation: 'menu' | 'panel'
+  /** Rows at every menu's one width, a panel of controls, or a few marks at their own width. */
+  presentation: 'menu' | 'panel' | 'fit'
   anchor: RefObject<HTMLElement | null>
   children: ReactNode
   open: boolean
   onOpenChange: (open: boolean, trigger?: Element) => void
 } & (
   | {
-      /** A labelled trigger button; with `width: 'full'` it fills its row, as the sidebar's menus do. */
-      trigger: {
-        label: string
-        iconLeft?: ButtonIcon
-        iconRight?: IconName
-        width?: 'wrap' | 'full'
-      }
+      /**
+       * A labelled trigger button; with `width: 'full'` it fills its row, as the sidebar's menus do.
+       * The workflow canvas, which keeps the legacy editor's pixels, passes its own button instead.
+       */
+      trigger:
+        | {
+            label: string
+            iconLeft?: ButtonIcon
+            iconRight?: IconName
+            width?: 'wrap' | 'full'
+          }
+        | ReactElement
       icon?: never
     }
   | { trigger?: never; icon: IconName }
@@ -55,6 +61,8 @@ export function Popover({
         <ButtonSlot.Provider value={{ render: <BasePopover.Trigger ref={portal.trigger} /> }}>
           <Button label={label} iconLeft={icon} />
         </ButtonSlot.Provider>
+      ) : isValidElement(trigger) ? (
+        <BasePopover.Trigger ref={portal.trigger} render={trigger} aria-label={triggerLabel} />
       ) : (
         <ButtonSlot.Provider
           value={{ render: <BasePopover.Trigger ref={portal.trigger} aria-label={triggerLabel} /> }}

@@ -28,7 +28,7 @@ export function HelpMenu({ help }: HelpMenuProps) {
           {
             id: 'downloads',
             label: 'Download apps',
-            icon: 'I102',
+            icon: 'I049',
             children: [
               {
                 id: 'macos',

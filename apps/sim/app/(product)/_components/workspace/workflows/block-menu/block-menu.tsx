@@ -203,7 +203,7 @@ export function BlockMenu({
       add({
         id: 'toggle-locked',
         label: hasBlockWithLockedParent ? 'Parent is locked' : getToggleLockedLabel(),
-        icon: 'lock',
+        icon: allLocked && !hasBlockWithLockedParent ? 'unlock' : 'lock',
         disabled: hasBlockWithLockedParent,
         onSelect: () => {
           if (!hasBlockWithLockedParent) {
@@ -275,7 +275,7 @@ export function BlockMenu({
         add({
           id: 'run-until-block',
           label: 'Run until block',
-          icon: 'pause',
+          icon: 'run-until',
           disabled: isExecuting || runDeniedReason !== undefined,
           disabledReason: runDeniedReason,
           onSelect: () => {

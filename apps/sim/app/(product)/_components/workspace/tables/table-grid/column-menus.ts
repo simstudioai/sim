@@ -148,7 +148,7 @@ export function columnOptionActions({
     actions.push({
       id: 'pin',
       label: pin.pinned ? 'Unpin column' : 'Pin column',
-      icon: 'I131',
+      icon: pin.pinned ? 'unpin' : 'I131',
       onSelect: pin.onToggle,
     })
   }

@@ -252,6 +252,8 @@ describe('mismatchedIcon', () => {
     [`const action = { id: 'copy', label: 'Copy link', icon: 'link' as const }`, 'I006'],
     [`const entry = { key: 'members', title: 'Members', icon: 'I025' }`, 'I133'],
     [`const action = { id: 'delete', label: 'Delete', onSelect: remove }`, 'trash'],
+    [`const view = <RecordButton label={locked ? 'Unlock' : 'Lock'} icon='lock' />`, 'unlock'],
+    [`const row = { label: on ? 'Unpin' : 'Pin', icon: on ? 'I131' : 'unpin' }`, 'unpin'],
   ])('flags %s', (source, expected) => {
     expect(anyNode(source, (node) => mismatchedIcon(node)?.expected === expected)).toBe(true)
   })
@@ -263,6 +265,8 @@ describe('mismatchedIcon', () => {
     `const view = <Button iconLeft='I053' label='Restore split panel' />`,
     `const action = { id: 'delete', label: 'Delete', icon, onSelect: remove }`,
     `const event = { id: 'invite', label: 'Invite' }`,
+    `const view = <Button label={locked ? 'Unlock' : 'Lock'} iconLeft={locked ? 'unlock' : 'lock'} />`,
+    `const view = <Button label={copied ? 'Copied' : 'Copy'} iconLeft={busy ? 'I014' : 'I006'} />`,
   ])('passes %s', (source) => {
     expect(anyNode(source, (node) => mismatchedIcon(node) !== undefined)).toBe(false)
   })

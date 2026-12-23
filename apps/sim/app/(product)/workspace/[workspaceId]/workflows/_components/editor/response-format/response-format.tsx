@@ -180,7 +180,7 @@ export function ResponseFormat({
     return (
       <Button
         label={mode === 'upload' ? 'Switch to JSON' : 'Switch to file uploader'}
-        iconLeft={mode === 'upload' ? 'type-json' : 'I117'}
+        iconLeft='switch'
         size='sm'
         disabled={isReadOnly}
         onClick={() => toggleFileFieldMode(field)}

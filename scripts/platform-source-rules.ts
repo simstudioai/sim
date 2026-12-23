@@ -241,9 +241,14 @@ const VERB_ICONS: ReadonlyMap<string, string> = new Map([
   ['Copied', 'I072'],
   ['Copy', 'I006'],
   ['Delete', 'trash'],
+  ['Disable', 'disable'],
   ['Disconnect', 'I105'],
+  ['Download', 'I049'],
   ['Duplicate', 'duplicate'],
+  ['Enable', 'enable'],
   ['Invite', 'invite'],
+  ['Lock', 'lock'],
+  ['Pin', 'I131'],
   ['Reconnect', 'I065'],
   ['Remove', 'I105'],
   ['Rename', 'I036'],
@@ -251,7 +256,11 @@ const VERB_ICONS: ReadonlyMap<string, string> = new Map([
   ['Retry', 'I065'],
   ['Revoke', 'I105'],
   ['Share', 'invite'],
+  ['Stop', 'I035'],
+  ['Switch', 'switch'],
   ['Undo', 'I055'],
+  ['Unlock', 'unlock'],
+  ['Unpin', 'unpin'],
 ])
 
 /** The glyph a thing or a whole command carries, by its full label, before its verb's. */
@@ -259,6 +268,7 @@ const NAME_ICONS: ReadonlyMap<string, string> = new Map([
   ['API keys', 'I137'],
   ['Access', 'I133'],
   ['Add members', 'invite'],
+  ['Auto layout', 'layout'],
   ['Connect', 'I070'],
   ['Create fork', 'fork'],
   ['Custom blocks', 'block'],
@@ -277,6 +287,7 @@ const NAME_ICONS: ReadonlyMap<string, string> = new Map([
   ['Request provider', 'lock'],
   ['Requests', 'lock'],
   ['Restore', 'I055'],
+  ['Run until block', 'run-until'],
   ['Secrets', 'I137'],
   ['Security', 'I136'],
   ['Settings', 'I116'],
@@ -288,14 +299,42 @@ const NAME_ICONS: ReadonlyMap<string, string> = new Map([
   ['Workspaces', 'I025'],
 ])
 
-/** An object property's literal string value, past `as const`. */
-function literalProperty(node: ts.ObjectLiteralExpression, name: string): string | undefined {
-  const value = node.properties.find(
-    (property): property is ts.PropertyAssignment =>
-      ts.isPropertyAssignment(property) && property.name.getText() === name
+/** What a label or an icon reads: one literal, or a condition with the literal on each side of it. */
+interface Literals {
+  condition?: string
+  values: string[]
+}
+
+/** An expression's literals, past parentheses and `as const`; undefined when it reads anything else. */
+function literals(expression: ts.Expression | undefined): Literals | undefined {
+  if (!expression) return
+  if (ts.isParenthesizedExpression(expression) || ts.isAsExpression(expression))
+    return literals(expression.expression)
+  if (ts.isStringLiteralLike(expression)) return { values: [expression.text] }
+  if (!ts.isConditionalExpression(expression)) return
+  const yes = literals(expression.whenTrue)
+  const no = literals(expression.whenFalse)
+  if (yes?.values.length !== 1 || no?.values.length !== 1) return
+  return { condition: expression.condition.getText(), values: [...yes.values, ...no.values] }
+}
+
+function propertyLiterals(node: ts.ObjectLiteralExpression, name: string): Literals | undefined {
+  return literals(
+    node.properties.find(
+      (property): property is ts.PropertyAssignment =>
+        ts.isPropertyAssignment(property) && property.name.getText() === name
+    )?.initializer
+  )
+}
+
+function attributeLiterals(node: ts.JsxOpeningLikeElement, name: string): Literals | undefined {
+  const value = node.attributes.properties.find(
+    (property): property is ts.JsxAttribute =>
+      ts.isJsxAttribute(property) && property.name.getText() === name
   )?.initializer
-  const expression = value && ts.isAsExpression(value) ? value.expression : value
-  return expression && ts.isStringLiteralLike(expression) ? expression.text : undefined
+  if (!value) return
+  if (ts.isJsxExpression(value)) return literals(value.expression)
+  return ts.isStringLiteral(value) ? literals(value) : undefined
 }
 
 /** A menu row written out in full that names neither an `icon` nor a `leading` mark. */
@@ -304,12 +343,12 @@ function isBareRow(node: ts.ObjectLiteralExpression): boolean {
   return names.has('id') && names.has('onSelect') && !names.has('icon') && !names.has('leading')
 }
 
-/** The literal label and glyph a control, menu row or list entry pairs; a bare row's glyph is empty. */
-function labelledIcon(node: ts.Node): { label?: string; icon?: string } {
+/** The label and glyph a control, menu row or list entry pairs; a bare row's glyph is empty. */
+function labelledIcon(node: ts.Node): { label?: Literals; icon?: Literals } {
   if (ts.isObjectLiteralExpression(node))
     return {
-      label: literalProperty(node, 'label') ?? literalProperty(node, 'title'),
-      icon: isBareRow(node) ? '' : literalProperty(node, 'icon'),
+      label: propertyLiterals(node, 'label') ?? propertyLiterals(node, 'title'),
+      icon: isBareRow(node) ? { values: [''] } : propertyLiterals(node, 'icon'),
     }
   if (!ts.isJsxOpeningElement(node) && !ts.isJsxSelfClosingElement(node)) return {}
   const children = ts.isJsxOpeningElement(node) ? node.parent.children : []
@@ -318,19 +357,28 @@ function labelledIcon(node: ts.Node): { label?: string; icon?: string } {
         .map((child) => child.text)
         .join('')
         .trim()
-    : undefined
+    : ''
   return {
-    label: literalAttribute(node, 'label') ?? text,
-    icon: literalAttribute(node, 'iconLeft') ?? literalAttribute(node, 'icon'),
+    label: attributeLiterals(node, 'label') ?? (text ? { values: [text] } : undefined),
+    icon: attributeLiterals(node, 'iconLeft') ?? attributeLiterals(node, 'icon'),
   }
 }
 
-/** A known command or thing with another meaning's glyph, or a menu row with none, and the glyph it takes. */
+/**
+ * A known command or thing with another meaning's glyph, or a menu row with none, and the glyph it
+ * takes. A label that turns with a state is read on both sides, so a toggle (Lock and Unlock) that
+ * keeps one glyph is caught on the side it misnames.
+ */
 export function mismatchedIcon(node: ts.Node): { label: string; expected: string } | undefined {
   const { label, icon } = labelledIcon(node)
-  if (!label || icon === undefined) return
-  const expected = NAME_ICONS.get(label) ?? VERB_ICONS.get(label.split(' ', 1)[0])
-  if (expected && expected !== icon) return { label, expected }
+  if (!label || !icon) return
+  // Two states drawn on a condition of their own say nothing about which glyph meets which label.
+  if (icon.condition !== undefined && icon.condition !== label.condition) return
+  for (const [side, name] of label.values.entries()) {
+    const expected = NAME_ICONS.get(name) ?? VERB_ICONS.get(name.split(' ', 1)[0])
+    if (expected && expected !== (icon.values[side] ?? icon.values[0]))
+      return { label: name, expected }
+  }
 }
 
 /** A text `Button` or `Chip` led by a back glyph: a way back that `DirectoryBack` or `DetailHeader` owns. */

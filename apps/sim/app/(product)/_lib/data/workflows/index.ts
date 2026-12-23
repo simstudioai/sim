@@ -22,6 +22,7 @@ export {
   Lock,
   LogOut,
   MessageSquareText,
+  Palette,
   Paperclip,
   PlayOutline,
   Repeat,

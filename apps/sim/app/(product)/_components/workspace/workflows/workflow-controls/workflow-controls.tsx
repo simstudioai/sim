@@ -26,8 +26,8 @@ const logger = createLogger('WorkflowControls')
 
 /** The canvas modes in the legacy selector's order, by the names it shows. */
 const CANVAS_MODE_OPTIONS = [
-  { label: 'Mover', value: 'hand' },
-  { label: 'Pointer', value: 'cursor' },
+  { label: 'Mover', value: 'hand', icon: 'hand' },
+  { label: 'Pointer', value: 'cursor', icon: 'cursor' },
 ] as const
 
 /**
@@ -91,6 +91,8 @@ export const WorkflowControls = memo(function WorkflowControls() {
         {!isMobile && (
           <Menu
             label='Canvas mode'
+            iconOnly
+            triggerSize='default'
             options={CANVAS_MODE_OPTIONS}
             value={mode}
             onValueChange={(next) => {

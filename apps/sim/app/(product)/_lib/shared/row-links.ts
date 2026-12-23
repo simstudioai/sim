@@ -19,7 +19,12 @@ export async function copyLink(href: string, copiedNote?: string) {
 }
 
 export function pinAction(isPinned: boolean, onToggle: () => void): MenuAction {
-  return { id: 'pin', label: isPinned ? 'Unpin' : 'Pin', icon: 'I131', onSelect: onToggle }
+  return {
+    id: 'pin',
+    label: isPinned ? 'Unpin' : 'Pin',
+    icon: isPinned ? 'unpin' : 'I131',
+    onSelect: onToggle,
+  }
 }
 
 export function openInNewTabAction(href: string): MenuAction {

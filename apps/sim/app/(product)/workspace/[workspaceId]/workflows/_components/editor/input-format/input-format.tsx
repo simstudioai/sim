@@ -188,13 +188,12 @@ export function InputFormat({
     if (!canUseUploader) return null
     return (
       <Button
+        label={mode === 'upload' ? 'Switch to JSON' : 'Switch to file uploader'}
+        iconLeft='switch'
         size='sm'
-        aria-label={mode === 'upload' ? 'Switch to JSON' : 'Switch to file uploader'}
         disabled={isReadOnly}
         onClick={() => toggleFileFieldMode(field)}
-      >
-        {mode === 'upload' ? 'JSON' : 'Upload'}
-      </Button>
+      />
     )
   }
 

@@ -107,7 +107,7 @@ export function CanvasMenu({
       {
         id: 'auto-layout',
         label: 'Auto layout',
-        icon: 'I118',
+        icon: 'layout',
         disabled: autoLayout.disabled,
         disabledReason: autoLayout.disabledReason,
         onSelect: () => {
@@ -120,7 +120,7 @@ export function CanvasMenu({
       actions.push({
         id: 'toggle-workflow-lock',
         label: allBlocksLocked ? 'Unlock workflow' : 'Lock workflow',
-        icon: 'lock',
+        icon: allBlocksLocked ? 'unlock' : 'lock',
         disabled: !hasBlocks,
         onSelect: () => {
           onToggleWorkflowLock()

@@ -295,8 +295,9 @@ export function VariablesInput({
               actions={
                 assignment.type === 'boolean' && (
                   <Button
+                    label={isManualBoolean ? 'Switch to selector' : 'Switch to manual value'}
+                    iconLeft='switch'
                     size='sm'
-                    aria-label={isManualBoolean ? 'Switch to selector' : 'Switch to manual value'}
                     disabled={isReadOnly}
                     onClick={() =>
                       setManualBooleanModes((prev) => ({
@@ -304,9 +305,7 @@ export function VariablesInput({
                         [assignment.id]: !isManualBoolean,
                       }))
                     }
-                  >
-                    {isManualBoolean ? 'Selector' : 'Manual'}
-                  </Button>
+                  />
                 )
               }
             >

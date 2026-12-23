@@ -134,7 +134,7 @@ export function MessageComposer({
           {composer.voice ? (
             <Button
               label={composer.voice.listening ? 'Stop voice input' : 'Voice input'}
-              iconLeft='I083'
+              iconLeft={composer.voice.listening ? 'I035' : 'I083'}
               shape='round'
               onClick={composer.voice.toggle}
             />

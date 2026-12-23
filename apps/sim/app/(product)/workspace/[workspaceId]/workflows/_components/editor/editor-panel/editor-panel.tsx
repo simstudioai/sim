@@ -425,7 +425,7 @@ export function EditorPanel() {
               (userPermissions.canAdmin && currentBlock.locked && !isAncestorLocked ? (
                 <Button
                   label='Unlock block'
-                  iconLeft='lock'
+                  iconLeft='unlock'
                   size='sm'
                   onClick={() => collaborativeBatchToggleLocked([currentBlockId])}
                 />

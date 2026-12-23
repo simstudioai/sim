@@ -59,7 +59,7 @@ type ButtonWidth =
   | { variant?: 'default'; width?: 'wrap' | 'full' }
   | { variant: Exclude<ButtonVariant, 'default'>; width?: 'wrap' }
 
-/** A visible label, or an icon-only button named by `label`. */
+/** A visible label, or an icon button named by `label`, a menu's with its chevron as `iconRight`. */
 type ButtonLabel =
   | { children: string; label?: never }
   | { children?: never; label: string; iconLeft: ButtonIcon }
@@ -171,7 +171,8 @@ export function Button({
       'data-size': size,
       'data-width': width,
       'data-shape': shape,
-      'data-icon-only': showLabel ? undefined : '',
+      // A glyph beside a chevron keeps a text button's padding; a lone glyph is square.
+      'data-icon-only': showLabel || iconRight ? undefined : '',
       'data-solid': slot?.solid || undefined,
       'data-nested': slot?.nested || undefined,
       'data-removable': onRemove && removeAt === 'icon' ? '' : undefined,

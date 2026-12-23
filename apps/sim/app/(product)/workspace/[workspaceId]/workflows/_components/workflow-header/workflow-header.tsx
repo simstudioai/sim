@@ -183,7 +183,7 @@ export function WorkflowCommands({ workspaceId, workflowId }: WorkflowHeaderProp
           {userPermissions.canAdmin && (
             <RecordButton
               label={allBlocksLocked ? 'Unlock' : 'Lock'}
-              icon='lock'
+              icon={allBlocksLocked ? 'unlock' : 'lock'}
               disabled={!loaded || !hasBlocks || workflowLocked}
               disabledReason={
                 workflowLocked
@@ -319,7 +319,7 @@ export function WorkflowControls({ workspaceId, workflowId }: WorkflowHeaderProp
     <ControlBar>
       <RecordButton
         label='Auto layout'
-        icon='I118'
+        icon='layout'
         disabled={autoLayout.disabled}
         disabledReason={autoLayout.disabledReason}
         onClick={() => void autoLayout.run()}

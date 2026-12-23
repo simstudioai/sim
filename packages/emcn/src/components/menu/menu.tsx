@@ -160,6 +160,11 @@ interface ChoiceMenuProps {
   triggerSize?: ButtonSize
   /** What the value sets, such as a filter or a zoom, leading it on the trigger as a command's glyph does. */
   icon?: IconName
+  /**
+   * The picked value's glyph and a chevron in place of its name, for a floating toolbar that switches
+   * tools. The menu opens above the toolbar, from the glyph's edge.
+   */
+  iconOnly?: boolean
   actions?: never
   children?: never
 }
@@ -183,6 +188,7 @@ export function Menu(props: InlineMenuProps | TriggeredMenuProps | ChoiceMenuPro
         disabledReason={props.disabledReason}
         triggerSize={props.triggerSize}
         icon={props.icon}
+        iconOnly={props.iconOnly}
       />
     )
   if (props.actions)
@@ -422,6 +428,7 @@ interface MenuPopupProps {
   container: HTMLElement | null
   submenu?: boolean
   searchLabel?: string
+  side?: 'top'
   align?: 'start' | 'end'
   /** A point to open from in place of the trigger, which then adds no offset. */
   anchor?: { getBoundingClientRect: () => DOMRect }
@@ -445,6 +452,7 @@ function MenuPopup({
   container,
   submenu,
   searchLabel,
+  side,
   align = 'start',
   anchor,
   popupRef,
@@ -469,7 +477,7 @@ function MenuPopup({
         <BaseMenu.Positioner
           className={popup.positioner}
           anchor={anchor}
-          side={submenu ? 'inline-end' : searchable ? 'top' : 'bottom'}
+          side={submenu ? 'inline-end' : (side ?? (searchable ? 'top' : 'bottom'))}
           align={align}
           sideOffset={
             submenu
@@ -766,6 +774,7 @@ function ChoiceMenu({
   disabledReason,
   triggerSize = 'sm',
   icon,
+  iconOnly,
 }: ChoiceMenuProps) {
   const [localValue, setLocalValue] = useState(defaultValue)
   const selection = controlledValue ?? localValue
@@ -782,25 +791,27 @@ function ChoiceMenu({
     if (controlledValue === undefined) setLocalValue(next)
     onValueChange?.(next)
   }
+  const name = selected ? `${label}: ${selected.label}` : label
+  const glyph = selected?.icon ?? icon
+  const inert = disabled || !choices.length
   const control = (
     <ButtonSlot.Provider
-      value={{
-        render: (
-          <BaseMenu.Trigger
-            id={id}
-            ref={trigger}
-            aria-label={selected ? `${label}: ${selected.label}` : label}
-          />
-        ),
-      }}
+      value={{ render: <BaseMenu.Trigger id={id} ref={trigger} aria-label={name} /> }}
     >
-      <Button
-        disabled={disabled || !choices.length}
-        size={triggerSize}
-        iconLeft={selected?.icon ?? icon}
-      >
-        {selected?.label || label}
-      </Button>
+      {iconOnly && glyph ? (
+        <Button
+          size={triggerSize}
+          disabled={inert}
+          label={selected?.label || label}
+          aria-label={name}
+          iconLeft={glyph}
+          iconRight='I051'
+        />
+      ) : (
+        <Button size={triggerSize} disabled={inert} iconLeft={glyph}>
+          {selected?.label || label}
+        </Button>
+      )}
     </ButtonSlot.Provider>
   )
   return (
@@ -816,7 +827,12 @@ function ChoiceMenu({
       ) : (
         control
       )}
-      <MenuPopup label={label} container={container} align='end'>
+      <MenuPopup
+        label={label}
+        container={container}
+        side={iconOnly ? 'top' : undefined}
+        align={iconOnly ? 'start' : 'end'}
+      >
         <BaseMenu.RadioGroup value={selected?.value} onValueChange={change}>
           {options.map((option) => {
             if (typeof option === 'string')

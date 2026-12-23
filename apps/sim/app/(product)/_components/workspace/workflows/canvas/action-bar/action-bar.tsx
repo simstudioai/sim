@@ -21,6 +21,7 @@ import {
   LogOut,
   NOTE_COLOR_OPTIONS,
   type NoteColor,
+  Palette,
   PlayOutline,
   preparePasteData,
   runDeniedReason,
@@ -77,6 +78,8 @@ function RunningActionIcon() {
 
 interface NoteColorMenuProps {
   noteColor: NoteColor
+  className: string
+  disabled: boolean
   onNoteColorChange?: (color: NoteColor) => void
   onNoteColorMenuOpen?: () => void
 }
@@ -85,7 +88,13 @@ interface NoteColorMenuProps {
  * The note palette: the swell's color button (canvas look) opening an EMCN popover of swatches. The
  * popup is chrome, so it takes the Platform's popover and roles instead of the legacy dropdown.
  */
-function NoteColorMenu({ noteColor, onNoteColorChange, onNoteColorMenuOpen }: NoteColorMenuProps) {
+function NoteColorMenu({
+  noteColor,
+  className,
+  disabled,
+  onNoteColorChange,
+  onNoteColorMenuOpen,
+}: NoteColorMenuProps) {
   const anchorRef = useRef<HTMLSpanElement>(null)
   const swatchesRef = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
@@ -113,11 +122,20 @@ function NoteColorMenu({ noteColor, onNoteColorChange, onNoteColorMenuOpen }: No
     <span ref={anchorRef} className={styles.menuAnchor}>
       <Popover
         label='Note color'
-        presentation='menu'
+        presentation='fit'
         anchor={anchorRef}
         open={open}
         onOpenChange={handleOpenChange}
-        trigger={{ label: 'Color' }}
+        trigger={
+          <button
+            type='button'
+            className={className}
+            disabled={disabled}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <Palette className={styles.icon} />
+          </button>
+        }
       >
         <div
           ref={swatchesRef}
@@ -443,11 +461,17 @@ export const ActionBar = memo(
           )}
 
           {isNoteBlock && (
-            <NoteColorMenu
-              noteColor={noteColor}
-              onNoteColorChange={onNoteColorChange}
-              onNoteColorMenuOpen={onNoteColorMenuOpen}
-            />
+            <Tooltip label='Color' enabled={!isWorkflowRunning}>
+              <NoteColorMenu
+                noteColor={noteColor}
+                className={getActionButtonStyles('color')}
+                disabled={
+                  isWorkflowRunning || disabled || isLocked || isParentLocked || !onNoteColorChange
+                }
+                onNoteColorChange={onNoteColorChange}
+                onNoteColorMenuOpen={onNoteColorMenuOpen}
+              />
+            </Tooltip>
           )}
 
           {userPermissions.canAdmin && (

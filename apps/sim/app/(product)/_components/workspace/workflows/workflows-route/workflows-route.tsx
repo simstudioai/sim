@@ -508,7 +508,7 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
   }): MenuAction => ({
     id: 'lock',
     label: options.locked ? 'Unlock' : 'Lock',
-    icon: 'lock',
+    icon: options.locked ? 'unlock' : 'lock',
     disabled: !canAdmin || options.inherited,
     disabledReason: !canAdmin
       ? 'Only workspace admins can lock or unlock'
@@ -905,7 +905,7 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
       {canAdmin && (
         <RecordButton
           label={currentStates.locked ? 'Unlock' : 'Lock'}
-          icon='lock'
+          icon={currentStates.locked ? 'unlock' : 'lock'}
           disabled={currentStates.inherited}
           disabledReason={
             currentStates.inherited ? 'A folder above this folder is locked' : undefined

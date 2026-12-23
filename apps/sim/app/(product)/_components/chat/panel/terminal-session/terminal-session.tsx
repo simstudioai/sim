@@ -81,7 +81,7 @@ function TerminalView({ terminalId, scopeId, active, visible, session }: Termina
           {
             id: 'theme',
             label: 'Theme',
-            icon: 'moon',
+            icon: 'palette',
             children: [themeRow(session.themes[0]), ...session.themes.slice(1).map(themeRow)],
           },
           {

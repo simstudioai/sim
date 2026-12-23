@@ -61,13 +61,12 @@ export function ToolUsageControl({
       label='Permission mode'
       actions={
         <Button
+          label={advanced ? 'Switch to selector' : 'Switch to variable'}
+          iconLeft='switch'
           size='sm'
-          aria-label={advanced ? 'Switch to selector' : 'Switch to variable'}
           disabled={disabled}
           onClick={onModeToggle}
-        >
-          {advanced ? 'Selector' : 'Variable'}
-        </Button>
+        />
       }
     >
       {advanced ? (

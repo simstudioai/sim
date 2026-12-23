@@ -85,15 +85,14 @@ export function SubBlockLabel({
           )}
           {canonicalToggle && !isPreview && (
             <Button
-              size='sm'
-              aria-label={
+              label={
                 canonicalToggle.mode === 'advanced' ? 'Switch to selector' : 'Switch to manual ID'
               }
+              iconLeft='switch'
+              size='sm'
               disabled={canonicalToggleDisabled}
               onClick={canonicalToggle.onToggle}
-            >
-              {canonicalToggle.mode === 'advanced' ? 'Selector' : 'Manual ID'}
-            </Button>
+            />
           )}
         </>
       }
