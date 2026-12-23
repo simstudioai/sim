@@ -1173,9 +1173,22 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     }
     throw refusal
   }
+  /**
+   * GitLab picks a group's code search backend by instance and top-level group, so every group
+   * under one top-level group shares what it refuses. The owner keeps a private host name one
+   * tenant uses from answering for another's.
+   */
+  const topLevelGroup = first.group.path.split('/')[0]?.toLowerCase()
+  const tenant = input.owner.organizationId ?? input.owner.workspaceId
   const searchScope = combined
     ? { instance: true as const, backend: `${input.combined?.accountId}/instance` }
-    : { groupId: first.group.id, backend: `${source.id}/${first.group.id}` }
+    : {
+        groupId: first.group.id,
+        backend:
+          topLevelGroup && tenant
+            ? `${tenant}/${host.toLowerCase()}/${topLevelGroup}`
+            : `${source.id}/${first.group.id}`,
+      }
   /**
    * The project's current path an issue or merge request's URL carries, if it carries one: a
    * project moved out of its group stays in the catalog until the next import. Other results are

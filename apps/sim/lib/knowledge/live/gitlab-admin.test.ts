@@ -517,6 +517,108 @@ describe('administrator-managed GitLab group search with CSV permissions', () =>
     expect(mocks.search).toHaveBeenCalled()
     expect(mocks.search.mock.calls.map(([, , scope]) => groupScope(scope))).not.toContain(7)
   })
+  describe('code searches of groups under one top-level group', () => {
+    /** Each source's imported group; every test uses its own host and sources, so no refusal carries over. */
+    const imported = new Map<string, { id: number; path: string; host: string }>()
+    /** Whether each group code search sent `exclude_forks`, by group ID; every host here refuses it. */
+    const sent = new Map<number, boolean[]>()
+    beforeEach(async () => {
+      imported.clear()
+      sent.clear()
+      const { searchGitLab } = await vi.importActual<typeof import('@/lib/knowledge/live/gitlab')>(
+        '@/lib/knowledge/live/gitlab'
+      )
+      mocks.search.mockImplementation(searchGitLab)
+      mocks.metadata.mockImplementation(async ([id]: string[]) => {
+        const group = imported.get(id)
+        if (!group) return []
+        return [
+          {
+            revision: 3,
+            metadata: {
+              mode: 'csv',
+              userMapping: summary,
+              projectPermissions: summary,
+              host: group.host,
+              group: { id: group.id, path: group.path, includeSubgroups: false },
+              projects: [{ id: 42, path: `${group.path}/repo` }],
+            },
+          },
+        ]
+      })
+      client.json.mockImplementation(
+        async (path: string, options?: { query?: Record<string, string> }) => {
+          const searched = /^\/api\/v4\/groups\/(\d+)\/search$/.exec(path)
+          if (searched) {
+            const groupId = Number(searched[1])
+            const forks = options?.query?.exclude_forks !== undefined
+            sent.set(groupId, [...(sent.get(groupId) ?? []), forks])
+            if (forks) throw new NativeSearchError('unavailable', 'Rejected (400).', undefined, 400)
+            return []
+          }
+          const group = [...imported.values()].find(({ id }) => path === `/api/v4/groups/${id}`)
+          if (group) return { id: group.id, full_path: group.path }
+          return path === '/api/v4/user' ? tokenUser : project
+        }
+      )
+    })
+    /** Searches one group source's code and returns whether each of its group's searches sent the fork option. */
+    const searchCode = async (
+      sourceId: string,
+      group: { id: number; path: string },
+      host: string,
+      owner: { organizationId?: string } = { organizationId: 'org' }
+    ) => {
+      imported.set(sourceId, { ...group, host })
+      await (
+        await createAdminGitLabSession({
+          owner,
+          userId: 'reader',
+          source: { id: sourceId, config: { ...groupConfig, host, group: group.path } },
+          token: 'admin-token',
+          client,
+          signal: AbortSignal.timeout(5000),
+        })
+      ).search({
+        query: 'atlas',
+        limit: 10,
+        scopes: [],
+        native: { provider: 'gitlab', query: 'atlas', kind: 'code' },
+      })
+      return sent.get(group.id)
+    }
+
+    it('leaves out the fork option for another subgroup once one under the same top-level group refused it', async () => {
+      expect(await searchCode('source-a', { id: 7, path: 'Team/a' }, 'one.example.com')).toEqual([
+        true,
+        false,
+      ])
+      expect(await searchCode('source-b', { id: 8, path: 'team/b' }, 'one.example.com')).toEqual([
+        false,
+      ])
+    })
+    it('still asks for a group under another top-level group', async () => {
+      await searchCode('source-c', { id: 7, path: 'team/a' }, 'two.example.com')
+      expect(await searchCode('source-d', { id: 8, path: 'ops/a' }, 'two.example.com')).toEqual([
+        true,
+        false,
+      ])
+    })
+    it('still asks for another owner’s group on a host of the same name', async () => {
+      await searchCode('source-e', { id: 7, path: 'team/a' }, 'three.example.com')
+      expect(
+        await searchCode('source-f', { id: 8, path: 'team/b' }, 'three.example.com', {
+          organizationId: 'other-org',
+        })
+      ).toEqual([true, false])
+    })
+    it('remembers a refusal only for the source when the owner is unknown', async () => {
+      await searchCode('source-g', { id: 7, path: 'team/a' }, 'four.example.com', {})
+      expect(
+        await searchCode('source-h', { id: 8, path: 'team/b' }, 'four.example.com', {})
+      ).toEqual([true, false])
+    })
+  })
   const groupSearch = async () =>
     (await session(groupConfig)).search({ query: 'atlas', limit: 10, scopes: [] })
   const kindOf = (input: unknown) => (input as { native: { kind: string } }).native.kind
