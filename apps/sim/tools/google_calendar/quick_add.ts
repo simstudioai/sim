@@ -209,8 +209,8 @@ export const quickAddV2Tool: ToolConfig<
     version: 1,
     reviewFields: [
       { name: 'calendarId', label: 'Calendar', target: true },
-      { name: 'text', label: 'Event', editable: true },
-      { name: 'attendees', label: 'Guests' },
+      { name: 'text', label: 'Event details', editable: true },
+      { name: 'attendees', label: 'Guests', target: true },
       { name: 'sendUpdates', label: 'Email guests' },
     ],
   },

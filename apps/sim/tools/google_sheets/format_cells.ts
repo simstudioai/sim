@@ -108,6 +108,7 @@ export const formatCellsV2Tool: ToolConfig<
     'Format a range of cells: bold, italic, font, text and background color, alignment, wrapping, and number format. Only the formatting you set is changed.',
   version: '2.0.0',
   effect: 'write',
+
   assistant: {
     version: 1,
     reviewFields: [

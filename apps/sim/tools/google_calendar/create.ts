@@ -216,9 +216,10 @@ export const createV2Tool: ToolConfig<GoogleCalendarCreateParams, GoogleCalendar
     reviewFields: [
       { name: 'calendarId', label: 'Calendar', target: true },
       { name: 'summary', label: 'Title', editable: true },
-      { name: 'startDateTime', label: 'Starts' },
-      { name: 'endDateTime', label: 'Ends' },
-      { name: 'attendees', label: 'Guests' },
+      { name: 'startDateTime', label: 'Starts', editable: true },
+      { name: 'endDateTime', label: 'Ends', editable: true },
+      { name: 'attendees', label: 'Guests', target: true },
+      { name: 'optionalAttendees', label: 'Optional guests', target: true },
       { name: 'sendUpdates', label: 'Email guests' },
       { name: 'location', label: 'Location', editable: true },
       { name: 'description', label: 'Description', format: 'multiline', editable: true },

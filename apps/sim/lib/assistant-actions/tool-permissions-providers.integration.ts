@@ -89,11 +89,9 @@ function interceptGoogle(payload: Record<string, unknown>) {
   })
   return {
     requests,
-    provider: {
-      mockRestore: () => {
-        pinned.mockRestore()
-        direct.mockRestore()
-      },
+    restore: () => {
+      pinned.mockRestore()
+      direct.mockRestore()
     },
   }
 }
@@ -102,7 +100,7 @@ describe('Assistant Google Docs delivery', () => {
   it.each([false, true])(
     'creates the reviewed content in one write (markdown=%s)',
     async (markdown) => {
-      const { requests, provider } = interceptGoogle({
+      const { requests, restore } = interceptGoogle({
         id: 'fixture-document',
         name: 'Reviewed title',
       })
@@ -139,7 +137,7 @@ describe('Assistant Google Docs delivery', () => {
         await deliver(call)
         expect(requests).toHaveLength(1)
       } finally {
-        provider.mockRestore()
+        restore()
       }
     }
   )
@@ -313,7 +311,7 @@ describe('Assistant Google Workspace delivery', () => {
       },
     },
   ])('$toolId sends the reviewed write with the owner account token', async (row) => {
-    const { requests, provider } = interceptGoogle(row.payload)
+    const { requests, restore } = interceptGoogle(row.payload)
     try {
       const call = await prepare(row.toolId, { credential: row.credential, ...row.args })
       const proposal = (await review()).actions.find(
@@ -337,7 +335,7 @@ describe('Assistant Google Workspace delivery', () => {
       if (row.write.body) expect(JSON.parse(body)).toMatchObject(row.write.body)
       for (const fragment of row.write.contains ?? []) expect(body).toContain(fragment)
     } finally {
-      provider.mockRestore()
+      restore()
     }
   })
 })

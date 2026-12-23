@@ -18,6 +18,7 @@ export const createFolderTool: ToolConfig<GoogleDriveToolParams, GoogleDriveUplo
   description: 'Create a new folder in Google Drive with complete metadata returned',
   version: '1.0',
   effect: 'write',
+
   assistant: {
     version: 1,
     reviewFields: [

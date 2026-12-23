@@ -8,6 +8,7 @@ export const uploadTool: InternalToolConfig<GoogleDriveToolParams, GoogleDriveUp
   description: 'Upload a file to Google Drive with complete metadata returned',
   version: '1.0',
   effect: 'write',
+
   assistant: {
     version: 1,
     reviewFields: [
