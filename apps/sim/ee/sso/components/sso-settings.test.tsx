@@ -4,7 +4,6 @@
 import { act, type ChangeEventHandler, type ReactNode } from 'react'
 import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
 import { authClientMock, authClientMockFns } from '@sim/testing/mocks/auth-client.mock'
-import { getErrorMessage } from '@sim/utils/errors'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -158,27 +157,6 @@ vi.mock('@/components/settings/save-discard-actions', () => ({
   saveDiscardActions: ({ onSave }: { onSave?: () => void }) => [
     { label: 'Save', onSelect: onSave },
   ],
-}))
-
-vi.mock('@/app/workspace/[workspaceId]/settings/components/settings-query-error', () => ({
-  SettingsQueryErrorState: ({
-    error,
-    fallback,
-    isRetrying,
-    onRetry,
-  }: {
-    error: unknown
-    fallback: string
-    isRetrying: boolean
-    onRetry: () => void
-  }) => (
-    <div>
-      <span>{getErrorMessage(error, fallback)}</span>
-      <button type='button' disabled={isRetrying} onClick={onRetry}>
-        {isRetrying ? 'Retrying…' : 'Try again'}
-      </button>
-    </div>
-  ),
 }))
 
 vi.mock('@/components/settings/settings-panel', () => ({
