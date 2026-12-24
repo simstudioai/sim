@@ -192,7 +192,7 @@ function OracleDatabaseAccountForm({
             { value: 'tcps', label: 'TCPS (TLS)' },
             { value: 'tcp', label: 'TCP' },
           ]}
-          placeholder='Choose a protocol'
+          placeholder='Select protocol'
           required
           hint={
             values.protocol === 'tcp'
@@ -209,7 +209,7 @@ function OracleDatabaseAccountForm({
             { value: 'serviceName', label: 'Service name' },
             { value: 'sid', label: 'SID' },
           ]}
-          placeholder='Choose an identifier type'
+          placeholder='Select identifier type'
           required
         />
         {values.connectionType === 'sid' ? (

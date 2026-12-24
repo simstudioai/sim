@@ -230,7 +230,7 @@ function DatabaseConnectionAccountForm({
               setError(null)
             }}
             options={[...field.options]}
-            placeholder={`Choose ${field.label.toLowerCase()}`}
+            placeholder={`Select ${field.label.toLowerCase()}`}
             required
             hint={field.hint}
           />

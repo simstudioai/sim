@@ -261,7 +261,7 @@ export function EnrichmentConfig({
                     maxHeight={240}
                     disabled={columnOptions.length === 0}
                     emptyMessage='No columns'
-                    placeholder='Select a column'
+                    placeholder='Select column'
                     options={columnOptions}
                     value={inputMappings[input.id] ?? ''}
                     onChange={(columnName: string) =>

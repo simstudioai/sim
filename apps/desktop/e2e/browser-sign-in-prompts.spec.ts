@@ -382,7 +382,7 @@ test('sign-in challenges and passkeys wait for the user on the page that asked',
 
     await inPage(app, passkeyPage, `${askForPasskey}; 'asked'`, { userGesture: true })
     await expect.poll(signIn.pagePrompt).toMatchObject({ kind: 'passkey-account' })
-    await dialog.getByRole('button').filter({ hasText: 'Choose an account' }).click()
+    await dialog.getByRole('button').filter({ hasText: 'Select account' }).click()
     await shell.getByRole('menuitemradio', { name: 'grace@example.com' }).click()
     await shell.getByRole('button', { name: 'Continue', exact: true }).click()
     await expect.poll(passkeyOutcome).toBe('user-grace')

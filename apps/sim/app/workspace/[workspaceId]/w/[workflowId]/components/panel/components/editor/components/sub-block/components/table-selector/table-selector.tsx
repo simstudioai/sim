@@ -96,7 +96,7 @@ export function TableSelector({
       options={options}
       value={tableId ?? undefined}
       onChange={handleChange}
-      placeholder={subBlock.placeholder || 'Select a table'}
+      placeholder={subBlock.placeholder || 'Select table'}
       disabled={disabled || isPreview}
       editable={false}
       isLoading={isLoading}

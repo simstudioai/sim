@@ -49,7 +49,7 @@ export function ConnectorContentCredentialField({
         onChange={(value) => onChange(value === '__connected_members__' ? null : value)}
         isLoading={isLoading}
         disabled={disabled}
-        placeholder='Select an account'
+        placeholder='Select account'
       />
     </ChipModalField>
   )

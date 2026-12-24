@@ -461,7 +461,7 @@ export function CustomBlockDetail({
                   className='w-full'
                   dropdownWidth='trigger'
                   searchable
-                  placeholder='Select a workspace'
+                  placeholder='Select workspace'
                   options={orgWorkspaces.map((w) => ({ value: w.id, label: w.name }))}
                   value={selectedWorkspaceId}
                   onChange={(v: string) => {
@@ -481,7 +481,7 @@ export function CustomBlockDetail({
                   className='w-full'
                   dropdownWidth='trigger'
                   searchable
-                  placeholder='Select a workflow'
+                  placeholder='Select workflow'
                   emptyMessage='No workflows in this workspace'
                   options={workflows.map((w) => ({ value: w.id, label: w.name }))}
                   value={selectedWorkflowId}

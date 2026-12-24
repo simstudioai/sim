@@ -671,7 +671,7 @@ describe('administrator source prerequisites in real connector dialogs', () => {
           initialAccessMode='admin'
         />
       )
-      await openCombo('Select a service account')
+      await openCombo('Select service account')
       const options = Array.from(document.querySelectorAll('[role="option"]'))
       expect(
         options.some((node) => node.textContent?.trim() === 'Connect Confluence account')
@@ -761,7 +761,7 @@ describe('administrator source prerequisites in real connector dialogs', () => {
       expect(document.body.textContent).not.toContain(oauthCredential.name)
       expect(button('Connect and sync')).toBeDisabled()
       const picker = Array.from(document.querySelectorAll<HTMLElement>('[role="combobox"]')).find(
-        (node) => node.textContent?.includes('Select a service account')
+        (node) => node.textContent?.includes('Select service account')
       )!
       await click(picker)
       expect(document.body.textContent).not.toContain(`Connect ${name} account`)

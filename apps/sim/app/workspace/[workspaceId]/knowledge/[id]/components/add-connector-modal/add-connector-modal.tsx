@@ -977,8 +977,8 @@ export function AddConnectorModal({
                             canConnectOAuth
                               ? `Select ${connectorConfig.name} account`
                               : savedCredentialConfig
-                                ? 'Select a credential'
-                                : 'Select a service account'
+                                ? 'Select credential'
+                                : 'Select service account'
                           }
                           isLoading={credentialsLoading || isIntegrationAvailabilityLoading}
                           disabled={isCreating || !isIntegrationAvailabilityReady}

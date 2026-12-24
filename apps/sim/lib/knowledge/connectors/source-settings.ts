@@ -97,7 +97,7 @@ export function liveSearchSourceMeta(
               ...field,
               type: 'selector',
               selectorKey: 'github.installationRepositories',
-              placeholder: 'Select a repository',
+              placeholder: 'Select repository',
             }
           : field
       ),

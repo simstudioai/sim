@@ -101,8 +101,9 @@
  *   of a conditional, a template's head) that does not open `Couldn't `, anywhere in `apps/sim`;
  *   and in UI modules, a copy prop (`title`, `label`, `description`, `fallback`, `disabledReason`,
  *   `placeholder`, `aria-label`, as a JSX attribute or object key) or JSX text that opens
- *   `Failed to` / `Could not` / `Unable to`, a placeholder that opens `Enter ` or opens `Search`
- *   without being `Search {noun}…`, a `title` that ends in `?`, and `Copied!`.
+ *   `Failed to` / `Could not` / `Unable to`, a placeholder that opens `Enter `, `Select a `,
+ *   `Select an ` or `Choose ` (a picker reads `Select {noun}`), or opens `Search` without being
+ *   `Search {noun}…`, a `title` that ends in `?`, and `Copied!`.
  * - `clipboard-direct`: an `apps/sim` module (outside `scripts/`) writes with
  *   `navigator.clipboard.writeText`/`write` instead of emcn's `writeTextToClipboard` /
  *   `useCopyToClipboard`, which own the Safari deferred-content path and the fallback. Reading
@@ -211,7 +212,7 @@ const HOW_TO_FIX: Record<Rule, string> = {
   'clipboard-direct':
     'Write through `writeTextToClipboard` (or `useCopyToClipboard`) from `@sim/emcn`, which handles the deferred-content Safari path and the HTTP fallback; for a copy with a toast, `copyWithToast` in `…/components/row-actions` (.claude/rules/sim-ui-copy.md "Toast").',
   'ui-copy':
-    "Reword per .claude/rules/sim-ui-copy.md: an error toast's title and every failure read `Couldn't <verb> <noun>` (never `Failed to` / `Could not`); a search placeholder is `Search {noun}…` and no placeholder says `Enter X`; a title is a statement, not a question; a done label is `Copied`.",
+    "Reword per .claude/rules/sim-ui-copy.md: an error toast's title and every failure read `Couldn't <verb> <noun>` (never `Failed to` / `Could not`); a search placeholder is `Search {noun}…`, a picker's is `Select {noun}` (no article, never `Choose`), and no placeholder says `Enter X`; a title is a statement, not a question; a done label is `Copied`.",
 }
 
 const HTTP_VERBS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'])
@@ -1469,6 +1470,9 @@ function findUiCopy(file: string, program: Node, uiModule: boolean): Violation[]
   const checkCopy = (node: Node, prop: string, text: string) => {
     if (FAILURE_WORDING.test(text)) flag(node, `${prop} '${text}' → Couldn't …`)
     if (prop === 'placeholder' && /^Enter /.test(text)) flag(node, `placeholder '${text}'`)
+    if (prop === 'placeholder' && /^(?:Select an? |Choose )/.test(text)) {
+      flag(node, `placeholder '${text}' → Select {noun}`)
+    }
     if (prop === 'placeholder' && /^Search\b/.test(text) && !/^Search \S.*…$/.test(text)) {
       flag(node, `placeholder '${text}' → Search {noun}…`)
     }

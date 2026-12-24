@@ -220,7 +220,7 @@ function ServiceAccountSource({
             options={options}
             value={sourceId}
             onChange={onChange}
-            placeholder='Select a connection'
+            placeholder='Select connection'
             displayLabel={
               sourceId && !options.some((option) => option.value === sourceId)
                 ? 'Configured connection'

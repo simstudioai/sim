@@ -631,7 +631,7 @@ export function WorkflowSidebarBody({
             }
             value={selectedWorkflowId}
             onChange={handleWorkflowChange}
-            placeholder='Select a workflow'
+            placeholder='Select workflow'
             disabled={!workflows || workflows.length === 0 || isEditOutputMode || isEnrichment}
             emptyMessage='No deployed workflows'
             maxHeight={260}

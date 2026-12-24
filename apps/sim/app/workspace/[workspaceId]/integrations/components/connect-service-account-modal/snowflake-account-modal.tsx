@@ -297,7 +297,7 @@ function SnowflakeAccountForm({
             clearErrors()
           }}
           options={authOptions}
-          placeholder='Choose how Sim signs in to Snowflake'
+          placeholder='Select sign-in method'
           required
           hint={authType ? AUTH_TYPE_HINTS[authType] : undefined}
         />

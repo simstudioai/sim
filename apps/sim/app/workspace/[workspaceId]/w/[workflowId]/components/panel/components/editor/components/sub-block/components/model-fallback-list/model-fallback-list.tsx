@@ -172,7 +172,7 @@ const FallbackRow = memo(function FallbackRow({
           options={modelOptions}
           value={row.model}
           onChange={(model) => onChangeModel(row.id, model)}
-          placeholder='Select a model'
+          placeholder='Select model'
           aria-label={`${ordinalChoiceLabel(index)} model`}
           disabled={readOnly}
           searchable
@@ -187,7 +187,7 @@ const FallbackRow = memo(function FallbackRow({
               options={envVarOptions}
               value={apiKeyValue}
               onChange={(apiKey) => onChangeApiKey(row.id, apiKey)}
-              placeholder='Select a secret'
+              placeholder='Select secret'
               aria-label={`${ordinalChoiceLabel(index)} API key`}
               disabled={readOnly}
               searchable

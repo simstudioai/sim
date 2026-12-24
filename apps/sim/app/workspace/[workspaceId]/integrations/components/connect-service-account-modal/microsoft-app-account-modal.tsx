@@ -171,7 +171,7 @@ function MicrosoftAppAccountForm({
             clearError()
           }}
           options={authOptions}
-          placeholder='Choose how the app signs in'
+          placeholder='Select sign-in method'
           required
           hint={AUTH_TYPE_HINTS[authType]}
         />
@@ -184,7 +184,7 @@ function MicrosoftAppAccountForm({
             clearError()
           }}
           options={CLOUD_OPTIONS}
-          placeholder="Choose the app's cloud"
+          placeholder='Select cloud'
           required
           hint="Where the app is registered. Azure AD, SharePoint and Intune need the deployment's cloud; Power BI and Dataverse need Global; Azure Data Explorer accepts any"
         />
