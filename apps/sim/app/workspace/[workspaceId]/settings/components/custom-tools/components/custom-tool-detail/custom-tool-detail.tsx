@@ -16,11 +16,11 @@ import {
   extractSchemaParameters,
   FieldErrorText,
   FUNCTION_NAME_LOCKED,
-  GeneratePromptControl,
   useCodeGeneration,
   useSchemaGeneration,
   validateCustomToolSchema,
 } from '@/app/workspace/[workspaceId]/components/custom-tool-editor'
+import { GeneratePrompt } from '@/app/workspace/[workspaceId]/components/generate-prompt'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import type { CustomToolDefinition } from '@/hooks/queries/custom-tools'
 import {
@@ -230,7 +230,7 @@ export function CustomToolDetail({
           headerAccessory={schemaError ? <FieldErrorText>{schemaError}</FieldErrorText> : undefined}
           action={
             controlsDisabled ? undefined : (
-              <GeneratePromptControl
+              <GeneratePrompt
                 isLoading={schemaGeneration.isLoading}
                 isStreaming={schemaGeneration.isStreaming}
                 onSubmit={(prompt) => {
@@ -258,7 +258,7 @@ export function CustomToolDetail({
           headerAccessory={codeError ? <FieldErrorText>{codeError}</FieldErrorText> : undefined}
           action={
             controlsDisabled ? undefined : (
-              <GeneratePromptControl
+              <GeneratePrompt
                 isLoading={codeGeneration.isLoading}
                 isStreaming={codeGeneration.isStreaming}
                 onSubmit={(prompt) => {

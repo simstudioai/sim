@@ -3,7 +3,6 @@
 import { useRef } from 'react'
 import {
   Badge,
-  Button,
   cn,
   CollapsibleCardBody,
   CollapsibleCardHeader,
@@ -18,6 +17,7 @@ import { Plus } from '@sim/emcn/icons'
 import { generateId } from '@sim/utils/id'
 import { FIELD_TYPE_LABELS, getPlaceholderForFieldType } from '@/lib/knowledge/constants'
 import { type FilterFieldType, getOperatorsForFieldType } from '@/lib/knowledge/filters/types'
+import { CardRowActions } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/card-row-actions'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
 import { TagDropdown } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/tag-dropdown/tag-dropdown'
 import { getActiveWorkflowSearchHighlight } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
@@ -241,28 +241,18 @@ export function KnowledgeTagFilters({
       onToggle={() => toggleCollapse(filter.id)}
       actions={
         rowEditing.hidden ? undefined : (
-          <>
-            <Button
-              variant='ghost'
-              disabled={Boolean(rowEditing.blockedReason)}
-              disabledReason={rowEditing.blockedReason}
-              onClick={addFilter}
-              className='h-auto p-0'
-            >
-              <Plus className='size-3.5' />
-              <span className='sr-only'>Add filter</span>
-            </Button>
-            <Button
-              variant='ghost'
-              disabled={Boolean(rowEditing.blockedReason)}
-              disabledReason={rowEditing.blockedReason}
-              onClick={() => removeFilter(filter.id)}
-              className='h-auto p-0 text-[var(--text-error)] hover-hover:text-[var(--text-error)]'
-            >
-              <Trash className='size-3.5' />
-              <span className='sr-only'>Delete filter</span>
-            </Button>
-          </>
+          <CardRowActions
+            blockedReason={rowEditing.blockedReason}
+            actions={[
+              { label: 'Add filter', icon: Plus, onClick: addFilter },
+              {
+                label: 'Delete filter',
+                icon: Trash,
+                onClick: () => removeFilter(filter.id),
+                destructive: true,
+              },
+            ]}
+          />
         )
       }
     >

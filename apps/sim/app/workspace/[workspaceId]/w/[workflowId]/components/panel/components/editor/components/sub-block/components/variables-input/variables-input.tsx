@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   Badge,
-  Button,
   cn,
   CollapsibleCardBody,
   CollapsibleCardHeader,
@@ -12,12 +11,13 @@ import {
   Input,
   Label,
   Textarea,
-  Tooltip,
 } from '@sim/emcn'
-import { ArrowLeftRight, Plus, Trash } from '@sim/emcn/icons'
+import { Plus, Trash } from '@sim/emcn/icons'
 import { generateId } from '@sim/utils/id'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
+import { CardRowActions } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/card-row-actions'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
+import { ModeToggle } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/mode-toggle'
 import {
   checkTagTrigger,
   TagDropdown,
@@ -28,7 +28,6 @@ import {
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
 import { useCardRowEditing } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-card-row-editing'
 import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
-import { SUB_BLOCK_ICON_BUTTON_CLASS } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/utils'
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
 import { useAccessibleReferencePrefixes } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-accessible-reference-prefixes'
 import { useVariablesStore } from '@/stores/variables/store'
@@ -389,31 +388,23 @@ export function VariablesInput({
                   onToggle={() => toggleCollapse(assignment.id)}
                   actions={
                     rowEditing.hidden ? undefined : (
-                      <>
-                        <Button
-                          variant='ghost'
-                          onClick={addAssignment}
-                          disabled={Boolean(rowEditing.blockedReason) || allVariablesAssigned}
-                          disabledReason={
-                            rowEditing.blockedReason ??
-                            (allVariablesAssigned ? 'No more variables to assign' : undefined)
-                          }
-                          className='h-auto p-0'
-                        >
-                          <Plus className='size-3.5' />
-                          <span className='sr-only'>Add variable</span>
-                        </Button>
-                        <Button
-                          variant='ghost'
-                          disabled={Boolean(rowEditing.blockedReason)}
-                          disabledReason={rowEditing.blockedReason}
-                          onClick={() => removeAssignment(assignment.id)}
-                          className='h-auto p-0 text-[var(--text-error)] hover-hover:text-[var(--text-error)]'
-                        >
-                          <Trash className='size-3.5' />
-                          <span className='sr-only'>Delete variable</span>
-                        </Button>
-                      </>
+                      <CardRowActions
+                        blockedReason={rowEditing.blockedReason}
+                        actions={[
+                          {
+                            label: 'Add variable',
+                            icon: Plus,
+                            onClick: addAssignment,
+                            disabled: allVariablesAssigned,
+                          },
+                          {
+                            label: 'Delete variable',
+                            icon: Trash,
+                            onClick: () => removeAssignment(assignment.id),
+                            destructive: true,
+                          },
+                        ]}
+                      />
                     )
                   }
                 >
@@ -453,38 +444,19 @@ export function VariablesInput({
                       <div className='flex items-center justify-between'>
                         <Label className='text-control'>Value</Label>
                         {assignment.type === 'boolean' && (
-                          <Tooltip.Root>
-                            <Tooltip.Trigger asChild>
-                              <button
-                                type='button'
-                                className={SUB_BLOCK_ICON_BUTTON_CLASS}
-                                onClick={() =>
-                                  setManualBooleanModes((prev) => ({
-                                    ...prev,
-                                    [assignment.id]: !isManualBoolean,
-                                  }))
-                                }
-                                disabled={isReadOnly}
-                                aria-label={
-                                  isManualBoolean ? 'Switch to selector' : 'Switch to manual value'
-                                }
-                              >
-                                <ArrowLeftRight
-                                  className={cn(
-                                    'size-3.5',
-                                    isManualBoolean
-                                      ? 'text-[var(--text-primary)]'
-                                      : 'text-[var(--text-muted)]'
-                                  )}
-                                />
-                              </button>
-                            </Tooltip.Trigger>
-                            <Tooltip.Content side='top'>
-                              <p>
-                                {isManualBoolean ? 'Switch to selector' : 'Switch to manual value'}
-                              </p>
-                            </Tooltip.Content>
-                          </Tooltip.Root>
+                          <ModeToggle
+                            active={isManualBoolean}
+                            label={
+                              isManualBoolean ? 'Switch to selector' : 'Switch to manual value'
+                            }
+                            onToggle={() =>
+                              setManualBooleanModes((prev) => ({
+                                ...prev,
+                                [assignment.id]: !isManualBoolean,
+                              }))
+                            }
+                            disabled={isReadOnly}
+                          />
                         )}
                       </div>
                       {assignment.type === 'boolean' && !isManualBoolean ? (

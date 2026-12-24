@@ -113,26 +113,26 @@ function TextListField({
             className='min-w-0 flex-1'
           />
           <Button
-            variant='ghost'
+            variant='quiet'
+            size='icon-sm'
+            destructiveHover
+            aria-label={`Remove ${itemName} ${index + 1}`}
             onClick={() => onRemove(index)}
             disabled={disabled}
-            className='h-auto p-0 text-[var(--text-error)] hover-hover:text-[var(--text-error)]'
           >
             <Trash className='size-3.5' />
-            <span className='sr-only'>
-              Remove {itemName} {index + 1}
-            </span>
           </Button>
         </div>
       ))}
       <Button
-        variant='ghost'
+        variant='quiet'
+        size='icon-sm'
+        aria-label={`Add ${itemName}`}
         onClick={onAdd}
         disabled={disabled || items.length >= max}
-        className='h-auto self-start p-0'
+        className='self-start'
       >
         <Plus className='size-3.5' />
-        <span className='sr-only'>Add {itemName}</span>
       </Button>
     </div>
   )

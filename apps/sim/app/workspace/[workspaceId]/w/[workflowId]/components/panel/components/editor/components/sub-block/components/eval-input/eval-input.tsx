@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react'
-import { Button, cn, Input, Label, Textarea, Tooltip } from '@sim/emcn'
+import { cn, Input, Label, Textarea } from '@sim/emcn'
 import { Plus, Trash } from '@sim/emcn/icons'
 import { generateId } from '@sim/utils/id'
 import { getMetricNameProblem, getMetricProblems } from '@/lib/workflows/evaluator-metrics'
+import { CardRowActions } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/card-row-actions'
 import {
   createMetric,
   type EvalMetric,
@@ -11,6 +12,7 @@ import {
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
 import { TagDropdown } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/tag-dropdown/tag-dropdown'
 import { getActiveWorkflowSearchHighlight } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
+import { useCardRowEditing } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-card-row-editing'
 import { useSubBlockInput } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-input'
 import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
@@ -33,6 +35,7 @@ export function EvalInput({
 }: EvalInputProps) {
   const activeSearchTarget = useActiveSearchTarget()
   const [storeValue, setStoreValue] = useSubBlockValue<EvalMetric[]>(blockId, subBlockId)
+  const rowEditing = useCardRowEditing(isPreview, isPreview || disabled)
   const accessiblePrefixes = useAccessibleReferencePrefixes(blockId)
   const descriptionInputRefs = useRef<Record<string, HTMLTextAreaElement>>({})
   const descriptionOverlayRefs = useRef<Record<string, HTMLDivElement>>({})
@@ -136,37 +139,23 @@ export function EvalInput({
   const renderMetricHeader = (metric: EvalMetric, index: number) => (
     <div className='flex items-center justify-between overflow-hidden rounded-t-sm border-b border-[var(--border)] bg-[var(--surface-4)] px-2.5 py-1.25'>
       <span className='text-sm text-[var(--text-muted)]'>Metric {index + 1}</span>
-      <div className='flex items-center gap-2'>
-        <Tooltip.Root key={`add-${metric.id}`}>
-          <Tooltip.Trigger asChild>
-            <Button
-              variant='ghost'
-              onClick={addMetric}
-              disabled={isPreview || disabled}
-              className='h-auto p-0'
-            >
-              <Plus className='size-3.5' />
-              <span className='sr-only'>Add metric</span>
-            </Button>
-          </Tooltip.Trigger>
-          <Tooltip.Content>Add metric</Tooltip.Content>
-        </Tooltip.Root>
-
-        <Tooltip.Root key={`remove-${metric.id}`}>
-          <Tooltip.Trigger asChild>
-            <Button
-              variant='ghost'
-              onClick={() => removeMetric(metric.id)}
-              disabled={isPreview || disabled || metrics.length === 1}
-              className='h-auto p-0 text-[var(--text-error)] hover-hover:text-[var(--text-error)]'
-            >
-              <Trash className='size-3.5' />
-              <span className='sr-only'>Delete metric</span>
-            </Button>
-          </Tooltip.Trigger>
-          <Tooltip.Content>Delete metric</Tooltip.Content>
-        </Tooltip.Root>
-      </div>
+      {!rowEditing.hidden && (
+        <div className='flex items-center gap-2'>
+          <CardRowActions
+            blockedReason={rowEditing.blockedReason}
+            actions={[
+              { label: 'Add metric', icon: Plus, onClick: addMetric },
+              {
+                label: 'Delete metric',
+                icon: Trash,
+                onClick: () => removeMetric(metric.id),
+                disabled: metrics.length === 1,
+                destructive: true,
+              },
+            ]}
+          />
+        </div>
+      )}
     </div>
   )
 

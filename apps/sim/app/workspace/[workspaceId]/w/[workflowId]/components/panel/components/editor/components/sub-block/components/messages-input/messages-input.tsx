@@ -249,7 +249,6 @@ export function MessagesInput({
       onWandTrigger: (prompt: string) => {
         wandHook.generateStream({ prompt })
       },
-      isWandActive: wandHook.isPromptVisible,
       isWandStreaming: wandHook.isStreaming,
     }),
     [wandHook]

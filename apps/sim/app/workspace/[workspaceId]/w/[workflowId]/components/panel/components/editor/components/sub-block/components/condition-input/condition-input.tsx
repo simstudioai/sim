@@ -1,14 +1,6 @@
 import type { ReactElement } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import {
-  Button,
-  calculateGutterWidth,
-  cn,
-  Code,
-  getCodeEditorProps,
-  Textarea,
-  Tooltip,
-} from '@sim/emcn'
+import { calculateGutterWidth, cn, Code, getCodeEditorProps, Textarea } from '@sim/emcn'
 import { ChevronDown, ChevronsUpDown, ChevronUp, Plus, Trash } from '@sim/emcn/icons'
 import { highlight, languages } from '@sim/emcn/prism'
 import { createLogger } from '@sim/logger'
@@ -22,6 +14,7 @@ import {
 } from '@/lib/workflows/sanitization/references'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import { WORKFLOW_SEARCH_HIGHLIGHT_CLASS } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/constants'
+import { CardRowActions } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/card-row-actions'
 import {
   checkEnvVarTrigger,
   EnvVarDropdown,
@@ -36,6 +29,7 @@ import {
   TagDropdown,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/tag-dropdown/tag-dropdown'
 import { getActiveWorkflowSearchHighlight } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
+import { useCardRowEditing } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-card-row-editing'
 import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
 import {
@@ -140,6 +134,7 @@ export function ConditionInput({
   const isRouterMode = mode === 'router'
   const { workspaceId } = useWorkflowScope()
   const [storeValue, setStoreValue] = useSubBlockValue(blockId, subBlockId)
+  const rowEditing = useCardRowEditing(isPreview, isPreview || disabled)
 
   const emitTagSelection = useTagSelection(blockId, subBlockId)
   const accessiblePrefixes = useAccessibleReferencePrefixes(blockId)
@@ -912,91 +907,45 @@ export function ConditionInput({
               <span className='text-sm text-[var(--text-muted)]'>
                 {isRouterMode ? `Route ${index + 1}` : block.title}
               </span>
-              <div className='flex items-center gap-2'>
-                <Tooltip.Root>
-                  <Tooltip.Trigger asChild>
-                    <Button
-                      variant='ghost'
-                      onClick={() => addBlock(block.id)}
-                      disabled={
-                        isPreview ||
-                        disabled ||
-                        (!isRouterMode && isElseConditionTitle(block.title))
-                      }
-                      className='h-auto p-0'
-                    >
-                      <Plus className='size-3.5' />
-                      <span className='sr-only'>
-                        {isRouterMode ? 'Add route' : 'Add condition'}
-                      </span>
-                    </Button>
-                  </Tooltip.Trigger>
-                  <Tooltip.Content>{isRouterMode ? 'Add route' : 'Add condition'}</Tooltip.Content>
-                </Tooltip.Root>
-
-                <Tooltip.Root>
-                  <Tooltip.Trigger asChild>
-                    <Button
-                      variant='ghost'
-                      onClick={() => moveBlock(block.id, 'up')}
-                      disabled={
-                        isPreview ||
-                        index === 0 ||
-                        disabled ||
-                        (!isRouterMode && isElseConditionTitle(block.title))
-                      }
-                      className='h-auto p-0'
-                    >
-                      <ChevronUp className='size-3.5' />
-                      <span className='sr-only'>Move up</span>
-                    </Button>
-                  </Tooltip.Trigger>
-                  <Tooltip.Content>Move up</Tooltip.Content>
-                </Tooltip.Root>
-
-                <Tooltip.Root>
-                  <Tooltip.Trigger asChild>
-                    <Button
-                      variant='ghost'
-                      onClick={() => moveBlock(block.id, 'down')}
-                      disabled={
-                        isPreview ||
-                        disabled ||
-                        index === conditionalBlocks.length - 1 ||
-                        (!isRouterMode &&
-                          isElseConditionTitle(conditionalBlocks[index + 1]?.title)) ||
-                        (!isRouterMode && isElseConditionTitle(block.title))
-                      }
-                      className='h-auto p-0'
-                    >
-                      <ChevronDown className='size-3.5' />
-                      <span className='sr-only'>Move down</span>
-                    </Button>
-                  </Tooltip.Trigger>
-                  <Tooltip.Content>Move down</Tooltip.Content>
-                </Tooltip.Root>
-
-                <Tooltip.Root>
-                  <Tooltip.Trigger asChild>
-                    <Button
-                      variant='ghost'
-                      onClick={() => removeBlock(block.id)}
-                      disabled={
-                        isPreview || disabled || conditionalBlocks.length <= (isRouterMode ? 1 : 2)
-                      }
-                      className='h-auto p-0 text-[var(--text-error)] hover-hover:text-[var(--text-error)]'
-                    >
-                      <Trash className='size-3.5' />
-                      <span className='sr-only'>
-                        {isRouterMode ? 'Delete route' : 'Delete condition'}
-                      </span>
-                    </Button>
-                  </Tooltip.Trigger>
-                  <Tooltip.Content>
-                    {isRouterMode ? 'Delete route' : 'Delete condition'}
-                  </Tooltip.Content>
-                </Tooltip.Root>
-              </div>
+              {!rowEditing.hidden && (
+                <div className='flex items-center gap-2'>
+                  <CardRowActions
+                    blockedReason={rowEditing.blockedReason}
+                    actions={[
+                      {
+                        label: isRouterMode ? 'Add route' : 'Add condition',
+                        icon: Plus,
+                        onClick: () => addBlock(block.id),
+                        disabled: !isRouterMode && isElseConditionTitle(block.title),
+                      },
+                      {
+                        label: 'Move up',
+                        icon: ChevronUp,
+                        onClick: () => moveBlock(block.id, 'up'),
+                        disabled:
+                          index === 0 || (!isRouterMode && isElseConditionTitle(block.title)),
+                      },
+                      {
+                        label: 'Move down',
+                        icon: ChevronDown,
+                        onClick: () => moveBlock(block.id, 'down'),
+                        disabled:
+                          index === conditionalBlocks.length - 1 ||
+                          (!isRouterMode &&
+                            isElseConditionTitle(conditionalBlocks[index + 1]?.title)) ||
+                          (!isRouterMode && isElseConditionTitle(block.title)),
+                      },
+                      {
+                        label: isRouterMode ? 'Delete route' : 'Delete condition',
+                        icon: Trash,
+                        onClick: () => removeBlock(block.id),
+                        disabled: conditionalBlocks.length <= (isRouterMode ? 1 : 2),
+                        destructive: true,
+                      },
+                    ]}
+                  />
+                </div>
+              )}
             </div>
             {/* Router mode: show description textarea with tag/env var support */}
             {isRouterMode && (

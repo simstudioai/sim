@@ -8,7 +8,6 @@ export {
 } from '@/app/workspace/[workspaceId]/components/custom-tool-editor/custom-tool-schema'
 export { CustomToolSchemaField } from '@/app/workspace/[workspaceId]/components/custom-tool-editor/custom-tool-schema-field'
 export { FieldErrorText } from '@/app/workspace/[workspaceId]/components/custom-tool-editor/field-error-text'
-export { GeneratePromptControl } from '@/app/workspace/[workspaceId]/components/custom-tool-editor/generate-prompt-control'
 export {
   useCodeGeneration,
   useSchemaGeneration,
