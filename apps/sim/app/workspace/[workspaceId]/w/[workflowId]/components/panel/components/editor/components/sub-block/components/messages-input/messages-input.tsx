@@ -8,22 +8,24 @@ import {
   useState,
 } from 'react'
 import {
-  Button,
   cn,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
   focusRingClass,
-  Popover,
-  PopoverContent,
-  PopoverItem,
-  PopoverTrigger,
 } from '@sim/emcn'
 import { ChevronDown, ChevronsUpDown, ChevronUp, Plus, Trash } from '@sim/emcn/icons'
 import { generateShortId } from '@sim/utils/id'
 import { isEqual } from 'es-toolkit'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
+import { CardRowActions } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/card-row-actions'
 import { EnvVarDropdown } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/env-var-dropdown'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
 import { TagDropdown } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/tag-dropdown/tag-dropdown'
 import { getActiveWorkflowSearchHighlight } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
+import { useCardRowEditing } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-card-row-editing'
 import { useSubBlockInput } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-input'
 import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
 import type { WandControlHandlers } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/sub-block'
@@ -54,8 +56,14 @@ const unescapeContent = (str: string): string =>
 /**
  * Interface for individual message in the messages array
  */
+const MESSAGE_ROLES = ['system', 'user', 'assistant'] as const
+type MessageRole = (typeof MESSAGE_ROLES)[number]
+
+const isMessageRole = (value: string): value is MessageRole =>
+  (MESSAGE_ROLES as readonly string[]).includes(value)
+
 interface Message {
-  role: 'system' | 'user' | 'assistant'
+  role: MessageRole
   content: string
 }
 
@@ -98,10 +106,10 @@ export function MessagesInput({
 }: MessagesInputProps) {
   const activeSearchTarget = useActiveSearchTarget()
   const [messages, setMessages] = useSubBlockValue<Message[]>(blockId, subBlockId, false)
+  const rowEditing = useCardRowEditing(isPreview, isPreview || disabled)
   const [localMessages, setLocalMessages] = useState<Message[]>([{ role: 'user', content: '' }])
   const messageIdsRef = useRef<string[]>([generateShortId()])
   const accessiblePrefixes = useAccessibleReferencePrefixes(blockId)
-  const [openPopoverIndex, setOpenPopoverIndex] = useState<number | null>(null)
   const subBlockInput = useSubBlockInput({
     blockId,
     subBlockId,
@@ -313,7 +321,7 @@ export function MessagesInput({
    * Updates a specific message's role
    */
   const updateMessageRole = useCallback(
-    (index: number, role: 'system' | 'user' | 'assistant') => {
+    (index: number, role: MessageRole) => {
       if (isPreview || disabled) return
 
       const updatedMessages = [...localMessages]
@@ -612,110 +620,70 @@ export function MessagesInput({
                     }
                   }}
                 >
-                  <Popover
-                    open={openPopoverIndex === index}
-                    onOpenChange={(open) => setOpenPopoverIndex(open ? index : null)}
-                    colorScheme='inverted'
-                  >
-                    <PopoverTrigger asChild>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild disabled={isPreview || disabled}>
                       <button
                         type='button'
-                        disabled={isPreview || disabled}
                         className={cn(
                           'group -my-1 -ml-1.5 flex items-center gap-1 rounded-md px-1.5 py-1 text-control leading-none text-[var(--text-primary)] transition-colors hover-hover:bg-[var(--surface-hover)]',
                           focusRingClass,
                           (isPreview || disabled) && 'cursor-default hover-hover:bg-transparent'
                         )}
-                        onClick={(e) => e.stopPropagation()}
-                        aria-label='Select message role'
+                        aria-label='Message role'
                       >
                         {formatRole(message.role)}
                         {!isPreview && !disabled && (
-                          <ChevronDown
-                            className={cn(
-                              'size-3.5 shrink-0 transition-transform duration-100',
-                              openPopoverIndex === index && 'rotate-180'
-                            )}
-                          />
+                          <ChevronDown className='size-3.5 shrink-0 transition-transform duration-100 group-data-[state=open]:rotate-180' />
                         )}
                       </button>
-                    </PopoverTrigger>
-                    <PopoverContent minWidth={140} align='start'>
-                      <div className='flex flex-col gap-0.5'>
-                        {(['system', 'user', 'assistant'] as const).map((role) => (
-                          <PopoverItem
-                            key={role}
-                            active={message.role === role}
-                            onClick={() => {
-                              updateMessageRole(index, role)
-                              setOpenPopoverIndex(null)
-                            }}
-                          >
-                            <span>{formatRole(role)}</span>
-                          </PopoverItem>
-                        ))}
-                      </div>
-                    </PopoverContent>
-                  </Popover>
-
-                  {!isPreview && !disabled && (
-                    <div className='flex items-center'>
-                      {currentMessages.length > 1 && (
-                        <>
-                          <Button
-                            variant='ghost'
-                            onClick={(e: React.MouseEvent) => {
-                              e.stopPropagation()
-                              deleteMessage(index)
-                            }}
-                            disabled={disabled}
-                            size='icon-sm'
-                            className='-my-1 -mr-1'
-                            aria-label='Delete message'
-                          >
-                            <Trash className='size-3.5' />
-                          </Button>
-                          <Button
-                            variant='ghost'
-                            onClick={(e: React.MouseEvent) => {
-                              e.stopPropagation()
-                              moveMessageUp(index)
-                            }}
-                            disabled={disabled || index === 0}
-                            size='icon-sm'
-                            className='-my-1 -mr-1'
-                            aria-label='Move message up'
-                          >
-                            <ChevronUp className='size-3.5' />
-                          </Button>
-                          <Button
-                            variant='ghost'
-                            onClick={(e: React.MouseEvent) => {
-                              e.stopPropagation()
-                              moveMessageDown(index)
-                            }}
-                            disabled={disabled || index === currentMessages.length - 1}
-                            size='icon-sm'
-                            className='-my-1 -mr-1'
-                            aria-label='Move message down'
-                          >
-                            <ChevronDown className='size-3.5' />
-                          </Button>
-                        </>
-                      )}
-                      <Button
-                        variant='ghost'
-                        onClick={(e: React.MouseEvent) => {
-                          e.stopPropagation()
-                          addMessageAfter(index)
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align='start'>
+                      <DropdownMenuRadioGroup
+                        value={message.role}
+                        onValueChange={(role) => {
+                          if (isMessageRole(role)) updateMessageRole(index, role)
                         }}
-                        disabled={disabled}
-                        size='icon-sm'
-                        className='-my-1 -mr-1.5'
-                        aria-label='Add message below'
                       >
-                        <Plus className='size-3.5' />
-                      </Button>
+                        {MESSAGE_ROLES.map((role) => (
+                          <DropdownMenuRadioItem key={role} value={role}>
+                            {formatRole(role)}
+                          </DropdownMenuRadioItem>
+                        ))}
+                      </DropdownMenuRadioGroup>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+
+                  {!rowEditing.hidden && (
+                    <div className='flex items-center gap-2'>
+                      <CardRowActions
+                        blockedReason={rowEditing.blockedReason}
+                        actions={[
+                          {
+                            label: 'Add message below',
+                            icon: Plus,
+                            onClick: () => addMessageAfter(index),
+                          },
+                          {
+                            label: 'Move up',
+                            icon: ChevronUp,
+                            onClick: () => moveMessageUp(index),
+                            disabled: index === 0,
+                          },
+                          {
+                            label: 'Move down',
+                            icon: ChevronDown,
+                            onClick: () => moveMessageDown(index),
+                            disabled: index === currentMessages.length - 1,
+                          },
+                          {
+                            label: 'Delete message',
+                            icon: Trash,
+                            onClick: () => deleteMessage(index),
+                            disabled: currentMessages.length <= 1,
+                            destructive: true,
+                          },
+                        ]}
+                      />
                     </div>
                   )}
                 </div>

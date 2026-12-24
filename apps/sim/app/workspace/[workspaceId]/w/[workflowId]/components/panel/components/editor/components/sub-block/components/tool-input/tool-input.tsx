@@ -9,10 +9,7 @@ import {
   type ComboboxOptionGroup,
   FieldDivider,
   Label,
-  Popover,
-  PopoverContent,
-  PopoverItem,
-  PopoverTrigger,
+  PositionedMenu,
   Tooltip,
 } from '@sim/emcn'
 import { ArrowLeft, ChevronRight, Pencil, Server, Wrench, X } from '@sim/emcn/icons'
@@ -395,7 +392,11 @@ export const ToolInput = memo(function ToolInput({
   const [editingToolIndex, setEditingToolIndex] = useState<number | null>(null)
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
-  const [mcpRemovePopoverIndex, setMcpRemovePopoverIndex] = useState<number | null>(null)
+  /** The right-click menu on an MCP tool's remove button, when its server has other tools here. */
+  const [mcpRemoveMenu, setMcpRemoveMenu] = useState<{
+    toolIndex: number
+    position: { x: number; y: number }
+  } | null>(null)
   const [mcpServerDrilldown, setMcpServerDrilldown] = useState<string | null>(null)
 
   const canonicalModeOverrides = useWorkflowStore(
@@ -1744,7 +1745,7 @@ export const ToolInput = memo(function ToolInput({
                 <div className='flex shrink-0 items-center gap-2'>
                   {isCustomTool && hasToolBody && (
                     <Button
-                      variant='ghost'
+                      variant='quiet'
                       size='icon-sm'
                       aria-label='Edit custom tool'
                       onClick={(event) => {
@@ -1756,71 +1757,30 @@ export const ToolInput = memo(function ToolInput({
                       <Pencil className='size-3.5' />
                     </Button>
                   )}
-                  {isMcpTool &&
-                  selectedTools.filter(
-                    (t) => t.type === 'mcp' && t.params?.serverId === tool.params?.serverId
-                  ).length > 1 ? (
-                    <Popover
-                      open={mcpRemovePopoverIndex === toolIndex}
-                      onOpenChange={(isOpen) => {
-                        if (!isOpen) setMcpRemovePopoverIndex(null)
-                      }}
-                    >
-                      <PopoverTrigger asChild>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            handleRemoveTool(toolIndex)
-                          }}
-                          onContextMenu={(e) => {
-                            e.preventDefault()
-                            e.stopPropagation()
-                            setMcpRemovePopoverIndex(toolIndex)
-                          }}
-                          className='flex items-center justify-center text-[var(--text-muted)] transition-colors hover-hover:text-[var(--text-primary)]'
-                          aria-label='Remove tool'
-                        >
-                          <X className='size-3.5' />
-                        </button>
-                      </PopoverTrigger>
-                      <PopoverContent
-                        side='bottom'
-                        align='end'
-                        sideOffset={8}
-                        onClick={(e: React.MouseEvent) => e.stopPropagation()}
-                        className='gap-0.5'
-                        border
-                      >
-                        <PopoverItem
-                          onClick={() => {
-                            handleRemoveTool(toolIndex)
-                            setMcpRemovePopoverIndex(null)
-                          }}
-                        >
-                          Remove
-                        </PopoverItem>
-                        <PopoverItem
-                          onClick={() => {
-                            handleRemoveAllFromServer(tool.params?.serverId)
-                            setMcpRemovePopoverIndex(null)
-                          }}
-                        >
-                          Remove all from {tool.params?.serverName || 'server'}
-                        </PopoverItem>
-                      </PopoverContent>
-                    </Popover>
-                  ) : (
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        handleRemoveTool(toolIndex)
-                      }}
-                      className='flex items-center justify-center text-[var(--text-muted)] transition-colors hover-hover:text-[var(--text-primary)]'
-                      aria-label='Remove tool'
-                    >
-                      <X className='size-3.5' />
-                    </button>
-                  )}
+                  <Button
+                    variant='quiet'
+                    size='icon-sm'
+                    aria-label='Remove tool'
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      handleRemoveTool(toolIndex)
+                    }}
+                    onContextMenu={(e) => {
+                      if (
+                        !isMcpTool ||
+                        selectedTools.filter(
+                          (t) => t.type === 'mcp' && t.params?.serverId === tool.params?.serverId
+                        ).length < 2
+                      ) {
+                        return
+                      }
+                      e.preventDefault()
+                      e.stopPropagation()
+                      setMcpRemoveMenu({ toolIndex, position: { x: e.clientX, y: e.clientY } })
+                    }}
+                  >
+                    <X className='size-3.5' />
+                  </Button>
                 </div>
               </div>
 
@@ -2007,6 +1967,25 @@ export const ToolInput = memo(function ToolInput({
               })()
             : undefined
         }
+      />
+
+      <PositionedMenu
+        open={mcpRemoveMenu !== null}
+        position={mcpRemoveMenu?.position ?? { x: 0, y: 0 }}
+        onClose={() => setMcpRemoveMenu(null)}
+        actions={() => {
+          if (!mcpRemoveMenu) return []
+          const { toolIndex } = mcpRemoveMenu
+          const server = selectedTools[toolIndex]?.params
+          return [
+            { label: 'Remove', icon: X, onSelect: () => handleRemoveTool(toolIndex) },
+            {
+              label: `Remove all from ${server?.serverName || 'server'}`,
+              icon: X,
+              onSelect: () => handleRemoveAllFromServer(server?.serverId),
+            },
+          ]
+        }}
       />
 
       <McpServerFormModal
