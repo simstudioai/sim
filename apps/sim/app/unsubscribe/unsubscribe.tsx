@@ -71,7 +71,7 @@ function UnsubscribeContent() {
     return (
       <InviteLayout>
         <AuthHeader
-          title='Successfully unsubscribed'
+          title='Unsubscribed'
           description="You'll stop getting our emails within 48 hours."
         />
         <div className='au:mt-[var(--auth-group-gap)] au:w-full'>

@@ -1,4 +1,4 @@
-import { ChipConfirmModal } from '@sim/emcn'
+import { ChipConfirmModal, ChipModalError } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import { formatQuotedNameList } from '@sim/utils/string'
 
@@ -101,11 +101,7 @@ export function RemoveMemberDialog({
       ) : credentialWarning ? (
         <p className='mt-1 px-2 text-caption text-[var(--text-muted)]'>{credentialWarning}</p>
       ) : null}
-      {errorMessage ? (
-        <p role='alert' className='mt-1 px-2 text-caption text-[var(--text-error)]'>
-          {errorMessage}
-        </p>
-      ) : null}
+      <ChipModalError>{errorMessage}</ChipModalError>
     </ChipConfirmModal>
   )
 }
