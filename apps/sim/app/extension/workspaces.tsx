@@ -1,7 +1,15 @@
 'use client'
 
 import { useState } from 'react'
-import { ChipLink, cn, scrollFadeAttributes, scrollFadeClass, useScrollEdges } from '@sim/emcn'
+import {
+  activityListClass,
+  ActivityRow,
+  ChipLink,
+  cn,
+  scrollFadeAttributes,
+  scrollFadeClass,
+  useScrollEdges,
+} from '@sim/emcn'
 import { ResourceLoadError } from '@/components/resource-states'
 import { isApiClientError, readableData } from '@/lib/api/client/errors'
 import ExtensionLoading from '@/app/extension/loading'
@@ -32,22 +40,32 @@ export function ExtensionWorkspaces({ openInApp }: ExtensionWorkspacesProps) {
       <div className='flex flex-col gap-4'>
         <h1 className='text-lg font-medium'>Choose a workspace</h1>
         {!workspaces ? null : workspaces.length ? (
-          <nav className='flex flex-col gap-2' aria-label='Workspaces'>
-            {workspaces.map((workspace) => (
-              <ChipLink
-                key={workspace.id}
-                href={
-                  openInApp
-                    ? `/workspace/${encodeURIComponent(workspace.id)}/home`
-                    : `/extension/${encodeURIComponent(workspace.id)}`
-                }
-                target={openInApp ? '_blank' : undefined}
-                rel={openInApp ? 'noopener noreferrer' : undefined}
-                variant='border-shadow'
-              >
-                {workspace.name}
-              </ChipLink>
-            ))}
+          <nav aria-label='Workspaces'>
+            <ul className={activityListClass}>
+              {workspaces.map((workspace) =>
+                openInApp ? (
+                  <ActivityRow
+                    key={workspace.id}
+                    density='compact'
+                    title={workspace.name}
+                    render={
+                      <a
+                        href={`/workspace/${encodeURIComponent(workspace.id)}/home`}
+                        target='_blank'
+                        rel='noopener noreferrer'
+                      />
+                    }
+                  />
+                ) : (
+                  <ActivityRow
+                    key={workspace.id}
+                    density='compact'
+                    title={workspace.name}
+                    href={`/extension/${encodeURIComponent(workspace.id)}`}
+                  />
+                )
+              )}
+            </ul>
           </nav>
         ) : (
           <ChipLink href='/home' target='_blank' rel='noopener noreferrer'>
