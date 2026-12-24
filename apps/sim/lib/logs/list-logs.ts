@@ -507,12 +507,14 @@ async function readLogsWithDatabase(
           eq(pausedExecutions.executionId, workflowExecutionLogs.executionId)
         )
       : workflowCountBase
-    const workflowCountWithFilters = hasWorkflowSpecificFilters
-      ? workflowCountWithPauses.leftJoin(
-          workflow,
-          eq(workflowExecutionLogs.workflowId, workflow.id)
-        )
-      : workflowCountWithPauses
+    // The plain-text search also matches the workflow's name, so it needs the join too.
+    const workflowCountWithFilters =
+      hasWorkflowSpecificFilters || p.search
+        ? workflowCountWithPauses.leftJoin(
+            workflow,
+            eq(workflowExecutionLogs.workflowId, workflow.id)
+          )
+        : workflowCountWithPauses
     const workflowCountQuery = workflowCountWithFilters.where(and(...workflowFilterConditions))
     const jobCountQuery = includeJobLogs
       ? database

@@ -4205,6 +4205,18 @@ function buildStressQueues(
     },
     {
       area: 'state',
+      page: 'logs-search',
+      path: `${ws}/logs`,
+      ready: logsReady,
+      act: async (page) => {
+        await page.getByPlaceholder('Search logs…').fill('Customer onboarding')
+        await expect(
+          page.getByRole('row').filter({ hasText: 'Customer onboarding' }).first()
+        ).toBeVisible()
+      },
+    },
+    {
+      area: 'state',
       page: 'date-picker',
       path: `${ws}/logs`,
       ready: logsReady,

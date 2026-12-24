@@ -23,7 +23,6 @@ import {
 } from '@/lib/api/contracts/logs'
 import { cancelWorkflowExecutionContract } from '@/lib/api/contracts/workflows'
 import { getEndDateFromTimeRange, getStartDateFromTimeRange } from '@/lib/logs/filters'
-import { parseQuery, queryToApiParams } from '@/lib/logs/query-parser'
 import { isLiveWorkflowExecutionStatus } from '@/lib/logs/types'
 import { prefetchQueryOnIntent } from '@/hooks/queries/utils/prefetch-query-on-intent'
 import type { TimeRange } from '@/stores/logs/filters/types'
@@ -117,14 +116,8 @@ function applyFilterParams(
     params.set('endDate', endDate.toISOString())
   }
 
-  if (filters.searchQuery.trim()) {
-    const parsedQuery = parseQuery(filters.searchQuery.trim())
-    const searchParams = queryToApiParams(parsedQuery)
-
-    for (const [key, value] of Object.entries(searchParams)) {
-      params.set(key, value)
-    }
-  }
+  const search = filters.searchQuery.trim()
+  if (search) params.set('search', search)
 }
 
 function buildListQuery(
