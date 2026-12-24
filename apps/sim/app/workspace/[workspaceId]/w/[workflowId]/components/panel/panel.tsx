@@ -119,6 +119,22 @@ function copilotDraftKey(
   return workflowId ? `${workspaceId}:workflow-copilot:${workflowId}:${chatId ?? 'new'}` : undefined
 }
 
+/** The panel's left-edge resize handle, apart so a width change re-renders only the handle. */
+function PanelWidthResizer() {
+  const { handlePointerDown, handleStep, width, minWidth, maxWidth } = usePanelResize()
+  return (
+    <PanelResizer
+      aria-label='Resize panel'
+      value={width}
+      aria-valuemin={minWidth}
+      aria-valuemax={Math.round(maxWidth)}
+      onStep={handleStep}
+      onPointerDown={handlePointerDown}
+      className='absolute top-0 bottom-0 -left-1 z-20 hidden w-2 md:block'
+    />
+  )
+}
+
 /**
  * Panel component with resizable width and tab navigation that persists across page refreshes.
  *
@@ -136,22 +152,6 @@ function copilotDraftKey(
  *
  * @returns Panel on the right side of the workflow
  */
-/** The panel's left-edge resize handle, apart so a width change re-renders only the handle. */
-function PanelWidthResizer() {
-  const { handlePointerDown, handleStep, width, minWidth, maxWidth } = usePanelResize()
-  return (
-    <PanelResizer
-      aria-label='Resize panel'
-      value={width}
-      aria-valuemin={minWidth}
-      aria-valuemax={Math.round(maxWidth)}
-      onStep={handleStep}
-      onPointerDown={handlePointerDown}
-      className='absolute top-0 bottom-0 -left-1 z-20 hidden w-2 md:block'
-    />
-  )
-}
-
 export const Panel = memo(function Panel() {
   const router = useResourceRouter()
   const { workspaceId, workflowId: scopedWorkflowId } = useWorkflowScope()
