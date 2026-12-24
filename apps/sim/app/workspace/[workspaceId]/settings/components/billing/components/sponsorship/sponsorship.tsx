@@ -188,28 +188,29 @@ export function SponsorshipEndingCallout({ actions }: SponsorshipEndingCalloutPr
   if (sponsorship.continuation || days > ENDING_SOON_DAYS) return null
   const end = formatSponsorshipDate(sponsorship.endsAt)
   return (
-    <Banner className='flex items-center gap-2 rounded-lg px-3'>
-      <span className='mt-1.5 size-2 shrink-0 self-start rounded-full bg-[var(--badge-orange-text)]' />
-      <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
-        <span className='text-sm text-[var(--text-primary)]'>
-          {days === 1 ? 'Sponsorship ends in 1 day' : `Sponsorship ends in ${days} days`}
-        </span>
-        <span className='text-caption text-[var(--text-muted)]'>
-          {isOwner
-            ? `On ${end}, the workspaces move to your personal account on Free. Workflows, files, history and members' access are kept.`
-            : `On ${end}, the workspaces move to the owner's personal account. Ask the owner about continuing.`}
-        </span>
+    <Banner>
+      <div className='flex items-center justify-between gap-3'>
+        <div className='flex min-w-0 flex-col gap-0.5'>
+          <p className='text-sm text-[var(--text-primary)]'>
+            {days === 1 ? 'Sponsorship ends in 1 day' : `Sponsorship ends in ${days} days`}
+          </p>
+          <p className='text-caption text-[var(--text-muted)]'>
+            {isOwner
+              ? `On ${end}, the workspaces move to your personal account on Free. Workflows, files, history and members' access are kept.`
+              : `On ${end}, the workspaces move to the owner's personal account. Ask the owner about continuing.`}
+          </p>
+        </div>
+        {isOwner && (
+          <div className='flex shrink-0 items-center gap-2'>
+            <Chip onClick={actions.openPersonal}>Personal plan</Chip>
+            {sponsorship.canManage ? (
+              <Chip onClick={actions.openContinue}>{`Continue on ${sponsorship.planName}`}</Chip>
+            ) : (
+              <AccountTeamLink />
+            )}
+          </div>
+        )}
       </div>
-      {isOwner && (
-        <span className='flex shrink-0 items-center gap-2'>
-          <Chip onClick={actions.openPersonal}>Personal plan</Chip>
-          {sponsorship.canManage ? (
-            <Chip onClick={actions.openContinue}>{`Continue on ${sponsorship.planName}`}</Chip>
-          ) : (
-            <AccountTeamLink />
-          )}
-        </span>
-      )}
     </Banner>
   )
 }
