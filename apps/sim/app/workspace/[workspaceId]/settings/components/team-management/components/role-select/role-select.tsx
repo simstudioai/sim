@@ -18,7 +18,10 @@ interface RoleSelectProps {
 
 /**
  * A role in a people list: a dropdown where the viewer can change it inline, a `Badge` everywhere
- * else. Both sit in one fixed-width slot, so a column of roles lines up whichever form a row takes.
+ * else. Both sit in one start-aligned, fixed-width slot, so a column of roles lines up whichever
+ * form a row takes, and an action before the slot (a pending invite's Resend invite) sits beside
+ * the role rather than a dropdown's width away. The badge is inset 2px: its 7px padding plus 2px
+ * matches the dropdown's 1px border plus 8px padding, so both labels start on one line.
  */
 export function RoleSelect({
   value,
@@ -40,12 +43,11 @@ export function RoleSelect({
           matchTriggerWidth={false}
           aria-label={ariaLabel}
           disabled={pending}
+          mobileCompact
           className='w-24'
         />
       ) : (
-        // Starts where a dropdown's label would, one left-aligned role column: a pending invite's
-        // Resend invite then sits beside its role instead of a dropdown's width away.
-        <span className='flex w-24 justify-start'>
+        <span className='flex w-24 justify-start pl-0.5'>
           <Badge>{label}</Badge>
         </span>
       )}
