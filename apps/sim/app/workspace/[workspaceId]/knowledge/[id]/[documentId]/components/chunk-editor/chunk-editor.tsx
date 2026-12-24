@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { handleKeyboardActivation, Label, Switch, toast } from '@sim/emcn'
+import { formatCount } from '@sim/utils/formatting'
 import { createPortal } from 'react-dom'
 import { isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
@@ -304,7 +305,7 @@ export function ChunkEditor({
               hoveredTokenIndex={tokenizerOn ? hoveredTokenIndex : null}
             />
             <span className='text-caption text-[var(--text-muted)] tabular-nums'>
-              {tokenCount.toLocaleString()}
+              {formatCount(tokenCount)}
               {maxChunkSize !== undefined && `/${maxChunkSize.toLocaleString()}`} tokens
             </span>
           </div>,

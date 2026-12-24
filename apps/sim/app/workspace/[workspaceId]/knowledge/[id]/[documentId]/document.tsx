@@ -4,6 +4,7 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } fro
 import { Chip, ChipConfirmModal, chipContentLabelClass, ChipDropdown, cn } from '@sim/emcn'
 import { ChevronDown, ChevronUp, FileText, Pencil, Plus, TagIcon, Trash } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
+import { formatCount } from '@sim/utils/formatting'
 import { truncate } from '@sim/utils/string'
 import dynamic from 'next/dynamic'
 import { useParams, useRouter } from 'next/navigation'
@@ -1042,7 +1043,7 @@ export function Document({
             ),
           },
           tokens: {
-            label: chunk.tokenCount.toLocaleString(),
+            label: formatCount(chunk.tokenCount),
           },
           status: { label: chunk.enabled ? 'Enabled' : 'Disabled' },
         },

@@ -5,6 +5,7 @@ import type { ChipDropdownOption } from '@sim/emcn'
 import { Avatar, Chip, ChipConfirmModal, ChipDropdown, toast, Tooltip } from '@sim/emcn'
 import { Database, FolderPlus, Pencil, Plus, Trash } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
+import { formatCount } from '@sim/utils/formatting'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { PermissionAccessBoundary } from '@/components/access-requests/permission-access-boundary'
@@ -699,10 +700,10 @@ function KnowledgeContent() {
               pinned,
             },
             documents: {
-              label: (base.docCount ?? 0).toLocaleString(),
+              label: formatCount(base.docCount ?? 0),
             },
             tokens: {
-              label: (base.tokenCount ?? 0).toLocaleString(),
+              label: formatCount(base.tokenCount ?? 0),
             },
             connectors: connectorCell(base.connectorTypes),
             created: timeCell(base.createdAt),

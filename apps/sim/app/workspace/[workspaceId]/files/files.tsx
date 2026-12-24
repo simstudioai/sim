@@ -19,7 +19,6 @@ import {
 import { Download, Share } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { noop } from '@sim/utils/helpers'
 import { useQueryClient } from '@tanstack/react-query'
 import dynamic from 'next/dynamic'
 import { useParams, useRouter } from 'next/navigation'
@@ -119,6 +118,7 @@ import { previewModeOptions } from '@/app/workspace/[workspaceId]/files/componen
 import { FileDocAvatars } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/collaboration/file-doc-avatars'
 import { FileDocRoomProvider } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/collaboration/file-doc-room-context'
 import { FilesListContextMenu } from '@/app/workspace/[workspaceId]/files/components/files-list-context-menu'
+import { PENDING_DOWNLOAD_CHIP } from '@/app/workspace/[workspaceId]/files/components/pending-download-chip/pending-download-chip'
 import {
   canOpenFileShare,
   ShareModal,
@@ -213,13 +213,6 @@ const FILE_ROW_DRAG_MIME = 'application/x-sim-workspace-file-rows'
 const FILES_HEADER = FOLDERED_RESOURCE_HEADERS.file
 
 /** The control bar's Download while the file is still being read, so the bar doesn't move. */
-const PENDING_DOWNLOAD_CHIP = (
-  <SettingsActionChip
-    action={{ label: 'Download', icon: Download, onSelect: noop, disabled: true }}
-    mobileIconOnly
-  />
-)
-
 const FOLDER_ICON = <Folder className='size-3.5' />
 
 /** Folders' value in the `type` column — also their sort key when that column is active. */
