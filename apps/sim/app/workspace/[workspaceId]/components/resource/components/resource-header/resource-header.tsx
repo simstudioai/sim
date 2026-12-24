@@ -24,6 +24,7 @@ import {
   SettingsActionChip,
 } from '@/components/settings/settings-header'
 import { InlineRenameInput } from '@/app/workspace/[workspaceId]/components/inline-rename-input'
+import { useRecordTitle } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header/use-record-title'
 import { useIsMobile } from '@/hooks/use-is-mobile'
 
 export interface BreadcrumbEditing {
@@ -107,6 +108,7 @@ export const ResourceHeader = memo(function ResourceHeader({
   const hasBreadcrumbs = breadcrumbs != null && breadcrumbs.length > 1
   const leaf = breadcrumbs ? breadcrumbs[breadcrumbs.length - 1] : undefined
   const leafPending = leaf?.label === PENDING_LEAF_LABEL
+  useRecordTitle(hasBreadcrumbs && !leafPending ? leaf?.label : undefined)
   /** A pending leaf is held back, so the trail lands in one piece once the record is read. */
   const trail = hasBreadcrumbs ? (leafPending ? breadcrumbs.slice(0, -1) : breadcrumbs) : []
   const entries = trailEntries(trail, isMobile ? 1 : 2)
