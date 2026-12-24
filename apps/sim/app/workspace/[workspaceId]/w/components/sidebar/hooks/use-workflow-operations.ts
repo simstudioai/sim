@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { useRouter } from 'next/navigation'
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import { useCreateWorkflow, useWorkflowMap } from '@/hooks/queries/workflows'
 import { clearPendingWorkflowDiff } from '@/stores/workflow-diff/clear-pending'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
@@ -15,17 +16,14 @@ interface UseWorkflowOperationsProps {
 
 export function useWorkflowOperations({ workspaceId }: UseWorkflowOperationsProps) {
   const router = useRouter()
-  const {
-    data: workflows = {},
-    isLoading: workflowsLoading,
-    isLoadingError: workflowsFailed,
-    refetch: refetchWorkflows,
-  } = useWorkflowMap(workspaceId)
+  const workflowsQuery = useWorkflowMap(workspaceId)
+  const workflows = readableData(workflowsQuery)
+  const workflowsFailed = isBlockingQueryError(workflowsQuery)
   const createWorkflowMutation = useCreateWorkflow()
 
   const regularWorkflows = useMemo(
     () =>
-      Object.values(workflows)
+      Object.values(workflows ?? {})
         .filter((workflow) => workflow.workspaceId === workspaceId)
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()),
     [workflows, workspaceId]
@@ -56,11 +54,10 @@ export function useWorkflowOperations({ workspaceId }: UseWorkflowOperationsProp
   }, [createWorkflowMutate, workspaceId, router])
 
   return {
-    workflows,
     regularWorkflows,
-    workflowsLoading,
+    workflowsLoading: workflowsQuery.isLoading,
     workflowsFailed,
-    refetchWorkflows,
+    refetchWorkflows: workflowsQuery.refetch,
     isCreatingWorkflow: createWorkflowMutation.isPending,
 
     handleCreateWorkflow,

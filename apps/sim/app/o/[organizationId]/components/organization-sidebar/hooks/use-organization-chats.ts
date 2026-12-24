@@ -1,3 +1,4 @@
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { useOrganizationMothershipChats } from '@/hooks/queries/mothership-chats'
 
@@ -22,7 +23,7 @@ export function organizationChatHref(organizationId: string, chat: { id: string;
 /** Lists only the current member's private organization conversations. */
 export function useOrganizationChats(organizationId: string, enabled = true) {
   const query = useOrganizationMothershipChats(organizationId, 'active', { enabled })
-  const chats: OrganizationChat[] = (query.data ?? []).map((chat) => ({
+  const chats: OrganizationChat[] = (readableData(query) ?? []).map((chat) => ({
     id: chat.id,
     name: chat.name,
     href: organizationChatHref(organizationId, chat),
@@ -33,7 +34,7 @@ export function useOrganizationChats(organizationId: string, enabled = true) {
   return {
     chats,
     isLoading: query.isPending,
-    isFailed: query.isLoadingError,
+    isFailed: isBlockingQueryError(query),
     refetch: query.refetch,
   }
 }

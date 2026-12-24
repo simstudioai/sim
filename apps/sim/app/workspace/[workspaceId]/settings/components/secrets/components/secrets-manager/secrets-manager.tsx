@@ -1,7 +1,6 @@
 'use client'
 
 import { useMemo } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'next/navigation'
 import { ResourceLoadError } from '@/components/resource-states'
 import { type SecretRowAccess, SecretsEditor } from '@/components/secrets/secrets-editor'
@@ -22,7 +21,6 @@ import {
   useUpsertWorkspaceEnvironment,
   useWorkspaceEnvironment,
 } from '@/hooks/queries/environment'
-import { workspaceCredentialKeys } from '@/hooks/queries/utils/credential-keys'
 
 export function SecretsManager() {
   const params = useParams()
@@ -40,7 +38,6 @@ export function SecretsManager() {
   })
   const credentials = readableData(credentialsQuery)
   const { userPermissions: permission } = useUserPermissionsContext()
-  const queryClient = useQueryClient()
   const isAdmin = permission === 'admin'
   const canCreate = canMutateWorkspaceSettingsSection('secrets', {
     canEdit: isAdmin || permission === 'write',
@@ -98,22 +95,12 @@ export function SecretsManager() {
         rowAccess={rowAccess}
         personal={{
           variables: personalVariables,
-          save: async (variables) => {
-            try {
-              await savePersonal.mutateAsync({ variables })
-            } finally {
-              void queryClient.invalidateQueries({ queryKey: workspaceCredentialKeys.lists() })
-            }
-          },
+          save: (variables) => savePersonal.mutateAsync({ variables }),
         }}
         save={async ({ upsert, remove }) => {
-          try {
-            if (Object.keys(upsert).length)
-              await upsertWorkspace.mutateAsync({ workspaceId, variables: upsert })
-            if (remove.length) await removeWorkspace.mutateAsync({ workspaceId, keys: remove })
-          } finally {
-            void queryClient.invalidateQueries({ queryKey: workspaceCredentialKeys.lists() })
-          }
+          if (Object.keys(upsert).length)
+            await upsertWorkspace.mutateAsync({ workspaceId, variables: upsert })
+          if (remove.length) await removeWorkspace.mutateAsync({ workspaceId, keys: remove })
         }}
         isSaving={savePersonal.isPending || upsertWorkspace.isPending || removeWorkspace.isPending}
       />

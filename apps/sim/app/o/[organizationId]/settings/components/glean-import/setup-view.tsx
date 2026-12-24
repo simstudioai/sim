@@ -9,7 +9,7 @@ import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { toastError } from '@/lib/api/client/error-toast'
-import { readableData } from '@/lib/api/client/errors'
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import type {
   GleanImportSettings,
   UpdateGleanImportSettingsBody,
@@ -170,7 +170,7 @@ function LoadedSetup({
           />
         )}
         {/* Otherwise the notice above already says that the page did not load. */}
-        {!(query.isError && organizationImport.isLoadingError) && (
+        {!(query.isError && isBlockingQueryError(organizationImport)) && (
           <OrganizationContent
             organizationId={organizationId}
             query={organizationImport}

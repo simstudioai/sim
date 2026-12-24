@@ -5,6 +5,7 @@ import { Chip, ChipLink, Spinner } from '@sim/emcn'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
+import { readableData } from '@/lib/api/client/errors'
 import type { GleanOrganizationImport } from '@/lib/api/contracts/glean-import'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { AddLinksModal } from '@/app/o/[organizationId]/settings/components/glean-import/add-links-modal'
@@ -33,12 +34,13 @@ export function OrganizationContent({
   query,
   onOpenOwnImport,
 }: OrganizationContentProps) {
+  const state = readableData(query)
   return (
     <SettingsSection label='For the whole organization'>
-      {query.data ? (
+      {state ? (
         <GoLinksRow
           organizationId={organizationId}
-          state={query.data}
+          state={state}
           onOpenOwnImport={onOpenOwnImport}
         />
       ) : query.isError ? (
