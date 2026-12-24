@@ -136,12 +136,12 @@ export function HomeRecents({ workspaceId, onOpenChat }: HomeRecentsProps) {
   const remove = useRemoveSearchHistorySources(searchOrganizationId, userId)
   const workspaceChats = useMothershipChats(workspaceId, { enabled: Boolean(workspaceId) })
   // Organization chats need the Agent; a Search-only member still sees the documents they opened.
-  const organizationChats = useOrganizationMothershipChats(organizationId ?? '', 'active', {
-    enabled: !workspaceId && Boolean(organizationId) && Boolean(organization?.mothershipAvailable),
-  })
-  const chats = workspaceId ? workspaceChats : organizationChats
   const chatsEnabled =
     Boolean(workspaceId) || Boolean(organizationId && organization?.mothershipAvailable)
+  const organizationChats = useOrganizationMothershipChats(organizationId ?? '', 'active', {
+    enabled: !workspaceId && chatsEnabled,
+  })
+  const chats = workspaceId ? workspaceChats : organizationChats
   // The row mounts only once the reads settle, so the fade watches the element itself, not a ref
   // that was still empty when the hook first ran.
   const [row, setRow] = useState<HTMLDivElement | null>(null)
