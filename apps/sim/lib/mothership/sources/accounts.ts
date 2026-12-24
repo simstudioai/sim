@@ -3,8 +3,6 @@ import {
   assistantSourceAccount,
   assistantSourceObservation,
   credential,
-  credentialGroup,
-  credentialGroupEnrollment,
   member,
   user,
 } from '@sim/db/schema'
@@ -18,7 +16,7 @@ import {
   OrganizationMembershipNotFoundError,
   requireOrganizationSubjectMembership,
 } from '@/lib/core/application/organization-authorization'
-import { LIVE_ENROLLMENT_STATUSES } from '@/lib/credential-groups/credentials'
+import { isManagedCredentialLive } from '@/lib/credential-groups/credentials'
 import { getOwnOrganizationManagedOAuthCredentials } from '@/lib/credentials/organization-managed'
 import type { DbOrTx } from '@/lib/db/types'
 import { NO_TENANT_SEGMENT, subjectToken } from '@/lib/knowledge/access/tokens'
@@ -206,23 +204,15 @@ export async function credentialToken(credentialId: string): Promise<string | nu
 
 /**
  * A connection its owner could use now or after authorizing it again, in an organization they are
- * still in: `isManagedCredentialGroupBindingLive` for many accounts at once.
+ * still in.
  */
 const connected = sql`EXISTS (
   SELECT 1 FROM ${credential}
-  JOIN ${credentialGroupEnrollment}
-    ON ${credentialGroupEnrollment.id} = ${credential.credentialGroupEnrollmentId}
-  JOIN ${credentialGroup} ON ${credentialGroup.id} = ${credentialGroupEnrollment.credentialGroupId}
-  JOIN ${member} ON ${member.userId} = ${assistantSourceAccount.userId}
+  JOIN ${member} ON ${member.userId} = ${credential.createdBy}
     AND ${member.organizationId} = ${assistantSourceAccount.organizationId}
   WHERE ${credential.id} = ${assistantSourceAccount.credentialId}
-    AND ${credential.managedOauthStatus} <> 'revoked'
-    AND ${credentialGroup.status} = 'active'
-    AND ${inArray(credentialGroupEnrollment.status, [...LIVE_ENROLLMENT_STATUSES])}
-    AND EXISTS (
-      SELECT 1 FROM jsonb_array_elements(${credentialGroup.options}) AS option
-      WHERE option->>'id' = ${credential.credentialGroupOptionId} AND option->>'status' = 'active'
-    )
+    AND ${credential.createdBy} = ${assistantSourceAccount.userId}
+    AND ${isManagedCredentialLive({ orNeedsReauth: true })}
 )`
 
 /**
@@ -616,8 +606,7 @@ const LIVE_CONNECTION = and(
   isNull(credential.workspaceId),
   isNotNull(credential.createdBy),
   isNotNull(credential.providerSubjectId),
-  eq(credential.type, 'managed_oauth'),
-  eq(credential.managedOauthStatus, 'active'),
+  isManagedCredentialLive(),
   /** With the scopes its provider's listing and reads need. */
   or(
     ...Object.values(SOURCE_PROVIDERS).map(({ credentialProviderId, requiredScopes }) =>
@@ -632,23 +621,12 @@ const LIVE_CONNECTION = and(
       )
     )
   ),
+  /** Its owner still in the organization, with a verified address. */
   sql`EXISTS (
-    SELECT 1 FROM ${credentialGroupEnrollment}
-    JOIN ${credentialGroup} ON ${credentialGroup.id} = ${credentialGroupEnrollment.credentialGroupId}
-    JOIN ${member} ON ${member.userId} = ${credential.createdBy}
+    SELECT 1 FROM ${member} JOIN ${user} ON ${user.id} = ${member.userId}
+    WHERE ${member.userId} = ${credential.createdBy}
       AND ${member.organizationId} = ${credential.organizationId}
-    JOIN ${user} ON ${user.id} = ${credential.createdBy}
-    WHERE ${credentialGroupEnrollment.id} = ${credential.credentialGroupEnrollmentId}
-      AND ${credentialGroupEnrollment.userId} = ${credential.createdBy}
-      AND ${credentialGroup.organizationId} = ${credential.organizationId}
       AND ${user.emailVerified}
-      AND ${credentialGroup.status} = 'active'
-      AND ${inArray(credentialGroupEnrollment.status, [...LIVE_ENROLLMENT_STATUSES])}
-      AND EXISTS (
-        SELECT 1 FROM jsonb_array_elements(${credentialGroup.options}) AS option
-        WHERE option->>'id' = ${credential.credentialGroupOptionId}
-          AND option->>'status' = 'active'
-      )
   )`
 )
 

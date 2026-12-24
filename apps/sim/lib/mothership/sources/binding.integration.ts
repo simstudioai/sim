@@ -11,6 +11,7 @@ import {
   copilotChats,
   credential,
   credentialGroup,
+  credentialGroupEnrollment,
   member,
   organization,
   outboxEvent,
@@ -694,6 +695,30 @@ describe('what a reader may open', () => {
       .from(assistantSourceAccount)
       .where(eq(assistantSourceAccount.organizationId, organizationId))
     expect(row.status).toBe('paused')
+  })
+
+  it('is taken back from the crawler too once no reader counts its connection', async () => {
+    const mine = await bind(ada, 'linear')
+    await bind(grace, 'linear')
+    linear.addTeam({ id: 'eng', name: 'Engineering' })
+    linear.addIssue({ team: 'eng', title: 'Hello' })
+    await list(mine)
+    await refresh()
+    expect(Object.keys(memory.readableBy(mine.token))).toHaveLength(1)
+    /** Its connection ends up under another member's enrollment, so it is not Ada's to read through. */
+    const [theirs] = await db
+      .select({ id: credentialGroupEnrollment.id })
+      .from(credentialGroupEnrollment)
+      .where(eq(credentialGroupEnrollment.userId, grace.userId))
+    await db
+      .update(credential)
+      .set({ credentialGroupEnrollmentId: theirs.id })
+      .where(eq(credential.id, mine.credentialId))
+    expect(await tokensOf(ada)).toBeUndefined()
+    await sweepAccounts(Date.now() + 60_000)
+    await deliverEvents()
+    await refresh()
+    expect(memory.readableBy(mine.token)).toEqual({})
   })
 
   it('is nothing once their address is no longer verified', async () => {
