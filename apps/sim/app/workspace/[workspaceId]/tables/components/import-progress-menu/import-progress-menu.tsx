@@ -2,9 +2,10 @@
 
 import {
   Chip,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
+  Popover,
+  POPOVER_ANIMATION_CLASSES,
+  PopoverContent,
+  PopoverTrigger,
   ProgressItem,
   Spinner,
   toast,
@@ -26,7 +27,7 @@ interface ImportProgressMenuProps {
 
 /**
  * Header affordance for background table jobs: a clickable `{done}/{total}` count that opens a
- * dropdown of per-job progress rows — CSV imports and exports (a ready export row carries a
+ * popover of per-job progress rows — CSV imports and exports (a ready export row carries a
  * Download action). Renders nothing when there are no jobs. The single job-progress surface for
  * both the tables list and the in-table view.
  */
@@ -63,8 +64,8 @@ export function ImportProgressMenu({ workspaceId, tableId }: ImportProgressMenuP
   }
 
   return (
-    <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
-      <DropdownMenuTrigger asChild>
+    <Popover open={menuOpen} onOpenChange={setMenuOpen}>
+      <PopoverTrigger asChild>
         <Chip
           leftAdornment={
             anyRunning ? (
@@ -80,8 +81,16 @@ export function ImportProgressMenu({ workspaceId, tableId }: ImportProgressMenuP
             {done}/{total}
           </span>
         </Chip>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align='end' className='max-w-[420px] min-w-[320px]'>
+      </PopoverTrigger>
+      <PopoverContent
+        side='bottom'
+        align='end'
+        sideOffset={6}
+        minWidth={320}
+        maxWidth={420}
+        border
+        className={POPOVER_ANIMATION_CLASSES}
+      >
         {imports.map((row) => {
           const stage = getImportStage(row)
           const isReadyExport = row.jobType === 'export' && row.phase === 'ready' && row.hasResult
@@ -93,14 +102,13 @@ export function ImportProgressMenu({ workspaceId, tableId }: ImportProgressMenuP
               meta={stage.meta}
               detail={
                 isReadyExport ? (
-                  <button
-                    type='button'
-                    className='text-[var(--selection)] hover-hover:underline'
+                  <Chip
+                    size='sm'
                     onClick={() => download(row)}
                     aria-label={`Download ${row.title}`}
                   >
                     Download
-                  </button>
+                  </Chip>
                 ) : (
                   stage.detail
                 )
@@ -114,7 +122,7 @@ export function ImportProgressMenu({ workspaceId, tableId }: ImportProgressMenuP
             />
           )
         })}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      </PopoverContent>
+    </Popover>
   )
 }

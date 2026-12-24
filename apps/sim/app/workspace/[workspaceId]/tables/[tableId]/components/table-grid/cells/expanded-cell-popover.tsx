@@ -282,20 +282,9 @@ function ExpandedCellEditor({
         spellCheck={false}
         autoCorrect='off'
       />
-      <div className='flex items-center justify-between border-t border-[var(--border)] bg-[var(--surface-2)] px-2 py-1.5'>
-        {parseError ? (
-          <span className='text-caption text-[var(--text-error)]'>{parseError}</span>
-        ) : saveBlockedReason ? (
-          // Saving is refused, so the ↵ half of the shortcut hint would be a lie.
-          <span className='text-caption text-[var(--text-muted)]'>
-            <kbd className='font-mono'>esc</kbd> close
-          </span>
-        ) : (
-          <span className='text-caption text-[var(--text-muted)]'>
-            <kbd className='font-mono'>↵</kbd> save · <kbd className='font-mono'>esc</kbd> cancel
-          </span>
-        )}
-        <div className='flex items-center gap-1.5'>
+      <div className='flex items-center gap-2 border-t border-[var(--border)] bg-[var(--surface-2)] px-2 py-1.5'>
+        {parseError && <span className='text-caption text-[var(--text-error)]'>{parseError}</span>}
+        <div className='ml-auto flex items-center gap-1.5'>
           <Chip size='sm' onClick={onClose}>
             Cancel
           </Chip>
