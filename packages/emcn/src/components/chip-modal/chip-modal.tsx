@@ -210,7 +210,8 @@ interface ChipModalProps {
   /**
    * Panel width preset. Matches the underlying `Modal` widths exactly:
    * `sm` 440 · `md` 560 · `lg` 760 · `xl` 800 · `full` 1200 (px max, `w-[90vw]`
-   * on smaller viewports). Defaults to `'md'`.
+   * on smaller viewports). `full` also holds one fixed height (84vh), for a canvas or diff
+   * that fills the body. Defaults to `'md'`.
    * @default 'md'
    */
   size?: 'sm' | 'md' | 'lg' | 'xl' | 'full'
@@ -331,7 +332,9 @@ function ChipModal({
         aria-describedby={ariaDescribedBy}
       >
         <ChipModalControlContext.Provider value={control}>
-          <ChipModalSurface className={className}>{children}</ChipModalSurface>
+          <ChipModalSurface className={cn(size === 'full' && 'h-[84vh]', className)}>
+            {children}
+          </ChipModalSurface>
         </ChipModalControlContext.Provider>
       </ModalContent>
     </Modal>

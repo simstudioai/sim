@@ -47,7 +47,6 @@ export function WorkflowComparisonModal({
       srTitle='Compare versions'
       aria-describedby={descriptionId}
       size='full'
-      className='h-[84vh] [&>div]:h-full'
     >
       <ChipModalHeader onClose={() => onOpenChange(false)}>{header}</ChipModalHeader>
       <ChipModalBody fullBleed>
