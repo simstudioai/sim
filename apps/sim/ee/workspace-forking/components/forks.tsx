@@ -183,18 +183,15 @@ export function Forks() {
     if (forkSubview.id === confirmUnlink.id) forkSubview.close()
   }
 
-  if (availabilityLoading) {
+  /** Only workspace admins reach this page, so a viewer who isn't one is still loading. */
+  if (availabilityLoading || !canAdmin) {
     return <SettingsPanel />
   }
 
-  if (!canUseForking) {
+  if (!forkingAvailable) {
     return (
       <SettingsPanel>
-        <EmptyLine>
-          {canAdmin
-            ? "Forking isn't available for this workspace"
-            : 'Only workspace admins can manage forks'}
-        </EmptyLine>
+        <EmptyLine>Forking isn't available for this workspace</EmptyLine>
       </SettingsPanel>
     )
   }

@@ -266,13 +266,6 @@ describe('custom block unsaved changes', () => {
     await refresh(() =>
       setDeployment([...savedBlock.inputFields, { id: 'input-b', name: 'second', type: 'string' }])
     )
-    const row = Array.from(container.querySelectorAll<HTMLElement>('button[aria-expanded]')).find(
-      (element) => element.textContent?.includes('second')
-    )
-    if (!row) throw new Error('Missing input row')
-    act(() => {
-      row.click()
-    })
     const required = field<HTMLButtonElement>('#input-required-input-b')
     act(() => {
       required.click()

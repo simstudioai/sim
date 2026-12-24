@@ -4,14 +4,14 @@ import { useMemo } from 'react'
 import { ActivityRow, Badge, EmptyLine } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { useParams } from 'next/navigation'
-import { ResourceLoadError } from '@/components/resource-states'
+import { QueryLoadError } from '@/components/resource-states'
 import {
   canMutateWorkspaceSettingsSection,
   workspaceRoleCapabilities,
 } from '@/components/settings/navigation'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
-import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { customBlockIdParam } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
@@ -79,21 +79,16 @@ export function CustomBlocks() {
   if (loadError && canManage === undefined) {
     return (
       <SettingsPanel>
-        <ResourceLoadError
-          message={getUserFacingErrorMessage(loadError, "Couldn't load custom blocks")}
-          isRetrying={isFetching}
-          onRetry={() => void refetch()}
+        <QueryLoadError
+          query={{ error: loadError, isFetching, refetch }}
+          fallback="Couldn't load custom blocks"
         />
       </SettingsPanel>
     )
   }
 
   const refreshErrorState = entitlementError && (
-    <ResourceLoadError
-      message={getUserFacingErrorMessage(entitlementError, "Couldn't load custom blocks")}
-      isRetrying={isFetching}
-      onRetry={() => void refetch()}
-    />
+    <QueryLoadError query={entitlement} fallback="Couldn't refresh custom blocks" />
   )
 
   if (!canManage) {
