@@ -23,7 +23,7 @@ import {
 import { Workflow } from '@sim/emcn/icons'
 import { formatCount, formatDuration } from '@sim/utils/formatting'
 import { useQueryClient } from '@tanstack/react-query'
-import { useParams, useRouter } from 'next/navigation'
+import { useParams } from 'next/navigation'
 import { useQueryState } from 'nuqs'
 import { QueryLoadError, ResourceNoResults } from '@/components/resource-states'
 import { SettingsActionChip } from '@/components/settings/settings-header'
@@ -196,7 +196,6 @@ function WorkflowOptionIcon({ className }: { className?: string }) {
  */
 export default function Logs() {
   const params = useParams()
-  const router = useRouter()
   const workspaceId = params.workspaceId as string
 
   const {
@@ -484,8 +483,8 @@ export default function Logs() {
 
   const handleOpenWorkflow = useCallback(() => {
     const wfId = contextMenuLog ? resolveLogWorkflowId(contextMenuLog) : null
-    if (wfId) router.push(workflowEditorPath(workspaceId, wfId))
-  }, [contextMenuLog, workspaceId, router])
+    if (wfId) window.open(workflowEditorPath(workspaceId, wfId), '_blank')
+  }, [contextMenuLog, workspaceId])
 
   /**
    * `resetFilters()` already clears `search` (sets it to null), so no separate
@@ -1040,7 +1039,7 @@ function LogsScopeControls() {
     clearDateRange,
   } = useLogFilters()
 
-  const { data: allWorkflowList = [] } = useWorkflows(workspaceId)
+  const { data: allWorkflowList = [], isSuccess: workflowsLoaded } = useWorkflows(workspaceId)
 
   const selectedStatuses = level === 'all' || !level ? [] : level.split(',').filter(Boolean)
 
@@ -1049,6 +1048,14 @@ function LogsScopeControls() {
     label: w.name,
     icon: WorkflowOptionIcon,
   }))
+  // A filtered workflow that's since been deleted stays listed, so the chip names it and it can be unchecked.
+  if (workflowsLoaded) {
+    for (const id of workflowIds) {
+      if (!workflowOptions.some((option) => option.value === id)) {
+        workflowOptions.push({ value: id, label: 'Deleted workflow', icon: WorkflowOptionIcon })
+      }
+    }
+  }
 
   return (
     <>
