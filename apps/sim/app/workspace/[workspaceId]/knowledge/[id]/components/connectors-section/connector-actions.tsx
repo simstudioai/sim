@@ -61,11 +61,6 @@ export function ConnectorActionFeedback({ state }: ConnectorActionFeedbackProps)
   const { removal } = state
   return (
     <>
-      {state.error && (
-        <p role='alert' className='py-4 text-center text-sm text-[var(--text-error)]'>
-          {state.error.message}
-        </p>
-      )}
       <ChipConfirmModal
         open={removal.open}
         onOpenChange={removal.onOpenChange}

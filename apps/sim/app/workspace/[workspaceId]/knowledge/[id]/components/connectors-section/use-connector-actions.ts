@@ -4,6 +4,7 @@ import { useState } from 'react'
 import type { MenuIcon } from '@sim/emcn'
 import { CirclePause, Play, RefreshCw, Settings } from '@sim/emcn/icons'
 import type { SettingsAction } from '@/components/settings/settings-header'
+import { toastError } from '@/lib/api/client/error-toast'
 import type { ConnectorData } from '@/lib/api/contracts/knowledge/connectors'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { getConnectorSyncState } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/connector-sync-state'
@@ -58,16 +59,12 @@ export function useConnectorActions({
     (state.syncsPerMember && connector.memberSyncStatus === 'running')
   const pauseDisabled = actionsDisabled || syncRunning
 
-  function resetErrors() {
-    sync.reset()
-    update.reset()
-    remove.reset()
-  }
-
   function triggerSync() {
     if (!canEdit || !canSync || actionsDisabled || state.syncDisabled) return
-    resetErrors()
-    sync.mutate({ knowledgeBaseId, connectorId: connector.id })
+    sync.mutate(
+      { knowledgeBaseId, connectorId: connector.id },
+      { onError: (error) => toastError("Couldn't start the sync", error) }
+    )
   }
 
   function setRemoveOpen(open: boolean) {
@@ -113,18 +110,26 @@ export function useConnectorActions({
             pausedReason ?? (syncRunning ? 'Wait for the current sync to finish' : undefined),
           onSelect: () => {
             if (!canEdit || pauseDisabled) return
-            resetErrors()
-            update.mutate({
-              knowledgeBaseId,
-              connectorId: connector.id,
-              updates: { status: state.canResume ? 'active' : 'paused' },
-            })
+            update.mutate(
+              {
+                knowledgeBaseId,
+                connectorId: connector.id,
+                updates: { status: state.canResume ? 'active' : 'paused' },
+              },
+              {
+                onError: (error) =>
+                  toastError(
+                    state.canResume ? "Couldn't resume syncing" : "Couldn't pause syncing",
+                    error
+                  ),
+              }
+            )
           },
         },
         deleteAction(
           () => {
             if (actionsDisabled) return
-            resetErrors()
+            remove.reset()
             setRemoveOpen(true)
           },
           { label: 'Remove connection', disabled: actionsDisabled, disabledReason: pausedReason }
@@ -136,7 +141,6 @@ export function useConnectorActions({
     actions,
     actionsDisabled,
     canEdit,
-    error: sync.error ?? update.error,
     removal: {
       open: confirmRemove,
       onOpenChange: setRemoveOpen,

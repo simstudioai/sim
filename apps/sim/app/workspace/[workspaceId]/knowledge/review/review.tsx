@@ -7,7 +7,8 @@ import { QueryLoadError } from '@/components/resource-states'
 import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
 import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import { SettingsSection } from '@/components/settings/settings-section'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { ReviewDocumentData } from '@/lib/api/contracts/knowledge/document-review'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import DocumentReviewLoading from '@/app/workspace/[workspaceId]/knowledge/review/loading'
@@ -136,8 +137,7 @@ function ReviewRow({ workspaceId, document, dateLabel, answers }: ReviewRowProps
   const when = document.date && dateLabel.replace('{date}', formatDate(new Date(document.date)))
 
   return (
-    <div className='flex min-w-0 flex-col gap-1'>
-      <ActivityRow
+    <ActivityRow
         readOnly
         flush
         title={document.filename}
@@ -155,21 +155,18 @@ function ReviewRow({ workspaceId, document, dateLabel, answers }: ReviewRowProps
               destructive: kind === 'remove',
               disabled: answer.isPending,
               onSelect: () =>
-                answer.mutate({
-                  workspaceId,
-                  knowledgeBaseId: document.knowledgeBaseId,
-                  answer: kind,
-                  documentIds: [document.id],
-                }),
+                answer.mutate(
+                  {
+                    workspaceId,
+                    knowledgeBaseId: document.knowledgeBaseId,
+                    answer: kind,
+                    documentIds: [document.id],
+                  },
+                  { onError: (error) => toastError("Couldn't save your answer", error) }
+                ),
             }))}
           />
         }
       />
-      {answer.error && (
-        <p role='alert' className='text-caption text-[var(--text-error)]'>
-          {getUserFacingErrorMessage(answer.error, "Couldn't save your answer. Try again.")}
-        </p>
-      )}
-    </div>
   )
 }

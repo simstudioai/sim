@@ -2,6 +2,7 @@
 
 import { ActivityRow, Chip } from '@sim/emcn'
 import { format } from 'date-fns'
+import { toastError } from '@/lib/api/client/error-toast'
 import type { ConnectorData } from '@/lib/api/contracts/knowledge/connectors'
 import { describeSearchSource } from '@/lib/knowledge/connectors/source-identity'
 import { BrandIcon } from '@/blocks/brand-icon'
@@ -74,7 +75,12 @@ function RestorableConnectorRow({
             <Chip
               disabled={restore.isPending || Boolean(editPausedReason)}
               disabledReason={editPausedReason}
-              onClick={() => restore.mutate({ knowledgeBaseId, connectorId: connector.id })}
+              onClick={() =>
+                restore.mutate(
+                  { knowledgeBaseId, connectorId: connector.id },
+                  { onError: (error) => toastError("Couldn't restore the connection", error) }
+                )
+              }
             >
               {restore.isPending ? 'Restoring…' : 'Restore'}
             </Chip>
@@ -84,11 +90,6 @@ function RestorableConnectorRow({
       {connector.restorableUntil && (
         <p className='text-caption text-[var(--text-muted)]'>
           {`Documents hidden until ${format(new Date(connector.restorableUntil), 'MMM d, yyyy')}, then deleted. Restore brings them back and resumes syncing.`}
-        </p>
-      )}
-      {restore.error && (
-        <p role='alert' className='text-caption text-[var(--text-error)]'>
-          {restore.error.message}
         </p>
       )}
     </div>

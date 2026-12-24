@@ -23,6 +23,7 @@ import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import { SettingsSection } from '@/components/settings/settings-section'
+import { toastError } from '@/lib/api/client/error-toast'
 import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import {
@@ -51,6 +52,7 @@ export function InboxSettingsTab() {
   const sendersData = readableData(senders)
   const updateAddress = useUpdateInboxAddress()
   const updateSecretPolicy = useUpdateInboxSecretPolicy()
+  const onSecretPolicyError = (error: Error) => toastError("Couldn't update secret access", error)
   const addSender = useAddInboxSender()
   const removeSender = useRemoveInboxSender()
 
@@ -190,11 +192,14 @@ export function InboxSettingsTab() {
               fullWidth
               value={secretScope}
               onChange={(value) =>
-                updateSecretPolicy.mutate({
-                  workspaceId,
-                  secretScope: value === 'selected' ? 'selected' : 'all',
-                  mountedSecrets,
-                })
+                updateSecretPolicy.mutate(
+                  {
+                    workspaceId,
+                    secretScope: value === 'selected' ? 'selected' : 'all',
+                    mountedSecrets,
+                  },
+                  { onError: onSecretPolicyError }
+                )
               }
               options={SECRET_SCOPE_OPTIONS}
               disabled={updateSecretPolicy.isPending}
@@ -216,25 +221,16 @@ export function InboxSettingsTab() {
                 options={secretOptions}
                 value={mountedSecrets}
                 onChange={(values) =>
-                  updateSecretPolicy.mutate({
-                    workspaceId,
-                    secretScope: 'selected',
-                    mountedSecrets: values,
-                  })
+                  updateSecretPolicy.mutate(
+                    { workspaceId, secretScope: 'selected', mountedSecrets: values },
+                    { onError: onSecretPolicyError }
+                  )
                 }
                 disabled={secretOptionsPending || updateSecretPolicy.isPending}
                 showAllOption={false}
               />
             </div>
           </SettingsRow>
-        )}
-        {updateSecretPolicy.error && (
-          <p role='alert' className='text-caption text-[var(--text-error)]'>
-            {getUserFacingErrorMessage(
-              updateSecretPolicy.error,
-              "Couldn't update secret access. Try again"
-            )}
-          </p>
         )}
       </SettingsSection>
 
