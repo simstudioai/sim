@@ -359,7 +359,7 @@ Skip this if the people who will use Search are already in an organization. Othe
 <Step>
 #### Add sources and connect accounts
 
-An organization **Admin** adds each source under **Settings → Sources → Add source**. Each person, including Admins, then connects their own account under **Integrations**. GitLab needs no personal connection. See [Add your first source](/search#add-your-first-source).
+An organization **Admin** adds each source under **Settings → Search sources → Add source**. Each person, including Admins, then connects their own account under **Integrations**. GitLab needs no personal connection. See [Add your first source](/search#add-your-first-source).
 </Step>
 </Steps>
 
@@ -382,10 +382,10 @@ Finding and reading documents works without Chat. To use these features, [turn o
 
 | Symptom | Check |
 | --- | --- |
-| **Search** or **Settings → Sources** is missing | Confirm `KNOWLEDGE_MEMBER_ACCESS` and `CREDENTIAL_GROUPS` are `true` in the running app, and that you opened the organization, not a workspace. Only organization owners and **Admins** see **Sources**. |
+| **Search** or **Settings → Search sources** is missing | Confirm `KNOWLEDGE_MEMBER_ACCESS` and `CREDENTIAL_GROUPS` are `true` in the running app, and that you opened the organization, not a workspace. Only organization owners and **Admins** see **Search sources**. |
 | **Add source** shows **Unavailable in this deployment**, or adding the source reports that sign-in or authorization is not configured | Set the provider's credentials and recreate the app. |
 | Zoom is missing from **Add source** | Set `ZOOM_SEARCH=true` and recreate the app. |
-| **Integrations** shows **Not configured** | For Slack, an **Admin** finishes the app setup in **Settings → Sources**. For other providers, check that the credentials are still set. |
+| **Integrations** shows **Not configured** | For Slack, an **Admin** finishes the app setup in **Settings → Search sources**. For other providers, check that the credentials are still set. |
 | Adding a source fails with an error that names `ALLOWED_MCP_DOMAINS` or `ALLOWED_MODEL_PROVIDERS` | Your allowlist blocks it. Add the domain in the error to `ALLOWED_MCP_DOMAINS`, or set `KB_EMBEDDING_MODEL` to a model from an allowed provider. Search does not embed anything, but setting up some sources checks it. |
 | GitLab or Jama Connect on your private network can't be reached | [Allow the host](/platform/self-hosting/security#the-ssrf-boundary) with `EGRESS_ALLOWED_HOSTS`. |
 | Connecting an account, or searching GitLab, asks for a verified email or identity | See [Before you start](#before-you-start). For Jama Connect and Flow Engineering, the provider account must also use the same email as the Sim account. |
