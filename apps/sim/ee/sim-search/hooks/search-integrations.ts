@@ -36,13 +36,17 @@ export function useSearchIntegrations(organizationId: string, options?: { enable
 }
 
 /** How many people have connected a source, read again each time an admin is asked to confirm. */
-export function useSearchIntegrationAccounts(organizationId: string, connectorType: string) {
+export function useSearchIntegrationAccounts(
+  organizationId: string,
+  connectorType: string,
+  owners: 'everyone' | 'without_grant'
+) {
   return useQuery({
-    queryKey: searchIntegrationKeys.accounts(organizationId, connectorType),
+    queryKey: searchIntegrationKeys.accounts(organizationId, connectorType, owners),
     queryFn: async ({ signal }) =>
       (
         await requestJson(readSearchIntegrationAccountsContract, {
-          query: { organizationId, connectorType },
+          query: { organizationId, connectorType, owners },
           signal,
         })
       ).data,

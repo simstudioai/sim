@@ -23,7 +23,10 @@ import {
   liveSearchMcpConnector,
   liveSearchMemberAccountProvider,
 } from '@/lib/knowledge/live/source-catalog'
-import type { LiveSearchProviderId } from '@/lib/knowledge/search/live-provider-catalog'
+import {
+  isLiveSearchProviderId,
+  type LiveSearchProviderId,
+} from '@/lib/knowledge/search/live-provider-catalog'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { AssistantAccountIntegrations } from '@/app/o/[organizationId]/integrations/assistant-account-integrations'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
@@ -48,7 +51,7 @@ import {
 } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { LiveSearchPolicyModal } from '@/ee/sim-search/components/integrations/live-search-policy-modal'
-import { RemoveSourceModal } from '@/ee/sim-search/components/integrations/remove-source-modal'
+import { LoseSourceModal } from '@/ee/sim-search/components/integrations/lose-source-modal'
 import {
   SearchSourceAudienceModal,
   searchSourceHoldersHref,
@@ -72,12 +75,15 @@ export function LiveSearchSettings() {
   const router = useRouter()
   const [search, setSearch] = useSettingsSearch()
   const [editing, setEditing] = useState<SearchIntegrationApproval | null>(null)
-  const [removing, setRemoving] = useState<LiveSearchProviderId | null>(null)
+  const [losing, setLosing] = useState<{
+    action: 'remove' | 'limit'
+    type: LiveSearchProviderId
+  } | null>(null)
   const [adding, setAdding] = useState(false)
   const audiences = useSearchSourceAudiences()
   /** The source whose audience is being chosen: `null` audience while it is being added. */
   const [choosingAudience, setChoosingAudience] = useState<{
-    type: string
+    type: LiveSearchProviderId
     audience: SearchSourceAudience | null
   } | null>(null)
   const [addingSecrets, setAddingSecrets] = useState(false)
@@ -330,7 +336,7 @@ export function LiveSearchSettings() {
                             label: 'Remove source',
                             destructive: true,
                             disabled: update.isPending,
-                            onSelect: () => setRemoving(type),
+                            onSelect: () => setLosing({ action: 'remove', type }),
                           },
                         ]}
                       />
@@ -378,6 +384,11 @@ export function LiveSearchSettings() {
               addSource(choosingAudience.type, audience)
               return
             }
+            if (audience === 'granted') {
+              setChoosingAudience(null)
+              setLosing({ action: 'limit', type: choosingAudience.type })
+              return
+            }
             update.mutate(
               {
                 organizationId: organization.id,
@@ -403,12 +414,13 @@ export function LiveSearchSettings() {
           onClose={() => setAddingSecrets(false)}
         />
       )}
-      {removing && (
-        <RemoveSourceModal
-          key={removing}
+      {losing && (
+        <LoseSourceModal
+          key={losing.type}
+          action={losing.action}
           organizationId={organization.id}
-          type={removing}
-          onClose={() => setRemoving(null)}
+          type={losing.type}
+          onClose={() => setLosing(null)}
         />
       )}
       {adding && (
@@ -449,6 +461,7 @@ export function LiveSearchSettings() {
               setAddingSecrets(true)
               return
             }
+            if (!isLiveSearchProviderId(type)) return
             if (type === 'gitlab' || !LIVE_SEARCH_SERVICE_PROVIDERS.includes(type)) {
               if (!audiences.offered) {
                 addSource(type)

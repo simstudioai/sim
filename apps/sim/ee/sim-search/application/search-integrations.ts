@@ -59,6 +59,7 @@ import { getConnectorMeta } from '@/connectors/registry'
 import {
   countSourceAccountPeople,
   disconnectSourceAccounts,
+  type SourceAccountOwners,
 } from '@/ee/sim-search/lib/source-accounts'
 import {
   addOrganizationSearchMcpProvider,
@@ -72,23 +73,29 @@ interface ApproveSearchIntegrationInput extends SearchIntegrationInput {
   connectorType: string
   approved: boolean
   policy?: LiveSearchPolicy
-  /** Also disconnects everyone's account for a source being removed. */
+  /**
+   * Also disconnects the accounts of everyone losing the source: all of them when it is removed,
+   * or those without a grant when it is limited to people with one.
+   */
   disconnectAccounts?: boolean
   audience?: SearchSourceAudience
 }
 
-/** How many people have connected a source, shown before an administrator removes it. */
+/** How many people have connected a source, shown before an administrator removes or limits it. */
 export const readSearchIntegrationAccounts = defineAuthorizedKnowledgeUseCase({
   operation: knowledgeOperations.readSearchIntegrationAccounts,
-  resolveContext: ({ input }: { input: SearchIntegrationInput & { connectorType: string } }) =>
-    resolveKnowledgeOwnerContext({ organizationId: input.organizationId }),
+  resolveContext: ({
+    input,
+  }: {
+    input: SearchIntegrationInput & { connectorType: string; owners: SourceAccountOwners }
+  }) => resolveKnowledgeOwnerContext({ organizationId: input.organizationId }),
   async execute({ input, context, principal }) {
     if (!context.organizationId)
       throw new OrchestrationError('validation', 'Organization is required')
     if (!isLiveSearchProviderId(input.connectorType))
       throw new OrchestrationError('validation', 'This integration is not supported by Sim Search')
     const [people, withheld] = await Promise.all([
-      countSourceAccountPeople(context.organizationId, input.connectorType),
+      countSourceAccountPeople(context.organizationId, input.connectorType, input.owners),
       isOrganizationCapabilityWithheld(
         context.organizationId,
         resolvePrincipalSubjectUserId(principal) ?? null,
@@ -255,11 +262,24 @@ export const approveSearchIntegration = defineAuthorizedKnowledgeUseCase({
     if (!source) {
       throw new OrchestrationError('validation', 'This integration is not supported by Sim Search')
     }
-    if (input.approved && input.disconnectAccounts)
+    const limiting = input.audience === 'granted' && !input.policy
+    if (input.approved && input.disconnectAccounts && !limiting)
       throw new OrchestrationError(
         'validation',
-        'Accounts can be disconnected only when removing a source'
+        'Accounts can be disconnected only when removing a source or limiting who can use it'
       )
+    const requireIntegrationsManage = async () => {
+      /** permission-group-enforced: integrations.manage: adding sign-in or disconnecting accounts is part of this explicit source action. */
+      if (
+        await isOrganizationCapabilityWithheld(
+          organizationId,
+          resolvePrincipalSubjectUserId(principal) ?? null,
+          'integrations.manage'
+        )
+      )
+        refuseCapability('integrations.manage')
+    }
+    if (input.disconnectAccounts) await requireIntegrationsManage()
     const [connectorType] = source
     if (
       input.approved &&
@@ -280,7 +300,7 @@ export const approveSearchIntegration = defineAuthorizedKnowledgeUseCase({
      * admin has since turned off stays off.
      */
     if (audience && !input.policy) {
-      const audienceChange = await db
+      const { audienceChange, disconnected } = await db
         .transaction(async (tx) => {
           await lockOrganizationSearchApproval(tx, organizationId)
           await acquireOrganizationMutationLock(tx, organizationId)
@@ -290,7 +310,19 @@ export const approveSearchIntegration = defineAuthorizedKnowledgeUseCase({
               'conflict',
               'This source is no longer on. Add it again to choose who can use it.'
             )
-          return setDefaultGroupSearchSource(tx, organizationId, connectorType, audience)
+          /** Grants change only under the mutation lock held here, so the people with one are settled. */
+          const disconnected = input.disconnectAccounts
+            ? await disconnectSourceAccounts(tx, organizationId, connectorType, 'without_grant')
+            : undefined
+          return {
+            disconnected,
+            audienceChange: await setDefaultGroupSearchSource(
+              tx,
+              organizationId,
+              connectorType,
+              audience
+            ),
+          }
         })
         .catch(rethrowBusySave)
       return {
@@ -298,6 +330,7 @@ export const approveSearchIntegration = defineAuthorizedKnowledgeUseCase({
         approved: true,
         changed: false,
         memberAccounts: undefined,
+        disconnected,
         audienceChange,
       }
     }
@@ -307,18 +340,8 @@ export const approveSearchIntegration = defineAuthorizedKnowledgeUseCase({
         : liveSearchMemberAccountProvider(input.connectorType)
       : null
     const mcpProvider = input.approved ? liveSearchMcpConnector(input.connectorType) : null
-    if (memberProvider || mcpProvider || input.disconnectAccounts) {
-      /** permission-group-enforced: integrations.manage: adding sign-in or disconnecting accounts is part of this explicit source action. */
-      if (
-        await isOrganizationCapabilityWithheld(
-          context.organizationId,
-          resolvePrincipalSubjectUserId(principal) ?? null,
-          'integrations.manage'
-        )
-      )
-        refuseCapability('integrations.manage')
-    }
     if (memberProvider || mcpProvider) {
+      await requireIntegrationsManage()
       if (
         !(await isScopedCredentialGroupsAvailable({
           kind: 'organization',
@@ -425,7 +448,7 @@ export const approveSearchIntegration = defineAuthorizedKnowledgeUseCase({
             .where(eq(organization.id, context.organizationId!))
         const saved = await saveApproval(tx)
         const disconnected = input.disconnectAccounts
-          ? await disconnectSourceAccounts(tx, organizationId, connectorType)
+          ? await disconnectSourceAccounts(tx, organizationId, connectorType, 'everyone')
           : undefined
         /** Last, because it takes the permission-group lock, which no other lock may follow. */
         const audienceChange = audience
@@ -482,7 +505,9 @@ export const approveSearchIntegration = defineAuthorizedKnowledgeUseCase({
               action,
               resourceType: AuditResourceType.ORGANIZATION,
               resourceId: context.organizationId,
-              description: `Disconnected every ${result.connectorType} account members connected`,
+              description: result.approved
+                ? `Disconnected ${result.connectorType} accounts of people without a grant`
+                : `Disconnected every ${result.connectorType} account members connected`,
               metadata: {
                 connectorType: result.connectorType,
                 people: result.disconnected?.people,

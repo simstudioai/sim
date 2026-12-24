@@ -918,7 +918,9 @@ export function GroupDetail({
                     Sim Search sources
                     <Info label='About Sim Search sources'>
                       Everyone can use a checked source once it is added in Sources. Any other
-                      source needs a grant that applies everywhere.
+                      source needs a grant that applies everywhere. People who lose a source keep
+                      their connected accounts. To disconnect them too, limit the source in Sources
+                      instead.
                     </Info>
                   </span>
                 }

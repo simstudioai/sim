@@ -148,7 +148,13 @@ export function SearchSourceAudienceModal({
       <ChipModalFooter
         onCancel={close}
         primaryAction={{
-          label: pending ? 'Saving' : audience === null ? 'Add source' : 'Save',
+          label: pending
+            ? 'Saving'
+            : audience === null
+              ? 'Add source'
+              : selected === 'granted' && audience === 'everyone'
+                ? 'Continue'
+                : 'Save',
           onClick: () => {
             if (selected) onSave(selected)
           },

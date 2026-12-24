@@ -1,7 +1,7 @@
 import { db } from '@sim/db'
-import { credential, credentialGroup, mcpServers } from '@sim/db/schema'
-import { and, asc, eq, inArray, isNull, or, type SQL, sql } from 'drizzle-orm'
-import type { DbTransaction } from '@/lib/db/types'
+import { credential, credentialGroup, credentialGroupEnrollment, mcpServers } from '@sim/db/schema'
+import { and, asc, eq, inArray, isNull, not, or, type SQL, sql } from 'drizzle-orm'
+import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import {
   liveSearchMcpConnector,
   liveSearchSavedMemberProvider,
@@ -10,6 +10,11 @@ import {
   LIVE_SEARCH_PROVIDER_CATALOG,
   type LiveSearchProviderId,
 } from '@/lib/knowledge/search/live-provider-catalog'
+import { holdsItemEverywhere } from '@/lib/permission-groups/access-grants.server'
+import { accessItemKey } from '@/lib/permission-groups/access-items'
+
+/** Everyone who connected the source, or only those no grant gives it to. */
+export type SourceAccountOwners = 'everyone' | 'without_grant'
 
 /**
  * The accounts members connected to the organization for one source, including ones waiting to be
@@ -48,16 +53,37 @@ function connectedAccounts(organizationId: string, source: LiveSearchProviderId)
 /** One person per enrollment; a saved credential has none and belongs to whoever saved it. */
 const accountPerson = sql<string>`coalesce(${credential.credentialGroupEnrollmentId}, ${credential.createdBy})`
 
+/** Who that person is in Sim; null while an enrollment is not bound to anyone. */
+const accountUserId = sql`case when ${credential.credentialGroupEnrollmentId} is null then ${credential.createdBy} else ${credentialGroupEnrollment.userId} end`
+
+function ownedBy(
+  executor: DbOrTx,
+  organizationId: string,
+  source: LiveSearchProviderId,
+  owners: SourceAccountOwners
+): SQL | undefined {
+  if (owners === 'everyone') return undefined
+  const item = accessItemKey({ kind: 'search_source', id: source })
+  return not(holdsItemEverywhere(executor, organizationId, item, accountUserId))
+}
+
 /** How many people have an account connected for a source. */
 export async function countSourceAccountPeople(
   organizationId: string,
-  source: LiveSearchProviderId
+  source: LiveSearchProviderId,
+  owners: SourceAccountOwners
 ): Promise<number> {
   const [row] = await db
     .select({ people: sql<number>`count(distinct ${accountPerson})`.mapWith(Number) })
     .from(credential)
     .leftJoin(mcpServers, eq(mcpServers.id, credential.mcpServerId))
-    .where(connectedAccounts(organizationId, source))
+    .leftJoin(
+      credentialGroupEnrollment,
+      eq(credentialGroupEnrollment.id, credential.credentialGroupEnrollmentId)
+    )
+    .where(
+      and(connectedAccounts(organizationId, source), ownedBy(db, organizationId, source, owners))
+    )
   return row.people
 }
 
@@ -72,7 +98,7 @@ export interface DisconnectedSourceAccounts {
 }
 
 /**
- * Disconnects every account connected for a source, as each owner's own Disconnect would: a saved
+ * Disconnects the accounts `owners` connected for a source, as each owner's own Disconnect would: a saved
  * credential is deleted and any other is revoked. People may connect again afterwards, so their
  * open invitation links are left alone. The account group is locked before its accounts, as
  * connecting one does, so an account being connected right now is included.
@@ -80,7 +106,8 @@ export interface DisconnectedSourceAccounts {
 export async function disconnectSourceAccounts(
   tx: DbTransaction,
   organizationId: string,
-  source: LiveSearchProviderId
+  source: LiveSearchProviderId,
+  owners: SourceAccountOwners
 ): Promise<DisconnectedSourceAccounts> {
   await tx
     .select({ id: credentialGroup.id })
@@ -92,7 +119,13 @@ export async function disconnectSourceAccounts(
     .select({ id: credential.id, type: credential.type, person: accountPerson })
     .from(credential)
     .leftJoin(mcpServers, eq(mcpServers.id, credential.mcpServerId))
-    .where(connectedAccounts(organizationId, source))
+    .leftJoin(
+      credentialGroupEnrollment,
+      eq(credentialGroupEnrollment.id, credential.credentialGroupEnrollmentId)
+    )
+    .where(
+      and(connectedAccounts(organizationId, source), ownedBy(tx, organizationId, source, owners))
+    )
     .orderBy(asc(credential.id))
     .for('update', { of: credential })
   const saved = accounts.filter((row) => row.type === 'service_account').map((row) => row.id)

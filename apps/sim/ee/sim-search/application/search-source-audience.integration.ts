@@ -6,8 +6,10 @@ import type { SessionPrincipal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import {
   accessGrant,
+  accessGrantDirectoryGroup,
   accessGrantMember,
   auditLog,
+  credential,
   document,
   knowledgeBase,
   knowledgeConnector,
@@ -17,14 +19,17 @@ import {
   permissionGroupWorkspace,
   permissions,
   resourcePolicy,
+  scimConnection,
+  scimGroup,
+  scimGroupMember,
+  scimUser,
   user,
   workspace,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { createDeferred } from '@sim/testing'
-import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/core/config/env-flags', async (original) => ({
@@ -50,11 +55,14 @@ import {
 } from '@/lib/access-grants/application/use-cases'
 import { requireAssistantToolAccess } from '@/lib/assistant-actions/catalog'
 import {
+  credentialId,
   groupId,
   organizationId,
+  otherCredentialId,
   ownerId as memberId,
   principal as memberSession,
   registerToolPermissionsFixture,
+  secondCredentialId,
 } from '@/lib/assistant-actions/tool-permissions.test-helpers'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { startOrganizationAccountConnection } from '@/lib/credential-groups/application/organization-accounts'
@@ -72,6 +80,7 @@ import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
 import {
   approveSearchIntegration,
   listSearchIntegrations,
+  readSearchIntegrationAccounts,
 } from '@/ee/sim-search/application/search-integrations'
 import { listSearchSources } from '@/ee/sim-search/application/search-sources'
 
@@ -129,6 +138,42 @@ const addDefaultGroup = () =>
     isDefault: true,
     config: {},
   })
+
+/** Puts someone in a new directory group; deleting the connection removes everything it holds. */
+const addDirectoryMember = async (userId: string) => {
+  const connectionId = generateId()
+  const directoryGroupId = generateId()
+  const scimUserId = generateId()
+  await db.insert(scimConnection).values({ id: connectionId, organizationId })
+  await db.insert(scimUser).values({
+    id: scimUserId,
+    connectionId,
+    userId,
+    userName: `${userId}@example.test`,
+    attributes: {
+      userName: `${userId}@example.test`,
+      active: true,
+      name: { formatted: 'Mail user' },
+      emails: [{ value: `${userId}@example.test`, primary: true }],
+    },
+    orderKey: scimUserId,
+  })
+  await db.insert(scimGroup).values({
+    id: directoryGroupId,
+    connectionId,
+    displayName: 'Mail users',
+    displayNameKey: 'mail users',
+    orderKey: directoryGroupId,
+  })
+  await db
+    .insert(scimGroupMember)
+    .values({ id: generateId(), groupId: directoryGroupId, scimUserId })
+  return {
+    groupId: directoryGroupId,
+    scimUserId,
+    remove: () => db.delete(scimConnection).where(eq(scimConnection.id, connectionId)),
+  }
+}
 
 describe('Search source audience', () => {
   beforeAll(async () => {
@@ -433,7 +478,7 @@ describe('Search source audience', () => {
   })
 
   it('keeps a group change committed while the audience was being saved', async () => {
-    const edited = createDeferred<void>()
+    const edited = createDeferred<number>()
     const release = createDeferred<void>()
     const otherEdit = db.transaction(async (tx) => {
       await acquireOrganizationMutationLock(tx, organizationId)
@@ -441,14 +486,25 @@ describe('Search source audience', () => {
         .update(permissionGroup)
         .set({ config: { hideTablesTab: true } })
         .where(eq(permissionGroup.id, defaultGroupId))
-      edited.resolve()
+      const [{ pid }] = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`)
+      edited.resolve(pid)
       await release.promise
     })
-    await edited.promise
+    const pid = await edited.promise
     const save = setAudience('jira', 'granted')
-    await sleep(500)
-    release.resolve()
-    await Promise.all([otherEdit, save])
+    try {
+      await expect
+        .poll(async () => {
+          const [{ waiting }] = await db.execute<{ waiting: boolean }>(
+            sql`select exists (select 1 from pg_stat_activity where ${pid}::int = any(pg_blocking_pids(pid))) as waiting`
+          )
+          return waiting
+        })
+        .toBe(true)
+    } finally {
+      release.resolve()
+      await Promise.all([otherEdit, save])
+    }
 
     const [group] = await db
       .select({ config: permissionGroup.config })
@@ -456,6 +512,100 @@ describe('Search source audience', () => {
       .where(eq(permissionGroup.id, defaultGroupId))
     expect(group?.config).toMatchObject({ hideTablesTab: true })
     expect(await defaultList()).not.toContain('jira')
+  })
+
+  describe('disconnecting accounts while limiting a source', () => {
+    const gmailIds = [credentialId, secondCredentialId, otherCredentialId]
+    const limitGmail = (audience: 'everyone' | 'granted' = 'granted') =>
+      approveSearchIntegration.execute({
+        principal: admin,
+        input: {
+          organizationId,
+          connectorType: 'gmail',
+          approved: true,
+          audience,
+          disconnectAccounts: true,
+        },
+      })
+    const withoutGrant = async () =>
+      (
+        await readSearchIntegrationAccounts.execute({
+          principal: admin,
+          input: { organizationId, connectorType: 'gmail', owners: 'without_grant' },
+        })
+      ).people
+    const connected = async () =>
+      (
+        await db
+          .select({ id: credential.id })
+          .from(credential)
+          .where(and(inArray(credential.id, gmailIds), eq(credential.managedOauthStatus, 'active')))
+      )
+        .map((row) => row.id)
+        .sort()
+
+    beforeAll(async () => {
+      await db
+        .insert(organizationSearchIntegration)
+        .values({ organizationId, connectorType: 'gmail', approved: true })
+    })
+
+    afterEach(async () => {
+      await db
+        .update(credential)
+        .set({ managedOauthStatus: 'active', revokedAt: null })
+        .where(inArray(credential.id, gmailIds))
+    })
+
+    it('keeps the accounts of people with a grant and disconnects the rest', async () => {
+      expect(await withoutGrant()).toBe(2)
+      await grant({ items: ['search_source:gmail'] })
+      expect(await withoutGrant()).toBe(1)
+
+      await limitGmail()
+      expect(await connected()).toEqual([credentialId, secondCredentialId].sort())
+      expect(await defaultList()).not.toContain('gmail')
+      expect(await connectedSources()).toContain('gmail')
+    })
+
+    it('counts no one as holding the source through a grant that has ended or gives another one', async () => {
+      const ended = await grant({ items: ['search_source:gmail'] })
+      await db
+        .update(accessGrantMember)
+        .set({ endsAt: new Date(Date.now() - 1000) })
+        .where(eq(accessGrantMember.grantId, ended.id))
+      await grant({ items: ['search_source:jira'] })
+      expect(await withoutGrant()).toBe(2)
+
+      await limitGmail()
+      expect(await connected()).toEqual([])
+    })
+
+    it('keeps the account of someone whose directory group holds the grant, while they are active', async () => {
+      const created = await grant({ items: ['search_source:gmail'] })
+      await db.delete(accessGrantMember).where(eq(accessGrantMember.grantId, created.id))
+      const directory = await addDirectoryMember(memberId)
+      await db
+        .insert(accessGrantDirectoryGroup)
+        .values({ grantId: created.id, scimGroupId: directory.groupId })
+      try {
+        expect(await withoutGrant()).toBe(1)
+        await db
+          .update(scimUser)
+          .set({ active: false })
+          .where(eq(scimUser.id, directory.scimUserId))
+        expect(await withoutGrant()).toBe(2)
+      } finally {
+        await directory.remove()
+      }
+    })
+
+    it('disconnects no one when the source is being opened, or cannot be limited', async () => {
+      await expect(limitGmail('everyone')).rejects.toMatchObject({ code: 'validation' })
+      await db.delete(permissionGroup).where(eq(permissionGroup.id, defaultGroupId))
+      await expect(limitGmail()).rejects.toMatchObject({ code: 'validation' })
+      expect(await connected()).toEqual([...gmailIds].sort())
+    })
   })
 
   it('hides documents left in the Search index from a person the source is withheld from', async () => {

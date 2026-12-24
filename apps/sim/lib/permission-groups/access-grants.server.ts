@@ -9,7 +9,19 @@ import {
   scimGroupMember,
   scimUser,
 } from '@sim/db/schema'
-import { and, asc, eq, exists, gt, inArray, isNull, or, type SQL, sql } from 'drizzle-orm'
+import {
+  and,
+  asc,
+  eq,
+  exists,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  or,
+  type SQL,
+  sql,
+} from 'drizzle-orm'
 import type { DbOrTx } from '@/lib/db/types'
 import type { ApplicableAccessGrantItem } from '@/lib/permission-groups/access-grants'
 
@@ -23,6 +35,69 @@ export type AccessGrantPlace = { kind: 'account' } | { kind: 'workspaces'; works
 export interface HeldAccessGrantItem extends ApplicableAccessGrantItem {
   /** Null when the grant applies everywhere; otherwise the place's workspaces it names. */
   workspaceIds: string[] | null
+}
+
+/** Whether an active member of the current `access_grant` row's directory group is `userId`. */
+function inGrantDirectoryGroup(executor: DbOrTx, userId: string | SQL): SQL {
+  return exists(
+    executor
+      .select({ one: sql`1` })
+      .from(accessGrantDirectoryGroup)
+      .innerJoin(
+        scimGroupMember,
+        eq(scimGroupMember.groupId, accessGrantDirectoryGroup.scimGroupId)
+      )
+      .innerJoin(scimUser, eq(scimUser.id, scimGroupMember.scimUserId))
+      .where(
+        and(
+          eq(accessGrantDirectoryGroup.grantId, accessGrant.id),
+          eq(scimUser.userId, userId),
+          eq(scimUser.active, true)
+        )
+      )
+  )
+}
+
+/**
+ * Whether `userId`, a column of the surrounding query, holds `targetKey` through a live grant that
+ * applies everywhere: the rule {@link loadHeldAccessGrantItems} applies to one person, for a query
+ * over many. A null `userId` holds nothing.
+ */
+export function holdsItemEverywhere(
+  executor: DbOrTx,
+  organizationId: string,
+  targetKey: string,
+  userId: SQL,
+  now: Date = new Date()
+): SQL {
+  return exists(
+    executor
+      .select({ one: sql`1` })
+      .from(accessGrant)
+      .innerJoin(accessGrantItem, eq(accessGrantItem.grantId, accessGrant.id))
+      .innerJoin(
+        member,
+        and(eq(member.organizationId, accessGrant.organizationId), eq(member.userId, userId))
+      )
+      .leftJoin(
+        accessGrantMember,
+        and(
+          eq(accessGrantMember.grantId, accessGrant.id),
+          eq(accessGrantMember.userId, userId),
+          or(isNull(accessGrantMember.endsAt), gt(accessGrantMember.endsAt, now))
+        )
+      )
+      .where(
+        and(
+          eq(accessGrant.organizationId, organizationId),
+          eq(accessGrant.appliesEverywhere, true),
+          eq(accessGrantItem.targetKey, targetKey),
+          or(isNull(accessGrant.personalUserId), eq(accessGrant.personalUserId, userId)),
+          or(isNull(accessGrant.endsAt), gt(accessGrant.endsAt, now)),
+          or(isNotNull(accessGrantMember.id), inGrantDirectoryGroup(executor, userId))
+        )
+      )
+  )
 }
 
 /**
@@ -49,23 +124,7 @@ export async function loadHeldAccessGrantItems(
       .from(accessGrantScope)
       .where(and(eq(accessGrantScope.grantId, accessGrant.id), filter))
   const everywhere = eq(accessGrant.appliesEverywhere, true)
-  const inDirectoryGroup = exists(
-    executor
-      .select({ one: sql`1` })
-      .from(accessGrantDirectoryGroup)
-      .innerJoin(
-        scimGroupMember,
-        eq(scimGroupMember.groupId, accessGrantDirectoryGroup.scimGroupId)
-      )
-      .innerJoin(scimUser, eq(scimUser.id, scimGroupMember.scimUserId))
-      .where(
-        and(
-          eq(accessGrantDirectoryGroup.grantId, accessGrant.id),
-          eq(scimUser.userId, userId),
-          eq(scimUser.active, true)
-        )
-      )
-  )
+  const inDirectoryGroup = inGrantDirectoryGroup(executor, userId)
   const placeScope =
     place.kind === 'workspaces' ? inArray(accessGrantScope.workspaceId, place.workspaceIds) : null
   const rows = await executor

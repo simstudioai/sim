@@ -67,7 +67,7 @@ const people = async (connectorType: string) =>
   (
     await readSearchIntegrationAccounts.execute({
       principal: admin,
-      input: { organizationId, connectorType },
+      input: { organizationId, connectorType, owners: 'everyone' },
     })
   ).people
 
@@ -310,7 +310,7 @@ describe('Search source accounts', () => {
     await expect(
       readSearchIntegrationAccounts.execute({
         principal: admin,
-        input: { organizationId, connectorType: 'gmail' },
+        input: { organizationId, connectorType: 'gmail', owners: 'everyone' },
       })
     ).resolves.toEqual({ people: 2, canDisconnect: false })
     await expect(remove('gmail', true)).rejects.toMatchObject({ code: 'forbidden' })
@@ -321,7 +321,7 @@ describe('Search source accounts', () => {
     await expect(
       readSearchIntegrationAccounts.execute({
         principal: memberSession,
-        input: { organizationId, connectorType: 'gmail' },
+        input: { organizationId, connectorType: 'gmail', owners: 'everyone' },
       })
     ).rejects.toMatchObject({ code: 'forbidden' })
     await expect(
