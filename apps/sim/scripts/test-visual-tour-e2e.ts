@@ -2868,6 +2868,29 @@ function buildSteps(editorWorkflowId: string | undefined) {
     },
     {
       area: 'state',
+      page: 'chat-rate-response',
+      path: `${ws}/chat/${markdownChatId}`,
+      ready: shows(MARKDOWN_SAMPLE_END),
+      act: async (page) => {
+        await page.getByRole('button', { name: 'Rate response', exact: true }).last().click()
+        await expect(
+          page.getByRole('menuitem', { name: 'Bad response', exact: true })
+        ).toBeVisible()
+      },
+    },
+    {
+      area: 'state',
+      page: 'chat-share-feedback',
+      path: `${ws}/chat/${markdownChatId}`,
+      ready: shows(MARKDOWN_SAMPLE_END),
+      act: async (page) => {
+        await page.getByRole('button', { name: 'Rate response', exact: true }).last().click()
+        await chooseMenuItem(page, 'Bad response')
+        await expect(page.getByRole('dialog', { name: 'Share feedback' })).toBeVisible()
+      },
+    },
+    {
+      area: 'state',
       page: 'org-search-no-results',
       path: `${org}/home?q=zzqx%20no%20match`,
       ready: shows('No matching results'),

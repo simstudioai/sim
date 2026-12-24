@@ -5,17 +5,22 @@ import {
   Button,
   ChipModal,
   ChipModalBody,
+  ChipModalDescription,
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
+  ChipSwitch,
   type ClipboardContent,
   cn,
   CopyButton,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+  MenuActionItems,
   Split,
   ThumbsDown,
   ThumbsUp,
   toast,
-  useCopyToClipboard,
 } from '@sim/emcn'
 import { useParams, useRouter } from 'next/navigation'
 import { isApiClientError } from '@/lib/api/client/errors'
@@ -40,6 +45,13 @@ interface MessageActionsProps {
   messageId?: string
 }
 
+type Rating = 'good' | 'bad'
+
+const RATING_OPTIONS = [
+  { value: 'good', label: 'Good response', icon: ThumbsUp },
+  { value: 'bad', label: 'Bad response', icon: ThumbsDown },
+] as const
+
 /** Fork refusals whose message tells the person what to do: the response is unfinished, or the chat is too long. */
 const FORK_REFUSAL_STATUSES = new Set([409, 413])
 
@@ -58,10 +70,9 @@ export const MessageActions = memo(function MessageActions({
     ? { organizationId: params.organizationId }
     : params.workspaceId
   const { chatId, copyOnly, onNavigateToChat } = useChatSurface()
-  const { copied: copiedRequestId, copy } = useCopyToClipboard()
-  const [pendingFeedback, setPendingFeedback] = useState<'up' | 'down' | null>(null)
+  const [pendingFeedback, setPendingFeedback] = useState<Rating | null>(null)
   /** The rating given this session; it isn't read back, so it resets on reload. */
-  const [rating, setRating] = useState<'up' | 'down' | null>(null)
+  const [rating, setRating] = useState<Rating | null>(null)
   const [feedbackText, setFeedbackText] = useState('')
   const submitFeedback = useSubmitCopilotFeedback()
   const forkChat = useForkMothershipChat(owner)
@@ -73,12 +84,7 @@ export const MessageActions = memo(function MessageActions({
     return typeof copyContent === 'string' && !copyContent ? null : copyContent
   }
 
-  const copyRequestId = async () => {
-    if (!requestId) return
-    if (!(await copy(requestId))) toast.error("Couldn't copy ID")
-  }
-
-  const handleFeedbackClick = (type: 'up' | 'down') => {
+  const handleFeedbackClick = (type: Rating) => {
     if (chatId && userQuery) {
       setPendingFeedback(type)
       setFeedbackText('')
@@ -98,7 +104,7 @@ export const MessageActions = memo(function MessageActions({
       chatId,
       userQuery,
       agentResponse: content,
-      isPositiveFeedback: pendingFeedback === 'up',
+      isPositiveFeedback: pendingFeedback === 'good',
       feedback: text,
     })
     setPendingFeedback(null)
@@ -161,30 +167,33 @@ export const MessageActions = memo(function MessageActions({
           />
         )}
         {canSubmitFeedback && (
-          <>
-            <Button
-              type='button'
-              variant='quiet'
-              size='icon'
-              aria-label='Good response'
-              aria-pressed={rating === 'up'}
-              onClick={() => handleFeedbackClick('up')}
-              className={BUTTON_CLASS}
-            >
-              <ThumbsUp className={cn(ICON_CLASS, rating === 'up' && 'fill-current')} />
-            </Button>
-            <Button
-              type='button'
-              variant='quiet'
-              size='icon'
-              aria-label='Bad response'
-              aria-pressed={rating === 'down'}
-              onClick={() => handleFeedbackClick('down')}
-              className={BUTTON_CLASS}
-            >
-              <ThumbsDown className={cn(ICON_CLASS, rating === 'down' && 'fill-current')} />
-            </Button>
-          </>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type='button'
+                variant='quiet'
+                size='icon'
+                aria-label='Rate response'
+                className={BUTTON_CLASS}
+              >
+                {rating === 'bad' ? (
+                  <ThumbsDown className={cn(ICON_CLASS, 'fill-current')} />
+                ) : (
+                  <ThumbsUp className={cn(ICON_CLASS, rating === 'good' && 'fill-current')} />
+                )}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align='start' width='menu'>
+              <MenuActionItems
+                actions={RATING_OPTIONS.map((option) => ({
+                  id: option.value,
+                  label: option.label,
+                  icon: option.icon,
+                  onSelect: () => handleFeedbackClick(option.value),
+                }))}
+              />
+            </DropdownMenuContent>
+          </DropdownMenu>
         )}
         {canFork && (
           <Button
@@ -204,39 +213,41 @@ export const MessageActions = memo(function MessageActions({
       <ChipModal
         open={pendingFeedback !== null}
         onOpenChange={handleModalClose}
-        srTitle='Give feedback'
+        srTitle='Share feedback'
       >
-        <ChipModalHeader onClose={() => handleModalClose(false)}>Give feedback</ChipModalHeader>
+        <ChipModalHeader
+          onClose={() => handleModalClose(false)}
+          description={
+            <ChipModalDescription>What could Sim have done better?</ChipModalDescription>
+          }
+        >
+          Share feedback
+        </ChipModalHeader>
         <ChipModalBody>
+          <ChipModalField type='custom' title='Response quality'>
+            {(aria) => (
+              <ChipSwitch
+                {...aria}
+                options={RATING_OPTIONS}
+                value={pendingFeedback ?? 'good'}
+                onChange={setPendingFeedback}
+              />
+            )}
+          </ChipModalField>
           <ChipModalField
             type='textarea'
-            title='Feedback'
+            title='Details'
             value={feedbackText}
             onChange={setFeedbackText}
             rows={6}
             minHeight={140}
             resizable
-            placeholder={
-              pendingFeedback === 'up' ? 'Tell us what was helpful…' : 'Tell us what went wrong…'
-            }
           />
+          {requestId && <ChipModalField type='copy' title='Request ID' value={requestId} />}
         </ChipModalBody>
         <ChipModalFooter
           onCancel={() => handleModalClose(false)}
-          secondaryActions={
-            pendingFeedback === 'down' && requestId
-              ? [
-                  {
-                    label: copiedRequestId ? 'Copied' : 'Copy ID',
-                    onClick: () => void copyRequestId(),
-                  },
-                ]
-              : undefined
-          }
-          primaryAction={{
-            label: 'Submit',
-            onClick: handleSubmitFeedback,
-          }}
+          primaryAction={{ label: 'Send feedback', onClick: handleSubmitFeedback }}
         />
       </ChipModal>
     </>
