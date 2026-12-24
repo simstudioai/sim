@@ -90,9 +90,9 @@ import {
   RunStatusControl,
   SaveViewModal,
   type SelectionSnapshot,
-  TableActionBar,
   TableFilter,
   TableGrid,
+  TableSelectionActions,
   VIEWS_MENU_PLACEHOLDER,
   ViewsMenu,
   type WorkflowConfig,
@@ -1660,6 +1660,72 @@ export function Table({
             onChange={handleHiddenColumnsChange}
           />
         }
+        selection={
+          userPermissions.hasEditRole ? (
+            <TableSelectionActions
+              runPausedReason={userPermissions.editPausedReason}
+              selectedCellCount={
+                selection.selectedRunScope
+                  ? selection.selectedRunScope.groupIds.length * selection.selectedRunScope.rowCount
+                  : 0
+              }
+              runningCount={selection.runningInActionBarSelection}
+              hasWorkflowColumns={selection.hasWorkflowColumns}
+              showPlay={selection.selectionStats.hasIncompleteOrFailed}
+              showRefresh={selection.selectionStats.hasCompleted}
+              onPlay={() => {
+                const scope = selection.selectedRunScope
+                if (!scope) return
+                runScope({
+                  groupIds: scope.groupIds,
+                  rowIds: scope.allRows ? undefined : scope.rowIds,
+                  // `filter`/`excludeRowIds` are only populated on select-all.
+                  filter: scope.filter,
+                  excludeRowIds: scope.excludeRowIds,
+                  runMode: 'incomplete',
+                  source: 'rows',
+                })
+              }}
+              onRefresh={() => {
+                const scope = selection.selectedRunScope
+                if (!scope) return
+                runScope({
+                  groupIds: scope.groupIds,
+                  rowIds: scope.allRows ? undefined : scope.rowIds,
+                  filter: scope.filter,
+                  excludeRowIds: scope.excludeRowIds,
+                  runMode: 'all',
+                  source: 'rows',
+                })
+              }}
+              onStopWorkflows={() => {
+                const scope = selection.selectedRunScope
+                if (!scope) return
+                if (scope.allRows) {
+                  scope.filter || scope.excludeRowIds?.length
+                    ? onStopAllRows(scope.filter, scope.excludeRowIds)
+                    : onStopAll()
+                } else {
+                  onStopRows(scope.rowIds)
+                }
+              }}
+              onViewExecution={
+                selection.singleWorkflowCell?.canViewExecution &&
+                selection.singleWorkflowCell.executionId
+                  ? () => {
+                      const id = selection.singleWorkflowCell?.executionId
+                      if (id) onOpenExecutionDetails(id)
+                    }
+                  : selection.singleWorkflowCell?.canViewEnrichment
+                    ? () => {
+                        const cell = selection.singleWorkflowCell
+                        if (cell) onOpenEnrichmentDetails(cell.rowId, cell.groupId)
+                      }
+                    : undefined
+              }
+            />
+          ) : undefined
+        }
         trailing={optionsTrailing}
         actions={embedded ? undefined : pageActions}
       />
@@ -1726,70 +1792,6 @@ export function Table({
         confirmDeleteColumnsSinkRef={confirmDeleteColumnsSinkRef}
         pushTableRenameUndoSinkRef={pushTableRenameUndoSinkRef}
       />
-      {userPermissions.hasEditRole && (
-        <TableActionBar
-          runPausedReason={userPermissions.editPausedReason}
-          selectedCellCount={
-            selection.selectedRunScope
-              ? selection.selectedRunScope.groupIds.length * selection.selectedRunScope.rowCount
-              : 0
-          }
-          runningCount={selection.runningInActionBarSelection}
-          hasWorkflowColumns={selection.hasWorkflowColumns}
-          showPlay={selection.selectionStats.hasIncompleteOrFailed}
-          showRefresh={selection.selectionStats.hasCompleted}
-          onPlay={() => {
-            const scope = selection.selectedRunScope
-            if (!scope) return
-            runScope({
-              groupIds: scope.groupIds,
-              rowIds: scope.allRows ? undefined : scope.rowIds,
-              // `filter`/`excludeRowIds` are only populated on select-all.
-              filter: scope.filter,
-              excludeRowIds: scope.excludeRowIds,
-              runMode: 'incomplete',
-              source: 'rows',
-            })
-          }}
-          onRefresh={() => {
-            const scope = selection.selectedRunScope
-            if (!scope) return
-            runScope({
-              groupIds: scope.groupIds,
-              rowIds: scope.allRows ? undefined : scope.rowIds,
-              filter: scope.filter,
-              excludeRowIds: scope.excludeRowIds,
-              runMode: 'all',
-              source: 'rows',
-            })
-          }}
-          onStopWorkflows={() => {
-            const scope = selection.selectedRunScope
-            if (!scope) return
-            if (scope.allRows) {
-              scope.filter || scope.excludeRowIds?.length
-                ? onStopAllRows(scope.filter, scope.excludeRowIds)
-                : onStopAll()
-            } else {
-              onStopRows(scope.rowIds)
-            }
-          }}
-          onViewExecution={
-            selection.singleWorkflowCell?.canViewExecution &&
-            selection.singleWorkflowCell.executionId
-              ? () => {
-                  const id = selection.singleWorkflowCell?.executionId
-                  if (id) onOpenExecutionDetails(id)
-                }
-              : selection.singleWorkflowCell?.canViewEnrichment
-                ? () => {
-                    const cell = selection.singleWorkflowCell
-                    if (cell) onOpenEnrichmentDetails(cell.rowId, cell.groupId)
-                  }
-                : undefined
-          }
-        />
-      )}
       <ColumnConfigSidebar
         config={columnConfig}
         onClose={onCloseSlideout}

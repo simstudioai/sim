@@ -42,7 +42,6 @@ import {
   useFolderRowDragDrop,
 } from '@/app/workspace/[workspaceId]/components/folders'
 import { reportBulkOutcome } from '@/app/workspace/[workspaceId]/components/resource/bulk-outcome'
-import { ResourceActionBar } from '@/app/workspace/[workspaceId]/components/resource/components/action-bar'
 import { ownerCell } from '@/app/workspace/[workspaceId]/components/resource/components/owner-cell'
 import type { BreadcrumbItem } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
 import type {
@@ -54,6 +53,7 @@ import {
   ResourceFilterPanel,
   ResourceFilterSection,
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
+import { ResourceSelectionActions } from '@/app/workspace/[workspaceId]/components/resource/components/selection-actions'
 import { timeCell } from '@/app/workspace/[workspaceId]/components/resource/components/time-cell'
 import type {
   ResourceCell,
@@ -76,6 +76,7 @@ import {
   KnowledgeBaseContextMenu,
   KnowledgeListContextMenu,
 } from '@/app/workspace/[workspaceId]/knowledge/components'
+import { KNOWLEDGE_BASE_COLUMNS } from '@/app/workspace/[workspaceId]/knowledge/knowledge-base-columns'
 import KnowledgeLoading from '@/app/workspace/[workspaceId]/knowledge/loading'
 import { canDeleteKnowledgeBase } from '@/app/workspace/[workspaceId]/knowledge/permissions'
 import {
@@ -115,17 +116,7 @@ const logger = createLogger('Knowledge')
 type KnowledgeResourceItem =
   { kind: 'base'; base: KnowledgeBaseData } | { kind: 'folder'; folder: WorkflowFolder }
 
-const COLUMNS: ResourceColumn[] = [
-  { id: 'name', header: 'Name' },
-  { id: 'documents', header: 'Documents', dropOrder: 6 },
-  { id: 'tokens', header: 'Tokens', dropOrder: 3 },
-  { id: 'connectors', header: 'Connectors', dropOrder: 5 },
-  { id: 'created', header: 'Created', dropOrder: 1 },
-  { id: 'owner', header: 'Owner', dropOrder: 2 },
-  { id: 'updated', header: 'Last updated', dropOrder: 7 },
-]
-
-const SEARCH_COLUMNS: ResourceColumn[] = [...COLUMNS, FOLDER_LOCATION_COLUMN]
+const SEARCH_COLUMNS: ResourceColumn[] = [...KNOWLEDGE_BASE_COLUMNS, FOLDER_LOCATION_COLUMN]
 
 const KNOWLEDGE_BASE_ICON = <Database className='size-3.5' />
 
@@ -1417,14 +1408,10 @@ function KnowledgeContent() {
   /** Stable identity so the memoized `Resource.Options` can bail; an inline object cannot. */
   const filterConfig = useMemo(() => ({ content: filterContent }), [filterContent])
 
-  /**
-   * Memoized element, not inline JSX: `Resource.Table` is `memo`'d, and a fresh overlay element
-   * every render would fail its shallow compare and re-render the whole list on any parent
-   * render — during an upload or a drag, that is every frame.
-   */
-  const actionBar = useMemo(
+  /** Memoized element, not inline JSX, so the memoized `Resource.Options` can bail. */
+  const selectionActions = useMemo(
     () => (
-      <ResourceActionBar
+      <ResourceSelectionActions
         selectedCount={selectedRowIds.size}
         onMove={hasEditRole ? handleBulkMove : undefined}
         moveOptions={hasEditRole ? bulkMoveOptions : undefined}
@@ -1513,6 +1500,7 @@ function KnowledgeContent() {
           sort={sortConfig}
           filterTags={filterTags}
           filter={filterConfig}
+          selection={selectionActions}
           actions={pageActions}
         />
         {error && (
@@ -1527,7 +1515,7 @@ function KnowledgeContent() {
         ) : null}
         <Resource.Table
           virtualized
-          columns={isSearching ? SEARCH_COLUMNS : COLUMNS}
+          columns={isSearching ? SEARCH_COLUMNS : KNOWLEDGE_BASE_COLUMNS}
           rows={rows}
           emptyState={
             listState === 'empty' ? (
@@ -1549,7 +1537,6 @@ function KnowledgeContent() {
           rowDragDrop={rowDragDropConfig}
           onRowClick={handleRowClick}
           onRowContextMenu={handleRowContextMenu}
-          overlay={actionBar}
         />
       </Resource>
 

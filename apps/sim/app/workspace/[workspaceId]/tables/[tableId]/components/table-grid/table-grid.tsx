@@ -114,7 +114,7 @@ const COLUMN_DRAG_SCROLL_HOT_ZONE_PX = 48
 const COLUMN_DRAG_SCROLL_MAX_VELOCITY_PX = 14
 
 /**
- * Snapshot of grid selection state the wrapper needs to render `<TableActionBar>`.
+ * Snapshot of grid selection state the wrapper needs to render `<TableSelectionActions>`.
  * Fired from a `useEffect` so the callback identity doesn't drive re-renders.
  */
 export interface SelectionSnapshot {
@@ -252,7 +252,7 @@ interface TableGridProps {
   onStopRow: (rowId: string) => void
   /**
    * Fired whenever the action-bar selection or running-count derivations
-   * change. Wrapper uses this to render <TableActionBar>.
+   * change. Wrapper uses this to render <TableSelectionActions>.
    */
   onSelectionChange: (state: SelectionSnapshot) => void
   /** Filter + sort. Lifted to wrapper so a single `useTable` call serves both. */
@@ -4625,7 +4625,7 @@ export function TableGrid({
     return classifyExecStatusMix(rows, new Set(selectedRunScope.rowIds), selectedRunScope.groupIds)
   }, [selectedRunScope, rows])
 
-  // Emit selection snapshots so the wrapper can render <TableActionBar>.
+  // Emit selection snapshots so the wrapper can render <TableSelectionActions>.
   // The grid can't fold this into individual event handlers (running counts
   // come from React Query refetches, not user events) so it's intentionally
   // an effect — but we content-compare against the last sent snapshot so a

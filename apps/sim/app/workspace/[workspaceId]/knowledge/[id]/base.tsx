@@ -74,12 +74,12 @@ import { copyRecordId } from '@/app/workspace/[workspaceId]/components/row-actio
 import { SearchHighlight } from '@/app/workspace/[workspaceId]/components/search-highlight/search-highlight'
 import { DocumentTagsModal } from '@/app/workspace/[workspaceId]/knowledge/[id]/[documentId]/components'
 import {
-  ActionBar,
   AddConnectorModal,
   AddDocumentsModal,
   BaseTagsModal,
   ConnectorsSection,
   DocumentContextMenu,
+  KnowledgeSelectionActions,
   RenameDocumentModal,
 } from '@/app/workspace/[workspaceId]/knowledge/[id]/components'
 import { DOCUMENT_COLUMNS } from '@/app/workspace/[workspaceId]/knowledge/[id]/document-columns'
@@ -1288,6 +1288,25 @@ export function KnowledgeBase({
           filter={filterContent ? { content: filterContent } : undefined}
           filterTags={filterTags}
           aside={connectorBadges}
+          selection={
+            <KnowledgeSelectionActions
+              selectedCount={selectedDocumentsList.length}
+              onEnable={disabledCount > 0 ? handleBulkEnable : undefined}
+              onDisable={enabledCount > 0 ? handleBulkDisable : undefined}
+              onDelete={handleBulkDelete}
+              enabledCount={enabledCount}
+              disabledCount={disabledCount}
+              isLoading={isBulkOperating}
+              totalCount={pagination.total}
+              isAllPageSelected={isAllSelected}
+              isAllSelected={isSelectAllMode}
+              onSelectAll={isPlaceholderDocuments ? undefined : () => setIsSelectAllMode(true)}
+              onClearSelectAll={() => {
+                setIsSelectAllMode(false)
+                setSelectedDocuments(new Set())
+              }}
+            />
+          }
           actions={embedded ? undefined : pageActions}
         />
         {knowledgeBaseError && (
@@ -1340,28 +1359,6 @@ export function KnowledgeBase({
             totalPages,
             onPageChange: (page) => setCurrentPage(page),
           }}
-          overlay={
-            <ActionBar
-              className={
-                totalPages > 1 ? 'bottom-[max(72px,env(safe-area-inset-bottom))]' : undefined
-              }
-              selectedCount={selectedDocumentsList.length}
-              onEnable={disabledCount > 0 ? handleBulkEnable : undefined}
-              onDisable={enabledCount > 0 ? handleBulkDisable : undefined}
-              onDelete={handleBulkDelete}
-              enabledCount={enabledCount}
-              disabledCount={disabledCount}
-              isLoading={isBulkOperating}
-              totalCount={pagination.total}
-              isAllPageSelected={isAllSelected}
-              isAllSelected={isSelectAllMode}
-              onSelectAll={isPlaceholderDocuments ? undefined : () => setIsSelectAllMode(true)}
-              onClearSelectAll={() => {
-                setIsSelectAllMode(false)
-                setSelectedDocuments(new Set())
-              }}
-            />
-          }
         />
       </Resource>
 
