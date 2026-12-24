@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { QueryLoadError } from '@/components/resource-states'
 import type { SettingsAction } from '@/components/settings/settings-header'
+import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
 import { LoadingStatus } from '@/components/ui'
 import { readableData } from '@/lib/api/client/errors'
 import { PEOPLE_GRAPH_MAX_PEOPLE } from '@/lib/api/contracts/people'
@@ -88,7 +89,9 @@ export function People({ organizationId }: PeopleProps) {
   // A chart cut short can't hold everyone, so its search asks the server, which finds anyone.
   const searchesServer = Boolean(data?.truncated && query)
   const found = usePeople(organizationId, query, { enabled: searchesServer })
-  const serverMatches = searchesServer ? found.data?.pages[0]?.people : undefined
+  const serverMatches = searchesServer
+    ? found.data?.pages.flatMap((page) => page.people)
+    : undefined
 
   const pick = (memberId: string) =>
     void setView({ focus: memberId, search: null }, { history: 'push' })
@@ -101,6 +104,8 @@ export function People({ organizationId }: PeopleProps) {
   }
   const pickFirstMatch = () => {
     if (searchesServer) {
+      // Until the current query's results arrive, the list still shows the last query's.
+      if (found.isPlaceholderData) return
       const first = serverMatches?.[0]
       if (!first) return
       if (tree?.indexOf.has(first.memberId)) pick(first.memberId)
@@ -173,33 +178,43 @@ export function People({ organizationId }: PeopleProps) {
       )}
       {searchesServer ? (
         <div className='min-h-0 flex-1 overflow-y-auto px-4 pb-4 md:px-page-inline'>
-          {found.error ? (
+          {found.error && !found.isFetchNextPageError ? (
             <QueryLoadError query={found} fallback="Couldn't search people" />
           ) : serverMatches?.length === 0 ? (
             <EmptyLine>No matching people</EmptyLine>
           ) : serverMatches ? (
-            <ul className={activityListClass}>
-              {serverMatches.map((person) => (
-                <ActivityRow
-                  key={person.memberId}
-                  href={
-                    tree?.indexOf.has(person.memberId)
-                      ? pickHref(person.memberId)
-                      : profileHref(person.memberId)
-                  }
-                  leading={
-                    <Avatar
-                      size='sm'
-                      name={person.name || person.email}
-                      src={person.image}
-                      aria-hidden
-                    />
-                  }
-                  title={person.name || person.email}
-                  detail={person.title || person.email}
-                />
-              ))}
-            </ul>
+            <>
+              <ul className={activityListClass}>
+                {serverMatches.map((person) => (
+                  <ActivityRow
+                    key={person.memberId}
+                    href={
+                      tree?.indexOf.has(person.memberId)
+                        ? pickHref(person.memberId)
+                        : profileHref(person.memberId)
+                    }
+                    leading={
+                      <Avatar
+                        size='sm'
+                        name={person.name || person.email}
+                        src={person.image}
+                        aria-hidden
+                      />
+                    }
+                    title={person.name || person.email}
+                    detail={person.title || person.email}
+                  />
+                ))}
+              </ul>
+              <SettingsListPagination
+                hasNextPage={found.hasNextPage && !found.isPlaceholderData}
+                isFetchingNextPage={found.isFetchingNextPage}
+                isFetchNextPageError={found.isFetchNextPageError}
+                error={found.error}
+                fetchNextPage={found.fetchNextPage}
+                fallback="Couldn't load more people"
+              />
+            </>
           ) : (
             <LoadingStatus>Searching people…</LoadingStatus>
           )}

@@ -168502,15 +168502,7 @@
         }
       ],
       "expressions": [],
-      "codeFences": [
-        {
-          "lang": "text",
-          "meta": null,
-          "sha256": "b2a0295949210edfa70720fda01f5bec1c8eb49c5e9644fc5bcff8802af46a0e",
-          "bytes": 44,
-          "line": 10
-        }
-      ],
+      "codeFences": [],
       "links": [
         "/logs-debugging",
         "/platform/enterprise/access-control",
