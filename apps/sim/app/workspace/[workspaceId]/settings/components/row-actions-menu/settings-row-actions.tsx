@@ -60,7 +60,7 @@ export function RowPrimaryAction({ action, subject }: RowPrimaryActionProps) {
       variant='border-shadow'
       disabled={action.disabled}
       disabledReason={action.disabledReason}
-      onClick={action.onSelect}
+      onClick={(event) => action.onSelect?.(event.nativeEvent)}
       aria-label={ariaLabel}
       aria-expanded={action.expanded}
       leftIcon={action.icon}
