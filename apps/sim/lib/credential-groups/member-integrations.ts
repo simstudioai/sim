@@ -200,7 +200,7 @@ export function memberIntegrationEntries(
         ? 'Access follows project permissions'
         : !policies
           ? undefined
-          : approval?.available === false
+          : approval?.available === false || !available
             ? 'Currently unavailable'
             : approval?.withheld
               ? SEARCH_ACCESS_NEEDED
@@ -221,7 +221,7 @@ export function memberIntegrationEntries(
       accounts,
       ready,
       managed: provider === 'gitlab',
-      requestableSource: requestableSourceOf(provider, approval),
+      requestableSource: available ? requestableSourceOf(provider, approval) : undefined,
       description,
       permissionAccountIds: accounts
         .filter((account) => permissionIds.has(account.credentialId))

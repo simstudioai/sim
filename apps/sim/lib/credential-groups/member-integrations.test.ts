@@ -35,6 +35,7 @@ const settings = (viewerAccounts: unknown[], viewerMcpAccounts: unknown[] = []) 
       mcpServers: [
         { id: 'notion-server', managedConnectorId: 'notion', enabled: true },
         { id: 'lucid-server', managedConnectorId: 'lucid', enabled: true },
+        { id: 'hubspot-server', managedConnectorId: 'hubspot', enabled: true },
       ],
     },
     assistantProviders: [],
@@ -157,5 +158,16 @@ describe('a source limited to people with a grant', () => {
       entryFor('notion', [], connected, [approved('notion', false)])?.requestableSource
     ).toBeUndefined()
     expect(entryFor('notion', [], connected)?.requestableSource).toBeUndefined()
+  })
+
+  it('offers no request while the connector the source needs is unavailable', () => {
+    const entry = entryFor(
+      'hubspot',
+      [],
+      [mcpAccount(1, 'hubspot-server')],
+      [{ ...approved('hubspot', false), withheld: true } as SearchIntegrationStatus]
+    )
+    expect(entry).toMatchObject({ ready: false, description: 'Currently unavailable' })
+    expect(entry?.requestableSource).toBeUndefined()
   })
 })

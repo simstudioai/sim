@@ -52,6 +52,7 @@ export function LoseSourceModal({ action, organizationId, type, onClose }: LoseS
   return (
     <ChipConfirmModal
       open
+      defaultAction='none'
       onOpenChange={(open) => {
         if (!open && !update.isPending) onClose()
       }}
