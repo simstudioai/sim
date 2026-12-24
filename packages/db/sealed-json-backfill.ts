@@ -93,7 +93,7 @@ function holdsForeignEnvelope(text: string, keyId: string): boolean {
 }
 
 /** The ids of the next batch: up to `batchSize` rows, cut where their stored bytes pass the cap. */
-export function takeWithinBytes(
+function takeWithinBytes(
   sizes: { id: string; size: number }[],
   maxBatchBytes: number
 ): string[] {
