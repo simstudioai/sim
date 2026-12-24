@@ -162,7 +162,32 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
   // With the transcript open over Ask, pressing Ask returns to it rather than closing it.
   const toggleAsk =
     askOpen && !transcriptOpen ? closeAsk : () => void setPanel({ panel: 'ask', line: null })
-  const hasViews = meeting.isOwner || !meeting.transcriptUnavailable || canAsk
+  const hasViews = !meeting.transcriptUnavailable || canAsk
+  // The Transcript and Ask toggles end the tabs line; with no tabs, they end the subject row.
+  const panelToggles = hasViews ? (
+    <div className='flex shrink-0 items-center gap-1'>
+      {!meeting.transcriptUnavailable && (
+        <Chip
+          leftIcon={FileText}
+          active={transcriptOpen}
+          aria-pressed={transcriptOpen}
+          onClick={toggleTranscript}
+        >
+          Transcript
+        </Chip>
+      )}
+      {canAsk && (
+        <Chip
+          leftIcon={MessageSquareText}
+          active={askOpen}
+          aria-pressed={askOpen}
+          onClick={toggleAsk}
+        >
+          Ask
+        </Chip>
+      )}
+    </div>
+  ) : undefined
 
   return (
     <Resource>
@@ -215,7 +240,9 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
                 stopped && deleteAction(() => setDeleting(true)),
               ]}
             />
-          ) : undefined,
+          ) : (
+            panelToggles
+          ),
           actions: [
             ...(recorder && isBeingRecorded
               ? [
@@ -234,39 +261,16 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
           ],
         }}
         tabs={
-          hasViews && (
+          meeting.isOwner && (
             <>
-              {meeting.isOwner && (
-                <ChipTabs
-                  aria-label='Meeting view'
-                  value={shownTab}
-                  options={MEETING_TABS}
-                  onChange={(next) => void setPanel({ tab: next })}
-                />
-              )}
+              <ChipTabs
+                aria-label='Meeting view'
+                value={shownTab}
+                options={MEETING_TABS}
+                onChange={(next) => void setPanel({ tab: next })}
+              />
               {/* The panels open on the right, so their toggles end the line. */}
-              <div className='ml-auto flex shrink-0 items-center gap-1'>
-                {!meeting.transcriptUnavailable && (
-                  <Chip
-                    leftIcon={FileText}
-                    active={transcriptOpen}
-                    aria-pressed={transcriptOpen}
-                    onClick={toggleTranscript}
-                  >
-                    Transcript
-                  </Chip>
-                )}
-                {canAsk && (
-                  <Chip
-                    leftIcon={MessageSquareText}
-                    active={askOpen}
-                    aria-pressed={askOpen}
-                    onClick={toggleAsk}
-                  >
-                    Ask
-                  </Chip>
-                )}
-              </div>
+              <div className='ml-auto md:-mr-2'>{panelToggles}</div>
             </>
           )
         }
