@@ -63,6 +63,7 @@ import {
   FILTER_SECTION_LABEL_CLASS,
   ResourceFilterSection,
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
+import { StatusText } from '@/app/workspace/[workspaceId]/components/resource/components/status-text'
 import type {
   ResourceCell,
   ResourceRow,
@@ -157,10 +158,7 @@ interface KnowledgeBaseProps {
   embedded?: boolean
 }
 
-/**
- * A document's indexing state as coloured text, the way Logs shows a run: work in progress in
- * the accent, waiting in warning ink, a failure in error ink, everything settled in muted ink.
- */
+/** A document's indexing state as {@link StatusText}: processing moves, a failure needs a look. */
 function DocumentStatusText({ doc }: { doc: DocumentData }) {
   const status = getDocumentIndexingStatus(doc)
   const label =
@@ -169,15 +167,8 @@ function DocumentStatusText({ doc }: { doc: DocumentData }) {
         ? 'Enabled'
         : 'Disabled'
       : (DOCUMENT_STATUS_LABELS[status] ?? 'Unknown')
-  const textClass =
-    status === 'processing'
-      ? 'text-[var(--brand-blue)]'
-      : status === 'failed'
-        ? 'text-[var(--text-error)]'
-        : status === 'pending'
-          ? 'text-[var(--warning)]'
-          : 'text-[var(--text-muted)]'
-  return <span className={cn('truncate whitespace-nowrap', textClass)}>{label}</span>
+  const tone = status === 'processing' ? 'active' : status === 'failed' ? 'failed' : 'settled'
+  return <StatusText tone={tone}>{label}</StatusText>
 }
 
 const DOCUMENT_STATUS_LABELS: Partial<Record<string, string>> = {

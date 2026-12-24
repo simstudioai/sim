@@ -19,6 +19,7 @@ import {
 } from '@sim/emcn/icons'
 import { getDocumentIcon } from '@/components/icons/document-icons'
 import { terminalIdFromResourceId } from '@/lib/terminal/resource-id'
+import { STATUS_TONE_COLOR } from '@/app/workspace/[workspaceId]/components/resource/components/status-text'
 import { BrowserTabIcon } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-registry/browser-tab-icon'
 import { TerminalTabIcon } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-registry/terminal-tab-icon'
 import type {
@@ -113,7 +114,7 @@ function LogDropdownItem({ item }: DropdownItemRenderProps) {
   const workflowName = (item.workflowName as string) ?? item.name
   const time = (item.time as string) ?? ''
   const status = getDisplayStatus(item.status as string | null | undefined)
-  const statusColor = status === 'info' ? null : STATUS_CONFIG[status].color
+  const statusColor = status === 'info' ? null : STATUS_TONE_COLOR[STATUS_CONFIG[status].tone]
   return (
     <>
       <Library className='size-4 shrink-0 text-[var(--text-icon)]' />

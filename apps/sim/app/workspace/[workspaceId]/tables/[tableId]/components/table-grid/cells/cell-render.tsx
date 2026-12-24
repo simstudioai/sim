@@ -8,6 +8,7 @@ import { parse } from 'tldts'
 import { Favicon } from '@/components/favicon'
 import type { RowExecutionMetadata, SelectOption } from '@/lib/table'
 import { columnTypeOf } from '@/lib/table/column-types'
+import { StatusText } from '@/app/workspace/[workspaceId]/components/resource/components/status-text'
 import { RunStatusText } from '@/app/workspace/[workspaceId]/logs/utils'
 import type { TimezoneState } from '@/hooks/queries/general-settings'
 import { storageToDisplay } from '../../../utils'
@@ -336,7 +337,7 @@ export function CellRender({ kind, isEditing }: CellRenderProps): React.ReactEle
     case 'queued':
       return (
         <Wrap isEditing={isEditing}>
-          <SettledStatusText>Queued</SettledStatusText>
+          <StatusText tone='settled'>Queued</StatusText>
         </Wrap>
       )
 
@@ -344,7 +345,7 @@ export function CellRender({ kind, isEditing }: CellRenderProps): React.ReactEle
       return (
         <Wrap isEditing={isEditing}>
           <StatusTooltip tip={`Waiting on ${kind.labels.map((l) => `"${l}"`).join(', ')}`}>
-            <SettledStatusText>Waiting</SettledStatusText>
+            <StatusText tone='settled'>Waiting</StatusText>
           </StatusTooltip>
         </Wrap>
       )
@@ -445,14 +446,14 @@ export function CellRender({ kind, isEditing }: CellRenderProps): React.ReactEle
     case 'not-found':
       return (
         <Wrap isEditing={isEditing}>
-          <SettledStatusText>Not found</SettledStatusText>
+          <StatusText tone='settled'>Not found</StatusText>
         </Wrap>
       )
 
     case 'no-output':
       return (
         <Wrap isEditing={isEditing}>
-          <SettledStatusText>No output</SettledStatusText>
+          <StatusText tone='settled'>No output</StatusText>
         </Wrap>
       )
 
@@ -474,18 +475,6 @@ interface WrapProps {
 function Wrap({ isEditing, children }: WrapProps) {
   if (!isEditing) return <>{children}</>
   return <div className='invisible'>{children}</div>
-}
-
-interface SettledStatusTextProps {
-  children: React.ReactNode
-}
-
-/**
- * A cell state with no run behind it yet (queued, waiting) or nothing left to show (not found,
- * no output), in the settled muted ink of {@link RunStatusText}.
- */
-function SettledStatusText({ children }: SettledStatusTextProps) {
-  return <span className='whitespace-nowrap text-[var(--text-muted)]'>{children}</span>
 }
 
 interface StatusTooltipProps {

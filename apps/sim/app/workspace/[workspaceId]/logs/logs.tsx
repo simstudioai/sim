@@ -48,6 +48,7 @@ import type {
   SearchConfig,
   SortConfig,
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
+import { STATUS_TONE_COLOR } from '@/app/workspace/[workspaceId]/components/resource/components/status-text'
 import { timeCell } from '@/app/workspace/[workspaceId]/components/resource/components/time-cell'
 import type { ResourceRow } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import {
@@ -1104,11 +1105,11 @@ const STATUS_FILTER_OPTIONS = (Object.keys(STATUS_CONFIG) as LogStatus[])
   .map((status) => ({
     value: status,
     label: STATUS_CONFIG[status].label,
-    // A muted dot would look the same for every muted status, so those carry no dot.
+    // A muted dot would look the same for every settled status, so those carry no dot.
     icon:
-      STATUS_CONFIG[status].color === 'var(--text-muted)'
+      STATUS_CONFIG[status].tone === 'settled'
         ? undefined
-        : getColorIcon(STATUS_CONFIG[status].color),
+        : getColorIcon(STATUS_TONE_COLOR[STATUS_CONFIG[status].tone]),
   }))
 
 interface LogsFilterPanelProps {
