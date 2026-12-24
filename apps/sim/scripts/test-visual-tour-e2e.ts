@@ -29,6 +29,7 @@ import {
   v2CreateWorkflowContract,
 } from '@/lib/api/contracts/v2/workflows'
 import { createWorkspaceFileContract } from '@/lib/api/contracts/workspace-files'
+import { getCredentialGroupProviderId } from '@/lib/credential-groups/providers'
 import { nKeysBetween } from '@/lib/table/order-key'
 import { LIGHT_MODE_SEGMENTS } from '@/app/_shell/providers/theme-provider'
 import { TABLE_LIST_STALE_TIME } from '@/hooks/queries/utils/table-keys'
@@ -2664,6 +2665,41 @@ function buildSteps(editorWorkflowId: string | undefined) {
     },
     {
       area: 'state',
+      page: 'org-home-widgets',
+      path: `${org}/home`,
+      setup: connectedMailAndCalendar,
+      ready: async (page) => {
+        await shows('Weekly support summary')(page)
+        await shows('Customer call: Contoso')(page)
+      },
+    },
+    {
+      area: 'state',
+      page: 'org-home-customize',
+      path: `${org}/home`,
+      setup: connectedMailAndCalendar,
+      ready: shows('Weekly support summary'),
+      act: async (page) => {
+        await page.getByRole('button', { name: 'Customize Home', exact: true }).click()
+        await expect(
+          page.getByRole('menuitemcheckbox', { name: 'Calendar', exact: true })
+        ).toBeVisible()
+      },
+    },
+    {
+      area: 'state',
+      page: 'org-home-recents-hover',
+      path: `${org}/home`,
+      ready: shows('Launch plan'),
+      act: async (page) => {
+        await page.getByRole('link', { name: 'Launch plan', exact: true }).hover()
+        await expect(
+          page.getByRole('button', { name: 'Remove Launch plan from Recents', exact: true })
+        ).toBeVisible()
+      },
+    },
+    {
+      area: 'state',
       page: 'org-search-no-results',
       path: `${org}/home?q=zzqx%20no%20match`,
       ready: shows('No matching results'),
@@ -3163,6 +3199,127 @@ function answerDeployedChat(page: Page) {
       body: frames.map((frame) => `data: ${JSON.stringify(frame)}\n\n`).join(''),
     })
   })
+}
+
+/** The UTC instant of midnight on `date` (`YYYY-MM-DD`) in `timeZone`. */
+function zonedMidnight(date: string, timeZone: string) {
+  const guess = Date.parse(`${date}T00:00:00Z`)
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+      .formatToParts(new Date(guess))
+      .map((part) => [part.type, part.value])
+  )
+  const wall = Date.parse(
+    `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:00Z`
+  )
+  return guess - (wall - guess)
+}
+
+const TOUR_MAIL_ACCOUNT = { credentialId: 'tour-gmail', displayName: 'avery@northwind.test' }
+const TOUR_CALENDAR_ACCOUNT = {
+  credentialId: 'tour-calendar',
+  displayName: 'avery@northwind.test',
+}
+
+/**
+ * Gives the viewer a connected Gmail and Google Calendar account, and answers Home's Email and
+ * Calendar reads with a day of mail and meetings: CI has no Google accounts to read, and this is
+ * what puts the account widgets on Home.
+ */
+function connectedMailAndCalendar(page: Page) {
+  return Promise.all([
+    page.route(appPath(/^\/api\/organizations\/[^/]+\/connected-accounts$/), async (route) => {
+      if (route.request().method() !== 'GET') return route.fallback()
+      const response = await route.fetch()
+      const body = toRecord(await response.json())
+      const viewerAccounts = Array.isArray(body.viewerAccounts) ? body.viewerAccounts : []
+      const assistantProviders = Array.isArray(body.assistantProviders)
+        ? body.assistantProviders
+        : []
+      return route.fulfill({
+        response,
+        json: {
+          ...body,
+          assistantProviders: [...new Set([...assistantProviders, 'gmail', 'google-calendar'])],
+          viewerAccounts: [
+            ...viewerAccounts,
+            ...(
+              [
+                [TOUR_MAIL_ACCOUNT, 'gmail'],
+                [TOUR_CALENDAR_ACCOUNT, 'google-calendar'],
+              ] as const
+            ).map(([account, provider]) => ({
+              ...account,
+              providerId: getCredentialGroupProviderId(provider),
+              groupId: 'tour-group',
+              optionId: `tour-${provider}`,
+              status: 'active',
+              sites: [],
+            })),
+          ],
+        },
+      })
+    }),
+    page.route(appPath(/^\/api\/organizations\/[^/]+\/home\/email$/), (route) => {
+      const now = Date.now()
+      const threads = (
+        [
+          ['Jordan Lee', 'Launch review notes and the open questions for Friday'],
+          ['Morgan Patel', 'Re: Refund policy update'],
+          ['Riley Chen', 'Quarterly planning handbook comments'],
+          ['Support digest', 'Weekly support summary'],
+          ['Taylor Brooks', 'Contract renewal for Contoso'],
+        ] as const
+      ).map(([sender, subject], index) => ({
+        id: `tour-thread-${index}`,
+        credentialId: TOUR_MAIL_ACCOUNT.credentialId,
+        sender,
+        subject,
+        receivedAt: new Date(now - (index * 3 + 1) * 60 * 60 * 1000).toISOString(),
+        ...(index === 1 ? { messageCount: 3 } : {}),
+        url: `https://mail.google.com/mail/u/0/#inbox/tour-thread-${index}`,
+      }))
+      return route.fulfill({
+        json: { accounts: [{ ...TOUR_MAIL_ACCOUNT, state: 'ready' }], threads },
+      })
+    }),
+    page.route(appPath(/^\/api\/organizations\/[^/]+\/home\/calendar$/), (route) => {
+      const query = new URL(route.request().url()).searchParams
+      const date = query.get('date') ?? new Date().toISOString().slice(0, 10)
+      const start = zonedMidnight(date, query.get('timeZone') ?? 'UTC')
+      const at = (hours: number) => new Date(start + hours * 60 * 60 * 1000).toISOString()
+      const events = (
+        [
+          ['Launch review', 9, 10],
+          ['Design sync', 11, 11.5],
+          ['Customer call: Contoso', 13, 14],
+          ['Planning', 15.5, 16.5],
+        ] as const
+      ).map(([title, from, to], index) => ({
+        id: `tour-event-${index}`,
+        credentialId: TOUR_CALENDAR_ACCOUNT.credentialId,
+        title,
+        allDay: false,
+        startAt: at(from),
+        endAt: at(to),
+      }))
+      return route.fulfill({
+        json: {
+          accounts: [{ ...TOUR_CALENDAR_ACCOUNT, state: 'ready' }],
+          window: { startAt: at(0), endAt: at(24) },
+          events,
+        },
+      })
+    }),
+  ])
 }
 
 /** Pages whose stalled request the app has sent, so a loading capture knows it is mid-load. */
