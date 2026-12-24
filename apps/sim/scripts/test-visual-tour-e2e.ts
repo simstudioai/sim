@@ -1017,6 +1017,14 @@ async function shoot(page: Page, holder: StepObserver, lane: Lane, step: Step) {
       ...events.consoleErrors.filter((e) => BREAKING_CONSOLE_ERROR.test(e)),
     ]
     if (breaking.length) throw new BreakageError(`Page errors: ${breaking.join(' | ')}`)
+    // An act can raise a loader of its own, so the capture waits once more for it to clear.
+    await expect(page.locator(SPLASH), {
+      message: 'the splash was showing at capture',
+    }).toHaveCount(0, { timeout: 15_000 })
+    if (!step.loading) {
+      const busy = await waitForNoBusyIndicators(page, 15_000)
+      if (busy.length) throw new Error(`The page was still loading at capture: ${busy.join(', ')}`)
+    }
     const file = resolve(artifactDirectory, `${name}.png`)
     await page.screenshot({
       path: file,
@@ -3331,6 +3339,7 @@ function buildSteps(editorWorkflowId: string | undefined) {
       path: `/chat/${publicChatIdentifier}`,
       signedOut: true,
       ready: shows(publicChatWelcome),
+      act: pinGitHubStars,
     },
     {
       area: 'public',
@@ -3344,6 +3353,7 @@ function buildSteps(editorWorkflowId: string | undefined) {
         await page.keyboard.press('Enter')
         await shows(MARKDOWN_SAMPLE_END)(page)
         await assertProseGap(page, MARKDOWN_SAMPLE_PARAGRAPHS, 12)
+        await pinGitHubStars(page)
       },
     },
     {
@@ -3603,6 +3613,20 @@ function answerDeployedChat(page: Page) {
   })
 }
 
+/**
+ * The deployed chat's header streams in GitHub's live star count, rendered on the server where the
+ * tour cannot route it, so the capture pins one count. Below 768 px the link is attached but hidden.
+ */
+async function pinGitHubStars(page: Page) {
+  const link = page.locator('a[href="https://github.com/simstudioai/sim"]')
+  await expect(link).toBeAttached({ timeout: 15_000 })
+  await link.evaluate((element) => {
+    element.setAttribute('aria-label', 'GitHub repository, 28.9k stars')
+    const count = element.querySelector('span')
+    if (count) count.textContent = '28.9k'
+  })
+}
+
 /** The UTC instant of midnight on `date` (`YYYY-MM-DD`) in `timeZone`. */
 function zonedMidnight(date: string, timeZone: string) {
   const guess = Date.parse(`${date}T00:00:00Z`)
@@ -3842,6 +3866,13 @@ function buildStressQueues(
     await expect(page.getByRole('textbox', { name: 'Message', exact: true })).toBeVisible()
   }
   const logsReady = shows('Pipeline 06')
+  /** The workflow editor drew its panel and canvas, past the canvas's own loader. */
+  const editorReady = async (page: Page) => {
+    await expect(
+      page.getByRole('complementary', { name: 'Workflow panel', exact: true })
+    ).toBeVisible({ timeout: 90_000 })
+    await expect(page.locator('.react-flow__pane')).toBeVisible({ timeout: 60_000 })
+  }
   /**
    * The tables and knowledge lists virtualize their rows, and the crowded workspace sorts any
    * one seeded name out of view, so this waits for rows rather than one name.
@@ -3968,13 +3999,19 @@ function buildStressQueues(
       area: 'data',
       page: 'workflow-html-name',
       path: `${ws}/w/${stressWorkflowIds[4]}`,
-      ready: shows('<b>x</b>'),
+      ready: async (page) => {
+        await editorReady(page)
+        await shows('<b>x</b>')(page)
+      },
     },
     {
       area: 'data',
       page: 'workflow-one-word-name',
       path: `${ws}/w/${stressWorkflowIds[0]}`,
-      ready: shows(ONE_WORD),
+      ready: async (page) => {
+        await editorReady(page)
+        await shows(ONE_WORD)(page)
+      },
     },
     {
       area: 'data',
@@ -4073,13 +4110,23 @@ function buildStressQueues(
       path: `${ws}/settings/custom-tools`,
       landAnywhere: true,
     },
-    // Read-only hides commands by role: no Add key, New server, New fork or New sandbox here.
-    ...(['byok', 'mcp', 'workflow-mcp-servers', 'forks', 'sandboxes'] as const).map((section) => ({
+    // Read-only hides commands by role: no Add key, New server or New sandbox here.
+    ...(['byok', 'mcp', 'workflow-mcp-servers', 'sandboxes'] as const).map((section) => ({
       area: 'read-only',
       page: `settings-${section}`,
       path: `${ws}/settings/${section}`,
       landAnywhere: true,
     })),
+    // Forks is admins' only, so a reader's link lands on General.
+    {
+      area: 'read-only',
+      page: 'settings-forks-redirect',
+      path: `${ws}/settings/forks`,
+      landAnywhere: true,
+      ready: async (page) => {
+        await expect(page).toHaveURL(new RegExp(`${ws}/settings/general([?#]|$)`))
+      },
+    },
   ]
   const member: Step[] = [
     { area: 'org-member', page: 'home', path: `${org}/home`, ready: composerReady },
