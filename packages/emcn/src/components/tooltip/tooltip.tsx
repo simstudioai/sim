@@ -201,12 +201,14 @@ export function useFloatingTooltip(
     return {
       onPointerEnter: (event) => {
         if (event.pointerType === 'touch') return
-        const press = pressPointRef.current
+        const press = pressPointRef.current ?? lastPressPoint
         if (
           press &&
           Math.hypot(event.clientX - press.x, event.clientY - press.y) < PRESS_REENTRY_DISTANCE
-        )
+        ) {
+          pressPointRef.current = press
           return
+        }
         pressPointRef.current = null
         dismissedRef.current = false
         if (!canShowRef.current(event.currentTarget)) return
@@ -477,6 +479,12 @@ const FOCUS_NAVIGATION_KEYS = new Set([
 
 /** Whether the last key or pointer press was one that moves focus. */
 let lastPressNavigates = false
+/**
+ * Where the last pointer press anywhere landed. A control that appears under that still pointer
+ * (a panel's Close opening over the button that opened it) shows no bubble until the pointer
+ * leaves and comes back, the same hold a press on the trigger itself gets.
+ */
+let lastPressPoint: { x: number; y: number } | null = null
 let pressTrackerInstalled = false
 
 function installPressTracker() {
@@ -491,12 +499,16 @@ function installPressTracker() {
   )
   document.addEventListener(
     'pointerdown',
-    () => {
+    (event) => {
       lastPressNavigates = false
+      lastPressPoint = { x: event.clientX, y: event.clientY }
     },
     true
   )
 }
+
+/** Installed on load, so a press before any tooltip has mounted still counts. */
+installPressTracker()
 
 /**
  * Whether the person moved focus here from the keyboard: the element matches `:focus-visible`
