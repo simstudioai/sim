@@ -515,7 +515,8 @@ export function VariablesInput({
                             disabled={isReadOnly}
                             className={cn(
                               'min-h-[120px] font-mono text-sm [letter-spacing:inherit] text-transparent caret-[var(--text-primary)] placeholder:text-[var(--text-muted)]',
-                              dragHighlight[assignment.id] && 'ring-2 ring-blue-500 ring-offset-2'
+                              dragHighlight[assignment.id] &&
+                                'ring-2 ring-[var(--focus-ring)] ring-offset-2'
                             )}
                             style={{
                               wordBreak: 'break-word',
@@ -530,10 +531,9 @@ export function VariablesInput({
                               if (el) overlayRefs.current[assignment.id] = el
                             }}
                             className={cn(
-                              'absolute inset-0 flex items-start overflow-auto bg-transparent px-3 py-2 font-mono text-sm',
+                              'absolute inset-0 flex scrollbar-none items-start overflow-auto bg-transparent px-3 py-2 font-mono text-sm',
                               !isReadOnly && 'pointer-events-none'
                             )}
-                            style={{ scrollbarWidth: 'none' }}
                           >
                             <div className='w-full break-words whitespace-pre-wrap'>
                               {formatDisplayText(assignment.value || '', {
@@ -585,7 +585,8 @@ export function VariablesInput({
                             autoComplete='off'
                             className={cn(
                               'allow-scroll w-full overflow-x-auto overflow-y-hidden [letter-spacing:inherit] text-transparent caret-[var(--text-primary)]',
-                              dragHighlight[assignment.id] && 'ring-2 ring-blue-500 ring-offset-2'
+                              dragHighlight[assignment.id] &&
+                                'ring-2 ring-[var(--focus-ring)] ring-offset-2'
                             )}
                             onDrop={(e) => handleDrop(e, assignment.id)}
                             onDragOver={(e) => handleDragOver(e, assignment.id)}
@@ -596,15 +597,11 @@ export function VariablesInput({
                               if (el) overlayRefs.current[assignment.id] = el
                             }}
                             className={cn(
-                              'absolute inset-0 flex items-center overflow-x-auto bg-transparent px-2 py-1.5 font-sans text-sm',
+                              'absolute inset-0 flex scrollbar-none items-center overflow-x-auto bg-transparent px-2 py-1.5 font-sans text-sm',
                               !isReadOnly && 'pointer-events-none'
                             )}
-                            style={{ scrollbarWidth: 'none' }}
                           >
-                            <div
-                              className='w-full whitespace-pre'
-                              style={{ scrollbarWidth: 'none', minWidth: 'fit-content' }}
-                            >
+                            <div className='w-full min-w-fit whitespace-pre'>
                               {formatDisplayText(
                                 assignment.value || '',
                                 accessiblePrefixes

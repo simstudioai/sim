@@ -49,7 +49,7 @@ export function CanvasToolbarButton({
           <Icon className='size-3.5' />
         </Button>
       </Tooltip.Trigger>
-      <Tooltip.Content side='top'>
+      <Tooltip.Content>
         {shortcut ? <Tooltip.Shortcut keys={shortcut}>{label}</Tooltip.Shortcut> : label}
       </Tooltip.Content>
     </Tooltip.Root>

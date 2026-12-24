@@ -369,15 +369,11 @@ function FieldFormat({
             if (el) nameOverlayRefs.current[field.id] = el
           }}
           className={cn(
-            'absolute inset-0 flex items-center overflow-x-auto bg-transparent px-2 py-1.5 font-sans text-sm',
+            'absolute inset-0 flex scrollbar-none items-center overflow-x-auto bg-transparent px-2 py-1.5 font-sans text-sm',
             !isReadOnly && 'pointer-events-none'
           )}
-          style={{ scrollbarWidth: 'none' }}
         >
-          <div
-            className='w-full whitespace-pre'
-            style={{ scrollbarWidth: 'none', minWidth: 'fit-content' }}
-          >
+          <div className='w-full min-w-fit whitespace-pre'>
             {formatDisplayText(
               fieldValue,
               accessiblePrefixes
@@ -626,15 +622,11 @@ function FieldFormat({
             if (el) overlayRefs.current[field.id] = el
           }}
           className={cn(
-            'absolute inset-0 flex items-center overflow-x-auto bg-transparent px-2 py-1.5 font-sans text-sm',
+            'absolute inset-0 flex scrollbar-none items-center overflow-x-auto bg-transparent px-2 py-1.5 font-sans text-sm',
             !isReadOnly && 'pointer-events-none'
           )}
-          style={{ scrollbarWidth: 'none' }}
         >
-          <div
-            className='w-full whitespace-pre'
-            style={{ scrollbarWidth: 'none', minWidth: 'fit-content' }}
-          >
+          <div className='w-full min-w-fit whitespace-pre'>
             {formatDisplayText(
               fieldValue,
               accessiblePrefixes
@@ -701,9 +693,8 @@ function FieldFormat({
                         ref={(el) => {
                           if (el) descriptionOverlayRefs.current[field.id] = el
                         }}
-                        style={{ scrollbarWidth: 'none' }}
                         className={cn(
-                          'pointer-events-none absolute inset-0 flex items-center overflow-x-auto bg-transparent px-2 py-1.5 font-sans text-sm',
+                          'pointer-events-none absolute inset-0 flex scrollbar-none items-center overflow-x-auto bg-transparent px-2 py-1.5 font-sans text-sm',
                           isReadOnly && 'opacity-40'
                         )}
                       >

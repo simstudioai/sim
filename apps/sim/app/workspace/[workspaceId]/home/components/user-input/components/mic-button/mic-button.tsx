@@ -114,7 +114,7 @@ export const MicButton = memo(function MicButton({
           />
         </Button>
       </Tooltip.Trigger>
-      <Tooltip.Content side='top'>{isListening ? 'Stop listening' : 'Voice input'}</Tooltip.Content>
+      <Tooltip.Content>{isListening ? 'Stop listening' : 'Voice input'}</Tooltip.Content>
     </Tooltip.Root>
   )
 })

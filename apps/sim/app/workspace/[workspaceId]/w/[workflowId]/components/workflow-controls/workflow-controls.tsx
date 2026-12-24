@@ -97,7 +97,7 @@ export const WorkflowControls = memo(function WorkflowControls({
                 </Button>
               </DropdownMenuTrigger>
             </Tooltip.Trigger>
-            <Tooltip.Content side='top'>Canvas mode</Tooltip.Content>
+            <Tooltip.Content>Canvas mode</Tooltip.Content>
           </Tooltip.Root>
           <DropdownMenuContent side='top' align='start' sideOffset={8}>
             <MenuActionItems

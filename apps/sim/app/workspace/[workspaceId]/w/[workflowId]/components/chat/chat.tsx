@@ -44,6 +44,7 @@ import {
   useScrollManagement,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks'
 import {
+  FLOATING_PANEL_CLASS,
   useFloatBoundarySync,
   useFloatDrag,
   useFloatLayout,
@@ -880,7 +881,10 @@ export function Chat({ canEditWorkflow }: ChatProps) {
       ref={preventZoomRef}
       role='dialog'
       aria-label='Chat'
-      className='fixed z-30 flex flex-col overflow-hidden rounded-xl border border-[var(--border-control)] bg-[var(--surface-1)] px-2.5 pt-0.5 pb-2 motion-reduce:transition-none max-md:absolute max-md:inset-0! max-md:size-auto! max-md:cursor-default! max-md:rounded-none max-md:border-0 max-md:pb-[max(8px,env(safe-area-inset-bottom))]'
+      className={cn(
+        FLOATING_PANEL_CLASS,
+        'motion-reduce:transition-none max-md:absolute max-md:inset-0! max-md:size-auto! max-md:cursor-default! max-md:rounded-none max-md:border-0 max-md:pb-[max(8px,env(safe-area-inset-bottom))]'
+      )}
       style={{
         left: `${actualPosition.x}px`,
         top: `${actualPosition.y}px`,

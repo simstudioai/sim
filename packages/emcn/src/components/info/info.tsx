@@ -63,7 +63,7 @@ export function Info({
           {INFO_ICON}
         </button>
       </Tooltip.Trigger>
-      <Tooltip.Content side={side}>
+      <Tooltip.Content>
         <p>{children}</p>
       </Tooltip.Content>
     </Tooltip.Root>

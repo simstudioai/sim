@@ -114,7 +114,7 @@ function BlockStateIndicator({ label, Icon }: BlockStateIndicatorProps) {
           <Icon className='size-3 shrink-0' />
         </Badge>
       </Tooltip.Trigger>
-      <Tooltip.Content side='top'>
+      <Tooltip.Content>
         <span className='text-sm'>{label}</span>
       </Tooltip.Content>
     </Tooltip.Root>
@@ -883,7 +883,7 @@ export function WorkflowBlockView({
                     Webhook
                   </Badge>
                 </Tooltip.Trigger>
-                <Tooltip.Content side='top' className='max-w-[300px]'>
+                <Tooltip.Content className='max-w-[300px]'>
                   {webhookProvider && webhookPath ? (
                     <>
                       <p className='text-sm'>{webhookProviderName} Webhook</p>

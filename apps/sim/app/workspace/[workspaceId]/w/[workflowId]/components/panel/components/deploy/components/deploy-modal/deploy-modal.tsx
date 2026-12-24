@@ -780,7 +780,7 @@ function StatusBadge({
             {isRetrying ? 'Retrying' : 'Pending'}
           </Badge>
         </Tooltip.Trigger>
-        <Tooltip.Content side='top' className='max-w-[320px]'>
+        <Tooltip.Content className='max-w-[320px]'>
           {isRetrying && <p className='text-caption'>{attemptErrorMessage}</p>}
           <p className='text-caption'>
             {isRetrying
@@ -804,7 +804,7 @@ function StatusBadge({
             Failed
           </Badge>
         </Tooltip.Trigger>
-        <Tooltip.Content side='top' className='max-w-[320px]'>
+        <Tooltip.Content className='max-w-[320px]'>
           <p className='text-caption'>{attemptErrorMessage || 'Deployment failed'}</p>
           <p className='text-caption'>
             {isDeployed ? 'The previous version is still live.' : 'The workflow is not deployed.'}

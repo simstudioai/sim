@@ -92,7 +92,7 @@ function MessageSources({ sources, onViewAll }: MessageSourcesProps) {
             </Chip>
           </PopoverTrigger>
         </Tooltip.Trigger>
-        <Tooltip.Content side='top'>{label}</Tooltip.Content>
+        <Tooltip.Content>{label}</Tooltip.Content>
       </Tooltip.Root>
       <PopoverContent
         side='top'

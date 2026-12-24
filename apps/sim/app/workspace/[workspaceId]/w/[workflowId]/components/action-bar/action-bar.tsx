@@ -442,7 +442,7 @@ export const ActionBar = memo(
                   </Button>
                 </span>
               </Tooltip.Trigger>
-              <Tooltip.Content side='top'>
+              <Tooltip.Content>
                 {(() => {
                   if (isWorkflowRunning) return 'Stop'
                   if (pausedReason) return pausedReason
@@ -482,7 +482,7 @@ export const ActionBar = memo(
                 </span>
               </Tooltip.Trigger>
               {!isWorkflowRunning && (
-                <Tooltip.Content side='top'>
+                <Tooltip.Content>
                   {pausedReason
                     ? pausedReason
                     : isLocked || isParentLocked
@@ -523,9 +523,7 @@ export const ActionBar = memo(
                     </Button>
                   </DropdownMenuTrigger>
                 </Tooltip.Trigger>
-                {!isWorkflowRunning && (
-                  <Tooltip.Content side='top'>{pausedReason ?? 'Color'}</Tooltip.Content>
-                )}
+                {!isWorkflowRunning && <Tooltip.Content>{pausedReason ?? 'Color'}</Tooltip.Content>}
               </Tooltip.Root>
               <DropdownMenuContent
                 align='center'
@@ -585,7 +583,7 @@ export const ActionBar = memo(
                 </span>
               </Tooltip.Trigger>
               {!isWorkflowRunning && (
-                <Tooltip.Content side='top'>
+                <Tooltip.Content>
                   {pausedReason ??
                     (isLocked && isParentLocked
                       ? 'Parent is locked'
@@ -620,7 +618,7 @@ export const ActionBar = memo(
                 </span>
               </Tooltip.Trigger>
               {!isWorkflowRunning && (
-                <Tooltip.Content side='top'>
+                <Tooltip.Content>
                   {pausedReason ?? (isLocked || isParentLocked ? 'Block is locked' : 'Duplicate')}
                 </Tooltip.Content>
               )}
@@ -654,7 +652,7 @@ export const ActionBar = memo(
                 </span>
               </Tooltip.Trigger>
               {!isWorkflowRunning && (
-                <Tooltip.Content side='top'>
+                <Tooltip.Content>
                   {pausedReason ??
                     (isLocked || isParentLocked ? 'Block is locked' : 'Remove from subflow')}
                 </Tooltip.Content>
@@ -684,7 +682,7 @@ export const ActionBar = memo(
               </span>
             </Tooltip.Trigger>
             {!isWorkflowRunning && (
-              <Tooltip.Content side='top'>
+              <Tooltip.Content>
                 {pausedReason ?? (isLocked || isParentLocked ? 'Block is locked' : 'Delete')}
               </Tooltip.Content>
             )}

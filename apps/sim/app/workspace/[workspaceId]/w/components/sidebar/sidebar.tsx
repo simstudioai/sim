@@ -1422,7 +1422,6 @@ export const Sidebar = memo(function Sidebar({
                 <SidebarTooltip
                   label='Search'
                   enabled={!isCollapsed}
-                  side='bottom'
                   shortcut={formatShortcut('K')}
                 >
                   <Chip
@@ -1440,7 +1439,6 @@ export const Sidebar = memo(function Sidebar({
                 <SidebarTooltip
                   label='Collapse sidebar'
                   enabled={!isCollapsed}
-                  side='bottom'
                   shortcut={formatShortcut('B')}
                 >
                   <Chip

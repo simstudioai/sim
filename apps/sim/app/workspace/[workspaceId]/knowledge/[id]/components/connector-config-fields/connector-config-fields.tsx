@@ -131,7 +131,7 @@ export function ConnectorConfigFields({
                         <ArrowLeftRight className='size-3.5' />
                       </Button>
                     </Tooltip.Trigger>
-                    <Tooltip.Content side='top'>
+                    <Tooltip.Content>
                       {field.mode === 'basic' ? 'Switch to manual input' : 'Switch to selector'}
                     </Tooltip.Content>
                   </Tooltip.Root>

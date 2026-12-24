@@ -1077,9 +1077,7 @@ export function NoteBlockView({
                     </span>
                   </Button>
                 </Tooltip.Trigger>
-                <Tooltip.Content side='right'>
-                  {isExpanded ? 'Collapse note' : 'Expand note'}
-                </Tooltip.Content>
+                <Tooltip.Content>{isExpanded ? 'Collapse note' : 'Expand note'}</Tooltip.Content>
               </Tooltip.Root>
             )}
           </div>

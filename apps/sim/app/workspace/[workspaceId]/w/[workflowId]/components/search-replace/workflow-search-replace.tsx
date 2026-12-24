@@ -42,6 +42,7 @@ import {
   useWorkflowSearchReferenceHydration,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/search-replace/hooks/use-workflow-search-reference-hydration'
 import {
+  FLOATING_PANEL_CLASS,
   useFloatBoundarySync,
   useFloatDrag,
   useFloatLayout,
@@ -579,7 +580,10 @@ function WorkflowSearchReplacePanel({ focusRef }: WorkflowSearchReplacePanelProp
       role='dialog'
       aria-label='Search and replace'
       ref={panelRef}
-      className='fixed z-[var(--z-dropdown)] flex flex-col overflow-hidden rounded-xl border border-[var(--border-control)] bg-[var(--surface-1)] px-2.5 pt-0.5 pb-2 max-md:relative max-md:top-auto! max-md:left-auto! max-md:max-h-[50%] max-md:min-h-0! max-md:w-full! max-md:shrink-0 max-md:rounded-none'
+      className={cn(
+        FLOATING_PANEL_CLASS,
+        'max-md:relative max-md:top-auto! max-md:left-auto! max-md:max-h-[50%] max-md:min-h-0! max-md:w-full! max-md:shrink-0 max-md:rounded-none'
+      )}
       style={{
         left: `${actualPosition.x}px`,
         top: `${actualPosition.y}px`,

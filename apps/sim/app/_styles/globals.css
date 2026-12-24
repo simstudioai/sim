@@ -318,7 +318,6 @@
   --desktop-title-bar-control-size: 0px; /* control seated in the lane; desktop overrides */
   --desktop-title-bar-control-icon-size: 0px; /* its glyph; desktop overrides */
   --panel-width: 320px; /* PANEL_WIDTH.DEFAULT */
-  --editor-connections-height: 172px; /* EDITOR_CONNECTIONS_HEIGHT.DEFAULT */
   --terminal-height: 206px; /* TERMINAL_HEIGHT.DEFAULT */
   --output-panel-width: 560px; /* OUTPUT_PANEL_WIDTH.DEFAULT */
   /**
@@ -658,7 +657,6 @@ html[data-sim-desktop-title-bar="inset"]
     --code-line-number: #737373;
 
     /* Workspace: additional text */
-    --text-placeholder: var(--text-muted);
 
     /* Status / semantic colors */
     --caution: #856404;
@@ -776,7 +774,6 @@ html[data-sim-desktop-title-bar="inset"]
     --code-line-number: #a8a8a8;
 
     /* Workspace text */
-    --text-placeholder: var(--text-muted);
 
     /* Status / semantic (dark overrides where needed) */
     --caution: #edb27b;
@@ -884,7 +881,6 @@ html[data-sim-desktop-title-bar="inset"]
     --code-bg: #f5f5f5;
     --code-foreground: #1a1a1a;
     --code-line-number: #737373;
-    --text-placeholder: #8d8d8d;
     --caution: #f59e0b;
     --terminal-status-error-bg: #fef2f2;
     --terminal-status-error-border: #f87171;
@@ -967,7 +963,6 @@ html[data-sim-desktop-title-bar="inset"]
     --code-bg: #1f1f1f;
     --code-foreground: #eeeeee;
     --code-line-number: #a8a8a8;
-    --text-placeholder: #8d8d8d;
     --caution: #f59e0b;
     --terminal-status-error-bg: #491515;
     --terminal-status-error-border: #883827;
@@ -1198,33 +1193,6 @@ input[type="search"]::-ms-clear {
 
   .scrollbar-none::-webkit-scrollbar {
     display: none;
-  }
-
-  .scrollbar-hide {
-    -webkit-scrollbar: none;
-    -webkit-scrollbar-width: none;
-    -webkit-scrollbar-track: transparent;
-    -webkit-scrollbar-thumb: transparent;
-    scrollbar-width: none;
-    scrollbar-color: transparent transparent;
-    -ms-overflow-style: none;
-  }
-
-  .scrollbar-hide::-webkit-scrollbar {
-    display: none;
-    width: 0;
-    height: 0;
-    background: transparent;
-  }
-
-  .scrollbar-hide::-webkit-scrollbar-track {
-    display: none;
-    background: transparent;
-  }
-
-  .scrollbar-hide::-webkit-scrollbar-thumb {
-    display: none;
-    background: transparent;
   }
 
   /**

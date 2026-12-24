@@ -468,7 +468,7 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
       {tab.tooltip || tab.pinned ? (
         <Tooltip.Root>
           <Tooltip.Trigger asChild>{tabButton}</Tooltip.Trigger>
-          <Tooltip.Content side='bottom'>{tab.tooltip || tab.title}</Tooltip.Content>
+          <Tooltip.Content>{tab.tooltip || tab.title}</Tooltip.Content>
         </Tooltip.Root>
       ) : (
         tabButton

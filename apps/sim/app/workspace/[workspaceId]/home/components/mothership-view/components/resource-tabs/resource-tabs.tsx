@@ -603,7 +603,7 @@ export function ResourceTabs({
             <PreviewModeIcon mode={previewMode} className={RESOURCE_TAB_ICON_CLASS} />
           </TabStripAction>
         </Tooltip.Trigger>
-        <Tooltip.Content side='bottom'>
+        <Tooltip.Content>
           <p>{PREVIEW_MODE_LABELS[previewMode]}</p>
         </Tooltip.Content>
       </Tooltip.Root>

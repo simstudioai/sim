@@ -55,8 +55,6 @@ interface BarChartBaseProps {
   timeZone?: string
   /** Calendar buckets retain date labels even for a single day. */
   xAxisFormat?: 'auto' | 'date'
-  /** Bucket drawn at full opacity, e.g. the period in progress. */
-  highlightIndex?: number
 }
 
 interface SingleSeriesBarChartProps extends BarChartBaseProps {
@@ -102,7 +100,6 @@ function BarChartComponent(props: BarChartProps) {
     accessibleName,
     unit,
     height = CHART_DEFAULT_HEIGHT,
-    highlightIndex,
     timeZone,
     xAxisFormat = 'auto',
   } = props
@@ -216,10 +213,9 @@ function BarChartComponent(props: BarChartProps) {
   const spanMs = resolveSpanMs(buckets)
   const tickIndices = resolveTimeTickIndices(buckets.length, Math.max(1, chartWidth))
 
-  /** Opacity for one segment, combining the legend highlight with the hovered and current bucket. */
+  /** Opacity for one segment, combining the legend highlight with the hovered bucket. */
   const segmentOpacity = (layerId: string, index: number): number => {
     if (highlightedSeriesId !== null && highlightedSeriesId !== layerId) return 0.2
-    if (highlightIndex !== undefined && highlightIndex !== index) return 0.55
     if (hoverIndex !== null && hoverIndex !== index) return 0.75
     return 1
   }
