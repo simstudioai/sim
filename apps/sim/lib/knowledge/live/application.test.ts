@@ -333,15 +333,7 @@ describe('authorized live retrieval', () => {
       offset: Number(args.offset ?? 0) + rows.length,
       urlTemplate: `https://app.hubspot.com/contacts/12345/record/${args.objectType === 'COMPANY' ? '0-2' : '0-1'}/{id}`,
     })
-    const details = {
-      accountId: 12345,
-      toolInformation: {
-        crmObjectTypeAvailability: {
-          CONTACT: { read: 'AVAILABLE' },
-          COMPANY: { read: 'AVAILABLE' },
-        },
-      },
-    }
+    const details = { accountId: 12345 }
     beforeEach(() => {
       mocks.accounts.mockResolvedValue([connected, { ...connected, id: 'another-account' }])
       mocks.mcpCall.mockImplementation(async (name: string, args: Record<string, unknown>) => {
