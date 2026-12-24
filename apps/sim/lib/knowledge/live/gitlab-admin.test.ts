@@ -2066,7 +2066,7 @@ describe('GitLab group sources searched together', () => {
       await expect(current.read({ ...code, container: '43' })).rejects.toThrow('refresh')
       expect(await current.verify({ ...code, container: '42' })).toBe(true)
     })
-    it('passes over a row beyond a share from a group GitLab has moved, filling from the rows after it', async () => {
+    it('adds no row beyond a share from a group GitLab has moved, so it waits for the next page', async () => {
       const resolveGroup = client.json.getMockImplementation()
       client.json.mockImplementation(async (path: string, options?: unknown) =>
         path === '/api/v4/groups/8'
@@ -2081,10 +2081,16 @@ describe('GitLab group sources searched together', () => {
       })
       const current = await combined()
 
-      const page = await current.search(issues)
+      const first = await current.search(issues)
+      const second = await current.search({
+        ...issues,
+        native: { provider: 'gitlab', query: 'atlas', cursor: first.nextCursor },
+      })
 
-      expect(page.documents.map(({ id }) => id)).toEqual(['1', '4'])
-      expect(page.nextCursor).toBeUndefined()
+      expect([first, second].map((page) => page.documents.map(({ id }) => id))).toEqual([
+        ['1'],
+        ['4'],
+      ])
     })
     it('drops an issue whose project has moved out of its group since the import', async () => {
       const moved = results('43').documents.map((document) => ({

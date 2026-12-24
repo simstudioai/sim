@@ -1453,16 +1453,17 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
         const id = document.container ?? ''
         const path = urlProjectPath(document)
         const granting = grantedById.get(id) ?? []
-        const known = granting.every((granted) => checked.has(granted.member))
-        const holders = granting.filter(
-          (granted) =>
-            matching.has(granted.member) &&
-            (path === undefined || gitLabProjectInGroup(path, granted.member.group))
-        )
-        // A row every granting group was checked for, and none matched, is hidden as one kept would be.
-        if (known && !holders.length) continue
         // Only the kept rows' checks are reused: a project they opened, or groups they asked about.
-        const project = path === undefined ? opened.get(id) : known ? holders[0] : undefined
+        // A group that didn't match may only have failed to answer, so its row waits for the next page.
+        const project =
+          path === undefined
+            ? opened.get(id)
+            : granting.every((granted) => checked.has(granted.member))
+              ? granting.find(
+                  (granted) =>
+                    matching.has(granted.member) && gitLabProjectInGroup(path, granted.member.group)
+                )
+              : undefined
         if (!project) {
           unconfirmed = index
           break
