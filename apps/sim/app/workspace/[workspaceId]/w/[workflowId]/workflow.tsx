@@ -904,7 +904,7 @@ const WorkflowContent = React.memo(
       ) => {
         if (type === 'agent' && !isAgentDefaultReady) {
           void refetchModelSettings({ cancelRefetch: false })
-          toast({ message: 'Model settings are not ready. Try again.' })
+          toast.error("Couldn't load model settings")
           return
         }
         setPendingSelection([id])

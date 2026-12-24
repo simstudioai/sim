@@ -74,9 +74,7 @@ export function WorkflowInputMapper({
   )
 
   if (!workflowId) {
-    return (
-      <p className='text-sm text-[var(--text-muted)]'>Select a workflow to configure its inputs</p>
-    )
+    return <EmptyLine>No workflow selected</EmptyLine>
   }
 
   if (isLoading) {
