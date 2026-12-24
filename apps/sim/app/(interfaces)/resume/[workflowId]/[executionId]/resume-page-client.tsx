@@ -34,7 +34,10 @@ import { LoadingStatus } from '@/components/ui/loading-status'
 import { isApiClientError, isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import { AuthShell } from '@/app/(auth)/components'
 import { ResumeExecutionUnavailable } from '@/app/(interfaces)/resume/[workflowId]/[executionId]/resume-execution-unavailable'
-import { ResumeFrame } from '@/app/(interfaces)/resume/[workflowId]/[executionId]/resume-frame'
+import {
+  ResumeFrame,
+  ResumeLoading,
+} from '@/app/(interfaces)/resume/[workflowId]/[executionId]/resume-frame'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   type PauseContextDetail,
@@ -698,24 +701,12 @@ export default function ResumeExecutionPage({
   const getBlockName = (pause: PausePointWithQueue) => pause.blockName || 'Human'
 
   if (loadingExecution) {
-    return (
-      <ResumeFrame>
-        <div className='flex flex-1 p-6'>
-          <LoadingStatus>Loading execution…</LoadingStatus>
-        </div>
-      </ResumeFrame>
-    )
+    return <ResumeLoading>Loading execution…</ResumeLoading>
   }
 
   if (executionBlocked) {
     if (executionErrorStatus === 401) {
-      return (
-        <ResumeFrame>
-          <div className='flex flex-1 p-6'>
-            <LoadingStatus>Redirecting to sign in…</LoadingStatus>
-          </div>
-        </ResumeFrame>
-      )
+      return <ResumeLoading>Redirecting to sign in…</ResumeLoading>
     }
     if (executionErrorStatus === 403 || executionErrorStatus === 404) {
       return <ResumeExecutionUnavailable />

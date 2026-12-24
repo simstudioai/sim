@@ -1,15 +1,8 @@
-import { AuthLoader as Loader } from '@sim/auth-ui'
-import { AuthHeader } from '@/app/(auth)/components'
+import { LoadingStatus } from '@/components/ui/loading-status'
 
+/** The one loading line every sign-in frame page shows, as the invite and unsubscribe pages do. */
 export function OAuthConsentLoading() {
-  return (
-    <div role='status' className='au:space-y-[var(--auth-group-gap)]'>
-      <AuthHeader title='Review app access' description='Loading the authorization request…' />
-      <div className='au:flex au:justify-center'>
-        <Loader aria-hidden='true' className='au:size-5' animate />
-      </div>
-    </div>
-  )
+  return <LoadingStatus>Loading the authorization request…</LoadingStatus>
 }
 
 export default function OAuthConsentRouteLoading() {
