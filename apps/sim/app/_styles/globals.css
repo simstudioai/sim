@@ -786,7 +786,7 @@ html[data-sim-desktop-title-bar="inset"]
     --code-line-number: #a8a8a8;
 
     /* Workspace text */
-    --text-placeholder: #a8a8a8;
+    --text-placeholder: var(--text-muted);
 
     /* Status / semantic (dark overrides where needed) */
     --caution: #edb27b;
