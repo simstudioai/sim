@@ -1,3 +1,4 @@
+import { createDeferred, type Deferred } from '@sim/testing'
 import { describe, expect, it, vi } from 'vitest'
 import { previewConfluence, readAtlassian, searchAtlassian } from '@/lib/knowledge/live/atlassian'
 import { NativeSearchError } from '@/lib/knowledge/live/http'
@@ -562,11 +563,11 @@ describe('Atlassian document reads', () => {
   const issuePath = '/ex/jira/cloud/rest/api/3/issue/ENG-1'
   /** Holds each request open until the test settles it, recording the signal it was sent with. */
   function held() {
-    const pending = new Map<string, PromiseWithResolvers<unknown>>()
+    const pending = new Map<string, Deferred<unknown>>()
     const signals = new Map<string, AbortSignal | undefined>()
     const api: NativeClient = {
       json: vi.fn((path: string, options?: { signal?: AbortSignal }) => {
-        const request = Promise.withResolvers<unknown>()
+        const request = createDeferred<unknown>()
         pending.set(path, request)
         signals.set(path, options?.signal)
         return request.promise
