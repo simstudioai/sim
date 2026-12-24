@@ -107,7 +107,6 @@ import {
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
 import {
   useChatSelection,
-  useFlyoutInlineRename,
   useFolderOperations,
   useHoverMenu,
   useWorkflowOperations,
@@ -141,6 +140,7 @@ import {
 import { useUpdateWorkflow } from '@/hooks/queries/workflows'
 import type { WorkspaceSummary } from '@/hooks/queries/workspace'
 import { useContextMenu } from '@/hooks/use-context-menu'
+import { useInlineRename } from '@/hooks/use-inline-rename'
 import { useIntegrationAccess } from '@/hooks/use-integration-access'
 import { useMothershipChatEvents } from '@/hooks/use-mothership-chat-events'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
@@ -960,15 +960,13 @@ export const Sidebar = memo(function Sidebar({
     setIsChatDeleteModalOpen(false)
   }
 
-  const chatFlyoutRename = useFlyoutInlineRename({
-    itemType: 'task',
+  const chatFlyoutRename = useInlineRename({
     onSave: async (chatId, name) => {
       await renameChatMutation.mutateAsync({ chatId: chatId, title: name })
     },
   })
 
-  const workflowFlyoutRename = useFlyoutInlineRename({
-    itemType: 'workflow',
+  const workflowFlyoutRename = useInlineRename({
     onSave: async (workflowIdToRename, name) => {
       await updateWorkflowMutation.mutateAsync({
         workspaceId,
@@ -1011,7 +1009,7 @@ export const Sidebar = memo(function Sidebar({
     const chat = chats.find((t) => t.id === chatId)
     if (!chat) return
     chatsHover.setLocked(true)
-    chatFlyoutRename.startRename({ id: chatId, name: chat.name })
+    chatFlyoutRename.startRename(chatId, chat.name)
   }, [chatFlyoutRename, chats, chatsHover])
 
   const handleToggleChatPin = useCallback(() => {
@@ -1033,7 +1031,7 @@ export const Sidebar = memo(function Sidebar({
   const handleCollapsedWorkflowRename = useCallback(
     (workflow: { id: string; name: string }) => {
       workflowsHover.setLocked(true)
-      workflowFlyoutRename.startRename({ id: workflow.id, name: workflow.name })
+      workflowFlyoutRename.startRename(workflow.id, workflow.name)
     },
     [workflowFlyoutRename, workflowsHover]
   )
@@ -1259,13 +1257,13 @@ export const Sidebar = memo(function Sidebar({
   }
 
   const handleChatRenameBlur = useCallback(
-    () => void chatFlyoutRename.saveRename(),
-    [chatFlyoutRename.saveRename]
+    () => void chatFlyoutRename.submitRename(),
+    [chatFlyoutRename.submitRename]
   )
 
   const handleWorkflowRenameBlur = useCallback(
-    () => void workflowFlyoutRename.saveRename(),
-    [workflowFlyoutRename.saveRename]
+    () => void workflowFlyoutRename.submitRename(),
+    [workflowFlyoutRename.submitRename]
   )
 
   const resolveWorkspaceIdFromPath = useCallback((): string | undefined => {
@@ -1618,10 +1616,10 @@ export const Sidebar = memo(function Sidebar({
                                       workspaceId={workspaceId}
                                       currentWorkflowId={workflowId}
                                       editingWorkflowId={workflowFlyoutRename.editingId}
-                                      editingValue={workflowFlyoutRename.value}
+                                      editingValue={workflowFlyoutRename.editValue}
                                       editInputRef={workflowFlyoutRename.inputRef}
                                       isRenamingWorkflow={workflowFlyoutRename.isSaving}
-                                      onEditValueChange={workflowFlyoutRename.setValue}
+                                      onEditValueChange={workflowFlyoutRename.setEditValue}
                                       onEditKeyDown={workflowFlyoutRename.handleKeyDown}
                                       onEditBlur={handleWorkflowRenameBlur}
                                       onWorkflowOpenInNewTab={handleCollapsedWorkflowOpenInNewTab}
@@ -1638,10 +1636,10 @@ export const Sidebar = memo(function Sidebar({
                                       isEditing={
                                         item.workflow.id === workflowFlyoutRename.editingId
                                       }
-                                      editValue={workflowFlyoutRename.value}
+                                      editValue={workflowFlyoutRename.editValue}
                                       inputRef={workflowFlyoutRename.inputRef}
                                       isRenaming={workflowFlyoutRename.isSaving}
-                                      onEditValueChange={workflowFlyoutRename.setValue}
+                                      onEditValueChange={workflowFlyoutRename.setEditValue}
                                       onEditKeyDown={workflowFlyoutRename.handleKeyDown}
                                       onEditBlur={handleWorkflowRenameBlur}
                                       onOpenInNewTab={() =>
@@ -1718,10 +1716,10 @@ export const Sidebar = memo(function Sidebar({
                                     onSelectChat={handleChatClick}
                                     isMenuOpen={menuOpenChatId === chat.id}
                                     isEditing={chat.id === chatFlyoutRename.editingId}
-                                    editValue={chatFlyoutRename.value}
+                                    editValue={chatFlyoutRename.editValue}
                                     inputRef={chatFlyoutRename.inputRef}
                                     isRenaming={chatFlyoutRename.isSaving}
-                                    onEditValueChange={chatFlyoutRename.setValue}
+                                    onEditValueChange={chatFlyoutRename.setEditValue}
                                     onEditKeyDown={chatFlyoutRename.handleKeyDown}
                                     onEditBlur={handleChatRenameBlur}
                                     onContextMenu={handleChatContextMenu}
@@ -1762,8 +1760,10 @@ export const Sidebar = memo(function Sidebar({
                                         key={chat.id}
                                         aria-label={`Rename chat ${chat.name}`}
                                         ref={chatFlyoutRename.inputRef}
-                                        value={chatFlyoutRename.value}
-                                        onChange={(e) => chatFlyoutRename.setValue(e.target.value)}
+                                        value={chatFlyoutRename.editValue}
+                                        onChange={(e) =>
+                                          chatFlyoutRename.setEditValue(e.target.value)
+                                        }
                                         onKeyDown={chatFlyoutRename.handleKeyDown}
                                         onBlur={handleChatRenameBlur}
                                       />

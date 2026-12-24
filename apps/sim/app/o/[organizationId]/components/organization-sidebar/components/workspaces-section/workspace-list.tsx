@@ -20,10 +20,10 @@ import { useOrganizationWorkspaces } from '@/app/o/[organizationId]/components/o
 import { SectionPlaceholder } from '@/app/workspace/[workspaceId]/components/section-placeholder'
 import { SidebarRenameRow } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-rename-row'
 import { SidebarRowAction } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-row-actions'
-import { useFlyoutInlineRename } from '@/app/workspace/[workspaceId]/w/components/sidebar/hooks/use-flyout-inline-rename'
 import type { useHoverMenu } from '@/app/workspace/[workspaceId]/w/components/sidebar/hooks/use-hover-menu'
 import { useToggleWorkspacePin, useUpdateWorkspace } from '@/hooks/queries/workspace'
 import { useContextMenu } from '@/hooks/use-context-menu'
+import { useInlineRename } from '@/hooks/use-inline-rename'
 
 interface WorkspaceListProps {
   organizationId: string
@@ -40,8 +40,7 @@ export function WorkspaceList({ organizationId, pathname, flyout }: WorkspaceLis
   const menu = useContextMenu()
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const selectedWorkspace = workspaces.find((workspace) => workspace.id === selectedId)
-  const rename = useFlyoutInlineRename({
-    itemType: 'workspace',
+  const rename = useInlineRename({
     onSave: async (workspaceId, name) => {
       try {
         await updateWorkspace({ workspaceId, name })
@@ -125,10 +124,10 @@ export function WorkspaceList({ organizationId, pathname, flyout }: WorkspaceLis
                 ) : undefined
               }
               aria-label={`Rename workspace ${workspace.name}`}
-              value={rename.value}
-              onChange={(event) => rename.setValue(event.target.value)}
+              value={rename.editValue}
+              onChange={(event) => rename.setEditValue(event.target.value)}
               onKeyDown={rename.handleKeyDown}
-              onBlur={() => void rename.saveRename()}
+              onBlur={() => void rename.submitRename()}
               disabled={rename.isSaving}
             />
           )
@@ -227,7 +226,8 @@ export function WorkspaceList({ organizationId, pathname, flyout }: WorkspaceLis
             window.open(`/workspace/${selectedWorkspace.id}`, '_blank', 'noopener,noreferrer')
         }}
         onRename={() => {
-          if (selectedWorkspace?.permissions === 'admin') rename.startRename(selectedWorkspace)
+          if (selectedWorkspace?.permissions === 'admin')
+            rename.startRename(selectedWorkspace.id, selectedWorkspace.name)
         }}
         isPinned={Boolean(selectedId && pinnedWorkspaceIds.has(selectedId))}
         onTogglePin={() => {
