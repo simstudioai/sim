@@ -8,6 +8,7 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
+  toast,
 } from '@sim/emcn'
 import { X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
@@ -16,6 +17,7 @@ import imageCompression from 'browser-image-compression'
 import Image from 'next/image'
 import { Controller, useForm } from 'react-hook-form'
 import { z } from 'zod'
+import { toastError } from '@/lib/api/client/error-toast'
 import { resourceParam } from '@/app/workspace/[workspaceId]/home/search-params'
 
 const logger = createLogger('HelpModal')
@@ -25,7 +27,6 @@ const TARGET_SIZE_MB = 2
 const ACCEPTED_IMAGE_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif']
 
 const SCROLL_DELAY_MS = 100
-const SUCCESS_RESET_DELAY_MS = 2000
 
 const DEFAULT_REQUEST_TYPE = 'bug'
 
@@ -120,7 +121,9 @@ async function submitHelpRequest({ data, images, workflowId, workspaceId }: Subm
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => null)
-    throw new Error(errorData?.error || 'Failed to submit help request')
+    const detail =
+      response.status < 500 && typeof errorData?.error === 'string' ? errorData.error : ''
+    throw new Error(detail)
   }
 }
 
@@ -128,7 +131,6 @@ export function HelpModal({ open, onOpenChange, workflowId, workspaceId }: HelpM
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   const imagesRef = useRef<ImageWithPreview[]>([])
 
-  const [submitStatus, setSubmitStatus] = useState<'success' | 'error' | null>(null)
   const [images, setImages] = useState<ImageWithPreview[]>([])
   const [isProcessing, setIsProcessing] = useState(false)
 
@@ -144,15 +146,13 @@ export function HelpModal({ open, onOpenChange, workflowId, workspaceId }: HelpM
 
   const helpMutation = useMutation({
     mutationFn: submitHelpRequest,
-    onSuccess: (_data, variables) => {
-      setSubmitStatus('success')
-      reset()
-      variables.images.forEach((image) => URL.revokeObjectURL(image.preview))
-      setImages([])
+    onSuccess: () => {
+      onOpenChange(false)
+      toast.success('Request sent')
     },
     onError: (error) => {
       logger.error('Error submitting help request:', { error })
-      setSubmitStatus('error')
+      toastError("Couldn't send request", error)
     },
   })
 
@@ -162,7 +162,6 @@ export function HelpModal({ open, onOpenChange, workflowId, workspaceId }: HelpM
 
   useEffect(() => {
     if (open) {
-      setSubmitStatus(null)
       setIsProcessing(false)
       helpMutation.reset()
       reset({
@@ -186,15 +185,6 @@ export function HelpModal({ open, onOpenChange, workflowId, workspaceId }: HelpM
   }, [])
 
   useEffect(() => {
-    if (submitStatus === 'success') {
-      const timer = setTimeout(() => {
-        setSubmitStatus(null)
-      }, SUCCESS_RESET_DELAY_MS)
-      return () => clearTimeout(timer)
-    }
-  }, [submitStatus])
-
-  useEffect(() => {
     if (images.length > 0 && scrollContainerRef.current) {
       const scrollContainer = scrollContainerRef.current
       const timer = setTimeout(() => {
@@ -214,16 +204,11 @@ export function HelpModal({ open, onOpenChange, workflowId, workspaceId }: HelpM
 
     try {
       const newImages: ImageWithPreview[] = []
-      let hasError = false
+      let rejected = 0
 
       for (const file of Array.from(files)) {
-        if (file.size > MAX_FILE_SIZE) {
-          hasError = true
-          continue
-        }
-
-        if (!ACCEPTED_IMAGE_TYPES.includes(file.type)) {
-          hasError = true
+        if (file.size > MAX_FILE_SIZE || !ACCEPTED_IMAGE_TYPES.includes(file.type)) {
+          rejected++
           continue
         }
 
@@ -235,11 +220,15 @@ export function HelpModal({ open, onOpenChange, workflowId, workspaceId }: HelpM
         newImages.push(imageWithPreview)
       }
 
-      if (!hasError && newImages.length > 0) {
-        setImages((prev) => [...prev, ...newImages])
+      if (newImages.length > 0) setImages((prev) => [...prev, ...newImages])
+      if (rejected > 0) {
+        toast.error(rejected === 1 ? "Couldn't attach image" : "Couldn't attach images", {
+          description: 'Use PNG, JPEG, WebP or GIF under 20 MB',
+        })
       }
     } catch (error) {
       logger.error('Error processing images:', { error })
+      toast.error("Couldn't attach images")
     } finally {
       setIsProcessing(false)
     }
@@ -254,7 +243,6 @@ export function HelpModal({ open, onOpenChange, workflowId, workspaceId }: HelpM
 
   function onSubmit(data: FormValues) {
     if (helpMutation.isPending) return
-    setSubmitStatus(null)
     helpMutation.mutate({ data, images, workflowId, workspaceId })
   }
 
@@ -355,13 +343,7 @@ export function HelpModal({ open, onOpenChange, workflowId, workspaceId }: HelpM
           onCancel={() => onOpenChange(false)}
           cancelDisabled={helpMutation.isPending}
           primaryAction={{
-            label: helpMutation.isPending
-              ? 'Submitting…'
-              : submitStatus === 'error'
-                ? 'Error'
-                : submitStatus === 'success'
-                  ? 'Success'
-                  : 'Submit',
+            label: helpMutation.isPending ? 'Submitting…' : 'Submit',
             onClick: () => void handleSubmit(onSubmit)(),
             disabled: helpMutation.isPending || isProcessing,
           }}
