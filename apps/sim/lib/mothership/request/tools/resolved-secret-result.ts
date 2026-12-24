@@ -301,18 +301,23 @@ export function measureToolResultContent(result: ToolExecutionResult): {
 }
 
 /**
- * Sizes a tool call's arguments for a log line: each top-level key with its encoded byte size,
- * never a value. A value past the projection's limits reports the bytes counted before it stopped;
- * one JSON cannot encode reports 0.
+ * Sizes a tool call's arguments for a log line: how many top-level arguments and their encoded
+ * bytes, never a name or value, as an open-schema tool's argument names are the model's own text.
+ * A value past the projection's limits counts the bytes measured before it stopped; one JSON
+ * cannot encode counts 0.
  */
-export function measureToolParams(
-  params: Record<string, unknown> | undefined
-): Record<string, number> {
-  const sizes: Record<string, number> = {}
-  for (const [key, value] of Object.entries(params ?? {})) {
-    sizes[key] = measureModelContent(value)?.bytes ?? 0
+export function measureToolParams(params: Record<string, unknown> | undefined): {
+  paramCount: number
+  paramBytes: number
+} {
+  const values = Object.values(params ?? {})
+  return {
+    paramCount: values.length,
+    paramBytes: values.reduce<number>(
+      (sum, value) => sum + (measureModelContent(value)?.bytes ?? 0),
+      0
+    ),
   }
-  return sizes
 }
 
 /** Flattens a withholding cause into log/span fields, so every surface reports it alike. */

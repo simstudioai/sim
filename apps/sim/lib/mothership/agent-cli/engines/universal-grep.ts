@@ -1,5 +1,4 @@
 import { createLogger } from '@sim/logger'
-import { describeError } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import { isRecordLike } from '@sim/utils/object'
 import { escapeRegExp } from '@sim/utils/string'
@@ -7,6 +6,7 @@ import type { ReadFileTextResponse } from 'sim/embed'
 import { listCatalogTools } from '@/lib/catalog/application/list-tools'
 import { readBlockCatalog } from '@/lib/catalog/application/read-block-catalog'
 import { recordContentUse } from '@/lib/content-use/record'
+import { getSafeErrorDiagnostics } from '@/lib/core/errors/diagnostics'
 import { compileLinearRegex, isPlainText, literalRegex } from '@/lib/core/security/linear-regex'
 import { enginePrincipal } from '@/lib/mothership/agent-cli/engine-principal'
 import { CONTENT_SCAN_QUERY_PARAM } from '@/lib/mothership/agent-cli/file-read-transport'
@@ -74,8 +74,7 @@ type ReportIncomplete = (message: string, options?: { readError: unknown }) => v
 
 /** A read failure's class, status, and code: enough to diagnose it, with no file content. */
 function readFailureClass(error: unknown): string {
-  const { name, code } = describeError(error)
-  const status = isRecordLike(error) && typeof error.status === 'number' ? error.status : undefined
+  const { name, status, code } = getSafeErrorDiagnostics(error)
   return [name, status, code].filter((part) => part !== undefined).join(':')
 }
 

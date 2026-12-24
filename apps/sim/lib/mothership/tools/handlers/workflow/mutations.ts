@@ -1,9 +1,9 @@
 import { createLogger } from '@sim/logger'
-import { toError } from '@sim/utils/errors'
 import { interruptibleSleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { filterUndefined, isPlainRecord, isRecordLike } from '@sim/utils/object'
 import { createCopilotWorkspaceApiKey } from '@/lib/api-key/application/create-api-key'
+import { getSafeErrorDiagnostics } from '@/lib/core/errors/diagnostics'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { PlatformEvents } from '@/lib/core/telemetry'
 import { retainSandboxExecution } from '@/lib/execution/remote-sandbox/observer'
@@ -277,7 +277,7 @@ async function runIsReadable(executionId: string, workflowId: string): Promise<b
   } catch (error) {
     logger.warn('Could not read a workflow tool run past its wait; still waiting on it', {
       executionId,
-      error: toError(error).message,
+      error: getSafeErrorDiagnostics(error),
     })
     return false
   }

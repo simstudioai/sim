@@ -1,4 +1,4 @@
-import { describeError } from '@sim/utils/errors'
+import { describeError, findCause } from '@sim/utils/errors'
 import { sanitizeForLogging } from '@/lib/core/security/redaction'
 
 const MAX_DIAGNOSTIC_FIELD_LENGTH = 100
@@ -8,6 +8,19 @@ export interface SafeErrorDiagnostics {
   code: string | undefined
   errno: string | undefined
   syscall: string | undefined
+  status: string | undefined
+}
+
+/**
+ * The first finite number at `key` along the error's cause chain, as text. Numeric codes (a
+ * JSON-RPC error code, an HTTP status) carry no content, and `describeError` keeps only string ones.
+ */
+function numericField(error: unknown, key: 'code' | 'status' | 'statusCode'): string | undefined {
+  const isNumber = (value: unknown) => typeof value === 'number' && Number.isFinite(value)
+  const link = findCause(error, (value): value is Record<string, unknown> =>
+    isNumber((value as Record<string, unknown>)[key])
+  )
+  return link ? String(link[key]) : undefined
 }
 
 /** Returns bounded structural error fields without messages, causes, or session identifiers. */
@@ -18,8 +31,9 @@ export function getSafeErrorDiagnostics(error: unknown): SafeErrorDiagnostics {
 
   return {
     name: sanitizeForLogging(described.name, MAX_DIAGNOSTIC_FIELD_LENGTH),
-    code: sanitizeOptional(described.code),
+    code: sanitizeOptional(described.code) ?? numericField(error, 'code'),
     errno: sanitizeOptional(described.errno),
     syscall: sanitizeOptional(described.syscall),
+    status: numericField(error, 'status') ?? numericField(error, 'statusCode'),
   }
 }

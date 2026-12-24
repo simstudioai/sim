@@ -1,5 +1,5 @@
 import { trace } from '@opentelemetry/api'
-import { toError } from '@sim/utils/errors'
+import { redactBoundParameters, toError } from '@sim/utils/errors'
 import { asOrchestrationError } from '@/lib/core/orchestration/types'
 
 export const COPILOT_APPLICATION_SYSTEM_ERROR_MESSAGE =
@@ -39,8 +39,12 @@ function flattenErrorChain(error: unknown): Error {
     cursor = toError(cursor).cause
     depth += 1
   }
-  if (parts.length === 1) return primary
-  const flattened = new Error(parts.join(' ← '))
-  flattened.stack = primary.stack
+  if (parts.length === 1 && !primary.message.includes('\nparams:')) return primary
+  // A driver appends the query's bound values (customer data) to its message: keep them off the span.
+  const flattened = new Error(parts.map(redactBoundParameters).join(' ← '))
+  // The stack's first line repeats the unredacted message; keep only its frames.
+  const frames = primary.stack?.indexOf('\n    at ') ?? -1
+  if (frames !== -1 && primary.stack)
+    flattened.stack = `Error: ${flattened.message}${primary.stack.slice(frames)}`
   return flattened
 }
