@@ -20,9 +20,12 @@ import {
   together,
 } from '@/lib/mothership/sources/batch'
 import { MAX_DELIVERY_ITEMS, type SourceOutcome } from '@/lib/mothership/sources/delivery'
+import { takeOutUnsettledCopies } from '@/lib/mothership/sources/document-refresh'
 import {
+  claimItem,
   CLEARED,
   documentsIn,
+  findItems,
   finishItems,
   type ItemChanges,
   makeDocumentsDue,
@@ -35,7 +38,7 @@ import {
   type SourceItemRow,
   type SourceObserver,
 } from '@/lib/mothership/sources/items'
-import { inheritsAccess, type SourceSession } from '@/lib/mothership/sources/types'
+import { inheritsAccess, type SourceNode, type SourceSession } from '@/lib/mothership/sources/types'
 
 const logger = createLogger('AssistantItemRefresh')
 
@@ -169,10 +172,11 @@ async function retagPlace(
 }
 
 async function discoverDocuments(
-  { provider, stopAt }: Batch,
+  batch: Batch,
   session: SourceSession,
   row: SourceItemRow
 ): Promise<{ next: Date; changes: ItemChanges }> {
+  const { provider, stopAt } = batch
   const now = Date.now()
   const progress = row.progress ?? {}
   const startedAt = progress.run?.startedAt ?? new Date(now).toISOString()
@@ -181,11 +185,20 @@ async function discoverDocuments(
   let changedAt = progress.changedAt ?? startedAt
   while (provider.discover) {
     const page = await provider.discover(session, row, { since, cursor })
-    const { changed } = await recordNodes(
-      db,
-      { organizationId: row.organizationId, provider },
-      page.nodes
-    )
+    const moved = await claimMovedIn(row, page.nodes)
+    let changed: number
+    try {
+      const here = observersOf(batch, row)
+      await takeOutUnsettledCopies(
+        { ...batch, observers: new Map(moved.map(({ id }) => [id, here])) },
+        moved
+      )
+      changed = (
+        await recordNodes(db, { organizationId: row.organizationId, provider }, page.nodes)
+      ).changed
+    } finally {
+      await finishItems(moved, new Date())
+    }
     if (changed) changedAt = new Date().toISOString()
     if (!page.cursor) break
     cursor = page.cursor
@@ -204,6 +217,28 @@ async function discoverDocuments(
       progress: { since: startedAt, changedAt, nextAt: next.toISOString() },
     },
   }
+}
+
+/**
+ * Claims the documents a place's listing finds that were delivered from another place, so that the
+ * copies of those whose readers differ here go before they are recorded here: reading them again
+ * waits its turn, and someone who could see one only in its old place must not keep it meanwhile.
+ * One a worker holds is left to it, as the listing asks for it again.
+ */
+async function claimMovedIn(
+  place: SourceItemRow,
+  nodes: readonly SourceNode[]
+): Promise<SourceItemRow[]> {
+  const documents = nodes.filter((node) => node.document)
+  if (!documents.length) return []
+  const known = await findItems(db, place.organizationId, place.provider, documents)
+  const moved = [...known.values()].filter(
+    (document) =>
+      document.deliveredParts > 0 &&
+      (document.parentType !== place.type || document.parentExternalId !== place.externalId)
+  )
+  const claimed = await Promise.all(moved.map(({ id }) => claimItem(id)))
+  return claimed.filter((document) => document !== undefined)
 }
 
 /** Where a place's next listing starts: its history first, then what changed since the last. */

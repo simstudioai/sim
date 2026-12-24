@@ -127,7 +127,7 @@ const isSame = (row: SourceItemRow, values: ReturnType<typeof valuesOf>) =>
   canonicalJson(row.meta) === canonicalJson(values.meta)
 
 /** The stored items that some nodes name, by identity. */
-async function findItems(
+export async function findItems(
   tx: DbOrTx,
   organizationId: string,
   provider: string,

@@ -1771,82 +1771,91 @@ describe('refreshing documents', () => {
     expect((await items(organizationId)).eng.progress?.run).toEqual(run)
   })
 
-  it('gives an issue that moved to another team the access of that team, and takes out its copy meanwhile', async () => {
-    const [ada, bob] = [
-      await bind(await addPerson(organizationId), 'linear'),
-      await bind(await addPerson(organizationId), 'linear'),
-    ]
-    const teams: Record<string, string[]> = {
-      'team-1': [ada.credentialId, bob.credentialId],
-      'team-2': [ada.credentialId],
-    }
-    const issue = {
-      id: 'a0000000-0000-4000-8000-000000000002',
-      identifier: 'ENG-8',
-      title: 'Move me',
-      description: 'Somewhere else',
-      url: 'https://linear.app/acme/issue/ENG-8/move-me',
-      updatedAt: new Date(Date.now() - 3 * DAY_MS).toISOString(),
-      state: { id: 's', name: 'Todo', type: 'unstarted' },
-      team: { id: 'team-1', name: 'Engineering' },
-      labels: { nodes: [] },
-    }
-    const last = { hasNextPage: false, endCursor: null }
-    /** The run's time is up once the read that finds the move is answered. */
-    let endsRunOnMove = false
-    providers.on('api.linear.app', ({ body, token }) => {
-      const query = String(body.query)
-      const mine = Object.keys(teams).filter((id) => teams[id].includes(token))
-      if (/comments\s*\(/.test(query))
-        return { data: { issue: { comments: { nodes: [], pageInfo: last } } } }
-      if (/issue\s*\(\s*id/.test(query)) {
-        if (!mine.includes(issue.team.id))
-          return { errors: [{ message: 'Entity not found: Issue' }] }
+  it.each(['its reread', "its new team's listing"])(
+    'gives an issue that moved to another team the access of that team, without its copy until then, found by %s',
+    async (foundBy) => {
+      const [ada, bob] = [
+        await bind(await addPerson(organizationId), 'linear'),
+        await bind(await addPerson(organizationId), 'linear'),
+      ]
+      const teams: Record<string, string[]> = {
+        'team-1': [ada.credentialId, bob.credentialId],
+        'team-2': [ada.credentialId],
+      }
+      const issue = {
+        id: 'a0000000-0000-4000-8000-000000000002',
+        identifier: 'ENG-8',
+        title: 'Move me',
+        description: 'Somewhere else',
+        url: 'https://linear.app/acme/issue/ENG-8/move-me',
+        updatedAt: new Date(Date.now() - 3 * DAY_MS).toISOString(),
+        state: { id: 's', name: 'Todo', type: 'unstarted' },
+        team: { id: 'team-1', name: 'Engineering' },
+        labels: { nodes: [] },
+      }
+      const last = { hasNextPage: false, endCursor: null }
+      /** The run's time is up once the read or listing that finds the move is answered. */
+      let endsRunOnMove = false
+      const endRun = () => {
         if (endsRunOnMove) vi.setSystemTime(Date.now() + 2 * 60_000)
         endsRunOnMove = false
-        return { data: { issue } }
       }
-      if (/issues\s*\(/.test(query)) {
-        const isThere = JSON.stringify(body).includes(`"${issue.team.id}"`)
-        return {
-          data: { issues: { nodes: isThere ? [issue] : [], pageInfo: last } },
+      providers.on('api.linear.app', ({ body, token }) => {
+        const query = String(body.query)
+        const mine = Object.keys(teams).filter((id) => teams[id].includes(token))
+        if (/comments\s*\(/.test(query))
+          return { data: { issue: { comments: { nodes: [], pageInfo: last } } } }
+        if (/issue\s*\(\s*id/.test(query)) {
+          if (!mine.includes(issue.team.id))
+            return { errors: [{ message: 'Entity not found: Issue' }] }
+          endRun()
+          return { data: { issue } }
         }
-      }
-      return {
-        data: {
-          teams: {
-            nodes: mine.map((id) => ({ id, name: id, key: id })),
-            pageInfo: last,
+        if (/issues\s*\(/.test(query)) {
+          const isThere = JSON.stringify(body).includes(`"${issue.team.id}"`)
+          if (isThere) endRun()
+          return {
+            data: { issues: { nodes: isThere ? [issue] : [], pageInfo: last } },
+          }
+        }
+        return {
+          data: {
+            teams: {
+              nodes: mine.map((id) => ({ id, name: id, key: id })),
+              pageInfo: last,
+            },
           },
-        },
-      }
-    })
-    await list(ada, bob)
-    await refresh()
-    expect(Object.keys(memory.readableBy(bob.token))).toEqual([issue.id])
+        }
+      })
+      await list(ada, bob)
+      await refresh()
+      expect(Object.keys(memory.readableBy(bob.token))).toEqual([issue.id])
 
-    issue.team = { id: 'team-2', name: 'Platform' }
-    issue.updatedAt = new Date(Date.now() - DAY_MS).toISOString()
-    /** It is read again before the team it moved to is listed. */
-    await db
-      .update(assistantSourceItem)
-      .set({ refreshAt: new Date(0), version: 'moved' })
-      .where(eq(assistantSourceItem.externalId, issue.id))
-    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() })
-    try {
-      endsRunOnMove = true
-      await refresh()
-      /** While reading it under its new team waits for the next run, nobody keeps its old copy. */
+      issue.team = { id: 'team-2', name: 'Platform' }
+      issue.updatedAt = new Date(Date.now() - DAY_MS).toISOString()
+      /** Either it is read again before the team it moved to is listed, or the other way round. */
+      if (foundBy === 'its reread')
+        await db
+          .update(assistantSourceItem)
+          .set({ refreshAt: new Date(0), version: 'moved' })
+          .where(eq(assistantSourceItem.externalId, issue.id))
+      else await passInterval()
+      vi.useFakeTimers({ toFake: ['Date'], now: Date.now() })
+      try {
+        endsRunOnMove = true
+        await refresh()
+        /** While reading it under its new team waits for the next run, nobody keeps its old copy. */
+        expect(memory.readableBy(bob.token)).toEqual({})
+        expect(memory.readableBy(ada.token)).toEqual({})
+        vi.setSystemTime(Date.now() + 1000)
+        await refresh()
+      } finally {
+        vi.useRealTimers()
+      }
       expect(memory.readableBy(bob.token)).toEqual({})
-      expect(memory.readableBy(ada.token)).toEqual({})
-      vi.setSystemTime(Date.now() + 1000)
-      await refresh()
-    } finally {
-      vi.useRealTimers()
+      expect(Object.keys(memory.readableBy(ada.token))).toEqual([issue.id])
     }
-    expect(memory.readableBy(bob.token)).toEqual({})
-    expect(Object.keys(memory.readableBy(ada.token))).toEqual([issue.id])
-  })
+  )
 })
 
 describe('a source that keeps only its places', () => {
