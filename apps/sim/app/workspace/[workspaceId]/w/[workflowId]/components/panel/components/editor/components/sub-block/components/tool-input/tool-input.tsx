@@ -1978,10 +1978,16 @@ export const ToolInput = memo(function ToolInput({
           const { toolIndex } = mcpRemoveMenu
           const server = selectedTools[toolIndex]?.params
           return [
-            { label: 'Remove', icon: X, onSelect: () => handleRemoveTool(toolIndex) },
+            {
+              label: 'Remove',
+              icon: X,
+              destructive: true,
+              onSelect: () => handleRemoveTool(toolIndex),
+            },
             {
               label: `Remove all from ${server?.serverName || 'server'}`,
               icon: X,
+              destructive: true,
               onSelect: () => handleRemoveAllFromServer(server?.serverId),
             },
           ]
