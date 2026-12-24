@@ -6,13 +6,9 @@ import { ArrowLeftRight, LogOut, UserPlus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { isOrgAdminRole } from '@sim/platform-authz/predicates'
 import { getErrorMessage } from '@sim/utils/errors'
-import { ResourceLoadError } from '@/components/resource-states'
+import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import {
-  getUserFacingErrorMessage,
-  isBlockingQueryError,
-  readableData,
-} from '@/lib/api/client/errors'
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import { useSession } from '@/lib/auth/client'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { getBaseUrl } from '@/lib/core/utils/urls'
@@ -66,8 +62,6 @@ export function TeamManagement({
     isLoading,
     error: orgError,
     isFetchedAfterMount: isOrganizationFetchedAfterMount,
-    isFetching: isOrganizationFetching,
-    refetch: refetchOrganization,
   } = organizationQuery
   const organization = readableData(organizationQuery)
 
@@ -82,7 +76,6 @@ export function TeamManagement({
     error: rosterError,
     isFetchedAfterMount: isRosterFetchedAfterMount,
     isFetching: isRosterFetching,
-    refetch: refetchRoster,
   } = rosterQuery
 
   // Only the roster's own read of the caller or the server's role read is authoritative:
@@ -119,7 +112,6 @@ export function TeamManagement({
     error: organizationBillingError,
     isFetchedAfterMount: isOrganizationBillingFetchedAfterMount,
     isFetching: isOrganizationBillingFetching,
-    refetch: refetchOrganizationBilling,
   } = organizationBillingQuery
 
   const transferOwnershipMutation = useTransferOwnership()
@@ -216,15 +208,14 @@ export function TeamManagement({
     )
   }
 
+  /** The roster gets a People title only below the Seats section, its one sibling. */
+  const showsSeats = billingEnabled && adminOrOwner
+
   if (!organization) {
     if (isLoading && !isOrganizationFetchedAfterMount) return null
     return (
       <SettingsPanel>
-        <ResourceLoadError
-          message={getUserFacingErrorMessage(orgError, "Couldn't load organization")}
-          isRetrying={isOrganizationFetching}
-          onRetry={() => void refetchOrganization()}
-        />
+        <QueryLoadError query={organizationQuery} fallback="Couldn't load organization" />
       </SettingsPanel>
     )
   }
@@ -276,24 +267,15 @@ export function TeamManagement({
         ]}
       >
         {orgError && (
-          <ResourceLoadError
-            message={getUserFacingErrorMessage(orgError, "Couldn't load organization")}
-            isRetrying={isOrganizationFetching}
-            onRetry={() => void refetchOrganization()}
-          />
+          <QueryLoadError query={organizationQuery} fallback="Couldn't load organization" />
         )}
         {billingEnabled && adminOrOwner && organizationBillingError && (
-          <ResourceLoadError
-            message={getUserFacingErrorMessage(
-              organizationBillingError,
-              "Couldn't load seat information"
-            )}
-            isRetrying={isOrganizationBillingFetching}
-            onRetry={() => void refetchOrganizationBilling()}
+          <QueryLoadError
+            query={organizationBillingQuery}
+            fallback="Couldn't load seat information"
           />
         )}
-        {billingEnabled &&
-          adminOrOwner &&
+        {showsSeats &&
           ((organizationBillingError ||
             (isOrganizationBillingFetching && isOrganizationBillingFetchedAfterMount)) &&
           organizationBillingData === undefined ? null : (
@@ -311,11 +293,7 @@ export function TeamManagement({
           ))}
 
         {rosterError && (rosterBlocked || !rosterQuery.isFetchNextPageError) && (
-          <ResourceLoadError
-            message={getUserFacingErrorMessage(rosterError, "Couldn't load organization members")}
-            isRetrying={isRosterFetching}
-            onRetry={() => void refetchRoster()}
-          />
+          <QueryLoadError query={rosterQuery} fallback="Couldn't load organization members" />
         )}
         {isLoadingRoster && !isRosterFetchedAfterMount ? null : (rosterError ||
             (isRosterFetching && isRosterFetchedAfterMount)) &&
@@ -328,6 +306,7 @@ export function TeamManagement({
             pagination={rosterQuery}
             currentUserId={session?.user?.id ?? ''}
             query={memberQuery}
+            title={showsSeats ? 'People' : undefined}
           />
         )}
       </SettingsPanel>
