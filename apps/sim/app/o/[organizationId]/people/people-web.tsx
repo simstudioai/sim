@@ -54,11 +54,12 @@ const GEOMETRY: PeopleChartGeometry = {
   gap: 32,
 }
 /**
- * The chart runs on past what the page shows, so it fades out over the one overflow band
- * (`--overflow-fade-size`, as clipped text and scroll edges fade) on all four sides.
+ * The chart runs on past what the page shows, so it fades out on all four sides. The band is
+ * three times the 16px text overflow band: at 16px a name cut by the edge still reads as a hard
+ * cut, since the chart's names and lines are larger than a clipped label's last letters.
  */
 const CHART_FADE_CLASS =
-  '[mask-composite:intersect] [mask-image:linear-gradient(to_right,transparent,black_var(--overflow-fade-size,16px),black_calc(100%_-_var(--overflow-fade-size,16px)),transparent),linear-gradient(to_bottom,transparent,black_var(--overflow-fade-size,16px),black_calc(100%_-_var(--overflow-fade-size,16px)),transparent)]'
+  '[mask-composite:intersect] [mask-image:linear-gradient(to_right,transparent,black_48px,black_calc(100%_-_48px),transparent),linear-gradient(to_bottom,transparent,black_48px,black_calc(100%_-_48px),transparent)]'
 const MAX_ZOOM = 1.5
 /** The farthest out the camera goes, for an organization of thousands. */
 const MIN_ZOOM = 0.04
@@ -140,6 +141,8 @@ interface WebState {
 function createWebView(
   host: HTMLDivElement,
   surface: HTMLCanvasElement,
+  /** The "No manager" caption over the list of people at the top who lead no one. */
+  caption: HTMLElement,
   onShown: (shown: readonly number[]) => void,
   onResize: (width: number) => void,
   cover: () => HTMLElement | null
@@ -347,6 +350,10 @@ function createWebView(
     dots(color('--text-muted-inverse'), (index) => !matched.has(index))
     if (matches.length) dots(color('--selection'), (index) => matched.has(index))
 
+    const { unmanaged } = layout
+    caption.hidden = !unmanaged || zoom < PEOPLE_ZOOM
+    if (unmanaged)
+      caption.style.transform = `translate(${(unmanaged.x - camera.x) * zoom + width / 2}px, ${(unmanaged.y - camera.y) * zoom + height / 2}px) translateY(-50%)`
     for (const [index, element] of nodes) {
       element.style.transform = listed[index]
         ? `translate(${screenX(index)}px, ${screenY(index)}px)`
@@ -472,6 +479,15 @@ function createWebView(
       const zoom = Math.min(MAX_ZOOM, keepZoom ? Math.max(camera.zoom, PEOPLE_ZOOM) : 1)
       // A row is centred on its line, or, in an area narrower than the row, starts near the edge.
       const shift = Math.min(GEOMETRY.rowReach / 2, Math.max(0, width / 2 - 16 - MARK / 2) / zoom)
+      // Someone with no manager is shown with their whole list and its caption, when it fits.
+      const { unmanaged } = layout
+      if (tree.parent[index] === -1 && unmanaged) {
+        let last = y[index]
+        for (let node = 0; node < x.length; node++)
+          if (tree.parent[node] === -1 && layout.listed[node]) last = Math.max(last, y[node])
+        if ((last - unmanaged.y + 2 * MARGIN) * zoom <= height)
+          return at(x[index] + shift, (unmanaged.y + last) / 2, zoom)
+      }
       return at(x[index] + shift, y[index], zoom)
     }
     let minX = x[index]
@@ -742,6 +758,7 @@ function createWebView(
     detach(index: number) {
       nodes.delete(index)
     },
+
     draw,
     destroy() {
       live = false
@@ -893,6 +910,7 @@ export function PeopleWeb({
 }: PeopleWebProps) {
   const viewport = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
+  const caption = useRef<HTMLSpanElement>(null)
   const view = useRef<WebView | null>(null)
   const [shown, setShown] = useState<readonly number[]>([])
   // In the graph's order, not naming order: React never moves an element it keeps, so keyboard
@@ -933,11 +951,12 @@ export function PeopleWeb({
   }, [people, tree, layout, focusIndex, homeIndex, matches])
 
   useLayoutEffect(() => {
-    if (!viewport.current || !canvas.current) return
+    if (!viewport.current || !canvas.current || !caption.current) return
     const measureReach = (width: number) => setReach(reachOf(width))
     const created = createWebView(
       viewport.current,
       canvas.current,
+      caption.current,
       setShown,
       measureReach,
       () => cover.current
@@ -1001,6 +1020,13 @@ export function PeopleWeb({
         )}
       >
         <canvas ref={canvas} className='absolute inset-0 size-full' />
+        <span
+          ref={caption}
+          hidden
+          className='pointer-events-none absolute top-0 left-0 text-caption whitespace-nowrap text-[var(--text-muted)]'
+        >
+          No manager
+        </span>
         {placed.map((index) => (
           <PersonNode
             key={people[index].memberId}

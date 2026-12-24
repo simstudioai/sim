@@ -120,6 +120,11 @@ export interface PeopleChartLayout {
   listed: Uint8Array
   /** Each person's line up to their manager: four points, as eight numbers; NaN for anyone at the top. */
   lines: Float64Array
+  /**
+   * Where the "No manager" caption starts, a row above the list of people at the top who lead no
+   * one; null when there is no such list, or no one else to tell it apart from.
+   */
+  unmanaged: { x: number; y: number } | null
   bounds: { minX: number; minY: number; maxX: number; maxY: number }
 }
 
@@ -134,7 +139,7 @@ const LIST_MIN = 12
  * spread and its departments hang as lists. The top opens a whole level at a time while the chart
  * stays within `reach` across, and a large team below that opens only on the way to someone in
  * `opened`; any other folds into its lead, so a chart of thousands stays a few screens across.
- * People at the top who lead no one stack as one list at the end.
+ * People at the top who lead no one stack as one list at the end, under a "No manager" caption.
  */
 export function layoutPeopleChart(
   tree: PeopleTree,
@@ -265,9 +270,12 @@ export function layoutPeopleChart(
     y[node] = 0
     if (!spread(node)) list(node, x[node], 0)
   })
+  // Beside teams, the list sits a row down, under its caption on the leads' line.
+  const unmanaged =
+    loners.length && topTeams.length ? { x: top.places[topTeams.length] - mark / 2, y: 0 } : null
   loners.forEach((node, slot) => {
     x[node] = top.places[topTeams.length]
-    y[node] = slot * row
+    y[node] = (unmanaged ? slot + 1 : slot) * row
     listed[node] = 1
   })
   for (const node of order) {
@@ -315,7 +323,7 @@ export function layoutPeopleChart(
     bounds.minY = Math.min(bounds.minY, y[node] - mark / 2)
     bounds.maxY = Math.max(bounds.maxY, y[node] + mark / 2)
   }
-  return { x, y, folded, listed, lines, bounds }
+  return { x, y, folded, listed, lines, unmanaged, bounds }
 }
 
 /** Each graph's lowercased search text and names, built once per people array, not per keystroke. */
