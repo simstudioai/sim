@@ -48,6 +48,7 @@ import {
   string,
   withRequestSignal,
 } from '@/lib/knowledge/live/http'
+import { isOnHost } from '@/lib/knowledge/live/links'
 import { collectNativePages, interleaveByRank, joinMessages } from '@/lib/knowledge/live/pages'
 import {
   addPartialMatches,
@@ -314,6 +315,55 @@ function groupBy<T>(items: readonly T[], key: (item: T) => string): Map<string, 
 /** Whether a live account ID names an administrator-managed GitLab source. */
 export function isAdminGitLabAccountId(accountId: string): boolean {
   return accountId.startsWith(PREFIX)
+}
+
+/**
+ * The administrator GitLab accounts among `accounts` whose sources imported one of `projects`,
+ * matched by host and case-insensitive path in one read of their stored permission imports. It
+ * only decides which accounts a link read tries first, since each still checks the reader's
+ * grants, so a failed read answers none.
+ */
+export async function adminGitLabAccountsHolding(
+  accounts: readonly LiveAccount[],
+  projects: readonly { host: string; path: string }[]
+): Promise<Set<string>> {
+  const sourceIds = (account: LiveAccount) =>
+    (account.memberAccountIds ?? [account.id]).map((id) => id.slice(PREFIX.length))
+  const admin = accounts.filter((account) => isAdminGitLabAccountId(account.id))
+  if (!admin.length || !projects.length) return new Set()
+  const rows = await readConnectorPermissionMetadata(admin.flatMap(sourceIds), [
+    'host',
+    'projects',
+    'projectPath',
+  ]).catch((error: unknown) => {
+    logger.warn('GitLab source catalogs could not be read; trying sources in listing order', {
+      error: describeError(error),
+    })
+    return []
+  })
+  const holding = new Set(
+    rows
+      .filter(({ metadata }) => {
+        const stored = object(metadata)
+        let origin: string
+        try {
+          origin = `https://${normalizeGitLabHost(stored.host)}`
+        } catch {
+          return false
+        }
+        const paths = [
+          string(stored.projectPath),
+          ...array(stored.projects).map((project) => string(project.path)),
+        ].map((path) => path.toLowerCase())
+        return projects.some(
+          (project) => isOnHost(project, origin) && paths.includes(project.path.toLowerCase())
+        )
+      })
+      .map(({ connectorId }) => connectorId)
+  )
+  return new Set(
+    admin.filter((account) => sourceIds(account).some((id) => holding.has(id))).map(({ id }) => id)
+  )
 }
 
 /**

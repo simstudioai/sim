@@ -8,6 +8,7 @@ import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { groupToken } from '@/lib/knowledge/access/tokens'
 import {
+  adminGitLabAccountsHolding,
   createAdminGitLabSession,
   listAdminGitLabAccounts,
   resolveAdminGitLabAccount,
@@ -1615,6 +1616,53 @@ describe('administrator-managed GitLab source listing', () => {
     const accounts = await listAdminGitLabAccounts({ organizationId: 'org' }, 'reader')
 
     expect(accounts.map((account) => account.id)).toEqual(['gitlab-source:source-a'])
+  })
+})
+
+describe('administrator GitLab sources holding a linked project', () => {
+  const listed = (id: string, members?: string[]) => ({
+    id: `gitlab-source:${id}`,
+    provider: 'gitlab' as const,
+    providerId: 'gitlab',
+    displayName: 'GitLab',
+    type: 'admin_source' as const,
+    scopes: [],
+    ...(members ? { memberAccountIds: members.map((member) => `gitlab-source:${member}`) } : {}),
+  })
+  const linked = [{ host: 'gitlab.example.com', path: 'team/repo' }]
+  const group = (host: string, paths: string[]) => ({
+    host,
+    group: { id: 7, path: 'team', includeSubgroups: false },
+    projects: paths.map((path, index) => ({ id: index + 1, path })),
+  })
+  it('names the sources that imported the project on the link’s host, matching paths in any case', async () => {
+    mocks.metadata.mockResolvedValue([
+      { connectorId: 'a', revision: 1, metadata: group('gitlab.example.com', ['team/other']) },
+      { connectorId: 'b', revision: 1, metadata: group('gitlab.other.com', ['team/repo']) },
+      { connectorId: 'c', revision: 1, metadata: group('gitlab.example.com:443', ['Team/Repo']) },
+      {
+        connectorId: 'd',
+        revision: 1,
+        metadata: { host: 'gitlab.example.com', projectId: 42, projectPath: 'team/repo' },
+      },
+      { connectorId: 'f', revision: 1, metadata: group('gitlab.example.com', ['team/repo']) },
+    ])
+    const accounts = [
+      listed('a'),
+      listed('b'),
+      listed('c'),
+      listed('d'),
+      listed('e', ['e', 'f']),
+      { ...listed('x'), id: 'oauth-gitlab', type: 'oauth' as const },
+    ]
+    const holding = await adminGitLabAccountsHolding(accounts, linked)
+    expect([...holding].sort()).toEqual(['gitlab-source:c', 'gitlab-source:d', 'gitlab-source:e'])
+    expect(mocks.metadata).toHaveBeenCalledOnce()
+    expect(mocks.metadata.mock.calls[0]?.[0]).toEqual(['a', 'b', 'c', 'd', 'e', 'f'])
+  })
+  it('names none when the catalogs cannot be read, so a link read keeps the listing order', async () => {
+    mocks.metadata.mockRejectedValue(new Error('connection reset'))
+    expect(await adminGitLabAccountsHolding([listed('a'), listed('b')], linked)).toEqual(new Set())
   })
 })
 

@@ -12,7 +12,7 @@ import {
 } from '@sim/testing/mocks/knowledge-contexts.mock'
 import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   accounts: vi.fn(),
@@ -27,6 +27,7 @@ const mocks = vi.hoisted(() => ({
   adminSearch: vi.fn(),
   adminRead: vi.fn(),
   adminVerify: vi.fn(),
+  holding: vi.fn(),
   json: vi.fn(),
   service: vi.fn(),
   destroyPool: vi.fn(),
@@ -59,7 +60,10 @@ vi.mock('@/lib/knowledge/live/http', async (original) => ({
     bytes: vi.fn(),
   }),
 }))
-vi.mock('@/lib/knowledge/live/gitlab-admin', () => ({ createAdminGitLabSession: mocks.admin }))
+vi.mock('@/lib/knowledge/live/gitlab-admin', () => ({
+  createAdminGitLabSession: mocks.admin,
+  adminGitLabAccountsHolding: mocks.holding,
+}))
 vi.mock('@/lib/knowledge/live/policy-store', () => ({
   loadLiveSearchPolicies: vi.fn(async () => ({})),
   livePolicyFor: vi.fn(() => defaultLiveSearchPolicy()),
@@ -172,6 +176,7 @@ describe('authorized live retrieval', () => {
       documents: [{ ...document, id: 'src/a.ts', container: '42', kind: 'code' }],
     })
     mocks.adminVerify.mockResolvedValue(true)
+    mocks.holding.mockReset().mockResolvedValue(new Set())
     mocks.requiresEveryTerm.mockReset().mockReturnValue(false)
     mocks.preview.mockReset().mockResolvedValue(undefined)
   })
@@ -2068,6 +2073,100 @@ describe('authorized live retrieval', () => {
       expect(await failure('https://other.example.com/team/repo/-/issues/7')).toContain(
         'not on a site, workspace or host'
       )
+    })
+
+    describe('a GitLab link with more sources than one read tries', () => {
+      const personal = { ...account, id: 'personal-gitlab', provider: 'gitlab', type: 'oauth' }
+      const sources = [
+        ...['s1', 's2', 's3', 's4', 's5', 's6', 's7'].map((id) => ({
+          ...account,
+          id: `gitlab-source:${id}`,
+          provider: 'gitlab',
+          type: 'admin_source',
+        })),
+        personal,
+      ]
+      const link = 'https://gitlab.example.com/team/repo/-/issues/7'
+      const opened = () => mocks.admin.mock.calls.map(([session]) => session.source.id)
+      beforeEach(() => {
+        mocks.accounts.mockResolvedValue(sources)
+        mocks.resolveAccount.mockImplementation(async (_owner, _userId, id: string) =>
+          id === personal.id
+            ? { account: personal, accessToken: 'own-token', origin: 'https://gitlab.other.com' }
+            : {
+                account: sources.find((listed) => listed.id === id),
+                accessToken: 'admin-token',
+                origin: 'https://gitlab.example.com',
+                adminSource: { id: id.slice('gitlab-source:'.length), config: {} },
+              }
+        )
+        mocks.admin.mockImplementation(async ({ source }: { source: { id: string } }) => ({
+          search: mocks.adminSearch,
+          read: async () => ({ ...document, id: '7', container: '42', kind: 'issues' }),
+          verify: async () => source.id === 's6',
+        }))
+      })
+      const tried = () => mocks.resolveAccount.mock.calls.map(([, , id]) => id)
+      it('reaches the sixth source when its imported projects hold the linked one, after the reader’s own account', async () => {
+        mocks.holding.mockResolvedValue(new Set(['gitlab-source:s6']))
+        const result = await read(link)
+        expect(mocks.holding).toHaveBeenCalledWith(sources, [
+          { host: 'gitlab.example.com', path: 'team/repo' },
+        ])
+        expect(tried()).toEqual(['personal-gitlab', 'gitlab-source:s6'])
+        expect(opened()).toEqual(['s6'])
+        expect(decodeLiveReference(result.documentId)).toMatchObject({
+          account: 'gitlab-source:s6',
+          id: '7',
+        })
+      })
+      it('stops waiting for the source lookup once the caller cancels', async () => {
+        mocks.holding.mockReturnValue(new Promise(() => {}))
+        const cancel = new AbortController()
+        const reading = readLiveDocument.execute({
+          principal,
+          input: {
+            workspaceId: 'workspace',
+            documentId: link,
+            limit: 3,
+            resultSecretRegistry: new ResolvedSecretTraceRegistry([]),
+            signal: cancel.signal,
+          },
+        })
+        reading.catch(() => {})
+        await vi.waitFor(() => expect(mocks.holding).toHaveBeenCalled())
+        cancel.abort(new Error('cancelled'))
+        await expect(reading).rejects.toThrow('cancelled')
+        expect(mocks.resolveAccount).not.toHaveBeenCalled()
+      })
+      it('fails as retryable when the source lookup outlasts the read deadline', async () => {
+        vi.useFakeTimers()
+        vi.spyOn(AbortSignal, 'timeout').mockImplementation((milliseconds) => {
+          const controller = new AbortController()
+          setTimeout(
+            () => controller.abort(new DOMException('deadline', 'TimeoutError')),
+            milliseconds
+          )
+          return controller.signal
+        })
+        onTestFinished(() => {
+          vi.mocked(AbortSignal.timeout).mockRestore()
+          vi.useRealTimers()
+        })
+        mocks.holding.mockReturnValue(new Promise(() => {}))
+        const reading = read(link)
+        const rejected = expect(reading).rejects.toMatchObject({
+          retryable: true,
+          message: expect.stringContaining('took too long'),
+        })
+        await vi.advanceTimersByTimeAsync(15_000)
+        await rejected
+        expect(mocks.resolveAccount).not.toHaveBeenCalled()
+      })
+      it('tries the first sources in listing order when none imported the project', async () => {
+        await expect(read(link)).rejects.toThrow('None of the first 5 of your 8')
+        expect(opened()).toEqual(['s1', 's2', 's3', 's4', 's5'])
+      })
     })
 
     it('names the source to connect when no account can open the link', async () => {
