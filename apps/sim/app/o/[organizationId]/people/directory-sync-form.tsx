@@ -106,7 +106,7 @@ export function DirectorySyncForm({
             <ChipModalField
               type='input'
               title='API token'
-              placeholder='Paste your token without SSWS'
+              hint='Without the SSWS prefix'
               error={fieldErrors.token}
               inputType='password'
               value={secret}
@@ -131,7 +131,7 @@ export function DirectorySyncForm({
               type='input'
               title='Tenant ID'
               error={fieldErrors.tenantId}
-              placeholder='Directory (tenant) ID'
+              placeholder='00000000-0000-0000-0000-000000000000'
               value={tenantId}
               onChange={setTenantId}
               disabled={disabled || Boolean(current?.tenantId)}
@@ -141,7 +141,7 @@ export function DirectorySyncForm({
               type='input'
               title='Client ID'
               error={fieldErrors.clientId}
-              placeholder='Application (client) ID'
+              placeholder='00000000-0000-0000-0000-000000000000'
               value={clientId}
               onChange={setClientId}
               disabled={disabled}
@@ -152,7 +152,6 @@ export function DirectorySyncForm({
               title='Client secret'
               error={fieldErrors.clientSecret}
               inputType='password'
-              placeholder='Client secret value'
               value={secret}
               onChange={setSecret}
               disabled={disabled}

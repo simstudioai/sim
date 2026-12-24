@@ -447,6 +447,7 @@ export const SortDropdown = memo(function SortDropdown({
       <DropdownMenuContent
         align='end'
         alignOffset={RESOURCE_MENU_EDGE_OFFSET}
+        width='menu'
         className='max-h-[var(--radix-dropdown-menu-content-available-height,400px)]'
       >
         {active && onClear && (

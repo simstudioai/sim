@@ -5,6 +5,7 @@ import { Button, cn, Code, PanelResizer } from '@sim/emcn'
 import { Check, ChevronLeft, Duplicate, Search, X } from '@sim/emcn/icons'
 import { AgentStreamThinkingChrome } from '@/components/agent-stream/agent-stream-chrome'
 import { FindBar } from '@/app/workspace/[workspaceId]/components/find-bar'
+import { copyWithToast } from '@/app/workspace/[workspaceId]/components/row-actions'
 import {
   OutputContextMenu,
   StructuredOutput,
@@ -163,9 +164,7 @@ export const OutputPanel = React.memo(function OutputPanel({
   )
 
   const handleCopySelection = useCallback(() => {
-    if (storedSelectionText) {
-      navigator.clipboard.writeText(storedSelectionText)
-    }
+    if (storedSelectionText) void copyWithToast(storedSelectionText, 'selection')
   }, [storedSelectionText])
 
   const handleCopyClick = useCallback(

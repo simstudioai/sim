@@ -96,7 +96,7 @@ export function ProviderFields({
         type='input'
         title={okta ? 'API token' : 'Access token'}
         inputType='password'
-        placeholder={okta ? 'Paste your token without SSWS' : 'Paste your token without Bearer'}
+        hint={okta ? 'Without the SSWS prefix' : 'Without the Bearer prefix'}
         autoComplete='off'
         value={token}
         onChange={onTokenChange}
