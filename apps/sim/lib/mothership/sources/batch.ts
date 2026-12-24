@@ -38,7 +38,7 @@ export const MINUTE_MS = 60_000
 export const HOUR_MS = 60 * MINUTE_MS
 export const DAY_MS = 24 * HOUR_MS
 /** How soon what the memory refused to take back is tried again; its copy stays meanwhile. */
-export const REFUSED_RETRY_MS = HOUR_MS
+export const REFUSED_RETRY_MS = 60 * MINUTE_MS
 /** The longest a place goes between listings, and a place given up on waits. */
 export const MAX_DISCOVERY_MS = 12 * HOUR_MS
 /** Refusals of an item in a row before it is given up on. */
