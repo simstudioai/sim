@@ -753,8 +753,10 @@ interface PeopleWebProps {
   people: readonly GraphPerson[]
   tree: PeopleTree
   focusIndex: number
-  /** Where the chart rests with no one picked: someone it frames at a size that reads, or -1 for
-   * the whole chart's opening. */
+  /**
+   * Where the chart rests with no one picked: someone it frames at a size that reads, or -1 for the
+   * whole chart's opening.
+   */
   homeIndex: number
   /** Search matches, best first; empty with no search. The chart lights them and frames the first. */
   matches: readonly number[]
