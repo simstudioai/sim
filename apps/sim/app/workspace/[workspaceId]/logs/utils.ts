@@ -121,7 +121,7 @@ interface RunStatusTextProps {
 /** A run's status as {@link StatusText}: running in the accent, failed in error ink, the rest muted. */
 export function RunStatusText({ status, className }: RunStatusTextProps) {
   const config = STATUS_CONFIG[status]
-  return React.createElement(StatusText, { tone: config.tone, className }, config.label)
+  return React.createElement(StatusText, { tone: config.tone, className, children: config.label })
 }
 
 /** Each core trigger's glyph, so a core trigger's word lines up with an integration's brand mark. */

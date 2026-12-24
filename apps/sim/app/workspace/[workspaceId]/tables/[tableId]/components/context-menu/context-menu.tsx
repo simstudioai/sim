@@ -166,7 +166,7 @@ export function ContextMenu({
           onSelect: onAddToChat,
         },
         canEdit &&
-          contextMenu.columnName &&
+          Boolean(contextMenu.columnName) &&
           canEditCell && {
             id: 'edit-cell',
             label: 'Edit cell',
