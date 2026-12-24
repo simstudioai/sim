@@ -29,7 +29,8 @@ interface SearchIntegrationsContext {
   /**
    * Where the turn uses action accounts. An organization agent turn runs integrations in an
    * explicit workspace, so it is offered only enrolled organization accounts that some workspace
-   * may use, each with those workspaces; Assistant uses them at the organization (the default).
+   * may use, each with those workspaces, even where the person can't search the source; Assistant
+   * uses them at the organization (the default) and follows the source.
    */
   actionAccountScope?: 'organization' | 'workspace'
 }
@@ -73,9 +74,12 @@ export async function loadCopilotSearchIntegrations(
       : undefined,
   ])
   context.signal?.throwIfAborted()
+  const configured = new Set(connections.configuredAccountIds)
   const actionAccounts = connections.connections.flatMap((connection) =>
     connection.accounts
-      .filter((account) => account.action !== null)
+      .filter((account) =>
+        accountWorkspaces ? configured.has(account.credentialId) : account.action !== null
+      )
       .map((account) => ({
         credentialId: account.credentialId,
         providerId: connection.providerId,

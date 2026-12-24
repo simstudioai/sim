@@ -41,6 +41,7 @@ const context = {
 const emptyPage: InventoryPage = {
   connections: [],
   available: [],
+  configuredAccountIds: [],
   completedCredentialId: null,
   nextCursor: null,
 }
@@ -110,6 +111,7 @@ describe('loadCopilotSearchIntegrations', () => {
     }))
     listIntegrations.mockResolvedValueOnce({
       ...emptyPage,
+      configuredAccountIds: accounts.map((account) => account.credentialId),
       connections: [
         {
           name: 'Jira',
@@ -151,6 +153,7 @@ describe('loadCopilotSearchIntegrations', () => {
   it('offers an agent turn no action account when their workspaces cannot be read', async () => {
     listIntegrations.mockResolvedValueOnce({
       ...emptyPage,
+      configuredAccountIds: ['account-0'],
       connections: [
         {
           name: 'Jira',
