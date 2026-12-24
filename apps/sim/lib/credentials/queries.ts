@@ -182,6 +182,8 @@ export async function listVisibleWorkspaceCredentials(params: {
    * `credential_member` grant), and never widens what a caller can see.
    */
   ownedEnvSecretsOnly?: boolean
+  /** Lists what Chat may use (`canUseCredentialDirectly`). */
+  direct?: boolean
 }): Promise<WorkspaceCredentialPage> {
   const {
     workspaceId,
@@ -214,7 +216,9 @@ export async function listVisibleWorkspaceCredentials(params: {
   const keys = CREDENTIAL_SORTS[sortBy]
   const after = resumeKeyset(keys, params.cursorKeys, sortOrder)
 
-  const accessClause = credentialAccessClause(userId, workspaceAccess.canAdmin)
+  const accessClause = credentialAccessClause(userId, workspaceAccess.canAdmin, {
+    direct: params.direct,
+  })
 
   const query = db
     .select({
