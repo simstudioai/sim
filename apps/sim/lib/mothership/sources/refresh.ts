@@ -12,8 +12,9 @@ import {
   type SourceAccountRow,
 } from '@/lib/mothership/sources/accounts'
 import { isSourcesEnabled } from '@/lib/mothership/sources/availability'
+import { afterAnswer, SourcePausedError } from '@/lib/mothership/sources/batch'
 import { SourceDeliveryError } from '@/lib/mothership/sources/delivery'
-import { saveDocument, SourcePausedError } from '@/lib/mothership/sources/item-refresh'
+import { saveDocument } from '@/lib/mothership/sources/document-refresh'
 import {
   claimItem,
   expediteItem,
@@ -331,7 +332,8 @@ async function save(
     const saved = await saveDocument(provider, row, document, observers, observedAt, signal)
     /** Something newer was already there, so the crawler reads it again rather than take this. */
     if (saved?.outcomes.includes('stale')) {
-      await finishItems([row], new Date())
+      const { next, changes } = afterAnswer('stale', { next: null, changes: {} })
+      await finishItems([row], next, changes)
       return 'unchanged'
     }
     /** Nothing of it may be kept now, so the crawler, which takes the copy away, reads it next. */

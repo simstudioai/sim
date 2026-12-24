@@ -749,19 +749,20 @@ export async function requestHeldDocuments(place: SourceItemRow, access: string)
     )
 }
 
-/** Has documents the memory says it does not hold saved again. */
-export async function makeUnsaved(itemIds: string[]): Promise<void> {
-  if (!itemIds.length) return
+/**
+ * Records what became of items no worker holds, and asks for them again by a time, as when the
+ * memory held something newer of them; null asks for nothing more.
+ */
+export async function requestItems(
+  itemIds: string[],
+  by: Date | null,
+  changes: ItemChanges = {}
+): Promise<void> {
+  if (!itemIds.length || (!by && !Object.keys(changes).length)) return
   await db
     .update(item)
-    .set({ ...UNDELIVERED, ...requestBy(new Date()) })
+    .set({ ...changes, ...(by && requestBy(by)) })
     .where(inArray(item.id, itemIds))
-}
-
-/** Asks for items again by a time, as when the memory held something newer of them. */
-export async function requestItems(itemIds: string[], by: Date): Promise<void> {
-  if (!itemIds.length) return
-  await db.update(item).set(requestBy(by)).where(inArray(item.id, itemIds))
 }
 
 /**
