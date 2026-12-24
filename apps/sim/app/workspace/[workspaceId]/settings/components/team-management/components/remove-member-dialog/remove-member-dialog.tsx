@@ -50,13 +50,13 @@ export function RemoveMemberDialog({
   const errorMessage = error ? getErrorMessage(error) || "Couldn't remove member. Try again" : null
 
   const credentialWarning = credentialImpactFailed
-    ? `Couldn't check which credentials this affects. Credentials tied to ${isSelfRemoval ? 'you' : 'them'} may stop working.`
+    ? `Couldn't check which credentials this affects. Credentials tied to ${isSelfRemoval ? 'you' : 'them'} may stop working`
     : breakingCredentials.length > 0
       ? `${breakingCredentials.length === 1 ? 'A credential' : `${breakingCredentials.length} credentials`} ${
           isSelfRemoval ? 'you own' : 'they own'
         } (${formatQuotedNameList(breakingCredentials, MAX_LISTED_CREDENTIALS)}) will stop working in organization workspaces until another member reconnects ${
           breakingCredentials.length === 1 ? 'it' : 'them'
-        }.`
+        }`
       : null
 
   return (

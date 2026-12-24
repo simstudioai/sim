@@ -298,7 +298,12 @@ export function Teammates() {
                         !teammate.isPending && canManage && teammate.userId !== viewer?.userId
                       }
                       lockReason={lockReason}
-                      pending={updatePermissions.isPending}
+                      pending={
+                        updatePermissions.isPending &&
+                        updatePermissions.variables?.updates.some(
+                          (update) => update.userId === teammate.userId
+                        )
+                      }
                       onChange={(role) => handleRoleChange(teammate, role as WorkspacePermission)}
                       aria-label={`Role of ${teammate.email}`}
                     />
