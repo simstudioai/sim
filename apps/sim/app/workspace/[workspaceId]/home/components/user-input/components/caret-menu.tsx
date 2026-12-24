@@ -4,8 +4,12 @@ import type React from 'react'
 import { type ReactNode, useEffect } from 'react'
 import { cn, dropdownMenuRowClass, DropdownMenuTrigger } from '@sim/emcn'
 
+interface CaretMenuAnchorProps {
+  anchor: { left: number; top: number } | null
+}
+
 /** The zero-size trigger the composer's caret menus (`@` resources, `/` skills) open from. */
-export function CaretMenuAnchor({ anchor }: { anchor: { left: number; top: number } | null }) {
+export function CaretMenuAnchor({ anchor }: CaretMenuAnchorProps) {
   return (
     <DropdownMenuTrigger asChild>
       <div
