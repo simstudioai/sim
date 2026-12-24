@@ -587,13 +587,19 @@ function ToastItem({ toast: t, geometry, reduceMotion, onDismiss, onMeasure }: T
         {action ? (
           <div className='flex flex-wrap gap-2'>
             {t.secondaryAction ? (
-              <Chip variant='border-shadow' size='sm' onClick={t.secondaryAction.onClick}>
+              <Chip
+                variant='border-shadow'
+                size='sm'
+                mobileCompact
+                onClick={t.secondaryAction.onClick}
+              >
                 {t.secondaryAction.label}
               </Chip>
             ) : null}
             <Chip
               variant='border-shadow'
               size='sm'
+              mobileCompact
               onClick={() => {
                 action.onClick()
                 dismiss()
