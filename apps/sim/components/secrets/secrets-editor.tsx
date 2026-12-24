@@ -335,7 +335,7 @@ function NewWorkspaceVariableRow({
         value={envVar.value}
         onChange={(next) => onUpdate(index, 'value', next)}
         onPaste={onPaste ? (e) => onPaste(e, index) : undefined}
-        placeholder='Enter value'
+        placeholder='sk-…'
         name={`new_workspace_value_${envVar.id || index}_${autofillSalt}`}
         className='font-mono'
       />
@@ -932,7 +932,7 @@ export function SecretsEditor({
           onPaste={(e) => handlePaste(e, originalIndex)}
           unmasked={isConflicted}
           readOnly={isConflicted}
-          placeholder={isConflicted ? 'Overridden by workspace' : 'Enter value'}
+          placeholder={isConflicted ? 'Overridden by workspace' : 'sk-…'}
           name={`env_variable_value_${envVar.id || originalIndex}_${autofillSalt}`}
           className={cn('font-mono', isConflicted && 'cursor-not-allowed')}
         />

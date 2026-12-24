@@ -442,7 +442,7 @@ function ClaimCard({
                   options={organizations.map((org) => ({ label: org.name, value: org.id }))}
                   value={organizationId}
                   onChange={setOrganizationId}
-                  placeholder='Select an organization'
+                  placeholder='Select organization'
                   fullWidth
                 />
               </AuthField>
