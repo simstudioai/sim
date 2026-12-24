@@ -144,7 +144,7 @@ export function ForkWorkspaceModal({
         onSuccess: (result) => {
           // The copy job's progress lands in the page's Activity log; the toast action
           // preserves the old modal's one-click "Open fork".
-          toast.success(`Forked into "${result.workspace.name}"`, {
+          toast.success(`Workspace forked into "${result.workspace.name}"`, {
             action: {
               label: 'Open fork',
               onClick: () => router.push(`/workspace/${result.workspace.id}/w`),

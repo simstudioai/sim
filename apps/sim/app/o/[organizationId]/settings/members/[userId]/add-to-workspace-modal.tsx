@@ -46,7 +46,7 @@ export function AddToWorkspaceModal({
             setError(failure.error)
             return
           }
-          if (result.requested.length > 0) toast.success('Sent to an admin for approval')
+          if (result.requested.length > 0) toast.success('Request sent to an admin for approval')
           onClose()
         },
         onError: (err) => setError(getErrorMessage(err, "Couldn't add to workspace")),

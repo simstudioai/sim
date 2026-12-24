@@ -1289,7 +1289,7 @@ export function useUploadWorkspaceFile() {
     },
     onSuccess: (_data, variables) => {
       if (!variables.skipToast) {
-        toast.success(`Uploaded "${variables.file.name}"`)
+        toast.success(`"${variables.file.name}" uploaded`)
       }
     },
     onError: (error, variables) => {

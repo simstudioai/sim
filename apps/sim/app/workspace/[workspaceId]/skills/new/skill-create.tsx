@@ -78,7 +78,7 @@ export function SkillCreate({ workspaceId }: SkillCreateProps) {
         skill: { name: nameDraft, description: descriptionDraft, content: contentDraft },
       })
       setErrors({})
-      toast.success(`Created "${nameDraft}"`)
+      toast.success(`"${nameDraft}" created`)
       // Detach the guard so its Back trap can't fire mid-navigation; `replace` then
       // consumes the seeded entry rather than stacking another.
       guard.release()

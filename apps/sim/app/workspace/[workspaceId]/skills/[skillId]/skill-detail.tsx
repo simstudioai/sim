@@ -123,7 +123,7 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
         },
       })
       setErrors({})
-      toast.success(`Saved "${nameDraft}"`)
+      toast.success(`"${nameDraft}" saved`)
     } catch (error) {
       if (isSkillNameConflictError(error)) {
         setErrors({ name: getErrorMessage(error, 'This skill name is already taken') })

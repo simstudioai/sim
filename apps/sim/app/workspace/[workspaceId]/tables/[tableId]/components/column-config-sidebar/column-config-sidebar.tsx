@@ -195,7 +195,7 @@ function ColumnConfigBody({
           ...(wantsOptions && multipleInput ? { multiple: true } : {}),
           ...(wantsCurrency ? { currencyCode: currencyInput } : {}),
         })
-        toast.success(`Added "${trimmedName}"`)
+        toast.success(`"${trimmedName}" added`)
         onClose()
         return
       }
@@ -240,7 +240,7 @@ function ColumnConfigBody({
 
       await updateColumn.mutateAsync({ columnName: config.columnName, updates })
       if (renamed) onColumnRename?.(config.columnName, trimmedName)
-      toast.success(`Saved "${trimmedName}"`)
+      toast.success(`"${trimmedName}" saved`)
       onClose()
     } catch (err) {
       if (isValidationError(err)) {

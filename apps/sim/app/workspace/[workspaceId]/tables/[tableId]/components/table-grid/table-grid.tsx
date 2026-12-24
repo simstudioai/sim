@@ -3337,7 +3337,7 @@ export function TableGrid({
       loadRows: () => Promise<{ rows: TableRowType[]; hasMore: boolean }>
       selectRow: (row: TableRowType) => boolean
       buildCells: (row: TableRowType) => string[]
-      verb: 'Copied' | 'Cut'
+      verb: 'copied' | 'cut'
       /** Best-known row count for the in-progress toast (exact count is shown on completion). */
       estimatedCount: number
       afterCopy?: (copiedRows: TableRowType[]) => Promise<void> | void
@@ -3346,8 +3346,8 @@ export function TableGrid({
         toast.error("Couldn't copy cells", { description: 'Clipboard access is unavailable' })
         return
       }
-      const isCopy = opts.verb === 'Copied'
-      const verbLower = isCopy ? 'copy' : 'cut'
+      const isCopy = opts.verb === 'copied'
+      const baseVerb = isCopy ? 'copy' : 'cut'
       const estimate = opts.estimatedCount
       // duration:0 keeps the in-progress toast up through long page loads; it is
       // dismissed explicitly on every settle path below.
@@ -3385,9 +3385,9 @@ export function TableGrid({
           // clipboard — either way nothing landed, so report a plain failure
           // rather than implying a size cap was hit. Log the message explicitly:
           // a DOMException (e.g. lost transient activation) serializes to `{}`.
-          logger.error(`Failed to ${verbLower} rows`, { error: getErrorMessage(error) })
+          logger.error(`Failed to ${baseVerb} rows`, { error: getErrorMessage(error) })
           dismissToastRef.current(loadingToastId)
-          toast.error(`Couldn't ${verbLower}`)
+          toast.error(`Couldn't ${baseVerb}`)
           return
         }
         // The clipboard now holds the data; a clear failure must not be reported
@@ -3403,11 +3403,11 @@ export function TableGrid({
         dismissToastRef.current(loadingToastId)
         if (truncated) {
           toast({
-            message: `${opts.verb} first ${TABLE_LIMITS.MAX_COPY_ROWS.toLocaleString()} rows. Export to CSV for the rest.`,
+            message: `First ${TABLE_LIMITS.MAX_COPY_ROWS.toLocaleString()} rows ${opts.verb}. Export to CSV for the rest.`,
           })
         } else {
           toast.success(
-            `${opts.verb} ${rowCount.toLocaleString()} ${rowCount === 1 ? 'row' : 'rows'}`
+            `${rowCount.toLocaleString()} ${rowCount === 1 ? 'row' : 'rows'} ${opts.verb}`
           )
         }
       })()
@@ -3485,7 +3485,7 @@ export function TableGrid({
               : async () => ({ rows: rowsRef.current, hasMore: false }),
           selectRow: (row) => rowSelectionIncludes(rowSel, row.id),
           buildCells: (row) => cols.map((col) => cellToText(row.data[col.key], col)),
-          verb: 'Copied',
+          verb: 'copied',
           estimatedCount: rowSel.kind === 'some' ? rowSel.ids.size : selectAllTotalRef.current,
         })
         return
@@ -3530,7 +3530,7 @@ export function TableGrid({
           selectRow: () => true,
           buildCells: (row) =>
             colNames.map((name) => cellToText(row.data[name], colByKey.get(name))),
-          verb: 'Copied',
+          verb: 'copied',
           estimatedCount: selectAllTotalRef.current,
         })
         return
@@ -3590,7 +3590,7 @@ export function TableGrid({
               : async () => ({ rows: rowsRef.current, hasMore: false }),
           selectRow: (row) => rowSelectionIncludes(rowSel, row.id),
           buildCells: (row) => cols.map((col) => cellToText(row.data[col.key], col)),
-          verb: 'Cut',
+          verb: 'cut',
           estimatedCount: rowSel.kind === 'some' ? rowSel.ids.size : selectAllTotalRef.current,
           afterCopy: (copied) =>
             clearCutRows(
@@ -3621,7 +3621,7 @@ export function TableGrid({
           selectRow: () => true,
           buildCells: (row) =>
             colNames.map((name) => cellToText(row.data[name], colByKey.get(name))),
-          verb: 'Cut',
+          verb: 'cut',
           estimatedCount: selectAllTotalRef.current,
           afterCopy: (copied) => clearCutRows(copied, colNames),
         })
