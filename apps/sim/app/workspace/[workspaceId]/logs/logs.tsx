@@ -30,7 +30,6 @@ import { toastError } from '@/lib/api/client/error-toast'
 import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import type { WorkflowLogRow, WorkflowLogSummary } from '@/lib/api/contracts/logs'
 import { dollarsToCredits } from '@/lib/billing/credits/conversion'
-import { getContextMenuPosition } from '@/lib/core/utils/context-menu'
 import { hasActiveFilters } from '@/lib/logs/filters'
 import { getTriggerOptions } from '@/lib/logs/get-trigger-options'
 import { type ParsedFilter, parseQuery } from '@/lib/logs/query-parser'
@@ -85,6 +84,7 @@ import {
   useRetryExecution,
 } from '@/hooks/queries/logs'
 import { useWorkflowMap, useWorkflows } from '@/hooks/queries/workflows'
+import { useContextMenu } from '@/hooks/use-context-menu'
 import { useDebounce } from '@/hooks/use-debounce'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { useUrlSort } from '@/hooks/use-url-sort'
@@ -270,8 +270,12 @@ export default function Logs() {
   const { isCapabilityAllowed } = usePermissionConfig()
   const canViewCost = isCapabilityAllowed('logs.cost')
 
-  const [contextMenuOpen, setContextMenuOpen] = useState(false)
-  const [contextMenuPosition, setContextMenuPosition] = useState({ x: 0, y: 0 })
+  const {
+    isOpen: contextMenuOpen,
+    position: contextMenuPosition,
+    handleContextMenu: openContextMenu,
+    closeMenu: handleCloseContextMenu,
+  } = useContextMenu()
   const [contextMenuLog, setContextMenuLog] = useState<WorkflowLogSummary | null>(null)
 
   const queryClient = useQueryClient()
@@ -477,13 +481,10 @@ export default function Logs() {
 
   const handleLogContextMenu = useCallback(
     (e: React.MouseEvent, rowId: string) => {
-      e.preventDefault()
-      const log = logs.find((l) => l.id === rowId) ?? null
-      setContextMenuPosition(getContextMenuPosition(e))
-      setContextMenuLog(log)
-      setContextMenuOpen(true)
+      setContextMenuLog(logs.find((l) => l.id === rowId) ?? null)
+      openContextMenu(e)
     },
-    [logs]
+    [logs, openContextMenu]
   )
 
   const handleCopyLink = useCallback(() => {
@@ -640,8 +641,6 @@ export default function Logs() {
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [])
-
-  const handleCloseContextMenu = useCallback(() => setContextMenuOpen(false), [])
 
   const rows: ResourceRow[] = useMemo(
     () =>
