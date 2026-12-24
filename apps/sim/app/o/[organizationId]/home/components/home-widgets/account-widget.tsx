@@ -188,7 +188,7 @@ function AccountNotes({ accounts }: AccountNotesProps) {
       {notes.map(({ account, text }) => (
         <li
           key={account.credentialId}
-          className='flex min-h-[30px] list-none items-center justify-between gap-2'
+          className='flex min-h-7.5 list-none items-center justify-between gap-2'
         >
           <OverflowText label={text} className='text-caption text-[var(--text-muted)]' />
           {account.state === 'needs_reauth' && <ReconnectChip account={account} named={false} />}
