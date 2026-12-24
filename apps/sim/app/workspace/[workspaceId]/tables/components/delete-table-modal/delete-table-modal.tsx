@@ -1,7 +1,7 @@
 'use client'
 
 import type { ComponentProps } from 'react'
-import { ChipConfirmModal } from '@sim/emcn'
+import { ChipConfirmModal, type ChipConfirmTextSegment } from '@sim/emcn'
 import { formatCount } from '@sim/utils/formatting'
 
 interface DeleteTableModalProps {
@@ -13,6 +13,28 @@ interface DeleteTableModalProps {
   confirm: ComponentProps<typeof ChipConfirmModal>['confirm']
 }
 
+/**
+ * The one sentence for deleting tables, single or bulk: `{name} and its 5 rows are deleted`,
+ * `{3 tables} and their 40 rows are deleted`, or `{name} is deleted` when there are no rows.
+ */
+export function tableDeletionText(
+  label: string,
+  rowCount: number,
+  tableCount = 1
+): ChipConfirmTextSegment[] {
+  const one = tableCount === 1
+  const rows =
+    rowCount === 0
+      ? one
+        ? ' is deleted'
+        : ' are deleted'
+      : ` and ${one ? 'its' : 'their'} ${formatCount(rowCount)} ${rowCount === 1 ? 'row' : 'rows'} are deleted`
+  return [
+    { text: label, bold: true },
+    `${rows}. You can restore ${one ? 'it' : 'them'} from Recently deleted in Settings`,
+  ]
+}
+
 /** Confirms deleting a table, naming its rows the way the knowledge-base delete names documents. */
 export function DeleteTableModal({
   open,
@@ -21,18 +43,13 @@ export function DeleteTableModal({
   rowCount,
   confirm,
 }: DeleteTableModalProps) {
-  const table = { text: name ?? 'this table', bold: true }
-  const lead =
-    rowCount === 0
-      ? [table]
-      : [rowCount === 1 ? 'The 1 row in ' : `All ${formatCount(rowCount)} rows in `, table]
   return (
     <ChipConfirmModal
       open={open}
       onOpenChange={onOpenChange}
       title='Delete table'
       defaultAction='dismiss'
-      text={[...lead, ' is deleted. You can restore it from Recently deleted in Settings']}
+      text={tableDeletionText(name ?? 'this table', rowCount)}
       confirm={confirm}
     />
   )
