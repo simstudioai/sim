@@ -19,7 +19,7 @@ import {
   isOverlayOpen,
   Redo,
 } from '@sim/emcn'
-import { ArrowUpRight, ChevronUp, Workflow, Wrench, X } from '@sim/emcn/icons'
+import { ChevronUp, Workflow, Wrench, X } from '@sim/emcn/icons'
 import { formatDuration } from '@sim/utils/formatting'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
@@ -331,10 +331,7 @@ export function LogDetailsContent({
                         focusRingClass
                       )}
                     >
-                      <span className='inline-grid size-3.5 shrink-0 place-items-center'>
-                        <Workflow className='col-start-1 row-start-1 size-3.5 text-[var(--text-icon)] opacity-100 blur-none transition-[opacity,filter,transform] duration-200 ease-in-out group-hover:scale-[0.25] group-hover:opacity-0 group-hover:blur-[2px] group-focus-visible:scale-[0.25] group-focus-visible:opacity-0 group-focus-visible:blur-[2px] motion-reduce:transition-none' />
-                        <ArrowUpRight className='col-start-1 row-start-1 size-3.5 scale-[0.25] text-[var(--text-icon)] opacity-0 blur-[2px] transition-[opacity,filter,transform] duration-200 ease-in-out group-hover:scale-100 group-hover:opacity-100 group-hover:blur-none group-focus-visible:scale-100 group-focus-visible:opacity-100 group-focus-visible:blur-none motion-reduce:transition-none' />
-                      </span>
+                      <Workflow className='size-3.5 shrink-0 text-[var(--text-icon)]' />
                       <span className='min-w-0 truncate text-sm text-[var(--text-muted)] transition-colors group-hover:text-[var(--text-primary)] group-focus-visible:text-[var(--text-primary)]'>
                         {workflowLabel}
                       </span>
