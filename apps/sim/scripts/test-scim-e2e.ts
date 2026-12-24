@@ -435,6 +435,9 @@ async function run() {
             waitUntil: 'domcontentloaded',
             timeout: 180_000,
           })
+          // The server renders Import before the page hydrates; the chart draws only once the
+          // client has loaded the graph, so a press after it reaches React.
+          await expect(page.getByRole('region', { name: 'Org chart' })).toBeVisible()
           await page.getByRole('button', { name: 'Import', exact: true }).click()
           const picker = page.getByRole('dialog', { name: 'Import people data' })
           await picker.getByRole('button', { name: 'SCIM provisioning' }).click()

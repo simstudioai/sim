@@ -792,7 +792,10 @@ try {
         await expect(page).toHaveURL(
           (url) => url.searchParams.get('integration') === 'app:salesforce'
         )
-        await expect(page.getByText('Connections unavailable', { exact: true })).toBeVisible()
+        // The disabled Connect button carries the same line as its hidden description.
+        await expect(
+          page.getByText('Connections unavailable', { exact: true }).filter({ visible: true })
+        ).toBeVisible()
         await expect(
           page.getByRole('button', { name: 'Connect Salesforce', exact: true })
         ).toBeDisabled()

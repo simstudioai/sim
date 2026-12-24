@@ -11,6 +11,7 @@ import type {
   CredentialGroup,
   CredentialGroupEnrollmentDetail,
 } from '@/lib/api/contracts/credential-groups'
+import { getCredentialGroupProviderService } from '@/lib/credential-groups/providers'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { MemberRow } from '@/app/workspace/[workspaceId]/settings/components/member-row'
@@ -18,7 +19,6 @@ import type { RowAction } from '@/app/workspace/[workspaceId]/settings/component
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import { OrganizationAccountInviteModal } from '@/ee/credential-groups/components/organization-account-invite-modal'
-import { OrganizationPersonConnections } from '@/ee/credential-groups/components/organization-person-connections'
 import {
   useInviteOrganizationAccountPeople,
   useOrganizationAccountPeople,
@@ -69,6 +69,40 @@ function getPersonStatus(person: CredentialGroupEnrollmentDetail): PersonStatus 
   if (person.expired) return 'expired'
   if (person.sentAt) return 'invited'
   return person.requestedByWorkflow ? 'requested' : 'not_connected'
+}
+
+/**
+ * The accounts a person has connected, as one caption line (`Slack, GitHub (2), Linear: needs
+ * reconnect`). Revoked connections, and every connection of a revoked person, are left out.
+ */
+function describeConnections(person: CredentialGroupEnrollmentDetail): string | null {
+  if (person.status === 'revoked') return null
+  const accounts = [
+    ...person.connections
+      .filter((connection) => connection.status !== 'revoked')
+      .map((connection) => ({
+        name:
+          connection.provider === 'gitlab'
+            ? 'GitLab'
+            : getCredentialGroupProviderService(connection.provider).name,
+        count: connection.count,
+        needsReconnect: connection.status === 'needs_reauth',
+      })),
+    ...person.mcpConnections
+      .filter((connection) => connection.status !== 'revoked')
+      .map((connection) => ({
+        name: connection.name,
+        count: connection.count,
+        needsReconnect: connection.status === 'needs_reauth',
+      })),
+  ]
+  if (accounts.length === 0) return null
+  return accounts
+    .map(({ name, count, needsReconnect }) => {
+      const label = count > 1 ? `${name} (${count})` : name
+      return needsReconnect ? `${label}: needs reconnect` : label
+    })
+    .join(', ')
 }
 
 /** Whether some account the group collects is still missing for this person. */
@@ -198,7 +232,7 @@ export function OrganizationAccountPeople({ organizationId }: OrganizationAccoun
                   <MemberRow
                     key={person.id}
                     email={person.email}
-                    detail={<OrganizationPersonConnections person={person} />}
+                    status={describeConnections(person)}
                     badges={
                       <>
                         {person.requestedByWorkflow && <Badge>Requested by workflow</Badge>}

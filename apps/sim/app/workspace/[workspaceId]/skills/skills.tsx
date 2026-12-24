@@ -12,7 +12,7 @@ import { IntegrationTabsHeader } from '@/app/workspace/[workspaceId]/components/
 import { ResourceOptions } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { IntegrationSection } from '@/app/workspace/[workspaceId]/integrations/components/integration-section'
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { useWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
 import {
   skillIdParam,
   skillIdUrlKeys,
@@ -21,6 +21,7 @@ import {
 } from '@/app/workspace/[workspaceId]/skills/search-params'
 import { useSkills } from '@/hooks/queries/skills'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
+import { useUserPermissions } from '@/hooks/use-user-permissions'
 
 const SKILLS_LABEL = 'Skills'
 
@@ -34,8 +35,9 @@ export function Skills() {
   const { error, isFetching, refetch } = skillsQuery
   const data = readableData(skillsQuery)
   const skills = data ?? []
-  // Skills save over HTTP, so a paused workflow connection doesn't hold their commands: the role alone hides them.
-  const { hasEditRole } = useUserPermissionsContext()
+  // The host context, not the socket-aware permissions provider: skills save over HTTP, so the role
+  // alone hides their commands, and the page skips the realtime graph.
+  const { canEdit: hasEditRole } = useUserPermissions(useWorkspaceHostContext().viewer.permission)
 
   const [searchTerm, setSearchTermParam] = useQueryState(skillSearchParam.key, {
     ...skillSearchParam.parser,
