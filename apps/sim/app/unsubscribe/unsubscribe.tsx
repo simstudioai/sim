@@ -1,7 +1,7 @@
 'use client'
 
 import { Suspense } from 'react'
-import { AuthButton as Chip, AuthHeader } from '@sim/auth-ui'
+import { AuthButton as Chip, AuthHeader, AuthLinkButton } from '@sim/auth-ui'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useSearchParams } from 'next/navigation'
 import type { UnsubscribeType } from '@/lib/api/contracts/user'
@@ -43,9 +43,9 @@ function UnsubscribeContent() {
       <InviteLayout>
         <AuthHeader title='Invalid unsubscribe link' description={error} />
         <div className='au:mt-[var(--auth-group-gap)] au:w-full'>
-          <AuthSubmitButton type='button' onClick={() => window.history.back()} loadingLabel=''>
-            Back
-          </AuthSubmitButton>
+          <AuthLinkButton variant='primary' href='/' fullWidth>
+            Return home
+          </AuthLinkButton>
         </div>
       </InviteLayout>
     )
