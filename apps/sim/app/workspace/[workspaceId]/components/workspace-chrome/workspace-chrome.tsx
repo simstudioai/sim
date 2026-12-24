@@ -17,6 +17,7 @@ import { usePathname } from 'next/navigation'
 import { formatShortcut } from '@/lib/core/utils/platform'
 import { getDesktopBridge } from '@/lib/desktop'
 import { SidebarChromeProvider } from '@/app/workspace/[workspaceId]/components/workspace-chrome/sidebar-chrome-context'
+import { useIncidentNotice } from '@/app/workspace/[workspaceId]/components/workspace-chrome/use-incident-notice'
 import { useSidebarPeek } from '@/app/workspace/[workspaceId]/components/workspace-chrome/use-sidebar-peek'
 import { ChatPlanModal } from '@/app/workspace/[workspaceId]/home/components/chat-plan-modal'
 import { SidebarTooltip } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-tooltip'
@@ -303,6 +304,7 @@ export function WorkspaceChrome({
   )
 
   useSidebarWidth()
+  useIncidentNotice()
 
   // Remember the last non-fullscreen page so a fullscreen route's Back control
   // can return there, deterministically and for any trigger.

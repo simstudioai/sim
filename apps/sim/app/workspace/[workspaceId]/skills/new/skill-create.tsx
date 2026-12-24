@@ -40,7 +40,8 @@ export function SkillCreate({ workspaceId }: SkillCreateProps) {
   const router = useRouter()
   const skillsHref = `/workspace/${workspaceId}/skills`
   /** The list hides New skill from read-only members; a direct link gets the reason, not a form that fails. */
-  const { hasEditRole, editPausedReason } = useUserPermissionsContext()
+  // Skills save over HTTP, so a paused workflow connection doesn't hold their commands: the role alone hides them.
+  const { hasEditRole } = useUserPermissionsContext()
 
   const createSkill = useCreateSkill()
 
@@ -122,8 +123,6 @@ export function SkillCreate({ workspaceId }: SkillCreateProps) {
 
   const handleDiscard = () => seedDrafts({ name: '', description: '', content: '' })
 
-  const paused = Boolean(editPausedReason)
-
   return (
     <>
       <DetailsPage
@@ -131,21 +130,13 @@ export function SkillCreate({ workspaceId }: SkillCreateProps) {
         subject={{
           title: 'New skill',
           leading: <AgentSkillsIcon />,
-          controls: (
-            <SkillImportButton
-              onImport={seedDrafts}
-              disabled={createSkill.isPending || paused}
-              disabledReason={editPausedReason}
-            />
-          ),
+          controls: <SkillImportButton onImport={seedDrafts} disabled={createSkill.isPending} />,
           actions: saveDiscardActions({
             dirty: isDirty,
             saving: createSkill.isPending,
             onSave: handleCreate,
             onDiscard: handleDiscard,
             creating: true,
-            saveDisabled: paused,
-            saveTooltip: editPausedReason,
           }),
         }}
       >
@@ -168,8 +159,7 @@ export function SkillCreate({ workspaceId }: SkillCreateProps) {
           errors={errors}
           contentKey={contentSeed}
           workspaceId={workspaceId}
-          disabled={createSkill.isPending || paused}
-          lockReason={editPausedReason}
+          disabled={createSkill.isPending}
           onPasteText={handleContentPaste}
         />
       </DetailsPage>

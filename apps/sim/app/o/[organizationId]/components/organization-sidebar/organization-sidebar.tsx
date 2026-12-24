@@ -37,7 +37,6 @@ import {
   SIDEBAR_ITEM_GAP_CLASS,
   SIDEBAR_SECTION_GAP_CLASS,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
-import { useIncidentNotice } from '@/app/workspace/[workspaceId]/w/components/sidebar/hooks'
 import { isSidebarBackgroundClick } from '@/app/workspace/[workspaceId]/w/components/sidebar/utils'
 import { useContextMenu } from '@/hooks/use-context-menu'
 import { usePostHog } from '@/hooks/use-posthog'
@@ -112,7 +111,6 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
   const posthog = usePostHog()
   const { organization, viewer, searchAccess, mothershipAvailable, canBuild } =
     useOrganizationContext()
-  useIncidentNotice()
   const showCollapsedTooltips = isCollapsed
   const scrollEdges = useScrollEdges(scrollContainerRef, {
     contentRef: scrollContentRef,

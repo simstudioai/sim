@@ -110,7 +110,6 @@ import {
   useFlyoutInlineRename,
   useFolderOperations,
   useHoverMenu,
-  useIncidentNotice,
   useWorkflowOperations,
   useWorkspaceLogoUpload,
   useWorkspaceManagement,
@@ -508,8 +507,6 @@ export const Sidebar = memo(function Sidebar({
       logger.error('Workspace logo upload error:', error)
     },
   })
-
-  useIncidentNotice()
 
   const {
     regularWorkflows,
