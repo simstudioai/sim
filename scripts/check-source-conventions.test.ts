@@ -1381,6 +1381,176 @@ describe('destructive-item', () => {
   })
 })
 
+describe('locale-format in emcn and the shells', () => {
+  it("flags a host-locale call with no arguments in emcn, the extension and desktop's windows", () => {
+    const source = 'const a = Math.round(value).toLocaleString()'
+    for (const file of [
+      'packages/emcn/src/components/charts/bar-chart.tsx',
+      'apps/extension/src/sidepanel.tsx',
+      'apps/desktop/src/renderer/dialog/index.tsx',
+    ]) {
+      expect(hits(file, source, 'locale-format')).toEqual(['toLocaleString'])
+    }
+  })
+
+  it('leaves an explicit locale there, and the desktop main process, alone', () => {
+    const source = "const a = date.toLocaleDateString('en-US', { timeZone, month: 'short' })"
+    expect(
+      hits('packages/emcn/src/components/charts/geometry.ts', source, 'locale-format')
+    ).toEqual([])
+    expect(
+      hits('apps/desktop/src/main/updater.ts', 'const a = n.toLocaleString()', 'locale-format')
+    ).toEqual([])
+    const mixed = "const a = n.toLocaleString()\nconst b = n.toLocaleString('en-US')"
+    expect(lines('packages/emcn/src/components/charts/format.ts', mixed, 'locale-format')).toEqual([
+      1,
+    ])
+  })
+})
+
+describe('styling rules in the extension and desktop shells', () => {
+  it('reads raw colours, raw overlay z-indexes, size pairs and native titles there', () => {
+    const source = [
+      "const a = <div className='fixed inset-0 z-50 bg-[#fff]' />",
+      "const b = <span className='h-4 w-4' title='Close' />",
+      "const c = <p className='text-[13px]' />",
+      "const d = <div className='hover:scale-105 rounded-[7px]' />",
+    ].join('\n')
+    for (const file of [
+      'apps/extension/src/site-access.tsx',
+      'apps/desktop/src/renderer/offline/index.tsx',
+    ]) {
+      const rules = findViolations(file, source).map(({ rule }) => rule)
+      expect(rules.sort()).toEqual(
+        [
+          'arbitrary-radius-shadow',
+          'hover-scale',
+          'native-title',
+          'overlay-z-index',
+          'raw-colour',
+          'size-shorthand',
+          'text-size-literal',
+        ].sort()
+      )
+    }
+  })
+
+  it("does not read the desktop main process or the app's own rules there", () => {
+    const source = "const a = <div className='fixed z-50 bg-[#fff]'>Loading</div>"
+    expect(findViolations('apps/desktop/src/main/window.tsx', source)).toEqual([])
+    expect(
+      findViolations('apps/extension/src/sidepanel.tsx', source).map(({ rule }) => rule)
+    ).not.toContain('loading-state')
+  })
+})
+
+describe('subview-key-literal', () => {
+  const PAGE = 'apps/sim/ee/sso/components/sso-settings.tsx'
+
+  it('flags a literal id or create key', () => {
+    const source = [
+      "const a = useSettingsSubview({ idParam: 'provider' })",
+      'const b = useSettingsSubview({',
+      '  idParam: providerIdParam.key,',
+      '  createParam: `create-provider`,',
+      '})',
+    ].join('\n')
+    expect(lines(PAGE, source, 'subview-key-literal')).toEqual([1, 4])
+  })
+
+  it('leaves search-params constants and tests alone', () => {
+    const source = [
+      'const a = useSettingsSubview({ idParam: ssoProviderIdParam.key })',
+      'const b = useSettingsSubview({ idParam: GRANT_ID_PARAM, createParam: CREATE_GRANT_PARAM })',
+    ].join('\n')
+    expect(hits(PAGE, source, 'subview-key-literal')).toEqual([])
+    expect(
+      hits(
+        'apps/sim/components/settings/use-settings-subview.test.tsx',
+        "useSettingsSubview({ idParam: 'recordId' })",
+        'subview-key-literal'
+      )
+    ).toEqual([])
+  })
+})
+
+describe('blob-download', () => {
+  const HOOK = 'apps/sim/app/workspace/[workspaceId]/w/hooks/use-export.ts'
+
+  it('flags an anchor or JSX download of an object URL', () => {
+    const source = [
+      'const url = URL.createObjectURL(blob)',
+      "const a = document.createElement('a')",
+      'a.href = url',
+      'a.download = filename',
+      'const link = <a href={url} download={name}>Save</a>',
+    ].join('\n')
+    expect(lines(`${HOOK}x`, source, 'blob-download')).toEqual([4, 5])
+  })
+
+  it('leaves previews, signed-URL downloads, the helper and tests alone', () => {
+    const preview = 'const src = URL.createObjectURL(file)\nconst img = <img src={src} />'
+    expect(hits(`${HOOK}x`, preview, 'blob-download')).toEqual([])
+    const signed =
+      "// not a URL.createObjectURL download\nconst a = document.createElement('a')\na.download = name"
+    expect(hits(HOOK, signed, 'blob-download')).toEqual([])
+    const saved = 'const url = URL.createObjectURL(blob)\nanchor.download = fileName'
+    expect(hits('apps/sim/lib/uploads/client/download.ts', saved, 'blob-download')).toEqual([])
+    expect(hits('apps/sim/lib/x/export.test.ts', saved, 'blob-download')).toEqual([])
+  })
+})
+
+describe('legacy-field', () => {
+  const source = "import { ChipInput, Combobox, Input, Textarea } from '@sim/emcn'"
+
+  it('flags the legacy fields outside the canvas, in the app and the shells', () => {
+    for (const file of [
+      'apps/sim/app/workspace/[workspaceId]/settings/components/general/general.tsx',
+      'apps/sim/ee/sso/components/sso-settings.tsx',
+      'apps/extension/src/sidepanel.tsx',
+    ]) {
+      expect(hits(file, source, 'legacy-field')).toEqual(['Combobox', 'Input', 'Textarea'])
+    }
+  })
+
+  it('leaves the canvas, its preview, other packages and same-named imports alone', () => {
+    for (const file of [
+      'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/variables/variables.tsx',
+      'apps/sim/app/workspace/[workspaceId]/w/components/preview/components/preview-editor/preview-editor.tsx',
+    ]) {
+      expect(hits(file, source, 'legacy-field')).toEqual([])
+    }
+    expect(
+      hits(
+        'apps/sim/components/ui/field.tsx',
+        "import { Input } from '@/components/ui/input'\nimport { ChipInput } from '@sim/emcn'",
+        'legacy-field'
+      )
+    ).toEqual([])
+  })
+})
+
+describe('auth-ui-alias', () => {
+  it('flags an auth part bound under another name, anywhere', () => {
+    const source = "import { AuthButton as Chip, AuthLinkButton, cn } from '@sim/auth-ui'"
+    expect(hits('apps/sim/app/unsubscribe/unsubscribe.tsx', source, 'auth-ui-alias')).toEqual([
+      'AuthButton as Chip',
+    ])
+    expect(hits('apps/desktop/src/renderer/offline/index.tsx', source, 'auth-ui-alias')).toEqual([
+      'AuthButton as Chip',
+    ])
+  })
+
+  it('leaves own names, namespaces and other packages alone', () => {
+    const source = [
+      "import { AuthButton, AuthLabel } from '@sim/auth-ui'",
+      "import * as Auth from '@sim/auth-ui'",
+      "import { Chip as EmcnChip } from '@sim/emcn'",
+    ].join('\n')
+    expect(hits('apps/sim/app/unsubscribe/unsubscribe.tsx', source, 'auth-ui-alias')).toEqual([])
+  })
+})
+
 describe('ui-copy product wording', () => {
   const COMPONENT = 'apps/sim/components/ui/notice.tsx'
 
@@ -1457,6 +1627,10 @@ describe('baseline ratchet', () => {
     'hover-open': {},
     'action-icon': {},
     'destructive-item': {},
+    'subview-key-literal': {},
+    'blob-download': {},
+    'legacy-field': {},
+    'auth-ui-alias': {},
   }
   const counts = (partial: Partial<CurrentCounts>): CurrentCounts => ({ ...EMPTY, ...partial })
   const BASELINE: Baseline = { ...EMPTY, 'relative-import': { 'a.ts': 2, 'b.ts': 1 } }
