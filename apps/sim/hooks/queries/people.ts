@@ -13,6 +13,8 @@ import {
 } from '@/lib/api/contracts/people'
 
 const PEOPLE_STALE_TIME = 60 * 1000
+/** The whole chart is the heaviest read and changes rarely; edits invalidate it. */
+const PEOPLE_GRAPH_STALE_TIME = 5 * 60 * 1000
 const VISIBLE_PROFILE_REFRESH_MS = 5 * 60_000
 
 export const peopleKeys = {
@@ -54,7 +56,7 @@ export function usePeopleGraph(organizationId: string) {
     queryKey: peopleKeys.graph(organizationId),
     queryFn: ({ signal }) =>
       requestJson(getPeopleGraphContract, { params: { id: organizationId }, signal }),
-    staleTime: PEOPLE_STALE_TIME,
+    staleTime: PEOPLE_GRAPH_STALE_TIME,
   })
 }
 
