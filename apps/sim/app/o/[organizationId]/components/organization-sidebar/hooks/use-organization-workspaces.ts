@@ -13,7 +13,9 @@ import {
 export function useOrganizationWorkspaces(organizationId: string) {
   const workspacesQuery = useOrderedWorkspacesQuery()
   const { data: pinnedWorkspaceIds = EMPTY_PINNED_WORKSPACE_IDS } = usePinnedWorkspaceIds()
-  const workspaces = (readableData(workspacesQuery) ?? []).filter((workspace) => workspace.organizationId === organizationId)
+  const workspaces = (readableData(workspacesQuery) ?? []).filter(
+    (workspace) => workspace.organizationId === organizationId
+  )
 
   return {
     workspaces,

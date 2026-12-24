@@ -129,6 +129,7 @@ A detail reached from a list row (an MCP server, a permission group, a retention
 
 - `open(id)` pushes a history entry; `create()` opens the create flow; `showCreated(id)` swaps the form for the record it made without a second entry.
 - `close()` steps back through history when the previous entry is the list, otherwise replaces, so the list is never in history twice and Back from the list leaves the page.
+- Its keys are constants in the feature's `search-params.ts` (`{ key: 'custom-tool-id' }`), never inline literals; a new key is kebab-case (`create-tool`), and an existing key keeps its spelling so old links still open.
 - Open the detail only when `id` names a loaded record; while the list's first read is pending and `id` or `creating` is set, render nothing.
 - Back calls `close`, through `guard.guardBack` when the detail has a draft.
 

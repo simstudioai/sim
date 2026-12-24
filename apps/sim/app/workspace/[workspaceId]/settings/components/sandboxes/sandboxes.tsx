@@ -25,7 +25,10 @@ import {
   SandboxEditor,
   SandboxStatus,
 } from '@/app/workspace/[workspaceId]/settings/components/sandboxes/components/sandbox-editor'
-import { sandboxIdParam } from '@/app/workspace/[workspaceId]/settings/components/sandboxes/search-params'
+import {
+  sandboxCreateParam,
+  sandboxIdParam,
+} from '@/app/workspace/[workspaceId]/settings/components/sandboxes/search-params'
 import {
   canRetrySandboxBuild,
   draftFromSandbox,
@@ -55,7 +58,10 @@ export function Sandboxes() {
   const workspaceId = params.workspaceId as string
 
   const [searchTerm, setSearchTerm] = useSettingsSearch()
-  const subview = useSettingsSubview({ idParam: sandboxIdParam.key, createParam: 'createSandbox' })
+  const subview = useSettingsSubview({
+    idParam: sandboxIdParam.key,
+    createParam: sandboxCreateParam.key,
+  })
   const selectedId = subview.id
 
   const sandboxesQuery = useSandboxes(workspaceId)

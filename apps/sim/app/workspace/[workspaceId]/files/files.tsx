@@ -292,8 +292,10 @@ function FilesContent() {
   const params = useParams()
   const router = useRouter()
   const queryClient = useQueryClient()
-  const [{ folderId: currentFolderId, new: isNewFile }, setFilesParams] =
-    useQueryStates(filesParsers, filesUrlKeys)
+  const [{ folderId: currentFolderId, new: isNewFile }, setFilesParams] = useQueryStates(
+    filesParsers,
+    filesUrlKeys
+  )
   const workspaceId = params?.workspaceId as string
 
   const posthog = usePostHog()

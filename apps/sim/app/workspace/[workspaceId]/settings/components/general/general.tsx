@@ -37,6 +37,7 @@ import { signOutAndRedirect } from '@/lib/auth/sign-out'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { SIM_FOR_CHROME_URL } from '@/lib/navigation/browser-extension'
+import { generalViewParam } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
 import { DeleteAccountModal } from '@/app/workspace/[workspaceId]/settings/components/general/components/delete-account-modal'
 import { PrivacySettings } from '@/app/workspace/[workspaceId]/settings/components/general/components/privacy-settings'
 import { TwoFactorSettings } from '@/app/workspace/[workspaceId]/settings/components/general/components/two-factor-settings'
@@ -115,7 +116,7 @@ export function General() {
 
   const [showNameModal, setShowNameModal] = useState(false)
 
-  const subview = useSettingsSubview({ idParam: 'view' })
+  const subview = useSettingsSubview({ idParam: generalViewParam.key })
   const [showResetPasswordModal, setShowResetPasswordModal] = useState(false)
   const resetPassword = useResetPassword()
 

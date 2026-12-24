@@ -10,6 +10,7 @@ import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
 import { getDesktopBridge } from '@/lib/desktop'
+import { browserPasswordParam } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
 import { PasswordDetail } from '@/app/workspace/[workspaceId]/settings/components/browser/components/password-detail/password-detail'
 import { SiteChoices } from '@/app/workspace/[workspaceId]/settings/components/browser/components/site-choices/site-choices'
 import { siteLabel } from '@/app/workspace/[workspaceId]/settings/components/browser/utils'
@@ -41,7 +42,7 @@ export function PasswordsView({
   onImported,
 }: PasswordsViewProps) {
   const [searchTerm, setSearchTerm] = useSettingsSearch()
-  const subview = useSettingsSubview({ idParam: 'password' })
+  const subview = useSettingsSubview({ idParam: browserPasswordParam.key })
   const [confirmingDeleteAll, setConfirmingDeleteAll] = useState(false)
   const [importOpen, setImportOpen] = useState(initialImportOpen)
 

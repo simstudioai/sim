@@ -6,3 +6,6 @@
 export const sandboxIdParam = {
   key: 'sandboxId',
 } as const
+
+/** The new-sandbox form. */
+export const sandboxCreateParam = { key: 'create-sandbox' } as const

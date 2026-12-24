@@ -5,11 +5,11 @@ import { Chip, chipIconSlotClass, OverflowText, Spinner } from '@sim/emcn'
 import { HelpCircle, Link, RefreshCw, Settings, Sparkles } from '@sim/emcn/icons'
 import { Command } from 'cmdk'
 import { useRouter } from 'next/navigation'
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import {
   CHAT_SEARCH_QUERY_MAX_LENGTH,
   type ChatSearchMatch,
 } from '@/lib/api/contracts/mothership-chats'
-import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import { MothershipHandoffStorage } from '@/lib/core/utils/browser-storage'
 import { sendMothershipMessage } from '@/lib/mothership/events'
 import { organizationRoutes } from '@/lib/navigation/paths'

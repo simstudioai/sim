@@ -11,6 +11,7 @@ import { RequestAccessAction } from '@/components/access-requests/request-access
 import {
   accessRequestSettingsSearchParams,
   accessRequestUrlOptions,
+  workspaceAccessRequestIdParam,
 } from '@/components/access-requests/search-params'
 import { ACCESS_REQUEST_STATUS_LABELS } from '@/components/access-requests/status'
 import { QueryLoadError } from '@/components/resource-states'
@@ -65,7 +66,7 @@ export function AccessRequestsSettings({
     accessRequestSettingsSearchParams,
     accessRequestUrlOptions
   )
-  const requestView = useSettingsSubview({ idParam: 'requestId' })
+  const requestView = useSettingsSubview({ idParam: workspaceAccessRequestIdParam.key })
   const view =
     selectedView === 'review' && !reviewOrganizationId
       ? 'requests'

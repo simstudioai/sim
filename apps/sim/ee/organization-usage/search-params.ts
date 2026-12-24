@@ -17,6 +17,9 @@ import {
   USAGE_TAB_ORDER,
 } from '@/ee/organization-usage/constants'
 
+/** The workspace open in Usage (`useSettingsSubview`). */
+export const usageWorkspaceParam = { key: 'workspace' } as const
+
 /** Custom dates stay nullable because other presets resolve their bounds server-side. */
 export const organizationUsageParsers = {
   preset: parseAsStringLiteral(USAGE_WINDOW_PRESETS).withDefault(DEFAULT_USAGE_PRESET),

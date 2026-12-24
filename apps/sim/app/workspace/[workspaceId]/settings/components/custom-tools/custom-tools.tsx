@@ -15,7 +15,10 @@ import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
 import { readableData } from '@/lib/api/client/errors'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
-import { customToolIdParam } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
+import {
+  customToolCreateParam,
+  customToolIdParam,
+} from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { useCustomTools } from '@/hooks/queries/custom-tools'
 
@@ -51,7 +54,10 @@ export function CustomTools() {
   const isLoading = isPending || isPlaceholderData
 
   const [searchTerm, setSearchTerm] = useSettingsSearch()
-  const subview = useSettingsSubview({ idParam: customToolIdParam.key, createParam: 'createTool' })
+  const subview = useSettingsSubview({
+    idParam: customToolIdParam.key,
+    createParam: customToolCreateParam.key,
+  })
   const selectedToolId = subview.id
   const isCreating = subview.creating && canEdit
 

@@ -146,12 +146,21 @@ export const groupStatusUrlKeys = {
 } as const
 
 /**
- * The detail sub-view keys `useSettingsSubview` owns: each deep-links a settings tab to one
- * record. The page's create flow is its own `createParam`.
+ * The sub-view keys `useSettingsSubview` owns: each `*IdParam` deep-links a settings tab to one
+ * record, each `*CreateParam` to its create flow.
  */
 export const customBlockIdParam = { key: 'custom-block-id' } as const
+export const customBlockCreateParam = { key: 'create-block' } as const
 export const customToolIdParam = { key: 'custom-tool-id' } as const
+export const customToolCreateParam = { key: 'create-tool' } as const
 export const dataDrainIdParam = { key: 'data-drain-id' } as const
+export const dataDrainCreateParam = { key: 'create-drain' } as const
+/** General's open sub-page. */
+export const generalViewParam = { key: 'view' } as const
+/** The desktop app deep-links `?browserView=passwords`; keep the key. */
+export const browserViewParam = { key: 'browserView' } as const
+/** The saved password open in Browser › Passwords. */
+export const browserPasswordParam = { key: 'password' } as const
 
 /**
  * `fork-direction` is the sync direction (push/pull) on the parent fork's detail

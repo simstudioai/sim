@@ -28,6 +28,7 @@ import { RetiredWorkspaceReport } from '@/app/o/[organizationId]/settings/worksp
 import {
   organizationWorkspacesParsers,
   organizationWorkspacesUrlKeys,
+  retiredReportParam,
 } from '@/app/o/[organizationId]/settings/workspaces/search-params'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import {
@@ -36,9 +37,6 @@ import {
 } from '@/hooks/queries/organization-workspaces'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
 import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
-
-/** The sub-view key of the open retired workspace report. */
-const REPORT_PARAM = 'report'
 
 const GROUP_OPTIONS = [
   { value: 'team', label: 'Team' },
@@ -100,7 +98,7 @@ interface OrganizationWorkspacesProps {
  * retention window ends; inactive ones can be opened or deleted from the list.
  */
 export function OrganizationWorkspaces({ organizationId }: OrganizationWorkspacesProps) {
-  const reportView = useSettingsSubview({ idParam: REPORT_PARAM })
+  const reportView = useSettingsSubview({ idParam: retiredReportParam.key })
   const [params, setParams] = useQueryStates(
     organizationWorkspacesParsers,
     organizationWorkspacesUrlKeys

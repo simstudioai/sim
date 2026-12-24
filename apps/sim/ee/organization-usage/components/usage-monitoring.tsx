@@ -39,7 +39,10 @@ import {
   USAGE_TAB_ORDER,
 } from '@/ee/organization-usage/constants'
 import { useUsageWindow } from '@/ee/organization-usage/hooks/use-usage-window'
-import { serializeOrganizationUsageParams } from '@/ee/organization-usage/search-params'
+import {
+  serializeOrganizationUsageParams,
+  usageWorkspaceParam,
+} from '@/ee/organization-usage/search-params'
 import {
   useOrganizationUsageBreakdown,
   useOrganizationUsageOverview,
@@ -73,7 +76,7 @@ export function UsageMonitoring({
   const { hosted, features } = useDeploymentShape()
   const { window, tab, workspace, expanded, preset, startDate, endDate, setState } =
     useUsageWindow()
-  const workspaceView = useSettingsSubview({ idParam: 'workspace' })
+  const workspaceView = useSettingsSubview({ idParam: usageWorkspaceParam.key })
   const [isExporting, setIsExporting] = useState(false)
   const [creditsTarget, setCreditsTarget] = useState<ManageCreditsTarget | null>(null)
   const [defaultLimitOpen, setDefaultLimitOpen] = useState(false)

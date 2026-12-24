@@ -10,6 +10,8 @@ import { useSettingsSubview } from '@/components/settings/use-settings-subview'
 import { readableData } from '@/lib/api/client/errors'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import {
+  ssoProviderCreateParam,
+  ssoProviderIdParam,
   ssoSettingsParsers,
   ssoSettingsUrlKeys,
 } from '@/app/o/[organizationId]/settings/components/sso/search-params'
@@ -38,7 +40,10 @@ export function SSO({ organizationId }: SSOProps) {
 
 function OrganizationSsoSettings({ organizationId }: SSOProps) {
   const [{ tab: requestedTab }, setParams] = useQueryStates(ssoSettingsParsers, ssoSettingsUrlKeys)
-  const providerView = useSettingsSubview({ idParam: 'provider', createParam: 'createProvider' })
+  const providerView = useSettingsSubview({
+    idParam: ssoProviderIdParam.key,
+    createParam: ssoProviderCreateParam.key,
+  })
   const requestedProvider = providerView.id
   const createProvider = providerView.creating
   const { billingEnabled, features } = useDeploymentShape()
