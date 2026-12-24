@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import {
+  Badge,
   Chip,
   ChipConfirmModal,
   ChipDropdown,
@@ -84,7 +85,8 @@ export function Admin() {
   const sendPasswordReset = useSendPasswordReset()
   const resetTwoFactor = useResetUserTwoFactor()
   const { recentEmails, recordImpersonation } = useRecentImpersonations()
-  const { data: recentUsers } = useAdminUsersByEmails(recentEmails)
+  const recentUsersQuery = useAdminUsersByEmails(recentEmails)
+  const recentUsers = recentUsersQuery.data
 
   const [workflowId, setWorkflowId] = useState('')
   const [targetWorkspaceId, setTargetWorkspaceId] = useState('')
@@ -230,6 +232,7 @@ export function Admin() {
       {
         label: impersonatingUserId === u.id ? 'Switching…' : 'Impersonate',
         icon: LogIn,
+        primary: true,
         onSelect: () => handleImpersonate(u.id, u.email),
         disabled: importWorkflow.isPending || isImpersonating || disabled,
       },
@@ -298,9 +301,8 @@ export function Admin() {
       key={u.id}
       name={u.name}
       email={u.email}
-      status={[u.role === 'admin' ? 'Admin' : 'User', u.banned ? 'Banned' : null]
-        .filter(Boolean)
-        .join(' · ')}
+      status={u.role === 'admin' ? 'Admin' : 'User'}
+      badges={u.banned ? <Badge variant='red'>Banned</Badge> : undefined}
       actions={u.id === session?.user?.id ? [] : userActions(u)}
     />
   )
@@ -309,6 +311,10 @@ export function Admin() {
   const listedUsers = isSearching ? (searchedUsers ?? []) : (recentUsers ?? [])
 
   const usersError = <QueryLoadError query={usersQuery} fallback="Couldn't load users" />
+  const recentUsersError = recentUsersQuery.isError ? (
+    <QueryLoadError query={recentUsersQuery} fallback="Couldn't load recent users" />
+  ) : undefined
+  const listStatus = isSearching ? (usersBlocked ? usersError : undefined) : recentUsersError
 
   return (
     <SettingsPanel
@@ -325,14 +331,16 @@ export function Admin() {
             ? usersQuery.isPending
               ? undefined
               : 'No matching users'
-            : 'No recent impersonations'
+            : recentEmails.length === 0 || recentUsersQuery.isSuccess
+              ? 'No recent impersonations'
+              : undefined
         }
         actions={
           <Chip leftIcon={Plus} onClick={() => setIsAddUserOpen(true)}>
             Add user
           </Chip>
         }
-        status={isSearching && usersBlocked ? usersError : undefined}
+        status={listStatus}
       >
         {listedUsers.map(renderUserRow)}
       </SettingsList>
