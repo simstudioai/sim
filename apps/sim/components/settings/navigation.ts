@@ -808,99 +808,32 @@ const ORGANIZATION_SECTION_GROUPS: Record<OrganizationSettingsSection, Organizat
     'glean-import': 'sim-search',
   }
 
+/** Organization-only sections; every other organization section takes its unified registry entry. */
+const ORGANIZATION_ONLY_SECTION_ITEMS: Partial<
+  Record<
+    OrganizationSettingsSection,
+    Omit<SettingsNavigationItem<OrganizationSettingsSection>, 'id' | 'group'>
+  >
+> = {
+  'knowledge-graphs': { label: 'Knowledge graphs', icon: Database },
+  'recently-deleted': { label: 'Recently deleted', icon: Trash },
+  'connected-accounts': { label: 'Credential groups', icon: GridOffset },
+  integrations: { label: 'Search sources', icon: Integration },
+  meetings: { label: 'Meeting notes', icon: Mic },
+  workspaces: { label: 'Workspaces', icon: Workspaces },
+  grants: { label: 'Grants', icon: Hand },
+  'api-keys': { label: 'API keys', icon: TerminalWindow },
+  'search-mcp': { label: 'Search MCP', docsLink: 'https://docs.sim.ai/search/mcp', icon: Server },
+  'glean-import': { label: 'Import', icon: Download },
+  'search-slack': { label: 'Sim Search in Slack', icon: MessageSquareText },
+}
+
 export const ORGANIZATION_SETTINGS_ITEMS: SettingsNavigationItem<OrganizationSettingsSection>[] = (
   Object.keys(ORGANIZATION_SECTION_GROUPS) as OrganizationSettingsSection[]
 ).map((id) => {
   const group = ORGANIZATION_SECTION_GROUPS[id]
-  if (id === 'knowledge-graphs') {
-    return {
-      id,
-      label: 'Knowledge graphs',
-      icon: Database,
-      group,
-    }
-  }
-  if (id === 'recently-deleted') {
-    return {
-      id,
-      label: 'Recently deleted',
-      icon: Trash,
-      group,
-    }
-  }
-  if (id === 'connected-accounts') {
-    return {
-      id,
-      label: 'Credential groups',
-      icon: GridOffset,
-      group,
-    }
-  }
-  if (id === 'integrations') {
-    return {
-      id,
-      label: 'Search sources',
-      icon: Integration,
-      group,
-    }
-  }
-  if (id === 'meetings') {
-    return {
-      id,
-      label: 'Meeting notes',
-      icon: Mic,
-      group,
-    }
-  }
-  if (id === 'workspaces') {
-    return {
-      id,
-      label: 'Workspaces',
-      icon: Workspaces,
-      group,
-    }
-  }
-  if (id === 'grants') {
-    return {
-      id,
-      label: 'Grants',
-      icon: Hand,
-      group,
-    }
-  }
-  if (id === 'api-keys') {
-    return {
-      id,
-      label: 'Organization API keys',
-      icon: TerminalWindow,
-      group,
-    }
-  }
-  if (id === 'search-mcp') {
-    return {
-      id,
-      label: 'Search MCP',
-      docsLink: 'https://docs.sim.ai/search/mcp',
-      icon: Server,
-      group,
-    }
-  }
-  if (id === 'glean-import') {
-    return {
-      id,
-      label: 'Import',
-      icon: Download,
-      group,
-    }
-  }
-  if (id === 'search-slack') {
-    return {
-      id,
-      label: 'Sim Search in Slack',
-      icon: MessageSquareText,
-      group,
-    }
-  }
+  const own = ORGANIZATION_ONLY_SECTION_ITEMS[id]
+  if (own) return { ...own, id, group }
   const item = buildUnifiedSettingsCatalog().find((entry) => entry.organizationSection === id)
   if (!item) throw new Error(`Organization settings section "${id}" has no registry entry`)
   return { ...item, id, group }

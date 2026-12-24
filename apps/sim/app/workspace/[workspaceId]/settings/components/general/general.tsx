@@ -414,7 +414,7 @@ export function General() {
             </div>
           </SettingsRow>
 
-          <SettingsRow label='Timezone'>
+          <SettingsRow label='Time zone'>
             {/* As wide as its menu: an `Auto: UTC (GMT+00:00)` label clips in the 180px select. */}
             <div className='w-60'>
               <ChipDropdown

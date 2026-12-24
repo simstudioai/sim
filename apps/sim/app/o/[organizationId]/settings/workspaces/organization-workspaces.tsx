@@ -5,10 +5,10 @@ import { ActivityRow, Badge, ChipConfirmModal, ChipDropdown, cn, EmptyLine } fro
 import { formatDate } from '@sim/utils/formatting'
 import Link from 'next/link'
 import { useQueryStates } from 'nuqs'
-import { ResourceLoadError } from '@/components/resource-states'
+import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import {
   ORGANIZATION_WORKSPACE_KIND_LABELS,
   type OrganizationWorkspaceDirectoryEntry,
@@ -165,7 +165,7 @@ function WorkspaceDirectory({ organizationId, onOpenReport }: WorkspaceDirectory
         search={{
           value: params.search,
           onChange: setSearch,
-          placeholder: 'Search workspaces…',
+          placeholder: 'Search workspaces or members…',
           maxLength: 200,
           trailing: (
             <ChipDropdown
@@ -185,21 +185,13 @@ function WorkspaceDirectory({ organizationId, onOpenReport }: WorkspaceDirectory
         {group === 'inactive' && <InactiveReportToggle organizationId={organizationId} />}
 
         {loadBlocked ? (
-          <ResourceLoadError
-            message={getUserFacingErrorMessage(error, "Couldn't load workspaces")}
-            isRetrying={directory.isFetching}
-            onRetry={() => void directory.refetch()}
-          />
+          <QueryLoadError query={directory} fallback="Couldn't load workspaces" />
         ) : isPending ? null : search && workspaces.length === 0 ? (
           <EmptyLine>No matching workspaces</EmptyLine>
         ) : (
           <>
             {error && !isFetchNextPageError && (
-              <ResourceLoadError
-                message={getUserFacingErrorMessage(error, "Couldn't refresh workspaces")}
-                isRetrying={directory.isFetching}
-                onRetry={() => void directory.refetch()}
-              />
+              <QueryLoadError query={directory} fallback="Couldn't refresh workspaces" />
             )}
             <div className={cn(isPlaceholderData && 'opacity-50 transition-opacity')}>
               <SettingsList
