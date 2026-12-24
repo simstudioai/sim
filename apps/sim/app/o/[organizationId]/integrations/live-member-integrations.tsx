@@ -1,7 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { activityListClass, ActivityRow, EmptyLine } from '@sim/emcn'
+import { ActivityRow, EmptyLine } from '@sim/emcn'
 import { useQueryStates } from 'nuqs'
 import { DetailsPage } from '@/components/details-header/details-header'
 import { QueryLoadError, ResourceNoResults } from '@/components/resource-states'
@@ -19,7 +19,6 @@ import {
 import {
   GENERIC_SECRETS_META,
   genericSecretSourceDetail,
-  GenericSecretSourceRow,
 } from '@/app/o/[organizationId]/settings/components/integrations/generic-secret-source'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import {
@@ -99,18 +98,16 @@ export function LiveMemberIntegrations({
   const entries = accounts ? memberIntegrationEntries(accounts, policyList) : []
   const selected = entries.find((entry) => entry.id === integration)
   const inventoryError = inventory.error && (
-    <QueryLoadError query={inventory} fallback="Couldn't load your connections" />
+    <QueryLoadError query={inventory} fallback="Couldn't load your integrations" />
   )
   const status = isBlockingQueryError(inventory) ? inventoryError : null
   const errors = (
     <>
       {!status && inventoryError}
       {policies.error && (
-        <QueryLoadError query={policies} fallback="Couldn't load Search connections" />
+        <QueryLoadError query={policies} fallback="Couldn't load Search integrations" />
       )}
-      {secrets.error && (
-        <QueryLoadError query={secrets} fallback="Couldn't load secret connections" />
-      )}
+      {secrets.error && <QueryLoadError query={secrets} fallback="Couldn't load Generic secrets" />}
     </>
   )
   if (integration) {
@@ -134,15 +131,7 @@ export function LiveMemberIntegrations({
         {status ?? (
           <>
             {errors}
-            {integration === 'secrets' ? (
-              secretSource ? (
-                <ul className={activityListClass}>
-                  <GenericSecretSourceRow organizationId={organizationId} source={secretSource} />
-                </ul>
-              ) : secrets.isPending || secrets.isError ? null : (
-                <EmptyLine>Integration not found</EmptyLine>
-              )
-            ) : policies.isPending || policies.isError || inventory.isPending ? null : (
+            {policies.isPending || policies.isError || inventory.isPending ? null : (
               <EmptyLine>Integration not found</EmptyLine>
             )}
           </>
@@ -177,26 +166,28 @@ export function LiveMemberIntegrations({
   const available = visible.filter((entry) => !isConnected(entry))
   /**
    * Generic secrets file under no category. Organization mode works for the member as is, so it
-   * is Connected; member mode asks them to save their own values, so it is Available: whether
-   * they have saved any would mean loading the values themselves.
+   * is Connected and has nothing to open; member mode asks them to save their own values, so it
+   * is Available and opens them: whether they have saved any would mean loading the values.
    */
-  const secretsRow = secretSource &&
+  const secretsRow =
+    secretSource &&
     isAllCategories &&
-    GENERIC_SECRETS_META.name.toLowerCase().includes(query) && (
+    GENERIC_SECRETS_META.name.toLowerCase().includes(query) &&
+    (secretSource.mode === 'member' ? (
       <ActivityRow
         leading={<BrandIcon icon={GENERIC_SECRETS_META.icon} />}
         title={GENERIC_SECRETS_META.name}
-        detail={genericSecretSourceDetail(secretSource.mode, false)}
-        href={
-          secretSource.mode === 'member'
-            ? serializeIntegrationView(routes.memberSecrets, {
-                q: navigationSearch,
-                category,
-              })
-            : href('secrets')
-        }
+        detail={genericSecretSourceDetail('member', false)}
+        href={serializeIntegrationView(routes.memberSecrets, { q: navigationSearch, category })}
       />
-    )
+    ) : (
+      <ActivityRow
+        readOnly
+        leading={<BrandIcon icon={GENERIC_SECRETS_META.icon} />}
+        title={GENERIC_SECRETS_META.name}
+        detail={genericSecretSourceDetail('organization', false)}
+      />
+    ))
   const secretsConnected = secretSource?.mode === 'organization'
   const loaded = !status && accounts && !policies.isPending && !secrets.isPending
   const filtered = Boolean(query) || !isAllCategories
@@ -262,13 +253,13 @@ export function LiveMemberIntegrations({
               <EmptyLine>
                 {filtered ? (
                   <ResourceNoResults
-                    noun='connections'
+                    noun='integrations'
                     search={navigationSearch}
                     filterCount={isAllCategories ? 0 : 1}
                     onClear={onClearFilters}
                   />
                 ) : (
-                  'No connections available'
+                  'No integrations available'
                 )}
               </EmptyLine>
             )}

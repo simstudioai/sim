@@ -285,11 +285,7 @@ export function LiveSearchSettings() {
             }
           >
             {sourcesLoaded && showSecrets && (
-              <GenericSecretSourceRow
-                organizationId={organization.id}
-                source={secretSource}
-                admin
-              />
+              <GenericSecretSourceRow organizationId={organization.id} source={secretSource} />
             )}
             {sourcesLoaded &&
               sourceRows.map(({ type, name, icon, detail, actions, configure }) => {
