@@ -4,7 +4,7 @@ import {
   SETTINGS_LIST_BODY_CLASS,
   SETTINGS_SECTION_CLASS,
 } from '@/components/settings/settings-frame'
-import { SettingsSectionHeader } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+import { SettingsSectionHeader } from '@/components/settings/settings-section'
 
 interface SettingsListProps {
   /** Omit when the list is the page's only section: the page title already names it. */

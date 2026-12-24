@@ -2,8 +2,8 @@
 
 import { ChartFrame } from '@sim/emcn'
 import { QueryLoadError } from '@/components/resource-states'
+import { SettingsSection } from '@/components/settings/settings-section'
 import { readableData } from '@/lib/api/client/errors'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { UsageHeatmap } from '@/ee/organization-usage/components/usage-heatmap'
 import { useOrganizationUsageCalendar } from '@/hooks/queries/organization-usage'
 

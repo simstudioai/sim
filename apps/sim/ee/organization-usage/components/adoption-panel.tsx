@@ -22,6 +22,7 @@ import {
   useScrollEdges,
 } from '@sim/emcn'
 import { QueryLoadError } from '@/components/resource-states'
+import { SettingsSection } from '@/components/settings/settings-section'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
 import {
   ADOPTION_MAX_PAGE,
@@ -33,7 +34,6 @@ import {
 } from '@/lib/api/contracts/organization-adoption'
 import { formatDateShort } from '@/lib/core/utils/date-display'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { formatPercent } from '@/ee/organization-usage/components/activity-summary'
 import { USAGE_CHAT_COLOR, USAGE_PALETTE_CLASS } from '@/ee/organization-usage/constants'
 import { useUsageWindow } from '@/ee/organization-usage/hooks/use-usage-window'

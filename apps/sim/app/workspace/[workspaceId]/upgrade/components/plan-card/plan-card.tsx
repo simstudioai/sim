@@ -1,6 +1,6 @@
 'use client'
 import { Badge, Check, Chip, cn, Credit, Info, pageHeadingClassName, RefreshCw } from '@sim/emcn'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+import { SettingsSection } from '@/components/settings/settings-section'
 
 /**
  * Props for {@link UpgradePlanCard}.

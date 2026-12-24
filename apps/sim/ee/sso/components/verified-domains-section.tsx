@@ -12,6 +12,7 @@ import {
 } from '@sim/emcn'
 import { Link, ShieldCheck } from '@sim/emcn/icons'
 import { QueryLoadError } from '@/components/resource-states'
+import { SettingsSection } from '@/components/settings/settings-section'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import { toastError } from '@/lib/api/client/error-toast'
 import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
@@ -20,7 +21,6 @@ import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actio
 import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsField } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   useAddOrganizationDomain,
   useOrganizationDomains,

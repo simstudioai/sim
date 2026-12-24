@@ -30,6 +30,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { ResourceLoadError } from '@/components/resource-states'
 import { SETTINGS_FRAME_ATTRIBUTE } from '@/components/settings/settings-frame'
+import { SettingsSection } from '@/components/settings/settings-section'
 import { LoadingStatus } from '@/components/ui/loading-status'
 import { isApiClientError, isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import { AuthShell } from '@/app/(auth)/components'
@@ -38,7 +39,6 @@ import {
   ResumeFrame,
   ResumeLoading,
 } from '@/app/(interfaces)/resume/[workflowId]/[executionId]/resume-frame'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   type PauseContextDetail,
   type PausedExecutionDetail,

@@ -2,8 +2,8 @@
 
 import type { DesktopPreferences } from '@sim/desktop-bridge'
 import { Switch } from '@sim/emcn'
+import { SettingsSection } from '@/components/settings/settings-section'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useDesktopPreferenceMutation } from '@/hooks/use-desktop-preference-mutation'
 
 interface TerminalSettingsProps {

@@ -9,6 +9,7 @@ import {
   workspaceRoleCapabilities,
 } from '@/components/settings/navigation'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsSection } from '@/components/settings/settings-section'
 import { readableData } from '@/lib/api/client/errors'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import {
@@ -21,7 +22,6 @@ import {
   inboxTaskParsers,
   inboxTaskUrlKeys,
 } from '@/app/workspace/[workspaceId]/settings/components/inbox/search-params'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { SettingsUpgradeNotice } from '@/app/workspace/[workspaceId]/settings/components/settings-upgrade-notice'
 import { useInboxConfig } from '@/hooks/queries/inbox'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'

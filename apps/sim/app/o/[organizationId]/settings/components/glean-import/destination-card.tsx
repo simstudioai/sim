@@ -2,12 +2,12 @@
 
 import { ActivityRow, Badge, OverflowText } from '@sim/emcn'
 import { IdentityTile } from '@/components/identity-tile/identity-tile'
+import { SettingsSection } from '@/components/settings/settings-section'
 import type { GleanImport, GleanImportReport } from '@/lib/api/contracts/glean-import'
 import { getWorkspaceInitial } from '@/lib/workspaces/initials'
 import { folderedResourceListHref } from '@/app/workspace/[workspaceId]/components/folders'
 import { openLinkAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useWorkspacesQuery } from '@/hooks/queries/workspace'
 
 interface DestinationCardProps {

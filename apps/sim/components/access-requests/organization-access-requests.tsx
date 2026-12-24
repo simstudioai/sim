@@ -13,6 +13,7 @@ import { ACCESS_REQUEST_STATUS_LABELS } from '@/components/access-requests/statu
 import { QueryLoadError } from '@/components/resource-states'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsSection } from '@/components/settings/settings-section'
 import { ACCESS_REQUEST_MAX_SEARCH_LENGTH } from '@/lib/access-requests/constants'
 import { toastError } from '@/lib/api/client/error-toast'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
@@ -20,7 +21,6 @@ import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   useAccessRequestSettings,
   useOrganizationAccessRequestPages,

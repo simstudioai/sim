@@ -3,6 +3,7 @@
 import { type ReactNode, useState } from 'react'
 import { Checkbox, ChipLink, cn, Expandable, ExpandableContent, Switch } from '@sim/emcn'
 import { ChevronDown } from '@sim/emcn/icons'
+import { SettingsSection } from '@/components/settings/settings-section'
 import type {
   GleanImport,
   GleanImportItem,
@@ -24,7 +25,6 @@ import {
 import { SectionItems } from '@/app/o/[organizationId]/settings/components/glean-import/section-items'
 import { folderedResourceListHref } from '@/app/workspace/[workspaceId]/components/folders'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useUpdateGleanImportSelection } from '@/hooks/queries/glean-import'
 
 interface DestinationProps {

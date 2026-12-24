@@ -2,13 +2,13 @@
 
 import { activityListClass, CheckboxRow, OverflowText } from '@sim/emcn'
 import { ResourceLoadError } from '@/components/resource-states'
+import { SettingsSection } from '@/components/settings/settings-section'
 import {
   getUserFacingErrorMessage,
   isApiClientError,
   isBlockingQueryError,
 } from '@/lib/api/client/errors'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useProjects } from '@/hooks/queries/projects'
 
 interface ProjectIssueRestrictionsProps {

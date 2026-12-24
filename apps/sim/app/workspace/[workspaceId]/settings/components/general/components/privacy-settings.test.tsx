@@ -41,12 +41,9 @@ vi.mock(
   '@/app/workspace/[workspaceId]/settings/components/general/components/cookie-preferences',
   () => ({ CookiePreferences: () => null })
 )
-vi.mock(
-  '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section',
-  () => ({
-    SettingsSection: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  })
-)
+vi.mock('@/components/settings/settings-section', () => ({
+  SettingsSection: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+}))
 
 import {
   getBrowserTelemetryPreference,

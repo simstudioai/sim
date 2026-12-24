@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { Badge, Chip, OverflowText, Spinner } from '@sim/emcn'
 import { RefreshCw } from '@sim/emcn/icons'
 import { QueryLoadError } from '@/components/resource-states'
+import { SettingsSection } from '@/components/settings/settings-section'
 import type { GleanImport, GleanImportReport } from '@/lib/api/contracts/glean-import'
 import { formatMoment } from '@/lib/core/utils/date-display'
 import { AgentSteps } from '@/app/o/[organizationId]/settings/components/glean-import/agent-steps'
@@ -26,7 +27,6 @@ import {
   sectionsOf,
 } from '@/app/o/[organizationId]/settings/components/glean-import/screen'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { isRunGoing, useGleanImportItems } from '@/hooks/queries/glean-import'
 
 const PROBLEMS = [

@@ -7,6 +7,7 @@ import { useQueryState } from 'nuqs'
 import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsSection } from '@/components/settings/settings-section'
 import { toastError } from '@/lib/api/client/error-toast'
 import {
   getUserFacingErrorMessage,
@@ -44,7 +45,6 @@ import {
 } from '@/app/o/[organizationId]/settings/components/glean-import/screen'
 import { gleanImportViewParam } from '@/app/o/[organizationId]/settings/components/glean-import/search-params'
 import { SetupView } from '@/app/o/[organizationId]/settings/components/glean-import/setup-view'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   isRunGoing,
   itemsAsOf,

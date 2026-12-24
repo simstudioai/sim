@@ -25,6 +25,7 @@ import {
 } from '@/components/settings/navigation'
 import type { SettingsAction, SettingsBackAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsSection } from '@/components/settings/settings-section'
 import { leaveToSettingsPage } from '@/components/settings/use-settings-browser-navigation'
 import { toastError } from '@/lib/api/client/error-toast'
 import { isApiClientError, isBlockingQueryError } from '@/lib/api/client/errors'
@@ -39,7 +40,6 @@ import { ManageCreditsModal } from '@/app/workspace/[workspaceId]/settings/compo
 import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   MemberRemovalDialog,
   OrganizationRoleControl,

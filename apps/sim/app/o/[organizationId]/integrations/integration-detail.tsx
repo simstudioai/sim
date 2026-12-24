@@ -6,6 +6,7 @@ import { Plus, RefreshCw, Unlink } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { DetailsPage } from '@/components/details-header/details-header'
 import type { SettingsAction } from '@/components/settings/settings-header'
+import { SettingsSection } from '@/components/settings/settings-section'
 import { toastError } from '@/lib/api/client/error-toast'
 import type { MemberIntegration } from '@/lib/credential-groups/member-integrations'
 import {
@@ -17,7 +18,6 @@ import { AccountToolPermissionsContent } from '@/app/o/[organizationId]/integrat
 import { ConnectOAuthModal } from '@/app/workspace/[workspaceId]/components/connect-oauth-modal'
 import { DisconnectConfirmModal } from '@/app/workspace/[workspaceId]/integrations/components/disconnect-confirm-modal'
 import { SavedSearchCredentialModal } from '@/app/workspace/[workspaceId]/integrations/components/saved-search-credential-modal'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { BrandIcon } from '@/blocks/brand-icon'
 import {
   useConnectOrganizationAccount,

@@ -26,6 +26,7 @@ import {
   OverflowText,
 } from '@sim/emcn'
 import { Columns2 } from '@sim/emcn/icons'
+import { SettingsSection } from '@/components/settings/settings-section'
 import type {
   ForkCopyableUnmapped,
   ForkDependentReconfig,
@@ -37,7 +38,6 @@ import type { SelectorKey } from '@/lib/selectors/manifest'
 import { buildWebhookTriggerUrl } from '@/lib/webhooks/trigger-url'
 import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   FileKindRow,
   ResourceKindRow,

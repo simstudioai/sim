@@ -14,11 +14,11 @@ import {
 } from '@sim/emcn'
 import { BrowserCredentialIcon } from '@/components/browser-credential-icon'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsSection } from '@/components/settings/settings-section'
 import { getDesktopBridge } from '@/lib/desktop'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { siteLabel } from '@/app/workspace/[workspaceId]/settings/components/browser/utils'
 import { SettingsField } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 
 /** The same focus-independent mask the Secrets page uses for values. */
 const MASKED_STYLE = { WebkitTextSecurity: 'disc' } as CSSProperties

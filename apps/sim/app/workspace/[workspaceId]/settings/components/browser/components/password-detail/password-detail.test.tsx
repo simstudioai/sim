@@ -99,14 +99,11 @@ vi.mock('@/components/settings/settings-panel', () => ({
   ),
 }))
 
-vi.mock(
-  '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section',
-  () => ({
-    SettingsSection: ({ children, label }: { children: ReactNode; label: string }) => (
-      <section aria-label={label}>{children}</section>
-    ),
-  })
-)
+vi.mock('@/components/settings/settings-section', () => ({
+  SettingsSection: ({ children, label }: { children: ReactNode; label: string }) => (
+    <section aria-label={label}>{children}</section>
+  ),
+}))
 
 import { PasswordDetail } from '@/app/workspace/[workspaceId]/settings/components/browser/components/password-detail/password-detail'
 

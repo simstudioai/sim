@@ -6,6 +6,7 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsSection } from '@/components/settings/settings-section'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import {
   CUSTOM_TOOL_DELETE_CONFIRM_TEXT,
@@ -21,7 +22,6 @@ import {
   validateCustomToolSchema,
 } from '@/app/workspace/[workspaceId]/components/custom-tool-editor'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import type { CustomToolDefinition } from '@/hooks/queries/custom-tools'
 import {
   useCreateCustomTool,
