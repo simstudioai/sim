@@ -1082,6 +1082,14 @@ async function tabTo(page: Page, target: Locator) {
   throw new Error('Keyboard focus never reached the target')
 }
 
+/** Opens a settings list's record by its row, and waits for the detail view's Back. */
+function openSettingsRecord(name: string) {
+  return async (page: Page) => {
+    await page.getByText(name, { exact: true }).first().click()
+    await expect(page.getByRole('button', { name: 'Back', exact: true })).toBeVisible()
+  }
+}
+
 async function openCreateApiKey(page: Page) {
   await page.getByRole('button', { name: 'New API key', exact: true }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
@@ -2626,6 +2634,21 @@ function buildSteps(editorWorkflowId: string | undefined) {
     )
 
   const states: Step[] = [
+    ...(
+      [
+        ['mcp', MCP_SERVER.name],
+        ['workflow-mcp-servers', PUBLISHED_MCP_SERVER_NAME],
+        ['sandboxes', SANDBOX_NAME],
+        ['custom-tools', 'Look up customer'],
+        ['custom-blocks', CUSTOM_BLOCK_NAME],
+      ] as const
+    ).map(([section, name]) => ({
+      area: 'state',
+      page: `settings-detail-${section}`,
+      path: `${ws}/settings/${section}`,
+      ready: shows(name),
+      act: openSettingsRecord(name),
+    })),
     { area: 'state', page: 'empty-list', path: `${ws}/knowledge/${knowledgeBaseId}` },
     {
       area: 'state',
@@ -3667,6 +3690,13 @@ function buildStressQueues(
       path: `${ws}/settings/custom-tools`,
       landAnywhere: true,
     },
+    // Read-only hides commands by role: no Add key, New server, New fork or New sandbox here.
+    ...(['byok', 'mcp', 'workflow-mcp-servers', 'forks', 'sandboxes'] as const).map((section) => ({
+      area: 'read-only',
+      page: `settings-${section}`,
+      path: `${ws}/settings/${section}`,
+      landAnywhere: true,
+    })),
   ]
   const member: Step[] = [
     { area: 'org-member', page: 'home', path: `${org}/home`, ready: composerReady },
