@@ -1,7 +1,7 @@
 'use client'
 
 import { memo, useState } from 'react'
-import { cn, scrollFadeAttributes, scrollFadeClass, Tooltip, useScrollEdges } from '@sim/emcn'
+import { cn, OverflowText, scrollFadeAttributes, scrollFadeClass, useScrollEdges } from '@sim/emcn'
 import { ZipListingError } from '@/lib/uploads/client/zip-listing'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 import { formatFileSize } from '@/lib/uploads/utils/file'
@@ -78,19 +78,10 @@ export const ArchivePreview = memo(function ArchivePreview({
               key={`${index}:${entry.path}`}
               className='flex items-baseline justify-between gap-4 px-4 py-1 text-control'
             >
-              <Tooltip.Root>
-                <Tooltip.Trigger asChild>
-                  <span className='flex min-w-0'>
-                    <span className='min-w-0 truncate text-[var(--text-muted)]'>
-                      {entry.path.slice(0, slash + 1)}
-                    </span>
-                    <span className='max-w-full min-w-0 shrink-0 truncate text-[var(--text-primary)]'>
-                      {entry.path.slice(slash + 1)}
-                    </span>
-                  </span>
-                </Tooltip.Trigger>
-                <Tooltip.Content>{entry.path}</Tooltip.Content>
-              </Tooltip.Root>
+              <OverflowText label={entry.path} className='min-w-0'>
+                <span className='text-[var(--text-muted)]'>{entry.path.slice(0, slash + 1)}</span>
+                <span className='text-[var(--text-primary)]'>{entry.path.slice(slash + 1)}</span>
+              </OverflowText>
               <span className='shrink-0 text-[var(--text-muted)] tabular-nums'>
                 {formatFileSize(entry.size)}
               </span>
