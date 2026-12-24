@@ -61,7 +61,7 @@ interface TestsProps {
 
 export function Tests({ workspaceId }: TestsProps) {
   const router = useRouter()
-  const canEdit = useUserPermissionsContext().canEdit === true
+  const { hasEditRole } = useUserPermissionsContext()
   const [{ search }, setFilters] = useQueryStates(testsParsers, testsUrlKeys)
   const setSearch = useDebouncedSearchSetter((value, options) =>
     setFilters({ search: value }, options)
@@ -126,13 +126,14 @@ export function Tests({ workspaceId }: TestsProps) {
         search={searchConfig}
         sort={sortConfig}
         actions={
-          canEdit
+          hasEditRole
             ? [
                 {
                   id: 'run-all',
                   label: running ? 'Running…' : 'Run all',
                   icon: PlayOutline,
                   disabled: running || (testsData ?? []).length === 0,
+                  disabledReason: running ? undefined : 'No tests to run',
                   onSelect: () =>
                     runTests.mutate(
                       { version: 'deployed' },
