@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { SIM_SUPPORT_EMAIL } from '@sim/utils/site'
 import { PublicPageHeader, PublicPageLogo } from '@/components/public-page'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import { DesktopTitleBarLane } from '@/app/_shell/desktop-title-bar'
 
 interface ResumeFrameProps {
@@ -24,6 +25,24 @@ export function ResumeFrame({ children }: ResumeFrameProps) {
           Contact support
         </a>
       </footer>
+    </div>
+  )
+}
+
+interface ResumeLoadingProps {
+  /** What loads, for screen readers. */
+  children: string
+}
+
+/**
+ * A paused execution while it loads: the bare spinner a deployed chat shows, so neither the page's
+ * own frame nor the sign-in frame of a failure flashes first.
+ */
+export function ResumeLoading({ children }: ResumeLoadingProps) {
+  return (
+    <div className='light desktop-title-bar-page flex min-h-dvh flex-col bg-[var(--bg)]'>
+      <DesktopTitleBarLane />
+      <LoadingStatus>{children}</LoadingStatus>
     </div>
   )
 }
