@@ -161,8 +161,6 @@ export interface PaginationConfig {
   onPageChange: (page: number) => void
 }
 
-export const EMPTY_CELL_PLACEHOLDER = '—'
-
 /**
  * Seed height (px) for each virtualized row before it is measured: the 40px row every
  * single-line cell renders. `measureElement` then corrects each row to its exact pixel
@@ -229,6 +227,14 @@ function buildGridTemplateColumns(
   if (hasCheckbox) tracks.unshift(`${CHECKBOX_COLUMN_WIDTH}px`)
   if (hasRowActions) tracks.push(ROW_ACTIONS_TRACK)
   return tracks.join(' ')
+}
+
+/**
+ * An end-aligned column that another column follows keeps a second gap after its figures, so a
+ * number never sits against the next column's start-aligned text.
+ */
+function endColumnPadding(column: ResourceColumn, index: number, count: number) {
+  return column.align === 'end' && index < count - 1 ? 'pr-4' : undefined
 }
 
 /** The lanes a row has besides its columns: the leading checkbox and the trailing ⋯ (its width). */
@@ -597,13 +603,14 @@ const ResourceTable = memo(function ResourceTable({
                     )}
                 </div>
               )}
-              {visibleColumns.map((col) => (
+              {visibleColumns.map((col, index) => (
                 <div
                   key={col.id}
                   role='columnheader'
                   className={cn(
                     'flex h-8 min-w-0 items-center text-left text-caption font-normal text-[var(--text-muted)] max-md:h-11',
-                    col.align === 'end' && 'justify-end text-right'
+                    col.align === 'end' && 'justify-end text-right',
+                    endColumnPadding(col, index, visibleColumns.length)
                   )}
                 >
                   <span className='min-w-0 truncate'>{col.header}</span>
@@ -799,6 +806,8 @@ const CellContent = memo(function CellContent({
     )
   }
   if (content) return <>{content}</>
+  // An empty cell stays blank, as in the design: no dash or placeholder.
+  if (!label && !icon) return null
   return (
     <span className={cn('flex min-w-0 items-center', chipContentGap)}>
       {icon && <span className={cellIconNodeClass}>{icon}</span>}
@@ -1024,13 +1033,14 @@ const DataRow = memo(function DataRow({
             role='cell'
             className={cn(
               'flex min-h-11 min-w-0 items-center gap-1 md:min-h-10 md:py-2.5 pointer-coarse:py-0',
-              col.align === 'end' && 'justify-end tabular-nums'
+              col.align === 'end' && 'justify-end tabular-nums',
+              endColumnPadding(col, index, columns.length)
             )}
           >
             <CellContent
               muted={index > 0}
               icon={cell?.icon}
-              label={cell?.label || EMPTY_CELL_PLACEHOLDER}
+              label={cell?.label ?? ''}
               content={cell?.content}
               editing={cell?.editing}
               pinned={cell?.pinned}

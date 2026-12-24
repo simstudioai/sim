@@ -61,10 +61,7 @@ import type {
   ResourceColumn,
   ResourceRow,
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
-import {
-  EMPTY_CELL_PLACEHOLDER,
-  Resource,
-} from '@/app/workspace/[workspaceId]/components/resource/resource'
+import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { resourceListState } from '@/app/workspace/[workspaceId]/components/resource/resource-list-state'
 import { selectionLabel } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
 import { useResourceRowSelection } from '@/app/workspace/[workspaceId]/components/resource/use-resource-row-selection'
@@ -142,7 +139,7 @@ const ROOT_BREADCRUMB_LABEL = FOLDERED_RESOURCE_HEADERS[FOLDER_RESOURCE_TYPE].ro
 
 function connectorCell(connectorTypes?: string[]): ResourceCell {
   if (!connectorTypes || connectorTypes.length === 0) {
-    return { label: EMPTY_CELL_PLACEHOLDER }
+    return { label: null }
   }
 
   const entries = connectorTypes
@@ -152,7 +149,7 @@ function connectorCell(connectorTypes?: string[]): ResourceCell {
         Boolean(e.def?.icon)
     )
 
-  if (entries.length === 0) return { label: EMPTY_CELL_PLACEHOLDER }
+  if (entries.length === 0) return { label: null }
 
   const visibleEntries = entries.slice(0, 3)
   const hiddenEntries = entries.slice(3)
@@ -670,9 +667,9 @@ function KnowledgeContent() {
           return folderRow(item.folder, {
             pinned,
             cells: {
-              documents: { label: EMPTY_CELL_PLACEHOLDER },
-              tokens: { label: EMPTY_CELL_PLACEHOLDER },
-              connectors: { label: EMPTY_CELL_PLACEHOLDER },
+              documents: { label: null },
+              tokens: { label: null },
+              connectors: { label: null },
               created: timeCell(item.folder.createdAt),
               owner: ownerCell(item.folder.userId, membersById),
               updated: timeCell(item.folder.updatedAt),

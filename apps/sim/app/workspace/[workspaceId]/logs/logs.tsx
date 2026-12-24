@@ -651,14 +651,14 @@ export default function Logs() {
 
         const durationMs = parseDuration({ duration: log.duration ?? undefined })
         const durationText =
-          durationMs != null ? (formatDuration(durationMs, { precision: 2 }) ?? '—') : '—'
+          durationMs != null ? formatDuration(durationMs, { precision: 2 }) : null
 
         const costCredits =
           typeof log.cost?.total === 'number' ? dollarsToCredits(log.cost.total) : null
         const costText =
           costCredits !== null
             ? `${formatCount(costCredits)} ${costCredits === 1 ? 'credit' : 'credits'}`
-            : '—'
+            : null
 
         return {
           id: log.id,

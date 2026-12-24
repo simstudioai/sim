@@ -5,7 +5,7 @@ const TITLE = { id: 'title', header: 'Title' }
 const SUMMARY = { id: 'summary', header: 'Summary', widthMultiplier: 3, dropOrder: 2 }
 const STATUS = { id: 'status', header: 'Status', dropOrder: 4 }
 const DATE = { id: 'date', header: 'Date' }
-const LENGTH = { id: 'length', header: 'Length', dropOrder: 3 }
+const LENGTH = { id: 'length', header: 'Length', align: 'end', dropOrder: 3 } as const
 
 export const MEETING_COLUMNS: Record<MeetingView, readonly ResourceColumn[]> = {
   mine: [TITLE, SUMMARY, STATUS, DATE, LENGTH],

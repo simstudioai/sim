@@ -224,14 +224,15 @@ export const ResourceOptions = memo(function ResourceOptions({
         )}
         {/* `ml-auto` moves to the end group when present so the menu cluster stays put and
             only the trailing controls and actions are pushed to the far edge. The last chip
-            outsets its padding so its label ends on the table's edge. */}
+            outsets its padding so its label ends on the table's edge; on a phone the chips are
+            icons, so they stay in, centred over the rows' ⋯ column. */}
         {hasMenus && (
           <div
             className={cn(
               'flex min-w-0 flex-wrap items-center gap-1.5 @4xl/options:shrink-0 @4xl/options:flex-nowrap',
               search && '@max-4xl/options:contents',
               search && !hasEnd && 'ml-auto',
-              !hasEnd && '-mr-2'
+              !hasEnd && 'md:-mr-2'
             )}
           >
             {aside && (
@@ -319,7 +320,7 @@ export const ResourceOptions = memo(function ResourceOptions({
         {hasEnd && (
           <div
             className={cn(
-              '-mr-2 ml-auto flex shrink-0 items-center gap-1',
+              'ml-auto flex shrink-0 items-center gap-1 md:-mr-2',
               search && '@max-lg/options:basis-full @max-lg/options:justify-end'
             )}
           >

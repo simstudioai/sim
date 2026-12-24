@@ -93,10 +93,7 @@ import type {
   ResourceRow,
   ResourceTableHandle,
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
-import {
-  EMPTY_CELL_PLACEHOLDER,
-  Resource,
-} from '@/app/workspace/[workspaceId]/components/resource/resource'
+import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { resourceListState } from '@/app/workspace/[workspaceId]/components/resource/resource-list-state'
 import { selectionLabel } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
 import { useResourceRowSelection } from '@/app/workspace/[workspaceId]/components/resource/use-resource-row-selection'
@@ -766,7 +763,7 @@ function FilesContent() {
                 pinned,
               },
               size: {
-                label: totalSize > 0 ? formatFileSize(totalSize) : EMPTY_CELL_PLACEHOLDER,
+                label: totalSize > 0 ? formatFileSize(totalSize) : null,
               },
               type: {
                 icon: FOLDER_ICON,
