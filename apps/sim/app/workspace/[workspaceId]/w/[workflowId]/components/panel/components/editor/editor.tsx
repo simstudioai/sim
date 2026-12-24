@@ -707,7 +707,7 @@ export function Editor() {
                               subblockMarker
                               className={
                                 regularSubBlocks[index + 1]?.hideDividerBefore
-                                  ? '[&>div]:invisible'
+                                  ? 'pt-2 pb-0'
                                   : undefined
                               }
                             />
@@ -752,7 +752,7 @@ export function Editor() {
                               subblockMarker
                               className={
                                 advancedOnlySubBlocks[index + 1]?.hideDividerBefore
-                                  ? '[&>div]:invisible'
+                                  ? 'pt-2 pb-0'
                                   : undefined
                               }
                             />
