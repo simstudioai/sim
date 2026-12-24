@@ -42,6 +42,7 @@ CREATE TABLE "assistant_source_item" (
 	"lease_expires_at" timestamp,
 	"requested_while_held" boolean DEFAULT false NOT NULL,
 	"attempts" integer DEFAULT 0 NOT NULL,
+	"refusals" integer DEFAULT 0 NOT NULL,
 	"created_at" timestamp DEFAULT now() NOT NULL
 );
 --> statement-breakpoint

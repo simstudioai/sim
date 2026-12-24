@@ -1204,6 +1204,38 @@ describe('refreshing documents', () => {
     )
   })
 
+  it('gives a document up only after refusals of it in a row, whatever outages came before', async () => {
+    const ada = await addLinear()
+    linear.addTeam({ id: 'eng', name: 'Engineering' })
+    const issue = linear.addIssue({ team: 'eng', title: 'Plan', description: 'Version 1' })
+    await list(ada)
+    await refresh()
+    linear.change(issue, { description: 'Version 2' })
+    await passInterval()
+    /** Seven outages in a row, then Linear refuses the read itself. */
+    await db
+      .update(assistantSourceItem)
+      .set({ attempts: 7 })
+      .where(eq(assistantSourceItem.externalId, issue.id))
+    linear.refuse = ({ body }) =>
+      /issue\s*\(\s*id/.test(String(body.query))
+        ? Response.json({ errors: [{ message: 'Bad request' }] }, { status: 400 })
+        : undefined
+    await refresh()
+    expect((await items(organizationId))[issue.id].refreshAt?.getTime()).toBeLessThanOrEqual(
+      Date.now() + 6 * HOUR_MS
+    )
+    /** The eighth refusal in a row gives it up. */
+    await db
+      .update(assistantSourceItem)
+      .set({ refusals: 7, refreshAt: new Date(0) })
+      .where(eq(assistantSourceItem.externalId, issue.id))
+    await refresh()
+    expect((await items(organizationId))[issue.id].refreshAt?.getTime()).toBeGreaterThan(
+      Date.now() + 27 * DAY_MS
+    )
+  })
+
   it('waits out a provider outage however many tries it lasts, rather than give up on a document', async () => {
     const ada = await addLinear()
     linear.addTeam({ id: 'eng', name: 'Engineering' })

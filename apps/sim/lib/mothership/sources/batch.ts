@@ -15,6 +15,7 @@ import {
   type SourceOutcome,
 } from '@/lib/mothership/sources/delivery'
 import {
+  CLEARED,
   dropObservations,
   finishItems,
   type ItemChanges,
@@ -42,7 +43,7 @@ export const REFUSED_RETRY_MS = 60 * MINUTE_MS
 /** The longest a place goes between listings, and a place given up on waits. */
 export const MAX_DISCOVERY_MS = 12 * HOUR_MS
 /** Refusals of an item in a row before it is given up on. */
-const MAX_ATTEMPTS = 8
+const MAX_REFUSALS = 8
 /** When a document that was refused that often is tried again, unless it changes before. */
 const GIVEN_UP_MS = 28 * DAY_MS
 /** The longest an item that keeps failing waits between tries. */
@@ -215,9 +216,9 @@ export async function finishAnswered(
 /** What is on record of a document gone at its source. */
 export const GONE = {
   ...UNDELIVERED,
+  ...CLEARED,
   status: 'gone',
   progress: null,
-  attempts: 0,
 } as const
 
 /**
@@ -401,19 +402,24 @@ export function failureOf(error: unknown): ItemFailure {
   return { kind: 'failed', isOwn: true }
 }
 
-/** Puts an item off after it could not be read or taken, a little longer each time. */
+/**
+ * Puts an item off after it could not be read or taken, a little longer each time. Only refusals of
+ * the item count towards giving it up, so an outage in between neither adds to them nor clears them.
+ */
 export async function postpone(
   row: SourceItemRow,
   { kind, isOwn }: ItemFailure,
   changes: ItemChanges
 ): Promise<void> {
   const attempts = row.attempts + 1
-  const givenUp = isOwn && attempts >= MAX_ATTEMPTS
+  const refusals = row.refusals + (isOwn ? 1 : 0)
+  const givenUp = refusals >= MAX_REFUSALS
   logger.warn('An item could not be refreshed', {
     itemId: row.id,
     provider: row.provider,
     kind,
     attempts,
+    refusals,
     givenUp,
   })
   const wait = givenUp
@@ -423,6 +429,6 @@ export async function postpone(
     : backoffWithJitter(attempts, null, { baseMs: MINUTE_MS, maxMs: MAX_BACKOFF_MS })
   await finishItems([row], new Date(Date.now() + wait), {
     ...changes,
-    attempts: givenUp ? 0 : attempts,
+    ...(givenUp ? CLEARED : { attempts, refusals }),
   })
 }

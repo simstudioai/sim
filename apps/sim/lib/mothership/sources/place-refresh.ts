@@ -20,6 +20,7 @@ import {
 } from '@/lib/mothership/sources/batch'
 import { MAX_DELIVERY_ITEMS, type SourceOutcome } from '@/lib/mothership/sources/delivery'
 import {
+  CLEARED,
   documentsIn,
   finishItems,
   type ItemChanges,
@@ -62,9 +63,9 @@ export async function refreshPlace(batch: Batch, row: SourceItemRow): Promise<vo
       if (Date.now() > stopAt) return finishItems([row], new Date())
     return finishItems([row], null, GONE)
   }
-  if (!inheritsAccess(provider)) return finishItems([row], null, { attempts: 0 })
+  if (!inheritsAccess(provider)) return finishItems([row], null, CLEARED)
   if (!(await retagPlace(batch, row, observers))) return finishItems([row], new Date())
-  const passedOn = { deliveredAccess: accessHash(observers), attempts: 0 }
+  const passedOn = { deliveredAccess: accessHash(observers), ...CLEARED }
   const nextAt = row.progress?.nextAt ? new Date(row.progress.nextAt) : null
   if (nextAt && nextAt.getTime() > Date.now()) return finishItems([row], nextAt, passedOn)
   const listed = await borrow(batch, row, (session) => discoverDocuments(batch, session, row))

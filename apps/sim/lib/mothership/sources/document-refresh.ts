@@ -32,6 +32,7 @@ import {
 import { partsOf, withoutSecrets } from '@/lib/mothership/sources/content'
 import { inRequests, type SourceOutcome } from '@/lib/mothership/sources/delivery'
 import {
+  CLEARED,
   finishItems,
   type ItemChanges,
   loadObservers,
@@ -65,7 +66,7 @@ const rereadOf = (row: SourceItemRow) =>
 /** What a refused save left, once it is taken away: its version kept, so it is read once it changes. */
 const leftPartsTaken: Settled = {
   next: rereadOf,
-  changes: { deliveredParts: 0, partsLeft: false, attempts: 0 },
+  changes: { deliveredParts: 0, partsLeft: false, ...CLEARED },
 }
 
 /**
@@ -96,7 +97,7 @@ export async function passOnAccess(
     else if (row.deliveredParts && row.deliveredAccess !== accessHash(observers)) retagged.push(row)
     else settled.push(row)
   }
-  await finishItems(settled, rereadOf, { attempts: 0 })
+  await finishItems(settled, rereadOf, CLEARED)
   await together(batch, lost, (rows) => removeDocuments(rows, batch.observedAt, batch.signal))
   for (const row of leftOver)
     await alone(batch, row, async () =>
@@ -114,7 +115,7 @@ export async function passOnAccess(
       )
       await finishAnswered([row], outcomes, {
         next: rereadOf,
-        changes: { deliveredAccess: accessHash(observers), attempts: 0 },
+        changes: { deliveredAccess: accessHash(observers), ...CLEARED },
       })
     })
   return unread
@@ -382,7 +383,7 @@ export async function saveDocument(
         : parts.length,
       partsLeft: isLeft,
       progress: rereadAt && { rereadAt: rereadAt.toISOString() },
-      attempts: 0,
+      ...CLEARED,
     },
   }
 }

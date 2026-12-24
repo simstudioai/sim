@@ -2884,6 +2884,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'leaseExpiresAt',
     'requestedWhileHeld',
     'attempts',
+    'refusals',
     'createdAt',
   ],
   assistantSourceObservation: ['itemId', 'accountId', 'runId'],

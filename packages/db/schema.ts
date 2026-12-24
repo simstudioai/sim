@@ -12006,7 +12006,10 @@ export const assistantSourceItem = pgTable(
     leaseExpiresAt: timestamp('lease_expires_at'),
     /** Something asked for the item again while a worker held it, so finishing keeps it due. */
     requestedWhileHeld: boolean('requested_while_held').notNull().default(false),
+    /** Failures in a row, of any kind, which set how long the item waits before it is tried again. */
     attempts: integer('attempts').notNull().default(0),
+    /** Refusals of the item itself in a row, which alone give it up: an outage never does. */
+    refusals: integer('refusals').notNull().default(0),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
   (table) => [

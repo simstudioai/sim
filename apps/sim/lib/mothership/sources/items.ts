@@ -503,8 +503,12 @@ export type ItemChanges = Partial<
     | 'progress'
     | 'status'
     | 'attempts'
+    | 'refusals'
   >
 >
+
+/** What is recorded of an item that just succeeded: nothing has failed since. */
+export const CLEARED = { attempts: 0, refusals: 0 } as const
 
 /** What is on record of a document the memory holds nothing of. */
 export const UNDELIVERED = {
