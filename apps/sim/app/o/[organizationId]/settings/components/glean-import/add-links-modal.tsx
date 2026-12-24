@@ -8,6 +8,7 @@ import {
   ChipModalError,
   ChipModalFooter,
   ChipModalHeader,
+  EmptyLine,
   OverflowText,
   Spinner,
 } from '@sim/emcn'
@@ -101,7 +102,7 @@ export function AddLinksModal({ organizationId, state, look, onClose }: AddLinks
     if (items.data.length === 0) {
       return (
         <ChipModalBody>
-          <p className='px-2 py-6 text-sm text-[var(--text-primary)]'>No new links to add</p>
+          <EmptyLine>No new links to add</EmptyLine>
         </ChipModalBody>
       )
     }

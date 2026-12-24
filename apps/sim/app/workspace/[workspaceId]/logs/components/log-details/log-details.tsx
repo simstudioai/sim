@@ -472,10 +472,8 @@ export function LogDetailsContent({
                 onRetry={traceContent.retry}
                 isRetrying={traceContent.isRetrying}
               />
-            ) : traceSpans?.length ? (
-              <TraceView traceSpans={traceSpans} runCostDollars={log.cost?.total} />
             ) : (
-              <p className='px-3 py-2 text-sm text-[var(--text-muted)]'>No trace for this run</p>
+              <TraceView traceSpans={traceSpans ?? []} runCostDollars={log.cost?.total} />
             )}
           </div>
         )}

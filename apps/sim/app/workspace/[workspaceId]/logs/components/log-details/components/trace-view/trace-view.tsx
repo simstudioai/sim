@@ -1,7 +1,16 @@
 'use client'
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Button, ChevronDown, cn, CopyButton, PanelResizer, SearchField, Tooltip } from '@sim/emcn'
+import {
+  Button,
+  ChevronDown,
+  cn,
+  CopyButton,
+  EmptyLine,
+  PanelResizer,
+  SearchField,
+  Tooltip,
+} from '@sim/emcn'
 import { ChevronsDownUp, ChevronsUpDown } from '@sim/emcn/icons'
 import { formatDuration } from '@sim/utils/formatting'
 import type { TraceSpan } from '@/lib/logs/types'
@@ -799,7 +808,7 @@ export const TraceView = memo(function TraceView({ traceSpans, runCostDollars }:
   }, [selectedId])
 
   if (!traceSpans || traceSpans.length === 0) {
-    return <p className='px-3 py-2 text-sm text-[var(--text-muted)]'>No trace for this run</p>
+    return <EmptyLine className='px-3'>No trace for this run</EmptyLine>
   }
 
   return (
@@ -871,9 +880,7 @@ export const TraceView = memo(function TraceView({ traceSpans, runCostDollars }:
           style={{ width: treePaneWidth }}
           role='tree'
         >
-          {flatList.length === 0 && (
-            <div className='p-3 text-caption text-[var(--text-muted)]'>No matching steps</div>
-          )}
+          {flatList.length === 0 && <EmptyLine className='px-3'>No matching steps</EmptyLine>}
           {flatList.map((entry) => {
             const id = getSpanId(entry.span)
             const canExpand = getDisplayChildren(entry.span).length > 0
