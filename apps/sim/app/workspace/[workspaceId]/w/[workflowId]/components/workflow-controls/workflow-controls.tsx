@@ -7,11 +7,11 @@ import {
   cn,
   Cursor,
   disclosureChevronClass,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
   Hand,
-  Popover,
-  PopoverContent,
-  PopoverItem,
-  PopoverTrigger,
+  MenuActionItems,
   Tooltip,
 } from '@sim/emcn'
 import { Redo, Undo } from '@sim/emcn/icons'
@@ -71,6 +71,8 @@ export const WorkflowControls = memo(function WorkflowControls({
   ])
 
   const [isCanvasModeOpen, setIsCanvasModeOpen] = useState(false)
+  const modeLabel = mode === 'hand' ? 'Mover' : 'Pointer'
+  const ModeIcon = mode === 'hand' ? Hand : Cursor
 
   return (
     <CanvasToolbar
@@ -78,66 +80,39 @@ export const WorkflowControls = memo(function WorkflowControls({
       fitShortcut={formatShortcut('F', { shift: true })}
       onFit={handleFitToView}
     >
-      {/* Canvas Mode Selector */}
       {!isMobile && (
-        <Popover open={isCanvasModeOpen} onOpenChange={setIsCanvasModeOpen} size='sm'>
+        <DropdownMenu open={isCanvasModeOpen} onOpenChange={setIsCanvasModeOpen}>
           <Tooltip.Root>
-            <PopoverTrigger asChild>
-              <div className='flex cursor-pointer items-center gap-1'>
-                <Tooltip.Trigger asChild>
-                  <Button
-                    aria-label={mode === 'hand' ? 'Mover' : 'Pointer'}
-                    className='pointer-coarse:size-11'
-                    variant='active'
-                    size='icon'
-                  >
-                    {mode === 'hand' ? (
-                      <Hand className='size-3.5' />
-                    ) : (
-                      <Cursor className='size-3.5' />
-                    )}
-                  </Button>
-                </Tooltip.Trigger>
+            <Tooltip.Trigger asChild>
+              <DropdownMenuTrigger asChild>
                 <Button
-                  aria-label='Change canvas mode'
+                  aria-label={`Canvas mode: ${modeLabel}`}
                   variant='quiet'
-                  size='icon-sm'
-                  className='pointer-coarse:size-11'
+                  className='h-7 gap-0.5 px-1.5 pointer-coarse:h-11'
                 >
+                  <ModeIcon className='size-3.5' />
                   <ChevronDown
                     className={cn(disclosureChevronClass, isCanvasModeOpen && 'rotate-180')}
                   />
                 </Button>
-              </div>
-            </PopoverTrigger>
-            <Tooltip.Content side='top'>{mode === 'hand' ? 'Mover' : 'Pointer'}</Tooltip.Content>
+              </DropdownMenuTrigger>
+            </Tooltip.Trigger>
+            <Tooltip.Content side='top'>Canvas mode</Tooltip.Content>
           </Tooltip.Root>
-          <PopoverContent side='top' sideOffset={8} maxWidth={100} minWidth={100}>
-            <PopoverItem
-              onClick={() => {
-                setMode('hand')
-                setIsCanvasModeOpen(false)
-              }}
-            >
-              <Hand className='size-3.5' />
-              <span>Mover</span>
-            </PopoverItem>
-            <PopoverItem
-              onClick={() => {
-                setMode('cursor')
-                setIsCanvasModeOpen(false)
-              }}
-            >
-              <Cursor className='size-3.5' />
-              <span>Pointer</span>
-            </PopoverItem>
-          </PopoverContent>
-        </Popover>
+          <DropdownMenuContent side='top' align='start' sideOffset={8}>
+            <MenuActionItems
+              actions={[
+                { label: 'Mover', checked: mode === 'hand', onSelect: () => setMode('hand') },
+                { label: 'Pointer', checked: mode === 'cursor', onSelect: () => setMode('cursor') },
+              ]}
+            />
+          </DropdownMenuContent>
+        </DropdownMenu>
       )}
 
       {canEdit && (
         <>
-          <div className='mx-1 hidden h-[20px] w-px bg-[var(--border)] md:block' />
+          <div aria-hidden className='mx-1 hidden h-5 w-px bg-[var(--border)] md:block' />
 
           <CanvasToolbarButton
             label='Undo'
