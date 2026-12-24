@@ -31,6 +31,8 @@ const examples = {
     { action: 'providers' },
     { action: 'setup', connectorType: 'google_drive', accessMode: 'admin' },
     { action: 'approve', connectorType: 'google_drive', approved: true },
+    { action: 'approve', connectorType: 'google_drive', approved: true, audience: 'granted' },
+    { action: 'audience', connectorType: 'google_drive', audience: 'everyone' },
   ],
   dashboards: [
     { action: 'get' },

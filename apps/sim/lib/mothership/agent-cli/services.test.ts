@@ -359,6 +359,23 @@ describe('scoped CLI service adapter', () => {
     await expect(executeAgentCliService(service('search_workspace'), context)).rejects.toThrow()
     expect(boundary.route).toHaveBeenCalledTimes(1)
   })
+  it('refreshes open settings pages when who can use a Search source changes', async () => {
+    boundary.route.mockResolvedValue({ action: 'audience', changed: true })
+    const input = { action: 'audience', connectorType: 'jira', audience: 'granted' }
+    expect(
+      (await executeAgentCliService(service('search_sources', input), organization)).resources
+    ).toEqual([
+      {
+        op: 'refresh',
+        resource: {
+          type: 'settings',
+          scope: 'organization',
+          organizationId: 'org',
+          id: 'integrations',
+        },
+      },
+    ])
+  })
   it('projects a domain failure to nonzero while preserving structured output', async () => {
     boundary.route.mockResolvedValue({
       success: false,
