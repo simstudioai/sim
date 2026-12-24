@@ -1,8 +1,8 @@
 'use client'
 
 import { Badge, ChipModal, ChipModalBody, ChipModalHeader } from '@sim/emcn'
+import { QueryLoadError } from '@/components/resource-states'
 import { LinkTable } from '@/app/o/[organizationId]/settings/components/glean-import/link-table'
-import { LoadFailed } from '@/app/o/[organizationId]/settings/components/glean-import/notice'
 import {
   byOutcome,
   describeImported,
@@ -55,11 +55,7 @@ export function LinkResultsModal({ organizationId, runId, onClose }: LinkResults
               that finishes.
             </p>
           ) : results.isError ? (
-            <LoadFailed
-              message="Couldn't load the links"
-              isRetrying={results.isFetching}
-              onRetry={() => void results.refetch()}
-            />
+            <QueryLoadError query={results} fallback="Couldn't load the links" />
           ) : null}
         </div>
       </ChipModalBody>

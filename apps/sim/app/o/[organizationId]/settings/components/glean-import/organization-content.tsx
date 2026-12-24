@@ -2,11 +2,11 @@
 
 import { useState } from 'react'
 import { Chip, ChipLink, Spinner } from '@sim/emcn'
+import { QueryLoadError } from '@/components/resource-states'
 import type { GleanOrganizationImport } from '@/lib/api/contracts/glean-import'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { AddLinksModal } from '@/app/o/[organizationId]/settings/components/glean-import/add-links-modal'
 import { LinkResultsModal } from '@/app/o/[organizationId]/settings/components/glean-import/link-results-modal'
-import { LoadFailed } from '@/app/o/[organizationId]/settings/components/glean-import/notice'
 import {
   BLOCKED_TEXT,
   describeLast,
@@ -42,11 +42,7 @@ export function OrganizationContent({
           onOpenOwnImport={onOpenOwnImport}
         />
       ) : query.isError ? (
-        <LoadFailed
-          message="Couldn't load go links"
-          isRetrying={query.isFetching}
-          onRetry={() => void query.refetch()}
-        />
+        <QueryLoadError query={query} fallback="Couldn't load go links" />
       ) : null}
     </SettingsSection>
   )

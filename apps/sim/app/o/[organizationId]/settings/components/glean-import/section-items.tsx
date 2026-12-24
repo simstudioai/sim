@@ -3,13 +3,13 @@
 import { useState } from 'react'
 import { CheckboxRow, cn, EmptyLine, OverflowText, SearchField } from '@sim/emcn'
 import { formatDay } from '@sim/utils/formatting'
+import { QueryLoadError } from '@/components/resource-states'
 import type { GleanImportItem } from '@/lib/api/contracts/glean-import'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import {
   describeProgress,
   type ImportedSection,
 } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
-import { LoadFailed } from '@/app/o/[organizationId]/settings/components/glean-import/notice'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import { useGleanImportItems } from '@/hooks/queries/glean-import'
 import { useDebounce } from '@/hooks/use-debounce'
@@ -70,11 +70,7 @@ export function SectionItems({
         />
       )}
       {list.isPending ? null : list.isError && items.length === 0 ? (
-        <LoadFailed
-          message="Couldn't load these items"
-          isRetrying={list.isFetching}
-          onRetry={() => void list.refetch()}
-        />
+        <QueryLoadError query={list} fallback="Couldn't load these items" />
       ) : items.length === 0 ? (
         <EmptyLine>No matching items</EmptyLine>
       ) : (
@@ -119,11 +115,7 @@ export function SectionItems({
         </ul>
       )}
       {list.isError && !list.isFetchNextPageError && items.length > 0 && (
-        <LoadFailed
-          message="Couldn't refresh these items"
-          isRetrying={list.isFetching}
-          onRetry={() => void list.refetch()}
-        />
+        <QueryLoadError query={list} fallback="Couldn't refresh these items" />
       )}
       {items.length > 0 && (
         <SettingsListPagination

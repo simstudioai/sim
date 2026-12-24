@@ -3,12 +3,12 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { Chip, ChipLink, cn, Expandable, ExpandableContent, OverflowText } from '@sim/emcn'
 import { ChevronDown } from '@sim/emcn/icons'
+import { QueryLoadError } from '@/components/resource-states'
 import type { GleanImportItem, GleanImportReport } from '@/lib/api/contracts/glean-import'
 import { GLEAN_AGENT_STEPS, type GleanAgentStep } from '@/lib/glean/import/ledger'
 import { workspaceResourcePath } from '@/lib/resources'
 import { describeAgentStep } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
 import { GleanSourceLink } from '@/app/o/[organizationId]/settings/components/glean-import/glean-source-link'
-import { LoadFailed } from '@/app/o/[organizationId]/settings/components/glean-import/notice'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useGleanImportItems, useUpdateGleanImportItem } from '@/hooks/queries/glean-import'
@@ -146,10 +146,9 @@ function StepList({ how, asOf, onLast, ...itemProps }: StepListProps) {
               )}
               {list.isError && !list.isFetchNextPageError && (
                 <li>
-                  <LoadFailed
-                    message={`Couldn't ${list.data ? 'refresh' : 'load'} ${name}`}
-                    isRetrying={list.isFetching}
-                    onRetry={() => void list.refetch()}
+                  <QueryLoadError
+                    query={list}
+                    fallback={`Couldn't ${list.data ? 'refresh' : 'load'} ${name}`}
                   />
                 </li>
               )}

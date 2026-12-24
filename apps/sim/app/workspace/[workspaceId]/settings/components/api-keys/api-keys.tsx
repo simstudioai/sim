@@ -6,7 +6,7 @@ import { ChipLink, EmptyLine } from '@sim/emcn'
 import { ArrowUpRight, Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { useParams } from 'next/navigation'
-import { ResourceLoadError } from '@/components/resource-states'
+import { QueryLoadError } from '@/components/resource-states'
 import {
   canMutateWorkspaceSettingsSection,
   getAccountSettingsHref,
@@ -15,7 +15,7 @@ import {
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { toastError } from '@/lib/api/client/error-toast'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { ApiKey } from '@/lib/api/contracts/api-keys'
 import { useSession } from '@/lib/auth/client'
 import { organizationRoutes } from '@/lib/navigation/paths'
@@ -79,12 +79,7 @@ export function ApiKeys({ scope }: ApiKeysProps) {
   const apiKeysQuery = useApiKeys(workspaceId, scope, {
     enabled: !isWorkspaceScope || (!permissionConfigQuery.isLoading && !workspaceKeysDenied),
   })
-  const {
-    isLoading: isLoadingKeys,
-    error: apiKeysError,
-    isFetching: isFetchingKeys,
-    refetch: refetchApiKeys,
-  } = apiKeysQuery
+  const { isLoading: isLoadingKeys, error: apiKeysError, refetch: refetchApiKeys } = apiKeysQuery
   const keysFailed = isBlockingQueryError(apiKeysQuery)
   const apiKeysData = keysFailed ? undefined : apiKeysQuery.data
   const deleteApiKeyMutation = useDeleteApiKey()
@@ -161,11 +156,7 @@ export function ApiKeys({ scope }: ApiKeysProps) {
         actions={actions}
       >
         {!workspaceKeysDenied && apiKeysError && (
-          <ResourceLoadError
-            message={getUserFacingErrorMessage(apiKeysError, "Couldn't load API keys")}
-            isRetrying={isFetchingKeys}
-            onRetry={() => void refetchApiKeys()}
-          />
+          <QueryLoadError query={apiKeysQuery} fallback="Couldn't load API keys" />
         )}
         {workspaceKeysDenied || keysFailed ? null : isLoading ? null : searchTerm.trim() &&
           filteredKeys.length === 0 &&

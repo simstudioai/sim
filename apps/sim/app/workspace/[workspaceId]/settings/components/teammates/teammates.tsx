@@ -11,10 +11,10 @@ import {
   workspaceRoleLockReason,
   type WorkspaceRoleSource,
 } from '@/components/permissions'
-import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
+import { QueryLoadError } from '@/components/resource-states'
 import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import type { WorkspacePermission } from '@/lib/api/contracts/workspaces'
 import { buildUpgradeHref } from '@/lib/billing/upgrade-reasons'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
@@ -91,12 +91,7 @@ export function Teammates() {
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false)
 
   const permissionsQuery = useWorkspacePermissionsQuery(workspaceId)
-  const {
-    isPending: permissionsLoading,
-    error: permissionsError,
-    isFetching: permissionsFetching,
-    refetch: refetchPermissions,
-  } = permissionsQuery
+  const { isPending: permissionsLoading, error: permissionsError } = permissionsQuery
   const permissions = readableData(permissionsQuery)
   const invitationsQuery = usePendingInvitations(workspaceId)
   const invitations = readableData(invitationsQuery)
@@ -230,11 +225,7 @@ export function Teammates() {
       >
         <CurrentWorkspaceBudget workspaceId={workspaceId} />
         {permissionsError && (
-          <ResourceLoadError
-            message={getUserFacingErrorMessage(permissionsError, "Couldn't load teammates")}
-            isRetrying={permissionsFetching}
-            onRetry={() => void refetchPermissions()}
-          />
+          <QueryLoadError query={permissionsQuery} fallback="Couldn't load teammates" />
         )}
         {invitationsQuery.error && (
           <QueryLoadError query={invitationsQuery} fallback="Couldn't load teammates" />

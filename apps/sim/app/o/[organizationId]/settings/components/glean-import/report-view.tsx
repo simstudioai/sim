@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react'
 import { Badge, Chip, OverflowText, Spinner } from '@sim/emcn'
 import { RefreshCw } from '@sim/emcn/icons'
+import { QueryLoadError } from '@/components/resource-states'
 import type { GleanImport, GleanImportReport } from '@/lib/api/contracts/glean-import'
 import { formatMoment } from '@/lib/core/utils/date-display'
 import { AgentSteps } from '@/app/o/[organizationId]/settings/components/glean-import/agent-steps'
@@ -20,7 +21,6 @@ import {
 } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
 import { DestinationCard } from '@/app/o/[organizationId]/settings/components/glean-import/destination-card'
 import { GleanSourceLink } from '@/app/o/[organizationId]/settings/components/glean-import/glean-source-link'
-import { LoadFailed } from '@/app/o/[organizationId]/settings/components/glean-import/notice'
 import {
   blockedReason,
   sectionsOf,
@@ -97,13 +97,7 @@ function ProblemItems({
   if (!items) {
     return (
       <li>
-        {list.isError ? (
-          <LoadFailed
-            message="Couldn't load these items"
-            isRetrying={list.isFetching}
-            onRetry={() => void list.refetch()}
-          />
-        ) : null}
+        {list.isError ? <QueryLoadError query={list} fallback="Couldn't load these items" /> : null}
       </li>
     )
   }
@@ -142,11 +136,7 @@ function ProblemItems({
       ))}
       {list.isError && !list.isFetchNextPageError && (
         <li>
-          <LoadFailed
-            message="Couldn't refresh these items"
-            isRetrying={list.isFetching}
-            onRetry={() => void list.refetch()}
-          />
+          <QueryLoadError query={list} fallback="Couldn't refresh these items" />
         </li>
       )}
       {(list.hasNextPage || list.isFetchNextPageError) && (
