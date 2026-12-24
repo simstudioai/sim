@@ -608,7 +608,7 @@ export const Sidebar = memo(function Sidebar({
   const markChatReadMutation = useMarkMothershipChatRead(workspaceId)
   const markChatUnreadMutation = useMarkMothershipChatUnread(workspaceId)
   const renameChatMutation = useRenameMothershipChat(workspaceId)
-  const setChatPinnedMutation = useSetMothershipChatPinned(workspaceId)
+  const { mutate: setChatPinned } = useSetMothershipChatPinned(workspaceId)
   const chatsHover = useHoverMenu()
   const workflowsHover = useHoverMenu()
   const tablesHover = useHoverMenu()
@@ -1018,8 +1018,8 @@ export const Sidebar = memo(function Sidebar({
     const chatId = ids[0]
     const chat = chats.find((t) => t.id === chatId)
     if (!chat) return
-    setChatPinnedMutation.mutate({ chatId: chatId, pinned: !chat.isPinned })
-  }, [chats, setChatPinnedMutation])
+    setChatPinned({ chatId, pinned: !chat.isPinned })
+  }, [chats, setChatPinned])
 
   const handleCollapsedWorkflowOpenInNewTab = useCallback(
     (workflow: { id: string }) => {
