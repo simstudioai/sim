@@ -127,8 +127,11 @@ function useStartSteps(): StartStep[] | null {
     ),
     'connect-sim-search': hasSearchAuthorization,
   }
+  // A member connects only integrations an admin has approved; with none, there is nothing to do.
+  const canCompleteIntegrationStep =
+    canConnectIntegrations && (viewer.isAdmin || approvedProviders.size > 0)
   const steps = STEPS.filter((step) =>
-    step.id === 'connect-sim-search' ? canUseSearchMcp : canConnectIntegrations
+    step.id === 'connect-sim-search' ? canUseSearchMcp : canCompleteIntegrationStep
   )
 
   useEffect(() => {

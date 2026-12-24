@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef } from 'react'
+import { useState } from 'react'
 import {
   Button,
   Chip,
@@ -84,7 +84,7 @@ function RecentSourceLink({ recent, onRemove }: RecentSourceLinkProps) {
         <span
           className={cn(
             chipIconSlotClass,
-            'group-focus-within/recent:invisible hover-hover:group-hover/recent:invisible'
+            'group-focus-within/recent:invisible pointer-coarse:invisible hover-hover:group-hover/recent:invisible'
           )}
         >
           <SourceIcon source={recent.source} />
@@ -96,7 +96,7 @@ function RecentSourceLink({ recent, onRemove }: RecentSourceLinkProps) {
         size='icon-sm'
         aria-label={`Remove ${recent.label} from Recents`}
         onClick={onRemove}
-        className='absolute top-1/2 left-1 -translate-y-1/2 opacity-0 group-focus-within/recent:opacity-100 focus-visible:opacity-100 hover-hover:group-hover/recent:opacity-100'
+        className='absolute top-1/2 left-1 -translate-y-1/2 opacity-0 group-focus-within/recent:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 hover-hover:group-hover/recent:opacity-100'
       >
         <X aria-hidden className='size-3.5' />
       </Button>
@@ -134,8 +134,10 @@ export function HomeRecents({ workspaceId, onOpenChat }: HomeRecentsProps) {
     enabled: !workspaceId && Boolean(organizationId),
   })
   const chats = workspaceId ? workspaceChats : organizationChats
-  const rowRef = useRef<HTMLDivElement>(null)
-  const edges = useScrollEdges(rowRef, { axis: 'x' })
+  // The row mounts only once the reads settle, so the fade watches the element itself, not a ref
+  // that was still empty when the hook first ran.
+  const [row, setRow] = useState<HTMLDivElement | null>(null)
+  const edges = useScrollEdges(row, { axis: 'x' })
   const reads = searchOrganizationId ? [history, chats] : [chats]
   // Recents keeps its place from the first paint, its row blank until both reads settle, so the
   // sections under it never move.
@@ -187,7 +189,7 @@ export function HomeRecents({ workspaceId, onOpenChat }: HomeRecentsProps) {
         )}
         {recents.length > 0 && (
           <div
-            ref={rowRef}
+            ref={setRow}
             className={cn('flex gap-0.5 overflow-x-auto', scrollFadeXClass)}
             {...scrollFadeAttributes(edges)}
           >

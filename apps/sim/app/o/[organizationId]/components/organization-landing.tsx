@@ -20,6 +20,23 @@ interface OrganizationLandingProps {
  * or 68px down without one, where workspace Home's does. On desktop the greeting insets 8px from
  * the composer's edge, the same inset as every row's label below it.
  */
+/**
+ * Home's top bar row. From desktop width its tabs and New line up with the column under it: the
+ * same page inset as the column, and the same centred width.
+ */
+export function HomeHeaderRow({ children }: { children: ReactNode }) {
+  return (
+    <div
+      className={cn(
+        RESOURCE_HEADER_CLASSES.content,
+        'lg:pr-[max(var(--resource-header-fixed-reserve),var(--spacing-page-inline))] lg:pl-page-inline'
+      )}
+    >
+      <div className='mx-auto flex w-full max-w-home min-w-0 items-center gap-1'>{children}</div>
+    </div>
+  )
+}
+
 export function OrganizationLanding({
   heading,
   firstName,
@@ -29,7 +46,7 @@ export function OrganizationLanding({
 }: OrganizationLandingProps) {
   return (
     <div className={cn('flex min-h-0 flex-1 flex-col', RESOURCE_HEADER_CLASSES.layout)}>
-      {header && <div className={RESOURCE_HEADER_CLASSES.content}>{header}</div>}
+      {header && <HomeHeaderRow>{header}</HomeHeaderRow>}
       <div
         className={cn(
           'min-h-0 flex-1 [scrollbar-gutter:stable] overflow-y-auto px-4 pb-8 md:px-page-inline md:pb-page-block',
