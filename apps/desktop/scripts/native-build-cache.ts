@@ -14,6 +14,7 @@ const SOURCES = [
   'native/directory.cc',
   'native/help-search.mm',
   'native/keychain.mm',
+  'native/quarantine.mm',
   'native/audio-use.mm',
   'native/meeting-speakers.mm',
   'native/computer-use/ComputerUse.swift',

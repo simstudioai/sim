@@ -158,7 +158,7 @@ describe('Confluence live documents', () => {
     expect(page.documents[2]?.accessMetadata).toEqual({ spaceKey: 'ENG' })
   })
 
-  it('drops native CQL matches that the page and blog post reads cannot open', async () => {
+  it('drops native CQL matches that the page and blog post reads cannot open, as filtered rather than missed', async () => {
     const api = client({
       '/ex/confluence/cloud/wiki/rest/api/search': {
         results: [
@@ -181,7 +181,28 @@ describe('Confluence live documents', () => {
       { id: '123', kind: 'page' },
     ])
     expect(page.message).toContain('cannot be read')
+    expect(page.partial).toBe(false)
+  })
+
+  it('reports a page match it could not open as a coverage gap', async () => {
+    const api = client({
+      '/ex/confluence/cloud/wiki/rest/api/search': {
+        results: [
+          { content: { id: '123', type: 'page', title: 'Runbook' } },
+          { content: { id: '', type: 'page', title: 'Runbook draft' } },
+        ],
+        _links: {},
+      },
+    })
+    const page = await searchAtlassian(api, 'confluence', {
+      query: '',
+      native: { provider: 'confluence', query: 'title ~ "runbook"' },
+      limit: 10,
+      scopes: [],
+    })
+    expect(page.documents.map(({ id }) => id)).toEqual(['123'])
     expect(page.partial).toBe(true)
+    expect(page.message ?? '').not.toContain('cannot be read')
   })
 
   it('keeps the search excerpt when a previewed page body has no text', async () => {
@@ -346,6 +367,13 @@ describe('Confluence plain search ranking', () => {
     expect(page.hasMore).toBe(true)
     expect(page.partial).toBe(false)
     expect(page.nextCursor).toBeUndefined()
+  })
+
+  it('still reports a page the all-terms search returned without an ID after relevance ranking', async () => {
+    const api = confluence({ ids: ['old-1', ''], more: true }, ['best', 'next'])
+    const page = await searchAtlassian(api, 'confluence', query)
+    expect(page.documents.map((document) => document.id)).toEqual(['best', 'next'])
+    expect(page.partial).toBe(true)
   })
 
   it.each([

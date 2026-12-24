@@ -1,7 +1,6 @@
 import { db } from '@sim/db'
 import { auditLog } from '@sim/db/schema'
 import { and, eq } from 'drizzle-orm'
-import { buildOrgScopeCondition, getOrgWorkspaceIds } from '@/lib/audit-logs/query'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { defineAuthorizedAuditLogUseCase } from '@/ee/audit-logs/application/authorized-audit-log-use-case'
 import { auditLogOperations } from '@/ee/audit-logs/application/operations'
@@ -20,20 +19,13 @@ export const getAuditLog = defineAuthorizedAuditLogUseCase({
   operation: auditLogOperations.readDetail,
   organizationId: (input: GetAuditLogInput) => input.organizationId,
   execute: async ({ input, context }): Promise<GetAuditLogResult> => {
-    const orgWorkspaceIds = await getOrgWorkspaceIds(context.organizationId)
-    const scopeCondition = buildOrgScopeCondition({
-      organizationId: context.organizationId,
-      orgWorkspaceIds,
-      orgMemberIds: context.orgMemberIds,
-      includeDeparted: true,
-    })
     const [log] = await db
       .select()
       .from(auditLog)
       .where(
         and(
           eq(auditLog.id, input.id),
-          scopeCondition,
+          eq(auditLog.organizationId, context.organizationId),
           context.workspaceId ? eq(auditLog.workspaceId, context.workspaceId) : undefined
         )
       )

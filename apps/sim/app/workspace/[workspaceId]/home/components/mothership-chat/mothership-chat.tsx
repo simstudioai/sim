@@ -73,7 +73,6 @@ import {
   UserInput,
   type UserInputHandle,
 } from '@/app/workspace/[workspaceId]/home/components/user-input'
-import type { ModelSelectorOptions } from '@/app/workspace/[workspaceId]/home/components/user-input/components/model-selector'
 import { UserMessageContent } from '@/app/workspace/[workspaceId]/home/components/user-message-content'
 import { useResourceNameRevision } from '@/app/workspace/[workspaceId]/home/hooks/use-tool-resource-titles'
 import {
@@ -102,7 +101,6 @@ interface MothershipChatProps {
   composerAttachments?: ReactNode
   composerResourceActions?: ReactNode
   composerToolbarActions?: ReactNode
-  composerModelSelectorOptions?: ModelSelectorOptions
   messages: ChatMessage[]
   isSending: boolean
   /** Set when the transcript failed to load, which shows a retry in place of messages and composer. */
@@ -470,7 +468,6 @@ export function MothershipChat({
   composerAttachments,
   composerResourceActions,
   composerToolbarActions,
-  composerModelSelectorOptions,
   messages: messagesProp,
   isSending,
   onRetryLoad,
@@ -1229,7 +1226,6 @@ export function MothershipChat({
                   attachments={composerAttachments}
                   resourceActions={composerResourceActions}
                   toolbarActions={composerToolbarActions}
-                  modelSelectorOptions={composerModelSelectorOptions}
                   isSending={isSending}
                   onStopGeneration={onStopGeneration}
                   isInitialView={false}

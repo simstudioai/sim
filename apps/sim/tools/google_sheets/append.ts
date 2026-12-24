@@ -162,10 +162,19 @@ export const appendTool: ToolConfig<GoogleSheetsToolParams, GoogleSheetsAppendRe
 
 export const appendV2Tool: ToolConfig<GoogleSheetsV2ToolParams, GoogleSheetsV2AppendResponse> = {
   id: 'google_sheets_append_v2',
-  name: 'Append to Google Sheets V2',
+  name: 'Append to Google Sheets',
   description: 'Append data to the end of a specific sheet in a Google Sheets spreadsheet',
   version: '2.0.0',
   effect: 'write',
+
+  assistant: {
+    version: 1,
+    reviewFields: [
+      { name: 'spreadsheetId', label: 'Spreadsheet', target: true },
+      { name: 'sheetName', label: 'Sheet', target: true },
+      { name: 'values', label: 'Rows' },
+    ],
+  },
 
   oauth: {
     required: true,

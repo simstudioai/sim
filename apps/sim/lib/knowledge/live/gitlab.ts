@@ -86,9 +86,8 @@ export interface GitLabSearchScope {
   /** Searches every project the token can read, as a group search does its group's. */
   instance?: true
   /**
-   * Names the group (or instance) and the token searching it, under which what its search backend
-   * refuses is remembered: whether it takes `exclude_forks` depends on the host, the group, and the
-   * account's own exact code search preference.
+   * Names what a search backend's refusals are remembered under: whether it takes `exclude_forks`
+   * depends only on the instance and the group's top-level group.
    */
   backend?: string
   ref?: string
@@ -549,14 +548,16 @@ async function commitListingProject(
 }
 
 /** Backends that last refused `exclude_forks`, a hint that lets their next code search send both at once. */
-const REFUSED_FORK_OPTION = new LRUCache<string, true>({ max: 1000, ttl: 60 * 60 * 1000 })
+const REFUSED_FORK_OPTION = new LRUCache<string, true>({ max: 1000, ttl: 24 * 60 * 60 * 1000 })
 
 /**
- * Backends that refused `exclude_forks` in the last minute, whose code searches leave it out. GitLab
- * counts a refused search against the account's searches per minute, so asking every time would
- * waste half of them; forks can be missing for this long once an instance turns on exact code search.
+ * Backends that refused `exclude_forks` in the last hour, whose code searches leave it out. GitLab
+ * counts a refused search against the account's searches per minute, and each server remembers
+ * this per top-level group, so asking again sooner would spend a search on most code searches of
+ * groups searched only a few times an hour; forks can be missing for this long once an instance
+ * turns on exact code search.
  */
-const PAUSED_FORK_OPTION = new LRUCache<string, true>({ max: 1000, ttl: 60 * 1000 })
+const PAUSED_FORK_OPTION = new LRUCache<string, true>({ max: 1000, ttl: 60 * 60 * 1000 })
 
 /**
  * Exact code search leaves forks out of a group unless `exclude_forks` is false, and every other

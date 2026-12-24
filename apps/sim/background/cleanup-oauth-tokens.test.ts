@@ -1,4 +1,5 @@
 import { dbChainMockFns } from '@sim/testing/mocks/database.mock'
+import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runCleanupOAuthTokens } from '@/background/cleanup-oauth-tokens'
 
@@ -9,6 +10,7 @@ const mocks = {
   txSelect: vi.fn(),
   txDelete: vi.fn(),
   limits: vi.fn(),
+  loginEnds: getMockLogger('OAuthTokenFamily').info,
 }
 
 /** A select chain that answers `rows` once awaited, capturing its `where`. */
@@ -106,6 +108,33 @@ describe('runCleanupOAuthTokens', () => {
     expect(mocks.transaction).toHaveBeenCalledOnce()
     expect(mocks.delete).toHaveBeenCalledOnce()
     expect(mocks.select).toHaveBeenCalledTimes(2)
+    expect(mocks.loginEnds).toHaveBeenCalledExactlyOnceWith('OAuth token family ended', {
+      reason: 'expired',
+      families: 10,
+    })
+  })
+
+  it('logs no expired logins when the batch deletes them but its transaction rolls back', async () => {
+    const family = {
+      id: 'family-1',
+      clientId: 'client-1',
+      sessionId: null,
+      userId: 'user-1',
+      consentId: null,
+    }
+    mocks.select.mockImplementation(() => selectChain([family], []))
+    mocks.txDelete.mockReturnValue({
+      where: () => ({ returning: async () => [{ id: family.id }] }),
+    })
+    mocks.transaction.mockImplementation(async (work) => {
+      await work({ select: mocks.txSelect, delete: mocks.txDelete })
+      throw new Error('commit failed')
+    })
+
+    await expect(runCleanupOAuthTokens()).rejects.toThrow('commit failed')
+
+    expect(mocks.txDelete).toHaveBeenCalledOnce()
+    expect(mocks.loginEnds).not.toHaveBeenCalled()
   })
 
   it('does not begin a delete when selection exhausts the deadline', async () => {

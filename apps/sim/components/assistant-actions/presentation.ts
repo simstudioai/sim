@@ -6,10 +6,22 @@ type PresentedAction = Pick<
   'toolId' | 'name' | 'fields'
 >
 
-const CONTENT_TYPE_LABELS = new Map([
-  ['text', 'Plain text'],
-  ['html', 'HTML'],
-])
+const VALUE_LABELS: Record<string, Map<string, string>> = {
+  contentType: new Map([
+    ['text', 'Plain text'],
+    ['html', 'HTML'],
+  ]),
+  responseStatus: new Map([
+    ['accepted', 'Yes'],
+    ['declined', 'No'],
+    ['tentative', 'Maybe'],
+  ]),
+  sendUpdates: new Map([
+    ['all', 'All guests'],
+    ['externalOnly', 'Guests outside Google Calendar'],
+    ['none', 'No one'],
+  ]),
+}
 
 /** Readable labels and enum text leave the reviewed invocation unchanged. */
 export function assistantActionFieldPresentation(field: PresentedAction['fields'][number]) {
@@ -19,10 +31,7 @@ export function assistantActionFieldPresentation(field: PresentedAction['fields'
   return {
     label:
       field.label === field.name ? humanizeDisplayIdentifier(identifier, 'sentence') : field.label,
-    value:
-      field.name === 'contentType'
-        ? (CONTENT_TYPE_LABELS.get(field.value) ?? field.value)
-        : field.value,
+    value: VALUE_LABELS[field.name]?.get(field.value) ?? field.value,
   }
 }
 
@@ -30,8 +39,44 @@ export function assistantActionFieldPresentation(field: PresentedAction['fields'
 const PRESENTATIONS: Record<string, { title: string; primary: string[] }> = {
   gmail_draft_v2: { title: 'Draft email', primary: ['subject', 'body'] },
   gmail_send_v2: { title: 'Send email', primary: ['subject', 'body'] },
+  google_calendar_create_v2: {
+    title: 'Create calendar event',
+    primary: ['summary', 'startDateTime', 'endDateTime'],
+  },
+  google_calendar_quick_add_v2: { title: 'Create calendar event', primary: ['text'] },
+  google_calendar_respond_v2: { title: 'Reply to invite', primary: ['responseStatus', 'comment'] },
+  google_calendar_update_v2: {
+    title: 'Update calendar event',
+    primary: ['summary', 'startDateTime', 'endDateTime'],
+  },
   google_docs_create: { title: 'Create Google Doc', primary: ['title', 'content'] },
   google_docs_write: { title: 'Update Google Doc', primary: ['content'] },
+  google_drive_create_folder: { title: 'Create Drive folder', primary: ['fileName'] },
+  google_drive_upload: { title: 'Save file to Drive', primary: ['fileName', 'content'] },
+  google_sheets_add_sheet_v2: { title: 'Add sheet to spreadsheet', primary: ['title'] },
+  google_sheets_append_v2: { title: 'Add rows to spreadsheet', primary: ['values'] },
+  google_sheets_create_spreadsheet_v2: {
+    title: 'Create Google Sheet',
+    primary: ['title', 'sheetTitles'],
+  },
+  google_sheets_format_cells_v2: {
+    title: 'Format spreadsheet cells',
+    primary: [
+      'bold',
+      'italic',
+      'underline',
+      'strikethrough',
+      'fontFamily',
+      'fontSize',
+      'textColor',
+      'backgroundColor',
+      'horizontalAlignment',
+      'verticalAlignment',
+      'wrapStrategy',
+      'numberFormatType',
+      'numberFormatPattern',
+    ],
+  },
   google_sheets_write_v2: { title: 'Update spreadsheet', primary: ['values'] },
   jira_add_comment: { title: 'Add Jira comment', primary: ['body'] },
   jira_create_sprint: { title: 'Create Jira sprint', primary: ['name', 'goal'] },

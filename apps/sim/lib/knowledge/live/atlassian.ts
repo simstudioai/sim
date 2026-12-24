@@ -3,6 +3,7 @@ import { collaboratorNames, oldestInstant } from '@/lib/knowledge/live/activity-
 import { dateSortDirection, nativeText } from '@/lib/knowledge/live/dates'
 import {
   array,
+  NATIVE_DOCUMENT_BODY_TIMEOUT_MS,
   NativeSearchError,
   object,
   segment,
@@ -99,6 +100,15 @@ function atlassianPerson(role: LiveContributionRole, value: unknown) {
     providerUserId: string(person.accountId),
   })
 }
+
+/** A page or blog post row without an ID: readable in kind, but Sim cannot open it. */
+function isMalformedPage(row: unknown): boolean {
+  const record = object(row)
+  const content = Object.keys(object(record.content)).length ? object(record.content) : record
+  const kind = string(content.type)
+  return (kind === 'page' || kind === 'blogpost') && !string(content.id)
+}
+
 /**
  * Maps a CQL search hit to a readable document, or `undefined` for kinds the v2 page and blog
  * post reads cannot open. Native CQL can match attachments, comments, whiteboards, folders,
@@ -174,6 +184,8 @@ export async function atlassianSiteId(
 interface SitePage {
   documents: NativeDocument[]
   excluded: boolean
+  /** A page or blog post the provider returned without an ID, a match Sim missed. */
+  unreadable: boolean
   next?: string
   ranking?: 'relevance' | 'unavailable'
 }
@@ -358,6 +370,7 @@ export async function searchAtlassian(
             })
             .map((row) => issue(row, cloudId, origin)),
           excluded: false,
+          unreadable: false,
           next: string(data.nextPageToken) || undefined,
         }
       }
@@ -382,9 +395,11 @@ export async function searchAtlassian(
         const documents = rows
           .map((row) => page(row, cloudId, origin))
           .filter((document) => document !== undefined)
+        const malformed = rows.filter(isMalformedPage).length
         return {
           documents,
-          excluded: documents.length < rows.length,
+          excluded: documents.length + malformed < rows.length,
+          unreadable: malformed > 0,
           next: next
             ? (new URL(next, 'https://api.atlassian.com').searchParams.get('cursor') ?? undefined)
             : undefined,
@@ -400,7 +415,13 @@ export async function searchAtlassian(
         return exact
       try {
         const ranked = await searchPages(relevance)
-        return { ...ranked, next: undefined, ranking: 'relevance' }
+        // A page the all-terms search returned but Sim could not open stays a miss after ranking.
+        return {
+          ...ranked,
+          unreadable: ranked.unreadable || exact.unreadable,
+          next: undefined,
+          ranking: 'relevance',
+        }
       } catch {
         // A cancelled search stops here; any other failure keeps the all-terms page.
         input.signal?.throwIfAborted()
@@ -414,10 +435,12 @@ export async function searchAtlassian(
   })
   const documents = interleaveByRank(pages.map((result) => result.documents))
   const excluded = pages.some((result) => result.excluded)
+  const unreadable = pages.some((result) => result.unreadable)
   return {
     documents,
+    /** Excluded matches are kinds Sim cannot read, filtered out by design rather than missed. */
     partial:
-      excluded ||
+      unreadable ||
       pages.some((result) => result.ranking === 'unavailable') ||
       (!input.native?.project && allSites.length > selected.length),
     hasMore: pages.some((result) => Boolean(result.next) || result.ranking === 'relevance'),
@@ -1092,7 +1115,10 @@ async function readConfluence(
     contentKind = 'page'
   }
   const content = (type: string) =>
-    client.json(`${api}/${type}/${segment(contentId)}`, { query: { 'body-format': 'view' } })
+    client.json(`${api}/${type}/${segment(contentId)}`, {
+      query: { 'body-format': 'view' },
+      timeoutMs: NATIVE_DOCUMENT_BODY_TIMEOUT_MS,
+    })
   /** A reference issued before kinds were recorded may name a blog post; its page read is a 404. */
   const row = object(
     kind === undefined

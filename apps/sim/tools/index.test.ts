@@ -1320,7 +1320,7 @@ describe('executeTool Function', () => {
       async (status) => {
         const result = await run(['MailboxSettings.Read'], status)
         expect(result.success).toBe(false)
-        expect(result.error).toContain('Reconnect Outlook')
+        expect(result.error).toContain('needs: MailboxSettings.Read. Reconnect Outlook')
         expect(result.error).toContain('Access is denied')
         expect(result.output).toMatchObject({ status })
       }
@@ -1417,30 +1417,29 @@ describe('executeTool Function', () => {
   it.each([
     [400, 'user'],
     [500, 'internal'],
-  ] as const)(
-    'attributes an in-process operation %i to Sim, never to a third party',
-    async (status, kind) => {
-      mockExecuteInternalToolOperation.mockResolvedValueOnce(
-        jsonResponse({ error: 'operation failed' }, status)
-      )
+    [408, 'third_party_server'],
+    [429, 'third_party_server'],
+  ] as const)('attributes an in-process operation %i as %s', async (status, kind) => {
+    mockExecuteInternalToolOperation.mockResolvedValueOnce(
+      jsonResponse({ error: 'operation failed' }, status)
+    )
 
-      const result = await executeTool(
-        'sts_get_caller_identity',
-        { region: 'us-east-1', accessKeyId: 'access-key', secretAccessKey: 'secret-key' },
-        {
-          executionContext: createToolExecutionContext({
-            userId: 'user-1',
-            workspaceId: 'workspace-456',
-            workflowId: 'workflow-1',
-            executionId: 'execution-1',
-          }),
-        }
-      )
+    const result = await executeTool(
+      'sts_get_caller_identity',
+      { region: 'us-east-1', accessKeyId: 'access-key', secretAccessKey: 'secret-key' },
+      {
+        executionContext: createToolExecutionContext({
+          userId: 'user-1',
+          workspaceId: 'workspace-456',
+          workflowId: 'workflow-1',
+          executionId: 'execution-1',
+        }),
+      }
+    )
 
-      expect(result.success).toBe(false)
-      expect(classifyFailure(adoptToolFailure(new Error(result.error), result))).toBe(kind)
-    }
-  )
+    expect(result.success).toBe(false)
+    expect(classifyFailure(adoptToolFailure(new Error(result.error), result))).toBe(kind)
+  })
 
   it('never logs the response body of an in-process operation failure', async () => {
     const rowContent = 'author-row-content-7f3a'

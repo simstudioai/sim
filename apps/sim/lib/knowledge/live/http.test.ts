@@ -6,6 +6,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/core/security/input-validation.server', () => inputValidationMock)
 
+import { readAtlassian } from '@/lib/knowledge/live/atlassian'
+import { readDrive } from '@/lib/knowledge/live/google'
 import { createNativeClient, NativeSearchError } from '@/lib/knowledge/live/http'
 
 describe('native search network boundary', () => {
@@ -284,5 +286,66 @@ describe('native search network boundary', () => {
       signal: new AbortController().signal,
     })
     await expect(client.json('/api/search.messages')).rejects.toMatchObject({ status: 'reconnect' })
+  })
+})
+
+/** Requests the client sent, as url → the response timeout it gave the transport. */
+function timeoutsByUrl() {
+  return new Map(
+    inputValidationMockFns.mockSecureFetchWithValidation.mock.calls.map(([url, options]) => [
+      url,
+      options.timeout,
+    ])
+  )
+}
+
+describe('document body response timeout', () => {
+  beforeEach(() => {
+    inputValidationMockFns.mockSecureFetchWithValidation.mockReset()
+  })
+
+  it('waits past ten seconds only for the Docs export a Drive read renders', async () => {
+    inputValidationMockFns.mockSecureFetchWithValidation.mockImplementation(async (url: string) => {
+      if (url.includes('/export')) return new Response('Document text', { status: 200 })
+      if (url.includes('/comments')) return Response.json({ comments: [] })
+      return Response.json({
+        id: 'doc',
+        name: 'Plan',
+        mimeType: 'application/vnd.google-apps.document',
+      })
+    })
+    const client = createNativeClient({
+      origin: 'https://www.googleapis.com',
+      accessToken: 'private',
+      signal: new AbortController().signal,
+    })
+    await expect(readDrive(client, 'doc')).resolves.toMatchObject({
+      content: expect.stringContaining('Document text'),
+    })
+    const timeouts = timeoutsByUrl()
+    expect([...timeouts].filter(([, timeout]) => timeout !== 10_000)).toEqual([
+      ['https://www.googleapis.com/drive/v3/files/doc/export?mimeType=text%2Fplain', 15_000],
+    ])
+  })
+
+  it('waits past ten seconds only for the rendered Confluence page body', async () => {
+    inputValidationMockFns.mockSecureFetchWithValidation.mockImplementation(async (url: string) =>
+      url.endsWith('/accessible-resources')
+        ? Response.json([{ id: 'cloud', url: 'https://acme.atlassian.net' }])
+        : Response.json({ id: '7', title: 'Runbook', body: { view: { value: '<p>Steps</p>' } } })
+    )
+    const client = createNativeClient({
+      origin: 'https://api.atlassian.com',
+      accessToken: 'private',
+      signal: new AbortController().signal,
+    })
+    await readAtlassian(client, 'confluence', '7', 'cloud', 'page')
+    expect([...timeoutsByUrl()]).toEqual([
+      ['https://api.atlassian.com/oauth/token/accessible-resources', 10_000],
+      [
+        'https://api.atlassian.com/ex/confluence/cloud/wiki/api/v2/pages/7?body-format=view',
+        15_000,
+      ],
+    ])
   })
 })

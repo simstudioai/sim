@@ -25,6 +25,8 @@ import {
 } from '@/lib/knowledge/connectors/permission-import-store'
 import {
   connectorsGrantingSubject,
+  countConnectorMetadataItems,
+  countGrantedCollections,
   hasConnectorPermissionGrant,
   readConnectorPermissionGrants,
   writeConnectorPermissions,
@@ -505,6 +507,72 @@ describe('permission import persistence and access', () => {
     )
     expect(await hasConnectorPermissionGrant(connectorId, 'project:12', alice)).toBe(false)
     expect(await hasConnectorPermissionGrant(connectorId, 'project:11', bob)).toBe(true)
+  })
+
+  it('counts the distinct active projects sources grant a reader together, and each source’s imported projects', async () => {
+    const alice = 'u:alice@fixture.test'
+    const bob = 'u:bob@fixture.test'
+    const ids: string[] = []
+    for (let index = 0; index < 6; index++) ids.push(await source())
+    const [direct, published, unlisted, object, scalar, unsaved] = ids
+    const save = (
+      connectorId: string,
+      input: Partial<Parameters<typeof writeConnectorPermissions>[2]>
+    ) =>
+      locked(connectorId, (tx) =>
+        writeConnectorPermissions(tx, connectorId, {
+          expectedRevision: 0,
+          metadata,
+          payload: {},
+          groups: [],
+          ...input,
+        })
+      )
+    await save(direct, {
+      groups: [
+        { groupKey: 'project:11', subjects: [alice, bob] },
+        { groupKey: 'project:12', subjects: [alice] },
+      ],
+    })
+    await save(published, {
+      groups: [
+        { groupKey: 'project:11', subjects: [alice] },
+        { groupKey: 'project:12', subjects: [alice] },
+      ],
+    })
+    await save(unlisted, { metadata: { ...metadata, projects: undefined } })
+    await save(object, { metadata: { ...metadata, projects: { id: 11 } } })
+    await save(scalar, { metadata: { ...metadata, projects: 'engineering/allowed' } })
+
+    const importId = await createImport(published, 1)
+    await append(published, importId, {
+      partNumber: 0,
+      field: 'userMapping',
+      content: '1,alice@fixture.test\n',
+    })
+    await append(published, importId, {
+      partNumber: 1,
+      field: 'projectPermissions',
+      content: 'engineering/allowed,1\n',
+    })
+    expect(await countGrantedCollections([published], alice)).toBe(2)
+    await publish(published, importId, 1, [metadata.projects[0]])
+    /** The same project granted under a second path must still count once. */
+    await db
+      .insert(grants)
+      .values({ importId, projectPath: 'engineering/renamed', userId: '1', groupKey: 'project:11' })
+
+    expect(await countGrantedCollections([published], alice)).toBe(1)
+    /** Project 11, granted to alice by both sources, counts once across them. */
+    expect(await countGrantedCollections([direct, published], alice)).toBe(2)
+    expect(await countGrantedCollections(ids, bob)).toBe(1)
+    expect(await countConnectorMetadataItems(ids, 'projects')).toEqual(
+      new Map([
+        [direct, 2],
+        [published, 1],
+      ])
+    )
+    expect((await countConnectorMetadataItems([unsaved], 'projects')).size).toBe(0)
   })
 
   it('preserves large permissions on settings saves and rejects partial or identity-changing replacements', async () => {

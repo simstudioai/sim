@@ -58,11 +58,15 @@ export async function createManagedSearchMcpClient(
       throw new NativeSearchError('reconnect', `${label} connection changed. Search again.`)
     return current
   }
-  const loadProvider = async () => createManagedMcpAuthProvider(await loadCurrent())
   const session = await mcpService.openManagedMcpSession(
     initial.mcpServerId,
     initial.scope,
-    { credentialId, loadProvider },
+    {
+      credentialId,
+      // The grant just loaded authenticates the connect; a challenge reloads it fresh.
+      initialProvider: await createManagedMcpAuthProvider(initial),
+      loadProvider: async () => createManagedMcpAuthProvider(await loadCurrent()),
+    },
     signal
   )
   /** Closing cancels what is still in flight, so an unused early request isn't logged as a failure. */

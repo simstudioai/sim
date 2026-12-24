@@ -64,16 +64,15 @@ import {
   MOTHERSHIP_DESKTOP_EXECUTOR_HEADER,
 } from '@/lib/mothership/constants'
 import { prepareCopilotEnvironmentContext } from '@/lib/mothership/environment-context'
-import { isMothershipModelSelectorEnabled, isPlanModeEnabled } from '@/lib/mothership/feature-flags'
+import { isPlanModeEnabled } from '@/lib/mothership/feature-flags'
 import { AssistantSearchLevel } from '@/lib/mothership/generated/assistant'
 import {
   type ChatContextItem,
   type ChatRequest,
   type ModelSelection,
-  ModelSelectionSchema,
   PROTOCOL_VERSION,
 } from '@/lib/mothership/generated/protocol'
-import { resolveMothershipModelSettings } from '@/lib/mothership/model-options'
+import { PLAN_MODEL_SELECTION, resolveMothershipEffort } from '@/lib/mothership/model-options'
 import { CopilotTransport } from '@/lib/mothership/observability/trace-attribute-values'
 import { TraceAttr } from '@/lib/mothership/observability/trace-attributes'
 import { TraceSpan } from '@/lib/mothership/observability/trace-spans'
@@ -157,7 +156,6 @@ const ChatMessageSchema = z
     commands: z.array(z.string()).optional(),
     userTimezone: z.string().optional(),
     effort: z.enum(['none', 'low', 'medium', 'high', 'xhigh', 'max']).optional(),
-    modelSelection: ModelSelectionSchema.optional(),
     clientCapabilities: z.array(z.string()).optional(),
     desktopCapabilities: z
       .object({
@@ -210,22 +208,16 @@ const ChatMessageSchema = z
         message: 'Search levels require Assistant mode',
         path: ['assistantSearchLevel'],
       })
-    if (body.assistantSearchLevel && (body.modelSelection || body.assistantFast !== undefined))
+    if (body.assistantSearchLevel && body.assistantFast !== undefined)
       ctx.addIssue({
         code: 'custom',
-        message: 'Search level cannot include another model selection or Fast flag',
+        message: 'Search level cannot include a Fast flag',
         path: ['assistantSearchLevel'],
       })
     if (body.assistantFast !== undefined && body.mode !== 'assistant')
       ctx.addIssue({
         code: 'custom',
         message: 'Fast Search requires Assistant mode',
-        path: ['assistantFast'],
-      })
-    if (body.assistantFast && body.modelSelection)
-      ctx.addIssue({
-        code: 'custom',
-        message: 'Fast Search cannot include another model selection',
         path: ['assistantFast'],
       })
   })
@@ -812,16 +804,8 @@ export async function handleUnifiedChatPost(req: NextRequest) {
     const body = ChatMessageSchema.parse(await req.json())
     // Admission records a send's own effort as the chat's explicit choice.
     const effortChoice = body.mode === 'assistant' ? undefined : body.effort
-    let modelSelectorEnabled = false
-    if (body.mode !== 'assistant') {
-      const [selectorEnabled, planEnabled] = await Promise.all([
-        isMothershipModelSelectorEnabled(),
-        body.mode === 'plan' ? isPlanModeEnabled(authenticatedUserId) : false,
-      ])
-      modelSelectorEnabled = selectorEnabled
-      if (body.mode === 'plan' && !planEnabled)
-        return createBadRequestResponse('Plan mode is disabled')
-    }
+    if (body.mode === 'plan' && !(await isPlanModeEnabled(authenticatedUserId)))
+      return createBadRequestResponse('Plan mode is disabled')
     if (
       body.mode === 'assistant' &&
       (body.workflowId ||
@@ -1026,17 +1010,11 @@ export async function handleUnifiedChatPost(req: NextRequest) {
         }
       }
       if (body.mode !== 'assistant')
-        Object.assign(
-          body,
-          resolveMothershipModelSettings(
-            {
-              effort: effortChoice ?? currentChat?.effort ?? undefined,
-              modelSelection: body.modelSelection,
-            },
-            modelSelectorEnabled,
-            body.mode === 'plan'
-          )
+        body.effort = resolveMothershipEffort(
+          effortChoice ?? currentChat?.effort ?? undefined,
+          body.mode === 'plan'
         )
+      const modelSelection = body.mode === 'plan' ? PLAN_MODEL_SELECTION : undefined
 
       let pendingStreamWaitMs = 0
       if (actualChatId) {
@@ -1071,8 +1049,8 @@ export async function handleUnifiedChatPost(req: NextRequest) {
       activeOtelRoot.setRequestShape({
         branchKind: branch.kind,
         mode: body.mode,
-        /** Only the explicit selection is known here; the worker resolves the default and provider. */
-        model: body.modelSelection?.model,
+        /** Only Plan's model is known here; the worker resolves the default and provider. */
+        model: modelSelection?.model,
         createNewChat: body.createNewChat,
         prefetch: body.prefetch,
         fileAttachmentsCount: body.fileAttachments?.length ?? 0,
@@ -1246,7 +1224,7 @@ export async function handleUnifiedChatPost(req: NextRequest) {
                 userPermission: userPermission ?? undefined,
                 userTimezone: body.userTimezone,
                 effort: body.effort,
-                modelSelection: body.modelSelection,
+                modelSelection,
                 workflowId: branch.workflowId,
                 workflowName: branch.workflowName,
                 workspaceId: branch.workspaceId,
@@ -1285,7 +1263,7 @@ export async function handleUnifiedChatPost(req: NextRequest) {
                 userPermission: userPermission ?? undefined,
                 userTimezone: body.userTimezone,
                 effort: body.effort,
-                modelSelection: body.modelSelection,
+                modelSelection,
                 desktopLocalFilesystem: body.desktopCapabilities?.localFilesystem === true,
                 desktopLocalFiles: body.desktopCapabilities?.localFiles === true,
                 browser: body.desktopCapabilities?.browser === true,

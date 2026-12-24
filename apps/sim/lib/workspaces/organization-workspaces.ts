@@ -639,7 +639,8 @@ export async function detachOrganizationWorkspacesTx(
     auditEntries: detachedWorkspaceIds.map((detachedWorkspaceId) => {
       const detachedWorkspace = workspacesById.get(detachedWorkspaceId)
       return {
-        workspaceId: detachedWorkspaceId,
+        // The workspace is in no organization once this is written, so the entry names the one it left.
+        workspaceId: null,
         actorId: null,
         actorName: 'Billing System',
         action: AuditAction.WORKSPACE_UPDATED,
@@ -648,6 +649,7 @@ export async function detachOrganizationWorkspacesTx(
         description: 'Workspace detached from organization after its subscription ended',
         metadata: {
           organizationId,
+          workspaceId: detachedWorkspaceId,
           previousBilledAccountUserId: detachedWorkspace?.billedAccountUserId ?? null,
           newBilledAccountUserId: organizationOwnerId ?? detachedWorkspace?.ownerId ?? null,
         },

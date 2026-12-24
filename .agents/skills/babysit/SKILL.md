@@ -160,10 +160,17 @@ conditions freshly after every push.
    `Greptile Review` and `cubic · AI code reviewer` as `pending`. If one stayed `pass` from the
    previous round, its trigger did not land; re-post that one.
 
-9. **Wait for the new round**, then go back to step 1. Pace the wait with `ScheduleWakeup` using
-   a fallback delay of ~300s — both bots take 1–3 minutes, and CI is usually the slowest of the
-   three — never busy-poll in a sleep loop. Pass the same `/loop babysit PR <n>` prompt on each wakeup so the loop
-   resumes correctly.
+9. **Wait for the new round**, then go back to step 1. Both bots report as checks, so one command
+   waits for CI and both reviews and returns the moment the last one finishes. Start it only once
+   `gh pr checks <n>` lists this push's checks (and both bots as `pending` if you re-triggered
+   them); with no checks registered yet it can return at once:
+   ```bash
+   gh pr checks <n> --watch --interval 20 >/dev/null 2>&1; gh pr checks <n> | grep -v skipping
+   ```
+   Run it in the background (Claude Code: `run_in_background`, which wakes you when it exits) so
+   no round waits on a timer. Under `/loop`, also schedule a long fallback wakeup (~1800s) with
+   the same `/loop babysit PR <n>` prompt in case the command hangs. Never busy-poll in a sleep
+   loop.
 
 10. **Stop conditions**: clean state reached (see above), or the same unresolved finding or
     merge conflict survives two consecutive rounds with no new information (surface it to the

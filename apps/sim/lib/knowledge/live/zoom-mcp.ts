@@ -6,6 +6,54 @@ import { NativeSearchError, object } from '@/lib/knowledge/live/http'
 import type { ManagedSearchMcpClient } from '@/lib/knowledge/live/managed-mcp'
 import { isMcpToolError } from '@/lib/knowledge/live/managed-mcp-payload'
 import type { NativeDocument, NativePage, NativeSearchInput } from '@/lib/knowledge/live/types'
+import { recordSearchProviderResponseShape } from '@/lib/knowledge/search/diagnostics'
+
+/** Field names a `search_meetings` page might carry; the only names its diagnostic logs (SIM-2003). */
+const ZOOM_SEARCH_ENVELOPE_KEYS = [
+  'data',
+  'has_more',
+  'items',
+  'meetings',
+  'next_page_token',
+  'page_count',
+  'page_size',
+  'results',
+  'total',
+  'total_records',
+]
+const ZOOM_SEARCH_ROW_KEYS = [
+  'category',
+  'deep_url',
+  'duration',
+  'end_time',
+  'has_notes',
+  'has_recording',
+  'has_summary',
+  'has_transcript',
+  'host',
+  'host_email',
+  'host_name',
+  'id',
+  'join_url',
+  'link',
+  'meeting_category',
+  'meeting_id',
+  'meeting_start_time',
+  'meeting_url',
+  'meeting_uuid',
+  'play_url',
+  'recording_url',
+  'schedule_start_time',
+  'share_url',
+  'start_time',
+  'timezone',
+  'title',
+  'topic',
+  'type',
+  'url',
+  'uuid',
+  'web_url',
+]
 
 const MAX_CANDIDATES = 10
 const MAX_CONTENT_BYTES = 512 * 1024
@@ -110,6 +158,15 @@ export async function searchZoomMcp(
       ...(input.native?.cursor ? { next_page_token: input.native.cursor } : {}),
     })
   )
+  const rows = ['meetings', 'items', 'results', 'data']
+    .map((key) => result[key])
+    .find(Array.isArray)
+  recordSearchProviderResponseShape(result, rows ?? [], {
+    envelopeKeys: ZOOM_SEARCH_ENVELOPE_KEYS,
+    rowKeys: ZOOM_SEARCH_ROW_KEYS,
+    categoryKey: 'meeting_category',
+    knownCategories: ['history', 'scheduled_upcoming', 'schedule_expired'],
+  })
   if (!Array.isArray(result.meetings) || result.meetings.length > 300)
     invalid('Zoom returned an unsupported or oversized meeting page.')
   if (

@@ -855,7 +855,7 @@ function buildMoveNotices(params: {
   if (!params.sourceOrganization) return notices
 
   notices.push(
-    `${params.destinationOrganization.name} gains this workspace's entire audit history, and ${params.sourceOrganization.name} loses visibility of it. Organization-scoped data drains follow the same boundary.`
+    `This workspace's audit history so far stays with ${params.sourceOrganization.name}; ${params.destinationOrganization.name} sees only what happens after the move. Organization-scoped data drains follow the same boundary.`
   )
   if (params.sourceImpact.unpublishedCustomBlocks.length > 0) {
     const strandedDeployments = params.sourceImpact.unpublishedCustomBlocks.reduce(
@@ -1714,12 +1714,11 @@ async function recordWorkspaceMoveAudit({
  * Records what the source organization lost, in the source organization's own
  * audit view.
  *
- * The workspace-scoped move entry above is visible only to the *destination*
- * after the move — `buildOrgScopeCondition` scopes org audit reads by the
- * organization's current workspaces — so without this the organization that
- * lost the workspace has no record of it at all. `workspaceId: null` plus
- * `metadata.organizationId` is that condition's org-level branch, which
- * resolves to the source and nowhere else.
+ * An entry belongs to the organization its workspace is in when it is written,
+ * and the workspace-scoped move entry above is written after the move, so only
+ * the *destination* sees it. The source keeps the workspace's earlier entries,
+ * but without this one nothing there says where the workspace went.
+ * `workspaceId: null` plus `metadata.organizationId` stores it with the source.
  */
 async function recordSourceOrganizationMoveAudit(params: {
   workspaceId: string

@@ -7244,8 +7244,8 @@ export const oauthTokenFamily = pgTable(
     consentIdIdx: index('oauth_token_family_consent_id_idx').on(table.consentId),
     expiresAtIdx: index('oauth_token_family_expires_at_idx').on(table.expiresAt),
     generationCheck: check(
-      'oauth_token_family_generation_check',
-      sql`${table.currentGeneration} BETWEEN 0 AND 1000`
+      'oauth_token_family_generation_max_check',
+      sql`${table.currentGeneration} BETWEEN 0 AND 10000`
     ),
   })
 )
@@ -7286,8 +7286,8 @@ export const oauthRefreshToken = pgTable(
       table.generation
     ),
     generationCheck: check(
-      'oauth_refresh_token_generation_check',
-      sql`${table.generation} BETWEEN 0 AND 1000`
+      'oauth_refresh_token_generation_max_check',
+      sql`${table.generation} BETWEEN 0 AND 10000`
     ),
     searchResourceCheck: check(
       'oauth_refresh_token_search_resource_check',
@@ -7472,8 +7472,7 @@ export const auditLog = pgTable(
     /**
      * The organization the entry belonged to when it was written. Stays put when its workspace moves
      * to another organization, and holds no reference so it outlives the organization too. Null for
-     * an entry in no organization and for one written before the column; nothing reads it until those
-     * are filled in.
+     * an entry in no organization. Script migration 0043 fills entries older than the column.
      */
     organizationId: text('organization_id'),
     actorId: text('actor_id').references(() => user.id, { onDelete: 'set null' }),
@@ -7505,10 +7504,41 @@ export const auditLog = pgTable(
       sql`date_trunc('milliseconds', ${table.createdAt})`,
       table.id
     ),
+    /** An organization's log in the order its listing (backward) and its data drains (forward) read. */
+    organizationCreatedAtIdIdx: index('audit_log_organization_created_at_id_idx')
+      .on(table.organizationId, sql`date_trunc('milliseconds', ${table.createdAt})`, table.id)
+      .concurrently(),
+    /** The same order within one action, so a listing of a rare action stops after a page too. */
+    organizationActionCreatedAtIdIdx: index('audit_log_organization_action_created_at_id_idx')
+      .on(
+        table.organizationId,
+        table.action,
+        sql`date_trunc('milliseconds', ${table.createdAt})`,
+        table.id
+      )
+      .concurrently(),
+    /**
+     * One person's entries and one resource's, newest first. Without them a listing narrowed to
+     * either walks the organization's whole log to reach old matches, because the planner expects
+     * matches to be spread evenly over it. They leave the organization to a filter: nearly all
+     * entries of a person or resource are in one.
+     */
+    actorCreatedAtIdIdx: index('audit_log_actor_created_at_id_idx')
+      .on(table.actorId, sql`date_trunc('milliseconds', ${table.createdAt})`, table.id)
+      .concurrently(),
+    resourceCreatedAtIdIdx: index('audit_log_resource_created_at_id_idx')
+      .on(table.resourceId, sql`date_trunc('milliseconds', ${table.createdAt})`, table.id)
+      .concurrently(),
+    /**
+     * contract-pending(after the release that adds audit_log_actor_created_at_id_idx is fully
+     * deployed): retire audit_log_actor_created_idx — that index serves every read by actor and the
+     * reference to user.
+     */
     actorCreatedIdx: index('audit_log_actor_created_idx').on(table.actorId, table.createdAt),
     /**
-     * Serves the organization-level branch of an organization's listing: workspace-less rows
-     * attributed through `metadata.organizationId`, read newest first by the listing keyset.
+     * contract-pending(after the release that reads audit_log.organization_id is fully deployed):
+     * retire audit_log_org_level_created_at_id_idx — only the organization listing of earlier releases
+     * reads it, for workspace-less rows attributed through `metadata.organizationId`.
      */
     orgLevelCreatedAtIdIdx: index('audit_log_org_level_created_at_id_idx')
       .on(
@@ -7520,11 +7550,15 @@ export const auditLog = pgTable(
       .where(
         sql`${table.workspaceId} IS NULL AND (${table.metadata}->>'organizationId') IS NOT NULL`
       ),
+    /**
+     * contract-pending(after the release that adds audit_log_resource_created_at_id_idx is fully
+     * deployed): retire audit_log_resource_idx — that index serves every read of a resource. Only
+     * reads by type alone would lose an index, and a type matches too many entries for one to help.
+     */
     resourceIdx: index('audit_log_resource_idx').on(table.resourceType, table.resourceId),
     /**
-     * Action first so action-only reads keep a prefix; the workspace column lets an action-filtered
-     * listing fetch just its workspaces' rows instead of intersecting every row of that action
-     * with every row of those workspaces.
+     * Serves the Admin API's reads by action. Its workspace column serves only the organization
+     * listing of releases before `organization_id` was read.
      */
     actionWorkspaceIdx: index('audit_log_action_workspace_idx')
       .on(table.action, table.workspaceId)

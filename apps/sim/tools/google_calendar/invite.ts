@@ -150,7 +150,7 @@ export const inviteTool: ToolConfig<GoogleCalendarInviteParams, GoogleCalendarIn
     sendUpdates: {
       type: 'string',
       required: false,
-      visibility: 'user-only',
+      visibility: 'user-or-llm',
       description: 'How to send updates to attendees: all, externalOnly, or none (defaults to all)',
     },
     replaceExisting: {

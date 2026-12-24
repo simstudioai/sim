@@ -15,6 +15,7 @@ import { interruptibleSleep } from '@sim/utils/helpers'
 import { isRecordLike } from '@sim/utils/object'
 import { truncateAtCodePoint } from '@sim/utils/string'
 import type { NativeImage, WebContents, WebFrameMain } from 'electron'
+import { withinWindow } from '@/main/input-activity'
 
 const logger = createLogger('BrowserAgentCdp')
 
@@ -83,8 +84,8 @@ async function send<T = unknown>(
     : contents.debugger.sendCommand(method, params))) as T
 }
 
-/** Told of each pointer input the agent sends, and of its typing, before the page gets it. */
-export interface AgentInputObserver {
+/** Told where the agent points and when it types, before the page gets its input or script. */
+interface AgentInputObserver {
   pointer: (contents: WebContents, x: number, y: number, press: boolean) => void
   typing: (contents: WebContents) => void
 }
@@ -94,20 +95,38 @@ export function observeAgentInput(observer: AgentInputObserver): void {
   inputObserver = observer
 }
 
+/** What the user is shown must never cost the agent its action. */
+function tellInputObserver(tell: (observer: AgentInputObserver) => void): void {
+  try {
+    if (inputObserver) tell(inputObserver)
+  } catch (error) {
+    logger.warn('Agent input observer failed', { error: getErrorMessage(error) })
+  }
+}
+
 function notifyInputObserver(
   contents: WebContents,
   method: string,
   { type, x, y }: Record<string, unknown>
 ): void {
-  try {
-    if (method === 'Input.dispatchKeyEvent' || method === 'Input.insertText')
-      inputObserver?.typing(contents)
-    else if (type !== 'mouseReleased' && typeof x === 'number' && typeof y === 'number')
-      inputObserver?.pointer(contents, x, y, type === 'mousePressed')
-  } catch (error) {
-    // What the user is shown must never cost the agent its input.
-    logger.warn('Agent input observer failed', { error: getErrorMessage(error) })
-  }
+  if (method === 'Input.dispatchKeyEvent' || method === 'Input.insertText')
+    notifyAgentTyping(contents)
+  else if (type !== 'mouseReleased' && typeof x === 'number' && typeof y === 'number')
+    notifyAgentPointer(contents, { x, y }, type === 'mousePressed')
+}
+
+/** Tells the observer where the agent acts, for an action it takes by script rather than input. */
+export function notifyAgentPointer(
+  contents: WebContents,
+  { x, y }: ViewportPoint,
+  press: boolean
+): void {
+  tellInputObserver((observer) => observer.pointer(contents, x, y, press))
+}
+
+/** Tells the observer the agent enters text, for text it sets by script rather than types. */
+export function notifyAgentTyping(contents: WebContents): void {
+  tellInputObserver((observer) => observer.typing(contents))
 }
 
 async function sendInput(
@@ -320,13 +339,20 @@ function handleDebuggerEvent(
     }
     const accept = type === 'beforeunload' || requested?.accept === true
     void answerDialog(contents, { accept }, parentSessionId).then((handled) => {
-      if (handled) logger.info('Handled page dialog', { type, accept })
-      else logger.warn('Could not handle page dialog', { type })
+      if (!handled) logger.warn('Could not handle page dialog', { type })
+      else if (!withinWindow(lastDialogLogAt.get(contents) ?? 0, DIALOG_LOG_INTERVAL_MS)) {
+        lastDialogLogAt.set(contents, Date.now())
+        logger.info('Handled page dialog', { type, accept })
+      }
       callbacks?.onDialog({ type, message, handled, accepted: handled && accept })
     })
     return
   }
 }
+
+/** A page answering alerts in a loop logs one line a second, not one per alert. */
+const DIALOG_LOG_INTERVAL_MS = 1_000
+const lastDialogLogAt = new WeakMap<WebContents, number>()
 
 /**
  * Electron shows a native sheet for every alert and confirm, and an answer sent over CDP resolves

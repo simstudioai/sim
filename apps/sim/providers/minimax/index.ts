@@ -22,6 +22,8 @@ const MINIMAX_BASE_URL = 'https://api.minimax.io/v1'
 
 /** Catalog ids mapped to the model names MiniMax's Chat Completions endpoint accepts. */
 const MINIMAX_MODELS: Record<string, string> = {
+  'minimax/minimax-m4': 'MiniMax-M4',
+  'minimax/minimax-m4-highspeed': 'MiniMax-M4-Highspeed',
   'minimax/minimax-m3.1-flash': 'MiniMax-M3.1-Flash',
   'minimax/minimax-m3': 'MiniMax-M3',
 }

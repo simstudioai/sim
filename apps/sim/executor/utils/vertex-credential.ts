@@ -24,7 +24,7 @@ export interface ResolveVertexCredentialParams {
 /**
  * Resolves a Vertex AI OAuth credential to an access token.
  * Shared across agent, evaluator, and router handlers. Enforces the same two
- * predicates as `authorizeCredentialUse`: the executing user must be a member
+ * predicates as `authorizeCredentialUseForAuth`: the executing user must be a member
  * (or derived workspace admin) of the credential, and the credential must belong
  * to the workspace the workflow is executing in.
  */

@@ -60,6 +60,7 @@ ANALYSIS_BUDGET_SECONDS = float(os.environ.get("PII_ANALYSIS_BUDGET_SECONDS", "2
 # together they spend no more than this.
 CUSTOM_PATTERN_BUDGET_SECONDS = 60
 
+
 def _restart() -> None:
     """End this process (gracefully, as a deploy would) so the orchestrator starts a
     fresh one, rather than keep accepting requests no worker can run."""
@@ -372,15 +373,12 @@ class Analysis:
                 unique[key] = span
         return list(unique.values())
 
-    def _submit(
-        self,
-        request: RequestContext,
-        texts: list[str],
-        operators: dict[str, dict[str, Any]] | None,
-    ) -> tuple[list[tuple[list[int], "asyncio.Future[Any]"]], list[tuple[int, list[Any]]]]:
-        """Queue units for every text: short texts share units, each long text gets
-        its own. Returns each short batch with its unit, and each long text's index
-        with its units."""
+    async def mask(
+        self, request: RequestContext, texts: list[str], operators: dict[str, dict[str, Any]]
+    ) -> tuple[list[str], int]:
+        """Masked texts, in order, and how many spans were found, within the request's
+        budget. Short texts share units that analyze and mask them; each long text is
+        analyzed in windows, then masked in a unit of its own."""
         short: list[int] = []
         long: list[int] = []
         for i, text in enumerate(texts):
@@ -388,49 +386,24 @@ class Analysis:
         batches = _batches(texts, short)
         # Each batch and each long text's pattern pass runs the custom patterns once.
         seconds = CUSTOM_PATTERN_BUDGET_SECONDS / max(len(batches) + len(long), 1)
-        return (
-            [
-                (batch, self.submit_texts(request, [texts[i] for i in batch], seconds, operators))
-                for batch in batches
-            ],
-            [(i, self.submit_long(request, texts[i], seconds)) for i in long],
-        )
+        batch_units = [
+            self.submit_texts(request, [texts[i] for i in batch], seconds, operators)
+            for batch in batches
+        ]
+        long_units = [self.submit_long(request, texts[i], seconds) for i in long]
+        await request.run([*batch_units, *(unit for units in long_units for unit in units)])
 
-    @staticmethod
-    def _units(
-        batches: list[tuple[list[int], "asyncio.Future[Any]"]],
-        longs: list[tuple[int, list[Any]]],
-    ) -> list["asyncio.Future[Any]"]:
-        return [*(unit for _, unit in batches), *(unit for _, units in longs for unit in units)]
-
-    async def analyze(self, request: RequestContext, texts: list[str]) -> list[list[Span]]:
-        """Spans per text, in order, within the request's budget."""
-        batches, longs = self._submit(request, texts, None)
-        await request.run(self._units(batches, longs))
-        spans: list[list[Span]] = [[] for _ in texts]
-        for batch, unit in batches:
-            for i, found in zip(batch, unit.result()):
-                spans[i] = found
-        for i, units in longs:
-            spans[i] = self.merge_long([unit.result() for unit in units])
-        return spans
-
-    async def mask(
-        self, request: RequestContext, texts: list[str], operators: dict[str, dict[str, Any]]
-    ) -> tuple[list[str], int]:
-        """Masked texts, in order, and how many spans were found, within the request's
-        budget. A short batch is analyzed and masked in one unit; a long text is
-        masked in a unit of its own once all its windows are analyzed."""
-        batches, longs = self._submit(request, texts, operators)
-        await request.run(self._units(batches, longs))
         masked = list(texts)
         span_count = 0
-        for batch, unit in batches:
+        for batch, unit in zip(batches, batch_units):
             batch_masked, batch_spans = unit.result()
             for i, text in zip(batch, batch_masked):
                 masked[i] = text
             span_count += batch_spans
-        long_spans = [(i, self.merge_long([unit.result() for unit in units])) for i, units in longs]
+        long_spans = [
+            (i, self.merge_long([unit.result() for unit in units]))
+            for i, units in zip(long, long_units)
+        ]
         to_mask = [(i, spans) for i, spans in long_spans if spans]
         anonymized = await request.run(
             [
@@ -468,39 +441,9 @@ class AnalyzeRequest(RequestModel):
     patterns: list[CustomPattern] | None = None
 
 
-class AnalyzeBatchRequest(RequestModel):
-    texts: list[str]
-    language: str = "en"
-    entities: list[str] | None = None
-    score_threshold: float | None = None
-    patterns: list[CustomPattern] | None = None
-
-
 class AnonymizeRequest(RequestModel):
     text: str
     analyzer_results: list[dict[str, Any]] = []
-    anonymizers: dict[str, dict[str, Any]] | None = None
-    operators: dict[str, dict[str, Any]] | None = None
-    patterns: list[CustomPattern] | None = None
-
-
-class AnonymizeBatchItem(BaseModel):
-    text: str
-    analyzer_results: list[dict[str, Any]] = []
-
-
-class AnonymizeBatchRequest(RequestModel):
-    items: list[AnonymizeBatchItem] = []
-    anonymizers: dict[str, dict[str, Any]] | None = None
-    operators: dict[str, dict[str, Any]] | None = None
-    patterns: list[CustomPattern] | None = None
-
-
-class RedactRequest(RequestModel):
-    text: str
-    language: str = "en"
-    entities: list[str] | None = None
-    score_threshold: float | None = None
     anonymizers: dict[str, dict[str, Any]] | None = None
     operators: dict[str, dict[str, Any]] | None = None
     patterns: list[CustomPattern] | None = None
@@ -547,10 +490,14 @@ def resolve_operators(
     return raw
 
 
-# Async so it answers on the event loop, however much work is queued.
+# Async so it answers on the event loop, however much work is queued. It fails when no
+# worker can serve and none is being replaced, so an orchestrator restarts a container
+# that cannot recover by itself. While a replacement loads, requests wait for it.
 @app.get("/health")
-async def health() -> dict[str, str]:
-    return {"status": "ok"}
+async def health() -> JSONResponse:
+    if not pool.serving:
+        return JSONResponse(status_code=503, content={"status": "no worker in service"})
+    return JSONResponse(content={"status": "ok"})
 
 
 @app.get("/supportedentities")
@@ -591,15 +538,6 @@ async def analyze(req: AnalyzeRequest, arrived: Arrival) -> list[Span]:
     return results
 
 
-@app.post("/analyze_batch")
-async def analyze_batch(req: AnalyzeBatchRequest, arrived: Arrival) -> list[list[Span]]:
-    """Analyze many texts, returning one span list per input in request order — the
-    batched counterpart to /analyze."""
-    request = RequestContext(Priority.INTERACTIVE, arrived)
-    analysis = Analysis(req.language, req.entities, req.score_threshold, req.patterns)
-    return await analysis.analyze(request, req.texts)
-
-
 @app.post("/anonymize")
 async def anonymize(req: AnonymizeRequest, arrived: Arrival) -> dict[str, Any]:
     request = RequestContext(Priority.INTERACTIVE, arrived)
@@ -616,52 +554,10 @@ async def anonymize(req: AnonymizeRequest, arrived: Arrival) -> dict[str, Any]:
     return result
 
 
-@app.post("/anonymize_batch")
-async def anonymize_batch(req: AnonymizeBatchRequest, arrived: Arrival) -> dict[str, list[str]]:
-    """Mask many texts, returning masked text per item in request order — the batched
-    counterpart to /anonymize. Anonymization is pure string work (no NLP), so callers
-    should send only items with detected spans."""
-    request = RequestContext(Priority.INTERACTIVE, arrived)
-    operators = resolve_operators(req.anonymizers, req.operators, req.patterns)
-    texts = [item.text for item in req.items]
-    batches = _batches(texts, list(range(len(texts))))
-    masked = await request.run(
-        [
-            request.submit(
-                "anonymize_texts",
-                [(req.items[i].text, req.items[i].analyzer_results) for i in batch],
-                operators,
-            )
-            for batch in batches
-        ]
-    )
-    return {"texts": [text for batch in masked for text in batch]}
-
-
-@app.post("/redact")
-async def redact(req: RedactRequest, arrived: Arrival) -> dict[str, str]:
-    """Analyze + anonymize one text in a single round-trip (the combined counterpart
-    to /analyze followed by /anonymize). Returns masked text; a text with no detected
-    PII passes through unchanged."""
-    request = RequestContext(Priority.INTERACTIVE, arrived)
-    analysis = Analysis(req.language, req.entities, req.score_threshold, req.patterns)
-    operators = resolve_operators(req.anonymizers, req.operators, req.patterns)
-    [masked], span_count = await analysis.mask(request, [req.text], operators)
-    logger.info(
-        "redact lang=%s chars=%d spans=%d duration_ms=%.1f",
-        req.language,
-        len(req.text),
-        span_count,
-        request.elapsed_ms(),
-    )
-    return {"text": masked}
-
-
 @app.post("/redact_batch")
 async def redact_batch(req: RedactBatchRequest, arrived: Arrival) -> dict[str, list[str]]:
-    """Analyze + anonymize many texts in a single round-trip (the combined counterpart
-    to /analyze_batch followed by /anonymize_batch). Returns masked text per input in
-    request order; texts with no detected PII pass through unchanged."""
+    """Analyze + anonymize many texts in a single round-trip. Returns masked text per
+    input in request order; texts with no detected PII pass through unchanged."""
     request = RequestContext(
         Priority.BACKGROUND if req.priority == "background" else Priority.INTERACTIVE, arrived
     )

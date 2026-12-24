@@ -49,7 +49,7 @@ export const findReplaceV2Tool: ToolConfig<
   GoogleSheetsV2FindReplaceResponse
 > = {
   id: 'google_sheets_find_replace_v2',
-  name: 'Find and Replace V2',
+  name: 'Find and Replace',
   description:
     'Find and replace text across a spreadsheet, one sheet, or a range. Returns how many cells and occurrences changed.',
   version: '2.0.0',

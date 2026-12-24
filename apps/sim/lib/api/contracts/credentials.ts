@@ -66,6 +66,11 @@ export const workspaceCredentialSchema = z.object({
   expiresAt: z.string().optional(),
   /** On list responses: an OAuth connection stopped working and only reconnecting restores it. */
   needsReconnect: z.boolean().optional(),
+  /**
+   * On an OAuth connection: scopes Sim's connect flow now requests that it was not granted, so
+   * reconnecting would grant them. Informational; absent when none or unknown.
+   */
+  missingScopes: z.array(z.string()).optional(),
   createdBy: z.string(),
   createdAt: z.string(),
   updatedAt: z.string(),

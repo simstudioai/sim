@@ -18,11 +18,14 @@ import { and, eq, isNull } from 'drizzle-orm'
 import { isAccountBlocked } from '@/lib/auth/ban'
 import { recordOAuthGrantAudit } from '@/lib/auth/lifecycle-audit'
 import { hashOAuthToken, type InvalidOAuthAccessTokenReason } from '@/lib/auth/oauth-access-token'
+import { logOAuthLoginsEnded, type OAuthLoginEndReason } from '@/lib/auth/oauth-login-end'
 import {
   OAUTH_ACCESS_TOKEN_PREFIX,
   OAUTH_ACCESS_TOKEN_TTL_SECONDS,
   OAUTH_REFRESH_TOKEN_PREFIX,
+  OAUTH_REFRESH_TOKEN_TTL_SECONDS,
   OAUTH_TOKEN_FAMILY_MAX_GENERATION,
+  OAUTH_TOKEN_FAMILY_MAX_LIFETIME_SECONDS,
 } from '@/lib/auth/oauth-provider'
 import { parseOAuthResource } from '@/lib/auth/oauth-resource'
 import {
@@ -305,6 +308,21 @@ function validateScopes(
   return { success: true, value: scopes }
 }
 
+/** The latest a login can last, however often it is used: a fixed span from the original sign-in. */
+function familyLifetimeCap(familyCreatedAt: Date): Date {
+  return new Date(familyCreatedAt.getTime() + OAUTH_TOKEN_FAMILY_MAX_LIFETIME_SECONDS * 1000)
+}
+
+/** A rotation keeps the login alive for the idle window from now, but never past its cap. */
+function slidingFamilyExpiry(familyCreatedAt: Date, rotationTime: Date): Date {
+  return new Date(
+    Math.min(
+      rotationTime.getTime() + OAUTH_REFRESH_TOKEN_TTL_SECONDS * 1000,
+      familyLifetimeCap(familyCreatedAt).getTime()
+    )
+  )
+}
+
 /**
  * Rotates one refresh token under the stable family lock.
  *
@@ -367,6 +385,7 @@ export async function rotateOAuthRefreshToken(
   const nextRefreshId = generateId()
   const nextAccessId = generateId()
   const replay: { token?: RefreshTokenRow } = {}
+  const ended: { reason?: OAuthLoginEndReason; families: number } = { families: 0 }
 
   const result = await database.transaction<OAuthProtocolResult<OAuthTokenPair>>(async (tx) => {
     await acquireOrganizationUserMutationLocks(tx, {
@@ -464,6 +483,7 @@ export async function rotateOAuthRefreshToken(
         sessionId: oauthTokenFamily.sessionId,
         referenceId: oauthTokenFamily.referenceId,
         currentGeneration: oauthTokenFamily.currentGeneration,
+        createdAt: oauthTokenFamily.createdAt,
         expiresAt: oauthTokenFamily.expiresAt,
       })
       .from(oauthTokenFamily)
@@ -475,6 +495,16 @@ export async function rotateOAuthRefreshToken(
     }
 
     const rotationTime = new Date()
+    const familyExpired =
+      family.expiresAt <= rotationTime || familyLifetimeCap(family.createdAt) <= rotationTime
+    const endLogin = async (reason: OAuthLoginEndReason) => {
+      const deleted = await tx
+        .delete(oauthTokenFamily)
+        .where(eq(oauthTokenFamily.id, family.id))
+        .returning({ id: oauthTokenFamily.id })
+      ended.reason = reason
+      ended.families = deleted.length
+    }
     const currentToken = await readRefreshToken(tx, tokenHash)
     if (
       !currentToken ||
@@ -486,28 +516,33 @@ export async function rotateOAuthRefreshToken(
       currentToken.resource !== provisionalToken.resource ||
       currentToken.revoked ||
       currentToken.expiresAt <= rotationTime ||
-      family.expiresAt <= rotationTime ||
+      familyExpired ||
       currentToken.generation !== family.currentGeneration
     ) {
+      /**
+       * A consumed generation keeps the expiry it was issued with while later
+       * rotations slide the family's forward, so reuse is judged by the
+       * family's expiry alone.
+       */
       if (
         currentToken &&
-        currentToken.expiresAt > rotationTime &&
-        family.expiresAt > rotationTime &&
+        !familyExpired &&
         (currentToken.revoked || currentToken.generation !== family.currentGeneration)
       ) {
         replay.token = currentToken
       }
-      await tx.delete(oauthTokenFamily).where(eq(oauthTokenFamily.id, family.id))
+      const reason = replay.token
+        ? 'token_reused'
+        : !currentToken
+          ? 'unknown'
+          : currentToken.expiresAt <= rotationTime || familyExpired
+            ? 'expired'
+            : 'token_mismatch'
+      await endLogin(reason)
       return protocolError(
         'invalid_grant',
         'Refresh token is invalid or has already been used.',
-        replay.token
-          ? 'token_reused'
-          : !currentToken
-            ? 'unknown'
-            : currentToken.expiresAt <= rotationTime || family.expiresAt <= rotationTime
-              ? 'expired'
-              : 'token_mismatch'
+        reason
       )
     }
 
@@ -519,7 +554,7 @@ export async function rotateOAuthRefreshToken(
       (consentScopes !== null &&
         currentToken.scopes.every((scope) => consentScopes.includes(scope)))
     if (!originalScopesAllowedByClient || !originalScopesStillConsented) {
-      await tx.delete(oauthTokenFamily).where(eq(oauthTokenFamily.id, family.id))
+      await endLogin('scope_withdrawn')
       return protocolError(
         'invalid_grant',
         'Refresh token grant is no longer active.',
@@ -527,7 +562,7 @@ export async function rotateOAuthRefreshToken(
       )
     }
     if (family.currentGeneration >= OAUTH_TOKEN_FAMILY_MAX_GENERATION) {
-      await tx.delete(oauthTokenFamily).where(eq(oauthTokenFamily.id, family.id))
+      await endLogin('rotation_limit')
       return protocolError(
         'invalid_grant',
         'Refresh token grant reached its rotation limit.',
@@ -568,7 +603,7 @@ export async function rotateOAuthRefreshToken(
       .where(and(eq(oauthRefreshToken.id, currentToken.id), isNull(oauthRefreshToken.revoked)))
       .returning({ id: oauthRefreshToken.id })
     if (!consumed) {
-      await tx.delete(oauthTokenFamily).where(eq(oauthTokenFamily.id, family.id))
+      await endLogin('consume_race')
       return protocolError(
         'invalid_grant',
         'Refresh token is invalid or has already been used.',
@@ -577,9 +612,10 @@ export async function rotateOAuthRefreshToken(
     }
 
     const nextGeneration = family.currentGeneration + 1
+    const familyExpiresAt = slidingFamilyExpiry(family.createdAt, rotationTime)
     await tx
       .update(oauthTokenFamily)
-      .set({ currentGeneration: nextGeneration })
+      .set({ currentGeneration: nextGeneration, expiresAt: familyExpiresAt })
       .where(eq(oauthTokenFamily.id, family.id))
 
     const accessExpiresAt = new Date(rotationTime.getTime() + OAUTH_ACCESS_TOKEN_TTL_SECONDS * 1000)
@@ -591,7 +627,7 @@ export async function rotateOAuthRefreshToken(
       sessionId: currentToken.sessionId,
       userId: currentToken.userId,
       referenceId: currentToken.referenceId,
-      expiresAt: family.expiresAt,
+      expiresAt: familyExpiresAt,
       createdAt: rotationTime,
       revoked: null,
       authTime: currentToken.authTime,
@@ -626,6 +662,7 @@ export async function rotateOAuthRefreshToken(
     }
   })
 
+  if (ended.reason) logOAuthLoginsEnded(ended.reason, ended.families)
   if (replay.token) {
     await recordOAuthGrantAudit({
       event: 'refresh_token_reused',
@@ -661,7 +698,7 @@ export async function revokeOAuthToken(
       return { success: true, value: undefined }
     }
 
-    const grant = { ended: false }
+    const grant = { families: 0 }
     const result = await database.transaction<OAuthProtocolResult<undefined>>(async (tx) => {
       await tx
         .select({ id: user.id })
@@ -720,10 +757,11 @@ export async function revokeOAuthToken(
         .delete(oauthTokenFamily)
         .where(eq(oauthTokenFamily.id, family.id))
         .returning({ id: oauthTokenFamily.id })
-      grant.ended = deleted.length > 0
+      grant.families = deleted.length
       return { success: true, value: undefined }
     })
-    if (grant.ended) {
+    if (grant.families > 0) {
+      logOAuthLoginsEnded('revoked_by_client', grant.families)
       await recordOAuthGrantAudit({
         event: 'revoked_by_client',
         userId: provisionalToken.userId,

@@ -1,14 +1,12 @@
 import { account, credential, credentialMember, workflow } from '@sim/db/schema'
-import { createMockRequest, queueTableRows, resetDbChainMock } from '@sim/testing'
-import { hybridAuthMockFns } from '@sim/testing/mocks/hybrid-auth.mock'
+import { queueTableRows, resetDbChainMock } from '@sim/testing'
 import { permissionsMock, permissionsMockFns } from '@sim/testing/mocks/permissions.mock'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/workspaces/permissions/utils', () => permissionsMock)
 
-import { authorizeCredentialUse, authorizeCredentialUseForAuth } from '@/lib/auth/credential-access'
+import { authorizeCredentialUseForAuth } from '@/lib/auth/credential-access'
 
-const { mockCheckSessionOrInternalAuth } = hybridAuthMockFns
 const { mockCheckWorkspaceAccess: mockResolveWorkspaceAccess, mockGetUserEntityPermissions } =
   permissionsMockFns
 
@@ -29,8 +27,10 @@ const platformCredential = {
   accountId: ACCOUNT_ID,
 }
 
+let actingUserId = ''
+
 function actAs(userId: string) {
-  mockCheckSessionOrInternalAuth.mockResolvedValue({ success: true, userId, authType: 'session' })
+  actingUserId = userId
 }
 
 /** The rows `getCredentialActorContext` reads: the credential, then the caller's membership. */
@@ -52,10 +52,13 @@ function queueTokenIdentity(
 }
 
 function authorize(credentialId: string, workflowId?: string) {
-  return authorizeCredentialUse(createMockRequest('POST'), { credentialId, workflowId })
+  return authorizeCredentialUseForAuth(
+    { success: true, userId: actingUserId, authType: 'session' },
+    { credentialId, workflowId }
+  )
 }
 
-describe('authorizeCredentialUse', () => {
+describe('authorizeCredentialUseForAuth', () => {
   beforeEach(() => {
     resetDbChainMock()
     actAs('acting-user')
@@ -246,7 +249,7 @@ describe('authorizeCredentialUse', () => {
    * would have produced instead of minting one and POSTing to ourselves, so the
    * subject-less case must still fail closed here.
    */
-  describe('authorizeCredentialUseForAuth', () => {
+  describe('authentication result', () => {
     it('fails closed when the authenticated caller carries no user id', async () => {
       const result = await authorizeCredentialUseForAuth(
         { success: true, authType: 'internal_jwt' },

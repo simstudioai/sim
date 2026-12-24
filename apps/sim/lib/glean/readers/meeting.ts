@@ -400,10 +400,8 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
 
   /**
    * Which parts each transcript has. One that could not be opened is `gone` when Glean no longer has
-   * it, `empty` when Glean has had long enough to index it and holds no transcript, `refused` when
-   * asking again would not help, and `failed` otherwise. An empty one counts as neither opened nor
-   * unopened, though it still keeps a listing from passing for complete: what it would have named is
-   * not known. The transcript's text goes no further than this function.
+   * it, or has had long enough to index it and holds no transcript, `refused` when asking again would
+   * not help, and `failed` otherwise. The transcript's text goes no further than this function.
    */
   const readTranscripts = async (
     listed: Recording[],
@@ -411,7 +409,6 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
   ): Promise<{
     opened: Transcript[]
     gone: Recording[]
-    empty: Recording[]
     refused: Recording[]
     failed: Recording[]
   }> => {
@@ -420,7 +417,6 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
     const readBatch = async (batch: Recording[]) => {
       const opened: Transcript[] = []
       const gone: Recording[] = []
-      const empty: Recording[] = []
       const refused: Recording[] = []
       const failed: Recording[] = []
       const { documents } = parseGleanAnswer(
@@ -441,8 +437,8 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
           const { problemType } = document
           const code = documentProblemForLog(problemType)
           problems.set(code, (problems.get(code) ?? 0) + 1)
-          if (isGoneProblem(problemType)) gone.push(recording)
-          else if (isNeverIndexed(recording, problemType)) empty.push(recording)
+          const isGone = isGoneProblem(problemType) || isNeverIndexed(recording, problemType)
+          if (isGone) gone.push(recording)
           else (isLastingProblem(problemType) ? refused : failed).push(recording)
           continue
         }
@@ -456,14 +452,14 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
           chatIds: idsOf(CHAT_ATTACHMENT),
         })
       }
-      return { opened, gone, empty, refused, failed }
+      return { opened, gone, refused, failed }
     }
     const batches = chunkArray(listed, TRANSCRIPTS_PER_READ)
     try {
       const read = await mapWithConcurrency(batches, LOOKUPS_AT_ONCE, async (batch) => {
         if (purpose === 'read') return readBatch(batch)
         const result = await lookup('read_document', () => readBatch(batch), batch.length)
-        return result ?? { opened: [], gone: [], empty: [], refused: [], failed: batch }
+        return result ?? { opened: [], gone: [], refused: [], failed: batch }
       })
       // A reply missing every requested URL cannot establish even a partial listing.
       if (missing > 0 && missing === listed.length) {
@@ -472,7 +468,6 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
       return {
         opened: read.flatMap(({ opened }) => opened),
         gone: read.flatMap(({ gone }) => gone),
-        empty: read.flatMap(({ empty }) => empty),
         refused: read.flatMap(({ refused }) => refused),
         failed: read.flatMap(({ failed }) => failed),
       }
@@ -800,12 +795,13 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
       const { opened: transcripts, ...unread } = await step('read_document', () =>
         readTranscripts(batch, 'discovery')
       )
-      const linksOf = (recordings: Recording[]) => recordings.map(({ link }) => link)
-      const unreadSoFar = (why: 'gone' | 'refused' | 'failed') =>
-        new Set([...(at?.[why] ?? []), ...linksOf(unread[why])])
-      // One Glean never indexed will not tell its parts either, so they are told as a gone one's are.
-      const gone = new Set([...unreadSoFar('gone'), ...linksOf(unread.empty)])
-      const [refused, failed] = [unreadSoFar('refused'), unreadSoFar('failed')]
+      const unreadSoFar = (why: keyof typeof unread) =>
+        new Set([...(at?.[why] ?? []), ...unread[why].map(({ link }) => link)])
+      const [gone, refused, failed] = [
+        unreadSoFar('gone'),
+        unreadSoFar('refused'),
+        unreadSoFar('failed'),
+      ]
 
       const before = new Set(at?.partIds)
       const parts = found.filter(({ id }) => !before.has(id))

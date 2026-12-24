@@ -24,6 +24,7 @@ import {
   BROWSER_UPLOAD_MAX_FILES,
   type BrowserDataKind,
   type BrowserKnownSessionsState,
+  type BrowserPageIssue,
   type BrowserPageState,
   type BrowserPanelAction,
   type BrowserTabsState,
@@ -305,14 +306,23 @@ export interface DriverCallbacks {
 }
 
 let driverCallbacks: DriverCallbacks | null = null
+/**
+ * The panel window on screen with the active browser scope, which the cursor and login pickers
+ * draw over.
+ */
+function shownPanel(): { scopeId: string; window: BrowserWindow } | null {
+  const scopeId = session.getActiveBrowserScopeId()
+  const window = panelWindow()
+  if (!scopeId || !window || window.isDestroyed() || !window.isVisible() || !isPanelVisible())
+    return null
+  return { scopeId, window }
+}
 const agentCursor = new AgentCursor({
   visiblePage: () => {
-    const scopeId = session.getActiveBrowserScopeId()
-    const window = panelWindow()
-    if (!scopeId || !window || window.isDestroyed() || !window.isVisible() || !isPanelVisible())
-      return null
-    const view = session.withBrowserScope(scopeId, () => session.activeTab()?.view)
-    return view?.getVisible() ? { window, view } : null
+    const shown = shownPanel()
+    if (!shown) return null
+    const view = session.withBrowserScope(shown.scopeId, () => session.activeTab()?.view)
+    return view?.getVisible() ? { window: shown.window, view } : null
   },
 })
 /** The app origin and authenticated session file transfers use; absent in headless tests. */
@@ -620,8 +630,8 @@ function pageStateFor(contents: WebContents, tabId: string): BrowserPageState {
     url: issue?.url ?? contents.getURL(),
     title: issue?.kind === 'load-error' ? '' : contents.getTitle(),
     loading: issue ? false : contents.isLoadingMainFrame(),
-    canGoBack: session.canGoBack(contents),
-    canGoForward: session.canGoForward(contents),
+    canGoBack: contents.navigationHistory.canGoBack(),
+    canGoForward: contents.navigationHistory.canGoForward(),
     ...(issue ? { issue } : {}),
     ...(mediaPermissionRequest ? { mediaPermissionRequest } : {}),
     ...(dialog ? { dialog } : {}),
@@ -716,8 +726,11 @@ function instrumentTab(contents: WebContents): void {
       pushTabsState()
     })
   )
+  // A failed navigation commits an error page and reports it here. A plain
+  // did-fail-load also fires when a committed page's body is cut short, which
+  // leaves that page rendered, as Chrome does.
   contents.on(
-    'did-fail-load',
+    'did-fail-provisional-load',
     inScope((_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
       if (!isMainFrame || errorCode === 0 || errorCode === -3) return
       session.recordPageLoadFailure(contents, {
@@ -796,10 +809,9 @@ export function initDriver(
   // tool call behind a promise nothing can ever settle.
   initFillCoordinator({
     pickerHost: (contents, bounds) => {
-      const scopeId = session.getActiveBrowserScopeId()
-      const window = panelWindow()
-      if (!scopeId || !window || window.isDestroyed() || !window.isVisible() || !isPanelVisible())
-        return null
+      const shown = shownPanel()
+      if (!shown) return null
+      const { scopeId, window } = shown
       return session.withBrowserScope(scopeId, () => {
         const tab = session.activeTab()
         if (!tab || tab.view.webContents !== contents || !tab.view.getVisible()) return null
@@ -825,10 +837,9 @@ export function initDriver(
       })
     },
     promptHost: (requestedScopeId) => {
-      const scopeId = session.getActiveBrowserScopeId()
-      const window = panelWindow()
-      if (!scopeId || !window || window.isDestroyed() || !window.isVisible() || !isPanelVisible())
-        return null
+      const shown = shownPanel()
+      if (!shown) return null
+      const { scopeId, window } = shown
       // A chat's request is asked over that chat's own panel, never over another chat's page.
       if (requestedScopeId && session.resolveBrowserScopeId(requestedScopeId) !== scopeId)
         return null
@@ -1461,6 +1472,7 @@ async function execInPage<Args extends unknown[], Result>(
       ) {
         throw new Error('The frame no longer belongs to the active browser tab')
       }
+      if (userGesture) session.noteAgentGesture(contents)
       return (await cdp.evaluateInIsolatedFrame(contents, frame, expression, userGesture)) as Result
     }
     /** Unit-test frame doubles omit Electron's immutable frameTreeNodeId. */
@@ -1704,7 +1716,7 @@ function waitForLoadComplete(
       signal?.removeEventListener('abort', finish)
       contents.removeListener('did-start-loading', start)
       contents.removeListener('did-stop-loading', finish)
-      contents.removeListener('did-fail-load', fail)
+      contents.removeListener('did-fail-provisional-load', fail)
       contents.removeListener('destroyed', destroyed)
       clearTimeout(startGrace)
       clearTimeout(timer)
@@ -1722,7 +1734,9 @@ function waitForLoadComplete(
       if (settled) return
       settled = true
       cleanup()
-      reject(new ToolError('The tab was closed during navigation.'))
+      // A tab that changed session in place closes its old page; the load goes on in the new one.
+      if (session.navigationTarget(contents) !== contents) resolve()
+      else reject(new ToolError('The tab was closed during navigation.'))
     }
     const fail = (
       _event: unknown,
@@ -1735,9 +1749,13 @@ function waitForLoadComplete(
       if (settled) return
       settled = true
       cleanup()
+      // The tab's recorder ran first and explained a refusal Sim made itself.
+      const issue = session.pageIssueForContents(contents)
       reject(
         new ToolError(
-          `The page failed to load (${String(errorDescription || errorCode).slice(0, 300)}).`
+          issue?.kind === 'load-error'
+            ? loadErrorMessage(issue)
+            : `The page failed to load (${String(errorDescription || errorCode).slice(0, 300)}).`
         )
       )
     }
@@ -1750,7 +1768,7 @@ function waitForLoadComplete(
     }, 100)
     contents.on('did-start-loading', start)
     contents.on('did-stop-loading', finish)
-    contents.on('did-fail-load', fail)
+    contents.on('did-fail-provisional-load', fail)
     contents.on('destroyed', destroyed)
     signal?.addEventListener('abort', finish)
   })
@@ -1804,7 +1822,10 @@ function firstPageLoad(signal: AbortSignal, maxWaitMs: number): Promise<void> | 
   if (!contents || contents.isDestroyed() || !contents.isLoading()) return null
   const url = contents.getURL()
   if (url !== '' && url !== 'about:blank') return null
-  return waitForLoadComplete(contents, maxWaitMs, signal)
+  return waitForLoadComplete(contents, maxWaitMs, signal).then(() => {
+    const target = session.navigationTarget(contents)
+    return target === contents ? undefined : waitForLoadComplete(target, maxWaitMs, signal)
+  })
 }
 
 async function navigationResult(
@@ -1820,10 +1841,21 @@ async function navigationResult(
   await sleep(NAVIGATION_SETTLE_MS)
   if (contents.isDestroyed()) throw new ToolError('The tab was closed during navigation.')
   const issue = session.pageIssueForContents(contents)
-  if (issue?.kind === 'load-error') {
-    throw new ToolError(`The page failed to load (${issue.description || issue.code}).`)
-  }
+  if (issue?.kind === 'load-error') throw new ToolError(loadErrorMessage(issue))
   return { url: contents.getURL(), title: contents.getTitle() }
+}
+
+function loadErrorMessage(issue: Extract<BrowserPageIssue, { kind: 'load-error' }>): string {
+  if (issue.refusal === 'private-network') {
+    return 'The page is on a private or internal network, which the browser does not open.'
+  }
+  if (issue.refusal === 'password-in-address') {
+    return 'The page tried to send a password the agent filled inside a web address, so it was blocked.'
+  }
+  if (issue.refusal === 'cross-session-form') {
+    return 'The page tried to send a form between Sim and another site, which the browser does not allow.'
+  }
+  return `The page failed to load (${issue.description || issue.code}).`
 }
 
 async function loadAgentCheckedUrlAndGetResult(
@@ -1837,6 +1869,12 @@ async function loadAgentCheckedUrlAndGetResult(
   }
   const beforeUrl = contents.getURL()
   let loadCompleted = false
+  let committed = false
+  const noteCommit = () => {
+    committed = true
+  }
+  const loading = contents
+  loading.on('did-navigate', noteCommit)
   try {
     await contents.loadURL(url)
     loadCompleted = true
@@ -1846,8 +1884,19 @@ async function loadAgentCheckedUrlAndGetResult(
       candidate.code === 'ERR_ABORTED' ||
       candidate.errno === -3 ||
       /ERR_ABORTED/i.test(getErrorMessage(error))
-    if (!routineAbort && session.navigationTarget(contents) === contents) {
-      throw new ToolError(`The page failed to load (${getErrorMessage(error)}).`)
+    // loadURL also rejects when a committed page's body is cut short, and that page stands. A
+    // navigation that failed recorded its issue on did-fail-provisional-load, before this rejection.
+    const issue = session.pageIssueForContents(contents)
+    if (
+      !routineAbort &&
+      issue?.kind === 'load-error' &&
+      session.navigationTarget(contents) === contents
+    ) {
+      throw new ToolError(loadErrorMessage(issue))
+    }
+    // A document committed, so its body was cut short and the page stands, even at the same URL.
+    if (!routineAbort && committed && session.navigationTarget(contents) === contents) {
+      return await navigationResult(contents, Promise.resolve())
     }
     // Redirect/client-abort races can reject the initiating promise even
     // though a replacement navigation committed. Accept only concrete URL
@@ -1859,6 +1908,8 @@ async function loadAgentCheckedUrlAndGetResult(
     if (!contents.getURL() || contents.getURL() === beforeUrl) {
       throw new ToolError(`The navigation was aborted (${getErrorMessage(error)}).`)
     }
+  } finally {
+    loading.removeListener('did-navigate', noteCommit)
   }
   return await navigationResult(
     contents,
@@ -2913,7 +2964,7 @@ async function executeToolInner(
       // page-initiated navigations); this pre-check exists because loadURL's
       // rejection is swallowed below, so a blocked nav would otherwise surface
       // as a blank page with no error.
-      const guard = await checkAgentUrl(url)
+      const guard = await checkAgentUrl(url, session.automationTab()?.view.webContents.id)
       if (!guard.ok) {
         throw new ToolError(guard.error ?? 'That address was blocked.')
       }
@@ -2930,7 +2981,7 @@ async function executeToolInner(
       // checkpoint/resume cycles for browser_navigate then browser_snapshot.
       const url = requireStr(params, 'url')
       invalidateSnapshot()
-      const guard = await checkAgentUrl(url)
+      const guard = await checkAgentUrl(url, session.automationTab()?.view.webContents.id)
       if (!guard.ok) {
         throw new ToolError(guard.error ?? 'That address was blocked.')
       }
@@ -2958,13 +3009,13 @@ async function executeToolInner(
       assertCurrentExecution()
       let completion: Promise<void>
       if (tool === 'browser_go_back') {
-        if (!session.canGoBack(contents)) {
+        if (!contents.navigationHistory.canGoBack()) {
           throw new ToolError('Cannot go back — no earlier history entry.')
         }
         completion = waitForLoadComplete(contents, NAVIGATION_TIMEOUT_MS)
         session.goBack(contents)
       } else {
-        if (!session.canGoForward(contents)) {
+        if (!contents.navigationHistory.canGoForward()) {
           throw new ToolError('Cannot go forward — no later history entry.')
         }
         completion = waitForLoadComplete(contents, NAVIGATION_TIMEOUT_MS)
@@ -2986,6 +3037,7 @@ async function executeToolInner(
       invalidateSnapshot()
       const url = str(params, 'url')
       if (url) {
+        // The tab does not exist yet, so its check waits in the shared lane, not the current tab's.
         const guard = await checkAgentUrl(url)
         if (!guard.ok) {
           throw new ToolError(guard.error ?? 'That address was blocked.')
@@ -4120,6 +4172,8 @@ async function executeToolInner(
         assertCurrentExecution()
         assertElementActionCurrent(contents, elementId, target)
       }
+      // A structured field, or the fallback below, takes its text by script without keystrokes.
+      cdp.notifyAgentTyping(contents)
       const valueInput = initialSurface.valueInput === true
       let trusted = !valueInput
       let nativeInserted = false
@@ -4668,7 +4722,17 @@ async function executeToolInner(
       ) {
         throw new ToolError('The page did not return a valid scroll result.')
       }
-      return scrolled
+      const { cursorAt, ...result } = scrolled
+      // A framed page reports a point in its own viewport, not the tab's.
+      if (
+        !targetFrame &&
+        isRecordLike(cursorAt) &&
+        typeof cursorAt.x === 'number' &&
+        typeof cursorAt.y === 'number'
+      ) {
+        cdp.notifyAgentPointer(contents, { x: cursorAt.x, y: cursorAt.y }, false)
+      }
+      return result
     }
 
     case 'browser_select_option': {
@@ -4694,6 +4758,7 @@ async function executeToolInner(
       let surface = await prepareElementSurface(target, elementId, executionDeadline)
       assertCurrentExecution()
       assertElementActionCurrent(contents, elementId, target)
+      let selectPoint = targetFrame ? undefined : pointFromPrepared(surface)
       if (targetFrame) {
         await assertFrameEmbeddingVisible(
           targetFrame,
@@ -4708,14 +4773,16 @@ async function executeToolInner(
         surface = await prepareElementSurface(target, elementId, executionDeadline)
         assertCurrentExecution()
         assertElementActionCurrent(contents, elementId, target)
-        await assertFrameEmbeddingVisible(
+        const embedding = await assertFrameEmbeddingVisible(
           targetFrame,
           pointFromPrepared(surface),
           executionDeadline
         )
+        selectPoint = embedding.nativePointReliable ? embedding.point : undefined
         assertCurrentExecution()
         assertElementActionCurrent(contents, elementId, target)
       }
+      if (selectPoint) cdp.notifyAgentPointer(contents, selectPoint, true)
       const selected = unwrapPageResult(
         await execInPage(
           target,
@@ -4996,7 +5063,7 @@ async function executeToolInner(
           assertCurrentExecution()
           assertElementActionCurrent(contents, elementId, target)
           result = unwrapPageResult(
-            await execInPage(target, hoverElement, [elementId], true, executionDeadline)
+            await execInPage(target, hoverElement, [elementId], false, executionDeadline)
           )
         }
       }
@@ -5416,6 +5483,8 @@ async function executeToolInner(
           )
         }
         assertCurrentExecution()
+        // The page fills the login itself, so no keystroke announces it.
+        cdp.notifyAgentTyping(contents)
       }
       return describeSavedLoginResult(
         await coordinator.signInForAgent(contents, session.getBrowserScopeId(), {

@@ -51,6 +51,8 @@ export interface VisibleWorkspaceCredential {
    * or a later refresh succeeds.
    */
   refreshRevokedAt?: Date | null
+  /** The OAuth account's stored grant: scope names as the provider reported them, never a token. */
+  grantedScope?: string | null
   createdBy: string
   createdAt: Date
   updatedAt: Date
@@ -122,15 +124,25 @@ export function credentialMembershipJoin(userId: string) {
   )
 }
 
+/** Shared types other than OAuth: what Chat may use through a workspace admin's derived role. */
+const CHAT_ADMIN_USABLE_TYPES = SHARED_CREDENTIAL_TYPES.filter((type) => type !== 'oauth')
+
 /**
  * Which credentials a user may see, over a query left-joined with
  * {@link credentialMembershipJoin}: an explicit membership, the caller's own personal env
  * credentials and personal tokens, and for a workspace admin every shared-type credential.
+ * For Chat, an admin's OAuth credentials are only those they are a member of
+ * (`canChatUseCredential`).
  */
-export function credentialAccessClause(userId: string, canAdmin: boolean) {
+export function credentialAccessClause(
+  userId: string,
+  canAdmin: boolean,
+  options?: { viaChat?: boolean }
+) {
+  const adminTypes = options?.viaChat ? CHAT_ADMIN_USABLE_TYPES : SHARED_CREDENTIAL_TYPES
   return or(
     isNotNull(credentialMember.id),
-    canAdmin ? inArray(credential.type, SHARED_CREDENTIAL_TYPES) : undefined,
+    canAdmin ? inArray(credential.type, adminTypes) : undefined,
     eq(credential.envOwnerUserId, userId),
     and(eq(credential.type, 'personal_token'), eq(credential.createdBy, userId))
   )
@@ -170,6 +182,8 @@ export async function listVisibleWorkspaceCredentials(params: {
    * `credential_member` grant), and never widens what a caller can see.
    */
   ownedEnvSecretsOnly?: boolean
+  /** Lists what Chat may use (`canChatUseCredential`). */
+  viaChat?: boolean
 }): Promise<WorkspaceCredentialPage> {
   const {
     workspaceId,
@@ -202,7 +216,9 @@ export async function listVisibleWorkspaceCredentials(params: {
   const keys = CREDENTIAL_SORTS[sortBy]
   const after = resumeKeyset(keys, params.cursorKeys, sortOrder)
 
-  const accessClause = credentialAccessClause(userId, workspaceAccess.canAdmin)
+  const accessClause = credentialAccessClause(userId, workspaceAccess.canAdmin, {
+    viaChat: params.viaChat,
+  })
 
   const query = db
     .select({
@@ -220,6 +236,7 @@ export async function listVisibleWorkspaceCredentials(params: {
       providerTenantId: credential.providerTenantId,
       accessTokenExpiresAt: credential.accessTokenExpiresAt,
       refreshRevokedAt: account.refreshRevokedAt,
+      grantedScope: account.scope,
       createdBy: credential.createdBy,
       createdAt: credential.createdAt,
       updatedAt: credential.updatedAt,
@@ -315,12 +332,16 @@ export async function listWorkspacePrincipalCredentials(params: {
       unredacted: credential.unredacted,
       providerId: credential.providerId,
       accountId: credential.accountId,
+      accessTokenExpiresAt: credential.accessTokenExpiresAt,
+      refreshRevokedAt: account.refreshRevokedAt,
+      grantedScope: account.scope,
       createdBy: credential.createdBy,
       createdAt: credential.createdAt,
       updatedAt: credential.updatedAt,
       hasServiceAccountKey: sql<boolean>`${credential.encryptedServiceAccountKey} IS NOT NULL`,
     })
     .from(credential)
+    .leftJoin(account, eq(account.id, credential.accountId))
     .where(and(...whereClauses, searchFilter(credential.displayName, search), after))
     .orderBy(...listOrderBy(keysetColumns(keys), sortOrder))
 
@@ -419,6 +440,35 @@ export async function findWorkspaceCredentialLookup(params: {
   return byAccountId
     ? { ...byAccountId, type: requireOrdinaryCredentialType(byAccountId.type) }
     : null
+}
+
+/** A credential row plus the connection state its OAuth account holds, as the list queries join it. */
+export type CredentialWithConnectionState = CredentialRow & {
+  /** The account's stored grant: scope names as the provider reported them, never a token. */
+  grantedScope: string | null
+  refreshRevokedAt: Date | null
+}
+
+/**
+ * Adds an OAuth credential's account state (stored grant and refresh revocation) to a single
+ * credential row, so a get or update response reports what a list row does.
+ */
+export async function withConnectionState(
+  row: CredentialRow
+): Promise<CredentialWithConnectionState> {
+  if (row.type !== 'oauth' || !row.accountId) {
+    return { ...row, grantedScope: null, refreshRevokedAt: null }
+  }
+  const [state] = await db
+    .select({ grantedScope: account.scope, refreshRevokedAt: account.refreshRevokedAt })
+    .from(account)
+    .where(eq(account.id, row.accountId))
+    .limit(1)
+  return {
+    ...row,
+    grantedScope: state?.grantedScope ?? null,
+    refreshRevokedAt: state?.refreshRevokedAt ?? null,
+  }
 }
 
 /** Canonical credential lookup used before its workspace scope is known. */

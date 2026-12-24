@@ -1,3 +1,4 @@
+import { BedrockRuntimeServiceException } from '@aws-sdk/client-bedrock-runtime'
 import { findCause } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
 import type { ProviderKeySource } from '@/lib/api-key/byok'
@@ -5,8 +6,14 @@ import { isHosted } from '@/lib/core/config/env-flags'
 import { markFailureKind } from '@/lib/core/errors/failure-log'
 import type { StreamingExecution } from '@/executor/types'
 
+/** Bedrock's SDK carries the HTTP status in `$metadata`, not `status`. */
 function hasKeyRejectionStatus(value: unknown): boolean {
-  const status = isRecordLike(value) ? value.status : undefined
+  const status =
+    value instanceof BedrockRuntimeServiceException
+      ? value.$metadata.httpStatusCode
+      : isRecordLike(value)
+        ? value.status
+        : undefined
   return status === 401 || status === 402 || status === 403
 }
 

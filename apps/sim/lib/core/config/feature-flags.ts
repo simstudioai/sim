@@ -84,12 +84,6 @@ const FEATURE_FLAGS = {
       'counts against, or is stopped by, a usage limit. Organization targeting only; AppConfig-only.',
     fallback: null,
   },
-  'mothership-model-selector': {
-    description:
-      'Show the Mothership model selector, model-specific effort levels, and Fast for supported ' +
-      'models. Global on/off only; disabled uses Astra with simplified effort labels.',
-    fallback: 'MSHIP_MODEL_SELECTOR',
-  },
   'agent-memory-history': {
     description:
       'Capture durable Workflow Agent tool history and continue existing retries. Supports workspace rollout targeting; version-aware memory storage remains active when capture is disabled.',
@@ -146,21 +140,6 @@ const FEATURE_FLAGS = {
       'modes use workspaceId; workspace retrieval defaults may additionally use user/admin ' +
       'targeting. Off-AppConfig falls back to KNOWLEDGE_MEMBER_ACCESS.',
     fallback: 'KNOWLEDGE_MEMBER_ACCESS',
-  },
-  'organization-activity-rollup-reads': {
-    description:
-      'Serve organization activity summaries and breakdowns from the hourly workflow activity ' +
-      'rollup where it covers the window, with identical results. Supports organization rollout; ' +
-      'off by default, which reads the source tables. Off-AppConfig falls back to ' +
-      'ORGANIZATION_ACTIVITY_ROLLUP_READS.',
-    fallback: 'ORGANIZATION_ACTIVITY_ROLLUP_READS',
-  },
-  'activity-rollup-maintenance': {
-    description:
-      'Run the activity rollup pass on its cron: backfill and maintain workflow_activity_hourly. ' +
-      'Global on/off only; off by default, which starts no pass. Off-AppConfig falls back to ' +
-      'ACTIVITY_ROLLUP_MAINTENANCE.',
-    fallback: 'ACTIVITY_ROLLUP_MAINTENANCE',
   },
 } satisfies Record<string, FeatureFlagDefinition>
 

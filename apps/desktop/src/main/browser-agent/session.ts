@@ -33,6 +33,7 @@ import { truncateAtCodePoint } from '@sim/utils/string'
 import type {
   BrowserWindow,
   BrowserWindowConstructorOptions,
+  ClearStorageDataOptions,
   CookiesSetDetails,
   DownloadItem,
   Input,
@@ -90,7 +91,7 @@ import {
   registerAgentNavigation,
   registerAgentWebContents,
 } from '@/main/browser-agent/registry'
-import { handleBrowserRequest } from '@/main/browser-agent/request-policy'
+import { explainRefusedNavigation, handleBrowserRequest } from '@/main/browser-agent/request-policy'
 import {
   keepSessionCookiesAcrossRestarts,
   withSessionCookieLifetime,
@@ -102,6 +103,7 @@ import type { BrowserSessionSnapshot } from '@/main/desktop-chat-session-store'
 import { suggestedFilename, uniqueDownloadPath } from '@/main/downloads'
 import { withinWindow } from '@/main/input-activity'
 import { isAppOrigin, isBlankPopupUrl, parseHttpUrl } from '@/main/navigation'
+import { quarantineDownload } from '@/main/quarantine'
 import {
   type FocusedResourceShortcut,
   isResourceTabSelectionShortcut,
@@ -109,6 +111,7 @@ import {
   resourceTabTargetIndex,
   zoomActionForShortcut,
 } from '@/main/resource-shortcuts'
+import type { PageKey } from '@/shared/page-keys'
 
 const logger = createLogger('BrowserAgentSession')
 
@@ -124,6 +127,7 @@ export interface BrowserAppSession {
 let browserAppSession: BrowserAppSession | undefined
 const configuredDownloadSessions = new WeakSet<Session>()
 const configuredPasskeySessions = new WeakSet<Session>()
+/** The tab each source's last cross-session load moved to; its own tab when it moved in place. */
 const routedNavigations = new WeakMap<WebContents, AgentTab>()
 
 class SessionError extends Error {}
@@ -154,8 +158,6 @@ export interface AgentTab {
   /** The document (by commit time) that answered the unload probe with possible unsaved work. */
   keptLoadedDocumentAt?: number
   pageIssue?: BrowserPageIssue
-  syntheticForward?: { url: string; baseHistoryIndex: number }
-  preserveSyntheticForwardOnNextNavigation?: boolean
   recoveringUnresponsive?: boolean
   pendingMediaPermission?: PendingMediaPermission
   /**
@@ -172,6 +174,8 @@ export interface AgentTab {
   lastUserActivationAt?: number
   /** When the current document committed; activation before it belonged to another page. */
   documentCommittedAt?: number
+  /** The activation a popup last used up; see popupHasActivation. */
+  popupActivationSpentAt?: number
   /** Last click or keypress the agent dispatched; activation belongs to whoever acted last. */
   lastAgentInputAt?: number
   /**
@@ -184,6 +188,11 @@ export interface AgentTab {
   openerTabId?: string
   /** Closing this tab while active shows its opener, until the user switches tabs (as in Chrome). */
   returnToOpenerOnClose?: boolean
+  /**
+   * A sign-in hop: a crossing or popup window from Sim put this tab on another site, so a sign-in
+   * return into Sim replaces it in place instead of leaving it behind.
+   */
+  routeHop?: boolean
   /** A user action asked for this page to take focus once it is on screen. */
   pendingUserFocus?: boolean
   /** The panel hid this page while it held focus; it takes focus back if nothing else did. */
@@ -207,8 +216,11 @@ function isViewClosed(view: WebContentsView): boolean {
   return !contents || contents.isDestroyed()
 }
 
-/** A browser key the page gets first, named by its letter as the browser preload reports it. */
-type PageKey = 'f' | 'e'
+/** A closed tab, as Reopen Closed Tab brings it back. */
+interface ClosedTab {
+  url: string
+  history?: { entries: NavigationEntry[]; index: number }
+}
 
 interface PendingPageKey {
   timer: ReturnType<typeof setTimeout>
@@ -287,6 +299,8 @@ export interface AgentSessionEvents {
  * must never outlive the reports.
  */
 const MAX_RECENTLY_CLOSED_TABS = 10
+/** History entries a closed tab keeps on each side of its page, as Chrome's tab restore does. */
+const MAX_CLOSED_TAB_HISTORY_SIDE = 6
 const MAX_LIVE_TABS_PER_SCOPE = 32
 const MAX_LIVE_TABS_GLOBAL = 96
 /**
@@ -332,7 +346,16 @@ const USER_ACTIVATION_WINDOW_MS = 5_000
 type BrowserShortcut =
   'focus-omnibox' | 'new-tab' | 'close-tab' | 'find' | 'reload' | 'hard-reload' | UserOnlyShortcut
 
-type UserOnlyShortcut = 'back' | 'forward' | 'previous-tab' | 'next-tab' | 'stop' | 'ask-about-page'
+type UserOnlyShortcut =
+  | 'back'
+  | 'forward'
+  | 'previous-tab'
+  | 'next-tab'
+  | 'stop'
+  | 'ask-about-page'
+  | 'print'
+  | 'find-next'
+  | 'find-previous'
 /** Shortcuts that move the user's history, tabs, or load; keystrokes the agent sends never trigger them. */
 const USER_ONLY_SHORTCUTS: ReadonlySet<BrowserShortcut> = new Set<UserOnlyShortcut>([
   'back',
@@ -341,6 +364,9 @@ const USER_ONLY_SHORTCUTS: ReadonlySet<BrowserShortcut> = new Set<UserOnlyShortc
   'next-tab',
   'stop',
   'ask-about-page',
+  'print',
+  'find-next',
+  'find-previous',
 ])
 
 function isUserOnlyShortcut(shortcut: BrowserShortcut): shortcut is UserOnlyShortcut {
@@ -376,6 +402,7 @@ function browserShortcutForInput(
 
   if (input.alt) {
     if (input.shift || otherModifier) return null
+    if (!isMac && !input.control && input.key.toLowerCase() === 'd') return 'focus-omnibox'
     const arrow = input.key === 'ArrowLeft' ? 'left' : input.key === 'ArrowRight' ? 'right' : null
     if (!arrow) return null
     // As in Chrome, these win even inside a text field.
@@ -394,6 +421,10 @@ function browserShortcutForInput(
     if (input.shift || input.control) return 'hard-reload'
     return input.meta ? null : 'reload'
   }
+  if (!isMac && !input.control && !input.meta) {
+    if (input.key === 'F3') return input.shift ? 'find-previous' : 'find-next'
+    if (input.key === 'F6' && !input.shift) return 'focus-omnibox'
+  }
   if (!primaryModifier || otherModifier) return null
 
   if (!isMac && !input.shift && (input.key === 'PageUp' || input.key === 'PageDown')) {
@@ -401,6 +432,7 @@ function browserShortcutForInput(
   }
   const key = input.key.toLowerCase()
   if (key === 'r') return input.shift ? 'hard-reload' : 'reload'
+  if (key === 'g') return input.shift ? 'find-previous' : 'find-next'
   if (input.shift) {
     if (!isMac) return null
     // Physical key: Shift turns the bracket into a brace on most layouts.
@@ -419,6 +451,8 @@ function browserShortcutForInput(
       return 'find'
     case 'e':
       return 'ask-about-page'
+    case 'p':
+      return 'print'
     default:
       return null
   }
@@ -426,7 +460,7 @@ function browserShortcutForInput(
 
 interface BrowserScopeState {
   tabs: AgentTab[]
-  recentlyClosedTabUrls: string[]
+  recentlyClosedTabs: ClosedTab[]
   activeTabId: string | null
   automationTabId: string | null
   visibleTabUserSelected: boolean
@@ -461,6 +495,8 @@ interface BrowserScopeState {
    */
   findingTabId: string | null
   findingRequestId: number | null
+  /** What that find is looking for, so the page's own find-next key can step it. */
+  findingQuery: string
   /**
    * When the user last clicked, scrolled or typed in the tab the agent drives, and in which tab:
    * activity in a tab the agent no longer drives (closed, replaced) holds nothing up.
@@ -471,7 +507,7 @@ interface BrowserScopeState {
 function createBrowserScopeState(): BrowserScopeState {
   return {
     tabs: [],
-    recentlyClosedTabUrls: [],
+    recentlyClosedTabs: [],
     activeTabId: null,
     automationTabId: null,
     visibleTabUserSelected: false,
@@ -490,6 +526,7 @@ function createBrowserScopeState(): BrowserScopeState {
     automationNeedsAttention: false,
     findingTabId: null,
     findingRequestId: null,
+    findingQuery: '',
     userIntervention: null,
   }
 }
@@ -572,9 +609,7 @@ function bindToBrowserScope<Args extends unknown[], Result>(
  * Array proxy retained to keep the tab-management code readable while every
  * operation resolves against the AsyncLocalStorage-bound chat scope.
  */
-function scopedArray<Key extends 'tabs' | 'recentlyClosedTabUrls'>(
-  key: Key
-): BrowserScopeState[Key] {
+function scopedArray<Key extends 'tabs' | 'recentlyClosedTabs'>(key: Key): BrowserScopeState[Key] {
   return new Proxy([] as unknown[], {
     get: (_target, property) => {
       const array = browserScopeState()[key] as unknown[]
@@ -587,7 +622,7 @@ function scopedArray<Key extends 'tabs' | 'recentlyClosedTabUrls'>(
 }
 
 const tabs = scopedArray('tabs')
-const recentlyClosedTabUrls = scopedArray('recentlyClosedTabUrls')
+const recentlyClosedTabs = scopedArray('recentlyClosedTabs')
 const currentScope = new Proxy({} as BrowserScopeState, {
   get: (_target, property) =>
     browserScopeState()[
@@ -628,6 +663,11 @@ interface ActiveBrowserDownload {
   item: DownloadItem
   diskCheckInFlight: boolean
   lastDiskCheckAt: number
+  /**
+   * Set when the admission check resumes the paused item. Progress checks wait for it, since one
+   * in flight would make admission return early and leave the item paused for good.
+   */
+  admitted: boolean
   /**
    * Electron's download delegate opens a native Save dialog unless a path is
    * set before `will-download` returns, so bytes land in this randomly named
@@ -912,7 +952,10 @@ function checkBrowserDownloadDiskSpace(
         publishActiveBrowserDownload(active)
         return
       }
-      if (check === 'admission' && active.download.state === 'progressing') active.item.resume()
+      if (check === 'admission' && active.download.state === 'progressing') {
+        active.admitted = true
+        active.item.resume()
+      }
     })
     .catch((error) => {
       if (isDiskCheckStale(active)) return
@@ -1449,7 +1492,7 @@ function isActivationOnlyBrowserScope(scopeId: string): boolean {
   return (
     state?.activationOnly === true &&
     state.tabs.length === 0 &&
-    state.recentlyClosedTabUrls.length === 0 &&
+    state.recentlyClosedTabs.length === 0 &&
     state.activeTabId === null &&
     state.automationTabId === null &&
     state.nextTabId === 1 &&
@@ -2119,6 +2162,7 @@ function configureBrowserDownloads(ses: Session): void {
       item,
       diskCheckInFlight: false,
       lastDiskCheckAt: 0,
+      admitted: false,
       stagingPath,
       /** Replaced below by the allocation, whose callbacks need this record to exist first. */
       destination: Promise.resolve(null),
@@ -2132,13 +2176,20 @@ function configureBrowserDownloads(ses: Session): void {
     item.on('updated', (_updatedEvent, state) => {
       updateDownloadProgress(download, item)
       if (state === 'interrupted') {
-        download.state = 'interrupted'
+        // Chromium resumes transient failures itself; one it leaves to the user never emits
+        // 'done', so it would hold its slot, placeholder and staging file indefinitely.
+        if (item.canResume()) {
+          cancelBrowserDownloadForLimit(
+            active,
+            'Stopped: the download was interrupted before it finished'
+          )
+        } else download.state = 'interrupted'
       } else {
         const limitReason = browserDownloadSizeLimitReasonForItem(item)
         if (limitReason) cancelBrowserDownloadForLimit(active, limitReason)
         else {
           download.state = 'progressing'
-          if (active.savePath) checkBrowserDownloadDiskSpace(active, 'progress')
+          if (active.admitted) checkBrowserDownloadDiskSpace(active, 'progress')
         }
       }
 
@@ -2163,7 +2214,11 @@ function configureBrowserDownloads(ses: Session): void {
         finishBrowserDownload(active)
         return
       }
-      void moveStagedBrowserDownload(active)
+      // Before the rename, which keeps the marks, so the file never sits at its name without them.
+      void quarantineDownload(active.stagingPath, item, (text) =>
+        agentSecrets.redact(text, contents)
+      )
+        .then(() => moveStagedBrowserDownload(active))
         .then(
           (savePath) => {
             download.savePath = savePath
@@ -2485,11 +2540,9 @@ export function recordPageLoadFailure(
   issue: Extract<BrowserPageIssue, { kind: 'load-error' }>
 ): void {
   noteMainFrameNavigation(contents, null)
-  if ((issue.code === -2 || issue.code === -3) && routedNavigations.has(contents)) return
   const tab = tabForContents(contents)
   if (!tab) return
-  tab.pageIssue = issue
-  tab.syntheticForward = undefined
+  tab.pageIssue = explainRefusedNavigation(contents, issue)
   publishPageIssue(tab, true)
 }
 
@@ -2502,72 +2555,21 @@ export function notePageLoadStarted(contents: WebContents): void {
   if (changed) publishPageIssue(tab)
 }
 
-function notePageNavigationStarted(contents: WebContents): void {
-  const tab = tabForContents(contents)
-  if (!tab) return
-  if (tab.preserveSyntheticForwardOnNextNavigation) {
-    tab.preserveSyntheticForwardOnNextNavigation = false
-  } else {
-    tab.syntheticForward = undefined
-  }
-}
-
-/** Includes Sim's failed-navigation entry in the browser's Back availability. */
-export function canGoBack(contents: WebContents): boolean {
-  return (
-    pageIssueForContents(contents)?.kind === 'load-error' || contents.navigationHistory.canGoBack()
-  )
-}
-
-/** Includes a dismissed failed navigation in the browser's Forward availability. */
-export function canGoForward(contents: WebContents): boolean {
-  return (
-    Boolean(tabForContents(contents)?.syntheticForward) || contents.navigationHistory.canGoForward()
-  )
-}
-
-/** Traverses backward while preserving a failed navigation as a forward entry. */
+/**
+ * Traverses backward through native history. A failed load commits an error
+ * entry of its own, as in Chrome, so Back leaves it for the page before it and
+ * Forward retries it.
+ */
 export function goBack(contents: WebContents): boolean {
-  const tab = tabForContents(contents)
-  if (!tab) return false
-  if (tab.pageIssue?.kind === 'load-error') {
-    prepareExplicitNavigation(contents)
-    tab.syntheticForward = {
-      url: tab.pageIssue.url,
-      baseHistoryIndex: contents.navigationHistory.getActiveIndex(),
-    }
-    tab.pageIssue = undefined
-    publishPageIssue(tab)
-    return true
-  }
-  if (!contents.navigationHistory.canGoBack()) return false
+  if (!tabForContents(contents) || !contents.navigationHistory.canGoBack()) return false
   prepareExplicitNavigation(contents)
-  tab.preserveSyntheticForwardOnNextNavigation = Boolean(tab.syntheticForward)
   contents.navigationHistory.goBack()
   return true
 }
 
-/** Traverses forward through native history before retrying a failed navigation. */
+/** Traverses forward through native history, retrying a failed entry it reaches. */
 export function goForward(contents: WebContents): boolean {
-  const tab = tabForContents(contents)
-  if (!tab) return false
-  const syntheticForward = tab.syntheticForward
-  if (syntheticForward) {
-    if (
-      contents.navigationHistory.getActiveIndex() < syntheticForward.baseHistoryIndex &&
-      contents.navigationHistory.canGoForward()
-    ) {
-      prepareExplicitNavigation(contents)
-      tab.preserveSyntheticForwardOnNextNavigation = true
-      contents.navigationHistory.goForward()
-      return true
-    }
-    prepareExplicitNavigation(contents)
-    tab.syntheticForward = undefined
-    void contents.loadURL(syntheticForward.url).catch(() => {})
-    return true
-  }
-  if (!contents.navigationHistory.canGoForward()) return false
+  if (!tabForContents(contents) || !contents.navigationHistory.canGoForward()) return false
   prepareExplicitNavigation(contents)
   contents.navigationHistory.goForward()
   return true
@@ -2739,8 +2741,8 @@ function openRendererFind(): void {
 }
 
 /**
- * Gives the page the user's find or ask-about-page key first, as Chrome does with find: a
- * document editor's own binding (Docs find, Notion's inline code on Mod+E) keeps it, and Sim acts
+ * Gives the page the user's find, ask-about-page, print or find-next key first, as Chrome does:
+ * a document editor's own binding (Docs find and print, Notion's inline code on Mod+E) keeps it, and Sim acts
  * only when the page leaves it alone. The browser preload reports that from the top-level
  * document. With focus inside a web frame the preload never sees the key, so the frame (Docs
  * types into one) is left to handle it; a built-in viewer's frame, such as the PDF viewer's, has
@@ -2791,6 +2793,7 @@ function stopFindOnTab(tabId: string | null): void {
   if (currentScope.findingTabId === tabId) {
     currentScope.findingTabId = null
     currentScope.findingRequestId = null
+    currentScope.findingQuery = ''
   }
 }
 
@@ -2828,6 +2831,7 @@ export function findInActiveTab(request: BrowserFindRequest): void {
     stopFindOnTab(currentScope.findingTabId)
   }
   currentScope.findingTabId = tab.id
+  currentScope.findingQuery = request.query
   currentScope.findingRequestId = tab.view.webContents.findInPage(request.query, {
     forward: request.forward,
     // Electron's name is misleading: true begins a new finding session, while
@@ -2860,6 +2864,46 @@ export function stopFindInActiveTab(focusPage: boolean): void {
   // clicked.
   const tab = activeTab()
   if (tab) tab.view.webContents.focus()
+}
+
+/**
+ * Whether this document may open a popup: the user's click or key on it, or the
+ * agent's own input, within Chromium's activation lifetime. Electron has no
+ * popup blocker, so without this a page could open tabs in a loop on load and
+ * pull focus to each one; Chrome blocks those too.
+ */
+function popupHasActivation(contents: WebContents): boolean {
+  const tab = tabForContents(contents)
+  if (!tab) return false
+  const spentBefore = Math.max(tab.documentCommittedAt ?? 0, tab.popupActivationSpentAt ?? 0)
+  const unspent = [tab.lastUserActivationAt, tab.lastAgentInputAt].filter(
+    (at): at is number =>
+      at !== undefined && at > spentBefore && withinWindow(at, USER_ACTIVATION_WINDOW_MS)
+  )
+  if (unspent.length === 0) return false
+  // One popup per click, as Chrome consumes the activation, so a click cannot open a burst. The
+  // click's own time is what is spent, so the next click counts even within the same millisecond.
+  tab.popupActivationSpentAt = Math.max(...unspent)
+  return true
+}
+
+/**
+ * Records a scripted click or key the agent gave the page a gesture for, as
+ * its dispatched input is recorded, so the popup it opens is allowed.
+ */
+export function noteAgentGesture(contents: WebContents): void {
+  const tab = tabForContents(contents)
+  if (tab) tab.lastAgentInputAt = Date.now()
+}
+
+/** The document a refused popup was last logged for, so a page opening them in a loop logs once. */
+const loggedPopupBlocks = new WeakMap<WebContents, number>()
+
+function notePopupBlocked(contents: WebContents): void {
+  const committedAt = tabForContents(contents)?.documentCommittedAt ?? 0
+  if (loggedPopupBlocks.get(contents) === committedAt) return
+  loggedPopupBlocks.set(contents, committedAt)
+  logger.info('Blocked a popup the page opened without a user gesture')
 }
 
 /** Whether a popup can become an opener-keeping tab: blank (Chromium puts it in the opener's session) or same-session http(s), within the tab limits. */
@@ -2940,11 +2984,12 @@ function openTabWithUrl(
     background = false,
     referrer,
   }: { agentOwned: boolean; background?: boolean; referrer?: Referrer }
-): void {
-  if (!parseHttpUrl(url)) return
+): AgentTab | undefined {
+  if (!parseHttpUrl(url)) return undefined
   try {
     const tab = openLinkTab(opener, url, { agentOwned, background })
     void tab.view.webContents.loadURL(url, { httpReferrer: referrer }).catch(() => {})
+    return tab
   } catch (error) {
     logger.warn('Could not open a link in a new browser tab', {
       error: getErrorMessage(error),
@@ -3003,10 +3048,19 @@ function createTabView(url?: string, popup?: AdoptedPopup): WebContentsView {
  * user actions instead (see focusPageForUser).
  * `disableHtmlFullscreenWindowResize`: a page's fullscreen fills the browser
  * panel, never the Sim window.
+ * `safeDialogs`: the user's alerts are native sheets on the Sim window, so a
+ * page that alerts in a loop would hold it; from the second one the sheet
+ * offers to stop the page's dialogs, as Chrome does.
+ * `FileSystemAccessLocal`: Electron grants a picked file only through the
+ * permission check, which tabs deny, so `showOpenFilePicker` failed after the
+ * user chose a file. Without it sites fall back to `<input type=file>`.
  */
 const AGENT_TAB_WEB_PREFERENCES = {
   focusOnNavigation: false,
   disableHtmlFullscreenWindowResize: true,
+  safeDialogs: true,
+  safeDialogsMessage: 'Prevent this page from creating additional dialogs',
+  disableBlinkFeatures: 'FileSystemAccessLocal',
 } as const
 
 function createFreshTabView(appSession: BrowserAppSession | undefined): WebContentsView {
@@ -3051,6 +3105,14 @@ function initializeTabView(
     configureBrowserDownloads(contents.session)
     configureBrowserPasskeys(contents.session)
   } else configureAgentPartition(contents.session)
+  // A sign-in comes back to Sim through a redirect or an authorization response; a link does not.
+  let redirectedTo: string | undefined
+  contents.on('did-start-navigation', ({ isMainFrame, isSameDocument }) => {
+    if (isMainFrame && !isSameDocument) redirectedTo = undefined
+  })
+  contents.on('did-redirect-navigation', ({ isMainFrame, url }) => {
+    if (isMainFrame) redirectedTo = url
+  })
   const routeNavigation = (url: string, method: string): boolean => {
     if (!/^https?:\/\//i.test(url) || !browserAppSession) return false
     const wantsAppSession = isAppOrigin(url, browserAppSession.origin)
@@ -3061,12 +3123,9 @@ function initializeTabView(
     /** Never turn a form POST or a method-preserving redirect into a GET in another session. */
     if (method !== 'GET') return true
     try {
-      return withBrowserScope(scopeId, () => {
-        const target = tabForNavigation(contents, url, { reuseBlank: false })
-        if (target === contents) return false
-        void target.loadURL(url).catch(() => {})
-        return true
-      })
+      return withBrowserScope(scopeId, () =>
+        routeToOtherSession(contents, url, url === redirectedTo || isAuthorizationResponse(url))
+      )
     } catch (error) {
       logger.warn('Could not route browser navigation to its session', {
         error: getErrorMessage(error),
@@ -3091,8 +3150,8 @@ function initializeTabView(
     defaultZoomFactor: getBrowserDefaultZoomFactor,
     history: () =>
       withBrowserScope(scopeId, () => ({
-        canGoBack: canGoBack(contents),
-        canGoForward: canGoForward(contents),
+        canGoBack: contents.navigationHistory.canGoBack(),
+        canGoForward: contents.navigationHistory.canGoForward(),
       })),
     navigate: (kind) => withBrowserScope(scopeId, () => userNavigate(contents, kind)),
   })
@@ -3203,6 +3262,10 @@ function initializeTabView(
   contents.setWindowOpenHandler((details) =>
     withBrowserScope(scopeId, () => {
       const agentOwned = agentOwnsPopupFrom(contents)
+      if (!popupHasActivation(contents)) {
+        notePopupBlocked(contents)
+        return { action: 'deny' }
+      }
       const background = details.disposition === 'background-tab'
       // Its request would be refused too; denied here, the address never reaches the tab strip.
       if (agentSecrets.watches(contents) && agentSecrets.contains(details.url))
@@ -3214,11 +3277,18 @@ function initializeTabView(
         return { action: 'deny' }
       }
       if (!adopt) {
-        openTabWithUrl(contents, details.url, {
+        const tab = openTabWithUrl(contents, details.url, {
           agentOwned,
           background,
           referrer: details.referrer,
         })
+        // A Sim page's popup window onto another site is a sign-in window, as an adopted one is.
+        const opener = tabForContents(contents)
+        if (tab && opener && appOrigin && details.disposition === 'new-window') {
+          tab.openerTabId = opener.id
+          tab.returnToOpenerOnClose = true
+          tab.routeHop = true
+        }
         return { action: 'deny' }
       }
       return {
@@ -3276,7 +3346,6 @@ function initializeTabView(
         reason: details.reason,
         url: tab.pendingRestoreUrl || contents.getURL(),
       }
-      tab.syntheticForward = undefined
       logger.warn('Browser tab renderer exited', { reason: details.reason })
       publishPageIssue(tab, true)
     })
@@ -3341,10 +3410,37 @@ function initializeTabView(
           awaitPageKey(tab, 'e', () => void addPageToChat(contents))
           return
         }
+        if (shortcut === 'print') {
+          awaitPageKey(tab, 'p', () => contents.print({ printBackground: true }))
+          return
+        }
+        if (shortcut === 'find-next' || shortcut === 'find-previous') {
+          // Only a find running on this page claims the key; otherwise it is the page's.
+          if (tab.id !== currentScope.findingTabId) return
+          const step = () => {
+            // The user may have moved the find to another tab while the page had the key.
+            if (tab.id !== currentScope.findingTabId || tab.id !== currentScope.activeTabId) return
+            findInActiveTab({
+              query: currentScope.findingQuery,
+              forward: shortcut === 'find-next',
+              newSession: false,
+            })
+          }
+          // F3 is no page key; Mod+G is, as an editor's go-to-line or its own find next.
+          if (input.key === 'F3') {
+            event.preventDefault()
+            step()
+          } else {
+            awaitPageKey(tab, 'g', step)
+          }
+          return
+        }
         event.preventDefault()
         runTabShortcut(tab, shortcut)
         return
       }
+      // The agent's keys never pull the user's focus into Sim's address bar.
+      if (shortcut === 'focus-omnibox' && agentInput) return
       if (shortcut === 'find' && !agentInput && tab) {
         awaitPageKey(tab, 'f', () => openFindForTab(tab))
         return
@@ -3470,7 +3566,6 @@ function initializeTabView(
         if (!details.isSameDocument) revokeTabMediaPermissions(tab)
         else if (settleMediaPermission(tab, false)) publishPageIssue(tab)
       }
-      notePageNavigationStarted(contents)
       events?.onTabNavigated(contents, false)
     })
   )
@@ -3938,6 +4033,14 @@ function holdsUnrestorableState(contents: WebContents): Promise<boolean> {
     .catch(() => true)
 }
 
+/** A page's back/forward list, with scroll and form state, as a fresh view loads it back. */
+function liveHistory(contents: WebContents): NonNullable<AgentTab['restoreHistory']> {
+  return {
+    entries: contents.navigationHistory.getAllEntries(),
+    index: contents.navigationHistory.getActiveIndex(),
+  }
+}
+
 /**
  * Swaps an idle tab's view for one that has never navigated, which has no
  * renderer process, and closes the old page. The tab stays listed with its
@@ -3947,10 +4050,7 @@ function holdsUnrestorableState(contents: WebContents): Promise<boolean> {
 function unloadTab(tab: AgentTab): void {
   const contents = tab.view.webContents
   const url = contents.getURL()
-  const restoreHistory = {
-    entries: contents.navigationHistory.getAllEntries(),
-    index: contents.navigationHistory.getActiveIndex(),
-  }
+  const restoreHistory = liveHistory(contents)
   const restoreTitle = contents.getTitle()
   dismissFind(tab.id)
   // A tab's URL always belongs to the session its view was created in.
@@ -3958,19 +4058,22 @@ function unloadTab(tab: AgentTab): void {
   tab.pendingRestoreUrl = url
   tab.restoreHistory = restoreHistory
   tab.restoreTitle = restoreTitle
-  tab.syntheticForward = undefined
   events?.onTabsChanged()
 }
 
-/** Gives a tab a fresh view in the session `url` belongs to and closes its old page. */
-function replaceTabView(tab: AgentTab, url: string): WebContentsView {
+/**
+ * Gives a tab a fresh view in the session `url` belongs to and closes its old page, a turn later
+ * when the old page's own request is still on the stack.
+ */
+function replaceTabView(tab: AgentTab, url: string, closeLater = false): WebContentsView {
   const previous = tab.view
   const view = createTabView(url)
   if (tab.muted) view.webContents.setAudioMuted(true)
   detachIfAttached(previous)
   tab.view = view
   agentSecrets.moveUserEntries(previous.webContents, view.webContents)
-  previous.webContents.close()
+  if (closeLater) setImmediate(() => previous.webContents.close())
+  else previous.webContents.close()
   return view
 }
 
@@ -4008,34 +4111,89 @@ export async function waitForPendingTabRestore(tab: AgentTab): Promise<boolean> 
   return pending ? await pending.ready : true
 }
 
+/** Whether a page committed in `contents`, so a user could come back to it. */
+function hasCommittedPage(contents: WebContents): boolean {
+  const url = contents.getURL()
+  return url !== '' && url !== 'about:blank'
+}
+
+/** Gives a tab the view of the session `url` belongs to, keeping its id, opener and place. */
+function moveTabToSession(tab: AgentTab, url: string, closeLater = false): WebContents {
+  const view = replaceTabView(tab, url, closeLater)
+  applyAutomationTabPolicy()
+  layout()
+  // A background tab changing session leaves the page in front, and the agent's view of it, as is.
+  if (tab.id === currentScope.activeTabId) events?.onActiveTabChanged(view.webContents)
+  else events?.onTabsChanged()
+  return view.webContents
+}
+
+/** Opens `url` in a tab of its own session that returns to `source` when closed, as a popup does. */
+function openRoutedTab(source: AgentTab, url: string, agentOwned: boolean): AgentTab {
+  const contents = source.view.webContents
+  const target = agentOwned ? addAutomationTab(url) : addTab(url)
+  target.openerTabId = source.id
+  target.returnToOpenerOnClose = true
+  routedNavigations.set(contents, target)
+  agentSecrets.carryInAddress(contents, target.view.webContents, url)
+  return target
+}
+
+/** An OAuth authorization response (RFC 6749 §4.1.2), which some providers return by script. */
+function isAuthorizationResponse(url: string): boolean {
+  const params = parseHttpUrl(url)?.searchParams
+  return Boolean(params?.has('state') && (params.has('code') || params.has('error')))
+}
+
 /**
- * A session boundary opens a separate tab, preserving the source's native history.
- * A blank tab can adopt the target session before its first navigation instead.
+ * Takes a GET that crosses the session boundary out of `contents`, loading it in the other
+ * session. A tab with nothing to come back to (no page yet, or a sign-in hop returning to Sim)
+ * changes session in place, keeping its id and opener, so a flow that bounces between Sim and a
+ * provider leaves no tab behind. Any other tab keeps its page and history and
+ * opens the URL in a tab that returns to it when closed. Stopping the source ends its load as a
+ * plain abort: refusing the request instead would commit an error entry at the URL that moved.
+ */
+function routeToOtherSession(contents: WebContents, url: string, signInReturn: boolean): boolean {
+  const tab = tabForContents(contents)
+  if (!tab) return false
+  const leavingSim = Boolean(agentAppOrigin(contents))
+  if (hasCommittedPage(contents) && !(tab.routeHop && signInReturn)) {
+    const target = openRoutedTab(tab, url, agentOwnsPopupFrom(contents))
+    target.routeHop = leavingSim
+    contents.stop()
+    void target.view.webContents.loadURL(url).catch(() => {})
+    return true
+  }
+  contents.stop()
+  clearPendingRestore(tab)
+  discardPendingTabRestore(tab)
+  const target = moveTabToSession(tab, url, true)
+  routedNavigations.set(contents, tab)
+  // A Sim popup heading to another site is a sign-in window; a blank tab of the user's own is not.
+  tab.routeHop = leavingSim && (tab.routeHop || Boolean(tab.openerTabId))
+  void target.loadURL(url).catch(() => {})
+  return true
+}
+
+/**
+ * The tab an explicit navigation to `url` from `contents` belongs in. A tab with no page yet
+ * changes session in place; any other keeps its page and history and opens `url` in a new tab.
  */
 export function tabForNavigation(
   contents: WebContents,
   url: string,
-  options: { agentOwned?: boolean; reuseBlank?: boolean } = {}
+  options: { agentOwned?: boolean } = {}
 ): WebContents {
   const tab = tabForContents(contents)
   if (!tab || !browserAppSession) return contents
   const wantsAppSession = isAppOrigin(url, browserAppSession.origin)
   if (wantsAppSession === Boolean(agentAppOrigin(contents))) return contents
-  if (options.reuseBlank !== false && (!contents.getURL() || contents.getURL() === 'about:blank')) {
-    const view = replaceTabView(tab, url)
-    applyAutomationTabPolicy()
-    layout()
-    events?.onActiveTabChanged(view.webContents)
-    return view.webContents
-  }
-  const target =
-    (options.agentOwned ?? agentOwnsPopupFrom(contents)) ? addAutomationTab(url) : addTab(url)
-  routedNavigations.set(contents, target)
-  agentSecrets.carryInAddress(contents, target.view.webContents, url)
-  return target.view.webContents
+  if (!hasCommittedPage(contents)) return moveTabToSession(tab, url)
+  return openRoutedTab(tab, url, options.agentOwned ?? agentOwnsPopupFrom(contents)).view
+    .webContents
 }
 
-/** Follows an intercepted redirect without treating its cancelled source load as a failure. */
+/** The contents a routed load continued in, so a caller waits for that page instead. */
 export function navigationTarget(contents: WebContents): WebContents {
   let current = contents
   for (let count = 0; count < 20; count++) {
@@ -4051,6 +4209,7 @@ export function prepareExplicitNavigation(contents: WebContents): void {
   routedNavigations.delete(contents)
   const tab = tabForContents(contents)
   if (!tab) return
+  tab.routeHop = undefined
   clearPendingRestore(tab)
   discardPendingTabRestore(tab)
 }
@@ -4236,21 +4395,57 @@ export function requireAutomationTab(): AgentTab {
   return tab
 }
 
+/**
+ * What Reopen Closed Tab brings back: the page the tab showed, which is the failed address when
+ * an error page was up, and the restorable history around it.
+ */
+function closedTabOf(tab: AgentTab, contents: WebContents): ClosedTab {
+  const url = sanitizeRestorableUrl(tab.pageIssue?.url ?? tabUrl(tab)) ?? 'about:blank'
+  const full = tab.pendingRestoreUrl ? tab.restoreHistory : liveHistory(contents)
+  const active = full?.entries[full.index]
+  if (!full || !active) return { url }
+  const entries = full.entries
+    .slice(
+      Math.max(0, full.index - MAX_CLOSED_TAB_HISTORY_SIDE),
+      full.index + MAX_CLOSED_TAB_HISTORY_SIDE + 1
+    )
+    .filter((entry) => sanitizeRestorableUrl(entry.url) === entry.url)
+  const index = entries.indexOf(active)
+  return index < 0 ? { url } : { url, history: { entries, index } }
+}
+
 /** Restores the most recently closed regular tab for the current app session. */
 export function reopenClosedTab(): AgentTab | null {
   restoreBrowserSession()
-  const url = recentlyClosedTabUrls.shift()
-  if (!url) return null
+  const closed = recentlyClosedTabs.shift()
+  if (!closed) return null
 
   currentScope.visibleTabUserSelected = true
+  const { url, history } = closed
   const tab = addTabInternal({ url })
   if (url !== 'about:blank') {
     // No checkAgentUrl here, unlike the tool-driven navigations: the stored
-    // URL was already sanitized to http(s) on close, and the partition's
+    // URLs were already sanitized to http(s) on close, and the partition's
     // onBeforeRequest still runs the full DNS-resolving SSRF check on the
     // document load. Pre-checking would only buy a nicer error, and there is
     // no model to report one to — this path is a user keystroke.
-    void tab.view.webContents.loadURL(url).catch(() => {})
+    const contents = tab.view.webContents
+    const load = history
+      ? restoreTabHistory(contents, history).then(
+          () => {
+            // A page that failed before committing is not in the history; load it on top.
+            if (history.entries[history.index].url !== url) return contents.loadURL(url)
+          },
+          (error: unknown) => {
+            // A newer navigation (-3), a Stop or a closed tab (-2) ended the restore; leave it.
+            const errno = (error as { errno?: unknown } | null)?.errno
+            if (contents.isDestroyed() || errno === -3 || errno === -2) return
+            // A history that no longer loads still reopens the page the tab showed.
+            return contents.loadURL(url)
+          }
+        )
+      : contents.loadURL(url)
+    void load.catch(() => {})
   }
   return tab
 }
@@ -4364,9 +4559,9 @@ function removeTab(
   discardPendingTabRestore(tab)
   revokeTabMediaPermissions(tab, false)
   if (contents) {
-    recentlyClosedTabUrls.unshift(sanitizeRestorableUrl(tabUrl(tab)) ?? 'about:blank')
-    if (recentlyClosedTabUrls.length > MAX_RECENTLY_CLOSED_TABS) {
-      recentlyClosedTabUrls.length = MAX_RECENTLY_CLOSED_TABS
+    recentlyClosedTabs.unshift(closedTabOf(tab, contents))
+    if (recentlyClosedTabs.length > MAX_RECENTLY_CLOSED_TABS) {
+      recentlyClosedTabs.length = MAX_RECENTLY_CLOSED_TABS
     }
   }
   const transferBrowserFocus =
@@ -4560,7 +4755,7 @@ function closeLiveTabs(): void {
       tab.view.webContents.close()
     }
   }
-  recentlyClosedTabUrls.length = 0
+  recentlyClosedTabs.length = 0
   currentScope.activeTabId = null
   currentScope.automationTabId = null
   currentScope.automationActive = false
@@ -4649,6 +4844,13 @@ export async function clearProfileStorage(): Promise<void> {
   await ses.clearStorageData()
   await ses.clearCache()
   await clearBrowserSignIns(ses)
+  await flushToDisk(ses)
+}
+
+/** Chromium writes deletions on its own schedule; a crash first would restore the sign-ins. */
+async function flushToDisk(ses: Session): Promise<void> {
+  ses.flushStorageData()
+  await ses.cookies.flushStore()
 }
 
 /**
@@ -4671,7 +4873,6 @@ const SITE_DATA_STORAGES = [
   'indexdb',
   'localstorage',
   'shadercache',
-  'websql',
   'serviceworkers',
   'cachestorage',
 ] as const
@@ -4685,12 +4886,13 @@ const SITE_DATA_STORAGES = [
  */
 export async function clearAgentData(kinds: readonly BrowserDataKind[]): Promise<void> {
   const ses = electronSession.fromPartition(AGENT_PARTITION)
-  const storages: string[] = []
+  const storages: NonNullable<ClearStorageDataOptions['storages']> = []
   if (kinds.includes('cookies')) storages.push('cookies')
   if (kinds.includes('site-data')) storages.push(...SITE_DATA_STORAGES)
 
   if (storages.length > 0) {
-    await ses.clearStorageData({ storages } as Parameters<Session['clearStorageData']>[0])
+    await ses.clearStorageData({ storages })
+    await flushToDisk(ses)
   }
   if (kinds.includes('cookies')) {
     await ses.clearAuthCache()

@@ -498,6 +498,15 @@ export interface BrowserPageState {
   appLaunchNotice?: BrowserAppLaunchNotice
 }
 
+/**
+ * A page load Sim refused on purpose: an address on a private or internal
+ * network, one carrying a password the agent filled, or a form (or a redirect
+ * that keeps its body) sent between Sim and another site, which run in
+ * separate browser sessions.
+ */
+export type BrowserNavigationRefusal =
+  'private-network' | 'password-in-address' | 'cross-session-form'
+
 /** A recoverable top-level page problem rendered by Sim instead of a blank native view. */
 export type BrowserPageIssue =
   | {
@@ -508,6 +517,11 @@ export type BrowserPageIssue =
       description: string
       /** The attempted URL, which may never have committed in WebContents. */
       url: string
+      /**
+       * Why Sim itself refused the load, when it did. Optional for older shells,
+       * which report the refusal only as ERR_BLOCKED_BY_CLIENT.
+       */
+      refusal?: BrowserNavigationRefusal
     }
   | {
       kind: 'crashed'

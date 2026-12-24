@@ -9,6 +9,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { randomFloat } from '@sim/utils/random'
 import { GEO_PROFILE_PREFIX_PATTERN, getBedrockBaseModelId } from '@/providers/bedrock/model-id'
 import type { BedrockStreamUsage } from '@/providers/bedrock/usage'
+import { isProviderKeyRejection } from '@/providers/key-rejection'
 import type { AgentStreamEvent } from '@/providers/stream-events'
 import { trackForcedToolUsage } from '@/providers/utils'
 
@@ -255,6 +256,17 @@ const CA_GEO_PROFILE_MODEL_IDS = new Set([
   'amazon.nova-lite-v1:0',
 ])
 
+/** Models with an India geographic inference profile, which keeps requests in AWS's India regions. */
+const IN_GEO_PROFILE_MODEL_IDS = new Set([
+  'anthropic.claude-sonnet-5-6',
+  'anthropic.claude-haiku-5-5',
+  'anthropic.claude-opus-5',
+  'anthropic.claude-sonnet-5',
+  'anthropic.claude-haiku-4-5-20251001-v1:0',
+  'openai.gpt-5.6-terra',
+  'openai.gpt-5.6-luna',
+])
+
 /**
  * Models AWS GovCloud (US) serves through its US-GOV geographic inference profile, the only
  * profile that routes inside that partition. Every other catalog model is invoked there by its
@@ -266,6 +278,8 @@ const CA_GEO_PROFILE_MODEL_IDS = new Set([
 const GOVCLOUD_GEO_PROFILE_MODEL_IDS = new Set([
   'anthropic.claude-fable-5-2',
   'anthropic.claude-fable-5-1',
+  'anthropic.claude-opus-5-6',
+  'anthropic.claude-sonnet-5-6',
   'anthropic.claude-opus-5-5',
   'anthropic.claude-sonnet-5-5',
   'anthropic.claude-haiku-5-5',
@@ -280,6 +294,13 @@ const GOVCLOUD_GEO_PROFILE_MODEL_IDS = new Set([
 
 /** Unqualified IDs for these models use US geographic inference profiles. */
 const US_GEO_PROFILE_MODEL_IDS = new Set([
+  'openai.gpt-6.3-astra',
+  'openai.gpt-6.2-astra',
+  'openai.gpt-6.2-sol',
+  'anthropic.claude-opus-5-6',
+  'anthropic.claude-sonnet-5-6',
+  'amazon.ergo-1.0',
+  'zai.glm-5.4',
   'openai.gpt-6.1-sol',
   'anthropic.claude-fable-5-2',
   'anthropic.claude-fable-5-1',
@@ -288,6 +309,15 @@ const US_GEO_PROFILE_MODEL_IDS = new Set([
   'openai.gpt-5.6-sol',
   'openai.gpt-5.6-terra',
   'openai.gpt-5.6-luna',
+])
+
+/** US-profile models whose US geographic inference profile AWS also accepts from Canadian regions. */
+const CANADA_SOURCED_US_PROFILE_MODEL_IDS = new Set([
+  'openai.gpt-6.3-astra',
+  'openai.gpt-6.2-astra',
+  'openai.gpt-6.2-sol',
+  'anthropic.claude-opus-5-6',
+  'anthropic.claude-sonnet-5-6',
 ])
 
 /**
@@ -329,6 +359,10 @@ export function getBedrockInferenceProfileId(modelId: string, region: string): s
     return `ca.${baseModelId}`
   }
 
+  if (region.startsWith('ap-south-') && IN_GEO_PROFILE_MODEL_IDS.has(baseModelId)) {
+    return `in.${baseModelId}`
+  }
+
   if (CLAUDE_GEO_PROFILE_MODEL_IDS.has(baseModelId)) {
     if (region.startsWith('us-') || region.startsWith('ca-')) {
       return `us.${baseModelId}`
@@ -342,9 +376,14 @@ export function getBedrockInferenceProfileId(modelId: string, region: string): s
   }
 
   if (US_GEO_PROFILE_MODEL_IDS.has(baseModelId)) {
-    if (region.startsWith('us-')) return `us.${baseModelId}`
+    if (
+      region.startsWith('us-') ||
+      (region.startsWith('ca-') && CANADA_SOURCED_US_PROFILE_MODEL_IDS.has(baseModelId))
+    ) {
+      return `us.${baseModelId}`
+    }
     throw new Error(
-      `${baseModelId} only has a US geographic inference profile. ` +
+      `No geographic inference profile is configured for ${baseModelId} in ${region}. ` +
         'Use an enabled US region. Supply an explicit bedrock/global. model ID only for models with a global profile.'
     )
   }
@@ -369,4 +408,16 @@ export function getBedrockInferenceProfileId(modelId: string, region: string): s
   }
 
   return `${inferencePrefix}.${baseModelId}`
+}
+
+/**
+ * The level Bedrock logs its own request failure at: `level` from the shared rules, except that a
+ * rejected AWS key is a client error (warn) like any other provider's 401/403. The AWS SDK keeps
+ * the status off `status`, where the shared rules look; who owns the key is decided later.
+ */
+export function bedrockFailureLogLevel(
+  error: unknown,
+  level: 'info' | 'warn' | 'error'
+): 'info' | 'warn' | 'error' {
+  return level === 'error' && isProviderKeyRejection(error) ? 'warn' : level
 }
