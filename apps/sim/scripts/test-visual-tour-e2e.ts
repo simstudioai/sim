@@ -2987,7 +2987,7 @@ function buildSteps(editorWorkflowId: string | undefined) {
       area: 'settings',
       page: 'desktop',
       path: `${ws}/settings/desktop`,
-      ready: shows('Launch at login'),
+      ready: shows('Launch Sim at login'),
     },
     {
       area: 'settings',

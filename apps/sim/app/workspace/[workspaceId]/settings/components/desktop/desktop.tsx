@@ -32,12 +32,12 @@ const MEETING_SHORTCUT_ROWS: {
   {
     action: 'record',
     label: 'Record meeting shortcut',
-    description: 'Start or stop a meeting recording from any app',
+    description: 'Start or stop a meeting recording from anywhere',
   },
   {
     action: 'hide',
     label: 'Hide meeting shortcut',
-    description: 'Hide the meeting window from any app',
+    description: 'Hide the meeting window from anywhere',
   },
 ]
 
@@ -141,13 +141,17 @@ export function Desktop() {
 
   const notificationsDisabled =
     !preferences.notificationsEnabled || pendingPreference === 'notificationsEnabled'
+  const tray =
+    getDesktopPlatform() === 'win32'
+      ? { label: 'Show Sim in the system tray', where: 'the system tray' }
+      : { label: 'Show Sim in the menu bar', where: 'the menu bar' }
   const supportsPreventSleep =
     runsInBackground && Boolean(bridge?.settings.setPreventSleepWhileRunning)
 
   return (
     <SettingsPanel>
       <ComputerUseSettings />
-      <SettingsSection label='App'>
+      <SettingsSection label='General'>
         {shellVersion && (
           <SettingsRow label='Version'>
             <span className='text-sm text-[var(--text-primary)]'>
@@ -157,7 +161,7 @@ export function Desktop() {
             </span>
           </SettingsRow>
         )}
-        <SettingsRow label='Launch at login' htmlFor='desktop-launch-at-login'>
+        <SettingsRow label='Launch Sim at login' htmlFor='desktop-launch-at-login'>
           <Switch
             id='desktop-launch-at-login'
             checked={preferences.launchAtLogin}
@@ -167,9 +171,9 @@ export function Desktop() {
         </SettingsRow>
         {supportsPreventSleep && (
           <SettingsRow
-            label='Prevent sleep'
+            label='Prevent sleep while a chat is running'
             htmlFor='desktop-prevent-sleep'
-            description='Keep this computer awake while a chat is running'
+            description='Keep this computer awake until a chat finishes'
           >
             <Switch
               id='desktop-prevent-sleep'
@@ -180,8 +184,9 @@ export function Desktop() {
           </SettingsRow>
         )}
         <SettingsRow
-          label={getDesktopPlatform() === 'win32' ? 'System tray' : 'Control Center'}
+          label={tray.label}
           htmlFor='desktop-tray-enabled'
+          description={`Open recent chats from an icon in ${tray.where}`}
         >
           <Switch
             id='desktop-tray-enabled'
@@ -209,7 +214,10 @@ export function Desktop() {
           </SettingsRow>
         )}
         {!updateState.disabledByPolicy && (
-          <SettingsRow label='Download updates' htmlFor='desktop-auto-download-updates'>
+          <SettingsRow
+            label='Automatically download updates'
+            htmlFor='desktop-auto-download-updates'
+          >
             <Switch
               id='desktop-auto-download-updates'
               checked={preferences.autoDownloadUpdates}
@@ -225,7 +233,7 @@ export function Desktop() {
           {preferences.quickChatShortcut !== undefined && (
             <ShortcutRow
               label='Quick chat shortcut'
-              description='Open a quick chat from any app'
+              description='Open a quick chat from anywhere'
               value={preferences.quickChatShortcut}
               options={QUICK_CHAT_SHORTCUTS}
               available={preferences.quickChatShortcutAvailable}
@@ -275,9 +283,9 @@ export function Desktop() {
 
       <SettingsSection label='Notifications'>
         <SettingsRow
-          label='Desktop notifications'
+          label='Enable desktop notifications'
           htmlFor='desktop-notifications'
-          description='Notify you when a chat or run needs you'
+          description='When a chat or run needs your attention'
         >
           <Switch
             id='desktop-notifications'
@@ -286,7 +294,11 @@ export function Desktop() {
             onCheckedChange={(checked) => void updatePreference('notificationsEnabled', checked)}
           />
         </SettingsRow>
-        <SettingsRow label='Notification sounds' htmlFor='desktop-notification-sounds'>
+        <SettingsRow
+          label='Play notification sounds'
+          htmlFor='desktop-notification-sounds'
+          description='Play a sound when work finishes'
+        >
           <Switch
             id='desktop-notification-sounds'
             checked={preferences.notificationSounds}
@@ -295,9 +307,9 @@ export function Desktop() {
           />
         </SettingsRow>
         <SettingsRow
-          label='Only when away'
+          label="Notify only when Sim isn't focused"
           htmlFor='desktop-notifications-unfocused'
-          description="Notify only when Sim isn't the focused app"
+          description='Stay quiet while you are using Sim'
         >
           <Switch
             id='desktop-notifications-unfocused'
