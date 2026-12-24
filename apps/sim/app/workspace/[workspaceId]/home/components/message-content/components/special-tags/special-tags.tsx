@@ -2199,7 +2199,7 @@ function SecretInputDisplay({ data, divided = false, onSaved }: CredentialContro
       setValue('')
       setSaved(true)
       onSaved?.()
-      toast.success(`Saved ${secretName}`)
+      toast.success(`${secretName} saved`)
     } catch {
       toast.error(`Couldn't save ${secretName}`)
     }
@@ -2345,7 +2345,7 @@ function FolderAccessDisplay({ data }: { data: CredentialItemData }) {
         toast.error("Couldn't grant folder access", { description: response.error })
       } else if ('mount' in response.data && response.data.mount) {
         setGrantedName(response.data.mount.name)
-        toast.success(`Granted access to ${response.data.mount.name}`)
+        toast.success(`Access to ${response.data.mount.name} granted`)
       }
     } catch {
       toast.error("Couldn't open the folder picker")

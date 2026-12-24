@@ -75,7 +75,7 @@ export function OrganizationSearchApps({ organizationId }: OrganizationSearchApp
     const { key, label } = pending
     revoke.mutate(key, {
       onSuccess: ({ revokedMembers }) =>
-        toast.success(`Revoked ${label} for ${plural(revokedMembers, 'member')}`),
+        toast.success(`${label} revoked for ${plural(revokedMembers, 'member')}`),
       onError: (error) => toastError("Couldn't revoke access", error),
       onSettled: () => setPending(null),
     })

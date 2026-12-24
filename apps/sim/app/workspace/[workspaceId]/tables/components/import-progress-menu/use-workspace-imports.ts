@@ -65,7 +65,7 @@ export function useWorkspaceImports(
         // live-fill cells; announcing them would be noise.
         if (table.jobType === 'import') {
           const rows = (table.jobRowsProcessed ?? 0).toLocaleString()
-          toast.success(`Imported ${rows} rows into "${table.name}"`)
+          toast.success(`${rows} rows imported into "${table.name}"`)
           store.notify(table.id)
           setTimeout(() => useImportTrayStore.getState().dismiss(table.id), READY_AUTO_CLEAR_MS)
         }

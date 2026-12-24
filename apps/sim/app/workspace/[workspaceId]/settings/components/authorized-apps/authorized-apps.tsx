@@ -37,7 +37,7 @@ export function AuthorizedApps({ onBack }: AuthorizedAppsProps) {
     if (!pendingRevokeClientId) return
     const appName = pendingRevoke?.name ?? 'app'
     await revoke.mutateAsync(pendingRevokeClientId)
-    toast.success(`Revoked ${appName}`)
+    toast.success(`${appName} revoked`)
   }
 
   return (

@@ -1011,7 +1011,7 @@ function FilesContent() {
           const description = unlisted > 0 ? `${listed}; and ${unlisted} more` : listed
           const title =
             uploadedCount > 0
-              ? `Uploaded ${uploadedCount} of ${results.length} files`
+              ? `${uploadedCount} of ${results.length} files uploaded`
               : failures.length === 1
                 ? `Couldn't upload "${failures[0].name}"`
                 : `Couldn't upload ${failures.length} files`
@@ -1022,11 +1022,11 @@ function FilesContent() {
         } else if (uploadedCount === results.length) {
           toast.success(
             uploadedCount === 1
-              ? `Uploaded "${allowedFiles[0].name}"`
-              : `Uploaded ${uploadedCount} files`
+              ? `"${allowedFiles[0].name}" uploaded`
+              : `${uploadedCount} files uploaded`
           )
         } else if (uploadedCount > 0) {
-          toast.success(`Uploaded ${uploadedCount} of ${results.length} files`)
+          toast.success(`${uploadedCount} of ${results.length} files uploaded`)
         }
       } finally {
         setUploadProgress({ completed: 0, total: 0, currentPercent: 0 })

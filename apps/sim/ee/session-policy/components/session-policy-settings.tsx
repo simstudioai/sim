@@ -133,7 +133,7 @@ function SessionPolicyForm({ organizationId, initialData }: SessionPolicyFormPro
   async function handleConfirmRevoke() {
     const result = await revokeSessions.mutateAsync({ orgId: organizationId })
     toast.success(
-      `Signed out ${result.data.revokedSessions} session${result.data.revokedSessions === 1 ? '' : 's'}`
+      `${result.data.revokedSessions} session${result.data.revokedSessions === 1 ? '' : 's'} signed out`
     )
   }
 

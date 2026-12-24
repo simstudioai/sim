@@ -198,7 +198,7 @@ function SourceImportModal({
       }
       const result = await importPeople.submit(body)
       if (apply) {
-        toast.success(`Updated ${countLabel(result.updated, 'profile')}`)
+        toast.success(`${countLabel(result.updated, 'profile')} updated`)
         onClose()
       } else {
         setPreview(result)

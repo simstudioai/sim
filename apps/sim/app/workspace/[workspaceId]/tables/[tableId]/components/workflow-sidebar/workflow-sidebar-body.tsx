@@ -434,7 +434,7 @@ export function WorkflowSidebarBody({
             ],
           })
           if (renamedColumn) onColumnRename?.(renamedColumn.from, renamedColumn.to)
-          toast.success(`Saved "${renamedColumn?.to ?? existingColumn.name}"`)
+          toast.success(`"${renamedColumn?.to ?? existingColumn.name}" saved`)
         } else {
           // edit-group: full output diff with new-column derivation.
           const taken = new Set(allColumns.map((c) => c.name))
@@ -469,7 +469,7 @@ export function WorkflowSidebarBody({
             inputMappings: inputMappingsList,
             autoRun,
           })
-          toast.success(`Saved "${existingGroup.name ?? 'Workflow'}"`)
+          toast.success(`"${existingGroup.name ?? 'Workflow'}" saved`)
         }
       } else {
         // Create path: brand-new group with auto-derived output column names.
@@ -501,7 +501,7 @@ export function WorkflowSidebarBody({
           autoRun,
         }
         await addWorkflowGroup.mutateAsync({ group, outputColumns: newOutputColumns })
-        toast.success(`Added "${workflowName}"`)
+        toast.success(`"${workflowName}" added`)
       }
       onClose()
     } catch (err) {

@@ -108,7 +108,7 @@ export function useExtractWorkspaceFile() {
         params: { id: variables.workspaceId, fileId: variables.fileId },
       }),
     onSuccess: (data, variables) => {
-      toast.success(`Unzipped "${variables.fileName}" into "${data.folderName}"`)
+      toast.success(`"${variables.fileName}" unzipped into "${data.folderName}"`)
     },
     onSettled: (_data, _error, variables) => {
       invalidateWorkspaceFileBrowsers(queryClient, variables.workspaceId)
@@ -205,7 +205,7 @@ export function useMoveWorkspaceFileItems() {
     onSuccess: (_data, variables) => {
       const total = variables.fileIds.length + variables.folderIds.length
       toast.success(
-        `Moved ${total} item${total === 1 ? '' : 's'} ${variables.targetFolderId ? 'to folder' : 'to Files'}`
+        `${total} item${total === 1 ? '' : 's'} moved ${variables.targetFolderId ? 'to folder' : 'to Files'}`
       )
     },
     onError: (error) => {
@@ -232,7 +232,7 @@ export function useBulkArchiveWorkspaceFileItems() {
     },
     onSuccess: (_data, variables) => {
       const total = variables.fileIds.length + variables.folderIds.length
-      toast.success(`Moved ${total} item${total === 1 ? '' : 's'} to trash`)
+      toast.success(`${total} item${total === 1 ? '' : 's'} moved to trash`)
     },
     onSettled: (_data, _error, variables) => {
       invalidateWorkspaceFileBrowsers(queryClient, variables.workspaceId)

@@ -77,7 +77,7 @@ export function OrganizationAccounts({ onBack }: OrganizationAccountsProps) {
       credentialId: pendingDisconnect.credentialId,
       organizationId: pendingDisconnect.organizationId,
     })
-    toast.success(`Disconnected ${pendingDisconnect.displayName}`)
+    toast.success(`${pendingDisconnect.displayName} disconnected`)
   }
 
   return (

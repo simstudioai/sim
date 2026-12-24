@@ -159,11 +159,11 @@ export function Forks() {
       body: { otherWorkspaceId: undoableRun.otherWorkspaceId },
     })
     if (result.pendingActivations.length > 0) {
-      toast.warning(`Undid the last sync from "${undoableRun.otherName}"`, {
+      toast.warning(`Last sync from "${undoableRun.otherName}" undone`, {
         description: `${result.pendingActivations.length} restored ${result.pendingActivations.length === 1 ? 'deployment is' : 'deployments are'} still activating`,
       })
     } else {
-      toast.success(`Undid the last sync from "${undoableRun.otherName}"`)
+      toast.success(`Last sync from "${undoableRun.otherName}" undone`)
     }
   }
 
@@ -178,7 +178,7 @@ export function Forks() {
       workspaceId,
       body: { otherWorkspaceId: confirmUnlink.id },
     })
-    toast.success(`Disconnected "${confirmUnlink.name}"`)
+    toast.success(`"${confirmUnlink.name}" disconnected`)
     // Disconnecting from the parent's detail leaves a dead id in the URL.
     if (forkSubview.id === confirmUnlink.id) forkSubview.close()
   }

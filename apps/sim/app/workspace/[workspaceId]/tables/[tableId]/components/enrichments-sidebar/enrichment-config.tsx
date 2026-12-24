@@ -185,7 +185,7 @@ export function EnrichmentConfig({
             })
           }
         }
-        toast.success(`Saved "${enrichment.name}"`)
+        toast.success(`"${enrichment.name}" saved`)
         onClose()
       } catch (err) {
         toastError("Couldn't save enrichment", err)
@@ -224,7 +224,7 @@ export function EnrichmentConfig({
     }
     try {
       await addWorkflowGroup.mutateAsync({ group, outputColumns })
-      toast.success(`Added "${enrichment.name}"`)
+      toast.success(`"${enrichment.name}" added`)
       onClose()
     } catch (err) {
       toastError("Couldn't add enrichment", err)
