@@ -12,6 +12,7 @@ import {
   OverflowText,
   Spinner,
 } from '@sim/emcn'
+import { formatCount } from '@sim/utils/formatting'
 import { isApiClientError } from '@/lib/api/client/errors'
 import {
   GLEAN_ORGANIZATION_MAX_CHANGED_ITEMS,
@@ -214,7 +215,7 @@ function LinksToAdd({ items, start, lookAgain, onConfirm, onClose }: LinksToAddP
           {isOutdated
             ? 'The links have changed since you looked, so nothing was added. Look again to see them as they are now.'
             : isTooMany
-              ? `Sim can save up to ${GLEAN_ORGANIZATION_MAX_CHANGED_ITEMS.toLocaleString()} changed selections at once. Change fewer, add those links, then look again for the rest.`
+              ? `Sim can save up to ${formatCount(GLEAN_ORGANIZATION_MAX_CHANGED_ITEMS)} changed selections at once. Change fewer, add those links, then look again for the rest.`
               : start.error?.message}
         </ChipModalError>
       </ChipModalBody>

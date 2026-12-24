@@ -24,7 +24,7 @@ import {
   toast,
   useScrollEdges,
 } from '@sim/emcn'
-import { formatDay } from '@sim/utils/formatting'
+import { formatCount, formatDay } from '@sim/utils/formatting'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
 import { SettingsRow } from '@/components/settings/settings-row'
@@ -157,7 +157,7 @@ export function GleanImportAdoption({ organizationId }: GleanImportAdoptionProps
           onClick: async () => {
             const { reminded, skipped } = await remind.mutateAsync()
             toast.success(
-              `${reminded.toLocaleString()} reminded${skipped > 0 ? `, ${skipped.toLocaleString()} left out` : ''}`
+              `${formatCount(reminded)} reminded${skipped > 0 ? `, ${formatCount(skipped)} left out` : ''}`
             )
           },
         }}
@@ -239,12 +239,12 @@ function AdoptionMembers({ organizationId, state }: AdoptionMembersProps) {
                     {row.lastImportAt ? formatDay(row.lastImportAt) : '—'}
                   </TableCell>
                   <TableCell className='text-right tabular-nums'>
-                    {hasImported ? row.importedCount.toLocaleString() : '—'}
+                    {hasImported ? formatCount(row.importedCount) : '—'}
                   </TableCell>
                   <TableCell className='text-right tabular-nums'>
                     {/* On a child, since the table sets the color of its cells. */}
                     <span className={cn(row.failedCount > 0 && 'text-[var(--text-error)]')}>
-                      {hasImported ? row.failedCount.toLocaleString() : '—'}
+                      {hasImported ? formatCount(row.failedCount) : '—'}
                     </span>
                   </TableCell>
                   <TableCell>{hasImported ? (row.keepImporting ? 'On' : 'Off') : '—'}</TableCell>

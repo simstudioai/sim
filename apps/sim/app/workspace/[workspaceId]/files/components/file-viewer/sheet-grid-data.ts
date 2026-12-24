@@ -1,3 +1,4 @@
+import { formatCount } from '@sim/utils/formatting'
 /** The widest grid a tabular preview draws; wider files say so in a notice. */
 export const SHEET_GRID_MAX_COLUMNS = 200
 
@@ -37,8 +38,8 @@ export function truncationNotice({
 }: SheetGridData & { rowTruncated: boolean; columnTruncated: boolean }): string | undefined {
   if (!rowTruncated && !columnTruncated) return undefined
   const shown = [
-    rowTruncated && `${rows.length.toLocaleString()} rows`,
-    columnTruncated && `${columns.length.toLocaleString()} columns`,
+    rowTruncated && `${formatCount(rows.length)} rows`,
+    columnTruncated && `${formatCount(columns.length)} columns`,
   ].filter(Boolean)
   return `Showing the first ${shown.join(' and ')}. Download the file to see the rest.`
 }

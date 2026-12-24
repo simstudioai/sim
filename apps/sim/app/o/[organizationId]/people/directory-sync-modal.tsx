@@ -13,6 +13,7 @@ import {
   ChipModalFooter,
   ChipModalHeader,
 } from '@sim/emcn'
+import { formatCount } from '@sim/utils/formatting'
 import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
 import { readableData } from '@/lib/api/client/errors'
@@ -148,7 +149,7 @@ function SyncStatus({ sync, onOpenWarnings }: SyncStatusProps) {
           {() => (
             <div aria-live='polite' className='flex flex-col gap-1 text-sm'>
               <p className='text-[var(--text-primary)]'>
-                {PHASE_LABELS[progress.phase]} · {progress.usersRead.toLocaleString()} users read
+                {PHASE_LABELS[progress.phase]} · {formatCount(progress.usersRead)} users read
               </p>
               <p className='text-[var(--text-muted)]'>The chart updates when the sync finishes</p>
             </div>

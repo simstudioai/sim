@@ -2,6 +2,7 @@
 
 import { type KeyboardEvent, useState } from 'react'
 import { ChipInput, toast } from '@sim/emcn'
+import { formatCount } from '@sim/utils/formatting'
 import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
@@ -88,7 +89,7 @@ export function UsageLimitField({
     const minimumCredits = dollarsToCredits(minimumLimit)
     if (parsedCredits < minimumCredits) {
       toast.error("Couldn't update usage limit", {
-        description: `Enter at least ${minimumCredits.toLocaleString()} credits`,
+        description: `Enter at least ${formatCount(minimumCredits)} credits`,
       })
       return
     }

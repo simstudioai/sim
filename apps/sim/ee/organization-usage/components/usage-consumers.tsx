@@ -2,6 +2,7 @@
 
 import type { ComponentType, ReactNode } from 'react'
 import { ActivityRow, Avatar, cn, formatChartCompactNumber } from '@sim/emcn'
+import { formatCount } from '@sim/utils/formatting'
 import {
   AnthropicIcon,
   AzureIcon,
@@ -178,9 +179,7 @@ export function UsageConsumers({
   const figure = (row: { share?: number; credits: number; tokens?: number }) => (
     <UsageFigure
       share={row.share}
-      value={
-        showTokensOnly ? formatChartCompactNumber(row.tokens ?? 0) : row.credits.toLocaleString()
-      }
+      value={showTokensOnly ? formatChartCompactNumber(row.tokens ?? 0) : formatCount(row.credits)}
     />
   )
 

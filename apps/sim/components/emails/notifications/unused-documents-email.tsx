@@ -1,4 +1,5 @@
 import { Text } from '@react-email/components'
+import { formatCount } from '@sim/utils/formatting'
 import { baseStyles } from '@/components/emails/_styles'
 import { EmailButton, EmailLayout, EmailStrong } from '@/components/emails/components'
 
@@ -40,7 +41,7 @@ export function UnusedDocumentsEmail({
       showUnsubscribe={true}
     >
       <Text style={baseStyles.paragraph}>
-        {total.toLocaleString()} uploaded {noun} not been used in {unusedDays} days in{' '}
+        {formatCount(total)} uploaded {noun} not been used in {unusedDays} days in{' '}
         <EmailStrong>{workspaceName}</EmailStrong>. Keep the ones you still need. Each one without
         an answer is archived on the date shown, and can be restored from the review page.
       </Text>
@@ -53,7 +54,7 @@ export function UnusedDocumentsEmail({
       ))}
       {total > documents.length ? (
         <Text style={baseStyles.paragraph}>
-          {`And ${(total - documents.length).toLocaleString()} more.`}
+          {`And ${formatCount(total - documents.length)} more.`}
         </Text>
       ) : null}
       <EmailButton href={reviewLink}>Review documents</EmailButton>

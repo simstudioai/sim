@@ -2,6 +2,8 @@
 
 import { memo, useState } from 'react'
 import { cn, OverflowText, scrollFadeAttributes, scrollFadeClass, useScrollEdges } from '@sim/emcn'
+import { formatCount } from '@sim/utils/formatting'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { ZipListingError } from '@/lib/uploads/client/zip-listing'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 import { formatFileSize } from '@/lib/uploads/utils/file'
@@ -55,13 +57,12 @@ export const ArchivePreview = memo(function ArchivePreview({
     <div className='flex min-h-0 flex-1 flex-col overflow-hidden'>
       {(truncated || files.length > shown.length) && (
         <PreviewNotice>
-          Showing the first {shown.length.toLocaleString()} files. Download the archive to see the
-          rest.
+          Showing the first {formatCount(shown.length)} files. Download the archive to see the rest.
         </PreviewNotice>
       )}
       {!truncated && (
         <p className='shrink-0 border-b border-[var(--border)] px-4 py-2 text-sm text-[var(--text-muted)]'>
-          {`${files.length.toLocaleString()} ${files.length === 1 ? 'file' : 'files'} · ${formatFileSize(
+          {`${countLabel(files.length, 'file')} · ${formatFileSize(
             files.reduce((total, entry) => total + entry.size, 0)
           )} unpacked`}
         </p>

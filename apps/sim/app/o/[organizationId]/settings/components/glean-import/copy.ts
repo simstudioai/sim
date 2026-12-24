@@ -1,3 +1,4 @@
+import { formatCount } from '@sim/utils/formatting'
 import type { GleanImport, GleanImportItem, GleanImportRun } from '@/lib/api/contracts/glean-import'
 import { countLabel } from '@/lib/core/utils/count-label'
 import type { GleanAgentStep, GleanImportSection, GleanRunError } from '@/lib/glean/import/ledger'
@@ -145,9 +146,9 @@ export function describeNotImportable(section: ImportedSection, count: number): 
   if (section === 'meeting') {
     return count === 1
       ? "1 more has only a transcript, so it can't come over."
-      : `${count.toLocaleString()} more have only a transcript, so they can't come over.`
+      : `${formatCount(count)} more have only a transcript, so they can't come over.`
   }
-  return `${count.toLocaleString()} more can't come over.`
+  return `${formatCount(count)} more can't come over.`
 }
 
 /** What Glean listed and Sim could not bring. Sim asks for it again on each import. */
@@ -155,11 +156,11 @@ export function describeUnopened(section: ImportedSection, count: number): strin
   if (section === 'project') {
     return count === 1
       ? "Glean didn't say who owns 1 project. If it's yours, it may be missing or out of date here. Sim checks again on each import."
-      : `Glean didn't say who owns ${count.toLocaleString()} projects. If any is yours, it may be missing or out of date here. Sim checks again on each import.`
+      : `Glean didn't say who owns ${formatCount(count)} projects. If any is yours, it may be missing or out of date here. Sim checks again on each import.`
   }
   return count === 1
     ? "Glean didn't open 1 meeting, so it may be missing or out of date here. Sim checks again on each import."
-    : `Glean didn't open ${count.toLocaleString()} meetings, so they may be missing or out of date here. Sim checks again on each import.`
+    : `Glean didn't open ${formatCount(count)} meetings, so they may be missing or out of date here. Sim checks again on each import.`
 }
 
 const ITEM_REASONS: Record<NonNullable<GleanImportItem['reason']>, string> = {
@@ -291,5 +292,5 @@ export function describeInterval(minutes: number): string {
   if (minutes % (24 * 60) === 0) return `Every ${minutes / (24 * 60)} days`
   return minutes % 60 === 0
     ? `Every ${minutes / 60} hours`
-    : `Every ${minutes.toLocaleString()} minutes`
+    : `Every ${formatCount(minutes)} minutes`
 }

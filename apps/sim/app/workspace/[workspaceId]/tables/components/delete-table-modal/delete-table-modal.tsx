@@ -2,7 +2,7 @@
 
 import type { ComponentProps } from 'react'
 import { ChipConfirmModal } from '@sim/emcn'
-import { formatCount } from '@sim/utils/formatting'
+import { countLabel } from '@/lib/core/utils/count-label'
 
 interface DeleteTableModalProps {
   open: boolean
@@ -21,7 +21,7 @@ export function tableDeletionText(rowCount: number, tableCount = 1): string {
   const one = tableCount === 1
   const restore = `You can restore ${one ? 'it' : 'them'} from Recently deleted in Settings`
   if (rowCount === 0) return restore
-  const rows = `${formatCount(rowCount)} ${rowCount === 1 ? 'row' : 'rows'}`
+  const rows = countLabel(rowCount, 'row')
   return `${one ? 'Its' : 'Their'} ${rows} ${rowCount === 1 ? 'is' : 'are'} deleted too. ${restore}`
 }
 

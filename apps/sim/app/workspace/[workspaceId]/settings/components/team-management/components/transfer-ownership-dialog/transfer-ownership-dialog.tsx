@@ -10,6 +10,7 @@ import {
   ChipModalField,
   type ComboboxOption,
 } from '@sim/emcn'
+import { formatCount } from '@sim/utils/formatting'
 import { QueryLoadError } from '@/components/resource-states'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
@@ -220,7 +221,7 @@ export function TransferOwnershipDialog({
             {selectedMember && (removedCreditLimit !== null || selectedLimit.isError) && (
               <ChipModalDescription>
                 {removedCreditLimit !== null
-                  ? `${selectedMember.name}'s limit of ${removedCreditLimit.toLocaleString()} credits`
+                  ? `${selectedMember.name}'s limit of ${formatCount(removedCreditLimit)} credits`
                   : `Any credit limit set for ${selectedMember.name}`}{' '}
                 is removed, because scheduled and automated runs count toward the owner
               </ChipModalDescription>

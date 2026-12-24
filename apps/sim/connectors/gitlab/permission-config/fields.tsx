@@ -1,6 +1,8 @@
 'use client'
 
 import { Chip, ChipModalField, ChipSwitch } from '@sim/emcn'
+import { formatCount } from '@sim/utils/formatting'
+import { countLabel } from '@/lib/core/utils/count-label'
 import type { GitLabCsvKind } from '@/connectors/gitlab/permission-config/types'
 import type { GitLabPermissionForm } from '@/connectors/gitlab/permission-config/use-permission-form'
 import { type DiscoveryWait, useDiscoveryProgress } from '@/hooks/queries/kb/connectors'
@@ -52,8 +54,8 @@ function DiscoveryProgress({ wait }: DiscoveryProgressProps) {
   return (
     <div className='flex items-center gap-2 px-2'>
       <p role='status' className='text-caption text-[var(--text-muted)]'>
-        Discovering GitLab projects… {progress?.projects.toLocaleString()}
-        {progress?.total !== undefined ? ` of ${progress.total.toLocaleString()}` : ''} listed. Keep
+        Discovering GitLab projects… {progress && formatCount(progress.projects)}
+        {progress?.total !== undefined ? ` of ${formatCount(progress.total)}` : ''} listed. Keep
         this page open to finish saving.
       </p>
       <Chip type='button' onClick={() => wait.controller.abort()}>
@@ -123,7 +125,7 @@ function GitLabCsvFile({ kind, form, disabled }: GitLabCsvFileProps) {
         count !== undefined &&
         !selected?.loading &&
         !(selected?.upload && form.uploadError)
-          ? `${count.toLocaleString()} ${count === 1 ? 'row' : 'rows'} · ${selected?.upload ? 'Ready to save' : 'Saved'}`
+          ? `${countLabel(count, 'row')} · ${selected?.upload ? 'Ready to save' : 'Saved'}`
           : undefined
       }
       onChange={(files) => {

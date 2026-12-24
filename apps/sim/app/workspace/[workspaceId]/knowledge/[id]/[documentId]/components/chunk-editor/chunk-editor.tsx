@@ -306,7 +306,7 @@ export function ChunkEditor({
             />
             <span className='text-caption text-[var(--text-muted)] tabular-nums'>
               {formatCount(tokenCount)}
-              {maxChunkSize !== undefined && `/${maxChunkSize.toLocaleString()}`} tokens
+              {maxChunkSize !== undefined && `/${formatCount(maxChunkSize)}`} tokens
             </span>
           </div>,
           statusSlot

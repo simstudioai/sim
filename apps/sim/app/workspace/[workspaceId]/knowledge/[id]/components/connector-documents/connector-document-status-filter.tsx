@@ -1,6 +1,7 @@
 'use client'
 
 import { ChipDropdown } from '@sim/emcn'
+import { formatCount } from '@sim/utils/formatting'
 import type {
   ConnectorDocumentFilter,
   ConnectorDocumentsData,
@@ -31,19 +32,19 @@ export function ConnectorDocumentStatusFilter({
       options={[
         {
           value: 'active',
-          label: isLoading ? 'Included' : `Included (${counts.active.toLocaleString()})`,
+          label: isLoading ? 'Included' : `Included (${formatCount(counts.active)})`,
         },
         {
           value: 'excluded',
-          label: isLoading ? 'Excluded' : `Excluded (${counts.excluded.toLocaleString()})`,
+          label: isLoading ? 'Excluded' : `Excluded (${formatCount(counts.excluded)})`,
         },
         {
           value: 'failed',
-          label: isLoading ? 'Failed' : `Failed (${counts.failed.toLocaleString()})`,
+          label: isLoading ? 'Failed' : `Failed (${formatCount(counts.failed)})`,
         },
         {
           value: 'skipped',
-          label: isLoading ? 'Skipped' : `Skipped (${counts.skipped.toLocaleString()})`,
+          label: isLoading ? 'Skipped' : `Skipped (${formatCount(counts.skipped)})`,
         },
       ]}
     />

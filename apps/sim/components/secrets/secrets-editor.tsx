@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { ChipInput, cn, EmptyLine, type MenuAction, RowActionsMenu, toast } from '@sim/emcn'
 import { Eye } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
+import { formatCount } from '@sim/utils/formatting'
 import { countPasteRows } from '@sim/utils/paste'
 import { useRouter } from 'next/navigation'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
@@ -688,7 +689,7 @@ export function SecretsEditor({
     if (countPasteRows(text, MAX_ENV_PASTE_ROWS) > MAX_ENV_PASTE_ROWS) {
       e.preventDefault()
       toast.warning('Paste has too many secrets', {
-        description: `Keep this under ${MAX_ENV_PASTE_ROWS.toLocaleString()} rows`,
+        description: `Keep this under ${formatCount(MAX_ENV_PASTE_ROWS)} rows`,
       })
       return
     }
@@ -731,7 +732,7 @@ export function SecretsEditor({
     if (countPasteRows(text, MAX_ENV_PASTE_ROWS) > MAX_ENV_PASTE_ROWS) {
       e.preventDefault()
       toast.warning('Paste has too many secrets', {
-        description: `Keep this under ${MAX_ENV_PASTE_ROWS.toLocaleString()} rows`,
+        description: `Keep this under ${formatCount(MAX_ENV_PASTE_ROWS)} rows`,
       })
       return
     }

@@ -13,7 +13,7 @@ import {
 } from '@sim/emcn'
 import { Download, RefreshCw, X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
-import { formatDateTime } from '@sim/utils/formatting'
+import { formatCount, formatDateTime } from '@sim/utils/formatting'
 import { isRecordLike } from '@sim/utils/object'
 import { useQueryStates } from 'nuqs'
 import { QueryLoadError } from '@/components/resource-states'
@@ -104,7 +104,7 @@ function formatMetadataLabel(key: string): string {
 function formatPrimitiveValue(value: string | number | boolean | null): string {
   if (value === null) return '-'
   if (typeof value === 'boolean') return value ? 'Yes' : 'No'
-  if (typeof value === 'number') return value.toLocaleString()
+  if (typeof value === 'number') return formatCount(value)
   return value
 }
 

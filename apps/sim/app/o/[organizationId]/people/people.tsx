@@ -3,6 +3,7 @@
 import { Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { activityListClass, ActivityRow, Avatar, EmptyLine } from '@sim/emcn'
 import { RefreshCw, Upload } from '@sim/emcn/icons'
+import { formatCount } from '@sim/utils/formatting'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
@@ -12,6 +13,7 @@ import { SettingsListPagination } from '@/components/settings/settings-list-pagi
 import { LoadingStatus } from '@/components/ui'
 import { readableData } from '@/lib/api/client/errors'
 import { PEOPLE_GRAPH_MAX_PEOPLE } from '@/lib/api/contracts/people'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { PEOPLE_SEARCH_MAX_LENGTH } from '@/lib/people/validation'
 import { PeopleImportModal } from '@/app/o/[organizationId]/people/people-import-modal'
@@ -162,7 +164,7 @@ export function People({ organizationId }: PeopleProps) {
               className='text-sm whitespace-nowrap text-[var(--text-muted)] @max-4xl/options:sr-only'
             >
               {matches.length
-                ? `${matches.length.toLocaleString()} ${matches.length === 1 ? 'person' : 'people'}`
+                ? countLabel(matches.length, 'person', 'people')
                 : 'No matching people'}
             </span>
           )
@@ -172,8 +174,8 @@ export function People({ organizationId }: PeopleProps) {
       {graph.error && <QueryLoadError query={graph} fallback="Couldn't load people" />}
       {data?.truncated && (
         <p className='shrink-0 px-4 pb-2 text-sm text-[var(--text-muted)] md:px-page-inline'>
-          The chart shows the top {PEOPLE_GRAPH_MAX_PEOPLE.toLocaleString()} people by reporting
-          level; search finds everyone
+          The chart shows the top {formatCount(PEOPLE_GRAPH_MAX_PEOPLE)} people by reporting level;
+          search finds everyone
         </p>
       )}
       {searchesServer ? (

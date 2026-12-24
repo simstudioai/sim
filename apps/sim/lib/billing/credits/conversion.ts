@@ -4,7 +4,9 @@
  * 1 credit = $0.005 (i.e. $1 = 200 credits)
  */
 
+import { formatCount } from '@sim/utils/formatting'
 import { ON_DEMAND_UNLIMITED } from '@/lib/billing/constants'
+import { countLabel } from '@/lib/core/utils/count-label'
 
 export const CREDIT_MULTIPLIER = 200
 
@@ -30,7 +32,7 @@ export function creditsToDollars(credits: number): number {
  * dollars.
  */
 export function formatCreditsLabel(credits: number): string {
-  return `${credits.toLocaleString()} ${credits === 1 ? 'credit' : 'credits'}`
+  return countLabel(credits, 'credit')
 }
 
 /**
@@ -132,5 +134,5 @@ export function apportionCredits<K extends string>(
  */
 export function formatCredits(dollars: number): string {
   if (dollars >= ON_DEMAND_UNLIMITED) return '∞'
-  return dollarsToCredits(dollars).toLocaleString()
+  return formatCount(dollarsToCredits(dollars))
 }

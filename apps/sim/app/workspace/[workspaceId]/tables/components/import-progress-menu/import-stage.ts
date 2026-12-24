@@ -1,3 +1,4 @@
+import { formatCount } from '@sim/utils/formatting'
 import type { ImportRow } from './use-workspace-imports'
 
 type ProgressStatus = 'pending' | 'success' | 'error'
@@ -23,7 +24,7 @@ export interface ImportStageView {
  * detail line reads `{rows} rows` with no percent.
  */
 export function getImportStage(entry: ImportRow): ImportStageView {
-  const rows = entry.rowsProcessed.toLocaleString()
+  const rows = formatCount(entry.rowsProcessed)
   const name = entry.title
   const meta = typeof entry.percent === 'number' ? `${entry.percent}%` : undefined
 

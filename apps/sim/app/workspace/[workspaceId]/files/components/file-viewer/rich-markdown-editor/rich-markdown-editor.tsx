@@ -12,6 +12,7 @@ import {
 } from 'react'
 import { Chip, cn, toast } from '@sim/emcn'
 import { FILE_DOC_SEED } from '@sim/realtime-protocol/file-doc'
+import { formatCount } from '@sim/utils/formatting'
 import { PASTE_LIMITS, PASTE_RENDER_THRESHOLDS, utf8ByteLength } from '@sim/utils/paste'
 import type { Extensions, JSONContent, Range } from '@tiptap/core'
 import { isChangeOrigin } from '@tiptap/extension-collaboration'
@@ -129,7 +130,7 @@ function warnRichMarkdownPasteLimit(reason?: 'paste' | 'formatting') {
     return
   }
   toast.warning('Paste is too large', {
-    description: `Keep this under ${PASTE_RENDER_THRESHOLDS.ENHANCED_TEXT_CHARACTERS.toLocaleString()} characters`,
+    description: `Keep this under ${formatCount(PASTE_RENDER_THRESHOLDS.ENHANCED_TEXT_CHARACTERS)} characters`,
   })
 }
 

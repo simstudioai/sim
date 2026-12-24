@@ -6,6 +6,7 @@ import { cn, Spinner, toast, useToast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import type { TableCellSelection } from '@sim/realtime-protocol/table-presence'
 import { getErrorMessage } from '@sim/utils/errors'
+import { formatCount } from '@sim/utils/formatting'
 import { assessTextPaste, formatPasteLimit, PASTE_LIMITS } from '@sim/utils/paste'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useParams } from 'next/navigation'
@@ -14,6 +15,7 @@ import { LoadingStatus } from '@/components/ui/loading-status'
 import { toastError } from '@/lib/api/client/error-toast'
 import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { RunLimit, RunMode, TableFindMatch } from '@/lib/api/contracts/tables'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { attachSelectionContextToClipboard } from '@/lib/mothership/chat/selection-clipboard'
 import type {
   ColumnDefinition,
@@ -3352,7 +3354,7 @@ export function TableGrid({
       // duration:0 keeps the in-progress toast up through long page loads; it is
       // dismissed explicitly on every settle path below.
       const loadingToastId = toast({
-        message: `${isCopy ? 'Copying' : 'Cutting'} ${estimate.toLocaleString()} ${estimate === 1 ? 'row' : 'rows'}…`,
+        message: `${isCopy ? 'Copying' : 'Cutting'} ${countLabel(estimate, 'row')}…`,
         duration: 0,
       })
       let rowCount = 0
@@ -3403,12 +3405,10 @@ export function TableGrid({
         dismissToastRef.current(loadingToastId)
         if (truncated) {
           toast({
-            message: `First ${TABLE_LIMITS.MAX_COPY_ROWS.toLocaleString()} rows ${opts.verb}. Export to CSV for the rest.`,
+            message: `First ${formatCount(TABLE_LIMITS.MAX_COPY_ROWS)} rows ${opts.verb}. Export to CSV for the rest.`,
           })
         } else {
-          toast.success(
-            `${rowCount.toLocaleString()} ${rowCount === 1 ? 'row' : 'rows'} ${opts.verb}`
-          )
+          toast.success(`${countLabel(rowCount, 'row')} ${opts.verb}`)
         }
       })()
     }
@@ -3683,7 +3683,7 @@ export function TableGrid({
       }
       if (exceedsTablePasteRowLimit(text, TABLE_LIMITS.MAX_BATCH_INSERT_SIZE)) {
         toast.warning('Paste has too many rows', {
-          description: `Keep this under ${TABLE_LIMITS.MAX_BATCH_INSERT_SIZE.toLocaleString()} rows, or import a CSV for more`,
+          description: `Keep this under ${formatCount(TABLE_LIMITS.MAX_BATCH_INSERT_SIZE)} rows, or import a CSV for more`,
         })
         return
       }

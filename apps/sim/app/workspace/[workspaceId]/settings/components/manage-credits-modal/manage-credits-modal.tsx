@@ -10,6 +10,7 @@ import {
   ChipModalHeader,
 } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
+import { formatCount } from '@sim/utils/formatting'
 import type { MemberCreditLimit } from '@/lib/billing/application/usage-limit-validation'
 import {
   useOrganizationMemberUsageLimit,
@@ -88,9 +89,9 @@ export function ManageCreditsModal({
   const defaultLabel =
     defaultLimit === null
       ? null
-      : `Using organization default (${defaultLimit.toLocaleString()} credits)`
+      : `Using organization default (${formatCount(defaultLimit)} credits)`
 
-  const creditsUsed = data ? data.creditsUsed.toLocaleString() : '—'
+  const creditsUsed = data ? formatCount(data.creditsUsed) : '—'
   const creditsUsedTitle = data
     ? `Credits used this ${data.billingInterval === 'year' ? 'year' : 'month'}`
     : 'Credits used'

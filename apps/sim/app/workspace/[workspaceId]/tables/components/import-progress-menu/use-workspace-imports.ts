@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef } from 'react'
 import { toast } from '@sim/emcn'
+import { formatCount } from '@sim/utils/formatting'
 import { useShallow } from 'zustand/react/shallow'
 import { useTablesList, useWorkspaceExportJobs } from '@/hooks/queries/tables'
 import { useImportTrayStore } from '@/stores/table/import-tray/store'
@@ -64,7 +65,7 @@ export function useWorkspaceImports(
         // Success toast only for imports — deletes reflect instantly in the grid and backfills
         // live-fill cells; announcing them would be noise.
         if (table.jobType === 'import') {
-          const rows = (table.jobRowsProcessed ?? 0).toLocaleString()
+          const rows = formatCount(table.jobRowsProcessed ?? 0)
           toast.success(`${rows} rows imported into "${table.name}"`)
           store.notify(table.id)
           setTimeout(() => useImportTrayStore.getState().dismiss(table.id), READY_AUTO_CLEAR_MS)

@@ -25,7 +25,7 @@ import {
   TableRow,
 } from '@sim/emcn'
 import { RefreshCw } from '@sim/emcn/icons'
-import { formatDateTime } from '@sim/utils/formatting'
+import { formatCount, formatDateTime } from '@sim/utils/formatting'
 import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { ResourceLoadError } from '@/components/resource-states'
@@ -141,8 +141,8 @@ function renderStructuredValuePreview(value: unknown) {
         />
         {truncated && (
           <p className='mt-1 text-caption text-[var(--text-muted)]'>
-            Showing {DISPLAY_VALUE_PREVIEW_MAX_CHARS.toLocaleString()} of{' '}
-            {prettyPrinted.length.toLocaleString()} characters.
+            Showing {formatCount(DISPLAY_VALUE_PREVIEW_MAX_CHARS)} of{' '}
+            {formatCount(prettyPrinted.length)} characters.
           </p>
         )}
       </div>
@@ -157,8 +157,8 @@ function renderStructuredValuePreview(value: unknown) {
       </div>
       {truncated && (
         <p className='mt-1 text-caption text-[var(--text-muted)]'>
-          Showing {DISPLAY_VALUE_PREVIEW_MAX_CHARS.toLocaleString()} of{' '}
-          {String(value).length.toLocaleString()} characters.
+          Showing {formatCount(DISPLAY_VALUE_PREVIEW_MAX_CHARS)} of{' '}
+          {formatCount(String(value).length)} characters.
         </p>
       )}
     </div>

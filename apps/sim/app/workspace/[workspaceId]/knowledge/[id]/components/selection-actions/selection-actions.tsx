@@ -2,6 +2,7 @@
 
 import { cn, focusRingOutsetClass } from '@sim/emcn'
 import { Ban, Circle } from '@sim/emcn/icons'
+import { formatCount } from '@sim/utils/formatting'
 import { ResourceSelectionActions } from '@/app/workspace/[workspaceId]/components/resource/components/selection-actions'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 
@@ -46,7 +47,7 @@ export function KnowledgeSelectionActions({
       isLoading={isLoading}
       label={
         <>
-          {count.toLocaleString()} selected
+          {formatCount(count)} selected
           {showSelectAllOption && (
             <>
               {' · '}

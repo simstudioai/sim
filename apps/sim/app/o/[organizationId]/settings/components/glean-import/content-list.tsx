@@ -3,6 +3,7 @@
 import { type ReactNode, useState } from 'react'
 import { Checkbox, ChipLink, cn, Expandable, ExpandableContent, Switch } from '@sim/emcn'
 import { ChevronDown } from '@sim/emcn/icons'
+import { formatCount } from '@sim/utils/formatting'
 import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
 import type {
@@ -105,16 +106,14 @@ function SectionRow({
     if (found === 0) return 'None'
     if (hasImported && selected > 0) {
       const done = Math.min(selected, importedSelected)
-      return `${done.toLocaleString()} of ${selected.toLocaleString()} imported`
+      return `${formatCount(done)} of ${formatCount(selected)} imported`
     }
     if (hasImported) {
-      return imported > 0
-        ? `${imported.toLocaleString()} imported`
-        : `${found.toLocaleString()} found`
+      return imported > 0 ? `${formatCount(imported)} imported` : `${formatCount(found)} found`
     }
     return selected > 0 && selected < found
-      ? `${selected.toLocaleString()} of ${found.toLocaleString()}`
-      : found.toLocaleString()
+      ? `${formatCount(selected)} of ${formatCount(found)}`
+      : formatCount(found)
   }
 
   return (
@@ -147,12 +146,12 @@ function SectionRow({
               {describeCount()}
               {hasImported && deleted > 0 && (
                 <span className='block text-caption text-[var(--text-muted)]'>
-                  {deleted.toLocaleString()} deleted in Sim
+                  {formatCount(deleted)} deleted in Sim
                 </span>
               )}
               {hasImported && blocked === null && failed > 0 && (
                 <span className='block text-caption text-[var(--text-error)]'>
-                  {failed.toLocaleString()} failed
+                  {formatCount(failed)} failed
                 </span>
               )}
             </span>
