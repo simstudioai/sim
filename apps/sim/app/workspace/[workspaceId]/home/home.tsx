@@ -420,14 +420,14 @@ function HomeContent({ chatId, userName, userId, organizationContext }: HomeProp
   }
 
   const hasMessages = messages.length > 0
-  const showChatSkeleton = Boolean(chatId) && !hasMessages && isChatHistoryPending
+  const isChatLoading = Boolean(chatId) && !hasMessages && isChatHistoryPending
   const draftScopeKey = `${workspaceId}:${chatId ?? 'new'}`
 
   // The empty state is the chat pane's content, not a layout of its own. It
   // used to return early, which meant the resource panel and its toggle did
   // not exist until the first message — so there was no way to open a resource
   // while composing the very prompt that needed one.
-  const showEmptyState = !hasMessages && !showChatSkeleton && !retryChatHistory
+  const showEmptyState = !hasMessages && !isChatLoading && !retryChatHistory
 
   return (
     <ChatResourcePanel
@@ -524,7 +524,7 @@ function HomeContent({ chatId, userName, userId, organizationContext }: HomeProp
             workspaceId={workspaceId}
             messages={messages}
             isSending={isSending}
-            isLoading={showChatSkeleton}
+            isLoading={isChatLoading}
             onRetryLoad={retryChatHistory}
             isRetryingLoad={isRetryingChatHistory}
             onSubmit={handleSubmit}
