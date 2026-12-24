@@ -137,6 +137,7 @@ function splitTableTitle(name: string, args: ToolArgs): string {
             providers: 'Listing',
             setup: 'Preparing',
             approve: 'Updating',
+            audience: 'Updating',
           } as Record<string, string>
         )[action] ?? 'Checking'
       return `${verb} ${subject ? `${subject} ` : ''}search ${action === 'providers' ? 'providers' : action === 'setup' ? 'setup' : 'sources'}`
@@ -862,7 +863,7 @@ function cliServiceDisplay(
     /^cli_settings_(account|organization|workspace)_(list|get|open|describe|update|execute)$/.exec(
       name
     )
-  const sources = /^cli_search_sources_(list|get|setup|approve|providers)$/.exec(name)
+  const sources = /^cli_search_sources_(list|get|setup|approve|audience|providers)$/.exec(name)
   const retrieval = {
     cli_workspaces_create: 'workspaces',
     cli_workspaces_list: 'list_workspaces',
@@ -953,6 +954,8 @@ export function getToolDisplayTitle(name: string, args?: Record<string, unknown>
           return `Preparing ${target} setup`
         case 'approve':
           return `${args?.approved === false ? 'Disabling' : 'Enabling'} ${target}`
+        case 'audience':
+          return `Changing who can use ${target}`
         default:
           return 'Checking search sources'
       }

@@ -447,6 +447,79 @@ describe('Search source audience', () => {
     expect(await db.select().from(organizationSearchIntegration).where(saved)).toEqual([])
   })
 
+  describe('turning a source on for grant holders', () => {
+    const turnOnGitlab = () =>
+      approveSearchIntegration.execute({
+        principal: admin,
+        input: {
+          organizationId,
+          connectorType: 'gitlab',
+          approved: true,
+          audience: 'granted',
+          turnOn: true,
+        },
+      })
+
+    afterEach(async () => {
+      await db
+        .delete(organizationSearchIntegration)
+        .where(
+          and(
+            eq(organizationSearchIntegration.organizationId, organizationId),
+            eq(organizationSearchIntegration.connectorType, 'gitlab')
+          )
+        )
+    })
+
+    it('adds a source that is off, already limited', async () => {
+      await turnOnGitlab()
+      expect(await statusFor(admin, 'gitlab')).toMatchObject({
+        approved: true,
+        audience: 'granted',
+      })
+      expect(await statusFor(memberSession, 'gitlab')).toMatchObject({
+        approved: false,
+        withheld: true,
+      })
+    })
+
+    it('leaves a source off when there is no default group to limit it with', async () => {
+      await db.delete(permissionGroup).where(eq(permissionGroup.id, defaultGroupId))
+      await expect(turnOnGitlab()).rejects.toMatchObject({ code: 'validation' })
+      expect((await statusFor(admin, 'gitlab'))?.approved).toBe(false)
+    })
+
+    it('does not disconnect accounts', async () => {
+      await expect(
+        approveSearchIntegration.execute({
+          principal: admin,
+          input: {
+            organizationId,
+            connectorType: 'jira',
+            approved: true,
+            audience: 'granted',
+            turnOn: true,
+            disconnectAccounts: true,
+          },
+        })
+      ).rejects.toMatchObject({ code: 'validation' })
+    })
+  })
+
+  it('tells only admins who can use a source, whatever access they have themselves', async () => {
+    expect((await statusFor(admin))?.audience).toBe('everyone')
+    await setAudience('jira', 'granted')
+    const created = await grant()
+    await db
+      .insert(accessGrantMember)
+      .values({ id: generateId(), grantId: created.id, userId: adminId })
+
+    const seen = await statusFor(admin)
+    expect(seen?.withheld).toBeUndefined()
+    expect(seen?.audience).toBe('granted')
+    expect((await statusFor(memberSession))?.audience).toBeUndefined()
+  })
+
   it('keeps both restrictions when two admins save different sources at once', async () => {
     await Promise.all([setAudience('jira', 'granted'), setAudience('google_drive', 'granted')])
 

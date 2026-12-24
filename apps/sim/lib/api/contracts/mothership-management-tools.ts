@@ -57,7 +57,7 @@ export const managementToolContracts = [
     route: 'sim',
     scope: 'organization',
     description:
-      'Discover and configure organization Search sources. list/get return accessible sources and indexing status; providers returns available integration approvals; approve changes a provider approval when authorized; setup returns the existing connection UI for the user to complete. Put the returned setupUrl in a clickable Markdown link at the end of the reply. Setup does not mean connected or indexed. Use search_workspace and read_document to retrieve source content.',
+      'Discover and configure organization Search sources. list/get return accessible sources and indexing status; providers returns integration approvals and, for admins, the audience of each source that is on; approve turns a source on or off; audience changes who can use a source that is on. To give a source only to some people, first create a grant with the item search_source:<connectorType> and appliesEverywhere (settings, organization section grants), then approve it with audience granted, so it is never open to everyone. Limiting a source keeps accounts connected; to disconnect them, the admin uses Change who can use it in Settings > Sources. setup returns the existing connection UI for the user to complete. Put the returned setupUrl in a clickable Markdown link at the end of the reply. Setup does not mean connected or indexed. Use search_workspace and read_document to retrieve source content.',
     inputSchema: organizationSearchSourcesInputSchema,
   },
 ] as const

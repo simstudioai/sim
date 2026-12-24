@@ -79,6 +79,11 @@ interface ApproveSearchIntegrationInput extends SearchIntegrationInput {
    */
   disconnectAccounts?: boolean
   audience?: SearchSourceAudience
+  /**
+   * With `audience`, also turns the source on, keeping any policy it has. Otherwise an audience sent
+   * without a policy changes only who can use a source that is already on.
+   */
+  turnOn?: boolean
 }
 
 /** How many people have connected a source, shown before an administrator removes or limits it. */
@@ -129,6 +134,10 @@ export const listSearchIntegrations = defineAuthorizedKnowledgeUseCase({
         entry.type === 'service_account' && entry.available ? [entry.providerId] : []
       )
     )
+    /** What the default group alone allows, whatever grants the administrator reading it holds. */
+    const everyone = isAdmin
+      ? await listSearchSourceAccess(context.organizationId, { ...viewer, grants: false })
+      : null
     const integrations = LIVE_SEARCH_SOURCE_TYPES.map(([connectorType]) => {
       const savedProviderId = liveSearchSavedMemberProvider(connectorType)
       const { approved = false, withheld = false } = access.get(connectorType) ?? {}
@@ -136,6 +145,13 @@ export const listSearchIntegrations = defineAuthorizedKnowledgeUseCase({
         connectorType,
         approved: isAdmin ? approved : approved && !withheld,
         ...(approved && withheld ? { withheld } : {}),
+        ...(approved && everyone
+          ? {
+              audience: everyone.get(connectorType)?.withheld
+                ? ('granted' as const)
+                : ('everyone' as const),
+            }
+          : {}),
         ...(policies
           ? {
               policy: livePolicyFor(policies, connectorType),
@@ -262,7 +278,8 @@ export const approveSearchIntegration = defineAuthorizedKnowledgeUseCase({
     if (!source) {
       throw new OrchestrationError('validation', 'This integration is not supported by Sim Search')
     }
-    const limiting = input.audience === 'granted' && !input.policy
+    const audienceOnly = input.audience !== undefined && !input.policy && !input.turnOn
+    const limiting = audienceOnly && input.audience === 'granted'
     if (input.approved && input.disconnectAccounts && !limiting)
       throw new OrchestrationError(
         'validation',
@@ -296,10 +313,10 @@ export const approveSearchIntegration = defineAuthorizedKnowledgeUseCase({
     if (audience && !input.approved)
       throw new OrchestrationError('validation', 'Approve the source to choose who can use it')
     /**
-     * Without a policy, only who can use the source changes: no account setup, and a source another
+     * Here only who can use the source changes: no account setup, and a source another
      * admin has since turned off stays off.
      */
-    if (audience && !input.policy) {
+    if (audience && audienceOnly) {
       const { audienceChange, disconnected } = await db
         .transaction(async (tx) => {
           await lockOrganizationSearchApproval(tx, organizationId)

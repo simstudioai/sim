@@ -130,6 +130,50 @@ describe('Search source direct tool', () => {
       setupUrl: '/o/actual-org/settings/integrations?addConnector=gmail&source-access=members',
     })
   })
+  it('turns a source on for grant holders only, without replacing its settings', async () => {
+    mocks.approve.mockResolvedValueOnce({
+      connectorType: 'gmail',
+      approved: true,
+      changed: false,
+      audienceChange: { id: 'group', config: { hideTablesTab: true } },
+    })
+    expect(
+      await tool.execute(
+        { action: 'approve', connectorType: 'gmail', approved: true, audience: 'granted' },
+        context
+      )
+    ).toEqual({
+      action: 'approve',
+      connectorType: 'gmail',
+      approved: true,
+      changed: true,
+      audience: 'granted',
+    })
+    expect(mocks.approve).toHaveBeenCalledWith(
+      expect.objectContaining({
+        input: {
+          organizationId: 'actual-org',
+          connectorType: 'gmail',
+          approved: true,
+          audience: 'granted',
+          turnOn: true,
+        },
+      })
+    )
+  })
+  it('changes who can use a source without asking to turn it on', async () => {
+    await tool.execute({ action: 'audience', connectorType: 'gmail', audience: 'granted' }, context)
+    expect(mocks.approve).toHaveBeenCalledWith(
+      expect.objectContaining({
+        input: {
+          organizationId: 'actual-org',
+          connectorType: 'gmail',
+          approved: true,
+          audience: 'granted',
+        },
+      })
+    )
+  })
   it('rejects unsupported provider access modes', async () => {
     await expect(
       tool.execute({ action: 'setup', connectorType: 'gmail', accessMode: 'admin' }, context)

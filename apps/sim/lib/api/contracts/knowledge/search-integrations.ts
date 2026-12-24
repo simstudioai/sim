@@ -11,12 +11,17 @@ export const searchIntegrationApprovalSchema = z.object({
 })
 export type SearchIntegrationApproval = z.output<typeof searchIntegrationApprovalSchema>
 
+export const searchSourceAudienceSchema = z.enum(['everyone', 'granted'])
+export type SearchSourceAudience = z.output<typeof searchSourceAudienceSchema>
+
 export const searchIntegrationStatusSchema = searchIntegrationApprovalSchema.extend({
   /**
    * Set when the source is on for the organization but the viewer needs a grant to use it. Only an
    * administrator, who can still set it up, also sees it as approved.
    */
   withheld: z.boolean().optional(),
+  /** Who can use a source that is on: everyone, or only people with a grant. Only administrators see it. */
+  audience: searchSourceAudienceSchema.optional(),
   available: z.boolean().optional(),
   configuredServiceSource: z.boolean().optional(),
 })
@@ -64,11 +69,8 @@ const updateSearchIntegrationBodySchema = searchIntegrationApprovalSchema.extend
    * Who can use the source: everyone, or only people with a grant. Omitted, it stays as it is.
    * Sent without `policy`, it changes only this, and is refused for a source that is not on.
    */
-  audience: z.enum(['everyone', 'granted']).optional(),
+  audience: searchSourceAudienceSchema.optional(),
 })
-export type SearchSourceAudience = NonNullable<
-  z.output<typeof updateSearchIntegrationBodySchema>['audience']
->
 export type UpdateSearchIntegrationBody = z.input<typeof updateSearchIntegrationBodySchema>
 export const updateSearchIntegrationContract = defineRouteContract({
   method: 'PUT',

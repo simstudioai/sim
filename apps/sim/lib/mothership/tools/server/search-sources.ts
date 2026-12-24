@@ -33,7 +33,7 @@ export const organizationSearchSourcesServerTool: BaseServerTool<
   name: 'search_sources',
   inputSchema: organizationSearchSourcesInputSchema,
   outputSchema: organizationSearchSourcesOutputSchema,
-  writes: (args) => args.action === 'approve',
+  writes: (args) => args.action === 'approve' || args.action === 'audience',
   async execute(args, context) {
     if (context?.requestMode !== 'agent' && context?.requestMode !== 'plan')
       throw new OrchestrationError('forbidden', 'Search source controls require Mothership')
@@ -82,15 +82,27 @@ export const organizationSearchSourcesServerTool: BaseServerTool<
           providers: await listSearchIntegrations.execute({ principal, input: owner }),
         }
       }
-      case 'approve': {
+      case 'approve':
+      case 'audience': {
         const { approveSearchIntegration } =
           await import('@/ee/sim-search/application/search-integrations')
+        const { action, connectorType, audience } = input
+        const result = await approveSearchIntegration.execute({
+          principal,
+          input: {
+            ...owner,
+            connectorType,
+            approved: action === 'audience' || input.approved,
+            ...(audience && { audience }),
+            ...(action === 'approve' && audience && { turnOn: true }),
+          },
+        })
         return {
-          action: input.action,
-          ...(await approveSearchIntegration.execute({
-            principal,
-            input: { ...owner, connectorType: input.connectorType, approved: input.approved },
-          })),
+          action,
+          connectorType: result.connectorType,
+          approved: result.approved,
+          changed: result.changed || Boolean(result.audienceChange),
+          ...(audience && { audience }),
         }
       }
       case 'setup': {
