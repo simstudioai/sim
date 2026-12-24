@@ -192,7 +192,7 @@ export function CalendarTimeline({ calendar, timeZone }: CalendarTimelineProps) 
             key={hour}
             data-day-start={hour * 60 === DEFAULT_SCROLL_MINUTE || undefined}
             aria-hidden='true'
-            className='col-span-2 -mt-2 flex items-start gap-1 self-start text-caption text-[var(--text-muted)] after:mt-2 after:h-px after:flex-1 after:bg-[var(--border)] after:content-[""]'
+            className='col-[1/-1] -mt-2 flex items-start gap-1 self-start text-caption text-[var(--text-muted)] after:mt-2 after:h-px after:flex-1 after:bg-[var(--border)] after:content-[""]'
             style={{
               gridRow: gridRow(hour * 60, 60),
               visibility:
@@ -239,7 +239,7 @@ export function CalendarTimeline({ calendar, timeZone }: CalendarTimelineProps) 
           <span
             data-now
             aria-label='Current time'
-            className='pointer-events-none col-span-2 flex items-center gap-1 self-center text-caption text-[var(--text-muted)] after:h-px after:flex-1 after:bg-[var(--text-muted)] after:content-[""]'
+            className='pointer-events-none col-[1/-1] flex items-center gap-1 self-center text-caption text-[var(--text-muted)] after:h-px after:flex-1 after:bg-[var(--text-muted)] after:content-[""]'
             style={{ gridRow: gridRow(nowMinute) }}
           >
             <span className='w-12 shrink-0 tabular-nums'>
