@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { ChipLink, cn, focusRingOutsetClass } from '@sim/emcn'
+import { ChipLink, cn, EmptyLine, focusRingOutsetClass } from '@sim/emcn'
 import { useQueryStates } from 'nuqs'
 import { ResourceLoadError, ResourceNoResults } from '@/components/resource-states'
 import { ActivityStatus } from '@/components/ui/activity-status'
@@ -170,7 +170,7 @@ function LiveSearchResults({
           <ActivityStatus label={isPending ? 'Searching' : 'Updating results'} isActive />
         </div>
       )}
-      {awaitingRange && <p className='px-2 py-2 text-caption'>Choose the days to search</p>}
+      {awaitingRange && <EmptyLine inset='row'>Choose the days to search</EmptyLine>}
       {isError && (
         <ResourceLoadError
           message="Couldn't run search"
@@ -198,10 +198,8 @@ function LiveSearchResults({
         </div>
       )}
       {!isFetching && data?.live && accounts.length === 0 && (
-        <div className='flex items-center gap-2 px-2 py-2'>
-          <p role='status' className='text-caption text-[var(--text-muted)]'>
-            No connected apps for this search
-          </p>
+        <EmptyLine inset='row'>
+          <span role='status'>No connected apps for this search</span>
           <ChipLink
             variant='border-shadow'
             href={
@@ -212,7 +210,7 @@ function LiveSearchResults({
           >
             Connect apps
           </ChipLink>
-        </div>
+        </EmptyLine>
       )}
       {someUnsearched && (documents.length > 0 || noneSearched) && (
         <p role='status' className='px-2 py-1 text-caption leading-4.5 text-[var(--text-muted)]'>

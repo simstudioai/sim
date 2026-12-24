@@ -261,7 +261,7 @@ function LineChartComponent({
         )}
         style={{ height }}
       >
-        <EmptyLine>No data</EmptyLine>
+        <EmptyLine>No data in this time range</EmptyLine>
       </div>
     )
   }

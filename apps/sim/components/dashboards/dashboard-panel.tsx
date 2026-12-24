@@ -3,6 +3,7 @@
 import {
   cn,
   DashboardMetric,
+  EmptyLine,
   Table,
   TableBody,
   TableCell,
@@ -232,15 +233,13 @@ export function DashboardPanel({
                   />
                 )}
                 {data.rows.length === 0 && (
-                  <p className='absolute inset-0 grid place-items-center bg-[var(--bg)] text-caption text-[var(--text-muted)]'>
+                  <EmptyLine className='absolute inset-0 items-start bg-[var(--bg)]'>
                     No data in this time range
-                  </p>
+                  </EmptyLine>
                 )}
               </>
             ) : data.rows.length === 0 ? (
-              <p className='grid h-full place-items-center text-caption text-[var(--text-muted)]'>
-                No data in this time range
-              </p>
+              <EmptyLine>No data in this time range</EmptyLine>
             ) : (
               <ResultsTable
                 data={data}

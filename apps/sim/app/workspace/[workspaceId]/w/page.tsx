@@ -1,10 +1,11 @@
 'use client'
 
 import { useEffect } from 'react'
-import { Chip } from '@sim/emcn'
+import { Chip, cn } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { ReactFlowProvider } from '@xyflow/react'
 import { useParams, useRouter } from 'next/navigation'
+import { EmptyState } from '@/components/empty-state/empty-state'
 import { ResourceLoadError } from '@/components/resource-states'
 import { ApplicationLoading } from '@/app/_shell/application-loading'
 import { WorkflowScopeProvider } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
@@ -62,7 +63,12 @@ export default function WorkflowsPage() {
   return (
     <div className='flex size-full flex-col overflow-hidden bg-[var(--bg)]'>
       <div className='relative size-full flex-1 bg-[var(--bg)]'>
-        <div className='workflow-container flex h-full items-center justify-center bg-[var(--bg)]'>
+        <div
+          className={cn(
+            'workflow-container flex h-full bg-[var(--bg)]',
+            !isEmpty && 'items-center justify-center'
+          )}
+        >
           {loadFailed ? (
             // This is the landing route now, so a failed list fetch would
             // otherwise spin forever with nothing but a log line.
@@ -72,27 +78,24 @@ export default function WorkflowsPage() {
               onRetry={() => void refetch()}
             />
           ) : isEmpty ? (
-            <div className='flex flex-col items-center gap-3 text-center text-[var(--text-muted)]'>
-              <div>
-                <p className='text-control'>No workflows yet</p>
-                {!hasEditRole && (
-                  <p className='mt-1 text-caption'>Ask a workspace admin to create one</p>
-                )}
-              </div>
-              {/* The create mutation navigates optimistically, so offering it
-                  without write access would strand a read-only member on a
-                  workflow the server declined to create. */}
-              {hasEditRole && (
-                <Chip
-                  variant='primary'
-                  onClick={handleCreateWorkflow}
-                  disabled={Boolean(editPausedReason) || isCreatingWorkflow}
-                  disabledReason={editPausedReason}
-                >
-                  {isCreatingWorkflow ? 'Creating…' : 'New workflow'}
-                </Chip>
-              )}
-            </div>
+            <EmptyState
+              title='No workflows yet'
+              description={hasEditRole ? undefined : 'Ask a workspace admin to create one'}
+              action={
+                // The create mutation navigates optimistically, so offering it without write
+                // access would strand a read-only member on a workflow the server declined to create.
+                hasEditRole && (
+                  <Chip
+                    variant='primary'
+                    onClick={handleCreateWorkflow}
+                    disabled={Boolean(editPausedReason) || isCreatingWorkflow}
+                    disabledReason={editPausedReason}
+                  >
+                    {isCreatingWorkflow ? 'Creating…' : 'New workflow'}
+                  </Chip>
+                )
+              }
+            />
           ) : (
             <ApplicationLoading fullScreen={false} />
           )}
