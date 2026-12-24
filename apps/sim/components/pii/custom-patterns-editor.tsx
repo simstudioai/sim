@@ -1,6 +1,6 @@
 'use client'
 
-import { Button, Chip, ChipInput } from '@sim/emcn'
+import { Button, Chip, ChipInput, FieldError } from '@sim/emcn'
 import { Plus, Trash } from '@sim/emcn/icons'
 import type { CustomPiiPattern } from '@/lib/guardrails/pii-entities'
 import { validateRegexPattern } from '@/lib/guardrails/validate-regex'
@@ -79,11 +79,7 @@ export function CustomPatternsEditor({ patterns, onChange }: CustomPatternsEdito
                 <Trash className='size-4' />
               </Button>
             </div>
-            {error && (
-              <span role='alert' className='text-caption text-[var(--text-error)]'>
-                {error}
-              </span>
-            )}
+            {error && <FieldError>{error}</FieldError>}
           </div>
         )
       })}

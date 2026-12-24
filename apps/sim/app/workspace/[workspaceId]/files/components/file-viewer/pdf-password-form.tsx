@@ -1,7 +1,7 @@
 'use client'
 
 import { type FormEvent, useId, useState } from 'react'
-import { Chip, ChipInput } from '@sim/emcn'
+import { Chip, ChipInput, FieldError } from '@sim/emcn'
 
 interface PdfPasswordFormProps {
   /** The last password given was refused. */
@@ -57,11 +57,7 @@ export function PdfPasswordForm({ isIncorrect, onSubmit }: PdfPasswordFormProps)
         aria-describedby={showsError ? errorId : undefined}
         onChange={(event) => setPassword(event.target.value)}
       />
-      {showsError && (
-        <p id={errorId} role='alert' className='text-caption text-[var(--text-error)]'>
-          Incorrect password
-        </p>
-      )}
+      {showsError && <FieldError id={errorId}>Incorrect password</FieldError>}
       <div className='flex justify-end gap-2'>
         <Chip type='button' onClick={handleCancel}>
           Cancel

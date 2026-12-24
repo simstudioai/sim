@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { ChipConfirmModal } from '@sim/emcn'
+import { ChipConfirmModal, FieldError } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
@@ -14,7 +14,6 @@ import {
   CustomToolSchemaField,
   extractSchemaIdentity,
   extractSchemaParameters,
-  FieldErrorText,
   FUNCTION_NAME_LOCKED,
   useCodeGeneration,
   useSchemaGeneration,
@@ -227,7 +226,11 @@ export function CustomToolDetail({
       >
         <SettingsSection
           label='Schema'
-          headerAccessory={schemaError ? <FieldErrorText>{schemaError}</FieldErrorText> : undefined}
+          headerAccessory={
+            schemaError ? (
+              <FieldError className='min-w-0 truncate'>{schemaError}</FieldError>
+            ) : undefined
+          }
           actions={
             controlsDisabled ? undefined : (
               <GeneratePrompt
@@ -255,7 +258,11 @@ export function CustomToolDetail({
 
         <SettingsSection
           label='Code'
-          headerAccessory={codeError ? <FieldErrorText>{codeError}</FieldErrorText> : undefined}
+          headerAccessory={
+            codeError ? (
+              <FieldError className='min-w-0 truncate'>{codeError}</FieldError>
+            ) : undefined
+          }
           actions={
             controlsDisabled ? undefined : (
               <GeneratePrompt

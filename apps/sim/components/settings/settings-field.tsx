@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { cn, Label } from '@sim/emcn'
+import { cn, FieldError, Label } from '@sim/emcn'
 
 interface SettingsFieldProps {
   label: ReactNode
@@ -45,9 +45,7 @@ export function SettingsField({
         children
       )}
       {error ? (
-        <p role='alert' className='text-caption text-[var(--text-error)]'>
-          {error}
-        </p>
+        <FieldError>{error}</FieldError>
       ) : hint ? (
         <p className='text-caption text-[var(--text-muted)]'>{hint}</p>
       ) : null}

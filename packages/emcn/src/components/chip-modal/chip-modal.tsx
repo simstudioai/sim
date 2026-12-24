@@ -49,6 +49,7 @@ import { ChipInput } from '../chip-input/chip-input'
 import { ChipTextarea } from '../chip-textarea/chip-textarea'
 import { Chip, type ChipProps } from '../chip/chip'
 import { chipContentIconClass, chipContentLabelClass, focusRingClass } from '../chip/chrome'
+import { FieldError } from '../field-error/field-error'
 import { Label } from '../label/label'
 import { focusFirstTextInputIn, isElementVisible } from '../modal/auto-focus'
 import { Modal, ModalContent, useModalDismissDisabled } from '../modal/modal'
@@ -71,7 +72,6 @@ export function ChipModalSeparator({ className }: { className?: string }) {
  * or padding needed here. Standalone submit errors ({@link ChipModalError})
  * sit outside any field and therefore manage their own `mt-1 px-2`.
  */
-const CHIP_MODAL_FIELD_ERROR_CLASS = 'text-[var(--text-error)] text-caption'
 /** A dialog title: 18/28 at the medium weight, tracked -0.01em. */
 const CHIP_MODAL_TITLE_CLASS = 'text-lg leading-7 font-medium tracking-title'
 
@@ -745,9 +745,7 @@ function ChipModalField<T extends string = string>(props: ChipModalFieldProps<T>
       )}
       {renderChipModalControl(props, id, errorId, hintId, labelId)}
       {error && props.type !== 'emails' ? (
-        <p id={errorId} role='alert' className={CHIP_MODAL_FIELD_ERROR_CLASS}>
-          {error}
-        </p>
+        <FieldError id={errorId}>{error}</FieldError>
       ) : hint ? (
         <p id={hintId} className='text-caption text-[var(--text-muted)]'>
           {hint}
@@ -1022,11 +1020,7 @@ function ChipModalEmailsControl({
         disabled={disabled}
         onDraftChange={onDraftChange}
       />
-      {error && (
-        <p id={errorId} role='alert' className={CHIP_MODAL_FIELD_ERROR_CLASS}>
-          {error}
-        </p>
-      )}
+      {error && <FieldError id={errorId}>{error}</FieldError>}
     </>
   )
 }
@@ -1794,19 +1788,9 @@ interface ChipModalErrorProps extends React.HTMLAttributes<HTMLParagraphElement>
  * ```
  */
 const ChipModalError = React.forwardRef<HTMLParagraphElement, ChipModalErrorProps>(
-  ({ className, children, ...props }, ref) => {
-    if (!children) return null
-    return (
-      <p
-        ref={ref}
-        role='alert'
-        className={cn('mt-1 px-2 text-caption text-[var(--text-error)]', className)}
-        {...props}
-      >
-        {children}
-      </p>
-    )
-  }
+  ({ className, ...props }, ref) => (
+    <FieldError ref={ref} className={cn('mt-1 px-2', className)} {...props} />
+  )
 )
 
 ChipModalError.displayName = 'ChipModalError'

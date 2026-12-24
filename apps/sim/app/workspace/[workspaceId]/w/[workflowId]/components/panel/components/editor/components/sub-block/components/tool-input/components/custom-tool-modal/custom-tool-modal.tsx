@@ -8,6 +8,7 @@ import {
   ChipModalFooter,
   ChipModalHeader,
   ChipSwitch,
+  FieldError,
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -17,7 +18,6 @@ import {
   CustomToolCodeField,
   CustomToolSchemaField,
   extractSchemaParameters,
-  FieldErrorText,
   FUNCTION_NAME_LOCKED,
   useCodeGeneration,
   useSchemaGeneration,
@@ -334,7 +334,7 @@ export function CustomToolModal({
                 value={activeSection}
                 onChange={setActiveSection}
               />
-              {activeError && <FieldErrorText>{activeError}</FieldErrorText>}
+              <FieldError className='min-w-0 truncate'>{activeError}</FieldError>
             </div>
             {/*
               Keyed by section so switching tabs resets the inline prompt — one

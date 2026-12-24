@@ -13,6 +13,7 @@ import {
   cn,
   Code,
   EmptyLine,
+  FieldError,
   Label,
   pageHeadingClassName,
   Section,
@@ -913,9 +914,7 @@ export default function ResumeExecutionPage({
                             )}
                             {renderFieldInput(field)}
                             {formErrors[field.name] && (
-                              <p role='alert' className='text-caption text-[var(--text-error)]'>
-                                {formErrors[field.name]}
-                              </p>
+                              <FieldError>{formErrors[field.name]}</FieldError>
                             )}
                           </div>
                         ))}

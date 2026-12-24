@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Button, cn, Download, focusRingClass, Spinner } from '@sim/emcn'
+import { Button, cn, Download, FieldError, focusRingClass, Spinner } from '@sim/emcn'
 import { DefaultFileIcon, Music } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { sleep } from '@sim/utils/helpers'
@@ -184,7 +184,7 @@ export function ChatFileDownload({ file }: ChatFileDownloadProps) {
         </span>
       </button>
       {downloadError && (
-        <p role='alert' className='text-caption text-[var(--text-error)]'>
+        <FieldError>
           {downloadError.directUrl ? (
             <>
               Couldn't download automatically.{' '}
@@ -201,7 +201,7 @@ export function ChatFileDownload({ file }: ChatFileDownloadProps) {
           ) : (
             "Couldn't download this file. Try again or request a new copy."
           )}
-        </p>
+        </FieldError>
       )}
     </div>
   )
@@ -257,10 +257,10 @@ export function ChatFileDownloadAll({ files }: ChatFileDownloadAllProps) {
         {isDownloading ? <Spinner /> : <Download className='size-4' />}
       </Button>
       {failedCount > 0 && (
-        <p role='alert' className='text-caption text-[var(--text-error)]'>
+        <FieldError>
           Couldn't download {failedCount} {failedCount === 1 ? 'file' : 'files'}. Try downloading
           them individually.
-        </p>
+        </FieldError>
       )}
     </div>
   )

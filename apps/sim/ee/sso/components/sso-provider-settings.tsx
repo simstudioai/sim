@@ -9,6 +9,7 @@ import {
   ChipDropdown,
   ChipInput,
   ChipTextarea,
+  FieldError,
   Switch,
   toast,
 } from '@sim/emcn'
@@ -569,9 +570,9 @@ export function SsoProviderSettings({
           ) : (
             <SettingsPanel tabs={tabs} actions={ownerActions} />
           ))}
-        <p role='alert' className='text-caption text-[var(--text-error)]'>
+        <FieldError>
           Couldn't read this provider's saved configuration. Delete it and add it again.
-        </p>
+        </FieldError>
       </div>
     )
   }

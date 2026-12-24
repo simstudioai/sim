@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { ChipCombobox, type ComboboxOption } from '@sim/emcn'
+import { ChipCombobox, type ComboboxOption, FieldError } from '@sim/emcn'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
@@ -97,11 +97,7 @@ export function AgentDefault({ config, providerIds, workspaceId, onChange }: Age
           onOpenChange={setOpen}
           className='w-full'
         />
-        {error && (
-          <p role='alert' className='text-caption text-[var(--text-error)]'>
-            {error}
-          </p>
-        )}
+        {error && <FieldError>{error}</FieldError>}
       </div>
     </SettingsSection>
   )

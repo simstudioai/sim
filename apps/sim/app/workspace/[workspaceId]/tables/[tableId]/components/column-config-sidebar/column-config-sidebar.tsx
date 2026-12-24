@@ -7,6 +7,7 @@ import {
   ChipInput,
   DetailsPanel,
   FieldDivider,
+  FieldError,
   Label,
   Switch,
   toast,
@@ -18,7 +19,6 @@ import type { ColumnDefinition, SelectOption } from '@/lib/table'
 import { getCurrencyOptions } from '@/lib/table/currency-format'
 import { useLogDetailsResize } from '@/app/workspace/[workspaceId]/logs/hooks'
 import {
-  FieldError,
   RequiredLabel,
   SidebarHeader,
 } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/sidebar-fields'
@@ -283,8 +283,12 @@ function ColumnConfigBody({
               error={Boolean((showValidation && !trimmedName) || nameError)}
               aria-invalid={(showValidation && !trimmedName) || nameError ? true : undefined}
             />
-            {showValidation && !trimmedName && <FieldError message='Column name is required' />}
-            {nameError && !(showValidation && !trimmedName) && <FieldError message={nameError} />}
+            {showValidation && !trimmedName && (
+              <FieldError className='pl-0.5'>Column name is required</FieldError>
+            )}
+            {nameError && !(showValidation && !trimmedName) && (
+              <FieldError className='pl-0.5'>{nameError}</FieldError>
+            )}
           </div>
 
           {config.mode === 'edit' && (
@@ -346,7 +350,7 @@ function ColumnConfigBody({
                     if (optionsError) setOptionsError(null)
                   }}
                 />
-                {optionsError && <FieldError message={optionsError} />}
+                {optionsError && <FieldError className='pl-0.5'>{optionsError}</FieldError>}
               </div>
               <FieldDivider />
               <div className='flex items-center justify-between pl-0.5'>

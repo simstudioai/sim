@@ -13,6 +13,7 @@ import {
   Combobox,
   type ComboboxOption,
   EmptyLine,
+  FieldError,
   getCodeEditorProps,
   Input,
   Label,
@@ -525,9 +526,7 @@ export function Variables({ canEdit, pausedReason }: VariablesProps) {
                           disabled={readOnly}
                         />
                         {nameErrors[variable.id] && (
-                          <p className='text-caption text-[var(--text-error)]' role='alert'>
-                            {nameErrors[variable.id]}
-                          </p>
+                          <FieldError>{nameErrors[variable.id]}</FieldError>
                         )}
                       </div>
 

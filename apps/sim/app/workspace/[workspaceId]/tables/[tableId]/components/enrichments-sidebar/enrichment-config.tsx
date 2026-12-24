@@ -9,6 +9,7 @@ import {
   CollapsibleCard,
   EmptyLine,
   FieldDivider,
+  FieldError,
   Label,
   Switch,
   toast,
@@ -19,10 +20,7 @@ import type { AddWorkflowGroupBodyInput } from '@/lib/api/contracts/tables'
 import type { ColumnDefinition, WorkflowGroup, WorkflowGroupOutput } from '@/lib/table'
 import { columnMatchesRef, getColumnId } from '@/lib/table/column-keys'
 import { deriveOutputColumnName } from '@/lib/table/column-naming'
-import {
-  FieldError,
-  SidebarHeader,
-} from '@/app/workspace/[workspaceId]/tables/[tableId]/components/sidebar-fields'
+import { SidebarHeader } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/sidebar-fields'
 import type { EnrichmentConfig as EnrichmentDef } from '@/enrichments/types'
 import {
   useAddWorkflowGroup,
@@ -269,7 +267,7 @@ export function EnrichmentConfig({
                     }
                   />
                   {showValidation && input.required && !inputMappings[input.id] && (
-                    <FieldError message='Required' />
+                    <FieldError className='pl-0.5'>Required</FieldError>
                   )}
                 </CollapsibleCard>
               ))}
@@ -307,7 +305,7 @@ export function EnrichmentConfig({
                     autoComplete='off'
                     error={Boolean(outErr)}
                   />
-                  {outErr && <FieldError message={outErr} />}
+                  {outErr && <FieldError className='pl-0.5'>{outErr}</FieldError>}
                 </CollapsibleCard>
               )
             })}

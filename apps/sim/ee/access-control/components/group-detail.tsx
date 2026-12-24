@@ -7,6 +7,7 @@ import {
   ChipInput,
   ChipTabs,
   EmptyLine,
+  FieldError,
   Label,
   Switch,
 } from '@sim/emcn'
@@ -648,11 +649,7 @@ export function GroupDetail({
                   maxLength={100}
                   error={!trimmedName}
                 />
-                {!trimmedName && (
-                  <p role='alert' className='text-caption text-[var(--text-error)]'>
-                    Name is required
-                  </p>
-                )}
+                {!trimmedName && <FieldError>Name is required</FieldError>}
               </div>
               <div className='flex flex-col gap-2'>
                 <Label htmlFor='permission-group-description' className='leading-5'>
