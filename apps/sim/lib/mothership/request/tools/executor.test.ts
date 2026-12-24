@@ -1123,6 +1123,42 @@ describe('executeToolAndReport provenance isolation', () => {
       })
     )
   })
+
+  it.each([
+    ['succeeds', async () => ({ success: true, output: { text: 'customer-output-text' } })],
+    ['fails', async () => ({ success: false, error: 'no row matches customer-output-text' })],
+    [
+      'throws',
+      async () => {
+        throw new Error('no row matches customer-output-text')
+      },
+    ],
+  ])('logs only metadata when a tool %s, never its arguments or result', async (_, run) => {
+    const executionLogger = getMockLogger('CopilotSseToolExecution')
+    const levels = [executionLogger?.info, executionLogger?.warn, executionLogger?.error]
+    for (const level of levels) level?.mockClear()
+    executeTool.mockImplementationOnce(run)
+    const toolCall: ToolCallState = {
+      ...buildPendingToolCall(),
+      params: { query: 'customer-param-text' },
+    }
+
+    await executeToolAndReport(
+      toolCall.id,
+      buildStreamingContext(toolCall),
+      {
+        userId: 'user-1',
+        workflowId: 'workflow-1',
+        resolvedSecretTraceRegistry: new ResolvedSecretTraceRegistry(),
+      },
+      { onEvent }
+    )
+
+    const logged = JSON.stringify(levels.map((level) => level?.mock.calls))
+    expect(logged).toContain('test_tool')
+    expect(logged).not.toContain('customer-param-text')
+    expect(logged).not.toContain('customer-output-text')
+  })
 })
 
 describe('watchdog completion provenance', () => {

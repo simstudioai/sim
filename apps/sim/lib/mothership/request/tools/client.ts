@@ -1,6 +1,6 @@
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { filterUndefined, isPlainRecord } from '@sim/utils/object'
+import { getSafeErrorDiagnostics } from '@/lib/core/errors/diagnostics'
 import {
   ASYNC_TOOL_CONFIRMATION_STATUS,
   type AsyncTerminalCompletionSnapshot,
@@ -294,7 +294,7 @@ export async function waitForClientToolCompletion({
     } catch (error) {
       logger.warn('Failed to persist projected client tool result', {
         toolCallId,
-        error: getErrorMessage(error),
+        error: getSafeErrorDiagnostics(error),
       })
       return unavailableClientCompletion(completion.status)
     }
@@ -387,7 +387,7 @@ export async function waitForWorkflowToolCompletion({
           toolCallId,
           workflowId,
           executionId,
-          error: getErrorMessage(error),
+          error: getSafeErrorDiagnostics(error),
         })
         return [null, undefined, undefined] as const
       })
@@ -415,7 +415,7 @@ export async function waitForWorkflowToolCompletion({
         toolCallId,
         workflowId,
         executionId,
-        error: getErrorMessage(error),
+        error: getSafeErrorDiagnostics(error),
       })
     }
 
@@ -473,7 +473,7 @@ export async function waitForWorkflowToolCompletion({
         toolCallId,
         workflowId,
         executionId,
-        error: getErrorMessage(error),
+        error: getSafeErrorDiagnostics(error),
       })
     }
   } finally {
@@ -551,7 +551,7 @@ export async function waitForWorkflowToolCompletion({
       toolCallId,
       workflowId,
       executionId,
-      error: getErrorMessage(error),
+      error: getSafeErrorDiagnostics(error),
     })
   }
 

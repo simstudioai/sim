@@ -3,7 +3,7 @@ import { sanitizeForLogging } from '@/lib/core/security/redaction'
 
 const MAX_DIAGNOSTIC_FIELD_LENGTH = 100
 
-export interface McpSafeErrorDiagnostics {
+export interface SafeErrorDiagnostics {
   name: string
   code: string | undefined
   errno: string | undefined
@@ -11,7 +11,7 @@ export interface McpSafeErrorDiagnostics {
 }
 
 /** Returns bounded structural error fields without messages, causes, or session identifiers. */
-export function getMcpSafeErrorDiagnostics(error: unknown): McpSafeErrorDiagnostics {
+export function getSafeErrorDiagnostics(error: unknown): SafeErrorDiagnostics {
   const described = describeError(error)
   const sanitizeOptional = (value: string | undefined) =>
     value === undefined ? undefined : sanitizeForLogging(value, MAX_DIAGNOSTIC_FIELD_LENGTH)

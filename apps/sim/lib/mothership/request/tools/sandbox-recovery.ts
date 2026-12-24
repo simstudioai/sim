@@ -1,5 +1,5 @@
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
+import { getSafeErrorDiagnostics } from '@/lib/core/errors/diagnostics'
 import { getSandboxProvider } from '@/lib/execution/remote-sandbox/provider'
 import { withSandboxSessionLock } from '@/lib/execution/remote-sandbox/session-lock'
 import type { SessionProcessIdentity } from '@/lib/execution/remote-sandbox/session-process'
@@ -45,7 +45,7 @@ export async function recoverSandboxProcesses(
         logger.warn('Sandbox command remains unresolved', {
           toolCallId: process.toolCallId,
           processId: process.id,
-          error: getErrorMessage(error),
+          error: getSafeErrorDiagnostics(error),
         })
       }
     })
@@ -95,7 +95,7 @@ export async function terminateUnstoppableSandboxes(
                 logger.warn('Terminated sandbox command receipt could not be settled', {
                   sandboxId,
                   processId: receipt.id,
-                  error: getErrorMessage(error),
+                  error: getSafeErrorDiagnostics(error),
                 })
               })
             )
@@ -104,7 +104,7 @@ export async function terminateUnstoppableSandboxes(
       } catch (error) {
         logger.warn('Sandbox could not be terminated; its commands remain unresolved', {
           sandboxId,
-          error: getErrorMessage(error),
+          error: getSafeErrorDiagnostics(error),
         })
       }
     })

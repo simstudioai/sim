@@ -1,6 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { TERMINAL_TOOL_NAME, type TerminalOperation } from '@sim/terminal-protocol'
-import { getErrorMessage } from '@sim/utils/errors'
+import { getSafeErrorDiagnostics } from '@/lib/core/errors/diagnostics'
 import { cliCommandToolName } from '@/lib/mothership/agent-cli/approval'
 import type { AsyncCompletionSignal } from '@/lib/mothership/async-runs/lifecycle'
 import { PERMISSION_WAIT_TIMEOUT_MS } from '@/lib/mothership/constants'
@@ -178,7 +178,7 @@ async function emitGateResult(
     logger.warn('Failed to emit permission gate tool result', {
       toolCallId,
       toolName,
-      error: getErrorMessage(err),
+      error: getSafeErrorDiagnostics(err),
     })
   }
 }
@@ -213,7 +213,7 @@ async function emitApprovedCall(
     logger.warn('Failed to emit approved tool call frame', {
       toolCallId,
       toolName,
-      error: getErrorMessage(err),
+      error: getSafeErrorDiagnostics(err),
     })
   }
 }

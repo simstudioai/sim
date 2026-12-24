@@ -160,7 +160,6 @@
     "apps/sim/lib/execution/preprocessing.test.ts": 1,
     "apps/sim/lib/logs/execution/logging-session.test.ts": 1,
     "apps/sim/lib/mcp/domain-check.test.ts": 1,
-    "apps/sim/lib/mcp/error-diagnostics.test.ts": 1,
     "apps/sim/lib/mcp/oauth/revoke.test.ts": 1,
     "apps/sim/lib/mcp/oauth/storage.test.ts": 1,
     "apps/sim/lib/mcp/storage/factory.ts": 2,

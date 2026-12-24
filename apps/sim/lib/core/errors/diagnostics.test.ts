@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { getMcpSafeErrorDiagnostics } from './error-diagnostics'
+import { getSafeErrorDiagnostics } from '@/lib/core/errors/diagnostics'
 
-describe('getMcpSafeErrorDiagnostics', () => {
+describe('getSafeErrorDiagnostics', () => {
   it('redacts and truncates structural fields without emitting message text', () => {
     const secret = 'sk-abcdefghijklmnopqrstuvwxyz1234567890'
     const error = Object.assign(new Error(`message contains ${secret}`), {
@@ -12,7 +12,7 @@ describe('getMcpSafeErrorDiagnostics', () => {
       sessionId: secret,
     })
 
-    const diagnostics = getMcpSafeErrorDiagnostics(error)
+    const diagnostics = getSafeErrorDiagnostics(error)
 
     expect(diagnostics).toEqual({
       name: expect.any(String),
