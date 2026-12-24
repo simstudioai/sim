@@ -13,7 +13,6 @@ import {
   MenuActionItems,
   MenuLoadingRow,
   OverflowText,
-  Tooltip,
 } from '@sim/emcn'
 import { ArrowUpRight, MoreHorizontal, Pencil, Pin, Plus } from '@sim/emcn/icons'
 import Link from 'next/link'
@@ -36,27 +35,6 @@ import {
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/utils'
 import type { FolderTreeNode } from '@/stores/folders/types'
 import type { WorkflowMetadata } from '@/stores/workflows/registry/types'
-
-interface ReasonTooltipProps {
-  reason?: string
-  children: React.ReactElement
-}
-
-/**
- * A disabled menu row sets `pointer-events: none`, so it can't take the hover its own tooltip
- * needs; a wrapper carries the reason instead. Renders the row untouched when nothing blocks it.
- */
-function ReasonTooltip({ reason, children }: ReasonTooltipProps) {
-  if (!reason) return children
-  return (
-    <Tooltip.Root>
-      <Tooltip.Trigger asChild>
-        <div>{children}</div>
-      </Tooltip.Trigger>
-      <Tooltip.Content>{reason}</Tooltip.Content>
-    </Tooltip.Root>
-  )
-}
 
 interface CollapsedResourceFlyoutProps {
   entries: FlyoutEntry[]
@@ -414,7 +392,7 @@ export function CollapsedWorkflowFlyoutItem({
   canRename = true,
   renameDisabledReason,
 }: CollapsedWorkflowFlyoutItemProps) {
-  const hasActions = !!onOpenInNewTab || !!onRename
+  const hasActions = !!onOpenInNewTab || (!!onRename && canRename)
   const [actionsOpen, setActionsOpen] = useState(false)
 
   if (isEditing) {
@@ -456,30 +434,30 @@ export function CollapsedWorkflowFlyoutItem({
               </DropdownMenuItemAction>
             </DropdownMenuSubTrigger>
             <DropdownMenuSubContent className={SIDEBAR_NO_MOTION_CLASS}>
-              {onOpenInNewTab && (
-                <DropdownMenuItem onSelect={onOpenInNewTab}>
-                  <ArrowUpRight />
-                  Open in new tab
-                </DropdownMenuItem>
-              )}
-              {onRename && canRename && (
-                <ReasonTooltip reason={renameDisabledReason}>
-                  <DropdownMenuItem
-                    disabled={Boolean(renameDisabledReason)}
-                    aria-label={
-                      renameDisabledReason ? `Rename — ${renameDisabledReason}` : undefined
-                    }
-                    onSelect={(e) => {
-                      e.preventDefault()
-                      setActionsOpen(false)
-                      onRename()
-                    }}
-                  >
-                    <Pencil />
-                    Rename
-                  </DropdownMenuItem>
-                </ReasonTooltip>
-              )}
+              <MenuActionItems
+                actions={[
+                  onOpenInNewTab && {
+                    label: 'Open in new tab',
+                    icon: ArrowUpRight,
+                    kind: 'open',
+                    onSelect: onOpenInNewTab,
+                  },
+                  onRename &&
+                    canRename && {
+                      label: 'Rename',
+                      icon: Pencil,
+                      kind: 'rename',
+                      disabled: Boolean(renameDisabledReason),
+                      disabledReason: renameDisabledReason,
+                      // The flyout stays open: the row turns into its rename field in place.
+                      onSelect: (event: Event) => {
+                        event.preventDefault()
+                        setActionsOpen(false)
+                        onRename()
+                      },
+                    },
+                ]}
+              />
             </DropdownMenuSubContent>
           </DropdownMenuSub>
         ) : undefined
