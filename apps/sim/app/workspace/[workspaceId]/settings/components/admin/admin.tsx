@@ -122,20 +122,21 @@ export function Admin() {
     ? undefined
     : usersQuery.data?.pages.flatMap((page) => page.users)
 
-  const handleSuperUserModeToggle = async (checked: boolean) => {
-    if (checked !== settings?.superUserModeEnabled && !updateSetting.isPending) {
-      if (!checked) discardImport()
-      await updateSetting.mutateAsync({ key: 'superUserModeEnabled', value: checked })
-    }
+  const handleSuperUserModeToggle = (checked: boolean) => {
+    if (checked === settings?.superUserModeEnabled || updateSetting.isPending) return
+    if (!checked) discardImport()
+    updateSetting.mutate(
+      { key: 'superUserModeEnabled', value: checked },
+      { onError: (error) => toastError("Couldn't save super admin mode", error) }
+    )
   }
 
-  const handleMothershipEnvironmentChange = async (nextEnvironment: MothershipEnvironment) => {
-    if (nextEnvironment !== settings?.mothershipEnvironment && !updateSetting.isPending) {
-      await updateSetting.mutateAsync({
-        key: 'mothershipEnvironment',
-        value: nextEnvironment,
-      })
-    }
+  const handleMothershipEnvironmentChange = (nextEnvironment: MothershipEnvironment) => {
+    if (nextEnvironment === settings?.mothershipEnvironment || updateSetting.isPending) return
+    updateSetting.mutate(
+      { key: 'mothershipEnvironment', value: nextEnvironment },
+      { onError: (error) => toastError("Couldn't save the agent environment", error) }
+    )
   }
 
   const handleImpersonate = (userId: string, email: string) => {
