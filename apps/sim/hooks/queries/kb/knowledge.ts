@@ -706,8 +706,8 @@ export function useUpdateKnowledgeBase() {
     /**
      * A folder move re-parents a row the user is looking at, so the list is patched up
      * front — otherwise the base lingers in the folder it just left until the refetch
-     * lands. Only the folder is applied optimistically; name/description edits already
-     * happen behind a modal that closes on success.
+     * lands. Only the folder is applied optimistically; a rename keeps its inline field
+     * open until the save lands.
      */
     onMutate: async ({ knowledgeBaseId, updates }) => {
       if (updates.folderId === undefined) return
@@ -722,11 +722,16 @@ export function useUpdateKnowledgeBase() {
       )
       return { previous }
     },
-    onError: (error, _variables, context) => {
+    onError: (error, { updates }, context) => {
       for (const [key, data] of context?.previous ?? []) {
         queryClient.setQueryData(key, data)
       }
-      toastError("Couldn't move knowledge base", error, { duration: 5000 })
+      // A description edit reports inside its dialog; a move or inline rename has no other surface.
+      if (updates.folderId !== undefined) {
+        toastError("Couldn't move knowledge base", error, { duration: 5000 })
+      } else if (updates.name !== undefined) {
+        toastError("Couldn't rename knowledge base", error, { duration: 5000 })
+      }
     },
     onSettled: (_data, _error, { knowledgeBaseId }) => {
       queryClient.invalidateQueries({

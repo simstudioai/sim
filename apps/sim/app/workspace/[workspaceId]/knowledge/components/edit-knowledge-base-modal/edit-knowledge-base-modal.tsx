@@ -8,7 +8,6 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  toast,
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -21,115 +20,74 @@ interface EditKnowledgeBaseModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   knowledgeBaseId: string
-  initialName: string
   initialDescription: string
   chunkingConfig?: ChunkingConfig
-  onSave: (id: string, name: string, description: string) => Promise<void>
+  onSave: (id: string, description: string) => Promise<void>
 }
 
 /**
- * Modal for editing knowledge base name and description
+ * Edits a knowledge base's description. The name is renamed inline like every other record.
  */
 export const EditKnowledgeBaseModal = memo(function EditKnowledgeBaseModal({
   open,
   onOpenChange,
   knowledgeBaseId,
-  initialName,
   initialDescription,
   chunkingConfig,
   onSave,
 }: EditKnowledgeBaseModalProps) {
-  const [name, setName] = useState(initialName)
   const [description, setDescription] = useState(initialDescription)
-  const [nameError, setNameError] = useState<string | null>(null)
-  const [descriptionError, setDescriptionError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   /**
-   * Seed the fields only on the closed → open transition (render-phase reset),
+   * Seed the field only on the closed → open transition (render-phase reset),
    * so a prop change while the modal is open never clobbers in-progress edits.
    */
   const prevOpenRef = useRef(open)
   if (prevOpenRef.current !== open) {
     prevOpenRef.current = open
     if (open) {
-      setName(initialName)
       setDescription(initialDescription)
-      setNameError(null)
-      setDescriptionError(null)
       setError(null)
     }
   }
 
-  const validate = (): string | null => {
-    let firstError: string | null = null
-
-    if (!name.trim()) {
-      setNameError('Name is required')
-      firstError ??= 'Name is required'
-    } else if (name.trim().length > 100) {
-      setNameError('Name must be less than 100 characters')
-      firstError ??= 'Name must be less than 100 characters'
-    } else {
-      setNameError(null)
-    }
-
-    if (description.length > KNOWLEDGE_BASE_DESCRIPTION_MAX_LENGTH) {
-      const message = `Description must be ${KNOWLEDGE_BASE_DESCRIPTION_MAX_LENGTH} characters or less`
-      setDescriptionError(message)
-      firstError ??= message
-    } else {
-      setDescriptionError(null)
-    }
-
-    return firstError
-  }
+  const descriptionError =
+    description.length > KNOWLEDGE_BASE_DESCRIPTION_MAX_LENGTH
+      ? `Description must be ${KNOWLEDGE_BASE_DESCRIPTION_MAX_LENGTH} characters or less`
+      : undefined
 
   const handleSubmit = async () => {
-    const validationError = validate()
-    if (validationError) {
-      toast.error(validationError)
-      return
-    }
+    if (descriptionError) return
 
     setIsSubmitting(true)
     setError(null)
 
     try {
-      await onSave(knowledgeBaseId, name.trim(), description.trim())
+      await onSave(knowledgeBaseId, description.trim())
       onOpenChange(false)
     } catch (err) {
-      logger.error('Error updating knowledge base:', err)
-      setError(getErrorMessage(err, "Couldn't save knowledge base"))
+      logger.error('Error updating knowledge base description:', err)
+      setError(getErrorMessage(err, "Couldn't save description"))
     } finally {
       setIsSubmitting(false)
     }
   }
 
-  const isValid = name.trim().length > 0
-  const isDirty = name !== initialName || description !== initialDescription
+  const isDirty = description !== initialDescription
 
   return (
-    <ChipModal open={open} onOpenChange={onOpenChange} srTitle='Rename knowledge base'>
-      <ChipModalHeader onClose={() => onOpenChange(false)}>Rename knowledge base</ChipModalHeader>
+    <ChipModal open={open} onOpenChange={onOpenChange} srTitle='Edit description'>
+      <ChipModalHeader onClose={() => onOpenChange(false)}>Edit description</ChipModalHeader>
       <ChipModalBody>
-        <ChipModalField
-          type='input'
-          title='Name'
-          value={name}
-          onChange={setName}
-          required
-          error={nameError ?? undefined}
-          autoComplete='off'
-        />
         <ChipModalField
           type='textarea'
           title='Description'
           value={description}
           onChange={setDescription}
           rows={4}
-          error={descriptionError ?? undefined}
+          error={descriptionError}
         />
         {chunkingConfig && (
           <ChipModalField type='custom' title='Chunking'>
@@ -165,7 +123,7 @@ export const EditKnowledgeBaseModal = memo(function EditKnowledgeBaseModal({
         primaryAction={{
           label: isSubmitting ? 'Saving…' : 'Save',
           onClick: () => void handleSubmit(),
-          disabled: !isValid || !isDirty || isSubmitting,
+          disabled: !isDirty || Boolean(descriptionError) || isSubmitting,
         }}
       />
     </ChipModal>

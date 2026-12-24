@@ -21,12 +21,20 @@ import {
   Tooltip,
   useFloatingTooltip,
 } from '@sim/emcn'
-import { OperatorGlyph, Pencil, Plus, TagIcon, Trash, Upload, X } from '@sim/emcn/icons'
+import {
+  FileText,
+  OperatorGlyph,
+  Pencil,
+  Plus,
+  TagIcon,
+  Trash,
+  Upload,
+  X,
+} from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { formatCount } from '@sim/utils/formatting'
+import { formatCount, formatDate } from '@sim/utils/formatting'
 import { generateId } from '@sim/utils/id'
-import { format } from 'date-fns'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryState, useQueryStates } from 'nuqs'
 import { useKnowledgeConnectorAccess } from '@/components/access-requests/use-knowledge-connector-access'
@@ -36,6 +44,7 @@ import { ResourceLoadError, ResourceNoResults } from '@/components/resource-stat
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import type { BulkDocumentFilter } from '@/lib/api/contracts/knowledge'
+import { toastError } from '@/lib/api/client/error-toast'
 import { ALL_TAG_SLOTS, type AllTagSlot, getFieldTypeForSlot } from '@/lib/knowledge/constants'
 import {
   type DocumentSortField,
@@ -64,6 +73,7 @@ import {
   ResourceFilterSection,
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
 import { StatusText } from '@/app/workspace/[workspaceId]/components/resource/components/status-text'
+import { timeCell } from '@/app/workspace/[workspaceId]/components/resource/components/time-cell'
 import type {
   ResourceCell,
   ResourceRow,
@@ -81,7 +91,6 @@ import {
   ConnectorsSection,
   DocumentContextMenu,
   KnowledgeSelectionActions,
-  RenameDocumentModal,
 } from '@/app/workspace/[workspaceId]/knowledge/[id]/components'
 import { DOCUMENT_COLUMNS } from '@/app/workspace/[workspaceId]/knowledge/[id]/document-columns'
 import {
@@ -90,7 +99,10 @@ import {
   documentFiltersUrlKeys,
   kbDocumentSortParams,
 } from '@/app/workspace/[workspaceId]/knowledge/[id]/search-params'
-import { DeleteKnowledgeBaseModal } from '@/app/workspace/[workspaceId]/knowledge/components'
+import {
+  DeleteKnowledgeBaseModal,
+  EditKnowledgeBaseModal,
+} from '@/app/workspace/[workspaceId]/knowledge/components'
 import { canDeleteKnowledgeBase } from '@/app/workspace/[workspaceId]/knowledge/permissions'
 import { useRegisterGlobalCommands } from '@/app/workspace/[workspaceId]/providers/global-commands-provider'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
@@ -233,11 +245,8 @@ function getDocumentTags(doc: DocumentData, definitions: TagDefinition[]): TagVa
 
     let value: string
     if (fieldType === 'date') {
-      try {
-        value = format(new Date(raw as string), 'MMM d, yyyy')
-      } catch {
-        value = String(raw)
-      }
+      const date = new Date(raw as string)
+      value = Number.isNaN(date.getTime()) ? String(raw) : formatDate(date)
     } else if (fieldType === 'boolean') {
       value = raw ? 'Yes' : 'No'
     } else if (fieldType === 'number' && typeof raw === 'number') {
@@ -399,8 +408,7 @@ export function KnowledgeBase({
   )
 
   const [contextMenuDocumentId, setContextMenuDocumentId] = useState<string | null>(null)
-  const [showRenameModal, setShowRenameModal] = useState(false)
-  const [documentToRename, setDocumentToRename] = useState<DocumentData | null>(null)
+  const [showDescriptionModal, setShowDescriptionModal] = useState(false)
   const [showDocumentTagsModal, setShowDocumentTagsModal] = useState(false)
   const [documentForTagsId, setDocumentForTagsId] = useState<string | null>(null)
   const showAddConnectorModal = addConnectorType != null
@@ -483,6 +491,18 @@ export function KnowledgeBase({
     },
     enabledFilter: enabledFilter,
     tagFilters: activeTagFilters.length > 0 ? activeTagFilters : undefined,
+  })
+
+  const documentRename = useInlineRename({
+    onSave: async (documentId, filename) => {
+      try {
+        await updateDocumentAsync({ knowledgeBaseId: id, documentId, updates: { filename } })
+      } catch (renameError) {
+        toastError("Couldn't rename document", renameError)
+        throw renameError
+      }
+      updateDocument(documentId, { filename })
+    },
   })
 
   const { tagDefinitions } = useKnowledgeBaseTagDefinitions(id)
@@ -583,40 +603,11 @@ export function KnowledgeBase({
   }
 
   /**
-   * Opens the rename document modal
-   */
-  const handleRenameDocument = (doc: DocumentData) => {
-    setDocumentToRename(doc)
-    setShowRenameModal(true)
-  }
-
-  /**
    * Opens the document tags modal
    */
   const handleViewDocumentTags = (doc: DocumentData) => {
     setDocumentForTagsId(doc.id)
     setShowDocumentTagsModal(true)
-  }
-
-  /**
-   * Saves the renamed document
-   */
-  const handleSaveRename = async (documentId: string, newName: string) => {
-    const currentDoc = documents.find((doc) => doc.id === documentId)
-    const previousName = currentDoc?.filename
-
-    updateDocument(documentId, { filename: newName })
-
-    try {
-      await updateDocumentAsync({ knowledgeBaseId: id, documentId, updates: { filename: newName } })
-      logger.info(`Document renamed: ${documentId}`)
-    } catch (err) {
-      if (previousName !== undefined) {
-        updateDocument(documentId, { filename: previousName })
-      }
-      logger.error('Error renaming document:', err)
-      throw err
-    }
   }
 
   /**
@@ -671,6 +662,7 @@ export function KnowledgeBase({
    * Handles clicking on a document row to navigate to detail view
    */
   const handleDocumentClick = (docId: string) => {
+    if (documentRename.editingId === docId) return
     const document = documents.find((doc) => doc.id === docId)
     if (document?.processingStatus !== 'completed') return
     const urlParams = new URLSearchParams({
@@ -934,6 +926,12 @@ export function KnowledgeBase({
               label: 'Rename',
               icon: Pencil,
               onSelect: () => kbRename.startRename(id, knowledgeBaseName),
+              ...editPaused,
+            },
+            {
+              label: 'Edit description',
+              icon: FileText,
+              onSelect: () => setShowDescriptionModal(true),
               ...editPaused,
             },
             {
@@ -1222,20 +1220,7 @@ export function KnowledgeBase({
             chunks: {
               label: doc.processingStatus === 'completed' ? formatCount(doc.chunkCount) : null,
             },
-            uploaded: {
-              content: (
-                <Tooltip.Root>
-                  <Tooltip.Trigger asChild>
-                    <span className='text-[var(--text-muted)]'>
-                      {format(new Date(doc.uploadedAt), 'MMM d')}
-                    </span>
-                  </Tooltip.Trigger>
-                  <Tooltip.Content side='top'>
-                    {format(new Date(doc.uploadedAt), 'MMM d, yyyy h:mm a')}
-                  </Tooltip.Content>
-                </Tooltip.Root>
-              ),
-            },
+            uploaded: timeCell(doc.uploadedAt),
             status: statusCell,
             tags: tagsCell,
           },
@@ -1243,6 +1228,39 @@ export function KnowledgeBase({
       }),
     [documents, tagDefinitions, highlightQuery]
   )
+
+  /** Rename is layered over the built rows so a keystroke in the field doesn't rebuild every row. */
+  const rows: ResourceRow[] = useMemo(() => {
+    if (!documentRename.editingId) return documentRows
+    return documentRows.map((row) =>
+      row.id === documentRename.editingId
+        ? {
+            ...row,
+            cells: {
+              ...row.cells,
+              name: {
+                ...row.cells.name,
+                editing: {
+                  value: documentRename.editValue,
+                  onChange: documentRename.setEditValue,
+                  onSubmit: documentRename.submitRename,
+                  onCancel: documentRename.cancelRename,
+                  disabled: documentRename.isSaving,
+                },
+              },
+            },
+          }
+        : row
+    )
+  }, [
+    documentRows,
+    documentRename.editingId,
+    documentRename.editValue,
+    documentRename.isSaving,
+    documentRename.setEditValue,
+    documentRename.submitRename,
+    documentRename.cancelRename,
+  ])
 
   if (isKnowledgeBaseNotFound) {
     return embedded ? (
@@ -1314,7 +1332,7 @@ export function KnowledgeBase({
         )}
         <Resource.Table
           columns={DOCUMENT_COLUMNS}
-          rows={documentRows}
+          rows={rows}
           emptyState={
             listState === 'empty' ? (
               'No documents yet'
@@ -1408,13 +1426,18 @@ export function KnowledgeBase({
         />
       )}
 
-      {documentToRename && (
-        <RenameDocumentModal
-          open={showRenameModal}
-          onOpenChange={setShowRenameModal}
-          documentId={documentToRename.id}
-          initialName={documentToRename.filename}
-          onSave={handleSaveRename}
+      {knowledgeBase && (
+        <EditKnowledgeBaseModal
+          open={showDescriptionModal}
+          onOpenChange={setShowDescriptionModal}
+          knowledgeBaseId={id}
+          initialDescription={knowledgeBase.description ?? ''}
+          chunkingConfig={knowledgeBase.chunkingConfig}
+          onSave={(knowledgeBaseId, description) =>
+            updateKnowledgeBaseMutation({ knowledgeBaseId, updates: { description } }).then(
+              () => undefined
+            )
+          }
         />
       )}
 
@@ -1489,7 +1512,7 @@ export function KnowledgeBase({
         }
         onRename={
           contextMenuDocument && userPermissions.hasEditRole
-            ? () => handleRenameDocument(contextMenuDocument)
+            ? () => documentRename.startRename(contextMenuDocument.id, contextMenuDocument.filename)
             : undefined
         }
         onToggleEnabled={
