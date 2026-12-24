@@ -51,6 +51,7 @@ from presidio_anonymizer.entities import OperatorConfig
 from spacy.tokenizer import Tokenizer
 from spacy.tokens import Doc
 
+import piecewise
 from pool import UnitRejected
 
 # Languages served. Each needs its spaCy model installed in the image; the
@@ -267,6 +268,16 @@ def _recognizer_results(spans: list[Span]) -> list[RecognizerResult]:
     ]
 
 
+def _anonymize(text: str, spans: list[Span], operators: dict[str, OperatorConfig] | None) -> str:
+    """`text` masked a piece at a time (see piecewise.split)."""
+    return "".join(
+        anonymizer.anonymize(
+            text=piece, analyzer_results=_recognizer_results(piece_spans), operators=operators
+        ).text
+        for piece, piece_spans in piecewise.split(text, spans)
+    )
+
+
 class _MatchBudget:
     """Custom-pattern matching seconds a unit has left, shared by its recognizers."""
 
@@ -450,9 +461,7 @@ def mask_texts(
     )
     built = build_operators(operators)
     masked = [
-        anonymizer.anonymize(text=text, analyzer_results=found, operators=built).text
-        if found
-        else text
+        _anonymize(text, [result.to_dict() for result in found], built) if found else text
         for text, found in zip(texts, results)
     ]
     return masked, sum(map(len, results))
@@ -510,12 +519,7 @@ def anonymize_texts(
 ) -> list[str]:
     """Masked text for each (text, spans) pair."""
     built = build_operators(operators)
-    return [
-        anonymizer.anonymize(
-            text=text, analyzer_results=_recognizer_results(spans), operators=built
-        ).text
-        for text, spans in items
-    ]
+    return [_anonymize(text, spans, built) for text, spans in items]
 
 
 def anonymize_with_items(
