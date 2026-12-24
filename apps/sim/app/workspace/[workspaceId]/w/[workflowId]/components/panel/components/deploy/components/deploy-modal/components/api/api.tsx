@@ -1,7 +1,14 @@
 'use client'
 
-import { useMemo, useState } from 'react'
-import { ChipSwitch, Code, Combobox, CopyButton, Label } from '@sim/emcn'
+import { type ReactNode, useMemo, useState } from 'react'
+import {
+  ChipDropdown,
+  type ChipDropdownOption,
+  ChipSwitch,
+  Code,
+  CopyButton,
+  Label,
+} from '@sim/emcn'
 import { LoadingStatus } from '@/components/ui/loading-status'
 import {
   AGENT_STREAM_PROTOCOL_HEADER_LABEL,
@@ -31,6 +38,13 @@ interface ApiDeployProps {
 }
 
 type AsyncExampleType = 'execute' | 'status' | 'rate-limits'
+
+const ASYNC_EXAMPLE_OPTIONS: ChipDropdownOption<AsyncExampleType>[] = [
+  { label: 'Start execution', value: 'execute' },
+  { label: 'Check status', value: 'status' },
+  { label: 'Usage limits', value: 'rate-limits' },
+]
+
 type CodeLanguage = 'curl' | 'python' | 'javascript' | 'typescript'
 
 const LANGUAGE_OPTIONS: { value: CodeLanguage; label: string }[] = [
@@ -407,9 +421,7 @@ console.log(limits);`
   return (
     <div className='space-y-4'>
       <div>
-        <div className='mb-2 flex items-center justify-between'>
-          <Label className='block pl-0.5 text-control font-medium'>Language</Label>
-        </div>
+        <ExampleHeader label='Language' />
         <ChipSwitch
           aria-label='Language'
           value={language}
@@ -419,10 +431,9 @@ console.log(limits);`
       </div>
 
       <div>
-        <div className='mb-2 flex items-center justify-between'>
-          <Label className='block pl-0.5 text-control font-medium'>Run workflow</Label>
+        <ExampleHeader label='Run workflow'>
           <CopyButton value={getSyncCommand()} label='Copy command' className='-my-1.5' />
-        </div>
+        </ExampleHeader>
         <Code.Viewer
           code={getSyncCommand()}
           language={LANGUAGE_SYNTAX[language]}
@@ -432,10 +443,7 @@ console.log(limits);`
       </div>
 
       <div>
-        <div className='mb-2 flex items-center justify-between'>
-          <Label className='block pl-0.5 text-control font-medium'>
-            Run workflow (stream response)
-          </Label>
+        <ExampleHeader label='Run workflow (stream response)'>
           <div className='flex items-center gap-1.5'>
             <CopyButton value={getStreamCommand()} label='Copy command' className='-my-1.5' />
             <OutputSelect
@@ -447,7 +455,7 @@ console.log(limits);`
               align='end'
             />
           </div>
-        </div>
+        </ExampleHeader>
         <Code.Viewer
           code={getStreamCommand()}
           language={LANGUAGE_SYNTAX[language]}
@@ -458,25 +466,18 @@ console.log(limits);`
 
       {!info.isPublicApi && (
         <div>
-          <div className='mb-2 flex items-center justify-between'>
-            <Label className='block pl-0.5 text-control font-medium'>Run workflow (async)</Label>
+          <ExampleHeader label='Run workflow (async)'>
             <div className='flex items-center gap-1.5'>
               <CopyButton value={getAsyncCommand()} label='Copy command' className='-my-1.5' />
-              <Combobox
+              <ChipDropdown
                 size='sm'
-                className='w-fit min-w-25 rounded-md px-2 py-0.5'
-                options={[
-                  { label: 'Start execution', value: 'execute' },
-                  { label: 'Check status', value: 'status' },
-                  { label: 'Usage limits', value: 'rate-limits' },
-                ]}
-                value={asyncExampleType}
-                onChange={(value) => setAsyncExampleType(value as AsyncExampleType)}
                 align='end'
-                dropdownWidth={160}
+                options={ASYNC_EXAMPLE_OPTIONS}
+                value={asyncExampleType}
+                onChange={setAsyncExampleType}
               />
             </div>
-          </div>
+          </ExampleHeader>
           <Code.Viewer
             code={getAsyncCommand()}
             language={LANGUAGE_SYNTAX[language]}
@@ -485,6 +486,16 @@ console.log(limits);`
           />
         </div>
       )}
+    </div>
+  )
+}
+
+/** A code example's title line, with its copy and option controls on the right. */
+function ExampleHeader({ label, children }: { label: string; children?: ReactNode }) {
+  return (
+    <div className='mb-2 flex items-center justify-between'>
+      <Label className='block pl-0.5 text-control font-medium'>{label}</Label>
+      {children}
     </div>
   )
 }

@@ -7,12 +7,13 @@ import {
   ChipInput,
   ChipModalError,
   ChipSwitch,
+  ChipTextarea,
   cn,
+  FieldError,
   Input,
   Label,
   Spinner,
   Switch,
-  Textarea,
   Tooltip,
 } from '@sim/emcn'
 import { Check } from '@sim/emcn/icons'
@@ -356,9 +357,7 @@ export function ChatDeploy({
               required
               disabled={chatSubmitting}
             />
-            {errors.title && (
-              <p className='mt-2 text-caption text-[var(--text-error)]'>{errors.title}</p>
-            )}
+            <FieldError className='mt-2'>{errors.title}</FieldError>
           </div>
 
           <div>
@@ -374,9 +373,7 @@ export function ChatDeploy({
               className='w-full'
               disablePortal
             />
-            {errors.outputBlocks && (
-              <p className='mt-2 text-caption text-[var(--text-error)]'>{errors.outputBlocks}</p>
-            )}
+            <FieldError className='mt-2'>{errors.outputBlocks}</FieldError>
           </div>
 
           <div className='flex items-center justify-between gap-3'>
@@ -422,13 +419,12 @@ export function ChatDeploy({
             <Label htmlFor='welcomeMessage' className='mb-2 block pl-0.5 text-control font-medium'>
               Welcome message
             </Label>
-            <Textarea
+            <ChipTextarea
               id='welcomeMessage'
               value={formData.welcomeMessage}
               onChange={(e) => updateField('welcomeMessage', e.target.value)}
               rows={3}
               disabled={chatSubmitting}
-              className='min-h-[80px] resize-none'
             />
           </div>
 
@@ -558,7 +554,7 @@ function IdentifierInput({
           )}
         </div>
       </div>
-      {error && <p className='mt-2 text-caption text-[var(--text-error)]'>{error}</p>}
+      <FieldError className='mt-2'>{error}</FieldError>
       {isEditingExisting && value && (
         <p className='mt-2 truncate text-caption text-[var(--text-muted)]'>
           Live at:{' '}
@@ -704,7 +700,7 @@ function AuthSelector({
         </div>
       )}
 
-      {error && <p className='mt-2 text-caption text-[var(--text-error)]'>{error}</p>}
+      <FieldError className='mt-2'>{error}</FieldError>
     </div>
   )
 }

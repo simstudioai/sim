@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Badge,
+  ChipInput,
   ChipModal,
   ChipModalBody,
   ChipModalError,
@@ -10,7 +11,6 @@ import {
   ChipModalFooter,
   ChipModalHeader,
   ChipSwitch,
-  Input,
   Label,
 } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -257,7 +257,7 @@ export function ApiInfoModal({ open, onOpenChange, workflowId }: ApiInfoModalPro
                     <div className='rounded-b-sm border-t border-[var(--border)] bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
                       <div className='flex flex-col gap-1.5'>
                         <Label className='text-control'>Description</Label>
-                        <Input
+                        <ChipInput
                           value={paramDescriptions[field.name] || ''}
                           onChange={(e) => handleParamDescriptionChange(field.name, e.target.value)}
                         />

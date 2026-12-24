@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { Button, cn, Input } from '@sim/emcn'
+import { Button, ChipInput, cn } from '@sim/emcn'
 import { ArrowUp, Wand } from '@sim/emcn/icons'
 
 interface GeneratePromptProps {
@@ -57,7 +57,7 @@ export function GeneratePrompt({
 
   return (
     <div className={cn('flex min-w-0 items-center gap-1', className)}>
-      <Input
+      <ChipInput
         ref={inputRef}
         value={isStreaming ? 'Generating…' : prompt}
         onChange={(e) => setPrompt(e.target.value)}
@@ -80,7 +80,8 @@ export function GeneratePrompt({
         autoComplete='off'
         aria-label='Describe what to generate'
         placeholder='Describe what to generate…'
-        className='h-6 w-[220px] min-w-0 shrink py-0 text-caption'
+        className='h-6 w-[220px] min-w-0 shrink'
+        inputClassName='text-caption'
       />
       <Button
         variant='primary'
