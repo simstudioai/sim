@@ -102,12 +102,6 @@ export const LogsBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'ISO 8601 timestamp',
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 timestamp from the user description. Return ONLY the timestamp string.',
-        generationType: 'timestamp',
-      },
       condition: { field: 'operation', value: 'query' },
     },
     {
@@ -116,12 +110,6 @@ export const LogsBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'ISO 8601 timestamp',
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 timestamp from the user description. Return ONLY the timestamp string.',
-        generationType: 'timestamp',
-      },
       condition: { field: 'operation', value: 'query' },
     },
     {
@@ -448,12 +436,6 @@ export const LogsV2Block: BlockConfig = {
       type: 'short-input',
       placeholder: 'ISO 8601 timestamp (overrides Time Range)',
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 timestamp from the user description. Return ONLY the timestamp string.',
-        generationType: 'timestamp',
-      },
       condition: { field: 'operation', value: 'query' },
     },
     {
@@ -462,12 +444,6 @@ export const LogsV2Block: BlockConfig = {
       type: 'short-input',
       placeholder: 'ISO 8601 timestamp',
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 timestamp from the user description. Return ONLY the timestamp string.',
-        generationType: 'timestamp',
-      },
       condition: { field: 'operation', value: 'query' },
     },
     {

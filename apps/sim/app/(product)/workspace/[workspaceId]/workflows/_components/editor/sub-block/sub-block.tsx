@@ -1,14 +1,6 @@
 'use client'
 
-import {
-  type MouseEvent,
-  memo,
-  type ReactNode,
-  useCallback,
-  useMemo,
-  useRef,
-  useState,
-} from 'react'
+import { type MouseEvent, memo, type ReactNode, useCallback, useMemo, useState } from 'react'
 import { isEqual } from 'es-toolkit'
 import { workspacePath } from '@/lib/navigation/paths'
 import {
@@ -56,7 +48,6 @@ import { SliderInput } from '@/app/(product)/workspace/[workspaceId]/workflows/_
 import { SortBuilder } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/sort-builder/sort-builder'
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/sub-block/sub-block.module.css'
 import { SubBlockLabel } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/sub-block/sub-block-label'
-import type { WandControlHandlers } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/sub-block/wand-control'
 import { SwitchInput } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/switch-input/switch-input'
 import { Table } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/table/table'
 import { TableSelector } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/table-selector/table-selector'
@@ -172,7 +163,6 @@ function SubBlockComponent({
 }: SubBlockProps) {
   const { workspaceId } = useWorkflowScope()
   const [isValidJson, setIsValidJson] = useState(true)
-  const wandControlRef = useRef<WandControlHandlers | null>(null)
 
   const webhookManagement = useWebhookManagement({
     blockId,
@@ -231,7 +221,6 @@ function SubBlockComponent({
             isPreview={isPreview}
             previewValue={previewValue as string | null | undefined}
             disabled={isDisabled}
-            wandControlRef={wandControlRef}
           />
         )
       case 'long-input':
@@ -246,7 +235,6 @@ function SubBlockComponent({
             isPreview={isPreview}
             previewValue={previewValue as string | null | undefined}
             disabled={isDisabled}
-            wandControlRef={wandControlRef}
           />
         )
       case 'dropdown':
@@ -342,8 +330,6 @@ function SubBlockComponent({
             defaultValue={config.defaultValue}
             showCopyButton={config.showCopyButton}
             onValidationChange={setIsValidJson}
-            wandConfig={config.wandConfig || { enabled: false, prompt: '', placeholder: '' }}
-            wandControlRef={wandControlRef}
           />
         )
       case 'switch':
@@ -745,7 +731,6 @@ function SubBlockComponent({
             isPreview={isPreview}
             previewValue={previewValue}
             disabled={isDisabled}
-            wandControlRef={wandControlRef}
           />
         )
       default:
@@ -770,8 +755,6 @@ function SubBlockComponent({
         isValidJson={isValidJson}
         required={isFieldRequired(config, requiredValues)}
         isPreview={isPreview}
-        disabled={isDisabled}
-        wandControlRef={wandControlRef}
         canonicalToggle={canonicalToggle}
         canonicalToggleDisabled={Boolean(canonicalToggle?.disabled || disabled || isPreview)}
         copyValue={

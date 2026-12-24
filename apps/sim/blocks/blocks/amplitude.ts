@@ -218,12 +218,6 @@ export const AmplitudeBlock: BlockConfig = {
       type: 'long-input',
       placeholder: '{"button": "signup", "page": "/home"}',
       condition: { field: 'operation', value: 'send_event' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object of event properties for an Amplitude event. Return ONLY the JSON object - no explanations, no extra text.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'sendEventUserProperties',
@@ -232,12 +226,6 @@ export const AmplitudeBlock: BlockConfig = {
       placeholder: '{"$set": {"plan": "premium"}}',
       condition: { field: 'operation', value: 'send_event' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object of user properties for Amplitude. Use $set, $setOnce, $add, $append, or $unset operations. Return ONLY the JSON object - no explanations, no extra text.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'platform',
@@ -334,12 +322,6 @@ export const AmplitudeBlock: BlockConfig = {
       placeholder: 'Milliseconds since epoch',
       condition: { field: 'operation', value: 'send_event' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a timestamp in milliseconds since epoch for the current time. Return ONLY the number - no explanations, no extra text.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'sessionId',
@@ -358,12 +340,6 @@ export const AmplitudeBlock: BlockConfig = {
       required: { field: 'operation', value: 'identify_user' },
       placeholder: '{"$set": {"plan": "premium", "company": "Acme"}}',
       condition: { field: 'operation', value: 'identify_user' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object of user properties for Amplitude Identify API. Use $set, $setOnce, $add, $append, or $unset operations. Return ONLY the JSON object - no explanations, no extra text.',
-        generationType: 'json-object',
-      },
     },
 
     // Group Identify fields
@@ -390,12 +366,6 @@ export const AmplitudeBlock: BlockConfig = {
       required: { field: 'operation', value: 'group_identify' },
       placeholder: '{"$set": {"industry": "tech", "employee_count": 500}}',
       condition: { field: 'operation', value: 'group_identify' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object of group properties for Amplitude Group Identify API. Use $set, $setOnce, $add, $append, or $unset operations. Return ONLY the JSON object - no explanations, no extra text.',
-        generationType: 'json-object',
-      },
     },
 
     // User Search fields
@@ -500,12 +470,6 @@ export const AmplitudeBlock: BlockConfig = {
       required: { field: 'operation', value: 'event_segmentation' },
       placeholder: 'YYYYMMDD',
       condition: { field: 'operation', value: 'event_segmentation' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a date in YYYYMMDD format. Return ONLY the date string - no explanations, no extra text.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'segmentationEnd',
@@ -514,12 +478,6 @@ export const AmplitudeBlock: BlockConfig = {
       required: { field: 'operation', value: 'event_segmentation' },
       placeholder: 'YYYYMMDD',
       condition: { field: 'operation', value: 'event_segmentation' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a date in YYYYMMDD format. Return ONLY the date string - no explanations, no extra text.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'segmentationMetric',
@@ -586,12 +544,6 @@ export const AmplitudeBlock: BlockConfig = {
         '[{"subprop_type":"event","subprop_key":"city","subprop_op":"is","subprop_value":["San Francisco"]}]',
       condition: { field: 'operation', value: 'event_segmentation' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of Amplitude event segmentation filter objects, each with subprop_type ("event" or "user"), subprop_key, subprop_op (e.g. "is", "is not", "contains"), and subprop_value (array of strings). Return ONLY the JSON array - no explanations, no extra text.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'segmentationFormula',
@@ -635,12 +587,6 @@ export const AmplitudeBlock: BlockConfig = {
       required: { field: 'operation', value: 'get_active_users' },
       placeholder: 'YYYYMMDD',
       condition: { field: 'operation', value: 'get_active_users' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a date in YYYYMMDD format. Return ONLY the date string - no explanations, no extra text.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'activeUsersEnd',
@@ -649,12 +595,6 @@ export const AmplitudeBlock: BlockConfig = {
       required: { field: 'operation', value: 'get_active_users' },
       placeholder: 'YYYYMMDD',
       condition: { field: 'operation', value: 'get_active_users' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a date in YYYYMMDD format. Return ONLY the date string - no explanations, no extra text.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'activeUsersMetric',
@@ -706,12 +646,6 @@ export const AmplitudeBlock: BlockConfig = {
       required: { field: 'operation', value: 'get_revenue' },
       placeholder: 'YYYYMMDD',
       condition: { field: 'operation', value: 'get_revenue' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a date in YYYYMMDD format. Return ONLY the date string - no explanations, no extra text.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'revenueEnd',
@@ -720,12 +654,6 @@ export const AmplitudeBlock: BlockConfig = {
       required: { field: 'operation', value: 'get_revenue' },
       placeholder: 'YYYYMMDD',
       condition: { field: 'operation', value: 'get_revenue' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a date in YYYYMMDD format. Return ONLY the date string - no explanations, no extra text.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'revenueMetric',
@@ -779,12 +707,6 @@ export const AmplitudeBlock: BlockConfig = {
       required: { field: 'operation', value: 'funnels' },
       placeholder: '[{"event_type":"signup"},{"event_type":"purchase"}]',
       condition: { field: 'operation', value: 'funnels' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of Amplitude event objects, one per funnel step in order, each with an "event_type" key. Return ONLY the JSON array - no explanations, no extra text.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'funnelStart',
@@ -793,12 +715,6 @@ export const AmplitudeBlock: BlockConfig = {
       required: { field: 'operation', value: 'funnels' },
       placeholder: 'YYYYMMDD',
       condition: { field: 'operation', value: 'funnels' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a date in YYYYMMDD format. Return ONLY the date string - no explanations, no extra text.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'funnelEnd',
@@ -807,12 +723,6 @@ export const AmplitudeBlock: BlockConfig = {
       required: { field: 'operation', value: 'funnels' },
       placeholder: 'YYYYMMDD',
       condition: { field: 'operation', value: 'funnels' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a date in YYYYMMDD format. Return ONLY the date string - no explanations, no extra text.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'funnelMode',
@@ -911,12 +821,6 @@ export const AmplitudeBlock: BlockConfig = {
       required: { field: 'operation', value: 'retention' },
       placeholder: 'YYYYMMDD',
       condition: { field: 'operation', value: 'retention' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a date in YYYYMMDD format. Return ONLY the date string - no explanations, no extra text.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'retentionEnd',
@@ -925,12 +829,6 @@ export const AmplitudeBlock: BlockConfig = {
       required: { field: 'operation', value: 'retention' },
       placeholder: 'YYYYMMDD',
       condition: { field: 'operation', value: 'retention' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a date in YYYYMMDD format. Return ONLY the date string - no explanations, no extra text.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'retentionMode',

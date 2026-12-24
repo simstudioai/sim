@@ -248,20 +248,6 @@ export const CalendlyBlock: BlockConfig = {
       mode: 'advanced',
       placeholder: 'ISO 8601 format (e.g., 2024-01-01T00:00:00Z)',
       condition: { field: 'operation', value: 'calendly_list_scheduled_events' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-The timestamp should be in the format: YYYY-MM-DDTHH:MM:SSZ (UTC timezone).
-Examples:
-- "today" -> Today's date at 00:00:00Z
-- "beginning of this week" -> Monday of the current week at 00:00:00Z
-- "start of month" -> First day of current month at 00:00:00Z
-- "last week" -> 7 days ago at 00:00:00Z
-
-Return ONLY the timestamp string in ISO 8601 format - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the start time (e.g., "today", "start of month")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'max_start_time',
@@ -270,20 +256,6 @@ Return ONLY the timestamp string in ISO 8601 format - no explanations, no quotes
       mode: 'advanced',
       placeholder: 'ISO 8601 format (e.g., 2024-12-31T23:59:59Z)',
       condition: { field: 'operation', value: 'calendly_list_scheduled_events' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-The timestamp should be in the format: YYYY-MM-DDTHH:MM:SSZ (UTC timezone).
-Examples:
-- "end of today" -> Today's date at 23:59:59Z
-- "end of this week" -> Sunday of the current week at 23:59:59Z
-- "end of month" -> Last day of current month at 23:59:59Z
-- "next week" -> 7 days from now at 23:59:59Z
-
-Return ONLY the timestamp string in ISO 8601 format - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the end time (e.g., "end of week", "end of month")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'status',
@@ -313,19 +285,6 @@ Return ONLY the timestamp string in ISO 8601 format - no explanations, no quotes
           'calendly_create_event_invitee',
         ],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-The timestamp should be in the format: YYYY-MM-DDTHH:MM:SSZ (UTC timezone).
-Examples:
-- "today" -> Today's date at 00:00:00Z
-- "tomorrow morning" -> Tomorrow's date at 09:00:00Z
-- "start of next week" -> Monday of next week at 00:00:00Z
-
-Return ONLY the timestamp string in ISO 8601 format - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the start time (e.g., "today", "tomorrow morning")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'endTime',
@@ -338,19 +297,6 @@ Return ONLY the timestamp string in ISO 8601 format - no explanations, no quotes
       condition: {
         field: 'operation',
         value: ['calendly_list_event_type_available_times', 'calendly_list_user_busy_times'],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-The timestamp should be in the format: YYYY-MM-DDTHH:MM:SSZ (UTC timezone).
-Examples:
-- "end of today" -> Today's date at 23:59:59Z
-- "in 7 days" -> 7 days from now at 23:59:59Z
-- "end of this week" -> Sunday of the current week at 23:59:59Z
-
-Return ONLY the timestamp string in ISO 8601 format - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the end time (e.g., "in 7 days", "end of week")...',
-        generationType: 'timestamp',
       },
     },
     {
@@ -440,13 +386,6 @@ Return ONLY the timestamp string in ISO 8601 format - no explanations, no quotes
       description: 'Additional guests to copy on the invite. Maximum of 10.',
       mode: 'advanced',
       condition: { field: 'operation', value: 'calendly_create_event_invitee' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of guest email address strings, for example ["guest@example.com"]. Return ONLY the JSON array - no explanations, no extra text.',
-        placeholder: 'Describe the guests to copy on the invite...',
-        generationType: 'json-array',
-      },
     },
     {
       id: 'location',
@@ -457,13 +396,6 @@ Return ONLY the timestamp string in ISO 8601 format - no explanations, no quotes
         'Must match a location on the event type. Leave empty for round robin event types.',
       mode: 'advanced',
       condition: { field: 'operation', value: 'calendly_create_event_invitee' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Calendly invitee location JSON object with a "kind" (physical, inbound_call, outbound_call, zoom_conference, google_conference, gotomeeting_conference, microsoft_teams_conference, webex_conference, ask_invitee, or custom) and, for physical, outbound_call, ask_invitee, and custom, a "location" string. Return ONLY the JSON object - no explanations, no extra text.',
-        placeholder: 'Describe where the meeting takes place...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'questionsAndAnswers',
@@ -474,13 +406,6 @@ Return ONLY the timestamp string in ISO 8601 format - no explanations, no quotes
         "Answers to the event type's booking questions. Questions must match exactly; required ones must be answered.",
       mode: 'advanced',
       condition: { field: 'operation', value: 'calendly_create_event_invitee' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of Calendly booking answers, each an object with "question" (the exact question text), "answer", and "position" (the question\'s zero-based order). Return ONLY the JSON array - no explanations, no extra text.',
-        placeholder: 'Describe the answers to the booking questions...',
-        generationType: 'json-array',
-      },
     },
     {
       id: 'inviteeUri',

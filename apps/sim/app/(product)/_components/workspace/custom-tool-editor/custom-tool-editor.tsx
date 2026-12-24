@@ -12,8 +12,6 @@ export const CUSTOM_TOOL_DELETE_DESCRIPTION =
 interface CustomToolSchemaFieldProps {
   value: string
   onChange: (value: string) => void
-  isLoading: boolean
-  isStreaming: boolean
   invalid: boolean
   /** Shows the schema without accepting edits, for a viewer who may not change the tool. */
   disabled?: boolean
@@ -23,8 +21,6 @@ interface CustomToolSchemaFieldProps {
 export function CustomToolSchemaField({
   value,
   onChange,
-  isLoading,
-  isStreaming,
   invalid,
   disabled = false,
 }: CustomToolSchemaFieldProps) {
@@ -37,8 +33,7 @@ export function CustomToolSchemaField({
           highlight={(code) => highlightSyntax(code, 'json')}
           label='Tool schema'
           placeholder={SCHEMA_PLACEHOLDER}
-          disabled={disabled || isLoading || isStreaming}
-          streaming={isStreaming}
+          disabled={disabled}
           invalid={invalid}
         />
       </div>
@@ -46,7 +41,7 @@ export function CustomToolSchemaField({
   )
 }
 
-/** Why the schema or code cannot be saved, beside the editor's Generate action. */
+/** Why the schema or code cannot be saved, in the editor. */
 export function CustomToolError({ message }: { message: string }) {
   return (
     <span className={styles.error} data-type='T052' role='alert'>

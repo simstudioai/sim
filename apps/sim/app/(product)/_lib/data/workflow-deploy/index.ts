@@ -97,7 +97,6 @@ export {
   useChatDeploymentInfo,
   useDeploymentInfo,
   useDeploymentVersions,
-  useGenerateVersionDescription,
   useUndeployWorkflow,
   useUpdateDeploymentVersion,
   useUpdatePublicApi,

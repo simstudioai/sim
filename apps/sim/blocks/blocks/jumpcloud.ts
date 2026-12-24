@@ -351,12 +351,6 @@ export const JumpCloudBlock: BlockConfig = {
       placeholder: '{"department": "IT"}',
       mode: 'advanced',
       condition: { field: 'operation', value: JSON_FILTER_SEARCH_OPERATIONS },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JumpCloud v1 search filter as JSON. Use field/value pairs for exact matches, such as {"department":"IT"}, and wrap several in {"and":[...]} or {"or":[...]}. Return ONLY the JSON.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'commandResultFilter',
@@ -527,12 +521,6 @@ export const JumpCloudBlock: BlockConfig = {
       placeholder: '2026-01-31T00:00:00Z',
       mode: 'advanced',
       condition: { field: 'operation', value: 'jumpcloud_reset_user_mfa' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 date-time in UTC for the end of an MFA grace period, such as 2026-01-31T00:00:00Z. Return ONLY the timestamp.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'services',
@@ -549,12 +537,6 @@ export const JumpCloudBlock: BlockConfig = {
       placeholder: '2026-01-01T00:00:00Z',
       condition: { field: 'operation', value: EVENTS_OPERATION },
       required: { field: 'operation', value: EVENTS_OPERATION },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an RFC 3339 timestamp in UTC, such as 2026-01-01T00:00:00Z. Return ONLY the timestamp.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'endTime',
@@ -563,12 +545,6 @@ export const JumpCloudBlock: BlockConfig = {
       placeholder: 'Defaults to now',
       mode: 'advanced',
       condition: { field: 'operation', value: EVENTS_OPERATION },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an RFC 3339 timestamp in UTC, such as 2026-01-31T00:00:00Z. Return ONLY the timestamp.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'eventFilter',
@@ -578,12 +554,6 @@ export const JumpCloudBlock: BlockConfig = {
       placeholder: '{"and": [{"username": "jdoe"}]}',
       mode: 'advanced',
       condition: { field: 'operation', value: EVENTS_OPERATION },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JumpCloud Directory Insights search_term as JSON: one of "and", "or", or "not" holding a list of field/value objects, such as {"and":[{"username":"jdoe"},{"client_ip":"1.2.3.4"}]}. Return ONLY the JSON.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'sort',

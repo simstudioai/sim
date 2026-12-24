@@ -215,13 +215,6 @@ For **each tool** in `tools.access`:
 - [ ] **Required** fields are NEVER set to `mode: 'advanced'`
 - [ ] Fields that users fill in most of the time are NOT set to `mode: 'advanced'`
 
-### WandConfig
-- [ ] Timestamp fields have `wandConfig` with `generationType: 'timestamp'`
-- [ ] Comma-separated list fields have `wandConfig` with a descriptive prompt
-- [ ] Complex filter/query fields have `wandConfig` with format examples in the prompt
-- [ ] All `wandConfig` prompts end with an explicit `Return ONLY the <format>` instruction so the generated value can be pasted directly into the field
-- [ ] `wandConfig.placeholder` describes what to type in natural language
-
 ### Tools Config
 - [ ] `tools.access` lists **every** tool ID the block can use — none missing
 - [ ] `tools.config.tool` returns the correct tool ID for each operation

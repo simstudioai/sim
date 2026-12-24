@@ -2,7 +2,7 @@ import type { PineconeFetchParams, PineconeResponse, PineconeVector } from '@/to
 import type { ToolConfig } from '@/tools/types'
 
 /**
- * The vector IDs to fetch: a JSON array (or JSON value) as the wand and agents send it, or a
+ * The vector IDs to fetch: a JSON array (or JSON value) as agents send it, or a
  * single plain ID typed on the canvas (`vec-1`), which is not valid JSON on its own.
  */
 function parseFetchIds(value: unknown): unknown[] {

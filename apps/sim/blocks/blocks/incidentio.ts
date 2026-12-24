@@ -389,17 +389,6 @@ export const IncidentioBlock: BlockConfig = {
         field: 'operation',
         value: ['incidentio_incidents_create', 'incidentio_incidents_update'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an incident summary based on the user's description.
-The summary should:
-- Clearly describe the impact and scope of the incident
-- Include relevant technical details
-- Be professional and suitable for stakeholder communication
-
-Return ONLY the summary text - no explanations.`,
-        placeholder: 'Describe the incident details (e.g., "users unable to login since 2pm")...',
-      },
     },
     {
       id: 'severity_id',
@@ -523,17 +512,6 @@ Return ONLY the summary text - no explanations.`,
           'incidentio_escalation_paths_update',
         ],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a concise resource name based on the user's description.
-The name should:
-- Be clear and descriptive
-- Indicate the resource purpose
-- Be suitable for incident.io records
-
-Return ONLY the name - no explanations.`,
-        placeholder: 'Describe the name you want to use...',
-      },
     },
     {
       id: 'idempotency_key',
@@ -556,18 +534,6 @@ Return ONLY the name - no explanations.`,
       placeholder: 'Enter escalation title...',
       condition: { field: 'operation', value: 'incidentio_escalations_create' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an escalation title based on the user's description.
-The title should:
-- Be concise and urgent
-- Clearly indicate the escalation reason
-- Be suitable for paging and alerting
-
-Return ONLY the title - no explanations.`,
-        placeholder:
-          'Describe the escalation reason (e.g., "critical system down", "security breach detected")...',
-      },
     },
     {
       id: 'escalation_path_id',
@@ -720,13 +686,6 @@ Return ONLY the title - no explanations.`,
         value: ['incidentio_workflows_create', 'incidentio_workflows_update'],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of incident.io incident modes, such as ["standard"] or ["standard","retrospective"]. Return ONLY the JSON array - no explanations, no extra text.',
-        placeholder: 'Describe which incident modes should run the workflow...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'steps',
@@ -739,13 +698,6 @@ Return ONLY the title - no explanations.`,
       },
       mode: 'advanced',
       required: { field: 'operation', value: 'incidentio_workflows_update' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of incident.io workflow steps. Return ONLY the JSON array - no explanations, no extra text.',
-        placeholder: 'Describe the workflow steps...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'condition_groups',
@@ -758,13 +710,6 @@ Return ONLY the title - no explanations.`,
       },
       mode: 'advanced',
       required: { field: 'operation', value: 'incidentio_workflows_update' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of incident.io workflow condition groups. Return ONLY the JSON array - no explanations, no extra text.',
-        placeholder: 'Describe the workflow conditions...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'expressions',
@@ -777,13 +722,6 @@ Return ONLY the title - no explanations.`,
       },
       mode: 'advanced',
       required: { field: 'operation', value: 'incidentio_workflows_update' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of incident.io workflow expressions. Return ONLY the JSON array - no explanations, no extra text.',
-        placeholder: 'Describe any workflow expressions...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'once_for',
@@ -796,13 +734,6 @@ Return ONLY the title - no explanations.`,
       },
       mode: 'advanced',
       required: { field: 'operation', value: 'incidentio_workflows_update' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of fields that should make an incident.io workflow run only once for each unique combination. Return ONLY the JSON array - no explanations, no extra text.',
-        placeholder: 'Describe what should make the workflow run once...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'delay',
@@ -814,13 +745,6 @@ Return ONLY the title - no explanations.`,
         value: ['incidentio_workflows_create', 'incidentio_workflows_update'],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object for an incident.io workflow delay. Return ONLY the JSON object - no explanations, no extra text.',
-        placeholder: 'Describe the workflow delay...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'include_private_incidents',
@@ -896,26 +820,6 @@ Return ONLY the title - no explanations.`,
         'JSON configuration with rotations. Example: {"rotations": [{"name": "Primary", "users": [{"id": "user_id"}], "handover_start_at": "2024-01-01T09:00:00Z", "handovers": [{"interval": 1, "interval_type": "weekly"}]}]}',
       condition: { field: 'operation', value: 'incidentio_schedules_create' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON schedule configuration for incident.io based on the user's description.
-The configuration must follow this structure:
-{
-  "rotations": [
-    {
-      "name": "Rotation Name",
-      "users": [{"id": "user_id"}],
-      "handover_start_at": "ISO8601 timestamp",
-      "handovers": [{"interval": number, "interval_type": "hourly|daily|weekly"}]
-    }
-  ]
-}
-
-Return ONLY the JSON object - no explanations or markdown formatting.`,
-        placeholder:
-          'Describe the schedule (e.g., "weekly rotation between 3 engineers starting Monday 9am")...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'description',
@@ -932,18 +836,6 @@ Return ONLY the JSON object - no explanations or markdown formatting.`,
         ],
       },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a description for a custom field based on the user's description.
-The description should:
-- Explain what the field is used for
-- Provide guidance on how to fill it out
-- Be clear and concise
-
-Return ONLY the description text - no explanations.`,
-        placeholder:
-          'Describe the custom field purpose (e.g., "tracks affected customer count", "categorizes incident type")...',
-      },
     },
     {
       id: 'field_type',
@@ -970,18 +862,6 @@ Return ONLY the description text - no explanations.`,
         value: ['incidentio_incident_roles_create', 'incidentio_incident_roles_update'],
       },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate instructions for an incident role based on the user's description.
-The instructions should:
-- Provide step-by-step guidance for the role
-- Include key actions and responsibilities
-- Be actionable and clear during an incident
-
-Return ONLY the instructions text - no explanations.`,
-        placeholder:
-          'Describe what the role should do (e.g., "manage external communications during outages")...',
-      },
     },
     {
       id: 'shortform',
@@ -1023,19 +903,6 @@ Return ONLY the instructions text - no explanations.`,
       type: 'short-input',
       placeholder: 'ISO 8601 format (e.g., 2024-01-01T00:00:00Z)...',
       condition: { field: 'operation', value: 'incidentio_schedule_entries_list' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-The timestamp should be in the format: YYYY-MM-DDTHH:MM:SSZ (UTC timezone).
-Examples:
-- "beginning of this week" -> Monday of current week at 00:00:00Z
-- "last month" -> First day of previous month at 00:00:00Z
-- "yesterday" -> Yesterday's date at 00:00:00Z
-
-Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the start date (e.g., "beginning of this week", "last month")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'entry_window_end',
@@ -1043,19 +910,6 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
       type: 'short-input',
       placeholder: 'ISO 8601 format (e.g., 2024-12-31T23:59:59Z)...',
       condition: { field: 'operation', value: 'incidentio_schedule_entries_list' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-The timestamp should be in the format: YYYY-MM-DDTHH:MM:SSZ (UTC timezone).
-Examples:
-- "end of this week" -> Sunday of current week at 23:59:59Z
-- "end of next month" -> Last day of next month at 23:59:59Z
-- "tomorrow" -> Tomorrow's date at 23:59:59Z
-
-Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the end date (e.g., "end of this week", "end of next month")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'rotation_id',
@@ -1126,19 +980,6 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
       placeholder: 'ISO 8601 format (e.g., 2024-01-01T00:00:00Z)...',
       condition: { field: 'operation', value: 'incidentio_schedule_overrides_create' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-The timestamp should be in the format: YYYY-MM-DDTHH:MM:SSZ (UTC timezone).
-Examples:
-- "now" -> Current date and time in UTC
-- "tomorrow at 9am" -> Tomorrow at 09:00:00Z
-- "next Monday" -> Next Monday at 00:00:00Z
-
-Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the start time (e.g., "now", "tomorrow at 9am")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'end_at',
@@ -1147,19 +988,6 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
       placeholder: 'ISO 8601 format (e.g., 2024-12-31T23:59:59Z)...',
       condition: { field: 'operation', value: 'incidentio_schedule_overrides_create' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-The timestamp should be in the format: YYYY-MM-DDTHH:MM:SSZ (UTC timezone).
-Examples:
-- "in 4 hours" -> Current time plus 4 hours
-- "tomorrow at 5pm" -> Tomorrow at 17:00:00Z
-- "end of next week" -> Next Sunday at 23:59:59Z
-
-Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the end time (e.g., "in 4 hours", "tomorrow at 5pm")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'path',
@@ -1172,30 +1000,6 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
         value: ['incidentio_escalation_paths_create', 'incidentio_escalation_paths_update'],
       },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON array of incident.io escalation path nodes based on the user's description.
-Each node needs a unique "id" and a "type". A "level" node pages its targets and waits for an acknowledgment:
-[
-  {
-    "id": "lvl1",
-    "type": "level",
-    "level": {
-      "targets": [
-        {"id": "schedule_or_user_id", "type": "schedule|user", "schedule_mode": "currently_on_call", "urgency": "high|low"}
-      ],
-      "time_to_ack_seconds": number
-    }
-  }
-]
-
-Use one level node per escalation step, in order. Only set "schedule_mode" on schedule targets.
-
-Return ONLY the JSON array - no explanations or markdown formatting.`,
-        placeholder:
-          'Describe the escalation path (e.g., "page on-call first, then manager after 5 min")...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'working_hours',
@@ -1206,25 +1010,6 @@ Return ONLY the JSON array - no explanations or markdown formatting.`,
       condition: {
         field: 'operation',
         value: ['incidentio_escalation_paths_create', 'incidentio_escalation_paths_update'],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON array for working hours configuration based on the user's description.
-The array must follow this structure:
-[
-  {
-    "id": "unique_id",
-    "name": "Business hours",
-    "timezone": "IANA timezone, e.g. Europe/London",
-    "weekday_intervals": [
-      {"weekday": "monday|tuesday|wednesday|thursday|friday|saturday|sunday", "start_time": "HH:MM", "end_time": "HH:MM"}
-    ]
-  }
-]
-
-Return ONLY the JSON array - no explanations or markdown formatting.`,
-        placeholder: 'Describe working hours (e.g., "9-5 Monday to Friday", "24/7 coverage")...',
-        generationType: 'json-object',
       },
     },
     {
@@ -1292,15 +1077,6 @@ Return ONLY the JSON array - no explanations or markdown formatting.`,
       placeholder: 'YYYY-MM-DD (e.g., 2025-01-01)...',
       condition: { field: 'operation', value: 'incidentio_alerts_list' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a date based on the user's description.
-The date should be in the format: YYYY-MM-DD.
-
-Return ONLY the date string - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the earliest date (e.g., "start of last month")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'created_at_lte',
@@ -1309,15 +1085,6 @@ Return ONLY the date string - no explanations, no quotes, no extra text.`,
       placeholder: 'YYYY-MM-DD (e.g., 2025-02-01)...',
       condition: { field: 'operation', value: 'incidentio_alerts_list' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a date based on the user's description.
-The date should be in the format: YYYY-MM-DD.
-
-Return ONLY the date string - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the latest date (e.g., "end of last month")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'has_notes',
@@ -1376,16 +1143,6 @@ Return ONLY the date string - no explanations, no quotes, no extra text.`,
       placeholder: 'Enter alert title...',
       condition: { field: 'operation', value: 'incidentio_alert_events_create' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an alert title based on the user's description.
-The title should:
-- Name the affected system and the symptom
-- Be short enough to read in a page notification
-
-Return ONLY the title - no explanations.`,
-        placeholder: 'Describe the alert (e.g., "checkout latency above 2s")...',
-      },
     },
     {
       id: 'alert_description',
@@ -1409,15 +1166,6 @@ Return ONLY the title - no explanations.`,
       placeholder: '{"service": "payments"}',
       condition: { field: 'operation', value: 'incidentio_alert_events_create' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON object of alert metadata based on the user's description.
-
-Return ONLY the JSON object - no explanations, no markdown fences.`,
-        placeholder:
-          'Describe the metadata to attach (e.g., "service payments, region eu-west-1")...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'catalog_type_id',
@@ -1445,17 +1193,6 @@ Return ONLY the JSON object - no explanations, no markdown fences.`,
         value: ['incidentio_follow_ups_create', 'incidentio_follow_ups_update'],
       },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a follow-up title based on the user's description.
-The title should:
-- Name the concrete piece of work to be done after the incident
-- Start with a verb
-
-Return ONLY the title - no explanations.`,
-        placeholder:
-          'Describe the follow-up (e.g., "add alerting on connection pool saturation")...',
-      },
     },
     {
       id: 'follow_up_description',
@@ -1477,16 +1214,6 @@ Return ONLY the title - no explanations.`,
         value: ['incidentio_actions_create', 'incidentio_actions_update'],
       },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an incident action description based on the user's description.
-The description should:
-- Name the concrete step someone needs to take during the incident
-- Start with a verb
-
-Return ONLY the description - no explanations.`,
-        placeholder: 'Describe the action (e.g., "fail over the primary database")...',
-      },
     },
     {
       id: 'item_status',

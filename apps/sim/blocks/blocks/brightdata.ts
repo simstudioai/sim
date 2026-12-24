@@ -172,12 +172,6 @@ export const BrightDataBlock: BlockConfig = {
       placeholder:
         'Describe what you are looking for (e.g., "find official pricing pages and change notes")',
       condition: { field: 'operation', value: 'discover' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a concise description of what the agent is trying to accomplish, to help rank web-discovery results by relevance (e.g., "find official pricing pages and recent change notes"). Return ONLY the intent description - no explanations, no extra text.',
-        placeholder: 'Describe what you are trying to accomplish...',
-      },
     },
     {
       id: 'mode',
@@ -227,12 +221,6 @@ export const BrightDataBlock: BlockConfig = {
       placeholder: '[{"url": "https://example.com/product"}]',
       condition: { field: 'operation', value: 'sync_scrape' },
       required: { field: 'operation', value: 'sync_scrape' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of URL objects to scrape based on the user\'s description, in the form [{"url": "https://example.com/product"}]. Return ONLY the JSON array - no explanations, no extra text.',
-        placeholder: 'Describe the URLs to scrape...',
-      },
     },
     {
       id: 'syncFormat',
@@ -268,12 +256,6 @@ export const BrightDataBlock: BlockConfig = {
       placeholder: '[{"url": "https://example.com/product"}]',
       condition: { field: 'operation', value: 'scrape_dataset' },
       required: { field: 'operation', value: 'scrape_dataset' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of URL objects to scrape based on the user\'s description, in the form [{"url": "https://example.com/product"}]. Return ONLY the JSON array - no explanations, no extra text.',
-        placeholder: 'Describe the URLs to scrape...',
-      },
     },
     {
       id: 'datasetFormat',

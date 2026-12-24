@@ -19,8 +19,8 @@ export function isSandboxLanguage(value: string): value is SandboxLanguage {
 
 /**
  * The package registry a language installs from, named as a user would recognize
- * it. Single source of truth so validation errors, build failures, and the wand
- * prompt all call it the same thing.
+ * it. Single source of truth so validation errors and build failures call it
+ * the same thing.
  */
 export function registryFor(language: SandboxLanguage): string {
   return language === CodeLanguage.Python ? 'PyPI' : 'npm'

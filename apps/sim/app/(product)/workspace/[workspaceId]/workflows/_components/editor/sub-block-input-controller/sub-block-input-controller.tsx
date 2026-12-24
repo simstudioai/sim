@@ -31,7 +31,6 @@ interface SubBlockInputControllerProps {
   onChange?: (value: string) => void
   isPreview?: boolean
   disabled?: boolean
-  isStreaming?: boolean
   previewValue?: string | null
   /** Whether the secret and reference pickers may open. Defaults to `true`. */
   allowReferences?: boolean
@@ -60,7 +59,6 @@ export function SubBlockInputController({
   onChange,
   isPreview,
   disabled,
-  isStreaming,
   previewValue,
   allowReferences,
   shouldForceEnvDropdown,
@@ -75,7 +73,6 @@ export function SubBlockInputController({
     onChange,
     isPreview,
     disabled,
-    isStreaming,
     previewValue,
     allowReferences,
     shouldForceEnvDropdown,
@@ -101,7 +98,7 @@ export function SubBlockInputController({
         onFocus: ctrl.handlers.onFocus,
       })}
       <EnvVarDropdown
-        visible={ctrl.showEnvVars && !isStreaming}
+        visible={ctrl.showEnvVars}
         onSelect={(next) => {
           applySelection(next)
           ctrl.controls.hideEnvVars()
@@ -114,7 +111,7 @@ export function SubBlockInputController({
         inputRef={ctrl.inputRef}
       />
       <TagDropdown
-        visible={ctrl.showTags && !isStreaming}
+        visible={ctrl.showTags}
         onSelect={(next) => {
           applySelection(next)
           ctrl.controls.hideTags()

@@ -254,11 +254,6 @@ export const ProfoundBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD',
       required: { field: 'operation', value: [...DATE_REQUIRED_ALL_OPS] },
       condition: { field: 'operation', value: [...DATE_REQUIRED_ALL_OPS] },
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a date in YYYY-MM-DD format. Return ONLY the date string.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'endDate',
@@ -267,11 +262,6 @@ export const ProfoundBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD',
       required: { field: 'operation', value: [...DATE_REQUIRED_CATEGORY_OPS] },
       condition: { field: 'operation', value: [...DATE_REQUIRED_ALL_OPS] },
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a date in YYYY-MM-DD format. Return ONLY the date string.',
-        generationType: 'timestamp',
-      },
     },
 
     // Per-operation metrics fields
@@ -362,12 +352,6 @@ export const ProfoundBlock: BlockConfig = {
       placeholder: '[{"field":"asset_name","operator":"is","value":"Company"}]',
       condition: { field: 'operation', value: [...FILTER_OPS] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of filter objects. Each object has "field", "operator", and "value" keys. Return ONLY valid JSON.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'limit',

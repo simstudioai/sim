@@ -761,11 +761,6 @@ export const LambdaBlock: BlockConfig = {
       type: 'code',
       placeholder: '{\n  "key": "value"\n}',
       condition: { field: 'operation', value: 'invoke' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          "Generate a JSON event payload for an AWS Lambda function based on the user's description.\n\nReturn ONLY valid JSON - no explanations, no markdown code blocks.",
-      },
     },
     {
       id: 'invocationType',
@@ -1052,11 +1047,6 @@ export const LambdaBlock: BlockConfig = {
         field: 'operation',
         value: ['create_function', 'update_function_configuration'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          "Generate a flat JSON object of AWS Lambda environment variables from the user's description. Every key and value must be a string.\n\nReturn ONLY valid JSON - no explanations, no markdown code blocks.",
-      },
     },
     {
       id: 'tags',
@@ -1069,11 +1059,6 @@ export const LambdaBlock: BlockConfig = {
         value: ['create_function', 'create_event_source_mapping', 'tag_resource'],
       },
       required: { field: 'operation', value: 'tag_resource' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          "Generate a flat JSON object of AWS resource tags from the user's description. Every key and value must be a string.\n\nReturn ONLY valid JSON - no explanations, no markdown code blocks.",
-      },
     },
     {
       id: 'architectures',
@@ -1294,11 +1279,6 @@ export const LambdaBlock: BlockConfig = {
       placeholder: '{\n  "2": 0.1\n}',
       mode: 'advanced',
       condition: { field: 'operation', value: ['create_alias', 'update_alias'] },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an AWS Lambda alias weighted-routing JSON object mapping a function version string to the fraction of traffic it receives, between 0 and 1.\n\nReturn ONLY valid JSON - no explanations, no markdown code blocks.',
-      },
     },
     {
       id: 'statementId',
@@ -1432,10 +1412,6 @@ export const LambdaBlock: BlockConfig = {
       placeholder: '2026-01-01T00:00:00Z',
       mode: 'advanced',
       condition: { field: 'operation', value: 'create_event_source_mapping' },
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate an ISO 8601 timestamp. Return ONLY the timestamp string.',
-      },
     },
     {
       id: 'parallelizationFactor',
@@ -1548,11 +1524,6 @@ export const LambdaBlock: BlockConfig = {
         field: 'operation',
         value: ['create_event_source_mapping', 'update_event_source_mapping'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of AWS Lambda event source mapping filter patterns. Each array element must be a STRING containing a JSON filter pattern.\n\nReturn ONLY valid JSON - no explanations, no markdown code blocks.',
-      },
     },
     {
       id: 'onSuccessDestination',
@@ -1593,11 +1564,6 @@ export const LambdaBlock: BlockConfig = {
       condition: {
         field: 'operation',
         value: ['create_event_source_mapping', 'update_event_source_mapping'],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of AWS Lambda event source access configurations. Each element must be an object with a "type" string (one of BASIC_AUTH, VPC_SUBNET, VPC_SECURITY_GROUP, SASL_SCRAM_512_AUTH, SASL_SCRAM_256_AUTH, VIRTUAL_HOST, CLIENT_CERTIFICATE_TLS_AUTH, SERVER_ROOT_CA_CERTIFICATE) and a "uri" string holding the matching ARN.\n\nReturn ONLY valid JSON - no explanations, no markdown code blocks.',
       },
     },
     {

@@ -764,7 +764,7 @@ function buildClaimedParamIds(
  * The complete, ordered set of fields a tool exposes for configuration in a tool row.
  *
  * The block's own sub-blocks come first and are the primary source of UI metadata —
- * conditions, `dependsOn`, `selectorKey`, wand config, canonical basic/advanced pairs
+ * conditions, `dependsOn`, `selectorKey`, canonical basic/advanced pairs
  * all come along for free. Params the block does not surface get a `SubBlockConfig`
  * synthesized from their declared type, so they render through the same canonical
  * renderer instead of a parallel one that ignored their type and produced a text box.

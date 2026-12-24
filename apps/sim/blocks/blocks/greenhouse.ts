@@ -217,21 +217,6 @@ export const GreenhouseBlock: BlockConfig = {
       placeholder: 'ISO 8601 timestamp (e.g., 2024-01-01T00:00:00Z)',
       condition: { field: 'operation', value: 'greenhouse_list_applications' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp for the Greenhouse API based on the user's description.
-
-Examples:
-- "last 7 days" -> Calculate 7 days ago from today in ISO 8601 format
-- "last 30 days" -> Calculate 30 days ago from today in ISO 8601 format
-- "since January 1st 2024" -> 2024-01-01T00:00:00Z
-- "beginning of this month" -> First day of current month at 00:00:00Z
-- "yesterday" -> Yesterday's date at 00:00:00Z
-
-Return ONLY the ISO 8601 timestamp - no explanations, no extra text.`,
-        placeholder: 'Describe the time filter (e.g., "last 7 days", "since January 1st")...',
-        generationType: 'timestamp',
-      },
     },
 
     {
@@ -249,20 +234,6 @@ Return ONLY the ISO 8601 timestamp - no explanations, no extra text.`,
         ],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp for the Greenhouse API based on the user's description.
-
-Examples:
-- "last 7 days" -> Calculate 7 days ago from today in ISO 8601 format
-- "last 30 days" -> Calculate 30 days ago from today in ISO 8601 format
-- "since January 1st 2024" -> 2024-01-01T00:00:00Z
-- "beginning of this month" -> First day of current month at 00:00:00Z
-
-Return ONLY the ISO 8601 timestamp - no explanations, no extra text.`,
-        placeholder: 'Describe the start date (e.g., "last 30 days", "since January 1st")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'updated_after',
@@ -274,19 +245,6 @@ Return ONLY the ISO 8601 timestamp - no explanations, no extra text.`,
         value: ['greenhouse_list_candidates', 'greenhouse_list_jobs', 'greenhouse_list_users'],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp for the Greenhouse API based on the user's description.
-
-Examples:
-- "last 24 hours" -> Calculate 24 hours ago in ISO 8601 format
-- "last week" -> Calculate 7 days ago in ISO 8601 format
-- "since March 2024" -> 2024-03-01T00:00:00Z
-
-Return ONLY the ISO 8601 timestamp - no explanations, no extra text.`,
-        placeholder: 'Describe the update date filter (e.g., "last 24 hours")...',
-        generationType: 'timestamp',
-      },
     },
 
     {
@@ -875,11 +833,6 @@ export const GreenhouseV2Block: BlockConfig = {
         ],
       },
       required: false,
-      wandConfig: {
-        enabled: true,
-        prompt: 'Ids Comma-separated values (maximum 50). Return ONLY the comma-separated list.',
-        placeholder: 'Describe the values to include',
-      },
       mode: 'advanced',
     },
     {
@@ -925,13 +878,6 @@ export const GreenhouseV2Block: BlockConfig = {
         ],
       },
       required: false,
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt:
-          'For list operations, return ONLY a JSON object with gte/lte/gt/lt keys and ISO 8601 timestamps. For Create Application, return ONLY an ISO 8601 timestamp. For Update Application, return ONLY a YYYY-MM-DD date. Use the requested operation.',
-        placeholder: 'Describe the date range or date and operation',
-      },
       mode: 'advanced',
       description:
         'Lists: JSON range using gte, lte, gt, lt with ISO 8601 timestamps; cannot combine with Updated At. Create Application: ISO 8601 timestamp. Update Application: YYYY-MM-DD date.',
@@ -977,12 +923,6 @@ export const GreenhouseV2Block: BlockConfig = {
       },
       required: false,
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Updated at filter as JSON with gte, lte, gt, lt keys and ISO 8601 values; cannot combine with created_at, for example {"gte":"2026-01-01T00:00:00Z"}. Return ONLY the JSON.',
-        placeholder: 'Describe the updated at',
-      },
       mode: 'advanced',
     },
     {
@@ -1003,12 +943,6 @@ export const GreenhouseV2Block: BlockConfig = {
         ],
       },
       required: false,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Application IDs Comma-separated values (maximum 50). Return ONLY the comma-separated list.',
-        placeholder: 'Describe the values to include',
-      },
       mode: 'advanced',
     },
     {
@@ -1018,12 +952,6 @@ export const GreenhouseV2Block: BlockConfig = {
       placeholder: '123,456',
       condition: { field: 'operation', value: ['list_application_stages', 'list_applications'] },
       required: false,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Job interview stage IDs Comma-separated values (maximum 50). Return ONLY the comma-separated list.',
-        placeholder: 'Describe the values to include',
-      },
       mode: 'advanced',
     },
     {
@@ -1067,12 +995,6 @@ export const GreenhouseV2Block: BlockConfig = {
         ],
       },
       required: false,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Comma-separated response field names. Omit to return all documented fields. Comma-separated values (maximum 50). Return ONLY the comma-separated list.',
-        placeholder: 'Describe the values to include',
-      },
       mode: 'advanced',
     },
     {
@@ -1106,12 +1028,6 @@ export const GreenhouseV2Block: BlockConfig = {
         ],
       },
       required: false,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Candidate IDs Comma-separated values (maximum 50). Return ONLY the comma-separated list.',
-        placeholder: 'Describe the values to include',
-      },
       mode: 'advanced',
     },
     {
@@ -1135,12 +1051,6 @@ export const GreenhouseV2Block: BlockConfig = {
         ],
       },
       required: false,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'For list operations, return ONLY comma-separated job IDs (maximum 50). For Create Application with Prospect enabled, return ONLY a JSON array of integer job IDs.',
-        placeholder: 'Describe the job IDs and operation',
-      },
       mode: 'advanced',
       description:
         'For list operations, comma-separated IDs (maximum 50). For prospect application creation, a JSON array of integer job IDs.',
@@ -1152,12 +1062,6 @@ export const GreenhouseV2Block: BlockConfig = {
       placeholder: '123,456',
       condition: { field: 'operation', value: ['list_applications'] },
       required: false,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Prospective job IDs Comma-separated values (maximum 50). Return ONLY the comma-separated list.',
-        placeholder: 'Describe the values to include',
-      },
       mode: 'advanced',
     },
     {
@@ -1167,12 +1071,6 @@ export const GreenhouseV2Block: BlockConfig = {
       placeholder: '123,456',
       condition: { field: 'operation', value: ['list_applications'] },
       required: false,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Job post IDs Comma-separated values (maximum 50). Return ONLY the comma-separated list.',
-        placeholder: 'Describe the values to include',
-      },
       mode: 'advanced',
     },
     {
@@ -1182,12 +1080,6 @@ export const GreenhouseV2Block: BlockConfig = {
       placeholder: '123,456',
       condition: { field: 'operation', value: ['list_applications'] },
       required: false,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Source IDs Comma-separated values (maximum 50). Return ONLY the comma-separated list.',
-        placeholder: 'Describe the values to include',
-      },
       mode: 'advanced',
     },
     {
@@ -1197,12 +1089,6 @@ export const GreenhouseV2Block: BlockConfig = {
       placeholder: '123,456',
       condition: { field: 'operation', value: ['list_applications'] },
       required: false,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Referrer IDs Comma-separated values (maximum 50). Return ONLY the comma-separated list.',
-        placeholder: 'Describe the values to include',
-      },
       mode: 'advanced',
     },
     {
@@ -1212,12 +1098,6 @@ export const GreenhouseV2Block: BlockConfig = {
       placeholder: '123,456',
       condition: { field: 'operation', value: ['list_applications'] },
       required: false,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Stage IDs Comma-separated values (maximum 50). Return ONLY the comma-separated list.',
-        placeholder: 'Describe the values to include',
-      },
       mode: 'advanced',
     },
     {
@@ -1341,12 +1221,6 @@ export const GreenhouseV2Block: BlockConfig = {
       condition: { field: 'operation', value: ['list_applications', 'list_candidates'] },
       required: false,
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Last activity at filter as JSON with gte, lte, gt, lt keys and ISO 8601 values, for example {"gte":"2026-01-01T00:00:00Z"}. Return ONLY the JSON.',
-        placeholder: 'Describe the last activity at',
-      },
       mode: 'advanced',
     },
     {
@@ -1368,12 +1242,6 @@ export const GreenhouseV2Block: BlockConfig = {
       placeholder: '123,456',
       condition: { field: 'operation', value: ['list_applied_candidate_tags'] },
       required: false,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Candidate tag IDs Comma-separated values (maximum 50). Return ONLY the comma-separated list.',
-        placeholder: 'Describe the values to include',
-      },
       mode: 'advanced',
     },
     {
@@ -1471,12 +1339,6 @@ export const GreenhouseV2Block: BlockConfig = {
       condition: { field: 'operation', value: ['list_candidate_educations'] },
       required: false,
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Start at filter as JSON with gte, lte, gt, lt keys and ISO 8601 values, for example {"gte":"2026-01-01T00:00:00Z"}. Return ONLY the JSON.',
-        placeholder: 'Describe the start at',
-      },
       mode: 'advanced',
     },
     {
@@ -1487,12 +1349,6 @@ export const GreenhouseV2Block: BlockConfig = {
       condition: { field: 'operation', value: ['list_candidate_educations'] },
       required: false,
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'End at filter as JSON with gte, lte, gt, lt keys and ISO 8601 values, for example {"gte":"2026-01-01T00:00:00Z"}. Return ONLY the JSON.',
-        placeholder: 'Describe the end at',
-      },
       mode: 'advanced',
     },
     {
@@ -1547,12 +1403,6 @@ export const GreenhouseV2Block: BlockConfig = {
       placeholder: '123,456',
       condition: { field: 'operation', value: ['list_custom_field_options'] },
       required: false,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Custom field IDs Comma-separated values (maximum 50). Return ONLY the comma-separated list.',
-        placeholder: 'Describe the values to include',
-      },
       mode: 'advanced',
     },
     {
@@ -1738,12 +1588,6 @@ export const GreenhouseV2Block: BlockConfig = {
       placeholder: '123,456',
       condition: { field: 'operation', value: ['list_interviews'] },
       required: false,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Job interview IDs Comma-separated values (maximum 50). Return ONLY the comma-separated list.',
-        placeholder: 'Describe the values to include',
-      },
       mode: 'advanced',
     },
     {
@@ -1753,12 +1597,6 @@ export const GreenhouseV2Block: BlockConfig = {
       placeholder: '123,456',
       condition: { field: 'operation', value: ['list_interviews'] },
       required: false,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Organizer IDs Comma-separated values (maximum 50). Return ONLY the comma-separated list.',
-        placeholder: 'Describe the values to include',
-      },
       mode: 'advanced',
     },
     {
@@ -1769,12 +1607,6 @@ export const GreenhouseV2Block: BlockConfig = {
       condition: { field: 'operation', value: ['list_interviews'] },
       required: false,
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Starts at filter as JSON with gte, lte, gt, lt keys and ISO 8601 values, for example {"gte":"2026-01-01T00:00:00Z"}. Return ONLY the JSON.',
-        placeholder: 'Describe the starts at',
-      },
       mode: 'advanced',
     },
     {
@@ -1785,12 +1617,6 @@ export const GreenhouseV2Block: BlockConfig = {
       condition: { field: 'operation', value: ['list_interviews'] },
       required: false,
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Ends at filter as JSON with gte, lte, gt, lt keys and ISO 8601 values, for example {"gte":"2026-01-01T00:00:00Z"}. Return ONLY the JSON.',
-        placeholder: 'Describe the ends at',
-      },
       mode: 'advanced',
     },
     {
@@ -1801,12 +1627,6 @@ export const GreenhouseV2Block: BlockConfig = {
       condition: { field: 'operation', value: ['list_interviews'] },
       required: false,
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'All day start on filter as JSON with gte, lte, gt, lt keys and YYYY-MM-DD dates, for example {"gte":"2026-01-01"}. Return ONLY the JSON.',
-        placeholder: 'Describe the all day start on',
-      },
       mode: 'advanced',
     },
     {
@@ -1817,12 +1637,6 @@ export const GreenhouseV2Block: BlockConfig = {
       condition: { field: 'operation', value: ['list_interviews'] },
       required: false,
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'All day end on filter as JSON with gte, lte, gt, lt keys and YYYY-MM-DD dates, for example {"gte":"2026-01-01"}. Return ONLY the JSON.',
-        placeholder: 'Describe the all day end on',
-      },
       mode: 'advanced',
     },
     {
@@ -1844,12 +1658,6 @@ export const GreenhouseV2Block: BlockConfig = {
         value: ['list_job_hiring_managers', 'list_job_owners', 'list_notes', 'list_referrers'],
       },
       required: false,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'User IDs Comma-separated values (maximum 50). Return ONLY the comma-separated list.',
-        placeholder: 'Describe the values to include',
-      },
       mode: 'advanced',
     },
     {
@@ -1860,12 +1668,6 @@ export const GreenhouseV2Block: BlockConfig = {
       condition: { field: 'operation', value: ['list_jobs', 'list_openings'] },
       required: false,
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Opened at filter as JSON with gte, lte, gt, lt keys and ISO 8601 values, for example {"gte":"2026-01-01T00:00:00Z"}. Return ONLY the JSON.',
-        placeholder: 'Describe the opened at',
-      },
       mode: 'advanced',
     },
     {
@@ -1876,12 +1678,6 @@ export const GreenhouseV2Block: BlockConfig = {
       condition: { field: 'operation', value: ['list_jobs', 'list_openings'] },
       required: false,
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Closed at filter as JSON with gte, lte, gt, lt keys and ISO 8601 values, for example {"gte":"2026-01-01T00:00:00Z"}. Return ONLY the JSON.',
-        placeholder: 'Describe the closed at',
-      },
       mode: 'advanced',
     },
     {
@@ -1979,12 +1775,6 @@ export const GreenhouseV2Block: BlockConfig = {
       placeholder: '123,456',
       condition: { field: 'operation', value: ['list_offers'] },
       required: false,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Opening IDs Comma-separated values (maximum 50). Return ONLY the comma-separated list.',
-        placeholder: 'Describe the values to include',
-      },
       mode: 'advanced',
     },
     {
@@ -2008,12 +1798,6 @@ export const GreenhouseV2Block: BlockConfig = {
       condition: { field: 'operation', value: ['list_offers'] },
       required: false,
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Resolved at filter as JSON with gte, lte, gt, lt keys and ISO 8601 values, for example {"gte":"2026-01-01T00:00:00Z"}. Return ONLY the JSON.',
-        placeholder: 'Describe the resolved at',
-      },
       mode: 'advanced',
     },
     {
@@ -2024,12 +1808,6 @@ export const GreenhouseV2Block: BlockConfig = {
       condition: { field: 'operation', value: ['list_offers'] },
       required: false,
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Sent on filter as JSON with gte, lte, gt, lt keys and YYYY-MM-DD dates, for example {"gte":"2026-01-01"}. Return ONLY the JSON.',
-        placeholder: 'Describe the sent on',
-      },
       mode: 'advanced',
     },
     {
@@ -2040,12 +1818,6 @@ export const GreenhouseV2Block: BlockConfig = {
       condition: { field: 'operation', value: ['list_offers'] },
       required: false,
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Starts on filter as JSON with gte, lte, gt, lt keys and YYYY-MM-DD dates, for example {"gte":"2026-01-01"}. Return ONLY the JSON.',
-        placeholder: 'Describe the starts on',
-      },
       mode: 'advanced',
     },
     {
@@ -2055,12 +1827,6 @@ export const GreenhouseV2Block: BlockConfig = {
       placeholder: '123,456',
       condition: { field: 'operation', value: ['list_openings'] },
       required: false,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Close reason IDs Comma-separated values (maximum 50). Return ONLY the comma-separated list.',
-        placeholder: 'Describe the values to include',
-      },
       mode: 'advanced',
     },
     {
@@ -2098,12 +1864,6 @@ export const GreenhouseV2Block: BlockConfig = {
       placeholder: '123,456',
       condition: { field: 'operation', value: ['list_prospect_pool_stages'] },
       required: false,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Prospect pool IDs Comma-separated values (maximum 50). Return ONLY the comma-separated list.',
-        placeholder: 'Describe the values to include',
-      },
       mode: 'advanced',
     },
     {
@@ -2113,12 +1873,6 @@ export const GreenhouseV2Block: BlockConfig = {
       placeholder: '123,456',
       condition: { field: 'operation', value: ['list_prospect_pools', 'list_users'] },
       required: false,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Department IDs Comma-separated values (maximum 50). Return ONLY the comma-separated list.',
-        placeholder: 'Describe the values to include',
-      },
       mode: 'advanced',
     },
     {
@@ -2128,12 +1882,6 @@ export const GreenhouseV2Block: BlockConfig = {
       placeholder: '123,456',
       condition: { field: 'operation', value: ['list_prospect_pools', 'list_users'] },
       required: false,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Office IDs Comma-separated values (maximum 50). Return ONLY the comma-separated list.',
-        placeholder: 'Describe the values to include',
-      },
       mode: 'advanced',
     },
     {
@@ -2156,12 +1904,6 @@ export const GreenhouseV2Block: BlockConfig = {
       placeholder: '123,456',
       condition: { field: 'operation', value: ['list_scorecards'] },
       required: false,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Interview kit IDs Comma-separated values (maximum 50). Return ONLY the comma-separated list.',
-        placeholder: 'Describe the values to include',
-      },
       mode: 'advanced',
     },
     {
@@ -2171,12 +1913,6 @@ export const GreenhouseV2Block: BlockConfig = {
       placeholder: '123,456',
       condition: { field: 'operation', value: ['list_scorecards'] },
       required: false,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Submitter IDs Comma-separated values (maximum 50). Return ONLY the comma-separated list.',
-        placeholder: 'Describe the values to include',
-      },
       mode: 'advanced',
     },
     {
@@ -2186,12 +1922,6 @@ export const GreenhouseV2Block: BlockConfig = {
       placeholder: '123,456',
       condition: { field: 'operation', value: ['list_scorecards'] },
       required: false,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Interviewer IDs Comma-separated values (maximum 50). Return ONLY the comma-separated list.',
-        placeholder: 'Describe the values to include',
-      },
       mode: 'advanced',
     },
     {
@@ -2202,12 +1932,6 @@ export const GreenhouseV2Block: BlockConfig = {
       condition: { field: 'operation', value: ['list_scorecards'] },
       required: false,
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Interviewed at filter as JSON with gte, lte, gt, lt keys and ISO 8601 values, for example {"gte":"2026-01-01T00:00:00Z"}. Return ONLY the JSON.',
-        placeholder: 'Describe the interviewed at',
-      },
       mode: 'advanced',
     },
     {
@@ -2218,12 +1942,6 @@ export const GreenhouseV2Block: BlockConfig = {
       condition: { field: 'operation', value: ['list_scorecards'] },
       required: false,
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Submitted at filter as JSON with gte, lte, gt, lt keys and ISO 8601 values, for example {"gte":"2026-01-01T00:00:00Z"}. Return ONLY the JSON.',
-        placeholder: 'Describe the submitted at',
-      },
       mode: 'advanced',
     },
     {
@@ -2233,12 +1951,6 @@ export const GreenhouseV2Block: BlockConfig = {
       placeholder: '123,456',
       condition: { field: 'operation', value: ['list_users'] },
       required: false,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Agency IDs Comma-separated values (maximum 50). Return ONLY the comma-separated list.',
-        placeholder: 'Describe the values to include',
-      },
       mode: 'advanced',
     },
     {
@@ -2248,12 +1960,6 @@ export const GreenhouseV2Block: BlockConfig = {
       placeholder: '123,456',
       condition: { field: 'operation', value: ['list_users'] },
       required: false,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Linked candidate IDs Comma-separated values (maximum 50). Return ONLY the comma-separated list.',
-        placeholder: 'Describe the values to include',
-      },
       mode: 'advanced',
     },
     {
@@ -2263,12 +1969,6 @@ export const GreenhouseV2Block: BlockConfig = {
       placeholder: '123,456',
       condition: { field: 'operation', value: ['list_users'] },
       required: false,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Interviewer tag IDs Comma-separated values (maximum 50). Return ONLY the comma-separated list.',
-        placeholder: 'Describe the values to include',
-      },
       mode: 'advanced',
     },
     {
@@ -2278,12 +1978,6 @@ export const GreenhouseV2Block: BlockConfig = {
       placeholder: '123,456',
       condition: { field: 'operation', value: ['list_users'] },
       required: false,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Employee IDs Comma-separated values (maximum 50). Return ONLY the comma-separated list.',
-        placeholder: 'Describe the values to include',
-      },
       mode: 'advanced',
     },
     {
@@ -2400,12 +2094,6 @@ export const GreenhouseV2Block: BlockConfig = {
       placeholder: '2026-01-01',
       condition: { field: 'operation', value: ['update_application'] },
       required: false,
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Generate an ISO 8601 date (YYYY-MM-DD). Return ONLY the formatted date.',
-        placeholder: 'Describe the date',
-      },
       mode: 'advanced',
     },
     {
@@ -2426,12 +2114,6 @@ export const GreenhouseV2Block: BlockConfig = {
       },
       required: false,
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'JSON array of {name_key or custom_field_id, value}; use exactly one identifier per entry. Values follow the field type; null clears a value. JSON array of objects with name_key, custom_field_id, value. When updating a candidate, read first and send the full desired collection; supplied arrays replace all entries, and [] clears the collection. Return ONLY the JSON.',
-        placeholder: 'Describe the custom fields',
-      },
       mode: 'advanced',
     },
     {
@@ -2674,12 +2356,6 @@ export const GreenhouseV2Block: BlockConfig = {
       condition: { field: 'operation', value: ['update_candidate', 'create_candidate'] },
       required: false,
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Phone numbers JSON array of objects with value, type. type: home, work, mobile, skype, other. When updating a candidate, read first and send the full desired collection; supplied arrays replace all entries, and [] clears the collection. Return ONLY the JSON.',
-        placeholder: 'Describe the phone numbers',
-      },
       mode: 'advanced',
     },
     {
@@ -2690,12 +2366,6 @@ export const GreenhouseV2Block: BlockConfig = {
       condition: { field: 'operation', value: ['update_candidate', 'create_candidate'] },
       required: false,
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Addresses JSON array of objects with value, type. type: home, work, other. When updating a candidate, read first and send the full desired collection; supplied arrays replace all entries, and [] clears the collection. Return ONLY the JSON.',
-        placeholder: 'Describe the addresses',
-      },
       mode: 'advanced',
     },
     {
@@ -2706,12 +2376,6 @@ export const GreenhouseV2Block: BlockConfig = {
       condition: { field: 'operation', value: ['update_candidate', 'create_candidate'] },
       required: false,
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Email addresses JSON array of objects with value, type. type: personal, work, other. When updating a candidate, read first and send the full desired collection; supplied arrays replace all entries, and [] clears the collection. Return ONLY the JSON.',
-        placeholder: 'Describe the email addresses',
-      },
       mode: 'advanced',
     },
     {
@@ -2722,12 +2386,6 @@ export const GreenhouseV2Block: BlockConfig = {
       condition: { field: 'operation', value: ['update_candidate', 'create_candidate'] },
       required: false,
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Website addresses JSON array of objects with value, type. type: personal, company, portfolio, blog, other. When updating a candidate, read first and send the full desired collection; supplied arrays replace all entries, and [] clears the collection. Return ONLY the JSON.',
-        placeholder: 'Describe the website addresses',
-      },
       mode: 'advanced',
     },
     {
@@ -2738,12 +2396,6 @@ export const GreenhouseV2Block: BlockConfig = {
       condition: { field: 'operation', value: ['update_candidate', 'create_candidate'] },
       required: false,
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Social media addresses JSON array of objects with value. When updating a candidate, read first and send the full desired collection; supplied arrays replace all entries, and [] clears the collection. Return ONLY the JSON.',
-        placeholder: 'Describe the social media addresses',
-      },
       mode: 'advanced',
     },
     {
@@ -2754,12 +2406,6 @@ export const GreenhouseV2Block: BlockConfig = {
       condition: { field: 'operation', value: ['update_candidate', 'create_candidate'] },
       required: false,
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Tags JSON array of string values. When updating a candidate, read first and send the full desired collection; supplied arrays replace all entries, and [] clears the collection. Return ONLY the JSON.',
-        placeholder: 'Describe the tags',
-      },
       mode: 'advanced',
     },
     {
@@ -2770,12 +2416,6 @@ export const GreenhouseV2Block: BlockConfig = {
       condition: { field: 'operation', value: ['update_candidate', 'create_candidate'] },
       required: false,
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Linked user IDs as a JSON array of integers. When updating a candidate, read first and send the full desired array; [] clears the collection. Return ONLY the JSON.',
-        placeholder: 'Describe the linked user ids',
-      },
       mode: 'advanced',
     },
     {
@@ -2873,12 +2513,6 @@ export const GreenhouseV2Block: BlockConfig = {
       placeholder: '2026-01-01T00:00:00Z',
       condition: { field: 'operation', value: ['hire_application'] },
       required: false,
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Generate an ISO 8601 timestamp. Return ONLY the formatted date.',
-        placeholder: 'Describe the date',
-      },
       mode: 'advanced',
     },
     {
@@ -2950,12 +2584,6 @@ export const GreenhouseV2Block: BlockConfig = {
       condition: { field: 'operation', value: ['reject_application'] },
       required: false,
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Optional JSON object {send_email_at, email_template_id, email_from_user_id}; supplying it sends or schedules a rejection email. Return ONLY the JSON.',
-        placeholder: 'Describe the rejection email',
-      },
       mode: 'advanced',
     },
     {
@@ -3008,12 +2636,6 @@ export const GreenhouseV2Block: BlockConfig = {
       condition: { field: 'operation', value: ['create_candidate'] },
       required: false,
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Optional first application as JSON: {job_id, initial_stage_id?, source_id?, recruiter_id?, coordinator_id?, referrer_id?, created_at?, custom_fields?}, or {prospect:true, job_ids?, prospect_pool_id?, prospect_pool_stage_id?, prospect_owner_id?, prospective_department_id?, prospective_office_id?, source_id?, recruiter_id?, coordinator_id?, referrer_id?, created_at?, custom_fields?}. Return ONLY the JSON.',
-        placeholder: 'Describe the application',
-      },
     },
     {
       id: 'body',
@@ -3068,12 +2690,6 @@ export const GreenhouseV2Block: BlockConfig = {
         and: { field: 'note_type', value: 'EMAIL' },
       },
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'JSON array of sender addresses, required only when note_type is EMAIL. JSON array of string values. Return ONLY the JSON.',
-        placeholder: 'Describe the email from',
-      },
     },
     {
       id: 'email_to',
@@ -3087,12 +2703,6 @@ export const GreenhouseV2Block: BlockConfig = {
         and: { field: 'note_type', value: 'EMAIL' },
       },
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'JSON array of recipient addresses, required only when note_type is EMAIL. JSON array of string values. Return ONLY the JSON.',
-        placeholder: 'Describe the email to',
-      },
     },
     {
       id: 'email_cc',
@@ -3106,12 +2716,6 @@ export const GreenhouseV2Block: BlockConfig = {
         and: { field: 'note_type', value: 'EMAIL' },
       },
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'JSON array of CC addresses (may be empty), required only when note_type is EMAIL. JSON array of string values. Return ONLY the JSON.',
-        placeholder: 'Describe the email cc',
-      },
     },
     ...getTrigger('greenhouse_candidate_hired').subBlocks,
     ...getTrigger('greenhouse_new_application').subBlocks,

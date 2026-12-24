@@ -13,18 +13,15 @@ import {
   CustomToolError,
   CustomToolSchemaField,
 } from '@/app/(product)/_components/workspace/custom-tool-editor/custom-tool-editor'
-import { GeneratePrompt } from '@/app/(product)/_components/workspace/generate-prompt/generate-prompt'
 import { useWorkflowScope } from '@/app/(product)/_lib/data/workflow-editor'
 import {
   type CustomToolDefinition,
   extractSchemaParameters,
   FUNCTION_NAME_LOCKED,
   toolInputLogger,
-  useCodeGeneration,
   useCreateCustomTool,
   useCustomTools,
   useDeleteCustomTool,
-  useSchemaGeneration,
   useUpdateCustomTool,
   validateCustomToolSchema,
 } from '@/app/(product)/_lib/data/workflow-editor/tool-input'
@@ -61,9 +58,8 @@ function schemaFunctionName(schema: unknown): string | undefined {
 }
 
 /**
- * Creates or edits a workspace custom tool: its OpenAI function schema, then its JavaScript body,
- * each with its own AI generation. Unsaved edits ask before they are discarded, and deleting asks
- * to confirm.
+ * Creates or edits a workspace custom tool: its OpenAI function schema, then its JavaScript body.
+ * Unsaved edits ask before they are discarded, and deleting asks to confirm.
  */
 export function CustomToolModal({
   open,
@@ -112,58 +108,26 @@ export function CustomToolModal({
 
   const schemaParameters = useMemo(() => extractSchemaParameters(jsonSchema), [jsonSchema])
 
-  const schemaGeneration = useSchemaGeneration({
-    workspaceId,
-    jsonSchema,
-    setJsonSchema: (updater) => {
-      setJsonSchema(updater)
-      setSchemaError(null)
-    },
-    replaceJsonSchema: (value) => {
-      setJsonSchema(value)
-      setSchemaError(null)
-    },
-  })
-
-  const codeGeneration = useCodeGeneration({
-    workspaceId,
-    functionCode,
-    schemaParameters,
-    setFunctionCode: (updater) => {
-      setFunctionCode(updater)
-      setCodeError(null)
-    },
-    replaceFunctionCode: (value) => {
-      setFunctionCode(value)
-      setCodeError(null)
-    },
-  })
-
   const createToolMutation = useCreateCustomTool()
   const updateToolMutation = useUpdateCustomTool()
   const deleteToolMutation = useDeleteCustomTool()
   const { data: customTools = [] } = useCustomTools(workspaceId)
 
-  const activeGeneration = section === 'schema' ? schemaGeneration : codeGeneration
-  const activeError =
-    section === 'schema' ? schemaError : codeGeneration.isStreaming ? null : codeError
+  const activeError = section === 'schema' ? schemaError : codeError
   const isSchemaValid = useMemo(() => validateCustomToolSchema(jsonSchema).isValid, [jsonSchema])
   const edited = jsonSchema !== initialJsonSchema || functionCode !== initialFunctionCode
   const canSave = !isEditing || edited
   const hasUnsavedChanges = isEditing
     ? edited
     : jsonSchema.trim().length > 0 || functionCode.trim().length > 0
-  const streaming = schemaGeneration.isStreaming || codeGeneration.isStreaming
 
   const handleClose = () => {
-    if (schemaGeneration.isStreaming) schemaGeneration.cancelGeneration()
-    if (codeGeneration.isStreaming) codeGeneration.cancelGeneration()
     setConfirmingDiscard(false)
     onOpenChange(false)
   }
 
   const handleCloseAttempt = () => {
-    if (hasUnsavedChanges && !streaming) setConfirmingDiscard(true)
+    if (hasUnsavedChanges) setConfirmingDiscard(true)
     else handleClose()
   }
 
@@ -289,17 +253,7 @@ export function CustomToolModal({
           label='Tool definition'
           current={section}
           onSelect={(next) => setSection(next === 'code' ? 'code' : 'schema')}
-          actions={
-            <>
-              {activeError && <CustomToolError message={activeError} />}
-              <GeneratePrompt
-                key={section}
-                isLoading={activeGeneration.isLoading}
-                isStreaming={activeGeneration.isStreaming}
-                onSubmit={(prompt) => activeGeneration.generateStream({ prompt })}
-              />
-            </>
-          }
+          actions={activeError && <CustomToolError message={activeError} />}
           items={[
             {
               id: 'schema',
@@ -308,8 +262,6 @@ export function CustomToolModal({
                 <CustomToolSchemaField
                   value={jsonSchema}
                   onChange={handleJsonSchemaChange}
-                  isLoading={schemaGeneration.isLoading}
-                  isStreaming={schemaGeneration.isStreaming}
                   invalid={Boolean(schemaError)}
                 />
               ),
@@ -321,8 +273,6 @@ export function CustomToolModal({
                 <CustomToolCodeField
                   value={functionCode}
                   onChange={handleFunctionCodeChange}
-                  isLoading={codeGeneration.isLoading}
-                  isStreaming={codeGeneration.isStreaming}
                   schemaParameters={schemaParameters}
                   workspaceId={workspaceId}
                   renderReferencePicker={(picker) => (

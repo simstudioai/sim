@@ -84,8 +84,6 @@ const LOADING_COPY_OWNERS: ReasonedAllowlist = {
     "The identifier field's spinner carries a visually hidden status for screen readers",
   [`${PRODUCT_ROUTES}_components/workspace/tables/table-grid/cell-render.tsx`]:
     "Predates the Waiting synonym: a workflow cell's run status while it waits on upstream columns",
-  [`${PRODUCT_ROUTES}_components/workspace/generate-prompt/generate-prompt.tsx`]:
-    'Predates the Generating synonym: the prompt field shows its streaming generation, not a read',
 }
 
 /**
@@ -860,7 +858,6 @@ const seamHelpers: ReasonedAllowlist = {
     "The block editor's sub-block logic, re-exported by `lib/data/workflow-editor` for its inputs.",
     [
       'components/custom-tool-editor/custom-tool-schema',
-      'components/custom-tool-editor/use-custom-tool-generation',
       'hooks/use-service-account-connect-target',
       'lib/credentials/service-account-setup',
       'components/settings/sections/sandboxes/utils',
@@ -872,7 +869,6 @@ const seamHelpers: ReasonedAllowlist = {
       'providers/default-model',
       'providers/open-models',
       'components/workflow-editor/hooks/use-accessible-reference-prefixes',
-      'components/workflow-editor/hooks/use-wand',
       'hooks/use-workspace-invalidation-room',
       'lib/selectors/context',
       'lib/workflows/subblocks/context',
@@ -1130,7 +1126,7 @@ const ALERT_OWNERS: ReasonedAllowlist = {
   [`${PRODUCT_ROUTES}_components/secrets-editor/secret-row.tsx`]:
     "A secret row's message spans the row's grid of bare Inputs, which have no error slot; InlineNotice cannot take that grid placement",
   [`${PRODUCT_ROUTES}_components/workspace/custom-tool-editor/custom-tool-editor.tsx`]:
-    "The schema and code editors have no error slot; their message sits inline in the editor's action bar beside Generate",
+    'The schema and code editors have no error slot; their message sits above the editor it is about',
 }
 
 export const PLATFORM_ALLOWLISTS = {

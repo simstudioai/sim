@@ -9,7 +9,6 @@ import {
   DetailHeader,
   FieldStack,
   SectionStack,
-  SectionToolbar,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsSection } from '@/app/(product)/_components/settings-parts/settings-section'
 import { CustomToolCodeField } from '@/app/(product)/_components/workspace/custom-tool-editor/custom-tool-code-field'
@@ -18,7 +17,6 @@ import {
   CustomToolError,
   CustomToolSchemaField,
 } from '@/app/(product)/_components/workspace/custom-tool-editor/custom-tool-editor'
-import { GeneratePrompt } from '@/app/(product)/_components/workspace/generate-prompt/generate-prompt'
 import {
   type CustomToolDefinition,
   createLogger,
@@ -33,8 +31,6 @@ import {
 import {
   extractSchemaParameters,
   FUNCTION_NAME_LOCKED,
-  useCodeGeneration,
-  useSchemaGeneration,
   validateCustomToolSchema,
 } from '@/app/(product)/_lib/data/workflow-editor/custom-tool'
 
@@ -68,8 +64,8 @@ interface CustomToolDetailProps {
 }
 
 /**
- * One custom tool as a Settings sub-view: its schema and code stacked, each with AI generation,
- * the save bar beneath them and Delete at the end. The create flow submits through Create tool
+ * One custom tool as a Settings sub-view: its schema and code stacked, with Save, Discard
+ * and Delete in its header. The create flow submits through Create tool
  * instead. The fields are the workflow editor's, so the two surfaces never drift.
  */
 export function CustomToolDetail({
@@ -101,33 +97,6 @@ export function CustomToolDetail({
   const schemaParameters = useMemo(() => extractSchemaParameters(jsonSchema), [jsonSchema])
   const identity = useMemo(() => schemaIdentity(jsonSchema), [jsonSchema])
 
-  const schemaGeneration = useSchemaGeneration({
-    workspaceId,
-    jsonSchema,
-    setJsonSchema: (updater) => {
-      setJsonSchema(updater)
-      setSchemaError(null)
-    },
-    replaceJsonSchema: (value) => {
-      setJsonSchema(value)
-      setSchemaError(null)
-    },
-  })
-
-  const codeGeneration = useCodeGeneration({
-    workspaceId,
-    functionCode,
-    schemaParameters,
-    setFunctionCode: (updater) => {
-      setFunctionCode(updater)
-      setCodeError(null)
-    },
-    replaceFunctionCode: (value) => {
-      setFunctionCode(value)
-      setCodeError(null)
-    },
-  })
-
   const handleDiscard = () => {
     setJsonSchema(seededSchema)
     setFunctionCode(seededCode)
@@ -138,18 +107,17 @@ export function CustomToolDetail({
   const dirty = isEditing
     ? jsonSchema !== seededSchema || functionCode !== seededCode
     : jsonSchema.trim().length > 0 || functionCode.trim().length > 0
-  const streaming = schemaGeneration.isStreaming || codeGeneration.isStreaming
   const saving = createTool.isPending || updateTool.isPending
   const controlsDisabled = readOnly || saving || deleteTool.isPending
   const isSchemaValid = useMemo(() => validateCustomToolSchema(jsonSchema).isValid, [jsonSchema])
 
   /**
-   * The save bar registers an existing tool's draft; this holds navigation while a generation
-   * streams or a delete runs, and registers the create flow's draft, which has no save bar.
+   * The save bar registers an existing tool's draft; this holds navigation while a delete runs,
+   * and registers the create flow's draft, which has no save bar.
    */
   useSettingsUnsavedGuard({
     isDirty: !isEditing && dirty,
-    navigationBlocked: deleteTool.isPending || streaming || (!isEditing && saving),
+    navigationBlocked: deleteTool.isPending || (!isEditing && saving),
     onDiscard: isEditing ? undefined : handleDiscard,
   })
 
@@ -225,7 +193,7 @@ export function CustomToolDetail({
               <SettingsSaveBar
                 dirty={dirty}
                 saving={saving}
-                blocked={!isSchemaValid || streaming}
+                blocked={!isSchemaValid}
                 onSave={() => void handleSave()}
                 onDiscard={handleDiscard}
               />
@@ -241,7 +209,7 @@ export function CustomToolDetail({
           ) : (
             <Button
               iconLeft='I074'
-              disabled={!dirty || !isSchemaValid || streaming || saving}
+              disabled={!dirty || !isSchemaValid || saving}
               onClick={() => void handleSave()}
             >
               {saving ? 'Creating…' : 'Create tool'}
@@ -250,17 +218,7 @@ export function CustomToolDetail({
       </DetailHeader>
       <SettingsSection title='Schema'>
         <FieldStack>
-          {(schemaError || !controlsDisabled) && (
-            <SectionToolbar grow={schemaError && <CustomToolError message={schemaError} />}>
-              {!controlsDisabled && (
-                <GeneratePrompt
-                  isLoading={schemaGeneration.isLoading}
-                  isStreaming={schemaGeneration.isStreaming}
-                  onSubmit={(prompt) => schemaGeneration.generateStream({ prompt })}
-                />
-              )}
-            </SectionToolbar>
-          )}
+          {schemaError && <CustomToolError message={schemaError} />}
           <CustomToolSchemaField
             value={jsonSchema}
             onChange={(value) => {
@@ -268,8 +226,6 @@ export function CustomToolDetail({
               setJsonSchema(value)
               setSchemaError(value.trim() ? validateCustomToolSchema(value).error : null)
             }}
-            isLoading={schemaGeneration.isLoading}
-            isStreaming={schemaGeneration.isStreaming}
             invalid={Boolean(schemaError)}
             disabled={controlsDisabled}
           />
@@ -277,17 +233,7 @@ export function CustomToolDetail({
       </SettingsSection>
       <SettingsSection title='Code'>
         <FieldStack>
-          {(codeError || !controlsDisabled) && (
-            <SectionToolbar grow={codeError && <CustomToolError message={codeError} />}>
-              {!controlsDisabled && (
-                <GeneratePrompt
-                  isLoading={codeGeneration.isLoading}
-                  isStreaming={codeGeneration.isStreaming}
-                  onSubmit={(prompt) => codeGeneration.generateStream({ prompt })}
-                />
-              )}
-            </SectionToolbar>
-          )}
+          {codeError && <CustomToolError message={codeError} />}
           <CustomToolCodeField
             value={functionCode}
             onChange={(value) => {
@@ -295,8 +241,6 @@ export function CustomToolDetail({
               setFunctionCode(value)
               if (codeError) setCodeError(null)
             }}
-            isLoading={codeGeneration.isLoading}
-            isStreaming={codeGeneration.isStreaming}
             schemaParameters={schemaParameters}
             workspaceId={workspaceId}
             disabled={controlsDisabled}

@@ -212,15 +212,6 @@ export const GongBlock: BlockConfig = {
       placeholder: '2018-02-17T02:30:00-08:00',
       condition: { field: 'operation', value: 'create_call' },
       required: { field: 'operation', value: 'create_call' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-The timestamp should be in the format: YYYY-MM-DDTHH:MM:SSZ (UTC timezone) or include a timezone offset.
-
-Return ONLY the timestamp string in ISO 8601 format - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the call start time...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'primaryUser',
@@ -237,14 +228,6 @@ Return ONLY the timestamp string in ISO 8601 format - no explanations, no quotes
       placeholder: '[{"userId":"65192578128262669"}]',
       condition: { field: 'operation', value: 'create_call' },
       required: { field: 'operation', value: 'create_call' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON array of Gong call parties.
-Include the primary Gong user as an object with userId when provided. Parties can include name, phoneNumber, emailAddress, userId, mediaChannelId, and context.
-
-Return ONLY the JSON array - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the call participants...',
-      },
     },
     {
       id: 'direction',
@@ -298,14 +281,6 @@ Return ONLY the JSON array - no explanations, no quotes, no extra text.`,
         '[{"system":"Salesforce","objects":[{"objectType":"Opportunity","objectId":"006..."}]}]',
       condition: { field: 'operation', value: 'create_call' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON array of Gong CRM context objects for the call.
-Use objects with system and objects fields when external CRM records are provided.
-
-Return ONLY the JSON array - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe CRM records to associate...',
-      },
     },
     {
       id: 'callProviderCode',
@@ -326,20 +301,6 @@ Return ONLY the JSON array - no explanations, no quotes, no extra text.`,
         value: ['list_calls'],
       },
       required: { field: 'operation', value: 'list_calls' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-The timestamp should be in the format: YYYY-MM-DDTHH:MM:SSZ (UTC timezone).
-Examples:
-- "today" -> Today's date at 00:00:00Z
-- "beginning of this week" -> Monday of the current week at 00:00:00Z
-- "start of month" -> First day of current month at 00:00:00Z
-- "last week" -> 7 days ago at 00:00:00Z
-
-Return ONLY the timestamp string in ISO 8601 format - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the start time (e.g., "beginning of last month")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'toDateTime',
@@ -349,20 +310,6 @@ Return ONLY the timestamp string in ISO 8601 format - no explanations, no quotes
       condition: {
         field: 'operation',
         value: ['list_calls'],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-The timestamp should be in the format: YYYY-MM-DDTHH:MM:SSZ (UTC timezone).
-Examples:
-- "now" -> Current date and time in UTC
-- "end of this week" -> Sunday of the current week at 23:59:59Z
-- "end of month" -> Last day of current month at 23:59:59Z
-- "yesterday" -> Yesterday at 23:59:59Z
-
-Return ONLY the timestamp string in ISO 8601 format - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the end time (e.g., "end of last month")...',
-        generationType: 'timestamp',
       },
     },
 
@@ -381,12 +328,6 @@ Return ONLY the timestamp string in ISO 8601 format - no explanations, no quotes
       type: 'short-input',
       placeholder: 'Comma-separated call IDs (optional)',
       condition: { field: 'operation', value: ['get_call_transcript', 'get_extensive_calls'] },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a comma-separated list of Gong call IDs based on the user's description.
-Return ONLY the comma-separated list of IDs - no explanations, no extra text.`,
-        placeholder: 'Describe the call IDs (e.g., "calls 123456 and 789012")...',
-      },
     },
     {
       id: 'transcriptFromDateTime',
@@ -395,19 +336,6 @@ Return ONLY the comma-separated list of IDs - no explanations, no extra text.`,
       placeholder: '2024-01-01T00:00:00Z (optional)',
       condition: { field: 'operation', value: ['get_call_transcript', 'get_extensive_calls'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-The timestamp should be in the format: YYYY-MM-DDTHH:MM:SSZ (UTC timezone).
-Examples:
-- "today" -> Today's date at 00:00:00Z
-- "beginning of this week" -> Monday of the current week at 00:00:00Z
-- "start of month" -> First day of current month at 00:00:00Z
-
-Return ONLY the timestamp string in ISO 8601 format - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the start time (e.g., "start of last week")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'transcriptToDateTime',
@@ -416,19 +344,6 @@ Return ONLY the timestamp string in ISO 8601 format - no explanations, no quotes
       placeholder: '2024-01-31T23:59:59Z (optional)',
       condition: { field: 'operation', value: ['get_call_transcript', 'get_extensive_calls'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-The timestamp should be in the format: YYYY-MM-DDTHH:MM:SSZ (UTC timezone).
-Examples:
-- "now" -> Current date and time in UTC
-- "end of this week" -> Sunday of the current week at 23:59:59Z
-- "end of month" -> Last day of current month at 23:59:59Z
-
-Return ONLY the timestamp string in ISO 8601 format - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the end time (e.g., "end of last week")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'primaryUserIds',
@@ -437,12 +352,6 @@ Return ONLY the timestamp string in ISO 8601 format - no explanations, no quotes
       placeholder: 'Comma-separated user IDs (optional)',
       condition: { field: 'operation', value: 'get_extensive_calls' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a comma-separated list of Gong user IDs based on the user's description.
-Return ONLY the comma-separated list of IDs - no explanations, no extra text.`,
-        placeholder: 'Describe the user IDs...',
-      },
     },
 
     {
@@ -490,19 +399,6 @@ Return ONLY the comma-separated list of IDs - no explanations, no extra text.`,
           'interaction_stats',
         ],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a date string in YYYY-MM-DD format based on the user's description.
-Examples:
-- "today" -> Today's date
-- "beginning of this month" -> First day of current month
-- "start of last quarter" -> First day of the previous quarter
-- "30 days ago" -> Date 30 days in the past
-
-Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the start date (e.g., "beginning of last month")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'statsToDate',
@@ -527,19 +423,6 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
           'interaction_stats',
         ],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a date string in YYYY-MM-DD format based on the user's description.
-The date is exclusive (results up to but not including this date).
-Examples:
-- "today" -> Today's date
-- "end of this month" -> First day of next month
-- "end of last quarter" -> First day of current quarter
-
-Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the end date (e.g., "end of last month")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'userIds',
@@ -556,12 +439,6 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
         ],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a comma-separated list of Gong user IDs based on the user's description.
-Return ONLY the comma-separated list of IDs - no explanations, no extra text.`,
-        placeholder: 'Describe the user IDs...',
-      },
     },
 
     {
@@ -586,18 +463,6 @@ Return ONLY the comma-separated list of IDs - no explanations, no extra text.`,
       type: 'short-input',
       placeholder: '2024-01-01 (YYYY-MM-DD, optional)',
       condition: { field: 'operation', value: 'answered_scorecards' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a date string in YYYY-MM-DD format based on the user's description.
-Examples:
-- "today" -> Today's date
-- "beginning of this month" -> First day of current month
-- "start of last quarter" -> First day of the previous quarter
-
-Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the call start date...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'callToDate',
@@ -605,17 +470,6 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
       type: 'short-input',
       placeholder: '2024-01-31 (YYYY-MM-DD, optional)',
       condition: { field: 'operation', value: 'answered_scorecards' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a date string in YYYY-MM-DD format based on the user's description.
-Examples:
-- "today" -> Today's date
-- "end of this month" -> First day of next month
-
-Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the call end date...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'reviewFromDate',
@@ -624,13 +478,6 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
       placeholder: '2024-01-01 (YYYY-MM-DD, optional)',
       condition: { field: 'operation', value: 'answered_scorecards' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a date string in YYYY-MM-DD format based on the user's description.
-Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the review start date...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'reviewToDate',
@@ -639,13 +486,6 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
       placeholder: '2024-01-31 (YYYY-MM-DD, optional)',
       condition: { field: 'operation', value: 'answered_scorecards' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a date string in YYYY-MM-DD format based on the user's description.
-Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the review end date...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'scorecardIds',
@@ -654,12 +494,6 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
       placeholder: 'Comma-separated scorecard IDs (optional)',
       condition: { field: 'operation', value: 'answered_scorecards' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a comma-separated list of Gong scorecard IDs based on the user's description.
-Return ONLY the comma-separated list of IDs - no explanations, no extra text.`,
-        placeholder: 'Describe the scorecard IDs...',
-      },
     },
     {
       id: 'reviewedUserIds',
@@ -668,12 +502,6 @@ Return ONLY the comma-separated list of IDs - no explanations, no extra text.`,
       placeholder: 'Comma-separated user IDs (optional)',
       condition: { field: 'operation', value: 'answered_scorecards' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a comma-separated list of Gong user IDs based on the user's description.
-Return ONLY the comma-separated list of IDs - no explanations, no extra text.`,
-        placeholder: 'Describe the reviewed user IDs...',
-      },
     },
 
     {
@@ -751,12 +579,6 @@ Return ONLY the comma-separated list of IDs - no explanations, no extra text.`,
       placeholder: 'Comma-separated CRM contact or lead IDs',
       condition: { field: 'operation', value: ['assign_flow_prospects', 'get_prospect_flows'] },
       required: { field: 'operation', value: ['assign_flow_prospects', 'get_prospect_flows'] },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a comma-separated list of CRM prospect IDs based on the user's description.
-Return ONLY the comma-separated list of IDs - no explanations, no extra text.`,
-        placeholder: 'Describe the CRM prospect IDs...',
-      },
     },
     {
       id: 'flowInstanceOwnerEmail',
@@ -790,19 +612,6 @@ Return ONLY the comma-separated list of IDs - no explanations, no extra text.`,
       placeholder: '2024-01-01T00:00:00Z',
       condition: { field: 'operation', value: 'get_coaching' },
       required: { field: 'operation', value: 'get_coaching' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-The timestamp should be in the format: YYYY-MM-DDTHH:MM:SSZ (UTC timezone).
-Examples:
-- "today" -> Today's date at 00:00:00Z
-- "beginning of this month" -> First day of current month at 00:00:00Z
-- "start of last quarter" -> First day of the previous quarter at 00:00:00Z
-
-Return ONLY the timestamp string in ISO 8601 format - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the start time (e.g., "beginning of last month")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'coachingToDate',
@@ -811,19 +620,6 @@ Return ONLY the timestamp string in ISO 8601 format - no explanations, no quotes
       placeholder: '2024-01-31T23:59:59Z',
       condition: { field: 'operation', value: 'get_coaching' },
       required: { field: 'operation', value: 'get_coaching' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-The timestamp should be in the format: YYYY-MM-DDTHH:MM:SSZ (UTC timezone).
-Examples:
-- "now" -> Current date and time in UTC
-- "end of this month" -> Last day of current month at 23:59:59Z
-- "end of last quarter" -> Last day of the previous quarter at 23:59:59Z
-
-Return ONLY the timestamp string in ISO 8601 format - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the end time (e.g., "end of last month")...',
-        generationType: 'timestamp',
-      },
     },
 
     {
@@ -909,15 +705,6 @@ Return ONLY the timestamp string in ISO 8601 format - no explanations, no quotes
         value: ['ask_anything', 'get_brief'],
         and: { field: 'timePeriod', value: 'CUSTOM_RANGE' },
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-The timestamp should be in the format: YYYY-MM-DDTHH:MM:SSZ (UTC timezone).
-
-Return ONLY the timestamp string in ISO 8601 format - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the start time (e.g., "beginning of last quarter")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'entityToDateTime',
@@ -933,15 +720,6 @@ Return ONLY the timestamp string in ISO 8601 format - no explanations, no quotes
         field: 'operation',
         value: ['ask_anything', 'get_brief'],
         and: { field: 'timePeriod', value: 'CUSTOM_RANGE' },
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-The timestamp should be in the format: YYYY-MM-DDTHH:MM:SSZ (UTC timezone).
-
-Return ONLY the timestamp string in ISO 8601 format - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the end time (e.g., "end of last quarter")...',
-        generationType: 'timestamp',
       },
     },
 
@@ -967,15 +745,6 @@ Return ONLY the timestamp string in ISO 8601 format - no explanations, no quotes
       placeholder: '2024-01-01T00:00:00Z',
       condition: { field: 'operation', value: 'get_logs' },
       required: { field: 'operation', value: 'get_logs' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-The timestamp should be in the format: YYYY-MM-DDTHH:MM:SSZ (UTC timezone).
-
-Return ONLY the timestamp string in ISO 8601 format - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the start time (e.g., "beginning of this week")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'logsToDateTime',
@@ -984,15 +753,6 @@ Return ONLY the timestamp string in ISO 8601 format - no explanations, no quotes
       placeholder: '2024-01-31T23:59:59Z (optional)',
       condition: { field: 'operation', value: 'get_logs' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-The timestamp should be in the format: YYYY-MM-DDTHH:MM:SSZ (UTC timezone).
-
-Return ONLY the timestamp string in ISO 8601 format - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the end time (e.g., "now")...',
-        generationType: 'timestamp',
-      },
     },
 
     {

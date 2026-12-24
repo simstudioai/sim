@@ -610,13 +610,6 @@ export const JamfBlock: BlockConfig = {
         value: ['jamf_create_software_update_plan'],
         and: { field: 'updateAction', value: 'DOWNLOAD_ONLY', not: true },
       },
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt:
-          'Generate a device-local date and time as YYYY-MM-DDTHH:MM:SS without a time zone, from the user request. Return ONLY the timestamp string.',
-        placeholder: 'Describe when to force the install',
-      },
     },
     {
       id: 'deviceKind',
@@ -847,13 +840,6 @@ export const JamfBlock: BlockConfig = {
       placeholder: 'clientManagementId=="<management ID>";status==Pending',
       condition: { field: 'operation', value: ['jamf_list_mdm_commands'] },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Jamf Pro RSQL filter for MDM commands. Use ; for AND and , for OR, == and != (with * wildcards), and quote values. Dates take =ge=, =le=, =gt=, or =lt= only.
-Fields: uuid, clientManagementId, command, status, clientType, dateSent, validAfter, dateCompleted, profileId, profileIdentifier, active.
-Return ONLY the filter.`,
-        placeholder: 'Describe which commands to find',
-      },
     },
     {
       id: 'filter',
@@ -874,18 +860,6 @@ Return ONLY the filter.`,
           'jamf_list_computer_extension_attributes',
           'jamf_list_mobile_device_extension_attributes',
         ],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Jamf Pro RSQL filter for the selected operation. Use ; for AND and , for OR, == and != (with * wildcards), =gt= and =lt= for dates and numbers, and quote values.
-Computers: general.name, general.assetTag, general.lastContact, hardware.serialNumber, hardware.model, operatingSystem.version, userAndLocation.username, userAndLocation.email.
-Mobile devices: displayName, serialNumber, managed, supervised, osVersion, model, username, emailAddress, lastContactDate.
-Groups: groupName, groupType, isSmart.
-Software update plans: planUuid, device.deviceId, device.objectType, updateAction, versionType.
-Departments and computer and mobile device extension attributes: id, name.
-Buildings: name, streetAddress1, streetAddress2, city, stateProvince, zipPostalCode, country.
-Return ONLY the filter.`,
-        placeholder: 'Describe what to find',
       },
     },
     {

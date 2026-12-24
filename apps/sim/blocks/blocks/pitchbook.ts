@@ -1042,13 +1042,6 @@ export const PitchBookBlock: BlockConfig = {
       placeholder: '>2023-01-01',
       condition: { field: 'operation', value: 'company_search' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a PitchBook date filter. The operator is part of the value: ">YYYY-MM-DD" for after a date, "<YYYY-MM-DD" for before one, and "YYYY-MM-DD^YYYY-MM-DD" for a range. Return ONLY the filter string - no explanations, no extra text.',
-        generationType: 'timestamp',
-        placeholder: 'Describe the time window, e.g. "in the last two years"',
-      },
     },
     {
       id: 'coDealSize',
@@ -1057,12 +1050,6 @@ export const PitchBookBlock: BlockConfig = {
       placeholder: '>50',
       condition: { field: 'operation', value: 'company_search' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a PitchBook numeric range filter. The operator is part of the value: ">100" for greater than, "<100" for less than, and "10^100" for a range. Return ONLY the filter string - no explanations, no extra text.',
-        placeholder: 'Describe the range, e.g. "between 10 and 100 million"',
-      },
     },
     {
       id: 'coTotalRaised',
@@ -1071,12 +1058,6 @@ export const PitchBookBlock: BlockConfig = {
       placeholder: '>100',
       condition: { field: 'operation', value: 'company_search' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a PitchBook numeric range filter. The operator is part of the value: ">100" for greater than, "<100" for less than, and "10^100" for a range. Return ONLY the filter string - no explanations, no extra text.',
-        placeholder: 'Describe the range, e.g. "between 10 and 100 million"',
-      },
     },
     {
       id: 'coEmployeeCount',
@@ -1085,12 +1066,6 @@ export const PitchBookBlock: BlockConfig = {
       placeholder: '100^500',
       condition: { field: 'operation', value: 'company_search' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a PitchBook numeric range filter. The operator is part of the value: ">100" for greater than, "<100" for less than, and "10^100" for a range. Return ONLY the filter string - no explanations, no extra text.',
-        placeholder: 'Describe the range, e.g. "between 10 and 100 million"',
-      },
     },
     {
       id: 'coInvestorNames',
@@ -1137,12 +1112,6 @@ export const PitchBookBlock: BlockConfig = {
       placeholder: '>50',
       condition: { field: 'operation', value: 'deal_search' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a PitchBook numeric range filter. The operator is part of the value: ">100" for greater than, "<100" for less than, and "10^100" for a range. Return ONLY the filter string - no explanations, no extra text.',
-        placeholder: 'Describe the range, e.g. "between 10 and 100 million"',
-      },
     },
     {
       id: 'dealDateFilter',
@@ -1151,13 +1120,6 @@ export const PitchBookBlock: BlockConfig = {
       placeholder: '>2023-01-01',
       condition: { field: 'operation', value: 'deal_search' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a PitchBook date filter. The operator is part of the value: ">YYYY-MM-DD" for after a date, "<YYYY-MM-DD" for before one, and "YYYY-MM-DD^YYYY-MM-DD" for a range. Return ONLY the filter string - no explanations, no extra text.',
-        generationType: 'timestamp',
-        placeholder: 'Describe the time window, e.g. "in the last two years"',
-      },
     },
     {
       id: 'dealCountry',
@@ -1204,12 +1166,6 @@ export const PitchBookBlock: BlockConfig = {
       placeholder: '>1000',
       condition: { field: 'operation', value: 'investor_search' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a PitchBook numeric range filter. The operator is part of the value: ">100" for greater than, "<100" for less than, and "10^100" for a range. Return ONLY the filter string - no explanations, no extra text.',
-        placeholder: 'Describe the range, e.g. "between 10 and 100 million"',
-      },
     },
     {
       id: 'invDryPowder',
@@ -1218,12 +1174,6 @@ export const PitchBookBlock: BlockConfig = {
       placeholder: '1^500',
       condition: { field: 'operation', value: 'investor_search' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a PitchBook numeric range filter. The operator is part of the value: ">100" for greater than, "<100" for less than, and "10^100" for a range. Return ONLY the filter string - no explanations, no extra text.',
-        placeholder: 'Describe the range, e.g. "between 10 and 100 million"',
-      },
     },
     {
       id: 'invDealType',
@@ -1240,13 +1190,6 @@ export const PitchBookBlock: BlockConfig = {
       placeholder: '>2023-01-01',
       condition: { field: 'operation', value: 'investor_search' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a PitchBook date filter. The operator is part of the value: ">YYYY-MM-DD" for after a date, "<YYYY-MM-DD" for before one, and "YYYY-MM-DD^YYYY-MM-DD" for a range. Return ONLY the filter string - no explanations, no extra text.',
-        generationType: 'timestamp',
-        placeholder: 'Describe the time window, e.g. "in the last two years"',
-      },
     },
     {
       id: 'pplNames',
@@ -1331,12 +1274,6 @@ export const PitchBookBlock: BlockConfig = {
       placeholder: '1^5000',
       condition: { field: 'operation', value: 'fund_search' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a PitchBook numeric range filter. The operator is part of the value: ">100" for greater than, "<100" for less than, and "10^100" for a range. Return ONLY the filter string - no explanations, no extra text.',
-        placeholder: 'Describe the range, e.g. "between 10 and 100 million"',
-      },
     },
     {
       id: 'fundVintage',
@@ -1345,12 +1282,6 @@ export const PitchBookBlock: BlockConfig = {
       placeholder: '>2015',
       condition: { field: 'operation', value: 'fund_search' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a PitchBook numeric range filter. The operator is part of the value: ">100" for greater than, "<100" for less than, and "10^100" for a range. Return ONLY the filter string - no explanations, no extra text.',
-        placeholder: 'Describe the range, e.g. "between 10 and 100 million"',
-      },
     },
     {
       id: 'fundCountry',
@@ -1367,12 +1298,6 @@ export const PitchBookBlock: BlockConfig = {
       placeholder: '>20',
       condition: { field: 'operation', value: 'fund_search' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a PitchBook numeric range filter. The operator is part of the value: ">100" for greater than, "<100" for less than, and "10^100" for a range. Return ONLY the filter string - no explanations, no extra text.',
-        placeholder: 'Describe the range, e.g. "between 10 and 100 million"',
-      },
     },
     {
       id: 'lpNames',
@@ -1403,12 +1328,6 @@ export const PitchBookBlock: BlockConfig = {
       placeholder: '>1000',
       condition: { field: 'operation', value: 'limited_partner_search' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a PitchBook numeric range filter. The operator is part of the value: ">100" for greater than, "<100" for less than, and "10^100" for a range. Return ONLY the filter string - no explanations, no extra text.',
-        placeholder: 'Describe the range, e.g. "between 10 and 100 million"',
-      },
     },
     {
       id: 'lpNumCommitments',
@@ -1417,12 +1336,6 @@ export const PitchBookBlock: BlockConfig = {
       placeholder: '>100',
       condition: { field: 'operation', value: 'limited_partner_search' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a PitchBook numeric range filter. The operator is part of the value: ">100" for greater than, "<100" for less than, and "10^100" for a range. Return ONLY the filter string - no explanations, no extra text.',
-        placeholder: 'Describe the range, e.g. "between 10 and 100 million"',
-      },
     },
     {
       id: 'spNames',
@@ -1461,13 +1374,6 @@ export const PitchBookBlock: BlockConfig = {
       placeholder: '>2020-07-20',
       condition: { field: 'operation', value: 'service_provider_search' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a PitchBook date filter. The operator is part of the value: ">YYYY-MM-DD" for after a date, "<YYYY-MM-DD" for before one, and "YYYY-MM-DD^YYYY-MM-DD" for a range. Return ONLY the filter string - no explanations, no extra text.',
-        generationType: 'timestamp',
-        placeholder: 'Describe the time window, e.g. "in the last two years"',
-      },
     },
     {
       id: 'trailingRange',
@@ -1513,13 +1419,6 @@ export const PitchBookBlock: BlockConfig = {
         ],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a PitchBook date filter. The operator is part of the value: ">YYYY-MM-DD" for after a date, "<YYYY-MM-DD" for before one, and "YYYY-MM-DD^YYYY-MM-DD" for a range. Return ONLY the filter string - no explanations, no extra text.',
-        generationType: 'timestamp',
-        placeholder: 'Describe the time window, e.g. "in the last two years"',
-      },
     },
     {
       id: 'compare',
@@ -1551,13 +1450,6 @@ export const PitchBookBlock: BlockConfig = {
       placeholder: '>2020-01-01',
       condition: { field: 'operation', value: 'patent_search' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a PitchBook date filter. The operator is part of the value: ">YYYY-MM-DD" for after a date, "<YYYY-MM-DD" for before one, and "YYYY-MM-DD^YYYY-MM-DD" for a range. Return ONLY the filter string - no explanations, no extra text.',
-        generationType: 'timestamp',
-        placeholder: 'Describe the time window, e.g. "in the last two years"',
-      },
     },
     {
       id: 'patentFirstFilingDate',
@@ -1566,13 +1458,6 @@ export const PitchBookBlock: BlockConfig = {
       placeholder: '>2015-01-01',
       condition: { field: 'operation', value: 'patent_search' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a PitchBook date filter. The operator is part of the value: ">YYYY-MM-DD" for after a date, "<YYYY-MM-DD" for before one, and "YYYY-MM-DD^YYYY-MM-DD" for a range. Return ONLY the filter string - no explanations, no extra text.',
-        generationType: 'timestamp',
-        placeholder: 'Describe the time window, e.g. "in the last two years"',
-      },
     },
     {
       id: 'patentFilingAuthority',
@@ -1789,12 +1674,6 @@ export const PitchBookBlock: BlockConfig = {
         ],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object of PitchBook search query parameters and values. Range filters carry their operator in the value, such as ">2023-01-01" or "1^500". Return ONLY the JSON object.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'currency',

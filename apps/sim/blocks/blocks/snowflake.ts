@@ -449,13 +449,6 @@ export const SnowflakeBlock: BlockConfig = {
       placeholder: 'SELECT * FROM ANALYTICS.PUBLIC.EVENTS LIMIT 100',
       condition: { field: 'operation', value: 'execute_sql' },
       required: { field: 'operation', value: 'execute_sql' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate one Snowflake SQL statement for the described request. Use positional ? placeholders for any values that will be bound. Return ONLY the SQL statement - no explanations, no extra text.',
-        placeholder: 'Describe the query to run...',
-        generationType: 'sql-query',
-      },
     },
     {
       id: 'bindings',
@@ -465,13 +458,6 @@ export const SnowflakeBlock: BlockConfig = {
       placeholder: '{"1":{"type":"TEXT","value":"active"}}',
       condition: { field: 'operation', value: 'execute_sql' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object keyed by 1-based binding position. Each value must contain a Snowflake binding type and a string value, for example {"1":{"type":"TEXT","value":"active"}}. Return ONLY the JSON object - no explanations, no extra text.',
-        placeholder: 'Describe the values and Snowflake types to bind...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'async',
@@ -581,13 +567,6 @@ export const SnowflakeBlock: BlockConfig = {
       placeholder: '[{"id":1,"status":"active"}]',
       condition: { field: 'operation', value: ['insert_rows', 'update_rows', 'upsert_rows'] },
       required: { field: 'operation', value: ['insert_rows', 'update_rows', 'upsert_rows'] },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a non-empty JSON array of flat row objects. Every row must have the same keys. Use Load Data instead for bulk ingestion from staged files. Return ONLY the JSON array - no explanations, no extra text.',
-        placeholder: 'Describe the records to write...',
-        generationType: 'json-array',
-      },
     },
     {
       id: 'matchColumns',
@@ -597,13 +576,6 @@ export const SnowflakeBlock: BlockConfig = {
       placeholder: '["id"]',
       condition: { field: 'operation', value: ['update_rows', 'upsert_rows'] },
       required: { field: 'operation', value: ['update_rows', 'upsert_rows'] },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array containing the row column names that uniquely match target records, for example ["tenant_id","id"]. Return ONLY the JSON array - no explanations, no extra text.',
-        placeholder: 'Describe the columns that identify a row...',
-        generationType: 'json-array',
-      },
     },
     {
       id: 'filters',
@@ -613,13 +585,6 @@ export const SnowflakeBlock: BlockConfig = {
       placeholder: '{"status":"expired","tenant_id":42,"archived_at":null}',
       condition: { field: 'operation', value: 'delete_rows' },
       required: { field: 'operation', value: 'delete_rows' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a non-empty JSON object of column filters. All filters are combined with AND. A null value matches rows where that column IS NULL; every other value is matched for equality. Return ONLY the JSON object - no explanations, no extra text.',
-        placeholder: 'Describe the exact rows to delete...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'stagePath',
@@ -657,12 +622,6 @@ export const SnowflakeBlock: BlockConfig = {
       placeholder: '.*[.]csv',
       condition: { field: 'operation', value: 'load_data' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a single regular expression that COPY INTO uses to select staged file paths, for example .*[.]csv or .*/2026/08/.*[.]json[.]gz. Use only regular expression syntax and no quotes. Return ONLY the pattern - no explanations, no extra text.',
-        placeholder: 'Describe which staged files to load...',
-      },
     },
     {
       id: 'onError',
@@ -752,12 +711,6 @@ export const SnowflakeBlock: BlockConfig = {
       placeholder: 'ETL%',
       condition: { field: 'operation', value: [...nameLikeOperations] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a single SQL LIKE pattern that matches Snowflake object names, using % for any sequence and _ for one character, for example ETL%. Use only the pattern and no quotes. Return ONLY the pattern - no explanations, no extra text.',
-        placeholder: 'Describe which object names to match...',
-      },
     },
     {
       id: 'taskName',
@@ -789,13 +742,6 @@ export const SnowflakeBlock: BlockConfig = {
       placeholder: '2026-08-01T00:00:00Z',
       condition: { field: 'operation', value: [...timeRangeOperations] },
       required: { field: 'operation', value: 'list_copy_history' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Convert the requested start date and time to an ISO 8601 timestamp. Task and query history reach back seven days; copy history reaches back fourteen. Return ONLY the timestamp - no explanations, no extra text.',
-        placeholder: 'Describe the beginning of the history window...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'endTime',
@@ -804,13 +750,6 @@ export const SnowflakeBlock: BlockConfig = {
       placeholder: '2026-08-07T00:00:00Z',
       condition: { field: 'operation', value: [...timeRangeOperations] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Convert the requested end date and time to an ISO 8601 timestamp. Return ONLY the timestamp - no explanations, no extra text.',
-        placeholder: 'Describe the end of the history window...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'errorOnly',
@@ -934,13 +873,6 @@ export const SnowflakeBlock: BlockConfig = {
       placeholder: '[{"type":"TEXT","value":"daily"}]',
       condition: { field: 'operation', value: 'call_procedure' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ordered JSON array of Snowflake procedure bindings. Each item must contain a supported Snowflake binding type and a string value, for example {"type":"TEXT","value":"daily"}. Return ONLY the JSON array - no explanations, no extra text.',
-        placeholder: 'Describe the procedure arguments in order...',
-        generationType: 'json-array',
-      },
     },
     {
       id: 'question',
@@ -1036,13 +968,6 @@ export const SnowflakeBlock: BlockConfig = {
         field: 'operation',
         value: 'cortex_analyst_ask',
         and: { field: 'semanticSource', value: 'semantic_models' },
-      },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of Cortex Analyst semantic sources. Each item is either {"semantic_view": "DB.SCHEMA.VIEW"} for a semantic view or {"semantic_model_file": "@DB.SCHEMA.STAGE/file.yaml"} for a staged semantic model file. Return ONLY the JSON array - no explanations, no extra text.',
-        placeholder: 'Describe the semantic views or model files to choose between...',
-        generationType: 'json-array',
       },
     },
     {

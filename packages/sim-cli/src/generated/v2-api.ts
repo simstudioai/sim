@@ -7833,7 +7833,6 @@ type GetBlockResponseRef0 = {
   password?: boolean
   multiSelect?: boolean
   language?: string
-  generationType?: string
   serviceId?: string
   requiredScopes?: Array<string>
   mimeType?: string

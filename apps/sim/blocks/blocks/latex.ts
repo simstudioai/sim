@@ -83,20 +83,6 @@ export const LatexBlock: BlockConfig = {
       mode: 'advanced',
       placeholder: '[{"path": "refs.bib", "content": "..."}]',
       condition: { field: 'operation', value: 'latex_compile' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON array of supporting files for a LaTeX compilation based on the user's description. Each entry must have a "path" (relative file path the LaTeX source references) plus exactly one of:
-- "content": plain-text file content (for .tex, .bib, .cls, .sty files)
-- "url": URL to download the file from (for images or other binary files)
-- "file": base64-encoded file content
-
-Example:
-[{"path": "refs.bib", "content": "@article{knuth1984, author={Donald Knuth}, title={Literate Programming}, journal={The Computer Journal}, year={1984}}"}, {"path": "logo.png", "url": "https://example.com/logo.png"}]
-
-Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
-        placeholder: 'Describe the supporting files you need...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'fileName',

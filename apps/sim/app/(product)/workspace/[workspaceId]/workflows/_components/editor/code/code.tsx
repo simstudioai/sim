@@ -3,11 +3,9 @@
 import {
   type DragEvent,
   type KeyboardEvent,
-  type MutableRefObject,
   memo,
   useCallback,
   useEffect,
-  useImperativeHandle,
   useMemo,
   useRef,
   useState,
@@ -21,7 +19,6 @@ import {
   CodeLanguage,
   checkTagTrigger,
   createShouldHighlightEnvVar,
-  type GenerationType,
   getBlock,
   isAccessibleCodeReference,
   useAccessibleReferencePrefixes,
@@ -29,7 +26,6 @@ import {
   useCodeUndoRedo,
   useSubBlockValue,
   useTagSelection,
-  useWand,
   useWorkflowScope,
   useWorkflowStore,
 } from '@/app/(product)/_lib/data/workflow-editor'
@@ -37,16 +33,11 @@ import { placeCaret, readConnectionDrop } from '@/app/(product)/_lib/data/workfl
 import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/code/code.module.css'
 import {
-  PYTHON_AI_PROMPT,
-  SHELL_AI_PROMPT,
-} from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/code/wand-prompts'
-import {
   highlightCode,
   highlightMaskedCode,
 } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/code-highlight'
 import { shouldMaskSecretValue } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/password-mask'
 import { getActiveWorkflowSearchHighlight } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/search-highlight'
-import type { WandControlHandlers } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/sub-block/wand-control'
 import { TagDropdown } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/tag-dropdown/tag-dropdown'
 
 /** How long JSON must stay invalid before the label row marks it, so typing never flickers it. */
@@ -71,15 +62,6 @@ function defaultText(defaultValue: unknown): string {
   return JSON.stringify(defaultValue, null, 2)
 }
 
-/** The AI prompt a code field runs: its own, or the Function block's for Python and Shell. */
-interface CodeWandConfig {
-  enabled: boolean
-  prompt: string
-  generationType?: GenerationType
-  placeholder?: string
-  maintainHistory?: boolean
-}
-
 interface CodeProps {
   blockId: string
   subBlockId: string
@@ -102,16 +84,13 @@ interface CodeProps {
   showCopyButton?: boolean
   /** Reports whether a JSON field parses, for the label row's validity mark. */
   onValidationChange?: (isValid: boolean) => void
-  wandConfig: CodeWandConfig
-  wandControlRef?: MutableRefObject<WandControlHandlers | null>
 }
 
 /**
  * A code sub-block: Prism highlighting in the block's language (a Function block's `language`
  * field wins over the config), `<block.output>` references and `{{SECRET}}` names in the reference
  * color, line numbers that follow wrapping, JSON validity, the `<` and `{{` pickers at the caret,
- * dropped connections, password masking, copy, AI generation that streams into the field, and the
- * Function block's own undo history.
+ * dropped connections, password masking, copy, and the Function block's own undo history.
  */
 export const Code = memo(function Code({
   blockId,
@@ -127,19 +106,14 @@ export const Code = memo(function Code({
   defaultValue,
   showCopyButton = false,
   onValidationChange,
-  wandConfig,
-  wandControlRef,
 }: CodeProps) {
   const activeSearchTarget = useActiveSearchTarget()
   const { workspaceId } = useWorkflowScope()
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
-  const persistGeneratedRef = useRef<(content: string) => void>(() => {})
 
   const accessiblePrefixes = useAccessibleReferencePrefixes(blockId)
   const emitTagSelection = useTagSelection(blockId, subBlockId)
   const [languageValue] = useSubBlockValue<unknown>(blockId, 'language')
-  const [tableIdValue] = useSubBlockValue<unknown>(blockId, 'tableId')
-  const [sandboxIdValue] = useSubBlockValue<unknown>(blockId, 'sandboxId')
   const availableEnvVars = useAvailableEnvVarKeys(workspaceId)
   const blockType = useWorkflowStore(
     useCallback((state) => state.blocks?.[blockId]?.type, [blockId])
@@ -155,66 +129,7 @@ export const Code = memo(function Code({
   const effectiveLanguage = isCodeLanguage(languageValue) ? languageValue : language
   const isFunctionCode = blockType === 'function' && subBlockId === 'code'
 
-  const dynamicWandConfig = useMemo<CodeWandConfig>(() => {
-    if (languageValue === CodeLanguage.Python) {
-      return {
-        ...wandConfig,
-        prompt: PYTHON_AI_PROMPT,
-        placeholder: 'Describe the Python script you want to create…',
-      }
-    }
-    if (languageValue === CodeLanguage.Shell) {
-      return {
-        ...wandConfig,
-        prompt: SHELL_AI_PROMPT,
-        placeholder: 'Describe the shell commands you want to run…',
-      }
-    }
-    return wandConfig
-  }, [wandConfig, languageValue])
-
-  const [code, setCode] = useState('')
-  const codeRef = useRef(code)
-  codeRef.current = code
-
-  const wand = useWand({
-    workspaceId,
-    wandConfig: dynamicWandConfig,
-    currentValue: code,
-    contextParams: {
-      tableId: typeof tableIdValue === 'string' ? tableIdValue : null,
-      sandboxId: typeof sandboxIdValue === 'string' ? sandboxIdValue : null,
-    },
-    // Keyed off the value that swaps the prompt, so history from the previous language cannot
-    // steer the next generation back to it.
-    historyResetKey: typeof languageValue === 'string' ? languageValue : undefined,
-    onStreamStart: () => setCode(''),
-    onStreamChunk: (chunk) => setCode((current) => current + chunk),
-    onGeneratedContent: (content) => persistGeneratedRef.current(content),
-  })
-  const isStreaming = wand.isStreaming
-
-  const { recordChange, recordReplace, flushPending, startSession, undo, redo } = useCodeUndoRedo({
-    blockId,
-    subBlockId,
-    value: code,
-    enabled: isFunctionCode,
-    isReadOnly: readOnly || disabled || isPreview,
-    isStreaming,
-  })
-
-  const [storeValue, setStoreValue] = useSubBlockValue<unknown>(blockId, subBlockId, false, {
-    isStreaming,
-  })
-
-  persistGeneratedRef.current = (content: string) => {
-    setCode(content)
-    if (!isPreview && !disabled) {
-      setStoreValue(content)
-      recordReplace(content)
-    }
-  }
-
+  const [storeValue, setStoreValue] = useSubBlockValue<unknown>(blockId, subBlockId)
   const value = isPreview
     ? previewValue
     : propValue !== undefined
@@ -222,11 +137,15 @@ export const Code = memo(function Code({
       : readOnly && defaultValue !== undefined
         ? defaultText(defaultValue)
         : storeValue
-  const valueText = textOf(value)
+  const code = textOf(value)
 
-  // Outside a stream the editor shows the stored code. Adjusted during render, so neither the
-  // placeholder on mount nor a stream's leftover text ever paints.
-  if (!isStreaming && valueText !== code) setCode(valueText)
+  const { recordChange, flushPending, startSession, undo, redo } = useCodeUndoRedo({
+    blockId,
+    subBlockId,
+    value: code,
+    enabled: isFunctionCode,
+    isReadOnly: readOnly || disabled || isPreview,
+  })
 
   const trimmedCode = code.trim()
   const containsReferencePlaceholders =
@@ -255,21 +174,8 @@ export const Code = memo(function Code({
     return () => clearTimeout(timer)
   }, [isValidJson, onValidationChange, shouldValidateJson])
 
-  useImperativeHandle(
-    wandControlRef,
-    () => ({
-      onWandTrigger: (prompt: string) => {
-        wand.generateStream({ prompt })
-      },
-      isWandActive: wand.isPromptVisible,
-      isWandStreaming: wand.isStreaming,
-    }),
-    [wand.generateStream, wand.isPromptVisible, wand.isStreaming]
-  )
-
   const handleValueChange = (newCode: string) => {
-    if (isStreaming || isPreview || disabled || readOnly) return
-    setCode(newCode)
+    if (isPreview || disabled || readOnly) return
     setStoreValue(newCode)
     recordChange(newCode)
     const textarea = textareaRef.current
@@ -288,10 +194,6 @@ export const Code = memo(function Code({
     if (event.key === 'Escape') {
       setShowTags(false)
       setShowEnvVars(false)
-    }
-    if (isStreaming) {
-      event.preventDefault()
-      return
     }
     if (!isFunctionCode) return
     const modifier = event.metaKey || event.ctrlKey
@@ -313,8 +215,8 @@ export const Code = memo(function Code({
 
   const handleFocus = () => {
     setIsFocused(true)
-    startSession(codeRef.current)
-    if (!isPreview && !disabled && !readOnly && codeRef.current.trim() === '') {
+    startSession(code)
+    if (!isPreview && !disabled && !readOnly && trimmedCode === '') {
       setShowTags(true)
       setCursorPosition(0)
     }
@@ -332,7 +234,6 @@ export const Code = memo(function Code({
     const textarea = textareaRef.current
     const dropPosition = textarea?.selectionStart ?? code.length
     const newValue = `${code.slice(0, dropPosition)}<${code.slice(dropPosition)}`
-    setCode(newValue)
     setStoreValue(newValue)
     recordChange(newValue)
     const caret = dropPosition + 1
@@ -345,7 +246,6 @@ export const Code = memo(function Code({
   const handleTagSelect = (newValue: string, newCursorPosition: number) => {
     const textarea = textareaRef.current
     if (!isPreview && !readOnly) {
-      setCode(newValue)
       emitTagSelection(newValue)
       recordChange(newValue)
       placeCaret(textarea, newCursorPosition)
@@ -359,7 +259,6 @@ export const Code = memo(function Code({
   const handleEnvVarSelect = (newValue: string, newCursorPosition: number) => {
     const textarea = textareaRef.current
     if (!isPreview && !readOnly) {
-      setCode(newValue)
       emitTagSelection(newValue)
       recordChange(newValue)
       placeCaret(textarea, newCursorPosition)
@@ -395,7 +294,6 @@ export const Code = memo(function Code({
   const label =
     (blockType && getBlock(blockType)?.subBlocks.find((sub) => sub.id === subBlockId)?.title) ||
     'Code'
-  const pickersAllowed = !isStreaming && !readOnly
   const acceptsDrop = !isPreview && !readOnly && !disabled
 
   return (
@@ -408,7 +306,6 @@ export const Code = memo(function Code({
         placeholder={fieldPlaceholder}
         disabled={isPreview || disabled}
         readOnly={readOnly}
-        streaming={isStreaming}
         textareaRef={textareaRef}
         onKeyDown={handleKeyDown}
         onFocus={handleFocus}
@@ -416,7 +313,7 @@ export const Code = memo(function Code({
         onDrop={acceptsDrop ? handleDrop : undefined}
         actions={showCopyButton && code ? <CopyButton label='Copy code' text={code} /> : undefined}
       >
-        {showEnvVars && pickersAllowed && (
+        {showEnvVars && !readOnly && (
           <EnvVarDropdown
             visible={showEnvVars}
             onSelect={handleEnvVarSelect}
@@ -431,7 +328,7 @@ export const Code = memo(function Code({
             inputRef={textareaRef}
           />
         )}
-        {showTags && pickersAllowed && (
+        {showTags && !readOnly && (
           <TagDropdown
             visible={showTags}
             onSelect={handleTagSelect}

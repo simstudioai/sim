@@ -104,13 +104,6 @@ export const HiggsfieldBlock: BlockConfig = {
       condition: { field: 'operation', value: 'higgsfield_generate' },
       placeholder: '{"prompt": "A drone shot over a misty forest at sunrise", "duration": 5}',
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the JSON request body for a Higgsfield model endpoint, using only fields documented for that model. Return ONLY a JSON object.',
-        placeholder: 'Describe the image or video to generate...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'prompt',

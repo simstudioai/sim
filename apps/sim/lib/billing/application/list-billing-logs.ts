@@ -46,7 +46,7 @@ function apportionLogCredits(usage: ListBillingLogsResult['usage']): Record<stri
  *
  * The two are deliberately different questions, and the answer says which one it
  * answered via `scope`. Harmonizing them onto the resolved scope would hand any
- * workspace member holding a user credential every other member's Wand, Chat,
+ * workspace member holding a user credential every other member's Chat,
  * voice, enrichment, and knowledge-base spend, none of which is exposed by any
  * other surface at this role.
  */

@@ -891,12 +891,6 @@ export const RipplingBlock: BlockConfig = {
       description:
         'Only changes Rippling saved or approved at or after this time (applied_on, UTC). Includes future-dated changes. Beta: needs the Worker Changes API entitlement from Rippling.',
       condition: { field: 'operation', value: 'list_worker_changes' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 date-time in UTC (YYYY-MM-DDTHH:MM:SSZ). Return ONLY the date-time string.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'eventType',
@@ -1038,18 +1032,6 @@ export const RipplingBlock: BlockConfig = {
       placeholder: '{ "type": "TEXT" }',
       condition: { field: 'operation', value: [...CUSTOM_OBJECT_FIELD_WRITE_OPS] },
       required: { field: 'operation', value: 'create_custom_object_field' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON object for a Rippling custom object field data type based on the user's description.
-Common types: TEXT, NUMBER, BOOLEAN, DATE, DATETIME, LOOKUP, FORMULA, ROLLUP.
-Examples:
-- "text field" -> { "type": "TEXT" }
-- "number field" -> { "type": "NUMBER" }
-- "date field" -> { "type": "DATE" }
-- "lookup to workers" -> { "type": "LOOKUP", "referenced_object": "worker" }
-Return ONLY the JSON - no explanations, no extra text.`,
-        placeholder: 'Describe the field type',
-      },
     },
     {
       id: 'fieldRequired',
@@ -1226,15 +1208,6 @@ Return ONLY the JSON - no explanations, no extra text.`,
       type: 'long-input',
       placeholder: '{ "key": "value" }',
       condition: { field: 'operation', value: [...DATA_PASSTHROUGH_OPS] },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON object for a Rippling API request based on the user's description.
-For custom object records: { "field_name": "value", ... }
-For draft hires, the array only: [{ "personal_info": { "name": { "first": "", "last": "" }, "invite_email": "" }, "employment_info": { "employment_type_id": "", "title": "", "start_date": "" }, "work_location_info": { "location_id": "" } }]
-For supergroup member updates, the operations array only: [{ "op": "add", "value": [{ "id": "member_id" }] }] (op is "add" or "remove")
-Return ONLY the JSON - no explanations, no extra text.`,
-        placeholder: 'Describe the data to send',
-      },
       required: {
         field: 'operation',
         value: [
@@ -1293,13 +1266,6 @@ Return ONLY the JSON - no explanations, no extra text.`,
       type: 'long-input',
       placeholder: 'Enter query expression',
       condition: { field: 'operation', value: 'query_custom_object_records' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a query expression for the Rippling Custom Object Records Query API based on the user's description.
-The query should filter custom object records by their field values.
-Return ONLY the query expression - no explanations, no extra text.`,
-        placeholder: 'Describe which records to find',
-      },
     },
     {
       id: 'limit',
@@ -1316,16 +1282,6 @@ Return ONLY the query expression - no explanations, no extra text.`,
       placeholder: 'OData filter expression',
       mode: 'advanced',
       condition: { field: 'operation', value: [...FILTER_OPS] },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an OData filter expression for the Rippling API based on the user's description.
-Examples:
-- "active workers" -> status eq 'ACTIVE'
-- "workers with a given work email" -> work_email eq 'jane@example.com'
-- "created after January" -> created_at gt '2024-01-01'
-Return ONLY the filter expression - no explanations, no extra text.`,
-        placeholder: 'Describe what to filter for',
-      },
     },
     {
       id: 'expand',
@@ -1334,13 +1290,6 @@ Return ONLY the filter expression - no explanations, no extra text.`,
       placeholder: 'Fields to expand',
       mode: 'advanced',
       condition: { field: 'operation', value: [...EXPAND_OPS] },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a comma-separated list of fields to expand for a Rippling API request based on the user's description.
-Common expandable fields: department, parent, worker, business_partner_group, client_group, parent_legal_entity, legal_entities, department_hierarchy.
-Return ONLY the comma-separated field names - no explanations, no extra text.`,
-        placeholder: 'Describe which related data to include',
-      },
     },
     {
       id: 'orderBy',
@@ -1349,17 +1298,6 @@ Return ONLY the comma-separated field names - no explanations, no extra text.`,
       placeholder: 'e.g., name asc',
       mode: 'advanced',
       condition: { field: 'operation', value: [...ORDER_BY_OPS] },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a sort expression for the Rippling API based on the user's description.
-Format: comma-separated field names, ascending by default; append " desc" for descending. Common fields: id, created_at, updated_at, name.
-Examples:
-- "newest first" -> created_at desc
-- "alphabetical" -> name
-- "recently updated" -> updated_at desc
-Return ONLY the sort expression - no explanations, no extra text.`,
-        placeholder: 'Describe how to sort results',
-      },
     },
     {
       id: 'queryOrderBy',
@@ -1368,16 +1306,6 @@ Return ONLY the sort expression - no explanations, no extra text.`,
       placeholder: 'e.g., name desc',
       mode: 'advanced',
       condition: { field: 'operation', value: 'query_custom_object_records' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a sort expression for the Rippling custom object records query based on the user's description.
-Format: exactly one field API name, optionally followed by " asc" or " desc" (ascending by default). Multiple fields and nested paths are not supported.
-Examples:
-- "newest first" -> created_at desc
-- "alphabetical" -> name
-Return ONLY the sort expression - no explanations, no extra text.`,
-        placeholder: 'Describe how to sort results',
-      },
     },
     {
       id: 'cursor',

@@ -589,16 +589,6 @@ export const InstagramBlock: BlockConfig = {
         field: 'operation',
         value: ['instagram_get_account_insights', 'instagram_get_media_insights'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a comma-separated list of Instagram Insights metric names based on the user's request.
-Account insights examples: reach,views,accounts_engaged,likes,comments,saves,shares,total_interactions
-Media insights examples: views,reach,likes,comments,saved,shares,total_interactions
-Use only valid Instagram Graph metric names. Prefer the smallest useful set.
-
-Return ONLY the comma-separated metric names - no explanations, no extra text.`,
-        placeholder: 'Describe which insight metrics you need...',
-      },
     },
     {
       id: 'period',
@@ -623,17 +613,6 @@ Return ONLY the comma-separated metric names - no explanations, no extra text.`,
         value: 'instagram_get_account_insights',
         and: { field: 'period', value: 'day' },
       },
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: `Generate a Unix timestamp in seconds (or YYYY-MM-DD) for the start of an Instagram insights range based on the user's description.
-Examples:
-- "7 days ago" -> Unix timestamp for 7 days ago at 00:00:00 UTC
-- "start of last month" -> Unix timestamp for the first day of last month
-
-Return ONLY the timestamp or date - no explanations, no extra text.`,
-        placeholder: 'Describe the range start (e.g. "7 days ago")...',
-      },
     },
     {
       id: 'until',
@@ -645,17 +624,6 @@ Return ONLY the timestamp or date - no explanations, no extra text.`,
         field: 'operation',
         value: 'instagram_get_account_insights',
         and: { field: 'period', value: 'day' },
-      },
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: `Generate a Unix timestamp in seconds (or YYYY-MM-DD) for the end of an Instagram insights range based on the user's description.
-Examples:
-- "now" -> current Unix timestamp
-- "end of yesterday" -> Unix timestamp for yesterday 23:59:59 UTC
-
-Return ONLY the timestamp or date - no explanations, no extra text.`,
-        placeholder: 'Describe the range end (e.g. "now")...',
       },
     },
     {

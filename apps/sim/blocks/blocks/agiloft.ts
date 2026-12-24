@@ -228,12 +228,6 @@ export const AgiloftBlock: BlockConfig = {
       placeholder: '{"field_name": "value", "another_field": "value"}',
       condition: { field: 'operation', value: ['create_record', 'update_record', 'upsert_record'] },
       required: { field: 'operation', value: ['create_record', 'update_record', 'upsert_record'] },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object with the field names and values for an Agiloft record. Return ONLY the JSON object - no explanations, no extra text.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'match',
@@ -273,11 +267,6 @@ export const AgiloftBlock: BlockConfig = {
       type: 'short-input',
       placeholder: "status='Active'&&company_name~='Acme'",
       condition: { field: 'operation', value: 'search_records' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          "Generate an Agiloft EWSearch query. Use field_name='value' for exact match, field_name~='value' for contains, != for not equals, and <, <=, >, >= for comparisons. Combine conditions with && for and, || for or. Quote every value in single quotes, quote field labels that contain spaces, and use null to match an empty field. Return ONLY the query string - no explanations, no extra text.",
-      },
     },
     {
       id: 'nlpQuery',
@@ -287,11 +276,6 @@ export const AgiloftBlock: BlockConfig = {
       condition: { field: 'operation', value: 'nlp_search' },
       required: { field: 'operation', value: 'nlp_search' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Rewrite the request as a plain-language Agiloft search, e.g. "Show me open, high-priority contracts". Do not use field names or operators. Return ONLY the sentence - no explanations, no extra text.',
-      },
     },
     {
       id: 'substituteIds',
@@ -348,11 +332,6 @@ export const AgiloftBlock: BlockConfig = {
       placeholder: "summary like '%new%' AND status='Active'",
       condition: { field: 'operation', value: 'select_records' },
       required: { field: 'operation', value: 'select_records' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          "Generate a SQL WHERE clause for an Agiloft EWSelect query using database column names. Use standard SQL syntax (e.g., column='value', column like '%text%'). EWSelect has no page size, so append a database limit such as \"limit 0,200\" to keep the result bounded. Return ONLY the WHERE clause - no explanations, no extra text.",
-      },
     },
     {
       id: 'fieldName',
@@ -504,11 +483,6 @@ export const AgiloftBlock: BlockConfig = {
       condition: { field: 'operation', value: ['read_record', 'search_records', 'nlp_search'] },
       required: { field: 'operation', value: 'nlp_search' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a comma-separated list of Agiloft table field names to return. Keeping this short matters — an unfiltered contract record is roughly 184KB. Return ONLY the comma-separated list - no explanations, no extra text.',
-      },
     },
     {
       id: 'page',

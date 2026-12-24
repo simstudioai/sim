@@ -1,6 +1,6 @@
-# SubBlock types, conditions, dependsOn, required, wandConfig
+# SubBlock types, conditions, dependsOn, required
 
-Templates for each subBlock type and the full syntax of `condition`, `dependsOn`, `required`, and `wandConfig`. Every subblock still needs a unique `id` (see SKILL.md → SubBlock Types Reference).
+Templates for each subBlock type and the full syntax of `condition`, `dependsOn` and `required`. Every subblock still needs a unique `id` (see SKILL.md → SubBlock Types Reference).
 
 ## Contents
 
@@ -9,7 +9,6 @@ Templates for each subBlock type and the full syntax of `condition`, `dependsOn`
 - Condition Syntax
 - DependsOn Pattern
 - Required Pattern
-- WandConfig Pattern
 - Advanced mode for optional fields
 - Option list examples
 
@@ -218,35 +217,6 @@ required: { field: 'operation', value: 'create' }
 required: { field: 'operation', value: ['create', 'update'] }
 // Required when operation is 'create' OR 'update'
 ```
-
-## WandConfig Pattern
-
-Enables AI-assisted field generation.
-
-```typescript
-{
-  id: 'query',
-  title: 'Query',
-  type: 'code',
-  language: 'json',
-  wandConfig: {
-    enabled: true,
-    prompt: 'Generate a query based on the user request. Return ONLY the JSON.',
-    placeholder: 'Describe what you want to query...',
-    generationType: 'json-object',  // Optional: affects AI behavior
-    maintainHistory: true,          // Optional: keeps conversation context
-  },
-}
-```
-
-### Generation Types (common values; the full list is `GenerationType` in `apps/sim/blocks/types.ts`)
-- `'javascript-function-body'` - JS code generation
-- `'json-object'` - Raw JSON (adds "no markdown" instruction)
-- `'json-schema'` - JSON Schema definitions
-- `'sql-query'` - SQL statements
-- `'timestamp'` - Adds current date/time context
-
-When to use `wandConfig`: SKILL.md → WandConfig.
 
 ## Advanced mode for optional fields
 

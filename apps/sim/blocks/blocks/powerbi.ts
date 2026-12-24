@@ -228,12 +228,6 @@ export const PowerBIBlock: BlockConfig = {
       required: true,
       tooltip:
         'Run one DAX query returning one table. Requires model Read and Build permissions and the tenant Execute Queries setting. SQL, INFO functions, and DMV queries are unsupported.',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write one Power BI DAX query returning one table using EVALUATE. Use only the model table, column, and measure names supplied by the user; ask for missing schema instead of inventing names. Prefer summaries or TOPN to keep results small. Do not use SQL, MDX, INFO functions, or DMV queries. Return ONLY the DAX query without markdown or explanation.',
-        placeholder: 'Describe the measures, filters, and known model fields...',
-      },
     },
     {
       id: 'includeNulls',
@@ -360,13 +354,6 @@ export const PowerBIBlock: BlockConfig = {
       mode: 'advanced',
       condition: { field: 'operation', value: 'powerbi_list_workspaces' },
       tooltip: 'Optional OData filter on accessible workspaces.',
-      wandConfig: {
-        enabled: true,
-        generationType: 'odata-expression',
-        prompt:
-          "Write an OData $filter expression for the Power BI Get Groups API using workspace names. Use the documented patterns name eq 'Sales', contains(name,'Sales'), or combinations with or. Return ONLY the filter expression, without $filter= or markdown.",
-        placeholder: 'Describe which workspace names to include...',
-      },
     },
     {
       id: 'refreshHistoryTop',

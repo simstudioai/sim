@@ -16,10 +16,7 @@ export function invalidateWorkspaceUsage(queryClient: QueryClient) {
   return queryClient.invalidateQueries({ queryKey: workspaceUsageKeys.gates() })
 }
 
-/**
- * Refreshes the billing reads a run touches, after {@link USAGE_SETTLE_DELAY_MS}.
- * Shared by workflow execution and wand generation.
- */
+/** Refreshes the billing reads a run touches, after {@link USAGE_SETTLE_DELAY_MS}. */
 export function scheduleUsageRefresh(queryClient: QueryClient) {
   setTimeout(() => {
     void queryClient.invalidateQueries({ queryKey: subscriptionKeys.users() })

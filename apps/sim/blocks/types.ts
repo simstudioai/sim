@@ -181,30 +181,6 @@ export enum AuthMode {
   BotToken = 'bot_token',
 }
 
-export type GenerationType =
-  | 'javascript-function-body'
-  | 'typescript-function-body'
-  | 'json-schema'
-  | 'json-object'
-  | 'json-array'
-  | 'json-value'
-  | 'table-schema'
-  | 'system-prompt'
-  | 'custom-tool-schema'
-  | 'sql-query'
-  | 'postgrest'
-  | 'mongodb-filter'
-  | 'mongodb-pipeline'
-  | 'mongodb-sort'
-  | 'mongodb-documents'
-  | 'mongodb-update'
-  | 'neo4j-cypher'
-  | 'neo4j-parameters'
-  | 'timestamp'
-  | 'timezone'
-  | 'cron-expression'
-  | 'odata-expression'
-
 /**
  * Selector types that require display name hydration
  * These show IDs/keys that need to be resolved to human-readable names
@@ -507,7 +483,6 @@ export interface SubBlockConfig {
   }
   // Props specific to 'code' sub-block type
   language?: 'javascript' | 'json' | 'python' | 'shell'
-  generationType?: GenerationType
   collapsible?: boolean // Whether the code block can be collapsed
   defaultCollapsed?: boolean // Whether the code block is collapsed by default
   // OAuth specific properties - serviceId is the canonical identifier for OAuth services
@@ -588,14 +563,6 @@ export interface SubBlockConfig {
   searchable?: boolean
   /** Dropdown-specific: include static options as Cmd K search entries that preset this subblock. */
   commandSearchable?: boolean
-  // Wand configuration for AI assistance
-  wandConfig?: {
-    enabled: boolean
-    prompt: string // Custom prompt template for this subblock
-    generationType?: GenerationType // Optional custom generation type
-    placeholder?: string // Custom placeholder for the prompt input
-    maintainHistory?: boolean // Whether to maintain conversation history
-  }
   /**
    * Declarative dependency hints for cross-field clearing or invalidation.
    * Supports two formats:

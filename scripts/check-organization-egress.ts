@@ -48,7 +48,6 @@ const SCAN_DIRS = [
   'apps/sim/lib/oauth',
   'apps/sim/lib/provider-models',
   'apps/sim/lib/selectors',
-  'apps/sim/lib/wand',
   'apps/sim/lib/webhooks',
 ]
 

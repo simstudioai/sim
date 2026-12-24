@@ -2,7 +2,7 @@ import { loggerMock } from '@sim/testing'
 import { storageServiceMockFns } from '@sim/testing/mocks/storage-service.mock'
 import { uploadsMock } from '@sim/testing/mocks/uploads.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { readSSEStream } from '@/lib/core/utils/sse'
+import { readSSEEvents } from '@/lib/core/utils/sse'
 import { clearLargeValueCacheForTests } from '@/lib/execution/payloads/cache'
 import {
   AGENT_STREAM_PROTOCOL_HEADER,
@@ -54,6 +54,17 @@ const manifest = {
     },
   ],
   preview: [{ id: 1 }],
+}
+
+/** The text a stream's chunks add up to. */
+async function readStreamedText(stream: ReadableStream<Uint8Array>): Promise<string> {
+  let text = ''
+  await readSSEEvents<{ chunk?: string }>(stream, {
+    onEvent: ({ chunk }) => {
+      text += chunk ?? ''
+    },
+  })
+  return text
 }
 
 async function collectSSEEvents(
@@ -454,7 +465,7 @@ describe('createStreamingResponse', () => {
       },
     })
 
-    await expect(readSSEStream(stream)).resolves.toBe('ok')
+    await expect(readStreamedText(stream)).resolves.toBe('ok')
   })
 
   it('auto-materializes whole manifest selected outputs under the inline cap', async () => {
@@ -488,7 +499,7 @@ describe('createStreamingResponse', () => {
       },
     })
 
-    await expect(readSSEStream(stream)).resolves.toBe(JSON.stringify(manifestChunk, null, 2))
+    await expect(readStreamedText(stream)).resolves.toBe(JSON.stringify(manifestChunk, null, 2))
   })
 
   it('inlines materialized selected outputs without recompacting them into refs', async () => {
@@ -534,7 +545,7 @@ describe('createStreamingResponse', () => {
       },
     })
 
-    const streamed = await readSSEStream(stream)
+    const streamed = await readStreamedText(stream)
     expect(streamed).toHaveLength(largeString.length)
     expect(streamed).not.toContain('__simLargeValueRef')
   })

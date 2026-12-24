@@ -133,18 +133,6 @@ export const DynamoDBBlock: BlockConfig = {
       placeholder: '{\n  "pk": "user#123"\n}',
       condition: { field: 'operation', value: 'get' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a DynamoDB primary key JSON object based on the user's description.
-The key should include partition key and optionally sort key.
-Examples:
-- {"pk": "user#123"} - Simple partition key
-- {"pk": "order#456", "sk": "2024-01-15"} - Partition key with sort key
-
-Return ONLY valid JSON - no explanations, no markdown code blocks.`,
-        placeholder: 'Describe the item key...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'updateKey',
@@ -153,18 +141,6 @@ Return ONLY valid JSON - no explanations, no markdown code blocks.`,
       placeholder: '{\n  "pk": "user#123"\n}',
       condition: { field: 'operation', value: 'update' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a DynamoDB primary key JSON object based on the user's description.
-The key should include partition key and optionally sort key.
-Examples:
-- {"pk": "user#123"} - Simple partition key
-- {"pk": "order#456", "sk": "2024-01-15"} - Partition key with sort key
-
-Return ONLY valid JSON - no explanations, no markdown code blocks.`,
-        placeholder: 'Describe the item key...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'deleteKey',
@@ -173,18 +149,6 @@ Return ONLY valid JSON - no explanations, no markdown code blocks.`,
       placeholder: '{\n  "pk": "user#123"\n}',
       condition: { field: 'operation', value: 'delete' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a DynamoDB primary key JSON object based on the user's description.
-The key should include partition key and optionally sort key.
-Examples:
-- {"pk": "user#123"} - Simple partition key
-- {"pk": "order#456", "sk": "2024-01-15"} - Partition key with sort key
-
-Return ONLY valid JSON - no explanations, no markdown code blocks.`,
-        placeholder: 'Describe the item key...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'consistentRead',
@@ -206,16 +170,6 @@ Return ONLY valid JSON - no explanations, no markdown code blocks.`,
         '{\n  "pk": "user#123",\n  "name": "John Doe",\n  "email": "john@example.com"\n}',
       condition: { field: 'operation', value: 'put' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a DynamoDB item JSON object based on the user's description.
-The item must include the primary key and any additional attributes.
-Use appropriate data types for values (strings, numbers, booleans, lists, maps).
-
-Return ONLY valid JSON - no explanations, no markdown code blocks.`,
-        placeholder: 'Describe the item you want to store...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'keyConditionExpression',
@@ -224,19 +178,6 @@ Return ONLY valid JSON - no explanations, no markdown code blocks.`,
       placeholder: 'pk = :pk',
       condition: { field: 'operation', value: 'query' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a DynamoDB key condition expression based on the user's description.
-The expression must reference the partition key and optionally the sort key.
-Use :placeholders for values and #names for reserved words.
-Examples:
-- "pk = :pk" - Match partition key
-- "pk = :pk AND sk BETWEEN :start AND :end" - Range query on sort key
-- "pk = :pk AND begins_with(sk, :prefix)" - Prefix match on sort key
-
-Return ONLY the expression - no explanations.`,
-        placeholder: 'Describe the key condition...',
-      },
     },
     {
       id: 'updateExpression',
@@ -245,19 +186,6 @@ Return ONLY the expression - no explanations.`,
       placeholder: 'SET #name = :name',
       condition: { field: 'operation', value: 'update' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a DynamoDB update expression based on the user's description.
-Use SET, REMOVE, ADD, or DELETE clauses.
-Use :placeholders for values and #names for attribute names.
-Examples:
-- "SET #name = :name, #age = :age" - Update multiple attributes
-- "SET #count = #count + :increment" - Increment a counter
-- "REMOVE #oldAttribute" - Remove an attribute
-
-Return ONLY the expression - no explanations.`,
-        placeholder: 'Describe what updates to make...',
-      },
     },
     {
       id: 'queryFilterExpression',
@@ -265,19 +193,6 @@ Return ONLY the expression - no explanations.`,
       type: 'short-input',
       placeholder: 'attribute_exists(email)',
       condition: { field: 'operation', value: 'query' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a DynamoDB filter expression based on the user's description.
-Filter expressions are applied after the query but before results are returned.
-Use comparison operators, functions like attribute_exists(), contains(), begins_with().
-Examples:
-- "attribute_exists(email)" - Items with email attribute
-- "#status = :active AND #age > :minAge" - Multiple conditions
-- "contains(#tags, :tag)" - Contains a value in a list
-
-Return ONLY the expression - no explanations.`,
-        placeholder: 'Describe how to filter results...',
-      },
     },
     {
       id: 'scanFilterExpression',
@@ -285,19 +200,6 @@ Return ONLY the expression - no explanations.`,
       type: 'short-input',
       placeholder: 'attribute_exists(email)',
       condition: { field: 'operation', value: 'scan' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a DynamoDB filter expression based on the user's description.
-Filter expressions are applied after the scan but before results are returned.
-Use comparison operators, functions like attribute_exists(), contains(), begins_with().
-Examples:
-- "attribute_exists(email)" - Items with email attribute
-- "#status = :active AND #age > :minAge" - Multiple conditions
-- "contains(#tags, :tag)" - Contains a value in a list
-
-Return ONLY the expression - no explanations.`,
-        placeholder: 'Describe how to filter results...',
-      },
     },
     {
       id: 'projectionExpression',
@@ -312,17 +214,6 @@ Return ONLY the expression - no explanations.`,
       type: 'code',
       placeholder: '{\n  "#name": "name"\n}',
       condition: { field: 'operation', value: 'query' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate DynamoDB expression attribute names JSON based on the user's description.
-Map placeholder names (starting with #) to actual attribute names.
-Required when using reserved words or for clarity.
-Example: {"#name": "name", "#status": "status"}
-
-Return ONLY valid JSON - no explanations, no markdown code blocks.`,
-        placeholder: 'Describe the attribute name mappings...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'scanExpressionAttributeNames',
@@ -330,17 +221,6 @@ Return ONLY valid JSON - no explanations, no markdown code blocks.`,
       type: 'code',
       placeholder: '{\n  "#name": "name"\n}',
       condition: { field: 'operation', value: 'scan' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate DynamoDB expression attribute names JSON based on the user's description.
-Map placeholder names (starting with #) to actual attribute names.
-Required when using reserved words or for clarity.
-Example: {"#name": "name", "#status": "status"}
-
-Return ONLY valid JSON - no explanations, no markdown code blocks.`,
-        placeholder: 'Describe the attribute name mappings...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'updateExpressionAttributeNames',
@@ -348,17 +228,6 @@ Return ONLY valid JSON - no explanations, no markdown code blocks.`,
       type: 'code',
       placeholder: '{\n  "#name": "name"\n}',
       condition: { field: 'operation', value: 'update' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate DynamoDB expression attribute names JSON based on the user's description.
-Map placeholder names (starting with #) to actual attribute names.
-Required when using reserved words or for clarity.
-Example: {"#name": "name", "#status": "status"}
-
-Return ONLY valid JSON - no explanations, no markdown code blocks.`,
-        placeholder: 'Describe the attribute name mappings...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'putExpressionAttributeNames',
@@ -367,16 +236,6 @@ Return ONLY valid JSON - no explanations, no markdown code blocks.`,
       placeholder: '{\n  "#name": "name"\n}',
       condition: { field: 'operation', value: 'put' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate DynamoDB expression attribute names JSON based on the user's description.
-Map placeholder names (starting with #) to actual attribute names used in the condition expression.
-Example: {"#name": "name", "#status": "status"}
-
-Return ONLY valid JSON - no explanations, no markdown code blocks.`,
-        placeholder: 'Describe the attribute name mappings...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'deleteExpressionAttributeNames',
@@ -385,16 +244,6 @@ Return ONLY valid JSON - no explanations, no markdown code blocks.`,
       placeholder: '{\n  "#status": "status"\n}',
       condition: { field: 'operation', value: 'delete' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate DynamoDB expression attribute names JSON based on the user's description.
-Map placeholder names (starting with #) to actual attribute names used in the condition expression.
-Example: {"#status": "status"}
-
-Return ONLY valid JSON - no explanations, no markdown code blocks.`,
-        placeholder: 'Describe the attribute name mappings...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'queryExpressionAttributeValues',
@@ -402,16 +251,6 @@ Return ONLY valid JSON - no explanations, no markdown code blocks.`,
       type: 'code',
       placeholder: '{\n  ":pk": "user#123",\n  ":name": "Jane"\n}',
       condition: { field: 'operation', value: 'query' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate DynamoDB expression attribute values JSON based on the user's description.
-Map placeholder values (starting with :) to actual values.
-Example: {":pk": "user#123", ":status": "active", ":minAge": 18}
-
-Return ONLY valid JSON - no explanations, no markdown code blocks.`,
-        placeholder: 'Describe the attribute values...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'scanExpressionAttributeValues',
@@ -419,16 +258,6 @@ Return ONLY valid JSON - no explanations, no markdown code blocks.`,
       type: 'code',
       placeholder: '{\n  ":status": "active"\n}',
       condition: { field: 'operation', value: 'scan' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate DynamoDB expression attribute values JSON based on the user's description.
-Map placeholder values (starting with :) to actual values.
-Example: {":status": "active", ":minAge": 18}
-
-Return ONLY valid JSON - no explanations, no markdown code blocks.`,
-        placeholder: 'Describe the attribute values...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'updateExpressionAttributeValues',
@@ -436,16 +265,6 @@ Return ONLY valid JSON - no explanations, no markdown code blocks.`,
       type: 'code',
       placeholder: '{\n  ":name": "Jane Doe"\n}',
       condition: { field: 'operation', value: 'update' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate DynamoDB expression attribute values JSON based on the user's description.
-Map placeholder values (starting with :) to actual values.
-Example: {":name": "Jane Doe", ":count": 1}
-
-Return ONLY valid JSON - no explanations, no markdown code blocks.`,
-        placeholder: 'Describe the attribute values...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'putExpressionAttributeValues',
@@ -454,16 +273,6 @@ Return ONLY valid JSON - no explanations, no markdown code blocks.`,
       placeholder: '{\n  ":expected": "value"\n}',
       condition: { field: 'operation', value: 'put' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate DynamoDB expression attribute values JSON based on the user's description.
-Map placeholder values (starting with :) to actual values used in the condition expression.
-Example: {":expectedVersion": 3}
-
-Return ONLY valid JSON - no explanations, no markdown code blocks.`,
-        placeholder: 'Describe the attribute values...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'deleteExpressionAttributeValues',
@@ -472,16 +281,6 @@ Return ONLY valid JSON - no explanations, no markdown code blocks.`,
       placeholder: '{\n  ":status": "active"\n}',
       condition: { field: 'operation', value: 'delete' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate DynamoDB expression attribute values JSON based on the user's description.
-Map placeholder values (starting with :) to actual values used in the condition expression.
-Example: {":status": "active", ":version": 3}
-
-Return ONLY valid JSON - no explanations, no markdown code blocks.`,
-        placeholder: 'Describe the attribute values...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'indexName',
@@ -514,17 +313,6 @@ Return ONLY valid JSON - no explanations, no markdown code blocks.`,
       placeholder: 'attribute_not_exists(pk)',
       condition: { field: 'operation', value: 'put' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a DynamoDB condition expression based on the user's description.
-Condition expressions prevent the operation if the condition is not met.
-Examples:
-- "attribute_not_exists(pk)" - Prevent overwriting an existing item
-- "#version = :expectedVersion" - Optimistic locking
-
-Return ONLY the expression - no explanations.`,
-        placeholder: 'Describe the condition that must be true...',
-      },
     },
     {
       id: 'updateConditionExpression',
@@ -533,18 +321,6 @@ Return ONLY the expression - no explanations.`,
       placeholder: 'attribute_exists(pk)',
       condition: { field: 'operation', value: 'update' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a DynamoDB condition expression based on the user's description.
-Condition expressions prevent the operation if the condition is not met.
-Examples:
-- "attribute_exists(pk)" - Item must exist
-- "attribute_not_exists(pk)" - Item must not exist (for inserts)
-- "#version = :expectedVersion" - Optimistic locking
-
-Return ONLY the expression - no explanations.`,
-        placeholder: 'Describe the condition that must be true...',
-      },
     },
     {
       id: 'deleteConditionExpression',
@@ -553,17 +329,6 @@ Return ONLY the expression - no explanations.`,
       placeholder: 'attribute_exists(pk)',
       condition: { field: 'operation', value: 'delete' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a DynamoDB condition expression based on the user's description.
-Condition expressions prevent the operation if the condition is not met.
-Examples:
-- "attribute_exists(pk)" - Item must exist
-- "#status = :deletable" - Only delete if status matches
-
-Return ONLY the expression - no explanations.`,
-        placeholder: 'Describe the condition that must be true...',
-      },
     },
     {
       id: 'queryExclusiveStartKey',

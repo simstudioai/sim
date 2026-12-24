@@ -55,14 +55,6 @@ const TASK_QUEUE_OPERATIONS = [
   'describe_task_queue',
 ]
 
-const JSON_ARGS_WAND_PROMPT = `Generate the JSON input arguments based on the user's description. A top-level array is passed as the argument list (one argument per element); any other JSON value is passed as a single argument.
-
-Examples:
-- "order 1234 for alice" -> {"orderId": "1234", "customer": "alice"}
-- "two arguments: the user id 42 and the flag true" -> [42, true]
-
-Return ONLY valid JSON - no explanations, no extra text.`
-
 export const TemporalBlock: BlockConfig = {
   type: 'temporal',
   name: 'Temporal',
@@ -233,12 +225,6 @@ export const TemporalBlock: BlockConfig = {
       type: 'code',
       placeholder: '{"orderId": "1234"}  or  ["arg1", "arg2"]',
       condition: { field: 'operation', value: WORKFLOW_TYPE_OPERATIONS },
-      wandConfig: {
-        enabled: true,
-        prompt: JSON_ARGS_WAND_PROMPT,
-        placeholder: 'Describe the workflow input...',
-        generationType: 'json-object',
-      },
     },
 
     {
@@ -255,12 +241,6 @@ export const TemporalBlock: BlockConfig = {
       type: 'code',
       placeholder: '{"approvedBy": "alice"}',
       condition: { field: 'operation', value: ['signal_workflow', 'signal_with_start'] },
-      wandConfig: {
-        enabled: true,
-        prompt: JSON_ARGS_WAND_PROMPT,
-        placeholder: 'Describe the signal input...',
-        generationType: 'json-object',
-      },
     },
 
     {
@@ -277,12 +257,6 @@ export const TemporalBlock: BlockConfig = {
       type: 'code',
       placeholder: '{"includeDetails": true}',
       condition: { field: 'operation', value: 'query_workflow' },
-      wandConfig: {
-        enabled: true,
-        prompt: JSON_ARGS_WAND_PROMPT,
-        placeholder: 'Describe the query arguments...',
-        generationType: 'json-object',
-      },
     },
 
     {
@@ -299,12 +273,6 @@ export const TemporalBlock: BlockConfig = {
       type: 'code',
       placeholder: '{"sku": "ABC123"}',
       condition: { field: 'operation', value: 'update_workflow' },
-      wandConfig: {
-        enabled: true,
-        prompt: JSON_ARGS_WAND_PROMPT,
-        placeholder: 'Describe the update arguments...',
-        generationType: 'json-object',
-      },
     },
 
     {
@@ -313,20 +281,6 @@ export const TemporalBlock: BlockConfig = {
       type: 'long-input',
       placeholder: 'e.g., WorkflowType = "OrderWorkflow" AND ExecutionStatus = "Running"',
       condition: { field: 'operation', value: ['list_workflows', 'count_workflows'] },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Temporal visibility list filter based on the user's description.
-
-The filter uses a SQL-like syntax over search attributes. Common attributes: WorkflowId, WorkflowType, ExecutionStatus (Running, Completed, Failed, Canceled, Terminated, ContinuedAsNew, TimedOut), StartTime, CloseTime, TaskQueue. String values are double-quoted; times are ISO 8601 strings.
-
-Examples:
-- "running order workflows" -> WorkflowType = "OrderWorkflow" AND ExecutionStatus = "Running"
-- "failed workflows since June 1 2026" -> ExecutionStatus = "Failed" AND StartTime > "2026-06-01T00:00:00Z"
-- "count by status" (count operation only) -> GROUP BY ExecutionStatus
-
-Return ONLY the filter expression - no explanations, no extra text.`,
-        placeholder: 'Describe which executions to list...',
-      },
     },
     {
       id: 'pageSize',
@@ -397,17 +351,6 @@ Return ONLY the filter expression - no explanations, no extra text.`,
       type: 'short-input',
       placeholder: 'e.g., 0 12 * * *  (comma-separated for multiple)',
       condition: { field: 'operation', value: 'create_schedule' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate cron expression(s) for a Temporal schedule based on the user's description. Use standard 5-field cron syntax (minute hour day-of-month month day-of-week). Separate multiple expressions with commas.
-
-Examples:
-- "every day at noon" -> 0 12 * * *
-- "weekdays at 9am and 5pm" -> 0 9 * * 1-5, 0 17 * * 1-5
-
-Return ONLY the cron expression(s) - no explanations, no extra text.`,
-        placeholder: 'Describe when the schedule should fire...',
-      },
     },
     {
       id: 'scheduleIntervalSeconds',
@@ -588,16 +531,6 @@ Return ONLY the cron expression(s) - no explanations, no extra text.`,
       placeholder: '{"team": "payments"}',
       condition: { field: 'operation', value: START_OPERATIONS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON object of Temporal memo fields based on the user's description.
-
-Example: "owned by the payments team, priority high" -> {"team": "payments", "priority": "high"}
-
-Return ONLY a valid JSON object - no explanations, no extra text.`,
-        placeholder: 'Describe the memo fields...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'searchAttributes',
@@ -606,16 +539,6 @@ Return ONLY a valid JSON object - no explanations, no extra text.`,
       placeholder: '{"CustomerId": "cust-42"}',
       condition: { field: 'operation', value: START_OPERATIONS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON object of Temporal search attribute values based on the user's description. Keys must be search attributes registered on the namespace.
-
-Example: "customer cust-42, region us-east" -> {"CustomerId": "cust-42", "Region": "us-east"}
-
-Return ONLY a valid JSON object - no explanations, no extra text.`,
-        placeholder: 'Describe the search attributes...',
-        generationType: 'json-object',
-      },
     },
 
     {

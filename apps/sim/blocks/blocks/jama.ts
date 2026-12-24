@@ -296,12 +296,6 @@ export const JamaBlock: BlockConfig = {
       condition: { field: 'operation', value: ['search_items'] },
       required: false,
       placeholder: '2026-01-01T00:00:00Z',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate an ISO 8601 timestamp in UTC. Return ONLY the timestamp.',
-        placeholder: 'Describe the modified since',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'sortBy',
@@ -311,12 +305,6 @@ export const JamaBlock: BlockConfig = {
       condition: { field: 'operation', value: ['search_items'] },
       required: false,
       placeholder: 'modifiedDate.desc',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Jama sort expression such as modifiedDate.desc or documentKey.asc. Return ONLY the sort expression.',
-        placeholder: 'Describe the sort by',
-      },
     },
     {
       id: 'itemId',
@@ -362,12 +350,6 @@ export const JamaBlock: BlockConfig = {
       required: { field: 'operation', value: ['create_item', 'update_test_run'] },
       placeholder: '{"name":"Requirement name","description":"Description"}',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object of Jama item fields using the supplied schema. Use internal field names, not display labels. Return ONLY the JSON object.',
-        placeholder: 'Describe the fields',
-      },
     },
     {
       id: 'parentItemId',
@@ -395,12 +377,6 @@ export const JamaBlock: BlockConfig = {
       required: { field: 'operation', value: ['update_item'] },
       placeholder: '[{"op":"replace","path":"/fields/name","value":"Updated name"}]',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON Patch array for Jama using add, remove, or replace and paths such as /fields/name. Return ONLY the JSON array.',
-        placeholder: 'Describe the patch',
-      },
     },
     {
       id: 'relationshipId',

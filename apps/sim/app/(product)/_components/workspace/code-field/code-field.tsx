@@ -26,8 +26,6 @@ interface CodeFieldProps {
   disabled?: boolean
   /** Editable caret and selection, no edits: a value the block computes. */
   readOnly?: boolean
-  /** An AI stream is writing the value; edits wait for it. */
-  streaming?: boolean
   /** Paints the frame as an error, for a value the caller rejects. */
   invalid?: boolean
   /** Number each line in a gutter, marking the caret's line. */
@@ -38,7 +36,7 @@ interface CodeFieldProps {
   onFocus?: () => void
   onBlur?: () => void
   onDrop?: (event: DragEvent<HTMLDivElement>) => void
-  /** Actions in the field's top corner, such as Generate or copy. */
+  /** Actions in the field's top corner, such as copy. */
   actions?: ReactNode
   /** Pickers the field hangs from its caret. */
   children?: ReactNode
@@ -57,7 +55,6 @@ export function CodeField({
   placeholder,
   disabled = false,
   readOnly = false,
-  streaming = false,
   invalid = false,
   lineNumbers = true,
   textareaRef,
@@ -142,12 +139,10 @@ export function CodeField({
     return () => observer.disconnect()
   }, [value, lineNumbers])
 
-  const inert = disabled || streaming
-
   return (
     <div
       className={styles.field}
-      data-disabled={inert || undefined}
+      data-disabled={disabled || undefined}
       data-invalid={invalid || undefined}
       onDragOver={onDrop ? (event) => event.preventDefault() : undefined}
       onDrop={onDrop}

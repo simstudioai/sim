@@ -182,19 +182,6 @@ export const CalComBlock: BlockConfig = {
         field: 'operation',
         value: ['calcom_create_booking', 'calcom_reschedule_booking', 'calcom_get_slots'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp in UTC based on the user's description.
-Format: YYYY-MM-DDTHH:MM:SSZ
-Examples:
-- "tomorrow at 2pm" -> Tomorrow's date at 14:00:00Z
-- "next Monday 9am" -> Next Monday at 09:00:00Z
-- "in 3 hours" -> Current time + 3 hours
-
-Return ONLY the timestamp string - no explanations or quotes.`,
-        placeholder: 'Describe the start time (e.g., "tomorrow at 2pm")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'end',
@@ -203,19 +190,6 @@ Return ONLY the timestamp string - no explanations or quotes.`,
       placeholder: 'ISO 8601 format (e.g., 2024-01-15T11:00:00Z)',
       condition: { field: 'operation', value: 'calcom_get_slots' },
       required: { field: 'operation', value: 'calcom_get_slots' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp in UTC based on the user's description.
-Format: YYYY-MM-DDTHH:MM:SSZ
-Examples:
-- "end of tomorrow" -> Tomorrow at 23:59:59Z
-- "next Friday" -> Next Friday at 23:59:59Z
-- "in 1 week" -> Current date + 7 days
-
-Return ONLY the timestamp string - no explanations or quotes.`,
-        placeholder: 'Describe the end time (e.g., "end of next week")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'attendeeName',
@@ -239,24 +213,6 @@ Return ONLY the timestamp string - no explanations or quotes.`,
       placeholder: 'e.g., America/New_York, Europe/London',
       condition: { field: 'operation', value: 'calcom_create_booking' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Convert the user's timezone description to a valid IANA timezone identifier.
-
-Common examples:
-- "New York" or "Eastern" -> America/New_York
-- "Los Angeles" or "Pacific" -> America/Los_Angeles
-- "Chicago" or "Central" -> America/Chicago
-- "London" -> Europe/London
-- "Paris" -> Europe/Paris
-- "Tokyo" -> Asia/Tokyo
-- "Sydney" -> Australia/Sydney
-- "UTC" or "GMT" -> UTC
-
-Return ONLY the IANA timezone string - no explanations or quotes.`,
-        placeholder: 'Describe the timezone (e.g., "New York", "Pacific time")...',
-        generationType: 'timezone',
-      },
     },
     {
       id: 'attendeePhone',
@@ -626,24 +582,6 @@ Return ONLY the IANA timezone string - no explanations or quotes.`,
         value: ['calcom_create_schedule', 'calcom_update_schedule', 'calcom_get_slots'],
       },
       required: { field: 'operation', value: 'calcom_create_schedule' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Convert the user's timezone description to a valid IANA timezone identifier.
-
-Common examples:
-- "New York" or "Eastern" -> America/New_York
-- "Los Angeles" or "Pacific" -> America/Los_Angeles
-- "Chicago" or "Central" -> America/Chicago
-- "London" -> Europe/London
-- "Paris" -> Europe/Paris
-- "Tokyo" -> Asia/Tokyo
-- "Sydney" -> Australia/Sydney
-- "UTC" or "GMT" -> UTC
-
-Return ONLY the IANA timezone string - no explanations or quotes.`,
-        placeholder: 'Describe the timezone (e.g., "New York", "Pacific time")...',
-        generationType: 'timezone',
-      },
     },
     {
       id: 'isDefault',
@@ -670,25 +608,6 @@ Return ONLY the IANA timezone string - no explanations or quotes.`,
       condition: {
         field: 'operation',
         value: ['calcom_create_schedule', 'calcom_update_schedule'],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Cal.com availability JSON array based on the user's description.
-
-Each availability object has:
-- days: Array of weekday names (Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday)
-- startTime: HH:MM format (24-hour)
-- endTime: HH:MM format (24-hour)
-
-Example for "9-5 weekdays":
-[{"days": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], "startTime": "09:00", "endTime": "17:00"}]
-
-Example for "mornings only, Monday and Wednesday":
-[{"days": ["Monday", "Wednesday"], "startTime": "08:00", "endTime": "12:00"}]
-
-Return ONLY valid JSON - no explanations.`,
-        placeholder: 'Describe your availability (e.g., "9-5 weekdays")...',
-        generationType: 'json-object',
       },
     },
 

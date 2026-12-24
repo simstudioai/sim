@@ -1,6 +1,5 @@
 import { Table } from '@sim/emcn-legacy/icons'
 import { toError } from '@sim/utils/errors'
-import { TABLE_LIMITS } from '@/lib/table/constants'
 import { filterRulesToPredicate, sortRulesToSortSpec } from '@/lib/table/query-builder/converters'
 import { normalizeTablePredicate } from '@/lib/table/query-builder/predicate'
 import { validatePredicateShape } from '@/lib/table/query-builder/validate'
@@ -374,28 +373,6 @@ export const TableV2Block: BlockConfig = {
         value: ['insert_row', 'upsert_row', 'update_row', 'update_rows_by_filter'],
       },
       required: true,
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: `Generate row data as a JSON object matching the table's column schema.
-
-### CONTEXT
-{context}
-
-### INSTRUCTION
-Return ONLY a valid JSON object with field values based on the table's columns. No explanations or markdown.
-
-IMPORTANT: Reference the table schema visible in the table selector to know which columns exist and their types.
-
-### EXAMPLES
-
-Table with columns: email (string), name (string), age (number)
-"user with email john@example.com and age 25"
-→ {"email": "john@example.com", "name": "John", "age": 25}
-
-Return ONLY the data JSON:`,
-        generationType: 'table-schema',
-      },
     },
 
     {
@@ -428,21 +405,6 @@ Return ONLY the data JSON:`,
       placeholder: '[{"col1": "val1"}, {"col1": "val2"}]',
       condition: { field: 'operation', value: 'batch_insert_rows' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: `Generate an array of row data objects matching the table's column schema.
-
-### CONTEXT
-{context}
-
-### INSTRUCTION
-Return ONLY a valid JSON array of objects. Each object represents one row. No explanations or markdown.
-Maximum ${TABLE_LIMITS.MAX_BATCH_INSERT_SIZE} rows per batch.
-
-Return ONLY the rows array:`,
-        generationType: 'table-schema',
-      },
     },
 
     // Filter — canonical Builder⟷Editor toggle (the ⟷ swap icon on the field),
@@ -473,31 +435,6 @@ Return ONLY the rows array:`,
       condition: {
         field: 'operation',
         value: ['query_rows', 'update_rows_by_filter', 'delete_rows_by_filter'],
-      },
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: `Generate a predicate filter object (JSON) for selecting rows.
-
-### CONTEXT
-{context}
-
-### INSTRUCTION
-Return ONLY the JSON object. No explanations, surrounding quotes, or markdown.
-
-A single condition is a plain predicate {"field","op","value"}. Use {"all":[...]} (AND) or {"any":[...]} (OR) for multiple conditions; group members may be conditions or nested groups.
-
-### OPERATORS
-eq, ne, gt, gte, lt, lte, in, nin (in/nin take an array value), like, ilike (use * as the wildcard), nlike, nilike, contains, startsWith, endsWith, isNull, isNotNull, isEmpty, isNotEmpty.
-
-### EXAMPLES
-"status is active" → {"field":"status","op":"eq","value":"active"}
-"wins at least 10 and active" → {"all":[{"field":"wins","op":"gte","value":10},{"field":"active","op":"eq","value":true}]}
-"status active or pending" → {"any":[{"field":"status","op":"eq","value":"active"},{"field":"status","op":"eq","value":"pending"}]}
-"name contains jo (any case)" → {"field":"name","op":"ilike","value":"*jo*"}
-
-Return ONLY the JSON object:`,
-        generationType: 'table-schema',
       },
     },
 

@@ -192,20 +192,6 @@ export const SplunkBlock: BlockConfig = {
         field: 'operation',
         value: ['splunk_run_search', 'splunk_create_search_job'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Splunk SPL search from the user's description.
-
-Rules:
-- Return ONLY the SPL string, no explanations, no quotes, no code fences.
-- Start with an index filter when the user names a data source (e.g. index=main).
-- Use pipes for transforming commands (e.g. | stats count by host).
-
-Examples:
-- "errors in the main index in the last hour grouped by host" -> index=main error | stats count by host
-- "top 10 slowest web requests" -> index=web | sort - duration | head 10`,
-        placeholder: 'Describe the search you want to run...',
-      },
     },
     {
       id: 'earliestTime',

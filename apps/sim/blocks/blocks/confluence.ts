@@ -1050,12 +1050,6 @@ export const ConfluenceV2Block: BlockConfig = {
       placeholder: 'type = page AND space = "ENG" AND lastModified > now("-7d")',
       mode: 'advanced',
       condition: { field: 'operation', value: 'search' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write Confluence CQL clauses that are ANDed with a text search. Use fields such as type (page, blogpost, attachment, comment), space, label, creator, contributor, created, lastModified, ancestor, and title, with now("-7d")-style relative dates. Do not include a text ~ clause. Return ONLY the CQL expression.',
-        placeholder: 'Describe how to narrow the search',
-      },
     },
     {
       id: 'comment',

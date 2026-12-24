@@ -8,10 +8,6 @@ export {
   FUNCTION_NAME_LOCKED,
   validateCustomToolSchema,
 } from '@/components/custom-tool-editor/custom-tool-schema'
-export {
-  useCodeGeneration,
-  useSchemaGeneration,
-} from '@/components/custom-tool-editor/use-custom-tool-generation'
 export { getManagedMcpConnectorIcon } from '@/lib/credential-groups/managed-mcp-connector-icons'
 export { MCP_SERVER_ADVANCED_TOOL_TYPE } from '@/lib/mcp/shared'
 export {

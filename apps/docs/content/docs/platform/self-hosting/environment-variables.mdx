@@ -116,7 +116,6 @@ It does not cover the Mothership that Chat talks to (`SIM_AGENT_API_URL`), whose
 | `AZURE_OPENAI_ENDPOINT` | Azure OpenAI endpoint URL |
 | `AZURE_OPENAI_API_VERSION` | API version supported by your deployment; check the [API lifecycle](https://learn.microsoft.com/en-us/azure/ai-foundry/openai/api-version-lifecycle) |
 | `KB_OPENAI_MODEL_NAME` | Azure deployment name serving the knowledge base embedding model. Defaults to the model id, which is only correct when the deployment is named after the model |
-| `WAND_OPENAI_MODEL_NAME` | Azure deployment name AI field generation runs on. Defaults to `gpt-4o` |
 
 When an endpoint and an API key are set for both Azure OpenAI and Azure Anthropic, the Agent block hides its Azure endpoint, key, and version fields while they are empty, and runs on these values. A block that holds its own Azure endpoint or key keeps them and runs on them. With only one family configured the fields stay, since the other family's blocks still need them. `NEXT_PUBLIC_AZURE_CONFIGURED` is deprecated: it still turns this on with one family configured, and logs a warning.
 

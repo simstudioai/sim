@@ -13,45 +13,6 @@ import { ClickHouseIcon } from '@/components/icons'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { IntegrationType } from '@/blocks/types'
 
-const CLICKHOUSE_QUERY_PROMPT = `You are an expert ClickHouse database developer. Write ClickHouse SQL queries based on the user's request.
-
-### CONTEXT
-{context}
-
-### CRITICAL INSTRUCTION
-Return ONLY the SQL query. Do not include any explanations, markdown formatting, comments, or additional text. Just the raw SQL query.
-
-### QUERY GUIDELINES
-1. **Syntax**: Use ClickHouse-specific SQL syntax and functions
-2. **Performance**: Filter on primary/sorting key columns and use PREWHERE where helpful
-3. **Readability**: Format queries with proper indentation and spacing
-4. **Best Practices**: Add a LIMIT clause for exploratory queries
-
-### CLICKHOUSE FEATURES
-- Use ClickHouse functions (toDateTime, toStartOfInterval, uniqExact, quantile, arrayJoin, etc.)
-- Use ClickHouse data types (UInt64, Float64, String, DateTime, LowCardinality, etc.)
-- Leverage aggregate combinators (-If, -Array, -State, -Merge) when appropriate
-
-### EXAMPLES
-
-**Simple Select**: "Get the 100 most recent events"
-→ SELECT event_time, user_id, event_type
-  FROM events
-  ORDER BY event_time DESC
-  LIMIT 100;
-
-**Aggregation**: "Count unique users per day for the last 7 days"
-→ SELECT
-      toDate(event_time) AS day,
-      uniqExact(user_id) AS unique_users
-  FROM events
-  WHERE event_time >= now() - INTERVAL 7 DAY
-  GROUP BY day
-  ORDER BY day;
-
-### REMEMBER
-Return ONLY the SQL query - no explanations, no markdown, no extra text.`
-
 const TABLE_REQUIRED_OPERATIONS = [
   'insert',
   'insert_rows',
@@ -239,13 +200,6 @@ export const ClickHouseBlock: BlockConfig = {
       placeholder: 'SELECT * FROM events ORDER BY event_time DESC LIMIT 100',
       condition: { field: 'operation', value: 'query' },
       required: { field: 'operation', value: 'query' },
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: CLICKHOUSE_QUERY_PROMPT,
-        placeholder: 'Describe the ClickHouse query you need...',
-        generationType: 'sql-query',
-      },
     },
     {
       id: 'query',
@@ -254,13 +208,6 @@ export const ClickHouseBlock: BlockConfig = {
       placeholder: 'CREATE TABLE events (id UInt64, name String) ENGINE = MergeTree ORDER BY id',
       condition: { field: 'operation', value: 'execute' },
       required: { field: 'operation', value: 'execute' },
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: CLICKHOUSE_QUERY_PROMPT,
-        placeholder: 'Describe the ClickHouse statement you need...',
-        generationType: 'sql-query',
-      },
     },
     {
       id: 'data',

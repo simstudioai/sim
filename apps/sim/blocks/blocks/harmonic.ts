@@ -240,12 +240,6 @@ export const HarmonicBlock: BlockConfig = {
       condition: { field: 'operation', value: 'harmonic_get_person' },
       mode: 'advanced',
       paramVisibility: 'user-or-llm',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Return ONLY a JSON array of Harmonic company URNs from the provided input. Preserve each URN exactly and omit duplicates.',
-        generationType: 'json-array',
-      },
     },
     {
       id: 'companyId',
@@ -344,13 +338,6 @@ export const HarmonicBlock: BlockConfig = {
       },
       mode: 'advanced',
       paramVisibility: 'user-or-llm',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Convert the described moment into a UTC timestamp formatted as YYYY-MM-DDTHH:00:00Z. Return ONLY the timestamp - no explanations, no extra text.',
-        generationType: 'timestamp',
-        placeholder: 'Describe the cutoff, e.g. "the start of last week"',
-      },
     },
     {
       id: 'personUrns',
@@ -362,12 +349,6 @@ export const HarmonicBlock: BlockConfig = {
         'Batch Get requires at least one Person URN or Person ID. Clear Net-New Results requires at least one URN unless Clear Scope is set to every net-new result',
       condition: { field: 'operation', value: [...PERSON_URN_OPERATIONS] },
       paramVisibility: 'user-or-llm',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Return ONLY a JSON array of Harmonic person URNs from the provided input. Preserve each URN exactly and omit duplicates.',
-        generationType: 'json-array',
-      },
     },
     {
       id: 'clearScope',
@@ -396,12 +377,6 @@ export const HarmonicBlock: BlockConfig = {
       condition: { field: 'operation', value: 'harmonic_batch_get_people' },
       mode: 'advanced',
       paramVisibility: 'user-or-llm',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Return ONLY a JSON array of numeric Harmonic person IDs from the provided input. Omit duplicates.',
-        generationType: 'json-array',
-      },
     },
     {
       id: 'personLinkedinUrls',
@@ -414,12 +389,6 @@ export const HarmonicBlock: BlockConfig = {
       condition: { field: 'operation', value: 'harmonic_submit_email_enrichment_job' },
       mode: 'advanced',
       paramVisibility: 'user-or-llm',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Return ONLY a JSON array of LinkedIn profile URLs from the provided input. Omit duplicates.',
-        generationType: 'json-array',
-      },
     },
     {
       id: 'jobId',
@@ -441,12 +410,6 @@ export const HarmonicBlock: BlockConfig = {
       condition: { field: 'operation', value: 'harmonic_get_enrichment_status' },
       required: { field: 'operation', value: 'harmonic_get_enrichment_status' },
       paramVisibility: 'user-or-llm',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Return ONLY a JSON array of Harmonic enrichment URNs from the provided input. Preserve each URN exactly and omit duplicates.',
-        generationType: 'json-array',
-      },
     },
     {
       id: 'size',

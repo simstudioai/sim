@@ -1,24 +1,20 @@
 'use client'
 
-import type { MutableRefObject, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Button } from '@sim/emcn/button'
 import { CopyButton } from '@sim/emcn/button/copy-button'
 import { Icon } from '@sim/emcn/icon'
 import { Tooltip } from '@sim/emcn/tooltip'
-import { GeneratePrompt } from '@/app/(product)/_components/workspace/generate-prompt/generate-prompt'
 import type { SubBlockConfig } from '@/app/(product)/_lib/data/workflow-editor'
 import { FieldLabelRow } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/field-label-row/field-label-row'
 import type { CanonicalToggle } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/sub-block/sub-block'
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/sub-block/sub-block.module.css'
-import type { WandControlHandlers } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/sub-block/wand-control'
 
 interface SubBlockLabelProps {
   config: SubBlockConfig
   isValidJson: boolean
   required: boolean
   isPreview: boolean
-  disabled: boolean
-  wandControlRef: MutableRefObject<WandControlHandlers | null>
   canonicalToggle?: CanonicalToggle
   canonicalToggleDisabled: boolean
   /** A webhook URL the row offers to copy. */
@@ -29,16 +25,14 @@ interface SubBlockLabelProps {
 }
 
 /**
- * A sub-block's label row: title, required mark and JSON validity on the start; copy, AI generate,
- * linked resource and the basic/advanced swap at the end.
+ * A sub-block's label row: title, required mark and JSON validity on the start; copy, linked
+ * resource and the basic/advanced swap at the end.
  */
 export function SubBlockLabel({
   config,
   isValidJson,
   required,
   isPreview,
-  disabled,
-  wandControlRef,
   canonicalToggle,
   canonicalToggleDisabled,
   copyValue,
@@ -46,8 +40,6 @@ export function SubBlockLabel({
   linkedResource,
 }: SubBlockLabelProps) {
   if (config.type === 'switch' || !config.title) return null
-  const showWand = (config.wandConfig?.enabled ?? false) && !isPreview && !disabled
-  const isStreaming = wandControlRef.current?.isWandStreaming ?? false
   return (
     <FieldLabelRow
       label={
@@ -55,7 +47,7 @@ export function SubBlockLabel({
           {config.title}
           {required && <span aria-label='required'> *</span>}
           {labelSuffix}
-          {config.type === 'code' && config.language === 'json' && !isValidJson && !isStreaming && (
+          {config.type === 'code' && config.language === 'json' && !isValidJson && (
             <Tooltip label='Invalid JSON'>
               <span className={styles.invalid} role='img' aria-label='Invalid JSON'>
                 <Icon name='warning-circle' />
@@ -67,14 +59,6 @@ export function SubBlockLabel({
       actions={
         <>
           {copyValue && !isPreview && <CopyButton label='Copy value' text={copyValue} />}
-          {showWand && (
-            <GeneratePrompt
-              isLoading={false}
-              isStreaming={isStreaming}
-              placeholder='Generate with AI…'
-              onSubmit={(prompt) => wandControlRef.current?.onWandTrigger(prompt)}
-            />
-          )}
           {linkedResource && !isPreview && (
             <Button
               label={linkedResource.label}

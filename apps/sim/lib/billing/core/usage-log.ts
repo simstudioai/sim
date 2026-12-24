@@ -37,7 +37,7 @@ import {
 import { invalidatePayerPrefixesForTopUp } from '@/lib/billing/core/reporting-usage-epoch'
 import { apportionCredits } from '@/lib/billing/credits/conversion'
 import { isOrgScopedSubscription } from '@/lib/billing/subscriptions/utils'
-import type { InternalUsageLogSource } from '@/lib/billing/usage-sources'
+import type { ChargeableUsageLogSource, InternalUsageLogSource } from '@/lib/billing/usage-sources'
 import { asOrchestrationError, OrchestrationError } from '@/lib/core/orchestration/types'
 import { HttpError } from '@/lib/core/utils/http-error'
 import { tryAcquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
@@ -117,7 +117,7 @@ export interface BillingEntity {
  */
 interface UsageEntry {
   category: UsageLogCategory
-  source: UsageLogSource
+  source: ChargeableUsageLogSource
   description: string
   cost: number
   /**
@@ -657,7 +657,7 @@ export interface RecordCumulativeUsageParams {
   billingEntity?: BillingEntity
   /** Exact workspace payer period, required whenever workspaceId is present. */
   billingPeriod?: { start: Date; end: Date }
-  source: UsageLogSource
+  source: ChargeableUsageLogSource
   /** Model name, stored as the row description. */
   model: string
   /** The request's CUMULATIVE cost so far (not a per-leg delta). */

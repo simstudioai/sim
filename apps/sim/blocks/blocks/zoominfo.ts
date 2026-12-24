@@ -304,13 +304,6 @@ export const ZoomInfoBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD',
       condition: { field: 'operation', value: 'search_intent' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a date in YYYY-MM-DD format. Return ONLY the date string, no quotes or explanation.',
-        placeholder: 'Describe the date (e.g., "30 days ago")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'signalEndDate',
@@ -319,13 +312,6 @@ export const ZoomInfoBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD',
       condition: { field: 'operation', value: 'search_intent' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a date in YYYY-MM-DD format. Return ONLY the date string, no quotes or explanation.',
-        placeholder: 'Describe the date (e.g., "today")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'signalScoreMin',
@@ -402,13 +388,6 @@ export const ZoomInfoBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD',
       condition: { field: 'operation', value: 'search_news' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a date in YYYY-MM-DD format. Return ONLY the date string, no quotes or explanation.',
-        placeholder: 'Describe the date (e.g., "last week")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'pageDateMax',
@@ -417,13 +396,6 @@ export const ZoomInfoBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD',
       condition: { field: 'operation', value: 'search_news' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a date in YYYY-MM-DD format. Return ONLY the date string, no quotes or explanation.',
-        placeholder: 'Describe the date (e.g., "today")...',
-        generationType: 'timestamp',
-      },
     },
 
     // Sort + Pagination

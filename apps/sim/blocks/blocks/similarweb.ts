@@ -128,19 +128,6 @@ export const SimilarwebBlock: BlockConfig = {
         value: 'similarweb_website_overview',
         not: true,
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a date in YYYY-MM format based on the user's description.
-Examples:
-- "this month" -> Current month in YYYY-MM format
-- "last month" -> Previous month in YYYY-MM format
-- "3 months ago" -> Date 3 months ago in YYYY-MM format
-- "beginning of year" -> January of current year (e.g., 2024-01)
-
-Return ONLY the date string in YYYY-MM format - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the start date (e.g., "3 months ago", "last month")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'endDate',
@@ -152,18 +139,6 @@ Return ONLY the date string in YYYY-MM format - no explanations, no quotes, no e
         field: 'operation',
         value: 'similarweb_website_overview',
         not: true,
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a date in YYYY-MM format based on the user's description.
-Examples:
-- "this month" -> Current month in YYYY-MM format
-- "last month" -> Previous month in YYYY-MM format
-- "now" -> Current month in YYYY-MM format
-
-Return ONLY the date string in YYYY-MM format - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the end date (e.g., "this month", "now")...',
-        generationType: 'timestamp',
       },
     },
     {

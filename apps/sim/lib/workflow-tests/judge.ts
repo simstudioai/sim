@@ -33,7 +33,7 @@ export interface JudgeRubricInput {
   abortSignal: AbortSignal
 }
 
-/** One pass/fail model call for `toMatchRubric`, billed to the workspace like a wand call. */
+/** One pass/fail model call for `toMatchRubric`, billed to the workspace. */
 export async function judgeRubric(input: JudgeRubricInput): Promise<JudgeVerdict> {
   const billingAttribution = await resolveBillingAttribution({
     actorUserId: input.actorUserId,

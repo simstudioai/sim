@@ -440,13 +440,6 @@ export const DuoBlock: BlockConfig = {
       language: 'json',
       placeholder: '{"Amount": "$250", "Requested by": "Ana"}',
       condition: { field: 'operation', value: 'duo_send_push' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a flat JSON object of short names and values to show a person in a Duo push, so they know what they are approving. Return ONLY the JSON object.',
-        placeholder: 'Describe what the person is approving',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'waitForResponse',
@@ -906,13 +899,6 @@ export const DuoBlock: BlockConfig = {
       title: 'From',
       type: 'short-input',
       placeholder: '2026-12-01T00:00:00Z',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 timestamp from the description. Return ONLY the timestamp string.',
-        placeholder: 'Describe the time, such as 24 hours ago',
-        generationType: 'timestamp',
-      },
       condition: { field: 'operation', value: LOG_OPERATIONS },
       required: { field: 'operation', value: LOG_OPERATIONS },
     },
@@ -921,13 +907,6 @@ export const DuoBlock: BlockConfig = {
       title: 'To',
       type: 'short-input',
       placeholder: '2026-12-02T00:00:00Z',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 timestamp from the description. Return ONLY the timestamp string.',
-        placeholder: 'Describe the time, such as 24 hours ago',
-        generationType: 'timestamp',
-      },
       condition: { field: 'operation', value: LOG_OPERATIONS },
       required: { field: 'operation', value: LOG_OPERATIONS },
     },

@@ -231,12 +231,6 @@ export const MicrosoftWordBlock: BlockConfig = {
       type: 'long-input',
       placeholder: '{"{{customer_name}}": "Acme Corp", "{{date}}": "2026-01-31"}',
       condition: { field: 'operation', value: 'create_from_template' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object mapping each placeholder in a Word template to the value that should replace it, e.g. {"{{customer_name}}": "Acme Corp"}. Return ONLY the JSON object - no explanations, no extra text.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'content',
@@ -246,11 +240,6 @@ export const MicrosoftWordBlock: BlockConfig = {
         'Supports # headings, - bullets, and **bold** / *italic*. Every other line becomes a paragraph.',
       condition: { field: 'operation', value: ['create', 'update'] },
       required: { field: 'operation', value: 'update' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write the body of a Word document. Use # / ## / ### for headings, - for bullets, and **bold** or *italic* for emphasis. Return only the document text.',
-      },
     },
     {
       id: 'appendContent',

@@ -57,8 +57,7 @@
   pointer-events: none;
 }
 
-.frame[data-disabled] .mirror,
-.frame[data-streaming] .mirror {
+.frame[data-disabled] .mirror {
   opacity: var(--opacity-disabled);
 }
 
@@ -83,10 +82,6 @@
 
 .textarea:disabled {
   cursor: not-allowed;
-}
-
-.frame[data-streaming] .textarea {
-  pointer-events: none;
 }
 
 .trailing {

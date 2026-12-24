@@ -76,19 +76,6 @@ export const GoogleAppsheetBlock: BlockConfig = {
         'Optional expression, e.g. Filter(Orders, [Status] = "Open") or Top(OrderBy(Filter(Orders, true), [Date], true), 10)',
       condition: { field: 'operation', value: 'google_appsheet_find_rows' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an AppSheet Selector expression based on the user's description. The table name in the expression is a placeholder - use the literal word matching the table being queried.
-
-Format examples:
-- Filter(TableName, [Status] = "Open")
-- Filter(TableName, AND([Age] >= 21, [State] = "CA"))
-- OrderBy(Filter(TableName, true), [LastName], true)
-- Top(OrderBy(Filter(TableName, true), [Date], true), 10)
-
-Return ONLY the Selector expression - no explanations, no quotes around the entire expression.`,
-        placeholder: 'Describe the filter/sort criteria (e.g., "open orders sorted by date")...',
-      },
     },
     // Add/Edit/Delete Rows operation inputs (shared JSON array field)
     {
@@ -112,25 +99,6 @@ Return ONLY the Selector expression - no explanations, no quotes around the enti
           'google_appsheet_edit_rows',
           'google_appsheet_delete_rows',
         ],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an AppSheet rows JSON array based on the user's description.
-Each element is an object mapping column names to values.
-
-Current rows: {context}
-
-For Add, provide the columns for each new row:
-[{ "FirstName": "Jan", "LastName": "Jones" }]
-
-For Edit, include the key column plus the columns to change:
-[{ "RowID": "123", "Status": "Done" }]
-
-For Delete, include only the key column:
-[{ "RowID": "123" }]
-
-Return ONLY the valid JSON array - no explanations, no markdown.`,
-        placeholder: 'Describe the rows to add, edit, or delete...',
       },
     },
     {

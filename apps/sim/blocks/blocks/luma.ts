@@ -148,20 +148,6 @@ export const LumaBlock: BlockConfig = {
       placeholder: '2025-03-15T18:00:00Z',
       required: { field: 'operation', value: 'create_event' },
       condition: { field: 'operation', value: ['create_event', 'update_event'] },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-
-Examples:
-- "tomorrow at 6pm EST" -> 2025-03-16T18:00:00-05:00
-- "next Friday at noon" -> appropriate ISO 8601 date
-- "March 20th 2025 at 3pm UTC" -> 2025-03-20T15:00:00Z
-- "in 2 weeks at 10am" -> appropriate ISO 8601 date
-
-Return ONLY the ISO 8601 timestamp - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the start time (e.g., "next Friday at 6pm EST")...',
-        generationType: 'timestamp',
-      },
     },
 
     // Timezone: required for create, optional for update
@@ -172,22 +158,6 @@ Return ONLY the ISO 8601 timestamp - no explanations, no quotes, no extra text.`
       placeholder: 'America/New_York',
       required: { field: 'operation', value: 'create_event' },
       condition: { field: 'operation', value: ['create_event', 'update_event'] },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an IANA timezone identifier based on the user's description.
-
-Examples:
-- "eastern time" -> America/New_York
-- "pacific" -> America/Los_Angeles
-- "london" -> Europe/London
-- "tokyo" -> Asia/Tokyo
-- "central european" -> Europe/Berlin
-- "india" -> Asia/Kolkata
-- "UTC" -> UTC
-
-Return ONLY the IANA timezone string - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the timezone (e.g., "eastern time", "london")...',
-      },
     },
 
     // End Time
@@ -197,19 +167,6 @@ Return ONLY the IANA timezone string - no explanations, no quotes, no extra text
       type: 'short-input',
       placeholder: '2025-03-15T20:00:00Z',
       condition: { field: 'operation', value: ['create_event', 'update_event'] },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp for the event end time based on the user's description.
-
-Examples:
-- "2 hours after start" -> appropriate ISO 8601 date
-- "8pm" -> appropriate ISO 8601 date with 20:00:00
-- "March 20th at 5pm UTC" -> 2025-03-20T17:00:00Z
-
-Return ONLY the ISO 8601 timestamp - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the end time (e.g., "2 hours after start", "8pm")...',
-        generationType: 'timestamp',
-      },
     },
 
     // Duration
@@ -220,21 +177,6 @@ Return ONLY the ISO 8601 timestamp - no explanations, no quotes, no extra text.`
       placeholder: 'PT2H (2 hours)',
       condition: { field: 'operation', value: ['create_event', 'update_event'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 duration interval based on the user's description.
-
-Examples:
-- "2 hours" -> PT2H
-- "30 minutes" -> PT30M
-- "1 hour 30 minutes" -> PT1H30M
-- "3 hours" -> PT3H
-- "45 minutes" -> PT45M
-- "1 day" -> P1D
-
-Return ONLY the ISO 8601 duration - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the duration (e.g., "2 hours", "90 minutes")...',
-      },
     },
 
     // Description
@@ -308,21 +250,6 @@ Return ONLY the ISO 8601 duration - no explanations, no quotes, no extra text.`,
       placeholder: '[{"email": "user@example.com", "name": "John Doe"}]',
       required: { field: 'operation', value: ['add_guests', 'send_invites'] },
       condition: { field: 'operation', value: ['add_guests', 'send_invites'] },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON array of guest objects for a Luma event.
-
-Each guest object requires an "email" field and optionally "name", "first_name", "last_name".
-
-Examples:
-- "add john@example.com" -> [{"email": "john@example.com"}]
-- "invite John Doe at john@example.com and Jane Smith at jane@example.com" -> [{"email": "john@example.com", "name": "John Doe"}, {"email": "jane@example.com", "name": "Jane Smith"}]
-- "add alice@co.com as Alice Johnson" -> [{"email": "alice@co.com", "first_name": "Alice", "last_name": "Johnson"}]
-
-Return ONLY the JSON array - no explanations, no markdown formatting, no extra text.`,
-        placeholder:
-          'Describe the guests to add (e.g., "invite john@example.com and jane@example.com")...',
-      },
     },
 
     // Send Invites: optional custom message
@@ -426,21 +353,6 @@ Return ONLY the JSON array - no explanations, no markdown formatting, no extra t
       type: 'short-input',
       placeholder: '2025-01-01T00:00:00Z',
       condition: { field: 'operation', value: 'list_events' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp for filtering events after this date.
-
-Examples:
-- "today" -> current date at 00:00:00Z
-- "last week" -> 7 days ago at 00:00:00Z
-- "beginning of this month" -> first day of current month at 00:00:00Z
-- "January 1st 2025" -> 2025-01-01T00:00:00Z
-- "6 months ago" -> appropriate ISO 8601 date
-
-Return ONLY the ISO 8601 timestamp - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the start date (e.g., "beginning of this month")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'before',
@@ -448,20 +360,6 @@ Return ONLY the ISO 8601 timestamp - no explanations, no quotes, no extra text.`
       type: 'short-input',
       placeholder: '2025-12-31T23:59:59Z',
       condition: { field: 'operation', value: 'list_events' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp for filtering events before this date.
-
-Examples:
-- "end of this month" -> last day of current month at 23:59:59Z
-- "next week" -> 7 days from now at 23:59:59Z
-- "December 31st 2025" -> 2025-12-31T23:59:59Z
-- "tomorrow" -> tomorrow at 23:59:59Z
-
-Return ONLY the ISO 8601 timestamp - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the end date (e.g., "end of this month")...',
-        generationType: 'timestamp',
-      },
     },
 
     // Shared pagination/sorting (list_events and get_guests)

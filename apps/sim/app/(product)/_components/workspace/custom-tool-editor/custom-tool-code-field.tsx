@@ -54,8 +54,6 @@ interface ReferencePickerProps {
 interface CustomToolCodeFieldProps {
   value: string
   onChange: (value: string) => void
-  isLoading: boolean
-  isStreaming: boolean
   schemaParameters: readonly SchemaParameter[]
   workspaceId: string
   /** Shows the code without accepting edits, for a viewer who may not change the tool. */
@@ -71,8 +69,6 @@ interface CustomToolCodeFieldProps {
 export function CustomToolCodeField({
   value,
   onChange,
-  isLoading,
-  isStreaming,
   schemaParameters,
   workspaceId,
   disabled = false,
@@ -85,12 +81,11 @@ export function CustomToolCodeField({
   const [searchTerm, setSearchTerm] = useState('')
   const [cursorPosition, setCursorPosition] = useState(0)
   const [schemaParamIndex, setSchemaParamIndex] = useState(0)
-  const busy = disabled || isLoading || isStreaming
 
-  const [wasBusy, setWasBusy] = useState(busy)
-  if (wasBusy !== busy) {
-    setWasBusy(busy)
-    if (busy) {
+  const [wasDisabled, setWasDisabled] = useState(disabled)
+  if (wasDisabled !== disabled) {
+    setWasDisabled(disabled)
+    if (disabled) {
       setShowEnvVars(false)
       setShowTags(false)
       setShowSchemaParams(false)
@@ -110,7 +105,7 @@ export function CustomToolCodeField({
 
   const handleChange = (next: string) => {
     onChange(next)
-    if (busy) return
+    if (disabled) return
     const textarea = textareaRef.current
     if (!textarea) return
 
@@ -156,11 +151,6 @@ export function CustomToolCodeField({
       return
     }
 
-    if (isStreaming) {
-      event.preventDefault()
-      return
-    }
-
     if (showSchemaParams && schemaParameters.length > 0) {
       switch (event.key) {
         case 'ArrowDown':
@@ -195,7 +185,7 @@ export function CustomToolCodeField({
 
   const focusEditor = (event: MouseEvent<HTMLDivElement>) => {
     const textarea = textareaRef.current
-    if (!textarea || busy || event.target === textarea) return
+    if (!textarea || disabled || event.target === textarea) return
     if (event.target instanceof Element && event.target.closest('button, [role="listbox"]')) return
     event.preventDefault()
     textarea.focus()
@@ -224,8 +214,7 @@ export function CustomToolCodeField({
           highlight={(code) => highlightCustomToolCode(code, schemaParameters)}
           label='Tool code'
           placeholder={CODE_PLACEHOLDER}
-          disabled={busy}
-          streaming={isStreaming}
+          disabled={disabled}
           textareaRef={textareaRef}
           onKeyDown={handleKeyDown}
         >

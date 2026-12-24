@@ -171,44 +171,6 @@ export const WhatsAppBlock: BlockConfig = {
       condition: { field: 'operation', value: 'send_template' },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a WhatsApp template components JSON array based on the user's description.
-Each component fills the variables of one part of an approved template.
-
-Current components: {context}
-
-Format:
-[
-  {
-    "type": "header",
-    "parameters": [{ "type": "text", "text": "value" }]
-  },
-  {
-    "type": "body",
-    "parameters": [
-      { "type": "text", "text": "value" },
-      { "type": "currency", "currency": { "fallback_value": "$100", "code": "USD", "amount_1000": 100000 } },
-      { "type": "date_time", "date_time": { "fallback_value": "February 25, 2026" } }
-    ]
-  },
-  {
-    "type": "button",
-    "sub_type": "url",
-    "index": "0",
-    "parameters": [{ "type": "text", "text": "suffix" }]
-  }
-]
-
-RULES:
-1. Parameters are positional - they fill {{1}}, {{2}}, ... in template order
-2. Only include the components the template actually declares
-3. "button" components require both "sub_type" and a string "index"
-
-Return ONLY the valid JSON array - no explanations, no extra text.`,
-        placeholder: 'Describe the template variables to fill...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'mediaType',
@@ -334,26 +296,6 @@ Return ONLY the valid JSON array - no explanations, no extra text.`,
         value: 'send_interactive',
         and: { field: 'interactiveType', value: 'button' },
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a WhatsApp interactive reply buttons JSON array based on the user's description.
-
-Current buttons: {context}
-
-Format:
-[
-  { "type": "reply", "reply": { "id": "unique_id", "title": "Button Label" } }
-]
-
-RULES:
-1. Maximum 3 buttons
-2. "title" must be 20 characters or fewer and must be unique across the buttons
-3. "id" must be unique, 256 characters or fewer, and is what the webhook reports back when tapped
-
-Return ONLY the valid JSON array - no explanations, no extra text.`,
-        placeholder: 'Describe the reply buttons to offer...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'listButtonText',
@@ -387,32 +329,6 @@ Return ONLY the valid JSON array - no explanations, no extra text.`,
         field: 'operation',
         value: 'send_interactive',
         and: { field: 'interactiveType', value: 'list' },
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a WhatsApp interactive list sections JSON array based on the user's description.
-
-Current sections: {context}
-
-Format:
-[
-  {
-    "title": "Section Title",
-    "rows": [
-      { "id": "unique_id", "title": "Row Title", "description": "Optional detail" }
-    ]
-  }
-]
-
-RULES:
-1. Maximum 10 sections and 10 rows total across all sections
-2. Section "title" and row "title" must be 24 characters or fewer
-3. Row "description" is optional and must be 72 characters or fewer
-4. Row "id" must be unique across all sections, 200 characters or fewer, and is what the webhook reports back when selected
-
-Return ONLY the valid JSON array - no explanations, no extra text.`,
-        placeholder: 'Describe the list options to offer...',
-        generationType: 'json-object',
       },
     },
     {

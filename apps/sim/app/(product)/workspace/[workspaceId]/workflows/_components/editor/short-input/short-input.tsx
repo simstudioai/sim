@@ -1,12 +1,9 @@
 'use client'
 
 import {
-  type MutableRefObject,
   memo,
   type RefObject,
   useCallback,
-  useEffect,
-  useImperativeHandle,
   useMemo,
   useRef,
   useState,
@@ -16,10 +13,7 @@ import { useReactFlow } from '@xyflow/react'
 import {
   type SubBlockConfig,
   useAccessibleReferencePrefixes,
-  useSubBlockValue,
-  useWand,
   useWebhookManagement,
-  useWorkflowScope,
 } from '@/app/(product)/_lib/data/workflow-editor'
 import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
 import { formatDisplayText } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/formatted-text'
@@ -29,7 +23,6 @@ import {
 } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/password-mask'
 import { getActiveWorkflowSearchHighlight } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/search-highlight'
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/short-input/short-input.module.css'
-import type { WandControlHandlers } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/sub-block/wand-control'
 import { SubBlockInputController } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/sub-block-input-controller/sub-block-input-controller'
 
 /** How long a paste keeps a key field from opening the secret picker on the change it causes. */
@@ -68,7 +61,6 @@ interface ShortInputProps {
   readOnly?: boolean
   /** Show the block's webhook URL instead of a stored value. */
   useWebhookUrl?: boolean
-  wandControlRef?: MutableRefObject<WandControlHandlers | null>
   workflowSearchValuePath?: Array<string | number>
   /** Which kind of workflow-search match the field highlights: a sub-block's or a subflow's. */
   workflowSearchTargetKind?: 'subblock' | 'subflow'
@@ -95,16 +87,13 @@ export const ShortInput = memo(function ShortInput({
   disabled = false,
   readOnly = false,
   useWebhookUrl = false,
-  wandControlRef,
   workflowSearchValuePath = [],
   workflowSearchTargetKind = 'subblock',
   allowReferences = true,
   onBlur,
 }: ShortInputProps) {
   const activeSearchTarget = useActiveSearchTarget()
-  const [localContent, setLocalContent] = useState('')
   const [isFocused, setIsFocused] = useState(false)
-  const persistSubBlockValueRef = useRef<(value: string) => void>(() => {})
   const justPastedRef = useRef(false)
   const overlayRef = useRef<HTMLDivElement>(null)
 
@@ -115,24 +104,6 @@ export const ShortInput = memo(function ShortInput({
     useWebhookUrl,
     providerWebhookUrl: config.providerWebhookUrl,
   })
-
-  const { workspaceId } = useWorkflowScope()
-  const wandHook = useWand({
-    workspaceId,
-    wandConfig: config.wandConfig,
-    currentValue: localContent,
-    onStreamStart: () => setLocalContent(''),
-    onStreamChunk: (chunk) => setLocalContent((current) => current + chunk),
-    onGeneratedContent: (content) => {
-      setLocalContent(content)
-      if (!isPreview && !disabled && !readOnly) persistSubBlockValueRef.current(content)
-    },
-  })
-
-  const [storedValue, setSubBlockValue] = useSubBlockValue<string>(blockId, subBlockId, false, {
-    isStreaming: wandHook.isStreaming,
-  })
-  persistSubBlockValueRef.current = (value: string) => setSubBlockValue(value)
 
   const reactFlowInstance = useReactFlow()
   const accessiblePrefixes = useAccessibleReferencePrefixes(blockId)
@@ -184,16 +155,6 @@ export const ShortInput = memo(function ShortInput({
     [isPreview, disabled, readOnly, isApiKeyField]
   )
 
-  // The editor passes no `value`, so the field's text (and what AI generate sees) is the stored one.
-  const baseValue = isPreview ? previewValue : propValue !== undefined ? propValue : storedValue
-  useEffect(() => {
-    if (wandHook.isStreaming) return
-    setLocalContent((prev) => {
-      const next = baseValue?.toString() ?? ''
-      return next !== prev ? next : prev
-    })
-  }, [baseValue, wandHook.isStreaming])
-
   const handlePaste = useCallback(() => {
     justPastedRef.current = true
     setTimeout(() => {
@@ -226,18 +187,6 @@ export const ShortInput = memo(function ShortInput({
     [reactFlowInstance]
   )
 
-  useImperativeHandle(
-    wandControlRef,
-    () => ({
-      onWandTrigger: (prompt: string) => {
-        wandHook.generateStream({ prompt })
-      },
-      isWandActive: wandHook.isPromptVisible,
-      isWandStreaming: wandHook.isStreaming,
-    }),
-    [wandHook]
-  )
-
   const fieldDisabled = isPreview || disabled
 
   return (
@@ -250,7 +199,6 @@ export const ShortInput = memo(function ShortInput({
         onChange={onChange}
         isPreview={isPreview}
         disabled={disabled}
-        isStreaming={wandHook.isStreaming}
         previewValue={previewValue}
         allowReferences={allowReferences}
         shouldForceEnvDropdown={shouldForceEnvDropdown}
@@ -265,9 +213,8 @@ export const ShortInput = memo(function ShortInput({
           onDragOver,
           onFocus,
         }) => {
-          const actualValue = wandHook.isStreaming
-            ? localContent
-            : (useWebhookUrl || config.providerWebhookUrl) && webhookManagement.webhookUrl
+          const actualValue =
+            (useWebhookUrl || config.providerWebhookUrl) && webhookManagement.webhookUrl
               ? webhookManagement.webhookUrl
               : ctrlValue
           const actualValueString = actualValue ?? ''

@@ -171,12 +171,6 @@ export const GoogleFormsBlock: BlockConfig = {
       mode: 'advanced',
       placeholder: 'timestamp > 2024-01-01T00:00:00Z',
       condition: { field: 'operation', value: 'get_responses' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Google Forms responses filter expression based on the user\'s description. Only timestamp filters are supported, in the form "timestamp > N" or "timestamp >= N" where N is an RFC3339 UTC datetime (e.g. 2024-01-01T00:00:00Z). Return ONLY the filter expression - no explanations, no extra text.',
-        placeholder: 'Describe the time range to filter responses by...',
-      },
     },
     // Create Form specific fields
     {
@@ -208,24 +202,6 @@ export const GoogleFormsBlock: BlockConfig = {
       placeholder: 'JSON array of update requests',
       required: true,
       condition: { field: 'operation', value: 'batch_update' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Google Forms batchUpdate requests array based on the user's description.
-
-The requests array can contain these operation types:
-- updateFormInfo: Update form title/description. Structure: {updateFormInfo: {info: {title?, description?}, updateMask: "title,description"}}
-- updateSettings: Update form settings. Structure: {updateSettings: {settings: {quizSettings?: {isQuiz: boolean}}, updateMask: "quizSettings.isQuiz"}}
-- createItem: Add a question/section. Structure: {createItem: {item: {title, questionItem?: {question: {required?: boolean, choiceQuestion?: {type: "RADIO"|"CHECKBOX"|"DROP_DOWN", options: [{value: string}]}, textQuestion?: {paragraph?: boolean}, scaleQuestion?: {low: number, high: number}}}}, location: {index: number}}}
-- updateItem: Modify existing item. Structure: {updateItem: {item: {...}, location: {index: number}, updateMask: "..."}}
-- moveItem: Reorder item. Structure: {moveItem: {originalLocation: {index: number}, newLocation: {index: number}}}
-- deleteItem: Remove item. Structure: {deleteItem: {location: {index: number}}}
-
-Return ONLY a valid JSON array of request objects. No explanations.
-
-Example for "Add a required multiple choice question about favorite color":
-[{"createItem":{"item":{"title":"What is your favorite color?","questionItem":{"question":{"required":true,"choiceQuestion":{"type":"RADIO","options":[{"value":"Red"},{"value":"Blue"},{"value":"Green"}]}}}},"location":{"index":0}}}]`,
-        placeholder: 'Describe what you want to add or change in the form...',
-      },
     },
     {
       id: 'includeFormInResponse',

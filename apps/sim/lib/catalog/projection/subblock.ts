@@ -93,7 +93,6 @@ export interface CatalogSubBlock {
   password?: boolean
   multiSelect?: boolean
   language?: string
-  generationType?: string
   serviceId?: string
   requiredScopes?: string[]
   mimeType?: string
@@ -384,7 +383,6 @@ export function projectSubBlock(subBlock: SubBlockConfig): CatalogSubBlock {
   assignDefined(projected, 'password', subBlock.password)
   assignDefined(projected, 'multiSelect', subBlock.multiSelect)
   assignDefined(projected, 'language', subBlock.language)
-  assignDefined(projected, 'generationType', subBlock.generationType)
   assignDefined(projected, 'serviceId', subBlock.serviceId)
   if (subBlock.requiredScopes) projected.requiredScopes = [...subBlock.requiredScopes]
   assignDefined(projected, 'mimeType', subBlock.mimeType)

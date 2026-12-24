@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { useWorkflowScope } from '@/components/workspace-providers/workflow-scope-provider'
 import { checkEnvVarTrigger } from '@/app/(product)/_lib/data/credentials'
 import { placeCaret, readConnectionDrop } from '@/app/(product)/_lib/data/workflow-editor/code'
@@ -12,7 +12,7 @@ import type { SubBlockConfig } from '@/blocks/types'
  * @remarks
  * This controller centralizes shared input behaviors for sub-block inputs:
  * typing, caret tracking, env-var/tag triggers, DnD for connections, escape handling,
- * preview/disabled/streaming guards, and store synchronization.
+ * preview and disabled guards, and store synchronization.
  */
 export interface UseSubBlockInputOptions {
   /** Workflow block identifier. */
@@ -29,8 +29,6 @@ export interface UseSubBlockInputOptions {
   isPreview?: boolean
   /** Whether the input should be disabled. */
   disabled?: boolean
-  /** When true, user edits are blocked and streaming content may be displayed. */
-  isStreaming?: boolean
   /** Optional preview value for read-only preview displays. */
   previewValue?: string | null
   /**
@@ -149,7 +147,6 @@ export function useSubBlockInput(options: UseSubBlockInputOptions): UseSubBlockI
     onChange,
     isPreview = false,
     disabled = false,
-    isStreaming = false,
     previewValue,
     allowReferences = true,
     shouldForceEnvDropdown,
@@ -158,12 +155,7 @@ export function useSubBlockInput(options: UseSubBlockInputOptions): UseSubBlockI
 
   const { workspaceId } = useWorkflowScope()
 
-  const [storeValue, setStoreValue] = useSubBlockValue<string>(blockId, subBlockId, false, {
-    isStreaming,
-  })
-
-  // Local content enables immediate UI updates and streaming text display
-  const [localContent, setLocalContent] = useState<string>('')
+  const [storeValue, setStoreValue] = useSubBlockValue<string>(blockId, subBlockId)
 
   const [showEnvVars, setShowEnvVars] = useState(false)
   const [showTags, setShowTags] = useState(false)
@@ -175,43 +167,22 @@ export function useSubBlockInput(options: UseSubBlockInputOptions): UseSubBlockI
 
   // Compute the value to render
   const value = useMemo(() => {
-    if (isStreaming) return localContent
     if (isPreview) return previewValue
     if (propValue !== undefined) return propValue
     return storeValue
-  }, [isStreaming, localContent, isPreview, previewValue, propValue, storeValue])
+  }, [isPreview, previewValue, propValue, storeValue])
 
   const valueString = useMemo(() => value?.toString?.() ?? '', [value])
-
-  const baseValue = isPreview ? previewValue : propValue !== undefined ? propValue : storeValue
-
-  // Sync local content with base value when not streaming
-  useEffect(() => {
-    if (!isStreaming) {
-      const baseValueString = baseValue?.toString?.() ?? ''
-      if (baseValueString !== localContent) {
-        setLocalContent(baseValueString)
-      }
-    }
-  }, [baseValue, isStreaming])
-
-  // Update store during streaming; the final value persists when streaming ends
-  useEffect(() => {
-    if (isStreaming && localContent !== '' && !isPreview && !disabled) {
-      setStoreValue(localContent)
-    }
-  }, [localContent, isStreaming, isPreview, disabled, setStoreValue])
 
   const isDisabled = isPreview || disabled
 
   // Handlers
   const handleChange = useCallback(
     (e: React.ChangeEvent<HTMLTextAreaElement | HTMLInputElement>) => {
-      if (isDisabled || isStreaming) return
+      if (isDisabled) return
       const newValue = e.target.value
       const newCursor = (e.target as HTMLTextAreaElement | HTMLInputElement).selectionStart ?? 0
 
-      setLocalContent(newValue)
       if (onChange) {
         onChange(newValue)
       } else if (!isPreview) {
@@ -245,7 +216,7 @@ export function useSubBlockInput(options: UseSubBlockInputOptions): UseSubBlockI
       const tag = checkTagTrigger(newValue, newCursor)
       setShowTags(tag.show)
     },
-    [isDisabled, isStreaming, onChange, isPreview, setStoreValue, shouldForceEnvDropdown]
+    [isDisabled, onChange, isPreview, setStoreValue, shouldForceEnvDropdown]
   )
 
   const handleKeyDown = useCallback(
@@ -254,9 +225,6 @@ export function useSubBlockInput(options: UseSubBlockInputOptions): UseSubBlockI
         setShowEnvVars(false)
         setShowTags(false)
         setSearchTerm('')
-      }
-      if (isStreaming) {
-        e.preventDefault()
       }
       // If Delete/Backspace with full selection, allow forcing env dropdown
       if (
@@ -283,7 +251,7 @@ export function useSubBlockInput(options: UseSubBlockInputOptions): UseSubBlockI
         }
       }
     },
-    [isStreaming, shouldForceEnvDropdown, valueString]
+    [shouldForceEnvDropdown, valueString]
   )
 
   const handleDragOver = useCallback(
@@ -305,7 +273,6 @@ export function useSubBlockInput(options: UseSubBlockInputOptions): UseSubBlockI
       const dropPos = el?.selectionStart ?? valueString.length
       const newValue = `${valueString.slice(0, dropPos)}<${valueString.slice(dropPos)}`
 
-      setLocalContent(newValue)
       if (onChange) {
         onChange(newValue)
       } else if (!isPreview) {
@@ -388,7 +355,7 @@ export function useSubBlockInput(options: UseSubBlockInputOptions): UseSubBlockI
     (fieldId: string, fieldValue: string, onFieldChange: (newValue: string) => void) => {
       return {
         onChange: (e: React.ChangeEvent<HTMLTextAreaElement | HTMLInputElement>) => {
-          if (isDisabled || isStreaming) return
+          if (isDisabled) return
           const newValue = e.target.value
           const newCursor = e.target.selectionStart ?? 0
 
@@ -413,9 +380,6 @@ export function useSubBlockInput(options: UseSubBlockInputOptions): UseSubBlockI
               showTags: false,
               searchTerm: '',
             })
-          }
-          if (isStreaming) {
-            e.preventDefault()
           }
         },
         onDrop: (e: React.DragEvent<HTMLTextAreaElement | HTMLInputElement>) => {
@@ -444,7 +408,7 @@ export function useSubBlockInput(options: UseSubBlockInputOptions): UseSubBlockI
           // Show tag dropdown on focus when field value is empty
           const target = e.target as HTMLInputElement | HTMLTextAreaElement
           const currentValue = target.value ?? fieldValue
-          if (!isDisabled && !isStreaming && currentValue.trim() === '') {
+          if (!isDisabled && currentValue.trim() === '') {
             updateFieldState(fieldId, {
               showTags: true,
               cursorPosition: target.selectionStart ?? 0,
@@ -453,7 +417,7 @@ export function useSubBlockInput(options: UseSubBlockInputOptions): UseSubBlockI
         },
       }
     },
-    [isDisabled, isStreaming, config?.connectionDroppable, updateFieldState]
+    [isDisabled, config?.connectionDroppable, updateFieldState]
   )
 
   // Hide dropdowns for a field

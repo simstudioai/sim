@@ -382,12 +382,6 @@ export const YouComBlock: BlockConfig = {
       placeholder: 'day, week, month, year, or 2025-01-01to2025-12-31',
       condition: { field: 'operation', value: DOMAIN_FILTER_OPERATIONS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a You.com freshness value from the user description. Return one of day, week, month, year, or a date range in the exact format YYYY-MM-DDtoYYYY-MM-DD. Return ONLY the value.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'country',

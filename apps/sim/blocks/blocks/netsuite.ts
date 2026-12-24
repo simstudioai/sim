@@ -458,15 +458,6 @@ export const NetSuiteBlock: BlockConfig = {
       title: 'Filter',
       type: 'long-input',
       placeholder: "email START_WITH 'billing@'",
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a NetSuite SuiteTalk REST record q filter from the user's request.
-
-Use NetSuite record field script IDs and valid SuiteTalk filter syntax. Follow this form: email START_WITH 'billing@'.
-
-Return ONLY the q filter expression - no explanations, no extra text.`,
-        placeholder: 'Describe the NetSuite records to filter',
-      },
       condition: {
         field: 'operation',
         value: ['netsuite_list_records', 'netsuite_get_select_options'],
@@ -482,13 +473,6 @@ Return ONLY the q filter expression - no explanations, no extra text.`,
         value: [...RECORD_QUERY_OPERATIONS, 'netsuite_get_select_options'],
       },
       required: { field: 'operation', value: 'netsuite_get_select_options' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a comma-separated list of NetSuite field script IDs from the user's request.
-
-Return ONLY the comma-separated field IDs - no explanations, no extra text.`,
-        placeholder: 'Describe the fields to return',
-      },
     },
     {
       id: 'body',
@@ -592,13 +576,6 @@ Return ONLY the comma-separated field IDs - no explanations, no extra text.`,
         field: 'operation',
         value: ['netsuite_batch_get_records', 'netsuite_batch_delete_records'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a comma-separated list of NetSuite internal IDs or eid: external-ID references from the user's request.
-
-Return ONLY the comma-separated IDs - no explanations, no extra text.`,
-        placeholder: 'Describe the record IDs to include',
-      },
     },
     {
       id: 'items',
@@ -628,17 +605,6 @@ Return ONLY the comma-separated IDs - no explanations, no extra text.`,
       title: 'SuiteQL Query',
       type: 'code',
       placeholder: 'SELECT id, entityid FROM customer ORDER BY id',
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: `Generate a read-only SuiteQL SELECT query from the user's request.
-
-Use NetSuite2.com record and field names, select only necessary fields, and add a stable unique ORDER BY when results may be paged.
-
-Return ONLY the SuiteQL query - no explanations, no markdown, no extra text.`,
-        placeholder: 'Describe the NetSuite report or records to query',
-        generationType: 'sql-query',
-      },
       condition: { field: 'operation', value: 'netsuite_execute_suiteql' },
       required: { field: 'operation', value: 'netsuite_execute_suiteql' },
     },

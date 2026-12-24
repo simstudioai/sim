@@ -124,12 +124,6 @@ export const LogRocketBlock: BlockConfig = {
       placeholder: 'Milliseconds since epoch',
       condition: { field: 'operation', value: 'request_highlights' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a timestamp in milliseconds since epoch. Return ONLY the number - no explanations, no extra text.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'endMs',
@@ -138,12 +132,6 @@ export const LogRocketBlock: BlockConfig = {
       placeholder: 'Milliseconds since epoch',
       condition: { field: 'operation', value: 'request_highlights' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a timestamp in milliseconds since epoch. Return ONLY the number - no explanations, no extra text.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'webhookURL',
@@ -188,12 +176,6 @@ export const LogRocketBlock: BlockConfig = {
       placeholder: 'Milliseconds since epoch',
       condition: { field: 'operation', value: 'list_exported_sessions' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a timestamp in milliseconds since epoch. Return ONLY the number - no explanations, no extra text.',
-        generationType: 'timestamp',
-      },
     },
 
     // Get Audit Logs fields
@@ -243,12 +225,6 @@ export const LogRocketBlock: BlockConfig = {
       type: 'long-input',
       placeholder: '{"plan": "free", "favoriteColor": "blue"}',
       condition: { field: 'operation', value: 'identify_user' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object of custom user traits for LogRocket. Keys and values are limited to 1024 characters. Return ONLY the JSON object - no explanations, no extra text.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'timestamp',
@@ -257,12 +233,6 @@ export const LogRocketBlock: BlockConfig = {
       placeholder: 'Milliseconds since epoch',
       condition: { field: 'operation', value: 'identify_user' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a timestamp in milliseconds since epoch. Return ONLY the number - no explanations, no extra text.',
-        generationType: 'timestamp',
-      },
     },
 
     // Create Release fields

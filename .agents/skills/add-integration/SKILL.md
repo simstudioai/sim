@@ -436,7 +436,7 @@ When the integration uploads or downloads files, read `references/file-handling.
 
 ## Block Input Conventions
 
-Optional fields that are rarely used (optional list filters such as status or assignee, pagination tokens, time range filters, sort order, max results, reply settings) go in `mode: 'advanced'` so they don't clutter the basic UI. Fields that are hard to fill out manually get `wandConfig`: `generationType: 'timestamp'` for timestamps (injects the current date), `generationType: 'json-object'` for JSON arrays, and a descriptive prompt stating the expected format for complex queries (e.g. `'Generate an ISO 8601 timestamp. Return ONLY the timestamp string.'`). Examples are in `add-block` → WandConfig and Advanced Mode for Optional Fields (code in `add-block/references/subblock-types.md`).
+Optional fields that are rarely used (optional list filters such as status or assignee, pagination tokens, time range filters, sort order, max results, reply settings) go in `mode: 'advanced'` so they don't clutter the basic UI. A field with a strict format shows an example of it in its `placeholder`. Examples are in `add-block` → Advanced Mode for Optional Fields (code in `add-block/references/subblock-types.md`).
 
 ## Common Gotchas
 

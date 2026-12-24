@@ -28,7 +28,6 @@ What belongs in each severity tier of the validation report (Step 10).
 
 **Warning** (follows conventions incorrectly or has usability issues):
 - Optional, rarely-used field not set to `mode: 'advanced'`
-- Missing `wandConfig` on timestamp/complex fields
 - Wrong `visibility` on params (e.g., `'hidden'` instead of `'user-or-llm'`)
 - Missing `nullable: true` on `T | null` outputs (`optional: true` only for fields the response may omit)
 - Opaque `type: 'json'` without property descriptions
@@ -42,4 +41,3 @@ What belongs in each severity tier of the validation report (Step 10).
 - Better description text
 - Inconsistent naming across tools
 - Missing `longDescription` or `docsLink`
-- Pagination fields that could benefit from `wandConfig`

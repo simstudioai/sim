@@ -525,18 +525,6 @@ export const JiraServiceManagementBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'Enter request summary',
       condition: { field: 'operation', value: 'create_request' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a concise service request summary based on the user's description.
-The summary should:
-- Be clear and descriptive
-- Capture the essence of the request
-- Be suitable for service desk tracking
-
-Return ONLY the summary text - no explanations.`,
-        placeholder:
-          'Describe the service request (e.g., "need VPN access", "laptop keyboard not working")...',
-      },
     },
     {
       id: 'description',
@@ -544,18 +532,6 @@ Return ONLY the summary text - no explanations.`,
       type: 'long-input',
       placeholder: 'Enter request description',
       condition: { field: 'operation', value: 'create_request' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a detailed service request description based on the user's description.
-The description should:
-- Provide context and details about the request
-- Include relevant information for the service desk agent
-- Be professional and clear
-
-Return ONLY the description text - no explanations.`,
-        placeholder:
-          'Describe the request details (e.g., "need access to shared drive for new project")...',
-      },
     },
     {
       id: 'raiseOnBehalfOf',
@@ -630,18 +606,6 @@ Return ONLY the description text - no explanations.`,
       required: true,
       placeholder: 'Enter comment text',
       condition: { field: 'operation', value: 'add_comment' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a service request comment based on the user's description.
-The comment should:
-- Be professional and helpful
-- Provide relevant information or updates
-- Be suitable for customer or internal communication
-
-Return ONLY the comment text - no explanations.`,
-        placeholder:
-          'Describe what you want to communicate (e.g., "update on ticket progress", "request more information")...',
-      },
     },
     {
       id: 'isPublic',
@@ -707,18 +671,6 @@ Return ONLY the comment text - no explanations.`,
       type: 'long-input',
       placeholder: 'Add optional comment during transition',
       condition: { field: 'operation', value: 'transition_request' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a transition comment for a service request based on the user's description.
-The comment should:
-- Explain the reason for the status change
-- Provide any relevant context
-- Be professional and informative
-
-Return ONLY the comment text - no explanations.`,
-        placeholder:
-          'Describe the transition reason (e.g., "resolved issue", "waiting for customer input")...',
-      },
     },
     {
       id: 'requestOwnership',
@@ -899,12 +851,6 @@ Return ONLY the comment text - no explanations.`,
       placeholder: 'objectType = "Host" AND "Operating System" = "Ubuntu"',
       required: { field: 'operation', value: 'search_objects_aql' },
       condition: { field: 'operation', value: 'search_objects_aql' },
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe which assets to find',
-        prompt:
-          'Generate an Atlassian Assets AQL (Assets Query Language) query for the user request. Use attribute = "value" comparisons, AND/OR, IN, LIKE, and objectType filters. Example: objectType = "Host" AND Status = "Running". Return ONLY the AQL query - no explanations, no extra text.',
-      },
     },
     {
       id: 'assetAttributes',
@@ -914,13 +860,6 @@ Return ONLY the comment text - no explanations.`,
         '[{ "objectTypeAttributeId": "135", "objectAttributeValues": [{ "value": "Server-1" }] }]',
       required: { field: 'operation', value: ['create_object', 'update_object'] },
       condition: { field: 'operation', value: ['create_object', 'update_object'] },
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        placeholder: 'Describe the attribute values to set',
-        prompt:
-          'Generate a JSON array of Atlassian Assets object attributes. Each element is { "objectTypeAttributeId": "<id>", "objectAttributeValues": [{ "value": "<value>" }] }. Use objectTypeAttributeId values from the object type attribute definitions. Return ONLY the JSON array - no explanations, no extra text.',
-      },
     },
     {
       id: 'assetStartAt',

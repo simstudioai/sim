@@ -9,7 +9,7 @@ argument-hint: <service-name>
 Create the block file at `apps/sim/blocks/blocks/{service}.ts`, configure every subBlock with its type, condition, and dependencies, and wire the tools.
 
 Reference files, each read only when its trigger below applies:
-- `references/subblock-types.md`: templates for every subBlock type, full `condition` / `dependsOn` / `required` syntax, `wandConfig`
+- `references/subblock-types.md`: templates for every subBlock type, full `condition` / `dependsOn` / `required` syntax
 - `references/credentials.md`: service-account pickers, credential-only successors, OAuth deployment availability
 - `references/file-inputs.md`: file upload pairs and normalization
 - `references/versioned-blocks.md`: V2 blocks and versioned tool selectors
@@ -77,7 +77,7 @@ export const {ServiceName}Block: BlockConfig = {
 
 Common types: `short-input`, `long-input`, `dropdown` (static `options`, default via `value: () => 'create'`), `combobox`, `code` (`language: 'javascript' | 'json' | 'python' | 'shell'`), `oauth-input`, `channel-selector` / `project-selector` / `file-selector` / `user-selector` (each with `selectorKey`, `serviceId`, `dependsOn: ['credential']`), `switch`, `slider`, `table`, `file-upload`. A `password: true` short-input is only for legacy blocks or a secret with no saved-credential fit (model-provider keys, hosted-key pairs); a service token uses a saved credential.
 
-Before writing a subBlock type you haven't used, or a compound `condition`, `dependsOn: { all, any }`, or `wandConfig`, read `references/subblock-types.md` for the templates and full syntax.
+Before writing a subBlock type you haven't used, or a compound `condition`, or `dependsOn: { all, any }`, read `references/subblock-types.md` for the templates and full syntax.
 
 ### OAuth/Credentials
 ```typescript
@@ -156,10 +156,6 @@ In basic mode the `channel` selector value becomes `params.channel`; in advanced
 - `canonicalParamId` may equal only the `id` of a member of its own group, as `channel` does above; it must never equal any other subblock's `id`. (`blocks.test.ts` enforces the case of a subblock with no `canonicalParamId`.)
 - One canonical id links exactly one basic/advanced pair for one logical parameter. Groups are keyed by canonical id across every subblock and hold one `basicId`, so two operations that each need a pair need two canonical ids.
 - All members of a group share the same `required` status.
-
-## WandConfig
-
-Use `wandConfig` on fields that are hard to fill by hand — timestamps (`generationType: 'timestamp'` injects the current date), comma-separated ID lists, complex query strings. Keep the prompt specific about the return format (e.g. 'Return ONLY the ISO 8601 timestamp string'). The config shape and generation types are in `references/subblock-types.md` → WandConfig Pattern.
 
 ## Tools Configuration
 
@@ -392,7 +388,6 @@ Regenerate Derived Artifacts.
 - [ ] If icon missing: asked user to provide SVG
 - [ ] If triggers exist: `triggers` config set, trigger subBlocks spread
 - [ ] Optional/rarely-used fields, including optional list filters, set to `mode: 'advanced'`
-- [ ] Timestamps and complex inputs have `wandConfig` enabled
 - [ ] Exported `{Service}BlockMeta` with at least 7 templates
 - [ ] `url` set on `{Service}BlockMeta` to the external service's verified homepage (omit only for first-party blocks with no external service)
 - [ ] `skills` added to `{Service}BlockMeta`, each grounded in `tools.access` and sourced from a real online use case (not invented)

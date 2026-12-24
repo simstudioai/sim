@@ -13,7 +13,6 @@ interface UseCodeUndoRedoOptions {
   value: string
   enabled?: boolean
   isReadOnly?: boolean
-  isStreaming?: boolean
   debounceMs?: number
 }
 
@@ -23,16 +22,11 @@ export function useCodeUndoRedo({
   value,
   enabled = true,
   isReadOnly = false,
-  isStreaming = false,
   debounceMs = 500,
 }: UseCodeUndoRedoOptions) {
   const { collaborativeSetSubblockValue } = useCollaborativeWorkflow()
   const activeWorkflowId = useWorkflowRegistry((state) => state.activeWorkflowId)
   const isEnabled = useMemo(
-    () => Boolean(enabled && activeWorkflowId && !isReadOnly && !isStreaming),
-    [enabled, activeWorkflowId, isReadOnly, isStreaming]
-  )
-  const isReplaceEnabled = useMemo(
     () => Boolean(enabled && activeWorkflowId && !isReadOnly),
     [enabled, activeWorkflowId, isReadOnly]
   )
@@ -103,46 +97,6 @@ export function useCodeUndoRedo({
     [clearTimer, commitPending, debounceMs, isEnabled]
   )
 
-  const recordReplace = useCallback(
-    (nextValue: string) => {
-      if (!isReplaceEnabled || isApplyingRef.current || !activeWorkflowId) return
-
-      if (pendingBeforeRef.current !== null) {
-        commitPending()
-      }
-
-      const before = lastCommittedValueRef.current ?? ''
-      if (before === nextValue) {
-        lastCommittedValueRef.current = nextValue
-        resetPending()
-        return
-      }
-
-      useCodeUndoRedoStore.getState().push({
-        id: generateId(),
-        createdAt: Date.now(),
-        workflowId: activeWorkflowId,
-        blockId,
-        subBlockId,
-        before,
-        after: nextValue,
-      })
-
-      lastCommittedValueRef.current = nextValue
-      clearTimer()
-      resetPending()
-    },
-    [
-      activeWorkflowId,
-      blockId,
-      clearTimer,
-      commitPending,
-      isReplaceEnabled,
-      resetPending,
-      subBlockId,
-    ]
-  )
-
   const flushPending = useCallback(() => {
     if (pendingBeforeRef.current === null) return
     clearTimer()
@@ -197,7 +151,7 @@ export function useCodeUndoRedo({
   }, [activeWorkflowId, applyValue, blockId, flushPending, isEnabled, subBlockId])
 
   useEffect(() => {
-    if (isApplyingRef.current || isStreaming) return
+    if (isApplyingRef.current) return
 
     const nextValue = value ?? ''
 
@@ -211,7 +165,7 @@ export function useCodeUndoRedo({
     }
 
     lastCommittedValueRef.current = nextValue
-  }, [clearTimer, isStreaming, resetPending, value])
+  }, [clearTimer, resetPending, value])
 
   useEffect(() => {
     return () => {
@@ -221,7 +175,6 @@ export function useCodeUndoRedo({
 
   return {
     recordChange,
-    recordReplace,
     flushPending,
     startSession,
     undo,

@@ -946,17 +946,6 @@ export const LinearBlock: BlockConfig = {
         field: 'operation',
         value: ['linear_create_issue', 'linear_update_issue'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a concise Linear issue title based on the user's description.
-The title should:
-- Be clear and descriptive
-- Capture the essence of the issue
-- Be suitable for project management tracking
-
-Return ONLY the title text - no explanations.`,
-        placeholder: 'Describe the issue (e.g., "login not working", "add export feature")...',
-      },
     },
     {
       id: 'description',
@@ -971,17 +960,6 @@ Return ONLY the title text - no explanations.`,
           'linear_create_project',
           'linear_update_project',
         ],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a detailed description based on the user's description.
-The description should:
-- Provide context and details
-- Include acceptance criteria or requirements when applicable
-- Be professional and clear
-
-Return ONLY the description text - no explanations.`,
-        placeholder: 'Describe the details (e.g., "users report errors when logging in")...',
       },
     },
     {
@@ -1006,18 +984,6 @@ Return ONLY the description text - no explanations.`,
           'linear_create_initiative_update',
           'linear_update_project_update',
         ],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a comment or project update based on the user's description.
-The comment should:
-- Be professional and informative
-- Provide relevant updates or information
-- Be suitable for team collaboration
-
-Return ONLY the comment text - no explanations.`,
-        placeholder:
-          'Describe what you want to communicate (e.g., "progress update", "request for review")...',
       },
     },
     {
@@ -1164,18 +1130,6 @@ Return ONLY the comment text - no explanations.`,
         field: 'operation',
         value: ['linear_search_issues', 'linear_search_documents', 'linear_search_projects'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a search query for Linear issues based on the user's description.
-The query should:
-- Be specific and targeted
-- Use relevant keywords
-- Be suitable for finding issues
-
-Return ONLY the search query - no explanations.`,
-        placeholder:
-          'Describe what you want to search for (e.g., "open bugs", "my assigned tasks")...',
-      },
     },
     {
       id: 'includeArchived',
@@ -1262,19 +1216,6 @@ Return ONLY the search query - no explanations.`,
         field: 'operation',
         value: ['linear_create_cycle', 'linear_create_project'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a date in YYYY-MM-DD format based on the user's description.
-Examples:
-- "today" -> Today's date
-- "next Monday" -> Calculate the next Monday
-- "start of next month" -> First day of next month
-- "in 2 weeks" -> Calculate 14 days from now
-
-Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the start date (e.g., "next Monday", "start of next month")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'endDate',
@@ -1286,19 +1227,6 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
         field: 'operation',
         value: ['linear_create_cycle'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a date in YYYY-MM-DD format based on the user's description.
-Examples:
-- "in 2 weeks" -> Calculate 14 days from now
-- "end of month" -> Last day of current month
-- "next Friday" -> Calculate the next Friday
-- "end of quarter" -> Last day of current quarter
-
-Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the end date (e.g., "in 2 weeks", "end of month")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'targetDate',
@@ -1308,19 +1236,6 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
       condition: {
         field: 'operation',
         value: ['linear_create_project', 'linear_update_project'],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a date in YYYY-MM-DD format based on the user's description.
-Examples:
-- "end of quarter" -> Last day of current quarter
-- "in 3 months" -> Calculate 3 months from now
-- "end of year" -> December 31 of current year
-- "next month" -> First day of next month
-
-Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the target date (e.g., "end of quarter", "in 3 months")...',
-        generationType: 'timestamp',
       },
     },
     {
@@ -1712,18 +1627,6 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
         field: 'operation',
         value: ['linear_create_customer_request', 'linear_update_customer_request'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a customer request description based on the user's description.
-The description should:
-- Clearly explain the customer's need or request
-- Include relevant context and details
-- Be professional and suitable for product feedback
-
-Return ONLY the description text - no explanations.`,
-        placeholder:
-          'Describe the customer request (e.g., "need bulk export feature", "integration with Slack")...',
-      },
     },
     {
       id: 'customerRequestPriority',
@@ -1963,19 +1866,6 @@ Return ONLY the description text - no explanations.`,
         field: 'operation',
         value: ['linear_create_project_milestone', 'linear_update_project_milestone'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a date in YYYY-MM-DD format based on the user's description.
-Examples:
-- "in 2 weeks" -> Calculate 14 days from now
-- "end of sprint" -> Calculate based on typical 2-week sprint
-- "next milestone" -> Calculate a reasonable next milestone date
-- "end of month" -> Last day of current month
-
-Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the milestone target date (e.g., "in 2 weeks", "end of month")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'projectStatusName',
@@ -2103,13 +1993,6 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
         field: 'operation',
         value: ['linear_create_issue', 'linear_update_issue', 'linear_batch_update_issues'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a comma-separated list of Linear label IDs from the user's description. Keep only the IDs given.
-
-Return ONLY the comma-separated list - no explanations, no extra text.`,
-        placeholder: 'Paste or describe the label IDs...',
-      },
     },
     {
       id: 'addedLabelIds',
@@ -2121,13 +2004,6 @@ Return ONLY the comma-separated list - no explanations, no extra text.`,
         field: 'operation',
         value: ['linear_update_issue', 'linear_batch_update_issues'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a comma-separated list of Linear label IDs from the user's description. Keep only the IDs given.
-
-Return ONLY the comma-separated list - no explanations, no extra text.`,
-        placeholder: 'Paste or describe the label IDs...',
-      },
     },
     {
       id: 'removedLabelIds',
@@ -2138,13 +2014,6 @@ Return ONLY the comma-separated list - no explanations, no extra text.`,
       condition: {
         field: 'operation',
         value: ['linear_update_issue', 'linear_batch_update_issues'],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a comma-separated list of Linear label IDs from the user's description. Keep only the IDs given.
-
-Return ONLY the comma-separated list - no explanations, no extra text.`,
-        placeholder: 'Paste or describe the label IDs...',
       },
     },
     {
@@ -2179,14 +2048,6 @@ Return ONLY the comma-separated list - no explanations, no extra text.`,
         field: 'operation',
         value: ['linear_create_issue', 'linear_update_issue', 'linear_batch_update_issues'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a date in YYYY-MM-DD format based on the user's description.
-
-Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the date (e.g., "next Friday", "end of quarter")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'projectMilestoneId',
@@ -2206,13 +2067,6 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
       placeholder: 'Comma-separated user IDs',
       mode: 'advanced',
       condition: { field: 'operation', value: 'linear_create_issue' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a comma-separated list of Linear user IDs from the user's description. Keep only the IDs given.
-
-Return ONLY the comma-separated list - no explanations, no extra text.`,
-        placeholder: 'Paste or describe the user IDs...',
-      },
     },
     {
       id: 'delegateId',
@@ -2240,13 +2094,6 @@ Return ONLY the comma-separated list - no explanations, no extra text.`,
       placeholder: 'Comma-separated release IDs',
       mode: 'advanced',
       condition: { field: 'operation', value: 'linear_create_issue' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a comma-separated list of Linear release IDs from the user's description. Keep only the IDs given.
-
-Return ONLY the comma-separated list - no explanations, no extra text.`,
-        placeholder: 'Paste or describe the release IDs...',
-      },
     },
     {
       id: 'addedReleaseIds',
@@ -2257,13 +2104,6 @@ Return ONLY the comma-separated list - no explanations, no extra text.`,
       condition: {
         field: 'operation',
         value: ['linear_update_issue', 'linear_batch_update_issues'],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a comma-separated list of Linear release IDs from the user's description. Keep only the IDs given.
-
-Return ONLY the comma-separated list - no explanations, no extra text.`,
-        placeholder: 'Paste or describe the release IDs...',
       },
     },
     {
@@ -2276,13 +2116,6 @@ Return ONLY the comma-separated list - no explanations, no extra text.`,
         field: 'operation',
         value: ['linear_update_issue', 'linear_batch_update_issues'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a comma-separated list of Linear release IDs from the user's description. Keep only the IDs given.
-
-Return ONLY the comma-separated list - no explanations, no extra text.`,
-        placeholder: 'Paste or describe the release IDs...',
-      },
     },
     {
       id: 'snoozedUntilAt',
@@ -2293,14 +2126,6 @@ Return ONLY the comma-separated list - no explanations, no extra text.`,
       condition: {
         field: 'operation',
         value: ['linear_update_issue', 'linear_batch_update_issues'],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-
-Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the time (e.g., "7 days ago", "start of this month")...',
-        generationType: 'timestamp',
       },
     },
     {
@@ -2321,13 +2146,6 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
       placeholder: 'Comma-separated issue IDs (1-50 UUIDs)',
       required: true,
       condition: { field: 'operation', value: 'linear_batch_update_issues' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a comma-separated list of Linear issue IDs from the user's description. Keep only the IDs given.
-
-Return ONLY the comma-separated list - no explanations, no extra text.`,
-        placeholder: 'Paste or describe the issue IDs...',
-      },
     },
     {
       id: 'batchIssues',
@@ -2337,15 +2155,6 @@ Return ONLY the comma-separated list - no explanations, no extra text.`,
       required: true,
       condition: { field: 'operation', value: 'linear_batch_create_issues' },
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt: `Generate a JSON array of 1 to 50 Linear issues from the user's description.
-Each item needs "title" and can set "description", "priority" (0-4), "estimate", "dueDate" (YYYY-MM-DD), "teamId", "projectId", "stateId", "assigneeId", "labelIds", "cycleId", and "parentId".
-
-Return ONLY the JSON array - no explanations, no markdown.`,
-        placeholder: 'Describe the issues to create...',
-      },
     },
     {
       id: 'branchName',
@@ -2446,14 +2255,6 @@ Return ONLY the JSON array - no explanations, no markdown.`,
       placeholder: '2026-01-01T00:00:00Z',
       mode: 'advanced',
       condition: { field: 'operation', value: 'linear_read_issues' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-
-Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the time (e.g., "7 days ago", "start of this month")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'filterDueBefore',
@@ -2462,14 +2263,6 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
       placeholder: 'YYYY-MM-DD',
       mode: 'advanced',
       condition: { field: 'operation', value: 'linear_read_issues' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a date in YYYY-MM-DD format based on the user's description.
-
-Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the date (e.g., "next Friday", "end of quarter")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'nameFilter',
@@ -2643,13 +2436,6 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
         field: 'operation',
         value: ['linear_create_document', 'linear_update_document'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Write a Linear document in Markdown based on the user's description.
-
-Return ONLY the Markdown content - no explanations.`,
-        placeholder: 'Describe the document (e.g., "spec for CSV export")...',
-      },
     },
     {
       id: 'documentIcon',
@@ -2811,14 +2597,6 @@ Return ONLY the Markdown content - no explanations.`,
         field: 'operation',
         value: ['linear_create_initiative', 'linear_update_initiative'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a date in YYYY-MM-DD format based on the user's description.
-
-Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the date (e.g., "next Friday", "end of quarter")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'initiativeLinkId',
@@ -2849,14 +2627,6 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
       placeholder: '2026-01-05T00:00:00Z',
       mode: 'advanced',
       condition: { field: 'operation', value: 'linear_update_cycle' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-
-Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the time (e.g., "7 days ago", "start of this month")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'cycleEndsAt',
@@ -2865,14 +2635,6 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
       placeholder: '2026-01-19T00:00:00Z',
       mode: 'advanced',
       condition: { field: 'operation', value: 'linear_update_cycle' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-
-Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the time (e.g., "7 days ago", "start of this month")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'projectContent',
@@ -2889,13 +2651,6 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
       placeholder: 'Comma-separated user IDs (replaces members on update)',
       mode: 'advanced',
       condition: { field: 'operation', value: ['linear_create_project', 'linear_update_project'] },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a comma-separated list of Linear user IDs from the user's description. Keep only the IDs given.
-
-Return ONLY the comma-separated list - no explanations, no extra text.`,
-        placeholder: 'Paste or describe the user IDs...',
-      },
     },
     {
       id: 'projectLabelIdList',
@@ -2904,13 +2659,6 @@ Return ONLY the comma-separated list - no explanations, no extra text.`,
       placeholder: 'Comma-separated project label IDs (replaces labels on update)',
       mode: 'advanced',
       condition: { field: 'operation', value: ['linear_create_project', 'linear_update_project'] },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a comma-separated list of Linear project label IDs from the user's description. Keep only the IDs given.
-
-Return ONLY the comma-separated list - no explanations, no extra text.`,
-        placeholder: 'Paste or describe the project label IDs...',
-      },
     },
     {
       id: 'initialProjectStatusId',
@@ -2927,14 +2675,6 @@ Return ONLY the comma-separated list - no explanations, no extra text.`,
       placeholder: 'YYYY-MM-DD',
       mode: 'advanced',
       condition: { field: 'operation', value: 'linear_update_project' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a date in YYYY-MM-DD format based on the user's description.
-
-Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the date (e.g., "next Friday", "end of quarter")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'projectPriority',
@@ -3249,14 +2989,6 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
       placeholder: 'YYYY-MM-DD',
       mode: 'advanced',
       condition: { field: 'operation', value: ['linear_create_release', 'linear_update_release'] },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a date in YYYY-MM-DD format based on the user's description.
-
-Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the date (e.g., "next Friday", "end of quarter")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'releaseTargetDate',
@@ -3265,14 +2997,6 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
       placeholder: 'YYYY-MM-DD',
       mode: 'advanced',
       condition: { field: 'operation', value: ['linear_create_release', 'linear_update_release'] },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a date in YYYY-MM-DD format based on the user's description.
-
-Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the date (e.g., "next Friday", "end of quarter")...',
-        generationType: 'timestamp',
-      },
     },
     ...getTrigger('linear_issue_created').subBlocks,
     ...getTrigger('linear_issue_updated').subBlocks,

@@ -126,24 +126,6 @@ export const ResendBlock: BlockConfig = {
       placeholder: 'Email subject',
       condition: { field: 'operation', value: 'send_email' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a compelling email subject line based on the user's description.
-
-### GUIDELINES
-- Keep it concise (50 characters or less is ideal)
-- Make it attention-grabbing
-- Avoid spam trigger words
-- Be clear about the email content
-
-### EXAMPLES
-"Welcome email for new users" -> "Welcome to Our Platform!"
-"Order confirmation" -> "Your Order #12345 is Confirmed"
-"Newsletter about new features" -> "New Features You'll Love"
-
-Return ONLY the subject line - no explanations, no extra text.`,
-        placeholder: 'Describe the email topic...',
-      },
     },
     {
       id: 'body',
@@ -152,18 +134,6 @@ Return ONLY the subject line - no explanations, no extra text.`,
       placeholder: 'Email body content',
       condition: { field: 'operation', value: 'send_email' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate email content based on the user's description.
-
-### GUIDELINES
-- Use clear, readable formatting
-- Keep paragraphs short
-- Include appropriate greeting and sign-off
-
-Return ONLY the email body - no explanations, no extra text.`,
-        placeholder: 'Describe the email content...',
-      },
     },
     {
       id: 'contentType',
@@ -208,13 +178,6 @@ Return ONLY the email body - no explanations, no extra text.`,
       placeholder: '2024-08-05T11:52:01.858Z',
       condition: { field: 'operation', value: 'send_email' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt:
-          'Generate an ISO 8601 timestamp for scheduling email delivery. Return ONLY the timestamp - no explanations, no extra text.',
-        placeholder: 'Describe when to send (e.g., "tomorrow at 9am")...',
-      },
     },
     {
       id: 'tags',
@@ -223,12 +186,6 @@ Return ONLY the email body - no explanations, no extra text.`,
       placeholder: 'category:welcome,type:onboarding',
       condition: { field: 'operation', value: 'send_email' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate comma-separated key:value pairs for email tags based on the description. Example format: "category:welcome,type:onboarding". Return ONLY the tag pairs - no explanations, no extra text.',
-        placeholder: 'Describe the email tags...',
-      },
     },
 
     {
@@ -402,13 +359,6 @@ Return ONLY the email body - no explanations, no extra text.`,
       placeholder: 'in 1 min or 2024-08-05T11:52:01.858Z',
       condition: { field: 'operation', value: 'send_broadcast' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt:
-          'Generate an ISO 8601 timestamp for scheduling broadcast delivery. Return ONLY the timestamp - no explanations, no extra text.',
-        placeholder: 'Describe when to send (e.g., "tomorrow at 9am")...',
-      },
     },
 
     {

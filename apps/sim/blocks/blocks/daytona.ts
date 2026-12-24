@@ -252,12 +252,6 @@ export const DaytonaBlock: BlockConfig = {
       placeholder: 'Code to run in the sandbox',
       condition: { field: 'operation', value: 'run_code' },
       required: { field: 'operation', value: 'run_code' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate code to run inside an isolated Daytona sandbox in the selected language (Python, JavaScript, or TypeScript). The code runs as a standalone script; print results to stdout. Return ONLY the code without any markdown formatting or explanation.',
-        placeholder: 'Describe the code you want to run',
-      },
     },
 
     // Execute Command fields
