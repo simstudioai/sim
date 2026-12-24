@@ -574,7 +574,7 @@ async function pollForTerminalExecution(params: {
 
   if (lastPollingError) {
     throw new Error(
-      `Failed to confirm that the run stopped: ${getErrorMessage(lastPollingError, 'log lookup failed')}`
+      `Couldn't confirm that the run stopped: ${getErrorMessage(lastPollingError, 'log lookup failed')}`
     )
   }
   throw new Error('Stop requested, but the run may still be running')
@@ -602,7 +602,7 @@ export function useCancelExecution(workspaceId: string) {
         params: { id: workflowId, executionId },
       })
       if (!data.success) {
-        throw new Error('Failed to confirm that the run stopped')
+        throw new Error("Couldn't confirm that the run stopped")
       }
       await pollForTerminalExecution({ queryClient, workspaceId, executionId })
       return data

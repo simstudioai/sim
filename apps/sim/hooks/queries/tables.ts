@@ -1322,7 +1322,7 @@ export function useDeleteTableRows({
         const failureCount = missingRowIds.length
         const totalCount = uniqueRowIds.length
         throw new Error(
-          `Failed to delete ${failureCount} of ${totalCount} rows. Row not found: ${missingRowIds[0]}`
+          `Couldn't delete ${failureCount} of ${totalCount} rows. Row not found: ${missingRowIds[0]}`
         )
       }
 

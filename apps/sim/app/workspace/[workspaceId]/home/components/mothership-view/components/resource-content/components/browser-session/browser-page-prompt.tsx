@@ -229,7 +229,7 @@ function ClientCertificatePromptModal({
   return (
     <ChoicePromptModal
       open={open}
-      title='Select a certificate'
+      title='Sign in with a certificate'
       description={`${prompt.host} is asking you to identify yourself.`}
       fieldTitle='Certificate'
       placeholder='Select certificate'

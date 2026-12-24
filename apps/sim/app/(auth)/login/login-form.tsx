@@ -236,7 +236,7 @@ export default function LoginPage({
             errorHandled = true
             setResetSuccessMessage(null)
             if (ctx.error.code === 'INVALID_EMAIL_OR_PASSWORD') {
-              setPasswordErrors(['Invalid email or password'])
+              setPasswordErrors(['Invalid email or password.'])
               setShowValidationError(true)
             } else if (ctx.error.code === 'INVALID_EMAIL') {
               setEmailErrors(['Enter a valid email address.'])
@@ -296,7 +296,7 @@ export default function LoginPage({
     if (!forgotPasswordEmail) {
       setResetStatus({
         type: 'error',
-        message: 'Enter your email address',
+        message: 'Enter your email address.',
       })
       return
     }
@@ -305,7 +305,7 @@ export default function LoginPage({
     if (!emailValidation.isValid) {
       setResetStatus({
         type: 'error',
-        message: 'Enter a valid email address',
+        message: 'Enter a valid email address.',
       })
       return
     }
@@ -328,9 +328,9 @@ export default function LoginPage({
           errorMessage.includes('Invalid body parameters') ||
           errorMessage.includes('invalid email')
         ) {
-          errorMessage = 'Enter a valid email address'
+          errorMessage = 'Enter a valid email address.'
         } else if (errorMessage.includes('Email is required')) {
-          errorMessage = 'Enter your email address'
+          errorMessage = 'Enter your email address.'
         } else if (
           errorMessage.includes('user not found') ||
           errorMessage.includes('User not found')

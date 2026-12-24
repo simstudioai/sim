@@ -38,7 +38,7 @@ export function ExtensionWorkspaces({ openInApp }: ExtensionWorkspacesProps) {
       )}
     >
       <div className='flex flex-col gap-4'>
-        <h1 className='text-lg font-medium'>Choose a workspace</h1>
+        <h1 className='text-lg font-medium'>Workspaces</h1>
         {!workspaces ? null : workspaces.length ? (
           <nav aria-label='Workspaces'>
             <ul className={activityListClass}>

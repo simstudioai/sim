@@ -602,7 +602,7 @@ function PolicyDetail({
                 description={
                   isShorterRetention(draft.transcriptDays, original.transcriptDays) ? (
                     <span className='text-[var(--text-error)]'>
-                      Transcripts of older meetings will be permanently deleted
+                      Transcripts of older meetings are permanently deleted
                     </span>
                   ) : undefined
                 }
@@ -619,7 +619,7 @@ function PolicyDetail({
                 description={
                   isShorterRetention(draft.deletedMeetingDays, original.deletedMeetingDays) ? (
                     <span className='text-[var(--text-error)]'>
-                      Older deleted meetings will be permanently deleted
+                      Older deleted meetings are permanently deleted
                     </span>
                   ) : undefined
                 }
