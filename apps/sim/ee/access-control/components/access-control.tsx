@@ -4,22 +4,21 @@ import { useState } from 'react'
 import {
   ActivityRow,
   Badge,
-  Checkbox,
+  CheckboxRow,
   ChipModal,
   ChipModalBody,
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
   EmptyLine,
-  Label,
 } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { useParams } from 'next/navigation'
 import { useQueryState } from 'nuqs'
-import { ResourceLoadError } from '@/components/resource-states'
+import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
-import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import {
   groupIdParam,
   groupSearchParam,
@@ -156,15 +155,13 @@ export function AccessControl({ isOrganizationAdmin, organizationId }: AccessCon
   ]
 
   const groupsErrorState = groupsError ? (
-    <ResourceLoadError
-      message={getUserFacingErrorMessage(
-        groupsError,
+    <QueryLoadError
+      query={{ error: groupsError, isFetching: groupsFetching, refetch: refetchGroups }}
+      fallback={
         permissionGroupsData === undefined
           ? "Couldn't load permission groups"
           : "Couldn't refresh permission groups"
-      )}
-      isRetrying={groupsFetching}
-      onRetry={() => void refetchGroups()}
+      }
     />
   ) : null
 
@@ -255,20 +252,17 @@ export function AccessControl({ isOrganizationAdmin, organizationId }: AccessCon
             onChange={(value) => setNewGroupDescription(value)}
           />
           <ChipModalField type='custom' title='Scope'>
-            <div className='flex items-center gap-2'>
-              <Checkbox
-                id='default-group'
-                checked={newGroupIsDefault}
-                onCheckedChange={(checked) => {
-                  const isDefault = checked === true
-                  setNewGroupIsDefault(isDefault)
-                  if (isDefault) setNewGroupWorkspaces([])
-                }}
-              />
-              <Label htmlFor='default-group' className='cursor-pointer font-normal'>
-                Make this the organization default group
-              </Label>
-            </div>
+            <CheckboxRow
+              id='default-group'
+              checked={newGroupIsDefault}
+              onCheckedChange={(checked) => {
+                const isDefault = checked === true
+                setNewGroupIsDefault(isDefault)
+                if (isDefault) setNewGroupWorkspaces([])
+              }}
+            >
+              <span className='text-sm'>Make this the organization default group</span>
+            </CheckboxRow>
           </ChipModalField>
           <ChipModalField
             type='custom'

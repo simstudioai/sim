@@ -9,18 +9,14 @@ import {
   ChipInput,
   ChipModalField,
   ChipTextarea,
-  cn,
   type ComboboxOptionGroup,
   EmptyLine,
-  Expandable,
-  ExpandableContent,
-  focusRingClass,
   OverflowText,
   Switch,
   toast,
   UploadPreviewButton,
 } from '@sim/emcn'
-import { ChevronDown, X } from '@sim/emcn/icons'
+import { X } from '@sim/emcn/icons'
 import { compareStrings } from '@sim/utils/string'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { SettingsPanel } from '@/components/settings/settings-panel'
@@ -226,15 +222,6 @@ export function CustomBlockDetail({
         }
       })
     : inputs
-
-  const [expandedInputs, setExpandedInputs] = useState<ReadonlySet<string>>(() => new Set())
-  const toggleInput = (id: string) =>
-    setExpandedInputs((prev) => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
 
   const { outputGroups, labelByKey } = useMemo(() => {
     const state = deployed.data as
@@ -594,70 +581,40 @@ export function CustomBlockDetail({
             {deployed.isLoading ? null : visibleInputs.length === 0 ? (
               <EmptyLine>This workflow's Start block has no inputs</EmptyLine>
             ) : (
-              <div className='flex flex-col gap-2'>
-                {visibleInputs.map((i) => {
-                  const expanded = expandedInputs.has(i.id)
-                  return (
-                    <div key={i.id}>
-                      <button
-                        type='button'
-                        aria-expanded={expanded}
-                        className={cn(
-                          'flex w-full cursor-pointer items-center justify-between gap-2 rounded-md py-1 text-left',
-                          focusRingClass
-                        )}
-                        onClick={() => toggleInput(i.id)}
-                      >
-                        <div className='flex min-w-0 flex-1 items-center gap-2'>
-                          <OverflowText
-                            label={i.name}
-                            className='block text-sm text-[var(--text-primary)]'
-                          />
-                          <Badge>{i.type}</Badge>
-                        </div>
-                        <ChevronDown
-                          className={cn(
-                            'size-4 shrink-0 text-[var(--text-icon)] transition-transform',
-                            expanded && 'rotate-180'
-                          )}
-                        />
-                      </button>
-                      <Expandable expanded={expanded}>
-                        <ExpandableContent>
-                          <div className='flex flex-col gap-3 pt-2 pb-1'>
-                            {i.description && (
-                              <SettingsField label='Description'>{i.description}</SettingsField>
-                            )}
-                            <SettingsRow label='Required' htmlFor={`input-required-${i.id}`}>
-                              <Switch
-                                id={`input-required-${i.id}`}
-                                checked={i.required ?? false}
-                                onCheckedChange={(checked) =>
-                                  setInputOverride(i.id, { required: checked })
-                                }
-                                disabled={saving || !canManageBlock}
-                              />
-                            </SettingsRow>
-                            <SettingsField
-                              label='Placeholder'
-                              htmlFor={`input-placeholder-${i.id}`}
-                            >
-                              <ChipInput
-                                id={`input-placeholder-${i.id}`}
-                                value={i.placeholder ?? ''}
-                                onChange={(e) =>
-                                  setInputOverride(i.id, { placeholder: e.target.value })
-                                }
-                                maxLength={200}
-                                disabled={saving || !canManageBlock}
-                              />
-                            </SettingsField>
-                          </div>
-                        </ExpandableContent>
-                      </Expandable>
+              <div className='flex flex-col gap-6'>
+                {visibleInputs.map((i) => (
+                  <div key={i.id} className='flex flex-col gap-3'>
+                    <div className='flex min-w-0 items-center gap-2'>
+                      <OverflowText
+                        label={i.name}
+                        className='block text-sm text-[var(--text-primary)]'
+                      />
+                      <Badge>{i.type}</Badge>
                     </div>
-                  )
-                })}
+                    {i.description && (
+                      <p className='text-caption text-pretty text-[var(--text-muted)]'>
+                        {i.description}
+                      </p>
+                    )}
+                    <SettingsRow label='Required' htmlFor={`input-required-${i.id}`}>
+                      <Switch
+                        id={`input-required-${i.id}`}
+                        checked={i.required ?? false}
+                        onCheckedChange={(checked) => setInputOverride(i.id, { required: checked })}
+                        disabled={saving || !canManageBlock}
+                      />
+                    </SettingsRow>
+                    <SettingsField label='Placeholder' htmlFor={`input-placeholder-${i.id}`}>
+                      <ChipInput
+                        id={`input-placeholder-${i.id}`}
+                        value={i.placeholder ?? ''}
+                        onChange={(e) => setInputOverride(i.id, { placeholder: e.target.value })}
+                        maxLength={200}
+                        disabled={saving || !canManageBlock}
+                      />
+                    </SettingsField>
+                  </div>
+                ))}
               </div>
             )}
           </SettingsField>

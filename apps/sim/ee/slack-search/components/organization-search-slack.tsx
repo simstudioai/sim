@@ -83,7 +83,7 @@ export function OrganizationSearchSlack() {
         <QueryLoadError query={installations} fallback="Couldn't load Slack connections" />
       )}
       {!installationsData ? null : (
-        <SettingsList title='Connection' empty='No Slack workspace connected yet'>
+        <SettingsList empty='No Slack workspace connected yet'>
           {installationsData.installations.map((installation) => {
             const custom = installation.appKind === 'custom'
             const name = custom ? 'Sim Search (custom bot)' : 'Sim Search'
