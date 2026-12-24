@@ -14,9 +14,8 @@ import {
   user,
 } from '@sim/db/schema'
 import { createDeferred } from '@sim/testing'
-import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/core/config/env-flags', async (original) => ({
@@ -265,7 +264,7 @@ describe('Search source accounts', () => {
       .update(credential)
       .set({ managedOauthStatus: 'revoked', revokedAt: new Date() })
       .where(eq(credential.id, otherCredentialId))
-    const locked = createDeferred<void>()
+    const locked = createDeferred<number>()
     const finish = createDeferred<void>()
     const connecting = db.transaction(async (tx) => {
       await tx
@@ -277,14 +276,25 @@ describe('Search source accounts', () => {
         .update(credential)
         .set({ managedOauthStatus: 'active', revokedAt: null })
         .where(eq(credential.id, otherCredentialId))
-      locked.resolve()
+      const [{ pid }] = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`)
+      locked.resolve(pid)
       await finish.promise
     })
-    await locked.promise
+    const pid = await locked.promise
     const removing = remove('gmail', true)
-    await sleep(300)
-    finish.resolve()
-    await Promise.all([connecting, removing])
+    try {
+      await expect
+        .poll(async () => {
+          const [{ waiting }] = await db.execute<{ waiting: boolean }>(
+            sql`select exists (select 1 from pg_stat_activity where ${pid}::int = any(pg_blocking_pids(pid))) as waiting`
+          )
+          return waiting
+        })
+        .toBe(true)
+    } finally {
+      finish.resolve()
+      await Promise.all([connecting, removing])
+    }
     expect(await statuses([otherCredentialId])).toEqual({ [otherCredentialId]: 'revoked' })
   })
 
