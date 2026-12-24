@@ -2,6 +2,7 @@
  * React Query hooks for managing workflow metadata and mutations.
  */
 
+import { useEffect } from 'react'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import {
@@ -12,6 +13,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
+import { readableData } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import { revertToDeploymentVersionContract } from '@/lib/api/contracts/deployments'
 import {
@@ -114,6 +116,36 @@ export function useWorkflowStates(
     map.set(id, (results[i].data as WorkflowState | null | undefined) ?? null)
   })
   return map
+}
+
+/**
+ * Reads one workflow's canonical detail for a surface that opens a workflow missing from the
+ * workspace's cached list. When the detail is this workspace's and not archived, it is added to
+ * that list, since only the authorized detail can seed the sidebar's metadata (its real folder
+ * included). Subscribes to the unselected envelope: a disabled observer on the canvas hydration
+ * query can cancel the registry's imperative fetch when StrictMode detaches it.
+ */
+export function useWorkflowDetailIntoList(workspaceId: string, workflowId: string) {
+  const queryClient = useQueryClient()
+  const query = useQuery({
+    queryKey: workflowKeys.state(workflowId),
+    queryFn: ({ signal }) => fetchWorkflowEnvelope(workflowId, signal),
+    staleTime: WORKFLOW_STATE_STALE_TIME,
+  })
+  const detail = readableData(query)
+  useEffect(() => {
+    if (!detail || detail.workspaceId !== workspaceId || detail.archivedAt) return
+    const metadata = mapWorkflow({
+      ...detail,
+      createdAt: detail.createdAt.toISOString(),
+      updatedAt: detail.updatedAt.toISOString(),
+      archivedAt: null,
+    })
+    queryClient.setQueryData<WorkflowMetadata[]>(workflowKeys.list(workspaceId), (current = []) =>
+      current.some((workflow) => workflow.id === workflowId) ? current : [...current, metadata]
+    )
+  }, [detail, queryClient, workflowId, workspaceId])
+  return query
 }
 
 export function useWorkflows(

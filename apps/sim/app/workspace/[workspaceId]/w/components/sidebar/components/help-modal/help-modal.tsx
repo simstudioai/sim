@@ -13,13 +13,13 @@ import {
 } from '@sim/emcn'
 import { X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
-import { useMutation } from '@tanstack/react-query'
 import imageCompression from 'browser-image-compression'
 import Image from 'next/image'
 import { Controller, useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { toastError } from '@/lib/api/client/error-toast'
 import { resourceParam } from '@/app/workspace/[workspaceId]/home/search-params'
+import { useSubmitHelpRequest } from '@/hooks/queries/help-requests'
 
 const logger = createLogger('HelpModal')
 
@@ -59,13 +59,6 @@ interface HelpModalProps {
   workspaceId?: string
 }
 
-interface SubmitHelpVariables {
-  data: FormValues
-  images: ImageWithPreview[]
-  workflowId?: string
-  workspaceId?: string
-}
-
 async function compressImage(file: File): Promise<File> {
   if (file.size < TARGET_SIZE_MB * 1024 * 1024 || file.type === 'image/gif') {
     return file
@@ -98,36 +91,6 @@ function currentPage(): string {
   return resource ? `${pathname}?${resourceParam.key}=${encodeURIComponent(resource)}` : pathname
 }
 
-async function submitHelpRequest({ data, images, workflowId, workspaceId }: SubmitHelpVariables) {
-  const formData = new FormData()
-  formData.append('subject', data.subject)
-  formData.append('message', data.message)
-  formData.append('type', data.type)
-  if (workspaceId) formData.append('workspaceId', workspaceId)
-  formData.append('userAgent', navigator.userAgent)
-  formData.append('page', currentPage())
-  if (workflowId) {
-    formData.append('workflowId', workflowId)
-  }
-
-  images.forEach((image, index) => {
-    formData.append(`image_${index}`, image)
-  })
-
-  // boundary-raw-fetch: multipart/form-data submission with image attachments, requestJson only supports JSON bodies
-  const response = await fetch('/api/help', {
-    method: 'POST',
-    body: formData,
-  })
-
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => null)
-    const detail =
-      response.status < 500 && typeof errorData?.error === 'string' ? errorData.error : ''
-    throw new Error(detail)
-  }
-}
-
 export function HelpModal({ open, onOpenChange, workflowId, workspaceId }: HelpModalProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   const imagesRef = useRef<ImageWithPreview[]>([])
@@ -145,17 +108,7 @@ export function HelpModal({ open, onOpenChange, workflowId, workspaceId }: HelpM
     mode: 'onSubmit',
   })
 
-  const helpMutation = useMutation({
-    mutationFn: submitHelpRequest,
-    onSuccess: () => {
-      onOpenChange(false)
-      toast.success('Request sent')
-    },
-    onError: (error) => {
-      logger.error('Error submitting help request:', { error })
-      toastError("Couldn't send request", error)
-    },
-  })
+  const helpMutation = useSubmitHelpRequest()
 
   useEffect(() => {
     imagesRef.current = images
@@ -244,7 +197,19 @@ export function HelpModal({ open, onOpenChange, workflowId, workspaceId }: HelpM
 
   function onSubmit(data: FormValues) {
     if (helpMutation.isPending) return
-    helpMutation.mutate({ data, images, workflowId, workspaceId })
+    helpMutation.mutate(
+      { ...data, images, page: currentPage(), workflowId, workspaceId },
+      {
+        onSuccess: () => {
+          onOpenChange(false)
+          toast.success('Request sent')
+        },
+        onError: (error) => {
+          logger.error('Error submitting help request:', { error })
+          toastError("Couldn't send request", error)
+        },
+      }
+    )
   }
 
   return (
