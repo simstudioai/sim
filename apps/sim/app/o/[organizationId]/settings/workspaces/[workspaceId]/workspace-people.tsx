@@ -128,7 +128,7 @@ export function WorkspacePeople({ workspaceId }: WorkspacePeopleProps) {
         {term && rowCount === 0 ? (
           <EmptyLine>No matching people</EmptyLine>
         ) : (
-          <SettingsList title='People' empty='No people yet'>
+          <SettingsList title={canManageBudget ? 'People' : undefined} empty='No people yet'>
             {members.map((member) =>
               personRow({
                 member,

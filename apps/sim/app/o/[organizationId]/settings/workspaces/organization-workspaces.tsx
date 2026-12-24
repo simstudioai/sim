@@ -165,7 +165,7 @@ function WorkspaceDirectory({ organizationId, onOpenReport }: WorkspaceDirectory
         search={{
           value: params.search,
           onChange: setSearch,
-          placeholder: 'Search workspaces or members…',
+          placeholder: 'Search workspaces…',
           maxLength: 200,
           trailing: (
             <ChipDropdown

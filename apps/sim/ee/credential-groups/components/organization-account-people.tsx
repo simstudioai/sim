@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { Badge, ChipConfirmModal, EmptyLine, toast } from '@sim/emcn'
 import { Mail, Plus, Send } from '@sim/emcn/icons'
 import { QueryLoadError } from '@/components/resource-states'
@@ -31,6 +31,8 @@ import { useOrganizationAccountPeopleSearch } from '@/hooks/use-organization-acc
 
 interface OrganizationAccountPeopleProps {
   organizationId: string
+  /** The page's view tabs, drawn under its title. */
+  tabs?: ReactNode
 }
 
 const PERSON_STATUS_BADGES = {
@@ -132,7 +134,10 @@ function toastMutationError(title: string) {
   return (error: unknown) => toastError(title, error)
 }
 
-export function OrganizationAccountPeople({ organizationId }: OrganizationAccountPeopleProps) {
+export function OrganizationAccountPeople({
+  organizationId,
+  tabs,
+}: OrganizationAccountPeopleProps) {
   const resend = useResendOrganizationAccountInvitation()
   const reinvite = useInviteOrganizationAccountPeople()
   const revoke = useRevokeOrganizationAccountEnrollment()
@@ -148,6 +153,7 @@ export function OrganizationAccountPeople({ organizationId }: OrganizationAccoun
   const enrollments = peopleData?.pages.flatMap((page) => page.enrollments) ?? []
   return (
     <SettingsPanel
+      tabs={tabs}
       search={{ value: peopleSearch, onChange: setPeopleSearch, placeholder: 'Search people…' }}
       actions={
         peopleData

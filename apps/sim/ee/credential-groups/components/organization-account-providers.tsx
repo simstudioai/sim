@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { ActivityRow, Badge, ChipConfirmModal, EmptyLine, toast } from '@sim/emcn'
 import { Plus, RefreshCw } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -67,6 +67,8 @@ interface OrganizationAccountProvidersProps {
   availableMcpConnectors?: readonly ManagedMcpConnectorId[]
   /** People's connections needing a reconnect, keyed by integration row id. */
   needsReconnectCounts?: Readonly<Record<string, number>>
+  /** The page's view tabs, drawn under its title. */
+  tabs?: ReactNode
 }
 
 export function OrganizationAccountProviders({
@@ -75,6 +77,7 @@ export function OrganizationAccountProviders({
   availableProviders,
   availableMcpConnectors,
   needsReconnectCounts,
+  tabs,
 }: OrganizationAccountProvidersProps) {
   const [searchTerm, setSearchParam] = useQueryState(credentialGroupProviderSearchParam.key, {
     ...credentialGroupProviderSearchParam.parser,
@@ -223,6 +226,7 @@ export function OrganizationAccountProviders({
 
   return (
     <SettingsPanel
+      tabs={tabs}
       search={{ value: searchTerm, onChange: setSearchTerm, placeholder: 'Search integrations…' }}
       actions={panelActions}
     >

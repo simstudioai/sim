@@ -14,6 +14,7 @@ import {
 import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryClient } from '@tanstack/react-query'
 import { SlackIcon } from '@/components/icons'
+import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui/loading-status'
 import { toastError } from '@/lib/api/client/error-toast'
 import type { WorkspaceCredential } from '@/lib/api/contracts'
@@ -475,15 +476,10 @@ export function SlackManagedUsersModal({
                 <LoadingStatus>Checking the installed Slack app…</LoadingStatus>
               </ChipModalField>
             ) : failedSetup ? (
-              <ChipModalField
-                type='custom'
-                title='Sim Search app'
-                error={failedSetup.error?.message}
-              >
-                <Chip onClick={() => void failedSetup.refetch()} disabled={failedSetup.isFetching}>
-                  Try again
-                </Chip>
-              </ChipModalField>
+              <QueryLoadError
+                query={failedSetup}
+                fallback="Couldn't check the installed Slack app"
+              />
             ) : sharedAppWithoutBot ? (
               <ChipModalField type='custom' title='Member accounts'>
                 <p className='text-sm text-[var(--text-muted)]'>
