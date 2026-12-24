@@ -685,5 +685,41 @@
     "apps/sim/hooks/queries/voice.ts": 1,
     "apps/sim/lib/workspace-files/search/dispatcher.test-helpers.ts": 1
   },
-  "ascii-ellipsis": {}
+  "ascii-ellipsis": {},
+  "raw-colour": {
+    "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/constants.ts": 1,
+    "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/variables-input/variables-input.tsx": 2
+  },
+  "size-shorthand": {},
+  "overlay-z-index": {
+    "apps/sim/app/workspace/[workspaceId]/files/[fileId]/view/file-viewer.tsx": 1,
+    "apps/sim/app/workspace/[workspaceId]/tables/[tableId]/components/table-grid/remote-selection-overlay.tsx": 1,
+    "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/chat/chat.tsx": 1,
+    "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/variables/variables.tsx": 1
+  },
+  "native-title": {
+    "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/image.tsx": 1,
+    "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/menus/link-hover-card.tsx": 1
+  },
+  "icon-only-label": {},
+  "toast-error-helper": {
+    "apps/sim/hooks/queries/tables.ts": 2
+  },
+  "ui-copy": {
+    "apps/sim/app/(auth)/oauth/consent/consent-view.tsx": 2,
+    "apps/sim/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/browser-session.tsx": 1,
+    "apps/sim/app/workspace/[workspaceId]/knowledge/components/create-base-modal/create-base-modal.tsx": 1,
+    "apps/sim/components/secrets/secrets-editor.tsx": 1
+  },
+  "clipboard-direct": {
+    "apps/sim/app/(auth)/two-factor/setup-details.tsx": 1,
+    "apps/sim/app/workspace/[workspaceId]/components/message-actions/message-actions.tsx": 1,
+    "apps/sim/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/terminal-session/terminal-session.tsx": 1,
+    "apps/sim/app/workspace/[workspaceId]/settings/components/teammates/teammates.tsx": 1,
+    "apps/sim/app/workspace/[workspaceId]/tables/[tableId]/components/table-grid/table-grid.tsx": 1,
+    "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/terminal/components/output-panel/output-panel.tsx": 1,
+    "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/terminal/terminal.tsx": 1,
+    "apps/sim/app/workspace/[workspaceId]/w/components/preview/components/preview-editor/preview-editor.tsx": 1,
+    "apps/sim/components/secrets/secrets-editor.tsx": 1
+  }
 }

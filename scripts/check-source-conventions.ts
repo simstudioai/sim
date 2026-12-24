@@ -76,6 +76,38 @@
  *   first parameter with an inline object type (`({ id }: { id: string })`) instead of a named
  *   `…Props` interface or type. Review bots flag every new one, so it fails here first.
  *
+ * The design-system rules below cover the app's UI modules (the `ascii-ellipsis` scope); the
+ * chrome rules `native-title` and `icon-only-label` also cover `packages/emcn/src`.
+ * - `raw-colour` (`sim-styling.md` "Never", "Color Tokens"): a class token whose arbitrary value
+ *   holds a raw colour (`bg-[#fff]`, `shadow-[0_1px_rgba(…)]`, `[color:#000]`) or that names
+ *   Tailwind's stock palette (`text-gray-500`, `ring-blue-500/50`). Colours are tokens; a
+ *   genuinely dynamic one (a brand fill) is an inline `style`, which this rule does not read.
+ * - `size-shorthand` (`sim-styling.md` "Type, spacing, radii, shadows"): one class string sets
+ *   `h-X` and `w-X` to the same value under the same variants; that is `size-X`. `screen` and the
+ *   viewport units differ per axis and are not counted.
+ * - `overlay-z-index`: a class string with `fixed` stacks with a raw `z-N`; a fixed layer competes
+ *   with menus, dialogs and toasts, so it takes a `--z-*` layer token. In-flow `z-10` stacking
+ *   inside a component is left alone.
+ * - `native-title` (`sim-styling.md` "Never"): a `title=` on a DOM element. `iframe`, `abbr`,
+ *   `link`, `style` and `meta` are exempt: there the attribute is the name or the content.
+ * - `icon-only-label` (`sim-ui-copy.md` "Tooltip"): a `Button size='icon' | 'icon-sm'` or a
+ *   `Chip`/`ChipLink` with `iconOnly` and no `aria-label`/`aria-labelledby`. An element with a
+ *   spread may receive its label through it and is not counted.
+ * - `toast-error-helper` (`sim-ui-copy.md` "Toast"): `toast.error(…)` whose `description` is
+ *   `getUserFacingErrorMessage(error, '')` (what `toastError` does) or a caught error's raw
+ *   `error.message` (transport text `toastError` filters out). `lib/api/client/error-toast.ts` is
+ *   the helper and is exempt. Covers all of `apps/sim`, hooks included.
+ * - `ui-copy` (`sim-ui-copy.md`): an error toast's title (`toastError`, `toast.error`; each branch
+ *   of a conditional, a template's head) that does not open `Couldn't `, anywhere in `apps/sim`;
+ *   and in UI modules, a copy prop (`title`, `label`, `description`, `fallback`, `disabledReason`,
+ *   `placeholder`, `aria-label`, as a JSX attribute or object key) or JSX text that opens
+ *   `Failed to` / `Could not` / `Unable to`, a placeholder that opens `Enter ` or opens `Search`
+ *   without being `Search {noun}…`, a `title` that ends in `?`, and `Copied!`.
+ * - `clipboard-direct`: an `apps/sim` module (outside `scripts/`) writes with
+ *   `navigator.clipboard.writeText`/`write` instead of emcn's `writeTextToClipboard` /
+ *   `useCopyToClipboard`, which own the Safari deferred-content path and the fallback. Reading
+ *   (`readText`) is not counted.
+ *
  * Existing hits are counted per rule and file in `scripts/check-source-conventions.baseline.json`.
  * A file whose count rises, or that gains its first hit, fails. A count that drops also fails until
  * the baseline is rewritten, so the baseline only shrinks and a fix cannot be spent on a new hit in
@@ -108,6 +140,14 @@ const RULES = [
   'workspace-query-fanout',
   'inline-props',
   'ascii-ellipsis',
+  'raw-colour',
+  'size-shorthand',
+  'overlay-z-index',
+  'native-title',
+  'icon-only-label',
+  'toast-error-helper',
+  'ui-copy',
+  'clipboard-direct',
 ] as const
 
 export type Rule = (typeof RULES)[number]
@@ -156,6 +196,22 @@ const HOW_TO_FIX: Record<Rule, string> = {
     'Read across workspaces with one org-scoped request, or fetch only the picked workspace on intent (.claude/rules/sim-react-performance.md "One request per org, not per workspace").',
   'inline-props':
     'Declare the props as a named interface beside the component or hook (`interface RowProps { … }`, then `function Row({ id }: RowProps)`) (.claude/rules/sim-components.md, sim-hooks.md).',
+  'raw-colour':
+    'Use a colour token (`text-[var(--text-muted)]`, `bg-[var(--surface-tint)]`, `border-[var(--border)]`, …) from apps/sim/app/_styles/globals.css; a genuinely dynamic colour (a brand fill) goes in `style` (.claude/rules/sim-styling.md "Color Tokens").',
+  'size-shorthand':
+    'Equal height and width is one `size-*` class: `h-4 w-4` → `size-4`, `h-full w-full` → `size-full` (.claude/rules/sim-styling.md "Type, spacing, radii, shadows").',
+  'overlay-z-index':
+    'A fixed layer stacks against menus, dialogs and toasts, so it takes a layer token: `z-[var(--z-dropdown)]`, `z-[var(--z-modal)]`, `z-[var(--z-popover)]`, `z-[var(--z-toast)]`, … (.claude/rules/sim-styling.md "Type, spacing, radii, shadows").',
+  'native-title':
+    'Drop the native `title=` tooltip: a clipped label is `OverflowText`, an icon-only control names itself with `aria-label`, anything else is the emcn `Tooltip` (.claude/rules/sim-styling.md "Never").',
+  'icon-only-label':
+    'Give the icon-only control an `aria-label`: it is the accessible name and the tooltip the control shows (.claude/rules/sim-ui-copy.md "Tooltip").',
+  'toast-error-helper':
+    'Call `toastError(title, error)` from `@/lib/api/client/error-toast`; it already puts `getUserFacingErrorMessage(error, \'\')` in the description (.claude/rules/sim-ui-copy.md "Toast").',
+  'clipboard-direct':
+    'Write through `writeTextToClipboard` (or `useCopyToClipboard`) from `@sim/emcn`, which handles the deferred-content Safari path and the HTTP fallback; for a copy with a toast, `copyWithToast` in `…/components/row-actions` (.claude/rules/sim-ui-copy.md "Toast").',
+  'ui-copy':
+    "Reword per .claude/rules/sim-ui-copy.md: an error toast's title and every failure read `Couldn't <verb> <noun>` (never `Failed to` / `Could not`); a search placeholder is `Search {noun}…` and no placeholder says `Enter X`; a title is a statement, not a question; a done label is `Copied`.",
 }
 
 const HTTP_VERBS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'])
@@ -1137,6 +1193,339 @@ function findInlineProps(file: string, program: Node): Violation[] {
 }
 
 /** Unit, integration and live tests, plus fixtures: they bind real boundaries on purpose. */
+/** The one module that may build an error toast from `getUserFacingErrorMessage` by hand. */
+const ERROR_TOAST_HELPER = 'apps/sim/lib/api/client/error-toast.ts'
+/** emcn's own source, held to the same chrome rules as the app's UI modules. */
+const EMCN_MODULE = /^packages\/emcn\/src\//
+/** A raw colour inside an arbitrary value: `bg-[#fff]`, `shadow-[0_1px_rgba(0,0,0,.1)]`, `[color:#fff]`. */
+const ARBITRARY_COLOUR =
+  /^(?:[a-z-]+-)?\[[^\]]*(?:#[0-9a-fA-F]{3,8}(?![0-9a-zA-Z_-])|\b(?:rgba?|hsla?|oklch|oklab)\()/
+/** A colour utility on Tailwind's stock palette: `text-gray-500`, `ring-blue-500/50`. */
+const PALETTE_COLOUR =
+  /^(?:bg|text|border(?:-[trblxyse])?|fill|stroke|ring|ring-offset|outline|divide|decoration|placeholder|caret|accent|from|via|to|shadow)-(?:gray|slate|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}(?:\/\S+)?$/
+/**
+ * Values whose `h-*` and `w-*` are the same length, so `size-*` says it once. `screen` and the
+ * viewport units differ per axis (`h-screen` is 100vh, `w-screen` 100vw) and are left alone.
+ */
+const SIZE_VALUE = /^(?:\d+(?:\.\d+)?|\d+\/\d+|full|auto|px|fit|min|max|\[[^\]]+\])$/
+const RAW_Z_INDEX = /^-?z-(?:\d+|\[\d+\])$/
+/** DOM elements whose `title` attribute is their accessible name or their content, not a tooltip. */
+const TITLED_ELEMENTS = new Set(['iframe', 'abbr', 'link', 'style', 'meta'])
+/** Copy-bearing props whose text is read as a label, heading or notice. */
+const COPY_PROPS = new Set([
+  'title',
+  'label',
+  'description',
+  'fallback',
+  'disabledReason',
+  'placeholder',
+  'aria-label',
+])
+const FAILURE_WORDING = /^(?:Failed to|Could not|Unable to) /
+
+/** The utility a class token applies once its variants (`md:`, `[&_svg]:`) and `!` are dropped. */
+function utilityOf(token: string): string {
+  let depth = 0
+  let start = 0
+  for (let index = 0; index < token.length; index++) {
+    const char = token[index]
+    if (char === '[' || char === '(') depth++
+    else if (char === ']' || char === ')') depth--
+    else if (char === ':' && depth === 0) start = index + 1
+  }
+  return token.slice(start).replace(/^!|!$/g, '')
+}
+
+/** The variant prefix of a class token, kept so `md:h-4` and `w-4` are not one size. */
+function variantsOf(token: string): string {
+  return token.slice(0, token.length - utilityOf(token).length).replace(/!$/, '')
+}
+
+/** Each whitespace-separated class token of a string chunk, with the line it sits on. */
+function classTokens(text: string, line: number): Array<{ token: string; line: number }> {
+  const tokens: Array<{ token: string; line: number }> = []
+  text.split('\n').forEach((row, offset) => {
+    for (const token of row.split(/\s+/)) if (token) tokens.push({ token, line: line + offset })
+  })
+  return tokens
+}
+
+function findRawColours(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  for (const { text, line } of stringChunks(program)) {
+    for (const { token, line: tokenLine } of classTokens(text, line)) {
+      const utility = utilityOf(token)
+      if (ARBITRARY_COLOUR.test(utility) || PALETTE_COLOUR.test(utility)) {
+        violations.push({ rule: 'raw-colour', file, line: tokenLine, detail: token })
+      }
+    }
+  }
+  return violations
+}
+
+function findSizePairs(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  for (const { text, line } of stringChunks(program)) {
+    const heights = new Map<string, { token: string; line: number }>()
+    const widths = new Map<string, string>()
+    for (const entry of classTokens(text, line)) {
+      const match = /^([hw])-(.+)$/.exec(utilityOf(entry.token))
+      if (!match || !SIZE_VALUE.test(match[2])) continue
+      const key = `${variantsOf(entry.token)}|${match[2]}|${entry.token.endsWith('!')}`
+      if (match[1] === 'h') heights.set(key, entry)
+      else widths.set(key, entry.token)
+    }
+    for (const [key, height] of heights) {
+      const width = widths.get(key)
+      if (width === undefined) continue
+      violations.push({
+        rule: 'size-shorthand',
+        file,
+        line: height.line,
+        detail: `${height.token} ${width} → ${variantsOf(height.token)}size-${key.split('|')[1]}`,
+      })
+    }
+  }
+  return violations
+}
+
+function findOverlayZIndexes(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  for (const { text, line } of stringChunks(program)) {
+    const tokens = classTokens(text, line)
+    if (!tokens.some(({ token }) => utilityOf(token) === 'fixed')) continue
+    for (const { token, line: tokenLine } of tokens) {
+      if (RAW_Z_INDEX.test(utilityOf(token))) {
+        violations.push({ rule: 'overlay-z-index', file, line: tokenLine, detail: token })
+      }
+    }
+  }
+  return violations
+}
+
+function jsxAttributeName(attribute: Node): string | undefined {
+  if (attribute.type !== 'JSXAttribute') return undefined
+  const name = attribute.name as Node
+  return name.type === 'JSXIdentifier' ? (name.name as string) : undefined
+}
+
+/** The literal text of a JSX attribute: `a='x'`, `a={'x'}`, or a template with no interpolation. */
+function jsxAttributeText(attribute: Node): string | undefined {
+  const value = attribute.value as Node | null
+  if (!value) return undefined
+  if (value.type === 'StringLiteral') return value.value as string
+  if (value.type === 'JSXExpressionContainer') return stringValue(value.expression)
+  return undefined
+}
+
+function findNativeTitles(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (node.type !== 'JSXOpeningElement') return
+    const name = node.name as Node
+    if (name.type !== 'JSXIdentifier' || !/^[a-z]/.test(name.name as string)) return
+    if (TITLED_ELEMENTS.has(name.name as string)) return
+    for (const attribute of node.attributes as Node[]) {
+      if (jsxAttributeName(attribute) !== 'title') continue
+      violations.push({
+        rule: 'native-title',
+        file,
+        line: lineOf(attribute),
+        detail: `<${name.name}>`,
+      })
+    }
+  })
+  return violations
+}
+
+function findUnlabelledIconControls(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (node.type !== 'JSXOpeningElement') return
+    const name = node.name as Node
+    if (name.type !== 'JSXIdentifier') return
+    const attributes = node.attributes as Node[]
+    if (attributes.some((attribute) => attribute.type === 'JSXSpreadAttribute')) return
+    const byName = new Map(attributes.map((attribute) => [jsxAttributeName(attribute), attribute]))
+    if (byName.has('aria-label') || byName.has('aria-labelledby')) return
+    const size = byName.get('size')
+    const iconSized =
+      name.name === 'Button' &&
+      size !== undefined &&
+      /^icon(?:-sm)?$/.test(jsxAttributeText(size) ?? '')
+    const iconOnly = byName.get('iconOnly')
+    const iconOnlyChip =
+      (name.name === 'Chip' || name.name === 'ChipLink') &&
+      iconOnly !== undefined &&
+      !(
+        (iconOnly.value as Node | null)?.type === 'JSXExpressionContainer' &&
+        ((iconOnly.value as Node).expression as Node).type === 'BooleanLiteral' &&
+        (((iconOnly.value as Node).expression as Node).value as boolean) === false
+      )
+    if (iconSized || iconOnlyChip) {
+      violations.push({
+        rule: 'icon-only-label',
+        file,
+        line: lineOf(node),
+        detail: `<${name.name}>`,
+      })
+    }
+  })
+  return violations
+}
+
+/** `toast.error(…)` or `toastError(…)`. */
+function isErrorToastCall(node: Node): boolean {
+  if (node.type !== 'CallExpression') return false
+  const callee = node.callee as Node
+  if (callee.type === 'Identifier') return callee.name === 'toastError'
+  return (
+    callee.type === 'MemberExpression' &&
+    !callee.computed &&
+    (callee.object as Node).type === 'Identifier' &&
+    (callee.object as Node).name === 'toast' &&
+    (callee.property as Node).name === 'error'
+  )
+}
+
+/** A caught error's raw text: `error.message`, `err.message`, `saveError.message`. */
+const ERROR_BINDING = /^(?:e|err|error|cause|[a-z][A-Za-z0-9]*Error)$/
+
+/**
+ * `getUserFacingErrorMessage(error, '')`, alone or `|| undefined` (the body of `toastError`), or a
+ * caught error's raw `error.message`, which shows transport text `toastError` would filter out.
+ */
+function isToastErrorDescription(value: Node | undefined): boolean {
+  let current = unwrap(value)
+  if (
+    current?.type === 'MemberExpression' &&
+    !current.computed &&
+    (current.property as Node).name === 'message' &&
+    (current.object as Node).type === 'Identifier' &&
+    ERROR_BINDING.test((current.object as Node).name as string)
+  ) {
+    return true
+  }
+  if (
+    current?.type === 'LogicalExpression' &&
+    current.operator === '||' &&
+    (current.right as Node).type === 'Identifier' &&
+    (current.right as Node).name === 'undefined'
+  ) {
+    current = unwrap(current.left as Node)
+  }
+  if (current?.type !== 'CallExpression') return false
+  const callee = current.callee as Node
+  const args = current.arguments as Node[]
+  return (
+    callee.type === 'Identifier' &&
+    callee.name === 'getUserFacingErrorMessage' &&
+    args.length === 2 &&
+    stringValue(args[1]) === ''
+  )
+}
+
+function findHandRolledErrorToasts(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (!isErrorToastCall(node) || (node.callee as Node).type === 'Identifier') return
+    const options = unwrap((node.arguments as Node[])[1])
+    if (options?.type !== 'ObjectExpression') return
+    for (const property of options.properties as Node[]) {
+      if (property.type !== 'ObjectProperty' || propertyKeyName(property) !== 'description')
+        continue
+      if (isToastErrorDescription(property.value as Node)) {
+        violations.push({
+          rule: 'toast-error-helper',
+          file,
+          line: lineOf(node),
+          detail: 'toast.error',
+        })
+      }
+    }
+  })
+  return violations
+}
+
+/** The fixed text an error toast's title starts with, per branch: `'Couldn't x'`, `` `Couldn't ${y}` ``. */
+function titleStarts(node: Node | undefined): string[] {
+  const current = unwrap(node)
+  if (!current) return []
+  if (current.type === 'ConditionalExpression') {
+    return [...titleStarts(current.consequent as Node), ...titleStarts(current.alternate as Node)]
+  }
+  if (current.type === 'StringLiteral') return [current.value as string]
+  if (current.type === 'TemplateLiteral') {
+    const head = ((current.quasis as Node[])[0].value as { cooked: string }).cooked
+    return head ? [head] : []
+  }
+  return []
+}
+
+function findUiCopy(file: string, program: Node, uiModule: boolean): Violation[] {
+  const violations: Violation[] = []
+  const flag = (node: Node, detail: string) =>
+    violations.push({ rule: 'ui-copy', file, line: lineOf(node), detail })
+  const checkCopy = (node: Node, prop: string, text: string) => {
+    if (FAILURE_WORDING.test(text)) flag(node, `${prop} '${text}' → Couldn't …`)
+    if (prop === 'placeholder' && /^Enter /.test(text)) flag(node, `placeholder '${text}'`)
+    if (prop === 'placeholder' && /^Search\b/.test(text) && !/^Search \S.*…$/.test(text)) {
+      flag(node, `placeholder '${text}' → Search {noun}…`)
+    }
+    if (prop === 'title' && text.trimEnd().endsWith('?')) flag(node, `title '${text}'`)
+  }
+  walk(program, (node) => {
+    if (isErrorToastCall(node)) {
+      for (const start of titleStarts((node.arguments as Node[])[0])) {
+        if (!start.startsWith("Couldn't ")) flag(node, `error toast '${start}' → Couldn't …`)
+      }
+      return
+    }
+    if (!uiModule) return
+    if (node.type === 'JSXAttribute') {
+      const prop = jsxAttributeName(node)
+      const text = jsxAttributeText(node)
+      if (prop && text !== undefined && COPY_PROPS.has(prop)) checkCopy(node, prop, text)
+    } else if (node.type === 'ObjectProperty') {
+      const prop = propertyKeyName(node)
+      const text = stringValue(node.value)
+      if (prop && text !== undefined && COPY_PROPS.has(prop)) checkCopy(node, prop, text)
+    } else if (node.type === 'JSXText') {
+      const text = (node.value as string).trim()
+      if (FAILURE_WORDING.test(text)) flag(node, `'${text}' → Couldn't …`)
+      if (/\bCopied!/.test(text)) flag(node, `'${text}' → Copied`)
+    } else if (node.type === 'StringLiteral' && /^Copied!$/.test(node.value as string)) {
+      flag(node, "'Copied!' → Copied")
+    }
+  })
+  return violations
+}
+
+function findDirectClipboardWrites(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (node.type !== 'MemberExpression' || node.computed) return
+    const method = (node.property as Node).name
+    if (method !== 'writeText' && method !== 'write') return
+    const object = unwrap(node.object as Node)
+    if (
+      object?.type === 'MemberExpression' &&
+      !object.computed &&
+      (object.object as Node).type === 'Identifier' &&
+      (object.object as Node).name === 'navigator' &&
+      (object.property as Node).name === 'clipboard'
+    ) {
+      violations.push({
+        rule: 'clipboard-direct',
+        file,
+        line: lineOf(node),
+        detail: `clipboard.${method}`,
+      })
+    }
+  })
+  return violations
+}
+
 function isTestFile(file: string): boolean {
   return /\.(?:test|spec|integration)\.tsx?$/.test(file) || file.includes('/__fixtures__/')
 }
@@ -1170,6 +1559,28 @@ export function findViolations(file: string, source: string): Violation[] {
   // Components and hooks take too many declaration forms for a reliable text gate.
   const wantsInlineProps = inSim && !test
   const wantsEllipsis = UI_MODULE.test(file) && !test && source.includes('...')
+  const uiModule = UI_MODULE.test(file) && !test
+  const chromeModule = (uiModule || EMCN_MODULE.test(file)) && !test
+  const wantsColour =
+    uiModule &&
+    /-\[[^\]]*(?:#|rgb|hsl|okl)|-(?:gray|slate|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d/.test(
+      source
+    )
+  const wantsSize = uiModule && /\bh-/.test(source) && /\bw-/.test(source)
+  const wantsZIndex = uiModule && /\bfixed\b/.test(source) && /\bz-/.test(source)
+  const wantsTitle = chromeModule && file.endsWith('.tsx') && /\btitle=/.test(source)
+  const wantsIconLabel =
+    chromeModule && file.endsWith('.tsx') && /\biconOnly\b|size=['"{]+icon/.test(source)
+  const wantsToastHelper =
+    inSim && !test && file !== ERROR_TOAST_HELPER && source.includes('getUserFacingErrorMessage')
+  const wantsClipboard =
+    inSim &&
+    !test &&
+    !file.startsWith('apps/sim/scripts/') &&
+    source.includes('navigator.clipboard')
+  const wantsCopy =
+    (inSim && !test && !isApi && /\btoast(?:Error|\.error)\b/.test(source)) ||
+    (uiModule && /Failed to |Could not |placeholder|Copied!|title/.test(source))
   if (!(
     wantsRelative ||
     wantsTextSize ||
@@ -1183,7 +1594,15 @@ export function findViolations(file: string, source: string): Violation[] {
     wantsRouteAudit ||
     wantsFanout ||
     wantsInlineProps ||
-    wantsEllipsis
+    wantsEllipsis ||
+    wantsColour ||
+    wantsSize ||
+    wantsZIndex ||
+    wantsTitle ||
+    wantsIconLabel ||
+    wantsToastHelper ||
+    wantsCopy ||
+    wantsClipboard
   )) {
     return []
   }
@@ -1203,6 +1622,14 @@ export function findViolations(file: string, source: string): Violation[] {
     ...(wantsFanout ? findWorkspaceQueryFanouts(file, program) : []),
     ...(wantsInlineProps ? findInlineProps(file, program) : []),
     ...(wantsEllipsis ? findAsciiEllipses(file, program) : []),
+    ...(wantsColour ? findRawColours(file, program) : []),
+    ...(wantsSize ? findSizePairs(file, program) : []),
+    ...(wantsZIndex ? findOverlayZIndexes(file, program) : []),
+    ...(wantsTitle ? findNativeTitles(file, program) : []),
+    ...(wantsIconLabel ? findUnlabelledIconControls(file, program) : []),
+    ...(wantsToastHelper ? findHandRolledErrorToasts(file, program) : []),
+    ...(wantsCopy ? findUiCopy(file, program, uiModule) : []),
+    ...(wantsClipboard ? findDirectClipboardWrites(file, program) : []),
   ]
 }
 

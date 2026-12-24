@@ -74,6 +74,8 @@ The style system is the tokens in `apps/sim/app/_styles/globals.css` and the com
 - a second variant, size or copy of a sanctioned component; extend the emcn component once instead
 - a native `title=` tooltip on a DOM element: an icon button names itself with `aria-label`, a clipped label is `OverflowText`, anything else is `Tooltip`
 
+`check:source-conventions` ratchets the mechanical ones: `raw-colour` (a raw colour in an arbitrary value, or a stock palette class like `text-gray-500`), `size-shorthand` (`h-4 w-4` → `size-4`), `overlay-z-index` (a `fixed` layer with a raw `z-N`), `native-title`, `icon-only-label` (an icon-only `Button`/`Chip` without `aria-label`) and `clipboard-direct` (`navigator.clipboard` writes outside emcn's `writeTextToClipboard`).
+
 ## Row actions
 
 One rule app-wide; `SettingsRowActions` and `ActivityRow` implement it.
