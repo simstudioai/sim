@@ -2,10 +2,10 @@
 
 import { Switch } from '@sim/emcn'
 import { QueryLoadError } from '@/components/resource-states'
+import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { toastError } from '@/lib/api/client/error-toast'
 import { readableData } from '@/lib/api/client/errors'
-import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import {
   useInactiveWorkspaceReport,
   useSetInactiveWorkspaceReport,

@@ -17,8 +17,10 @@ import { createLogger } from '@sim/logger'
 import { isRecordLike } from '@sim/utils/object'
 import { SEAT_CLASS_OPTIONS } from '@/components/permissions'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
+import { SettingsField } from '@/components/settings/settings-field'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import { toastError } from '@/lib/api/client/error-toast'
@@ -28,10 +30,6 @@ import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { REDACTED_MARKER } from '@/lib/core/security/redaction'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
-import {
-  SettingsField,
-  SettingsRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { useConfigureSSO } from '@/ee/sso/hooks/sso'
 
 const logger = createLogger('SSO')

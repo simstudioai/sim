@@ -1,8 +1,8 @@
 'use client'
 
 import { Switch } from '@sim/emcn'
+import { SettingsRow } from '@/components/settings/settings-row'
 import { toastError } from '@/lib/api/client/error-toast'
-import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { useUpdateForkSyncDefault } from '@/ee/workspace-forking/hooks/workspace-fork'
 
 interface ForkSyncDefaultToggleProps {

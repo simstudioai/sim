@@ -5,6 +5,7 @@ import { Badge, EmptyLine, Tooltip } from '@sim/emcn'
 import { formatDateTime } from '@sim/utils/formatting'
 import { truncate } from '@sim/utils/string'
 import { QueryLoadError } from '@/components/resource-states'
+import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { BackgroundWorkItem, BackgroundWorkMetadata } from '@/lib/api/contracts/workspace-fork'
@@ -12,7 +13,6 @@ import {
   ActivityLog,
   type ActivityLogEntry,
 } from '@/app/workspace/[workspaceId]/settings/components/activity-log'
-import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import { useWorkspaceBackgroundWork } from '@/ee/workspace-forking/hooks/background-work'
 
 /**

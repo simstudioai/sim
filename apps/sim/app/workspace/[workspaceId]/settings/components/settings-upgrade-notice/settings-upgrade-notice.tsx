@@ -1,7 +1,7 @@
 'use client'
 
 import { Chip } from '@sim/emcn'
-import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
+import { SettingsRow } from '@/components/settings/settings-row'
 import { useSettingsNavigation } from '@/hooks/use-settings-navigation'
 
 interface SettingsUpgradeNoticeProps {

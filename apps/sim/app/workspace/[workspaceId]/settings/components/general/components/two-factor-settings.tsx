@@ -15,6 +15,8 @@ import {
 } from '@sim/emcn'
 import { Ban, KeySquare, Phone } from '@sim/emcn/icons'
 import { QueryLoadError } from '@/components/resource-states'
+import { SettingsRow } from '@/components/settings/settings-row'
+import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import {
   BACKUP_CODES_HINT,
   describeTwoFactorError,
@@ -28,8 +30,6 @@ import { TwoFactorQrCode } from '@/components/two-factor/qr-code'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
 import { useSession } from '@/lib/auth/client'
 import { getActiveOrganizationId } from '@/lib/auth/session-response'
-import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
-import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import {
   useConfirmTwoFactorSetup,
   useDisableTwoFactor,

@@ -61,6 +61,7 @@ import {
   workspaceRoleCapabilities,
 } from '@/components/settings/navigation'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import { type BYOKProviderId, maxByokKeysForProvider } from '@/lib/api/contracts/byok-keys'
@@ -79,7 +80,6 @@ import {
   type BYOKManagerProvider,
   type BYOKProviderSection,
 } from '@/app/workspace/[workspaceId]/settings/components/byok/byok-key-manager'
-import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import {
   useBYOKKeys,

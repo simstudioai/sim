@@ -212,7 +212,7 @@ vi.mock('@/ee/sso/hooks/sso', () => ({
 }))
 
 /** The list is design-system chrome; here it is its title over its rows. */
-vi.mock('@/app/workspace/[workspaceId]/settings/components/settings-list', () => ({
+vi.mock('@/components/settings/settings-list', () => ({
   SettingsList: ({
     title,
     actions,

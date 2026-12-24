@@ -8,13 +8,13 @@ import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { QueryLoadError } from '@/components/resource-states'
+import { SettingsList } from '@/components/settings/settings-list'
+import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
 import {
   inboxTaskParsers,
   inboxTaskUrlKeys,
 } from '@/app/workspace/[workspaceId]/settings/components/inbox/search-params'
-import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
-import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import { useInboxConfig, useInboxTasks } from '@/hooks/queries/inbox'
 
 const STATUS_BADGES: Record<

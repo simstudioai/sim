@@ -4,13 +4,13 @@ import { useState } from 'react'
 import { CheckboxRow, cn, EmptyLine, OverflowText, SearchField } from '@sim/emcn'
 import { formatDay } from '@sim/utils/formatting'
 import { QueryLoadError } from '@/components/resource-states'
+import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
 import type { GleanImportItem } from '@/lib/api/contracts/glean-import'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import {
   describeProgress,
   type ImportedSection,
 } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
-import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import { useGleanImportItems } from '@/hooks/queries/glean-import'
 import { useDebounce } from '@/hooks/use-debounce'
 

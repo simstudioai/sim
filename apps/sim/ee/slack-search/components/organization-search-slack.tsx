@@ -6,7 +6,9 @@ import { Plus, RefreshCw, Unlink } from '@sim/emcn/icons'
 import { useQueryState } from 'nuqs'
 import { SlackIcon } from '@/components/icons'
 import { QueryLoadError } from '@/components/resource-states'
+import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import { toastError } from '@/lib/api/client/error-toast'
 import { readableData } from '@/lib/api/client/errors'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
@@ -15,8 +17,6 @@ import {
   openLinkAction,
   toggleEnabledAction,
 } from '@/app/workspace/[workspaceId]/components/row-actions'
-import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
-import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SlackSearchSetupWizard } from '@/ee/slack-search/components/slack-search-setup-wizard'
 import {
   useConfigureSlackSearch,

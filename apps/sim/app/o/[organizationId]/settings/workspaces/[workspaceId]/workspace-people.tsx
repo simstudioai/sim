@@ -7,7 +7,10 @@ import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
 import { QueryLoadError } from '@/components/resource-states'
 import type { SettingsAction, SettingsBackAction } from '@/components/settings/settings-header'
+import { SettingsList } from '@/components/settings/settings-list'
+import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import type { RowAction } from '@/components/settings/settings-row-actions'
 import { leaveToSettingsPage } from '@/components/settings/use-settings-browser-navigation'
 import { isApiClientError, readableData } from '@/lib/api/client/errors'
 import type {
@@ -23,9 +26,6 @@ import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organ
 import { InviteModal } from '@/app/workspace/[workspaceId]/components/invite-modal'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { MemberRow } from '@/app/workspace/[workspaceId]/settings/components/member-row'
-import type { RowAction } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
-import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
-import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import {
   InvitationGrantControl,
   useOrganizationInvitationActions,

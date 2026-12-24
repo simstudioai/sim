@@ -3,11 +3,11 @@
 import { useEffect, useState } from 'react'
 import type { BrowserAgentSignIn } from '@sim/desktop-bridge'
 import { ActivityRow, ChipConfirmModal, toast } from '@sim/emcn'
+import { SettingsList } from '@/components/settings/settings-list'
+import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import { getDesktopBridge } from '@/lib/desktop'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { siteLabel } from '@/app/workspace/[workspaceId]/settings/components/browser/utils'
-import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
-import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 
 /**
  * The per-site choices beside saved passwords: logins the agent may sign in

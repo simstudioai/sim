@@ -1,8 +1,8 @@
 'use client'
 
 import { ChipDropdown } from '@sim/emcn'
+import { SettingsRow } from '@/components/settings/settings-row'
 import { isMacPlatform } from '@/lib/core/utils/platform'
-import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 
 const OFF = 'off'
 

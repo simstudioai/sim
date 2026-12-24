@@ -6,7 +6,9 @@ import { Plus, RefreshCw } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryState } from 'nuqs'
 import type { SettingsAction } from '@/components/settings/settings-header'
+import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { type RowAction, SettingsRowActions } from '@/components/settings/settings-row-actions'
 import type { OrganizationAccountsSettings } from '@/lib/api/contracts/organization-accounts'
 import { buildCredentialGroupConnectUrl } from '@/lib/credential-groups/connect-url'
 import { getManagedMcpConnectorIcon } from '@/lib/credential-groups/managed-mcp-connector-icons'
@@ -29,11 +31,6 @@ import {
   credentialGroupProviderSearchParam,
   credentialGroupProviderSearchUrlKeys,
 } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
-import {
-  type RowAction,
-  SettingsRowActions,
-} from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
-import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { DatabricksMcpConnectorModal } from '@/ee/credential-groups/components/databricks-mcp-connector-modal'
 import { HexMcpConnectorModal } from '@/ee/credential-groups/components/hex-mcp-connector-modal'
 import {

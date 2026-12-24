@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { Chip, ChipLink, Spinner } from '@sim/emcn'
 import { QueryLoadError } from '@/components/resource-states'
+import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
 import type { GleanOrganizationImport } from '@/lib/api/contracts/glean-import'
 import { organizationRoutes } from '@/lib/navigation/paths'
@@ -14,7 +15,6 @@ import {
   describeLastRun,
   describeOutcomes,
 } from '@/app/o/[organizationId]/settings/components/glean-import/organization-copy'
-import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import {
   type useGleanOrganizationImport,
   useStartGleanOrganizationRun,

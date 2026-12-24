@@ -19,12 +19,12 @@ import {
 import { Plus } from '@sim/emcn/icons'
 import { useParams } from 'next/navigation'
 import { QueryLoadError } from '@/components/resource-states'
+import { SettingsList } from '@/components/settings/settings-list'
+import { SettingsRow } from '@/components/settings/settings-row'
+import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
-import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
-import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import {
   useAddInboxSender,
   useInboxConfig,

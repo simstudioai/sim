@@ -12,9 +12,9 @@ import {
   Switch,
 } from '@sim/emcn'
 import { useParams } from 'next/navigation'
+import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
-import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { useInboxConfig, useToggleInbox } from '@/hooks/queries/inbox'
 
 export function InboxEnableToggle() {

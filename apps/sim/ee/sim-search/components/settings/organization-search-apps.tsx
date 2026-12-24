@@ -4,6 +4,8 @@ import { useState } from 'react'
 import { ActivityRow, ChipConfirmModal, OverflowText, toast } from '@sim/emcn'
 import { formatRelativeTime } from '@sim/utils/formatting'
 import { QueryLoadError } from '@/components/resource-states'
+import { SettingsList } from '@/components/settings/settings-list'
+import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import { toastError } from '@/lib/api/client/error-toast'
 import { readableData } from '@/lib/api/client/errors'
 import {
@@ -12,8 +14,6 @@ import {
   type OrganizationSearchApp,
 } from '@/lib/api/contracts/organization-search-apps'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
-import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
-import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import {
   useOrganizationSearchApps,
   useRevokeOrganizationSearchApp,

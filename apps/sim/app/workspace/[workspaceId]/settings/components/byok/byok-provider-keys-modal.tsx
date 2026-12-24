@@ -1,14 +1,14 @@
 'use client'
 
 import { ActivityRow, ChipModal, ChipModalBody, ChipModalFooter, ChipModalHeader } from '@sim/emcn'
+import { SettingsList } from '@/components/settings/settings-list'
+import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import type {
   BYOKManagerCapabilities,
   BYOKManagerKey,
   BYOKManagerProvider,
 } from '@/app/workspace/[workspaceId]/settings/components/byok/byok-key-manager'
-import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
-import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 
 interface BYOKProviderKeysModalProps {
   open: boolean

@@ -15,7 +15,7 @@ vi.mock('@/components/settings/settings-section', () => ({
   SettingsSectionHeader: () => null,
 }))
 
-import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list/settings-list'
+import { SettingsList } from '@/components/settings/settings-list'
 
 let container: HTMLDivElement
 let root: Root

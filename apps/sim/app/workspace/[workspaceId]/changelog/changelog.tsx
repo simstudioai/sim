@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { EmptyLine, useScrollEdges } from '@sim/emcn'
 import { PermissionAccessBoundary } from '@/components/access-requests/permission-access-boundary'
 import { QueryLoadError } from '@/components/resource-states'
+import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { ChangelogRelease } from '@/lib/api/contracts/changelog'
 import {
@@ -13,7 +14,6 @@ import {
 import ChangelogLoading from '@/app/workspace/[workspaceId]/changelog/loading'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
-import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import { useChangelogReleases } from '@/hooks/queries/changelog'
 
 interface ChangelogProps {

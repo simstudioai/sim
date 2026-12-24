@@ -16,6 +16,7 @@ import {
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { useQueryState } from 'nuqs'
+import { SettingsRow } from '@/components/settings/settings-row'
 import { toastError } from '@/lib/api/client/error-toast'
 import type { OrganizationSponsorship } from '@/lib/api/contracts/sponsorship'
 import { SPONSORSHIP_SETUP_RETURN_PARAM } from '@/lib/api/contracts/sponsorship'
@@ -24,7 +25,6 @@ import {
   formatSponsorshipDate,
 } from '@/lib/billing/sponsorships/dates'
 import { sponsorshipSetupReturnParam } from '@/app/workspace/[workspaceId]/settings/components/billing/search-params'
-import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import {
   useContinueSponsorship,
   useStartSponsorshipContinuation,

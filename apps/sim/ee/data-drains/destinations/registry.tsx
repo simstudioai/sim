@@ -2,11 +2,9 @@
 
 import type { ComponentType } from 'react'
 import { ChipDropdown, ChipInput, ChipTextarea, SecretInput, Switch } from '@sim/emcn'
+import { SettingsField } from '@/components/settings/settings-field'
+import { SettingsRow } from '@/components/settings/settings-row'
 import type { CreateDataDrainBody } from '@/lib/api/contracts/data-drains'
-import {
-  SettingsField,
-  SettingsRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import type { DestinationType } from '@/ee/data-drains/lib/types'
 
 type DestinationBranch = Pick<

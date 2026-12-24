@@ -3,9 +3,9 @@
 import type { ReactNode } from 'react'
 import { ActivityRow, Badge } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
+import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import type { SsoProviderView } from '@/lib/api/contracts/auth'
-import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 
 interface SsoProviderListProps {
   providers: SsoProviderView[]

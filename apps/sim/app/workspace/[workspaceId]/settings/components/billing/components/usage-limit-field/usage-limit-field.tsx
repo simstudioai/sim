@@ -2,6 +2,7 @@
 
 import { type KeyboardEvent, useState } from 'react'
 import { ChipInput, toast } from '@sim/emcn'
+import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import { toastError } from '@/lib/api/client/error-toast'
@@ -11,7 +12,6 @@ import {
   dollarsToCredits,
   formatCreditCost,
 } from '@/lib/billing/credits/conversion'
-import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { useUpdateOrganizationUsageLimit } from '@/hooks/queries/organization'
 import { useUpdateUsageLimit } from '@/hooks/queries/subscription'
 

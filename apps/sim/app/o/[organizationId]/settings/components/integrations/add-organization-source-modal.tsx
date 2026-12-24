@@ -2,8 +2,8 @@
 
 import type { ReactNode } from 'react'
 import { ActivityRow } from '@sim/emcn'
+import { SettingsList } from '@/components/settings/settings-list'
 import { SourceSetupModal } from '@/app/o/[organizationId]/settings/components/integrations/source-setup-modal'
-import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { BrandIcon } from '@/blocks/brand-icon'
 import type { ConnectorMeta } from '@/connectors/types'
 

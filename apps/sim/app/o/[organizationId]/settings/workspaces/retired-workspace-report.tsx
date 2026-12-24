@@ -5,6 +5,8 @@ import { ActivityRow, Badge, Checkbox, ChipConfirmModal, ChipTabs, EmptyLine } f
 import { ArrowLeftRight, FolderInput } from '@sim/emcn/icons'
 import { formatDate } from '@sim/utils/formatting'
 import { QueryLoadError } from '@/components/resource-states'
+import { SettingsList } from '@/components/settings/settings-list'
+import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { isApiClientError, isBlockingQueryError } from '@/lib/api/client/errors'
 import {
@@ -24,8 +26,6 @@ import {
 } from '@/app/o/[organizationId]/settings/workspaces/move-items-modal'
 import { TransferWorkspaceModal } from '@/app/o/[organizationId]/settings/workspaces/transfer-workspace-modal'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
-import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
-import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import {
   useDeleteRetiredWorkspace,
   useRetiredWorkspaceItems,

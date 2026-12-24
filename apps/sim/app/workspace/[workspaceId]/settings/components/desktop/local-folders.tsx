@@ -4,10 +4,10 @@ import type { LocalFilesystemMount, LocalFilesystemRequest } from '@sim/desktop-
 import { ActivityRow, Chip, toast } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { QueryLoadError } from '@/components/resource-states'
+import { SettingsList } from '@/components/settings/settings-list'
+import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import { readableData } from '@/lib/api/client/errors'
 import { deleteAction, openAction } from '@/app/workspace/[workspaceId]/components/row-actions'
-import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
-import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { useAllowedFolderAction, useAllowedFolders } from '@/hooks/queries/desktop-local-folders'
 
 /** The folders Sim may read on this computer: add one, show one in the file manager, or forget it. */

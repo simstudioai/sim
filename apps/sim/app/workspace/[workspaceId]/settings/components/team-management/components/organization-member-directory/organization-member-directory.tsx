@@ -3,6 +3,8 @@
 import type { ComponentProps } from 'react'
 import { Badge, EmptyLine } from '@sim/emcn'
 import { isSearchOnlySeat } from '@sim/platform-authz/predicates'
+import { SettingsList } from '@/components/settings/settings-list'
+import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
 import type {
   OrganizationRoster,
   RosterMember,
@@ -10,8 +12,6 @@ import type {
 } from '@/lib/api/contracts/organization'
 import { countLabel } from '@/lib/core/utils/count-label'
 import { MemberRow } from '@/app/workspace/[workspaceId]/settings/components/member-row'
-import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
-import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import {
   InvitationRoleControl,
   OrganizationRoleControl,

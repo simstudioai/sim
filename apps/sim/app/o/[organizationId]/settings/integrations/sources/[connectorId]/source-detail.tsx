@@ -5,6 +5,7 @@ import { ActivityRow, ChipCopyInput, EmptyLine } from '@sim/emcn'
 import { useRouter } from 'next/navigation'
 import { QueryLoadError } from '@/components/resource-states'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
+import { SettingsField } from '@/components/settings/settings-field'
 import type { SettingsAction, SettingsBackAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsSection } from '@/components/settings/settings-section'
@@ -26,7 +27,6 @@ import { getConnectorSyncState } from '@/app/workspace/[workspaceId]/knowledge/[
 import { useConnectorActions } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/use-connector-actions'
 import { ConnectorSettingsFields } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/edit-connector-modal/connector-settings-fields'
 import { useConnectorSettingsForm } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/edit-connector-modal/use-connector-settings-form'
-import { SettingsField } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 import {
   isConnectorSyncingOrPending,

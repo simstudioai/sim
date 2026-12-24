@@ -1,10 +1,10 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
+import { SettingsList } from '@/components/settings/settings-list'
 import { KeyRow } from '@/app/workspace/[workspaceId]/settings/components/keys/key-row'
 import { RevokeKeyModal } from '@/app/workspace/[workspaceId]/settings/components/keys/revoke-key-modal'
 import type { KeyDates } from '@/app/workspace/[workspaceId]/settings/components/keys/utils'
-import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 
 interface KeyListItem extends KeyDates {
   id: string

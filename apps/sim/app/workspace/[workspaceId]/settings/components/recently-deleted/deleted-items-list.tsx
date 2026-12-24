@@ -5,7 +5,10 @@ import { ActivityRow, ChipTabs, cn, EmptyLine } from '@sim/emcn'
 import { Undo } from '@sim/emcn/icons'
 import { formatDate } from '@sim/utils/formatting'
 import { ResourceLoadError } from '@/components/resource-states'
+import { SettingsList } from '@/components/settings/settings-list'
+import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { RecentlyDeletedFilter } from '@/lib/api/contracts/recently-deleted'
 import {
@@ -15,9 +18,6 @@ import {
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
 import { RESOURCE_REGISTRY } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-registry'
 import type { MothershipResourceType } from '@/app/workspace/[workspaceId]/home/types'
-import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
-import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
-import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 
 export type DeletedResourceType =
   | 'workflow'
