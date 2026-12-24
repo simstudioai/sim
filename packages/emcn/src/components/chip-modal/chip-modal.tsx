@@ -1513,7 +1513,7 @@ interface ChipConfirmAction {
  * live inside the strings (`'Deleting '`) and punctuation can sit flush
  * against an emphasized name (`{ text: name, bold: true }, '?'`).
  */
-export type ChipConfirmTextSegment =
+type ChipConfirmTextSegment =
   | string
   | {
       /**

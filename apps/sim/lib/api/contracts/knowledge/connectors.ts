@@ -359,12 +359,6 @@ const searchSourceSummaryFields = {
 }
 
 export const searchSourceSummarySchema = z.object(searchSourceSummaryFields)
-export interface ViewerSearchSourceAccount {
-  credentialId: string
-  displayName: string
-  status?: 'active' | 'needs_reauth'
-}
-
 export const searchSourceCursorSchema = z.object({
   createdAt: z.string().datetime(),
   id: knowledgeConnectorParamsSchema.shape.connectorId.max(255),
