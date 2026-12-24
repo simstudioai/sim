@@ -17,8 +17,9 @@ interface SettingsUpgradeNoticeProps {
 }
 
 /**
- * Canonical wall for a surface gated behind the Max plan: one row, with the upgrade as its bordered
- * button, so every gated section reads and behaves the same. On a page, put it in a "Plan" section.
+ * Canonical wall for a surface gated behind a plan (Max or Enterprise): one row, with a Max upgrade
+ * as its bordered button, so every gated section reads and behaves the same. On a page, put it in a
+ * "Plan" section.
  *
  * The action lands on billing, which redirects a member who cannot manage
  * billing to the plan-comparison page instead — so it is never a dead end.
@@ -28,15 +29,19 @@ export function SettingsUpgradeNotice({
   description,
   canUpgrade = false,
 }: SettingsUpgradeNoticeProps) {
-  const { navigateToSettings } = useSettingsNavigation()
-
   return (
     <SettingsRow label={title} description={description}>
-      {canUpgrade ? (
-        <Chip variant='border-shadow' onClick={() => navigateToSettings({ section: 'billing' })}>
-          Upgrade to Max
-        </Chip>
-      ) : null}
+      {canUpgrade ? <UpgradeToMaxChip /> : null}
     </SettingsRow>
+  )
+}
+
+/** A gate without an upgrade (an Enterprise plan, a member) never reads the settings router. */
+function UpgradeToMaxChip() {
+  const { navigateToSettings } = useSettingsNavigation()
+  return (
+    <Chip variant='border-shadow' onClick={() => navigateToSettings({ section: 'billing' })}>
+      Upgrade to Max
+    </Chip>
   )
 }
