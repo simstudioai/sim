@@ -602,6 +602,7 @@ html[data-sim-desktop-title-bar="inset"]
     --shadow-subtle: 0 1px 2px #0000000a; /* a control raised off its track */
     --shadow-medium: 0 10px 15px -3px #0000000f; /* menus, popovers */
     --shadow-overlay: 0 20px 48px -12px #0000001f; /* modals */
+    --scrim: #0000003b; /* behind a dialog or the ⌘K palette */
     --shadow-tooltip: 0 2px 6px #00000026; /* tooltips */
     --shadow-kbd: 0 4px 0 0 rgba(48, 48, 48, 1);
     --shadow-kbd-sm: 0 2px 0 0 rgba(48, 48, 48, 1);
@@ -831,6 +832,7 @@ html[data-sim-desktop-title-bar="inset"]
     --shadow-subtle: 0 1px 2px #0006;
     --shadow-medium: 0 10px 15px -3px #0006;
     --shadow-overlay: 0 20px 48px -12px #0006;
+    --scrim: #00000080;
     --shadow-tooltip: 0 2px 8px #00000033;
     --shadow-ambient: inset 0 1px 0 #ffffff1a, 0 10px 15px -3px #0006;
   }

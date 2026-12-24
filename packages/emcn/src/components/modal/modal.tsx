@@ -433,7 +433,7 @@ const ModalOverlay = React.forwardRef<
       <DialogPrimitive.Overlay
         ref={ref}
         className={cn(
-          'fixed inset-0 z-[var(--z-modal)] bg-black/20 backdrop-blur-[2px] dark:bg-black/50',
+          'fixed inset-0 z-[var(--z-modal)] bg-[var(--scrim)]',
           ANIMATION_CLASSES,
           !nativeSurfaceReady && 'data-[state=open]:[animation-play-state:paused]',
           className

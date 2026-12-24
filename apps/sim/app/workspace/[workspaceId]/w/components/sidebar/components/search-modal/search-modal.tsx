@@ -1514,7 +1514,7 @@ export function SearchDialog({
     <>
       <div
         className={cn(
-          'fixed inset-0 z-[var(--z-modal)] bg-black/10 transition-opacity duration-100 dark:bg-black/30',
+          'fixed inset-0 z-[var(--z-modal)] bg-[var(--scrim)] transition-opacity duration-100',
           visuallyOpen ? 'opacity-100' : 'opacity-0'
         )}
         onClick={() => onOpenChange(false)}
