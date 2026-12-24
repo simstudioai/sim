@@ -770,10 +770,10 @@ export const Panel = memo(function Panel() {
               <X className='size-3.5' />
             </Button>
           </div>
-          {/* Header */}
+          {/* Header: one height whichever controls the role shows. */}
           <div
             className={cn(
-              'flex shrink-0 items-center justify-between px-2',
+              'flex min-h-8 shrink-0 items-center justify-between px-2',
               isSearchingEditor && 'max-md:hidden'
             )}
           >
@@ -856,8 +856,7 @@ export const Panel = memo(function Panel() {
               {canRun && (
                 <Chip
                   mobileCompact
-                  variant={isExecuting ? undefined : 'primary'}
-                  active={isExecuting}
+                  variant='border-shadow'
                   onClick={isExecuting ? cancelWorkflow : () => runWorkflow()}
                   disabled={!isExecuting && (isUsageGateLoading || Boolean(runPausedReason))}
                   disabledReason={isExecuting ? undefined : runPausedReason}
