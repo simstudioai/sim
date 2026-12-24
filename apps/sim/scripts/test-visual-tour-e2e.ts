@@ -2501,6 +2501,14 @@ function workflowEditorSteps(editorWorkflowId: string | undefined): {
         await block(page).click()
         await expect(panel(page).getByRole('radio', { name: 'Editor', exact: true })).toBeChecked()
       }),
+      // The label row's one Generate control, swapped into its inline prompt.
+      step('workflow-editor-generate', async (page) => {
+        await block(page).click()
+        await panel(page).getByRole('button', { name: 'Generate', exact: true }).first().click()
+        await expect(
+          panel(page).getByRole('textbox', { name: 'Describe what to generate', exact: true })
+        ).toBeFocused()
+      }),
       step('workflow-editor-block-menu', async (page) => {
         await block(page).click({ button: 'right' })
         await menuOpen(page)
