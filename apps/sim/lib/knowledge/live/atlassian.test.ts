@@ -557,3 +557,61 @@ describe('Atlassian site coverage', () => {
     ).rejects.toThrow('no site this source allows (acme.atlassian.net)')
   })
 })
+
+describe('Atlassian document reads', () => {
+  const issuePath = '/ex/jira/cloud/rest/api/3/issue/ENG-1'
+  /** Holds each request open until the test settles it, recording the signal it was sent with. */
+  function held() {
+    const pending = new Map<string, PromiseWithResolvers<unknown>>()
+    const signals = new Map<string, AbortSignal | undefined>()
+    const api: NativeClient = {
+      json: vi.fn((path: string, options?: { signal?: AbortSignal }) => {
+        const request = Promise.withResolvers<unknown>()
+        pending.set(path, request)
+        signals.set(path, options?.signal)
+        return request.promise
+      }) as NativeClient['json'],
+      text: vi.fn(),
+      bytes: vi.fn(),
+    }
+    return { api, pending, signals }
+  }
+
+  it('reads the issue while the site lookup runs, and links it to the site', async () => {
+    const { api, pending } = held()
+    const read = readAtlassian(api, 'jira', 'ENG-1', 'cloud')
+    await Promise.resolve()
+    expect([...pending.keys()]).toEqual(['/oauth/token/accessible-resources', issuePath])
+    pending.get(issuePath)?.resolve({ key: 'ENG-1', fields: { summary: 'Launch' } })
+    pending.get('/oauth/token/accessible-resources')?.resolve([SITE])
+    await expect(read).resolves.toMatchObject({
+      id: 'ENG-1',
+      title: 'ENG-1: Launch',
+      url: 'https://acme.atlassian.net/browse/ENG-1',
+    })
+  })
+
+  it('names the lost site and stops the read when the grant no longer reaches it', async () => {
+    const { api, pending, signals } = held()
+    const read = readAtlassian(api, 'jira', 'ENG-1', 'cloud')
+    await Promise.resolve()
+    pending.get('/oauth/token/accessible-resources')?.resolve([{ id: 'other', url: SITE.url }])
+    await expect(read).rejects.toMatchObject({
+      status: 'reconnect',
+      diagnosticCode: 'no_accessible_site',
+      message: expect.stringContaining('no longer reaches'),
+    })
+    expect(signals.get(issuePath)?.aborted).toBe(true)
+
+    const failed = held()
+    const failedRead = readAtlassian(failed.api, 'confluence', '123', 'cloud', 'page')
+    await Promise.resolve()
+    failed.pending.get(`${v2}/pages/123`)?.reject(new Error('Not found'))
+    failed.pending.get('/oauth/token/accessible-resources')?.resolve([])
+    await expect(failedRead).rejects.toMatchObject({
+      status: 'reconnect',
+      diagnosticCode: 'no_accessible_site',
+      message: expect.stringContaining('no longer reaches'),
+    })
+  })
+})

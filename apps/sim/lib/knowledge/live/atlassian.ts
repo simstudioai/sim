@@ -1053,22 +1053,32 @@ export async function readAtlassian(
   cloudId?: string,
   kind?: string
 ): Promise<NativeDocument> {
-  const site = (await sites(client)).find((row) => string(row.id) === cloudId)
-  if (!site || !cloudId)
+  /** The read needs only the cloud ID, so it runs beside the site lookup that supplies the link. */
+  const site = sites(client).then((rows) => rows.find((row) => string(row.id) === cloudId))
+  const reading = new AbortController()
+  const document = cloudId
+    ? provider === 'jira'
+      ? client
+          .json(`/ex/jira/${segment(cloudId)}/rest/api/3/issue/${segment(id)}`, {
+            query: { fields: 'summary,description,updated,creator,status,comment' },
+            signal: reading.signal,
+          })
+          .then((row) => (url: string) => issue(object(row), cloudId, url))
+      : readConfluence(client, cloudId, id, kind, reading.signal)
+    : undefined
+  document?.catch(() => {})
+  site.then(
+    (row) => {
+      if (!row) reading.abort()
+    },
+    () => reading.abort()
+  )
+  const reached = await site
+  if (!reached || !document)
     throw noAccessibleSite(
       `This ${PRODUCT_NAMES[provider]} connection no longer reaches this item's site.`
     )
-  if (provider === 'jira')
-    return issue(
-      object(
-        await client.json(`/ex/jira/${segment(cloudId)}/rest/api/3/issue/${segment(id)}`, {
-          query: { fields: 'summary,description,updated,creator,status,comment' },
-        })
-      ),
-      cloudId,
-      string(site.url)
-    )
-  return readConfluence(client, cloudId, string(site.url), id, kind)
+  return (await document)(string(reached.url))
 }
 
 /** Page and blog post text for a search preview: one v2 read, reusing the search's site list. */
@@ -1091,22 +1101,22 @@ export async function previewConfluence(
 /**
  * Reads through the v2 API, whose page, blog post, and space endpoints need only the granular
  * read scopes a Search connection grants; v1 content reads also need read:content-details.
- * A space is read as its homepage.
+ * A space is read as its homepage. The document is completed with the site URL once known.
  */
 async function readConfluence(
   client: NativeClient,
   cloudId: string,
-  site: string,
   id: string,
-  kind?: string
-): Promise<NativeDocument> {
+  kind: string | undefined,
+  signal: AbortSignal
+): Promise<(site: string) => NativeDocument> {
   const api = `/ex/confluence/${segment(cloudId)}/wiki/api/v2`
   let title: string | undefined
   let contentId = id
   let contentKind = kind === 'blogpost' ? 'blogpost' : 'page'
   if (kind === 'space') {
     const space = object(
-      array(object(await client.json(`${api}/spaces`, { query: { keys: id } })).results)[0]
+      array(object(await client.json(`${api}/spaces`, { query: { keys: id }, signal })).results)[0]
     )
     if (!string(space.homepageId))
       throw new NativeSearchError('unavailable', 'The Confluence space has no readable homepage.')
@@ -1118,6 +1128,7 @@ async function readConfluence(
     client.json(`${api}/${type}/${segment(contentId)}`, {
       query: { 'body-format': 'view' },
       timeoutMs: NATIVE_DOCUMENT_BODY_TIMEOUT_MS,
+      signal,
     })
   /** A reference issued before kinds were recorded may name a blog post; its page read is a 404. */
   const row = object(
@@ -1132,7 +1143,7 @@ async function readConfluence(
       : await content(contentKind === 'blogpost' ? 'blogposts' : 'pages')
   )
   const pageTitle = string(row.title)
-  return {
+  return (site) => ({
     id,
     kind: kind === 'space' ? 'space' : contentKind,
     container: cloudId,
@@ -1141,5 +1152,5 @@ async function readConfluence(
     content:
       providerText(string(object(object(row.body).view).value), 'html') || title || pageTitle,
     modifiedAt: string(object(row.version).createdAt) || string(row.createdAt),
-  }
+  })
 }
