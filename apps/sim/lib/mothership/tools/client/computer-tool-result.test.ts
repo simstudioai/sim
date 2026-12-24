@@ -425,6 +425,48 @@ describe('change-only observations after an action', () => {
     expect(tree(result)).not.toContain('label="One"')
   })
 
+  it('restates the most actionable on-screen controls first when there are too many to repeat', () => {
+    const crowded = (snapshotId: string, title: string): ComputerUseSnapshot => {
+      const state = buttons(snapshotId, [])
+      for (let index = 0; index < 60; index++)
+        state.nodes.push({
+          elementId: `b${index}`,
+          role: 'AXButton',
+          label: `Row ${index}`,
+          actions: ['AXPress'],
+          windowId: '1',
+          x: 0,
+          y: index * 4,
+          width: 20,
+          height: 4,
+        })
+      state.nodes.push(
+        { elementId: 'title', role: 'AXStaticText', label: title, actions: [] },
+        {
+          elementId: 'date',
+          role: 'AXTextField',
+          label: 'Add Date',
+          actions: [],
+          editable: true,
+          windowId: '1',
+          x: 100,
+          y: 10,
+          width: 80,
+          height: 20,
+        }
+      )
+      return state
+    }
+    computerToolResultForModel(crowded('h1', 'Draft'))
+    const result = computerToolResultForModel(click(crowded('h2', 'Final')), {
+      ...stable,
+      baseSnapshotId: 'h1',
+    })
+    expect(field(result, 'changedSince')).toBe('h1')
+    expect(tree(result)).toContain('date AXTextField label="Add Date"')
+    expect(tree(result)).not.toContain('label="Row 59"')
+  })
+
   it('folds earlier change lists into what the next action is compared against', () => {
     computerToolResultForModel(buttons('d1', labels))
     const renamed = [...labels.slice(0, 5), 'Renamed']

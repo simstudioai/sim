@@ -12,7 +12,7 @@ const encoder = new TextEncoder()
 /** Change-only observations in a row before a full tree again, so a condensed context recovers. */
 const MAX_CHAINED_CHANGES = 4
 
-/** Unchanged on-screen fields and controls a change list repeats, so the next step stays in view. */
+/** Unchanged on-screen fields and controls a change list restates, most actionable first. */
 const MAX_RESTATED_CONTROLS = 40
 
 const CONTROL_ROLES = new Set([
@@ -287,54 +287,6 @@ function snapshotForModel(result: ComputerUseSnapshot, envelopeBytes = 0, base?:
       node.y + node.height > selectedWindow.y &&
       node.y < selectedWindow.y + selectedWindow.height
     )
-  const changes = base && changesSince(base, result, shown, rows)
-  if (changes) {
-    /**
-     * Unchanged fields and controls on screen are listed again, so what the model can act on next
-     * stays in view instead of only in an earlier observation.
-     */
-    const changedIds = new Set(changes.ids)
-    const ids = [
-      ...changes.ids,
-      ...shown
-        .filter(
-          (node) =>
-            !changedIds.has(node.elementId) &&
-            (node.editable || CONTROL_ROLES.has(node.role)) &&
-            onScreen(node)
-        )
-        .slice(0, MAX_RESTATED_CONTROLS)
-        .map((node) => node.elementId),
-    ]
-    /** Rows the model holds after this list; a parent it has never been sent is left out of a row. */
-    const sent = new Set([...base.rows.keys()].filter((id) => rows.has(id)))
-    for (const id of ids) sent.add(id)
-    /** A row sent without its parent link is sent again once that parent is first listed. */
-    const newlySent = new Set(ids.filter((id) => !base.rows.has(id)))
-    const listedIds = new Set(ids)
-    const relinked = [...sent].filter((id) => {
-      const parent = shownParent.get(id)
-      return !listedIds.has(id) && parent !== undefined && newlySent.has(parent)
-    })
-    const listed = [...ids, ...relinked].flatMap((id) => {
-      const node = byId.get(id)
-      return node ? [[id, nodeRow(node, shownParent.get(id), state.windowId, sent)] as const] : []
-    })
-    const changed = {
-      ...model,
-      treeFormat: `${model.treeFormat} Only rows added or changed since snapshot ${base.snapshotId}, and the fields and controls on screen, are listed: every other row of that snapshot is unchanged and keeps its elementId, and removedElementIds are no longer shown. Use get_app_state for the whole tree.`,
-      changedSince: base.snapshotId,
-      accessibilityTree: listed.map(([, row]) => row).join('\n'),
-      removedElementIds: changes.removed,
-      omittedNodeCount: shown.length - sent.size,
-    }
-    if (jsonBytes(changed) + envelopeBytes <= MAX_STATE_BYTES) {
-      const known = new Map(base.rows)
-      for (const id of changes.removed) known.delete(id)
-      for (const [id, row] of listed) known.set(id, row)
-      return { ...changed, ...finish(sent.size, known, base.changesSinceFull + 1) }
-    }
-  }
   const priority = (node: SnapshotNode) => {
     const visible = onScreen(node)
     const control = CONTROL_ROLES.has(node.role)
@@ -356,6 +308,52 @@ function snapshotForModel(result: ComputerUseSnapshot, envelopeBytes = 0, base?:
                 ? 20
                 : 0) + (visible ? 15 : 0)
     )
+  }
+  const changes = base && changesSince(base, result, shown, rows)
+  if (changes) {
+    const changedIds = new Set(changes.ids)
+    const restated = shown
+      .filter(
+        (node) =>
+          !changedIds.has(node.elementId) &&
+          (node.editable || CONTROL_ROLES.has(node.role)) &&
+          onScreen(node)
+      )
+      .sort((left, right) => priority(right) - priority(left))
+      .slice(0, MAX_RESTATED_CONTROLS)
+      .map((node) => node.elementId)
+    /** Restated rows are dropped before a change list gives way to a whole tree for size. */
+    for (const extra of restated.length ? [restated, []] : [[]]) {
+      const ids = [...changes.ids, ...extra]
+      /** Rows the model holds after this list; a parent it has never been sent is left out of a row. */
+      const sent = new Set([...base.rows.keys()].filter((id) => rows.has(id)))
+      for (const id of ids) sent.add(id)
+      /** A row sent without its parent link is sent again once that parent is first listed. */
+      const newlySent = new Set(ids.filter((id) => !base.rows.has(id)))
+      const listedIds = new Set(ids)
+      const relinked = [...sent].filter((id) => {
+        const parent = shownParent.get(id)
+        return !listedIds.has(id) && parent !== undefined && newlySent.has(parent)
+      })
+      const listed = [...ids, ...relinked].flatMap((id) => {
+        const node = byId.get(id)
+        return node ? [[id, nodeRow(node, shownParent.get(id), state.windowId, sent)] as const] : []
+      })
+      const changed = {
+        ...model,
+        treeFormat: `${model.treeFormat} Only rows added or changed since snapshot ${base.snapshotId} are listed, plus up to ${MAX_RESTATED_CONTROLS} unchanged fields and controls on screen restated so the next step stays in view: every other row of that snapshot is unchanged and keeps its elementId, and removedElementIds are no longer shown. Use get_app_state for the whole tree.`,
+        changedSince: base.snapshotId,
+        accessibilityTree: listed.map(([, row]) => row).join('\n'),
+        removedElementIds: changes.removed,
+        omittedNodeCount: shown.length - sent.size,
+      }
+      if (jsonBytes(changed) + envelopeBytes <= MAX_STATE_BYTES) {
+        const known = new Map(base.rows)
+        for (const id of changes.removed) known.delete(id)
+        for (const [id, row] of listed) known.set(id, row)
+        return { ...changed, ...finish(sent.size, known, base.changesSinceFull + 1) }
+      }
+    }
   }
   const selected = new Set<string>()
   let bytes = jsonBytes(model) + envelopeBytes
