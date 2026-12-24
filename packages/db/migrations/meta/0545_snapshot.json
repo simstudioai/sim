@@ -1860,6 +1860,13 @@
           "notNull": true,
           "default": 0
         },
+        "parts_left": {
+          "name": "parts_left",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "lease_token": {
           "name": "lease_token",
           "type": "text",

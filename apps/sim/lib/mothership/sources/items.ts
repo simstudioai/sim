@@ -496,7 +496,13 @@ export async function expediteItem(tx: DbOrTx, itemId: string): Promise<void> {
 export type ItemChanges = Partial<
   Pick<
     typeof item.$inferInsert,
-    'deliveredVersion' | 'deliveredAccess' | 'deliveredParts' | 'progress' | 'status' | 'attempts'
+    | 'deliveredVersion'
+    | 'deliveredAccess'
+    | 'deliveredParts'
+    | 'partsLeft'
+    | 'progress'
+    | 'status'
+    | 'attempts'
   >
 >
 
@@ -505,6 +511,7 @@ export const UNDELIVERED = {
   deliveredVersion: null,
   deliveredAccess: null,
   deliveredParts: 0,
+  partsLeft: false,
 } as const
 
 /** Records what became of an item while its worker goes on holding it. */

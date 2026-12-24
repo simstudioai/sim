@@ -11997,6 +11997,11 @@ export const assistantSourceItem = pgTable(
     deliveredVersion: text('delivered_version'),
     deliveredAccess: text('delivered_access'),
     deliveredParts: integer('delivered_parts').notNull().default(0),
+    /**
+     * The memory refused the last save and would not take its parts away either. They are still
+     * its own, under access it was never told of, so they are taken away rather than passed on.
+     */
+    partsLeft: boolean('parts_left').notNull().default(false),
     leaseToken: text('lease_token'),
     leaseExpiresAt: timestamp('lease_expires_at'),
     /** Something asked for the item again while a worker held it, so finishing keeps it due. */

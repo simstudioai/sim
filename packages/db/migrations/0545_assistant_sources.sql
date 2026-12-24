@@ -37,6 +37,7 @@ CREATE TABLE "assistant_source_item" (
 	"delivered_version" text,
 	"delivered_access" text,
 	"delivered_parts" integer DEFAULT 0 NOT NULL,
+	"parts_left" boolean DEFAULT false NOT NULL,
 	"lease_token" text,
 	"lease_expires_at" timestamp,
 	"requested_while_held" boolean DEFAULT false NOT NULL,

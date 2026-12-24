@@ -2879,6 +2879,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'deliveredVersion',
     'deliveredAccess',
     'deliveredParts',
+    'partsLeft',
     'leaseToken',
     'leaseExpiresAt',
     'requestedWhileHeld',

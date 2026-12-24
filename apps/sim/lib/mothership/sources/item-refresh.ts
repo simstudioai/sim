@@ -356,13 +356,6 @@ async function takeOutOldCopy(row: SourceItemRow, signal?: AbortSignal): Promise
 const isTakenBack = (outcome: SourceOutcome | undefined) =>
   outcome === 'applied' || outcome === 'unchanged'
 
-/**
- * Parts the memory would not take away when it refused a save: still its own, under access it was
- * never told of, so they go rather than being passed on to anyone.
- */
-const hasLeftParts = (row: SourceItemRow) =>
-  row.deliveredParts > 0 && row.deliveredAccess === null && row.deliveredVersion !== null
-
 /** Takes away what a refused save left, its version kept so it is read again only once it changes. */
 async function takeOutLeftParts(
   row: SourceItemRow,
@@ -370,12 +363,14 @@ async function takeOutLeftParts(
   signal?: AbortSignal
 ): Promise<ItemChanges | undefined> {
   const outcomes = await deliver(row.organizationId, [removalOf(row, observedAt)], signal)
-  return isTakenBack(outcomes.get(row.id)) ? { deliveredParts: 0, attempts: 0 } : undefined
+  return isTakenBack(outcomes.get(row.id))
+    ? { deliveredParts: 0, partsLeft: false, attempts: 0 }
+    : undefined
 }
 
 /** Gives a document that could not be read again who can open it now, if that changed. */
 async function passOnAccessAlone(batch: Batch, row: SourceItemRow): Promise<ItemChanges> {
-  if (hasLeftParts(row)) return (await takeOutLeftParts(row, batch.observedAt, batch.signal)) ?? {}
+  if (row.partsLeft) return (await takeOutLeftParts(row, batch.observedAt, batch.signal)) ?? {}
   const observers = observersOf(batch, row)
   if (!row.deliveredParts || !observers.length || row.deliveredAccess === accessHash(observers))
     return {}
@@ -476,7 +471,7 @@ async function passOnAccess(batch: Batch, documents: SourceItemRow[]): Promise<S
     if (!observers.length || row.status === 'gone') lost.push(row)
     else if (row.deliveredVersion !== row.version || (rereadAt && rereadAt.getTime() <= now))
       unread.push(row)
-    else if (hasLeftParts(row)) leftOver.push(row)
+    else if (row.partsLeft) leftOver.push(row)
     else if (row.deliveredParts && row.deliveredAccess !== accessHash(observers)) retagged.push(row)
     else settled.push(row)
   }
@@ -940,7 +935,7 @@ export async function saveDocument(
     next: isLeft ? new Date(Date.now() + REFUSED_RETRY_MS) : rereadAt,
     /**
      * Left on record, the parts are taken away when it is next due, without reading it again: its
-     * version stays, and its access, unknown to the memory, is what sends them to be removed.
+     * version stays, and `partsLeft` sends them to be removed.
      */
     changes: {
       status: 'active',
@@ -951,6 +946,7 @@ export async function saveDocument(
           ? Math.max(parts.length, row.deliveredParts)
           : 0
         : parts.length,
+      partsLeft: isLeft,
       progress: rereadAt && { rereadAt: rereadAt.toISOString() },
       attempts: 0,
     },
@@ -1003,8 +999,7 @@ async function retagPlace(
           gt(assistantSourceItem.id, after),
           gt(assistantSourceItem.deliveredParts, 0),
           /** What a refused save left has no access to bring up to date: it is taken away instead. */
-          sql`NOT (${assistantSourceItem.deliveredAccess} IS NULL
-            AND ${assistantSourceItem.deliveredVersion} IS NOT NULL)`,
+          eq(assistantSourceItem.partsLeft, false),
           sql`${assistantSourceItem.deliveredAccess} IS DISTINCT FROM ${hash}`,
           ne(assistantSourceItem.status, 'gone'),
           or(
