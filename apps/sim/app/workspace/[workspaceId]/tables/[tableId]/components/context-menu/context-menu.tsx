@@ -1,4 +1,4 @@
-import { DropdownMenuItem, DropdownMenuSeparator, PositionedMenu } from '@sim/emcn'
+import { PositionedMenu } from '@sim/emcn'
 import {
   ArrowDown,
   ArrowUp,
@@ -13,7 +13,6 @@ import {
   Trash,
 } from '@sim/emcn/icons'
 import { formatCount } from '@sim/utils/formatting'
-import { LockedMenuRow } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/locked-menu-row'
 import type { ContextMenuState } from '../../types'
 
 /**
@@ -148,21 +147,10 @@ export function ContextMenu({
       ? `Add ${formatCount(addToChatRows)} rows to chat`
       : 'Add row to chat'
 
-  /**
-   * Whether anything renders above the sibling-creating inserts. Each term is the
-   * exact render condition of its item, so the rule can never lead the menu.
-   *
-   * @see `.claude/rules/sim-list-ordering.md` — a rule marks a change in what the
-   * action acts on.
-   */
-  const hasCellScopedActions =
-    Boolean(onAddToChat) ||
-    Boolean(canEdit && contextMenu.columnName && canEditCell) ||
-    Boolean(onFilterByCellValue) ||
-    Boolean(hasWorkflowColumns && onRunWorkflows) ||
-    Boolean(hasWorkflowColumns && onRefreshWorkflows) ||
-    Boolean(hasWorkflowColumns && onStopWorkflows && runningInSelectionCount > 0) ||
-    Boolean(canViewExecution && onViewExecution)
+  const locked = (reason: string | undefined) => ({
+    disabled: Boolean(reason),
+    disabledReason: reason,
+  })
 
   return (
     <PositionedMenu
@@ -170,102 +158,96 @@ export function ContextMenu({
       position={contextMenu.position}
       onClose={onClose}
       className={CONTENT_WIDTH_CLASS}
-    >
-      {onAddToChat && (
-        <DropdownMenuItem onSelect={onAddToChat}>
-          <Blimp />
-          {addToChatLabel}
-        </DropdownMenuItem>
-      )}
-      {canEdit && contextMenu.columnName && canEditCell && (
-        <LockedMenuRow reason={updateLockedReason}>
-          <DropdownMenuItem disabled={Boolean(updateLockedReason)} onSelect={onEditCell}>
-            <Pencil />
-            Edit cell
-          </DropdownMenuItem>
-        </LockedMenuRow>
-      )}
-      {/* Cell-scoped like Edit cell above it, and a read action every viewer
-            can take — deliberately not gated on `canEdit` or a lock. The grid only
-            supplies the handler for a cell that has a filter to offer. */}
-      {onFilterByCellValue && (
-        <DropdownMenuItem onSelect={onFilterByCellValue}>
-          <ListFilter />
-          Filter by cell value
-        </DropdownMenuItem>
-      )}
-      {/* Run, Re-run, Stop, then View execution — the order the action bar
-            presents the same four, so the user reads one sequence in both.
-
-            Not gated on the update lock: these write only workflow-output columns,
-            which the update lock exempts, and Stop is a cancel rather than a
-            write. Their handlers are already withheld without edit permission. */}
-      {hasWorkflowColumns && onRunWorkflows && (
-        <LockedMenuRow reason={runPausedReason}>
-          <DropdownMenuItem disabled={Boolean(runPausedReason)} onSelect={onRunWorkflows}>
-            <PlayOutline />
-            {runLabel}
-          </DropdownMenuItem>
-        </LockedMenuRow>
-      )}
-      {hasWorkflowColumns && onRefreshWorkflows && (
-        <LockedMenuRow reason={runPausedReason}>
-          <DropdownMenuItem disabled={Boolean(runPausedReason)} onSelect={onRefreshWorkflows}>
-            <RefreshCw />
-            {refreshLabel}
-          </DropdownMenuItem>
-        </LockedMenuRow>
-      )}
-      {hasWorkflowColumns && onStopWorkflows && runningInSelectionCount > 0 && (
-        <LockedMenuRow reason={runPausedReason}>
-          <DropdownMenuItem disabled={Boolean(runPausedReason)} onSelect={onStopWorkflows}>
-            <Square className='size-3.5 text-[var(--text-icon)]' />
-            {stopLabel}
-          </DropdownMenuItem>
-        </LockedMenuRow>
-      )}
-      {canViewExecution && onViewExecution && (
-        <DropdownMenuItem onSelect={onViewExecution}>
-          <Eye />
-          View execution
-        </DropdownMenuItem>
-      )}
-      {/* Stops acting on the clicked cell/row and starts creating siblings. Every
-            item above is conditional, so the rule is guarded on all of them. */}
-      {canEdit && (
-        <>
-          {hasCellScopedActions && <DropdownMenuSeparator />}
-          <LockedMenuRow reason={insertLockedReason}>
-            <DropdownMenuItem disabled={Boolean(insertLockedReason)} onSelect={onInsertAbove}>
-              <ArrowUp />
-              Insert row above
-            </DropdownMenuItem>
-          </LockedMenuRow>
-          <LockedMenuRow reason={insertLockedReason}>
-            <DropdownMenuItem disabled={Boolean(insertLockedReason)} onSelect={onInsertBelow}>
-              <ArrowDown />
-              Insert row below
-            </DropdownMenuItem>
-          </LockedMenuRow>
-          <LockedMenuRow reason={duplicateBlockedReason}>
-            <DropdownMenuItem disabled={Boolean(duplicateBlockedReason)} onSelect={onDuplicate}>
-              <Duplicate />
-              Duplicate row
-            </DropdownMenuItem>
-          </LockedMenuRow>
-          <DropdownMenuSeparator />
-          <LockedMenuRow reason={deleteLockedReason}>
-            <DropdownMenuItem
-              variant='destructive'
-              disabled={Boolean(deleteLockedReason)}
-              onSelect={onDelete}
-            >
-              <Trash />
-              {deleteLabel}
-            </DropdownMenuItem>
-          </LockedMenuRow>
-        </>
-      )}
-    </PositionedMenu>
+      actions={() => [
+        onAddToChat && {
+          id: 'add-to-chat',
+          label: addToChatLabel,
+          icon: Blimp,
+          onSelect: onAddToChat,
+        },
+        canEdit &&
+          contextMenu.columnName &&
+          canEditCell && {
+            id: 'edit-cell',
+            label: 'Edit cell',
+            icon: Pencil,
+            onSelect: onEditCell,
+            ...locked(updateLockedReason),
+          },
+        // A read action every viewer can take, cell-scoped like Edit cell; the grid supplies the
+        // handler only for a cell that has a filter to offer.
+        onFilterByCellValue && {
+          id: 'filter-by-cell',
+          label: 'Filter by cell value',
+          icon: ListFilter,
+          onSelect: onFilterByCellValue,
+        },
+        // Run, Re-run, Stop, then View execution, as the selection's commands present them. Not
+        // gated on the update lock: they write only workflow-output columns, which it exempts.
+        hasWorkflowColumns &&
+          onRunWorkflows && {
+            id: 'run',
+            label: runLabel,
+            icon: PlayOutline,
+            onSelect: onRunWorkflows,
+            ...locked(runPausedReason),
+          },
+        hasWorkflowColumns &&
+          onRefreshWorkflows && {
+            id: 'rerun',
+            label: refreshLabel,
+            icon: RefreshCw,
+            onSelect: onRefreshWorkflows,
+            ...locked(runPausedReason),
+          },
+        hasWorkflowColumns &&
+          onStopWorkflows &&
+          runningInSelectionCount > 0 && {
+            id: 'stop',
+            label: stopLabel,
+            icon: Square,
+            onSelect: onStopWorkflows,
+            ...locked(runPausedReason),
+          },
+        canViewExecution &&
+          onViewExecution && {
+            id: 'view-execution',
+            label: 'View execution',
+            icon: Eye,
+            onSelect: onViewExecution,
+          },
+        // A rule where the rows stop acting on the clicked cell and start creating siblings.
+        canEdit && {
+          id: 'insert-above',
+          label: 'Insert row above',
+          icon: ArrowUp,
+          onSelect: onInsertAbove,
+          separatorBefore: true,
+          ...locked(insertLockedReason),
+        },
+        canEdit && {
+          id: 'insert-below',
+          label: 'Insert row below',
+          icon: ArrowDown,
+          onSelect: onInsertBelow,
+          ...locked(insertLockedReason),
+        },
+        canEdit && {
+          id: 'duplicate',
+          label: 'Duplicate row',
+          icon: Duplicate,
+          onSelect: onDuplicate,
+          ...locked(duplicateBlockedReason),
+        },
+        canEdit && {
+          id: 'delete',
+          label: deleteLabel,
+          icon: Trash,
+          onSelect: onDelete,
+          destructive: true,
+          ...locked(deleteLockedReason),
+        },
+      ]}
+    />
   )
 }
