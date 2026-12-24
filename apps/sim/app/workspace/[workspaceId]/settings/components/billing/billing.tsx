@@ -1,5 +1,16 @@
 'use client'
-import { ActivityRow, Badge, Chip, ChipLink, Credit, OverflowText, Switch, toast } from '@sim/emcn'
+import { useState } from 'react'
+import {
+  ActivityRow,
+  Badge,
+  Chip,
+  ChipConfirmModal,
+  ChipLink,
+  Credit,
+  OverflowText,
+  Switch,
+  toast,
+} from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { isOrgAdminRole } from '@sim/platform-authz/predicates'
 import { formatDate } from '@sim/utils/formatting'
@@ -142,9 +153,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
     enabled: !isOrganizationScope,
   })
   const {
-    error: subscriptionError,
     isFetchedAfterMount: isSubscriptionFetchedAfterMount,
-    isFetching: isSubscriptionFetching,
     isLoading: isSubscriptionLoading,
     refetch: refetchSubscription,
   } = subscriptionQuery
@@ -157,9 +166,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
     enabled: isOrganizationScope,
   })
   const {
-    error: organizationBillingError,
     isFetchedAfterMount: isOrganizationBillingFetchedAfterMount,
-    isFetching: isOrganizationBillingFetching,
     isLoading: isOrgBillingLoading,
     refetch: refetchOrganizationBilling,
   } = organizationBillingQuery
@@ -189,6 +196,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
   const betterAuthSubscription = useSubscription()
   const openBillingPortal = useOpenBillingPortal()
   const endProTrial = useEndProTrial()
+  const [confirmingPaidPlan, setConfirmingPaidPlan] = useState(false)
 
   const organizationBilling = organizationBillingData?.data
   const enterpriseSelfServe = isOrganizationScope
@@ -212,8 +220,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
   const isFetchedAfterMount = isOrganizationScope
     ? isOrganizationBillingFetchedAfterMount
     : isSubscriptionFetchedAfterMount
-  const isFetching = isOrganizationScope ? isOrganizationBillingFetching : isSubscriptionFetching
-  const billingError = isOrganizationScope ? organizationBillingError : subscriptionError
+  const billingQuery = isOrganizationScope ? organizationBillingQuery : subscriptionQuery
 
   const subscription = {
     isFree: isFree(plan),
@@ -422,14 +429,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
   if (isOrganizationScope ? !organizationBilling : !subscriptionData?.data) {
     return (
       <SettingsPanel>
-        <ResourceLoadError
-          message={getUserFacingErrorMessage(billingError, "Couldn't load billing information")}
-          isRetrying={isFetching}
-          onRetry={() => {
-            if (isOrganizationScope) void refetchOrganizationBilling()
-            else void refetchSubscription()
-          }}
-        />
+        <QueryLoadError query={billingQuery} fallback="Couldn't load billing information" />
       </SettingsPanel>
     )
   }
@@ -511,15 +511,8 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
 
   return (
     <SettingsPanel>
-      {billingError && (
-        <ResourceLoadError
-          message={getUserFacingErrorMessage(billingError, "Couldn't load billing information")}
-          isRetrying={isFetching}
-          onRetry={() => {
-            if (isOrganizationScope) void refetchOrganizationBilling()
-            else void refetchSubscription()
-          }}
-        />
+      {billingQuery.error && (
+        <QueryLoadError query={billingQuery} fallback="Couldn't load billing information" />
       )}
       {marketplaceBilling.error && (
         <ResourceLoadError
@@ -662,12 +655,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
               <Chip
                 variant='border-shadow'
                 disabled={endProTrial.isPending}
-                onClick={() =>
-                  endProTrial.mutate(undefined, {
-                    onSuccess: () => toast.success('Your paid plan has started'),
-                    onError: (error) => toastError("Couldn't start your paid plan", error),
-                  })
-                }
+                onClick={() => setConfirmingPaidPlan(true)}
               >
                 Start paid plan
               </Chip>
@@ -682,7 +670,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
               canManage={permissions.canManageEnterprisePayment}
             />
           ) : (
-            canManageBilling && (
+            (canManageBilling || hasPaymentProblem) && (
               <SettingsRow
                 label='Payment method'
                 description={
@@ -691,13 +679,15 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
                   ) : undefined
                 }
               >
-                <Chip
-                  variant='border-shadow'
-                  disabled={openBillingPortal.isPending}
-                  onClick={handleOpenBillingPortal}
-                >
-                  Manage in Stripe
-                </Chip>
+                {canManageBilling && (
+                  <Chip
+                    variant='border-shadow'
+                    disabled={openBillingPortal.isPending}
+                    onClick={handleOpenBillingPortal}
+                  >
+                    Manage in Stripe
+                  </Chip>
+                )}
               </SettingsRow>
             )
           )}
@@ -781,6 +771,22 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
       {!isOrganizationScope && !subscription.isEnterprise && (
         <CreditUsageSection href={creditUsageHref} />
       )}
+
+      <ChipConfirmModal
+        open={confirmingPaidPlan}
+        onOpenChange={setConfirmingPaidPlan}
+        title='Start paid plan'
+        text='Your free trial ends now and your card is charged for the plan today'
+        confirm={{
+          label: 'Start paid plan',
+          variant: 'primary',
+          pendingLabel: 'Starting…',
+          onClick: async () => {
+            await endProTrial.mutateAsync(undefined)
+            toast.success('Your paid plan has started')
+          },
+        }}
+      />
 
       {sponsorshipActions && billingOrganizationId && (
         <SponsorshipModals
