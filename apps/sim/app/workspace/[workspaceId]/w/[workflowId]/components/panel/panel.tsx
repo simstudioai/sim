@@ -409,7 +409,7 @@ export const Panel = memo(function Panel() {
   const { listChat, skipAutoSelect } = useCopilotChatSync({
     workflowId: activeWorkflowId ?? undefined,
     enabled: isCopilotTabAvailable,
-    chats: copilotChatsRead,
+    chats: readableData(copilotChatsQuery),
     chatId: copilotChatId,
     resolvedChatId: copilotResolvedChatId,
     setChatId: setCopilotChatId,
