@@ -50,6 +50,7 @@ export const confluenceSource: SourceProvider = {
   budgets: atlassianBudgets('confluence'),
   ownsTenant: reachesSite('Confluence'),
   documents: ['page'],
+  rereadMs: 28 * 24 * 60 * 60_000,
 
   async list(session, task) {
     if (!task.tenant) return siteListings(session, 'Confluence')

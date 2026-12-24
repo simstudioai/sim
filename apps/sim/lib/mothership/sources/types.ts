@@ -126,9 +126,9 @@ export interface SourceProvider {
     page: { since: Date; startedAt: Date; cursor?: string }
   ): Promise<{ nodes: SourceNode[]; cursor?: string }>
   /**
-   * The longest a settled document goes without being read again, where documents take their
-   * place's access. It may have been restricted, moved or deleted since, and where the account that
-   * lists the place no longer sees it, the listing cannot say so.
+   * The longest a settled document goes without being read again; it is read at a random point
+   * between half and all of it. It may have been restricted, moved or deleted in a way no listing
+   * shows, or the memory may have lost its copy, and only a read puts either right.
    */
   rereadMs?: number
   /** Reads a document, or null when it may not be kept or no longer says anything. */

@@ -1441,6 +1441,21 @@ describe('refreshing documents', () => {
     })
   })
 
+  it('reads a Confluence page again within four weeks, so a copy the memory lost comes back', async () => {
+    const ada = await addConfluence()
+    confluence.add({ id: 'plans', readers: [ada.credentialId] })
+    await list(ada)
+    await refresh()
+    memory.documents.clear()
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 28 * DAY_MS + 60_000 })
+    try {
+      await refresh()
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(Object.keys(memory.readableBy(ada.token))).toEqual(['plans'])
+  })
+
   it('starts a listing over once the page it saved is refused', async () => {
     const ada = await addLinear()
     linear.addTeam({ id: 'eng', name: 'Engineering' })
