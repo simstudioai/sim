@@ -1,16 +1,11 @@
 'use client'
 
-import { useState } from 'react'
-import { Calendar, Chip, ChipDropdown, Popover, PopoverContent, PopoverTrigger } from '@sim/emcn'
-import { Check, ChevronDown, ChevronLeft, Clock, RefreshCw } from '@sim/emcn/icons'
+import { Chip, ChipDropdown } from '@sim/emcn'
+import { Clock, RefreshCw } from '@sim/emcn/icons'
 import { getBrowserTimezone, zonedWallClock } from '@sim/utils/timezone'
 import { DASHBOARD_RANGES, type DashboardRange } from '@/lib/dashboards/spec'
-import {
-  DASHBOARD_RANGE_LABELS,
-  dashboardRangeText,
-  dashboardTimeLabel,
-  type DashboardTimeRange,
-} from '@/lib/dashboards/time'
+import { DASHBOARD_RANGE_LABELS, type DashboardTimeRange } from '@/lib/dashboards/time'
+import { DateRangeFilter } from '@/app/workspace/[workspaceId]/components/date-range-filter'
 
 interface DashboardControlsProps {
   period: DashboardRange | 'custom'
@@ -24,10 +19,14 @@ interface DashboardControlsProps {
   onZoneChange: (zone: 'utc' | 'local') => void
   onRefresh: () => void
 }
-const RANGE_OPTIONS = DASHBOARD_RANGES.map((value) => ({
-  value,
-  label: DASHBOARD_RANGE_LABELS[value],
-}))
+
+const RANGE_OPTIONS = [
+  ...DASHBOARD_RANGES.map((value) => ({ value, label: DASHBOARD_RANGE_LABELS[value] })),
+  { value: 'custom', label: 'Custom range' },
+]
+
+const isDashboardRange = (value: string): value is DashboardRange =>
+  (DASHBOARD_RANGES as readonly string[]).includes(value)
 
 export function DashboardControls({
   period,
@@ -41,86 +40,33 @@ export function DashboardControls({
   onZoneChange,
   onRefresh,
 }: DashboardControlsProps) {
-  const [open, setOpen] = useState(false)
-  const [custom, setCustom] = useState(false)
   const localTimeZone = getBrowserTimezone()
   const zoneLabel =
     new Intl.DateTimeFormat('en-US', { timeZone: localTimeZone, timeZoneName: 'short' })
       .formatToParts(new Date(range.to))
       .find((part) => part.type === 'timeZoneName')?.value ?? localTimeZone
-  const fromLocal = zonedWallClock(new Date(range.from), timeZone)
-  const toLocal = zonedWallClock(new Date(Date.parse(range.to) - 1), timeZone)
-  const label =
-    period === 'custom'
-      ? rangeError
-        ? 'Custom: choose range'
-        : `Custom: ${dashboardRangeText(range, timeZone)}`
-      : DASHBOARD_RANGE_LABELS[period]
+  const hasCustomRange = period === 'custom' && !rangeError
   return (
-    <div className='flex w-90 max-w-full shrink-0 items-center gap-2'>
-      <Popover
-        open={open}
-        onOpenChange={(next) => {
-          setOpen(next)
-          if (next) setCustom(period === 'custom')
+    <div className='flex max-w-full shrink-0 flex-wrap items-center gap-2'>
+      <DateRangeFilter
+        variant='ghost'
+        showTime
+        align='end'
+        options={RANGE_OPTIONS}
+        customValue='custom'
+        value={period}
+        startDate={hasCustomRange ? zonedWallClock(new Date(range.from), timeZone) : undefined}
+        endDate={
+          hasCustomRange ? zonedWallClock(new Date(Date.parse(range.to) - 1), timeZone) : undefined
+        }
+        onPresetChange={(value) => {
+          if (isDashboardRange(value)) onPeriodChange(value)
         }}
-      >
-        <PopoverTrigger asChild>
-          <Chip
-            variant='border-shadow'
-            rightIcon={ChevronDown}
-            className='min-w-0 flex-1'
-            aria-label='Dashboard time range'
-            title={`${dashboardTimeLabel(range.from, timeZone)} – ${dashboardTimeLabel(range.to, timeZone)} (end excluded)`}
-          >
-            {label}
-          </Chip>
-        </PopoverTrigger>
-        <PopoverContent align='end' sideOffset={6} border className='w-70' maxHeight={620}>
-          {custom ? (
-            <div>
-              <Chip leftIcon={ChevronLeft} onClick={() => setCustom(false)}>
-                Time ranges
-              </Chip>
-              <Calendar
-                mode='range'
-                className='w-full'
-                showTime
-                today={zonedWallClock(new Date(), timeZone).slice(0, 10)}
-                startDate={fromLocal}
-                endDate={toLocal}
-                onRangeChange={(from, to) => {
-                  if (onCalendarChange(from, to)) setOpen(false)
-                }}
-                onCancel={() => setOpen(false)}
-              />
-            </div>
-          ) : (
-            <div className='flex flex-col gap-1'>
-              {RANGE_OPTIONS.map((option) => (
-                <Chip
-                  key={option.value}
-                  fullWidth
-                  active={period === option.value}
-                  rightIcon={period === option.value ? Check : undefined}
-                  onClick={() => {
-                    onPeriodChange(option.value)
-                    setOpen(false)
-                  }}
-                >
-                  {option.label}
-                </Chip>
-              ))}
-              <Chip fullWidth onClick={() => setCustom(true)}>
-                Custom range
-              </Chip>
-            </div>
-          )}
-        </PopoverContent>
-      </Popover>
+        onRangeChange={onCalendarChange}
+      />
       <ChipDropdown
         aria-label='Dashboard timezone'
-        variant='border-shadow'
+        variant='ghost'
         leftIcon={Clock}
         className='shrink-0'
         value={zone}
