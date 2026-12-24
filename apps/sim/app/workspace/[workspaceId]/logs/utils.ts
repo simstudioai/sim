@@ -16,6 +16,10 @@ import { formatRelativeTime } from '@sim/utils/formatting'
 import { format } from 'date-fns'
 import { getIntegrationMetadata } from '@/lib/logs/get-trigger-options'
 import { DELETED_WORKFLOW_LABEL } from '@/lib/workflows/labels'
+import {
+  StatusText,
+  type StatusTone,
+} from '@/app/workspace/[workspaceId]/components/resource/components/status-text'
 import { getBlockDisplay } from '@/blocks/display'
 import { CORE_TRIGGER_TYPES, type CoreTriggerType } from '@/stores/logs/filters/types'
 
@@ -91,10 +95,7 @@ export const STATUS_CONFIG: Record<
   LogStatus,
   {
     label: string
-    /** The status's ink, for the filter option's dot. */
-    color: string
-    /** The same ink as a text class, for the status label. */
-    textClass: string
+    tone: StatusTone
     /**
      * Whether this status is a filter option: only the levels `list-logs.ts` filters on, so not
      * intermediary states (cancelling) or Cancelled.
@@ -102,48 +103,13 @@ export const STATUS_CONFIG: Record<
     filterable: boolean
   }
 > = {
-  error: {
-    label: 'Failed',
-    color: 'var(--text-error)',
-    textClass: 'text-[var(--text-error)]',
-    filterable: true,
-  },
-  pending: {
-    label: 'Pending',
-    color: 'var(--warning)',
-    textClass: 'text-[var(--warning)]',
-    filterable: true,
-  },
-  running: {
-    label: 'Running',
-    color: 'var(--brand-blue)',
-    textClass: 'text-[var(--brand-blue)]',
-    filterable: true,
-  },
-  redacting: {
-    label: 'Redacting',
-    color: 'var(--text-muted)',
-    textClass: 'text-[var(--text-muted)]',
-    filterable: false,
-  },
-  cancelling: {
-    label: 'Cancelling…',
-    color: 'var(--text-muted)',
-    textClass: 'text-[var(--text-muted)]',
-    filterable: false,
-  },
-  cancelled: {
-    label: 'Cancelled',
-    color: 'var(--text-muted)',
-    textClass: 'text-[var(--text-muted)]',
-    filterable: false,
-  },
-  info: {
-    label: 'Completed',
-    color: 'var(--text-muted)',
-    textClass: 'text-[var(--text-muted)]',
-    filterable: true,
-  },
+  error: { label: 'Failed', tone: 'failed', filterable: true },
+  pending: { label: 'Pending', tone: 'settled', filterable: true },
+  running: { label: 'Running', tone: 'active', filterable: true },
+  redacting: { label: 'Redacting', tone: 'settled', filterable: false },
+  cancelling: { label: 'Cancelling…', tone: 'settled', filterable: false },
+  cancelled: { label: 'Cancelled', tone: 'settled', filterable: false },
+  info: { label: 'Completed', tone: 'settled', filterable: true },
 }
 
 interface RunStatusTextProps {
@@ -152,17 +118,10 @@ interface RunStatusTextProps {
   className?: string
 }
 
-/**
- * A run's status as coloured text, never a badge: running in the accent, failed in error ink,
- * pending in warning ink, and everything settled in muted ink so the exceptions stand out.
- */
+/** A run's status as {@link StatusText}: running in the accent, failed in error ink, the rest muted. */
 export function RunStatusText({ status, className }: RunStatusTextProps) {
   const config = STATUS_CONFIG[status]
-  return React.createElement(
-    'span',
-    { className: cn('truncate whitespace-nowrap', config.textClass, className) },
-    config.label
-  )
+  return React.createElement(StatusText, { tone: config.tone, className }, config.label)
 }
 
 /** Each core trigger's glyph, so a core trigger's word lines up with an integration's brand mark. */

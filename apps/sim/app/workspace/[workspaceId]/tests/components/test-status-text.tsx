@@ -1,27 +1,26 @@
-import { cn } from '@sim/emcn'
 import type { WorkflowTestRecord } from '@/lib/api/contracts/workflow-tests'
+import {
+  StatusText,
+  type StatusTone,
+} from '@/app/workspace/[workspaceId]/components/resource/components/status-text'
 
 type TestStatus = WorkflowTestRecord['status']
 
-const TEST_STATUS: Record<TestStatus, { label: string; textClass: string }> = {
-  passing: { label: 'Passed', textClass: 'text-[var(--text-muted)]' },
-  failing: { label: 'Failed', textClass: 'text-[var(--text-error)]' },
-  error: { label: "Didn't run", textClass: 'text-[var(--text-error)]' },
-  running: { label: 'Running', textClass: 'text-[var(--brand-blue)]' },
-  changed: { label: 'Changed', textClass: 'text-[var(--text-muted)]' },
-  not_run: { label: 'Not run', textClass: 'text-[var(--text-muted)]' },
+const TEST_STATUS: Record<TestStatus, { label: string; tone: StatusTone }> = {
+  passing: { label: 'Passed', tone: 'settled' },
+  failing: { label: 'Failed', tone: 'failed' },
+  error: { label: "Didn't run", tone: 'failed' },
+  running: { label: 'Running', tone: 'active' },
+  changed: { label: 'Changed', tone: 'settled' },
+  not_run: { label: 'Not run', tone: 'settled' },
 }
 
 interface TestStatusTextProps {
   status: TestStatus
 }
 
-/** A test's latest outcome as coloured text, the way Logs shows a run's status. */
+/** A test's latest outcome as {@link StatusText}, the way Logs shows a run's status. */
 export function TestStatusText({ status }: TestStatusTextProps) {
   const config = TEST_STATUS[status]
-  return (
-    <span className={cn('truncate text-sm whitespace-nowrap', config.textClass)}>
-      {config.label}
-    </span>
-  )
+  return <StatusText tone={config.tone}>{config.label}</StatusText>
 }
