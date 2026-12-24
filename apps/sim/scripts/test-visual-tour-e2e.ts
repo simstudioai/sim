@@ -1011,7 +1011,9 @@ async function shoot(page: Page, holder: StepObserver, lane: Lane, step: Step) {
       path: file,
       animations: 'disabled',
       caret: 'hide',
-      style: 'nextjs-portal { display: none; }',
+      // Forced colours repaint the caret Playwright hides, so a focused field opts out of them.
+      style:
+        'nextjs-portal { display: none; } :is(input, textarea):focus { forced-color-adjust: none; }',
       timeout: 15_000,
     })
     result.file = file
