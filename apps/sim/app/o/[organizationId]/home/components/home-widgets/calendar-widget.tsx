@@ -10,6 +10,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuStatus,
   MENU_STYLES,
+  OverflowText,
 } from '@sim/emcn'
 import { ChevronLeft, ChevronRight } from '@sim/emcn/icons'
 import { getBrowserTimezone, zonedWallClock } from '@sim/utils/timezone'
@@ -95,13 +96,15 @@ function ChangeCalendarItems({ calendars, picks, onPick }: ChangeCalendarItemsPr
           }}
         >
           {accounts.length > 1 && (
-            <DropdownMenuLabel className='truncate'>{account.displayName}</DropdownMenuLabel>
+            <DropdownMenuLabel>
+              <OverflowText label={account.displayName} />
+            </DropdownMenuLabel>
           )}
           {options
             .filter((option) => option.credentialId === account.credentialId)
             .map((option) => (
               <DropdownMenuRadioItem key={option.id} value={option.id}>
-                <span className='truncate'>{option.name}</span>
+                <OverflowText label={option.name} />
               </DropdownMenuRadioItem>
             ))}
         </DropdownMenuRadioGroup>

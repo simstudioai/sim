@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo } from 'react'
-import { cn } from '@sim/emcn'
+import { cn, OverflowText } from '@sim/emcn'
 import { ContextMentionIcon } from '@/app/workspace/[workspaceId]/home/components/context-mention-icon'
 import { PageContext } from '@/app/workspace/[workspaceId]/home/components/message-content/components/page-context'
 import { ResourceMention } from '@/app/workspace/[workspaceId]/home/components/message-content/components/resource-mention'
@@ -11,7 +11,7 @@ import type { ChatMessageContext } from '@/app/workspace/[workspaceId]/home/type
 const USER_MESSAGE_CLASSES =
   'whitespace-pre-wrap [overflow-wrap:anywhere] text-sm leading-body text-[var(--text-primary)] antialiased'
 
-const COMPACT_CLASSES = 'truncate text-sm text-[var(--text-primary)] antialiased'
+const COMPACT_CLASSES = 'text-sm text-[var(--text-primary)] antialiased'
 
 interface UserMessageContentProps {
   content: string
@@ -57,7 +57,11 @@ export function UserMessageContent({
   const ranges = useMemo(() => computeMentionRanges(content, contexts ?? []), [content, contexts])
 
   if (ranges.length === 0) {
-    return <p className={classes}>{trimmed}</p>
+    return compact ? (
+      <OverflowText label={trimmed} className={classes} />
+    ) : (
+      <p className={classes}>{trimmed}</p>
+    )
   }
 
   const elements: React.ReactNode[] = []
@@ -90,5 +94,11 @@ export function UserMessageContent({
     elements.push(<span key={`tail-${lastIndex}`}>{tail}</span>)
   }
 
-  return <p className={classes}>{elements}</p>
+  return compact ? (
+    <OverflowText label={trimmed} className={classes}>
+      {elements}
+    </OverflowText>
+  ) : (
+    <p className={classes}>{elements}</p>
+  )
 }
