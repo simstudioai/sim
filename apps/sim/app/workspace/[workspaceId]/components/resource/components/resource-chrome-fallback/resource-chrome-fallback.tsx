@@ -10,6 +10,7 @@ import {
   Resource,
   type ResourceColumn,
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 
 /**
  * The static visual shape of a control-bar action chip. The loading fallback only
@@ -36,7 +37,7 @@ interface ResourceChromeFallbackProps {
   columns?: readonly ResourceColumn[]
   /** Screen-reader label for the spinner of a body without `columns`, naming what loads: `Loading table…`. */
   loadingLabel?: string
-  /** The page's exact control-bar action chips (handlers wired to a no-op). */
+  /** The page's control-bar action chips (handlers wired to a no-op); every one is an editor's, so a reader gets none. */
   actions?: readonly ChromeActionSpec[]
   /** The page's view tabs under the title, with a static value and a no-op handler. */
   tabs?: ReactNode
@@ -74,6 +75,7 @@ export function ResourceChromeFallback({
   hasFilter = false,
   optionsTrailing,
 }: ResourceChromeFallbackProps) {
+  const { hasEditRole } = useUserPermissionsContext()
   return (
     <Resource>
       <Resource.Header icon={icon} title={title} breadcrumbs={breadcrumbs} tabs={tabs} />
@@ -87,7 +89,7 @@ export function ResourceChromeFallback({
         sort={hasSort ? { options: [], active: null, onSort: noop } : undefined}
         filter={hasFilter ? { content: null } : undefined}
         trailing={optionsTrailing}
-        actions={actions?.map((action) => ({
+        actions={(hasEditRole ? actions : undefined)?.map((action) => ({
           label: action.label,
           icon: action.icon,
           variant: action.variant,
