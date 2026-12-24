@@ -2,7 +2,7 @@
 
 import { type Ref, useId } from 'react'
 import {
-  Checkbox,
+  CheckboxRow,
   ChipConfirmModal,
   ChipModalError,
   ChipModalField,
@@ -87,15 +87,16 @@ export function ConnectorActionFeedback({ state }: ConnectorActionFeedbackProps)
       >
         {!removal.requiresDocumentDeletion && (
           <ChipModalField type='custom' title='Documents'>
-            <div className='flex items-center gap-2'>
-              <Checkbox
-                id={deleteDocumentsId}
-                checked={removal.deleteDocuments}
-                disabled={removal.pending}
-                onCheckedChange={(checked) => removal.setDeleteDocuments(checked === true)}
-              />
-              <label htmlFor={deleteDocumentsId}>Also delete synced documents</label>
-            </div>
+            <CheckboxRow
+              id={deleteDocumentsId}
+              checked={removal.deleteDocuments}
+              disabled={removal.pending}
+              onCheckedChange={(checked) => removal.setDeleteDocuments(checked === true)}
+            >
+              <span className='text-sm text-[var(--text-primary)]'>
+                Also delete synced documents
+              </span>
+            </CheckboxRow>
           </ChipModalField>
         )}
         <ChipModalError>{removal.error?.message}</ChipModalError>

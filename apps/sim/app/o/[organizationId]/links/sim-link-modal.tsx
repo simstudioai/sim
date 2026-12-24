@@ -3,7 +3,7 @@
 import { useId, useState } from 'react'
 import { SIM_LINK_NAME_MAX_LENGTH } from '@sim/browser-extension-protocol'
 import {
-  Checkbox,
+  CheckboxRow,
   ChipModal,
   ChipModalBody,
   ChipModalError,
@@ -154,29 +154,27 @@ export function SimLinkModal({
           }
         >
           {(aria) => (
-            <div className='flex flex-col gap-2'>
-              <label htmlFor={unlistedId} className='flex cursor-pointer items-center gap-2'>
-                <Checkbox
-                  id={unlistedId}
-                  checked={draft.unlisted}
-                  aria-describedby={aria['aria-describedby']}
-                  disabled={!canManage || mutation.isPending}
-                  onCheckedChange={(checked) => change('unlisted', checked === true)}
-                />
+            <div className='flex flex-col'>
+              <CheckboxRow
+                id={unlistedId}
+                checked={draft.unlisted}
+                aria-describedby={aria['aria-describedby']}
+                disabled={!canManage || mutation.isPending}
+                onCheckedChange={(checked) => change('unlisted', checked === true)}
+              >
                 <span className='text-sm text-[var(--text-primary)]'>Hide from the Links page</span>
-              </label>
-              <label htmlFor={restrictEditId} className='flex cursor-pointer items-center gap-2'>
-                <Checkbox
-                  id={restrictEditId}
-                  checked={draft.restrictEdit}
-                  aria-describedby={aria['aria-describedby']}
-                  disabled={!canManage || mutation.isPending}
-                  onCheckedChange={(checked) => change('restrictEdit', checked === true)}
-                />
+              </CheckboxRow>
+              <CheckboxRow
+                id={restrictEditId}
+                checked={draft.restrictEdit}
+                aria-describedby={aria['aria-describedby']}
+                disabled={!canManage || mutation.isPending}
+                onCheckedChange={(checked) => change('restrictEdit', checked === true)}
+              >
                 <span className='text-sm text-[var(--text-primary)]'>
                   Only the creator and admins can edit
                 </span>
-              </label>
+              </CheckboxRow>
             </div>
           )}
         </ChipModalField>
