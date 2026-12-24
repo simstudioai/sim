@@ -9,19 +9,8 @@ import {
   scimGroupMember,
   scimUser,
 } from '@sim/db/schema'
-import {
-  and,
-  asc,
-  eq,
-  exists,
-  gt,
-  inArray,
-  isNotNull,
-  isNull,
-  or,
-  type SQL,
-  sql,
-} from 'drizzle-orm'
+import { and, asc, eq, exists, gt, inArray, isNull, or, type SQL, sql } from 'drizzle-orm'
+import { union } from 'drizzle-orm/pg-core'
 import type { DbOrTx } from '@/lib/db/types'
 import type { ApplicableAccessGrantItem } from '@/lib/permission-groups/access-grants'
 
@@ -38,7 +27,7 @@ export interface HeldAccessGrantItem extends ApplicableAccessGrantItem {
 }
 
 /** Whether an active member of the current `access_grant` row's directory group is `userId`. */
-function inGrantDirectoryGroup(executor: DbOrTx, userId: string | SQL): SQL {
+function inGrantDirectoryGroup(executor: DbOrTx, userId: string): SQL {
   return exists(
     executor
       .select({ one: sql`1` })
@@ -61,7 +50,7 @@ function inGrantDirectoryGroup(executor: DbOrTx, userId: string | SQL): SQL {
 /**
  * Whether `userId`, a column of the surrounding query, holds `targetKey` through a live grant that
  * applies everywhere: the rule {@link loadHeldAccessGrantItems} applies to one person, for a query
- * over many. A null `userId` holds nothing.
+ * over many. The holders are read once, not once per row. A null `userId` holds nothing.
  */
 export function holdsItemEverywhere(
   executor: DbOrTx,
@@ -70,33 +59,47 @@ export function holdsItemEverywhere(
   userId: SQL,
   now: Date = new Date()
 ): SQL {
+  const givesItemTo = (holder: typeof accessGrantMember.userId | typeof scimUser.userId) =>
+    and(
+      eq(accessGrant.organizationId, organizationId),
+      eq(accessGrant.appliesEverywhere, true),
+      eq(accessGrantItem.targetKey, targetKey),
+      or(isNull(accessGrant.personalUserId), eq(accessGrant.personalUserId, holder)),
+      or(isNull(accessGrant.endsAt), gt(accessGrant.endsAt, now))
+    )
+  const isMember = (holder: typeof accessGrantMember.userId | typeof scimUser.userId) =>
+    and(eq(member.organizationId, accessGrant.organizationId), eq(member.userId, holder))
+  const holders = union(
+    executor
+      .select({ userId: accessGrantMember.userId })
+      .from(accessGrant)
+      .innerJoin(accessGrantItem, eq(accessGrantItem.grantId, accessGrant.id))
+      .innerJoin(accessGrantMember, eq(accessGrantMember.grantId, accessGrant.id))
+      .innerJoin(member, isMember(accessGrantMember.userId))
+      .where(
+        and(
+          givesItemTo(accessGrantMember.userId),
+          or(isNull(accessGrantMember.endsAt), gt(accessGrantMember.endsAt, now))
+        )
+      ),
+    executor
+      .select({ userId: scimUser.userId })
+      .from(accessGrant)
+      .innerJoin(accessGrantItem, eq(accessGrantItem.grantId, accessGrant.id))
+      .innerJoin(accessGrantDirectoryGroup, eq(accessGrantDirectoryGroup.grantId, accessGrant.id))
+      .innerJoin(
+        scimGroupMember,
+        eq(scimGroupMember.groupId, accessGrantDirectoryGroup.scimGroupId)
+      )
+      .innerJoin(scimUser, eq(scimUser.id, scimGroupMember.scimUserId))
+      .innerJoin(member, isMember(scimUser.userId))
+      .where(and(givesItemTo(scimUser.userId), eq(scimUser.active, true)))
+  ).as('holders')
   return exists(
     executor
       .select({ one: sql`1` })
-      .from(accessGrant)
-      .innerJoin(accessGrantItem, eq(accessGrantItem.grantId, accessGrant.id))
-      .innerJoin(
-        member,
-        and(eq(member.organizationId, accessGrant.organizationId), eq(member.userId, userId))
-      )
-      .leftJoin(
-        accessGrantMember,
-        and(
-          eq(accessGrantMember.grantId, accessGrant.id),
-          eq(accessGrantMember.userId, userId),
-          or(isNull(accessGrantMember.endsAt), gt(accessGrantMember.endsAt, now))
-        )
-      )
-      .where(
-        and(
-          eq(accessGrant.organizationId, organizationId),
-          eq(accessGrant.appliesEverywhere, true),
-          eq(accessGrantItem.targetKey, targetKey),
-          or(isNull(accessGrant.personalUserId), eq(accessGrant.personalUserId, userId)),
-          or(isNull(accessGrant.endsAt), gt(accessGrant.endsAt, now)),
-          or(isNotNull(accessGrantMember.id), inGrantDirectoryGroup(executor, userId))
-        )
-      )
+      .from(holders)
+      .where(eq(holders.userId, userId))
   )
 }
 
