@@ -187,6 +187,9 @@ export function UsageConsumers({
     />
   )
 
+  /** Where some rows carry a ⋯, the rest hold its lane so the figures line up. */
+  const emptyActionsLane = rowActions ? <span aria-hidden className='w-6 shrink-0' /> : undefined
+
   return (
     <div className={cn(isPlaceholderData && 'opacity-50 transition-opacity')}>
       {!loadBlocked && loadError}
@@ -224,7 +227,9 @@ export function UsageConsumers({
               actions={
                 rowActionList.length > 0 ? (
                   <SettingsRowActions actions={rowActionList} subject={row.label} />
-                ) : undefined
+                ) : (
+                  emptyActionsLane
+                )
               }
             />
           )
@@ -247,6 +252,7 @@ export function UsageConsumers({
               readOnly
               title={`Other (${shown.other.rowCount} more)`}
               textMetadata={figure(shown.other)}
+              actions={emptyActionsLane}
             />
           ))}
       </SettingsList>
