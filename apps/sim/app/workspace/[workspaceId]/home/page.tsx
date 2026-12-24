@@ -2,6 +2,7 @@ import { Suspense } from 'react'
 import { createLogger } from '@sim/logger'
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
+import { HomeFallback } from '@/components/home'
 import { getSession } from '@/lib/auth'
 import { isChatEnabled } from '@/lib/core/config/env-flags'
 import {
@@ -10,7 +11,6 @@ import {
 } from '@/lib/organizations/surface'
 import { getWorkspaceHostContextForViewer } from '@/lib/workspaces/host-context'
 import { Home } from './home'
-import { HomeFallback } from './home-fallback'
 
 const logger = createLogger('WorkspaceHomePage')
 
