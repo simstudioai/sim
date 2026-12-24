@@ -17,6 +17,7 @@ import {
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+import { SettingsUpgradeNotice } from '@/app/workspace/[workspaceId]/settings/components/settings-upgrade-notice'
 import {
   type SessionPolicyResponse,
   useOrganizationSessionPolicy,
@@ -34,10 +35,9 @@ interface HourFieldProps {
   hint: string
   value: string
   onChange: (value: string) => void
-  disabled?: boolean
 }
 
-function HourField({ id, title, hint, value, onChange, disabled }: HourFieldProps) {
+function HourField({ id, title, hint, value, onChange }: HourFieldProps) {
   return (
     <SettingsRow label={title} htmlFor={id} description={hint}>
       <ChipInput
@@ -47,7 +47,6 @@ function HourField({ id, title, hint, value, onChange, disabled }: HourFieldProp
         onChange={(event) => onChange(event.target.value)}
         placeholder='No limit'
         className='w-45'
-        disabled={disabled}
       />
     </SettingsRow>
   )
@@ -154,35 +153,32 @@ function SessionPolicyForm({ organizationId, initialData }: SessionPolicyFormPro
     }),
   ]
 
-  /** Like the two-factor requirement beside it, an unentitled plan sees the setting, locked. */
   const entitled = !billingEnabled || initialData.isEnterprise
 
   return (
     <>
       <SettingsPanel actions={entitled ? actions : undefined}>
         <SettingsSection label='Session policies'>
-          <HourField
-            id='max-session-hours'
-            title='Max session lifetime (hours)'
-            hint={
-              entitled
-                ? 'Leave blank to sign members out after 30 days without activity'
-                : 'Requires an Enterprise plan'
-            }
-            value={maxSessionHours}
-            onChange={setMaxSessionHours}
-            disabled={!entitled}
-          />
-          <HourField
-            id='idle-timeout-hours'
-            title='Idle timeout (hours)'
-            hint={
-              entitled ? `Minimum ${MIN_IDLE_TIMEOUT_HOURS} hours` : 'Requires an Enterprise plan'
-            }
-            value={idleTimeoutHours}
-            onChange={setIdleTimeoutHours}
-            disabled={!entitled}
-          />
+          {entitled ? (
+            <>
+              <HourField
+                id='max-session-hours'
+                title='Max session lifetime (hours)'
+                hint='Leave blank to sign members out after 30 days without activity'
+                value={maxSessionHours}
+                onChange={setMaxSessionHours}
+              />
+              <HourField
+                id='idle-timeout-hours'
+                title='Idle timeout (hours)'
+                hint={`Minimum ${MIN_IDLE_TIMEOUT_HOURS} hours`}
+                value={idleTimeoutHours}
+                onChange={setIdleTimeoutHours}
+              />
+            </>
+          ) : (
+            <SettingsUpgradeNotice title='Session policies require an Enterprise plan' />
+          )}
         </SettingsSection>
       </SettingsPanel>
       <ChipConfirmModal

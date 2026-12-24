@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ChipConfirmModal, ChipTabs, EmptyLine, toast } from '@sim/emcn'
+import { ChipConfirmModal, ChipTabs, toast } from '@sim/emcn'
 import { useQueryStates } from 'nuqs'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
@@ -12,6 +12,8 @@ import {
   ssoSettingsParsers,
   ssoSettingsUrlKeys,
 } from '@/app/o/[organizationId]/settings/components/sso/search-params'
+import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+import { SettingsUpgradeNotice } from '@/app/workspace/[workspaceId]/settings/components/settings-upgrade-notice'
 import { ScimSection } from '@/ee/scim/components/scim-section'
 import { RequireSsoSection } from '@/ee/sso/components/require-sso-section'
 import { SsoProviderList } from '@/ee/sso/components/sso-provider-list'
@@ -117,7 +119,9 @@ function OrganizationSsoSettings({ organizationId }: SSOProps) {
   if (billingEnabled && !billingData?.data.hasEnterprisePlan) {
     return (
       <SettingsPanel>
-        <EmptyLine>Single sign-on requires an Enterprise plan</EmptyLine>
+        <SettingsSection label='Plan'>
+          <SettingsUpgradeNotice title='Single sign-on requires an Enterprise plan' />
+        </SettingsSection>
       </SettingsPanel>
     )
   }

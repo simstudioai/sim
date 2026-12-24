@@ -9,7 +9,6 @@ import {
   ChipConfirmModal,
   ChipDropdown,
   ChipTabs,
-  EmptyLine,
   OverflowText,
   SearchField,
   Switch,
@@ -47,6 +46,7 @@ import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actio
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+import { SettingsUpgradeNotice } from '@/app/workspace/[workspaceId]/settings/components/settings-upgrade-notice'
 import {
   MAX_RETENTION_DAYS,
   MIN_RETENTION_DAYS,
@@ -1111,7 +1111,9 @@ export function DataRetentionSettings({ organizationId: orgId }: DataRetentionSe
     return (
       <SettingsPanel>
         {errorState}
-        <EmptyLine>Data retention requires an Enterprise plan</EmptyLine>
+        <SettingsSection label='Plan'>
+          <SettingsUpgradeNotice title='Data retention requires an Enterprise plan' />
+        </SettingsSection>
       </SettingsPanel>
     )
   }
