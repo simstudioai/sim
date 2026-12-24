@@ -461,13 +461,8 @@ export function ChatDeploy({
       <ChipConfirmModal
         open={showDeleteConfirmation}
         onOpenChange={setShowDeleteConfirmation}
-        title='Delete chat'
-        text={[
-          {
-            text: `The chat at "${buildChatDeploymentUrl(existingChat?.identifier ?? '').replace(/^https?:\/\//, '')}" stops working for everyone.`,
-          },
-          ' This cannot be undone',
-        ]}
+        title={`Delete ${existingChat?.title || 'chat'}`}
+        text={`The chat at ${buildChatDeploymentUrl(existingChat?.identifier ?? '').replace(/^https?:\/\//, '')} stops working for everyone. This cannot be undone`}
         confirm={{
           label: 'Delete',
           onClick: handleDelete,

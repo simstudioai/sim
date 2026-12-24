@@ -226,8 +226,8 @@ export function SimLinks({ organizationId }: SimLinksProps) {
         onOpenChange={(open) => {
           if (!open) setDeleting(null)
         }}
-        title='Delete link'
-        text={`${deleting?.name ?? 'This link'} stops working for everyone in your organization`}
+        title={`Delete ${deleting?.name ?? 'link'}`}
+        text='It stops working for everyone in your organization'
         confirm={{
           label: 'Delete',
           pendingLabel: 'Deleting…',

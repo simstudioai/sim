@@ -407,14 +407,8 @@ export function MCP() {
       onOpenChange={(open) => {
         if (!open) setServerToDeleteId(null)
       }}
-      title='Delete MCP server'
-      text={[
-        {
-          text: servers.find((s) => s.id === serverToDeleteId)?.name || 'This server',
-          bold: true,
-        },
-        "'s tools stop working in every workflow that uses them. This cannot be undone",
-      ]}
+      title={`Delete ${servers.find((s) => s.id === serverToDeleteId)?.name || 'MCP server'}`}
+      text='Its tools stop working in every workflow that uses them. This cannot be undone'
       confirm={{ label: 'Delete', onClick: confirmDeleteServer }}
     />
   ) : null

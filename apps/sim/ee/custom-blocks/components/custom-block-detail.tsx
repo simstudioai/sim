@@ -732,9 +732,9 @@ export function CustomBlockDetail({
       <ChipConfirmModal
         open={showDelete}
         onOpenChange={() => setShowDelete(false)}
-        title='Delete custom block'
+        title={`Delete ${existing?.name ?? 'custom block'}`}
         defaultAction='none'
-        text={['This permanently deletes ', { text: existing?.name ?? 'this block', bold: true }]}
+        text='This cannot be undone'
         confirm={{
           label: 'Delete',
           onClick: handleDelete,

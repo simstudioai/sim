@@ -30,9 +30,9 @@ import {
   draftFromSandbox,
   emptyDraft,
   extractIssues,
+  SANDBOX_DELETE_CONFIRM_TEXT,
   SANDBOX_UPGRADE_TITLE,
   sandboxContentsSummary,
-  sandboxDeleteConfirmText,
   type SandboxDraft,
   toSubmittedLines,
 } from '@/app/workspace/[workspaceId]/settings/components/sandboxes/utils'
@@ -316,8 +316,8 @@ export function Sandboxes() {
           <ChipConfirmModal
             open={showDeleteConfirm}
             onOpenChange={setShowDeleteConfirm}
-            title='Delete sandbox'
-            text={sandboxDeleteConfirmText(selected.name)}
+            title={`Delete ${selected.name}`}
+            text={SANDBOX_DELETE_CONFIRM_TEXT}
             confirm={{
               label: 'Delete',
               onClick: () => handleDelete(selected),

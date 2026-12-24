@@ -198,13 +198,12 @@ function OrganizationSsoSettings({ organizationId }: SSOProps) {
         <ChipConfirmModal
           open={tab === 'sign-in' && pendingDelete !== undefined}
           onOpenChange={(open) => !open && setPendingDeleteId(null)}
-          title='Delete identity provider'
-          text={[
+          title={`Delete ${pendingDelete?.providerId ?? 'identity provider'}`}
+          text={`${
             deleteSignInProvider
-              ? `People at ${deleteDomain} ${pendingDelete?.isPrimary ? 'sign in through' : 'keep signing in through'} ${deleteSignInProvider.providerId}.`
-              : `People at ${deleteDomain} can no longer sign in through it.`,
-            ' Their accounts and memberships stay',
-          ]}
+              ? `People at ${deleteDomain} ${pendingDelete?.isPrimary ? 'sign in through' : 'keep signing in through'} ${deleteSignInProvider.providerId}`
+              : `People at ${deleteDomain} can no longer sign in through it`
+          }. Their accounts and memberships stay`}
           confirm={{
             label: 'Delete',
             onClick: handleConfirmDelete,

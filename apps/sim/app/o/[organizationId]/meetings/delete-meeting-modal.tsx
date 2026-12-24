@@ -24,11 +24,8 @@ export function DeleteMeetingModal({
     <ChipConfirmModal
       open
       onOpenChange={(open) => !open && onClose()}
-      title='Delete meeting'
-      text={[
-        { text: meeting.title, bold: true },
-        ' moves to Recently deleted, where you can restore it. People you shared it with lose access',
-      ]}
+      title={`Delete ${meeting.title}`}
+      text='People you shared it with lose access. You can restore it from Recently deleted'
       confirm={{
         label: 'Delete',
         pendingLabel: 'Deleting…',

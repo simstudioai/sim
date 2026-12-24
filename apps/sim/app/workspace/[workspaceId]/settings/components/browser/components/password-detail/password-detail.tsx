@@ -175,12 +175,8 @@ export function PasswordDetail({ credential, onBack, onForgotten }: PasswordDeta
       <ChipConfirmModal
         open={confirmingDelete}
         onOpenChange={(open) => !open && setConfirmingDelete(false)}
-        title='Delete password'
-        text={[
-          'The saved password for ',
-          { text: site, bold: true },
-          ' is deleted. Your account on that site is not affected',
-        ]}
+        title={`Delete password for ${site}`}
+        text='Your account on that site is not affected'
         confirm={{
           label: 'Delete',
           pendingLabel: 'Deleting…',

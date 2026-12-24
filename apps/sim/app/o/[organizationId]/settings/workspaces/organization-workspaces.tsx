@@ -267,15 +267,8 @@ function WorkspaceDirectory({ organizationId, onOpenReport }: WorkspaceDirectory
         onOpenChange={(open) => {
           if (!open) setArchiving(null)
         }}
-        title='Delete workspace'
-        text={
-          archiving
-            ? [
-                { text: archiving.name, bold: true },
-                ' and its workflows, files and history are deleted',
-              ]
-            : undefined
-        }
+        title={`Delete ${archiving?.name ?? 'workspace'}`}
+        text={archiving ? 'Its workflows, files and history are deleted' : undefined}
         confirm={{
           label: 'Delete',
           pendingLabel: 'Deleting…',

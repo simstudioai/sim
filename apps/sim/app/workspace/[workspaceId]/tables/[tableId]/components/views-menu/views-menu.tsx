@@ -183,11 +183,8 @@ export const ViewsMenu = memo(function ViewsMenu({
         onOpenChange={(nextOpen) => {
           if (!nextOpen) setDeleteTargetId(null)
         }}
-        title='Delete view'
-        text={[
-          { text: views.find((view) => view.id === deleteTargetId)?.name ?? '', bold: true },
-          ' is deleted. This cannot be undone',
-        ]}
+        title={`Delete ${views.find((view) => view.id === deleteTargetId)?.name ?? 'view'}`}
+        text='This cannot be undone'
         confirm={{
           label: 'Delete',
           onClick: () => {

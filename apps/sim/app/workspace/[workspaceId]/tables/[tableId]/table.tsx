@@ -1884,12 +1884,10 @@ export function Table({
         onOpenChange={(open) => {
           if (!open) setDeletingAll(null)
         }}
-        title='Delete rows'
-        text={`${formatCount(deletingAll?.estimatedCount ?? 0)} ${
+        title={`Delete ${formatCount(deletingAll?.estimatedCount ?? 0)} ${
           deletingAll?.estimatedCount === 1 ? 'row' : 'rows'
-        }${effectiveFilter ? ' matching the current filter' : ''} ${
-          deletingAll?.estimatedCount === 1 ? 'is' : 'are'
-        } deleted. This cannot be undone`}
+        }`}
+        text={`${effectiveFilter ? 'Every row matching the current filter is deleted. ' : ''}This cannot be undone`}
         confirm={{
           label: 'Delete',
           pending: deleteRowsAsyncMutation.isPending,

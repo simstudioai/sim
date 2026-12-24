@@ -2,6 +2,7 @@
 
 import { memo } from 'react'
 import { ChipConfirmModal } from '@sim/emcn'
+import { deleteTitle } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
 
 interface DeleteConfirmModalProps {
   open: boolean
@@ -22,17 +23,12 @@ export const DeleteConfirmModal = memo(function DeleteConfirmModal({
 }: DeleteConfirmModalProps) {
   const totalCount = fileCount + folderCount
   const hasFolders = folderCount > 0
-  const title = totalCount > 1 ? 'Delete selected' : hasFolders ? 'Delete folder' : 'Delete file'
-  const subject = fileName
-    ? { text: fileName, bold: true }
-    : { text: `${totalCount} item${totalCount === 1 ? '' : 's'}`, bold: true }
-  const consequence = hasFolders
-    ? totalCount > 1
-      ? ' and everything inside the selected folders are deleted. You can restore them from Recently deleted in Settings'
-      : ' and everything inside it are deleted. You can restore them from Recently deleted in Settings'
-    : totalCount > 1
-      ? ' are deleted. You can restore them from Recently deleted in Settings'
-      : ' is deleted. You can restore it from Recently deleted in Settings'
+  const nouns = folderCount === 0 ? 'files' : fileCount === 0 ? 'folders' : 'items'
+  const title = deleteTitle(totalCount, fileName ?? (hasFolders ? 'folder' : 'file'), nouns)
+  const restore = `You can restore ${totalCount === 1 ? 'it' : 'them'} from Recently deleted in Settings`
+  const text = hasFolders
+    ? `Everything inside ${totalCount === 1 ? 'it' : folderCount === 1 ? 'the selected folder' : 'the selected folders'} is deleted too. ${restore}`
+    : restore
 
   return (
     <ChipConfirmModal
@@ -40,7 +36,7 @@ export const DeleteConfirmModal = memo(function DeleteConfirmModal({
       onOpenChange={onOpenChange}
       title={title}
       defaultAction={totalCount === 1 && !hasFolders ? 'confirm' : 'dismiss'}
-      text={[subject, consequence]}
+      text={text}
       confirm={{
         label: 'Delete',
         onClick: onDelete,

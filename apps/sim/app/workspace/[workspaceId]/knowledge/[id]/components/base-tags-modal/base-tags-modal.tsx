@@ -404,16 +404,12 @@ export function BaseTagsModal({ open, onOpenChange, knowledgeBaseId }: BaseTagsM
             closeDeleteTagDialog()
           }
         }}
-        title='Delete tag'
-        text={[
-          { text: selectedTag?.displayName ?? 'This tag', bold: true },
-          {
-            text: selectedTagUsage
-              ? ` is removed from ${formatCount(selectedTagUsage.documentCount)} document${selectedTagUsage.documentCount !== 1 ? 's' : ''}.`
-              : ' is deleted.',
-          },
-          ' This cannot be undone',
-        ]}
+        title={`Delete ${selectedTag?.displayName ?? 'tag'}`}
+        text={
+          selectedTagUsage && selectedTagUsage.documentCount > 0
+            ? `It is removed from ${formatCount(selectedTagUsage.documentCount)} ${selectedTagUsage.documentCount === 1 ? 'document' : 'documents'}. This cannot be undone`
+            : 'This cannot be undone'
+        }
         confirm={{
           label: 'Delete',
           onClick: () =>
