@@ -2,7 +2,6 @@
 
 import { useRef } from 'react'
 import {
-  Badge,
   Chip,
   chipContentIconClass,
   chipVariants,
@@ -43,19 +42,13 @@ interface SettingsNavigationGroup {
   title: string
 }
 
-interface SidebarSettingsItem<
-  SectionKey extends SettingsSection,
-> extends SettingsNavigationItem<SectionKey> {
-  locked?: boolean
-}
-
 interface SettingsSidebarProps<SectionKey extends SettingsSection> {
   activeSection: string
   plane: StandaloneSettingsPlane
   groups: readonly SettingsNavigationGroup[]
   hrefForSection: (section: SectionKey) => string
   onSectionIntent?: (section: SectionKey) => void
-  items: readonly SidebarSettingsItem<SectionKey>[]
+  items: readonly SettingsNavigationItem<SectionKey>[]
   isCollapsed?: boolean
   showCollapsedTooltips?: boolean
   backHref?: string
@@ -198,14 +191,6 @@ export function SettingsSidebar<SectionKey extends SettingsSection>({
                             className='sidebar-collapse-hide'
                             tooltipEnabled={!showCollapsedTooltips}
                           />
-                          {item.locked && (
-                            <Badge
-                              variant='mono'
-                              className='sidebar-collapse-hide ml-auto shrink-0'
-                            >
-                              Plan
-                            </Badge>
-                          )}
                         </SettingsIntentLink>
                       </SidebarTooltip>
                     )
