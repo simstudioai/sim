@@ -142,7 +142,7 @@ export function CanvasMenu({
         canEdit && {
           label: 'Auto layout',
           icon: Layout,
-          shortcut: '⇧L',
+          shortcut: formatShortcut('L', { shift: true, primary: false }),
           disabled: hasLockedBlocks || Boolean(editPausedReason),
           disabledReason: editPausedReason ?? 'Unlock blocks to use auto layout',
           onSelect: run(onAutoLayout),
