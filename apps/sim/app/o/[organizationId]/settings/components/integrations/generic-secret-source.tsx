@@ -87,46 +87,33 @@ export function GenericSecretSourceModal({
 interface GenericSecretSourceRowProps {
   organizationId: string
   source: GenericSecretSource
-  admin?: boolean
 }
 
-export function GenericSecretSourceRow({
-  organizationId,
-  source,
-  admin = false,
-}: GenericSecretSourceRowProps) {
+/** The source's row in organization settings: opens its mode, with Remove and Open secrets. */
+export function GenericSecretSourceRow({ organizationId, source }: GenericSecretSourceRowProps) {
   const [editing, setEditing] = useState(false)
   const [removing, setRemoving] = useState(false)
   const remove = useRemoveOrganizationSecretSource(organizationId)
   const routes = organizationRoutes(organizationId)
-  const shared = {
-    leading: <BrandIcon icon={GENERIC_SECRETS_META.icon} />,
-    title: GENERIC_SECRETS_META.name,
-    detail: genericSecretSourceDetail(source.mode, admin),
-  }
   return (
     <>
-      {admin ? (
-        <ActivityRow
-          {...shared}
-          onOpen={() => setEditing(true)}
-          actions={
-            <SettingsRowActions
-              subject={GENERIC_SECRETS_META.name}
-              actions={[
-                deleteAction(() => setRemoving(true), { label: 'Remove' }),
-                ...(source.mode === 'organization'
-                  ? [openLinkAction(routes.organizationSecrets, 'Open secrets')]
-                  : []),
-              ]}
-            />
-          }
-        />
-      ) : source.mode === 'member' ? (
-        <ActivityRow {...shared} href={routes.memberSecrets} />
-      ) : (
-        <ActivityRow readOnly {...shared} />
-      )}
+      <ActivityRow
+        leading={<BrandIcon icon={GENERIC_SECRETS_META.icon} />}
+        title={GENERIC_SECRETS_META.name}
+        detail={genericSecretSourceDetail(source.mode, true)}
+        onOpen={() => setEditing(true)}
+        actions={
+          <SettingsRowActions
+            subject={GENERIC_SECRETS_META.name}
+            actions={[
+              deleteAction(() => setRemoving(true), { label: 'Remove' }),
+              ...(source.mode === 'organization'
+                ? [openLinkAction(routes.organizationSecrets, 'Open secrets')]
+                : []),
+            ]}
+          />
+        }
+      />
       {editing && (
         <GenericSecretSourceModal
           organizationId={organizationId}
