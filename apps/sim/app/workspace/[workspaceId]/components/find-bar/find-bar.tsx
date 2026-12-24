@@ -55,6 +55,11 @@ export interface FindBarProps {
    * native view, such as the embedded browser.
    */
   docked?: boolean
+  /**
+   * Floats on the page gutter at the content's top, rather than in the container's corner: for a
+   * document whose page starts on the page's text edge (a file preview or editor).
+   */
+  onGutter?: boolean
   autoFocus?: boolean
 }
 
@@ -87,6 +92,7 @@ export const FindBar = memo(function FindBar({
   inputRef,
   replace,
   docked = false,
+  onGutter = false,
   autoFocus,
 }: FindBarProps) {
   const replaceInputRef = useRef<HTMLInputElement>(null)
@@ -132,7 +138,8 @@ export const FindBar = memo(function FindBar({
         'flex flex-col gap-1',
         !docked &&
           cn(
-            'absolute top-2 right-2 z-[var(--z-dropdown)] max-w-[calc(100%_-_1rem)] p-1',
+            'absolute z-[var(--z-dropdown)] max-w-[calc(100%_-_1rem)] p-1',
+            onGutter ? 'top-6 right-4 md:right-page-inline' : 'top-2 right-2',
             MENU_STYLES.surface
           ),
         replace && 'w-[min(400px,calc(100%_-_1rem))]'
