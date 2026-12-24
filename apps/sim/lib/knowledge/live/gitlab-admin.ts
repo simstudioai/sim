@@ -1320,9 +1320,9 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     const rows = result.documents
     recordSearchProviderSignal(
       pass === 'any_term' ? 'gitlab.any_term_rows_returned' : 'gitlab.rows_returned',
-      result.documents.length
+      rows.length
     )
-    const byId = new Set(result.documents.map((document) => document.container))
+    const byId = new Set(rows.map((document) => document.container))
     const candidates = [...byId].flatMap((id) => (id && projectsById.get(id)) || [])
     let permitted = await permittedProjects(candidates)
     const grantedById = groupBy(permitted, (project) => String(project.id))
@@ -1341,11 +1341,11 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     let resume: number | undefined
     if (window) {
       const kept: NativeDocument[] = []
-      for (const [index, document] of result.documents.entries()) {
+      for (const [index, document] of rows.entries()) {
         if (index < window.skip || !grantedRow(document)) continue
         kept.push(document)
         if (kept.length === window.keep) {
-          if (index + 1 < result.documents.length) resume = index + 1
+          if (index + 1 < rows.length) resume = index + 1
           break
         }
       }
@@ -1453,16 +1453,16 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
         const id = document.container ?? ''
         const path = urlProjectPath(document)
         const granting = grantedById.get(id) ?? []
+        const known = granting.every((granted) => checked.has(granted.member))
+        const holders = granting.filter(
+          (granted) =>
+            matching.has(granted.member) &&
+            (path === undefined || gitLabProjectInGroup(path, granted.member.group))
+        )
+        // A row every granting group was checked for, and none matched, is hidden as one kept would be.
+        if (known && !holders.length) continue
         // Only the kept rows' checks are reused: a project they opened, or groups they asked about.
-        const project =
-          path === undefined
-            ? opened.get(id)
-            : granting.every((granted) => checked.has(granted.member))
-              ? granting.find(
-                  (granted) =>
-                    matching.has(granted.member) && gitLabProjectInGroup(path, granted.member.group)
-                )
-              : undefined
+        const project = path === undefined ? opened.get(id) : known ? holders[0] : undefined
         if (!project) {
           unconfirmed = index
           break

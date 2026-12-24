@@ -2066,7 +2066,7 @@ describe('GitLab group sources searched together', () => {
       await expect(current.read({ ...code, container: '43' })).rejects.toThrow('refresh')
       expect(await current.verify({ ...code, container: '42' })).toBe(true)
     })
-    it('adds no row beyond a share from a group GitLab has moved', async () => {
+    it('passes over a row beyond a share from a group GitLab has moved, filling from the rows after it', async () => {
       const resolveGroup = client.json.getMockImplementation()
       client.json.mockImplementation(async (path: string, options?: unknown) =>
         path === '/api/v4/groups/8'
@@ -2081,16 +2081,10 @@ describe('GitLab group sources searched together', () => {
       })
       const current = await combined()
 
-      const first = await current.search(issues)
-      const second = await current.search({
-        ...issues,
-        native: { provider: 'gitlab', query: 'atlas', cursor: first.nextCursor },
-      })
+      const page = await current.search(issues)
 
-      expect([first, second].map((page) => page.documents.map(({ id }) => id))).toEqual([
-        ['1'],
-        ['4'],
-      ])
+      expect(page.documents.map(({ id }) => id)).toEqual(['1', '4'])
+      expect(page.nextCursor).toBeUndefined()
     })
     it('drops an issue whose project has moved out of its group since the import', async () => {
       const moved = results('43').documents.map((document) => ({
@@ -2569,6 +2563,41 @@ describe('GitLab group sources searched together', () => {
           ])
           expect(groupChecks).toEqual(['/api/v4/groups/7'])
           expect(second.nextCursor).toBeUndefined()
+        })
+        it('advances each of two collections past only the rows of its own the page took', async () => {
+          issuePages['1'] = Array.from({ length: 8 }, (_, row): [number, number] => [42, 400 + row])
+          const resolveRest = client.json.getMockImplementation()
+          client.json.mockImplementation(
+            async (path: string, options?: { query?: Record<string, string> }) =>
+              path === '/api/v4/search' && options?.query?.scope === 'merge_requests'
+                ? Array.from({ length: 8 }, (_, row) => ({
+                    iid: 500 + row,
+                    project_id: 42,
+                    title: 'Atlas',
+                    web_url: `https://gitlab.example.com/team/repo-42/-/merge_requests/${500 + row}`,
+                  }))
+                : resolveRest?.(path, options)
+          )
+          const current = await combined()
+          const pages: string[][] = []
+          let cursor: string | undefined
+          do {
+            const page = await current.search({
+              ...issues,
+              limit: 9,
+              native: { provider: 'gitlab', query: 'atlas', cursor },
+            })
+            pages.push(page.documents.map(({ kind, id }) => `${kind}:${id}`))
+            cursor = page.nextCursor
+          } while (cursor && pages.length < 10)
+
+          expect(pages[0]).toHaveLength(9)
+          expect(pages.flat().sort()).toEqual(
+            [
+              ...Array.from({ length: 8 }, (_, row) => `issues:${400 + row}`),
+              ...Array.from({ length: 8 }, (_, row) => `merge_requests:${500 + row}`),
+            ].sort()
+          )
         })
       })
     })
