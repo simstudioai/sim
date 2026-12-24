@@ -37,8 +37,9 @@ export function HomeHeaderRow({ children }: HomeHeaderRowProps) {
 
 /**
  * Home's one frame, for every mode, for Search results and for workspace Home: the top bar, then the header over a
- * full-width composer, top-aligned in the page column. The greeting sits 12px under the top bar,
- * or 68px down without one, where workspace Home's does. On desktop the greeting insets 8px from
+ * full-width composer, top-aligned in the page column. The greeting sits at one height with or
+ * without the top bar: 56px down on a phone (the 44px bar plus 12px) and 68px from desktop width
+ * (the 48px bar plus 20px), where workspace Home's does. On desktop the greeting insets 8px from
  * the composer's edge, the same inset as every row's label below it.
  */
 export function OrganizationLanding({
@@ -54,7 +55,7 @@ export function OrganizationLanding({
       <div
         className={cn(
           'min-h-0 flex-1 [scrollbar-gutter:stable] overflow-y-auto px-4 pb-8 md:px-page-inline md:pb-page-block',
-          header ? 'pt-3' : 'pt-14 md:pt-17'
+          header ? 'pt-3 md:pt-5' : 'pt-14 md:pt-17'
         )}
       >
         <div className='mx-auto flex w-full max-w-home flex-col'>
