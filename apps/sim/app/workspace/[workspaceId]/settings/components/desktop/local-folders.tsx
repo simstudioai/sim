@@ -32,20 +32,27 @@ export function LocalFolders() {
       { label: 'Forget', disabled: pending }
     )
 
+  if (!folders) {
+    return error ? (
+      <QueryLoadError
+        query={{ error, isFetching, refetch }}
+        fallback="Couldn't load allowed folders"
+      />
+    ) : null
+  }
+
   return (
     <SettingsList
       title='Allowed folders'
-      empty={folders ? 'No folders yet' : undefined}
+      empty='No folders yet'
       actions={
-        folders ? (
-          <Chip
-            leftIcon={Plus}
-            disabled={pending}
-            onClick={() => run({ operation: 'mount_directory' }, "Couldn't add the folder")}
-          >
-            Add folder
-          </Chip>
-        ) : undefined
+        <Chip
+          leftIcon={Plus}
+          disabled={pending}
+          onClick={() => run({ operation: 'mount_directory' }, "Couldn't add the folder")}
+        >
+          Add folder
+        </Chip>
       }
       status={
         error ? (
@@ -56,7 +63,7 @@ export function LocalFolders() {
         ) : undefined
       }
     >
-      {folders?.available.map((folder) => (
+      {folders.available.map((folder) => (
         <ActivityRow
           key={folder.id}
           readOnly
@@ -77,7 +84,7 @@ export function LocalFolders() {
           }
         />
       ))}
-      {folders?.unavailable.map((folder) => (
+      {folders.unavailable.map((folder) => (
         <ActivityRow
           key={folder.id}
           readOnly
