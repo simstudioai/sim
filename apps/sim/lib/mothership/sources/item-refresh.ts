@@ -15,13 +15,16 @@
  * once, by the least recently used account that can, and saved. Everything a batch delivers says it
  * was observed when the batch loaded its observers, so a withdrawal sent meanwhile wins.
  *
- * **Answers.** `stale`, `refused` and `missing` are settled by `afterAnswer` in `batch.ts` alone;
- * `off` stops reading for an hour while retags and removals go on.
+ * **Answers.** When an item is looked at again after a `stale`, `refused` or `missing` answer, and
+ * what is recorded of it, is decided by `afterAnswer` in `batch.ts`; a refused save or retag also
+ * has its copy taken away. `off` stops reading for an hour while retags and removals go on.
  *
- * **Failures.** A refusal of one item backs it off and, after 8 in a row, gives it up for 28 days. An
- * outage, a timeout or a connection to authorize again only backs it off, for at most 6 hours. One
- * item the memory fails is put off by itself; 3 in a row stop the source's run. A rate limit stops
- * the run where accounts share the allowance, and otherwise passes over that account for the run.
+ * **Failures.** A refusal of one item backs it off and, after 8 refusals in a row, gives a document
+ * up for 28 days and a place for 12 hours. An outage, a timeout or a connection to authorize again
+ * only backs it off, for at most 6 hours. One item the memory fails is put off by itself; 3 in a row
+ * without an answer between them stop the source's run, and the item that showed it is put off too.
+ * A rate limit stops the run where accounts share the allowance; otherwise that account is passed
+ * over until its limit lifts, and the run goes on.
  */
 import { createLogger } from '@sim/logger'
 import { mapSettledWithConcurrency } from '@sim/utils/concurrency'

@@ -353,9 +353,12 @@ export async function borrow<T>(
     if (tried === MAX_BORROWS || witnesses === MAX_WITNESSES || Date.now() > batch.stopAt) break
     const limitedFor = (batch.run.limitedUntil.get(observer.id) ?? 0) - Date.now()
     if (limitedFor > 0) {
-      failure = new SourceCallError('rate_limited', 'Over its limit earlier in this run', {
-        retryAfterMs: limitedFor,
-      })
+      failure = sooner(
+        failure,
+        new SourceCallError('rate_limited', 'Over its limit earlier in this run', {
+          retryAfterMs: limitedFor,
+        })
+      )
       continue
     }
     tried++
@@ -367,7 +370,7 @@ export async function borrow<T>(
         /** Where everyone spends one allowance, the next to be asked would be told the same. */
         if (sharesAllowance(batch.provider)) throw error
         batch.run.limitedUntil.set(observer.id, Date.now() + (error.retryAfterMs ?? MINUTE_MS))
-        failure = error
+        failure = sooner(failure, error)
       } else if (error.kind !== 'gone') failure ??= error
       else if (inherits) witnesses++
       else {
@@ -386,6 +389,12 @@ export async function borrow<T>(
     : tried === observers.length
   if (!isGone) throw new SourceCallError('failed', 'Not everyone who can see it was asked in time')
   return null
+}
+
+/** A limit takes over any other failure, and of two limits the one that lifts first is waited for. */
+function sooner(known: SourceCallError | undefined, limited: SourceCallError): SourceCallError {
+  const waitOf = (error: SourceCallError) => error.retryAfterMs ?? MINUTE_MS
+  return known?.kind === 'rate_limited' && waitOf(known) <= waitOf(limited) ? known : limited
 }
 
 async function openOnce(batch: Batch, observer: SourceObserver): Promise<SourceSession> {

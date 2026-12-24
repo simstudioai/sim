@@ -2562,7 +2562,7 @@ describe('provider limits', () => {
     ])
   })
 
-  it("ask an account nothing more in the run once it is over its own limit, and cost it none of an item's attempts", async () => {
+  it("ask an account nothing more until its own limit lifts, and cost it none of an item's attempts", async () => {
     const people = [1, 2].map(() => addPerson(organizationId))
     const [ada, grace] = await Promise.all(
       people.map(async (person) => bind(await person, 'github'))
@@ -2606,6 +2606,37 @@ describe('provider limits', () => {
     const waiting = Object.values(await items(organizationId))
     expect(waiting.map(({ attempts }) => attempts)).toEqual([0, 0, 0])
     expect(waiting.every(({ status }) => status === 'active')).toBe(true)
+  })
+
+  it('wait for the limit that lifts first when everyone who can see an item is over their own', async () => {
+    const [ada, bob] = [await addLinear(), await addLinear()]
+    linear.addTeam({
+      id: 'eng',
+      name: 'Engineering',
+      members: [ada.credentialId, bob.credentialId],
+    })
+    const issue = linear.addIssue({ team: 'eng', title: 'Plan' })
+    await list(ada, bob)
+    await refresh()
+    /** Ada is asked first and is free again soonest; Bob, asked last, much later. */
+    await db
+      .update(assistantSourceAccount)
+      .set({
+        lastUsedAt: sql`CASE WHEN ${assistantSourceAccount.id} = ${bob.accountId} THEN now() END`,
+      })
+      .where(eq(assistantSourceAccount.organizationId, organizationId))
+    linear.refuse = ({ token }) =>
+      Response.json(
+        { errors: [{ message: 'Rate limit exceeded' }] },
+        { status: 429, headers: { 'Retry-After': token === ada.credentialId ? '60' : '1800' } }
+      )
+    await db
+      .update(assistantSourceItem)
+      .set({ version: 'changed', refreshAt: new Date(0) })
+      .where(eq(assistantSourceItem.externalId, issue.id))
+    await refreshDueItems(Date.now() + 60_000)
+    const { refreshAt } = (await items(organizationId))[issue.id]
+    expect(refreshAt?.getTime()).toBeLessThanOrEqual(Date.now() + 61_000)
   })
 
   it("hold up nobody else's documents while one account is over its own limit", async () => {
