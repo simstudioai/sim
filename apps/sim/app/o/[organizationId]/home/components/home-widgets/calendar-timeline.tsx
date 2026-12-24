@@ -151,8 +151,11 @@ export function CalendarTimeline({ calendar, timeZone }: CalendarTimelineProps) 
       root.querySelector<HTMLElement>('[data-now]') ??
       root.querySelector<HTMLElement>('[data-first-meeting]') ??
       root.querySelector<HTMLElement>('[data-day-start]')
-    if (!marker) return
-    root.scrollTop = Math.max(0, marker.offsetTop - root.clientHeight / 2)
+    const rail = root.querySelector<HTMLElement>('[data-rail]')
+    if (!marker || !rail) return
+    // Lands on an hour line so the viewport's edges never cut an hour label in half.
+    const centered = marker.offsetTop - root.clientHeight / 2 - rail.offsetTop
+    root.scrollTop = Math.max(0, rail.offsetTop + Math.floor(centered / 60) * 60)
   }, [centeredOn])
 
   const { formatTime, formatHour } = useMemo(
