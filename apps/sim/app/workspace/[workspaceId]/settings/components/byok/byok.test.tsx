@@ -108,33 +108,9 @@ vi.mock('@/app/workspace/[workspaceId]/settings/components/use-settings-search',
 }))
 
 vi.mock('@/components/settings/settings-panel', () => ({
-  SettingsPanel: ({
-    children,
-    actions,
-  }: {
-    children: ReactNode
-    actions?: Array<{
-      id: string
-      label: string
-      active?: boolean
-      disabled?: boolean
-      onSelect: () => void
-    }>
-  }) => (
+  SettingsPanel: ({ children, tabs }: { children: ReactNode; tabs?: ReactNode }) => (
     <main>
-      <header>
-        {(actions ?? []).map((action) => (
-          <button
-            key={action.id}
-            type='button'
-            aria-pressed={action.active}
-            disabled={action.disabled}
-            onClick={action.onSelect}
-          >
-            {action.label}
-          </button>
-        ))}
-      </header>
+      <header>{tabs}</header>
       {children}
     </main>
   ),

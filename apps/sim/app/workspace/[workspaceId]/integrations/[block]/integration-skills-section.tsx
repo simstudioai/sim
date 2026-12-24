@@ -7,11 +7,12 @@ import { AgentSkillsIcon } from '@/components/icons'
 import { toastError } from '@/lib/api/client/error-toast'
 import { captureEvent } from '@/lib/posthog/client'
 import { IntegrationSection } from '@/app/workspace/[workspaceId]/integrations/components/integration-section'
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { useWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
 import { isSkillNameConflictError } from '@/app/workspace/[workspaceId]/skills/components/utils'
 import type { SuggestedSkill } from '@/blocks/types'
 import { useCreateSkill, useSkills } from '@/hooks/queries/skills'
 import { usePostHog } from '@/hooks/use-posthog'
+import { useUserPermissions } from '@/hooks/use-user-permissions'
 
 interface IntegrationSkillsSectionProps {
   skills: readonly SuggestedSkill[]
@@ -68,8 +69,9 @@ export function IntegrationSkillsSection({
   integrationType,
 }: IntegrationSkillsSectionProps) {
   const posthog = usePostHog()
-  // Skills save over HTTP, so a paused workflow connection doesn't hold Add: the role alone hides it.
-  const { hasEditRole } = useUserPermissionsContext()
+  // The host context, not the socket-aware permissions provider: skills save over HTTP, so the role
+  // alone hides Add, and the page skips the realtime graph.
+  const { canEdit: hasEditRole } = useUserPermissions(useWorkspaceHostContext().viewer.permission)
   const { data: existingSkills = [], isPending, isPlaceholderData } = useSkills(workspaceId)
   const createSkill = useCreateSkill()
   const skillsReady = !isPending && !isPlaceholderData
