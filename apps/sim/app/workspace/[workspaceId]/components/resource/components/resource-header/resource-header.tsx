@@ -101,11 +101,6 @@ interface ResourceHeaderProps {
    */
   tabs?: ReactNode
   breadcrumbDrop?: BreadcrumbDropConfig
-  /**
-   * Framed on a reading column: the top lane takes the page gutter too, so its actions end on the
-   * column's edge with the title, search and rows rather than overhanging it.
-   */
-  reading?: boolean
 }
 
 /**
@@ -126,7 +121,6 @@ export const ResourceHeader = memo(function ResourceHeader({
   trailActions,
   tabs,
   breadcrumbDrop,
-  reading = false,
 }: ResourceHeaderProps) {
   const headerRef = useRef<HTMLDivElement>(null)
   const hasBreadcrumbs = breadcrumbs != null && breadcrumbs.length > 1
@@ -165,7 +159,7 @@ export const ResourceHeader = memo(function ResourceHeader({
           'justify-between gap-x-2',
           // A trail shares the control bar's edges: the gutter, with its first crumb and last
           // command pulled out by their padding so their text lands on the page's text edge.
-          (reading || hasBreadcrumbs) && 'md:px-page-inline',
+          hasBreadcrumbs && 'md:px-page-inline',
           // A phone's top bar names the page, so a root page's empty bar leaves no blank row.
           !hasBreadcrumbs && 'max-md:hidden'
         )}

@@ -10,7 +10,6 @@ import { QueryLoadError, ResourceNoResults } from '@/components/resource-states'
 import { readableData } from '@/lib/api/client/errors'
 import { IntegrationTabsHeader } from '@/app/workspace/[workspaceId]/components/integration-tabs-header'
 import { ResourceOptions } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
-import { READING_OPTIONS_CLASS } from '@/app/workspace/[workspaceId]/components/resource/reading-column'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { IntegrationSection } from '@/app/workspace/[workspaceId]/integrations/components/integration-section'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
@@ -79,8 +78,8 @@ export function Skills() {
   return (
     <div className='flex h-full flex-col bg-[var(--bg)]'>
       <IntegrationTabsHeader active='skills' workspaceId={workspaceId} />
-      <Resource.Body width='reading' className='gap-6 pt-4'>
-        <div className={READING_OPTIONS_CLASS}>
+      <Resource.Body className='gap-6 pt-4'>
+        <div className='sticky top-0 z-10 bg-[var(--bg)]'>
           <ResourceOptions
             inset={false}
             search={{ value: searchTerm, onChange: setSearchTerm, placeholder: 'Search skills…' }}
