@@ -2,6 +2,7 @@
 
 import { type ReactNode, type RefObject, useRef } from 'react'
 import {
+  Button,
   chipGeometryClass,
   chipHoverSurfaceClass,
   chipIconSlotClass,
@@ -12,7 +13,7 @@ import {
   OverflowText,
   PositionedMenu,
 } from '@sim/emcn'
-import { ArrowUpRight, Link as LinkIcon, Sparkles } from '@sim/emcn/icons'
+import { ArrowUpRight, Link as LinkIcon, MoreHorizontal, Sparkles } from '@sim/emcn/icons'
 import { formatDate } from '@sim/utils/formatting'
 import { findTermMatches, queryTerms } from '@/lib/knowledge/search/snippet'
 import {
@@ -31,7 +32,7 @@ import type { SourceTagData } from '@/app/workspace/[workspaceId]/home/component
 import { useContextMenu } from '@/hooks/use-context-menu'
 
 const SOURCE_ROW_CLASSES = cn(
-  'flex items-start gap-2 px-2 py-2 transition-colors focus-within:bg-[var(--surface-hover)]',
+  'group/source flex items-start gap-2 px-2 py-2 transition-colors focus-within:bg-[var(--surface-hover)]',
   chipHoverSurfaceClass,
   chipRadiusClass
 )
@@ -75,7 +76,10 @@ interface SourceMenuProps {
   returnFocusTo: RefObject<HTMLAnchorElement | null>
 }
 
-/** The row's verbs, opened by a right-click, the context-menu key or Shift+F10 on the row. */
+/**
+ * The row's verbs, opened by its ⋯ button, a right-click, the context-menu key or Shift+F10 on
+ * the row.
+ */
 function SourceMenu({ source, onSummarize, position, onClose, returnFocusTo }: SourceMenuProps) {
   const simLinkOrganizationId = useSimLinkOrganizationId()
   const openSimLinkForm = useOpenSimLinkForm()
@@ -132,10 +136,37 @@ export function SourceCard({ source, query, onSummarize, dense = false }: Source
   const navigate = useSourceNavigation(source)
   const menu = useContextMenu()
   const linkRef = useRef<HTMLAnchorElement>(null)
+  // The menu closes on the press outside it, so a press on ⋯ while it is open must not reopen it.
+  const openAtPress = useRef(false)
   const menuTriggers = {
     onContextMenu: menu.handleContextMenu,
     onKeyDown: menu.handleContextMenuKey,
   }
+  // Shown on hover and focus, and always on touch, where neither reaches it.
+  const moreButton = (
+    <Button
+      variant='quiet'
+      size='icon-sm'
+      aria-label={`Actions for ${sourceLabel(source)}`}
+      aria-haspopup='menu'
+      aria-expanded={menu.isOpen}
+      onPointerDown={() => {
+        openAtPress.current = menu.isOpen
+      }}
+      onClick={(event) => {
+        if (openAtPress.current || menu.isOpen) {
+          openAtPress.current = false
+          menu.closeMenu()
+          return
+        }
+        const bounds = event.currentTarget.getBoundingClientRect()
+        menu.openMenuAt({ x: bounds.left, y: bounds.bottom })
+      }}
+      className='shrink-0 opacity-0 group-focus-within/source:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100 hover-hover:group-hover/source:opacity-100'
+    >
+      <MoreHorizontal aria-hidden className='size-4' />
+    </Button>
+  )
   const sourceMenu = menu.isOpen && (
     <SourceMenu
       source={source}
@@ -160,7 +191,7 @@ export function SourceCard({ source, query, onSummarize, dense = false }: Source
           className={cn(
             chipGeometryClass,
             chipHoverSurfaceClass,
-            'flex transition-colors focus-within:bg-[var(--surface-hover)]'
+            'group/source flex transition-colors focus-within:bg-[var(--surface-hover)]'
           )}
         >
           <span className={chipIconSlotClass}>
@@ -188,6 +219,7 @@ export function SourceCard({ source, query, onSummarize, dense = false }: Source
             label={meta.join(' · ')}
             className='max-w-[40%] shrink-0 text-caption leading-4.5 text-[var(--text-muted)]'
           />
+          {moreButton}
         </div>
         {sourceMenu}
       </div>
@@ -229,6 +261,7 @@ export function SourceCard({ source, query, onSummarize, dense = false }: Source
           )}
         </div>
       </div>
+      {moreButton}
       {sourceMenu}
     </div>
   )
