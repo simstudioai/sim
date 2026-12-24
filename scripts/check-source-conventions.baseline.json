@@ -679,7 +679,9 @@
     "apps/sim/lib/workspace-files/search/dispatcher.test-helpers.ts": 1
   },
   "ascii-ellipsis": {},
-  "raw-colour": {},
+  "raw-colour": {
+    "apps/extension/src/site-access.tsx": 1
+  },
   "size-shorthand": {},
   "overlay-z-index": {},
   "native-title": {
@@ -743,5 +745,9 @@
     "apps/sim/app/workspace/[workspaceId]/knowledge/[id]/base.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/panel/panel.tsx": 1
   },
-  "destructive-item": {}
+  "destructive-item": {},
+  "subview-key-literal": {},
+  "blob-download": {},
+  "legacy-field": {},
+  "auth-ui-alias": {}
 }

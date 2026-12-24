@@ -77,7 +77,12 @@
  *   `…Props` interface or type. Review bots flag every new one, so it fails here first.
  *
  * The design-system rules below cover the app's UI modules (the `ascii-ellipsis` scope); the
- * chrome rules `native-title` and `icon-only-label` also cover `packages/emcn/src`.
+ * chrome rules `native-title` and `icon-only-label` also cover `packages/emcn/src`. The styling
+ * rules (`text-size-literal`, `static-inline-style`, `raw-colour`, `size-shorthand`,
+ * `overlay-z-index`, `native-title`, `icon-only-label`, `hover-reveal`, `hover-scale`,
+ * `arbitrary-radius-shadow`) also cover the browser extension (`apps/extension/src`) and the
+ * desktop app's own windows (`apps/desktop/src/renderer`), which import the app's stylesheet and
+ * draw on the same tokens.
  * - `raw-colour` (`sim-styling.md` "Never", "Color Tokens"): a class token whose arbitrary value
  *   holds a raw colour (`bg-[#fff]`, `shadow-[0_1px_rgba(…)]`, `[color:#000]`) or that names
  *   Tailwind's stock palette (`text-gray-500`, `ring-blue-500/50`). Colours are tokens; a
@@ -111,6 +116,9 @@
  *   times and counts go through the shared formatters (`formatDate`, `formatDay`,
  *   `formatRelativeTime`, `formatCount` in `@sim/utils/formatting`; `lib/core/utils/date-display`)
  *   so every surface reads the same.
+ *   In emcn and the extension and desktop shells, which may pass an explicit locale, only a
+ *   `toLocale*String()` with no arguments counts: it formats in the host's locale, so the server
+ *   render and the browser can disagree.
  * - `icon-only-label` (`sim-ui-copy.md` "Tooltip"): a `Button size='icon' | 'icon-sm'` or a
  *   `Chip`/`ChipLink` with `iconOnly` and no `aria-label`/`aria-labelledby`. An element with a
  *   spread may receive its label through it and is not counted.
@@ -163,6 +171,23 @@
  * - `destructive-item` (`emcn-components.md` "DropdownMenu"): a `DropdownMenuItem` whose text
  *   opens `Delete`/`Remove` without `variant='destructive'`, or a spread-free menu action object
  *   (`label` beside `onSelect`) reading so without `destructive` or `variant`.
+ * - `subview-key-literal` (`sim-settings-pages.md` "Detail sub-views"): a `useSettingsSubview({…})`
+ *   call in `apps/sim` whose `idParam` or `createParam` is a string or template literal. The key is
+ *   a constant in the feature's `search-params.ts`, so the list, its links and any server read
+ *   share one spelling.
+ * - `blob-download` (`sim-components.md`): an `apps/sim` module other than
+ *   `lib/uploads/client/download.ts` that calls `URL.createObjectURL` and also sets a download on
+ *   an anchor (`a.download = …`, or a JSX `download` attribute). `saveBlob` is the one way a blob
+ *   becomes a saved file: it attaches the anchor and revokes the URL after the download starts. A
+ *   module that only previews an object URL sets no download and is not counted.
+ * - `legacy-field` (`emcn-components.md`): an `Input`, `Textarea` or `Combobox` import from
+ *   `@sim/emcn` outside the workflow canvas (`w/[workflowId]/`) and its read-only preview
+ *   (`w/components/preview/`), in `apps/sim` and the extension and desktop shells. Everywhere else
+ *   the field is the chip family (`ChipInput`, `ChipTextarea`, `ChipDropdown`/`ChipCombobox`).
+ * - `auth-ui-alias` (`sim-styling.md` "Auth pages"): an `@sim/auth-ui` import bound under another
+ *   name (`AuthButton as Chip`), anywhere. The page then reads as emcn: its props are guessed
+ *   from the wrong component, and the emcn rules above (`native-title`, `icon-only-label`), which
+ *   key on `Chip`, read auth parts as emcn ones.
  *
  * Existing hits are counted per rule and file in `scripts/check-source-conventions.baseline.json`.
  * A file whose count rises, or that gains its first hit, fails. A count that drops also fails until
@@ -219,6 +244,10 @@ const RULES = [
   'hover-open',
   'action-icon',
   'destructive-item',
+  'subview-key-literal',
+  'blob-download',
+  'legacy-field',
+  'auth-ui-alias',
 ] as const
 
 export type Rule = (typeof RULES)[number]
@@ -313,6 +342,14 @@ const HOW_TO_FIX: Record<Rule, string> = {
     'Give the verb its one mark, the one the `…/components/row-actions` builders use: Delete → `Trash`, Rename/Edit → `Pencil`, Copy link → `Link`, Copy/Duplicate → `Duplicate`, Share → `Share`, Open in new tab → `ArrowUpRight`, Download/Export → `Download`, Pin/Unpin → `Pin`/`PinOff`, Move to → `FolderInput`, New folder → `FolderPlus`, Retry → `RefreshCw`, Invite → `UserPlus`, Disconnect → `Unlink`, Upload → `Upload`; or build it with the row-actions builder (.claude/rules/sim-ui-copy.md "Action verbs").',
   'destructive-item':
     'Mark the Delete/Remove row destructive: `variant=\'destructive\'` on a `DropdownMenuItem`, `destructive: true` on a menu action (or build it with `deleteAction(fn, { label })` from `…/components/row-actions`), never a hand-coloured className (.claude/rules/emcn-components.md "DropdownMenu").',
+  'subview-key-literal':
+    "Declare the URL key once in the feature's `search-params.ts` (`export const toolIdParam = { key: 'custom-tool-id' }`) and pass `idParam: toolIdParam.key`; an existing key keeps its spelling so old links still open (.claude/rules/sim-settings-pages.md \"Detail sub-views\").",
+  'blob-download':
+    'Save the blob with `saveBlob(blob, fileName)` from `@/lib/uploads/client/download`, which attaches the anchor and revokes the object URL after the download starts; never build the anchor by hand (.claude/rules/sim-components.md).',
+  'legacy-field':
+    'Use the chip field: `ChipInput` for `Input`, `ChipTextarea` for `Textarea`, `ChipDropdown`/`ChipCombobox` for `Combobox`. The legacy fields are for the workflow canvas only (.claude/rules/emcn-components.md).',
+  'auth-ui-alias':
+    'Import the `@sim/auth-ui` part under its own name (`AuthButton`, `AuthLinkButton`, …). Aliasing it to an emcn name makes the page read as emcn, so its props and the design-system checks are read against the wrong component (.claude/rules/sim-styling.md "Auth pages").',
 }
 
 const HTTP_VERBS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'])
@@ -1296,6 +1333,8 @@ function findInlineProps(file: string, program: Node): Violation[] {
 const ERROR_TOAST_HELPER = 'apps/sim/lib/api/client/error-toast.ts'
 /** emcn's own source, held to the same chrome rules as the app's UI modules. */
 const EMCN_MODULE = /^packages\/emcn\/src\//
+/** The browser extension and the desktop app's own windows: Tailwind on the app's tokens. */
+const STYLE_MODULE = /^apps\/(?:extension\/src|desktop\/src\/renderer)\//
 /** A raw colour inside an arbitrary value: `bg-[#fff]`, `shadow-[0_1px_rgba(0,0,0,.1)]`, `[color:#fff]`. */
 const ARBITRARY_COLOUR =
   /^(?:[a-z-]+-)?\[[^\]]*(?:#[0-9a-fA-F]{3,8}(?![0-9a-zA-Z_-])|\b(?:rgba?|hsla?|oklch|oklab)\()/
@@ -1843,10 +1882,19 @@ function findHandBuiltParts(file: string, program: Node): Violation[] {
   return violations
 }
 
-/** `x.toLocaleString(…)`, `new Intl.DateTimeFormat(…)` and `date-fns` imports in a UI module. */
-function findLocaleFormatting(file: string, program: Node): Violation[] {
+/**
+ * `x.toLocaleString(…)`, `new Intl.DateTimeFormat(…)` and `date-fns` imports in a UI module. With
+ * `hostLocaleOnly` (emcn and the shells), only a `toLocale*String()` with no arguments, which
+ * formats in whatever locale the host runs, so the server and the browser can disagree.
+ */
+function findLocaleFormatting(
+  file: string,
+  program: Node,
+  { hostLocaleOnly = false }: { hostLocaleOnly?: boolean } = {}
+): Violation[] {
   const violations: Violation[] = []
   walk(program, (node) => {
+    if (hostLocaleOnly && !isCallExpression(node)) return
     if (node.type === 'ImportDeclaration') {
       const source = stringValue(node.source) ?? ''
       if (/^date-fns(?:\/|$)/.test(source)) {
@@ -1856,6 +1904,7 @@ function findLocaleFormatting(file: string, program: Node): Violation[] {
       const callee = unwrap(node.callee as Node)
       if (!callee || !isMemberExpression(callee) || callee.computed) return
       const method = (callee.property as Node).name as string
+      if (hostLocaleOnly && (node.arguments as Node[]).length > 0) return
       if (LOCALE_METHODS.has(method)) {
         violations.push({ rule: 'locale-format', file, line: lineOf(node), detail: method })
       }
@@ -2276,6 +2325,117 @@ function findDestructiveItems(file: string, program: Node): Violation[] {
   return violations
 }
 
+/** `useSettingsSubview`'s URL keys: each one names a `search-params.ts` constant, never a literal. */
+const SUBVIEW_KEYS = new Set(['idParam', 'createParam'])
+
+function findSubviewKeyLiterals(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (!isCallExpression(node)) return
+    const callee = unwrap(node.callee as Node)
+    if (callee?.type !== 'Identifier' || callee.name !== 'useSettingsSubview') return
+    const options = unwrap((node.arguments as Node[])[0])
+    if (options?.type !== 'ObjectExpression') return
+    for (const property of options.properties as Node[]) {
+      if (property.type !== 'ObjectProperty') continue
+      const key = propertyKeyName(property)
+      const value = unwrap(property.value as Node)
+      if (!key || !SUBVIEW_KEYS.has(key)) continue
+      if (value?.type === 'StringLiteral' || value?.type === 'TemplateLiteral') {
+        violations.push({ rule: 'subview-key-literal', file, line: lineOf(property), detail: key })
+      }
+    }
+  })
+  return violations
+}
+
+/** The one module that turns a `Blob` into a saved file. */
+const BLOB_DOWNLOAD_HELPER = 'apps/sim/lib/uploads/client/download.ts'
+
+/**
+ * A file that makes an object URL and also points a download at something: an anchor's
+ * `.download =` or a JSX `download` attribute. An object URL used only to preview (an `<img>`
+ * source) is not counted.
+ */
+function findBlobDownloads(file: string, program: Node): Violation[] {
+  let objectUrl: Node | undefined
+  const downloads: Node[] = []
+  walk(program, (node) => {
+    if (
+      isMemberExpression(node) &&
+      !node.computed &&
+      (node.object as Node).type === 'Identifier' &&
+      (node.object as Node).name === 'URL' &&
+      (node.property as Node).name === 'createObjectURL'
+    ) {
+      objectUrl ??= node
+    } else if (node.type === 'AssignmentExpression') {
+      const target = node.left as Node
+      if (
+        isMemberExpression(target) &&
+        !target.computed &&
+        (target.property as Node).name === 'download'
+      ) {
+        downloads.push(node)
+      }
+    } else if (node.type === 'JSXAttribute' && jsxAttributeName(node) === 'download') {
+      downloads.push(node)
+    }
+  })
+  if (!objectUrl) return []
+  return downloads.map((node) => ({
+    rule: 'blob-download',
+    file,
+    line: lineOf(node),
+    detail: 'object URL download',
+  }))
+}
+
+/** emcn's legacy field primitives, which the workflow canvas still draws; everywhere else is chips. */
+const LEGACY_FIELDS = new Set(['Input', 'Textarea', 'Combobox'])
+/** The workflow editor and its read-only preview: the only surfaces on the legacy fields. */
+const CANVAS_MODULE =
+  /^apps\/sim\/app\/workspace\/\[workspaceId\]\/w\/(?:\[workflowId\]|components\/preview)\//
+
+function findLegacyFields(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  for (const statement of program.body as Node[]) {
+    if (statement.type !== 'ImportDeclaration' || stringValue(statement.source) !== '@sim/emcn') {
+      continue
+    }
+    for (const specifier of statement.specifiers as Node[]) {
+      if (specifier.type !== 'ImportSpecifier') continue
+      const imported = (specifier.imported as Node).name as string | undefined
+      if (imported && LEGACY_FIELDS.has(imported)) {
+        violations.push({ rule: 'legacy-field', file, line: lineOf(specifier), detail: imported })
+      }
+    }
+  }
+  return violations
+}
+
+/** An `@sim/auth-ui` import bound under another name (`AuthButton as Chip`). */
+function findAuthUiAliases(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  for (const statement of program.body as Node[]) {
+    if (statement.type !== 'ImportDeclaration') continue
+    if (stringValue(statement.source) !== '@sim/auth-ui') continue
+    for (const specifier of statement.specifiers as Node[]) {
+      if (specifier.type !== 'ImportSpecifier') continue
+      const imported = (specifier.imported as Node).name as string | undefined
+      const local = (specifier.local as Node).name as string
+      if (imported === undefined || imported === local) continue
+      violations.push({
+        rule: 'auth-ui-alias',
+        file,
+        line: lineOf(specifier),
+        detail: `${imported} as ${local}`,
+      })
+    }
+  }
+  return violations
+}
+
 /** Unit, integration and live tests, plus fixtures: they bind real boundaries on purpose. */
 function isTestFile(file: string): boolean {
   return /\.(?:test|spec|integration)\.tsx?$/.test(file) || file.includes('/__fixtures__/')
@@ -2291,8 +2451,12 @@ export function findViolations(file: string, source: string): Violation[] {
   const isApi = file.startsWith('apps/sim/app/api/') && !test
   // Cheap textual gates; each is a superset of what its rule can match, and the AST decides.
   const wantsRelative = inSim && !isContractCopy(file, source) && /['"`]\.\.?\//.test(source)
-  const wantsTextSize = inSim && !test && /text-\[\d/.test(source)
-  const wantsStyle = inSim && !test && file.endsWith('.tsx') && /\bstyle\s*=\s*\{/.test(source)
+  const wantsTextSize = (inSim || STYLE_MODULE.test(file)) && !test && /text-\[\d/.test(source)
+  const wantsStyle =
+    (inSim || STYLE_MODULE.test(file)) &&
+    !test &&
+    file.endsWith('.tsx') &&
+    /\bstyle\s*=\s*\{/.test(source)
   const wantsDb = isApi && source.includes('@sim/db')
   const wantsRoute = isApi && /(?:^|\/)route\.ts$/.test(file)
   const wantsLogTag =
@@ -2312,16 +2476,21 @@ export function findViolations(file: string, source: string): Violation[] {
   const wantsEllipsis = UI_MODULE.test(file) && !test && source.includes('...')
   const uiModule = UI_MODULE.test(file) && !test
   const chromeModule = (uiModule || EMCN_MODULE.test(file)) && !test
+  // The styling rules also read the extension and desktop shells, which draw on the same tokens.
+  const styleModule = (uiModule || STYLE_MODULE.test(file)) && !test
   const wantsColour =
-    uiModule &&
+    styleModule &&
     /-\[[^\]]*(?:#|rgb|hsl|okl)|-(?:gray|slate|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d/.test(
       source
     )
-  const wantsSize = uiModule && /\bh-/.test(source) && /\bw-/.test(source)
-  const wantsZIndex = uiModule && /\bfixed\b/.test(source) && /\bz-/.test(source)
-  const wantsTitle = chromeModule && file.endsWith('.tsx') && /\btitle=/.test(source)
+  const wantsSize = styleModule && /\bh-/.test(source) && /\bw-/.test(source)
+  const wantsZIndex = styleModule && /\bfixed\b/.test(source) && /\bz-/.test(source)
+  const wantsTitle =
+    (chromeModule || styleModule) && file.endsWith('.tsx') && /\btitle=/.test(source)
   const wantsIconLabel =
-    chromeModule && file.endsWith('.tsx') && /\biconOnly\b|size=['"{]+icon/.test(source)
+    (chromeModule || styleModule) &&
+    file.endsWith('.tsx') &&
+    /\biconOnly\b|size=['"{]+icon/.test(source)
   const wantsToastHelper =
     inSim && !test && file !== ERROR_TOAST_HELPER && source.includes('getUserFacingErrorMessage')
   const wantsClipboard =
@@ -2336,13 +2505,30 @@ export function findViolations(file: string, source: string): Violation[] {
         source
       ))
   const wantsClassTokens =
-    uiModule && /hover-hover:group-hover|hover:|rounded-(?:[a-z]+-)?\[|shadow-\[/.test(source)
+    styleModule && /hover-hover:group-hover|hover:|rounded-(?:[a-z]+-)?\[|shadow-\[/.test(source)
   const wantsParts =
     uiModule &&
     file.endsWith('.tsx') &&
     /<label\b|Tooltip\.Trigger|TooltipTrigger|<DropdownMenuContent/.test(source)
   const wantsLocale =
     uiModule && /toLocale(?:Date|Time)?String|Intl\.DateTimeFormat|['"]date-fns/.test(source)
+  // Shared and shell UI may pass an explicit locale, but never format in the host's.
+  const wantsHostLocale =
+    !uiModule && (chromeModule || styleModule) && /toLocale(?:Date|Time)?String\(\s*\)/.test(source)
+  const wantsSubviewKey = inSim && !test && source.includes('useSettingsSubview(')
+  const wantsBlobDownload =
+    inSim &&
+    !test &&
+    file !== BLOB_DOWNLOAD_HELPER &&
+    source.includes('createObjectURL') &&
+    /\bdownload\b/.test(source)
+  const wantsLegacyField =
+    (inSim || STYLE_MODULE.test(file)) &&
+    !test &&
+    !CANVAS_MODULE.test(file) &&
+    /\b(?:Input|Textarea|Combobox)\b/.test(source) &&
+    source.includes('@sim/emcn')
+  const wantsAuthAlias = !test && source.includes('@sim/auth-ui') && /\bas\b/.test(source)
   const wantsDialog =
     ((inSim && !file.startsWith('apps/sim/scripts/')) || chromeModule) &&
     !test &&
@@ -2360,6 +2546,11 @@ export function findViolations(file: string, source: string): Violation[] {
   const wantsActionIcon = chromeModule && /\bicon|@sim\/emcn\/icons/.test(source)
   const wantsDestructive = chromeModule && /\b(?:Delete|Remove)\b/.test(source)
   if (!(
+    wantsHostLocale ||
+    wantsSubviewKey ||
+    wantsBlobDownload ||
+    wantsLegacyField ||
+    wantsAuthAlias ||
     wantsDialog ||
     wantsLoading ||
     wantsModalError ||
@@ -2422,6 +2613,11 @@ export function findViolations(file: string, source: string): Violation[] {
     ...(wantsClassTokens ? findClassTokenRules(file, program) : []),
     ...(wantsParts ? findHandBuiltParts(file, program) : []),
     ...(wantsLocale ? findLocaleFormatting(file, program) : []),
+    ...(wantsHostLocale ? findLocaleFormatting(file, program, { hostLocaleOnly: true }) : []),
+    ...(wantsSubviewKey ? findSubviewKeyLiterals(file, program) : []),
+    ...(wantsBlobDownload ? findBlobDownloads(file, program) : []),
+    ...(wantsLegacyField ? findLegacyFields(file, program) : []),
+    ...(wantsAuthAlias ? findAuthUiAliases(file, program) : []),
     ...(wantsDialog ? findNativeDialogs(file, program) : []),
     ...(wantsLoading ? findLoadingStates(file, program) : []),
     ...(wantsModalError ? findModalErrors(file, program) : []),
