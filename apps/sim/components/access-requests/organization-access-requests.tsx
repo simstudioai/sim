@@ -31,7 +31,7 @@ import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
 interface OrganizationAccessRequestsProps {
   organizationId: string
   actions?: SettingsAction[]
-  /** The page's view tabs, rendered as the body's first child. */
+  /** The page's view tabs, under the title. */
   tabs?: ReactNode
 }
 
@@ -88,8 +88,8 @@ export function OrganizationAccessRequests({
           />
         ),
       }}
+      tabs={tabs}
     >
-      {tabs}
       {/* The list waits for the policy read, so nothing moves when it lands. */}
       {settings.isPending ? null : (
         <>

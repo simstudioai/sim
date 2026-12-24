@@ -156,8 +156,8 @@ export function AccessRequestsSettings({
             }
           : undefined
       }
+      tabs={tabs}
     >
-      {tabs}
       {requestsPaused && <EmptyLine>Access requests are paused for your organization</EmptyLine>}
       {currentQuery.error && (currentBlocked || !currentQuery.isFetchNextPageError) && (
         <QueryLoadError query={currentQuery} fallback="Couldn't load access requests" />

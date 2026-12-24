@@ -122,11 +122,18 @@ interface ReadContextValue {
 
 const ReadContext = createContext<ReadContextValue | null>(null)
 
-/** The header element a section's {@link SettingsHeaderSearch.trailing} control renders into. */
-const SearchTrailingSlotContext = createContext<HTMLElement | null>(null)
+interface SettingsHeaderSlots {
+  /** Where a section's view tabs render: under the title, above the search. */
+  tabs: HTMLElement | null
+  /** Where a section's {@link SettingsHeaderSearch.trailing} control renders. */
+  searchTrailing: HTMLElement | null
+}
 
-export function useSettingsSearchTrailingSlot() {
-  return useContext(SearchTrailingSlotContext)
+const HeaderSlotsContext = createContext<SettingsHeaderSlots | null>(null)
+
+/** The header elements a section portals its view tabs and search controls into. */
+export function useSettingsHeaderSlots() {
+  return useContext(HeaderSlotsContext)
 }
 
 function computeSignature(config: SettingsHeaderConfig | null): string {
@@ -307,6 +314,7 @@ export function SettingsHeaderShell({ meta, divider = true, children }: Settings
   const config: SettingsHeaderConfig = registered ?? meta ?? EMPTY_CONFIG
   const { title, meta: dataLine, docsLink, back, actions, search, scrollContainerRef } = config
   const [searchTrailingSlot, setSearchTrailingSlot] = useState<HTMLDivElement | null>(null)
+  const [tabsSlot, setTabsSlot] = useState<HTMLDivElement | null>(null)
 
   return (
     <div className='flex h-full flex-col bg-[var(--bg)]'>
@@ -386,6 +394,7 @@ export function SettingsHeaderShell({ meta, divider = true, children }: Settings
               </div>
             </div>
           )}
+          <div ref={setTabsSlot} className='empty:hidden' />
           {search && (
             <div className='flex flex-wrap items-center gap-2'>
               <SearchField
@@ -403,9 +412,11 @@ export function SettingsHeaderShell({ meta, divider = true, children }: Settings
               />
             </div>
           )}
-          <SearchTrailingSlotContext.Provider value={search ? searchTrailingSlot : null}>
+          <HeaderSlotsContext.Provider
+            value={{ tabs: tabsSlot, searchTrailing: search ? searchTrailingSlot : null }}
+          >
             {children}
-          </SearchTrailingSlotContext.Provider>
+          </HeaderSlotsContext.Provider>
         </div>
       </div>
     </div>

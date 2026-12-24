@@ -585,17 +585,19 @@ export function BYOK() {
         onChange: setSearchTerm,
         placeholder: 'Search providers…',
       }}
+      tabs={
+        canSelectOrganization && (
+          <ChipTabs
+            aria-label='Key scope'
+            options={SCOPE_TABS}
+            value={effectiveScope}
+            onChange={(scope) => {
+              if (!isMutating) void setRequestedScope(scope)
+            }}
+          />
+        )
+      }
     >
-      {canSelectOrganization && (
-        <ChipTabs
-          aria-label='Key scope'
-          options={SCOPE_TABS}
-          value={effectiveScope}
-          onChange={(scope) => {
-            if (!isMutating) void setRequestedScope(scope)
-          }}
-        />
-      )}
       {scopeNotice && <EmptyLine>{scopeNotice}</EmptyLine>}
       {!isOrganizationScope && inheritedStatus.isError && (
         <QueryLoadError

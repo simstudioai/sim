@@ -625,14 +625,15 @@ export function GroupDetail({
             disabled: deletePermissionGroup.isPending,
           }),
         ]}
+        tabs={
+          <ChipTabs
+            aria-label='Permission group views'
+            options={tabs}
+            value={configTab}
+            onChange={handleTabChange}
+          />
+        }
       >
-        <ChipTabs
-          aria-label='Permission group views'
-          options={tabs}
-          value={configTab}
-          onChange={handleTabChange}
-        />
-
         {configTab === 'general' && (
           <>
             <SettingsSection label='Details'>
