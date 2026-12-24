@@ -528,6 +528,7 @@ JS
     export MOTHERSHIP_SIM_TRANSPORT=direct
     export KNOWLEDGE_MEMBER_ACCESS=true CREDENTIAL_GROUPS=true ACCESS_CONTROL_ENABLED=true
     export ORGANIZATIONS_ENABLED=true SSO_ENABLED=true SIM_LINKS=true PEOPLE=true MEETINGS=true
+    export WORKFLOW_TESTS=true
     # Every gated settings section the tour can render without billing: their enterprise flags,
     # Sim Mailer's AgentMail key (never called until an inbox is turned on), and a sandbox
     # provider that is ready without credentials. Billing would need Stripe, and with it on every

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import {
   type Browser,
@@ -20,6 +20,7 @@ import { toRecord } from '@sim/utils/object'
 import { truncate } from '@sim/utils/string'
 import { makeSignature } from 'better-auth/crypto'
 import Redis from 'ioredis'
+import JSZip from 'jszip'
 import postgres from 'postgres'
 import { searchWorkspaceKnowledgeContract } from '@/lib/api/contracts/knowledge/search'
 import { discoverMcpToolsContract } from '@/lib/api/contracts/mcp'
@@ -181,6 +182,13 @@ const inviterId = generateId()
 const invitationToken = generateShortId()
 /** The shared markdown file, uploaded through the app in {@link seedThroughApp}. */
 let sharedFileId: string | undefined
+/** A PDF, a Word document and an image the pages tour opens in their viewers, set once seeded. */
+const viewerFileIds: Partial<Record<'pdf' | 'docx' | 'image', string>> = {}
+/** The text every seeded document carries, so Find has something to match. */
+const VIEWER_FIND_TEXT = 'renewal'
+/** The workflow test the pages tour opens, created through the app in {@link seedThroughApp}. */
+const WORKFLOW_TEST_NAME = 'billing-routing'
+const WORKFLOW_TEST_TITLE = 'Billing routing'
 
 const LONG_ANSWER = [
   '## Launch readiness summary',
@@ -1996,6 +2004,56 @@ async function rememberStorageKey(fileId: string) {
   if (stored) uploadedFileKeys.push(stored.key)
 }
 
+/** A one-page PDF whose text layer holds `lines`, with the byte offsets its cross-reference needs. */
+function minimalPdf(lines: readonly string[]): Buffer {
+  const text = lines
+    .map((line, index) => `BT /F1 16 Tf 72 ${720 - index * 28} Td (${line}) Tj ET`)
+    .join('\n')
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+    `<< /Length ${text.length} >>\nstream\n${text}\nendstream`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  ]
+  let body = '%PDF-1.4\n'
+  const offsets: number[] = []
+  objects.forEach((object, index) => {
+    offsets.push(body.length)
+    body += `${index + 1} 0 obj\n${object}\nendobj\n`
+  })
+  const xref = body.length
+  body += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`
+  for (const offset of offsets) body += `${String(offset).padStart(10, '0')} 00000 n \n`
+  body += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`
+  return Buffer.from(body, 'latin1')
+}
+
+/** A Word document of one paragraph per line, the parts a .docx needs and nothing else. */
+async function minimalDocx(lines: readonly string[]): Promise<Buffer> {
+  const zip = new JSZip()
+  zip.file(
+    '[Content_Types].xml',
+    '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'
+  )
+  zip.file(
+    '_rels/.rels',
+    '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'
+  )
+  const paragraphs = lines.map((line) => `<w:p><w:r><w:t>${line}</w:t></w:r></w:p>`).join('')
+  zip.file(
+    'word/document.xml',
+    `<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${paragraphs}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr></w:body></w:document>`
+  )
+  return zip.generateAsync({ type: 'nodebuffer' })
+}
+
+const VIEWER_DOCUMENT_LINES = [
+  'Northwind renewal terms',
+  'The renewal starts on the first of the month.',
+  'Either party may decline the renewal in writing.',
+]
+
 /** Data the app stores encrypted or builds itself goes through its own routes. */
 async function seedThroughApp(cookie: string): Promise<string | undefined> {
   const context = await newContext({ theme: 'light', width: 1440, cookie })
@@ -2141,6 +2199,59 @@ async function seedThroughApp(cookie: string): Promise<string | undefined> {
         await rememberStorageKey(textFileId)
       } catch (error) {
         seedingNotes.push(`text file: ${truncate(getErrorMessage(error), 500)}`)
+      }
+      const viewerFiles = [
+        ['pdf', 'renewal-terms.pdf', 'application/pdf', () => minimalPdf(VIEWER_DOCUMENT_LINES)],
+        [
+          'docx',
+          'renewal-terms.docx',
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+          () => minimalDocx(VIEWER_DOCUMENT_LINES),
+        ],
+        [
+          'image',
+          'brand-logo.png',
+          'image/png',
+          () => readFile(resolve('public/brandbook/logo/large.png')),
+        ],
+      ] as const
+      for (const [kind, name, contentType, bytes] of viewerFiles) {
+        try {
+          const created = await requestOnOwnConnection(
+            page.request,
+            `${baseUrl.origin}/api/workspaces/${workspaceId}/files`,
+            {
+              method: 'POST',
+              data: {
+                name,
+                contentType,
+                content: (await bytes()).toString('base64'),
+                encoding: 'base64',
+              },
+              headers,
+            }
+          )
+          assert(created.ok(), `${created.status()} ${await created.text()}`)
+          const id = createWorkspaceFileContract.response.schema.parse(await created.json()).file.id
+          viewerFileIds[kind] = id
+          await rememberStorageKey(id)
+        } catch (error) {
+          seedingNotes.push(`${kind} file: ${truncate(getErrorMessage(error), 500)}`)
+        }
+      }
+      try {
+        const created = await requestOnOwnConnection(
+          page.request,
+          `${baseUrl.origin}/api/workspaces/${workspaceId}/tests`,
+          {
+            method: 'POST',
+            data: { name: WORKFLOW_TEST_NAME, title: WORKFLOW_TEST_TITLE },
+            headers,
+          }
+        )
+        assert(created.ok(), `${created.status()} ${await created.text()}`)
+      } catch (error) {
+        seedingNotes.push(`workflow test: ${truncate(getErrorMessage(error), 500)}`)
       }
     }
     try {
@@ -2555,6 +2666,22 @@ function buildSteps(editorWorkflowId: string | undefined) {
       ready: shows(SLACK_CONNECTION_NAME),
     },
     { area: 'workspace', page: 'skills', path: `${ws}/skills`, ready: shows(SKILL_NAME) },
+    {
+      area: 'workspace',
+      page: 'tests',
+      path: `${ws}/tests`,
+      ready: shows(WORKFLOW_TEST_TITLE),
+    },
+    {
+      area: 'workspace',
+      page: 'test',
+      path: `${ws}/tests/${WORKFLOW_TEST_NAME}`,
+      ready: async (page) => {
+        await expect(
+          page.getByRole('navigation', { name: 'Location' }).getByText(WORKFLOW_TEST_TITLE)
+        ).toBeVisible({ timeout: 60_000 })
+      },
+    },
   ]
 
   const settings: Step[] = [
@@ -2833,6 +2960,8 @@ function buildSteps(editorWorkflowId: string | undefined) {
         ),
     },
     ...(textFileId ? fileSteps(textFileId) : []),
+    ...viewerSteps(),
+    ...selectionSteps(),
     {
       area: 'state',
       page: 'command-palette-canvas-navigation',
@@ -3006,6 +3135,36 @@ function buildSteps(editorWorkflowId: string | undefined) {
     { area: 'settings', page: 'general', path: `${ws}/settings/general` },
     organization[0],
     ...editorStates.phone,
+    // The open records on a phone: a table's grid, a file's editor and a chunk's editor.
+    ...inState('data', [
+      {
+        area: 'workspace',
+        page: 'table',
+        path: `${ws}/tables/${tableIds[0]}`,
+        ready: shows('Acme Corporation'),
+      },
+      ...(textFileId
+        ? [
+            {
+              area: 'workspace',
+              page: 'file-text',
+              path: `${ws}/files/${textFileId}`,
+              ready: shows('Wednesday: 50%'),
+            },
+          ]
+        : []),
+      {
+        area: 'workspace',
+        page: 'chunk-editor',
+        path: `${ws}/knowledge/${taggedKnowledgeBaseId}/${taggedDocumentId}`,
+        ready: shows('Refunds over $500'),
+        act: async (page) => {
+          await page.getByText('Refunds over $500', { exact: false }).first().click()
+          await expect(page).toHaveURL(/[?&]chunk=/)
+        },
+      },
+    ]),
+    ...selectionSteps().filter((step) => step.page === 'files-selection'),
   ]
 
   const signedOut: Step[] = [
@@ -3108,6 +3267,71 @@ function buildSteps(editorWorkflowId: string | undefined) {
     desktop,
     editor: editorStates.desktop,
   }
+}
+
+/**
+ * The PDF and Word viewers with Find open on a matched word, and the image viewer, on the files
+ * seeded in {@link seedThroughApp}.
+ */
+function viewerSteps(): Step[] {
+  const pageReady = async (page: Page) => {
+    await expect(page.locator('[data-page]').first()).toBeVisible({ timeout: 60_000 })
+  }
+  const findOpen = async (page: Page) => {
+    await page.getByRole('button', { name: 'Find', exact: true }).click()
+    const field = page.getByRole('textbox', { name: 'Find in document' })
+    await expect(field).toBeFocused()
+    await field.fill(VIEWER_FIND_TEXT)
+    await expect(page.getByText(/^\d+ of \d+\+?$/).first()).toBeVisible()
+  }
+  const steps: Step[] = []
+  for (const kind of ['pdf', 'docx'] as const) {
+    const id = viewerFileIds[kind]
+    if (!id) continue
+    steps.push(
+      { area: 'state', page: `file-${kind}`, path: `${ws}/files/${id}`, ready: pageReady },
+      {
+        area: 'state',
+        page: `file-${kind}-find`,
+        path: `${ws}/files/${id}`,
+        ready: pageReady,
+        act: findOpen,
+      }
+    )
+  }
+  if (viewerFileIds.image) {
+    steps.push({
+      area: 'state',
+      page: 'file-image',
+      path: `${ws}/files/${viewerFileIds.image}`,
+      ready: async (page) => {
+        await expect(page.getByRole('img', { name: 'brand-logo.png' }).first()).toBeVisible({
+          timeout: 60_000,
+        })
+      },
+    })
+  }
+  return steps
+}
+
+/** Two rows picked in Files: the selection's commands in the control bar's own group. */
+function selectionSteps(): Step[] {
+  return [
+    {
+      area: 'state',
+      page: 'files-selection',
+      path: `${ws}/files`,
+      ready: shows('Contracts'),
+      act: async (page) => {
+        const boxes = page.getByRole('checkbox', { name: /^Select (?!all)/ })
+        await boxes.nth(0).check()
+        await boxes.nth(1).check()
+        const group = page.getByRole('group', { name: 'Selection actions' })
+        await expect(group).toBeVisible()
+        await expect(group.getByRole('status')).toHaveText('2 selected')
+      },
+    },
+  ]
 }
 
 /**
