@@ -11,7 +11,7 @@ import type {
   BrowserPasskeyPrompt,
 } from '@sim/browser-protocol'
 import {
-  Checkbox,
+  CheckboxRow,
   Chip,
   ChipConfirmModal,
   ChipDropdown,
@@ -22,7 +22,6 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  Label,
 } from '@sim/emcn'
 import { X } from '@sim/emcn/icons'
 import { formatDate } from '@sim/utils/formatting'
@@ -276,14 +275,13 @@ function ExternalAppPromptModal({
       }}
     >
       {prompt.canAlwaysAllow && (
-        <div className='flex items-center gap-2 px-2'>
-          <Checkbox
-            id={checkboxId}
-            checked={alwaysAllow}
-            onCheckedChange={(checked) => setAlwaysAllow(checked === true)}
-          />
-          <Label htmlFor={checkboxId}>Always allow on this site</Label>
-        </div>
+        <CheckboxRow
+          id={checkboxId}
+          checked={alwaysAllow}
+          onCheckedChange={(checked) => setAlwaysAllow(checked === true)}
+        >
+          <span className='text-sm text-[var(--text-primary)]'>Always allow on this site</span>
+        </CheckboxRow>
       )}
     </ChipConfirmModal>
   )

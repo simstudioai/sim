@@ -6,7 +6,7 @@ import {
   activityListClass,
   ActivityRow,
   Button,
-  Checkbox,
+  CheckboxRow,
   ChipDropdown,
   ChipInput,
   ChipModal,
@@ -485,21 +485,15 @@ export const CreateBaseModal = memo(function CreateBaseModal({
               </ChipModalField>
 
               <ChipModalField type='custom' title='Chunk boundaries'>
-                <label
-                  htmlFor='regexStrictBoundaries'
-                  className='flex cursor-pointer items-center gap-2'
+                <CheckboxRow
+                  id='regexStrictBoundaries'
+                  checked={regexStrictBoundariesValue}
+                  onCheckedChange={(checked) => setValue('regexStrictBoundaries', checked === true)}
                 >
-                  <Checkbox
-                    id='regexStrictBoundaries'
-                    checked={regexStrictBoundariesValue}
-                    onCheckedChange={(checked) =>
-                      setValue('regexStrictBoundaries', checked === true)
-                    }
-                  />
                   <span className='text-sm text-[var(--text-primary)]'>
                     Each match is its own chunk (don&apos;t merge)
                   </span>
-                </label>
+                </CheckboxRow>
               </ChipModalField>
             </>
           )}
