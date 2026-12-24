@@ -106,7 +106,6 @@ export function OrganizationProviderDetail({ connectorType }: OrganizationProvid
     back,
     title: meta.name,
     meta: approved && unavailable ? 'Unavailable in this deployment' : undefined,
-    docsLink: meta.searchDocsUrl,
     search: searchField,
   }
   const option = accountsData?.credentialGroup?.options.find(

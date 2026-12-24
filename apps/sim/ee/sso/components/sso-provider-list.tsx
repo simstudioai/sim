@@ -1,5 +1,6 @@
 'use client'
 
+import type { ReactNode } from 'react'
 import { ActivityRow, Badge } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { SettingsPanel } from '@/components/settings/settings-panel'
@@ -9,7 +10,8 @@ import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/
 interface SsoProviderListProps {
   providers: SsoProviderView[]
   active: boolean
-  docsLink: string
+  /** The page's view tabs, drawn under its title. */
+  tabs: ReactNode
   onAdd: () => void
   onOpen: (providerId: string) => void
 }
@@ -21,13 +23,7 @@ interface SsoProviderListProps {
  * more than one provider marks the one sign-in uses, so an organization moving
  * between identity providers can see which is live.
  */
-export function SsoProviderList({
-  providers,
-  active,
-  onAdd,
-  onOpen,
-  docsLink,
-}: SsoProviderListProps) {
+export function SsoProviderList({ providers, active, onAdd, onOpen, tabs }: SsoProviderListProps) {
   const providerCountByDomain = new Map<string, number>()
   for (const provider of providers) {
     const domainKey = provider.domainKey ?? ''
@@ -38,7 +34,7 @@ export function SsoProviderList({
     <>
       {active && (
         <SettingsPanel
-          docsLink={docsLink}
+          tabs={tabs}
           actions={[
             { label: 'Add identity provider', icon: Plus, variant: 'primary', onSelect: onAdd },
           ]}

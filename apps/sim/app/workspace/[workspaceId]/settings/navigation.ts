@@ -70,13 +70,11 @@ export function resolveSettingsSection(section: string): ResolvedSettingsSection
 }
 
 /**
- * Title and docs link for a settings section, the single source of truth used by
+ * Title for a settings section, the single source of truth used by
  * `SettingsPanel` to render the page header. Falls back to `null` for sections
  * that are gated off (callers render no title in that case).
  */
-export function getSettingsSectionMeta(
-  section: SettingsSection
-): { label: string; docsLink?: string } | null {
+export function getSettingsSectionMeta(section: SettingsSection): { label: string } | null {
   const item = navigationItemsById.get(section)
-  return item ? { label: item.label, docsLink: item.docsLink } : null
+  return item ? { label: item.label } : null
 }

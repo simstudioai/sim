@@ -17,7 +17,6 @@ interface SettingsSectionContextValue {
   section: string
   meta?: {
     label: string
-    docsLink?: string
   }
 }
 
@@ -46,7 +45,6 @@ interface SettingsPanelBaseProps {
   search?: SettingsHeaderSearch
   /** The page's view tabs (`ChipTabs`), under the title and above the search. */
   tabs?: ReactNode
-  docsLink?: string
   scrollContainerRef?: Ref<HTMLDivElement>
 }
 
@@ -73,7 +71,6 @@ export function SettingsPanel({
   tabs,
   title,
   meta,
-  docsLink,
   scrollContainerRef,
 }: SettingsPanelProps) {
   const context = useContext(SettingsSectionContext)
@@ -84,7 +81,6 @@ export function SettingsPanel({
   useSettingsHeader({
     title: title ?? section?.label,
     meta,
-    docsLink: docsLink ?? section?.docsLink,
     back,
     actions,
     search,

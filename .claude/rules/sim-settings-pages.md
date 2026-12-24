@@ -48,7 +48,6 @@ return (
 - `title?` / `meta?`: accepted only with `back`. `title` is the record's name; `meta` is a data line only (an email, a provider, an owner and date), never prose or a repeat of the body. A top-level page's title comes from navigation and never changes after first paint.
 - `search?: { value, onChange, placeholder?, disabled?, trailing? }`: the page search. Pass `setSearchTerm` straight to `onChange`; a filter or sort for that line goes in `trailing`.
 - `tabs?`: the page's view `ChipTabs`, rendered under the title and above the search.
-- `docsLink?`: the header's `Docs` chip, only on SSO and its tabs, Search MCP, and an integration's provider and source details.
 - `scrollContainerRef?`: the scroll region, for programmatic scrolling.
 
 ## Adding a page

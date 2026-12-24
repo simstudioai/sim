@@ -50,12 +50,6 @@ export function OrganizationSourceDetail({ connectorId }: OrganizationSourceDeta
   const detail = useConnectorDetail(knowledgeBaseId, connectorId)
   const back = { onSelect: () => leaveToSettingsPage(router, backHref) }
 
-  if (!viewer.isAdmin)
-    return (
-      <SettingsPanel back={back} title='Connection'>
-        <EmptyLine>Only organization admins can manage connections</EmptyLine>
-      </SettingsPanel>
-    )
   const blockingQuery = [index, detail].find((query) => isBlockingQueryError(query))
   const failedQuery = blockingQuery ?? (index.isError ? index : detail.isError ? detail : null)
   const hasCanonicalDetail = Boolean(
@@ -187,8 +181,7 @@ interface SourcePanelProps {
   connector: ConnectorData
   back: SettingsBackAction
   title: string
-  description?: string
-  docsLink?: string
+  meta?: string
   actions?: SettingsAction[]
   lifecycleDisabled?: boolean
   onRemoved: () => void
@@ -295,8 +288,7 @@ function SourceSettingsForm({
       connector={connector}
       back={{ onSelect: onBack }}
       title={title}
-      description={description}
-      docsLink={form.docsUrl}
+      meta={description}
       lifecycleDisabled={form.dirty || form.saving}
       onRemoved={onRemoved}
       actions={saveDiscardActions({
