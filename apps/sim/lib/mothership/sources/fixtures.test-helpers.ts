@@ -544,12 +544,22 @@ export async function list(...accounts: Bound[]): Promise<void> {
   await deliverEvents()
 }
 
+/**
+ * Delivers every delivery that is waiting, however many, and those they hand on, as the outbox
+ * would; one put off for later stays put off.
+ */
 export async function deliverEvents(): Promise<void> {
   await db
     .update(outboxEvent)
     .set({ availableAt: new Date(0) })
     .where(eq(outboxEvent.eventType, SOURCE_DELIVERY_EVENT))
-  await processOutboxEvents(OUTBOX_HANDLER_GROUPS, { batchSize: 100 })
+  for (;;) {
+    const { processed, retried, deadLettered, leaseLost } = await processOutboxEvents(
+      OUTBOX_HANDLER_GROUPS,
+      { batchSize: 100 }
+    )
+    if (processed + retried + deadLettered + leaseLost === 0) return
+  }
 }
 
 /**
