@@ -485,7 +485,7 @@ function InlineSelectEditor({ value, column, readOnly, onSave, onCancel }: Inlin
           className='absolute inset-0 cursor-pointer opacity-0'
         />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align='start' sideOffset={2} className='min-w-[180px]'>
+      <DropdownMenuContent align='start' sideOffset={2} width='menu'>
         {!isMulti && !column.required && (
           <DropdownMenuItem disabled={readOnly} onSelect={() => setDraftAnd([])}>
             <span className='text-[var(--text-muted)]'>None</span>
