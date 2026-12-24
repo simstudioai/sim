@@ -3,6 +3,8 @@
 import { useRef, useState } from 'react'
 import {
   Chip,
+  chipVariants,
+  cn,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -257,7 +259,10 @@ export function OrganizationHeader({
             </div>
             {canInviteMembers && (
               <DropdownMenuItem
-                className='h-6 shrink-0 self-center border border-[var(--border-control)] px-2 shadow-subtle'
+                className={cn(
+                  chipVariants({ variant: 'border-shadow', size: 'sm' }),
+                  'shrink-0 self-center'
+                )}
                 onSelect={() => setIsInviteModalOpen(true)}
               >
                 <UserPlus />

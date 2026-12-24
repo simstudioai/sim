@@ -42,7 +42,6 @@ function PublicFileHeader({ name, provenance, contentUrl }: PublicFileHeaderProp
       controls={hasControls ? <FileControlsSlot /> : null}
       actions={
         <Chip
-          variant='primary'
           leftIcon={Download}
           onClick={() => {
             const anchor = document.createElement('a')
