@@ -119,7 +119,9 @@ export function WorkspacePeople({ workspaceId }: WorkspacePeopleProps) {
   return (
     <>
       <SettingsPanel back={back} title={workspaceName} search={peopleSearch} actions={actions}>
-        {roster.error && <QueryLoadError query={roster} fallback="Couldn't load workspace" />}
+        {roster.error && !roster.isFetchNextPageError && (
+          <QueryLoadError query={roster} fallback="Couldn't load workspace" />
+        )}
         {canManageBudget && (
           <WorkspaceBudgetSection organizationId={organizationId} workspaceId={workspaceId} />
         )}
