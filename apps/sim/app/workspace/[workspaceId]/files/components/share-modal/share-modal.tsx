@@ -165,7 +165,7 @@ export function ShareModal({
   }
 
   const accessHint = (() => {
-    if (isShareError) return "Couldn't load sharing settings. Close and try again."
+    if (isShareError) return "Couldn't load sharing settings. Close and try again"
     if (modeDisallowed) return 'This sharing method is disabled by an admin'
     if (enableBlockedByPolicy) return 'Public sharing is disabled for this workspace by an admin'
     if (effectiveMode === 'password')
