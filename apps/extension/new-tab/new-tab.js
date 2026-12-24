@@ -44,6 +44,10 @@ async function sendTopSites() {
         .filter(Boolean)
         .slice(0, TOP_SITES_MAX)
     : []
+  // Home may have let go, or the permission been revoked, while the sites were read.
+  if (!homeWantsTopSites) return
+  if (granted && !(await chrome.permissions.contains(MOST_VISITED).catch(() => false))) return
+  if (!homeWantsTopSites) return
   frame.contentWindow?.postMessage(
     { channel: 'sim-extension', version: 1, type: 'top-sites', sites },
     home.origin
