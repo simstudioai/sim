@@ -278,10 +278,42 @@ function nonBlankString(value: unknown): string | undefined {
   return trimmed.length > 0 ? trimmed : undefined
 }
 
+/**
+ * An interactive turn's answer text, with a blank line between the main-lane text segments a
+ * tool call or other non-thinking block separates. Only `handleTextEvent` pushes `text` blocks,
+ * one per main-lane chunk it appends to `accumulatedContent`, so when the blocks no longer
+ * concatenate to it the blocks are not the whole story and `accumulatedContent` wins.
+ * `accumulatedContent` itself stays unjoined: stream reconciliation relies on its length.
+ */
+function segmentedAnswerContent(context: StreamingContext): string {
+  const segments: string[] = []
+  let current = ''
+  let streamed = ''
+  for (const block of context.contentBlocks) {
+    if (block.type === 'text') {
+      current += block.content ?? ''
+      streamed += block.content ?? ''
+      continue
+    }
+    if (block.type === 'thinking' || block.type === 'subagent_thinking') continue
+    if (current.trim()) segments.push(current)
+    current = ''
+  }
+  if (current.trim()) segments.push(current)
+  if (streamed !== context.accumulatedContent) return context.accumulatedContent
+  let joined = ''
+  for (const segment of segments) {
+    const direct = !joined || joined.endsWith('\n') || segment.startsWith('\n')
+    joined += direct ? segment : `\n\n${segment}`
+  }
+  return joined
+}
+
 function resultContent(context: StreamingContext, options: CopilotLifecycleOptions): string {
   if (options.interactive === false && context.sawMainToolCall) {
     return context.finalAssistantContent
   }
+  if (options.interactive === true) return segmentedAnswerContent(context)
   return context.accumulatedContent
 }
 
@@ -762,7 +794,10 @@ export async function runCopilotLifecycle(
       const result: OrchestratorResult = {
         success: false,
         cancelled: wasCancelled,
-        content: context.accumulatedContent,
+        content:
+          lifecycleOptions.interactive === true
+            ? segmentedAnswerContent(context)
+            : context.accumulatedContent,
         contentBlocks: context.contentBlocks,
         toolCalls: buildToolCallSummaries(context),
         chatId: context.chatId,
