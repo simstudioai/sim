@@ -15,6 +15,7 @@ import {
 import { ACCESS_REQUEST_STATUS_LABELS } from '@/components/access-requests/status'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { useSettingsSubview } from '@/components/settings/use-settings-subview'
 import { ACCESS_REQUEST_MAX_SEARCH_LENGTH } from '@/lib/access-requests/constants'
 import {
   ACCESS_REQUEST_CATALOG_KINDS,
@@ -60,10 +61,11 @@ export function AccessRequestsSettings({
   const actions = standalone
     ? [{ label: 'Back to Sim', icon: ArrowLeft, onSelect: () => router.push(APP_ENTRY_PATH) }]
     : undefined
-  const [{ view: selectedView, search, requestId, kind }, setParams] = useQueryStates(
+  const [{ view: selectedView, search, kind }, setParams] = useQueryStates(
     accessRequestSettingsSearchParams,
     accessRequestUrlOptions
   )
+  const requestView = useSettingsSubview({ idParam: 'requestId' })
   const view =
     selectedView === 'review' && !reviewOrganizationId
       ? 'requests'
@@ -171,7 +173,7 @@ export function AccessRequestsSettings({
                 title={request.targetLabel}
                 detail={formatDate(new Date(request.createdAt))}
                 textMetadata={<Badge>{ACCESS_REQUEST_STATUS_LABELS[request.status]}</Badge>}
-                onOpen={() => void setParams({ requestId: request.id }, { history: 'push' })}
+                onOpen={() => requestView.open(request.id)}
               />
             ))}
           </SettingsList>
@@ -205,9 +207,7 @@ export function AccessRequestsSettings({
                       label={entry.label}
                       pendingRequestId={entry.pendingRequestId}
                       pendingRequestByAnother={entry.pendingRequestByAnother}
-                      onViewRequest={(requestId) =>
-                        void setParams({ requestId }, { history: 'push' })
-                      }
+                      onViewRequest={requestView.open}
                     />
                   ) : undefined
                 }
@@ -217,12 +217,12 @@ export function AccessRequestsSettings({
           <SettingsListPagination {...catalog} fallback="Couldn't load more access" />
         </>
       )}
-      {requestId && (
+      {requestView.id && (
         <MyAccessRequestDetails
-          key={JSON.stringify([scope, requestId])}
+          key={JSON.stringify([scope, requestView.id])}
           scope={scope}
-          requestId={requestId}
-          onClose={() => void setParams({ requestId: null })}
+          requestId={requestView.id}
+          onClose={() => requestView.close()}
         />
       )}
     </SettingsPanel>

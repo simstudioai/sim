@@ -6,6 +6,7 @@ import { ArrowUpRight, Credit, Download, List, SlidersHorizontal } from '@sim/em
 import { useRouter } from 'next/navigation'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsSection } from '@/components/settings/settings-section'
+import { useSettingsSubview } from '@/components/settings/use-settings-subview'
 import {
   MAX_CUSTOM_RANGE_DAYS,
   type UsageBreakdownDimension,
@@ -72,6 +73,7 @@ export function UsageMonitoring({
   const { hosted, features } = useDeploymentShape()
   const { window, tab, workspace, expanded, preset, startDate, endDate, setState } =
     useUsageWindow()
+  const workspaceView = useSettingsSubview({ idParam: 'workspace' })
   const [isExporting, setIsExporting] = useState(false)
   const [creditsTarget, setCreditsTarget] = useState<ManageCreditsTarget | null>(null)
   const [defaultLimitOpen, setDefaultLimitOpen] = useState(false)
@@ -210,8 +212,7 @@ export function UsageMonitoring({
   if (isWorkspaceDetail && workspace) {
     return (
       <SettingsPanel
-        /** Replace when leaving a detail opened with push. */
-        back={{ onSelect: () => void setState({ workspace: null, expanded: null }) }}
+        back={{ onSelect: () => workspaceView.close() }}
         title={workspaceName ?? 'Workspace usage'}
         actions={
           auditLogsHref
@@ -378,9 +379,7 @@ export function UsageMonitoring({
             onExpandOther={expandOtherFor(dimension)}
             {...(tab === 'workspace'
               ? {
-                  /** Push detail navigation so Back returns to this list. */
-                  onSelectRow: (row) =>
-                    void setState({ workspace: row.id, expanded: null }, { history: 'push' }),
+                  onSelectRow: (row) => workspaceView.open(row.id),
                 }
               : {})}
             {...(canManageCredits

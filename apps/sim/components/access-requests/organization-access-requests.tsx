@@ -14,6 +14,7 @@ import { QueryLoadError } from '@/components/resource-states'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsSection } from '@/components/settings/settings-section'
+import { useSettingsSubview } from '@/components/settings/use-settings-subview'
 import { ACCESS_REQUEST_MAX_SEARCH_LENGTH } from '@/lib/access-requests/constants'
 import { toastError } from '@/lib/api/client/error-toast'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
@@ -53,6 +54,7 @@ export function OrganizationAccessRequests({
   const [params, setParams] = useQueryStates(accessReviewSearchParams, {
     ...accessRequestUrlOptions,
   })
+  const requestView = useSettingsSubview({ idParam: 'request-id' })
   const searchTerm = params['request-search']
   const setSearchTerm = useDebouncedSearchSetter((value, options) =>
     setParams({ 'request-search': value }, options)
@@ -148,9 +150,7 @@ export function OrganizationAccessRequests({
                       title={request.targetLabel}
                       detail={`${request.filedBy ? `Filed by ${request.filedBy.name} for ` : ''}${request.requester.name || request.requester.email} · ${formatDate(new Date(request.createdAt))}`}
                       textMetadata={<Badge>{ACCESS_REQUEST_STATUS_LABELS[request.status]}</Badge>}
-                      onOpen={() =>
-                        void setParams({ 'request-id': request.id }, { history: 'push' })
-                      }
+                      onOpen={() => requestView.open(request.id)}
                     />
                   ))}
             </SettingsList>
@@ -169,12 +169,12 @@ export function OrganizationAccessRequests({
           )}
         </>
       )}
-      {params['request-id'] && (
+      {requestView.id && (
         <AccessRequestReview
-          key={params['request-id']}
+          key={requestView.id}
           organizationId={organizationId}
-          requestId={params['request-id']}
-          onClose={() => void setParams({ 'request-id': null })}
+          requestId={requestView.id}
+          onClose={() => requestView.close()}
         />
       )}
     </SettingsPanel>

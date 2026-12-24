@@ -9,7 +9,6 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  Info,
 } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import { formatCreditsLabel } from '@/lib/billing/credits/conversion'
@@ -197,16 +196,7 @@ function WorkspaceBudgetForm({
         <ChipModalField
           type='input'
           inputMode='numeric'
-          title={
-            <span className='inline-flex items-center gap-1.5'>
-              Credit budget
-              <Info side='top'>
-                {
-                  'Maximum credits per month for all runs in this workspace. Member credit limits do not apply here. 1,000 credits = $5.'
-                }
-              </Info>
-            </span>
-          }
+          title='Credit budget'
           value={draft}
           onChange={(value) => {
             setEdited(true)
@@ -216,7 +206,7 @@ function WorkspaceBudgetForm({
           hint={
             changedUnderneath
               ? `Changed to ${savedLimit === null ? 'no budget' : formatCreditsLabel(savedLimit)} since you opened this`
-              : 'Leave blank for no budget'
+              : "Most credits per month for all runs in this workspace; member credit limits don't apply. 1,000 credits is $5. Leave blank for no budget"
           }
           disabled={isLoading || isSaving}
         />
