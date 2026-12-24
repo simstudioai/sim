@@ -184,7 +184,7 @@ export function createServerWindow(deps: ServerWindowDeps): ServerWindowHandle {
       const options = {
         type: 'error' as const,
         message: "Couldn't open the server settings",
-        detail: 'Sim could not load its server settings page. Restart Sim and try again.',
+        detail: "Sim couldn't load its server settings page. Restart Sim and try again.",
       }
       void (parent && !parent.isDestroyed()
         ? showShellDialog(parent, options)

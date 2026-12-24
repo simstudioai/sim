@@ -504,7 +504,7 @@ export function createAuthFlow(deps: AuthFlowDeps): AuthFlow {
     void showShellDialog(win, {
       type: 'error',
       message: 'Sign-in failed',
-      detail: 'The sign-in could not be completed. Try signing in again.',
+      detail: "The sign-in couldn't be completed. Try signing in again.",
     })
     try {
       await win.loadURL(`${deps.origin()}/login`)
@@ -520,7 +520,7 @@ export function createAuthFlow(deps: AuthFlowDeps): AuthFlow {
         void showShellDialog(win, {
           type: 'error',
           message: "Couldn't start sign-in",
-          detail: 'Sim could not open your browser to sign in. Try again.',
+          detail: "Sim couldn't open your browser to sign in. Try again.",
         })
       }
     },
