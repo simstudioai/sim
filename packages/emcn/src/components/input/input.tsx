@@ -6,7 +6,7 @@
  * import { Input } from '../../index'
  *
  * // Basic usage
- * <Input placeholder="Enter text…" />
+ * <Input placeholder="https://…" />
  *
  * // Controlled input
  * <Input value={value} onChange={(e) => setValue(e.target.value)} />

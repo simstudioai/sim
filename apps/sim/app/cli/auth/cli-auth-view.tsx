@@ -140,9 +140,9 @@ export function CliAuthView() {
                     ? 'Workspaces unavailable'
                     : undefined
               }
-              placeholder='Select a workspace'
+              placeholder='Select workspace'
               searchable={options.length > 8}
-              searchPlaceholder='Search workspaces'
+              searchPlaceholder='Search workspaces…'
               fullWidth
               dropdownWidth='trigger'
             />

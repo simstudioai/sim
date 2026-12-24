@@ -17,7 +17,7 @@
  *   onRemove={(value, index) => {
  *     setItems(prev => prev.filter((_, i) => i !== index))
  *   }}
- *   placeholder="Enter emails"
+ *   placeholder="you@company.com"
  * />
  * ```
  */

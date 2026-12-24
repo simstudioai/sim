@@ -263,7 +263,7 @@ export function HelpModal({ open, onOpenChange, workflowId, workspaceId }: HelpM
                 value={field.value}
                 onChange={field.onChange}
                 options={REQUEST_TYPE_OPTIONS}
-                placeholder='Select a request type'
+                placeholder='Select request type'
                 error={fieldState.error?.message}
               />
             )}

@@ -75,7 +75,7 @@ export function OAuthConsentView({
   if (reason || client.isError) {
     return (
       <AuthHeader
-        title='Unable to connect'
+        title="Couldn't connect"
         description={
           reason
             ? REFUSAL_MESSAGES[reason]
@@ -96,7 +96,7 @@ export function OAuthConsentView({
   if (!appName) {
     return (
       <AuthHeader
-        title='Unable to connect'
+        title="Couldn't connect"
         description="Sim couldn't identify the app. Start again from the app asking for access."
       />
     )
@@ -191,7 +191,7 @@ export function OAuthConsentView({
             <AuthFormMessage type='error' align='center'>
               {getErrorMessage(
                 consent.error ?? switchAccount.error,
-                'Something went wrong. Try again'
+                'Something went wrong. Try again.'
               )}
             </AuthFormMessage>
           </div>

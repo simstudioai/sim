@@ -4,25 +4,6 @@ import * as React from 'react'
 import { isValidEmailSyntax, normalizeEmail } from '@sim/utils/string'
 import { TagInput, type TagItem } from '../tag-input/tag-input'
 
-const ENTER_PREFIX = 'enter'
-
-/**
- * Derives the post-first-chip placeholder from the initial placeholder so
- * consumers don't have to spell both. Tries an `'Enter <noun>s'` →
- * `'Add <noun>'` singularize; falls back to a generic `'Add another'`.
- *
- * Deliberately string ops rather than a regex — `/^Enter\s+(.+?)s?$/` has
- * polynomial backtracking on whitespace-heavy input (CodeQL js/redos).
- */
-function derivePlaceholderWithTags(placeholder: string): string {
-  const rest = placeholder.slice(ENTER_PREFIX.length)
-  const noun = rest.trim()
-  const startsWithEnter = placeholder.slice(0, ENTER_PREFIX.length).toLowerCase() === ENTER_PREFIX
-  if (!startsWithEnter || rest === noun || !noun) return 'Add another'
-  const singular = noun.toLowerCase().endsWith('s') ? noun.slice(0, -1) : noun
-  return `Add ${singular}`
-}
-
 export interface ChipEmailsInputProps {
   /** Current list of accepted entries. */
   value: string[]
@@ -42,11 +23,7 @@ export interface ChipEmailsInputProps {
   allowDomains?: boolean
   /** Placeholder shown when no chips exist. */
   placeholder?: string
-  /**
-   * Placeholder shown once at least one chip exists. Defaults to a singularized
-   * form of {@link ChipEmailsInputProps.placeholder}; pass this when that
-   * derivation reads awkwardly.
-   */
+  /** Placeholder shown once at least one chip exists; defaults to `Add another`. */
   placeholderWithTags?: string
   /**
    * Chip surface. `'block'` is the taller multi-row form variant.
@@ -198,9 +175,7 @@ export function ChipEmailsInput({
       onRemove={handleRemove}
       onInputChange={onDraftChange}
       placeholder={placeholder}
-      placeholderWithTags={
-        placeholderWithTags ?? (placeholder ? derivePlaceholderWithTags(placeholder) : undefined)
-      }
+      placeholderWithTags={placeholderWithTags}
       disabled={disabled}
       autoFocus={autoFocus}
       id={id}

@@ -46,13 +46,15 @@ export function CustomPatternsEditor({ patterns, onChange }: CustomPatternsEdito
           <div key={index} className='flex flex-col gap-1'>
             <div className='flex items-start gap-2'>
               <ChipInput
-                placeholder='Name'
+                aria-label='Name'
+                placeholder='Employee ID'
                 value={pattern.name}
                 onChange={(e) => updateRow(index, { name: e.target.value })}
                 className='w-[26%]'
               />
               <ChipInput
-                placeholder='Pattern (regex)'
+                aria-label='Pattern'
+                placeholder='EMP-\d{6}'
                 value={pattern.regex}
                 onChange={(e) => updateRow(index, { regex: e.target.value })}
                 inputClassName='font-mono'
@@ -60,7 +62,8 @@ export function CustomPatternsEditor({ patterns, onChange }: CustomPatternsEdito
                 className='flex-1'
               />
               <ChipInput
-                placeholder='SUBSTITUTION_TEXT'
+                aria-label='Replacement'
+                placeholder='EMPLOYEE_ID'
                 value={pattern.replacement}
                 onChange={(e) => updateRow(index, { replacement: e.target.value })}
                 className='w-[26%]'
