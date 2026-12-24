@@ -27,7 +27,7 @@ User arguments: $ARGUMENTS
 
 - a hand-rolled row, checkbox row, list header, picker, tab row, badge, role control, avatar, spinner, empty line, error notice, search field or pagination
 - markdown styled outside `.sim-prose` / `.sim-prose-document`, a Tailwind Typography `prose` class, or Prism imported from anywhere but `@sim/emcn/prism`
-- a hard-coded `⌘` in a shortcut hint instead of `formatShortcut`
+- a hard-coded `⌘`, `⇧` or `⌫` in a shortcut hint instead of `formatShortcut`
 - a count in a section header
 - an On/Off `ChipSwitch` where a `Switch` belongs, or a `ChipSwitch` switching views where `ChipTabs` belongs
 
