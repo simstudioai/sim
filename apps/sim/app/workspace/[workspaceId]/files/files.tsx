@@ -292,7 +292,7 @@ function FilesContent() {
   const params = useParams()
   const router = useRouter()
   const queryClient = useQueryClient()
-  const [{ folderId: currentFolderId, new: isNewFile, shareFileId }, setFilesParams] =
+  const [{ folderId: currentFolderId, new: isNewFile }, setFilesParams] =
     useQueryStates(filesParsers, filesUrlKeys)
   const workspaceId = params?.workspaceId as string
 
@@ -642,7 +642,8 @@ function FilesContent() {
     [queryClient, workspaceId]
   )
 
-  /** Opens for a deep link too, once the id resolves to a live file. */
+  const [shareFileId, setShareFileId] = useState<string | null>(null)
+  /** Read fresh, so the dialog starts from the file's current share settings. */
   const { data: shareFile } = useWorkspaceFileRecord(workspaceId, shareFileId ?? '', {
     enabled: Boolean(shareFileId),
   })
@@ -650,9 +651,7 @@ function FilesContent() {
     shareFileId && shareFile ? (
       <ShareModal
         open
-        onOpenChange={(open) =>
-          !open && setFilesParams({ shareFileId: null }, { history: 'replace' })
-        }
+        onOpenChange={(open) => !open && setShareFileId(null)}
         workspaceId={workspaceId}
         fileId={shareFile.id}
         fileName={shareFile.name}
@@ -1230,8 +1229,8 @@ function FilesContent() {
 
   const handleShareSelected = useCallback(() => {
     const file = selectedFileRef.current
-    if (file) setFilesParams({ shareFileId: file.id }, { history: 'replace' })
-  }, [setFilesParams])
+    if (file) setShareFileId(file.id)
+  }, [])
 
   const handleBulkDelete = useCallback(() => {
     if (selectedFileIds.length === 0 && selectedFolderIds.length === 0) return
@@ -1512,9 +1511,9 @@ function FilesContent() {
 
   const handleContextMenuShare = useCallback(() => {
     const item = contextMenuItemRef.current
-    if (item?.kind === 'file') setFilesParams({ shareFileId: item.file.id }, { history: 'replace' })
+    if (item?.kind === 'file') setShareFileId(item.file.id)
     closeContextMenu()
-  }, [closeContextMenu, setFilesParams])
+  }, [closeContextMenu])
 
   const handleContextMenuDelete = useCallback(() => {
     const item = contextMenuItemRef.current

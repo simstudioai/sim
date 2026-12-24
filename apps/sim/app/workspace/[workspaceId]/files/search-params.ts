@@ -47,24 +47,16 @@ const parseAsNewFlag = createParser<boolean>({
  *   the group default).
  * - `new` marks a freshly-created file so the editor opens in compose mode; it is
  *   read once on mount and stripped as the route stabilizes.
- * - `shareFileId` deep-links a file's share dialog open. The modal opens when the
- *   id resolves to a loaded file; closing it clears the param. Opening and
- *   closing the modal use a per-call `{ history: 'replace' }` override so the
- *   dialog toggle does not pollute the back/forward stack (a deep link still
- *   opens it on load).
  */
 export const filesParsers = {
   folderId: parseAsString,
   new: parseAsNewFlag.withDefault(false),
-  shareFileId: parseAsString,
 } as const
 
 /**
  * Shared nuqs options for files query state. Folder navigation is a destination,
  * so the group default lands in the browser history; defaults clear from the URL
- * to keep links clean. Non-navigation writes (the `shareFileId` modal toggle)
- * pass a per-call `{ history: 'replace' }` override so they don't add back-stack
- * entries.
+ * to keep links clean.
  */
 export const filesUrlKeys = {
   history: 'push',
