@@ -128,6 +128,7 @@ describe('a chat-view import kept alive by its lease', () => {
       messageId: generateId(),
       accumulatedContent: '',
       finalAssistantContent: '',
+      answerBreaks: [],
       sawMainToolCall: false,
       contentBlocks: [],
       toolCalls: new Map(),

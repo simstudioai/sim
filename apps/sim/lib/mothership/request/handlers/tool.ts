@@ -544,6 +544,7 @@ export async function handleToolEvent(
     return
   }
 
+  if (!parentToolCallId) context.answerBreaks.push(context.accumulatedContent.length)
   if (!parentToolCallId && !event.payload.replay) {
     context.sawMainToolCall = true
     context.finalAssistantContent = ''

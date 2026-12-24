@@ -2091,15 +2091,12 @@ describe('runCopilotLifecycle', () => {
   })
 
   describe('interactive answer segments', () => {
-    const toolBlock = (id: string): StreamingContext['contentBlocks'][number] => ({
-      type: 'tool_call',
-      toolCall: { id, name: 'read', status: 'success' },
-      timestamp: 1,
-    })
-
     function streamText(context: StreamingContext, chunk: string) {
       context.accumulatedContent += chunk
-      context.contentBlocks.push({ type: 'text', content: chunk, timestamp: 1 })
+    }
+
+    function callTool(context: StreamingContext) {
+      context.answerBreaks.push(context.accumulatedContent.length)
     }
 
     function runInteractive() {
@@ -2135,11 +2132,6 @@ describe('runCopilotLifecycle', () => {
       ['keeps a single segment unchanged', ['Only answer.'], 'Only answer.'],
       ['concatenates chunks of one segment unchanged', ['Hel', 'lo ', 'there.'], 'Hello there.'],
       [
-        'keeps text that only thinking interrupts in one segment',
-        ['Hel', 'thinking', 'lo.'],
-        'Hello.',
-      ],
-      [
         'skips a whitespace-only segment between tools',
         ['A.', 'tool', ' ', 'tool', 'B.'],
         'A.\n\nB.',
@@ -2147,10 +2139,8 @@ describe('runCopilotLifecycle', () => {
     ])('%s', async (_label, parts, expected) => {
       mockRunStreamLoop.mockImplementationOnce(
         async (_url: string, _init: RequestInit, context: StreamingContext): Promise<void> => {
-          parts.forEach((part, i) => {
-            if (part === 'tool') context.contentBlocks.push(toolBlock(`tool-${i}`))
-            else if (part === 'thinking')
-              context.contentBlocks.push({ type: 'thinking', content: 'considering', timestamp: 1 })
+          parts.forEach((part) => {
+            if (part === 'tool') callTool(context)
             else streamText(context, part)
           })
         }
@@ -2161,26 +2151,11 @@ describe('runCopilotLifecycle', () => {
       expect(result.content).toBe(expected)
     })
 
-    it('falls back to the streamed text when the blocks do not account for all of it', async () => {
-      mockRunStreamLoop.mockImplementationOnce(
-        async (_url: string, _init: RequestInit, context: StreamingContext): Promise<void> => {
-          streamText(context, 'A.')
-          context.contentBlocks.push(toolBlock('tool-1'))
-          streamText(context, 'B.')
-          context.accumulatedContent += ' C.'
-        }
-      )
-
-      const result = await runInteractive()
-
-      expect(result.content).toBe('A.B. C.')
-    })
-
     it('separates segments of a turn whose stream throws', async () => {
       mockRunStreamLoop.mockImplementationOnce(
         async (_url: string, _init: RequestInit, context: StreamingContext): Promise<void> => {
           streamText(context, 'A.')
-          context.contentBlocks.push(toolBlock('tool-1'))
+          callTool(context)
           streamText(context, 'B.')
           throw new Error('worker connection lost')
         }

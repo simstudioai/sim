@@ -12,6 +12,7 @@ export function createStreamingContext(overrides?: Partial<StreamingContext>): S
     messageId: generateId(),
     accumulatedContent: '',
     finalAssistantContent: '',
+    answerBreaks: [],
     sawMainToolCall: false,
     contentBlocks: [],
     toolCalls: new Map(),

@@ -279,34 +279,23 @@ function nonBlankString(value: unknown): string | undefined {
 }
 
 /**
- * An interactive turn's answer text, with a blank line between the main-lane text segments a
- * tool call or other non-thinking block separates. Only `handleTextEvent` pushes `text` blocks,
- * one per main-lane chunk it appends to `accumulatedContent`, so when the blocks no longer
- * concatenate to it the blocks are not the whole story and `accumulatedContent` wins.
- * `accumulatedContent` itself stays unjoined: stream reconciliation relies on its length.
+ * An interactive turn's answer text, with a blank line where a main-lane tool call, shown or
+ * hidden, live or replayed on resume, split it. Segments are cut from `accumulatedContent` in
+ * order, dropping only whitespace-only ones; `accumulatedContent` stays unjoined because stream
+ * reconciliation relies on its length.
  */
 function segmentedAnswerContent(context: StreamingContext): string {
-  const segments: string[] = []
-  let current = ''
-  let streamed = ''
-  for (const block of context.contentBlocks) {
-    if (block.type === 'text') {
-      current += block.content ?? ''
-      streamed += block.content ?? ''
-      continue
-    }
-    if (block.type === 'thinking' || block.type === 'subagent_thinking') continue
-    if (current.trim()) segments.push(current)
-    current = ''
-  }
-  if (current.trim()) segments.push(current)
-  if (streamed !== context.accumulatedContent) return context.accumulatedContent
+  const text = context.accumulatedContent
   let joined = ''
-  for (const segment of segments) {
+  let start = 0
+  for (const end of [...context.answerBreaks, text.length]) {
+    const segment = text.slice(start, end)
+    start = Math.max(start, end)
+    if (!segment.trim()) continue
     const direct = !joined || joined.endsWith('\n') || segment.startsWith('\n')
     joined += direct ? segment : `\n\n${segment}`
   }
-  return joined
+  return joined || text
 }
 
 function resultContent(context: StreamingContext, options: CopilotLifecycleOptions): string {
