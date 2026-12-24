@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ActivityRow, ChipConfirmModal, toast } from '@sim/emcn'
+import { ActivityRow, toast } from '@sim/emcn'
 import { Unlink } from '@sim/emcn/icons'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
@@ -13,6 +13,7 @@ import {
   isManagedMcpConnectorId,
 } from '@/lib/credential-groups/managed-mcp-connectors'
 import { getServiceConfigByProviderId } from '@/lib/oauth/utils'
+import { DisconnectConfirmModal } from '@/app/workspace/[workspaceId]/integrations/components/disconnect-confirm-modal'
 import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
@@ -133,25 +134,18 @@ export function OrganizationAccounts({ onBack }: OrganizationAccountsProps) {
         )}
       </SettingsPanel>
 
-      <ChipConfirmModal
+      <DisconnectConfirmModal
         open={pendingDisconnect !== null}
         onOpenChange={(open) => {
           if (!open) setPendingDisconnectId(null)
         }}
-        title='Disconnect account'
+        name={pendingDisconnect?.displayName ?? 'account'}
         text={[
-          'Disconnecting ',
-          { text: pendingDisconnect?.displayName ?? 'this account', bold: true },
-          ' removes it from ',
+          'It is removed from ',
           { text: pendingDisconnect?.organizationName ?? 'the organization', bold: true },
-          '. ',
-          'Workflows using this account lose access',
+          '. Workflows using it lose access',
         ]}
-        confirm={{
-          label: 'Disconnect',
-          onClick: confirmDisconnect,
-          pendingLabel: 'Disconnecting…',
-        }}
+        onConfirm={confirmDisconnect}
       />
     </>
   )
