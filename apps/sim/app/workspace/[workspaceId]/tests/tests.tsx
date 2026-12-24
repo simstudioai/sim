@@ -1,6 +1,7 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
+import { PositionedMenu } from '@sim/emcn'
 import { PlayOutline, ShieldCheck } from '@sim/emcn/icons'
 import { formatCount } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
@@ -20,6 +21,11 @@ import {
   Resource,
   type ResourceRow,
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
+import {
+  copyIdAction,
+  copyRecordId,
+  openInNewTabAction,
+} from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { TEST_COLUMNS, TESTS_SEARCH_PLACEHOLDER } from '@/app/workspace/[workspaceId]/tests/columns'
 import { TestStatusText } from '@/app/workspace/[workspaceId]/tests/components/test-status-text'
@@ -30,6 +36,7 @@ import {
 } from '@/app/workspace/[workspaceId]/tests/search-params'
 import { useRunWorkflowTests, useWorkflowTests } from '@/hooks/queries/workflow-tests'
 import { useWorkspaceMembersQuery } from '@/hooks/queries/workspace'
+import { useContextMenu } from '@/hooks/use-context-menu'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
 import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 import { useUrlSort } from '@/hooks/use-url-sort'
@@ -73,6 +80,9 @@ export function Tests({ workspaceId }: TestsProps) {
   const testsData = readableData(query)
   const { data: members } = useWorkspaceMembersQuery(workspaceId)
   const runTests = useRunWorkflowTests(workspaceId)
+  const contextMenu = useContextMenu()
+  const [menuTestName, setMenuTestName] = useState<string | null>(null)
+  const testPath = (name: string) => `/workspace/${workspaceId}/tests/${name}`
 
   const membersById = useMemo(
     () => new Map((members ?? []).map((member) => [member.userId, member])),
@@ -150,7 +160,11 @@ export function Tests({ workspaceId }: TestsProps) {
       <Resource.Table
         columns={TEST_COLUMNS}
         rows={rows}
-        onRowClick={(name) => router.push(`/workspace/${workspaceId}/tests/${name}`)}
+        onRowClick={(name) => router.push(testPath(name))}
+        onRowContextMenu={(event, name) => {
+          setMenuTestName(name)
+          contextMenu.handleContextMenu(event)
+        }}
         emptyState={
           !testsData ? (
             loadError || undefined
@@ -167,6 +181,19 @@ export function Tests({ workspaceId }: TestsProps) {
         }
       />
       {testsData && loadError}
+      {menuTestName && (
+        <PositionedMenu
+          open={contextMenu.isOpen}
+          position={contextMenu.position}
+          onClose={contextMenu.closeMenu}
+          actions={() => [
+            openInNewTabAction(() =>
+              window.open(testPath(menuTestName), '_blank', 'noopener,noreferrer')
+            ),
+            copyIdAction(() => copyRecordId(menuTestName)),
+          ]}
+        />
+      )}
     </Resource>
   )
 }
