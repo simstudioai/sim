@@ -8,6 +8,7 @@ import {
 } from '@/lib/billing/core/attribution'
 import { isHostedKeyPaidPlanFailure } from '@/lib/billing/core/hosted-key-access'
 import type { AsyncExecutionCorrelation } from '@/lib/core/async-jobs/types'
+import { logFailureOnce } from '@/lib/core/errors/failure-log'
 import { LoggingSession } from '@/lib/logs/execution/logging-session'
 import { captureServerEvent } from '@/lib/posthog/server'
 import { executeWorkflowCore } from '@/lib/workflows/executor/execution-core'
@@ -110,6 +111,8 @@ export interface ExecuteWorkflowOptions {
    * trigger genuinely has a person distinct from the one it bills.
    */
   capabilityGovernedUserId?: string | null
+  /** Whether that person's access grants count: their own write, never a stand-in's. */
+  capabilityGovernedHoldsGrants?: boolean
 }
 
 export interface WorkflowInfo {
@@ -171,6 +174,7 @@ export async function executeWorkflow(
       workspaceId,
       userId: actorUserId,
       capabilityGovernedUserId: streamConfig?.capabilityGovernedUserId,
+      capabilityGovernedHoldsGrants: streamConfig?.capabilityGovernedHoldsGrants,
       principal,
       billingAttribution,
       workflowUserId: workflow.userId,
@@ -305,7 +309,10 @@ export async function executeWorkflow(
     if (isHostedKeyPaidPlanFailure(toError(error).message)) {
       logger.info('Workflow execution refused for the payer plan', errorDiagnostic, { requestId })
     } else {
-      logger.error('Workflow execution failed', errorDiagnostic, { requestId })
+      logFailureOnce(logger, 'Workflow execution failed', error, {
+        executionId,
+        metadata: () => ({ ...errorDiagnostic, requestId }),
+      })
     }
 
     captureServerEvent(

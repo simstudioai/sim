@@ -5,7 +5,7 @@ description: Deployment configuration, feature prerequisites, and limits
 
 import { Callout } from '@/components/ui/callout'
 
-Set these in `.env` on Compose or through your [secret strategy](/platform/self-hosting/kubernetes#secret-stores) on Helm, then recreate the containers or pods; a running process does not reread them. Compose derives `DATABASE_URL`, and Helm derives the database URL and the internal service URLs. [Docker](/platform/self-hosting/docker#production-setup) has a complete `.env` for a new installation. Leave the `TRIGGER_*` variables unset: Trigger.dev is a hosted-only job backend.
+Set these in `.env` on Compose or through your [secret strategy](/platform/self-hosting/kubernetes#secret-stores) on Helm, then recreate the containers or pods; a running process does not reread them. Compose derives `DATABASE_URL` from `POSTGRES_PASSWORD` (required) and the other `POSTGRES_*` values, and Helm derives the database URL and the internal service URLs. [Docker](/platform/self-hosting/docker#production-setup) has a complete `.env` for a new installation. Leave the `TRIGGER_*` variables unset; a self-hosted deployment runs background jobs in the app.
 
 ## Required
 
@@ -13,10 +13,12 @@ Set these in `.env` on Compose or through your [secret strategy](/platform/self-
 |----------|-------------|
 | `DATABASE_URL` | PostgreSQL connection string |
 | `BETTER_AUTH_SECRET` | Auth secret, at least 32 characters. **Must be identical on the app and realtime** |
-| `ENCRYPTION_KEY` | Exactly 64 hex characters. Any other format fails every encryption, and the Helm chart refuses to render it |
-| `INTERNAL_API_SECRET` | Internal API secret, at least 32 characters |
+| `ENCRYPTION_KEY` | Exactly 64 hex characters. Any other format fails every encryption, and the Helm chart refuses to render it. **Must be identical on the app and realtime** |
+| `INTERNAL_API_SECRET` | Internal API secret, at least 32 characters. **Must be identical on the app and realtime** |
 | `NEXT_PUBLIC_APP_URL` | Your public app URL: the real origin users visit, not `localhost`. Auth and realtime use it too |
-| `REDIS_URL` | `redis://` or `rediss://` URL, the same for the app and realtime. See [Redis](/platform/self-hosting/redis) |
+| `REDIS_URL` | `redis://` or `rediss://` URL, the same for the app and realtime. See [Redis](/platform/self-hosting/storage#redis) |
+| `API_ENCRYPTION_KEY` | Exactly 64 hex characters. Encrypts stored Sim API keys; without it they are stored in plain text. Keys stored before you set it keep working |
+| `CRON_SECRET` | Bearer token the scheduler sends to the job endpoints. Without it no [background job](/platform/self-hosting/scaling#background-jobs) runs |
 
 Generate secrets with `openssl rand -hex 32` and keep the encryption keys for the life of the database; see [Secrets](/platform/self-hosting/security#secrets).
 
@@ -26,23 +28,22 @@ The app stops at boot on an invalid `REDIS_URL` (including a `rediss://` IPv4 ad
 
 | Variable | Description |
 |----------|-------------|
-| `API_ENCRYPTION_KEY` | Encrypts stored Sim API-key material; exactly 64 hex characters. When unset, legacy API keys can be stored in plain text; the key getter logs a warning when called |
-| `CRON_SECRET` | Bearer token the scheduler sends to the job endpoints. Required for [background jobs](/platform/self-hosting/background-jobs) |
-| `REDIS_TLS_SERVERNAME` | TLS server name for a `rediss://` `REDIS_URL` with an IPv4 address. Required then, on the app and realtime. See [TLS to an IP address](/platform/self-hosting/redis#tls-to-an-ip-address) |
+| `REDIS_TLS_SERVERNAME` | TLS server name for a `rediss://` `REDIS_URL` with an IPv4 address. Required then, on the app and realtime. See [TLS to an IP address](/platform/self-hosting/storage#tls-to-an-ip-address) |
 | `NEXT_PUBLIC_SOCKET_URL` | Public WebSocket URL. Proxied deployments default to the page origin; a localhost page uses port 3002. Set it for a separate realtime host |
 | `TRUSTED_ORIGINS` | Comma-separated additional origins (apex + `www`, alias domains) that auth and realtime trust. Pages on these origins can also use a visitor's access to a protected chat. Each must be a full `http://` or `https://` origin; other entries are ignored with a warning |
 | `AUTH_TRUSTED_PROXIES` | Comma-separated reverse-proxy IPs/CIDRs so the client IP cannot be forged through `X-Forwarded-For` |
 | `INTERNAL_API_BASE_URL` | Internal URL for server-side self-calls, such as `http://sim-app.simstudio.svc.cluster.local:3000`. Defaults to the public base URL |
 | `SOCKET_SERVER_URL` | Internal URL the app uses to reach realtime. Compose sets `http://realtime:3002` and Helm sets the realtime Service |
 | `INTERNAL_JWT_SECRET` | Separate signing key for the app's internal tokens, at least 32 characters. Falls back to `INTERNAL_API_SECRET` |
-| `LOG_LEVEL` | `DEBUG`, `INFO`, `WARN`, or `ERROR`. Production defaults to `ERROR`; `sim-setup` writes `INFO` |
+| `LOG_LEVEL` | `DEBUG`, `INFO`, `WARN`, or `ERROR`. Production defaults to `ERROR`; `sim-setup` sets `INFO`, and so does the Helm chart unless you use `app.secrets.existingSecret` |
 | `SIM_MCP_URL` | Public URL of the [Sim MCP server](/mcp/overview) when you serve it on its own host, such as `https://mcp.example.com/mcp`. Point that host at the app; Sim serves only the MCP endpoint and its OAuth metadata there, and stops serving `/api/mcp` on the app host so clients use one URL. Defaults to `<NEXT_PUBLIC_APP_URL>/api/mcp` |
 | `MCP_OAUTH_CLIENT_METADATA_DOCUMENT_ENABLED` | `true` makes Sim identify itself to MCP OAuth servers that support it with a client ID metadata document, instead of registering a new client at each server. The server reads `<NEXT_PUBLIC_APP_URL>/api/mcp/oauth/client-metadata`, so turn it on only when that HTTPS URL is reachable from the internet. Off by default, and no effect while the app URL is not HTTPS. See [MCP client registration](/agents/mcp#oauth-client-registration) |
-| `ENCRYPT_ACCOUNT_TOKENS` | `false` stops sealing connected-account OAuth tokens on write and during `migrate`. See [Account token sealing](/platform/self-hosting/security#account-token-sealing) |
 | `DATABASE_REPLICA_URL` | Read-replica connection string for log listing, audit logs, and dashboard aggregations. Falls back to the primary |
-| `DATABASE_URL_<ROLE>` | Separate connection string, and pool, for one workload: `WEB` (the app's main pool), `CLEANUP`, `EXEC`, `SEARCH`, `BILLING`, or `AUTH` inside the app, and `REALTIME` for realtime. Each falls back to `DATABASE_URL`. See [Connections](/platform/self-hosting/scaling#connections) |
+| `DATABASE_URL_<ROLE>` | Separate connection string, and pool, for one workload. `WEB` (the app's main pool) and `REALTIME` fall back to `DATABASE_URL`; the app's workload pools, `CLEANUP`, `EXEC`, `SEARCH`, `BILLING`, `AUTH`, and `SCIM`, fall back to `DATABASE_URL_WEB`, then `DATABASE_URL`. See [Connections](/platform/self-hosting/scaling#connections) |
 
 ## AI providers
+
+Agent blocks run on workspace BYOK keys or a key entered in the block ([Model providers](/platform/self-hosting/chat#model-providers)); of the keys below, they use only Together AI, Fireworks AI, Baseten, and the model servers. The OpenAI, Gemini, Mistral, and Cohere keys serve knowledge bases and other built-in AI features. To run Agent blocks on the deployment's own credentials, use [Amazon Bedrock](#aws-bedrock) or Azure.
 
 | Variable | Provider |
 |----------|----------|
@@ -66,7 +67,13 @@ To rotate OpenAI, Gemini, or Cohere keys, set numbered keys such as `OPENAI_API_
 
 | Variable | Description |
 |----------|-------------|
-| `DEFAULT_MODEL` | Model that new Agent, Router and Evaluator blocks start on, and that a block with no model runs. Also used for workflow test checks, for AI field generation when the deployment has no OpenAI (or Azure OpenAI) key or does not allow it, and for meeting summaries when it is a Bedrock model and `BEDROCK_USE_DEPLOYMENT_CREDENTIALS` is on, or the deployment holds a platform key for its provider (otherwise summaries use `claude-sonnet-5-5`, or fail when the deployment does not allow `anthropic`). Defaults to `claude-sonnet-5-5`, or, when `ALLOWED_MODEL_PROVIDERS` is set and Anthropic is not usable, to the default model of the first listed provider the deployment can run (`bedrock/anthropic.claude-sonnet-5-5` for `bedrock`). Set it when the deployment cannot reach Anthropic directly, for example to `bedrock/anthropic.claude-sonnet-5-5` on Bedrock. A value that is not a model id Sim knows, names a retired or evaluation-only model, or that `BLACKLISTED_PROVIDERS`, `BLACKLISTED_MODELS` or `ALLOWED_MODEL_PROVIDERS` hides, falls back to that default with a warning in the app log. Blocks that already name a model keep it |
+| `DEFAULT_MODEL` | Model that new Agent, Router and Evaluator blocks start on, and that a block with no model runs. Defaults to `claude-sonnet-5-6` |
+
+- `DEFAULT_MODEL` also runs workflow test checks, and AI field generation when the deployment has no OpenAI (or Azure OpenAI) key or does not allow it.
+- Meeting summaries use it when it is a Bedrock model and `BEDROCK_USE_DEPLOYMENT_CREDENTIALS` is on, or when the deployment holds a platform key for its provider. Otherwise summaries use `claude-sonnet-5-6`, or fail when the deployment does not allow `anthropic`.
+- When `ALLOWED_MODEL_PROVIDERS` is set and Anthropic is not usable, the default is the default model of the first listed provider the deployment can run (`bedrock/anthropic.claude-sonnet-5-5` for `bedrock`).
+- Set it when the deployment cannot reach Anthropic directly, for example to `bedrock/anthropic.claude-sonnet-5-5` on Bedrock.
+- A value that is not a model id Sim knows, names a retired or evaluation-only model, or that `BLACKLISTED_PROVIDERS`, `BLACKLISTED_MODELS` or `ALLOWED_MODEL_PROVIDERS` hides, falls back to the default with a warning in the app log. Blocks that already name a model keep it.
 
 ### Catalog visibility
 
@@ -74,14 +81,31 @@ To rotate OpenAI, Gemini, or Cohere keys, set numbered keys such as `OPENAI_API_
 |----------|-------------|
 | `BLACKLISTED_PROVIDERS` | Comma-separated provider IDs to hide from the model pickers, such as `openai,anthropic` |
 | `BLACKLISTED_MODELS` | Comma-separated model names or prefixes to hide, such as `gpt-4,claude-*` |
-| `ALLOWED_MODEL_PROVIDERS` | Comma-separated provider IDs to allow, such as `bedrock`. Sim sends model data only to the listed providers, and a provider added in a later release stays off until you list it. Every other provider's models are hidden from the model pickers and the block catalog, refused at run time, and refused when Chat or the API writes them into a workflow (a saved workflow keeps a model it already has, and fails when run). Knowledge-base embeddings and the Embeddings block refuse an unlisted provider, and creating a knowledge base fails when no listed provider serves `KB_EMBEDDING_MODEL`. Without `google`, Sim sends no knowledge-base images, Chat audio and video, or Chat image generation to Gemini. Without `mistral` or `azure-mistral`, PDFs are parsed locally and image files fail. Without `cohere`, knowledge search skips reranking; list `cohere` to allow Cohere embeddings and reranking. Without `falai`, Chat refuses audio and video generation. AI field generation runs on OpenAI (or `azure-openai` when Azure OpenAI serves it) when the list includes it, otherwise on `DEFAULT_MODEL`, and is refused when no listed provider has a model it can run. `BLACKLISTED_PROVIDERS` still hides providers on top of it in the model pickers and at run time. Not covered: the Mothership that Chat talks to (`SIM_AGENT_API_URL`), whose models are configured on the Mothership itself; integration blocks that call a vendor with their own credentials, governed by `ALLOWED_INTEGRATIONS`; and speech-to-text, which uses ElevenLabs only when `ELEVENLABS_API_KEY` is set. Unknown IDs are ignored with a warning in the app log; a list that leaves no model provider usable hides every model, with an error in the app log. Empty or unset allows every provider |
+| `ALLOWED_MODEL_PROVIDERS` | Comma-separated provider IDs to allow, such as `bedrock`; Sim sends model data only to the listed providers. Empty or unset allows every provider. See [Allowed model providers](#allowed-model-providers) |
 | `PREVIEW_BLOCKS` | Comma-separated preview block types to reveal, such as `gmail_v2`. Empty or unset hides every preview block |
+
+#### Allowed model providers
+
+With `ALLOWED_MODEL_PROVIDERS` set:
+
+- Every other provider's models are hidden from the model pickers and the block catalog, refused at run time, and refused when Chat or the API writes them into a workflow. A saved workflow keeps a model it already has, and fails when run.
+- A provider added in a later release stays off until you list it.
+- Knowledge base embeddings and the Embeddings block refuse an unlisted provider, and creating a knowledge base fails when no listed provider serves `KB_EMBEDDING_MODEL`.
+- Without `google`, Sim sends no knowledge base images, Chat audio and video, or Chat image generation to Gemini.
+- Without `mistral` or `azure-mistral`, PDFs are parsed locally and image files fail.
+- Without `cohere`, knowledge search skips reranking; list `cohere` to allow Cohere embeddings and reranking.
+- Without `falai`, Chat refuses audio and video generation.
+- AI field generation runs on OpenAI (or `azure-openai` when Azure OpenAI serves it) when the list includes it, otherwise on `DEFAULT_MODEL`, and is refused when no listed provider has a model it can run.
+- `BLACKLISTED_PROVIDERS` still hides providers on top of it in the model pickers and at run time.
+- Unknown IDs are ignored with a warning in the app log. A list that leaves no model provider usable hides every model, with an error in the app log.
+
+It does not cover the Mothership that Chat talks to (`SIM_AGENT_API_URL`), whose models are configured on the Mothership itself; integration blocks that call a vendor with their own credentials, governed by `ALLOWED_INTEGRATIONS`; or speech-to-text from ElevenLabs or Amazon Transcribe, which `SPEECH_TO_TEXT_PROVIDER` chooses (OpenAI speech-to-text follows this list).
 
 ### AWS Bedrock
 
 | Variable | Description |
 |----------|-------------|
-| `BEDROCK_USE_DEPLOYMENT_CREDENTIALS` | Set `true` to let Bedrock calls that bring no AWS access keys or saved AWS credential sign with the deployment's own AWS credentials (IAM role, IRSA, ECS task role, or environment keys). Covers every block, model fallback, Mothership and API call, the Embeddings block, and knowledge-base embeddings on Bedrock. Blocks that hold their own access keys or a saved AWS credential keep signing as themselves; the editor hides the AWS access key fields only while they are empty. Unset, such calls are refused and the key fields stay required. Always off on Sim Cloud |
+| `BEDROCK_USE_DEPLOYMENT_CREDENTIALS` | Set `true` to let Bedrock calls that bring no AWS access keys or saved AWS credential sign with the deployment's own AWS credentials (IAM role, IRSA, ECS task role, or environment keys). Covers every block, model fallback, Mothership and API call, the Embeddings block, and knowledge-base embeddings on Bedrock. Blocks that hold their own access keys or a saved AWS credential keep signing as themselves; the editor hides the AWS access key fields only while they are empty. Unset, such calls are refused and the key fields stay required |
 | `NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS` | Deprecated: use `BEDROCK_USE_DEPLOYMENT_CREDENTIALS`. Still turns it on, with a warning in the app log, and will be removed in a later release |
 | `AWS_BEDROCK_REGION` | Region for Bedrock calls that name none: blocks that leave **AWS Region** empty, and knowledge-base embeddings on Bedrock. Defaults to `AWS_REGION` when that is a GovCloud Region, otherwise `us-east-1` |
 
@@ -116,7 +140,21 @@ When an endpoint and an API key are set for both Azure OpenAI and Azure Anthropi
 
 ### Self-hosted OpenAI-compatible endpoints
 
-`VLLM_BASE_URL` and `VLLM_API_KEY` connect vLLM or LM Studio; `LITELLM_BASE_URL` and `LITELLM_API_KEY` connect a LiteLLM proxy. See [Local models](/platform/self-hosting/local-models).
+`VLLM_BASE_URL` and `VLLM_API_KEY` connect vLLM or LM Studio; `LITELLM_BASE_URL` and `LITELLM_API_KEY` connect a LiteLLM proxy. See [Local models](/platform/self-hosting/chat#local-models).
+
+### Speech-to-text
+
+Voice input and meeting notes transcribe speech live. The browser or the desktop app streams audio straight to the provider, with a short-lived credential Sim issues for each session.
+
+With ElevenLabs and S3, Azure Blob or Google Cloud storage, the desktop app also uploads each meeting's audio when it ends, so ElevenLabs can transcribe it again for a more accurate transcript before the notes are written. Sim deletes its copy of the audio once that second transcription is done, and within six hours at most. ElevenLabs processes it through its batch API under its standard data handling; live transcription uses ElevenLabs' zero-retention mode. Organization admins can turn this off in meeting settings.
+
+| Variable | Description |
+|----------|-------------|
+| `SPEECH_TO_TEXT_PROVIDER` | `elevenlabs`, `openai`, or `aws-transcribe`. Unset, Sim uses ElevenLabs when `ELEVENLABS_API_KEY` is set and nothing otherwise: OpenAI and Amazon Transcribe are used only when named here. OpenAI also needs `ALLOWED_MODEL_PROVIDERS` to allow `openai`. An unknown value turns speech-to-text off, with a warning in the app log. Update every desktop app before naming `openai` or `aws-transcribe`: desktop apps released before this setting speak only ElevenLabs, and are refused meeting notes once another provider is named. Keeping `ELEVENLABS_API_KEY` set does not send them to ElevenLabs instead |
+| `ELEVENLABS_API_KEY` | ElevenLabs API key |
+| `OPENAI_SPEECH_TO_TEXT_MODEL` | OpenAI transcription model: `gpt-4o-mini-transcribe` (default), `gpt-4o-mini-transcribe-2025-12-15`, or `gpt-4o-transcribe`. Uses the deployment's OpenAI key. OpenAI does not label speakers, so meeting notes show other people without names |
+| `AWS_TRANSCRIBE_REGION` | Region for Amazon Transcribe streaming, GovCloud Regions included, such as `us-gov-west-1`. Defaults to the Bedrock Region (`AWS_BEDROCK_REGION`). A value that is not a Region name leaves Amazon Transcribe off. Sessions are signed with the deployment's own AWS credentials, which need `transcribe:StartStreamTranscriptionWebSocket` |
+| `AWS_TRANSCRIBE_LANGUAGE_CODE` | Language Amazon Transcribe listens for. Defaults to `en-US` |
 
 ## Knowledge bases
 
@@ -126,11 +164,11 @@ When an endpoint and an API key are set for both Azure OpenAI and Azure Anthropi
 | `EMBEDDING_OUTPUT_DIMS` | Stored vector width: `384`, `768`, `1024`, `1536`, or `3072`. Hosted models default to `1536` when supported, otherwise their largest storable width, and fall back with a warning on an invalid width. Leave it unset for Ollama to infer the model's width; creation fails if Sim cannot establish a supported one, and an explicit mismatch can fail document processing |
 | `OPENROUTER_API_KEY` | Fallback route for the OpenAI embedding models, used when it is set and `OPENAI_API_KEY` is not the chosen path |
 | `COHERE_API_KEY` | Enables the Knowledge block reranker and hides its Cohere API Key field (so do `COHERE_API_KEY_1/2/3`). `NEXT_PUBLIC_COHERE_CONFIGURED` is deprecated and no longer needed |
-| `KB_IMAGE_EXTRACTION_MODEL` | Gemini model that reads images from Confluence pages and ServiceNow articles into searchable text. Defaults to `gemini-3.8-flash`; a value that is not a Gemini 3 or later model in the catalog falls back to the default. Needs `GEMINI_API_KEY` (or a workspace Gemini key); without one, image attachments are left out of syncs |
+| `KB_IMAGE_EXTRACTION_MODEL` | Gemini model that reads images from Confluence pages and ServiceNow articles into searchable text. Defaults to `gemini-3.8-flash`; a value that is not a Gemini 3 or later model in the catalog falls back to the default. Needs `GEMINI_API_KEY` (or a workspace Gemini key); without one, syncs skip image attachments without failing |
 | `KB_IMAGE_EXTRACTIONS_PER_SYNC` | New or changed images one connector sync run sends for reading, at least `1`. Defaults to `500`; the rest wait for the next sync, which reports as partial. With member accounts, each continuation run can read up to this many |
 | `KB_CONFIG_VISION_REQUESTS_PER_MINUTE` | Image reads per minute per Gemini key, shared by every sync on the deployment. Defaults to `300` |
-| `KB_CONFIG_OCR_REQUESTS_PER_MINUTE` | PDF OCR requests per minute per credential, shared by every worker on the deployment. Defaults to `60` |
-| `KB_CONFIG_RERANK_REQUESTS_PER_MINUTE` | Knowledge search reranking requests per minute per credential, shared by every worker on the deployment. Defaults to `60` |
+| `KB_CONFIG_OCR_REQUESTS_PER_MINUTE` | PDF OCR requests per minute per credential, shared across the deployment. Defaults to `60` |
+| `KB_CONFIG_RERANK_REQUESTS_PER_MINUTE` | Knowledge search reranking requests per minute per credential, shared across the deployment. Defaults to `60` |
 
 The model and width apply to new knowledge bases. Existing bases keep their recorded model and width, and bases with different settings cannot be searched together.
 
@@ -142,11 +180,11 @@ The model and width apply to new knowledge bases. Existing bases keep their reco
 | `1536` | `text-embedding-3-small`, `text-embedding-3-large`, `gemini-embedding-001` |
 | `3072` | `text-embedding-3-large`, `gemini-embedding-001` |
 
-On Compose, `npx sim-setup add knowledge-embeddings` chooses a provider and writes its configuration. The Embeddings block lists the embedding models on `OLLAMA_URL`; Ollama servers older than 0.5 report no capabilities, so their list also includes chat models.
+To choose a provider, see [Knowledge bases](/platform/self-hosting/chat#knowledge-bases). The Embeddings block lists the embedding models on `OLLAMA_URL`; Ollama servers older than 0.5 report no capabilities, so their list also includes chat models.
 
-### Embedding admission
+### Embedding rate limits [#embedding-admission]
 
-Before each embedding request, Sim reserves capacity from a per-minute budget kept in Redis for that provider credential. Knowledge-base indexing, the Embeddings block, and search share it across every worker on the deployment. Indexing may use up to 90% of it, so a search still gets through during a large sync. When a provider throttles a request or reports exhausted credit, Sim pauses that credential for every caller.
+Sim paces embedding requests against a per-minute budget for each provider credential, kept in Redis. Knowledge base indexing, the Embeddings block, and search share it across every app replica. Indexing may use up to 90% of it, so a search still gets through during a large sync. When a provider throttles a request or reports exhausted credit, Sim pauses that credential for every caller.
 
 | Variable | Description |
 |----------|-------------|
@@ -165,11 +203,11 @@ Raise both settings when your provider account has a higher tier or quota than t
 
 ## Login providers
 
-Google, GitHub, and Microsoft sign-in and the `DISABLE_*_AUTH` switches: [Authentication](/platform/self-hosting/authentication#social-login).
+Google, GitHub, and Microsoft sign-in and the `DISABLE_*_AUTH` switches: [Sign-in and email](/platform/self-hosting/authentication#social-login).
 
 ## Integration credentials
 
-OAuth integrations need a provider app and its credentials; API-key integrations need no deployment configuration. See [Integrations and OAuth](/platform/self-hosting/integrations-oauth).
+OAuth integrations need a provider app and its credentials; API-key integrations need no deployment configuration. See [Integrations and Sim Search](/platform/self-hosting/integrations-oauth).
 
 ### Microsoft tenant and cloud [#microsoft-tenant-and-cloud]
 
@@ -196,7 +234,7 @@ See [AWS credentials](/integrations/aws-credentials#self-hosted-deployments) for
 
 ## Access control
 
-The allowlists, blocklists, `REGISTRATION_MODE`, `DISABLE_INVITATIONS`, `DISABLE_PUBLIC_API`, and `DISABLE_AUTH`: [Authentication](/platform/self-hosting/authentication).
+The allowlists, blocklists, `REGISTRATION_MODE`, `DISABLE_INVITATIONS`, `DISABLE_PUBLIC_API`, `DISABLE_AUTH`, and `ADMIN_API_KEY`: [Sign-in and email](/platform/self-hosting/authentication).
 
 ## Code execution
 
@@ -205,21 +243,22 @@ The allowlists, blocklists, `REGISTRATION_MODE`, `DISABLE_INVITATIONS`, `DISABLE
 | `SANDBOX_PROVIDER` | Remote sandbox provider: `e2b` (default), `daytona`, or `kubernetes` |
 | `SANDBOXES_ENABLED` | Grants the custom sandbox entitlement on a billing-disabled deployment; see [Enable sandbox access](/platform/self-hosting/sandboxes#enable-sandbox-access-and-controls) |
 | `IVM_POOL_SIZE` | Isolated-vm worker processes in the app container (default `4`) |
-| `IVM_MAX_EXECUTIONS_PER_WORKER` | Executions before an isolated-vm worker is recycled |
-| `IVM_MAX_BROKERS_PER_EXECUTION` | Host-call brokers per execution |
-| `IVM_MAX_BROKER_ARGS_JSON_CHARS` | Max argument payload size |
-| `IVM_MAX_BROKER_RESULT_JSON_CHARS` | Max result payload size |
+| `IVM_MAX_STDOUT_CHARS` | Characters of console output kept from one Function execution that runs inside Sim (default `200000`) |
+| `IVM_MAX_EXECUTIONS_PER_WORKER` | Executions before an isolated-vm worker process is replaced (default `200`) |
+| `IVM_MAX_BROKERS_PER_EXECUTION` | Calls the code can make back to the app during one execution (default `1000`) |
+| `IVM_MAX_BROKER_ARGS_JSON_CHARS` | Largest argument payload of one such call, in JSON characters (default `262144`) |
+| `IVM_MAX_BROKER_RESULT_JSON_CHARS` | Largest result payload of one such call, in JSON characters (default `16777216`) |
 
-Plain JavaScript without imports runs in isolated-vm workers in the app container. Everything else needs a remote provider; its `E2B_*`, `DAYTONA_*`, and `SANDBOX_K8S_*` variables are in [Sandboxes](/platform/self-hosting/sandboxes).
+Plain JavaScript without imports runs in isolated-vm workers in the app container. Everything else needs a remote provider; its `E2B_*`, `DAYTONA_*`, and `SANDBOX_K8S_*` variables are in [Code sandboxes](/platform/self-hosting/sandboxes).
 
 ## Chat and PII [#chat--pii]
 
 | Variable | Description |
 |----------|-------------|
-| `COPILOT_API_KEY`, `SIM_AGENT_API_URL`, `MOTHERSHIP_SIM_TRANSPORT` | Connect to the Chat service; see [Connection settings](/platform/self-hosting/chat#connection-settings) |
-| `NEXT_PUBLIC_CHAT_DISABLED` | `true` hides the Chat module. See [Hide Chat](/platform/self-hosting/chat#hide-chat) |
+| `COPILOT_API_KEY` | Turns on Chat by connecting to the Mothership; see [Turn on Chat](/platform/self-hosting/chat#use-the-sim-hosted-service) |
+| `SIM_AGENT_API_URL`, `MOTHERSHIP_SIM_TRANSPORT` | Point Sim at a Mothership you run; see [Connection settings](/platform/enterprise/mothership#connection-settings) |
+| `NEXT_PUBLIC_CHAT_DISABLED` | `true` hides the Chat module, even with `COPILOT_API_KEY` set. See [Hide Chat](/platform/self-hosting/chat#hide-chat) |
 | `PII_URL` | Base URL of the Presidio service behind PII detection and redaction. The Helm chart wires it to its `pii` Service when `pii.enabled`; on Compose, point it at the PII service on your network. Unset, it is `http://localhost:5001`. See [PII redaction](/platform/self-hosting/security#pii-redaction) |
-| `ADMIN_API_KEY` | Admin API key for GitOps operations and organization provisioning |
 
 ## Enterprise features
 
@@ -228,9 +267,10 @@ On billing-disabled self-hosted deployments, configuration enables enterprise fe
 | Variable | Description |
 |----------|-------------|
 | `ENTERPRISE_ENABLED` | Enable the whole enterprise feature set. See [the feature flag reference](/platform/enterprise/self-hosted#feature-flag-reference) |
-| `SSO_ENABLED` | Enable SAML and OIDC single sign-on on its own. See [Authentication](/platform/self-hosting/authentication#sso-saml-and-oidc) |
+| `SSO_ENABLED` | Enable SAML and OIDC single sign-on on its own. See [Sign-in and email](/platform/self-hosting/authentication#sso-saml-and-oidc) |
 | `SSO_SKIP_DOMAIN_VERIFICATION` | Skip the DNS challenge when an administrator clicks Verify on a domain. Self-hosted only; trusts administrator claims for SSO and SCIM across the instance. See [Verified domains](/platform/enterprise/verified-domains#skip-dns-verification) |
 | `SCIM_ENABLED` | Enable directory provisioning on its own. Needs SSO. See [Directory provisioning](/platform/enterprise/scim) |
+| `KNOWLEDGE_MEMBER_ACCESS` | `true` turns on Sim Search and permission-aware [connection methods](/knowledgebase/connectors#choose-a-connection-method) for knowledge bases. Search and **Member accounts** also need `CREDENTIAL_GROUPS`; with both set, knowledge base searches default to hybrid and favor recent documents. Sim Search is an Enterprise feature but is enabled separately from `ENTERPRISE_ENABLED`; production use needs an Enterprise subscription. See [Sim Search](/platform/self-hosting/integrations-oauth#sim-search) |
 | `INSTANCE_ORG_NAME` | Name of the organization every user joins automatically at signup |
 | `INSTANCE_ORG_SLUG` | Slug for that organization (derived from the name when omitted) |
 | `INSTANCE_ORG_OWNER_EMAIL` | Owner of that organization (defaults to the first user to sign up) |
@@ -239,11 +279,11 @@ Most enterprise features read their settings from the organization that owns a w
 
 ## File storage
 
-Uploads go to local disk until you configure S3, Azure Blob, or Google Cloud Storage. The variables, bucket layout, and IAM policy are in [Object storage](/platform/self-hosting/object-storage).
+Uploads go to local disk until you configure S3, Azure Blob, or Google Cloud Storage. The variables, bucket layout, and IAM policy are in [Object storage](/platform/self-hosting/storage#object-storage).
 
 ## Email providers
 
-Every configured provider is tried in order, **Resend → AWS SES → SMTP → Azure Communication Services → Gmail**. Without one, nothing is sent; see [Email](/platform/self-hosting/email).
+Resend, AWS SES, SMTP, Azure Communication Services, and Gmail: see [Email](/platform/self-hosting/authentication#email). Without a provider, nothing is sent.
 
 ## Networking and execution limits [#networking--limits]
 
@@ -258,11 +298,11 @@ The body-size caps (`API_MAX_JSON_BODY_BYTES`, `CHAT_MAX_REQUEST_BYTES`, `WEBHOO
 
 ## Outbound request limits
 
-`OUTBOUND_REQUEST_LIMITS` paces guarded HTTP requests per organization and HTTPS origin, with a budget shared in Redis across every app and worker process. Set the same value on all of them, for example `OUTBOUND_REQUEST_LIMITS='[{"organizationId":"org_example","origin":"https://gitlab.example.com","requestsPerMinute":480}]'`.
+`OUTBOUND_REQUEST_LIMITS` paces guarded HTTP requests per organization and HTTPS origin, with a budget shared in Redis across every app replica. Set the same value on all of them, for example `OUTBOUND_REQUEST_LIMITS='[{"organizationId":"org_example","origin":"https://gitlab.example.com","requestsPerMinute":480}]'`.
 
 - The origin has no path, trailing slash, query, or credentials. Up to 100 organization/origin pairs, each 1 to 60,000 requests per minute.
-- Requests are paced without a startup burst; a wait is bounded by the operation's cancellation and a one-minute admission timeout. If Redis is unavailable, requests to a configured origin are refused, and so is a request to one without an established organization.
-- It covers Sim's guarded HTTP transport, including GitLab Search, discovery, and retries. External CI jobs, direct SDK transports, and personal or platform operations are outside it. It is an operating budget, not a provider quota or a firewall rule.
+- Requests are paced without a startup burst; a request waits at most one minute for its turn, less if the operation is canceled. If Redis is unavailable, requests to a configured origin are refused, and so is a request to one without an established organization.
+- It covers requests that pass through the [SSRF guard](/platform/self-hosting/security#the-ssrf-boundary), including GitLab Search, discovery, and retries. External CI jobs, requests made through provider SDKs, and personal or platform operations are outside it. It is an operating budget, not a provider quota or a firewall rule.
 
 ## Limits
 
@@ -287,10 +327,10 @@ Stock Compose and Helm set none of these caps, so a limit that persists after an
 
 ## Observability
 
-`LOG_LEVEL` is above. The OpenTelemetry variables and `NEXT_TELEMETRY_DISABLED` are in [Observability](/platform/self-hosting/observability#telemetry).
+`LOG_LEVEL` is above. The OpenTelemetry variables and `NEXT_TELEMETRY_DISABLED` are in [Telemetry](/platform/self-hosting/scaling#telemetry).
 
 ## Related docs
 
-- [Authentication](/platform/self-hosting/authentication)
-- [Verify your install](/platform/self-hosting/verify)
+- [Sign-in and email](/platform/self-hosting/authentication)
+- [Go to production](/platform/self-hosting/production)
 - [Security](/platform/self-hosting/security)

@@ -5,7 +5,7 @@ description: Create, edit, run, debug, and deploy workflows from Chat.
 
 import { Image } from '@/components/ui/image'
 
-Ask Sim to build a workflow or change an existing one. Open the workflow in Chat's resource panel to inspect the result in the workflow builder. Creation, editing, execution, and deployment require the relevant workspace access.
+Ask Sim to build a workflow or change an existing one. The workflow opens beside the chat in the builder.
 
 <Image
   variant="overview"
@@ -24,38 +24,36 @@ Describe the trigger, inputs, processing steps, integrations, and expected outpu
 - "Create a webhook workflow that extracts invoice data from a PDF and writes it to the billing table."
 - "Create a lead enrichment workflow that takes an email from a form submission, looks up the company, and writes the enriched record to the leads table."
 
-Sim can create the blocks and connections and help configure the required accounts. Inspect the workflow and resolve any missing credentials or inputs before running it.
+Sim creates the blocks and connections and helps connect the accounts they need. Fill in any missing credentials or inputs before running it.
 
 ## Edit the draft [#editing-workflows]
 
-Select the workflow through an `@`-mention or the **+** menu. It opens beside the conversation so you can inspect the draft. Name the change:
+Reference the workflow with `@` or the **+** menu, then name the change:
 
 - "Add a branch for confidence scores below 0.7."
 - "Use the same model as the research workflow on the summarizer block."
 - "Add a Slack notification containing the final output."
 
-Sim reads the existing structure before applying changes. Editing a deployed workflow changes its draft; the active deployment remains a snapshot until you successfully redeploy or activate another version.
+Editing a deployed workflow changes its draft; the deployment keeps running the old version until you redeploy.
 
 ### Workflow variables
 
-Workflow variables hold values available across that workflow's blocks at runtime:
+Workflow variables hold values every block in the workflow can read:
 
 - "Set API_ENDPOINT on the sync workflow to 'https://api.example.com/v2'."
 - "Set MAX_RETRIES on the pipeline workflow to 5."
 
-Reference them with `<variable.VARIABLE_NAME>`. These are workflow values, distinct from personal or workspace secrets referenced with `{{ENV_VAR}}`.
+Blocks reference them as `<variable.VARIABLE_NAME>`. Secrets are separate and use `{{ENV_VAR}}`.
 
 ## Run a workflow [#running-workflows]
 
-Specify whether you want to test the draft or run the deployed version, and provide the Start block's inputs:
+Say whether to test the draft or run the deployed version, and give the Start block's inputs:
 
 - "Run the deployed data sync workflow."
 - "Test the invoice processor draft with this PDF." Attach the file.
 - "Test the lead scoring draft with name=Acme and score=0.4."
 
-A live run in the workflow builder shows block-by-block progress. Background runs can be checked through their execution logs. Ask Sim for the outcome and the execution to inspect when a run finishes.
-
-Test runs can send messages, call APIs, and change data through connected services. Use inputs and accounts appropriate for those effects, and review any required tool approval before the run.
+The builder shows progress block by block. Test runs have real effects: they can send messages, call APIs, and change data.
 
 ## Read logs [#reading-logs]
 
@@ -65,7 +63,7 @@ Ask about executions you can access:
 - "Why did the invoice workflow fail yesterday?"
 - "What did the extractor block return in the most recent run?"
 
-Logs include block execution state, outputs, errors, and timing. Name the workflow and run or time range so Sim can inspect the intended execution.
+Name the workflow and the run or time range.
 
 ### Debug a failure [#debugging]
 
@@ -74,32 +72,32 @@ Ask Sim to investigate and, when appropriate, fix the draft:
 - "Debug the last failed run of the content pipeline and test the fix."
 - "The summarizer block returns empty output. Check its inputs and the last run's logs."
 
-Inspect the proposed change and the verification result. A successful draft test does not update the deployed workflow.
+A fix changes the draft; redeploy to apply it to the deployed workflow.
 
 ## Deploy a workflow [#deploying]
 
-Choose the interface callers need:
+Name the interface callers need:
 
 | Interface | Result |
 | --- | --- |
-| API | An execution endpoint at `/api/v2/workflows/{id}/execute` on your deployment's configured host |
-| Chat | A conversational interface with a shareable URL and configured access settings |
+| API | An endpoint at `/api/v2/workflows/{id}/execute` |
+| Chat | A chat interface with a shareable URL |
 | MCP tool | The workflow added as a tool on a workflow MCP server |
 
 For example: "Deploy the invoice workflow as an API and generate an API key."
 
-Review the returned deployment status and URL. A pending or failed deployment attempt does not prove the requested version is serving. API keys are shown once in a secure copy control; copy a new key when it is created.
+A new API key is shown once; copy it then.
 
-Sim can also help configure reusable [custom blocks](/platform/enterprise/custom-blocks) where available. These appear in the workflow builder rather than creating another external endpoint.
+Sim can also set up [custom blocks](/platform/enterprise/custom-blocks) where they're available.
 
 ### Restore or roll back a version
 
-Be explicit about the state you want to change:
+Say whether to change the draft or the live deployment:
 
 - "Restore last Tuesday's version of the billing workflow into the draft."
 - "Roll the billing workflow's live deployment back to version 3."
 
-Restoring the draft does not change what callers run. Rolling back the active deployment changes the serving version and leaves the draft separate.
+Restoring the draft does not change what callers run. Rolling back the deployment does not change the draft.
 
 ## Organize workflows [#organizing-workflows]
 
@@ -111,7 +109,7 @@ Ask Sim to create folders, move workflows or folders, and rename workflows:
 
 ## Delete workflows [#deleting-workflows]
 
-Deleting a workflow removes it from the active workspace and disables its deployments. Its API, chat, and MCP entry points stop working. Identify the exact workflows or folder contents before deleting them:
+Deleting a workflow disables its deployments, so its API, chat, and MCP entry points stop working:
 
 - "Delete the old_api_prototype workflow."
 - "Delete all workflows in the deprecated folder."

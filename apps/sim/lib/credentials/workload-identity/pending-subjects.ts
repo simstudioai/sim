@@ -36,9 +36,7 @@ export interface PendingSubjectIssuer {
  * - `renew`: exactly `subject`, which must still be held for this person.
  */
 export type PendingSubjectRequest =
-  | { kind: 'latest' }
-  | { kind: 'new' }
-  | { kind: 'renew'; subject: string }
+  { kind: 'latest' } | { kind: 'new' } | { kind: 'renew'; subject: string }
 
 /** A subject Sim holds for one person until a credential saves it. */
 export interface PendingSubject {

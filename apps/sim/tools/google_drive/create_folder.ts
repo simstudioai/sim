@@ -19,6 +19,14 @@ export const createFolderTool: ToolConfig<GoogleDriveToolParams, GoogleDriveUplo
   version: '1.0',
   effect: 'write',
 
+  assistant: {
+    version: 1,
+    reviewFields: [
+      { name: 'folderSelector', label: 'Parent folder', target: true },
+      { name: 'fileName', label: 'Folder name', editable: true },
+    ],
+  },
+
   oauth: {
     required: true,
     provider: 'google-drive',
@@ -47,7 +55,7 @@ export const createFolderTool: ToolConfig<GoogleDriveToolParams, GoogleDriveUplo
       type: 'string',
       required: false,
       visibility: 'hidden',
-      description: 'ID of the parent folder (internal use)',
+      description: 'ID of the parent folder. Used when no parent folder is selected.',
     },
   },
 

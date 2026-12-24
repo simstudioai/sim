@@ -27,13 +27,16 @@ import {
   BedrockCredentialError,
   resolveBedrockCredentialSession,
 } from '@/lib/internal/llm/bedrock-credential'
-import type { InternalToolOperationContext } from '@/lib/internal/tool-operations/types'
+import {
+  internalToolHoldsGrants,
+  type InternalToolOperationContext,
+} from '@/lib/internal/tool-operations/types'
 import { prepareCopilotEnvironmentContext } from '@/lib/mothership/environment-context'
 import {
   assertPermissionsAllowed,
   ModelNotAllowedError,
   ProviderNotAllowedError,
-} from '@/ee/access-control/utils/permission-check'
+} from '@/lib/permission-groups/permission-check'
 import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 import { isAutoModel } from '@/providers/models'
 import { isAbortError } from '@/providers/streaming-tool-loop-shared'
@@ -117,6 +120,7 @@ async function authorizeVertexCredential(
     credentialId: input.vertexCredential,
     workflowId: input.workflowId,
     callerUserId: context.actorUserId,
+    viaChat: context.executionContext.copilotToolExecution === true,
   })
   if (!access.ok) {
     logger.warn('Vertex credential access denied', {
@@ -147,6 +151,7 @@ async function resolveBedrockSession(
       workflowId: input.workflowId,
       workspaceId,
       executionId: context.executionContext.executionId,
+      auditContext: context.executionContext,
       signal: context.signal,
     })
   } catch (error) {
@@ -220,6 +225,7 @@ async function prepareHallucinationContext(
       userId: context.actorUserId,
       workspaceId,
       model: input.model,
+      grants: internalToolHoldsGrants(context.executionContext, context.actorUserId),
     })
   } catch (error) {
     if (error instanceof ProviderNotAllowedError || error instanceof ModelNotAllowedError) {

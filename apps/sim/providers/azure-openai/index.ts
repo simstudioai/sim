@@ -14,6 +14,7 @@ import type {
 } from 'openai/resources/chat/completions'
 import type { ReasoningEffort } from 'openai/resources/shared'
 import { env } from '@/lib/core/config/env'
+import { UserFailure } from '@/lib/core/errors/user-failure'
 import { createPinnedFetch, validateUrlWithDNS } from '@/lib/core/security/input-validation.server'
 import type { StreamingExecution } from '@/executor/types'
 import { MAX_TOOL_ITERATIONS } from '@/providers'
@@ -38,10 +39,10 @@ import {
   retainConversationMessageSource,
 } from '@/providers/conversation-metadata'
 import { getProviderDefaultModel, getProviderModels } from '@/providers/models'
-import { executeResponsesProviderRequest } from '@/providers/openai/core'
 import { getChatCompletionConversationUsage } from '@/providers/openai-compat/conversation-usage'
 import { createOpenAICompatibleAgentEventStream } from '@/providers/openai-compat/stream-events'
 import { createChatCompletionUsageMeter } from '@/providers/openai-compat/usage-meter'
+import { executeResponsesProviderRequest } from '@/providers/openai/core'
 import { buildJsonSchemaResponseFormat } from '@/providers/response-format'
 import { executeProviderTool } from '@/providers/runtime-context'
 import { createSettledAgentEventStream } from '@/providers/stream-events'
@@ -744,7 +745,7 @@ export const azureOpenAIProvider: ProviderConfig = {
 
     const apiKey = request.apiKey
     if (!apiKey) {
-      throw new Error('API key is required for Azure OpenAI.')
+      throw new UserFailure('API key is required for Azure OpenAI.')
     }
 
     // Check if the endpoint is a full chat completions URL

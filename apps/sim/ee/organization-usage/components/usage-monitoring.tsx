@@ -28,10 +28,14 @@ import { serializeAuditLogFilters } from '@/ee/audit-logs/search-params'
 import { ActivityPanel } from '@/ee/organization-usage/components/activity-panel'
 import { OrganizationActivityOverview } from '@/ee/organization-usage/components/activity-summary'
 import { AdoptionPanel } from '@/ee/organization-usage/components/adoption-panel'
+import { DefaultMemberLimitModal } from '@/ee/organization-usage/components/default-member-limit-modal'
+import { GleanImportAdoption } from '@/ee/organization-usage/components/glean-import-adoption'
+import { SearchRequestsPanel } from '@/ee/organization-usage/components/search-requests-panel'
 import { UsageCalendar } from '@/ee/organization-usage/components/usage-calendar'
 import { UsageConsumers } from '@/ee/organization-usage/components/usage-consumers'
 import { UsageCredits } from '@/ee/organization-usage/components/usage-credits'
 import { UsageTopCards } from '@/ee/organization-usage/components/usage-top-cards'
+import { WorkspaceBudgetSection } from '@/ee/organization-usage/components/workspace-budget-section'
 import {
   COLLAPSED_ROW_COUNT,
   EXPANDED_ROW_COUNT,
@@ -65,7 +69,7 @@ function UsageSection({
   return (
     <SettingsSection
       label={USAGE_SECTION_LABELS[dimension]}
-      action={<span className='text-[var(--text-muted)] text-small'>{unit}</span>}
+      action={<span className='text-small text-[var(--text-muted)]'>{unit}</span>}
     >
       {children}
     </SettingsSection>
@@ -95,6 +99,7 @@ export function UsageMonitoring({
   const [datePickerOpen, setDatePickerOpen] = useState(false)
   const [isExporting, setIsExporting] = useState(false)
   const [creditsTarget, setCreditsTarget] = useState<ManageCreditsTarget | null>(null)
+  const [defaultLimitOpen, setDefaultLimitOpen] = useState(false)
 
   const isOverview = tab === USAGE_OVERVIEW_TAB
   /** Resolve bookmarked workspace IDs before opening the credit drill-down. */
@@ -117,8 +122,8 @@ export function UsageMonitoring({
   const isWorkspaceDetail =
     isWorkspaceSelected && (workspaceList.isLoading || workspaceName !== undefined)
 
-  /** Overview, Activity and Adoption draw no ranked list of their own; the value is never fetched. */
-  const drawsOwnPanel = isOverview || tab === 'activity' || tab === 'adoption'
+  /** These tabs draw no ranked list of their own; the value is never fetched. */
+  const drawsOwnPanel = isOverview || tab === 'activity' || tab === 'adoption' || tab === 'search'
   const dimension: UsageBreakdownDimension = isWorkspaceDetail
     ? 'workflow'
     : drawsOwnPanel
@@ -257,6 +262,9 @@ export function UsageMonitoring({
             : []
         }
       >
+        {hosted && (
+          <WorkspaceBudgetSection organizationId={organizationId} workspaceId={workspace} />
+        )}
         {/** The server withholds the organization allowance from a single workspace. */}
         <SettingsSection label={periodLabel}>
           <UsageCredits
@@ -295,6 +303,9 @@ export function UsageMonitoring({
     <>
       <SettingsPanel
         actions={[
+          ...(hosted
+            ? [{ text: 'Default member limit', onSelect: () => setDefaultLimitOpen(true) }]
+            : []),
           {
             text: 'All events',
             onSelect: () => router.push(eventsHref),
@@ -390,7 +401,12 @@ export function UsageMonitoring({
         ) : tab === 'activity' ? (
           <ActivityPanel organizationId={organizationId} />
         ) : tab === 'adoption' ? (
-          <AdoptionPanel organizationId={organizationId} />
+          <>
+            <GleanImportAdoption organizationId={organizationId} />
+            <AdoptionPanel organizationId={organizationId} />
+          </>
+        ) : tab === 'search' ? (
+          <SearchRequestsPanel organizationId={organizationId} />
         ) : (
           <UsageSection dimension={dimension} unit={dimension === 'byok' ? 'tokens' : 'credits'}>
             <UsageConsumers
@@ -431,6 +447,13 @@ export function UsageMonitoring({
           }}
           organizationId={organizationId}
           member={creditsTarget}
+        />
+      )}
+      {hosted && (
+        <DefaultMemberLimitModal
+          open={defaultLimitOpen}
+          onOpenChange={setDefaultLimitOpen}
+          organizationId={organizationId}
         />
       )}
     </>

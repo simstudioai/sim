@@ -2,6 +2,8 @@ import { generateId } from '@sim/utils/id'
 import { truncate } from '@sim/utils/string'
 import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
 import type { DbOrTx } from '@/lib/db/types'
+import type { DeploymentAuditActor } from '@/lib/workflows/deployment-outbox'
+import type { PromoteForkResult } from '@/lib/workspace-forking/results'
 import {
   WORKSPACE_MCP_CHANGED_EVENT,
   WORKSPACE_OPERATION_OBSERVE_EVENT,
@@ -21,7 +23,6 @@ import {
   type PrepareForkDeploymentsParams,
   prepareForkSyncDeployments,
 } from '@/ee/workspace-forking/lib/promote/prepare-deployments'
-import type { PromoteForkResult } from '@/ee/workspace-forking/lib/promote/promote'
 
 /** Persists the receipt, exact deployment versions, and resumable effects with the sync writes. */
 export async function admitForkSync(
@@ -31,6 +32,8 @@ export async function admitForkSync(
     targetWorkspaceId: string
     direction: 'push' | 'pull'
     userId: string
+    userHoldsGrants: boolean
+    auditActor: DeploymentAuditActor
     result: Omit<PromoteForkResult, 'operation' | 'replayed'>
     targetIds: string[]
     undeployEventIds: string[]
@@ -89,6 +92,8 @@ export async function admitForkSync(
     promoteRunId: result.promoteRunId,
     needsConfigurationIds: params.needsConfigurationIds,
     userId: params.userId,
+    userHoldsGrants: params.userHoldsGrants,
+    auditActor: params.auditActor,
     requestId: admission.requestId,
     workspaceOperationId: report.operationId,
   })

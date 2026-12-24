@@ -1,9 +1,10 @@
-import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
+import { AuditAction, type AuditActor, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
-import { member, subscription, subscriptionSponsorship } from '@sim/db/schema'
+import { subscription, subscriptionSponsorship } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { and, count, desc, eq, getTableColumns, inArray } from 'drizzle-orm'
+import { and, desc, eq, getTableColumns, inArray } from 'drizzle-orm'
 import { syncSubscriptionUsageLimits } from '@/lib/billing/organization'
+import { countMemberSeats } from '@/lib/billing/organizations/seat-usage'
 import { isTeam } from '@/lib/billing/plan-helpers'
 import { sponsoredSeatCount } from '@/lib/billing/subscriptions/policy'
 import { ENTITLED_SUBSCRIPTION_STATUSES } from '@/lib/billing/subscriptions/utils'
@@ -12,7 +13,6 @@ import {
   readCommittedSeats,
 } from '@/lib/billing/webhooks/subscription-sync'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
-import type { DbTransaction } from '@/lib/db/types'
 import { captureServerEvent } from '@/lib/posthog/server'
 
 const logger = createLogger('OrganizationSeats')
@@ -36,28 +36,20 @@ interface ReconcileOrganizationSeatsParams {
   /** Restrict reconciliation to an already-resolved entitled organization subscription. */
   subscriptionId?: string
   /**
-   * Real `user.id` of the actor whose action triggered this reconcile, used to
-   * attribute the seat-change audit log and analytics event. Omit for system
-   * reconciles (e.g. the seat-drift sweep) that have no acting user; the audit
+   * The user whose action triggered this reconcile, whom the analytics event names, and who the
+   * seat-change audit entry names for it, which differs when that user only stands in for someone.
+   * Omit for system reconciles (e.g. the seat-drift sweep) that have no acting user; the audit
    * is then skipped and analytics fall back to the organization id.
    */
-  actorId?: string
-}
-
-async function countMemberSeats(tx: DbTransaction, organizationId: string): Promise<number> {
-  const [memberCountRow] = await tx
-    .select({ value: count() })
-    .from(member)
-    .where(eq(member.organizationId, organizationId))
-  return Math.max(1, memberCountRow?.value ?? 1)
+  actor?: { userId: string; audit: AuditActor }
 }
 
 /**
- * Reconcile a Team organization's seat count to its current member count (or, for a live
+ * Reconcile a Team organization's seat count to the seats its members use (or, for a live
  * sponsorship, to the seats it was issued with) and
  * enqueue an outbox event to push the change to Stripe. This is the single
  * seat-accounting path for both joins and removals: paid seats always equal
- * the number of organization members.
+ * the number of organization members who use one, which Search-only members do not.
  *
  * The DB write and the outbox enqueue commit atomically; the actual Stripe
  * charge/credit (proration via `always_invoice`) happens asynchronously in the
@@ -71,7 +63,7 @@ export async function reconcileOrganizationSeats({
   organizationId,
   reason,
   subscriptionId,
-  actorId,
+  actor,
 }: ReconcileOrganizationSeatsParams): Promise<ReconcileOrganizationSeatsResult> {
   if (!isBillingEnabled) {
     return { changed: false, reason: 'Billing is not enabled' }
@@ -96,6 +88,29 @@ export async function reconcileOrganizationSeats({
           allowanceSeatMonths: string | null
         }
       }
+
+  /**
+   * Only Team seats follow membership. Read unlocked first, so a join into any other plan does
+   * not queue on the subscription row, which every join and member workspace creation of the
+   * organization reads: a directory import runs thousands of them at once. A plan that turns
+   * Team after this read is reconciled by the next join or the seat-drift sweep.
+   */
+  const [planned] = await db
+    .select({ plan: subscription.plan })
+    .from(subscription)
+    .where(
+      and(
+        eq(subscription.referenceId, organizationId),
+        inArray(subscription.status, ENTITLED_SUBSCRIPTION_STATUSES),
+        subscriptionId ? eq(subscription.id, subscriptionId) : undefined
+      )
+    )
+    .orderBy(desc(subscription.periodStart), desc(subscription.id))
+    .limit(1)
+  if (!planned) return { changed: false, reason: 'No active subscription found' }
+  if (!isTeam(planned.plan)) {
+    return { changed: false, reason: 'Seat changes are only available for Team plans' }
+  }
 
   const outcome = await db.transaction<ReconcileOutcome>(async (tx) => {
     const [orgSubscription] = await tx
@@ -129,7 +144,7 @@ export async function reconcileOrganizationSeats({
     // A live sponsorship's seats are fixed at what it was issued with: reconciling restores them
     // when they drifted (an older release, or a stale webhook) instead of following membership.
     const sponsoredSeats = sponsoredSeatCount(orgSubscription, orgSubscription.sponsorship)
-    const targetSeats = sponsoredSeats ?? (await countMemberSeats(tx, organizationId))
+    const targetSeats = sponsoredSeats ?? Math.max(1, await countMemberSeats(tx, organizationId))
     const currentSeats = await readCommittedSeats(
       tx,
       orgSubscription.id,
@@ -218,10 +233,11 @@ export async function reconcileOrganizationSeats({
   }
 
   const increased = outcome.seats > outcome.previousSeats
-  if (actorId) {
+  if (actor) {
     recordAudit({
       workspaceId: null,
-      actorId,
+      actorId: actor.audit.actorId,
+      actorName: actor.audit.actorName,
       action: increased ? AuditAction.ORG_SEAT_PROVISIONED : AuditAction.ORG_SEAT_DEPROVISIONED,
       resourceType: AuditResourceType.ORGANIZATION,
       resourceId: organizationId,
@@ -230,7 +246,7 @@ export async function reconcileOrganizationSeats({
     })
   }
   captureServerEvent(
-    actorId ?? organizationId,
+    actor?.userId ?? organizationId,
     increased ? 'seats_provisioned' : 'seats_deprovisioned',
     {
       organization_id: organizationId,

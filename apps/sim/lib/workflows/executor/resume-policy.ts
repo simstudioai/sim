@@ -42,10 +42,7 @@ export const RESUME_FAILED_REASON = 'The resume failed. Open the run log for det
  * - `permanent`: retrying reads the same answer, so a person must step in now.
  */
 export type AutomaticResumeFailureKind =
-  | 'usage_limited'
-  | 'workspace_retired'
-  | 'transient'
-  | 'permanent'
+  'usage_limited' | 'workspace_retired' | 'transient' | 'permanent'
 
 export interface AutomaticResumeWaitingMetadata {
   contextId: string
@@ -169,18 +166,19 @@ export function normalizeAutomaticResumeWaitingReason(reason: string): string {
  * than that person resumed the run, their input is in its state, so that resumer stays for every
  * later segment: whether a segment that paused again recorded it in the snapshot, or it sits on a
  * point whose branch completed without pausing. Otherwise the point's own resumer applies, and a
- * timer resume, which records none, keeps the earlier one.
+ * timer resume, which records none, keeps the earlier one. A run whose person is not a Sim user, as
+ * when a Slack sender started it, cannot recognize its own person here, so every resume is foreign.
  */
 export function resumerOf(
   base: Pick<ExecutionMetadata, 'principal' | 'resumedBy'>,
   current: unknown,
   completedPoints: Iterable<{ resumedBy?: unknown }>
 ): { resumedBy?: ExecutionResumer } {
-  const person = resolvePrincipalSubjectUserId(base.principal) ?? null
+  const person = resolvePrincipalSubjectUserId(base.principal)
   const earlier = [base.resumedBy, ...Array.from(completedPoints, (point) => point.resumedBy)]
   const foreign = earlier.find(
     (resumer): resumer is ExecutionResumer =>
-      isExecutionResumer(resumer) && resumer.subjectUserId !== person
+      isExecutionResumer(resumer) && (person === undefined || resumer.subjectUserId !== person)
   )
   const resumedBy = foreign ?? (isExecutionResumer(current) ? current : base.resumedBy)
   return resumedBy ? { resumedBy } : {}

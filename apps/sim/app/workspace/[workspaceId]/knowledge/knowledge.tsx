@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ChipDropdownOption } from '@sim/emcn'
-import { Avatar, Button, ChipConfirmModal, ChipDropdown, Tooltip, toast } from '@sim/emcn'
+import { Avatar, Button, ChipConfirmModal, ChipDropdown, toast, Tooltip } from '@sim/emcn'
 import { Database, FolderPlus, Pencil, Plus, Trash } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
+import { PermissionAccessBoundary } from '@/components/access-requests/permission-access-boundary'
 import { MAX_KNOWLEDGE_BATCH_ITEMS } from '@/lib/knowledge/constants'
 import type { KnowledgeBaseData } from '@/lib/knowledge/types'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
@@ -21,9 +22,9 @@ import {
   buildMoveOptionsExcludingSubtrees,
   EMPTY_LOCATION_CELL,
   FOLDER_LOCATION_COLUMN,
-  FOLDERED_RESOURCE_HEADERS,
-  FolderContextMenu,
   folderBreadcrumbItems,
+  FolderContextMenu,
+  FOLDERED_RESOURCE_HEADERS,
   folderLocationLabel,
   folderRow,
   folderRowId,
@@ -87,7 +88,6 @@ import { useRegisterGlobalCommands } from '@/app/workspace/[workspaceId]/provide
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import { BrandIcon } from '@/blocks/brand-icon'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
-import { PermissionAccessBoundary } from '@/ee/access-requests/components/permission-access-boundary'
 import { useKnowledgeBasesList } from '@/hooks/kb/use-knowledge'
 import { useCreateFolder, useDeleteFolderMutation, useUpdateFolder } from '@/hooks/queries/folders'
 import {
@@ -113,8 +113,7 @@ const logger = createLogger('Knowledge')
 
 /** A list row, resolved to the entity it refers to. */
 type KnowledgeResourceItem =
-  | { kind: 'base'; base: KnowledgeBaseData }
-  | { kind: 'folder'; folder: WorkflowFolder }
+  { kind: 'base'; base: KnowledgeBaseData } | { kind: 'folder'; folder: WorkflowFolder }
 
 const COLUMNS: ResourceColumn[] = [
   { id: 'name', header: 'Name' },
@@ -185,7 +184,7 @@ function connectorCell(connectorTypes?: string[]): ResourceCell {
         {hiddenEntries.length > 0 && (
           <Tooltip.Root>
             <Tooltip.Trigger asChild>
-              <span className='flex size-5 shrink-0 items-center justify-center rounded-md bg-[var(--surface-4)] font-medium text-[var(--text-muted)] text-micro'>
+              <span className='flex size-5 shrink-0 items-center justify-center rounded-md bg-[var(--surface-4)] text-micro font-medium text-[var(--text-muted)]'>
                 +{hiddenEntries.length}
               </span>
             </Tooltip.Trigger>
@@ -1344,7 +1343,7 @@ function KnowledgeContent() {
               <Button
                 variant='ghost'
                 onClick={() => setConnectorFilter([])}
-                className='-mr-1 h-auto px-1 py-0.5 text-[var(--text-muted)] text-xs hover-hover:text-[var(--text-secondary)]'
+                className='-mr-1 h-auto px-1 py-0.5 text-xs text-[var(--text-muted)] hover-hover:text-[var(--text-secondary)]'
               >
                 Clear
               </Button>
@@ -1365,7 +1364,7 @@ function KnowledgeContent() {
               <Button
                 variant='ghost'
                 onClick={() => setContentFilter([])}
-                className='-mr-1 h-auto px-1 py-0.5 text-[var(--text-muted)] text-xs hover-hover:text-[var(--text-secondary)]'
+                className='-mr-1 h-auto px-1 py-0.5 text-xs text-[var(--text-muted)] hover-hover:text-[var(--text-secondary)]'
               >
                 Clear
               </Button>
@@ -1387,7 +1386,7 @@ function KnowledgeContent() {
                 <Button
                   variant='ghost'
                   onClick={() => setOwnerFilter([])}
-                  className='-mr-1 h-auto px-1 py-0.5 text-[var(--text-muted)] text-xs hover-hover:text-[var(--text-secondary)]'
+                  className='-mr-1 h-auto px-1 py-0.5 text-xs text-[var(--text-muted)] hover-hover:text-[var(--text-secondary)]'
                 >
                   Clear
                 </Button>

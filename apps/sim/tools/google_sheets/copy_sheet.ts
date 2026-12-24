@@ -10,7 +10,7 @@ export const copySheetV2Tool: ToolConfig<
   GoogleSheetsV2CopySheetResponse
 > = {
   id: 'google_sheets_copy_sheet_v2',
-  name: 'Copy Sheet V2',
+  name: 'Copy Sheet',
   description: 'Copy a sheet from one spreadsheet to another',
   version: '2.0.0',
   effect: 'write',

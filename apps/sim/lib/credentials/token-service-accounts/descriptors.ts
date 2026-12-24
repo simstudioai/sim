@@ -164,8 +164,7 @@ export const TOKEN_AUTH_METHOD = 'token' as const
 
 /** A token provider's sign-in modes: the pasted token (the default) or its client-credentials grant. */
 export type TokenServiceAccountAuthMethod =
-  | typeof TOKEN_AUTH_METHOD
-  | typeof CLIENT_CREDENTIALS_AUTH_METHOD
+  typeof TOKEN_AUTH_METHOD | typeof CLIENT_CREDENTIALS_AUTH_METHOD
 
 /** Whether a descriptor field belongs to the given sign-in mode. */
 export function tokenFieldBelongsToAuthMethod(
@@ -194,6 +193,7 @@ export const CLAUDE_PLATFORM_SERVICE_ACCOUNT_PROVIDER_ID =
   'claude-platform-service-account' as const
 export const SNOWFLAKE_SERVICE_ACCOUNT_PROVIDER_ID = 'snowflake-service-account' as const
 export const FRESHSERVICE_SERVICE_ACCOUNT_PROVIDER_ID = 'freshservice-service-account' as const
+export const BAMBOOHR_SERVICE_ACCOUNT_PROVIDER_ID = 'bamboohr-service-account' as const
 export const FLOW_SERVICE_ACCOUNT_PROVIDER_ID = 'flow-service-account' as const
 export const CODA_SERVICE_ACCOUNT_PROVIDER_ID = 'coda-service-account' as const
 export const GAUGE_SERVICE_ACCOUNT_PROVIDER_ID = 'gauge-service-account' as const
@@ -399,6 +399,7 @@ export type TokenServiceAccountProviderId =
   | typeof INTERCOM_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof FIREFLIES_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof FRESHSERVICE_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof BAMBOOHR_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof EXTEND_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof DUB_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof CURSOR_SERVICE_ACCOUNT_PROVIDER_ID
@@ -828,6 +829,33 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
       'In Freshservice, open your profile picture, then Profile settings, and copy the API key. The key acts with the role of the agent it belongs to, so use a dedicated agent. Custom domains do not work.',
     invalidCredentialsHelp:
       'Freshservice rejected this connection. Check the API key, and that the domain is your account at freshservice.com, such as acme.freshservice.com.',
+  },
+  [BAMBOOHR_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: BAMBOOHR_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'BambooHR',
+    tokenNoun: 'API key',
+    connectNoun: 'API key',
+    fields: [
+      {
+        id: 'apiToken',
+        label: 'API key',
+        placeholder: 'Paste your BambooHR API key',
+        secret: true,
+      },
+      {
+        id: 'domain',
+        label: 'Company domain',
+        placeholder: 'mycompany',
+        secret: false,
+        hintPattern: /^[a-z0-9-]+(\.bamboohr\.com)?$/i,
+        hintMessage: 'Your company domain is the mycompany in mycompany.bamboohr.com.',
+      },
+    ],
+    docsUrl: 'https://docs.sim.ai/integrations/bamboohr-service-account',
+    helpText:
+      'In BambooHR, click your name in the lower left corner, then API Keys, and add a key. The key acts with the access level of the user who created it, so use a dedicated user.',
+    invalidCredentialsHelp:
+      'BambooHR rejected this connection. Check the API key and that the company domain is the mycompany in mycompany.bamboohr.com. After repeated bad keys BambooHR pauses API access for a while, so wait before trying again.',
   },
   [CODA_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: CODA_SERVICE_ACCOUNT_PROVIDER_ID,

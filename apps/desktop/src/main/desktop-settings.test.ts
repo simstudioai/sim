@@ -111,6 +111,20 @@ describe('launch at login on a packaged Mac', () => {
     expect(settings.getPreferences().launchAtLogin).toBe(false)
   })
 
+  it('serves hot paths from storage without asking macOS, which blocks for several ms a call', () => {
+    const config = new Map<string, unknown>([
+      ['terminalEnabled', false],
+      ['launchAtLogin', true],
+    ])
+    const settings = service(null, { platform: 'darwin' }, config)
+
+    const stored = settings.getStoredPreferences()
+
+    expect(stored).toMatchObject({ browserEnabled: true, terminalEnabled: false })
+    expect(stored.launchAtLogin).toBe(true)
+    expect(app.getLoginItemSettings).not.toHaveBeenCalled()
+  })
+
   it('never re-registers itself at startup after the user turned it off in the OS', () => {
     vi.mocked(app.getLoginItemSettings).mockReturnValue({ openAtLogin: false } as never)
     const config = new Map<string, unknown>([['launchAtLogin', true]])

@@ -14,6 +14,7 @@ import {
   validateAmplitudeServiceAccount,
   validateAshbyServiceAccount,
   validateAzureDevOpsServiceAccount,
+  validateBambooHRServiceAccount,
   validateBrexServiceAccount,
   validateCbInsightsServiceAccount,
   validateConvexServiceAccount,
@@ -436,10 +437,31 @@ describe('ElevenLabs saved API key verification', () => {
   })
 })
 
+describe('BambooHR saved API key verification', () => {
+  it('reads the company, which every key may, with the key as the Basic username', async () => {
+    const fetch = vi.fn().mockResolvedValue(jsonResponse({ domain: 'acme' }))
+    vi.stubGlobal('fetch', fetch)
+
+    const result = await validateBambooHRServiceAccount({
+      apiToken: 'key',
+      domain: 'https://Acme.bamboohr.com/home',
+    })
+
+    expect(result.normalizedDomain).toBe('acme')
+    const [url, init] = fetch.mock.calls[0]
+    expect(String(url)).toBe('https://acme.bamboohr.com/api/v1/company_information')
+    expect(new Headers(init.headers).get('authorization')).toBe(
+      `Basic ${Buffer.from('key:x').toString('base64')}`
+    )
+  })
+})
+
 describe('saved credentials whose connection names a host, region, or account', () => {
   it.each([
     ['Algolia', validateAlgoliaServiceAccount, { providerWorkspaceId: 'evil.example.com/' }],
     ['Azure DevOps', validateAzureDevOpsServiceAccount, { providerWorkspaceId: 'org/../other' }],
+    ['BambooHR', validateBambooHRServiceAccount, { domain: 'evil.example.com' }],
+    ['BambooHR', validateBambooHRServiceAccount, { domain: 'www' }],
     ['Devin', validateDevinServiceAccount, { providerWorkspaceId: 'org/sessions?x' }],
     ['Jotform', validateJotformServiceAccount, { domain: 'evil' }],
     [

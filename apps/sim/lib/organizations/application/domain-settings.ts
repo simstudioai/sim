@@ -12,17 +12,17 @@ import {
   type CursorKey,
   keysetColumns,
   keysetPage,
-  type ListSortOrder,
   listOrderBy,
+  type ListSortOrder,
   resumeKeyset,
   textKey,
 } from '@/lib/api/list-query'
+import { invalidateSsoPolicyCache } from '@/lib/auth/sso-policy'
 import {
   buildChallengeHost,
   checkDomainTxtRecord,
   generateVerificationToken,
 } from '@/lib/auth/sso/domain-verification'
-import { invalidateSsoPolicyCache } from '@/lib/auth/sso-policy'
 import { isOrganizationOnEnterprisePlan } from '@/lib/billing/core/subscription'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
@@ -328,12 +328,12 @@ export const verifyOrganizationDomain = defineOrganizationConfigurationUseCase({
       if (lookup === 'unavailable')
         throw new DomainVerificationLookupError(
           503,
-          "We couldn't complete the DNS lookup, so we can't tell yet whether your record is published. Try again in a few minutes — if it keeps failing, check that your domain's nameservers are responding."
+          "We couldn't complete the DNS lookup, so the record can't be checked yet. Try again in a few minutes. If it keeps failing, check that your domain's nameservers respond."
         )
       if (lookup === 'absent')
         throw new DomainVerificationLookupError(
           422,
-          'The verification TXT record was not found yet. DNS changes can take up to 48 hours to propagate — add the record shown and try again.'
+          'The verification TXT record was not found. DNS changes can take up to 48 hours to propagate. Add the record shown and try again.'
         )
     }
     const [verifiedElsewhere] = await db

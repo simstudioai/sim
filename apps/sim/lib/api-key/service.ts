@@ -1,10 +1,13 @@
 import type { ApiKeyAccess } from '@sim/auth/principal'
 import { db } from '@sim/db'
+import { generalApiAccess } from '@sim/db/personal-api-key-scopes'
 import { apiKey as apiKeyTable, organizationApiKey, user as userTable } from '@sim/db/schema'
 import { createLogger, setRequestAuth } from '@sim/logger'
 import { and, eq, isNull, lt, or } from 'drizzle-orm'
 import { hashApiKey } from '@/lib/api-key/crypto'
-import { API_KEY_EXPIRED } from '@/lib/api-key/policy-messages'
+import { API_KEY_EXPIRED, GENERAL_API_SCOPE_REQUIRED } from '@/lib/api-key/policy-messages'
+import { readPersonalKeyScopes } from '@/lib/api-key/principal'
+import { type ApiKeyRejectionReason, recordApiKeyRejection } from '@/lib/api-key/rejection-audit'
 import { getAuthPool } from '@/lib/auth/database-context'
 import { createDetachedTouch } from '@/lib/core/utils/background'
 import { getUserEntityPermissions } from '@/lib/workspaces/permissions/utils'
@@ -24,10 +27,11 @@ export interface ApiKeyAuthResult {
   keyId?: string
   keyType?: 'personal' | 'workspace'
   access?: ApiKeyAccess
+  keyName?: string
+  /** A personal key's stored scopes; null for a key from before scopes existed. */
+  scopes?: string[] | null
   workspaceId?: string
   error?: string
-  /** The key matched but is past its expiry, so callers can say so rather than "invalid". */
-  expired?: true
 }
 
 const INVALID = { success: false, error: 'Invalid API key' } as const
@@ -37,7 +41,9 @@ interface HashCandidate {
   userId: string
   workspaceId: string | null
   type: string
+  name: string
   access: ApiKeyAccess
+  scopes: string[] | null
   expiresAt: Date | null
   userBanned: boolean | null
   userSuspendedAt: Date | null
@@ -49,6 +55,10 @@ interface HashCandidate {
  * Looks up a single row by `sha256(apiKeyHeader)` and applies the scope /
  * expiry / permission gates. An expired key reports {@link API_KEY_EXPIRED};
  * any other miss — no matching hash or a failed gate — returns `INVALID`.
+ *
+ * Every surface that authenticates here is the General API, and some never reach
+ * the operation funnel, so a personal key without a General API scope is refused
+ * here.
  */
 export async function authenticateApiKeyFromHeader(
   apiKeyHeader: string,
@@ -75,7 +85,9 @@ export async function authenticateApiKeyFromHeader(
         userId: apiKeyTable.userId,
         workspaceId: apiKeyTable.workspaceId,
         type: apiKeyTable.type,
+        name: apiKeyTable.name,
         access: apiKeyTable.access,
+        scopes: apiKeyTable.scopes,
         expiresAt: apiKeyTable.expiresAt,
         userBanned: userTable.banned,
         userSuspendedAt: userTable.suspendedAt,
@@ -89,8 +101,22 @@ export async function authenticateApiKeyFromHeader(
     const record = rows[0]
     const keyType = record.type as 'personal' | 'workspace'
 
+    const recordRejection = (reason: ApiKeyRejectionReason) =>
+      recordApiKeyRejection(
+        {
+          id: record.id,
+          name: record.name,
+          workspaceId: record.workspaceId,
+          ...(keyType === 'personal' ? { ownerId: record.userId } : {}),
+        },
+        reason
+      )
+
     // Defense in depth: banning deletes a user's keys, but reject any survivor too.
-    if (record.userBanned) return INVALID
+    if (record.userBanned) {
+      recordRejection('owner_banned')
+      return INVALID
+    }
 
     /**
      * A suspension deliberately leaves the account's resources intact, so unlike
@@ -98,7 +124,10 @@ export async function authenticateApiKeyFromHeader(
      * ends the member's own machine access. A workspace key is shared and
      * belongs to the workspace, so one member's suspension does not break it.
      */
-    if (record.userSuspendedAt && keyType === 'personal') return INVALID
+    if (record.userSuspendedAt && keyType === 'personal') {
+      recordRejection('owner_suspended')
+      return INVALID
+    }
 
     if (options.userId && record.userId !== options.userId) return INVALID
     if (options.keyTypes?.length && !options.keyTypes.includes(keyType)) return INVALID
@@ -125,7 +154,13 @@ export async function authenticateApiKeyFromHeader(
 
     /** Last, so a key that fails any other gate reports invalid rather than expired. */
     if (record.expiresAt && record.expiresAt < new Date()) {
-      return { success: false, error: API_KEY_EXPIRED, expired: true }
+      recordRejection('expired')
+      return { success: false, error: API_KEY_EXPIRED }
+    }
+
+    if (keyType === 'personal' && !generalApiAccess(readPersonalKeyScopes(record))) {
+      recordRejection('missing_api_scope')
+      return { success: false, error: GENERAL_API_SCOPE_REQUIRED }
     }
 
     logger.debug('API key matched via hash lookup', { keyId: record.id, keyType })
@@ -140,6 +175,8 @@ export async function authenticateApiKeyFromHeader(
       keyId: record.id,
       keyType,
       access: record.access,
+      keyName: record.name,
+      scopes: record.scopes,
       workspaceId: record.workspaceId || options.workspaceId || undefined,
     }
   } catch (error) {

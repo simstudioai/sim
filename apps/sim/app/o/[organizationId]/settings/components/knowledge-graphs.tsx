@@ -58,7 +58,7 @@ export function KnowledgeGraphs({ organizationId }: KnowledgeGraphsProps) {
               title={space.name}
               description={
                 space.id === null
-                  ? 'Your original knowledge graph, preserved.'
+                  ? 'Your original knowledge graph.'
                   : 'Private to you in this organization.'
               }
               trailing={
@@ -108,7 +108,7 @@ function CreateKnowledgeGraph({ organizationId, onClose }: CreateKnowledgeGraphP
         <ChipModalField
           type='custom'
           title='Name'
-          hint='Creates an empty graph and makes it active for new chats. Your other graphs are kept.'
+          hint='Starts empty and is used for new chats. Your other graphs are kept.'
         >
           <ChipInput
             aria-label='Graph name'

@@ -5,9 +5,9 @@ import {
   Chip,
   ChipChevronDown,
   ChipConfirmModal,
-  ChipInput,
   chipContentLabelClass,
   chipGeometryClass,
+  ChipInput,
   cn,
   DropdownMenu,
   DropdownMenuContent,
@@ -17,14 +17,23 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   OverflowText,
-  Skeleton,
   scrollFadeAttributes,
   scrollFadeClass,
-  Tooltip,
+  Skeleton,
   toast,
+  Tooltip,
   useScrollEdges,
 } from '@sim/emcn'
-import { ArrowLeft, MoreHorizontal, PanelLeft, Pin, Plus, Search, Send } from '@sim/emcn/icons'
+import {
+  ArrowLeft,
+  MoreHorizontal,
+  PanelLeft,
+  Pin,
+  Plus,
+  Search,
+  Send,
+  Workspaces,
+} from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryClient } from '@tanstack/react-query'
@@ -44,9 +53,9 @@ import { ViewInvitationsModal } from '@/app/workspace/[workspaceId]/w/components
 import { SIDEBAR_RAIL_CHIP_CLASS } from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
 import { invitationKeys } from '@/hooks/queries/invitations'
 import {
-  type Workspace,
   type WorkspaceCreationPolicy,
   workspaceKeys,
+  type WorkspaceSummary,
 } from '@/hooks/queries/workspace'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { useSettingsNavigation } from '@/hooks/use-settings-navigation'
@@ -78,12 +87,14 @@ function DisabledReasonTooltip({ reason, children }: DisabledReasonTooltipProps)
 
 interface WorkspaceHeaderProps {
   organizationHref: string | null
+  /** The organization's Workspaces settings page, for its administrators; null for others. */
+  organizationWorkspacesHref: string | null
   /** The active workspace object */
   activeWorkspace?: { name: string } | null
   /** Current workspace ID */
   workspaceId: string
   /** List of available workspaces, already ordered pinned-first */
-  workspaces: Workspace[]
+  workspaces: WorkspaceSummary[]
   /** Ids of workspaces the viewer pinned to the top of the switcher */
   pinnedWorkspaceIds: ReadonlySet<string>
   /** Callback to toggle a workspace's pinned state */
@@ -99,7 +110,7 @@ interface WorkspaceHeaderProps {
   /** Callback to set workspace menu open state */
   setIsWorkspaceMenuOpen: (isOpen: boolean) => void
   /** Callback when workspace is switched */
-  onWorkspaceSwitch: (workspace: Workspace) => void
+  onWorkspaceSwitch: (workspace: WorkspaceSummary) => void
   /** Callback when create workspace is confirmed with a name */
   onCreateWorkspace: (name: string) => Promise<void>
   /** Callback to rename the workspace */
@@ -125,6 +136,7 @@ interface WorkspaceHeaderProps {
  */
 function WorkspaceHeaderImpl({
   organizationHref,
+  organizationWorkspacesHref,
   activeWorkspace,
   workspaceId,
   workspaces,
@@ -151,9 +163,9 @@ function WorkspaceHeaderImpl({
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false)
   const [isViewInvitationsOpen, setIsViewInvitationsOpen] = useState(false)
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
-  const [deleteTarget, setDeleteTarget] = useState<Workspace | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<WorkspaceSummary | null>(null)
   const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false)
-  const [leaveTarget, setLeaveTarget] = useState<Workspace | null>(null)
+  const [leaveTarget, setLeaveTarget] = useState<WorkspaceSummary | null>(null)
   const [editingWorkspaceId, setEditingWorkspaceId] = useState<string | null>(null)
   const [editingName, setEditingName] = useState('')
   const [isListRenaming, setIsListRenaming] = useState(false)
@@ -167,7 +179,7 @@ function WorkspaceHeaderImpl({
    * {@link openContextMenuAt}, but only that state re-renders — so anything the menu
    * *renders* must read the state, and only handlers may read this ref.
    */
-  const capturedWorkspaceRef = useRef<Workspace | null>(null)
+  const capturedWorkspaceRef = useRef<WorkspaceSummary | null>(null)
   /**
    * Set by context-menu actions whose result is only visible in the still-open
    * switcher — renaming (the inline input lives there) and pinning (the row moves
@@ -310,7 +322,7 @@ function WorkspaceHeaderImpl({
   /**
    * Opens the context menu for a workspace at the specified position
    */
-  const openContextMenuAt = (workspace: Workspace, x: number, y: number) => {
+  const openContextMenuAt = (workspace: WorkspaceSummary, x: number, y: number) => {
     isContextMenuOpeningRef.current = true
     contextMenuClosedRef.current = false
 
@@ -323,7 +335,7 @@ function WorkspaceHeaderImpl({
   /**
    * Handle right-click context menu
    */
-  const handleContextMenu = (e: React.MouseEvent, workspace: Workspace) => {
+  const handleContextMenu = (e: React.MouseEvent, workspace: WorkspaceSummary) => {
     e.preventDefault()
     e.stopPropagation()
     openContextMenuAt(workspace, e.clientX, e.clientY)
@@ -497,7 +509,7 @@ function WorkspaceHeaderImpl({
           <DropdownMenuTrigger asChild>
             <Chip
               aria-label='Switch workspace'
-              className='min-w-0 max-w-full'
+              className='max-w-full min-w-0'
               onContextMenu={(e) => {
                 if (activeWorkspaceFull) {
                   handleContextMenu(e, activeWorkspaceFull)
@@ -595,7 +607,7 @@ function WorkspaceHeaderImpl({
                   {...scrollFadeAttributes(listEdges)}
                 >
                   {filteredWorkspaces.length === 0 && workspaceSearch && (
-                    <div className='px-2 py-[5px] text-[var(--text-muted)] text-caption'>
+                    <div className='px-2 py-[5px] text-caption text-[var(--text-muted)]'>
                       No workspaces found
                     </div>
                   )}
@@ -773,6 +785,14 @@ function WorkspaceHeaderImpl({
                       </DropdownMenuItem>
                     </DisabledReasonTooltip>
                   )}
+                  {organizationWorkspacesHref && (
+                    <DropdownMenuItem size='lg' asChild>
+                      <SettingsGuardedLink href={organizationWorkspacesHref}>
+                        <Workspaces className='size-[14px]' />
+                        Browse all workspaces
+                      </SettingsGuardedLink>
+                    </DropdownMenuItem>
+                  )}
                   <ViewInvitationsMenuItem
                     onOpen={() => {
                       setIsWorkspaceMenuOpen(false)
@@ -791,7 +811,7 @@ function WorkspaceHeaderImpl({
           /* Geometry must match the live trigger it stands in for, or the switcher
              shifts when the workspace resolves. Chips carry no margin, so neither
              does this. */
-          className={cn(chipGeometryClass, isCollapsed ? 'flex' : 'inline-flex min-w-0 max-w-full')}
+          className={cn(chipGeometryClass, isCollapsed ? 'flex' : 'inline-flex max-w-full min-w-0')}
           disabled
         >
           {activeWorkspace ? (

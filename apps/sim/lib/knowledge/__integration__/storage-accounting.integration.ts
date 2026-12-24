@@ -1,7 +1,5 @@
-import { deleteWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
-/** Real PostgreSQL coverage for storage ownership changes and document lifecycle accounting. */
-
 import { execFile } from 'node:child_process'
+/** Real PostgreSQL coverage for storage ownership changes and document lifecycle accounting. */
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { db } from '@sim/db'
@@ -17,6 +15,7 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
+import { deleteWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import { afterAll, describe, expect, it, vi } from 'vitest'
@@ -180,7 +179,7 @@ describe('knowledge document storage ledgers', () => {
 
     const outcomes = await Promise.all([disconnect(ids), disconnect(ids)])
     expect(outcomes.filter((result) => result.success)).toEqual([
-      { success: true, documentsKept: 6, documentsDeleted: 0 },
+      { success: true, documentsKept: 6, documentsDeleted: 0, restorableUntil: null },
     ])
     expect(outcomes.filter((result) => !result.success)).toHaveLength(1)
     /** Kept bytes are reserved at removal; the documents stay attached and readable until released. */
@@ -267,7 +266,12 @@ describe('knowledge document storage ledgers', () => {
         .where(and(eq(embeddingSearch.documentId, row.id), isNotNull(embeddingSearch.connectorId)))
     expect((await sourceRows())[0].count).toBe(600)
 
-    expect(await detach(ids)).toEqual({ success: true, documentsKept: 1, documentsDeleted: 0 })
+    expect(await detach(ids)).toEqual({
+      success: true,
+      documentsKept: 1,
+      documentsDeleted: 0,
+      restorableUntil: null,
+    })
 
     expect((await sourceRows())[0].count).toBe(0)
     const [released] = await db
@@ -305,6 +309,7 @@ describe('knowledge document storage ledgers', () => {
       success: true,
       documentsKept: 0,
       documentsDeleted: 501,
+      restorableUntil: null,
     })
     const [tombstone] = await db
       .select()

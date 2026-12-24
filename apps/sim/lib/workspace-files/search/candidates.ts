@@ -1,16 +1,18 @@
 import {
+  workspaceFiles,
   workspaceFileSearchChunk,
   workspaceFileSearchRevision,
-  workspaceFiles,
 } from '@sim/db/schema'
 import { escapeLikePattern, escapeRegExp } from '@sim/utils/string'
-import { and, asc, eq, isNull, or, type SQL, sql } from 'drizzle-orm'
+import { and, asc, type Column, eq, ilike, isNull, like, or, type SQL, sql } from 'drizzle-orm'
 import type { DbTransaction } from '@/lib/db/types'
 import type { EditableFileOwner } from '@/lib/workspace-files/ownership'
 import {
+  FILE_SEARCH_CANDIDATE_LITERAL_CHARS,
   FILE_SEARCH_CANDIDATE_PAGE_SIZE,
   FILE_SEARCH_CANDIDATE_PROBE_SIZE,
 } from '@/lib/workspace-files/search/constants'
+import { planFragmentLookup } from '@/lib/workspace-files/search/fragment-lookup'
 import type { CompiledFileSearchPattern } from '@/lib/workspace-files/search/pattern'
 import {
   currentFileSearchDependencies,
@@ -46,96 +48,138 @@ interface CandidateCursor {
 /**
  * Native regex on complete-line blocks; necessary literals across overlapping long-line fragments.
  *
- * Only a fragment needs the short seed, since a match can straddle its overlap. A regular chunk
- * holds whole lines, so the trigram index finds it by the full pattern; the seed alone would also
- * select every chunk that merely shares the pattern's first characters. The two branches share no
- * condition, so PostgreSQL cannot factor a seed back out of them and probe the index with it alone.
- * Regex mode keeps the seed beside the pattern, spelled as a regex for that reason, so a pattern
- * too complex for trigram extraction still narrows the lookup as much as before.
+ * A regular chunk holds whole lines, so the trigram index finds it by the full pattern. A fragment
+ * is found by the parts of each necessary literal and kept only when the edge check allows it, as
+ * {@link planFragmentLookup} explains. The two branches share no condition, so PostgreSQL cannot
+ * factor a condition back out of them and probe the index with it alone. Regex mode keeps a
+ * three-character seed beside the pattern, spelled as a regex for that reason, so a pattern too
+ * complex for trigram extraction still narrows the lookup.
  */
 function candidatePredicate(pattern: CompiledFileSearchPattern): SQL {
   const chunk = workspaceFileSearchChunk
-  const seeds = pattern.candidateSeeds
-  const seedLike =
-    seeds === null
+  const literals = pattern.candidateLiterals
+  /** Regex mode tests literals with the regex operators, so case folds as the pattern's does. */
+  const contains = (text: Column | SQL, literal: string) => {
+    if (pattern.mode === 'exact')
+      return (pattern.caseSensitive ? like : ilike)(text, `%${escapeLikePattern(literal)}%`)
+    return pattern.caseSensitive
+      ? sql`${text} ~ ${escapeRegExp(literal)}`
+      : sql`${text} ~* ${escapeRegExp(literal)}`
+  }
+  const fragmentMatch =
+    literals === null
       ? sql`true`
       : or(
-          ...seeds.map((seed) => {
-            const like = `%${escapeLikePattern(seed)}%`
-            return pattern.caseSensitive
-              ? sql`${chunk.content} LIKE ${like}`
-              : sql`${chunk.content} ILIKE ${like}`
+          ...literals.map((text) => {
+            const { literal, parts, edge } = planFragmentLookup(text)
+            const found = or(...parts.map((part) => contains(chunk.content, part)))
+            if (edge === null) return found
+            return and(
+              found,
+              or(
+                contains(chunk.content, literal),
+                contains(sql`right(${chunk.content}, ${edge})`, parts[0]),
+                contains(sql`left(${chunk.content}, ${edge})`, parts[parts.length - 1])
+              )
+            )
           })
         )!
-  const seedRegex =
-    pattern.mode === 'regex' && seeds !== null
-      ? or(
-          ...seeds.map((seed) =>
-            pattern.caseSensitive
-              ? sql`${chunk.content} ~ ${escapeRegExp(seed)}`
-              : sql`${chunk.content} ~* ${escapeRegExp(seed)}`
-          )
+  const seeds =
+    pattern.mode === 'regex' && literals !== null
+      ? literals.map((literal) =>
+          [...literal].slice(0, FILE_SEARCH_CANDIDATE_LITERAL_CHARS).join('')
         )
-      : undefined
+      : []
   return or(
-    and(eq(chunk.fragment, true), seedLike),
-    and(eq(chunk.fragment, false), seedRegex, buildMatchExpression(chunk.content, pattern, true))
+    and(eq(chunk.fragment, true), fragmentMatch),
+    and(
+      eq(chunk.fragment, false),
+      or(...seeds.map((seed) => contains(chunk.content, seed))),
+      buildMatchExpression(chunk.content, pattern, true)
+    )
   )!
 }
 
-/** Bounded unordered probe avoids sorting all matching text for broad queries. */
+/**
+ * Bounded unordered probe avoids sorting all matching text for broad queries.
+ *
+ * The limit applies to the owner's chunk candidates before they are joined to current revisions.
+ * Joined first, PostgreSQL may hash every candidate, rechecking its text, before the limit can stop
+ * it. Candidates of builds that are no longer current or lie outside the folder scope count toward
+ * the limit, so a probe that fills it returns `null` and the caller scans files in order, where the
+ * scope applies file by file.
+ */
 export async function probeFileSearchCandidates(
   tx: DbTransaction,
   { owner, pattern, folderPredicate }: CandidateScope
-): Promise<FileSearchCandidate[]> {
-  const probe = tx
+): Promise<FileSearchCandidate[] | null> {
+  const candidate = tx
     .select({
-      fileId: workspaceFiles.id,
-      fileName: workspaceFiles.originalName,
-      fileKey: workspaceFiles.key,
-      ownerUserId: workspaceFiles.userId,
-      contentUpdatedAt: workspaceFiles.contentUpdatedAt,
       buildId: workspaceFileSearchChunk.buildId,
       ordinal: workspaceFileSearchChunk.ordinal,
       lineStart: workspaceFileSearchChunk.lineStart,
       fragment: workspaceFileSearchChunk.fragment,
     })
     .from(workspaceFileSearchChunk)
-    .innerJoin(
+    .where(
+      and(fileSearchOwnerCondition(workspaceFileSearchChunk, owner), candidatePredicate(pattern))
+    )
+    .limit(FILE_SEARCH_CANDIDATE_PROBE_SIZE + 1)
+    .as('candidate')
+  const rows = await tx
+    .select({
+      file: {
+        fileId: workspaceFiles.id,
+        fileName: workspaceFiles.originalName,
+        fileKey: workspaceFiles.key,
+        ownerUserId: workspaceFiles.userId,
+        contentUpdatedAt: workspaceFiles.contentUpdatedAt,
+      },
+      buildId: candidate.buildId,
+      ordinal: candidate.ordinal,
+      lineStart: candidate.lineStart,
+      fragment: candidate.fragment,
+    })
+    .from(candidate)
+    .leftJoin(
       workspaceFileSearchRevision,
       and(
-        eq(workspaceFileSearchRevision.buildId, workspaceFileSearchChunk.buildId),
+        eq(workspaceFileSearchRevision.buildId, candidate.buildId),
         fileSearchOwnerCondition(workspaceFileSearchRevision, owner),
         eq(workspaceFileSearchRevision.status, 'ready')
       )
     )
-    .innerJoin(
+    .leftJoin(
       workspaceFiles,
       and(
         eq(workspaceFiles.id, workspaceFileSearchRevision.fileId),
-        eq(workspaceFiles.contentUpdatedAt, workspaceFileSearchRevision.sourceContentUpdatedAt)
-      )
-    )
-    .where(
-      and(
-        fileSearchOwnerCondition(workspaceFileSearchChunk, owner),
+        eq(workspaceFiles.contentUpdatedAt, workspaceFileSearchRevision.sourceContentUpdatedAt),
         searchableFileCondition(owner),
         currentFileSearchDependencies(workspaceFileSearchRevision.buildId, owner),
         isNull(workspaceFiles.deletedAt),
-        folderPredicate,
-        candidatePredicate(pattern)
+        folderPredicate
       )
     )
-    .limit(FILE_SEARCH_CANDIDATE_PROBE_SIZE + 1)
-    .as('probe')
-  const rows = await tx
-    .select()
-    .from(probe)
-    .orderBy(asc(probe.fileName), asc(probe.fileId), asc(probe.lineStart), asc(probe.ordinal))
-  return rows
+    .orderBy(
+      asc(workspaceFiles.originalName),
+      asc(workspaceFiles.id),
+      asc(candidate.lineStart),
+      asc(candidate.ordinal)
+    )
+  if (rows.length > FILE_SEARCH_CANDIDATE_PROBE_SIZE) return null
+  return rows.flatMap(({ file, ...row }) => (file ? [{ ...row, ...file }] : []))
 }
 
-/** A parameterized build scan preserves file order and can stop after one candidate page. */
+/**
+ * A parameterized build scan preserves file order and can stop after one candidate page.
+ *
+ * Each file's lookup must stay on the trigram index. Its plan is chosen once for every file from
+ * average statistics, and when the trigram estimate rises, walking the file's line index in order
+ * looks cheaper: it reads and detoasts every chunk of the file to test its text, a cost the planner
+ * does not count. Fencing the filter behind `OFFSET 0` still leaves that walk the cheaper estimate,
+ * so plain index scans are disabled for this one statement. Bitmap scans, the trigram index's only
+ * kind, stay on, so a bitmap scan of the line index remains possible on small builds.
+ */
 export async function readOrderedFileSearchCandidates(
   tx: DbTransaction,
   { owner, pattern, folderPredicate }: CandidateScope,
@@ -196,6 +240,7 @@ export async function readOrderedFileSearchCandidates(
     .orderBy(asc(workspaceFileSearchChunk.lineStart), asc(workspaceFileSearchChunk.ordinal))
     .limit(FILE_SEARCH_CANDIDATE_PAGE_SIZE)
     .as('chunks')
+  await tx.execute(sql`SET LOCAL enable_indexscan = off`)
   const rows = await tx
     .select({
       fileId: files.fileId,
@@ -212,5 +257,6 @@ export async function readOrderedFileSearchCandidates(
     .innerJoinLateral(chunks, sql`true`)
     .orderBy(asc(files.fileName), asc(files.fileId), asc(chunks.lineStart), asc(chunks.ordinal))
     .limit(FILE_SEARCH_CANDIDATE_PAGE_SIZE)
+  await tx.execute(sql`SET LOCAL enable_indexscan TO DEFAULT`)
   return rows
 }

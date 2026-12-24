@@ -14,12 +14,10 @@ import { vi } from 'vitest'
  * ```
  */
 export const knowledgeEmbeddingsMockFns = {
-  mockGetConfiguredKbEmbedding: vi.fn(
-    async (): Promise<{ model: string; dimensions: number }> => ({
-      model: 'text-embedding-3-small',
-      dimensions: 1536,
-    })
-  ),
+  mockGetConfiguredKbEmbedding: vi.fn(async (): Promise<{ model: string; dimensions: number }> => ({
+    model: 'text-embedding-3-small',
+    dimensions: 1536,
+  })),
   mockGenerateEmbeddings: vi.fn(),
   mockGenerateSearchEmbedding: vi.fn(),
   mockRecordSearchEmbeddingUsage: vi.fn(),

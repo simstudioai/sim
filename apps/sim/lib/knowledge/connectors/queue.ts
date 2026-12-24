@@ -23,7 +23,11 @@ import { executeSync, isConnectorRunnableStatus } from '@/lib/knowledge/connecto
 import {
   buildSyncUnscheduledUpdate,
   connectorIsLive,
+  isSyncClaimBaseInPlace,
   LOCKABLE_CONNECTOR_STATUSES,
+  lockSyncClaimBase,
+  SYNC_CLAIM_BASE_MOVED_REASON,
+  type SyncClaimBase,
 } from '@/lib/knowledge/connectors/sync-lock'
 
 const logger = createLogger('ConnectorSyncQueue')
@@ -158,11 +162,20 @@ export interface SyncDispatchResult {
  * landing would be silently overwritten back to `pending`. Returns `null` when
  * it takes nothing, so the caller can skip a hand-off that would only be refused
  * at the lock.
+ *
+ * Runs only while the knowledge base is still where the dispatch read the billing attribution,
+ * holding it FOR SHARE ({@link lockSyncClaimBase}), so a move to another workspace and this claim
+ * never interleave.
  */
-async function markSyncPending(connectorId: string, manual: boolean): Promise<string | null> {
+async function markSyncPending(
+  connectorId: string,
+  base: SyncClaimBase,
+  manual: boolean
+): Promise<string | null> {
   const dispatchToken = generateId()
 
-  const claim = async (tx: Pick<typeof db, 'select' | 'update'>) => {
+  return db.transaction(async (tx) => {
+    if (!(await lockSyncClaimBase(tx, base))) return null
     if (manual) await assertManualSyncCooldown(tx, connectorId, 'content')
     const now = new Date()
     const taken = await tx
@@ -185,8 +198,7 @@ async function markSyncPending(connectorId: string, manual: boolean): Promise<st
       .returning({ id: knowledgeConnector.id })
 
     return taken.length > 0 ? dispatchToken : null
-  }
-  return manual ? db.transaction(claim) : claim(db)
+  })
 }
 
 /**
@@ -202,7 +214,8 @@ async function markSyncPending(connectorId: string, manual: boolean): Promise<st
  * reports the lifecycle verdicts from the row as it stands now and falls back to
  * the queue reason for everything else.
  */
-async function describeUnacceptedSync(connectorId: string): Promise<string> {
+async function describeUnacceptedSync(connectorId: string, base: SyncClaimBase): Promise<string> {
+  if (!(await isSyncClaimBaseInPlace(base))) return SYNC_CLAIM_BASE_MOVED_REASON
   const [row] = await db
     .select({
       status: knowledgeConnector.status,
@@ -392,6 +405,11 @@ export async function dispatchSync(
     throw new Error(`Connector ${connectorId} is missing workspace billing context`)
   }
   assertBillingAttributionOwner(payload.billingAttribution, row)
+  const claimBase: SyncClaimBase = {
+    knowledgeBaseId: row.knowledgeBaseId,
+    workspaceId: row.workspaceId,
+    organizationId: row.organizationId,
+  }
 
   const tags = [
     `connectorId:${connectorId}`,
@@ -401,9 +419,9 @@ export async function dispatchSync(
   ]
 
   if (isTriggerAvailable()) {
-    const dispatchToken = await markSyncPending(connectorId, options.manual === true)
+    const dispatchToken = await markSyncPending(connectorId, claimBase, options.manual === true)
     if (!dispatchToken) {
-      const reason = await describeUnacceptedSync(connectorId)
+      const reason = await describeUnacceptedSync(connectorId, claimBase)
       logger.info('Skipping sync dispatch: connector is not accepting a queued sync', {
         connectorId,
         reason,
@@ -443,9 +461,9 @@ export async function dispatchSync(
     return { queued: true }
   }
 
-  const dispatchToken = await markSyncPending(connectorId, options.manual === true)
+  const dispatchToken = await markSyncPending(connectorId, claimBase, options.manual === true)
   if (!dispatchToken) {
-    const reason = await describeUnacceptedSync(connectorId)
+    const reason = await describeUnacceptedSync(connectorId, claimBase)
     logger.info('Skipping sync execution: connector is not accepting a queued sync', {
       connectorId,
       reason,

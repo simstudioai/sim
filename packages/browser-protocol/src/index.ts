@@ -55,6 +55,7 @@ export const CURRENT_BROWSER_TOOL_NAMES = [
   'browser_hover',
   'browser_drag',
   'browser_zoom',
+  'browser_fill_saved_login',
 ] as const
 
 export type CurrentBrowserToolName = (typeof CURRENT_BROWSER_TOOL_NAMES)[number]
@@ -120,6 +121,7 @@ export function browserToolRendererTimeoutMs(
     case 'browser_upload_file':
     case 'browser_save_download':
     case 'browser_batch':
+    case 'browser_fill_saved_login': // May wait on the user to allow signing in to the site.
       return BROWSER_NAVIGATION_RENDERER_TIMEOUT_MS
     case 'browser_wait_for':
       return (
@@ -190,6 +192,7 @@ export const BROWSER_TOOL_OBSERVES_ONLY = {
   browser_hover: false,
   browser_drag: false,
   browser_zoom: false,
+  browser_fill_saved_login: false,
   browser_request_takeover: false,
 } as const satisfies Readonly<Record<BrowserToolName, boolean>>
 
@@ -248,12 +251,21 @@ export interface BrowserPanelAnchor {
 }
 
 /**
+ * How the shell returns a snapshot's pixels. A shell that predates `png`
+ * ignores the request and returns `dataUrl`.
+ */
+export type BrowserPanelSnapshotEncoding = 'data-url' | 'png'
+
+/**
  * Pixel-exact browser frame displayed during a renderer-owned toolbar menu.
  * The native page stays visible until this frame has painted, then the shell
  * hides it without changing its bounds or compositor attachment.
  */
 export interface BrowserPanelSnapshot {
-  dataUrl: string
+  /** The frame as a data URL; absent when `png` carries it. */
+  dataUrl?: string
+  /** The frame's lossless PNG bytes, when the caller asked for `png` encoding. */
+  png?: Uint8Array<ArrayBuffer>
   tabId: string
   zoomPercent: number
   /** Chat scope that owns the captured tab. */
@@ -281,6 +293,8 @@ export interface BrowserPanelAction {
   action:
     | 'navigate'
     | 'reload'
+    /** Stops the active tab's load. Renderers send it only to shells that list it in `optionalPanelActions`. */
+    | 'stop'
     | 'back'
     | 'forward'
     /** Fallback for installed shells that predate the acknowledged `openTab` bridge call. */
@@ -311,9 +325,16 @@ export interface BrowserPanelAction {
      * with `response`. Installed shells without page prompts never emit one to answer.
      */
     | 'respond-prompt'
+    /** Mutes or unmutes the tab named by `tabId`; `muted` is the new state. */
+    | 'set-audio-muted'
+    /**
+     * Attaches the active page, and its current text selection if any, to the
+     * owning chat through the add-to-chat event.
+     */
+    | 'ask-about-page'
   /** Absolute URL for `navigate` (typed into the panel's URL bar). */
   url?: string
-  /** Stable tab id for `switch-tab` and `close-tab`. */
+  /** Stable tab id for `switch-tab`, `close-tab`, and `set-audio-muted`. */
   tabId?: string
   /**
    * `switch-tab` only: false when the switch mirrors a selection made outside
@@ -331,6 +352,8 @@ export interface BrowserPanelAction {
   pagePrompts?: boolean
   /** `respond-prompt` only: the user's answer. */
   response?: BrowserPagePromptResponse
+  /** `set-audio-muted` only: whether the tab should be muted. */
+  muted?: boolean
 }
 
 /**
@@ -475,6 +498,15 @@ export interface BrowserPageState {
   appLaunchNotice?: BrowserAppLaunchNotice
 }
 
+/**
+ * A page load Sim refused on purpose: an address on a private or internal
+ * network, one carrying a password the agent filled, or a form (or a redirect
+ * that keeps its body) sent between Sim and another site, which run in
+ * separate browser sessions.
+ */
+export type BrowserNavigationRefusal =
+  'private-network' | 'password-in-address' | 'cross-session-form'
+
 /** A recoverable top-level page problem rendered by Sim instead of a blank native view. */
 export type BrowserPageIssue =
   | {
@@ -485,6 +517,11 @@ export type BrowserPageIssue =
       description: string
       /** The attempted URL, which may never have committed in WebContents. */
       url: string
+      /**
+       * Why Sim itself refused the load, when it did. Optional for older shells,
+       * which report the refusal only as ERR_BLOCKED_BY_CLIENT.
+       */
+      refusal?: BrowserNavigationRefusal
     }
   | {
       kind: 'crashed'
@@ -541,6 +578,10 @@ export interface BrowserTabState {
   active: boolean
   /** Recoverable problem currently replacing this tab's native page surface. */
   issue?: BrowserPageIssue
+  /** The page is playing sound. Optional for older shells. */
+  audible?: boolean
+  /** The user muted this tab. Optional for older shells. */
+  muted?: boolean
 }
 
 /** Complete live tab list pushed by the desktop shell. */
@@ -576,6 +617,17 @@ export interface BrowserKnownSession {
 
 export interface BrowserKnownSessionsState {
   sessions: BrowserKnownSession[]
+}
+
+/** Longest query sent to search; Google ignores anything past its own limit anyway. */
+const MAX_SEARCH_QUERY_LENGTH = 2_048
+
+/** The Google results page the omnibox and the page menu both search. */
+export function googleSearchUrl(query: string): string {
+  let cut = query.trim().slice(0, MAX_SEARCH_QUERY_LENGTH)
+  // A lone high surrogate left by the cut would make encodeURIComponent throw.
+  if (/[\uD800-\uDBFF]$/.test(cut)) cut = cut.slice(0, -1)
+  return `https://www.google.com/search?q=${encodeURIComponent(cut)}`
 }
 
 export const BROWSER_DATA_KINDS = ['cookies', 'site-data', 'cache'] as const

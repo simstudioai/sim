@@ -1,4 +1,6 @@
+import { type AuditLogParams, recordAuditBatch } from '@sim/audit'
 import type { AdminPrincipal, Principal } from '@sim/auth/principal'
+import { createLogger } from '@sim/logger'
 import { resolveAdminActor } from '@/lib/admin/actor'
 import type { AdminMutationActor } from '@/lib/admin/dashboard'
 import type { ApplicationOperation, OperationUseCase } from '@/lib/core/application/operation'
@@ -7,6 +9,8 @@ import {
   OrchestrationError,
   type OrchestrationRequestContext,
 } from '@/lib/core/orchestration/types'
+
+const logger = createLogger('AdminOperation')
 
 interface AdminOperation extends ApplicationOperation {
   readonly authority: 'admin'
@@ -50,6 +54,9 @@ export class AdminOperationFailedError extends Error {
 /** The body every Admin dashboard mutation without a result answers with. */
 export const adminMutated = { data: { success: true as const } }
 
+/** An audit entry an Admin use case records; its actor and request are filled in. */
+type AdminAuditEntry = Omit<AuditLogParams, 'actorId' | 'actorName' | 'actorEmail' | 'request'>
+
 /** What an Admin use case runs with: the admitted Admin principal and its input. */
 export interface AdminUseCaseArgs<I> {
   admin: AdminPrincipal
@@ -57,6 +64,26 @@ export interface AdminUseCaseArgs<I> {
   request?: OrchestrationRequestContext
   /** Who the action is recorded as taken by (see `resolveAdminActor`); looked up on first call. */
   actor: () => Promise<AdminMutationActor>
+  /** Records entries attributed to `actor`, without waiting. Call it once the change commits. */
+  audit: (...entries: AdminAuditEntry[]) => void
+}
+
+async function recordAdminAudit(
+  credential: AdminPrincipal['credential'],
+  entries: readonly AdminAuditEntry[]
+): Promise<void> {
+  const actor = await resolveAdminActor(credential).catch((error: unknown) => {
+    logger.warn('Failed to resolve the Admin actor of an audit entry', { error })
+    return { id: null, name: 'Admin API', email: null }
+  })
+  recordAuditBatch(
+    entries.map((entry) => ({
+      ...entry,
+      actorId: actor.id,
+      actorName: actor.name,
+      actorEmail: actor.email,
+    }))
+  )
 }
 
 /** Options for {@link defineAdminUseCase}. */
@@ -87,7 +114,13 @@ export function defineAdminUseCase<const O extends AdminOperation, I, R>(
     },
     async execute({ principal, input, request }) {
       const admin = requireAdmin(principal, operation.access)
-      return execute({ admin, input, request, actor: () => resolveAdminActor(admin.credential) })
+      return execute({
+        admin,
+        input,
+        request,
+        actor: () => resolveAdminActor(admin.credential),
+        audit: (...entries) => void recordAdminAudit(admin.credential, entries),
+      })
     },
   }
 }

@@ -1,9 +1,12 @@
 {
   "title": "Mistral AI",
   "pages": [
+    "mistral-5-flash",
+    "mistral-5-nano",
     "mistral-large-4",
     "mistral-medium-3-5",
     "mistral-medium-3",
+    "zai-glm-5-4",
     "zai-glm-5-3",
     "zai-glm-5-2",
     "labs-leanstral-1-5",
@@ -37,9 +40,12 @@
     "ministral-3b-2512"
   ],
   "labels": {
+    "mistral-5-flash": "Mistral 5 Flash",
+    "mistral-5-nano": "Mistral 5 Nano",
     "mistral-large-4": "Mistral Large 4",
     "mistral-medium-3-5": "Mistral Medium 3.5",
     "mistral-medium-3": "Mistral Medium 3",
+    "zai-glm-5-4": "Zai GLM 5.4",
     "zai-glm-5-3": "Zai GLM 5.3",
     "zai-glm-5-2": "Zai GLM 5.2",
     "labs-leanstral-1-5": "Labs Leanstral 1.5",

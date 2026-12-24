@@ -1,30 +1,20 @@
 import { db } from '@sim/db'
 import {
   type WorkspaceFileRow,
-  type WorkspaceFileVersionRow,
-  type WorkspaceFileVersionSource,
   workspaceFiles,
   workspaceFileVersion,
+  type WorkspaceFileVersionRow,
+  type WorkspaceFileVersionSource,
 } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
-import {
-  and,
-  desc,
-  eq,
-  inArray,
-  isNotNull,
-  lt,
-  notInArray,
-  type SQLWrapper,
-  sql,
-} from 'drizzle-orm'
+import { and, desc, eq, inArray, isNotNull, lt, notInArray, type SQL, sql } from 'drizzle-orm'
 import {
   type CursorKey,
-  type KeysetKey,
   keysetColumns,
+  type KeysetKey,
   keysetPage,
-  type ListSortOrder,
   listOrderBy,
+  type ListSortOrder,
   numberKey,
   resumeKeyset,
 } from '@/lib/api/list-query'
@@ -114,27 +104,29 @@ export async function loadWorkspaceFileVersionHead(
 }
 
 /**
- * Batched {@link loadWorkspaceFileVersionHead}: each file's highest version, keyed by file id.
- * `fileIds` is a subquery, so the file set never becomes a bind-parameter list. The max is
- * resolved from the `(file_id, version)` index first, so only head rows are fetched rather than
- * every retained version.
+ * Batched {@link loadWorkspaceFileVersionHead}: the highest version of each file matching
+ * `fileCondition`, keyed by file id. The condition stays a predicate, so the file set never becomes
+ * a bind-parameter list. Each head is one backward `(file_id, version)` index probe per file, so
+ * the cost never depends on history length or on the planner's row estimates for the version table.
  */
 export async function loadWorkspaceFileVersionHeads(
-  fileIds: SQLWrapper,
+  fileCondition: SQL | undefined,
   executor: DbOrTx = db
 ): Promise<Map<string, WorkspaceFileVersionSummaryRow>> {
-  const heads = await executor
+  if (!fileCondition) throw new Error('Loading version heads requires a file scope')
+  const head = executor
     .select(versionSummaryColumns)
     .from(workspaceFileVersion)
-    .where(
-      sql`(${workspaceFileVersion.fileId}, ${workspaceFileVersion.version}) IN (
-        SELECT ${workspaceFileVersion.fileId}, max(${workspaceFileVersion.version})
-        FROM ${workspaceFileVersion}
-        WHERE ${inArray(workspaceFileVersion.fileId, fileIds)}
-        GROUP BY ${workspaceFileVersion.fileId}
-      )`
-    )
-  return new Map(heads.map((head) => [head.fileId, head]))
+    .where(eq(workspaceFileVersion.fileId, workspaceFiles.id))
+    .orderBy(desc(workspaceFileVersion.version))
+    .limit(1)
+    .as('head')
+  const heads = await executor
+    .select(head._.selectedFields)
+    .from(workspaceFiles)
+    .crossJoinLateral(head)
+    .where(fileCondition)
+  return new Map(heads.map((row) => [row.fileId, row]))
 }
 
 /**
@@ -388,9 +380,7 @@ async function insertVersion(
 
 /** The outcome of deleting one version; a deleted version's key is released after commit. */
 export type WorkspaceFileVersionDeletion =
-  | { status: 'deleted'; key: string }
-  | { status: 'not_found' }
-  | { status: 'newest' }
+  { status: 'deleted'; key: string } | { status: 'not_found' } | { status: 'newest' }
 
 /**
  * Deletes one superseded version. The newest row is never deleted: it is either the current version

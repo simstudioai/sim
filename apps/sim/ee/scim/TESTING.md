@@ -71,16 +71,11 @@ timeout.
   name drift repair, stable retries, optional display-name removal, and group
   member labels falling back to the formatted name.
 - Group membership idempotency and membership-only replacement timestamps.
-- Workspace, organization-role, and permission-group mappings, reconciliation,
-  drift repair, withdrawal, and preservation of pre-existing manual workspace access.
-- Automatic group renames through PATCH and PUT, including a destination already
-  mapped manually; the old policy is withdrawn immediately.
-- Mapping status when overlapping workspace policies prevent assignment, followed
-  by conflict recovery and reconciliation.
+- Workspace and organization-role mappings, reconciliation, drift repair,
+  withdrawal, and preservation of pre-existing manual workspace access; a
+  permission-group target is refused.
 - A concurrent membership-lock change while a group removal waits on the
   organization lock; withdrawal uses the committed setting.
-- Concurrent name-matching changes while POST, PUT, and PATCH wait on the
-  organization lock; mapping uses the committed setting in both toggle directions.
 - Managed-membership enforcement through the actual batch invitation and
   workspace permission APIs, including successful edits to unmanaged members.
 - Session revocation on deactivation and permanent OAuth grant revocation on
@@ -113,7 +108,7 @@ The focused PostgreSQL suite is part of the integration layer and reads the same
 
 ```sh
 TEST_DATABASE_URL="$SCIM_E2E_DATABASE_URL" \
-  bun run --cwd apps/sim test --mode integration ee/scim/lib/managed-membership.integration.ts
+  bun run --cwd apps/sim test --mode integration lib/scim/managed-membership.integration.ts
 ```
 
 Integration mode refuses to start without that variable. The suites execute
@@ -201,7 +196,7 @@ Focused unit tests remain useful for malformed payload variants and policy
 branches that do not belong in a local HTTP scenario:
 
 ```sh
-bun run --cwd apps/sim test ee/scim lib/api/server/routes/scim-route.test.ts
+bun run --cwd apps/sim test ee/scim lib/scim
 ```
 
 The SCIM suite exercises directory sync through its authenticated cron and admin routes. Set the same `CRON_SECRET` on the test runner and app.

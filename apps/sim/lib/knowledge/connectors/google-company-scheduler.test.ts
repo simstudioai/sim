@@ -133,7 +133,7 @@ function fixture(provider = 'google_calendar', syncIntervalMinutes = 60) {
       for (const kind of ['content', 'permissions'] as const) {
         rows.get(key(change.partitionKey, kind))!.hasFailure = Boolean(
           rows.get(key(change.partitionKey, 'content'))?.failure ||
-            rows.get(key(change.partitionKey, 'permissions'))?.failure
+          rows.get(key(change.partitionKey, 'permissions'))?.failure
         )
       }
     }

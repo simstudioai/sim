@@ -4,6 +4,7 @@ import {
   HostedKeyRequiresPaidPlanError,
   mayUseHostedKey,
 } from '@/lib/billing/core/hosted-key-access'
+import { recordContentUse } from '@/lib/content-use/record'
 import { isModelProviderAllowlisted } from '@/lib/core/config/model-providers'
 import { FalAccountRefusedError, MAX_MEDIA_BYTES } from '@/lib/media/falai'
 import { type AudioType, generateFalAudio } from '@/lib/media/falai-audio'
@@ -96,7 +97,13 @@ export const generateAudioServerTool: BaseServerTool<GenerateAudioArgs, Generate
         message: `Audio generation is unavailable because this deployment's ALLOWED_MODEL_PROVIDERS does not include falai.`,
       }
     }
-    if (!(await isModelVendorAllowed('falai', { userId: context.userId, workspaceId }))) {
+    if (
+      !(await isModelVendorAllowed('falai', {
+        userId: context.userId,
+        workspaceId,
+        grants: context.userIsActing === true,
+      }))
+    ) {
       return {
         success: false,
         message: `Audio generation is not available under your organization's permission group.`,
@@ -154,6 +161,7 @@ export const generateAudioServerTool: BaseServerTool<GenerateAudioArgs, Generate
           },
           { fileId: sample.id }
         )
+        recordContentUse({ fileIds: [sample.id] })
         const sampleMime = sample.type || 'audio/mpeg'
         voiceSampleDataUri = `data:${sampleMime};base64,${sampleBuffer.toString('base64')}`
       }

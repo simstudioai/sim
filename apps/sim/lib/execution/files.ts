@@ -2,6 +2,7 @@ import type { WorkflowExecutionPrincipal } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isPlainRecord } from '@sim/utils/object'
+import { UserFailure } from '@/lib/core/errors/user-failure'
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
 import { getExecutionKeyParts } from '@/lib/execution/payloads/access-keys'
 import { uploadExecutionFile } from '@/lib/uploads/contexts/execution'
@@ -86,7 +87,7 @@ async function resolveStoredFileReference(
     reference.key &&
     !isCurrentExecutionFileKey(reference.key, executionContext)
   ) {
-    throw new Error(STORED_FILE_REFERENCE_DENIED)
+    throw new UserFailure(STORED_FILE_REFERENCE_DENIED)
   }
   const record = reference.key
     ? await getFileMetadataByKey(reference.key)
@@ -97,19 +98,21 @@ async function resolveStoredFileReference(
     !record ||
     record.deletedAt ||
     record.workspaceId !== executionContext.workspaceId ||
-    extractWorkspaceIdFromStorageKey(record.key) !== executionContext.workspaceId ||
     (record.context !== 'workspace' &&
       record.context !== 'mothership' &&
-      record.context !== 'execution')
+      record.context !== 'execution') ||
+    /** A workspace file keeps its key when it moves; a run's own file is addressed by its key. */
+    (record.context === 'execution' &&
+      extractWorkspaceIdFromStorageKey(record.key) !== executionContext.workspaceId)
   ) {
-    throw new Error(
+    throw new UserFailure(
       storedFileScope === 'workspace'
         ? 'File not found in this workspace'
         : STORED_FILE_REFERENCE_DENIED
     )
   }
   if (storedFileScope !== 'workspace' && !isCurrentExecutionFileKey(record.key, executionContext)) {
-    throw new Error(STORED_FILE_REFERENCE_DENIED)
+    throw new UserFailure(STORED_FILE_REFERENCE_DENIED)
   }
   const storageContext = inferContextFromKey(record.key)
   return {
@@ -124,7 +127,8 @@ async function resolveStoredFileReference(
 }
 
 /**
- * Process a single file for workflow execution - handles base64 ('file' type) and URL downloads ('url' type)
+ * Process a single file for workflow execution - handles base64 ('file' type) and URL ('url' type)
+ * inputs. An internal file URL resolves as a stored reference; only external URLs are downloaded.
  */
 async function processExecutionFile(
   fileInput: unknown,
@@ -133,7 +137,7 @@ async function processExecutionFile(
   storedFileScope: StoredFileReferenceScope = 'execution'
 ): Promise<UserFile | null> {
   const parsed = workflowFileInputSchema.safeParse(fileInput)
-  if (!parsed.success) throw new Error('Invalid workflow file input')
+  if (!parsed.success) throw new UserFailure('Invalid workflow file input')
   const candidate = parsed.data
   if (!('data' in candidate) || typeof candidate.data !== 'string') {
     let key = 'key' in candidate && typeof candidate.key === 'string' ? candidate.key : undefined
@@ -165,7 +169,7 @@ async function processExecutionFile(
     typeof upload.name !== 'string' ||
     typeof upload.data !== 'string'
   ) {
-    throw new Error('Invalid workflow upload input')
+    throw new UserFailure('Invalid workflow upload input')
   }
   const file = {
     type: upload.type,
@@ -178,12 +182,12 @@ async function processExecutionFile(
     const base64Prefix = ';base64,'
 
     if (!file.data.startsWith(dataUrlPrefix)) {
-      throw new Error(`Invalid data URL for file: ${file.name}`)
+      throw new UserFailure(`Invalid data URL for file: ${file.name}`)
     }
 
     const base64Index = file.data.indexOf(base64Prefix)
     if (base64Index === -1) {
-      throw new Error(`Missing base64 marker for file: ${file.name}`)
+      throw new UserFailure(`Missing base64 marker for file: ${file.name}`)
     }
 
     const mimeType = file.data.substring(dataUrlPrefix.length, base64Index)
@@ -192,7 +196,7 @@ async function processExecutionFile(
 
     if (buffer.length > MAX_FILE_SIZE) {
       const fileSizeMB = (buffer.length / (1024 * 1024)).toFixed(2)
-      throw new Error(
+      throw new UserFailure(
         `File "${file.name}" exceeds the maximum size limit of 20MB (actual size: ${fileSizeMB}MB)`
       )
     }
@@ -209,7 +213,7 @@ async function processExecutionFile(
   }
 
   if (file.type === 'url' && file.data) {
-    if (storedFileScope !== 'workspace' && isInternalFileUrl(file.data)) {
+    if (isInternalFileUrl(file.data)) {
       return resolveStoredFileReference(
         { key: parseInternalFileUrl(file.data).key },
         executionContext,
@@ -218,12 +222,12 @@ async function processExecutionFile(
     }
     const { downloadFileFromUrl } = await import('@/lib/uploads/utils/file.server')
     const buffer = await withResourceOutboundScope(executionContext, () =>
-      downloadFileFromUrl(file.data, { userId })
+      downloadFileFromUrl(file.data)
     )
 
     if (buffer.length > MAX_FILE_SIZE) {
       const fileSizeMB = (buffer.length / (1024 * 1024)).toFixed(2)
-      throw new Error(
+      throw new UserFailure(
         `File "${file.name}" exceeds the maximum size limit of 20MB (actual size: ${fileSizeMB}MB)`
       )
     }
@@ -248,12 +252,11 @@ async function processExecutionFile(
 export async function processExecutionFiles(
   fieldValue: unknown,
   executionContext: { workspaceId: string; workflowId: string; executionId: string },
-  requestId: string,
   userId?: string,
   storedFileScope: StoredFileReferenceScope = 'execution'
 ): Promise<UserFile[]> {
   if (fieldValue === undefined || fieldValue === null) return []
-  if (typeof fieldValue !== 'object') throw new Error('Workflow files must be file objects')
+  if (typeof fieldValue !== 'object') throw new UserFailure('Workflow files must be file objects')
 
   const files = Array.isArray(fieldValue) ? fieldValue : [fieldValue]
   const uploadedFiles: UserFile[] = []
@@ -267,8 +270,12 @@ export async function processExecutionFiles(
         uploadedFiles.push(userFile)
       }
     } catch (error) {
-      logger.error('Failed to process workflow file', error, { requestId })
-      throw new Error(`Failed to process workflow file: ${getErrorMessage(error, 'Invalid file')}`)
+      throw new Error(
+        `Failed to process workflow file: ${getErrorMessage(error, 'Invalid file')}`,
+        {
+          cause: error,
+        }
+      )
     }
   }
 
@@ -366,7 +373,7 @@ export async function processInputFileFields(
       try {
         fieldValue = JSON.parse(fieldValue)
       } catch {
-        throw new Error(`Invalid file input for field: ${fileField.name}`)
+        throw new UserFailure(`Invalid file input for field: ${fileField.name}`)
       }
     }
 
@@ -374,7 +381,6 @@ export async function processInputFileFields(
       const uploadedFiles = await processExecutionFiles(
         fieldValue,
         executionContext,
-        requestId,
         userId,
         callerValue === undefined || callerValue === null ? 'workspace' : storedFileScope
       )

@@ -94,7 +94,7 @@ export function DatabricksMcpConnectorModal({
       </ChipModalHeader>
       <ChipModalBody>
         {existingServer && setup.isPending && (
-          <p role='status' className='px-2 text-[var(--text-muted)] text-caption'>
+          <p role='status' className='px-2 text-caption text-[var(--text-muted)]'>
             Loading Databricks configuration...
           </p>
         )}
@@ -103,6 +103,7 @@ export function DatabricksMcpConnectorModal({
             <ChipModalField
               type='input'
               title='Name'
+              placeholder='Enter a name'
               value={name}
               onChange={setNameInput}
               disabled={pending}
@@ -121,7 +122,8 @@ export function DatabricksMcpConnectorModal({
             />
             <ChipModalField
               type='input'
-              title='OAuth Client ID'
+              title='OAuth client ID'
+              placeholder='Enter client ID'
               value={clientId}
               onChange={setClientIdInput}
               autoComplete='off'
@@ -132,7 +134,7 @@ export function DatabricksMcpConnectorModal({
             <ChipModalField
               type='input'
               inputType='password'
-              title='OAuth Client Secret'
+              title='OAuth client secret'
               value={clientSecret}
               onChange={setClientSecret}
               placeholder={
@@ -143,7 +145,7 @@ export function DatabricksMcpConnectorModal({
               maxLength={2048}
             />
             {server?.enabled && (
-              <p className='px-2 text-[var(--text-muted)] text-caption'>
+              <p className='px-2 text-caption text-[var(--text-muted)]'>
                 Changing the URL or OAuth client requires people to reconnect their Databricks
                 accounts.
               </p>

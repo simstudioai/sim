@@ -8,6 +8,7 @@ import {
   ToolListChangedNotificationSchema,
 } from '@modelcontextprotocol/sdk/types.js'
 import { createLogger } from '@sim/logger'
+import { isSealed } from '@sim/security/encryption'
 import { isPrivateIp } from '@sim/security/ssrf'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
@@ -19,6 +20,7 @@ import {
   createCoordinatedMcpOauthFetch,
   createMcpEndpointFetch,
 } from '@/lib/mcp/oauth/coordinated-fetch'
+import { guardPinnedTokenResponses } from '@/lib/mcp/oauth/origin-pin'
 import { readMcpToolOutputSchema } from '@/lib/mcp/output-schema'
 import { createGuardedMcpFetch, createPinnedPrivateMcpFetch } from '@/lib/mcp/pinned-fetch'
 import {
@@ -123,6 +125,10 @@ export class McpClient {
     if (!this.config.url) {
       throw new McpError('URL required for Streamable HTTP transport')
     }
+    // A header still sealed did not open under this deployment's key; never send it upstream.
+    if (Object.values(this.config.headers ?? {}).some(isSealed)) {
+      throw new McpError('An MCP server header could not be decrypted')
+    }
 
     if (
       this.config.authType === 'oauth' &&
@@ -157,7 +163,7 @@ export class McpClient {
             serverUrl: this.config.url,
             fetch: oauthFetch,
           })
-        : (oauthFetch ?? guarded.fetch)
+        : guardPinnedTokenResponses(this.authProvider, oauthFetch ?? guarded.fetch)
     // The SDK sends some requests (e.g. `notifications/cancelled` from an abort listener)
     // from whatever context fired the callback, which may carry no outbound scope.
     const runInOutboundScope = captureOutboundScopeFallback()
@@ -280,12 +286,19 @@ export class McpClient {
       await this.closeTransportAgent()
       const errorMessage = getErrorMessage(error, 'Unknown error')
       const outcome = classifyConnectionOutcome(error, this.config.authType)
-      logger.warn(`Failed to connect to MCP server ${this.config.name}`, {
+      const aborted = options.signal?.aborted === true
+      const fields = {
         ...diagnostics,
         durationMs: Date.now() - startedAt,
         error: getMcpSafeErrorDiagnostics(error),
-        outcome,
-      })
+        outcome: (aborted ? 'cancelled' : outcome) satisfies ConnectionOutcome,
+      }
+      // A caller-aborted connect is not a server fault.
+      if (aborted) {
+        logger.info(`Failed to connect to MCP server ${this.config.name}`, fields)
+      } else {
+        logger.warn(`Failed to connect to MCP server ${this.config.name}`, fields)
+      }
       if (outcome === 'authorization_required') {
         this.connectionStatus.lastError = undefined
         throw error
@@ -527,7 +540,16 @@ export class McpClient {
 
       return sdkResult as McpToolResult
     } catch (error) {
-      logger.error(`Failed to call tool ${toolCall.name} on server ${this.config.name}:`, error)
+      // A caller-aborted call is not a server fault.
+      if (options.signal?.aborted) {
+        logger.debug('MCP tool call aborted by caller', {
+          serverId: this.config.id,
+          toolName: toolCall.name,
+          error: getMcpSafeErrorDiagnostics(error),
+        })
+      } else {
+        logger.error(`Failed to call tool ${toolCall.name} on server ${this.config.name}:`, error)
+      }
       throw error
     }
   }

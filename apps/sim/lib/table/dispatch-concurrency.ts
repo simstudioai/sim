@@ -59,9 +59,8 @@ export async function resolveTableDispatchConcurrency(input: {
   actorUserId?: string | null
 }): Promise<number> {
   if (!isBillingEnabled) return getTableDispatchConcurrencyLimits().paid
-  const { resolveBillingAttribution, resolveSystemBillingAttribution } = await import(
-    '@/lib/billing/core/attribution'
-  )
+  const { resolveBillingAttribution, resolveSystemBillingAttribution } =
+    await import('@/lib/billing/core/attribution')
   const attribution = input.actorUserId
     ? await resolveBillingAttribution({
         actorUserId: input.actorUserId,

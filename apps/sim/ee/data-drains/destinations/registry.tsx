@@ -3,8 +3,8 @@
 import type { ComponentType } from 'react'
 import { ChipInput, ChipSelect, ChipTextarea, SecretInput, Switch } from '@sim/emcn'
 import type { CreateDataDrainBody } from '@/lib/api/contracts/data-drains'
-import type { DestinationType } from '@/lib/data-drains/types'
 import { SettingRow } from '@/ee/components/setting-row'
+import type { DestinationType } from '@/ee/data-drains/lib/types'
 
 type DestinationBranch = Pick<
   CreateDataDrainBody,
@@ -321,7 +321,7 @@ const sentinelFormSpec: DestinationFormSpec<SentinelState> = {
           placeholder='Paste the client secret value'
         />
       </SettingRow>
-      <p className='text-[var(--text-muted)] text-caption'>
+      <p className='text-caption text-[var(--text-muted)]'>
         Use an Azure public-cloud DCR with the Sim log schema. Test connection writes a test event
         to the configured table.
       </p>

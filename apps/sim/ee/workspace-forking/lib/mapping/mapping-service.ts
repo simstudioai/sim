@@ -11,20 +11,20 @@ import {
 import {
   CANDIDATE_LIMIT,
   classifyCredentialResourceType,
-  type ForkResourceCandidate,
   filterExistingForkTargets,
+  type ForkResourceCandidate,
   getCredentialProvidersByIds,
   getWorkspaceEnvKeys,
   listForkResourceCandidates,
   loadForkResourceLabels,
 } from '@/lib/workflows/references/resources'
 import { toScannerBlocks } from '@/lib/workflows/references/scan'
+import { ForkError } from '@/lib/workspace-forking/authz'
+import type { ForkEdge } from '@/lib/workspace-forking/edge'
 import {
   listDeployedWorkflows,
   readDeployedState,
 } from '@/ee/workspace-forking/lib/copy/deploy-bridge'
-import { ForkError } from '@/ee/workspace-forking/lib/lineage/authz'
-import type { ForkEdge } from '@/ee/workspace-forking/lib/lineage/lineage'
 import { detectForkCascadeReferences } from '@/ee/workspace-forking/lib/mapping/cascade'
 import {
   buildForkResolver,

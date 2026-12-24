@@ -23,7 +23,7 @@ export const deleteSheetV2Tool: ToolConfig<
   GoogleSheetsV2DeleteSheetResponse
 > = {
   id: 'google_sheets_delete_sheet_v2',
-  name: 'Delete Sheet V2',
+  name: 'Delete Sheet',
   description: 'Delete a sheet/tab from a Google Sheets spreadsheet',
   version: '2.0.0',
   effect: 'write',

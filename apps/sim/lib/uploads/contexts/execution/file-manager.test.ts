@@ -91,7 +91,7 @@ describe('uploadExecutionFile key allocation', () => {
       workspaceId: scope.workspaceId,
     })
     dbChainMockFns.limit.mockImplementation(async () => [persisted])
-    const resolved = await processExecutionFiles([{ id: uploaded.id }], scope, 'request', 'user-1')
+    const resolved = await processExecutionFiles([{ id: uploaded.id }], scope, 'user-1')
     expect(resolved[0]).toMatchObject({
       id: uploaded.id,
       key: uploaded.key,

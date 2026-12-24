@@ -10,6 +10,10 @@ export interface PlanNode {
   'Index Cond'?: string
   /** An index scan's direction; `Backward` reads the index in descending key order. */
   'Scan Direction'?: 'Forward' | 'Backward' | 'NoMovement'
+  /** With `analyze`: rows the node returned, and read but dropped, in each of its loops. */
+  'Actual Rows'?: number
+  'Actual Loops'?: number
+  'Rows Removed by Filter'?: number
   Plans?: PlanNode[]
 }
 
@@ -18,6 +22,8 @@ export interface ExplainCapturedOptions {
   match?: RegExp
   /** Planner settings applied with `SET LOCAL` for the EXPLAIN only, e.g. `{ enable_sort: 'off' }`. */
   gucs?: Record<string, string>
+  /** Runs the statement again to report the rows each node really read. Only for a read. */
+  analyze?: boolean
 }
 
 function flatten(node: PlanNode): PlanNode[] {
@@ -55,7 +61,10 @@ export async function explainCaptured(
     for (const [name, value] of Object.entries(options.gucs ?? {})) {
       await tx.unsafe('SELECT set_config($1, $2, true)', [name, value])
     }
-    return tx.unsafe(`EXPLAIN (FORMAT JSON) ${statement.query}`, statement.params)
+    return tx.unsafe(
+      `EXPLAIN (${options.analyze ? 'ANALYZE, ' : ''}FORMAT JSON) ${statement.query}`,
+      statement.params
+    )
   })
   const [{ Plan }] = row['QUERY PLAN'] as [{ Plan: PlanNode }]
   return flatten(Plan)

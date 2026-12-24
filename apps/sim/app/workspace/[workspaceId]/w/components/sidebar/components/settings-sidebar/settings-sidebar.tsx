@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Chip,
-  ChipTag,
   chipContentIconClass,
+  ChipTag,
   chipVariants,
   cn,
   OverflowText,
@@ -14,6 +14,7 @@ import {
 } from '@sim/emcn'
 import { ArrowUpRight, Building, ChevronLeft, Lock } from '@sim/emcn/icons'
 import { useParams, usePathname, useRouter } from 'next/navigation'
+import { useWorkspaceAccessRequestFeatures } from '@/components/access-requests/permission-access-boundary'
 import {
   type DesktopSettingsSurface,
   getOrganizationSettingsHref,
@@ -29,6 +30,7 @@ import { getSubscriptionAccessState } from '@/lib/billing/client'
 import { canViewWorkspaceBillingSettings } from '@/lib/billing/workspace-permissions'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { hasBrowserAgent, hasDesktopSettings, hasTerminal } from '@/lib/desktop'
+import { pageAccessConfig } from '@/lib/permission-groups/features'
 import { useWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
 import { useWorkspacePermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import type { SettingsSection } from '@/app/workspace/[workspaceId]/settings/navigation'
@@ -45,11 +47,10 @@ import {
   SIDEBAR_RAIL_CHIP_CLASS,
   SIDEBAR_SECTION_GAP_CLASS,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
-import { useWorkspaceAccessRequestFeatures } from '@/ee/access-requests/components/permission-access-boundary'
-import { useSSOProviders } from '@/ee/sso/hooks/sso'
-import { useForkingAvailable } from '@/ee/workspace-forking/hooks/use-forking-available'
+import { useForkingAvailable } from '@/hooks/queries/fork-availability'
 import { useGeneralSettings } from '@/hooks/queries/general-settings'
 import { useInboxConfig } from '@/hooks/queries/inbox'
+import { useUserPermissionConfig } from '@/hooks/queries/permission-groups'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { useSettingsNavigation } from '@/hooks/use-settings-navigation'
 import { useSettingsDirtyStore } from '@/stores/settings/dirty/store'
@@ -89,29 +90,26 @@ export function SettingsSidebar({
   const { hosted, billingEnabled } = deployment
   const { data: generalSettings } = useGeneralSettings()
   const { data: inboxConfig } = useInboxConfig(workspaceId)
-  const { data: ssoProvidersData, isLoading: isLoadingSSO } = useSSOProviders({
-    enabled: !hosted,
-  })
 
-  const { config: permissionConfig } = usePermissionConfig()
+  const { config } = usePermissionConfig()
+  const { data: userPermissionConfig } = useUserPermissionConfig(workspaceId)
+  const managesPersonalApiKeys = userPermissionConfig?.managesPersonalApiKeys ?? false
+  const permissionConfig = useMemo(
+    () => pageAccessConfig(config, managesPersonalApiKeys),
+    [config, managesPersonalApiKeys]
+  )
   const accessRequests = useWorkspaceAccessRequestFeatures()
   const requestableFeatureKeys = accessRequests.requestableFeatureKeys
   const forkingAvailable = useForkingAvailable(workspaceId)
-  const { workspacePermissions, userPermissions } = useWorkspacePermissionsContext()
-  // The server-seeded viewer permission, read directly: the derived admin flag waits on the client
-  // session. Offline mode still withdraws admin; without the viewer field, fall back to the flag.
-  const viewerPermission = workspacePermissions?.viewer?.permissionType
-  const canAdminWorkspace = viewerPermission
-    ? viewerPermission === 'admin' && !userPermissions.isOfflineMode
-    : userPermissions.canAdmin
+  const { userPermissions } = useWorkspacePermissionsContext()
+  const canAdminWorkspace = userPermissions.canAdmin
 
   const userId = session?.user?.id
 
   const isOrgAdminOrOwner = hostContext.viewer.isHostOrganizationAdmin
-  const organizationSettingsId =
-    hostContext.features?.organizationSearch && hostContext.viewer.isHostOrganizationMember
-      ? hostContext.hostOrganizationId
-      : null
+  const organizationSettingsId = hostContext.viewer.isHostOrganizationMember
+    ? hostContext.hostOrganizationId
+    : null
   const subscriptionAccess = getSubscriptionAccessState(hostContext.ownerBilling)
   const inboxEntitled = inboxConfig?.entitled ?? false
   const hasEnterprisePlan = subscriptionAccess.hasUsableEnterpriseAccess
@@ -119,34 +117,20 @@ export function SettingsSidebar({
 
   const isSuperUser = session?.user?.role === 'admin'
 
-  const isSSOProviderOwner =
-    hosted || !userId || isLoadingSSO
-      ? null
-      : (ssoProvidersData?.providers?.some((provider) => provider.userId === userId) ?? false)
-
   const navigationItems = useMemo(() => {
     return allNavigationItems.filter((item) => {
+      /**
+       * Organization sections live in the organization's own settings (linked above); a personal
+       * workspace has none of them but its own billing.
+       */
       if (
-        hostContext.hostOrganizationId &&
         ORGANIZATION_PLANE_UNIFIED_SECTIONS.has(item.id) &&
-        (organizationSettingsId || !hostContext.viewer.isHostOrganizationMember)
+        (hostContext.hostOrganizationId || item.id !== 'billing')
       ) {
         return false
       }
-      if (item.id === 'connected-accounts') {
-        return Boolean(
-          hostContext.hostOrganizationId &&
-            isOrgAdminOrOwner &&
-            hostContext.features?.credentialGroups
-        )
-      }
       if (item.id === 'requests') {
         return Boolean(hostContext.hostOrganizationId)
-      }
-      if (item.id === 'organization') {
-        return Boolean(
-          hostContext.hostOrganizationId && hostContext.viewer.isHostOrganizationMember
-        )
       }
       if (item.requiresSelfHosted && hosted) {
         return false
@@ -217,22 +201,7 @@ export function SettingsSidebar({
         return false
       }
 
-      if (isSelfHostedOverrideEnabled(item.selfHostedOverride, deployment)) {
-        /**
-         * Org-plane sections route through the organization gate in
-         * `settings/[section]/page.tsx` (host organization + org-admin viewer),
-         * which 404s other viewers — mirror it here so the item never links to
-         * a dead page.
-         */
-        if (ORGANIZATION_PLANE_UNIFIED_SECTIONS.has(item.id) && !isOrgAdminOrOwner) {
-          return false
-        }
-        if (item.id === 'sso') {
-          const hasProviders = (ssoProvidersData?.providers?.length ?? 0) > 0
-          return !hasProviders || isSSOProviderOwner === true
-        }
-        return true
-      }
+      if (isSelfHostedOverrideEnabled(item.selfHostedOverride, deployment)) return true
 
       const orgAdminSatisfied = isOrgAdminOrOwner || item.allowNonOrgAdmin
 
@@ -274,9 +243,6 @@ export function SettingsSidebar({
     hostContext,
     userId,
     isOrgAdminOrOwner,
-    organizationSettingsId,
-    isSSOProviderOwner,
-    ssoProvidersData?.providers?.length,
     permissionConfig,
     requestableFeatureKeys,
     isSuperUser,
@@ -343,7 +309,7 @@ export function SettingsSidebar({
           SIDEBAR_DIVIDER_PAD_BELOW_CLASS,
           SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
           scrollFadeClass,
-          'flex flex-1 flex-col overflow-y-auto overflow-x-hidden'
+          'flex flex-1 flex-col overflow-x-hidden overflow-y-auto'
         )}
         {...scrollFadeAttributes(scrollEdges)}
       >

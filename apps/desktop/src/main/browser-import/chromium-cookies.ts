@@ -34,7 +34,7 @@ function escapeLike(value: string): string {
  */
 function cookieQuery(
   scope: SiteScope | undefined,
-  hasLastUpdate: boolean
+  { hasLastUpdate, hasPartitionKey }: { hasLastUpdate: boolean; hasPartitionKey: boolean }
 ): { query: string; params: string[] } {
   const changedAt = hasLastUpdate ? 'max(creation_utc, last_update_utc)' : 'creation_utc'
   const columns = `
@@ -42,18 +42,20 @@ function cookieQuery(
          has_expires, is_persistent, samesite, encrypted_value, value,
          ${changedAt} AS changed_utc
   FROM cookies`
-  if (!scope) return { query: `${columns} LIMIT ${MAX_COOKIE_ROWS}`, params: [] }
-  const exactHosts = [scope.domain, `.${scope.domain}`]
-  if (scope.exact) {
-    return {
-      query: `${columns} WHERE host_key IN (?, ?) LIMIT ${MAX_COOKIE_ROWS}`,
-      params: exactHosts,
+  // A partitioned (CHIPS) cookie belongs to one embedding site; imported, it would become the
+  // embedded site's own cookie everywhere.
+  const conditions = hasPartitionKey ? ["top_frame_site_key = ''"] : []
+  const params: string[] = []
+  if (scope) {
+    params.push(scope.domain, `.${scope.domain}`)
+    if (scope.exact) conditions.push('host_key IN (?, ?)')
+    else {
+      conditions.push("(host_key IN (?, ?) OR host_key LIKE ? ESCAPE '\\')")
+      params.push(`%.${escapeLike(scope.domain)}`)
     }
   }
-  return {
-    query: `${columns} WHERE host_key IN (?, ?) OR host_key LIKE ? ESCAPE '\\' LIMIT ${MAX_COOKIE_ROWS}`,
-    params: [...exactHosts, `%.${escapeLike(scope.domain)}`],
-  }
+  const where = conditions.length > 0 ? ` WHERE ${conditions.join(' AND ')}` : ''
+  return { query: `${columns}${where} LIMIT ${MAX_COOKIE_ROWS}`, params }
 }
 
 export interface ReadCookiesResult {
@@ -137,10 +139,15 @@ function queryCookieRows(
   scope: SiteScope | undefined
 ): Promise<Record<string, unknown>[]> {
   return readBrowserDatabase(cookiesPath, 'Cookies', (database) => {
-    const hasLastUpdate = allRows(database, 'SELECT name FROM pragma_table_info(?)', [
-      'cookies',
-    ]).some(({ name }) => name === 'last_update_utc')
-    const { query, params } = cookieQuery(scope, hasLastUpdate)
+    const columns = new Set(
+      allRows(database, 'SELECT name FROM pragma_table_info(?)', ['cookies']).map(
+        ({ name }) => name
+      )
+    )
+    const { query, params } = cookieQuery(scope, {
+      hasLastUpdate: columns.has('last_update_utc'),
+      hasPartitionKey: columns.has('top_frame_site_key'),
+    })
     return allRows(database, query, params)
   })
 }

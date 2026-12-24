@@ -5,9 +5,15 @@ import {
   internalRateLimits,
   internalSessionAuth,
 } from '@/lib/api/server/routes'
-import { MeetingConflictError, MeetingGoneError, MeetingsOffError } from '@/lib/meetings/errors'
+import {
+  MeetingConflictError,
+  MeetingGoneError,
+  MeetingsOffError,
+  MeetingUsageExceededError,
+} from '@/lib/meetings/errors'
 import type { Recording } from '@/lib/meetings/recording'
 import type { getMeeting } from '@/lib/meetings/repository'
+import type { SummaryFailure } from '@/lib/meetings/summary/store'
 
 /**
  * To the recorder, a 401, 403, 404, 409 or 410 is final: it stops, and may delete speech that is
@@ -74,14 +80,25 @@ export const meetingStartRoutePolicy = {
  */
 export const meetingRecorderRoutePolicy = {
   ...meetingStartRoutePolicy,
-  errorPolicy: extendInternalErrorPolicy(errorPolicy, (error) =>
-    error instanceof MeetingsOffError
-      ? internalErrorResponse(503, { error: 'Not available right now' })
-      : null
-  ),
+  errorPolicy: extendInternalErrorPolicy(errorPolicy, (error) => {
+    if (error instanceof MeetingsOffError)
+      return internalErrorResponse(503, { error: 'Not available right now' })
+    if (error instanceof MeetingUsageExceededError)
+      return internalErrorResponse(402, { error: error.message })
+    return null
+  }),
 }
 
-export function presentRecording(row: Recording) {
+/** The browser extension sends who Meet showed speaking every few seconds, apart from the recorder. */
+export const meetSpeakersRoutePolicy = {
+  ...meetingRecorderRoutePolicy,
+  rateLimit: internalRateLimits.user({
+    bucketName: 'meetings-meet-speakers',
+    config: BUSY_BUCKET,
+  }),
+}
+
+export function presentRecording(row: Recording & { keyterms?: string[] }) {
   return {
     meeting: {
       id: row.id,
@@ -90,11 +107,26 @@ export function presentRecording(row: Recording) {
       capture: row.capture,
       startedAt: row.startedAt.toISOString(),
       endedAt: row.endedAt?.toISOString() ?? null,
+      ...(row.keyterms && { keyterms: row.keyterms }),
     },
   }
 }
 
+/** Why the owner's summary failed, among the reasons the owner can have fixed. */
+function summaryFailureOf({
+  isOwner,
+  status,
+  statusReason,
+}: Pick<Awaited<ReturnType<typeof getMeeting>>, 'isOwner' | 'status' | 'statusReason'>) {
+  if (!isOwner || status !== 'failed') return null
+  if (statusReason === ('usage_limit' satisfies SummaryFailure)) return 'out_of_usage' as const
+  if (statusReason === ('model_unavailable' satisfies SummaryFailure))
+    return 'model_unavailable' as const
+  return null
+}
+
 export function presentMeeting(row: Awaited<ReturnType<typeof getMeeting>>) {
+  const summaryFailure = summaryFailureOf(row)
   return {
     meeting: {
       id: row.id,
@@ -105,10 +137,24 @@ export function presentMeeting(row: Awaited<ReturnType<typeof getMeeting>>) {
       timeZone: row.timeZone,
       owner: { id: row.ownerUserId, name: row.ownerName },
       isOwner: row.isOwner,
-      summary: row.gist !== null && row.body !== null ? { gist: row.gist, body: row.body } : null,
+      summary:
+        row.gist !== null && row.body !== null
+          ? { gist: row.gist, body: row.body, edited: row.editedByOwnerAt !== null }
+          : null,
+      summaryFailure,
+      outOfUsage: summaryFailure === 'out_of_usage',
+      importSource: row.importSource,
+      notes: row.notes,
+      calendarEvent: row.calendarEvent,
+      attendees: row.attendees,
+      speakers: row.speakers,
       transcriptUnavailable: row.transcriptUnavailable,
       transcriptFullAtMs: row.transcriptFullAtMs,
-      recorder: row.isOwner ? { deviceId: row.recorderDeviceId, capture: row.capture } : null,
+      transcriptRevision: row.transcriptRevision,
+      recorder:
+        row.isOwner && row.recorderDeviceId !== null
+          ? { deviceId: row.recorderDeviceId, capture: row.capture }
+          : null,
     },
   }
 }

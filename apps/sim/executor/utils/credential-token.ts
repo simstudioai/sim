@@ -1,4 +1,6 @@
 import { createLogger } from '@sim/logger'
+import { failureLogLevel } from '@/lib/core/errors/failure-log'
+import { UserFailure } from '@/lib/core/errors/user-failure'
 import { createCopilotManagedOAuthPrincipal } from '@/lib/credentials/application/copilot-managed-oauth-delegation'
 import { bindExecutorManagedOAuthDelegation } from '@/lib/credentials/application/managed-oauth-delegation'
 import { authorizePersonalCredential } from '@/lib/credentials/application/personal-credentials'
@@ -11,6 +13,10 @@ import {
   type CredentialTokenPayload,
   resolveCredentialAccessToken,
 } from '@/lib/oauth/token-resolution'
+import {
+  resolveToolCallAuditAttribution,
+  type ToolCallAuditContext,
+} from '@/lib/tool-execution/audit-attribution'
 import type { ExecutorDelegationOrigin } from '@/executor/types'
 import { getToolMetadata } from '@/tools/metadata'
 
@@ -30,6 +36,8 @@ export interface ResolveExecutorCredentialTokenParams {
   impersonateEmail?: string
   /** Asserts the acting user alongside the credential lookup, mirroring the HTTP surface. */
   enforceCredentialAccess?: boolean
+  /** Chat's own tool call (`canChatUseCredential`). */
+  viaChat?: boolean
   /** Proves managed-credential delegations in-process when the run carries one. */
   executorDelegationOrigin?: ExecutorDelegationOrigin
   /**
@@ -37,6 +45,8 @@ export interface ResolveExecutorCredentialTokenParams {
    * run: it proves the signed-in user's own Credential Group credential.
    */
   copilotExecutionContext?: CopilotExecutionContext
+  /** The run or chat turn the token is for, which the audit trail names over `userId`. */
+  auditContext?: ToolCallAuditContext
 }
 
 /**
@@ -117,7 +127,9 @@ export async function resolveExecutorCredentialToken(
     scopes: params.scopes,
     impersonateEmail: params.impersonateEmail,
     callerUserId: userId && params.enforceCredentialAccess ? userId : undefined,
+    viaChat: params.viaChat,
     userId,
+    auditAttribution: params.auditContext && resolveToolCallAuditAttribution(params.auditContext),
     resolveManagedPrincipal,
   })
 
@@ -127,13 +139,17 @@ export async function resolveExecutorCredentialToken(
     if (result.code === OAUTH_CREDENTIAL_REVOKED) {
       throw new CredentialRevokedError(message)
     }
-    logger.error('Credential token resolution failed', {
+    // An uncoded 403 is the caller not being a member of the credential, which only its admin can
+    // change; a coded one (a missing managed-credential delegation) is Sim's own context failing.
+    const failure =
+      result.status === 403 && !result.code ? new UserFailure(message) : new Error(message)
+    logger[failureLogLevel(failure)]('Credential token resolution failed', {
       requestId,
       status: result.status,
       credentialId,
       code: result.code,
     })
-    throw new Error(message)
+    throw failure
   }
 
   return result.token

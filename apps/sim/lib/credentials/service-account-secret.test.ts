@@ -351,9 +351,8 @@ describe('verifyAndBuildServiceAccountSecret', () => {
   it.each(['service_unavailable', 'invalid_response'] as const)(
     'preserves the dedicated OCI %s classification for orchestration',
     async (code) => {
-      const { OciCredentialVerificationError } = await import(
-        '@/lib/credentials/oci-api-key-service-account.server'
-      )
+      const { OciCredentialVerificationError } =
+        await import('@/lib/credentials/oci-api-key-service-account.server')
       mockVerifyAndEncryptOci.mockRejectedValue(new OciCredentialVerificationError(code))
 
       const failure = await verifyAndBuildServiceAccountSecret('oci-api-key-service-account', {
@@ -374,9 +373,8 @@ describe('verifyAndBuildServiceAccountSecret', () => {
   )
 
   it('preserves the dedicated OCI invalid-credential classification for orchestration', async () => {
-    const { OciCredentialVerificationError } = await import(
-      '@/lib/credentials/oci-api-key-service-account.server'
-    )
+    const { OciCredentialVerificationError } =
+      await import('@/lib/credentials/oci-api-key-service-account.server')
     mockVerifyAndEncryptOci.mockRejectedValue(
       new OciCredentialVerificationError('invalid_credentials')
     )

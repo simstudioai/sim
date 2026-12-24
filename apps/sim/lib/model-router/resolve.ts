@@ -11,7 +11,7 @@ import type {
 } from '@/lib/mothership/generated/model-router'
 import { fetchWorker } from '@/lib/mothership/request/worker/fetch'
 import { getMothershipBaseURL } from '@/lib/mothership/server/agent-url'
-import { validateModelProvider } from '@/ee/access-control/utils/permission-check'
+import { validateModelProvider } from '@/lib/permission-groups/permission-check'
 import type { ExecutionContext } from '@/executor/types'
 import type { ModelCost } from '@/providers/cost-policy'
 import { resolveDeploymentDefaultModel } from '@/providers/deployment-default-model'
@@ -84,7 +84,7 @@ const POOL: Record<AutoMediaKind, Record<AutoTierId, readonly string[]>> = {
   },
   file: {
     '1': ['gemini-3.8-flash'],
-    '2': ['claude-sonnet-5-5'],
+    '2': ['claude-sonnet-5-6'],
     '3': ['gpt-6.2-sol'],
   },
   media: {

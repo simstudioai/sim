@@ -12,8 +12,8 @@ import type { DbTransaction } from '@/lib/db/types'
 import { publishStagedSnapshot } from '@/lib/people/sync/projection'
 import {
   pendingManagers,
-  type StageRun,
   stageRelationships,
+  type StageRun,
   stageUsers,
 } from '@/lib/people/sync/stage'
 import type { DirectoryPerson } from '@/lib/people/sync/types'
@@ -196,6 +196,31 @@ it('publishes a 12,000-person reporting chain', async () => {
     sql`SELECT count(*)::int AS n FROM people_directory_entry WHERE organization_id=${run.organizationId}`
   )
   expect(count.n).toBe(12_000)
+})
+it('matches manager emails quickly when the statistics only know the previous run', async () => {
+  const stagePeople = (runId: string) =>
+    db.execute(sql`INSERT INTO people_directory_stage (organization_id,run_id,external_id,proposed_id,email,login,name,manager_external_id)
+      SELECT ${run.organizationId},${runId},n::text,${runId}||'-'||n,n||'@example.test',n||'@example.test','User '||n,
+        CASE WHEN n>1 THEN (n/2)||'@Example.test' END
+      FROM generate_series(1,4000) n`)
+  await stagePeople(generateId())
+  await db.execute(sql`ANALYZE people_directory_stage`)
+  await db.execute(
+    sql`DELETE FROM people_directory_stage WHERE organization_id = ${run.organizationId}`
+  )
+  await stagePeople(run.runId)
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`SET LOCAL statement_timeout = '3s'`)
+    await publish(tx)
+    const [setting] = await tx.execute<{ nestloop: string }>(
+      sql`SELECT current_setting('enable_nestloop') AS nestloop`
+    )
+    expect(setting.nestloop).toBe('on')
+  })
+  const managers = new Map((await published()).map((p) => [p.externalId, p.managerExternalId]))
+  expect(managers.size).toBe(4000)
+  expect(managers.get('1')).toBeNull()
+  expect(managers.get('4000')).toBe('2000')
 })
 it('publishes start dates and time zones, and republishes a time zone change', async () => {
   await writeUsers(null, [

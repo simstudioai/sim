@@ -2,6 +2,13 @@ import { resolvePrincipalSubjectUserId } from '@sim/auth/principal'
 import { z } from 'zod'
 import { ORGANIZATION_SETTINGS_ITEMS } from '@/components/settings/navigation'
 import {
+  listOrganizationByokKeys,
+  readInheritedByokStatus,
+} from '@/lib/api-key/application/organization-byok-keys'
+import { listPersonalApiKeys } from '@/lib/api-key/application/personal-api-keys'
+import { listWorkspaceApiKeys } from '@/lib/api-key/application/workspace-api-keys'
+import { listWorkspaceByokKeys } from '@/lib/api-key/application/workspace-byok-keys'
+import {
   type MothershipSettingsInput,
   mothershipSettingsInputSchema,
 } from '@/lib/api/contracts/mothership-settings'
@@ -10,22 +17,10 @@ import {
   updateOrganizationSessionPolicyBodySchema,
 } from '@/lib/api/contracts/organization'
 import { updateUserProfileBodySchema } from '@/lib/api/contracts/user'
-import {
-  listOrganizationByokKeys,
-  readInheritedByokStatus,
-} from '@/lib/api-key/application/organization-byok-keys'
-import { listPersonalApiKeys } from '@/lib/api-key/application/personal-api-keys'
-import { listWorkspaceApiKeys } from '@/lib/api-key/application/workspace-api-keys'
-import { listWorkspaceByokKeys } from '@/lib/api-key/application/workspace-byok-keys'
 import { getOrganizationBillingSummary } from '@/lib/billing/application/organization-billing/get-organization-billing-summary'
-import { getOrganizationUsageSummary } from '@/lib/billing/application/organization-usage/get-organization-usage-summary'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { getOrganizationAccountsSettings } from '@/lib/credential-groups/application/organization-accounts'
-import { projectDataDrainForTool } from '@/lib/data-drains/application/tool-projection'
-import { listDataDrains } from '@/lib/data-drains/application/use-cases'
 import { isKnowledgeMemberAccessAvailable } from '@/lib/knowledge/access/availability'
-import { listSlackSearchInstallations } from '@/lib/knowledge/application/slack-search/installations'
-import { projectSlackSearchSettingsForTool } from '@/lib/knowledge/application/slack-search/settings-projection'
 import {
   resolveSettingsContext,
   type SettingsContext,
@@ -44,7 +39,10 @@ import {
   parseSettingsArguments,
   settingsWorkspaceId,
 } from '@/lib/mothership/tools/server/settings-operation'
-import { settingsOperations } from '@/lib/mothership/tools/server/settings-operations'
+import {
+  loadDataDrains,
+  settingsOperations,
+} from '@/lib/mothership/tools/server/settings-operations'
 import { readSettingsDomains } from '@/lib/mothership/tools/server/settings-security'
 import { readSettingsSimLinks } from '@/lib/mothership/tools/server/settings-sim-links'
 import { organizationRoutes } from '@/lib/navigation/paths'
@@ -176,13 +174,19 @@ const adapters: Record<string, SettingAdapter> = {
       }),
   },
   'organization/search-slack': {
-    get: async (context) =>
-      projectSlackSearchSettingsForTool(
+    get: async (context) => {
+      const [{ listSlackSearchInstallations }, { projectSlackSearchSettingsForTool }] =
+        await Promise.all([
+          import('@/ee/slack-search/application/installations'),
+          import('@/ee/slack-search/application/settings-projection'),
+        ])
+      return projectSlackSearchSettingsForTool(
         await listSlackSearchInstallations.execute({
           principal: context.principal,
           input: organizationInput(context),
         })
-      ),
+      )
+    },
   },
   'workspace/teammates': {
     get: (context) =>
@@ -199,14 +203,17 @@ const adapters: Record<string, SettingAdapter> = {
       }),
   },
   'organization/data-drains': {
-    get: async (context) => ({
-      drains: (
-        await listDataDrains.execute({
-          principal: context.principal,
-          input: { ...organizationInput(context), limit: 100 },
-        })
-      ).map(projectDataDrainForTool),
-    }),
+    get: async (context) => {
+      const { listDataDrains, projectDataDrainForTool } = await loadDataDrains()
+      return {
+        drains: (
+          await listDataDrains.execute({
+            principal: context.principal,
+            input: { ...organizationInput(context), limit: 100 },
+          })
+        ).map(projectDataDrainForTool),
+      }
+    },
   },
   'organization/access-control': { get: readSettingsGroups },
   'organization/billing': {
@@ -217,11 +224,14 @@ const adapters: Record<string, SettingAdapter> = {
       }),
   },
   'organization/usage': {
-    get: (context) =>
-      getOrganizationUsageSummary.execute({
+    get: async (context) => {
+      const { getOrganizationUsageSummary } =
+        await import('@/ee/organization-usage/application/get-organization-usage-summary')
+      return getOrganizationUsageSummary.execute({
         principal: context.principal,
         input: { ...organizationInput(context), preset: 'current-period', timezone: 'UTC' },
-      }),
+      })
+    },
   },
   'account/profile': {
     schema: updateUserProfileBodySchema.strict(),
@@ -430,7 +440,10 @@ export const settingsServerTool: BaseServerTool<MothershipSettingsInput> = {
           scope: input.scope,
           section: input.section,
           operation: input.operation,
-          inputSchema: z.toJSONSchema(operation.inputSchema, { target: 'draft-7', io: 'input' }),
+          inputSchema: z.toJSONSchema(await operation.inputSchema(), {
+            target: 'draft-7',
+            io: 'input',
+          }),
         }
       return {
         scope: input.scope,

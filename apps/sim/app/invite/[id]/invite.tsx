@@ -12,6 +12,7 @@ import { requestJson } from '@/lib/api/client/request'
 import { acceptInvitationContract, type MyInvitation } from '@/lib/api/contracts/invitations'
 import { useSession } from '@/lib/auth/client'
 import { signOutAndRedirect } from '@/lib/auth/sign-out'
+import { describeInvitationAcceptance } from '@/lib/invitations/acceptance-notice'
 import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
 import { buildAuthCrossLink, buildVerifyEmailPath } from '@/app/(auth)/auth-redirect'
 import { InvitationDisclosure, InviteLayout, InviteStatusCard } from '@/app/invite/components'
@@ -131,6 +132,7 @@ type InviteErrorCode =
   | 'user-not-found'
   | 'already-member'
   | 'already-in-organization'
+  | 'search-only-member'
   | 'no-seats-available'
   | 'upgrade-required'
   | 'external-requires-paid-plan'
@@ -212,6 +214,13 @@ function getInviteError(code: string): InviteError {
     'already-in-organization': {
       code: 'already-in-organization',
       message: 'You already belong to an organization. Leave it before accepting a new invitation.',
+    },
+    'search-only-member': {
+      code: 'search-only-member',
+      message:
+        'You have Search-only access in this organization, so you can’t join its workspaces. Ask an organization admin for Platform access, then accept again.',
+      canRetry: true,
+      canOpenApp: true,
     },
     'no-seats-available': {
       code: 'no-seats-available',
@@ -323,6 +332,7 @@ export default function Invite({ registrationDisabled }: InviteProps) {
   const [actionError, setActionError] = useState<InviteError | null>(null)
   const [isAccepting, setIsAccepting] = useState(false)
   const [accepted, setAccepted] = useState(false)
+  const [acceptanceSummary, setAcceptanceSummary] = useState<string | null>(null)
   /** `undefined` until the effect reads storage; `null` once read and empty. */
   const [storedToken, setStoredToken] = useState<string | null | undefined>(undefined)
 
@@ -354,8 +364,8 @@ export default function Invite({ registrationDisabled }: InviteProps) {
   const joinPreview = invitationQuery.data?.joinPreview ?? null
   const isWrongAccount = Boolean(
     invitation &&
-      session?.user &&
-      normalizeEmail(session.user.email || '') !== normalizeEmail(invitation.email)
+    session?.user &&
+    normalizeEmail(session.user.email || '') !== normalizeEmail(invitation.email)
   )
   const isDisclosureMissing = invitation?.membershipIntent === 'internal' && !joinPreview
   const isLoading = Boolean(session?.user) && (!isTokenResolved || invitationQuery.isPending)
@@ -400,9 +410,15 @@ export default function Invite({ registrationDisabled }: InviteProps) {
         },
       })
 
+      const accessHeld =
+        (data.invitation.pendingApprovalWorkspaceIds?.length ?? 0) +
+          (data.invitation.withheldWorkspaceIds?.length ?? 0) >
+        0
+      setAcceptanceSummary(describeInvitationAcceptance(invitation, data.invitation))
       setAccepted(true)
       setIsAccepting(false)
-      setTimeout(() => router.push(data.redirectPath), 1200)
+      /** Long enough to read what still waits before the redirect. */
+      setTimeout(() => router.push(data.redirectPath), accessHeld ? 5000 : 1200)
 
       runBestEffortCacheRefresh('session', () => refreshSessionQuery(queryClient))
       runBestEffortCacheRefresh('subscription', () =>
@@ -608,7 +624,7 @@ export default function Invite({ registrationDisabled }: InviteProps) {
         <InviteStatusCard
           type='success'
           title='Welcome'
-          description={`You joined ${displayName}. Redirecting...`}
+          description={`${acceptanceSummary ?? `You joined ${displayName}.`} Redirecting...`}
           icon='success'
           actions={[{ label: 'Return home', onClick: returnHome }]}
         />

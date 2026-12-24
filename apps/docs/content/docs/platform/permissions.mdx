@@ -15,9 +15,9 @@ Organization roles, workspace roles, and credential grants control different kin
 
 An organization **Owner** or **Admin** automatically has **Admin** access to every workspace in that organization. A workspace **Admin** automatically administers its shared credentials: OAuth connections, service accounts, and workspace secrets.
 
-Inherited roles are locked in member lists. Their tooltip names the source, such as **Workspace owner** or **Organization admins are automatically workspace admins**. Change the role at its source; it cannot be lowered in a child resource's member list. Inheritance adds a role but does not bypass a permission-group restriction on an action.
+Inherited roles are locked in member lists. Their tooltip names the source, such as **Workspace owner** or **Organization admins are automatically workspace admins**. Change the role at its source; it cannot be lowered in a child resource's member list. [Permission groups](/platform/enterprise/access-control) can still restrict what a workspace **Admin** does, but not what an organization **Owner** or **Admin** does.
 
-Personal secrets belong to their owner. Workspace and organization Admin roles do not grant access to them. Workflow resolution respects current credential grants; the current Secrets editor manages your own personal values and does not offer personal-secret sharing.
+Personal secrets belong to their owner. Workspace and organization Admin roles do not grant access to them. The Secrets editor can't share a personal secret; see [Secrets](/platform/credentials#scope-and-access).
 
 ## Workspace permission levels
 
@@ -40,7 +40,7 @@ Authenticated execution of an already deployed workflow through the API has a **
 
 The workspace owner is an Admin with a fixed role, not another permission tier. Other Admins can manage the workspace and delete it.
 
-Organization owners and admins cannot be removed through a workspace's member list; change their organization role or membership first. If a removable owner of an organization workspace is removed, ownership transfers to the workspace's protected billing account, normally the organization's owner. That account cannot be removed from the workspace. The owner of a personal workspace cannot remove themselves.
+Organization owners and **Admins** cannot be removed through a workspace's member list; change their organization role or membership first. If a removable owner of an organization workspace is removed, ownership transfers to the workspace's protected billing account, normally the organization's owner. That account cannot be removed from the workspace. The owner of a personal workspace cannot remove themselves.
 
 ## Organization roles
 
@@ -50,7 +50,7 @@ Organization owners and admins cannot be removed through a workspace's member li
 | **Admin** | Manage members and roles, organization settings, billing and seats; inherit Admin access to every organization workspace |
 | **Member** | Work in workspaces they are granted; view the member directory when permitted; cannot administer the organization |
 
-On billing-enabled deployments, organization owners and admins create shared workspaces under an active team or Enterprise plan. On billing-disabled deployments, organization members may also create them, subject to deployment settings and permission-group restrictions.
+On billing-enabled deployments, organization owners and **Admins** create shared workspaces under an active team or Enterprise plan. On billing-disabled deployments, organization members may also create them, subject to deployment settings and permission-group restrictions.
 
 ## Invite someone to a workspace
 
@@ -62,7 +62,7 @@ Open **Invite teammates** from the workspace header. For an organization workspa
 4. Choose **Organization membership**: **Member**, **Admin**, or **External**.
 5. Send the invitation.
 
-Only an organization owner or admin can grant organization Admin membership. A workspace Admin can grant workspace access without gaining organization billing authority.
+Only an organization owner or **Admin** can grant organization Admin membership. A workspace Admin can grant workspace access without gaining organization billing authority.
 
 For an internal builder, choose Member with Write workspace access. For an external stakeholder who only needs visibility, choose External with Read access, subject to the eligibility rules below.
 
@@ -76,7 +76,7 @@ A Sim account can belong to at most one organization. An organization-only invit
 
 Pending workspace invitations to the same person can combine selected workspaces into one invitation link. They accept the combined grants once.
 
-Revoking from a workspace's **Teammates** list withdraws only that workspace's grant. Other grants remain pending; removing the last one cancels the invitation. Revoking from organization settings cancels the whole invitation and requires organization admin authority or Admin access to every workspace it covers.
+Revoking from a workspace's **Teammates** list withdraws only that workspace's grant. Other grants remain pending; removing the last one cancels the invitation. Revoking from organization settings cancels the whole invitation and requires organization **Admin** authority or Admin access to every workspace it covers.
 
 ## Internal and external membership
 
@@ -112,7 +112,7 @@ Removing an internal organization member revokes their organization workspace ac
 
 Credentials backed by their personal identity, such as OAuth accounts and their personal environment keys, can stop resolving in those workspaces. The removal dialog identifies affected credentials before confirmation. Reconnect affected accounts with a remaining member, and move production secrets to workspace scope with appropriate grants.
 
-Removing a member's last organization workspace grant can also remove their organization membership and seat. Organization owners and admins retain inherited workspace access until their organization role or membership changes.
+Removing a member's last organization workspace grant can also remove their organization membership and seat. Organization owners and **Admins** retain inherited workspace access until their organization role or membership changes.
 
 ## Credential access
 
@@ -125,14 +125,12 @@ Shared OAuth connections, service accounts, and workspace secrets have two crede
 
 Creators administer their credentials. Workspace Admins inherit Admin access to every shared credential; those inherited roles cannot be demoted in the credential's member list. Read and Write workspace members need an active credential grant to use a shared credential. Pending or revoked grants do not authorize use.
 
-For workspace secrets, Admin authority also allows revealing the value. A Credential Member can reveal it only when **Show value in logs and Chat** is enabled. Personal secrets do not inherit workspace Admin access. Among values the execution actor may use, a workspace secret takes precedence over a personal secret with the same name; an inaccessible workspace value does not shadow an authorized personal value.
+Chat, including a **Sim Chat** block, uses an OAuth connection directly only for its credential members: in integration calls, when browsing a service's options, and when connecting a knowledge base. An OAuth connection is someone's own login, so a workspace Admin's inherited role lets them manage it, or add themselves as a member, but not have Chat use it. Service accounts and workspace secrets follow the roles above. Workflows, including ones Chat builds or runs, use their connections under the roles above.
+
+For workspace secrets, Admin authority also allows revealing the value. A Credential Member can reveal it only when **Show value in logs and Chat** is enabled. Personal secrets do not inherit workspace Admin access. Among values a run may use, a workspace secret takes precedence over a personal secret with the same name; an inaccessible workspace value does not shadow an authorized personal value.
 
 See [Secrets](/platform/credentials) for management, runtime identity, and disclosure controls. [Credential Groups](/platform/connected-accounts) use separate organization account-pool grants.
 
 ## Permission groups
 
-Enterprise-entitled organizations can restrict model providers, integrations, individual tools, deployments, invitations, and other platform actions with [permission groups](/platform/enterprise/access-control). A group restricts access; it does not grant workspace membership or a credential role.
-
-Sim chooses one governing group for a person in each workspace: an explicit member group first, then an empty inheritance-mode group for that workspace, then the organization default. An empty explicit-membership group, including a SCIM-managed group, governs nobody. Removing the last member of an inheritance-mode group can broaden it to all workspace members.
-
-These restrictions govern human principals, including personal API keys and OAuth credentials, in the resource's owning workspace. A workspace API key has no user's group; it follows its workspace scope, allowed endpoint policies, and role ceiling. Creating or managing that key remains an authorized action.
+On Enterprise plans, [permission groups](/platform/enterprise/access-control) restrict which models, integrations, tools, and platform actions people can use in each workspace. They never grant workspace membership or a credential role. To give specific people more, use [grants](/platform/enterprise/access-control#grants).

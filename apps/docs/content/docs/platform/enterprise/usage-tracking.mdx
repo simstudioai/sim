@@ -3,9 +3,9 @@ title: Insights
 description: Compare organization credit usage with workflow performance and recorded Chat activity
 ---
 
-Insights shows credit consumption by source, member, workspace, and model, alongside retained workflow and Chat activity. Use it to find spending drivers, investigate workflow performance, and export credit events for reporting.
+Insights shows credit usage by source, member, workspace, and model, alongside workflow and Chat activity and Sim Search requests.
 
-Organization owners and admins open **Settings → Organization → Insights**. Regular members cannot view organization usage, including their own contribution. Billing-enabled deployments require Enterprise; billing-disabled deployments use the feature configuration under [Self-hosted setup](#self-hosted-setup).
+Organization owners and **Admins** open **Settings → Organization → Insights**; other members can't see organization usage, including their own. Billing-enabled deployments require Enterprise; for self-hosted deployments without billing, see [Self-hosted setup](#self-hosted-setup).
 
 ## Choose a period
 
@@ -16,11 +16,11 @@ Organization owners and admins open **Settings → Organization → Insights**. 
 | **Last 7 days** / **Last 30 days** | Rolling window ending now. |
 | **Custom range** | Selected dates, up to 92 days. |
 
-The period applies to every tab's charts and breakdowns. The **Usage heatmap** below the credit chart in Overview and workspace details always shows the last 365 days, including today's partial day. Hover, select, or use the arrow keys to inspect a day. A positive charge below one displayed credit reads **&lt;1 credit** and remains colored.
+The period applies to every tab. The **Usage heatmap** always shows the last 365 days.
 
-Daily bars and heatmap cells use your browser's timezone, while billing periods begin at a fixed UTC instant. The first and last bars can be partial. Different timezones can split the same total differently across days.
+Daily bars and heatmap cells use your browser's timezone, while billing periods start at a fixed UTC time, so the first and last bars can be partial.
 
-Spend is in **credits**, where 1 credit = $0.005; the UI rounds displayed credits. [Logs](/logs-debugging/logging) and Logs API costs are in USD, while Billing and run-resource API amounts use their documented credit units. Check the endpoint contract before comparing amounts. See [cost calculation](/platform/costs).
+Spend is in **credits** (1 credit = $0.005), rounded in the UI. [Logs](/logs-debugging/logging) show costs in USD. See [Credits, billing and limits](/platform/costs).
 
 ## Read the tabs
 
@@ -28,37 +28,44 @@ Spend is in **credits**, where 1 credit = $0.005; the UI rounds displayed credit
 | --- | --- |
 | **Overview** | Credit consumption, recorded activity, workflow failure rate, and sources. |
 | **Activity** | Run trends and performance by workspace, workflow, chat member, or trigger. |
+| **Search** | Search requests by member, type, where they were used, or outcome. |
 | **Members** | Credit consumption attributed to people. |
 | **Workspaces** | Credit consumption by workspace; select one to drill in. |
 | **Models** | Paid model usage. |
 
-A workspace detail splits usage into **Sources** and **Workflows**. Sources covers all attributed credits; Workflows covers only the workflow-run ledger. For example, 4,274 Chat credits plus 161 Workflow credits totals 4,435, while the workflow list accounts for 161. **Open logs**, where available, opens [audit logs](/platform/enterprise/audit-logs) filtered to that workspace.
+A workspace's detail splits usage into **Sources**, which covers all its credits, and **Workflows**, which covers only workflow runs. For example, 4,274 Chat credits plus 161 Workflow credits total 4,435, of which the workflow list accounts for 161. **Open logs** opens [audit logs](/platform/enterprise/audit-logs) filtered to that workspace.
 
 ## Activity and performance
 
-In **Activity**, group by **Workspaces**, **Workflows**, **Members**, or **Triggers**. Sort by run volume, failure count, or average workflow duration. Members rank recorded Chat runs. Pages limit visible rows; totals and sorting cover the whole selected period. Select a workspace to narrow results and use **All workspaces** to clear it.
+In **Activity**, group by **Workspaces**, **Workflows**, **Members**, or **Triggers**, and sort by runs, failures, or average duration. **Members** ranks people by Chat runs.
 
 | Metric | Definition |
 | --- | --- |
 | Workflow runs | Retained execution records starting in the period, including running, paused, and cancelled runs. |
 | Recorded chat runs | Distinct recorded execution IDs across workspace and organization chats. Continuations count once, at the first retained start; calls without a persisted run are excluded. |
-| Members with chat activity | Distinct users attributed to those recorded runs. This is not a login or all-active-member count. |
+| Members with chat activity | Distinct users attributed to those recorded runs. This is not a sign-in or all-active-member count. |
 | Workflow failure rate | Failed ÷ (completed + failed). Paused, cancelled, and unfinished runs are excluded; a dash means no completed/failed sample. |
 | Average duration | Known nonnegative durations of completed or failed workflows. Missing durations are excluded; a dash means none are available. |
 
-These metrics follow retained history and current workspace/organization ownership. Deletion or moving a workspace can change historical totals. Outcome and duration reflect the latest recorded state even when a run started earlier. Activity does not read Chat transcripts or workflow trace payloads.
+These metrics follow retained history and current ownership, so deleting or moving a workspace can change past totals. Activity doesn't read Chat transcripts or workflow traces.
 
-Credits come from a separate billing ledger, so activity counts need not match credit-event counts. The credit export does not export activity. This view does not provide exact per-chat cost, connector/skill adoption, or attribution of generated artifacts.
+Credits are recorded separately from runs, so activity counts need not match credit events, and the credit export doesn't include activity. Insights doesn't show the cost of an individual chat.
+
+## Search requests
+
+The **Search** tab counts every Sim Search request in the period: searches, Assistant answers, documents read, people and expert searches, and Sim Links. Searches the Assistant runs to write an answer count as part of that answer. Questions, results, and answers aren't stored with the count.
+
+The same counts are available from the [API](/api-reference/organizations/getOrganizationSearchRequests) and with `sim organizations usage search-requests`.
 
 ## Credit sources
 
-Each charge has one source. The exact **Agent block** label in Insights refers to the **Sim Chat** workflow block (`mothership_block`), rather than the ordinary Agent block.
+Each charge has one source.
 
 | Source | Recorded charges |
 | --- | --- |
 | **Workflow** | Workflow model calls on hosted keys, hosted-key tool calls, and the per-run base charge. |
 | **Sim Chat** | Chat panel, API agent calls, and email Inbox usage, combined. |
-| **Agent block** | Sim Chat workflow-block usage, metered separately from its containing workflow. |
+| **Agent block** | The **Sim Chat** workflow block, metered separately from its workflow (`mothership_block` in the CSV). The ordinary Agent block counts under **Workflow**. |
 | **Knowledge Base** | Upload/connector embedding and semantic search. |
 | **Wand** | Inline AI generation in editors. |
 | **Enrichment** | Table enrichment. |
@@ -67,39 +74,35 @@ Each charge has one source. The exact **Agent block** label in Insights refers t
 | **API tool call** | Direct hosted-key tool calls through the tool API outside a workflow run. |
 | **Sim Chat (MCP)** | Retired source visible in historical periods. |
 
-An ordinary Agent block's hosted model calls remain under Workflow. The Workflow base charge applies even without model calls. To assess a workflow using the Sim Chat block, read its Workflow charges and the separately metered Agent block source; neither charge is counted twice.
+A workflow that uses the Sim Chat block has charges under both **Workflow** and **Agent block**; neither is counted twice. Chat panel, API agent, and Inbox charges can't be told apart by source.
 
-A hosted-key tool called inside a workflow belongs to Workflow; the same tool called directly belongs to API tool call. Chat panel, API agent, and Inbox charges cannot be separated by source. Dedicated workspace attribution can distinguish them when those surfaces actually name different workspaces. Usage without a workspace link appears under **Unassigned usage** and remains part of the organization total. This includes organization-level activity and retained charges from permanently deleted workspaces; the row cannot distinguish between them.
+Usage with no workspace, such as organization-level activity and charges from permanently deleted workspaces, appears under **Unassigned usage** and is part of the organization total.
 
 ### Reconcile totals
 
-Members, Workspaces, and Sources are separate groupings of the same ledger. Each covers the period's charges; adding groupings together double-counts. Rounding can obscure small differences.
+Members, Workspaces, and Sources each group the same charges, so adding them together double-counts. **Models** covers model charges only, so it can be lower than the total.
 
-Models covers model charges only. Base charges, hosted tools, and fixed charges explain why it can be lower than the total. The current billing period lets you compare consumption with Billing; rolling windows do not align with invoices, and consumption is not a complete invoice including other fees or taxes.
+To compare with billing, use **Current period**: rolling windows don't align with invoices, and invoices also include fees and taxes.
 
 ## Bring your own keys
 
-A workflow model call using a workspace or organization provider key has zero model credits while its token usage is still recorded. Those tokens are not broken out in the Insights panel's credit totals. This statement describes verified workflow-model recording; other own-key surfaces do not have an equivalent breakdown here.
-
-BYOK does not remove the workflow base charge or separate hosted-tool and sandbox charges. Confirm which key was used when investigating an expected zero-cost model call.
+A model call on your own provider key costs zero model credits; its tokens are recorded but don't appear in credit totals. The base run charge and hosted-tool and sandbox charges still apply.
 
 ## Export credit events
 
-Click **Export** for the selected period and filters, or **All events** for the individual ledger entries and their filters. CSV columns are `Date, Source, Description, Workflow, Credits`; credits are numeric with four decimal places and can be summed.
+**Export** downloads the selected period's credit events as CSV with columns `Date, Source, Description, Workflow, Credits`, where credits have four decimal places. Exports stop at **100,000 events**; for more, export shorter date ranges.
 
-Exports stop at **100,000 events**. A truncated export still downloads and shows a notice; narrow the date range and export the remaining periods. Fractional CSV values can differ from whole-credit UI rounding.
-
-For automation, use the organization usage [summary](/api-reference/organizations/getOrganizationUsageSummary), [breakdown](/api-reference/organizations/getOrganizationUsageBreakdown), and [events](/api-reference/organizations/listOrganizationUsageEvents) APIs. [Billing CLI](/cli/billing) account reads are a separate view from this organization report.
+For automation, use the organization usage [summary](/api-reference/organizations/getOrganizationUsageSummary), [breakdown](/api-reference/organizations/getOrganizationUsageBreakdown), and [events](/api-reference/organizations/listOrganizationUsageEvents) APIs.
 
 ## Self-hosted setup
 
-Enable Insights through enterprise configuration or explicitly set:
+Set `ENTERPRISE_ENABLED=true`, or enable Insights alone:
 
 ```bash
 USAGE_MONITORING_ENABLED=true
 ```
 
-Explicit values take precedence over the enterprise master configuration. Billing-enabled deployments retain the Enterprise gate. Organization owner/admin access is still required. See [self-hosted enterprise setup](/platform/enterprise/self-hosted).
+See [self-hosted enterprise setup](/platform/enterprise/self-hosted).
 
 ## Related docs
 

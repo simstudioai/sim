@@ -1,6 +1,8 @@
+import { AuditAction, AuditResourceType, recordAccessDenied } from '@sim/audit'
 import { type ExternalUserSubject, serializePrincipal } from '@sim/auth/principal'
 import { db, webhook, webhookPathClaim, workflow, workflowDeploymentVersion } from '@sim/db'
 import { createLogger } from '@sim/logger'
+import { isSealed } from '@sim/security/encryption'
 import { toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { isRecordLike } from '@sim/utils/object'
@@ -559,10 +561,12 @@ function providerConfigReferencesEnvVars(config: Record<string, unknown>): boole
 /**
  * Resolves the env-var references in the provider config's top-level string values for auth.
  *
- * A value whose reference has no variable keeps its literal `{{VAR}}` text and is exposed through
- * a getter that records the read in `unresolvedReads`. Fields auth never reads, like a response
- * body that legitimately contains braces, cannot affect the outcome; a handler that enumerates
- * the config reads every field, so it errs toward rejecting.
+ * A value whose reference has no variable keeps its literal `{{VAR}}` text, and a sealed value that
+ * did not open keeps its envelope (`sealedJson` reads it as stored). Either is exposed through a
+ * getter that records the read in `unresolvedReads`, so auth never treats an unreadable secret as
+ * an absent one. Fields auth never reads, like a response body that legitimately contains braces,
+ * cannot affect the outcome; a handler that enumerates the config reads every field, so it errs
+ * toward rejecting.
  */
 function resolveAuthProviderConfig(
   config: Record<string, unknown>,
@@ -574,7 +578,7 @@ function resolveAuthProviderConfig(
     const missingKeys: string[] = []
     const resolvedValue =
       typeof value === 'string' ? resolveEnvVarReferences(value, envVars, { missingKeys }) : value
-    if (missingKeys.length === 0) {
+    if (missingKeys.length === 0 && !(typeof value === 'string' && isSealed(value))) {
       resolved[key] = resolvedValue
       continue
     }
@@ -663,6 +667,32 @@ export async function verifyProviderAuth(
   }
 
   return null
+}
+
+/**
+ * Records a delivery whose signature, token, or address the webhook refused. Only for one that every
+ * webhook on the path refused: each is offered all of them, and refuses those meant for another.
+ */
+export function recordRejectedWebhookRequest(
+  { id, provider }: WebhookRecord,
+  { id: workflowId, workspaceId }: WorkflowRecord,
+  request: NextRequest
+): void {
+  if (!workspaceId) return
+  recordAccessDenied({
+    key: id,
+    params: {
+      workspaceId,
+      actorId: null,
+      action: AuditAction.WEBHOOK_REQUEST_REJECTED,
+      resourceType: AuditResourceType.WEBHOOK,
+      resourceId: id,
+      resourceName: provider ?? undefined,
+      description: `Rejected a request to the ${provider} webhook that failed its authentication`,
+      metadata: { provider, workflowId },
+      request,
+    },
+  })
 }
 
 /**
@@ -873,7 +903,9 @@ async function queueWebhookExecutionWithResult(
     const maxDurationSeconds = toTriggerMaxDurationSeconds(options.executionTimeoutMs)
 
     if (shouldUseQueue && !shouldExecuteInline()) {
-      const jobId = await (await getJobQueue()).enqueue('webhook-execution', payload, {
+      const jobId = await (
+        await getJobQueue()
+      ).enqueue('webhook-execution', payload, {
         metadata: {
           workflowId: foundWorkflow.id,
           workspaceId,
@@ -1201,7 +1233,9 @@ export async function processPolledWebhookEvent(
     const isQueueRoutedProvider = shouldUseDurableQueue(provider, getProviderHandler(provider))
     const maxDurationSeconds = toTriggerMaxDurationSeconds(preprocessResult.executionTimeoutMs)
     if (isQueueRoutedProvider && !shouldExecuteInline()) {
-      const jobId = await (await getJobQueue()).enqueue('webhook-execution', payload, {
+      const jobId = await (
+        await getJobQueue()
+      ).enqueue('webhook-execution', payload, {
         metadata: {
           workflowId: foundWorkflow.id,
           workspaceId,

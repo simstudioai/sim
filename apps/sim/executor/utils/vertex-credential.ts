@@ -2,6 +2,8 @@ import { createLogger } from '@sim/logger'
 import { canUseCredential, getCredentialActorContext } from '@/lib/credentials/access'
 import { getServiceAccountToken } from '@/lib/oauth/credential-service'
 import { recordCredentialAccess } from '@/lib/oauth/token-resolution'
+import { resolveToolCallAuditAttribution } from '@/lib/tool-execution/audit-attribution'
+import type { ExecutorDelegationOrigin } from '@/executor/types'
 import { resolveExecutorCredentialToken } from '@/executor/utils/credential-token'
 
 const logger = createLogger('VertexCredential')
@@ -14,13 +16,15 @@ export interface ResolveVertexCredentialParams {
   /** Pins the token request to this workflow's workspace. */
   workflowId?: string
   executionId?: string
+  /** What started the run, named by the audit trail over `actingUserId`. */
+  executorDelegationOrigin?: ExecutorDelegationOrigin
   callerLabel?: string
 }
 
 /**
  * Resolves a Vertex AI OAuth credential to an access token.
  * Shared across agent, evaluator, and router handlers. Enforces the same two
- * predicates as `authorizeCredentialUse`: the executing user must be a member
+ * predicates as `authorizeCredentialUseForAuth`: the executing user must be a member
  * (or derived workspace admin) of the credential, and the credential must belong
  * to the workspace the workflow is executing in.
  */
@@ -30,6 +34,7 @@ export async function resolveVertexCredential({
   workspaceId,
   workflowId,
   executionId,
+  executorDelegationOrigin,
   callerLabel = 'vertex',
 }: ResolveVertexCredentialParams): Promise<string> {
   const requestId = `${callerLabel}-${Date.now()}`
@@ -66,6 +71,7 @@ export async function resolveVertexCredential({
     )
     recordCredentialAccess({
       actorId: actingUserId,
+      attribution: resolveToolCallAuditAttribution({ executorDelegationOrigin }),
       workspaceId: cred.workspaceId,
       resourceId: cred.id,
       providerId: cred.providerId,
@@ -88,6 +94,7 @@ export async function resolveVertexCredential({
     workflowId,
     executionId,
     toolLabel: 'Vertex AI',
+    auditContext: { executorDelegationOrigin },
   })
 
   if (!accessToken) {

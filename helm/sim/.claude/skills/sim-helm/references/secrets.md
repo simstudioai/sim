@@ -1,17 +1,17 @@
 # Secret Generation
 
-The Sim chart requires four cryptographic secrets at install time. Generate them once and store them in your chosen path (see `install-paths.md`). Never reuse these across environments.
+The Sim chart requires five cryptographic secrets at install time. Generate them once and store them in your chosen path (see `install-paths.md`). Never reuse these across environments.
 
-## Generate all four at once
+## Generate all five at once
 
 ```bash
 export BETTER_AUTH_SECRET=$(openssl rand -hex 32)
 export ENCRYPTION_KEY=$(openssl rand -hex 32)
 export INTERNAL_API_SECRET=$(openssl rand -hex 32)
 export CRON_SECRET=$(openssl rand -hex 32)
-
-# Optional but commonly needed:
 export API_ENCRYPTION_KEY=$(openssl rand -hex 32)       # MUST be exactly 64 hex chars
+
+# Only with the chart-bundled Postgres:
 export POSTGRES_PASSWORD=$(openssl rand -base64 24 | tr -d '/+=')  # if using chart-bundled Postgres
 ```
 
@@ -22,8 +22,8 @@ export POSTGRES_PASSWORD=$(openssl rand -base64 24 | tr -d '/+=')  # if using ch
 | `BETTER_AUTH_SECRET` | Signs user session JWTs (Better Auth) | 32 bytes = 64 hex chars | Rotating invalidates all active sessions — users must re-login |
 | `ENCRYPTION_KEY` | App-level encryption for sensitive fields | 32 bytes = 64 hex chars | Rotating breaks decryption of existing data — requires migration |
 | `INTERNAL_API_SECRET` | Shared auth between `sim-app` ↔ `sim-realtime` pods | 32 bytes = 64 hex chars | Both deployments must roll together — temporary realtime errors during the rollout |
-| `CRON_SECRET` | Authenticates scheduled CronJob pods to the app | 32 bytes = 64 hex chars | Rotating just needs `helm upgrade`; next cron run uses the new value |
-| `API_ENCRYPTION_KEY` (optional) | Encrypts user-stored API keys (OpenAI tokens, etc.) at rest in Postgres | **Exactly 64 hex chars** (the app rejects other lengths) | Without it, keys are stored plain. Once set, never rotate without a migration |
+| `CRON_SECRET` | Authenticates the `cron` scheduler to the app | 32 bytes = 64 hex chars | Inline values: `helm upgrade` restarts the scheduler. In a pre-created or ESO-synced Secret: also `kubectl rollout restart deploy/<release>-cron` (and the app), since pods read it only at start |
+| `API_ENCRYPTION_KEY` | Encrypts user-stored API keys (OpenAI tokens, etc.) at rest in Postgres | **Exactly 64 hex chars** (the app rejects other lengths) | Required. Setting it on an existing install is safe: keys stored plain keep working. Once set, never rotate without a migration |
 | `POSTGRES_PASSWORD` (chart-bundled Postgres only) | Postgres superuser password | ≥ 8 chars (schema-enforced) matching `^[a-zA-Z0-9._-]+$`; 32-byte hex recommended | Requires Postgres pod restart + app rollout |
 
 The `^[a-zA-Z0-9._-]+$` constraint on the Postgres password exists because the chart embeds the password into `DATABASE_URL` without URL-encoding. The `tr -d '/+='` strips the three problematic characters from `openssl rand -base64` output. The chart enforces this regex at template time.
@@ -74,7 +74,7 @@ Sim doesn't have built-in rotation hooks. The procedure is:
 2. `helm upgrade` (or let ESO pick up the change on its next refresh).
 3. Restart the affected workloads to force re-read of `envFrom`:
    ```bash
-   kubectl rollout restart deploy/sim-app deploy/sim-realtime -n sim
+   kubectl rollout restart deploy/sim-app deploy/sim-realtime deploy/sim-cron -n sim
    ```
 4. For `BETTER_AUTH_SECRET`: expect a wave of `401`s as old sessions invalidate.
 5. For `ENCRYPTION_KEY` / `API_ENCRYPTION_KEY`: **do not rotate** without an explicit data migration. Existing ciphertext becomes undecryptable.

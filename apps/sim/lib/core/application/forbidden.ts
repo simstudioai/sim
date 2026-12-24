@@ -1,6 +1,14 @@
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 
 /**
+ * What a caller is told when it is not a member of an organization, or the organization does not
+ * exist: one answer for both, so it never confirms an organization exists, while telling someone
+ * signed in with the wrong account what to change.
+ */
+export const ORGANIZATION_NOT_FOUND_FOR_ACCOUNT =
+  'Organization not found for this account. Switch to an account that belongs to the organization.'
+
+/**
  * The closed set of machine-readable causes a `403` may carry in
  * `error.details.code`.
  *
@@ -37,6 +45,8 @@ export const FORBIDDEN_DETAIL_CODES = [
   'ORGANIZATION_MEMBERSHIP_REQUIRED',
   /** The caller is a member of the organization but not an admin or owner. */
   'ORGANIZATION_ADMIN_REQUIRED',
+  /** The caller is a Search-only member of the organization; an admin can give them Platform access. */
+  'PLATFORM_SEAT_REQUIRED',
   /** The organization has no usable enterprise subscription. */
   'ENTERPRISE_PLAN_REQUIRED',
   /** Single sign-on is switched off for this deployment. */
@@ -79,8 +89,12 @@ export const FORBIDDEN_DETAIL_CODES = [
   'INSUFFICIENT_SCOPE',
   /** The API key is read-only and the operation changes state; use a full-access key. */
   'READ_ONLY_API_KEY',
+  /** The API key was created without the scope this operation needs; create one that has it. */
+  'API_KEY_SCOPE_REQUIRED',
   /** The organization's identity provider owns this membership, so Sim will not change it. */
   'SCIM_MANAGED_MEMBERSHIP',
+  /** The caller can open the resource, but its transcript is not available to them. */
+  'TRANSCRIPT_UNAVAILABLE',
 ] as const
 
 export type ForbiddenDetailCode = (typeof FORBIDDEN_DETAIL_CODES)[number]

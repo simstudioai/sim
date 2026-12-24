@@ -180,6 +180,7 @@ describe('organization-managed workspace creation in PostgreSQL', () => {
         )
       )
     }
+    await db.delete(schema.auditLog).where(inArray(schema.auditLog.organizationId, organizations))
     await db
       .delete(schema.permissionGroup)
       .where(inArray(schema.permissionGroup.organizationId, organizations))
@@ -312,6 +313,65 @@ describe('organization-managed workspace creation in PostgreSQL', () => {
     expect(other.created).toBe(true)
   })
 
+  async function readBudget(workspaceId: string) {
+    const [row] = await rt.db
+      .select()
+      .from(rt.schema.workspaceUsageBudget)
+      .where(rt.eq(rt.schema.workspaceUsageBudget.workspaceId, workspaceId))
+    return row
+  }
+
+  it('sets the requested credit budget with the workspace and counts it in the request', async () => {
+    const body = { creditLimit: 5000, context: { externalRef: `REQ-${generateId()}` } }
+    const first = await create(body, adminSession())
+
+    expect(await readBudget(first.workspace.id)).toMatchObject({
+      organizationId,
+      usageLimit: '25',
+      setBy: adminId,
+    })
+    const budgetAudits = await rt.db
+      .select({ metadata: rt.schema.auditLog.metadata })
+      .from(rt.schema.auditLog)
+      .where(
+        rt.and(
+          rt.eq(rt.schema.auditLog.workspaceId, first.workspace.id),
+          rt.eq(rt.schema.auditLog.action, 'workspace.usage_budget_changed')
+        )
+      )
+    expect(budgetAudits).toEqual([
+      { metadata: expect.objectContaining({ creditLimit: 5000, previousCreditLimit: null }) },
+    ])
+    expect(await create(body, adminSession())).toMatchObject({
+      created: false,
+      workspace: { id: first.workspace.id },
+    })
+    await expect(create({ ...body, creditLimit: 6000 }, adminSession())).rejects.toMatchObject({
+      code: 'conflict',
+    })
+    await expect(create({ context: body.context }, adminSession())).rejects.toMatchObject({
+      code: 'conflict',
+    })
+    expect(await readBudget(first.workspace.id)).toMatchObject({ usageLimit: '25' })
+  })
+
+  it('needs usage-limits:write for an organization key to send a credit budget', async () => {
+    await expect(create({ creditLimit: 5000 })).rejects.toMatchObject({
+      name: 'OrganizationApiKeyNotPermittedError',
+    })
+    const rows = await rt.db
+      .select({ id: rt.schema.workspace.id })
+      .from(rt.schema.workspace)
+      .where(rt.eq(rt.schema.workspace.organizationId, organizationId))
+    expect(rows).toHaveLength(0)
+
+    const created = await create(
+      { creditLimit: 5000 },
+      organizationKey(['workspaces:create', 'usage-limits:write'])
+    )
+    expect(await readBudget(created.workspace.id)).toMatchObject({ usageLimit: '25', setBy: null })
+  })
+
   it('refuses an owner outside the organization', async () => {
     await expect(create({ ownerUserId: outsiderId })).rejects.toMatchObject({
       code: 'validation',
@@ -410,15 +470,24 @@ describe('organization-managed workspace creation in PostgreSQL', () => {
     /** The detach records its audit after commit without awaiting it; let it land before cleanup. */
     await vi.waitFor(async () => {
       const audits = await rt.db
-        .select({ id: rt.schema.auditLog.id })
+        .select({
+          workspaceId: rt.schema.auditLog.workspaceId,
+          metadata: rt.schema.auditLog.metadata,
+        })
         .from(rt.schema.auditLog)
         .where(
           rt.and(
-            rt.eq(rt.schema.auditLog.workspaceId, workspace.id),
+            rt.eq(rt.schema.auditLog.organizationId, organizationId),
+            rt.eq(rt.schema.auditLog.resourceId, workspace.id),
             rt.eq(rt.schema.auditLog.action, 'workspace.updated')
           )
         )
-      expect(audits).toHaveLength(1)
+      expect(audits).toEqual([
+        {
+          workspaceId: null,
+          metadata: expect.objectContaining({ organizationId, workspaceId: workspace.id }),
+        },
+      ])
     })
 
     expect(await readWorkspace(workspace.id)).toMatchObject({

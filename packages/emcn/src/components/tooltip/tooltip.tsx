@@ -492,7 +492,7 @@ export const FloatingTooltip = React.memo(function FloatingTooltip({
         transformOrigin: state.alignX === 'left' ? '12px 12px' : 'calc(100% - 12px) 12px',
       }}
     >
-      {children ?? <span className='block whitespace-normal break-words text-left'>{label}</span>}
+      {children ?? <span className='block text-left break-words whitespace-normal'>{label}</span>}
     </div>,
     document.body
   )
@@ -764,7 +764,7 @@ const Preview = ({ src, alt = '', width = 240, height, loop = true, className }:
   const [isReady, setIsReady] = React.useState(!isVideo)
 
   return (
-    <div className={cn('-mx-[6px] -mb-[1.5px] mt-1.5 overflow-hidden rounded-[4px]', className)}>
+    <div className={cn('-mx-[6px] mt-1.5 -mb-[1.5px] overflow-hidden rounded-[4px]', className)}>
       {isVideo ? (
         <div className='relative'>
           {!isReady && (

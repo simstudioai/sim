@@ -1,5 +1,4 @@
 import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
-import type { PrincipalActor } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { chat } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
@@ -9,11 +8,12 @@ import { chatDeploymentPasswordSchema } from '@/lib/api/contracts/chats'
 import { buildChatDeploymentUrl } from '@/lib/chat-deployments/urls'
 import type { OrchestrationErrorCode } from '@/lib/core/orchestration/types'
 import { encryptSecret } from '@/lib/core/security/encryption'
+import type { DeploymentAuditActor } from '@/lib/workflows/deployment-outbox'
 import { checkNeedsRedeployment } from '@/lib/workflows/deployment-status'
 import {
   getWorkflowDeploymentSummary,
-  type PerformFullDeployParams,
   performFullDeploy,
+  type PerformFullDeployParams,
 } from '@/lib/workflows/orchestration/deploy'
 
 const logger = createLogger('ChatDeployOrchestration')
@@ -24,10 +24,6 @@ export interface ChatDeployPayload {
   identifier: string
   title: string
   description?: string
-  /** Summary of what changed in this deployment version (distinct from the chat-facing `description`). */
-  versionDescription?: string
-  /** Short name/label for this deployment version. */
-  versionName?: string
   customizations?: { primaryColor?: string; welcomeMessage?: string; imageUrl?: string }
   authType?: 'public' | 'password' | 'email' | 'sso'
   password?: string | null
@@ -41,13 +37,13 @@ export interface ChatDeployPayload {
   /** Stable identity for the underlying workflow deployment operation. */
   idempotencyKey?: string
   actorId?: string
-  actor?: PrincipalActor
+  auditActor: DeploymentAuditActor
   requestId?: string
   captureDeploymentAnalytics?: false
   projectLegacyAudit?: boolean
   captureLegacyTelemetry?: boolean
-  /** Checks the draft a redeploy this chat write needs would publish (see `performFullDeploy`). */
-  admitDraft?: PerformFullDeployParams['admitDraft']
+  /** The gates on the draft a redeploy this chat write needs would publish (see `performFullDeploy`). */
+  admitDraft: PerformFullDeployParams['admitDraft']
 }
 
 export interface PerformChatDeployResult {
@@ -72,8 +68,8 @@ export interface PerformChatDeployResult {
 /**
  * Deploys a chat: deploys the underlying workflow via `performFullDeploy`,
  * encrypts passwords, creates or updates the chat record, fires telemetry,
- * and records an audit entry. Both the chat API route and the copilot
- * `deploy_as_chat` tool must use this function.
+ * and records an audit entry. Every surface that deploys a chat must use this
+ * function.
  */
 export async function performChatDeploy(
   params: ChatDeployPayload
@@ -81,11 +77,11 @@ export async function performChatDeploy(
   const { workflowId, userId, identifier, title, password } = params
 
   /**
-   * Validate the password here rather than only at the HTTP boundary. The
-   * copilot `deploy_as_chat` tool reaches this function without going through a
-   * route contract, so a whitespace-only or over-long password would otherwise
-   * be encrypted and stored — and neither can ever be submitted through the
-   * chat login form, permanently locking visitors out of the deployment.
+   * Validate the password here rather than only at the HTTP boundary. A caller
+   * that reaches this function without a route contract would otherwise have a
+   * whitespace-only or over-long password encrypted and stored — and neither can
+   * ever be submitted through the chat login form, permanently locking visitors
+   * out of the deployment.
    *
    * `null` is not a password to validate, it is the absence of one, which the
    * declared `password?: string | null` has always allowed. A replace-shaped
@@ -107,8 +103,8 @@ export async function performChatDeploy(
 
   /**
    * Redeploys merge: any field the caller omitted keeps the existing chat's
-   * value instead of being reset to a default. Before this, a copilot
-   * `deploy_as_chat` call that changed only the title silently flipped an
+   * value instead of being reset to a default. Before this, a redeploy that
+   * changed only the title silently flipped an
    * email/sso-protected chat back to public, wiped its allowlist and output
    * configuration, and reset the welcome customizations — the caller had no
    * way to know, because none of those fields were readable back. Defaults
@@ -203,13 +199,11 @@ export async function performChatDeploy(
       workflowId,
       userId,
       actorId: params.actorId,
-      actor: params.actor,
+      auditActor: params.auditActor,
       requestId: params.requestId,
-      versionDescription: params.versionDescription,
-      versionName: params.versionName,
       idempotencyKey: params.idempotencyKey,
       captureAnalytics: params.captureDeploymentAnalytics,
-      ...(params.admitDraft ? { admitDraft: params.admitDraft } : {}),
+      admitDraft: params.admitDraft,
     })
     if (!deployResult.success) {
       return {
@@ -252,8 +246,8 @@ export async function performChatDeploy(
 
   /**
    * A password-protected chat must end up with a stored password. Both HTTP
-   * routes already reject this; without the same guard here a copilot
-   * `deploy_as_chat` call could create one with no password, which fails closed at
+   * routes already reject this; without the same guard here a caller outside them
+   * could create one with no password, which fails closed at
    * login with an opaque "Authentication configuration error".
    */
   if (authType === 'password' && !encryptedPassword && !existingDeployment?.password) {
@@ -397,8 +391,7 @@ export interface PerformChatUndeployResult {
 
 /**
  * Undeploys a chat: deletes the chat record and records an audit entry.
- * Both the chat manage DELETE route and the copilot `deploy_as_chat` undeploy
- * action must use this function.
+ * Every surface that undeploys a chat must use this function.
  */
 export async function performChatUndeploy(
   params: PerformChatUndeployParams

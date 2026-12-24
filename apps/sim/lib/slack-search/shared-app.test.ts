@@ -1,15 +1,14 @@
 import { db } from '@sim/db'
-import { slackApp, slackSearchInstallation } from '@sim/db/schema'
+import { slackApp } from '@sim/db/schema'
 import { queueTableRows, resetDbChainMock } from '@sim/testing'
-import { mockEnvObject } from '@sim/testing/mocks/env.mock'
 import { setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
+import { mockEnvObject } from '@sim/testing/mocks/env.mock'
 import { featureFlagsMock, featureFlagsMockFns } from '@sim/testing/mocks/feature-flags.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/core/config/feature-flags', () => featureFlagsMock)
 
 import {
-  findSharedSlackSearchInstallation,
   readSharedSlackSearchApp,
   requireSlackSearchAppAvailable,
 } from '@/lib/slack-search/shared-app'
@@ -36,7 +35,6 @@ describe('shared Slack rollout', () => {
     await expect(requireSlackSearchAppAvailable('A1', 'review-org')).resolves.toBeUndefined()
     await expect(readSharedSlackSearchApp('other-org')).resolves.toBeNull()
     await expect(requireSlackSearchAppAvailable('A1', 'other-org')).rejects.toThrow('unavailable')
-    await expect(findSharedSlackSearchInstallation('other-org')).resolves.toBeNull()
     expect(db.select).not.toHaveBeenCalled()
   })
   it('requires a hosted deployment even when configured and enabled', async () => {
@@ -54,10 +52,5 @@ describe('shared Slack rollout', () => {
     m.flag.mockResolvedValue(false)
     queueTableRows(slackApp, [{ kind: 'shared' }])
     await expect(requireSlackSearchAppAvailable('A1', 'org')).rejects.toThrow('unavailable')
-  })
-  it('rejects ambiguous organization installations', async () => {
-    queueTableRows(slackApp, [{ id: 'A1', kind: 'shared', organizationId: null }])
-    queueTableRows(slackSearchInstallation, [{ id: 'one' }, { id: 'two' }])
-    await expect(findSharedSlackSearchInstallation('org')).rejects.toThrow('single Slack workspace')
   })
 })

@@ -67,6 +67,8 @@ async function executeDownloadWorkspaceFile({
 >): Promise<DownloadWorkspaceFileResult> {
   const file = await getWorkspaceFile(context.workspaceId, context.fileId, {
     throwOnError: true,
+    includeChatUploads: true,
+    includeOwnedFiles: true,
   })
   if (!file) throw new OrchestrationError('not_found', 'File not found')
   /** The record locates bytes its caller downloads without further redaction. */
@@ -74,9 +76,18 @@ async function executeDownloadWorkspaceFile({
   return { file }
 }
 
+/**
+ * Authorizes and audits a download whose bytes the caller then reads from the serve path. Admits
+ * every file the app can open: workspace files, chat uploads, and files another resource owns.
+ */
 export const downloadWorkspaceFile = defineAuthorizedWorkspaceFileUseCase({
   operation: fileOperations.download,
-  resolveContext: ({ input }) => resolveActiveWorkspaceFileContext(input),
+  resolveContext: ({ principal, input }) =>
+    resolveActiveWorkspaceFileContext({
+      ...input,
+      includeChatUploads: true,
+      ownedFilePrincipal: principal,
+    }),
   execute: executeDownloadWorkspaceFile,
   projectAudit: ({ result }) => projectDownloadAudit(result.file),
 })
@@ -105,7 +116,7 @@ async function executeDownloadWorkspaceFileStream({
   if (!file) throw new OrchestrationError('not_found', 'File not found')
   await requireAdmittedWorkspaceFile(principal, context.workspaceId, file, 'opaque')
   const result = await streamWorkspaceFileRecord(file, principal)
-  const provenance = await finishFileDelivery({
+  await finishFileDelivery({
     principal,
     // Recheck the file the reference resolved to, not whatever its path names by now.
     authorize: () =>
@@ -119,14 +130,9 @@ async function executeDownloadWorkspaceFileStream({
         { ...file, contentUpdatedAt: file.contentUpdatedAt ?? file.updatedAt },
       ]),
     stream: result.stream,
+    admit: { workspaceId: context.workspaceId, file, view: 'opaque' },
   })
-  try {
-    await requireAdmittedWorkspaceFile(principal, context.workspaceId, file, 'opaque', provenance)
-    return result
-  } catch (error) {
-    await result.stream.cancel(error).catch(() => undefined)
-    throw error
-  }
+  return result
 }
 
 /**

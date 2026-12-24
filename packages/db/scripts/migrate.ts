@@ -5,6 +5,7 @@ import { drizzle } from 'drizzle-orm/postgres-js'
 import { migrate } from 'drizzle-orm/postgres-js/migrator'
 import postgres from 'postgres'
 import { runScriptMigrations } from '../script-migrations/index'
+import { UTC_CONNECTION_PARAMETERS } from '../timestamps'
 import { retryOnLockTimeout } from './lock-timeout-retry'
 
 /**
@@ -54,12 +55,18 @@ const hasDirectMigrationUrl = Boolean(process.env.MIGRATION_DATABASE_URL)
  * skip. Copying the app's options here for consistency fails every registered
  * script migration with `22P02`, aborting the migration container and blocking
  * startup on every deploy and every fresh self-hosted install.
+ *
+ * `DateStyle` is pinned like the app's pools, because script migrations parse timestamps
+ * they read as text.
  */
 const client = postgres(url, {
   max: 1,
   connect_timeout: 10,
   max_lifetime: null,
-  connection: { application_name: 'sim-migrate' },
+  connection: {
+    application_name: 'sim-migrate',
+    DateStyle: UTC_CONNECTION_PARAMETERS.DateStyle,
+  },
 })
 
 /**

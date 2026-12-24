@@ -1,14 +1,17 @@
 import { toast } from '@sim/emcn'
 import { toError } from '@sim/utils/errors'
+import { sleep } from '@sim/utils/helpers'
 import { isRecordLike } from '@sim/utils/object'
 import { backoffWithJitter } from '@sim/utils/retry'
 import {
+  hashKey,
   keepPreviousData,
   MutationObserver,
   mutationOptions,
   type QueryClient,
   queryOptions,
   skipToken,
+  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
@@ -23,15 +26,17 @@ import {
   getMothershipChatStreamStatusContract,
   listMothershipChatOlderMessagesContract,
   listMothershipChatsContract,
+  markMothershipChatReadContract,
   type MothershipChat,
   type MothershipChatScope,
-  markMothershipChatReadContract,
   restoreMothershipChatContract,
+  searchOrganizationChatsContract,
   type SetMothershipChatEffortBody,
   setMothershipChatEffortContract,
   updateMothershipChatContract,
 } from '@/lib/api/contracts/mothership-chats'
 import { mothershipResourceSchema } from '@/lib/api/contracts/mothership-resources'
+import { withinDeadline } from '@/lib/core/utils/deadline'
 import { suspendDesktopChatScopes } from '@/lib/desktop/chat-scope'
 import type { PersistedMessage } from '@/lib/mothership/chat/persisted-message'
 import { normalizeMessage } from '@/lib/mothership/chat/persisted-message'
@@ -119,6 +124,12 @@ export const mothershipChatKeys = {
     [...mothershipChatKeys.lists(), 'organization', organizationId ?? ''] as const,
   organizationList: (organizationId: string | undefined, scope: MothershipChatScope = 'active') =>
     [...mothershipChatKeys.organizationLists(organizationId), scope] as const,
+  /**
+   * Under the organization's list prefix, so whatever refreshes its chat list (a rename, a delete,
+   * a new reply) also refreshes open search results.
+   */
+  organizationSearch: (organizationId: string | undefined, query: string) =>
+    [...mothershipChatKeys.organizationLists(organizationId), 'search', query] as const,
   ownerLists: (owner?: MothershipChatOwner): readonly unknown[] =>
     typeof owner === 'object'
       ? mothershipChatKeys.organizationLists(owner.organizationId)
@@ -186,6 +197,56 @@ export function refreshMothershipChatDetail(queryClient: QueryClient, chatId: st
     refreshes.delete(chatId)
     if (refresh.requestedAgain) refreshMothershipChatDetail(queryClient, chatId)
   })
+}
+
+/**
+ * The least time between two chat list reads. One turn asks for the list from several sources at
+ * once (the stream's session events, its admission and end, and the status events every tab gets),
+ * and each request would otherwise cancel the read in flight and start another.
+ */
+const CHAT_LIST_REFRESH_HOLD_MS = 1000
+/** The longest a list read holds later requests; past it, a hung read is replaced. */
+const CHAT_LIST_REFRESH_SETTLE_CAP_MS = 30 * 1000
+
+/** Per client, the owners whose lists are being refreshed and whether asked again meanwhile. */
+const chatListRefreshes = new WeakMap<object, Map<string, { requestedAgain: boolean }>>()
+
+/**
+ * Refreshes an owner's chat lists (active and archived), folding a burst of requests into one read
+ * at once plus one trailing read. The trailing read starts after every request it answers, since a
+ * read already in flight may predate them, and no sooner than {@link CHAT_LIST_REFRESH_HOLD_MS}
+ * after the previous read settled.
+ */
+export function refreshMothershipChatLists(
+  queryClient: Pick<QueryClient, 'invalidateQueries'>,
+  owner?: MothershipChatOwner
+): void {
+  const refreshes =
+    chatListRefreshes.get(queryClient) ?? new Map<string, { requestedAgain: boolean }>()
+  if (!chatListRefreshes.has(queryClient)) chatListRefreshes.set(queryClient, refreshes)
+  const queryKey = mothershipChatKeys.ownerLists(owner)
+  const refreshKey = hashKey(queryKey)
+  const inFlight = refreshes.get(refreshKey)
+  if (inFlight) {
+    inFlight.requestedAgain = true
+    return
+  }
+  const refresh = { requestedAgain: false }
+  refreshes.set(refreshKey, refresh)
+  void (async () => {
+    try {
+      do {
+        refresh.requestedAgain = false
+        await withinDeadline(
+          () => queryClient.invalidateQueries({ queryKey }),
+          Date.now() + CHAT_LIST_REFRESH_SETTLE_CAP_MS
+        ).catch(() => {})
+        await sleep(CHAT_LIST_REFRESH_HOLD_MS)
+      } while (refresh.requestedAgain)
+    } finally {
+      refreshes.delete(refreshKey)
+    }
+  })()
 }
 
 /** Shared by the `useMothershipChats` hook and the workspace sidebar prefetch. */
@@ -364,6 +425,26 @@ export function useOrganizationMothershipChats(
     },
     enabled: options?.enabled ?? true,
     staleTime: MOTHERSHIP_CHAT_LIST_STALE_TIME,
+  })
+}
+
+const ORGANIZATION_CHAT_SEARCH_STALE_TIME = 30 * 1000
+
+/** The member's organization chats matching `query`, one page at a time; idle while it is blank. */
+export function useOrganizationChatSearch(organizationId: string, query: string) {
+  const q = query.trim()
+  return useInfiniteQuery({
+    queryKey: mothershipChatKeys.organizationSearch(organizationId, q),
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ signal, pageParam }) =>
+      requestJson(searchOrganizationChatsContract, {
+        params: { id: organizationId },
+        query: { q, cursor: pageParam },
+        signal,
+      }),
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+    enabled: q.length > 0,
+    staleTime: ORGANIZATION_CHAT_SEARCH_STALE_TIME,
   })
 }
 
@@ -625,7 +706,7 @@ export function useRenameMothershipChat(owner?: MothershipChatOwner) {
       }
     },
     onSettled: (_data, _error, variables) => {
-      queryClient.invalidateQueries({ queryKey: mothershipChatKeys.ownerList(owner) })
+      queryClient.invalidateQueries({ queryKey: mothershipChatKeys.ownerLists(owner) })
       queryClient.invalidateQueries({ queryKey: mothershipChatKeys.detail(variables.chatId) })
     },
   })

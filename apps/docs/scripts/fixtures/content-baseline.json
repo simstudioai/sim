@@ -12,7 +12,7 @@
     "specifications": 7,
     "paths": 201,
     "metaFiles": 24,
-    "assets": 187,
+    "assets": 186,
     "components": {
       "WorkflowPreview": 39,
       "Callout": 163,
@@ -1388,11 +1388,6 @@
           "depth": 2
         },
         {
-          "title": "Private knowledge graphs",
-          "url": "#private-knowledge-graphs",
-          "depth": 2
-        },
-        {
           "title": "Related docs",
           "url": "#related-docs",
           "depth": 2
@@ -2075,7 +2070,7 @@
         {
           "lang": "yaml",
           "meta": "title=\".github/workflows/nightly.yml\"",
-          "sha256": "1c2d19196f8f3dfd09170fd080de00c6ad81de2c7038aeb76d0373c78535a3d8",
+          "sha256": "7aa19114662a0e6896e21b7e32d4d8725c9da31f4d5786fce64534254ae5ec7d",
           "bytes": 391,
           "line": 159
         },
@@ -5211,6 +5206,13 @@
           "sha256": "1478c9884eb8c9bc2dd64170d3fb101030957399aab5da911d5f77d46b662c73",
           "bytes": 26,
           "line": 1340
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "8cc1a1250d9506b47e7efa739ec1ed1cd426d4c9ddf84ea16a2acb36568d922b",
+          "bytes": 64,
+          "line": 1367
         }
       ],
       "links": [
@@ -6160,9 +6162,30 @@
         {
           "lang": "bash",
           "meta": null,
+          "sha256": "0abef16a9596400b3b8c8dcbb17c56ae51b0b267337ca2bee99b0a123ae638d5",
+          "bytes": 68,
+          "line": 84
+        },
+        {
+          "lang": "bash",
+          "meta": null,
           "sha256": "9a465f8e49155115c28497d641ceb76f6c8dacba9a4df0d53a570851da70a643",
           "bytes": 45,
           "line": 81
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "f0779d75a59611d8527d7fce31f60d2aeb464926dd409024f4c10b5edabe6bee",
+          "bytes": 68,
+          "line": 139
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "82e54a0fef74bbbc640a6bdb38218405da13cd87bffa232ba2410d15b7f2391f",
+          "bytes": 70,
+          "line": 170
         },
         {
           "lang": "bash",
@@ -6198,6 +6221,13 @@
           "sha256": "5db8d4c149bb0b8378ac584947f1a8d037aa2375312e098338ee1566030988e4",
           "bytes": 51,
           "line": 225
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "b2e5da15846fe3662c71eb61305b38d027781ca22ec16f281440b0305452b1af",
+          "bytes": 61,
+          "line": 351
         },
         {
           "lang": "bash",
@@ -6454,6 +6484,20 @@
         {
           "lang": "bash",
           "meta": null,
+          "sha256": "b7265940f7fc6bd1c7cbdefd52d86fbc22d2fbf3755510c0041a13286e306ab2",
+          "bytes": 64,
+          "line": 1301
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "3a7fd1ac0c7561c862f646093c8d55bafd081b4dccf8793e4e05279e36c2c9ae",
+          "bytes": 41,
+          "line": 1336
+        },
+        {
+          "lang": "bash",
+          "meta": null,
           "sha256": "8b649aa8c54e453ad7464033fa7248c83314e723f2a4fb38ae01fa989e4d8347",
           "bytes": 72,
           "line": 1291
@@ -6468,9 +6512,37 @@
         {
           "lang": "bash",
           "meta": null,
+          "sha256": "b13a5baa66d3912c6028724adbfd95fb85a34b32f9baa2a3c98c037c0bcc5ffb",
+          "bytes": 52,
+          "line": 1415
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "4dbfd4dde8bed6bedb7931182969d3a6951219769d3409bbb39be42be252f6e7",
+          "bytes": 52,
+          "line": 1412
+        },
+        {
+          "lang": "bash",
+          "meta": null,
           "sha256": "483447579062e117424ae72463645f166fea91b8a87fe6efcf48a24a3a8145f8",
           "bytes": 49,
           "line": 1347
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "952808ff58a4e96f3d42630c80d5445b5b755310659f49325f348887cef74906",
+          "bytes": 43,
+          "line": 1466
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "48db7b80230d7b53079f0758ea58b968676df1a305c561f025f0fb629b1101cf",
+          "bytes": 52,
+          "line": 1512
         },
         {
           "lang": "bash",
@@ -6482,9 +6554,51 @@
         {
           "lang": "bash",
           "meta": null,
+          "sha256": "4aeb2af4d3723aabce3cedad9f1c4b6d6f8ec3a6fccfc2960bd3f3e78d63ed7f",
+          "bytes": 55,
+          "line": 1524
+        },
+        {
+          "lang": "bash",
+          "meta": null,
           "sha256": "e57bccfdde20412a95b0aeb601448b791eb566d28af3b17bbc16d1e62bbcfb4c",
           "bytes": 60,
           "line": 1408
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "dba26a52fc010f0d686e7ee947a3fcf75eee0f9fd194a9eb8e1255a9d8d163ad",
+          "bytes": 55,
+          "line": 1592
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "e656af1ebc4a5dc662c48ed6e7bed99f1b81941616ea141b0021ffa51ad2a4e3",
+          "bytes": 66,
+          "line": 1667
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "edfb1e7a2c2be50c95f1d20e209b6cbafa5b717d7b525d5fa3c0782f91e7b089",
+          "bytes": 65,
+          "line": 1795
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "185d96994211a46ecf7d4c725990e879dde7868a49112212853536f172534eb7",
+          "bytes": 67,
+          "line": 1702
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "310700e4de1542c50b2e8df174482375ee7aa7267f59ced6ac7293cfb70f148f",
+          "bytes": 38,
+          "line": 1730
         },
         {
           "lang": "bash",
@@ -6499,6 +6613,27 @@
           "sha256": "303d009467865566416478bccdf9e95291862e222144f55ca61bae5d446fa9d5",
           "bytes": 50,
           "line": 1459
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "de4199d301dac5bef14ef42e5651bd139cd16acefb0fe1f67bd42b552b2288e1",
+          "bytes": 50,
+          "line": 1459
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "53d4349887e8c56a72aaba4b2fc27b3458ba75f8a6a88c9d351835615968c567",
+          "bytes": 82,
+          "line": 1665
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "b938ed9b0d8c9927e340a02e2a6cdd4a27824b880d4e4a813aec8c893fd9f647",
+          "bytes": 62,
+          "line": 1696
         }
       ],
       "links": [
@@ -6692,31 +6827,6 @@
           "depth": 3
         },
         {
-          "title": "Member assignments",
-          "url": "#member-assignments",
-          "depth": 2
-        },
-        {
-          "title": "List permission group members",
-          "url": "#list-permission-group-members",
-          "depth": 3
-        },
-        {
-          "title": "Add permission group member",
-          "url": "#add-permission-group-member",
-          "depth": 3
-        },
-        {
-          "title": "Remove permission group member",
-          "url": "#remove-permission-group-member",
-          "depth": 3
-        },
-        {
-          "title": "Bulk add permission group members",
-          "url": "#bulk-add-permission-group-members",
-          "depth": 3
-        },
-        {
           "title": "Delete groups",
           "url": "#delete-groups",
           "depth": 2
@@ -6840,34 +6950,6 @@
           "sha256": "39050b42d7a1e9da84fac3fa817aa0635c47c28f32bceabcaf8811283ad7d7ce",
           "bytes": 48,
           "line": 98
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "3aa75d103d8d87811ca0f13f238ef5bfc84debf02826b8883eb0a09b372b7230",
-          "bytes": 44,
-          "line": 136
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "c5da7d1cca60bf076fb11e3a830b1c639ae02b8b2413e4956b12b54d4af7869d",
-          "bytes": 43,
-          "line": 160
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "c97bf15cbec26edcc86e8e3a908361b4c12a7d4b5578d5ea685d4fc68993c3f9",
-          "bytes": 55,
-          "line": 184
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "ee42a8df21f3cb29767908892e907b58edc31fccac8414e646690b238373feac",
-          "bytes": 49,
-          "line": 216
         },
         {
           "lang": "bash",
@@ -7872,26 +7954,6 @@
           "title": "sim permission-groups",
           "url": "#sim-permission-groups",
           "depth": 2
-        },
-        {
-          "title": "sim permission-groups members add",
-          "url": "#sim-permission-groups-members-add",
-          "depth": 3
-        },
-        {
-          "title": "sim permission-groups members batch-add",
-          "url": "#sim-permission-groups-members-batch-add",
-          "depth": 3
-        },
-        {
-          "title": "sim permission-groups members list",
-          "url": "#sim-permission-groups-members-list",
-          "depth": 3
-        },
-        {
-          "title": "sim permission-groups members remove",
-          "url": "#sim-permission-groups-members-remove",
-          "depth": 3
         },
         {
           "title": "sim permission-groups create",
@@ -11582,6 +11644,69 @@
         {
           "lang": "bash",
           "meta": null,
+          "sha256": "69a65651bc5a79c09ad2ee206b23305ee83ac0b1983ec10f2dcd1f1258e9494e",
+          "bytes": 32,
+          "line": 1926
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "1ed8c9c0db956dbd7c8258fc4954049b8c0d697863992fcedbae26f41df5f469",
+          "bytes": 44,
+          "line": 1950
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "adb080d7fde2fbfa8174b970b0d54bf4dee6cde39259194983d108d1ae70a250",
+          "bytes": 44,
+          "line": 1986
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "6d00cbf61e9539835425524805d9e3b37f739113f5e429d97f9396abe5bec001",
+          "bytes": 27,
+          "line": 1982
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "c52b0c2c72417199c9dc2ce908a80db5a91d460ab09be30e292a3ce414704410",
+          "bytes": 27,
+          "line": 2011
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "62d756b27726552f515c30b5eb3ed9d00d7cda5eec2f33338ee7696abdf5f653",
+          "bytes": 24,
+          "line": 2033
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "34b0b3fea797f4a241a556971621d234a70763209a0ca2a1dc88f3e2fd69ff99",
+          "bytes": 25,
+          "line": 2054
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "c60a76e853b264cea0d8935524285bd6f9bf506e8600298927337600eb4efb06",
+          "bytes": 28,
+          "line": 2075
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "1fb74a9562224bf79cceea33071609efd50a0bb77aa695241035b6adbe41110c",
+          "bytes": 27,
+          "line": 2097
+        },
+        {
+          "lang": "bash",
+          "meta": null,
           "sha256": "760a88e6d91ed147f40d39808ae39d178b6c38b61a5c69dd37755079cff376c2",
           "bytes": 69,
           "line": 1930
@@ -11788,6 +11913,13 @@
           "sha256": "28c4e709c778f27d924fbe49edb4bf198b7c73e9b65619e6fad43d1fb9e2cfb7",
           "bytes": 57,
           "line": 2815
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "8cc1a1250d9506b47e7efa739ec1ed1cd426d4c9ddf84ea16a2acb36568d922b",
+          "bytes": 64,
+          "line": 2852
         },
         {
           "lang": "bash",
@@ -12086,6 +12218,41 @@
         {
           "lang": "bash",
           "meta": null,
+          "sha256": "82e54a0fef74bbbc640a6bdb38218405da13cd87bffa232ba2410d15b7f2391f",
+          "bytes": 70,
+          "line": 4003
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "0abef16a9596400b3b8c8dcbb17c56ae51b0b267337ca2bee99b0a123ae638d5",
+          "bytes": 68,
+          "line": 4033
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "f0779d75a59611d8527d7fce31f60d2aeb464926dd409024f4c10b5edabe6bee",
+          "bytes": 68,
+          "line": 4063
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "9a465f8e49155115c28497d641ceb76f6c8dacba9a4df0d53a570851da70a643",
+          "bytes": 45,
+          "line": 4606
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "a26984aa24f2fc183e542f98b420977600242e5e3cc99e2c0572319c53c522ce",
+          "bytes": 43,
+          "line": 4630
+        },
+        {
+          "lang": "bash",
+          "meta": null,
           "sha256": "48441bc81c5893bfd1567acf2a401eb191e4b7bef2862b8c29aa158a517adb82",
           "bytes": 93,
           "line": 4001
@@ -12184,6 +12351,13 @@
         {
           "lang": "bash",
           "meta": null,
+          "sha256": "310700e4de1542c50b2e8df174482375ee7aa7267f59ced6ac7293cfb70f148f",
+          "bytes": 38,
+          "line": 4438
+        },
+        {
+          "lang": "bash",
+          "meta": null,
           "sha256": "6231d67b8fca5d05ef85468209b86d04c0c016014f46f2f444da5321bd655941",
           "bytes": 46,
           "line": 4430
@@ -12226,16 +12400,58 @@
         {
           "lang": "bash",
           "meta": null,
-          "sha256": "9a465f8e49155115c28497d641ceb76f6c8dacba9a4df0d53a570851da70a643",
-          "bytes": 45,
-          "line": 4606
+          "sha256": "952808ff58a4e96f3d42630c80d5445b5b755310659f49325f348887cef74906",
+          "bytes": 43,
+          "line": 4614
         },
         {
           "lang": "bash",
           "meta": null,
-          "sha256": "a26984aa24f2fc183e542f98b420977600242e5e3cc99e2c0572319c53c522ce",
-          "bytes": 43,
-          "line": 4630
+          "sha256": "dba26a52fc010f0d686e7ee947a3fcf75eee0f9fd194a9eb8e1255a9d8d163ad",
+          "bytes": 55,
+          "line": 4639
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "4dbfd4dde8bed6bedb7931182969d3a6951219769d3409bbb39be42be252f6e7",
+          "bytes": 52,
+          "line": 4670
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "b7265940f7fc6bd1c7cbdefd52d86fbc22d2fbf3755510c0041a13286e306ab2",
+          "bytes": 64,
+          "line": 4700
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "53d4349887e8c56a72aaba4b2fc27b3458ba75f8a6a88c9d351835615968c567",
+          "bytes": 82,
+          "line": 4735
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "3a7fd1ac0c7561c862f646093c8d55bafd081b4dccf8793e4e05279e36c2c9ae",
+          "bytes": 41,
+          "line": 4766
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "b938ed9b0d8c9927e340a02e2a6cdd4a27824b880d4e4a813aec8c893fd9f647",
+          "bytes": 62,
+          "line": 4786
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "4aeb2af4d3723aabce3cedad9f1c4b6d6f8ec3a6fccfc2960bd3f3e78d63ed7f",
+          "bytes": 55,
+          "line": 4818
         },
         {
           "lang": "bash",
@@ -12289,9 +12505,9 @@
         {
           "lang": "bash",
           "meta": null,
-          "sha256": "08f1a585205b784ac0527c4ffb9aae95a4d8bd1702abddb87d1aa25415de45d2",
-          "bytes": 38,
-          "line": 4861
+          "sha256": "b2e5da15846fe3662c71eb61305b38d027781ca22ec16f281440b0305452b1af",
+          "bytes": 61,
+          "line": 5458
         },
         {
           "lang": "bash",
@@ -12331,6 +12547,34 @@
         {
           "lang": "bash",
           "meta": null,
+          "sha256": "08f1a585205b784ac0527c4ffb9aae95a4d8bd1702abddb87d1aa25415de45d2",
+          "bytes": 38,
+          "line": 4861
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "b13a5baa66d3912c6028724adbfd95fb85a34b32f9baa2a3c98c037c0bcc5ffb",
+          "bytes": 52,
+          "line": 5131
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "48db7b80230d7b53079f0758ea58b968676df1a305c561f025f0fb629b1101cf",
+          "bytes": 52,
+          "line": 5151
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "de4199d301dac5bef14ef42e5651bd139cd16acefb0fe1f67bd42b552b2288e1",
+          "bytes": 50,
+          "line": 5151
+        },
+        {
+          "lang": "bash",
+          "meta": null,
           "sha256": "1825feb4954c2f39280e98a8ab8f8784e097c9823d04cbccf616c28f24eeee4b",
           "bytes": 43,
           "line": 5030
@@ -12352,37 +12596,30 @@
         {
           "lang": "bash",
           "meta": null,
+          "sha256": "185d96994211a46ecf7d4c725990e879dde7868a49112212853536f172534eb7",
+          "bytes": 67,
+          "line": 5400
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "e656af1ebc4a5dc662c48ed6e7bed99f1b81941616ea141b0021ffa51ad2a4e3",
+          "bytes": 66,
+          "line": 5430
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "edfb1e7a2c2be50c95f1d20e209b6cbafa5b717d7b525d5fa3c0782f91e7b089",
+          "bytes": 65,
+          "line": 5611
+        },
+        {
+          "lang": "bash",
+          "meta": null,
           "sha256": "a85bb64841a5626286099eb6175af5f8d0b0c8f19d71275c41ba144d5ce6d75b",
           "bytes": 32,
           "line": 5109
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "c5da7d1cca60bf076fb11e3a830b1c639ae02b8b2413e4956b12b54d4af7869d",
-          "bytes": 43,
-          "line": 5140
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "ee42a8df21f3cb29767908892e907b58edc31fccac8414e646690b238373feac",
-          "bytes": 49,
-          "line": 5162
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "3aa75d103d8d87811ca0f13f238ef5bfc84debf02826b8883eb0a09b372b7230",
-          "bytes": 44,
-          "line": 5185
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "c97bf15cbec26edcc86e8e3a908361b4c12a7d4b5578d5ea685d4fc68993c3f9",
-          "bytes": 55,
-          "line": 5211
         },
         {
           "lang": "bash",
@@ -13454,6 +13691,13 @@
           "sha256": "627ab83bbee7d7a608e8771c98556a00cb9df200a40fe9b68d79f93c322de59d",
           "bytes": 18,
           "line": 9644
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "753e353e1188f737e43d5878f8d259071025fc7f9324ea01099032ce84cefee1",
+          "bytes": 30,
+          "line": 10036
         },
         {
           "lang": "bash",
@@ -16742,11 +16986,6 @@
           "depth": 3
         },
         {
-          "title": "Validation boundary",
-          "url": "#validation-boundary",
-          "depth": 2
-        },
-        {
           "title": "Related docs",
           "url": "#related-docs",
           "depth": 2
@@ -18491,6 +18730,13 @@
           "sha256": "625019ad388b3c98472aa65b7a683a970d0d0060496e89c547c3bbef85afc867",
           "bytes": null,
           "line": null
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "753e353e1188f737e43d5878f8d259071025fc7f9324ea01099032ce84cefee1",
+          "bytes": 30,
+          "line": 872
         }
       ],
       "links": [
@@ -18721,7 +18967,15 @@
         }
       ],
       "expressions": [],
-      "codeFences": [],
+      "codeFences": [
+        {
+          "lang": "xml",
+          "meta": null,
+          "sha256": "e316767821707c450c4fbce0e516593b55af8ee77113d4996632023fa73693f6",
+          "bytes": 229,
+          "line": 52
+        }
+      ],
       "links": [
         "https://www.sim.ai/api/desktop/update/download",
         "https://github.com/simstudioai/sim/releases",
@@ -71181,8 +71435,8 @@
           "depth": 2
         },
         {
-          "title": "Read from Google Sheets V2",
-          "url": "#read-from-google-sheets-v2",
+          "title": "Read from Google Sheets",
+          "url": "#read-from-google-sheets",
           "depth": 3
         },
         {
@@ -71196,8 +71450,8 @@
           "depth": 4
         },
         {
-          "title": "Write to Google Sheets V2",
-          "url": "#write-to-google-sheets-v2",
+          "title": "Write to Google Sheets",
+          "url": "#write-to-google-sheets",
           "depth": 3
         },
         {
@@ -71211,8 +71465,8 @@
           "depth": 4
         },
         {
-          "title": "Update Google Sheets V2",
-          "url": "#update-google-sheets-v2",
+          "title": "Update Google Sheets",
+          "url": "#update-google-sheets",
           "depth": 3
         },
         {
@@ -71226,8 +71480,8 @@
           "depth": 4
         },
         {
-          "title": "Append to Google Sheets V2",
-          "url": "#append-to-google-sheets-v2",
+          "title": "Append to Google Sheets",
+          "url": "#append-to-google-sheets",
           "depth": 3
         },
         {
@@ -71241,8 +71495,8 @@
           "depth": 4
         },
         {
-          "title": "Clear Google Sheets Range V2",
-          "url": "#clear-google-sheets-range-v2",
+          "title": "Clear Google Sheets Range",
+          "url": "#clear-google-sheets-range",
           "depth": 3
         },
         {
@@ -71256,8 +71510,8 @@
           "depth": 4
         },
         {
-          "title": "Get Spreadsheet Info V2",
-          "url": "#get-spreadsheet-info-v2",
+          "title": "Get Spreadsheet Info",
+          "url": "#get-spreadsheet-info",
           "depth": 3
         },
         {
@@ -71271,8 +71525,8 @@
           "depth": 4
         },
         {
-          "title": "Create Spreadsheet V2",
-          "url": "#create-spreadsheet-v2",
+          "title": "Create Spreadsheet",
+          "url": "#create-spreadsheet",
           "depth": 3
         },
         {
@@ -71286,8 +71540,8 @@
           "depth": 4
         },
         {
-          "title": "Batch Read Google Sheets V2",
-          "url": "#batch-read-google-sheets-v2",
+          "title": "Batch Read Google Sheets",
+          "url": "#batch-read-google-sheets",
           "depth": 3
         },
         {
@@ -71301,8 +71555,8 @@
           "depth": 4
         },
         {
-          "title": "Batch Update Google Sheets V2",
-          "url": "#batch-update-google-sheets-v2",
+          "title": "Batch Update Google Sheets",
+          "url": "#batch-update-google-sheets",
           "depth": 3
         },
         {
@@ -71316,8 +71570,8 @@
           "depth": 4
         },
         {
-          "title": "Batch Clear Google Sheets V2",
-          "url": "#batch-clear-google-sheets-v2",
+          "title": "Batch Clear Google Sheets",
+          "url": "#batch-clear-google-sheets",
           "depth": 3
         },
         {
@@ -71331,8 +71585,8 @@
           "depth": 4
         },
         {
-          "title": "Copy Sheet V2",
-          "url": "#copy-sheet-v2",
+          "title": "Copy Sheet",
+          "url": "#copy-sheet",
           "depth": 3
         },
         {
@@ -71346,8 +71600,8 @@
           "depth": 4
         },
         {
-          "title": "Delete Rows from Google Sheets V2",
-          "url": "#delete-rows-from-google-sheets-v2",
+          "title": "Delete Rows from Google Sheets",
+          "url": "#delete-rows-from-google-sheets",
           "depth": 3
         },
         {
@@ -71361,8 +71615,8 @@
           "depth": 4
         },
         {
-          "title": "Delete Sheet V2",
-          "url": "#delete-sheet-v2",
+          "title": "Delete Sheet",
+          "url": "#delete-sheet",
           "depth": 3
         },
         {
@@ -71376,8 +71630,8 @@
           "depth": 4
         },
         {
-          "title": "Delete Spreadsheet V2",
-          "url": "#delete-spreadsheet-v2",
+          "title": "Delete Spreadsheet",
+          "url": "#delete-spreadsheet",
           "depth": 3
         },
         {
@@ -99724,8 +99978,8 @@
           "depth": 4
         },
         {
-          "title": "Read from Microsoft Excel V2",
-          "url": "#read-from-microsoft-excel-v2",
+          "title": "Read from Microsoft Excel",
+          "url": "#read-from-microsoft-excel",
           "depth": 3
         },
         {
@@ -99739,8 +99993,8 @@
           "depth": 4
         },
         {
-          "title": "Write to Microsoft Excel V2",
-          "url": "#write-to-microsoft-excel-v2",
+          "title": "Write to Microsoft Excel",
+          "url": "#write-to-microsoft-excel",
           "depth": 3
         },
         {
@@ -169132,16 +169386,23 @@
         {
           "lang": "bash",
           "meta": null,
+          "sha256": "e9be797b711c66123bfc21cc73fa24358b8f219c23a201b950a50813de6ccb44",
+          "bytes": 111,
+          "line": 211
+        },
+        {
+          "lang": "bash",
+          "meta": null,
           "sha256": "c56f3129cd839eb27b1ea397c70f6ccdf3d56805289ef03af78dd401fae405ad",
           "bytes": 27,
-          "line": 148
+          "line": 222
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "7dbc4e5846f219188ac4f07044bc836a465a646c9466c447b061944c87b2265a",
           "bytes": 57,
-          "line": 156
+          "line": 230
         }
       ],
       "links": [
@@ -169473,15 +169734,15 @@
         {
           "lang": "json",
           "meta": null,
-          "sha256": "f23fbb113c65ca47fe59142b56031f2df5ba6acaf18862b5898eea1b37073475",
-          "bytes": 337,
+          "sha256": "327c925c3efdba0cbb8e90c19f7cda03a871e0b642c3f7d8a09a54b020665290",
+          "bytes": 388,
           "line": 90
         },
         {
           "lang": "json",
           "meta": null,
-          "sha256": "33330d4eca75fb65ce662dedd24ef02872aa83c41656bec96165c721edc3c9f2",
-          "bytes": 337,
+          "sha256": "2df1ffdb10d45ac00edaff16617d2fdc90a94cb866d01562ee300ac6b1a9a98a",
+          "bytes": 382,
           "line": 115
         },
         {
@@ -170509,21 +170770,6 @@
           "line": 147
         },
         {
-          "name": "Image",
-          "attributes": {
-            "src": "/static/enterprise/scim-group-mappings.png",
-            "alt": "Directory group mappings with an automatic permission-group match, workspace access, and a warning for an unassigned policy membership",
-            "width": {
-              "expression": "769"
-            },
-            "height": {
-              "expression": "314"
-            },
-            "variant": "detail"
-          },
-          "line": 159
-        },
-        {
           "name": "Callout",
           "attributes": {
             "type": "warn"
@@ -170568,20 +170814,7 @@
         "/platform/enterprise/scim/entra",
         "/platform/enterprise/access-control"
       ],
-      "media": [
-        {
-          "type": "Image",
-          "src": "/static/enterprise/scim-group-mappings.png",
-          "alt": "Directory group mappings with an automatic permission-group match, workspace access, and a warning for an unassigned policy membership",
-          "width": {
-            "expression": "769"
-          },
-          "height": {
-            "expression": "314"
-          },
-          "variant": "detail"
-        }
-      ]
+      "media": []
     },
     {
       "source": "platform/enterprise/scim/okta.mdx",
@@ -171964,83 +172197,6 @@
       "media": []
     },
     {
-      "source": "platform/self-hosting/architecture.mdx",
-      "url": "/platform/self-hosting/architecture",
-      "sha256": "08200868e0fda0d95f76204d848149a85dcb814cfd46de69f63620bbdcc96a76",
-      "bytes": 8473,
-      "frontmatter": {
-        "title": "Architecture",
-        "description": "Services, dependencies, request paths, and durable state in a self-hosted deployment"
-      },
-      "headings": [
-        {
-          "title": "Services",
-          "url": "#services",
-          "depth": 2
-        },
-        {
-          "title": "Where state lives",
-          "url": "#where-state-lives",
-          "depth": 2
-        },
-        {
-          "title": "Request paths",
-          "url": "#request-paths",
-          "depth": 2
-        }
-      ],
-      "explicitIds": [],
-      "imports": [
-        {
-          "source": "fumadocs-ui/components/callout",
-          "names": [
-            {
-              "local": "Callout",
-              "imported": "Callout"
-            }
-          ]
-        }
-      ],
-      "components": [
-        {
-          "name": "Callout",
-          "attributes": {
-            "type": "warn"
-          },
-          "line": 34
-        },
-        {
-          "name": "Callout",
-          "attributes": {
-            "type": "error"
-          },
-          "line": 72
-        },
-        {
-          "name": "Callout",
-          "attributes": {
-            "type": "error"
-          },
-          "line": 76
-        }
-      ],
-      "expressions": [],
-      "codeFences": [],
-      "links": [
-        "/platform/self-hosting/sandboxes",
-        "/platform/self-hosting/scaling",
-        "/platform/self-hosting/upgrades",
-        "/platform/self-hosting/redis",
-        "/platform/self-hosting/background-jobs",
-        "/platform/self-hosting/reference-architectures",
-        "/platform/self-hosting/object-storage",
-        "/platform/self-hosting/reference-architectures",
-        "/platform/self-hosting/networking",
-        "/platform/self-hosting/security"
-      ],
-      "media": []
-    },
-    {
       "source": "platform/self-hosting/authentication.mdx",
       "url": "/platform/self-hosting/authentication",
       "sha256": "ac9ede362e40a7ecbbbefd318fc105c3aa6ea28d2cc064db9a5bf0f2ec81b7c8",
@@ -172158,70 +172314,119 @@
           "meta": null,
           "sha256": "bd3da5ae38413f2189623e82ee1546963ed1369cdc437e025241f5e16683283b",
           "bytes": 88,
-          "line": 12
+          "line": 11
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "33245f21a0564db26bfcffd7a7638c63153ab286cf295ca2ea415fc1cfb3f5d7",
           "bytes": 63,
-          "line": 25
+          "line": 24
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "89a849d62d938f0ff55e4937d3bfc694f14b7a3e7501b4e32f761ce7c4eba467",
           "bytes": 31,
-          "line": 33
+          "line": 34
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "5fc946a14d42f679df7805f3465cb367c354be18afb7f557fb839d37c86339bc",
           "bytes": 77,
-          "line": 53
+          "line": 54
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "341d45806fe1148043272665cf561585b5a3f452082214381a9894da046eca8c",
           "bytes": 81,
-          "line": 103
+          "line": 102
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "c9ec4341bddca160d4c16be81aa710e6e4265299d72b66529e53d280fef31416",
           "bytes": 23,
-          "line": 115
+          "line": 114
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "9da605beb512cdfd1f2ea43e1e1a3de1a25d6c5d3fdc1100ebaac40fd24e6e4a",
           "bytes": 16,
-          "line": 121
+          "line": 120
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "635b47a629b500b1ac5a4917b5f3c7155e18b141924e83680aff17238f2ddce4",
           "bytes": 43,
-          "line": 133
+          "line": 132
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "e8f8e23425ad3d86ffb30bc3d5add392bb14e73246dd253553720df924ad934f",
+          "bytes": 71,
+          "line": 166
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "6a94320caff6a782f96a99459421c011a3e4870827788506f9c7c0f809d0d1c0",
+          "bytes": 74,
+          "line": 176
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "b8edf66a842e00961a10824eb07b0b4736b9ee39c0c2c554c3508f4cb0dd876a",
+          "bytes": 121,
+          "line": 192
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "b108da29a0dfa9a76c7c33f66c74c56a8150c675508b14242a92bb653af4a186",
+          "bytes": 44,
+          "line": 206
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "eae936267ab4bcff891a99865b1e46228c14ed0b749ceacc6ac9ec2e23c23752",
+          "bytes": 112,
+          "line": 216
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "2ecfec074eaeea5c9b6657d97f123a1537945824101ff05a09a88bb99058741f",
+          "bytes": 141,
+          "line": 228
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "a0cb5ad7e7da39a63ca53e03c623c6cc6cd0a107d64f1cfaf655f51bd1388f5e",
+          "bytes": 86,
+          "line": 262
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "ecee104bb06da27ab5c3d4df3b6aecbe68e3336895b338a5cdeee9ef7eb9fbc7",
           "bytes": 223,
-          "line": 155
+          "line": 297
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "c43d59a719d84bf4958d3c1fbcf1a3709aa110eac45e7a01f55bc9dcba7c3c82",
           "bytes": 17,
-          "line": 177
+          "line": 317
         }
       ],
       "links": [
@@ -172237,127 +172442,6 @@
         "/platform/self-hosting/email",
         "/platform/self-hosting/integrations-oauth",
         "/platform/enterprise/verified-domains"
-      ],
-      "media": []
-    },
-    {
-      "source": "platform/self-hosting/background-jobs.mdx",
-      "url": "/platform/self-hosting/background-jobs",
-      "sha256": "dbb2dd34ea1d2d702f26ecedad9e078ff4d278f71812b77adf5cbac4d837401e",
-      "bytes": 12209,
-      "frontmatter": {
-        "title": "Background jobs",
-        "description": "Scheduled workflows, polling triggers, and the cron endpoints that drive them"
-      },
-      "headings": [
-        {
-          "title": "Authentication",
-          "url": "#authentication",
-          "depth": 2
-        },
-        {
-          "title": "Kubernetes",
-          "url": "#kubernetes",
-          "depth": 2
-        },
-        {
-          "title": "Docker Compose",
-          "url": "#docker-compose",
-          "depth": 2
-        },
-        {
-          "title": "Schedule upload-session cleanup",
-          "url": "#schedule-upload-session-cleanup",
-          "depth": 2
-        }
-      ],
-      "explicitIds": [],
-      "imports": [
-        {
-          "source": "fumadocs-ui/components/callout",
-          "names": [
-            {
-              "local": "Callout",
-              "imported": "Callout"
-            }
-          ]
-        }
-      ],
-      "components": [
-        {
-          "name": "Callout",
-          "attributes": {
-            "type": "warn"
-          },
-          "line": 24
-        },
-        {
-          "name": "Callout",
-          "attributes": {
-            "type": "info"
-          },
-          "line": 200
-        }
-      ],
-      "expressions": [],
-      "codeFences": [
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "3219aa4a21768511924e33a152be600a99455b2b4c489c44367b22048bdb6123",
-          "bytes": 93,
-          "line": 10
-        },
-        {
-          "lang": "yaml",
-          "meta": null,
-          "sha256": "07643f4f1db20caf6395caee255f0a7a006a1aa935882830d69e5413cf370317",
-          "bytes": 65,
-          "line": 22
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "57383a26f776f5f7c1f2cddcdf00bd3706a9c9598dbb6fcdf510389824e7dd3a",
-          "bytes": 151,
-          "line": 31
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "9a9a03e2cc32aa7b9e9e7b7f44c93923586a33c987a8eac7bd82d393295dafd1",
-          "bytes": 54,
-          "line": 43
-        },
-        {
-          "lang": "yaml",
-          "meta": null,
-          "sha256": "df8f33d36a40a1661da5f1b6d95f826d2d6a45dd40532b0aa71241767d0b666a",
-          "bytes": 166,
-          "line": 49
-        },
-        {
-          "lang": "yaml",
-          "meta": null,
-          "sha256": "893f5b30064646ab35b6e47c8e34a98385b4f2a1034f37128049f613b07107d3",
-          "bytes": 228,
-          "line": 70
-        },
-        {
-          "lang": "text",
-          "meta": null,
-          "sha256": "0730564a1577a056eea1af5ac0b6c7b92e4a0c6bc295a4a60e65de530714e8ea",
-          "bytes": 113,
-          "line": 84
-        }
-      ],
-      "links": [
-        "/platform/self-hosting/observability",
-        "https://github.com/aptible/supercronic",
-        "/platform/self-hosting/object-storage#configure-incomplete-multipart-cleanup",
-        "https://learn.microsoft.com/en-us/graph/change-notifications-overview",
-        "/platform/self-hosting/observability",
-        "/platform/self-hosting/upgrades"
       ],
       "media": []
     },
@@ -172412,19 +172496,9 @@
           "depth": 2
         },
         {
-          "title": "Deployment channel",
-          "url": "#which-channel-your-deployment-serves",
-          "depth": 3
-        },
-        {
           "title": "Unavailable update feed",
           "url": "#what-an-installed-app-does-when-the-feed-fails",
           "depth": 3
-        },
-        {
-          "title": "CLI discovery and probe failures",
-          "url": "#cli-discovery-and-probe-failures",
-          "depth": 2
         },
         {
           "title": "Build a custom shell",
@@ -172624,8 +172698,8 @@
         {
           "lang": "bash",
           "meta": null,
-          "sha256": "808b782b3c44c576b4b7025f6e2d1cfb84f83370a74086ff7f4440d0198cc9d6",
-          "bytes": 46,
+          "sha256": "115d390d2a2ce355d6ecfe6a662b9e2f6e73f285ec4186638f676cb9eb9007c6",
+          "bytes": 13,
           "line": 19
         },
         {
@@ -172633,49 +172707,49 @@
           "meta": null,
           "sha256": "377360e134dc5bd6a33825e33c29f03958f643b3d7772e57481c2e276fe75ea3",
           "bytes": 148,
-          "line": 29
+          "line": 45
         },
         {
           "lang": "bash",
           "meta": null,
-          "sha256": "3ce95f4a776bb82c89f63f8dc4bc16304061e6569207d7b305b3e62044f98b8f",
-          "bytes": 447,
-          "line": 37
+          "sha256": "710846c0b5829077b5641b680e45a1282b63bf0950b92968f213473964c7a220",
+          "bytes": 404,
+          "line": 53
         },
         {
           "lang": "bash",
           "meta": null,
-          "sha256": "21de33c96c81932ec92580a055aa726a8b9205fa2c4839a889eda2319f64dc8f",
-          "bytes": 138,
-          "line": 63
+          "sha256": "c61e4caa09e4de1b5282727da9cb7eeeadf7edcda41ae485caa1fe47075cf06b",
+          "bytes": 84,
+          "line": 77
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "974a28519efe7c2798b3c29d961c7964e3b6a22b0afbcb2f406eebf275466dcb",
           "bytes": 66,
-          "line": 89
+          "line": 101
         },
         {
           "lang": "yaml",
           "meta": null,
           "sha256": "1e6a7bab26620dbb590a1d8866c8c30e6d3d54c27504f8b26fdcd4cd2c01776b",
           "bytes": 803,
-          "line": 100
+          "line": 112
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "d0270034d1a4030bd51ab97a898797a3ed4f74bf4b77ecc7f4dc28285d85df41",
           "bytes": 143,
-          "line": 132
+          "line": 144
         },
         {
           "lang": "yaml",
           "meta": null,
-          "sha256": "a6efcc859a8531bfec1e7434aded7fbbacd567afe8875f4bdee025f428f267d2",
-          "bytes": 137,
-          "line": 143
+          "sha256": "03e6666d43c136c8043a4e94f78d3d96145d413bf1fea7fac361bbc8b45a58a1",
+          "bytes": 133,
+          "line": 155
         }
       ],
       "links": [
@@ -172694,236 +172768,6 @@
         "/platform/self-hosting/environment-variables",
         "/platform/self-hosting/background-jobs",
         "/platform/self-hosting/security"
-      ],
-      "media": []
-    },
-    {
-      "source": "platform/self-hosting/email.mdx",
-      "url": "/platform/self-hosting/email",
-      "sha256": "eefb989b76d51d58ac6f01ccd6c2e4076e1f92b203da683c056b7a79641e4035",
-      "bytes": 9110,
-      "frontmatter": {
-        "title": "Email",
-        "description": "Configure and verify transactional email delivery"
-      },
-      "headings": [
-        {
-          "title": "Provider selection",
-          "url": "#provider-selection",
-          "depth": 2
-        },
-        {
-          "title": "Shared settings",
-          "url": "#shared-settings",
-          "depth": 2
-        },
-        {
-          "title": "Configure a provider",
-          "url": "#providers",
-          "depth": 2
-        },
-        {
-          "title": "Apply configuration",
-          "url": "#apply-configuration",
-          "depth": 2
-        },
-        {
-          "title": "Kubernetes",
-          "url": "#kubernetes",
-          "depth": 3
-        },
-        {
-          "title": "Verify delivery",
-          "url": "#verifying",
-          "depth": 2
-        },
-        {
-          "title": "Troubleshooting",
-          "url": "#troubleshooting",
-          "depth": 2
-        },
-        {
-          "title": "Related docs",
-          "url": "#related-docs",
-          "depth": 2
-        }
-      ],
-      "explicitIds": [],
-      "imports": [
-        {
-          "source": "@/components/ui/tabs",
-          "names": [
-            {
-              "local": "Tabs",
-              "imported": "Tabs"
-            },
-            {
-              "local": "Tab",
-              "imported": "Tab"
-            }
-          ]
-        },
-        {
-          "source": "fumadocs-ui/components/callout",
-          "names": [
-            {
-              "local": "Callout",
-              "imported": "Callout"
-            }
-          ]
-        }
-      ],
-      "components": [
-        {
-          "name": "Callout",
-          "attributes": {
-            "type": "warn"
-          },
-          "line": 7
-        },
-        {
-          "name": "Tabs",
-          "attributes": {
-            "items": {
-              "expression": "['Resend', 'AWS SES', 'SMTP', 'Azure ACS', 'Gmail']"
-            }
-          },
-          "line": 29
-        },
-        {
-          "name": "Tab",
-          "attributes": {
-            "value": "Resend"
-          },
-          "line": 30
-        },
-        {
-          "name": "Tab",
-          "attributes": {
-            "value": "AWS SES"
-          },
-          "line": 40
-        },
-        {
-          "name": "Callout",
-          "attributes": {
-            "type": "warn"
-          },
-          "line": 49
-        },
-        {
-          "name": "Tab",
-          "attributes": {
-            "value": "SMTP"
-          },
-          "line": 54
-        },
-        {
-          "name": "Tab",
-          "attributes": {
-            "value": "Azure ACS"
-          },
-          "line": 80
-        },
-        {
-          "name": "Tab",
-          "attributes": {
-            "value": "Gmail"
-          },
-          "line": 90
-        },
-        {
-          "name": "Callout",
-          "attributes": {
-            "type": "warn"
-          },
-          "line": 105
-        }
-      ],
-      "expressions": [],
-      "codeFences": [
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "e8f8e23425ad3d86ffb30bc3d5add392bb14e73246dd253553720df924ad934f",
-          "bytes": 71,
-          "line": 32
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "6a94320caff6a782f96a99459421c011a3e4870827788506f9c7c0f809d0d1c0",
-          "bytes": 74,
-          "line": 42
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "b8edf66a842e00961a10824eb07b0b4736b9ee39c0c2c554c3508f4cb0dd876a",
-          "bytes": 121,
-          "line": 58
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "b108da29a0dfa9a76c7c33f66c74c56a8150c675508b14242a92bb653af4a186",
-          "bytes": 44,
-          "line": 72
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "eae936267ab4bcff891a99865b1e46228c14ed0b749ceacc6ac9ec2e23c23752",
-          "bytes": 112,
-          "line": 82
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "2ecfec074eaeea5c9b6657d97f123a1537945824101ff05a09a88bb99058741f",
-          "bytes": 141,
-          "line": 94
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "7f6e250a844443fdf0932d6b77ef1ae40749b50db9ae3d53be580c895a864e34",
-          "bytes": 32,
-          "line": 113
-        },
-        {
-          "lang": "yaml",
-          "meta": null,
-          "sha256": "5c1c2d0bc9b89855f90fd52999f40255f384957408f7f2fa9cc21a81d0cf6d65",
-          "bytes": 161,
-          "line": 140
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "edbbebfffda81230e2e02d4834c6800a28c205c924faedeb42c3e482834f8a86",
-          "bytes": 55,
-          "line": 152
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "a0cb5ad7e7da39a63ca53e03c623c6cc6cd0a107d64f1cfaf655f51bd1388f5e",
-          "bytes": 86,
-          "line": 162
-        }
-      ],
-      "links": [
-        "https://resend.com/docs/dashboard/domains/introduction",
-        "https://docs.aws.amazon.com/ses/latest/dg/request-production-access.html",
-        "https://knowledge.workspace.google.com/admin/gmail/advanced/route-outgoing-smtp-relay-messages-through-google",
-        "https://learn.microsoft.com/en-us/azure/communication-services/quickstarts/email/connect-email-communication-resource",
-        "https://developers.google.com/workspace/guides/create-credentials",
-        "https://knowledge.workspace.google.com/admin/gmail/gmail-sending-limits-in-google-workspace",
-        "/platform/self-hosting/kubernetes#secret-stores",
-        "/platform/self-hosting/authentication",
-        "/platform/self-hosting/environment-variables",
-        "/platform/self-hosting/verify"
       ],
       "media": []
     },
@@ -173171,15 +173015,7 @@
         }
       ],
       "expressions": [],
-      "codeFences": [
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "115d390d2a2ce355d6ecfe6a662b9e2f6e73f285ec4186638f676cb9eb9007c6",
-          "bytes": 13,
-          "line": 13
-        }
-      ],
+      "codeFences": [],
       "links": [
         "/platform/self-hosting/docker",
         "/platform/self-hosting/kubernetes",
@@ -173397,21 +173233,28 @@
           "meta": null,
           "sha256": "9b08ca529580f85816ba6d76bd5ff290b459a4f9f8f64aa7a0d62a72a2e73122",
           "bytes": 64,
-          "line": 11
+          "line": 15
         },
         {
           "lang": "text",
           "meta": null,
           "sha256": "de6ebe076fde243adfdbac0e03b9fd3ec1d73752092e47df1fb8b9b0c3f1826f",
           "bytes": 66,
-          "line": 86
+          "line": 134
         },
         {
           "lang": "text",
           "meta": null,
           "sha256": "8c26e06087ee8ea0ae352d8de5c953711f021888816f40ccee07fab4d7c35613",
           "bytes": 185,
-          "line": 147
+          "line": 195
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "e1e83fa312716af463a38e59577d81587ede75d2837b29bb5ce7d0ab4b2cf3e9",
+          "bytes": 78,
+          "line": 337
         }
       ],
       "links": [
@@ -173541,56 +173384,56 @@
           "meta": null,
           "sha256": "84405c74a75c67ed1bc625e4e34d7b0b9478d45813f33123140b798558b77c1d",
           "bytes": 246,
-          "line": 59
+          "line": 62
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "0c90920382a178af3212ac2d26018c4f0aecb3f9217a14ed5d8488b9bc5e211e",
           "bytes": 246,
-          "line": 78
+          "line": 83
         },
         {
           "lang": "yaml",
           "meta": null,
-          "sha256": "f59ec3275ed7c68f6344730b88ef298e1ce783bbbcd44c3b9739bd41f35f66e8",
-          "bytes": 327,
-          "line": 93
+          "sha256": "e9669197ac2eb69b21bf57c2e2292583d0e0cb83a69cb6ec15eb4a8dd32ba7ea",
+          "bytes": 260,
+          "line": 98
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "5be90d7d7543c70516f4484c8b28763e82fba5f7daa109ea1a4b844be44df315",
           "bytes": 120,
-          "line": 123
+          "line": 127
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "48c99b9c742f1bc6ae99c9012f6b8802b3744d55ac8a7b2d04f0167ca620a501",
           "bytes": 469,
-          "line": 130
+          "line": 134
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "60db81cc5f0caa33c94f16c9b46e61c6a7828eba7476ea1b8a1b5462cd6540c2",
           "bytes": 132,
-          "line": 147
+          "line": 151
         },
         {
           "lang": "yaml",
           "meta": null,
           "sha256": "207088e025099f04bf89601a4f6aad7b26c573440c9069b2109a5e872fb35d3f",
           "bytes": 177,
-          "line": 160
+          "line": 168
         },
         {
           "lang": "yaml",
           "meta": null,
-          "sha256": "306ec6bde91579a1af788025c03f1820346885fb17ef0e830924594486142d3e",
-          "bytes": 595,
-          "line": 175
+          "sha256": "9234270387dfb77ee9f5d500fcb5711be0af308948041ac904e1bf7e2b724f60",
+          "bytes": 442,
+          "line": 183
         },
         {
           "lang": "bash",
@@ -173602,8 +173445,8 @@
         {
           "lang": "bash",
           "meta": null,
-          "sha256": "2b6415fa7efbc8b975a436aca07bccba951ff6829ac2972dca3bd792f25ab804",
-          "bytes": 381,
+          "sha256": "aafa7cb03d80eeb823096c389e83ad4396aff255c65c6bc47eb3f56f975b0b44",
+          "bytes": 423,
           "line": 218
         }
       ],
@@ -173650,21 +173493,6 @@
           "title": "Cloud load balancers",
           "url": "#cloud-load-balancers",
           "depth": 2
-        },
-        {
-          "title": "GKE (GCE ingress)",
-          "url": "#gke-gce-ingress",
-          "depth": 3
-        },
-        {
-          "title": "AWS (ALB ingress)",
-          "url": "#aws-alb-ingress",
-          "depth": 3
-        },
-        {
-          "title": "Azure (Application Gateway)",
-          "url": "#azure-application-gateway",
-          "depth": 3
         },
         {
           "title": "Request size limits",
@@ -173798,122 +173626,63 @@
           "meta": null,
           "sha256": "adb9534026f3b1278df1bfccf46f26d24504226407b3a642fff435567f999188",
           "bytes": 90,
-          "line": 18
-        },
-        {
-          "lang": null,
-          "meta": null,
-          "sha256": "177cfe3918de006c0b0ea4f7196c0bc37fef235e32403d9e9fc1115c9b6a750d",
-          "bytes": 76,
-          "line": 30
-        },
-        {
-          "lang": "yaml",
-          "meta": null,
-          "sha256": "ad130fab18b02e1e22b7229ed4d14696a5abb404e383e9738e0b2bcf4d004d47",
-          "bytes": 243,
-          "line": 37
+          "line": 15
         },
         {
           "lang": null,
           "meta": null,
           "sha256": "3de1f0d92b6fc66b6036bf709f5e2c3429c09c875be0e9fed71fc4f7c041f78a",
           "bytes": 209,
-          "line": 56
+          "line": 29
         },
         {
           "lang": "nginx",
           "meta": null,
           "sha256": "92f6b5107b6579b1ea218dc6f36b81c238dd03a3195c0d1bc35fef734e98ddc9",
           "bytes": 1231,
-          "line": 79
+          "line": 52
         },
         {
           "lang": "yaml",
           "meta": null,
           "sha256": "527385370534168d1ff0dee48ef6974c250be4833e44e959940db7bd6724dd4e",
           "bytes": 252,
-          "line": 123
+          "line": 96
         },
         {
           "lang": "yaml",
           "meta": null,
-          "sha256": "62d37d71f6674c69b5be622b3ecf2822fdc78dc032ceb6e8defe5068dbddbc69",
-          "bytes": 161,
-          "line": 135
+          "sha256": "f9ff957e32454452897ee850bc44f9e2e95ddc837b4ea6b106dbbf9c1f0a34db",
+          "bytes": 260,
+          "line": 108
         },
         {
           "lang": "yaml",
           "meta": null,
           "sha256": "f31f6e2a9591b1019fa1d12673509546a388bc85876c8fab61c42d783f8dc6e1",
           "bytes": 140,
-          "line": 145
-        },
-        {
-          "lang": "yaml",
-          "meta": null,
-          "sha256": "43e95c783ad1c809f1876eed378b33b2d2dc8157a8f5f04b8b6e20f62536a137",
-          "bytes": 193,
-          "line": 168
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "02d05b38e1d1182f20d34c16bdf58e9026a5f64e11f62fe16183558f21324f39",
-          "bytes": 204,
-          "line": 182
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "f3ca729bbdfabb6ada518ee1afcd84bc7d710ab5e37243dc1b624d69fcab2d8d",
-          "bytes": 187,
-          "line": 192
-        },
-        {
-          "lang": "yaml",
-          "meta": null,
-          "sha256": "6b5e520cbae9488eb2d7cb8c4cc0450832ca7ebcb8222eb710eea4646e8f71e4",
-          "bytes": 427,
-          "line": 204
-        },
-        {
-          "lang": "yaml",
-          "meta": null,
-          "sha256": "edb7a4ac5fda081fddad395c9dd729c96209dfdec50c7d10138eebf367af3603",
-          "bytes": 357,
-          "line": 222
-        },
-        {
-          "lang": "yaml",
-          "meta": null,
-          "sha256": "2bbf1bd595c4d8a3234311e5d264058cc14300bb035e105831281dd3183f49de",
-          "bytes": 169,
-          "line": 299
+          "line": 119
         },
         {
           "lang": "yaml",
           "meta": null,
           "sha256": "651c0bd8ef604a501f9f13e7f4dff1445c821c8d861034b4359595cab5ab5534",
-          "bytes": 190,
-          "line": 306
+          "bytes": 169,
+          "line": 196
         },
         {
           "lang": "yaml",
           "meta": null,
           "sha256": "23da1eab30420c92d7a05c42f1ed03dea38591b3e757ed2dbbf6d60f89b295f8",
+          "bytes": 190,
+          "line": 203
+        },
+        {
+          "lang": "yaml",
+          "meta": null,
+          "sha256": "21a19d0ad5bd3a02b3e1f09818086077328041abe610fcbe73f7c9d4d7c596c8",
           "bytes": 335,
-          "line": 327
-        },
-        {
-          "lang": "yaml",
-          "meta": null,
-          "sha256": "21a19d0ad5bd3a02b3e1f09818086077328041abe610fcbe73f7c9d4d7c596c8"
-        },
-        {
-          "lang": "yaml",
-          "meta": null,
-          "sha256": "d708c72d3303db6564628a9b8e2608eb8755e9970b86a6f0488738d583f1442a"
+          "line": 224
         }
       ],
       "links": [
@@ -173927,665 +173696,6 @@
         "/platform/self-hosting/security#the-ssrf-boundary",
         "/platform/self-hosting/security",
         "/platform/self-hosting/object-storage"
-      ],
-      "media": []
-    },
-    {
-      "source": "platform/self-hosting/object-storage.mdx",
-      "url": "/platform/self-hosting/object-storage",
-      "sha256": "feb555b7d2a13f6d8ea50cc3e70221888aa64c5504fbe3f7744c48566630ca46",
-      "bytes": 24843,
-      "frontmatter": {
-        "title": "Object storage",
-        "description": "Configure where Sim stores uploaded files — local disk, AWS S3, Azure Blob, or Google Cloud Storage"
-      },
-      "headings": [
-        {
-          "title": "How the backend is selected",
-          "url": "#how-the-backend-is-selected",
-          "depth": 2
-        },
-        {
-          "title": "Set up AWS S3",
-          "url": "#set-up-aws-s3",
-          "depth": 2
-        },
-        {
-          "title": "Create the buckets",
-          "url": "#create-the-buckets",
-          "depth": 3
-        },
-        {
-          "title": "Configure CORS on every bucket",
-          "url": "#configure-cors-on-every-bucket",
-          "depth": 3
-        },
-        {
-          "title": "Grant access with an IAM policy",
-          "url": "#grant-access-with-an-iam-policy",
-          "depth": 3
-        },
-        {
-          "title": "Configure environment variables",
-          "url": "#configure-environment-variables",
-          "depth": 3
-        },
-        {
-          "title": "S3 bucket reference",
-          "url": "#s3-bucket-reference",
-          "depth": 3
-        },
-        {
-          "title": "Set up Azure Blob Storage",
-          "url": "#set-up-azure-blob-storage",
-          "depth": 2
-        },
-        {
-          "title": "Set up Google Cloud Storage",
-          "url": "#set-up-google-cloud-storage",
-          "depth": 2
-        },
-        {
-          "title": "Create the buckets",
-          "url": "#create-the-buckets-1",
-          "depth": 3
-        },
-        {
-          "title": "Grant access",
-          "url": "#grant-access",
-          "depth": 3
-        },
-        {
-          "title": "Configure environment variables",
-          "url": "#configure-environment-variables-1",
-          "depth": 3
-        },
-        {
-          "title": "GCS bucket reference",
-          "url": "#gcs-bucket-reference",
-          "depth": 3
-        },
-        {
-          "title": "Set up S3-compatible storage",
-          "url": "#set-up-s3-compatible-storage",
-          "depth": 2
-        },
-        {
-          "title": "Apply the configuration",
-          "url": "#apply-the-configuration",
-          "depth": 2
-        },
-        {
-          "title": "Configure incomplete multipart cleanup",
-          "url": "#configure-incomplete-multipart-cleanup",
-          "depth": 2
-        },
-        {
-          "title": "Verify storage",
-          "url": "#verify-storage",
-          "depth": 2
-        },
-        {
-          "title": "Related docs",
-          "url": "#related-docs",
-          "depth": 2
-        }
-      ],
-      "explicitIds": [],
-      "imports": [
-        {
-          "source": "@/components/ui/tabs",
-          "names": [
-            {
-              "local": "Tab",
-              "imported": "Tab"
-            },
-            {
-              "local": "Tabs",
-              "imported": "Tabs"
-            }
-          ]
-        },
-        {
-          "source": "fumadocs-ui/components/callout",
-          "names": [
-            {
-              "local": "Callout",
-              "imported": "Callout"
-            }
-          ]
-        },
-        {
-          "source": "fumadocs-ui/components/steps",
-          "names": [
-            {
-              "local": "Step",
-              "imported": "Step"
-            },
-            {
-              "local": "Steps",
-              "imported": "Steps"
-            }
-          ]
-        }
-      ],
-      "components": [
-        {
-          "name": "Callout",
-          "attributes": {
-            "type": "warn"
-          },
-          "line": 15
-        },
-        {
-          "name": "Steps",
-          "attributes": {},
-          "line": 34
-        },
-        {
-          "name": "Step",
-          "attributes": {},
-          "line": 36
-        },
-        {
-          "name": "Step",
-          "attributes": {},
-          "line": 69
-        },
-        {
-          "name": "Step",
-          "attributes": {},
-          "line": 98
-        },
-        {
-          "name": "Step",
-          "attributes": {},
-          "line": 134
-        },
-        {
-          "name": "Steps",
-          "attributes": {},
-          "line": 248
-        },
-        {
-          "name": "Step",
-          "attributes": {},
-          "line": 250
-        },
-        {
-          "name": "Step",
-          "attributes": {},
-          "line": 312
-        },
-        {
-          "name": "Step",
-          "attributes": {},
-          "line": 343
-        },
-        {
-          "name": "Callout",
-          "attributes": {
-            "type": "warn"
-          },
-          "line": 392
-        },
-        {
-          "name": "Tabs",
-          "attributes": {
-            "items": {
-              "expression": "['Cloudflare R2', 'MinIO', 'RustFS']"
-            }
-          },
-          "line": 400
-        },
-        {
-          "name": "Tab",
-          "attributes": {
-            "value": "Cloudflare R2"
-          },
-          "line": 401
-        },
-        {
-          "name": "Tab",
-          "attributes": {
-            "value": "MinIO"
-          },
-          "line": 417
-        },
-        {
-          "name": "Tab",
-          "attributes": {
-            "value": "RustFS"
-          },
-          "line": 434
-        },
-        {
-          "name": "Tabs",
-          "attributes": {
-            "items": {
-              "expression": "['Docker Compose', 'Kubernetes (Helm)']"
-            }
-          },
-          "line": 455
-        },
-        {
-          "name": "Tab",
-          "attributes": {
-            "value": "Docker Compose"
-          },
-          "line": 456
-        },
-        {
-          "name": "Tab",
-          "attributes": {
-            "value": "Kubernetes (Helm)"
-          },
-          "line": 467
-        },
-        {
-          "name": "Callout",
-          "attributes": {
-            "type": "warn"
-          },
-          "line": 500
-        }
-      ],
-      "expressions": [],
-      "codeFences": [
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "9357955b30e78fb94f98508c0b0e1c46e3216f15beec146863f8914a95dac5eb",
-          "bytes": 589,
-          "line": 39
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "55436a33edc2f534caecb7b814e8ab6746b0a05a7eb6080184d6d7f65b393b7a",
-          "bytes": 387,
-          "line": 65
-        },
-        {
-          "lang": "json",
-          "meta": null,
-          "sha256": "444a94718343bf927d30e9cb1b096fd6dcf8bed47a04e21581125430e78febc4",
-          "bytes": 389,
-          "line": 90
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "39eef3c1f804437b84cdc16f5d5a75f801ef38240c76081a0bd8ac70095e4265",
-          "bytes": 269,
-          "line": 117
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "6a27112a4e6b3b22deb636bb8ac3c4ff21c4a2c83c0508727b1178dbe596ea36",
-          "bytes": 347,
-          "line": 146
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "7c184ba1ab5fcff6c2d785c40d604e837a727c0e407b0f8a999245db0e366b5f",
-          "bytes": 213,
-          "line": 160
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "984e2b7da04c80bd81637173e83fd1dbfd23ee988e1f72a582e7891a5554f2e4",
-          "bytes": 281,
-          "line": 172
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "a5dc3a4b3cffb39ff3caedcdd106c3b8e27dfbceb954d977610acb4f693dabb5",
-          "bytes": 436,
-          "line": 192
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "0dba93c69e9016b16b000a762c7f03ddfb3421ada9719359f7fabb1effe12895",
-          "bytes": 714,
-          "line": 210
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "6e4d77a851c8877f11a61b330c58fcd2be40e501f7e5f048f82e689a90ab690b",
-          "bytes": 325,
-          "line": 247
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "240e031e966a7786b52a6e088f1ab2692b49979aeffe6b6b7ecc2cc21cab0b9d",
-          "bytes": 230,
-          "line": 259
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "89b85b9edb6ec84f218cd1da4e8fd845abecf8ed475c567d9b85fd917ee6f504",
-          "bytes": 296,
-          "line": 270
-        },
-        {
-          "lang": "yaml",
-          "meta": null,
-          "sha256": "53de70b32b786b96cf830f72df4413646d437cbb3db6d72c4a8172db4bd86736",
-          "bytes": 151,
-          "line": 316
-        }
-      ],
-      "links": [
-        "https://aws.amazon.com/s3/",
-        "https://learn.microsoft.com/azure/storage/blobs/",
-        "https://cloud.google.com/storage",
-        "https://docs.aws.amazon.com/AmazonS3/latest/API/API_CreateBucket.html",
-        "https://docs.cloud.google.com/storage/docs/cross-origin",
-        "https://developers.cloudflare.com/r2/",
-        "https://min.io/",
-        "https://rustfs.com/",
-        "https://www.backblaze.com/cloud-storage",
-        "https://developers.cloudflare.com/r2/api/s3/",
-        "https://min.io/docs/minio/linux/index.html",
-        "https://docs.ceph.com/en/latest/radosgw/s3/commons/",
-        "https://rustfs.com/",
-        "/platform/self-hosting/background-jobs#schedule-upload-session-cleanup",
-        "/platform/self-hosting/troubleshooting",
-        "/platform/self-hosting/background-jobs",
-        "/platform/self-hosting/troubleshooting"
-      ],
-      "media": []
-    },
-    {
-      "source": "platform/self-hosting/observability.mdx",
-      "url": "/platform/self-hosting/observability",
-      "sha256": "67531a7393ff739f3ee4fbb51c4b44b54e0bee07d22e5774cc39bd929947c284",
-      "bytes": 11374,
-      "frontmatter": {
-        "title": "Observability",
-        "description": "Health checks, logs, tracing, and what to alert on"
-      },
-      "headings": [
-        {
-          "title": "Health endpoints",
-          "url": "#health-endpoints",
-          "depth": 2
-        },
-        {
-          "title": "Kubernetes probes",
-          "url": "#kubernetes-probes",
-          "depth": 2
-        },
-        {
-          "title": "Logs",
-          "url": "#logs",
-          "depth": 2
-        },
-        {
-          "title": "Redacting PII from logs",
-          "url": "#redacting-pii-from-logs",
-          "depth": 3
-        },
-        {
-          "title": "Metrics",
-          "url": "#metrics",
-          "depth": 2
-        },
-        {
-          "title": "CloudWatch metrics",
-          "url": "#cloudwatch-metrics",
-          "depth": 3
-        },
-        {
-          "title": "What to alert on",
-          "url": "#what-to-alert-on",
-          "depth": 2
-        },
-        {
-          "title": "Telemetry",
-          "url": "#telemetry",
-          "depth": 2
-        },
-        {
-          "title": "Tracing",
-          "url": "#tracing",
-          "depth": 2
-        },
-        {
-          "title": "Related docs",
-          "url": "#related-docs",
-          "depth": 2
-        }
-      ],
-      "explicitIds": [],
-      "imports": [
-        {
-          "source": "fumadocs-ui/components/callout",
-          "names": [
-            {
-              "local": "Callout",
-              "imported": "Callout"
-            }
-          ]
-        }
-      ],
-      "components": [
-        {
-          "name": "Callout",
-          "attributes": {
-            "type": "warn"
-          },
-          "line": 13
-        },
-        {
-          "name": "Callout",
-          "attributes": {
-            "type": "warn"
-          },
-          "line": 45
-        },
-        {
-          "name": "Callout",
-          "attributes": {
-            "type": "warn"
-          },
-          "line": 69
-        },
-        {
-          "name": "Callout",
-          "attributes": {
-            "type": "warn"
-          },
-          "line": 133
-        },
-        {
-          "name": "Callout",
-          "attributes": {
-            "type": "warn"
-          },
-          "line": 164
-        }
-      ],
-      "expressions": [],
-      "codeFences": [
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "07b6e155fe047c59e93c5fbf63e3e4eb331eeb2705f5074e1e5028acbda9f1c0",
-          "bytes": 220,
-          "line": 39
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "0dd8aa17d989b63d622ef45a99189f5149672f5052866c9178b9579b853eb28d",
-          "bytes": 59,
-          "line": 45
-        },
-        {
-          "lang": "yaml",
-          "meta": null,
-          "sha256": "076126c0931b3e1fd1f9f73389fd2302f9d6c806f45809410ae273a51923618c",
-          "bytes": 80,
-          "line": 96
-        }
-      ],
-      "links": [
-        "/platform/self-hosting/verify",
-        "/platform/self-hosting/security#pii-redaction",
-        "/platform/enterprise/data-retention",
-        "/platform/self-hosting/background-jobs",
-        "/platform/self-hosting/verify"
-      ],
-      "media": []
-    },
-    {
-      "source": "platform/self-hosting/redis.mdx",
-      "url": "/platform/self-hosting/redis",
-      "sha256": "96de7179b06aca1377adde853e1ee528aa394bba0f1f5739c73324cc53bac8ee",
-      "bytes": 6715,
-      "frontmatter": {
-        "title": "Redis",
-        "description": "Why Sim requires Redis, what it backs, and how to configure it"
-      },
-      "headings": [
-        {
-          "title": "What it backs",
-          "url": "#what-it-backs",
-          "depth": 2
-        },
-        {
-          "title": "Eviction policy",
-          "url": "#eviction-policy",
-          "depth": 3
-        },
-        {
-          "title": "Configuration",
-          "url": "#configuration",
-          "depth": 2
-        },
-        {
-          "title": "Managed Redis",
-          "url": "#managed-redis",
-          "depth": 3
-        },
-        {
-          "title": "TLS to an IP address",
-          "url": "#tls-to-an-ip-address",
-          "depth": 2
-        },
-        {
-          "title": "Verify Redis",
-          "url": "#verify-redis",
-          "depth": 2
-        },
-        {
-          "title": "Related docs",
-          "url": "#related-docs",
-          "depth": 2
-        }
-      ],
-      "explicitIds": [],
-      "imports": [
-        {
-          "source": "@/components/ui/tabs",
-          "names": [
-            {
-              "local": "Tab",
-              "imported": "Tab"
-            },
-            {
-              "local": "Tabs",
-              "imported": "Tabs"
-            }
-          ]
-        },
-        {
-          "source": "fumadocs-ui/components/callout",
-          "names": [
-            {
-              "local": "Callout",
-              "imported": "Callout"
-            }
-          ]
-        }
-      ],
-      "components": [
-        {
-          "name": "Callout",
-          "attributes": {
-            "type": "error"
-          },
-          "line": 19
-        },
-        {
-          "name": "Tabs",
-          "attributes": {
-            "items": {
-              "expression": "['Docker Compose', 'Kubernetes (Helm)']"
-            }
-          },
-          "line": 35
-        },
-        {
-          "name": "Tab",
-          "attributes": {
-            "value": "Docker Compose"
-          },
-          "line": 36
-        },
-        {
-          "name": "Tab",
-          "attributes": {
-            "value": "Kubernetes (Helm)"
-          },
-          "line": 43
-        }
-      ],
-      "expressions": [],
-      "codeFences": [
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "eb73d81bd9564fdbb8cd1a57ac1eb1bdd906e057d04d5a6414ddbd7b67ff2cc3",
-          "bytes": 103,
-          "line": 52
-        },
-        {
-          "lang": "yaml",
-          "meta": null,
-          "sha256": "59ac0be78ca58845392d8e9d91445a890fad94ebf9659d1ac2a1c0183e04e0c3",
-          "bytes": 97,
-          "line": 84
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "75128b92e81c8670e89b93d25c8a6f695fc5ba9bf9e84c21b3a7a8dd45357014",
-          "bytes": 116,
-          "line": 122
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "f81661b02c93f78580f48d5e525a71d31d59cedd7974bcdcfc00588cf2f070aa",
-          "bytes": 312,
-          "line": 131
-        }
-      ],
-      "links": [
-        "https://learn.microsoft.com/en-us/azure/azure-cache-for-redis/retirement-faq",
-        "/platform/self-hosting/scaling",
-        "/platform/self-hosting/security"
       ],
       "media": []
     },
@@ -174693,25 +173803,74 @@
       "expressions": [],
       "codeFences": [
         {
+          "lang": "yaml",
+          "meta": null,
+          "sha256": "7efcfe7cacbcaf75b6ef41f2f2f5db83c3eaf2beb5943223207cc5f8b409d4b5",
+          "bytes": 665,
+          "line": 62
+        },
+        {
           "lang": "bash",
           "meta": null,
           "sha256": "e98183a5cd9ed5f08ef913ca54e79bed60a90f5c0c74792002473a6ec6216f3d",
           "bytes": 217,
-          "line": 83
+          "line": 96
         },
         {
           "lang": "yaml",
           "meta": null,
           "sha256": "0f8e9078dba82b4e16e68d48738567676bcb778dc21e2eade77261983b5a3aba",
           "bytes": 359,
-          "line": 93
+          "line": 106
         },
         {
           "lang": "yaml",
           "meta": null,
           "sha256": "b583f7765891c42d25988c7bb15fa2a3a7b784ef0e91151ed1983a8942b01fc7",
           "bytes": 334,
-          "line": 115
+          "line": 128
+        },
+        {
+          "lang": "yaml",
+          "meta": null,
+          "sha256": "43e95c783ad1c809f1876eed378b33b2d2dc8157a8f5f04b8b6e20f62536a137",
+          "bytes": 193,
+          "line": 189
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "02d05b38e1d1182f20d34c16bdf58e9026a5f64e11f62fe16183558f21324f39",
+          "bytes": 204,
+          "line": 203
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "f3ca729bbdfabb6ada518ee1afcd84bc7d710ab5e37243dc1b624d69fcab2d8d",
+          "bytes": 53,
+          "line": 213
+        },
+        {
+          "lang": "yaml",
+          "meta": null,
+          "sha256": "ad542713010d5cb960073bec6373fab0711989a31fc5d2bdd9027f61979aa615",
+          "bytes": 159,
+          "line": 217
+        },
+        {
+          "lang": "yaml",
+          "meta": null,
+          "sha256": "435a3dacc927749c49396f8b1f0b9ccfc4b79d3c424dddb0a3ab96b2c2c29b17",
+          "bytes": 484,
+          "line": 228
+        },
+        {
+          "lang": "yaml",
+          "meta": null,
+          "sha256": "8fa20ae4ac8390b12b2fd29c26276c2f68f08c84091d4537c770080018594c4e",
+          "bytes": 414,
+          "line": 247
         }
       ],
       "links": [
@@ -174762,11 +173921,6 @@
           "title": "Enable sandbox access and controls",
           "url": "#enable-sandbox-access-and-controls",
           "depth": 3
-        },
-        {
-          "title": "Promote or roll back a build",
-          "url": "#promote-or-roll-back-a-build",
-          "depth": 2
         },
         {
           "title": "Configure other code images",
@@ -174900,7 +174054,7 @@
           "lang": "dotenv",
           "meta": null,
           "sha256": "e036496152ccf50ff8914165814f63b6c1b9d5a7c397454fb3a687ec758f06a5",
-          "bytes": 262,
+          "bytes": 301,
           "line": 82
         },
         {
@@ -174916,55 +174070,6 @@
           "sha256": "cd77e6db52271afc4244df5a9b3cac58fba1aa0f3ba79415982adb7557e8d5c6",
           "bytes": 139,
           "line": 122
-        },
-        {
-          "lang": "yaml",
-          "meta": null,
-          "sha256": "dc91b217c082194d6802980dc7c39f325735161841671c08f2ce5a3039eeac64",
-          "bytes": 316,
-          "line": 159
-        },
-        {
-          "lang": "yaml",
-          "meta": null,
-          "sha256": "d1172096e91283bad230bf0dd58b707b9e84a6c2ded3285dd2a316d8c41f2d1e",
-          "bytes": 398,
-          "line": 217
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "26f76c63372af6719e982068b79e3529b1b741794512fb706cdeb2c5d4b9dc6f",
-          "bytes": 407,
-          "line": 265
-        },
-        {
-          "lang": "yaml",
-          "meta": null,
-          "sha256": "c8fccc74417a28695a4990b88256a65c3c8f5d4de604399274316894f6978e2d",
-          "bytes": 137,
-          "line": 321
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "ff167fa2e294ffcc39ee7cbc155f7dfe5cc879fdf5c8d519cafdafe407d7ac4e",
-          "bytes": 55,
-          "line": 342
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "df790200d0bf869d634b8a6fb573356b2f2114cfada800837daf28aacac46198",
-          "bytes": 208,
-          "line": 350
-        },
-        {
-          "lang": "yaml",
-          "meta": null,
-          "sha256": "eecfe88b395d0c94f2b4b11d6c58d51fed7914a1bc13cca199dae94c55c9ae56",
-          "bytes": 299,
-          "line": 359
         }
       ],
       "links": [
@@ -175079,35 +174184,91 @@
           "meta": null,
           "sha256": "6d56d9453ee52a49d2dc12540f7c190354b0624ef1ac23bbded9c7ee40aa639f",
           "bytes": 131,
-          "line": 24
+          "line": 26
         },
         {
           "lang": "yaml",
           "meta": null,
           "sha256": "8c382d74d832410c9c2ee0df5bf225951474f715ec638f0fd5ead7648601f1ba",
           "bytes": 140,
-          "line": 44
+          "line": 46
         },
         {
           "lang": "yaml",
           "meta": null,
           "sha256": "87dd4fd553ca2c5b50cb2459cc2411cb7a5f2cf5805c7019482f3d6060cca458",
           "bytes": 43,
-          "line": 61
+          "line": 63
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "973060d6289adb956c0e24441d547751e58f731c47962b3949672a61bee7ea10",
           "bytes": 71,
-          "line": 91
+          "line": 95
         },
         {
           "lang": "yaml",
           "meta": null,
-          "sha256": "c9c13d672d61503cefa87f564b69639b616f8d40025c1fe4bee7d7419cee09ac",
-          "bytes": 477,
-          "line": 131
+          "sha256": "e32a50eca5c27cbebb92cc41d4e34ece13b97bc6206502c06ac9d504fb281241",
+          "bytes": 508,
+          "line": 133
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "3219aa4a21768511924e33a152be600a99455b2b4c489c44367b22048bdb6123",
+          "bytes": 93,
+          "line": 176
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "154ab327aba5eacbc82e9d4ce1b7817e9e8b325dabfd87ea9445b8f7491896a0",
+          "bytes": 44,
+          "line": 186
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "285bd7a4138c3cb004b974e9a555b0bbff6c7a4fc42fbc0ceb77b03142881a35",
+          "bytes": 27,
+          "line": 196
+        },
+        {
+          "lang": "yaml",
+          "meta": null,
+          "sha256": "6b5c120204536ab97c1875cc357be220366e5db49a1028b73e882ea3e5f06ba7",
+          "bytes": 158,
+          "line": 202
+        },
+        {
+          "lang": "text",
+          "meta": null,
+          "sha256": "0730564a1577a056eea1af5ac0b6c7b92e4a0c6bc295a4a60e65de530714e8ea",
+          "bytes": 113,
+          "line": 223
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "07b6e155fe047c59e93c5fbf63e3e4eb331eeb2705f5074e1e5028acbda9f1c0",
+          "bytes": 220,
+          "line": 322
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "f990d513d4ef459f3065dbab4f0f4770f0b2654c1868d895f2b19c7a02394017",
+          "bytes": 32,
+          "line": 328
+        },
+        {
+          "lang": "yaml",
+          "meta": null,
+          "sha256": "076126c0931b3e1fd1f9f73389fd2302f9d6c806f45809410ae273a51923618c",
+          "bytes": 80,
+          "line": 375
         }
       ],
       "links": [
@@ -175131,11 +174292,6 @@
         "description": "Secrets, network boundaries, code sandboxing, and the settings to review before going live"
       },
       "headings": [
-        {
-          "title": "Pre-launch checklist",
-          "url": "#pre-launch-checklist",
-          "depth": 2
-        },
         {
           "title": "Secrets",
           "url": "#secrets",
@@ -175194,11 +174350,6 @@
         {
           "title": "PII redaction",
           "url": "#pii-redaction",
-          "depth": 2
-        },
-        {
-          "title": "Postgres on Compose",
-          "url": "#postgres-on-compose",
           "depth": 2
         },
         {
@@ -175282,58 +174433,65 @@
         {
           "lang": "bash",
           "meta": null,
+          "sha256": "5f4477e95b72bcf7f920c4a9fbaaf4958142b6677e986a9654587503c7334574",
+          "bytes": 75,
+          "line": 49
+        },
+        {
+          "lang": "bash",
+          "meta": null,
           "sha256": "d6c1bc7d7a1d0ac8476e5b0c0819755beb9d67564e8c0aae8ad0e49a88cc56b2",
           "bytes": 307,
-          "line": 67
+          "line": 61
         },
         {
           "lang": "yaml",
           "meta": null,
           "sha256": "d2548fced54a0f26df513f23562741d37cf411569e6070c0e5e83af42dea923f",
           "bytes": 30,
-          "line": 86
+          "line": 80
         },
         {
           "lang": "yaml",
           "meta": null,
           "sha256": "4b119b9923af4a285af84dfe3ff39b5a42278ddbda2d450a0b9da7afeb27fbfd",
           "bytes": 129,
-          "line": 94
+          "line": 88
         },
         {
           "lang": "yaml",
           "meta": null,
           "sha256": "c7eafa17557a907301c356e29825c7d8aec106fee20fc55d7346411eced8545d",
           "bytes": 297,
-          "line": 103
+          "line": 99
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "5380d663506380272ec502d0cceaef927d173f2836daec02c78c0fc892769919",
           "bytes": 79,
-          "line": 138
+          "line": 132
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "4fd1ce391cf85e5093c6348b4d57dac12c1302939037c308314bd8e12c260b38",
           "bytes": 117,
-          "line": 180
+          "line": 174
         },
         {
           "lang": "yaml",
           "meta": null,
           "sha256": "97a9e97bd237a84b46a8dd55ddde2685442b763d4b00279d9b4d6db05883cfae",
           "bytes": 110,
-          "line": 211
+          "line": 205
         },
         {
           "lang": "yaml",
           "meta": null,
           "sha256": "dd2274ef28334de3fd41b204f57e8af3c3fba12c3af4457c44234c72da35b56c",
           "bytes": 551,
-          "line": 222
+          "line": 216
         }
       ],
       "links": [
@@ -175615,70 +174773,84 @@
           "meta": null,
           "sha256": "fdc9382fa13eeae01d99353655f8fe09c23a59e44f3bc979ca09a95e9fdad180",
           "bytes": 25,
-          "line": 16
+          "line": 20
         },
         {
           "lang": "bash",
           "meta": null,
-          "sha256": "3303961098245a66cb9e784f3c477a0694cca631e5f21ca73c22e11d9fedce55",
-          "bytes": 376,
-          "line": 47
+          "sha256": "6b04bdd2013ef518a337eebe93086ab9d70c5945aca8d4fdad91730721e3a5f1",
+          "bytes": 295,
+          "line": 75
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "feb3e18b75486b7c394f03202d9d0c9988cb9b5414b871bb1e1c9e714290b36f",
           "bytes": 156,
-          "line": 65
+          "line": 97
         },
         {
           "lang": "bash",
           "meta": null,
-          "sha256": "3b168f145fe9e4f696fb683cb50a6d0cf2e1d87d8c3423e6363973c99bb2f276",
-          "bytes": 320,
-          "line": 93
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "c5a65043e9f6e56cc008680976a8f175be94e52290ad74f51dbd3a837425c544",
-          "bytes": 272,
-          "line": 110
+          "sha256": "48edc143c0d7224746328d3f140cc9f9b3dbcdae457b72d5208df0cd0ed4c91b",
+          "bytes": 179,
+          "line": 127
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "62b5bbf5c8dfa8f5e9fa0a8deadd465ba2329845914ab9a6f482ed8c5a50fb04",
           "bytes": 114,
-          "line": 120
+          "line": 134
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "167e5c8ef5d9d69c7f291b1ec1b06257219dac69ffa9beb0c2049ada4f8f8b63",
+          "bytes": 205,
+          "line": 141
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "cf33dbf66f2ba9a60b57a3a378e408078ebb0cb6d4c6c0a814c3927329f81a4a",
+          "bytes": 305,
+          "line": 155
         },
         {
           "lang": "bash",
           "meta": null,
           "sha256": "16eedc8fd9f8c687ea53d7bb41cdf432d360f8af5aacc79bb1d68c5a5b4c8ed6",
           "bytes": 112,
-          "line": 126
+          "line": 163
         },
         {
           "lang": "bash",
           "meta": null,
-          "sha256": "02d668fc71ca114a5011b0ed94aa52605b6ea8f14acd9c8b19625ca7fb4ca224",
-          "bytes": 510,
-          "line": 107
+          "sha256": "7af5f09b58c3de9e02cf3c7cb14e39d18bad854128fada0bcd2424a22283f5ca",
+          "bytes": 51,
+          "line": 184
         },
         {
           "lang": "bash",
           "meta": null,
-          "sha256": "5eed46a3e2b7a5964659f27fd7e0dc6ada88a33477bdde1f43762abf01690de4",
-          "bytes": 148,
-          "line": 138
+          "sha256": "597e7ec3296239b8aa6a2c4b86d808555d08a973453904274265f62689ddcbb4",
+          "bytes": 218,
+          "line": 193
         },
         {
           "lang": "bash",
           "meta": null,
-          "sha256": "d26f485bd0d3d8f97660a88a62633bbe790d3041d12fd037594b86c77a4be76e",
-          "bytes": 123,
-          "line": 147
+          "sha256": "4e6b213ffb81f7207fd73a33176527d22d7d474efbbed4c72aa6e14db89fff2a",
+          "bytes": 303,
+          "line": 204
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "904ed5916da4e8b22e3dba11687fb1fcec3caeb4eb6bea69b1f85e18f20397f6",
+          "bytes": 96,
+          "line": 236
         }
       ],
       "links": [
@@ -175692,104 +174864,6 @@
         "/platform/self-hosting/security#account-token-sealing",
         "/platform/self-hosting/verify",
         "/platform/self-hosting/security"
-      ],
-      "media": []
-    },
-    {
-      "source": "platform/self-hosting/verify.mdx",
-      "url": "/platform/self-hosting/verify",
-      "sha256": "49c999c896be6c8811064f23a4f9bbf5c7c88d5a0bc6569faced35b4d29cdc21",
-      "bytes": 9693,
-      "frontmatter": {
-        "title": "Verify your install",
-        "description": "Check authentication, collaboration, execution, storage, and scheduled jobs"
-      },
-      "headings": [
-        {
-          "title": "Run doctor",
-          "url": "#sim-setup-doctor",
-          "depth": 2
-        },
-        {
-          "title": "Core checks",
-          "url": "#checklist",
-          "depth": 2
-        },
-        {
-          "title": "Feature checks",
-          "url": "#feature-checks",
-          "depth": 2
-        },
-        {
-          "title": "Infrastructure checks",
-          "url": "#infrastructure-checks",
-          "depth": 2
-        },
-        {
-          "title": "Read failures",
-          "url": "#reading-the-failures",
-          "depth": 2
-        }
-      ],
-      "explicitIds": [],
-      "imports": [
-        {
-          "source": "fumadocs-ui/components/callout",
-          "names": [
-            {
-              "local": "Callout",
-              "imported": "Callout"
-            }
-          ]
-        }
-      ],
-      "components": [
-        {
-          "name": "Callout",
-          "attributes": {
-            "type": "warn"
-          },
-          "line": 28
-        },
-        {
-          "name": "Callout",
-          "attributes": {
-            "type": "warn"
-          },
-          "line": 62
-        }
-      ],
-      "expressions": [],
-      "codeFences": [
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "76422de41fcefba9fc85682b50cf9b41f5990ec1b095efb82638f80ac1d0bdc7",
-          "bytes": 20,
-          "line": 14
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "4bde2b6da1a9f94350d13570dfb6a14c14c2810c06e0c76cc9b7a41045c95bef",
-          "bytes": 224,
-          "line": 63
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "cc57f42eda5615eb970b3186a04e5980abddc594f8ec674656f588cc53cf0232",
-          "bytes": 153,
-          "line": 77
-        }
-      ],
-      "links": [
-        "/platform/self-hosting/docker#the-sim-setup-cli",
-        "/platform/self-hosting/object-storage",
-        "/platform/self-hosting/environment-variables#knowledge-bases",
-        "/platform/self-hosting/background-jobs",
-        "/platform/self-hosting/networking",
-        "/platform/self-hosting/troubleshooting"
       ],
       "media": []
     },
@@ -176717,6 +175791,13 @@
           "sha256": "b47b752aa05ada4c5cc86ae0288d5ddd6962cc494914734782a2e1af473dc702",
           "bytes": 166,
           "line": 178
+        },
+        {
+          "lang": "yaml",
+          "meta": "title=\".gitlab-ci.yml\"",
+          "sha256": "7e40178ce02cf63c85e7d6a2cafba299c4e730d2db35cef0a2fd296bd91923a4",
+          "bytes": 1473,
+          "line": 227
         },
         {
           "lang": "bash",
@@ -179141,6 +178222,13 @@
         {
           "lang": "javascript",
           "meta": null,
+          "sha256": "3c6566bf7e03b6a0641d4c06005f6a4ff86f6438c5eba53d6ac0ac0280141a4c",
+          "bytes": 87,
+          "line": 419
+        },
+        {
+          "lang": "javascript",
+          "meta": null,
           "sha256": "f7ca09ccd61241d163536e54d82c9b4a1756ec2e8a208059ba134302eaa7e0e1",
           "bytes": 250,
           "line": 419
@@ -180867,8 +179955,8 @@
         {
           "lang": "json",
           "meta": null,
-          "sha256": "d01359a0de1c12a13776597fd61dc2ddfe654c488262fb0f943ced0a8ebfeac5",
-          "bytes": 181,
+          "sha256": "5271769fc54b14785526e62baefb70baa6c502218dd6e2b180c525d8eda6f7be",
+          "bytes": 304,
           "line": 134
         }
       ],
@@ -181029,11 +180117,6 @@
         {
           "title": "Abort",
           "url": "#abort",
-          "depth": 3
-        },
-        {
-          "title": "Reconnect",
-          "url": "#reconnect",
           "depth": 3
         },
         {
@@ -221401,635 +220484,6 @@
     },
     {
       "file": "openapi-v2-resources.json",
-      "path": "/api/v2/organizations/{organizationId}/permission-groups/{groupId}/members",
-      "method": "GET",
-      "operationId": "listPermissionGroupMembers",
-      "tags": [
-        "Permission Groups"
-      ],
-      "urls": [
-        "/api-reference/permission-groups/listPermissionGroupMembers"
-      ],
-      "sha256": "a53744167dc620b8cf8a4fff1ce3605157d0acae600bbb89a074a119758228ed",
-      "security": [
-        {
-          "apiKey": []
-        },
-        {
-          "oauthBearer": [
-            "api:read"
-          ]
-        }
-      ],
-      "operation": {
-        "operationId": "listPermissionGroupMembers",
-        "summary": "List permission group members",
-        "description": "List explicit membership assignments in a permission group with cursor pagination. An empty inherit group applies to everyone in its workspaces. Requires organization Admin or owner access and active Access Control. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
-        "x-sim-operation": "permission_groups.members.list",
-        "x-oauth-scope": "api:read",
-        "tags": [
-          "Permission Groups"
-        ],
-        "security": [
-          {
-            "apiKey": []
-          },
-          {
-            "oauthBearer": [
-              "api:read"
-            ]
-          }
-        ],
-        "parameters": [
-          {
-            "name": "organizationId",
-            "in": "path",
-            "required": true,
-            "description": "Organization that owns the permission groups.",
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "description": "Organization that owns the permission groups."
-            }
-          },
-          {
-            "name": "groupId",
-            "in": "path",
-            "required": true,
-            "description": "Permission group identifier.",
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "description": "Permission group identifier."
-            }
-          },
-          {
-            "name": "sortBy",
-            "in": "query",
-            "required": false,
-            "description": "Field used to sort the result.",
-            "schema": {
-              "default": "assignedAt",
-              "description": "Field used to sort the result.",
-              "type": "string",
-              "enum": [
-                "assignedAt",
-                "userId"
-              ]
-            }
-          },
-          {
-            "name": "sortOrder",
-            "in": "query",
-            "required": false,
-            "description": "Sort direction.",
-            "schema": {
-              "default": "asc",
-              "description": "Sort direction.",
-              "type": "string",
-              "enum": [
-                "asc",
-                "desc"
-              ]
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "description": "Maximum group members to return per page. Must be a whole number from 1 to 100. Defaults to 50.",
-            "schema": {
-              "default": 50,
-              "description": "Maximum group members to return per page. Must be a whole number from 1 to 100. Defaults to 50.",
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 100
-            }
-          },
-          {
-            "name": "cursor",
-            "in": "query",
-            "required": false,
-            "description": "Opaque cursor from the previous page. Send it back with the same sort and filters; only `limit` may change. Change anything else and pagination must restart without a cursor.",
-            "schema": {
-              "description": "Opaque cursor from the previous page. Send it back with the same sort and filters; only `limit` may change. Change anything else and pagination must restart without a cursor.",
-              "type": "string",
-              "minLength": 1
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "A page of explicit group membership assignments.",
-            "headers": {
-              "X-RateLimit-Limit": {
-                "$ref": "#/components/headers/X-RateLimit-Limit"
-              },
-              "X-RateLimit-Remaining": {
-                "$ref": "#/components/headers/X-RateLimit-Remaining"
-              },
-              "X-RateLimit-Reset": {
-                "$ref": "#/components/headers/X-RateLimit-Reset"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ListPermissionGroupMembersResponse"
-                },
-                "examples": {
-                  "example1": {
-                    "summary": "Response example 1",
-                    "value": {
-                      "data": [
-                        {
-                          "id": "assignment-123",
-                          "userId": "user-123",
-                          "assignedAt": "2026-06-01T09:00:00.000Z",
-                          "userName": "Example Member",
-                          "userEmail": "member@example.com",
-                          "userImage": null
-                        }
-                      ],
-                      "nextCursor": null
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimited"
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalError"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        }
-      },
-      "pathParameters": []
-    },
-    {
-      "file": "openapi-v2-resources.json",
-      "path": "/api/v2/organizations/{organizationId}/permission-groups/{groupId}/members",
-      "method": "POST",
-      "operationId": "addPermissionGroupMember",
-      "tags": [
-        "Permission Groups"
-      ],
-      "urls": [
-        "/api-reference/permission-groups/addPermissionGroupMember"
-      ],
-      "sha256": "d68bd8b1a61f09232420938ff9ee0792b480c594e277db5d29c508acb23c30dc",
-      "security": [
-        {
-          "apiKey": []
-        },
-        {
-          "oauthBearer": [
-            "api:write"
-          ]
-        }
-      ],
-      "operation": {
-        "operationId": "addPermissionGroupMember",
-        "summary": "Add permission group member",
-        "description": "Assign an organization member to a permission group. An existing assignment or membership in another group targeting the same workspace returns a conflict. Requires organization Admin or owner access and active Access Control. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
-        "x-sim-operation": "permission_groups.members.add",
-        "x-oauth-scope": "api:write",
-        "tags": [
-          "Permission Groups"
-        ],
-        "security": [
-          {
-            "apiKey": []
-          },
-          {
-            "oauthBearer": [
-              "api:write"
-            ]
-          }
-        ],
-        "parameters": [
-          {
-            "name": "organizationId",
-            "in": "path",
-            "required": true,
-            "description": "Organization that owns the permission groups.",
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "description": "Organization that owns the permission groups."
-            }
-          },
-          {
-            "name": "groupId",
-            "in": "path",
-            "required": true,
-            "description": "Permission group identifier.",
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "description": "Permission group identifier."
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "description": "The organization member to assign to this group.",
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AddPermissionGroupMemberRequest"
-              },
-              "examples": {
-                "example1": {
-                  "summary": "Request example 1",
-                  "value": {
-                    "userId": "user-123"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "The new explicit membership assignment.",
-            "headers": {
-              "X-RateLimit-Limit": {
-                "$ref": "#/components/headers/X-RateLimit-Limit"
-              },
-              "X-RateLimit-Remaining": {
-                "$ref": "#/components/headers/X-RateLimit-Remaining"
-              },
-              "X-RateLimit-Reset": {
-                "$ref": "#/components/headers/X-RateLimit-Reset"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AddPermissionGroupMemberResponse"
-                },
-                "examples": {
-                  "example1": {
-                    "summary": "Response example 1",
-                    "value": {
-                      "data": {
-                        "id": "assignment-123",
-                        "permissionGroupId": "group-123",
-                        "organizationId": "org-123",
-                        "userId": "user-123",
-                        "assignedBy": "admin-123",
-                        "assignedAt": "2026-06-01T09:00:00.000Z"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "409": {
-            "$ref": "#/components/responses/Conflict"
-          },
-          "413": {
-            "$ref": "#/components/responses/PayloadTooLarge"
-          },
-          "415": {
-            "$ref": "#/components/responses/UnsupportedMediaType"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimited"
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalError"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        }
-      },
-      "pathParameters": []
-    },
-    {
-      "file": "openapi-v2-resources.json",
-      "path": "/api/v2/organizations/{organizationId}/permission-groups/{groupId}/members/{userId}",
-      "method": "DELETE",
-      "operationId": "removePermissionGroupMember",
-      "tags": [
-        "Permission Groups"
-      ],
-      "urls": [
-        "/api-reference/permission-groups/removePermissionGroupMember"
-      ],
-      "sha256": "1f4fe3f23e589c7e20e4dc46c47ec51e4ace4646e24a4f3dd771ba3932135b70",
-      "security": [
-        {
-          "apiKey": []
-        },
-        {
-          "oauthBearer": [
-            "api:write"
-          ]
-        }
-      ],
-      "operation": {
-        "operationId": "removePermissionGroupMember",
-        "summary": "Remove permission group member",
-        "description": "Remove a member by user identifier. Removing the last member from an inherit group makes it govern everyone in its workspaces; a conflicting all-member group prevents the removal. Requires organization Admin or owner access and active Access Control. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
-        "x-sim-operation": "permission_groups.members.remove",
-        "x-oauth-scope": "api:write",
-        "tags": [
-          "Permission Groups"
-        ],
-        "security": [
-          {
-            "apiKey": []
-          },
-          {
-            "oauthBearer": [
-              "api:write"
-            ]
-          }
-        ],
-        "parameters": [
-          {
-            "name": "organizationId",
-            "in": "path",
-            "required": true,
-            "description": "Organization that owns the permission groups.",
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "description": "Organization that owns the permission groups."
-            }
-          },
-          {
-            "name": "groupId",
-            "in": "path",
-            "required": true,
-            "description": "Permission group identifier.",
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "description": "Permission group identifier."
-            }
-          },
-          {
-            "name": "userId",
-            "in": "path",
-            "required": true,
-            "description": "User identifier of the member to remove.",
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "description": "User identifier of the member to remove."
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Acknowledgement that the explicit assignment was removed.",
-            "headers": {
-              "X-RateLimit-Limit": {
-                "$ref": "#/components/headers/X-RateLimit-Limit"
-              },
-              "X-RateLimit-Remaining": {
-                "$ref": "#/components/headers/X-RateLimit-Remaining"
-              },
-              "X-RateLimit-Reset": {
-                "$ref": "#/components/headers/X-RateLimit-Reset"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RemovePermissionGroupMemberResponse"
-                },
-                "examples": {
-                  "example1": {
-                    "summary": "Response example 1",
-                    "value": {
-                      "data": {
-                        "userId": "user-123",
-                        "deleted": true
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "409": {
-            "$ref": "#/components/responses/Conflict"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimited"
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalError"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        }
-      },
-      "pathParameters": []
-    },
-    {
-      "file": "openapi-v2-resources.json",
-      "path": "/api/v2/organizations/{organizationId}/permission-groups/{groupId}/members/bulk",
-      "method": "POST",
-      "operationId": "bulkAddPermissionGroupMembers",
-      "tags": [
-        "Permission Groups"
-      ],
-      "urls": [
-        "/api-reference/permission-groups/bulkAddPermissionGroupMembers"
-      ],
-      "sha256": "f862b141c2c6a3d00b49adb30573ffb980d64f5cddfbfea60abbbc4396bfb80b",
-      "security": [
-        {
-          "apiKey": []
-        },
-        {
-          "oauthBearer": [
-            "api:write"
-          ]
-        }
-      ],
-      "operation": {
-        "operationId": "bulkAddPermissionGroupMembers",
-        "summary": "Bulk add permission group members",
-        "description": "Assign up to 1000 selected organization members, or the entire organization roster, atomically. Existing assignments are skipped and users outside the organization are ignored. Any overlapping membership conflict rejects the entire batch. Requires organization Admin or owner access and active Access Control. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
-        "x-sim-operation": "permission_groups.members.bulk_add",
-        "x-oauth-scope": "api:write",
-        "tags": [
-          "Permission Groups"
-        ],
-        "security": [
-          {
-            "apiKey": []
-          },
-          {
-            "oauthBearer": [
-              "api:write"
-            ]
-          }
-        ],
-        "parameters": [
-          {
-            "name": "organizationId",
-            "in": "path",
-            "required": true,
-            "description": "Organization that owns the permission groups.",
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "description": "Organization that owns the permission groups."
-            }
-          },
-          {
-            "name": "groupId",
-            "in": "path",
-            "required": true,
-            "description": "Permission group identifier.",
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "description": "Permission group identifier."
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "description": "Selected organization members or the entire current organization roster.",
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BulkAddPermissionGroupMembersRequest"
-              },
-              "examples": {
-                "example1": {
-                  "summary": "Request example 1",
-                  "value": {
-                    "userIds": [
-                      "user-123"
-                    ]
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Counts of added members and existing assignments skipped.",
-            "headers": {
-              "X-RateLimit-Limit": {
-                "$ref": "#/components/headers/X-RateLimit-Limit"
-              },
-              "X-RateLimit-Remaining": {
-                "$ref": "#/components/headers/X-RateLimit-Remaining"
-              },
-              "X-RateLimit-Reset": {
-                "$ref": "#/components/headers/X-RateLimit-Reset"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BulkAddPermissionGroupMembersResponse"
-                },
-                "examples": {
-                  "example1": {
-                    "summary": "Response example 1",
-                    "value": {
-                      "data": {
-                        "added": 1,
-                        "skipped": 0
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "409": {
-            "$ref": "#/components/responses/Conflict"
-          },
-          "413": {
-            "$ref": "#/components/responses/PayloadTooLarge"
-          },
-          "415": {
-            "$ref": "#/components/responses/UnsupportedMediaType"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimited"
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalError"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        }
-      },
-      "pathParameters": []
-    },
-    {
-      "file": "openapi-v2-resources.json",
       "path": "/api/v2/organizations",
       "method": "GET",
       "operationId": "listOrganizations",
@@ -232044,11 +230498,6 @@
       "sha256": "34cb71586b61e038814a5dc0e91faaf5e973f9798c8bf800cc772edead16eba8"
     },
     {
-      "path": "static/enterprise/scim-group-mappings.png",
-      "bytes": 31836,
-      "sha256": "061c97bb9ae46d98178dd14e91aa9d0ca4e51b97dafa9548dd762c25de66ac40"
-    },
-    {
       "path": "static/enterprise/sso-domains.png",
       "bytes": 53039,
       "sha256": "c9a225262d207481012ae24d43894a95df5170124c39fba3145909957fdfe5c8"
@@ -232122,11 +230571,6 @@
       "path": "static/files/editor/overview.png",
       "bytes": 33521,
       "sha256": "38707cf8137ef658d070821489e1f49c930510e97420e8f3cf8f3b72677cc490"
-    },
-    {
-      "path": "static/fonts/Soehne-Kraftig.ttf",
-      "bytes": 96964,
-      "sha256": "3c6fd989e66f7b325f08f9dc194523c49e76f2cedfa98268b86bf6938c35910b"
     },
     {
       "path": "static/getting-started/first-run.webp",
@@ -232305,8 +230749,8 @@
     },
     {
       "path": "static/search/connect-account-details.png",
-      "bytes": 39639,
-      "sha256": "37a97cb1ecbbe493bcc87f791d9ea1be067311bfca126d74a87e087fe9f28c57"
+      "bytes": 35262,
+      "sha256": "504e093f76d257ed992cc9f50fe0a49d400aaa4fbba8f36095b155d77cdedb24"
     },
     {
       "path": "static/search/connect-account.png",

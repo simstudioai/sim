@@ -4,6 +4,7 @@ import { and, eq } from 'drizzle-orm'
 import type { DbOrTx } from '@/lib/db/types'
 import {
   DEPLOYMENT_READINESS_COMPONENTS,
+  type DeploymentAuditActor,
   enqueueWorkflowDeploymentPreparation,
 } from '@/lib/workflows/deployment-outbox'
 import { prepareWorkflowVersionActivation } from '@/lib/workflows/persistence/deployment-operations'
@@ -16,6 +17,7 @@ interface ReactivateDeployedVersionParams {
   workflowId: string
   version: number
   userId: string
+  auditActor: DeploymentAuditActor
   requestId: string
   promoteRunId: string
 }
@@ -112,6 +114,7 @@ export async function reactivateDeployedVersionInTx(
        */
       workspaceId: null,
       subjectUserId: null,
+      subjectHoldsGrants: false,
     },
     tx
   )
@@ -129,6 +132,7 @@ export async function reactivateDeployedVersionInTx(
     .where(eq(workflow.id, workflowId))
 
   let outboxEventId: string | undefined
+  // permission-group-exempt: triggers.webhook — undo restores the version that was live before the sync, so it creates no trigger, and a refusal would leave the all-or-nothing undo half applied
   const prepared = await prepareWorkflowVersionActivation({
     workflowId,
     deploymentVersionId: versionRow.id,
@@ -149,6 +153,7 @@ export async function reactivateDeployedVersionInTx(
         deploymentVersionId: operation.deploymentVersionId,
         version: operation.version,
         userId,
+        auditActor: params.auditActor,
         requestId,
         checkpoints: {},
       })

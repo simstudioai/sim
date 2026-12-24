@@ -1,7 +1,6 @@
 import { getErrorMessage } from '@sim/utils/errors'
 import { escapeLikePattern } from '@sim/utils/string'
 import {
-  FILE_SEARCH_CANDIDATE_LITERAL_CHARS,
   FILE_SEARCH_MAX_QUERY_LENGTH,
   FILE_SEARCH_MIN_QUERY_LENGTH,
 } from '@/lib/workspace-files/search/constants'
@@ -31,10 +30,10 @@ export interface CompiledFileSearchPattern {
   /** The operand for `LIKE` / `ILIKE` in exact mode, or `~` / `~*` in regex mode. */
   sqlPattern: string
   /**
-   * OR-ed literal seeds, each short enough to sit whole inside one long-line fragment, used only
-   * to select conservative candidates. `null` when the pattern guarantees none.
+   * OR-ed literals of at least three characters, one of which every match contains, used only to
+   * select conservative candidates. `null` when the pattern guarantees none.
    */
-  candidateSeeds: string[] | null
+  candidateLiterals: string[] | null
   /** Exact text to locate for a literal query; regex offsets are resolved by PostgreSQL. */
   literalText: string | null
   /**
@@ -74,7 +73,7 @@ function findLiteralMatchRange(line: string, query: string, caseSensitive: boole
 
   const originalStarts: number[] = []
   const originalEnds: number[] = []
-  for (let offset = 0; offset < line.length; ) {
+  for (let offset = 0; offset < line.length;) {
     const codePoint = line.codePointAt(offset)
     if (codePoint === undefined) break
     const character = String.fromCodePoint(codePoint)
@@ -109,7 +108,7 @@ function compileExactPattern(query: string): CompiledFileSearchPattern {
     mode: 'exact',
     caseSensitive,
     sqlPattern: `%${escapeLikePattern(query)}%`,
-    candidateSeeds: [[...query].slice(0, FILE_SEARCH_CANDIDATE_LITERAL_CHARS).join('')],
+    candidateLiterals: [query],
     literalText: query,
     findMatchRange: (segment) => findLiteralMatchRange(segment, query, caseSensitive),
   }
@@ -143,7 +142,7 @@ function compileRegexPattern(query: string): CompiledFileSearchPattern {
     mode: 'regex',
     caseSensitive,
     sqlPattern: analysis.postgresSource,
-    candidateSeeds: analysis.candidateLiterals,
+    candidateLiterals: analysis.candidateLiterals,
     literalText: null,
     findMatchRange: () => null,
   }

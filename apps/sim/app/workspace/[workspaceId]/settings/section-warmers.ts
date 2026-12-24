@@ -1,6 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query'
 import type { SettingsSection } from '@/app/workspace/[workspaceId]/settings/navigation'
-import { forkLineageQueryOptions } from '@/ee/workspace-forking/hooks/workspace-fork'
 import { apiKeysQueryOptions } from '@/hooks/queries/api-key-list'
 import { customToolsQueryOptions } from '@/hooks/queries/custom-tools'
 import {
@@ -9,7 +8,6 @@ import {
 } from '@/hooks/queries/environment'
 import { pendingInvitationsQueryOptions } from '@/hooks/queries/invitations'
 import { mcpServersQueryOptions } from '@/hooks/queries/mcp'
-import { organizationBillingSummaryOptions } from '@/hooks/queries/organization-billing-summary'
 import { subscriptionDataQueryOptions } from '@/hooks/queries/subscription-data'
 import { workspaceCredentialListQueryOptions } from '@/hooks/queries/utils/fetch-workspace-credentials'
 import { prefetchQueryOnIntent } from '@/hooks/queries/utils/prefetch-query-on-intent'
@@ -45,11 +43,9 @@ export const SECTION_MODULES = {
   organization: () =>
     import('@/app/workspace/[workspaceId]/settings/components/team-management/team-management'),
   'workflow-mcp-servers': () =>
-    import(
-      '@/app/workspace/[workspaceId]/settings/components/workflow-mcp-servers/workflow-mcp-servers'
-    ),
+    import('@/app/workspace/[workspaceId]/settings/components/workflow-mcp-servers/workflow-mcp-servers'),
   'access-control': () => import('@/ee/access-control/components/access-control'),
-  requests: () => import('@/ee/access-requests/components/access-requests-settings'),
+  requests: () => import('@/components/access-requests/access-requests-settings'),
   'custom-blocks': () => import('@/ee/custom-blocks/components/custom-blocks'),
   'audit-logs': () => import('@/ee/audit-logs/components/audit-logs'),
   sso: () => import('@/ee/sso/components/sso-settings'),
@@ -74,8 +70,14 @@ const SETTINGS_QUERY_WARMERS: Partial<
       workspaceCredentialListQueryOptions(workspaceId, 'env_workspace')
     )
   },
-  forks: (queryClient, { workspaceId }) =>
-    prefetchQueryOnIntent(queryClient, forkLineageQueryOptions(workspaceId)),
+  // Loaded on demand: the section is listed only where forking is available.
+  forks: (queryClient, { workspaceId }) => {
+    import('@/ee/workspace-forking/hooks/workspace-fork')
+      .then(({ forkLineageQueryOptions }) =>
+        prefetchQueryOnIntent(queryClient, forkLineageQueryOptions(workspaceId))
+      )
+      .catch(() => {})
+  },
   teammates: (queryClient, { workspaceId }) =>
     prefetchQueryOnIntent(queryClient, pendingInvitationsQueryOptions(workspaceId)),
   apikeys: (queryClient, { workspaceId }) =>
@@ -86,18 +88,11 @@ const SETTINGS_QUERY_WARMERS: Partial<
     prefetchQueryOnIntent(queryClient, mcpServersQueryOptions(workspaceId)),
   'workflow-mcp-servers': (queryClient, { workspaceId }) =>
     prefetchQueryOnIntent(queryClient, workflowMcpServersQueryOptions(workspaceId)),
-  billing: (queryClient, { billingOrganizationId }) => {
-    if (billingOrganizationId) {
-      prefetchQueryOnIntent(queryClient, organizationBillingSummaryOptions(billingOrganizationId))
-      return
-    }
-    prefetchQueryOnIntent(queryClient, subscriptionDataQueryOptions(false))
-  },
+  billing: (queryClient) => prefetchQueryOnIntent(queryClient, subscriptionDataQueryOptions(false)),
 }
 
 export interface SettingsQueryWarmContext {
   workspaceId: string
-  billingOrganizationId: string | null
 }
 
 /**

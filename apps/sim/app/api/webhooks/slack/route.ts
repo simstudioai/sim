@@ -4,16 +4,13 @@ import { after, type NextRequest, NextResponse } from 'next/server'
 import { admissionRejectedResponse, tryAdmit } from '@/lib/core/admission/gate'
 import { generateRequestId } from '@/lib/core/utils/request'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
-import { receiveSlackSearchCommand } from '@/lib/knowledge/application/slack-search/commands'
-import { resolveSlackAppInstallation } from '@/lib/knowledge/application/slack-search/ingress'
+import { loadSlackAppConfiguration } from '@/lib/slack-search/app-configuration'
+import { resolveSlackAppInstallation } from '@/lib/slack-search/application/ingress'
 import {
   revokeSlackSearchAccess,
   slackSearchLifecycleSchema,
-} from '@/lib/knowledge/application/slack-search/lifecycle'
-import { dispatchSlackSearchTurn } from '@/lib/knowledge/application/slack-search/outbox'
-import { loadSlackAppConfiguration } from '@/lib/slack-search/app-configuration'
+} from '@/lib/slack-search/application/lifecycle'
 import { slackSearchCommandEventId, slackSearchCommandSchema } from '@/lib/slack-search/commands'
-import { dispatchSlackSearch } from '@/lib/slack-search/dispatcher'
 import { findWebhooksByRoutingKey, parseWebhookBody } from '@/lib/webhooks/processor'
 import { handleSlackChallenge, verifySlackRequestSignature } from '@/lib/webhooks/providers/slack'
 import {
@@ -111,6 +108,7 @@ async function handleSlackAppWebhook(request: NextRequest): Promise<NextResponse
         response_type: 'ephemeral',
         text: 'An admin needs to install and enable Sim Search for this workspace.',
       })
+    const { receiveSlackSearchCommand } = await import('@/ee/slack-search/application/commands')
     const { turnId, ...response } = await receiveSlackSearchCommand.execute({
       principal: {
         kind: 'slack_installation',
@@ -122,10 +120,15 @@ async function handleSlackAppWebhook(request: NextRequest): Promise<NextResponse
       },
       input: command.data,
     })
-    if (turnId) after(() => dispatchSlackSearchTurn(turnId))
+    if (turnId)
+      after(async () => {
+        const { dispatchSlackSearchTurn } = await import('@/ee/slack-search/application/outbox')
+        await dispatchSlackSearchTurn(turnId)
+      })
     return NextResponse.json(response)
   }
   if (searchInstallation) {
+    const { dispatchSlackSearch } = await import('@/ee/slack-search/lib/dispatcher')
     await Promise.all([
       dispatchSlackSearch({ ...searchInstallation, body, receivedAt }),
       handleSlackAgentSessionStopped(searchInstallation.credentialId, body),

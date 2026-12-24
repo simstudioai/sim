@@ -118,7 +118,7 @@ Create a new Google Docs document
 | `title` | string | Yes | The title of the document to create |
 | `content` | string | No | The content of the document to create |
 | `folderSelector` | string | No | Google Drive folder ID to create the document in \(e.g., 1ABCxyz...\) |
-| `folderId` | string | No | The ID of the folder to create the document in \(internal use\) |
+| `folderId` | string | No | ID of the folder to create the document in. Used when no folder is selected. |
 | `markdown` | boolean | No | When true, content is interpreted as Markdown and converted to formatted Google Docs content \(headings, bold/italic, lists, tables, links, code blocks, blockquotes\). Default: false \(content inserted as plain text\). |
 
 #### Output
@@ -502,12 +502,12 @@ Replace the content of a named range in a Google Docs document with new text, ke
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `updatedContent` | boolean | Indicates if the named range content was replaced successfully |
 | `metadata` | json | Updated document metadata including ID, title, and URL |
 |   ↳ `documentId` | string | Google Docs document ID |
 |   ↳ `title` | string | Document title |
 |   ↳ `mimeType` | string | Document MIME type |
 |   ↳ `url` | string | Document URL |
-| `updatedContent` | boolean | Indicates if the named range content was replaced successfully |
 
 </ReferenceDetails>
 
@@ -581,12 +581,12 @@ Insert an empty row into a table in a Google Docs document, above or below the r
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `updatedContent` | boolean | Indicates if the row was inserted successfully |
 | `metadata` | json | Updated document metadata including ID, title, and URL |
 |   ↳ `documentId` | string | Google Docs document ID |
 |   ↳ `title` | string | Document title |
 |   ↳ `mimeType` | string | Document MIME type |
 |   ↳ `url` | string | Document URL |
-| `updatedContent` | boolean | Indicates if the row was inserted successfully |
 
 </ReferenceDetails>
 
@@ -611,12 +611,12 @@ Insert an empty column into a table in a Google Docs document, left or right of 
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `updatedContent` | boolean | Indicates if the column was inserted successfully |
 | `metadata` | json | Updated document metadata including ID, title, and URL |
 |   ↳ `documentId` | string | Google Docs document ID |
 |   ↳ `title` | string | Document title |
 |   ↳ `mimeType` | string | Document MIME type |
 |   ↳ `url` | string | Document URL |
-| `updatedContent` | boolean | Indicates if the column was inserted successfully |
 
 </ReferenceDetails>
 
@@ -640,12 +640,12 @@ Delete the row of a reference cell from a table in a Google Docs document. Delet
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `updatedContent` | boolean | Indicates if the row was deleted successfully |
 | `metadata` | json | Updated document metadata including ID, title, and URL |
 |   ↳ `documentId` | string | Google Docs document ID |
 |   ↳ `title` | string | Document title |
 |   ↳ `mimeType` | string | Document MIME type |
 |   ↳ `url` | string | Document URL |
-| `updatedContent` | boolean | Indicates if the row was deleted successfully |
 
 </ReferenceDetails>
 
@@ -669,12 +669,12 @@ Delete the column of a reference cell from a table in a Google Docs document. De
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `updatedContent` | boolean | Indicates if the column was deleted successfully |
 | `metadata` | json | Updated document metadata including ID, title, and URL |
 |   ↳ `documentId` | string | Google Docs document ID |
 |   ↳ `title` | string | Document title |
 |   ↳ `mimeType` | string | Document MIME type |
 |   ↳ `url` | string | Document URL |
-| `updatedContent` | boolean | Indicates if the column was deleted successfully |
 
 </ReferenceDetails>
 
@@ -697,12 +697,12 @@ Replace an existing image in a Google Docs document with a new image from a publ
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `updatedContent` | boolean | Indicates if the image was replaced successfully |
 | `metadata` | json | Updated document metadata including ID, title, and URL |
 |   ↳ `documentId` | string | Google Docs document ID |
 |   ↳ `title` | string | Document title |
 |   ↳ `mimeType` | string | Document MIME type |
 |   ↳ `url` | string | Document URL |
-| `updatedContent` | boolean | Indicates if the image was replaced successfully |
 
 </ReferenceDetails>
 
@@ -723,12 +723,12 @@ Add an empty default header to a Google Docs document and return its ID. Write i
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `headerId` | string | ID of the created header |
 | `metadata` | json | Updated document metadata including ID, title, and URL |
 |   ↳ `documentId` | string | Google Docs document ID |
 |   ↳ `title` | string | Document title |
 |   ↳ `mimeType` | string | Document MIME type |
 |   ↳ `url` | string | Document URL |
-| `headerId` | string | ID of the created header |
 
 </ReferenceDetails>
 
@@ -749,12 +749,12 @@ Add an empty default footer to a Google Docs document and return its ID. Write i
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `footerId` | string | ID of the created footer |
 | `metadata` | json | Updated document metadata including ID, title, and URL |
 |   ↳ `documentId` | string | Google Docs document ID |
 |   ↳ `title` | string | Document title |
 |   ↳ `mimeType` | string | Document MIME type |
 |   ↳ `url` | string | Document URL |
-| `footerId` | string | ID of the created footer |
 
 </ReferenceDetails>
 
@@ -777,15 +777,15 @@ Add a new tab to a Google Docs document, optionally nested under another tab, an
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `tabId` | string | ID of the new tab |
+| `title` | string | Title of the new tab |
+| `index` | number | Zero-based index within its parent |
+| `parentTabId` | string | ID of the parent tab, when nested |
 | `metadata` | json | Updated document metadata including ID, title, and URL |
 |   ↳ `documentId` | string | Google Docs document ID |
 |   ↳ `title` | string | Document title |
 |   ↳ `mimeType` | string | Document MIME type |
 |   ↳ `url` | string | Document URL |
-| `tabId` | string | ID of the new tab |
-| `title` | string | Title of the new tab |
-| `index` | number | Zero-based index within its parent |
-| `parentTabId` | string | ID of the parent tab, when nested |
 
 </ReferenceDetails>
 
@@ -807,12 +807,12 @@ Rename a tab in a Google Docs document.
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `tabId` | string | ID of the renamed tab |
 | `metadata` | json | Updated document metadata including ID, title, and URL |
 |   ↳ `documentId` | string | Google Docs document ID |
 |   ↳ `title` | string | Document title |
 |   ↳ `mimeType` | string | Document MIME type |
 |   ↳ `url` | string | Document URL |
-| `tabId` | string | ID of the renamed tab |
 
 </ReferenceDetails>
 
@@ -833,12 +833,12 @@ Delete a tab and all its content from a Google Docs document. Its child tabs are
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `tabId` | string | ID of the deleted tab |
 | `metadata` | json | Updated document metadata including ID, title, and URL |
 |   ↳ `documentId` | string | Google Docs document ID |
 |   ↳ `title` | string | Document title |
 |   ↳ `mimeType` | string | Document MIME type |
 |   ↳ `url` | string | Document URL |
-| `tabId` | string | ID of the deleted tab |
 
 </ReferenceDetails>
 

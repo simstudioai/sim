@@ -1,5 +1,5 @@
 import { createLogger } from '@sim/logger'
-import { findCause, getErrorMessage, toError } from '@sim/utils/errors'
+import { getErrorMessage, toError } from '@sim/utils/errors'
 import { isPlainRecord, isRecordLike, omit } from '@sim/utils/object'
 import { truncate } from '@sim/utils/string'
 import { markFailureKind } from '@/lib/core/errors/failure-log'
@@ -12,7 +12,6 @@ import {
 } from '@/lib/execution/model-input-provenance'
 import { NonRetryableExecutionError } from '@/lib/execution/non-retryable-error'
 import { readAvailableCustomToolsByIdsAsExecutor } from '@/lib/internal/custom-tools/read-available-by-id-or-title'
-import { resolveExecutorFileMaterializationContext } from '@/lib/internal/file/materialization-context'
 import { discoverMcpToolsForOperation } from '@/lib/internal/mcp/discover-tools'
 import {
   readWorkflowInputFieldsForTool,
@@ -37,20 +36,22 @@ import {
   SIM_AUTO_SYSTEM_PREAMBLE,
   widenAutoRouting,
 } from '@/lib/model-router/resolve'
-import { importWorkspaceFileSecretProvenanceForModelView } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
+import {
+  assertPermissionsAllowed,
+  validateBlockType,
+  validateModelProvider,
+} from '@/lib/permission-groups/permission-check'
 import {
   getContentType,
   getFileExtension,
   MODEL_SUPPORTED_IMAGE_MIME_TYPES,
   processFilesToUserFiles,
   type RawFileInput,
-  tryInferContextFromKey,
 } from '@/lib/uploads/utils/file'
 import {
   appendUnavailableAttachmentNotice,
   selectModelBoundFileInputPaths,
 } from '@/lib/uploads/utils/model-input'
-import { hydrateUserFilesWithBase64 } from '@/lib/uploads/utils/user-file-base64.server'
 import {
   type FallbackModelCandidate,
   resolveFallbackTuning,
@@ -64,11 +65,6 @@ import { getAllBlocks, getBlock } from '@/blocks'
 import { assembleCustomBlockInputMapping, isCustomBlockType } from '@/blocks/custom/build-config'
 import type { BlockOutput } from '@/blocks/types'
 import { normalizeFileInput } from '@/blocks/utils'
-import {
-  assertPermissionsAllowed,
-  validateBlockType,
-  validateModelProvider,
-} from '@/ee/access-control/utils/permission-check'
 import {
   AGENT,
   BlockType,
@@ -117,6 +113,7 @@ import {
   resolveFallbackApiKey,
   walkModelCandidates,
 } from '@/executor/utils/model-fallbacks'
+import { hydrateFilesForModel, prepareEvaluationFiles } from '@/executor/utils/model-files.server'
 import { projectResolvedSecretDiagnosticContent } from '@/executor/utils/resolved-secret-content-projection'
 import { prepareResolvedSecretProjectedInputs } from '@/executor/utils/resolved-secret-input-projection'
 import { refuseResolvedSecretProjection } from '@/executor/utils/resolved-secret-projection-refusal'
@@ -127,6 +124,7 @@ import type {
 import { annotateDuplicateToolBindings } from '@/executor/utils/tool-binding-labels'
 import { executeProviderRequest } from '@/providers'
 import {
+  FILES_ONLY_MESSAGE,
   findUnreadableAttachment,
   formatAttachmentSizes,
   getProviderFileStrategy,
@@ -139,6 +137,8 @@ import {
   copyNativeConversationMessage,
   isConversationHistoryNotice,
 } from '@/providers/conversation-metadata'
+import { promptUnansweredReplies } from '@/providers/conversation-turns'
+import { currentDateLine } from '@/providers/current-date'
 import { resolveDeploymentDefaultModel } from '@/providers/deployment-default-model'
 import {
   canUseProviderLargeFilePath,
@@ -278,6 +278,8 @@ interface ExecuteAcrossModelsConfig {
   messages: Message[] | undefined
   /** Provider id to hydrated messages; seeded with the primary, filled per fallback provider. */
   hydratedByProvider: Map<string, Message[] | undefined>
+  /** A decision model's files, already read ({@link prepareEvaluationFiles}). */
+  evaluationFiles: UserFile[] | undefined
   fileProjection: ReturnType<AgentBlockHandler['projectFileNamesForModel']>
   modelInputs: AgentInputs
   /**
@@ -402,20 +404,6 @@ function describeProviderTransportFailure(error: Error): string | null {
   return null
 }
 
-function hasKeyRejectionStatus(value: unknown): boolean {
-  const status = isRecordLike(value) ? value.status : undefined
-  return status === 401 || status === 402 || status === 403
-}
-
-/**
- * A provider's 401, 402 or 403, on the thrown value itself (which need not be an `Error`) or
- * anywhere in its cause chain, where adapters keep the SDK error.
- */
-function isProviderKeyRejection(error: unknown): boolean {
-  if (hasKeyRejectionStatus(error)) return true
-  return findCause(error, (link): link is Error => hasKeyRejectionStatus(link)) !== undefined
-}
-
 /**
  * Handler for Agent blocks that process LLM requests with optional tools.
  */
@@ -437,6 +425,12 @@ export class AgentBlockHandler implements BlockHandler {
           apiKey: inputs.apiKey,
           evaluationState: inputs.evaluationState,
           evaluationQuestions: inputs.evaluationQuestions,
+          evaluationFiles: inputs.files,
+          ...Object.fromEntries(
+            [...PROVIDER_FAMILY_CREDENTIAL_FIELDS, ...BLOCK_MODEL_CREDENTIAL_FIELDS].map(
+              (field) => [field, inputs[field]]
+            )
+          ),
         }
       : inputs
     ctx.mcpBlockId = block.id
@@ -489,6 +483,12 @@ export class AgentBlockHandler implements BlockHandler {
         'Agent structural model inputs cannot contain secret references'
       )
       const fileProjection = this.projectFileNamesForModel(ctx, filteredInputs)
+      /** A decision model's files keep the `files` input paths the registry recorded them under. */
+      const evaluationFileNames =
+        filteredInputs.evaluationFiles === undefined
+          ? undefined
+          : this.projectFileNamesForModel(ctx, { files: filteredInputs.evaluationFiles })
+              .projectedFiles
       const coreModelInputPaths = this.getModelInputPaths(filteredInputs)
       const modelInputProjection = projectResolvedModelInput(
         ctx.resolvedSecretTraceRegistry,
@@ -710,8 +710,16 @@ export class AgentBlockHandler implements BlockHandler {
        * The primary hydrates before the registries settle and fork, as it always
        * has: hydration imports file provenance into the live registry, and the
        * result fork below must carry it. Fallbacks on another provider hydrate
-       * inside the chain and re-fork there.
+       * inside the chain and re-fork there. A decision model has no fallbacks.
        */
+      const evaluationFiles = isEvaluationModel(model)
+        ? await prepareEvaluationFiles(
+            ctx,
+            filteredInputs.evaluationFiles,
+            model,
+            evaluationFileNames
+          )
+        : undefined
       const hydratedByProvider = new Map<string, Message[] | undefined>([
         [
           providerId,
@@ -757,6 +765,7 @@ export class AgentBlockHandler implements BlockHandler {
         primaryProviderId: providerId,
         messages: messagesWithInputFiles,
         hydratedByProvider,
+        evaluationFiles,
         fileProjection,
         modelInputs,
         fallbackSystemPrompt: autoRouting ? projectedSystemPrompt : undefined,
@@ -1645,11 +1654,11 @@ export class AgentBlockHandler implements BlockHandler {
       const hasExisting = memoryMessages.length > 0
       persistedUserPrompt = Boolean(
         agentConversation &&
-          memoryMessages.some(
-            (message) =>
-              getMemoryMessageTurnId(message) === agentConversation.turnId &&
-              getMemoryMessageAppendKey(message) === 'user-prompt'
-          )
+        memoryMessages.some(
+          (message) =>
+            getMemoryMessageTurnId(message) === agentConversation.turnId &&
+            getMemoryMessageAppendKey(message) === 'user-prompt'
+        )
       )
 
       if (!hasExisting && conversationMessages.length > 0) {
@@ -1745,6 +1754,20 @@ export class AgentBlockHandler implements BlockHandler {
       }
     }
 
+    /**
+     * Files travel on a user message, so a request without one gets an automatic one. Memory never
+     * keeps it, since nobody wrote it, so the replies to earlier ones get theirs back here.
+     */
+    if (
+      normalizeFileInput(inputs.files)?.length &&
+      !messages.some((m) => m.role === 'user' && !isConversationHistoryNotice(m))
+    ) {
+      const filesMessage: Message = { role: 'user', content: FILES_ONLY_MESSAGE }
+      promptUnansweredReplies(messages, 'assistant', filesMessage)
+      // A separate object, so that it alone counts as this turn's prompt.
+      messages.push({ ...filesMessage })
+    }
+
     // 7. Prefix system messages from inputs.messages at the start (runtime only)
     // These are the agent's configured system prompts
     if (systemMessages.length > 0) {
@@ -1758,7 +1781,7 @@ export class AgentBlockHandler implements BlockHandler {
 
     // 9. Tell the model today's date, which it otherwise takes to be its training cutoff
     if (messages.length > 0) {
-      appendToSystemMessage(messages, `\n\nCurrent date: ${new Date().toISOString().slice(0, 10)}.`)
+      appendToSystemMessage(messages, `\n\n${currentDateLine()}`)
     }
 
     const messagesWithFiles = this.attachFilesToLastUserMessage(
@@ -1915,50 +1938,9 @@ export class AgentBlockHandler implements BlockHandler {
         continue
       }
 
-      const unsafeGeneratedDocumentFiles = new Set<string>()
-      const groups = new Map<boolean, Array<{ file: UserFile; index: number }>>()
-      files.forEach((file, index) => {
-        const workspaceFile =
-          ctx.principal?.kind === 'system' && tryInferContextFromKey(file.key) === 'workspace'
-        const group = groups.get(workspaceFile) ?? []
-        group.push({ file, index })
-        groups.set(workspaceFile, group)
-      })
-      const hydratedFiles = [...files]
-      await Promise.all(
-        [...groups.values()].map(async (group) => {
-          const hydrated = await hydrateUserFilesWithBase64(
-            group.map(({ file }) => file),
-            {
-              ...(await resolveExecutorFileMaterializationContext(ctx, group[0].file)),
-              logger,
-              maxBytes: inlineMaxBytes,
-              onServableFileContributors: async (file, contributors) => {
-                if (!ctx.workspaceId) return
-                for (const identity of contributors) {
-                  const safe = await importWorkspaceFileSecretProvenanceForModelView({
-                    workspaceId: ctx.workspaceId,
-                    identity,
-                    registry: ctx.resolvedSecretTraceRegistry,
-                    view: 'opaque',
-                    ...(ctx.userId ? { actorUserId: ctx.userId } : {}),
-                  })
-                  if (!safe) {
-                    unsafeGeneratedDocumentFiles.add(`${file.key}:${file.id}`)
-                    return
-                  }
-                }
-              },
-            }
-          )
-          group.forEach(({ index }, fileIndex) => {
-            hydratedFiles[index] = hydrated[fileIndex]
-          })
-        })
-      )
-
+      const hydratedFiles = await hydrateFilesForModel(ctx, files, { maxBytes: inlineMaxBytes })
       const modelSafeHydratedFiles = hydratedFiles.flatMap((file, fileIndex) => {
-        if (unsafeGeneratedDocumentFiles.has(`${file.key}:${file.id}`)) return []
+        if (file === null) return []
 
         const sourceFile = files[fileIndex]
         const nameProjection = sourceFile ? projectedNameByFile.get(sourceFile) : undefined
@@ -2843,6 +2825,7 @@ export class AgentBlockHandler implements BlockHandler {
           model: candidate.model,
           messages: usesFallbackPrompt ? stripAutoPreamble(messages) : messages,
           inputs,
+          evaluationFiles: config.evaluationFiles,
           formattedTools: config.formattedTools,
           responseFormat: config.responseFormat,
           streaming: config.streaming,
@@ -2972,12 +2955,22 @@ export class AgentBlockHandler implements BlockHandler {
     model: string
     messages: Message[] | undefined
     inputs: AgentInputs
+    evaluationFiles: UserFile[] | undefined
     formattedTools: any[]
     responseFormat: any
     streaming: boolean
   }) {
-    const { ctx, providerId, model, messages, inputs, formattedTools, responseFormat, streaming } =
-      config
+    const {
+      ctx,
+      providerId,
+      model,
+      messages,
+      inputs,
+      evaluationFiles,
+      formattedTools,
+      responseFormat,
+      streaming,
+    } = config
 
     const validMessages = this.validateMessages(messages)
     const configuredHistoryTokens = Number(inputs.slidingWindowTokens)
@@ -2988,7 +2981,11 @@ export class AgentBlockHandler implements BlockHandler {
       provider: providerId,
       model,
       evaluation: isEvaluationModel(model)
-        ? { state: inputs.evaluationState, questions: inputs.evaluationQuestions }
+        ? {
+            state: inputs.evaluationState,
+            questions: inputs.evaluationQuestions,
+            ...(evaluationFiles && { files: evaluationFiles }),
+          }
         : undefined,
       systemPrompt: validMessages ? undefined : inputs.systemPrompt,
       context: validMessages || isEvaluationModel(model) ? undefined : stringifyJSON(messages),
@@ -3169,8 +3166,9 @@ export class AgentBlockHandler implements BlockHandler {
   }
 
   /**
-   * Attributes a provider failure and rewrites a transport failure into a message the author can
-   * act on. The block executor owns the log line, with the block's and run's identity.
+   * Rewrites a transport failure into a message the author can act on, attributed to the
+   * provider. A rejected key is attributed where the key was resolved (`executeProviderRequest`).
+   * The block executor owns the log line, with the block's and run's identity.
    *
    * A run the user stopped passes through untouched: its abort is not a provider timeout, and
    * the block executor recognises it only in its original shape.
@@ -3180,10 +3178,6 @@ export class AgentBlockHandler implements BlockHandler {
     const transportFailure = error instanceof Error ? describeProviderTransportFailure(error) : null
     if (transportFailure) {
       throw markFailureKind(new Error(transportFailure), 'third_party_server')
-    }
-    /** The handler cannot tell a hosted provider key (Sim's) from the author's own. */
-    if (isProviderKeyRejection(error)) {
-      markFailureKind(error, 'internal')
     }
   }
 
@@ -3354,7 +3348,8 @@ export class AgentBlockHandler implements BlockHandler {
         ...this.createResponseMetadata(result),
       }
     } catch {
-      logger.error(
+      // The model's output, not Sim's fault, and the block continues with its plain text.
+      logger.warn(
         'LLM did not adhere to structured response format',
         projectAgentDiagnosticMetadata(
           ctx,

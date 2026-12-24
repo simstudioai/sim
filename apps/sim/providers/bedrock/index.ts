@@ -41,6 +41,7 @@ import {
   toBedrockConversationUsage,
 } from '@/providers/bedrock/usage'
 import {
+  bedrockFailureLogLevel,
   checkForForcedToolUsage,
   createReadableStreamFromBedrockStream,
   generateToolUseId,
@@ -1165,7 +1166,11 @@ export const bedrockProvider: ProviderConfig = {
       const providerEndTimeISO = new Date(providerEndTime).toISOString()
       const totalDuration = providerEndTime - providerStartTime
 
-      logger[providerFailureLogLevel(error, request.abortSignal)]('Error in Bedrock request:', {
+      const level = bedrockFailureLogLevel(
+        error,
+        providerFailureLogLevel(error, request.abortSignal)
+      )
+      logger[level]('Error in Bedrock request:', {
         error,
         duration: totalDuration,
       })

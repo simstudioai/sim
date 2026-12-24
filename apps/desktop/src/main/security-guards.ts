@@ -99,8 +99,9 @@ export function attachNavigationGuards(contents: WebContents, deps: GuardDeps): 
  * is browsing arbitrary sites, isolated on their own partition). TLS errors
  * are always fatal when packaged; self-host private CAs must be
  * system-trusted rather than bypassed in-app. HTTP authentication and client
- * certificate requests from agent-browser tabs wait on the user; every other
- * contents keeps Electron's defaults.
+ * certificate requests from agent-browser tabs wait on the user; elsewhere a
+ * certificate goes only to the Sim server, and other requests keep Electron's
+ * defaults.
  */
 export function installGlobalGuards(deps: GuardDeps): void {
   app.on('web-contents-created', (_event, contents) => {
@@ -119,7 +120,9 @@ export function installGlobalGuards(deps: GuardDeps): void {
   })
 
   app.on('login', handleBrowserLogin)
-  app.on('select-client-certificate', handleSelectClientCertificate)
+  app.on('select-client-certificate', (...args) =>
+    handleSelectClientCertificate(deps.appOrigin, ...args)
+  )
 
   app.on('certificate-error', (event, _webContents, url, error, _certificate, callback) => {
     event.preventDefault()

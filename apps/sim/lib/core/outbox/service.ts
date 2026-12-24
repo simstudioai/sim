@@ -4,7 +4,7 @@ import { createLogger } from '@sim/logger'
 import { describeError, toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { truncate } from '@sim/utils/string'
-import { and, asc, desc, eq, inArray, lte, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, lte, ne, sql } from 'drizzle-orm'
 import {
   dueOutboxWorkQuery,
   isStuckProcessing,
@@ -187,12 +187,7 @@ export interface ProcessOutboxResult {
 }
 
 export type ProcessSingleOutboxResult =
-  | 'completed'
-  | 'pending'
-  | 'dead_letter'
-  | 'lease_lost'
-  | 'not_found'
-  | 'processing'
+  'completed' | 'pending' | 'dead_letter' | 'lease_lost' | 'not_found' | 'processing'
 
 /**
  * Transactional outbox for reliable "DB write + external system" flows.
@@ -268,6 +263,17 @@ export interface CoalescedOutboxEnqueueOptions extends EnqueueOptions {
     payloadKey: string
     payloadValue: string
   }
+  /**
+   * Which time a pending event keeps when it already has one: the later (default), so a burst of
+   * mutations settles before the side effect runs, or the earlier, so new information that the
+   * work is ready now cuts a wait short.
+   */
+  keep?: 'later' | 'earlier'
+  /**
+   * Coalesce only onto a pending event no worker has attempted yet. One that failed and waits to
+   * retry has spent part of its attempt budget, so new work gets a fresh event instead.
+   */
+  unattemptedOnly?: boolean
 }
 
 /**
@@ -297,6 +303,7 @@ export async function enqueueOrReschedulePendingOutboxEvent<T>(
       and(
         eq(outboxEvent.eventType, eventType),
         eq(outboxEvent.status, 'pending'),
+        options.unattemptedOnly ? eq(outboxEvent.attempts, 0) : undefined,
         sql`${outboxEvent.payload} ->> ${options.coalesceOn.payloadKey} = ${options.coalesceOn.payloadValue}`
       )
     )
@@ -309,8 +316,11 @@ export async function enqueueOrReschedulePendingOutboxEvent<T>(
   }
 
   const requestedAvailableAt = options.availableAt ?? new Date()
-  const availableAt =
-    existing.availableAt > requestedAvailableAt ? existing.availableAt : requestedAvailableAt
+  const keepExisting =
+    options.keep === 'earlier'
+      ? existing.availableAt < requestedAvailableAt
+      : existing.availableAt > requestedAvailableAt
+  const availableAt = keepExisting ? existing.availableAt : requestedAvailableAt
   const [rescheduled] = await executor
     .update(outboxEvent)
     .set({ availableAt })
@@ -332,6 +342,32 @@ export async function enqueueOrReschedulePendingOutboxEvent<T>(
 }
 
 /**
+ * Whether a `pending` event of the type for the same subject exists other than `excludeId`,
+ * matching a subject the way {@link enqueueOrReschedulePendingOutboxEvent} coalesces on it. Lets
+ * the handler of a coalesced event stand down when another pending event will do its work.
+ */
+export async function hasOtherPendingOutboxEvent(
+  executor: Pick<typeof db, 'select'>,
+  eventType: string,
+  coalesceOn: OutboxPayloadSubject,
+  excludeId: string
+): Promise<boolean> {
+  const [other] = await executor
+    .select({ id: outboxEvent.id })
+    .from(outboxEvent)
+    .where(
+      and(
+        eq(outboxEvent.eventType, eventType),
+        eq(outboxEvent.status, 'pending'),
+        ne(outboxEvent.id, excludeId),
+        sql`${outboxEvent.payload} ->> ${coalesceOn.payloadKey} = ${coalesceOn.payloadValue}`
+      )
+    )
+    .limit(1)
+  return Boolean(other)
+}
+
+/**
  * Atomically shallow-merge fields into an outbox payload. This is intended for
  * the transactional consumer of an external callback (for example a Stripe
  * webhook) that needs to acknowledge application of an operation in the same
@@ -349,6 +385,49 @@ export async function patchOutboxEventPayload(
       payload: sql`(coalesce(${outboxEvent.payload}::jsonb, '{}'::jsonb) || ${JSON.stringify(patch)}::jsonb)::json`,
     })
     .where(eq(outboxEvent.id, eventId))
+    .returning({ id: outboxEvent.id })
+  return result.length > 0
+}
+
+function pendingWithPayload(eventId: string, guard?: OutboxPayloadSubject) {
+  return and(
+    eq(outboxEvent.id, eventId),
+    eq(outboxEvent.status, 'pending'),
+    guard ? sql`${outboxEvent.payload} ->> ${guard.payloadKey} = ${guard.payloadValue}` : undefined
+  )
+}
+
+/**
+ * Merges fields into an event's payload only while it is still `pending`, without taking a lease.
+ * For a caller that works an event's batches itself right after enqueueing it, leaving the row
+ * claimable: once a worker claims it, this returns false and the caller stops, so a caller that
+ * dies mid-way never strands the event behind a lease.
+ */
+export async function patchPendingOutboxEventPayload(
+  eventId: string,
+  patch: Record<string, unknown>,
+  /** A payload field the row must still carry, so a stale caller cannot write over a newer pass. */
+  guard?: OutboxPayloadSubject
+): Promise<boolean> {
+  const result = await db
+    .update(outboxEvent)
+    .set({
+      payload: sql`(coalesce(${outboxEvent.payload}::jsonb, '{}'::jsonb) || ${JSON.stringify(patch)}::jsonb)::json`,
+    })
+    .where(pendingWithPayload(eventId, guard))
+    .returning({ id: outboxEvent.id })
+  return result.length > 0
+}
+
+/** Completes a still-`pending` event whose work the caller finished without a lease. */
+export async function completePendingOutboxEvent(
+  eventId: string,
+  guard?: OutboxPayloadSubject
+): Promise<boolean> {
+  const result = await db
+    .update(outboxEvent)
+    .set({ status: 'completed', lastError: null, processedAt: new Date(), lockedAt: null })
+    .where(pendingWithPayload(eventId, guard))
     .returning({ id: outboxEvent.id })
   return result.length > 0
 }
@@ -464,6 +543,29 @@ export async function resolveDeadLetteredOutboxEvent(
     reason: resolution.reason,
   })
   return resolved
+}
+
+/**
+ * Puts a dead-lettered event of one of `eventTypes` back in the queue with a fresh attempt budget,
+ * due now. Only one caller wins a race to requeue it, and the queue's claim then decides who works
+ * it. For a scheduled backstop that retries work it can make progress on, not for operator triage.
+ */
+export async function requeueDeadLetteredOutboxEvent(
+  eventId: string,
+  eventTypes: string[]
+): Promise<boolean> {
+  const result = await db
+    .update(outboxEvent)
+    .set({ status: 'pending', attempts: 0, availableAt: new Date(), lockedAt: null })
+    .where(
+      and(
+        eq(outboxEvent.id, eventId),
+        eq(outboxEvent.status, 'dead_letter'),
+        inArray(outboxEvent.eventType, eventTypes)
+      )
+    )
+    .returning({ id: outboxEvent.id })
+  return result.length > 0
 }
 
 /** The event's current payload, read fresh rather than from the copy its handler was claimed with. */

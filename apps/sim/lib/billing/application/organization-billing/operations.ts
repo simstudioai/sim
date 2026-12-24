@@ -9,8 +9,9 @@ export type OrganizationBillingPrincipal = Extract<
 >
 
 /** Organization billing policy requiring current administrator or owner membership. */
-export interface OrganizationBillingOperation<Id extends string = string>
-  extends ApplicationOperation<Id> {
+export interface OrganizationBillingOperation<
+  Id extends string = string,
+> extends ApplicationOperation<Id> {
   readonly organizationRoles: readonly ['admin', 'owner']
   readonly workspaceApiKey: 'deny'
   readonly principalKinds: readonly ['session', 'organization_delegated']
@@ -38,6 +39,16 @@ export const organizationBillingOperations = {
   // permission-group-exempt: saving the organization's payment method requires current organization administrator authority.
   managePaymentMethod: defineOrganizationBillingOperation({
     id: 'organization_billing.payment_method.manage',
+    organizationRoles: ['admin', 'owner'],
+    workspaceApiKey: 'deny',
+    principalKinds: ['session', 'organization_delegated'],
+    capability: 'none',
+  }),
+  // permission-group-exempt: the Stripe portal changes the organization's plan and payment details, which only its administrators may do.
+  // audit-exempt: opening the portal changes nothing in Sim; what the payer changes there happens at Stripe.
+  // `organization_delegated` is part of the shared shape; only the session-only portal route opens the portal, so no delegation reaches it.
+  openPortal: defineOrganizationBillingOperation({
+    id: 'organization_billing.portal.open',
     organizationRoles: ['admin', 'owner'],
     workspaceApiKey: 'deny',
     principalKinds: ['session', 'organization_delegated'],

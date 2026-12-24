@@ -1,5 +1,5 @@
+import { formatElapsed } from '@sim/utils/formatting'
 import type { Meeting, TranscriptLine } from '@/lib/api/contracts/meetings'
-import { formatOffset } from '@/lib/meetings/offset'
 
 export type TranscriptRow =
   | { kind: 'resumed'; key: string }
@@ -13,17 +13,34 @@ export type TranscriptRow =
  * What the owner's microphone is called. To anyone else "Me" would mean themselves, and the owner's
  * bare name would claim they said everything a microphone in a room heard.
  */
-export function microphoneName({ isOwner, owner }: Pick<Meeting, 'isOwner' | 'owner'>): string {
+function microphoneName({ isOwner, owner }: Pick<Meeting, 'isOwner' | 'owner'>): string {
   if (isOwner) return 'Me'
   const firstName = owner.name.trim().split(/\s+/)[0] || 'Owner'
   return `${firstName}${/s$/i.test(firstName) ? "'" : "'s"} mic`
 }
 
+/** What a transcript calls its voices: the owner's microphone, and the other people by label. */
+export interface Voices {
+  microphone: string
+  /** The meeting's word on who each label is, which lines read before a name was given lack. */
+  names: ReadonlyMap<string, string>
+}
+
+export function meetingVoices(meeting: Pick<Meeting, 'isOwner' | 'owner' | 'speakers'>): Voices {
+  return {
+    microphone: microphoneName(meeting),
+    names: new Map(meeting.speakers.map(({ label, name }) => [label, name])),
+  }
+}
+
+/** The meeting's names are the one source, so lines heard live and read earlier agree. */
 export function speakerName(
   { track, speakerLabel }: Pick<TranscriptLine, 'track' | 'speakerLabel'>,
-  microphone: string
+  { microphone, names }: Voices
 ): string {
-  return track === 'me' ? microphone : (speakerLabel ?? 'Others')
+  if (track === 'me') return microphone
+  if (speakerLabel === null) return 'Others'
+  return names.get(speakerLabel) ?? speakerLabel
 }
 
 export function lineKey(seq: number): string {
@@ -32,11 +49,11 @@ export function lineKey(seq: number): string {
 
 /**
  * The whole transcript as it is read, with where it was resumed, who is speaking, and where it
- * stopped being kept.
+ * stopped being kept. Each voice is headed when its turn starts, even one sharing a name.
  */
 export function transcriptRows(
   lines: readonly TranscriptLine[],
-  microphone: string,
+  voices: Voices,
   fullAtMs: number | null
 ): TranscriptRow[] {
   const rows: TranscriptRow[] = []
@@ -51,13 +68,25 @@ export function transcriptRows(
     }
     const key = lineKey(line.seq)
     if (line.kind === 'gap') {
+      // Each failed session, on each track, reports its own part of one outage.
+      const previous = rows.at(-1)
+      if (previous?.kind === 'gap' && previous.line.capture === line.capture) {
+        previous.line = {
+          ...previous.line,
+          startMs: Math.min(previous.line.startMs, line.startMs),
+          endMs: Math.max(previous.line.endMs, line.endMs),
+        }
+        continue
+      }
       rows.push({ kind: 'gap', key, line })
       speaking = null
       continue
     }
-    const speaker = speakerName(line, microphone)
-    rows.push({ kind: 'speech', key, line, speaker: speaker === speaking ? null : speaker })
-    speaking = speaker
+    const speaker = speakerName(line, voices)
+    // By voice, not name: each voice keeps a heading, and so a way to rename it.
+    const voice = `${line.track}:${line.speakerLabel}:${speaker}`
+    rows.push({ kind: 'speech', key, line, speaker: voice === speaking ? null : speaker })
+    speaking = voice
   }
   if (fullAtMs !== null) rows.push({ kind: 'full', key: 'full', atMs: fullAtMs })
   return rows
@@ -66,7 +95,7 @@ export function transcriptRows(
 /** Only the lines with every word of the search. */
 export function matchingRows(
   lines: readonly TranscriptLine[],
-  microphone: string,
+  voices: Voices,
   search: string
 ): TranscriptRow[] {
   const terms = search.toLowerCase().split(/\s+/)
@@ -78,7 +107,7 @@ export function matchingRows(
             kind: 'speech' as const,
             key: lineKey(line.seq),
             line,
-            speaker: speakerName(line, microphone),
+            speaker: speakerName(line, voices),
           },
         ]
       : []
@@ -88,14 +117,14 @@ export function matchingRows(
 /** The transcript as plain text, for copying. */
 export function transcriptText(
   lines: readonly TranscriptLine[],
-  microphone: string,
+  voices: Voices,
   fullAtMs: number | null
 ): string {
   const text = lines.map((line) =>
     line.kind === 'gap'
-      ? `[${formatOffset(line.startMs)}] (not transcribed)`
-      : `[${formatOffset(line.startMs)}] ${speakerName(line, microphone)}: ${line.text}`
+      ? `[${formatElapsed(line.startMs)}] (not transcribed)`
+      : `[${formatElapsed(line.startMs)}] ${speakerName(line, voices)}: ${line.text}`
   )
-  if (fullAtMs !== null) text.push(`[${formatOffset(fullAtMs)}] (transcript full)`)
+  if (fullAtMs !== null) text.push(`[${formatElapsed(fullAtMs)}] (transcript full)`)
   return text.join('\n')
 }

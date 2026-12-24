@@ -24,8 +24,10 @@ const { mockCheckNeedsRedeployment } = workflowDeploymentStatusMockFns
 const basePayload = {
   workflowId: 'workflow-1',
   userId: 'user-1',
+  auditActor: { actorId: 'user-1' },
   identifier: 'my-chat',
   title: 'Support',
+  admitDraft: async () => null,
 }
 
 describe('performChatDeploy password guards', () => {
@@ -44,9 +46,9 @@ describe('performChatDeploy password guards', () => {
   })
 
   /**
-   * The copilot `deploy_as_chat` tool reaches this function without a route
-   * contract, so these guards are the only thing standing between an agent and
-   * a deployment nobody can log into.
+   * An in-process caller reaches this function without a route contract, so
+   * these guards are the only thing standing between it and a deployment nobody
+   * can log into.
    */
   it('rejects a whitespace-only password before touching the deployment', async () => {
     await expect(

@@ -29,9 +29,7 @@ export function isSyntheticToolSubBlockId(subBlockId: string): boolean {
 }
 
 type ToolParamSyncAction =
-  | { action: 'noop' }
-  | { action: 'reproject' }
-  | { action: 'mirror'; value: string }
+  { action: 'noop' } | { action: 'reproject' } | { action: 'mirror'; value: string }
 
 /**
  * Reconciles a change to a synthetic tool subblock value with the canonical

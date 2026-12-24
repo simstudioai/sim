@@ -1,12 +1,12 @@
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { folderQueriesMock, folderQueriesMockFns } from '@sim/testing/mocks/folder-queries.mock'
 import { publicSharesMock } from '@sim/testing/mocks/public-shares.mock'
-import { tableMock, tableMockFns } from '@sim/testing/mocks/table.mock'
 import {
   tableApplicationContextMock,
   tableApplicationContextMockFns,
 } from '@sim/testing/mocks/table-application-context.mock'
 import { tableEventsMock } from '@sim/testing/mocks/table-events.mock'
+import { tableMock, tableMockFns } from '@sim/testing/mocks/table.mock'
 import {
   workflowsQueriesMock,
   workflowsQueriesMockFns,

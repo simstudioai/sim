@@ -6,6 +6,7 @@ import {
   authorizeCredentialUseForAuth,
   type CredentialAccessResult,
 } from '@/lib/auth/credential-access'
+import { isCopilotPrincipal } from '@/lib/core/application'
 import {
   authorizeOrganizationCredentialUse,
   resolveOrganizationCredentialTokenBundle,
@@ -138,6 +139,7 @@ export async function authorizeSelectorCredential(input: {
     return {
       suppliedId,
       providerId: row.providerId,
+      credentialType: row.type === 'service_account' ? 'service_account' : 'oauth',
       organization: { principal: input.principal, organizationId: input.scope.organizationId },
     }
   }
@@ -162,6 +164,7 @@ export async function authorizeSelectorCredential(input: {
       credentialId: suppliedId,
       ...(input.scope.kind === 'workflow' ? { workflowId: input.scope.workflowId } : {}),
       ...(input.scope.kind === 'workspace' ? { workspaceId: input.workspaceId } : {}),
+      viaChat: isCopilotPrincipal(input.principal),
     }
   )
   if (!access.ok || access.workspaceId !== input.workspaceId) {

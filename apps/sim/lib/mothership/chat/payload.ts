@@ -6,20 +6,22 @@ import { isPermissionType, permissionSatisfies } from '@sim/platform-authz/predi
 import { toError } from '@sim/utils/errors'
 import { LRUCache } from 'lru-cache'
 import { assistantSearchSourceForProvider } from '@/lib/assistant-actions/providers'
-import { getHighestPrioritySubscription } from '@/lib/billing/core/subscription'
+import { getSubscriptionInOrganization } from '@/lib/billing/core/member-plan'
 import { isPaid } from '@/lib/billing/plan-helpers'
-import { isComputerUseAvailableFor } from '@/lib/computer-use/application/availability'
 import { isHosted } from '@/lib/core/config/env-flags'
 import { yieldWhenSliceExpires } from '@/lib/core/utils/event-loop'
 import { OrganizationAccountsSetupRequiredError } from '@/lib/credential-groups/organization-setup'
 import { findCredentialGroupProviderFromProviderId } from '@/lib/credential-groups/providers'
 import { getOrganizationAccountsGroup } from '@/lib/credential-groups/service'
+import { desktopAvailabilityFor } from '@/lib/desktop/application/availability'
 import { isOAuthServiceDeploymentAvailable } from '@/lib/integrations/availability.server'
 import { getExposedIntegrationTools } from '@/lib/integrations/tool-catalog'
 import {
   type IntegrationGateConfig,
   projectIntegrationToolsForViewer,
 } from '@/lib/integrations/tool-projection'
+import { requiresScopedRetrieval } from '@/lib/knowledge/live/policy-schema'
+import { livePolicyFor, loadLiveSearchPolicies } from '@/lib/knowledge/live/policy-store'
 import type { WorkspaceSearchFilters } from '@/lib/knowledge/search/filters'
 import { listOrganizationSearchApprovals } from '@/lib/knowledge/search/integration-policy'
 import { executeOrganizationSecretUseCase } from '@/lib/mothership/application/execute-organization-secret-use-case'
@@ -47,9 +49,8 @@ import { getCopilotToolDescription } from '@/lib/mothership/tools/descriptions'
 import { listOrganizationSecretNames } from '@/lib/organization-secrets/application/use-cases'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capability-assertions'
 import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
-import { requiresScopedRetrieval } from '@/lib/sim-search/live/policy-schema'
-import { livePolicyFor, loadLiveSearchPolicies } from '@/lib/sim-search/live/policy-store'
 import { trackChatUpload } from '@/lib/uploads/contexts/workspace/file-manager'
+import { isHiddenFromDisplay } from '@/blocks/types'
 import { deriveHostedApiKeySupport } from '@/tools/hosted-api-key'
 import { getToolMetadata } from '@/tools/metadata'
 
@@ -66,6 +67,8 @@ interface BuildPayloadParams {
   workspaceId?: string
   organizationId?: string
   userId: string
+  /** The turn's `TurnSecretAuthority.userIsActing`. */
+  userIsActing: boolean
   /** The caller's principal — lets the request carry a workspace inventory read under the caller's own authorization. */
   principal?: Principal
   userMessageId: string
@@ -102,6 +105,8 @@ interface BuildPayloadParams {
   /** The desktop shell's operating system, so commands and paths are written for it. */
   desktopPlatform?: DesktopPlatform
   computerUseAppCommands?: boolean
+  /** The desktop shell runs `browser_fill_saved_login`. */
+  browserSavedLogins?: boolean
   terminals?: Array<{
     id: string
     cwd?: string
@@ -141,10 +146,12 @@ interface BuildIntegrationToolSchemasOptions {
   schemaSurface?: 'default' | 'copilot'
   personalAccountsOnly?: boolean
   organizationId?: string
+  /** Whether the viewer's access grants count: only when they are the one acting. */
+  grants: boolean
 }
 
 type IntegrationToolSchemaVariantOptions = Required<
-  Omit<BuildIntegrationToolSchemasOptions, 'organizationId'>
+  Omit<BuildIntegrationToolSchemasOptions, 'organizationId' | 'grants'>
 >
 
 /**
@@ -173,12 +180,16 @@ const integrationToolSchemaVariants = new LRUCache<
 })
 
 /** Whether the viewer's plan adds the email tagline; as fresh as the subscription read it caches. */
-const emailTaglineCache = new LRUCache<string, boolean>({
+const emailTaglineCache = new LRUCache<
+  string,
+  boolean,
+  { userId: string; organizationId: string | undefined }
+>({
   max: EMAIL_TAGLINE_CACHE_MAX_ENTRIES,
   ttl: EMAIL_TAGLINE_CACHE_TTL_MS,
   ignoreFetchAbort: true,
-  fetchMethod: async (userId) => {
-    const subscription = await getHighestPrioritySubscription(userId)
+  fetchMethod: async (_key, _staleValue, { context }) => {
+    const subscription = await getSubscriptionInOrganization(context.userId, context.organizationId)
     return !subscription || !isPaid(subscription.plan)
   },
 })
@@ -209,7 +220,7 @@ function deepFreeze<T>(value: T): T {
  */
 export async function buildIntegrationToolSchemas(
   userId: string,
-  options: BuildIntegrationToolSchemasOptions = { schemaSurface: 'copilot' },
+  options: BuildIntegrationToolSchemasOptions,
   workspaceId?: string
 ): Promise<ToolSchema[]> {
   const schemaSurface = options.schemaSurface ?? 'copilot'
@@ -217,12 +228,16 @@ export async function buildIntegrationToolSchemas(
   const vis = await getBlockVisibilityForCopilot(userId, workspaceId, options.organizationId)
   let permissionConfig: IntegrationGateConfig | null = null
   if (workspaceId) {
-    const { resolvePermissionGroupConfig } = await import(
-      '@/lib/permission-groups/config-scope.server'
-    )
-    permissionConfig = await resolvePermissionGroupConfig(userId, workspaceId, undefined)
+    const { resolvePermissionGroupConfig } =
+      await import('@/lib/permission-groups/config-scope.server')
+    permissionConfig = await resolvePermissionGroupConfig(userId, workspaceId, undefined, {
+      grants: options.grants,
+    })
   } else if (options.organizationId) {
-    const organizationConfig = await getUserPermissionConfigForOrganization(options.organizationId)
+    const organizationConfig = await getUserPermissionConfigForOrganization(
+      options.organizationId,
+      options.grants ? userId : null
+    )
     if (personalAccountsOnly && capabilityDeniedBy('integrations.manage', organizationConfig))
       return []
     permissionConfig = organizationConfig
@@ -231,7 +246,9 @@ export async function buildIntegrationToolSchemas(
     integrationToolSchemaVariants.fetch(JSON.stringify([schemaSurface, personalAccountsOnly]), {
       context: { schemaSurface, personalAccountsOnly },
     }),
-    emailTaglineCache.fetch(userId),
+    emailTaglineCache.fetch(JSON.stringify([userId, options.organizationId]), {
+      context: { userId, organizationId: options.organizationId },
+    }),
   ])
   if (!variant || appendEmailTagline === undefined)
     throw new Error('Integration tool catalog is unavailable')
@@ -349,7 +366,7 @@ async function buildIntegrationToolSchemaVariant(
         ...(toolConfig.outputs && {
           outputs: Object.fromEntries(
             Object.entries(toolConfig.outputs)
-              .filter(([, output]) => output != null)
+              .filter(([, output]) => output != null && !isHiddenFromDisplay(output))
               .map(([key, output]) => [key, { type: output.type, description: output.description }])
           ),
         }),
@@ -381,17 +398,15 @@ export async function buildCopilotRequestPayload(params: BuildPayloadParams): Pr
     params
   const effectiveMode = mode === 'agent' ? 'build' : mode
   const isAssistant = effectiveMode === 'assistant'
-  const computerUseOwner = params.organizationId
-    ? { organizationId: params.organizationId }
-    : params.workspaceId
-      ? { workspaceId: params.workspaceId }
+  const wantsComputerUse = !isAssistant && params.computerUse === true
+  // The agent's saved-login tool is offered only where the chat's permission group allows it.
+  const wantsSavedLogins = params.browser === true && params.browserSavedLogins === true
+  const desktopAvailability =
+    (wantsComputerUse || wantsSavedLogins) && params.principal !== undefined
+      ? await desktopAvailabilityFor(params.principal, params)
       : null
-  const computerUse =
-    !isAssistant &&
-    params.computerUse === true &&
-    params.principal !== undefined &&
-    computerUseOwner !== null &&
-    (await isComputerUseAvailableFor(params.principal, computerUseOwner))
+  const computerUse = wantsComputerUse && desktopAvailability?.computerUse === true
+  const browserSavedLogins = wantsSavedLogins && desktopAvailability?.savedLoginSignIn === true
 
   // Track uploaded files in the DB and build context tags instead of base64 inlining.
   // Tracking writes `workspace_files` rows, so it needs the same write grant the
@@ -490,6 +505,7 @@ export async function buildCopilotRequestPayload(params: BuildPayloadParams): Pr
     const { names } = await executeOrganizationSecretUseCase(
       {
         userId,
+        userIsActing: params.userIsActing,
         organizationId: params.organizationId,
         chatId,
         toolCallId: userMessageId,
@@ -561,6 +577,7 @@ export async function buildCopilotRequestPayload(params: BuildPayloadParams): Pr
             computerUse,
             ...(params.desktopPlatform ? { platform: params.desktopPlatform } : {}),
             computerUseAppCommands: computerUse && params.computerUseAppCommands === true,
+            ...(browserSavedLogins ? { browserSavedLogins: true } : {}),
             terminals: params.terminalCapable ? (params.terminals ?? []).slice(0, 20) : [],
             browserSessions: params.browser ? (params.browserSessions ?? []).slice(0, 20) : [],
           },

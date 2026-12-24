@@ -25,7 +25,12 @@ import { escapeLikePattern } from '@sim/utils/string'
 import { and, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import type { OrganizationSettingsSection } from '@/components/settings/navigation'
+import { removeWorkspaceFromAccessGrants } from '@/lib/access-grants/repository'
 import { isSubscriptionBackedEntitlement } from '@/lib/billing/core/subscription'
+import {
+  isOrganizationOwner,
+  resolveOrgMemberUsageLimit,
+} from '@/lib/billing/organizations/member-limits'
 import { isEnterprise } from '@/lib/billing/plan-helpers'
 import { USABLE_SUBSCRIPTION_STATUSES } from '@/lib/billing/subscriptions/utils'
 import type { DbOrTx } from '@/lib/db/types'
@@ -62,12 +67,15 @@ const ENTERPRISE_GATED_SECTION_LABELS: Record<OrganizationSettingsSection, strin
   'knowledge-graphs': null,
   integrations: 'Sim Search source setup',
   'search-mcp': null,
+  'glean-import': 'importing from Glean',
   'search-slack': 'Sim Search in Slack',
   'connected-accounts': 'organization connected accounts',
   members: null,
+  workspaces: null,
   billing: null,
   usage: 'organization usage monitoring',
   'access-control': 'permission groups',
+  grants: 'access grants',
   requests: null,
   'audit-logs': 'audit logs',
   sso: 'SSO settings and domains',
@@ -584,12 +592,13 @@ export interface RetainedCollaboratorCap {
 
 /**
  * Collaborators who keep explicit workspace access after the move, together
- * with the per-member usage cap that stops applying to them.
+ * with the per-member usage cap that stops applying to them, by the rules of
+ * {@link resolveOrgMemberUsageLimit}.
  *
  * The cap is looked up as `(payer organization, actor)`, so once the payer
- * becomes the destination these people fall back to the destination's pooled
- * limit with no individual ceiling. The source figures are reported — never
- * copied — so the destination's admin can re-apply deliberately.
+ * becomes the destination these people answer to the caps it sets: one of their
+ * own there, else its default member cap. The source figures are reported, never
+ * copied, so the destination's admin can re-apply deliberately.
  */
 export async function findRetainedCollaboratorCaps(
   workspaceId: string,
@@ -600,10 +609,14 @@ export async function findRetainedCollaboratorCaps(
     .select({
       userId: permissions.userId,
       email: user.email,
+      capRowId: organizationMemberUsageLimit.id,
       usageLimit: organizationMemberUsageLimit.usageLimit,
+      defaultLimit: organization.defaultMemberUsageLimit,
+      isOwner: isOrganizationOwner(sourceOrganizationId, permissions.userId),
     })
     .from(permissions)
     .innerJoin(user, eq(user.id, permissions.userId))
+    .leftJoin(organization, eq(organization.id, sourceOrganizationId))
     /**
      * No membership join. `setOrgMemberUsageLimit` explicitly supports targets
      * that are not `member` rows — "external members are supported" — so an
@@ -631,7 +644,11 @@ export async function findRetainedCollaboratorCaps(
     .map((row) => ({
       userId: row.userId,
       email: row.email,
-      sourceOrgLimitDollars: row.usageLimit === null ? null : Number(row.usageLimit),
+      sourceOrgLimitDollars: resolveOrgMemberUsageLimit({
+        defaultLimit: row.defaultLimit,
+        memberRow: row.capRowId ? { usageLimit: row.usageLimit } : undefined,
+        isOwner: row.isOwner,
+      }).limit,
     }))
     .sort((left, right) => {
       if (left.sourceOrgLimitDollars === right.sourceOrgLimitDollars) return 0
@@ -704,7 +721,8 @@ function stripRetentionRulesForWorkspace(
  * filters by the workspace's *current* organization — but `getGroupWorkspaces`
  * joins `workspace` with no organization filter, so leaving the rows would leak
  * the departed workspace's name into the source org's group UI and permanently
- * desync the denormalized `organization_id` column.
+ * desync the denormalized `organization_id` column. The source org's access grants
+ * drop the workspace from their scope for the same reason.
  */
 export async function cleanupSourceOrganizationArtifactsTx(
   tx: DbOrTx,
@@ -714,6 +732,7 @@ export async function cleanupSourceOrganizationArtifactsTx(
     .delete(permissionGroupWorkspace)
     .where(eq(permissionGroupWorkspace.workspaceId, params.workspaceId))
     .returning({ permissionGroupId: permissionGroupWorkspace.permissionGroupId })
+  await removeWorkspaceFromAccessGrants(tx, params.sourceOrganizationId, params.workspaceId)
 
   const [sourceOrg] = await tx
     .select({ dataRetentionSettings: organization.dataRetentionSettings })

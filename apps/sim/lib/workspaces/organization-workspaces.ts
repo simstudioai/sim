@@ -4,8 +4,11 @@ import { invitation, member, permissions, workspace } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { and, asc, eq, inArray, isNull, ne } from 'drizzle-orm'
+import { WORKSPACE_LEFT_ORGANIZATION_REASON } from '@/lib/access-requests/constants'
+import { cancelPendingAccessRequestsTx } from '@/lib/access-requests/filing'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { syncUsageLimitsFromSubscription } from '@/lib/billing/core/usage'
+import { clearDepartedUnlimitedOverridesTx } from '@/lib/billing/organizations/member-limits'
 import {
   acquireOrganizationMutationLock,
   ensureUserInOrganizationTx,
@@ -17,6 +20,7 @@ import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
 import { transferWorkspaceProjects } from '@/lib/projects/membership'
 import { invalidateWorkspaceTableLimitsCache } from '@/lib/table/billing'
+import { revokeSearchOnlyMemberAccessTx } from '@/lib/workspaces/access/workspace-access'
 import { handOverRetiredWorkspacesTx } from '@/lib/workspaces/member-workspaces/handover'
 import { getOrganizationOwnerId, WORKSPACE_MODE } from '@/lib/workspaces/policy'
 
@@ -28,8 +32,7 @@ export interface AttachOwnedWorkspacesToOrganizationResult {
   skippedMembers: Array<{ userId: string; reason: string }>
 }
 
-export interface AttachOwnedWorkspacesToOrganizationTxResult
-  extends AttachOwnedWorkspacesToOrganizationResult {
+export interface AttachOwnedWorkspacesToOrganizationTxResult extends AttachOwnedWorkspacesToOrganizationResult {
   /** These best-effort derived-limit refreshes must run only after commit. */
   usageLimitUserIds: string[]
 }
@@ -446,6 +449,10 @@ export async function attachOwnedWorkspacesToOrganizationTx(
         target: [permissions.userId, permissions.entityType, permissions.entityId],
         set: { permissionType: 'admin', updatedAt: now },
       })
+    await revokeSearchOnlyMemberAccessTx(tx, {
+      organizationId,
+      workspaceIds: attachedWorkspaceIds,
+    })
   }
 
   return {
@@ -582,6 +589,12 @@ export async function detachOrganizationWorkspacesTx(
         updatedAt: now,
       })
       .where(inArray(workspace.id, workspaceIds))
+    await cancelPendingAccessRequestsTx(tx, {
+      organizationId,
+      workspaceIds,
+      reason: WORKSPACE_LEFT_ORGANIZATION_REASON,
+    })
+    await clearDepartedUnlimitedOverridesTx(tx, organizationId)
 
     await tx
       .insert(permissions)
@@ -626,7 +639,8 @@ export async function detachOrganizationWorkspacesTx(
     auditEntries: detachedWorkspaceIds.map((detachedWorkspaceId) => {
       const detachedWorkspace = workspacesById.get(detachedWorkspaceId)
       return {
-        workspaceId: detachedWorkspaceId,
+        // The workspace is in no organization once this is written, so the entry names the one it left.
+        workspaceId: null,
         actorId: null,
         actorName: 'Billing System',
         action: AuditAction.WORKSPACE_UPDATED,
@@ -635,6 +649,7 @@ export async function detachOrganizationWorkspacesTx(
         description: 'Workspace detached from organization after its subscription ended',
         metadata: {
           organizationId,
+          workspaceId: detachedWorkspaceId,
           previousBilledAccountUserId: detachedWorkspace?.billedAccountUserId ?? null,
           newBilledAccountUserId: organizationOwnerId ?? detachedWorkspace?.ownerId ?? null,
         },

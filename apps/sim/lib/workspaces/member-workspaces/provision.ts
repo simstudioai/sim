@@ -4,6 +4,7 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage, getPostgresConstraintName, getPostgresErrorCode } from '@sim/utils/errors'
 import { and, eq, gt, isNull, notExists, type SQL } from 'drizzle-orm'
 import { isOrganizationFeatureEntitled } from '@/lib/billing/core/subscription'
+import { memberUsesSeat } from '@/lib/billing/organizations/seat-usage'
 import {
   createWorkspaceInTransaction,
   defaultWorkspaceName,
@@ -26,14 +27,14 @@ interface MissingMemberWorkspace {
 /**
  * `restored` gave a returning member back their retired workspace; `created` made a new one;
  * `exists` means they already have one, or lost a race to another creation; `skipped` means none
- * applies: the person is not a member, or the organization has member workspaces off or is no
- * longer on Enterprise.
+ * applies: the person is not a member or is Search-only, or the organization has member workspaces
+ * off or is no longer on Enterprise.
  */
 type MemberWorkspaceOutcome = 'restored' | 'created' | 'exists' | 'skipped'
 
 /**
- * Members of organizations with member workspaces on who have no live member workspace yet, in
- * `userId` order. The anti-join is answered by the partial unique index.
+ * Members with a seat, in organizations with member workspaces on, who have no live member
+ * workspace yet, in `userId` order. The anti-join is answered by the partial unique index.
  */
 function membersMissingMemberWorkspace(where: SQL | undefined) {
   return db
@@ -50,6 +51,7 @@ function membersMissingMemberWorkspace(where: SQL | undefined) {
     .where(
       and(
         where,
+        memberUsesSeat,
         notExists(
           db
             .select({ id: workspace.id })
@@ -186,7 +188,7 @@ export async function ensureViewerMemberWorkspace(userId: string): Promise<boole
         eq(organization.memberWorkspacesEnabled, true)
       )
     )
-    .where(eq(member.userId, userId))
+    .where(and(eq(member.userId, userId), memberUsesSeat))
     .limit(1)
   if (!membership) return false
   try {

@@ -15,8 +15,8 @@ import {
   Loader,
   Pencil,
   Plus,
-  Trash,
   toast,
+  Trash,
   Upload,
   useCopyToClipboard,
 } from '@sim/emcn'
@@ -27,6 +27,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import dynamic from 'next/dynamic'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
+import { PermissionAccessBoundary } from '@/components/access-requests/permission-access-boundary'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import { getDocumentIcon } from '@/components/icons/document-icons'
 import { useLimitUpgradeToast } from '@/lib/billing/client'
@@ -58,8 +59,8 @@ import {
   buildMoveOptionsExcludingSubtrees,
   EMPTY_LOCATION_CELL,
   FOLDER_LOCATION_COLUMN,
-  FOLDERED_RESOURCE_HEADERS,
   folderBreadcrumbItems,
+  FOLDERED_RESOURCE_HEADERS,
   folderedResourceListHref,
   folderLocationLabel,
   folderRowId,
@@ -140,7 +141,6 @@ import {
 } from '@/app/workspace/[workspaceId]/files/untitled-title'
 import { useRegisterGlobalCommands } from '@/app/workspace/[workspaceId]/providers/global-commands-provider'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
-import { PermissionAccessBoundary } from '@/ee/access-requests/components/permission-access-boundary'
 import { usePinItem, usePinnedIds, useUnpinItem } from '@/hooks/queries/pinned-items'
 import { usePinnedWorkspaceFiles } from '@/hooks/queries/pinned-workspace-files'
 import { useWorkspaceMembersQuery, type WorkspaceMember } from '@/hooks/queries/workspace'
@@ -160,7 +160,7 @@ import {
   useCreateWorkspaceFile,
   useDeleteWorkspaceFile,
   useRenameWorkspaceFile,
-  useUploadWorkspaceFile,
+  useUploadWorkspaceFileBatch,
   useWorkspaceFileFolderSizes,
   useWorkspaceFileList,
   useWorkspaceFileRecord,
@@ -217,6 +217,9 @@ const FOLDER_TYPE_LABEL = 'Folder' as const
  * itself stays instant. Intentionally shorter than the shared `SEARCH_DEBOUNCE_MS` (300).
  */
 const FILES_SEARCH_DEBOUNCE_MS = 200 as const
+
+/** Failed uploads a batch's error toast names before summing up the rest. */
+const MAX_LISTED_UPLOAD_FAILURES = 3
 
 const COLUMNS: ResourceColumn[] = [
   { id: 'name', header: 'Name', widthMultiplier: 1.15 },
@@ -334,7 +337,7 @@ function FilesContent() {
     for (const member of members ?? []) map.set(member.userId, member)
     return map
   }, [members])
-  const { mutateAsync: uploadFile } = useUploadWorkspaceFile()
+  const uploadFileBatch = useUploadWorkspaceFileBatch()
   const createWorkspaceFile = useCreateWorkspaceFile()
   const notifyLimit = useLimitUpgradeToast()
   const deleteFile = useDeleteWorkspaceFile()
@@ -962,31 +965,59 @@ function FilesContent() {
       try {
         setUploadProgress({ completed: 0, total: allowedFiles.length, currentPercent: 0 })
 
-        for (let i = 0; i < allowedFiles.length; i++) {
-          try {
-            await uploadFile({
-              workspaceId,
-              file: allowedFiles[i],
-              folderId: targetFolderId,
-              onProgress: ({ percent }) => {
-                setUploadProgress((prev) => ({ ...prev, currentPercent: percent }))
-              },
-            })
-          } catch (err) {
-            logger.error('Error uploading file:', err)
-            const message = getErrorMessage(err)
-            if (/storage limit/i.test(message)) {
-              notifyLimit('storage', message)
-            } else {
-              toast.error(`Failed to upload "${allowedFiles[i].name}"`, { description: message })
-            }
-          } finally {
+        const results = await uploadFileBatch({
+          workspaceId,
+          files: allowedFiles,
+          folderId: targetFolderId,
+          onProgress: ({ percent }) => {
+            setUploadProgress((prev) => ({ ...prev, currentPercent: percent }))
+          },
+          onFileSettled: (index) => {
             setUploadProgress({
-              completed: i + 1,
+              completed: index + 1,
               total: allowedFiles.length,
               currentPercent: 0,
             })
-          }
+          },
+        })
+
+        const failures: { name: string; message: string }[] = []
+        let storageLimitMessage: string | null = null
+        for (const [index, result] of results.entries()) {
+          if (result.status === 'fulfilled') continue
+          const { name } = allowedFiles[index]
+          const message = getErrorMessage(result.reason)
+          logger.error('Error uploading file', { fileName: name, error: message })
+          if (/storage limit/i.test(message)) storageLimitMessage ??= message
+          else failures.push({ name, message })
+        }
+        if (storageLimitMessage) notifyLimit('storage', storageLimitMessage)
+        const uploadedCount = results.filter((result) => result.status === 'fulfilled').length
+        if (failures.length > 0) {
+          const listed = failures
+            .slice(0, MAX_LISTED_UPLOAD_FAILURES)
+            .map(({ name, message }) => `${name}: ${message}`)
+            .join('; ')
+          const unlisted = failures.length - MAX_LISTED_UPLOAD_FAILURES
+          const description = unlisted > 0 ? `${listed}; and ${unlisted} more` : listed
+          const title =
+            uploadedCount > 0
+              ? `Uploaded ${uploadedCount} of ${results.length} files`
+              : failures.length === 1
+                ? `Failed to upload "${failures[0].name}"`
+                : `Failed to upload ${failures.length} files`
+          toast.error(title, {
+            description:
+              uploadedCount === 0 && failures.length === 1 ? failures[0].message : description,
+          })
+        } else if (uploadedCount === results.length) {
+          toast.success(
+            uploadedCount === 1
+              ? `Uploaded "${allowedFiles[0].name}"`
+              : `Uploaded ${uploadedCount} files`
+          )
+        } else if (uploadedCount > 0) {
+          toast.success(`Uploaded ${uploadedCount} of ${results.length} files`)
         }
       } finally {
         setUploadProgress({ completed: 0, total: 0, currentPercent: 0 })
@@ -1895,12 +1926,11 @@ function FilesContent() {
               }
             : undefined,
         currentFolderActions:
-          openListFolder && (canEdit || userPermissions.isLoading)
+          openListFolder && canEdit
             ? [
                 {
                   label: 'Rename',
                   icon: Pencil,
-                  disabled: !canEdit,
                   onClick: () =>
                     breadcrumbRename.startRename(openListFolder.id, openListFolder.name),
                 },
@@ -1912,7 +1942,6 @@ function FilesContent() {
       openListFolder,
       navigateToFolder,
       canEdit,
-      userPermissions.isLoading,
       breadcrumbRename.editingId,
       breadcrumbRename.editValue,
       breadcrumbRename.setEditValue,
@@ -2315,9 +2344,9 @@ function FilesContent() {
                 }
               />
               {isDraggingOver ? (
-                <div className='pointer-events-none absolute inset-0 z-[var(--z-dropdown)] flex flex-col items-center justify-center gap-2 border border-[var(--brand-secondary)] border-dashed bg-[var(--white)] transition-colors dark:bg-[var(--surface-4)]'>
+                <div className='pointer-events-none absolute inset-0 z-[var(--z-dropdown)] flex flex-col items-center justify-center gap-2 border border-dashed border-[var(--brand-secondary)] bg-[var(--white)] transition-colors dark:bg-[var(--surface-4)]'>
                   <Upload className='size-5 text-[var(--brand-secondary)]' />
-                  <p className='text-[var(--brand-secondary)] text-sm'>Drop to upload</p>
+                  <p className='text-sm text-[var(--brand-secondary)]'>Drop to upload</p>
                 </div>
               ) : null}
             </>

@@ -10,10 +10,10 @@ const m = vi.hoisted(() => ({
   authenticate: vi.fn(),
   complete: vi.fn(),
 }))
-vi.mock('@/lib/slack-search/public-install-auth', () => ({
+vi.mock('@/ee/slack-search/lib/public-install-auth', () => ({
   authenticateSlackPublicInstallation: m.authenticate,
 }))
-vi.mock('@/lib/knowledge/application/slack-search/setup', () => ({
+vi.mock('@/ee/slack-search/application/setup', () => ({
   completeSlackSearchSetup: { execute: m.complete },
 }))
 vi.mock('@/lib/core/rate-limiter', () => rateLimiterMock)

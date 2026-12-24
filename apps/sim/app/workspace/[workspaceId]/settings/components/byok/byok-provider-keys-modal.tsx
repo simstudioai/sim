@@ -49,8 +49,8 @@ export function BYOKProviderKeysModal({
   const atCapacity = keys.length >= maxKeys
 
   return (
-    <ChipModal open={open} onOpenChange={onOpenChange} srTitle='Manage API Keys'>
-      <ChipModalHeader onClose={close}>{provider && `${provider.name} API Keys`}</ChipModalHeader>
+    <ChipModal open={open} onOpenChange={onOpenChange} srTitle='Manage API keys'>
+      <ChipModalHeader onClose={close}>{provider && `${provider.name} API keys`}</ChipModalHeader>
       <ChipModalBody>
         <div className='flex flex-col gap-2 px-2'>
           {keys.map((key) => (
@@ -58,7 +58,7 @@ export function BYOKProviderKeysModal({
               <div className='flex min-w-0 flex-col justify-center gap-[1px]'>
                 <OverflowText
                   label={key.name ?? 'Unnamed key'}
-                  className='text-[var(--text-body)] text-sm'
+                  className='text-sm text-[var(--text-body)]'
                 />
                 <OverflowText
                   label={
@@ -66,7 +66,7 @@ export function BYOKProviderKeysModal({
                       ? `${key.baseUrl} · ${key.maskedKey || 'No API key'}`
                       : key.maskedKey
                   }
-                  className='font-mono text-[var(--text-muted)] text-caption'
+                  className='font-mono text-caption text-[var(--text-muted)]'
                 />
               </div>
               {(capabilities.update || capabilities.delete) && (
@@ -79,7 +79,7 @@ export function BYOKProviderKeysModal({
           ))}
         </div>
         {capabilities.add && atCapacity && (
-          <p className='px-2 text-[var(--text-muted)] text-caption'>
+          <p className='px-2 text-caption text-[var(--text-muted)]'>
             Key limit reached ({maxKeys} {maxKeys === 1 ? 'key' : 'keys'} for this provider).
           </p>
         )}
@@ -90,7 +90,7 @@ export function BYOKProviderKeysModal({
         primaryAction={
           capabilities.add
             ? {
-                label: 'Add Key',
+                label: 'Add key',
                 onClick: onAddKey,
                 disabled: atCapacity,
               }

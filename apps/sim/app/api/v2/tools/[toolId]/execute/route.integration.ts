@@ -22,9 +22,10 @@ vi.hoisted(() => {
   process.env.EGRESS_ALLOWED_IP_RANGES = '127.0.0.1/32'
 })
 
-import { markCopilotRequest } from '@/lib/api/server/routes/copilot-request'
 import { hashApiKey } from '@/lib/api-key/crypto'
+import { markCopilotRequest } from '@/lib/api/server/routes/copilot-request'
 import { type ContentDeliveryGate, observeContentDelivery } from '@/lib/core/application'
+import { runSecretAuthority } from '@/lib/mothership/auth/run-authority'
 import { POST } from '@/app/api/v2/tools/[toolId]/execute/route'
 
 const userId = generateId()
@@ -77,8 +78,7 @@ const ADMIT_ALL: ContentDeliveryGate = {
 }
 
 type Caller =
-  | { apiKey: string }
-  | { copilot: { userId: string; workspaceId: string; chatId: string } }
+  { apiKey: string } | { copilot: { userId: string; workspaceId: string; chatId: string } }
 
 /**
  * Calls the route as the owner of a personal API key, or as Chat's CLI transport dispatches a
@@ -97,7 +97,10 @@ async function execute(toolId: string, input: Record<string, unknown>, caller: C
   const context = { params: Promise.resolve({ toolId }) }
   let response: Response
   if ('copilot' in caller) {
-    markCopilotRequest(request, caller.copilot)
+    markCopilotRequest(request, {
+      ...caller.copilot,
+      secretAuthority: runSecretAuthority({ userId: caller.copilot.userId }),
+    })
     response = await observeContentDelivery(ADMIT_ALL, () => POST(request, context))
   } else {
     response = await POST(request, context)

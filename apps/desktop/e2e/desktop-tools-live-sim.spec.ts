@@ -1,7 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type { Locator, Page } from '@playwright/test'
-import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { answerShellDialog } from './executor-sim'
 import {
@@ -32,7 +31,7 @@ import { type DesktopApp, type DesktopBridge, type DesktopFixture, expect, test 
 const config = liveSimConfig()
 const PICKUP_GRACE_MS = 15_000
 /** Longer than the default tool budget (60 s) plus the resume grace (30 s). */
-const LONG_IMPORT_MS = 120_000
+const LONG_IMPORT_MS = 100_000
 /** The execution lease a running import holds and renews (`SIM_TOOL_EXECUTION_LEASE_SECONDS`). */
 const LEASE_MS = 60_000
 /** How long a held request may take to arrive once the step that sends it ran. */
@@ -42,6 +41,7 @@ const COMPILE_MS = 300_000
 /** The warm-up's budget: every route it reaches may compile from cold. */
 const WARM_UP_MS = 1_500_000
 const REGISTRATION_PATH = '/api/desktop/devices'
+const LEASE_PATH = '/api/desktop/tool/lease'
 const DESKTOP_COMPLETION_PATH = '/api/desktop/tool/complete'
 /** The title of the shell dialog asking to allow a folder. */
 const FOLDER_CONSENT_TITLE = 'Allow access to this folder?'
@@ -591,11 +591,15 @@ test.describe('desktop tools against a live Sim', () => {
     test.setTimeout(420_000)
     const user = await db.seedUser(['Crashing import chat'])
     const { callId } = await slowImport(desktop, user, 'Crashing import chat', '[crash-import]')
-    await sleep(LONG_IMPORT_MS)
+    // The page renews every 20 s. Crashing it right after the second renewal leaves a lease that
+    // outlasts the default budget and its grace (90 s), so the turn has to wait on the lease of a
+    // page that is already gone, then give up when it lapses.
+    const renewals = () =>
+      proxy.seen(testStartedAt, LEASE_PATH).filter((entry) => entry.status === 200)
+    await expect.poll(() => renewals().length, { timeout: 60_000 }).toBe(2)
     expect(agent.resultFor(callId())).toBeUndefined()
     // A crash reports nothing on its way out, unlike a closed window: only the lapse of the
     // lease the page was renewing tells Sim the import is gone.
-    const crashedAt = Date.now()
     await launched?.app.evaluate(({ webContents }) => {
       for (const contents of webContents.getAllWebContents())
         if (contents.getURL().includes('/workspace/')) contents.forcefullyCrashRenderer()
@@ -603,7 +607,10 @@ test.describe('desktop tools against a live Sim', () => {
     await agent.waitForResume(() => Boolean(agent.resultFor(callId())), 150_000)
     const result = agent.resultFor(callId())
     expect(result?.data).toMatchObject({ outcomeUnknown: true })
-    expect((result?.at ?? 0) - crashedAt).toBeLessThan(LEASE_MS + 20_000)
+    expect(renewals()).toHaveLength(2)
+    const settledAfterRenewal = (result?.at ?? 0) - renewals()[1].at
+    expect(settledAfterRenewal).toBeGreaterThanOrEqual(LEASE_MS)
+    expect(settledAfterRenewal).toBeLessThan(LEASE_MS + 20_000)
   })
 
   test('signing out ends a desktop tool still running', async ({ desktop }) => {

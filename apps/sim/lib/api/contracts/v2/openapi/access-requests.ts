@@ -1,3 +1,4 @@
+import { accessRequestOperations } from '@/lib/access-requests/application/operations'
 import {
   v2CancelOrganizationAccessRequestContract,
   v2CancelWorkspaceAccessRequestContract,
@@ -20,7 +21,6 @@ import {
   WORKSPACE_API_KEY_DENIED,
 } from '@/lib/api/contracts/v2/openapi/shared'
 import { defineOpenApiRoute } from '@/lib/api/openapi/types'
-import { accessRequestOperations } from '@/ee/access-requests/lib/application/operations'
 
 const requestExample = {
   id: 'request-123',
@@ -36,7 +36,16 @@ const requestExample = {
   groupName: 'Engineering',
   requester: { id: 'user-123', name: 'Alex Example', email: 'alex@example.com' },
   filedBy: null,
+  decidedBy: null,
   context: null,
+} as const
+
+const requesterDecider = { kind: 'user', id: 'user-123', name: 'Alex Example' } as const
+const cancelledExample = {
+  ...requestExample,
+  status: 'cancelled',
+  decidedAt: '2026-06-01T10:00:00.000Z',
+  decidedBy: requesterDecider,
 } as const
 
 const FOR_MEMBER_DISCOVERY =
@@ -52,7 +61,7 @@ export const accessRequestOpenApiRoutes = [
       applicationOperation: accessRequestOperations.discover,
       operationId: 'discoverWorkspaceAccessRequests',
       summary: 'Discover workspace access requests',
-      description: `Discover the access of the acting user, or with \`forUserId\` the named member, to features, integrations, models, tools, authentication methods, and member credit limits. Returns an empty list while requests are disabled. Requires access to the workspace; external collaborators use their workspace grant. ${FOR_MEMBER_DISCOVERY} ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Discover the access of the acting user, or with \`forUserId\` the named member, to features, integrations, models, tools, authentication methods, member credit limits, and the workspace's credit budget, which only its Admins can request while it has one. Returns an empty list while requests are disabled. Requires access to the workspace; external collaborators use their workspace grant. ${FOR_MEMBER_DISCOVERY} ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Access Requests'],
       errors: RESOURCE_CONFLICT_ERRORS,
       success: {
@@ -88,6 +97,7 @@ export const accessRequestOpenApiRoutes = [
                 state: 'requestable',
                 reason: null,
                 pendingRequestId: null,
+                pendingRequestByAnother: false,
               },
             ],
             nextCursor: null,
@@ -138,7 +148,7 @@ export const accessRequestOpenApiRoutes = [
       applicationOperation: accessRequestOperations.create,
       operationId: 'createWorkspaceAccessRequest',
       summary: 'Create workspace access request',
-      description: `Request access using a target from Discover workspace access requests. Requires access to an organization-owned workspace with requests enabled; external collaborators use their workspace grant. Each requester can have 100 pending requests and submit 100 in 24 hours within the organization. Matching pending requests are reused; an existing request may be closed if access is already available. Permission approvals change the governing group for all affected members. ${FOR_MEMBER_CREATE} ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Request access using a target from Discover workspace access requests. Requires access to an organization-owned workspace with requests enabled; external collaborators use their workspace grant. Each requester can have 100 pending requests and submit 100 in 24 hours within the organization. Matching pending requests are reused; an existing request may be closed if access is already available. Permission approvals change the governing group for all affected members. A workspace has one pending credit budget request at a time: filing another returns the one already pending, whichever Admin filed it, and the requester (including one named in \`requesterUserId\`) must be an Admin of the workspace. ${FOR_MEMBER_CREATE} ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Access Requests'],
       errors: RESOURCE_CONFLICT_ERRORS,
       success: {
@@ -222,7 +232,7 @@ export const accessRequestOpenApiRoutes = [
         'The cancelled request, or the unchanged request if already resolved.',
         [
           {
-            data: { ...requestExample, status: 'cancelled', decidedAt: '2026-06-01T10:00:00.000Z' },
+            data: cancelledExample,
           },
         ]
       ),
@@ -270,6 +280,7 @@ export const accessRequestOpenApiRoutes = [
                 state: 'requestable',
                 reason: null,
                 pendingRequestId: null,
+                pendingRequestByAnother: false,
               },
             ],
             nextCursor: null,
@@ -404,12 +415,7 @@ export const accessRequestOpenApiRoutes = [
         'The cancelled request, or the unchanged request if already resolved.',
         [
           {
-            data: {
-              ...requestExample,
-              workspaceId: null,
-              status: 'cancelled',
-              decidedAt: '2026-06-01T10:00:00.000Z',
-            },
+            data: { ...cancelledExample, workspaceId: null },
           },
         ]
       ),
@@ -457,7 +463,7 @@ export const accessRequestOpenApiRoutes = [
       applicationOperation: accessRequestOperations.preview,
       operationId: 'previewOrganizationAccessRequest',
       summary: 'Preview organization access request',
-      description: `Preview the current permission changes, affected group and audience, member credit cap, or workspace membership. Review \`canApply\`, \`changes\`, \`impact\`, and \`fingerprint\` before resolving. Permission changes affect the entire governing group, not only the requester. A workspace membership request, filed by a workspace Admin's invitation, adds only the requester to one workspace; it expires after 30 days, and neither its requester nor its filer can resolve it. Requires organization Admin access, ${REVIEW_KEY}. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Preview the current permission changes, affected group and audience, member credit cap, workspace membership, or workspace credit budget. Review \`canApply\`, \`changes\`, \`impact\`, and \`fingerprint\` before resolving. A permission request is applied one of two ways, chosen with \`outcome\`: \`grant\` gives only the requester the item and each prerequisite it needs, listed in \`grantItems\`, through their personal access grant and changes no group; \`policy\` changes the entire governing group, not only the requester. The fingerprint covers the choice. \`outcome\` defaults to \`policy\`. A workspace membership request, filed by a workspace Admin's invitation, adds only the requester to one workspace; it expires after 30 days, and neither its requester nor its filer can resolve it. A workspace credit budget request, filed by a workspace Admin, raises that workspace's monthly budget; \`workspaceBudget\` shows the current budget and this month's usage, and it can no longer be applied once the budget is removed, the workspace is archived or leaves the organization, or the requester is no longer its Admin. Requires organization Admin access, ${REVIEW_KEY}. ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Access Requests'],
       errors: RESOURCE_CONFLICT_ERRORS,
       success: {
@@ -476,7 +482,7 @@ export const accessRequestOpenApiRoutes = [
         v2PreviewOrganizationAccessRequestContract.query,
         'PreviewOrganizationAccessRequestQuery',
         'Preview organization access request query',
-        'No query parameters.'
+        'The outcome to preview a permission request with.'
       ),
       response: documentedSchema(
         v2PreviewOrganizationAccessRequestContract.response.schema,
@@ -503,6 +509,11 @@ export const accessRequestOpenApiRoutes = [
               unavailableReason: null,
               currentLimitCredits: null,
               newLimitCredits: null,
+              outcome: 'policy',
+              grant: null,
+              grantPlaces: null,
+              grantItems: null,
+              alreadyAvailable: false,
             },
           },
         ]
@@ -515,7 +526,7 @@ export const accessRequestOpenApiRoutes = [
       applicationOperation: accessRequestOperations.resolve,
       operationId: 'resolveOrganizationAccessRequest',
       summary: 'Resolve organization access request',
-      description: `Apply a reviewed request or decline it with a reason. Applying requires the preview fingerprint; changed policy or membership returns a conflict. Credit requests also require a higher \`newLimitCredits\`. Membership requests take an optional \`permission\` no higher than the one requested. Already resolved requests are returned unchanged. Requires organization Admin access, ${REVIEW_KEY}. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Apply a reviewed request or decline it with a reason. Applying requires the preview fingerprint; changed policy or membership returns a conflict. Member credit-cap requests also require a higher \`newLimitCredits\`, and workspace credit budget requests a higher \`newWorkspaceLimitCredits\`; a field another kind of request takes is refused. Membership requests take an optional \`permission\` no higher than the one requested. Permission requests take the \`outcome\` the preview was taken with, and for a grant an optional \`endsAt\`; \`outcome\` defaults to \`policy\`. Already resolved requests are returned unchanged. Requires organization Admin access, ${REVIEW_KEY}. ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Access Requests'],
       errors: RESOURCE_CONFLICT_ERRORS,
       success: {
@@ -550,7 +561,21 @@ export const accessRequestOpenApiRoutes = [
         'The applied or declined request, or its unchanged resolved state.',
         [
           {
-            data: { ...requestExample, status: 'fulfilled', decidedAt: '2026-06-01T10:00:00.000Z' },
+            data: {
+              ...requestExample,
+              status: 'fulfilled',
+              decidedAt: '2026-06-01T10:00:00.000Z',
+              decidedBy: { kind: 'organization_api_key', id: 'org-key-123', name: 'Access bot' },
+            },
+          },
+          {
+            data: {
+              ...requestExample,
+              status: 'declined',
+              decisionReason: 'Tables are not available to this team',
+              decidedAt: '2026-06-01T10:00:00.000Z',
+              decidedBy: { kind: 'user', id: 'user-456', name: 'Sam Admin' },
+            },
           },
         ]
       ),

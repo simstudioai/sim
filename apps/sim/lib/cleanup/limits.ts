@@ -24,8 +24,7 @@ export const SOFT_DELETE_CLEANUP_TYPES = [
   'orphanKnowledgeBaseBindings',
 ] as const
 export type CleanupType =
-  | (typeof LOG_CLEANUP_TYPES)[number]
-  | (typeof SOFT_DELETE_CLEANUP_TYPES)[number]
+  (typeof LOG_CLEANUP_TYPES)[number] | (typeof SOFT_DELETE_CLEANUP_TYPES)[number]
 export type CleanupLimits = Partial<Record<CleanupType, number>>
 export type CleanupBudgets = Record<CleanupType, RowBudget>
 export type LimitedCleanupPayload = { limits: CleanupLimits }

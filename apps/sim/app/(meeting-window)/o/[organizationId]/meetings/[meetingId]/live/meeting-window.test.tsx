@@ -30,6 +30,9 @@ vi.mock('@/app/o/[organizationId]/meetings/[meetingId]/transcript-panel', () => 
     </aside>
   ),
 }))
+vi.mock('@/app/o/[organizationId]/meetings/[meetingId]/meeting-document', () => ({
+  MeetingDocument: () => <input aria-label='Notes' />,
+}))
 vi.mock('@/app/o/[organizationId]/meetings/[meetingId]/ask-panel', () => ({
   Ask: ({ onLineSelect }: Pick<TranscriptProps, 'onLineSelect'>) => {
     drawn.chat += 1
@@ -50,7 +53,13 @@ interface TranscriptProps {
   heard: LiveTranscript
 }
 
-const MEETING = { id: 'meeting-1', title: 'Design review', status: 'recording' }
+const MEETING = {
+  id: 'meeting-1',
+  title: 'Design review',
+  status: 'recording',
+  transcriptUnavailable: null,
+  transcriptRevision: 0,
+}
 const RECORDING = {
   organizationId: 'org-1',
   meetingId: MEETING.id,
@@ -126,13 +135,38 @@ describe("a meeting's window", () => {
     expect(button('Pause')).toBeUndefined()
   })
 
+  it('keeps the notes being written while the transcript or the chat is over them', async () => {
+    const notes = () => container.querySelector('input')
+    const input = notes()
+    if (input) input.value = 'Ask about the'
+    await press('Transcript')
+    await press('Ask')
+    await press('Ask')
+    expect(transcript()).toBeNull()
+    expect(notes()?.value).toBe('Ask about the')
+  })
+
   it('goes back to following the transcript after a line was shown and left', async () => {
+    await press('Transcript')
     await press('Line 7')
     expect(transcript()?.dataset.line).toBe('7')
     await press('Ask')
     await press('Transcript')
     expect(transcript()).not.toBeNull()
     expect(transcript()?.dataset.line).toBeUndefined()
+  })
+
+  it('opens the transcript from the recording controls when Ask is off', async () => {
+    organizationProviderMockFns.mockUseOrganizationContext.mockReturnValue({
+      mothershipAvailable: false,
+      searchAccess: { memberScoped: true },
+    })
+    await render()
+    expect(button('Ask')).toBeUndefined()
+    await press('Transcript')
+    expect(transcript()).not.toBeNull()
+    await press('Transcript')
+    expect(transcript()).toBeNull()
   })
 
   it('shows the line an answer cites', async () => {
@@ -164,5 +198,27 @@ describe("a meeting's window", () => {
     expect(drawn.chat).toBe(before)
     await press('Transcript')
     expect(transcript()?.dataset.heard).toBe('20')
+  })
+
+  it('lets go of the lines it heard once a second transcription replaces them', async () => {
+    await press('Transcript')
+    const said = {
+      meetingId: MEETING.id,
+      type: 'line',
+      capture: 1,
+      kind: 'speech',
+      track: 'me',
+      text: 'word',
+      startMs: 0,
+      endMs: 0,
+    } as const
+    await act(async () => say({ ...said, seq: 0 }))
+    expect(transcript()?.dataset.heard).toBe('1')
+
+    useMeeting.mockReturnValue({ data: { ...MEETING, transcriptRevision: 1 }, error: null })
+    await render()
+    expect(transcript()?.dataset.heard).toBe('0')
+    await act(async () => say({ ...said, capture: 2, seq: 9 }))
+    expect(transcript()?.dataset.heard).toBe('1')
   })
 })

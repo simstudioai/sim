@@ -5,6 +5,8 @@ import { Chip, ChipDropdown, ChipLink, cn } from '@sim/emcn'
 import { ArrowLeft, Plus } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { useQueryState } from 'nuqs'
+import { useWorkspaceAccessRequestFeatures } from '@/components/access-requests/permission-access-boundary'
+import { RequestAccessAction } from '@/components/access-requests/request-access-action'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import { HEADER_ACTION_CLUSTER, PAGE_HEADER_BAR } from '@/components/page-header-bar'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
@@ -42,8 +44,6 @@ import { getTileIconColorClass } from '@/blocks/icon-color'
 import { storeCuratedPrompt } from '@/blocks/integration-matcher'
 import { getSuggestedSkillsForBlock } from '@/blocks/skills'
 import { getTemplatesForBlock, type ScopedBlockTemplate } from '@/blocks/templates'
-import { useWorkspaceAccessRequestFeatures } from '@/ee/access-requests/components/permission-access-boundary'
-import { RequestAccessAction } from '@/ee/access-requests/components/request-access-action'
 import { useWorkspaceCredentials } from '@/hooks/queries/credentials'
 import { useIntegrationAccess } from '@/hooks/use-integration-access'
 import { useOAuthReturnRouter } from '@/hooks/use-oauth-return'
@@ -365,7 +365,7 @@ function IntegrationBlockDetailContent({ integration, workspaceId }: Integration
       )}
       <div
         ref={scrollContainerRef}
-        className='min-h-0 flex-1 overflow-y-auto px-6 [scrollbar-gutter:stable_both-edges]'
+        className='min-h-0 flex-1 [scrollbar-gutter:stable_both-edges] overflow-y-auto px-6'
       >
         <div className='mx-auto flex max-w-[48rem] flex-col gap-7 pb-3'>
           <div className='flex flex-col gap-3'>
@@ -380,8 +380,8 @@ function IntegrationBlockDetailContent({ integration, workspaceId }: Integration
               </div>
             )}
             <div className='flex flex-col gap-1'>
-              <h1 className='text-[var(--text-body)] text-lg'>{integration.name}</h1>
-              <p className='text-[var(--text-muted)] text-md'>{integration.description}</p>
+              <h1 className='text-lg text-[var(--text-body)]'>{integration.name}</h1>
+              <p className='text-md text-[var(--text-muted)]'>{integration.description}</p>
             </div>
           </div>
 
@@ -519,7 +519,7 @@ function TemplateIcons({ blockTypes }: TemplateIconsProps) {
           <span
             key={bt}
             className={cn(
-              '[&:not(:first-child)]:-ml-2 relative rounded-xl first:ml-0',
+              'relative rounded-xl first:ml-0 [&:not(:first-child)]:-ml-2',
               z,
               isTrailing &&
                 'outline outline-2 outline-[var(--bg)] transition-[outline-color] duration-150 group-hover:outline-[var(--surface-active)]'

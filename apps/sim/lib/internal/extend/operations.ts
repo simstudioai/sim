@@ -13,6 +13,7 @@ export interface ExtendOperationContext {
   requestId: string
   signal?: AbortSignal
   userId?: string
+  workspaceId: string | undefined
 }
 
 export async function executeExtendParse(
@@ -39,6 +40,7 @@ export async function executeExtendParse(
     file: input.file,
     filePath: input.filePath,
     userId: context.userId,
+    workspaceId: context.workspaceId,
     requestId: context.requestId,
     logger,
     modelEgress: true,

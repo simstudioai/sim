@@ -536,7 +536,7 @@ function setGlobalWorkflowVariablesTitle(args: ToolArgs): string {
  * are decoded so an encoded source compares correctly against a plain-text
  * destination leaf.
  */
-export function mvDisplayVerb(
+function mvDisplayVerb(
   source: string | undefined,
   destination: string | undefined
 ): 'Renaming' | 'Moving' {
@@ -679,6 +679,7 @@ const TOOL_TITLES: Record<string, string> = {
   browser_drag: 'Dragging element',
   browser_select_option: 'Selecting option',
   browser_fill_form: 'Filling form',
+  browser_fill_saved_login: 'Signing in with saved login',
   browser_batch: 'Running page actions',
   browser_set_checked: 'Updating control',
   browser_hover: 'Hovering element',

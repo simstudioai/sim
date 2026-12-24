@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  embedScanFormat,
   extractEmbeddedFileRefs,
   hasEmbeddedFileRef,
 } from '@/lib/uploads/server/embedded-image-refs'
@@ -150,5 +151,51 @@ describe('hasEmbeddedFileRef', () => {
     for (const fileId of ['wf_hidden', 'wf_data', 'wf_duplicate']) {
       expect(hasEmbeddedFileRef(content, { fileId })).toBe(false)
     }
+  })
+
+  it('finds an image in an indented HTML document, which markdown reads as code', () => {
+    const html =
+      '<main>\n    <h1>t</h1>\n\n    <section>\n      <img src="/api/files/view/wf_a">\n    </section>\n</main>'
+    expect(hasEmbeddedFileRef(html, { fileId: 'wf_a' }, undefined, 'html')).toBe(true)
+    expect(hasEmbeddedFileRef(html, { fileId: 'wf_b' }, undefined, 'html')).toBe(false)
+  })
+
+  it('does not count a reference an HTML document only mentions', () => {
+    const html =
+      '<!-- <img src="/api/files/view/wf_a"> --><script>"<img src=/api/files/view/wf_a>"</script><a href="/api/files/view/wf_a">a</a>'
+    expect(hasEmbeddedFileRef(html, { fileId: 'wf_a' }, undefined, 'html')).toBe(false)
+  })
+
+  it.each(['html', 'markdown'] as const)('stops looking in long, deeply nested %s', (format) => {
+    const text = 'text '.repeat(1_000_000)
+    const nested = (depth: number) =>
+      `${'<b>'.repeat(depth)}${text}<img src="/api/files/view/wf_image">`
+
+    expect(hasEmbeddedFileRef(nested(300), { fileId: 'wf_image' }, undefined, format)).toBe(true)
+    expect(hasEmbeddedFileRef(nested(500), { fileId: 'wf_image' }, undefined, format)).toBe(false)
+  })
+
+  it.each([
+    { document: 'closed tags', format: 'html', line: '<p>a <b>b</b><br></p>\n' },
+    { document: 'omitted end tags', format: 'html', line: '<tr><td><p>a<td><p>b\n' },
+    { document: 'placeholders', format: 'markdown', line: 'Set <name> to <value>.\n\n' },
+  ] as const)('reads all of a long document with $document', ({ format, line }) => {
+    const content = `${line.repeat(2_000)}<img src="/api/files/view/wf_image">`
+
+    expect(hasEmbeddedFileRef(content, { fileId: 'wf_image' }, undefined, format)).toBe(true)
+  })
+})
+
+describe('embedScanFormat', () => {
+  it('scans HTML and Sim pages as HTML, with or without parameters', () => {
+    expect(
+      [
+        'text/html',
+        'Text/HTML; charset=utf-8',
+        'application/xhtml+xml',
+        'text/x-sim-page',
+        'text/markdown',
+      ].map(embedScanFormat)
+    ).toEqual(['html', 'html', 'html', 'html', 'markdown'])
   })
 })

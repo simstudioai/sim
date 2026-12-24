@@ -1,18 +1,19 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
 import { db } from '@sim/db'
-import { type OrganizationApiKeyScope, organizationApiKey } from '@sim/db/schema'
+import type { OrganizationApiKeyScope } from '@sim/db/organization-api-key-scopes'
+import { organizationApiKey } from '@sim/db/schema'
 import { getPostgresErrorCode } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { and, desc, eq } from 'drizzle-orm'
-import {
-  type OrganizationApiKey,
-  parseOrganizationApiKeyScopes,
-} from '@/lib/api/contracts/api-keys'
 import { organizationApiKeyOperations } from '@/lib/api-key/application/operations'
 import { formatApiKeyForDisplay } from '@/lib/api-key/auth'
 import { generateOrganizationApiKey, hashApiKey } from '@/lib/api-key/crypto'
 import { resolveApiKeyExpiry } from '@/lib/api-key/orchestration'
+import {
+  type OrganizationApiKey,
+  parseOrganizationApiKeyScopes,
+} from '@/lib/api/contracts/api-keys'
 import { isOrganizationFeatureEntitled } from '@/lib/billing/core/subscription'
 import { defineAuthorizedOrganizationUseCase } from '@/lib/core/application/authorized-organization-use-case'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'

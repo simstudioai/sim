@@ -6,13 +6,13 @@ description: Prove email-domain ownership for single sign-on and directory provi
 import { Callout } from '@/components/ui/callout'
 import { Image } from '@/components/ui/image'
 
-Verify an email domain before configuring SSO for it or provisioning members at that domain through SCIM. Organization owners and admins prove ownership with a DNS TXT record. On Sim Cloud, domain verification requires an Enterprise organization.
+Verify an email domain before setting up SSO for it or provisioning its members through SCIM. Organization owners and **Admins** prove ownership with a DNS TXT record. On Sim Cloud, this requires an Enterprise organization.
 
-A verified domain authorizes your organization to use its identity provider for addresses on that domain. Each domain belongs to one organization; subdomains such as `eng.acme.com` must be verified separately from `acme.com`.
+Each domain belongs to one organization. Subdomains such as `eng.acme.com` are verified separately from `acme.com`.
 
 ## Verify a domain
 
-Open **Settings → Organization → Single sign-on → Domains**. The **Verified domains** section is shared by sign-in and directory provisioning.
+Open **Settings → Organization → Single sign-on → Domains**. SSO and directory provisioning share these domains.
 
 <Image src="/static/enterprise/sso-domains.png" alt="Domains tab showing a verified domain and the DNS record for a pending domain" width={832} height={663} maxWidth="xl" className="mx-auto h-auto w-full" />
 
@@ -25,15 +25,11 @@ Open **Settings → Organization → Single sign-on → Domains**. The **Verifie
   Some DNS providers append the zone automatically. In the `acme.com` zone, use `_sim-challenge` if your provider adds the zone, or `_sim-challenge.eng` for `eng.acme.com`. The resulting name must match Sim's full host, without a repeated suffix such as `_sim-challenge.acme.com.acme.com`.
 </Callout>
 
-DNS changes can take time to propagate. If verification fails, check the record name and value, then wait and retry. Keep the record published. Sim checks it when you select **Verify**; removing the DNS record does not automatically revoke a completed verification.
-
-Domains configured for SSO before domain verification was introduced were preserved as verified by the migration. New claims require verification.
+If verification fails, check the record name and value, then retry once DNS has propagated. Sim checks the record only when you select **Verify**, so removing it later doesn't revoke the verification.
 
 ## Remove a verified domain
 
-Removing a domain in Sim stops new SSO sign-ins for that domain, including through an existing provider. SCIM can no longer create accounts or change an account's email to that domain until it is verified again. Existing sessions are not ended by domain removal.
-
-Re-add and verify the domain to restore its ownership proof. Another organization cannot claim it while it remains verified for yours.
+Removing a domain stops new SSO sign-ins for it, and SCIM can no longer create accounts or move an email to it until you verify it again. Existing sessions continue. Until you re-verify it, another organization can claim it.
 
 ## Self-hosted setup
 
@@ -43,9 +39,7 @@ Enable SSO to expose **Domains** in the single sign-on settings:
 SSO_ENABLED=true
 ```
 
-You can instead enable the enterprise suite with `ENTERPRISE_ENABLED=true`. The login page's SSO entry point reads the server's setting, so there is no browser variable to set. See [Self-hosted enterprise](/platform/enterprise/self-hosted).
-
-The older `/workspace/<workspaceId>/settings/domains` path still resolves to **Single sign-on → Domains**.
+`ENTERPRISE_ENABLED=true` also enables it. See [Self-hosted enterprise](/platform/enterprise/self-hosted).
 
 ### Restricted networks
 
@@ -56,18 +50,18 @@ Publish the TXT record in a publicly delegated zone. Private zones, including Ro
 ### Skip DNS verification
 
 <Callout type="warn">
-  This option delegates domain-claim authority to every organization owner and admin in the self-hosted instance. They can authorize an identity provider for any unclaimed email domain without proving ownership. Enable it only when the operator trusts those administrators to make that decision. It is off by default and ignored on Sim Cloud.
+  This lets every organization owner and **Admin** on the instance claim any unclaimed email domain for their identity provider without proving ownership. Turn it on only if you trust all of them with that. It is off by default and ignored on Sim Cloud.
 </Callout>
 
-Set the server-only variable and restart the application:
+Set the server-only variable and recreate the app so it reads it:
 
 ```bash
 SSO_SKIP_DOMAIN_VERIFICATION=true
 ```
 
-Under **Domains**, add the domain and select **Verify**. No TXT record or DNS access is needed. Sim records the domain as verified for SSO account linking and SCIM provisioning; another organization still cannot claim it. Existing pending domains can be verified the same way.
+Then add the domain under **Domains** and select **Verify**; no TXT record is needed. This also verifies pending domains. Another organization still can't claim a domain once it is verified.
 
-For Helm, the application image must support this variable. Updating the chart alone does not add support to an older image. Override `app.image.tag` with a compatible released image or your own build, and set `app.image.repository` if using a custom repository:
+With Helm, set it under `app.env`. Older app images ignore it, so updating the chart alone isn't enough: set `app.image.tag` (and `app.image.repository` for a custom build) to an image that supports it:
 
 ```yaml
 app:
@@ -77,9 +71,9 @@ app:
     SSO_SKIP_DOMAIN_VERIFICATION: "true"
 ```
 
-If `app.image.digest` is set, replace it with a compatible digest instead; it takes precedence over the tag.
+If `app.image.digest` is set, it takes precedence over the tag, so replace it instead.
 
-Removing the variable or setting it to `false` restores DNS verification for pending and future claims. Already verified domains stay verified. Remove a domain in **Domains** to revoke its trust.
+Removing the variable restores DNS verification for pending and future claims. Domains already verified stay verified until you remove them.
 
 ## Related docs
 

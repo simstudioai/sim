@@ -1,10 +1,10 @@
 import { db } from '@sim/db'
 import {
-  peopleDirectoryScimChange as change,
   peopleDirectoryEntry as entry,
   peopleDirectoryIssue as issue,
-  scimConnection,
+  peopleDirectoryScimChange as change,
   peopleDirectorySync as sync,
+  scimConnection,
 } from '@sim/db/schema'
 import { omit } from '@sim/utils/object'
 import { and, eq, sql } from 'drizzle-orm'
@@ -25,7 +25,7 @@ import { countDirectoryPeopleWithoutManager, lockProfiles } from '@/lib/people/r
 import { CLEARED_RUN, RELEASED, runDirectorySync } from '@/lib/people/sync/runner'
 import { pendingScimChange, scimSyncPaused } from '@/lib/people/sync/scim-changes'
 import { discardStage } from '@/lib/people/sync/stage'
-import { isScimEntitledForOrganization } from '@/ee/scim/lib/entitlement'
+import { isScimEntitledForOrganization } from '@/lib/scim/entitlement'
 
 const statusColumns = {
   source: sync.source,

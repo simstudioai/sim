@@ -43,6 +43,7 @@ export const POST = withRouteHandler(
         'email-mismatch': 403,
         'email-not-verified': 403,
         'already-in-organization': 409,
+        'search-only-member': 409,
         'no-seats-available': 400,
         'upgrade-required': 402,
         'external-requires-paid-plan': 402,
@@ -69,6 +70,8 @@ export const POST = withRouteHandler(
         kind: inv.kind,
         organizationId: inv.organizationId,
         acceptedWorkspaceIds: result.acceptedWorkspaceIds,
+        pendingApprovalWorkspaceIds: result.pendingApproval.map(({ workspaceId }) => workspaceId),
+        withheldWorkspaceIds: result.withheldWorkspaceIds,
       },
     })
   }

@@ -1,29 +1,31 @@
 import { z } from 'zod'
 import {
+  ACCESS_REQUEST_MAX_ID_LENGTH,
+  ACCESS_REQUEST_MAX_OFFSET,
+  ACCESS_REQUEST_MAX_SEARCH_LENGTH,
+} from '@/lib/access-requests/constants'
+import {
+  ACCESS_REQUEST_OUTCOMES,
+  requestableAccessRequestTargetSchema,
+  storedAccessRequestContextSchema,
+  storedAccessRequestDecisionSchema,
+  storedAccessRequestPolicyChangeSchema,
+  storedAccessRequestTargetSchema,
+  workspaceBudgetChangeSchema,
+  workspaceMembershipChangeSchema,
+  workspacePermissionSchema,
+} from '@/lib/access-requests/schemas'
+import {
+  ACCESS_REQUEST_TARGET_KINDS,
+  type AccessRequestScope as DomainAccessRequestScope,
+} from '@/lib/access-requests/targets'
+import {
   organizationIdSchema,
   withMissingFieldMessage,
   workspaceIdSchema,
 } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import { PERMISSION_GROUP_RESTRICTION_KEYS } from '@/lib/permission-groups/fields'
-import {
-  ACCESS_REQUEST_MAX_ID_LENGTH,
-  ACCESS_REQUEST_MAX_OFFSET,
-  ACCESS_REQUEST_MAX_SEARCH_LENGTH,
-} from '@/ee/access-requests/lib/constants'
-import {
-  requestableAccessRequestTargetSchema,
-  storedAccessRequestContextSchema,
-  storedAccessRequestDecisionSchema,
-  storedAccessRequestPolicyChangeSchema,
-  storedAccessRequestTargetSchema,
-  workspaceMembershipChangeSchema,
-  workspacePermissionSchema,
-} from '@/ee/access-requests/lib/schemas'
-import {
-  ACCESS_REQUEST_TARGET_KINDS,
-  type AccessRequestScope as DomainAccessRequestScope,
-} from '@/ee/access-requests/lib/targets'
 
 export const ACCESS_REQUEST_STATUSES = [
   'pending',
@@ -141,6 +143,19 @@ export const listOrganizationAccessRequestsQuerySchema = z
   })
   .strict()
 
+const accessRequestOutcomeSchema = z
+  .enum(ACCESS_REQUEST_OUTCOMES)
+  .describe(
+    'For a permission request: `grant` gives only the requester the item and each prerequisite it needs, such as a model’s provider or a tool’s integration, through an access grant and changes no group; `policy` changes their governing group for everyone it governs. Defaults to `policy`.'
+  )
+
+/** What a reviewer chooses before previewing a permission request; the fingerprint covers it. */
+export const previewAccessRequestQuerySchema = z
+  .object({
+    outcome: accessRequestOutcomeSchema.optional(),
+  })
+  .strict()
+
 export const resolveAccessRequestBodySchema = z.discriminatedUnion('action', [
   z
     .object({
@@ -154,6 +169,22 @@ export const resolveAccessRequestBodySchema = z.discriminatedUnion('action', [
         .optional()
         .describe(
           'For a workspace membership request: the permission to grant, at most the one requested. Omit to grant the requested permission.'
+        ),
+      newWorkspaceLimitCredits: usageLimitSchema
+        .optional()
+        .describe(
+          'For a workspace credit budget request: the new monthly budget in whole credits, above the current one.'
+        ),
+      outcome: accessRequestOutcomeSchema
+        .optional()
+        .describe(
+          'For a permission request: the outcome the preview was taken with. `grant` gives only the requester the item and its prerequisites; `policy` changes their governing group. Defaults to `policy`.'
+        ),
+      endsAt: z.iso
+        .datetime({ offset: true })
+        .optional()
+        .describe(
+          'For a `grant` outcome: when the requester’s access through the grant ends, in the future. Omit for access that does not end.'
         ),
     })
     .strict(),
@@ -171,6 +202,18 @@ export type ResolveAccessRequestBody = z.input<typeof resolveAccessRequestBodySc
 
 export const accessRequestSettingsSchema = z.object({ allowRequests: z.boolean() }).strict()
 
+/** A person or organization API key that filed or decided a request. */
+function accessRequestPartySchema(kindDescription: string, nameDescription: string) {
+  return z.object({
+    kind: z.enum(['user', 'organization_api_key']).describe(kindDescription),
+    id: z
+      .string()
+      .nullable()
+      .describe('User or organization API key identifier; null once it has been deleted.'),
+    name: z.string().describe(nameDescription),
+  })
+}
+
 export const accessRequestRecordSchema = z.object({
   id: requestIdSchema.describe('Access request identifier.'),
   organizationId: organizationIdSchema.describe('Organization that owns the request.'),
@@ -178,7 +221,7 @@ export const accessRequestRecordSchema = z.object({
     .nullable()
     .describe('Workspace where access was requested; null for an organization-level request.'),
   target: storedAccessRequestTargetSchema.describe(
-    'The requested feature, integration, model, tool, authentication mode, member credit cap, or workspace membership.'
+    'The requested feature, integration, model, tool, authentication mode, member credit cap, workspace membership, or workspace credit budget.'
   ),
   targetLabel: z.string().min(1).max(512).describe('Human-readable name of the requested access.'),
   reason: reasonSchema.describe('Reason supplied by the requester.'),
@@ -195,7 +238,7 @@ export const accessRequestRecordSchema = z.object({
     .string()
     .nullable()
     .describe(
-      'Name of the governing group when the request was submitted; null for credit-cap and workspace membership requests.'
+      'Name of the governing group when the request was submitted; null for credit-cap, workspace credit budget, and workspace membership requests.'
     ),
   requester: z
     .object({
@@ -204,19 +247,20 @@ export const accessRequestRecordSchema = z.object({
       email: z.string().max(320).describe('Requester email address.'),
     })
     .describe('User the request is for.'),
-  filedBy: z
-    .object({
-      kind: z
-        .enum(['user', 'organization_api_key'])
-        .describe('Whether an organization owner or admin, or an organization API key, filed it.'),
-      id: z
-        .string()
-        .nullable()
-        .describe('User or organization API key identifier; null once it has been deleted.'),
-      name: z.string().describe('Name of the user or key when the request was filed.'),
-    })
+  filedBy: accessRequestPartySchema(
+    'Whether an organization owner or admin, or an organization API key, filed it.',
+    'Name of the user or key when the request was filed.'
+  )
     .nullable()
     .describe('Who filed the request for the requester; null when the requester filed it.'),
+  decidedBy: accessRequestPartySchema(
+    'Whether a person (an organization owner or admin, or the requester or filer cancelling it) or an organization API key decided it.',
+    'Name of the user or key when the request was decided.'
+  )
+    .nullable()
+    .describe(
+      'Who decided the request; null while pending, when it closed on its own (such as by expiry), and for requests decided before Sim recorded deciders.'
+    ),
   context: storedAccessRequestContextSchema
     .nullable()
     .describe('The request context the filer recorded; null when none was given.'),
@@ -240,6 +284,11 @@ export const accessRequestDiscoveryEntrySchema = z.object({
   pendingRequestId: requestIdSchema
     .nullable()
     .describe('Existing pending request for this item; null when none exists.'),
+  pendingRequestByAnother: z
+    .boolean()
+    .describe(
+      'Whether the pending request is another member’s. A workspace has one credit budget request at a time, shared by its admins; only its requester sees it among their requests.'
+    ),
 })
 export type AccessRequestDiscoveryEntry = z.output<typeof accessRequestDiscoveryEntrySchema>
 
@@ -269,7 +318,7 @@ const previewShape = {
     .nonnegative()
     .nullable()
     .describe(
-      'Applied credit cap for a fulfilled request; null before approval or for permission changes.'
+      'Applied member credit cap for a fulfilled request; null before approval and for other requests.'
     ),
   request: accessRequestRecordSchema.describe('Access request being reviewed.'),
   changes: z
@@ -293,9 +342,54 @@ export const accessRequestPreviewResponseSchema = z.discriminatedUnion('resoluti
     ...previewShape,
     resolutionKind: z
       .literal('permission')
-      .describe('Approval changes the governing permission group.'),
+      .describe(
+        'Approval gives the requester the item through an access grant, or changes the governing permission group, as `outcome` says.'
+      ),
     group: storedAccessRequestDecisionSchema.shape.group,
     currentLimitCredits: z.null().describe('Not applicable to permission changes.'),
+    outcome: z
+      .enum(ACCESS_REQUEST_OUTCOMES)
+      .describe(
+        'The outcome this preview and its fingerprint are for: `grant` (impact is the requester alone) or `policy` (impact is everyone the group governs).'
+      ),
+    grant: storedAccessRequestDecisionSchema.shape.grant,
+    grantPlaces: z
+      .object({
+        appliesEverywhere: z
+          .boolean()
+          .describe(
+            'Whether the grant applies everywhere: in every workspace whose permission group marks the item requestable, and outside workspaces. True for a request made outside any workspace.'
+          ),
+        workspaceIds: z
+          .array(z.string())
+          .describe('The workspaces it applies in, when it does not apply everywhere.'),
+      })
+      .nullable()
+      .describe(
+        'Where a `grant` outcome gives the item; null for `policy` and for a fulfilled request.'
+      ),
+    grantItems: z
+      .array(
+        z.object({
+          key: z.string().describe('The item key.'),
+          label: z.string().describe('What the item is called.'),
+          includedForKey: z
+            .string()
+            .nullable()
+            .describe(
+              'The requested item this one is a prerequisite of; null for the requested item itself.'
+            ),
+        })
+      )
+      .nullable()
+      .describe(
+        'What a `grant` outcome gives the requester: the requested item and each prerequisite it needs, such as a model’s provider or a tool’s integration. Each one is turned on for the requester. Null for `policy` and for a fulfilled request.'
+      ),
+    alreadyAvailable: z
+      .boolean()
+      .describe(
+        'For a `grant` outcome: true when the requester can already use the item and its prerequisites where they asked, through their group or grants. Approving then fulfills the request without writing a grant. False otherwise.'
+      ),
   }),
   z.object({
     ...previewShape,
@@ -320,6 +414,19 @@ export const accessRequestPreviewResponseSchema = z.discriminatedUnion('resoluti
     currentLimitCredits: z.null().describe('Not applicable to membership requests.'),
     membership: workspaceMembershipChangeSchema.describe(
       'The workspace, the permission asked for, and the requester’s current permission there.'
+    ),
+  }),
+  z.object({
+    ...previewShape,
+    resolutionKind: z
+      .literal('workspace_usage_limit')
+      .describe('Approval raises the workspace’s monthly credit budget.'),
+    group: z.null().describe('Workspace credit budget requests do not change a permission group.'),
+    currentLimitCredits: z
+      .null()
+      .describe('Not applicable to workspace credit budget requests; see workspaceBudget.'),
+    workspaceBudget: workspaceBudgetChangeSchema.describe(
+      'The workspace, its current monthly credit budget and the credits used against it this month, and the budget approval set.'
     ),
   }),
 ])
@@ -366,6 +473,7 @@ export const previewAccessRequestContract = defineRouteContract({
   method: 'GET',
   path: '/api/organizations/[id]/access-requests/[requestId]/preview',
   params: organizationAccessRequestDetailParamsSchema,
+  query: previewAccessRequestQuerySchema,
   response: { mode: 'json', schema: accessRequestPreviewResponseSchema },
 })
 

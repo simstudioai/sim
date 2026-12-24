@@ -3,13 +3,13 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   ChipConfirmModal,
+  chipFieldSurfaceClass,
   ChipModal,
   ChipModalBody,
   ChipModalError,
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  chipFieldSurfaceClass,
   cn,
 } from '@sim/emcn'
 import dynamic from 'next/dynamic'
@@ -21,9 +21,9 @@ import {
 
 const RichMarkdownField = dynamic(
   () =>
-    import(
-      '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/rich-markdown-field'
-    ).then((m) => m.RichMarkdownField),
+    import('@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/rich-markdown-field').then(
+      (m) => m.RichMarkdownField
+    ),
   {
     ssr: false,
     loading: () => <div className={cn('min-h-[240px]', chipFieldSurfaceClass)} />,

@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 /** What the model answers with. Sim writes the Markdown, so none of it is trusted as Markdown. */
 export const summarySchema = z.object({
+  title: z.string(),
   gist: z.string(),
   topics: z.array(
     z.object({
@@ -19,6 +20,14 @@ export const summarySchema = z.object({
         .describe("The transcript line's number, or null for an item only in the owner's notes."),
     })
   ),
+  nextStepsHeading: z
+    .string()
+    .default('Next steps')
+    .describe('"Next steps", in the language of the summary.'),
+  fromNotesLabel: z
+    .string()
+    .default('from notes')
+    .describe('"from notes", in the language of the summary.'),
 })
 
 export type SummaryAnswer = z.output<typeof summarySchema>

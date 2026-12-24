@@ -1,8 +1,8 @@
 import { v2ListWorkspaceForkResourcesContract } from '@/lib/api/contracts/v2/workspace-fork'
 import { defineV2JsonRoute, v2ApiKeyAuth, v2RateLimits } from '@/lib/api/server/routes'
-import { v2ForkErrorPolicy } from '@/ee/workspace-forking/api/route-policies'
+import { v2ForkErrorPolicy } from '@/lib/workspace-forking/api/route-policies'
+import { forkOperations } from '@/lib/workspace-forking/application/operations'
 import { listWorkspaceForkResources } from '@/ee/workspace-forking/application/discovery'
-import { forkOperations } from '@/ee/workspace-forking/application/operations'
 
 export const GET = defineV2JsonRoute({
   contract: v2ListWorkspaceForkResourcesContract,

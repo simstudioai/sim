@@ -11,7 +11,7 @@ export const getSpreadsheetV2Tool: ToolConfig<
 > = {
   id: 'google_sheets_get_spreadsheet_v2',
   assistant: { version: 1 },
-  name: 'Get Spreadsheet Info V2',
+  name: 'Get Spreadsheet Info',
   description: 'Get metadata about a Google Sheets spreadsheet including title and sheet list',
   version: '2.0.0',
   effect: 'read',

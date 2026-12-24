@@ -22,6 +22,7 @@ import {
   OverflowText,
 } from '@sim/emcn'
 import { ChevronDown, Lock, Search } from '@sim/emcn/icons'
+import { RequestAccessModal } from '@/components/access-requests/request-access-action'
 import { captureEvent } from '@/lib/posthog/client'
 import { getTriggersForSidebar, hasTriggerCapability } from '@/lib/workflows/triggers/utils'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
@@ -38,7 +39,6 @@ import { useCustomBlockOverlayVersion } from '@/blocks/custom/client-overlay'
 import { getCustomBlockTile } from '@/blocks/custom/custom-block-icon'
 import { getCanonicalBlocksByCategory } from '@/blocks/registry'
 import type { BlockConfig } from '@/blocks/types'
-import { RequestAccessModal } from '@/ee/access-requests/components/request-access-action'
 import { useCustomBlocks } from '@/hooks/queries/custom-blocks'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { usePostHog } from '@/hooks/use-posthog'
@@ -323,7 +323,7 @@ const ToolbarSection = memo(function ToolbarSection({
           disabled={searching}
           className='flex flex-1 items-center gap-2 text-left'
         >
-          <span className='text-[var(--text-muted)] text-small'>{label}</span>
+          <span className='text-small text-[var(--text-muted)]'>{label}</span>
           <ChevronDown
             className={cn(
               'size-[14px] text-[var(--text-icon)] transition-transform duration-150',
@@ -850,7 +850,7 @@ export const Toolbar = memo(
           onClick={focusSearch}
           onKeyDown={(event) => handleKeyboardActivation(event, focusSearch)}
         >
-          <h2 className='text-[var(--text-primary)] text-sm'>Toolbar</h2>
+          <h2 className='text-sm text-[var(--text-primary)]'>Toolbar</h2>
           <div className='flex shrink-0 items-center gap-2'>
             {!isSearchActive ? (
               <Button
@@ -868,7 +868,7 @@ export const Toolbar = memo(
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onBlur={handleSearchBlur}
-                className='w-full border-none bg-transparent pr-0.5 text-right text-[var(--text-primary)] text-small placeholder:text-[var(--text-muted)] focus:outline-hidden'
+                className='w-full border-none bg-transparent pr-0.5 text-right text-small text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-hidden'
               />
             )}
           </div>
@@ -885,7 +885,7 @@ export const Toolbar = memo(
         )}
 
         {/* Single scroll container with three collapsible sections */}
-        <div className='flex flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-none pb-3'>
+        <div className='flex flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-none pb-3'>
           <ToolbarSection
             label='Triggers'
             tooltip='Events that start a workflow'
@@ -949,7 +949,7 @@ export const Toolbar = memo(
           {filteredRestrictedItems.length > 0 && (
             <section aria-label='Access required'>
               <div className='sticky top-0 z-10 flex w-full items-center gap-2 bg-[var(--bg)] px-4 pt-3 pb-2'>
-                <span className='flex-1 text-[var(--text-muted)] text-small'>Access required</span>
+                <span className='flex-1 text-small text-[var(--text-muted)]'>Access required</span>
                 <Info>Ask your organization admin for access to these blocks.</Info>
               </div>
               <div className='flex flex-col gap-0.5 px-2'>

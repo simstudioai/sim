@@ -109,7 +109,7 @@ export function ForkSyncDetailView({
     <>
       <SettingsPanel
         back={{
-          text: 'Workspace Forks',
+          text: 'Workspace forks',
           icon: ArrowLeft,
           onSelect: () =>
             guard.guardBack(() => {
@@ -145,7 +145,7 @@ export function ForkSyncDetailView({
       >
         {controller.archivedWorkflowNames.length > 0 ? (
           <div className='flex flex-col gap-1 px-2'>
-            <p className='break-words text-[var(--text-primary)] text-sm'>
+            <p className='text-sm break-words text-[var(--text-primary)]'>
               Will be archived in <span>{targetWorkspaceName}</span> (deleted in the source):
             </p>
             {controller.archivedWorkflowNames
@@ -153,13 +153,13 @@ export function ForkSyncDetailView({
               .map((name, index) => (
                 <div
                   key={`${name}:${index}`}
-                  className='min-w-0 truncate text-[var(--text-muted)] text-small'
+                  className='min-w-0 truncate text-small text-[var(--text-muted)]'
                 >
                   {name}
                 </div>
               ))}
             {controller.archivedWorkflowNames.length > ARCHIVED_PREVIEW_LIMIT ? (
-              <div className='text-[var(--text-muted)] text-small'>
+              <div className='text-small text-[var(--text-muted)]'>
                 and {controller.archivedWorkflowNames.length - ARCHIVED_PREVIEW_LIMIT} more
               </div>
             ) : null}
@@ -169,7 +169,7 @@ export function ForkSyncDetailView({
             quiet - so it belongs in the confirm, next to the other irreversible consequences. */}
         {controller.triggerUrlChanges.length > 0 ? (
           <div className='flex flex-col gap-1 px-2'>
-            <p className='break-words text-[var(--text-primary)] text-sm'>
+            <p className='text-sm break-words text-[var(--text-primary)]'>
               {controller.triggerUrlChanges.length === 1 ? 'A webhook URL' : 'Webhook URLs'} in{' '}
               <span>{targetWorkspaceName}</span> will stop working. Anything calling{' '}
               {controller.triggerUrlChanges.length === 1 ? 'it' : 'them'} breaks until you
@@ -180,7 +180,7 @@ export function ForkSyncDetailView({
               // as identical lines, and this confirm is the last point before they stop serving.
               <div
                 key={`${change.workflowName}:${change.path}`}
-                className='min-w-0 text-[var(--text-muted)] text-small'
+                className='min-w-0 text-small text-[var(--text-muted)]'
               >
                 {change.workflowName}
                 <span className='block truncate font-mono text-caption'>
@@ -189,7 +189,7 @@ export function ForkSyncDetailView({
               </div>
             ))}
             {controller.triggerUrlChanges.length > ARCHIVED_PREVIEW_LIMIT ? (
-              <div className='text-[var(--text-muted)] text-small'>
+              <div className='text-small text-[var(--text-muted)]'>
                 and {controller.triggerUrlChanges.length - ARCHIVED_PREVIEW_LIMIT} more
               </div>
             ) : null}

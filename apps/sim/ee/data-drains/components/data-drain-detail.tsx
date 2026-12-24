@@ -62,8 +62,8 @@ interface DetailRowProps {
 function DetailRow({ label, children }: DetailRowProps) {
   return (
     <div className='flex items-center justify-between gap-3'>
-      <span className='shrink-0 text-[var(--text-muted)] text-small'>{label}</span>
-      <span className='min-w-0 break-words text-right text-[var(--text-body)] text-sm'>
+      <span className='shrink-0 text-small text-[var(--text-muted)]'>{label}</span>
+      <span className='min-w-0 text-right text-sm break-words text-[var(--text-body)]'>
         {children}
       </span>
     </div>

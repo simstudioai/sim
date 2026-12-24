@@ -1,37 +1,17 @@
 ---
-title: Security and hardening
-description: Secrets, network boundaries, code sandboxing, and the settings to review before going live
+title: Security and secrets
+description: Secrets, network boundaries, code isolation, and the outbound request guard
 ---
 
 import { Callout } from '@/components/ui/callout'
 
-## Pre-launch checklist
+<span id="pre-launch-checklist" /><span id="access-and-client-ips" /><span id="postgres-on-compose" />
 
-- Every secret generated fresh, stored in a secret manager, and the encryption keys backed up separately
-- Installed from a chart example older than 1.11.20? Those shipped literal placeholder secrets that passed validation; rotate any you did not override
-- A pinned chart version or `SIM_VERSION`, so app, realtime, and migrations run one release
-- TLS terminating at the ingress; HTTP redirected or disabled
-- `NEXT_PUBLIC_APP_URL` set to the real public origin
-- `AUTH_TRUSTED_PROXIES` set if behind a load balancer
-- Signup restricted (`REGISTRATION_MODE=closed` or `ALLOWED_LOGIN_DOMAINS`)
-- `DISABLE_AUTH` **not** set
-- NetworkPolicy enabled and `ingressFrom` scoped to the ingress controller
-- Namespace labeled `pod-security.kubernetes.io/enforce=restricted`, with the GPU device-plugin exception reviewed if GPU Ollama is enabled
-- With Kubernetes sandboxes, an isolating RuntimeClass configured (not `allowUnisolated`) and a CNI that enforces NetworkPolicy
-- Object storage buckets private, with CORS limited to your Sim origin
-- Database reachable only from the deployment, with a generated `POSTGRES_PASSWORD`; on Compose, see [PostgreSQL on Compose](/platform/self-hosting/docker#postgres-on-compose)
-- TLS enforced (`sslMode: require`) on an externally managed database, or on the bundled one once you have configured it for TLS; the shipped Compose database does not enable it
-- Backups configured **and a restore rehearsed**
-- A remote sandbox with immutable images for untrusted workflow authors
-- Stored PII policy and internal masking path verified if redaction is required
-
-## Access and client IPs
-
-Restrict signup before exposing the instance, and never set `DISABLE_AUTH=true` behind a public ingress; see [Authentication](/platform/self-hosting/authentication). Behind a load balancer, set `AUTH_TRUSTED_PROXIES` so a client cannot forge its IP through `X-Forwarded-For`; see [Behind a load balancer](/platform/self-hosting/authentication#behind-a-load-balancer).
+Database access on Compose is in [PostgreSQL on Compose](/platform/self-hosting/docker#postgres-on-compose). Sign-up restrictions and trusted proxies are in [Sign-in and email](/platform/self-hosting/authentication); the checklist to work through before going live is in [Go to production](/platform/self-hosting/production#pre-launch-checklist).
 
 ## Secrets
 
-Generate each secret with `openssl rand -hex 32`, once, for a new installation only, and keep it in a secret manager with a recovery copy stored apart from database backups.
+Generate each secret with `openssl rand -hex 32`, once, for a new installation only, and keep it in a secret manager with a recovery copy stored apart from database backups. `npx sim-setup` writes them to `.env` for you; the [manual Compose install](/platform/self-hosting/docker#production-setup) and [Kubernetes](/platform/self-hosting/kubernetes#4-generate-secrets) guides have the commands.
 
 | Secret | Protects | Rotate |
 |---|---|---|
@@ -51,12 +31,28 @@ On Helm, choose how secrets reach pods with the [secret strategy](/platform/self
 
 Sim seals the OAuth access and refresh tokens of connected accounts at rest with `ENCRYPTION_KEY`. Each token is encrypted and bound to its column, so a value copied from the database is unusable without the key.
 
-- **On by default** whenever `ENCRYPTION_KEY` is exactly 64 hex characters. Each process logs `Account token sealing: enabled` with a key id at startup, never the key.
-- **Without a usable key**, tokens are stored in plain text and each process logs `Account token sealing: disabled (ENCRYPTION_KEY is not a 64-character hex key)` once at startup.
+- **Always on** whenever `ENCRYPTION_KEY` is exactly 64 hex characters. Each process logs `Secret sealing: enabled` with a key id at startup, never the key.
+- **Without a usable key**, tokens are stored in plain text and each process logs `Secret sealing: disabled (ENCRYPTION_KEY is not a 64-character hex key); writes are stored as given and sealed values do not open` once at startup.
 - **Tokens stored earlier** are sealed by the migrations container during `migrate`, in small batches, using the app's `ENCRYPTION_KEY` (the Helm chart and Compose files pass it). Until the key is usable, or while rows are busy, the step stays pending for a later `migrate` rather than failing the upgrade.
-- **Opt out** with `ENCRYPT_ACCOUNT_TOKENS=false` on the app, background workers, and migrations container. New writes are then stored in plain text; sealed tokens stay readable.
 
-Sealing limits which releases you can roll back to, and opting out does not unseal stored tokens; see [v0.9.81](/platform/self-hosting/upgrades#v0981) and [v0.9.33](/platform/self-hosting/upgrades#v0933) in Upgrades.
+### Workflow secret sealing
+
+Secrets typed into workflow fields (API keys, bot tokens, passwords), webhook trigger configs, MCP server header values, and SSO OIDC configs (which hold the client secret) are sealed at rest with `ENCRYPTION_KEY` the same way, as are connected-account id tokens and inbox signing secrets. Values that only reference an environment variable (`{{MY_KEY}}`) are stored as written.
+
+- **Always on** whenever `ENCRYPTION_KEY` is exactly 64 hex characters. The app, realtime, and background workers each log the same `Secret sealing` line at startup.
+- **Realtime needs the app's `ENCRYPTION_KEY`** to open sealed values. Without a usable one it still starts, as the app does, and logs a warning; its writes stay unsealed, and opening a value that is sealed fails.
+- **An MCP header that cannot be opened** stops Sim from connecting to that server, rather than sending the sealed value.
+- **Values stored earlier**: `migrate` seals id tokens, inbox secrets, webhook configs, MCP headers, and SSO OIDC configs when the migrations container has `ENCRYPTION_KEY` (the Helm chart and Compose files pass it); without it those steps stay pending, harmlessly.
+
+Optional: existing unsealed values keep working. To seal the rest, wait until every app, realtime, and worker runs a release that reads sealed values, then from `packages/db` in a source checkout of your release run, for each target (`workflow_blocks`, `deployment_versions`, `checkpoints`, `live_paused_executions`, `paused_executions`, `execution_snapshots`):
+
+```bash
+bun run db:seal-workflow-secrets --target <target> --expect-key-id <key id>
+```
+
+It connects with `MIGRATION_DATABASE_URL` (falling back to `DATABASE_URL`), which must be a direct connection, not PgBouncer. Take the key id from the `Secret sealing: enabled` startup line, or from a `--dry-run`. A run that stops early prints its `lastId`; resume with `--after-id <lastId>`.
+
+There is no unseal tool, so sealing sets the oldest release you can roll back to; [Configuration changes by release](/platform/self-hosting/upgrades#configuration-changes) names it.
 
 ## Verify the chart [#verify-the-chart]
 
@@ -127,7 +123,7 @@ The application layer covers guarded Sim requests, not arbitrary Python or Shell
 
 ### Optional Chat service NetworkPolicy
 
-No chart policy selects the `copilot` and `copilot-postgresql` pods or the CronJob pods, so they are unisolated with `networkPolicy.enabled: true`, and `networkPolicy.egress` does not reach them. The Mothership may use an external Redis or PostgreSQL on a port the chart cannot know, so write dedicated NetworkPolicies for its pods if you need them isolated.
+No chart policy selects the `copilot` and `copilot-postgresql` pods or the `cron` scheduler pod, so they are unisolated with `networkPolicy.enabled: true`, and `networkPolicy.egress` does not reach them. The Mothership may use an external Redis or PostgreSQL on a port the chart cannot know, so write dedicated NetworkPolicies for its pods if you need them isolated.
 
 ### Pod Security Standards
 
@@ -137,7 +133,7 @@ Chart workloads set `runAsNonRoot`, drop Linux capabilities, disable privilege e
 kubectl label namespace simstudio pod-security.kubernetes.io/enforce=restricted
 ```
 
-Two exceptions. The NVIDIA device-plugin DaemonSet rendered when `ollama.gpu.enabled: true` mounts `hostPath` volumes that `restricted` forbids, so enforce it only when GPU Ollama is off, or exempt that DaemonSet. The Kubernetes sandbox namespace is labeled `enforce=baseline` by design; see [Install with Helm](/platform/self-hosting/sandboxes#install-with-helm).
+Two exceptions. The NVIDIA device-plugin DaemonSet rendered when `ollama.gpu.enabled: true` mounts `hostPath` volumes that `restricted` forbids, so enforce it only when GPU Ollama is off, or exempt that DaemonSet. The Kubernetes sandbox namespace is labeled `enforce=baseline` by design; see [Install with Helm](/platform/self-hosting/kubernetes-sandboxes#install-with-helm).
 
 `readOnlyRootFilesystem` is not set by default: PostgreSQL and Ollama need a writable root, and the app writes to `.next/cache`. On the stateless services, set `realtime.securityContext`, `pii.securityContext`, or `copilot.server.securityContext` to `readOnlyRootFilesystem: true` and mount an `emptyDir` at `/tmp` with the matching `extraVolumes` / `extraVolumeMounts`.
 
@@ -149,10 +145,10 @@ Two exceptions. The NVIDIA device-plugin DaemonSet rendered when `ollama.gpu.ena
 | **E2B** or **Daytona** | Remote sandbox per execution at the provider; needs outbound access to it |
 | **Kubernetes** | Pod per sandbox in a dedicated namespace on your cluster, under a microVM or gVisor RuntimeClass, with default-deny ingress, egress to the public internet only, and no ServiceAccount token. Shared-kernel `runc` is refused unless `SANDBOX_K8S_ALLOW_UNISOLATED=true` |
 
-Configuration, the required immutable images, and the entitlement are in [Sandboxes](/platform/self-hosting/sandboxes).
+Configuration, the required immutable images, and the entitlement are in [Code sandboxes](/platform/self-hosting/sandboxes).
 
 <Callout type="warn">
-  With the default local worker, treat everyone who can author a workflow as someone running code in your app container's security context. For a wide or partly trusted audience, use a remote sandbox and enable the NetworkPolicy egress restrictions.
+  With the default isolated-vm mode, treat everyone who can author a workflow as someone running code in your app container's security context. For a wide or partly trusted audience, use a remote sandbox and enable the NetworkPolicy egress restrictions.
 </Callout>
 
 ## The SSRF boundary
@@ -160,9 +156,9 @@ Configuration, the required immutable images, and the entitlement are in [Sandbo
 Sim's outbound guard limits server-side request forgery (SSRF) by checking each request's destination and where its URL came from. Private, reserved, and loopback addresses are blocked except:
 
 - Destinations in the operator allowlist, for the request classes marked **Yes** below.
-- Off Sim Cloud, a configured endpoint, self-hosted service, or request target written as `localhost` or a loopback literal, for local Ollama or Jupyter. This does not lift blocked ports or extend to a database, cache, or mail connector host.
+- A configured endpoint, self-hosted service, or request target written as `localhost` or a loopback literal, for local Ollama or Jupyter. This does not lift blocked ports or extend to a database, cache, or mail connector host.
 
-None of these exceptions apply on Sim Cloud. They cover guarded Sim requests, not every connection a remote sandbox or external SDK makes.
+These exceptions cover guarded Sim requests, not every connection a remote sandbox or external SDK makes.
 
 | Provenance | Examples | Reaches allowlisted private destinations |
 |---|---|---|
@@ -185,7 +181,7 @@ Both lists are validated at startup, and a malformed entry stops Sim with an err
 - `EGRESS_ALLOWED_HOSTS` takes hostnames, not URLs or CIDRs. A wildcard must start with `*.` and cover at least two labels: `*.local` is refused, and `*.svc.cluster.local` matches `vllm.ai.svc.cluster.local` but not `svc.cluster.local`.
 - `EGRESS_ALLOWED_IP_RANGES` takes CIDRs and bare addresses. Prefixes shorter than `/8` are refused; `10.0.0.0/8` is the broadest accepted entry.
 
-Naming a destination also permits plain HTTP to it and lifts the blocked-port list for it. The loopback carve-out lifts plain HTTP and the private-address block but not the port list, so `http://localhost:5432` stays refused until `localhost` is named. Naming a database, cache, or mail host lifts only the private-address block. Cloud metadata endpoints stay blocked however broad the allowlist. On Sim Cloud both variables are ignored and plain HTTP is refused for everything but the proxy.
+Naming a destination also permits plain HTTP to it and lifts the blocked-port list for it. The loopback carve-out lifts plain HTTP and the private-address block but not the port list, so `http://localhost:5432` stays refused until `localhost` is named. Naming a database, cache, or mail host lifts only the private-address block. Cloud metadata endpoints stay blocked however broad the allowlist.
 
 <Callout type="warn">
   An allowlist widens what every workflow author can reach. Name specific hosts and narrow ranges rather than whole private networks. With `networkPolicy.enabled`, the chart allows broad egress on port 443 only, so an allowlisted target on another port also needs a `networkPolicy.egress` rule.
@@ -198,7 +194,7 @@ Naming a destination also permits plain HTTP to it and lifts the blocked-port li
 
 ### Response size cap
 
-A response on the one-shot guarded fetch path is capped at **100 MiB** unless the caller sets its own limit; past it, the request fails with a payload-size error and the socket is destroyed. A large integration download can fail here even when the provider is healthy. The pinned fetch that provider SDKs use, signed object-storage uploads, and MCP's standalone SSE stream are not capped.
+A guarded request's response is capped at **100 MiB** unless the integration sets its own limit; past it, the request fails with a payload-size error. A large integration download can fail here even when the provider is healthy. Requests made through provider SDKs, signed object-storage uploads, and MCP's standalone SSE stream are not capped.
 
 ## PII redaction
 
@@ -246,12 +242,10 @@ networkPolicy:
 
 The service bundles about 2.2 GB of spaCy models. The chart requests 4 GiB and limits it to 8 GiB; each PII worker loads its own models, so allow for a slow cold start.
 
-## PostgreSQL on Compose [#postgres-on-compose]
-
-See [PostgreSQL on Compose](/platform/self-hosting/docker#postgres-on-compose) for host access and the password rotation for installs created from an earlier Compose file.
+One request may spend at most 240 seconds on analysis, including time spent waiting for a busy worker. A request that runs longer fails, and its strings are scrubbed to `[REDACTION_FAILED]`. To change the limit, set `PII_ANALYSIS_BUDGET_SECONDS` on the PII service (with Helm, under `pii.env`), and keep it below the timeout of any proxy or load balancer in front of the service.
 
 ## Related docs
 
-- [Authentication](/platform/self-hosting/authentication)
-- [Sandboxes](/platform/self-hosting/sandboxes)
-- [Verify your install](/platform/self-hosting/verify)
+- [Go to production](/platform/self-hosting/production)
+- [Sign-in and email](/platform/self-hosting/authentication)
+- [Code sandboxes](/platform/self-hosting/sandboxes)

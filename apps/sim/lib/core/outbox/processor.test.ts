@@ -5,13 +5,19 @@ const mocks = vi.hoisted(() => ({
   recover: vi.fn(),
   reap: vi.fn(),
   prune: vi.fn(),
+  pruneWebhooks: vi.fn(),
+  sweepGleanImports: vi.fn(),
 }))
 vi.mock('@/lib/core/outbox/service', () => outboxServiceMock)
 vi.mock('@/lib/core/outbox/retention', () => ({ pruneCompletedOutboxEvents: mocks.prune }))
+vi.mock('@/lib/organization-webhooks', () => ({
+  pruneOrganizationWebhookHistory: mocks.pruneWebhooks,
+}))
+vi.mock('@/lib/glean/import/sweep', () => ({ sweepGleanImports: mocks.sweepGleanImports }))
 vi.mock('@/lib/knowledge/documents/processing-recovery', () => ({
   recoverKnowledgeDocumentProcessing: mocks.recover,
 }))
-vi.mock('@/ee/workspace-forking/lib/background-work/store', () => ({
+vi.mock('@/lib/workspace-forking/background-work', () => ({
   reapStaleBackgroundWork: mocks.reap,
 }))
 vi.mock('@/lib/knowledge/connectors/error', () => ({
@@ -40,6 +46,7 @@ describe('outbox processor recovery', () => {
     mocks.recover.mockResolvedValue(2)
     mocks.reap.mockResolvedValue(3)
     mocks.prune.mockResolvedValue(4)
+    mocks.pruneWebhooks.mockResolvedValue(0)
   })
   afterEach(() => vi.useRealTimers())
 
@@ -50,6 +57,7 @@ describe('outbox processor recovery', () => {
       recoveredDocuments: 0,
       reapedBackgroundWork: 3,
       prunedEvents: 4,
+      prunedWebhookEvents: 0,
     })
   })
 
@@ -60,6 +68,7 @@ describe('outbox processor recovery', () => {
       recoveredDocuments: 2,
       reapedBackgroundWork: 0,
       prunedEvents: 4,
+      prunedWebhookEvents: 0,
     })
   })
 
@@ -70,6 +79,18 @@ describe('outbox processor recovery', () => {
       recoveredDocuments: 2,
       reapedBackgroundWork: 3,
       prunedEvents: 0,
+      prunedWebhookEvents: 0,
+    })
+  })
+
+  it('retains delivery, recovery and reap results when the Glean import sweep fails', async () => {
+    mocks.sweepGleanImports.mockRejectedValueOnce(new Error('sweep unavailable'))
+    await expect(runOutboxProcessor()).resolves.toEqual({
+      result,
+      recoveredDocuments: 2,
+      reapedBackgroundWork: 3,
+      prunedEvents: 4,
+      prunedWebhookEvents: 0,
     })
   })
 
@@ -83,6 +104,7 @@ describe('outbox processor recovery', () => {
       recoveredDocuments: 0,
       reapedBackgroundWork: 3,
       prunedEvents: 4,
+      prunedWebhookEvents: 0,
     })
     expect(mocks.recover).not.toHaveBeenCalled()
   })

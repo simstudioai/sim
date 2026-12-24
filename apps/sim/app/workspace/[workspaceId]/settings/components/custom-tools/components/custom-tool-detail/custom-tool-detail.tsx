@@ -201,7 +201,7 @@ export function CustomToolDetail({
     } catch (error) {
       logger.error('Failed to delete custom tool', error)
       toast.error("Couldn't delete tool", {
-        description: getErrorMessage(error, 'Please try again in a moment.'),
+        description: getErrorMessage(error, 'Try again in a moment.'),
       })
     }
   }
@@ -305,8 +305,8 @@ export function CustomToolDetail({
       <ChipConfirmModal
         open={showDeleteConfirm}
         onOpenChange={setShowDeleteConfirm}
-        srTitle='Delete Custom Tool'
-        title='Delete Custom Tool'
+        srTitle='Delete custom tool'
+        title='Delete custom tool'
         text={CUSTOM_TOOL_DELETE_CONFIRM_TEXT}
         confirm={{
           label: 'Delete',

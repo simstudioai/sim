@@ -37,8 +37,10 @@ permissionGroupsResolveMockFns.mockIsOrganizationPermissionRegimeActive.mockImpl
   (...args: unknown[]) => mockEnterprisePlan(...args)
 )
 
-afterAll(resetDbChainMock)
-afterAll(resetEnvFlagsMock)
+afterAll(() => {
+  resetEnvFlagsMock()
+  resetDbChainMock()
+})
 
 describe('getOrganizationSurfaceContext', () => {
   beforeEach(() => {
@@ -72,7 +74,7 @@ describe('getOrganizationSurfaceContext', () => {
 
   it.each([
     { role: 'owner', billing: true, denied: false, expected: true },
-    { role: 'admin', billing: true, denied: true, expected: true },
+    { role: 'admin', billing: true, denied: true, expected: false },
     { role: 'member', billing: true, denied: false, expected: false },
     { role: 'member', billing: false, denied: false, expected: true },
     { role: 'member', billing: false, denied: true, expected: false },
@@ -95,7 +97,7 @@ describe('getOrganizationSurfaceContext', () => {
 
   it.each([
     { role: 'owner', policyDisabled: false, deploymentDisabled: false, allowed: true },
-    { role: 'admin', policyDisabled: true, deploymentDisabled: false, allowed: true },
+    { role: 'admin', policyDisabled: true, deploymentDisabled: false, allowed: false },
     { role: 'admin', policyDisabled: false, deploymentDisabled: true, allowed: false },
     { role: 'member', policyDisabled: false, deploymentDisabled: false, allowed: false },
   ])(
@@ -113,7 +115,7 @@ describe('getOrganizationSurfaceContext', () => {
       await expect(getOrganizationSurfaceContext('org-1', 'viewer')).resolves.toMatchObject({
         viewer: { canInviteMembers: allowed },
       })
-      expect(mockPermissionConfig).toHaveBeenCalledWith('org-1')
+      expect(mockPermissionConfig).toHaveBeenCalledWith('org-1', 'viewer')
     }
   )
 
@@ -135,7 +137,7 @@ describe('getOrganizationSurfaceContext', () => {
     await expect(getOrganizationSurfaceContext('org-1', 'viewer')).resolves.toMatchObject({
       viewer: { canUseSearchMcp: allowed },
     })
-    expect(mockPermissionConfig).toHaveBeenCalledWith('org-1')
+    expect(mockPermissionConfig).toHaveBeenCalledWith('org-1', 'viewer')
   })
 
   it('permits Search MCP when only managing API keys is disabled', async () => {
@@ -148,7 +150,7 @@ describe('getOrganizationSurfaceContext', () => {
     })
 
     await expect(getOrganizationSurfaceContext('org-1', 'viewer')).resolves.toMatchObject({
-      viewer: { canUsePersonalApiKeys: false, canUseSearchMcp: true },
+      viewer: { canUseSearchMcp: true },
     })
   })
 

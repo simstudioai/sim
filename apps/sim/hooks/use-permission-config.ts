@@ -17,11 +17,12 @@ import {
 import { createModelAccessGate } from '@/lib/permission-groups/model-access'
 import { asModelVendorId } from '@/lib/permission-groups/model-vendors'
 import { createToolAccessGate } from '@/lib/permission-groups/operation-access'
-import { useUserPermissionConfig } from '@/ee/access-control/hooks/permission-groups'
+import { useUserPermissionConfig } from '@/hooks/queries/permission-groups'
 import {
   type IntegrationAccessPolicyState,
   useIntegrationAccessPolicy,
 } from '@/hooks/use-integration-access'
+import { isGenericWebhookTrigger } from '@/triggers/constants'
 
 export interface PermissionConfigResult {
   config: PermissionGroupConfig
@@ -30,6 +31,12 @@ export interface PermissionConfigResult {
   isPermissionReady: boolean
   refetchPermissionConfig: ReturnType<typeof useUserPermissionConfig>['refetch']
   isInPermissionGroup: boolean
+  /**
+   * The blocks the viewer may add: integrations the group allows, without the
+   * Generic Webhook trigger when the group withholds webhook triggers. For the
+   * add surfaces only (toolbar, search, tool pickers), never blocks already on
+   * the canvas.
+   */
   filterBlocks: <T extends { type: string }>(blocks: T[]) => T[]
   /**
    * Whether the viewer may use a capability, decided by the rule the server
@@ -57,8 +64,9 @@ export interface PermissionConfigResult {
   isToolAllowed: (toolId: string) => boolean
   isInvitationsDisabled: boolean
   /**
-   * Whether inviting people to this workspace is withheld. A group that withholds invitations but
-   * requires approval still lets workspace admins invite; each invitation becomes a request.
+   * Whether inviting people to this workspace is withheld: only when no invitation could succeed.
+   * Where the viewer's group requires approval, invitations become requests. No group governs an
+   * organization owner or admin, so theirs are always sent.
    */
   isWorkspaceInvitationsDisabled: boolean
   isPublicApiDisabled: boolean
@@ -141,17 +149,17 @@ export function usePermissionConfig(): PermissionConfigResult {
     [config.deniedTools]
   )
 
-  const filterBlocks = useMemo(() => {
-    return <T extends { type: string }>(blocks: T[]): T[] => {
-      return blocks.filter((block) => isBlockAllowed(block.type))
-    }
-  }, [isBlockAllowed])
+  const isCapabilityAllowed = useMemo(() => createCapabilityGate(config), [config])
 
-  const isOrgAdmin = permissionData?.isOrgAdmin ?? false
-  const isCapabilityAllowed = useMemo(
-    () => createCapabilityGate(config, isOrgAdmin),
-    [config, isOrgAdmin]
-  )
+  const filterBlocks = useMemo(() => {
+    const webhookTriggersWithheld = !isCapabilityAllowed('triggers.webhook')
+    return <T extends { type: string }>(blocks: T[]): T[] =>
+      blocks.filter(
+        (block) =>
+          isBlockAllowed(block.type) &&
+          !(webhookTriggersWithheld && isGenericWebhookTrigger({ triggerId: block.type }))
+      )
+  }, [isBlockAllowed, isCapabilityAllowed])
 
   const isModelProviderAllowed = useMemo(
     () => (providerId: string) => {
@@ -165,8 +173,13 @@ export function usePermissionConfig(): PermissionConfigResult {
 
   const isInvitationsDisabled =
     Boolean(deployment.invitationsDisabled) || !isCapabilityAllowed('invitations.send')
+  const invitationApproval = permissionData?.invitationApproval
   const isWorkspaceInvitationsDisabled =
-    Boolean(deployment.invitationsDisabled) || !isCapabilityAllowed('invitations.workspace')
+    Boolean(deployment.invitationsDisabled) ||
+    invitationApproval === 'unavailable' ||
+    (invitationApproval === 'none'
+      ? !isCapabilityAllowed('invitations.send')
+      : !isCapabilityAllowed('invitations.workspace'))
   const isPublicApiDisabled =
     Boolean(deployment.publicApiDisabled) || !isCapabilityAllowed('public_api.use')
 

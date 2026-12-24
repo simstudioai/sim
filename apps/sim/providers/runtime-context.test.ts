@@ -9,8 +9,8 @@ import { AGENT_MEMORY_RETRIEVAL_TOOL_ID } from '@/lib/memory/retrieval-tool-type
 import { AgentTurnStateMachine } from '@/lib/memory/turn-state'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 import {
-  type ExecuteProviderToolOptions,
   executeProviderTool as executeProviderToolWithInput,
+  type ExecuteProviderToolOptions,
   runWithProviderRuntimeContext,
 } from '@/providers/runtime-context'
 import {

@@ -10,6 +10,7 @@ import {
   uploadOneDriveFile,
 } from '@/lib/internal/onedrive/operations'
 import { oneDriveUploadInputSchema } from '@/lib/internal/onedrive/schema'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import type {
   InternalToolOperationHandler,
   InternalToolOperationResult,
@@ -75,6 +76,8 @@ export const executeOneDriveTool: InternalToolOperationHandler<
             requestId: request.requestId,
             signal: request.signal,
             userId: request.context.userId,
+            workspaceId: request.context.workspaceId,
+            fileReader: createToolFileReader(request.context),
           })
         )
       }

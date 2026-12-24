@@ -7,6 +7,7 @@ import type { BambooHRUploadEmployeeFileInput } from '@/lib/internal/bamboohr/sc
 import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { docNotReadyResponse } from '@/lib/uploads/utils/servable-file-response'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import { bambooHRHeaders, bambooHRId, bambooHRUrl } from '@/tools/bamboohr/utils'
 
@@ -18,6 +19,8 @@ const REQUEST_TIMEOUT_MS = 60_000
 
 export interface BambooHROperationContext {
   userId: string
+  workspaceId: string | undefined
+  fileReader: FileReader
   requestId: string
   signal?: AbortSignal
 }
@@ -50,13 +53,14 @@ export async function executeBambooHRUploadEmployeeFile(
   if (typeof input.file === 'string') return failure('Invalid file input', 400)
   const userFile = processFilesToUserFiles([input.file], context.requestId, logger)[0]
   if (!userFile) return failure('Invalid file input', 400)
-  const denied = await assertToolFileAccess(userFile.key, context.userId, context.requestId, logger)
+  const denied = await assertToolFileAccess(userFile.key, context, context.requestId, logger)
   if (denied) return denied
 
   let buffer: Buffer
   try {
     buffer = (
       await downloadServableFileFromStorage(userFile, context.requestId, logger, {
+        reader: context.fileReader,
         maxBytes: MAX_UPLOAD_BYTES,
         signal: context.signal,
       })

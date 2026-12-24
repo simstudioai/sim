@@ -5,7 +5,6 @@ import { curateBlockDetail } from '@/lib/mothership/agent-cli/curation'
 import { AUGMENTATION_ENGINES, runEngine } from '@/lib/mothership/agent-cli/engines'
 import { executePreparedCliRequest, prepareCliSession } from '@/lib/mothership/agent-cli/execute'
 import { curateKnowledgeDocuments } from '@/lib/mothership/agent-cli/knowledge-curation'
-import { readOnlyCliTransport } from '@/lib/mothership/agent-cli/read-only'
 import { createAgentCliTransport } from '@/lib/mothership/agent-cli/transport'
 import { resolveInvocationWorkspace } from '@/lib/mothership/application/workspace-target'
 import {
@@ -13,6 +12,7 @@ import {
   createCopilotChatPrincipal,
   createTrustedOrganizationCopilotPrincipal,
 } from '@/lib/mothership/auth/application-delegation'
+import { runHoldsGrants, runSecretAuthority } from '@/lib/mothership/auth/run-authority'
 import type { AgentCliRawResult, AgentCliRequest } from '@/lib/mothership/generated/agent-cli'
 import type { ResourceChange } from '@/lib/mothership/generated/resources'
 import { TraceSpan } from '@/lib/mothership/observability/trace-spans'
@@ -26,7 +26,10 @@ export async function executeWorkspaceCliRequest(
   context: AgentCliExecutionContext,
   workspaceId = request.workspaceId
 ): Promise<AgentCliRawResult> {
-  const target = await resolveInvocationWorkspace(context, workspaceId)
+  const target = await resolveInvocationWorkspace(
+    { ...context, userIsActing: runHoldsGrants(context) },
+    workspaceId
+  )
   return withWorkspaceInvocationScope(
     {
       workspaceId: target.workspaceId,
@@ -51,6 +54,7 @@ async function executeBoundAgentCliRequest(
     userId: context.userId,
     workspaceId: context.workspaceId,
     chatId: context.chatId,
+    secretAuthority: runSecretAuthority(context),
   }
   const { endpoint, sessionKey, files, resources } = prepareCliSession(context)
   const identity = {
@@ -71,8 +75,6 @@ async function executeBoundAgentCliRequest(
     ...(context.signal ? { signal: context.signal } : {}),
   } satisfies EmbeddedCliIdentity
 
-  if (context.readOnly) identity.transport = readOnlyCliTransport(identity.transport)
-
   return executePreparedCliRequest(request, {
     identity,
     sessionKey,
@@ -87,7 +89,10 @@ async function executeBoundAgentCliRequest(
           workspaceId: context.workspaceId,
           userId: context.userId,
           principal: createCopilotChatPrincipal(
-            invocationIdentity,
+            {
+              ...invocationIdentity,
+              userIsActing: invocationIdentity.secretAuthority.userIsActing,
+            },
             WORKSPACE_FILES_DELEGATION_AUDIENCE
           ),
           invocation: invocationIdentity,
@@ -97,6 +102,7 @@ async function executeBoundAgentCliRequest(
                 chatPrincipal: createTrustedOrganizationCopilotPrincipal(
                   {
                     userId: context.userId,
+                    userIsActing: invocationIdentity.secretAuthority.userIsActing,
                     organizationId: context.chatOrganizationId,
                     chatId: context.chatId,
                     delegationId: `scratch:${context.chatId}`,

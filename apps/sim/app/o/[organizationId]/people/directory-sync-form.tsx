@@ -13,15 +13,15 @@ import {
 import { isOrganizationSettingsSectionAvailable } from '@/components/settings/navigation'
 import {
   type PeopleSyncConfig,
-  type PeopleSyncStatus,
   peopleSyncConfigSchema,
+  type PeopleSyncStatus,
 } from '@/lib/api/contracts/people-sync'
 import { flattenFieldErrors } from '@/lib/api/contracts/primitives'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
-import { useScimConnection } from '@/ee/scim/hooks/scim'
-import { serializeSsoSettings } from '@/ee/sso/search-params'
+import { serializeSsoSettings } from '@/app/o/[organizationId]/settings/components/sso/search-params'
 import type { usePeopleSyncActions } from '@/hooks/queries/people-sync'
+import { useScimConnection } from '@/hooks/queries/scim'
 
 interface DirectorySyncFormProps {
   organizationId: string
@@ -102,6 +102,7 @@ export function DirectorySyncForm({
             <ChipModalField
               type='input'
               title='API token'
+              placeholder='Paste your token without SSWS'
               error={fieldErrors.token}
               inputType='password'
               value={secret}
@@ -169,7 +170,7 @@ export function DirectorySyncForm({
             <ChipModalField type='custom' title='Provisioning connection'>
               {() => (
                 <div aria-live='polite'>
-                  <p className='text-[var(--text-body)] text-small'>
+                  <p className='text-small text-[var(--text-body)]'>
                     {provisioning.isPending
                       ? 'Checking provisioning...'
                       : provisioning.isError

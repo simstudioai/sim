@@ -7,7 +7,7 @@ Export a knowledge base as a `.simkb.zip` archive. It carries the base's configu
 
 ## Access and scope
 
-Export requires at least workspace read access and the **Knowledge Base Export** capability. Enterprise permission groups can restrict members' exports. The API accepts supported personal credentials or a workspace API key; OAuth callers need `api:read`. A workspace API key uses its workspace role and operation policy rather than a member's permission group. See [API authentication](/api-reference/authentication).
+Export requires workspace read access and the **Knowledge Base Export** [permission](/platform/enterprise/access-control). The API accepts supported personal credentials or a workspace API key; OAuth callers need `api:read`. A workspace API key uses its workspace role and operation policy rather than a member's permission group. See [API authentication](/api-reference/authentication).
 
 The archive includes active, included documents readable by the workspace as a whole. It does not include every document a particular member can personally access through source permissions. Archived, deleted, and excluded documents are left out.
 
@@ -15,7 +15,7 @@ Documents with neither a stored file nor completed chunks are omitted. A documen
 
 ## Download the archive
 
-Right-click a base in the knowledge base list and choose **Export**, or open the base and choose **Export** in its header. The download is named `<base name>.simkb.zip`.
+Choose **Export** from a base's menu or header. The download is named `<base name>.simkb.zip`.
 
 ### API
 
@@ -84,7 +84,7 @@ A document the archive carries only as chunks, such as one from a [connector](/k
 
 ### Limits
 
-Archives must be `.zip` files of at most **5 GiB**, and every document file at most **100 MB**. The archive is validated before anything is created, so a damaged or modified archive fails without leaving a partial base. Imports count toward storage and usage limits like uploads do.
+Archives must be `.zip` files of at most **5 GiB**, and every document file at most **100 MiB**. The archive is validated before anything is created, so a damaged or modified archive fails without leaving a partial base. Imports count toward storage and usage limits like uploads do.
 
 Canceling stops after the document in progress. Documents already imported stay in the new base. Starting an import records one audit event, naming the knowledge base it creates.
 
@@ -122,13 +122,12 @@ The archive does not include:
 - Access-control lists or source-permission grants.
 - Connector links and credentials.
 - Uploader identities.
-- Internal storage keys or secret-provenance sidecars.
 
-Live [Organization Search](/search) queries providers directly and has no document index to export. A legacy indexed organization Search backend is also outside a workspace knowledge-base export.
+[Sim Search](/search) queries providers live and has no document index to export.
 
 ## Limits and audit
 
-Export preflight accepts at most **2,000** active, included, workspace-readable document rows. A larger eligible set returns `413`, even if some empty documents would otherwise be omitted from the archive.
+An export carries at most **2,000** documents. A base with more active, included documents that the workspace can read fails with `413`, even if some of them are empty and would be left out of the archive.
 
 The bundle format also bounds each document to **5,000 chunks** and each chunk's content to **100,000 characters**. These are format limits, independent of vector inclusion.
 
@@ -136,6 +135,6 @@ Each authorized export records an audit event with the base, vector option, and 
 
 ## Related docs
 
-- [Knowledge Base](/knowledgebase) — uploads, processing, and embedding compatibility.
+- [Knowledge bases](/knowledgebase) — uploads, processing, and embedding compatibility.
 - [Connectors](/knowledgebase/connectors) — source content and access methods.
 - [Access control](/platform/enterprise/access-control) — permission-group restrictions.

@@ -5,12 +5,12 @@ import { ChipModal, ChipModalHeader, cn, toast } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import { toRecord } from '@sim/utils/object'
 import { useQueryClient } from '@tanstack/react-query'
+import dynamic from 'next/dynamic'
 import { createSerializer, useQueryStates } from 'nuqs'
 import { AssistantActionReviewProvider } from '@/components/assistant-actions'
 import { requestJson } from '@/lib/api/client/request'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import { getWorkspaceHostContextContract } from '@/lib/api/contracts/workspaces'
-import { useSession } from '@/lib/auth/client'
 import { BrowserStorage, MothershipHandoffStorage } from '@/lib/core/utils/browser-storage'
 import {
   getMothershipAttachmentPreviewUrl,
@@ -28,7 +28,6 @@ import {
 } from '@/lib/uploads/shared/assistant-images'
 import { OrganizationLanding } from '@/app/o/[organizationId]/components/organization-landing'
 import { Composer } from '@/app/o/[organizationId]/home/components/composer'
-import { GetStarted } from '@/app/o/[organizationId]/home/components/get-started'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import {
   organizationSearchParsers,
@@ -44,12 +43,12 @@ import { SearchIntegrationConnection } from '@/app/workspace/[workspaceId]/home/
 import { MothershipChat } from '@/app/workspace/[workspaceId]/home/components/mothership-chat'
 import { SourcesResourceContent } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/sources-resource-content'
 import { SuggestedActions } from '@/app/workspace/[workspaceId]/home/components/suggested-actions'
-import type { ModelSelectorOptions } from '@/app/workspace/[workspaceId]/home/components/user-input/components/model-selector'
 import { HomeFallback } from '@/app/workspace/[workspaceId]/home/home-fallback'
 import {
   getMothershipUseChatOptions,
   useChat,
 } from '@/app/workspace/[workspaceId]/home/hooks/use-chat'
+import { useChatErrorToast } from '@/app/workspace/[workspaceId]/home/hooks/use-chat-error-toast'
 import {
   useChatResourcePanel,
   useResourcePanelController,
@@ -75,6 +74,15 @@ import { useHydrated } from '@/hooks/use-hydrated'
 import { useMothershipDraftsStore } from '@/stores/mothership-drafts/store'
 import type { ChatContext } from '@/stores/panel'
 
+/** Search's onboarding list, loaded only in assistant mode, which needs Search. */
+const GetStarted = dynamic(
+  () =>
+    import('@/app/o/[organizationId]/home/components/get-started/get-started').then(
+      (m) => m.GetStarted
+    ),
+  { loading: () => null }
+)
+
 export interface OrganizationSummaryRequest {
   id: string
   message: string
@@ -96,14 +104,14 @@ interface OrganizationConversationProps {
   requestMode: ChatRequestMode
   header?: ReactNode
   panelOptions?: {
+    homeLayout?: boolean
     header: ReactNode
     attachments?: ReactNode
     resourceActions?: ReactNode
     toolbarActions?: ReactNode
-    modelSelectorOptions?: ModelSelectorOptions
     onChatIdResolved: (chatId: string) => void
     onNavigateToChat: (chatId: string) => void
-    prepareSubmission: PrepareChatSubmission
+    prepareSubmission?: PrepareChatSubmission
     onSubmitted: () => void
     draftNamespace: string
   }
@@ -111,8 +119,8 @@ interface OrganizationConversationProps {
 
 /** Shared conversation surface; the destination fixes its intent before the first turn. */
 export function OrganizationConversation(props: OrganizationConversationProps) {
-  const { organization, searchAccess, canBuild, mothershipAvailable } = useOrganizationContext()
-  const { data: session } = useSession()
+  const { organization, viewer, searchAccess, canBuild, mothershipAvailable } =
+    useOrganizationContext()
   const isClient = useHydrated()
   const isRestoredChatEntry = useRestoredChatEntry({ chatId: props.chatId })
   if (
@@ -120,12 +128,11 @@ export function OrganizationConversation(props: OrganizationConversationProps) {
     (props.requestMode === 'assistant' ? !searchAccess.memberScoped : !canBuild)
   )
     return null
-  if (isRestoredChatEntry || !isClient || !session?.user?.id)
-    return <HomeFallback header={props.header} />
+  if (isRestoredChatEntry || !isClient) return <HomeFallback header={props.header} />
   return (
     <SourceOpenSurfaceProvider surface={props.requestMode === 'assistant' ? 'assistant' : 'agent'}>
       <OrganizationConversationContent
-        key={`${session.user.id}:${organization.id}:${props.chatId ?? 'new'}:${props.panelOptions ? 'panel' : props.requestMode}`}
+        key={`${viewer.userId}:${organization.id}:${props.chatId ?? 'new'}:${props.panelOptions ? 'panel' : props.requestMode}`}
         {...props}
       />
     </SourceOpenSurfaceProvider>
@@ -142,10 +149,13 @@ function OrganizationConversationContent({
   onSummaryConsumed,
   panelOptions,
 }: OrganizationConversationProps) {
-  const { organization, canBuild } = useOrganizationContext()
-  const compact = Boolean(panelOptions)
-  const { data: session } = useSession()
-  const userId = session?.user?.id
+  const {
+    organization,
+    canBuild,
+    viewer: { userId },
+  } = useOrganizationContext()
+  const embedded = Boolean(panelOptions)
+  const compact = embedded && !panelOptions?.homeLayout
   const planEnabled = useFeatureFlag('mothership-plan-mode')
   const [planning, setPlanning] = useState(false)
   const requestMode =
@@ -176,7 +186,7 @@ function OrganizationConversationContent({
       ? { projectsDesktopTabs: false, onChatIdResolved: panelOptions.onChatIdResolved }
       : {}),
   })
-  const newDraftId = !compact && destinationMode === 'assistant' ? 'search-assistant' : 'home'
+  const newDraftId = !embedded && destinationMode === 'assistant' ? 'search-assistant' : 'home'
   const draftPrefix = panelOptions ? `${panelOptions.draftNamespace}:` : ''
   const initialDraftKey = `${draftPrefix}${userId}:organization:${organization.id}:${chatId ?? newDraftId}`
   const draftKey = `${draftPrefix}${userId}:organization:${organization.id}:${chat.resolvedChatId ?? chatId ?? newDraftId}`
@@ -224,7 +234,7 @@ function OrganizationConversationContent({
   const addResource = panel.addResourceFromUser
   /** Restore an explicitly selected results tab before the first turn; closing it clears the URL. */
   useEffect(() => {
-    if (compact || hasChat || !q.trim()) return
+    if (embedded || hasChat || !q.trim()) return
     const resource = createSearchResource({
       scope: { kind: 'organization', organizationId: organization.id },
       query: q.trim(),
@@ -247,7 +257,7 @@ function OrganizationConversationContent({
     controller.activeResourceParam,
     chat.resources,
     addResource,
-    compact,
+    embedded,
   ])
   const selectResource = async (ref: WorkspaceResourceRef) => {
     if (!ref.workspaceId) {
@@ -296,9 +306,9 @@ function OrganizationConversationContent({
   const fileDropTarget = useRef<HTMLElement>(null)
   const submission = useComposerSubmission({ mode: requestMode })
   const files = useFileAttachments({
-    fileDropTarget: compact ? fileDropTarget : undefined,
+    fileDropTarget: embedded ? fileDropTarget : undefined,
     disabled: submission.pending,
-    userId: session?.user?.id,
+    userId,
     organizationId: organization.id,
     requestMode,
     initialAttachments: initialDraft?.fileAttachments,
@@ -324,18 +334,15 @@ function OrganizationConversationContent({
       fileAttachments,
     })
   }, [draftKey, files.attachedFiles])
-  useEffect(() => {
-    if (chat.error) toast.error(chat.error)
-  }, [chat.error])
+  useChatErrorToast({ error: chat.error })
   const { recordQuery } = useSearchHistoryActions()
   const { sendMessage } = chat
   const { mutate: markRead } = useMarkMothershipChatRead({ organizationId: organization.id })
   const firstName = userName?.split(' ')[0] ?? ''
 
   useEffect(() => {
-    if (active && chat.resolvedChatId && !chat.isSending && !chat.isReconnecting)
-      markRead(chat.resolvedChatId)
-  }, [active, chat.resolvedChatId, chat.isSending, chat.isReconnecting, markRead])
+    if (active && chat.resolvedChatId && !chat.isSending) markRead(chat.resolvedChatId)
+  }, [active, chat.resolvedChatId, chat.isSending, markRead])
 
   const consumedSummary = useRef<string | null>(null)
   useEffect(() => {
@@ -350,7 +357,7 @@ function OrganizationConversationContent({
   }, [active, summaryRequest, onSummaryConsumed, sendMessage])
 
   useEffect(() => {
-    if (compact || chatId) return
+    if (embedded || chatId) return
     const handoff = MothershipHandoffStorage.consume(
       { organizationId: organization.id },
       undefined,
@@ -370,7 +377,7 @@ function OrganizationConversationContent({
         ...(handoff.assistantSearch ? { assistantSearch: handoff.assistantSearch } : {}),
       })
     }
-  }, [compact, chatId, organization.id, requestMode, sendMessage, assistantSearchLevel])
+  }, [embedded, chatId, organization.id, requestMode, sendMessage, assistantSearchLevel])
 
   const send = (
     message: string,
@@ -433,7 +440,7 @@ function OrganizationConversationContent({
       setRestoredContexts([])
       files.clearAttachedFiles()
     }
-    return panelOptions
+    return panelOptions?.prepareSubmission
       ? panelOptions.prepareSubmission(text.trim(), contexts, commit)
       : commit({ message: text.trim(), contexts })
   }
@@ -466,11 +473,10 @@ function OrganizationConversationContent({
     <Composer
       requestMode={requestMode}
       submission={submission}
-      compact={Boolean(panelOptions)}
+      compact={compact}
       attachments={panelOptions?.attachments}
       resourceActions={panelOptions?.resourceActions}
       toolbarActions={panelOptions?.toolbarActions}
-      modelSelectorOptions={panelOptions?.modelSelectorOptions}
       onPlanChange={
         !hasChat && destinationMode === 'agent' && planEnabled
           ? () => setPlanning((value) => !value)
@@ -485,7 +491,7 @@ function OrganizationConversationContent({
       }}
       files={files}
       isInitialView={!hasChat}
-      isSending={chat.isSending || chat.isReconnecting}
+      isSending={chat.isSending}
       onChange={setDraft}
       onSubmit={submit}
       onSendQueuedHead={() => {
@@ -515,7 +521,7 @@ function OrganizationConversationContent({
           <MothershipChat
             reserveResourceHeader={!header}
             onNavigateToChat={panelOptions?.onNavigateToChat}
-            layout={panelOptions ? 'copilot-view' : undefined}
+            layout={compact ? 'copilot-view' : undefined}
             onViewSources={(messageId, requestId) =>
               addResource({
                 type: 'sources',
@@ -527,8 +533,8 @@ function OrganizationConversationContent({
             SearchConnectionComponent={SearchIntegrationConnection}
             messages={chat.messages}
             isSending={chat.isSending}
-            isReconnecting={chat.isReconnecting}
             isLoading={Boolean(chatId) && !chat.messages.length && chat.isChatHistoryPending}
+            onRetryLoad={chat.retryChatHistory}
             onSubmit={send}
             onStopGeneration={() => {
               void chat.stopGeneration()
@@ -540,14 +546,14 @@ function OrganizationConversationContent({
             onSendQueuedMessage={chat.sendNow}
             onEditQueuedMessage={editQueuedMessage}
             onCancelQueueEdit={chat.cancelQueueEdit}
-            userId={session?.user?.id}
+            userId={userId}
             chatId={chat.resolvedChatId}
             composer={composer}
             onWorkspaceResourceSelect={requestMode !== 'assistant' ? selectResource : undefined}
             initialScrollBlocked={!panelOptions && panel.initialScrollBlocked}
           />
         </AssistantActionReviewProvider>
-      ) : panelOptions ? (
+      ) : compact ? (
         <>
           <div className='flex flex-1 items-center justify-center px-5'>
             <h1 className='text-lg'>How can I help?</h1>
@@ -572,7 +578,7 @@ function OrganizationConversationContent({
                 onSelectPrompt={(prompt) => setDraft(mentionifyIntegrations(prompt))}
               />
             ) : (
-              <GetStarted />
+              !embedded && <GetStarted />
             )}
           </div>
         </OrganizationLanding>

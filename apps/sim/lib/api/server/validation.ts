@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from 'next/server'
-import { ZodError, type z } from 'zod'
+import { type z, ZodError } from 'zod'
 import type {
   AnyApiRouteContract,
   ApiSchema,
@@ -14,22 +14,12 @@ import {
 } from '@/lib/api/server/blank-query-values'
 import { nulByteValidationError } from '@/lib/api/server/nul-bytes'
 import { env } from '@/lib/core/config/env'
+import { PROXY_CLIENT_MAX_BODY_BYTES } from '@/lib/core/utils/proxied-body'
 import {
   assertContentLengthWithinLimit,
   isPayloadSizeLimitError,
   readStreamToBufferWithLimit,
 } from '@/lib/core/utils/stream-limits'
-
-/**
- * Next.js buffers the client body for the proxy and *silently truncates* anything
- * past `experimental.proxyClientMaxBodySize` (default 10 MB), and `apps/sim/proxy.ts`
- * matches every `/api` route except the few its matcher excludes (see
- * {@link ParseRequestOptions.bypassesProxy}). A larger body therefore reaches the
- * handler as a truncated prefix, which fails JSON parsing — so an oversized request
- * has to be rejected on its declared size before it is read, or the truncation gets
- * misreported as a malformed body.
- */
-export const PROXY_CLIENT_MAX_BODY_BYTES = 10 * 1024 * 1024
 
 /** The 413 body text `parseJsonBody` answers with, reused by routes that refuse an oversized body another way. */
 export function bodyTooLargeMessage(maxBytes: number): string {

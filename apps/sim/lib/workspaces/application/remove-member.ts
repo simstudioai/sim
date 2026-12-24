@@ -1,9 +1,10 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
+import { resolvePrincipalAuditAttribution } from '@sim/auth/principal'
+import { resolveActor } from '@/lib/access-requests/application/principal'
 import type { V2RequestContext } from '@/lib/api/contracts/v2/request-context'
 import { defineAuthorizedWorkspaceUseCase, requireCurrentHumanRole } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
-import { workspaceMembershipActor } from '@/lib/workspaces/application/membership-actor'
 import { workspaceMemberOperations } from '@/lib/workspaces/application/operations'
 import { removeWorkspaceMemberRecord } from '@/lib/workspaces/permissions/member-removal-store'
 
@@ -26,7 +27,7 @@ export const removeWorkspaceMember = defineAuthorizedWorkspaceUseCase({
   async execute({ principal, input, context }) {
     if (!input.userId) throw new OrchestrationError('validation', 'User ID is required')
     /** An organization key needs no workspace role beyond its authorization, and never leaves. */
-    const actor = workspaceMembershipActor(principal)
+    const actor = resolveActor(principal)
     if (actor.kind === 'user' && input.userId !== actor.userId) {
       await requireCurrentHumanRole(actor.userId, context, 'admin', { allowRetired: true })
     }
@@ -34,6 +35,7 @@ export const removeWorkspaceMember = defineAuthorizedWorkspaceUseCase({
       context.workspaceId,
       input.userId,
       actor,
+      resolvePrincipalAuditAttribution(principal),
       principal.kind === 'session' && input.userId === principal.userId
         ? principal.sessionId
         : undefined

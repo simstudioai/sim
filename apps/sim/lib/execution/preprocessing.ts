@@ -3,6 +3,10 @@ import { createLogger } from '@sim/logger'
 import { getActiveWorkflowRecord } from '@sim/platform-authz/workflow'
 import { getActivelyBannedUserIds } from '@/lib/auth/ban'
 import {
+  type SecondaryReservationConstraint,
+  secondaryReservationConstraint,
+} from '@/lib/billing/calculations/reservation-constraint'
+import {
   reserveExecutionSlot,
   UsageReservationUnavailableError,
 } from '@/lib/billing/calculations/usage-reservation'
@@ -44,7 +48,7 @@ import {
   recordMemberActivity,
 } from '@/lib/organizations/member-activity/record'
 import {
-  isWorkspaceRetired,
+  readWorkspaceRetirementForWorkflow,
   WORKSPACE_RETIRED_CODE,
   WORKSPACE_RETIRED_MESSAGE,
 } from '@/lib/workspaces/retirement/state'
@@ -69,6 +73,10 @@ const RESERVATION_DENIAL_MESSAGE = {
     "Usage limit reached: the remaining limit can't cover another execution. Please upgrade your plan or raise your usage limit to continue.",
   member_limit_reached:
     "Your organization member usage limit is reached: the remaining limit can't cover another execution. Ask an administrator to raise your limit.",
+  workspace_headroom:
+    "This workspace's credit budget has no guaranteed base-charge headroom. Wait for in-progress executions to finish or ask a workspace admin to request a higher budget.",
+  workspace_limit_reached:
+    "This workspace's credit budget is reached: the remaining budget can't cover another execution. Ask a workspace admin to request a higher budget.",
 } as const satisfies Record<ReservationDenialReason, string>
 
 export interface PreprocessExecutionOptions {
@@ -172,7 +180,12 @@ export interface PreprocessExecutionError {
    * Set when the workflow's own state refused the run; see {@link isWorkflowStateRejection}.
    * Internal: unlike `code`, no surface copies it onto a response.
    */
-  workflowState?: 'not_found' | 'not_attached' | 'not_deployed' | 'retired'
+  workflowState?: 'not_found' | 'not_attached' | 'not_deployed' | 'retired' | 'moved'
+  /**
+   * Set when the usage refusal is a billing block (failed payment, dispute) on the actor or
+   * payer, not a spent limit. Internal: the wire still carries `USAGE_LIMIT_EXCEEDED`.
+   */
+  billingBlocked?: boolean
 }
 
 /**
@@ -191,6 +204,26 @@ function retryAfterMsFrom(retryAfterSeconds: number | undefined): { retryAfterMs
 }
 
 export const WORKFLOW_NOT_DEPLOYED_CODE = 'WORKFLOW_NOT_DEPLOYED'
+
+/** A run queued for a workflow that has since moved to another workspace, which it would bill. */
+const WORKFLOW_MOVED_CODE = 'WORKFLOW_MOVED'
+
+/** Refuses a run whose workflow moved to another workspace, before anything is billed or logged. */
+function refuseMovedWorkflow(requestId: string, workflowId: string): PreprocessExecutionResult {
+  logger.info('Workflow moved since this run was queued; execution refused', {
+    requestId,
+    workflowId,
+  })
+  return {
+    success: false,
+    error: {
+      message: 'This workflow moved to another workspace after the run was queued',
+      statusCode: 409,
+      code: WORKFLOW_MOVED_CODE,
+      workflowState: 'moved',
+    },
+  }
+}
 
 /** A rate-limit quota denial, distinct from the retryable concurrency-slot 429. */
 export const RATE_LIMIT_EXCEEDED_CODE = 'RATE_LIMIT_EXCEEDED'
@@ -575,14 +608,24 @@ export async function preprocessExecution(
   }
 
   /**
+   * A run queued with a payer of another workspace was queued before the workflow moved out of
+   * it. It is refused before anything is resolved for the workspace it is in now, and leaves no log
+   * there: it was never that workspace's run.
+   */
+  if (providedBillingAttribution && providedBillingAttribution.workspaceId !== workspaceId) {
+    return refuseMovedWorkflow(requestId, workflowId)
+  }
+
+  /**
    * Nothing runs in a retired workspace. Refused with no execution log and a code unattended
    * senders do not count as a failure, so its triggers are untouched when it is restored.
    */
-  let workspaceRetired: boolean
+  let placement: Awaited<ReturnType<typeof readWorkspaceRetirementForWorkflow>>
   try {
-    workspaceRetired = await withDatabaseReadRetry(() => isWorkspaceRetired(workspaceId), {
-      label: 'isWorkspaceRetired',
-    })
+    placement = await withDatabaseReadRetry(
+      () => readWorkspaceRetirementForWorkflow(workspaceId, workflowId),
+      { label: 'readWorkspaceRetirementForWorkflow' }
+    )
   } catch (error) {
     logger.error('Error reading workspace retirement', { requestId, error, workflowId })
     const failure: PreprocessExecutionError = {
@@ -606,7 +649,14 @@ export async function preprocessExecution(
     }
     return { success: false, error: failure }
   }
-  if (workspaceRetired) {
+  /** Moved since the workflow was read above, so nothing resolved so far is its workspace's. */
+  if (
+    placement.workflowWorkspaceId !== undefined &&
+    placement.workflowWorkspaceId !== workflowRecord.workspaceId
+  ) {
+    return refuseMovedWorkflow(requestId, workflowId)
+  }
+  if (placement.retired) {
     logger.info('Workflow is in a retired workspace; execution refused', { requestId, workflowId })
     return {
       success: false,
@@ -755,10 +805,7 @@ export async function preprocessExecution(
   interface UsageSnapshot {
     currentUsage: number
     limit: number
-    memberUsage?: {
-      currentUsage: number
-      limit: number
-    }
+    constraint?: SecondaryReservationConstraint
   }
 
   const gateReads = await admission.gateReadsFor(actorUserId, billingAttribution)
@@ -834,15 +881,7 @@ export async function preprocessExecution(
       snapshot = usageCheck.payerUsage
         ? {
             ...usageCheck.payerUsage,
-            ...(usageCheck.memberUsage?.limit !== null &&
-            usageCheck.memberUsage?.limit !== undefined
-              ? {
-                  memberUsage: {
-                    currentUsage: usageCheck.memberUsage.currentUsage,
-                    limit: usageCheck.memberUsage.limit,
-                  },
-                }
-              : {}),
+            constraint: secondaryReservationConstraint(billingAttribution, usageCheck),
           }
         : null
       if (usageCheck.isExceeded) {
@@ -868,6 +907,7 @@ export async function preprocessExecution(
                 ...(usageCheck.reason === 'usage_unavailable'
                   ? { retryable: true }
                   : { code: ADMISSION_REJECTION_CODE.USAGE_LIMIT_EXCEEDED }),
+                ...(usageCheck.reason === 'billing_blocked' ? { billingBlocked: true } : {}),
               },
             },
             recordError: {
@@ -1057,16 +1097,7 @@ export async function preprocessExecution(
                 RESERVATION_TTL_BUFFER_MS,
             }
           : {}),
-        ...(billingAttribution.organizationId && usageSnapshot.memberUsage
-          ? {
-              member: {
-                organizationId: billingAttribution.organizationId,
-                actorUserId: billingAttribution.actorUserId,
-                currentUsage: usageSnapshot.memberUsage.currentUsage,
-                limit: usageSnapshot.memberUsage.limit,
-              },
-            }
-          : {}),
+        constraint: usageSnapshot.constraint,
       })
 
       if (!reservation.reserved) {

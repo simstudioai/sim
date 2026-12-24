@@ -43,6 +43,11 @@ describe('sanitizeFilename', () => {
     expect(sanitized.startsWith('.')).toBe(false)
   })
 
+  it('drops the bidi overrides and C1 controls that disguise an extension', () => {
+    expect(sanitizeFilename('invoice\u202Efdp.exe')).toBe('invoicefdp.exe')
+    expect(sanitizeFilename('report\u2067\u200F\u0085.pdf\u2069')).toBe('report.pdf')
+  })
+
   it('keeps a long reserved Windows device name within the length cap once prefixed', () => {
     const sanitized = sanitizeFilename(`con.${'a'.repeat(300)}`, 'win32')
 

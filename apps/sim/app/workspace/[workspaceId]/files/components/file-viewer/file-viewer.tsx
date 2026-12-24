@@ -2,11 +2,16 @@
 
 import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Music } from '@sim/emcn/icons'
+import { generateShortId } from '@sim/utils/id'
 import dynamic from 'next/dynamic'
 import type { FileDownloadSource } from '@/lib/uploads/client/download'
-import { TEXT_PREVIEW_SIZE_MESSAGE } from '@/lib/uploads/client/text-content'
+import {
+  MAX_TEXT_PREVIEW_BYTES,
+  TEXT_PREVIEW_SIZE_MESSAGE,
+} from '@/lib/uploads/client/text-content'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 import { resolveMediaMimeType } from '@/lib/uploads/utils/file'
+import { ArchivePreview } from '@/app/workspace/[workspaceId]/files/components/file-viewer/archive-preview'
 import {
   isCsvStreamOnly,
   isMarkdownFile,
@@ -14,10 +19,12 @@ import {
   type PreviewMode,
   resolvePreviewType,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-capabilities'
+import { ReadOnlySource } from '@/app/workspace/[workspaceId]/files/components/file-viewer/read-only-source'
+import { useStoredBytesProbe } from '@/app/workspace/[workspaceId]/files/components/file-viewer/use-stored-bytes-probe'
 import {
-  useReresolveFileRecord,
   useWorkspaceFileBinary,
   useWorkspaceFileContent,
+  useWorkspaceFileSampleKind,
   useWorkspaceImageDimensionsAdapter,
 } from '@/hooks/queries/workspace-files'
 import {
@@ -28,13 +35,14 @@ import {
 } from '@/hooks/use-file-content-source'
 import { CsvTablePreview } from './csv-table-preview'
 import { DocxPreview } from './docx-preview'
-import { resolveFileCategory } from './file-category'
+import { type FileCategory, resolveFileCategory } from './file-category'
 import { ImagePreview } from './image-preview'
-import type { PdfDocumentSource } from './pdf-viewer'
 import { PptxPreview } from './pptx-preview'
 import { PreviewPanel } from './preview-panel'
 import {
+  FILE_LOAD_FAILED,
   PREVIEW_LOADING_OVERLAY,
+  PreviewEmptyFile,
   PreviewError,
   PreviewErrorBoundary,
   PreviewLoadingFrame,
@@ -47,12 +55,24 @@ import { XlsxPreview } from './xlsx-preview'
 
 const PdfViewerCore = dynamic(() => import('./pdf-viewer').then((m) => m.PdfViewerCore), {
   ssr: false,
+  loading: () => <PreviewLoadingFrame className='flex-1' tone='surface' />,
 })
 
 const RichMarkdownEditor = dynamic(
   () => import('./rich-markdown-editor/rich-markdown-editor').then((m) => m.RichMarkdownEditor),
   { ssr: false, loading: () => <PreviewLoadingFrame className='flex flex-1 flex-col' /> }
 )
+
+/** Formats whose viewer renders the fetched bytes, so a file holding none never renders. */
+const BINARY_CATEGORIES: ReadonlySet<FileCategory> = new Set<FileCategory>([
+  'pdf-previewable',
+  'docx-previewable',
+  'pptx-previewable',
+  'xlsx-previewable',
+  'image-previewable',
+  'audio-previewable',
+  'video-previewable',
+])
 
 interface FileViewerProps {
   file: WorkspaceFileRecord
@@ -66,7 +86,7 @@ interface FileViewerProps {
   canEdit: boolean
   /**
    * Render a read-only preview with no editing affordances. Text files render
-   * through {@link PreviewPanel} (or a plain `<pre>`) instead of the editable
+   * through {@link PreviewPanel} (or {@link ReadOnlySource}) instead of the editable
    * {@link TextEditor}. Used by the public share page.
    */
   readOnly?: boolean
@@ -160,7 +180,7 @@ function FileViewerContent({
   if (category === 'text-editable') {
     if (isCsvStreamOnly(file)) {
       return readOnly ? (
-        <UnsupportedPreview name={file.name} />
+        <UnsupportedPreview name={file.name} reason={TEXT_PREVIEW_SIZE_MESSAGE} />
       ) : (
         <CsvTablePreview key={file.id} file={file} workspaceId={workspaceId} />
       )
@@ -183,7 +203,7 @@ function FileViewerContent({
           />
         )
       }
-      return <ReadOnlyTextPreview file={file} workspaceId={workspaceId} />
+      return <ReadOnlyTextPreview file={file} workspaceId={workspaceId} autoFocus={autoFocus} />
     }
     if (isMarkdownFile(file)) {
       return (
@@ -233,12 +253,21 @@ function FileViewerContent({
     )
   }
 
-  if (category === 'iframe-previewable') {
-    return <IframePreview key={file.id} file={file} workspaceId={workspaceId} />
+  /**
+   * Settled before the viewer mounts, so one that measures its container on mount never mounts
+   * without it. A file the agent is writing, or has not stored yet (no key), keeps its viewer's
+   * loading state.
+   */
+  if (BINARY_CATEGORIES.has(category) && file.size === 0 && file.key && !isAgentEditing) {
+    return <PreviewEmptyFile />
+  }
+
+  if (category === 'pdf-previewable') {
+    return <PdfPreview key={file.id} file={file} workspaceId={workspaceId} />
   }
 
   if (category === 'image-previewable') {
-    return <ImagePreview key={file.key} file={file} />
+    return <ImagePreview key={file.key} file={file} workspaceId={workspaceId} />
   }
 
   if (category === 'audio-previewable') {
@@ -261,21 +290,59 @@ function FileViewerContent({
     return <XlsxPreview key={file.id} file={file} workspaceId={workspaceId} />
   }
 
-  return <UnsupportedPreview name={file.name} />
+  return <UnknownTypePreview file={file} workspaceId={workspaceId} autoFocus={autoFocus} />
+}
+
+interface UnknownTypePreviewProps {
+  file: WorkspaceFileRecord
+  workspaceId: string
+  autoFocus?: boolean
 }
 
 /**
+ * A file of no type the viewer knows, shown by what its first bytes are. Subtitles, logs, scripts
+ * and data files often arrive with no text type, so text shows as read-only text; it stays
+ * read-only because nothing says how the file may be written. A zip archive, including bundles
+ * such as `.plugin` and `.skill`, lists its files where the source serves byte ranges. Anything
+ * else offers a download.
+ */
+const UnknownTypePreview = memo(function UnknownTypePreview({
+  file,
+  workspaceId,
+  autoFocus,
+}: UnknownTypePreviewProps) {
+  const source = useFileContentSource()
+  const kind = useWorkspaceFileSampleKind(workspaceId, file.id, file.key, {
+    enabled: file.size > 0,
+  })
+
+  const sampleError = resolvePreviewError(kind.error, null)
+  if (sampleError) return <PreviewError label='file' error={sampleError} />
+  if (kind.isLoading) {
+    return <PreviewLoadingFrame className='min-h-0 flex-1' />
+  }
+  if (kind.data === 'text' && file.size <= MAX_TEXT_PREVIEW_BYTES) {
+    return <ReadOnlyTextPreview file={file} workspaceId={workspaceId} autoFocus={autoFocus} />
+  }
+  if (kind.data === 'zip' && source.servesByteRanges)
+    return <ArchivePreview file={file} workspaceId={workspaceId} />
+  return <UnsupportedPreview name={file.name} />
+})
+
+/**
  * Read-only text/markdown/code preview. Renders rich types (markdown, csv, svg,
- * mermaid, html) through {@link PreviewPanel} and plain text/code in a `<pre>`.
+ * mermaid, html) through {@link PreviewPanel} and plain text/code through {@link ReadOnlySource}.
  * Fetches content through the active content source, so it works for both
  * workspace files and public share links.
  */
 const ReadOnlyTextPreview = memo(function ReadOnlyTextPreview({
   file,
   workspaceId,
+  autoFocus,
 }: {
   file: WorkspaceFileRecord
   workspaceId: string
+  autoFocus?: boolean
 }) {
   const {
     data: content,
@@ -285,8 +352,7 @@ const ReadOnlyTextPreview = memo(function ReadOnlyTextPreview({
 
   const resolvedError = resolvePreviewError((error as Error | null) ?? null, null)
   if (resolvedError) return <PreviewError label='file' error={resolvedError} />
-  if (isLoading || content == null)
-    return <PreviewLoadingFrame className='min-h-0 flex-1' tone='surface' />
+  if (isLoading || content == null) return <PreviewLoadingFrame className='min-h-0 flex-1' />
 
   if (resolvePreviewType(file.type, file.name)) {
     return (
@@ -305,15 +371,17 @@ const ReadOnlyTextPreview = memo(function ReadOnlyTextPreview({
   }
 
   return (
-    <div className='min-h-0 w-full flex-1 overflow-auto bg-[var(--surface-1)] p-4'>
-      <pre className='whitespace-pre-wrap break-words font-mono text-[var(--text-body)] text-small'>
-        {content}
-      </pre>
-    </div>
+    <ReadOnlySource
+      key={file.id}
+      content={content}
+      name={file.name}
+      type={file.type}
+      autoFocus={autoFocus}
+    />
   )
 })
 
-const IframePreview = memo(function IframePreview({
+const PdfPreview = memo(function PdfPreview({
   file,
   workspaceId,
 }: {
@@ -322,21 +390,17 @@ const IframePreview = memo(function IframePreview({
 }) {
   const preview = useDocPreviewBinary(workspaceId, file)
 
-  const bufferSource = useMemo<PdfDocumentSource | null>(
-    () => (preview.data ? { kind: 'buffer', buffer: preview.data } : null),
-    [preview.data]
-  )
+  /** One id per buffer: new bytes remount the viewer and clear a caught error, equal bytes do not. */
+  const bufferId = useMemo(() => generateShortId(), [preview.data])
 
   const error = resolvePreviewError(preview.error, null)
   if (error) return <PreviewError label='PDF' error={error} />
 
-  if (!bufferSource) {
-    return <div className='relative flex flex-1 overflow-hidden'>{PREVIEW_LOADING_OVERLAY}</div>
-  }
+  if (!preview.data) return <PreviewLoadingFrame className='flex-1' tone='surface' />
 
   return (
-    <PreviewErrorBoundary key={`${file.id}:${preview.dataUpdatedAt}`} label='PDF'>
-      <PdfViewerCore source={bufferSource} filename={file.name} />
+    <PreviewErrorBoundary key={bufferId} label='PDF'>
+      <PdfViewerCore buffer={preview.data} filename={file.name} />
     </PreviewErrorBoundary>
   )
 })
@@ -400,26 +464,15 @@ function StreamedMediaPlayer({
   const [status, setStatus] = useState<'loading' | 'ready' | 'unplayable' | 'unavailable'>(
     'loading'
   )
-  const reresolveRecord = useReresolveFileRecord(workspaceId, file.id)
+  const probeStoredBytes = useStoredBytesProbe({ workspaceId, fileId: file.id })
   const diagnosing = useRef(false)
 
-  /**
-   * A media element reports only that it failed, not why, so the URL is asked directly for its
-   * first byte, which opens storage. A 404 means the key was replaced; the record is re-resolved,
-   * and a moved key re-renders this preview at the new URL. Bytes that are there but would not play
-   * are the browser's format support.
-   */
+  /** Bytes that are there but would not play are the browser's format support. */
   const handleError = useCallback(async () => {
     if (diagnosing.current) return
     diagnosing.current = true
-    // boundary-raw-fetch: ranged probe of the binary serve path, which has no contract
-    const probe = await fetch(src, { headers: { Range: 'bytes=0-0' }, cache: 'no-store' }).catch(
-      () => null
-    )
-    await probe?.body?.cancel()
-    if (probe?.status === 404) await reresolveRecord()
-    setStatus(probe?.ok ? 'unplayable' : 'unavailable')
-  }, [src, reresolveRecord])
+    setStatus((await probeStoredBytes(src)) ? 'unplayable' : 'unavailable')
+  }, [src, probeStoredBytes])
 
   /**
    * The element starts loading as soon as it is in the document, which can be before hydration
@@ -444,7 +497,7 @@ function StreamedMediaPlayer({
     )
   }
   if (status === 'unavailable') {
-    return <PreviewError label={kind} error='Failed to fetch file content' />
+    return <PreviewError label={kind} error={FILE_LOAD_FAILED} />
   }
 
   return (
@@ -515,7 +568,7 @@ function MediaPlayer({
           <p className='text-[14px] text-[var(--text-primary)]'>{file.name}</p>
         </div>
         {src && (
-          // biome-ignore lint/a11y/useMediaCaption: audio from workspace files
+          // eslint-disable-next-line jsx-a11y/media-has-caption -- audio from workspace files
           <audio
             ref={mediaRef}
             src={src}
@@ -533,7 +586,7 @@ function MediaPlayer({
   return (
     <div className='relative flex h-full items-center justify-center bg-[var(--surface-1)]'>
       {src && (
-        // biome-ignore lint/a11y/useMediaCaption: video from workspace files
+        // eslint-disable-next-line jsx-a11y/media-has-caption -- video from workspace files
         <video
           ref={mediaRef}
           src={src}

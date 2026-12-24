@@ -1,10 +1,10 @@
 /** Real PostgreSQL coverage for staged CSV integrity and active-generation authorization. */
 import { db } from '@sim/db'
 import {
+  knowledgeConnector,
+  knowledgeConnectorPermissionImport as imports,
   knowledgeConnectorPermissionImportGrant as grants,
   knowledgeConnectorPermissionImportIdentity as identities,
-  knowledgeConnectorPermissionImport as imports,
-  knowledgeConnector,
   organization,
   user,
   workspace,
@@ -25,6 +25,8 @@ import {
 } from '@/lib/knowledge/connectors/permission-import-store'
 import {
   connectorsGrantingSubject,
+  countConnectorMetadataItems,
+  countGrantedCollections,
   hasConnectorPermissionGrant,
   readConnectorPermissionGrants,
   writeConnectorPermissions,
@@ -34,6 +36,7 @@ import {
   gitLabPermissionData,
   loadGitLabPermissionSnapshot,
   prepareGitLabPermissions,
+  readGitLabPermissionSummaries,
 } from '@/connectors/gitlab/permission-config/repository'
 
 describe('permission import persistence and access', () => {
@@ -350,6 +353,64 @@ describe('permission import persistence and access', () => {
     300_000
   )
 
+  it('creates a CSV source without files that grants nobody until its first import publishes', async () => {
+    const connectorId = await source()
+    const alice = `u:${owners[0].aliceId}@fixture.test`
+    const scope = { host: metadata.host, group: metadata.group, projects: metadata.projects }
+    const created = prepareGitLabPermissions({ mode: 'csv' }, scope, null, false)
+    await locked(connectorId, (tx) =>
+      writeConnectorPermissions(tx, connectorId, {
+        ...gitLabPermissionData(created),
+        expectedRevision: created.expectedRevision,
+      })
+    )
+    expect((await readGitLabPermissionSummaries([connectorId])).get(connectorId)).toEqual({
+      mode: 'csv',
+      revision: 1,
+      userMapping: null,
+      projectPermissions: null,
+    })
+    const stored = await loadGitLabPermissionSnapshot(connectorId)
+    expect(stored).toMatchObject({ mode: 'csv', userMappingRows: null, revision: 1 })
+    expect(await connectorsGrantingSubject([connectorId], alice)).toEqual(new Set())
+    expect(
+      await loadConnectorPermissionGroupTokens(alice, {
+        kind: 'workspace',
+        workspaceId: owners[0].workspaceId,
+      })
+    ).toEqual([])
+
+    const id = await createImport(connectorId, 1)
+    /** Import creation records the source's current metadata, which has no file summaries yet. */
+    await db
+      .update(imports)
+      .set({ metadata: gitLabPermissionData(created).metadata })
+      .where(eq(imports.id, id))
+    await append(connectorId, id, {
+      partNumber: 0,
+      field: 'userMapping',
+      content: `1,${owners[0].aliceId}@fixture.test\n`,
+    })
+    await append(connectorId, id, {
+      partNumber: 1,
+      field: 'projectPermissions',
+      content: 'engineering/allowed,1\n',
+    })
+    const record = await loadPermissionImport(id, connectorId)
+    if (!record || !stored) throw new Error('Missing import or source permissions')
+    await validatePermissionImportScope(record, stored)
+    const revision = await publish(connectorId, id, 1)
+    expect(
+      await readConnectorPermissionGrants(
+        connectorId,
+        revision,
+        ['project:11', 'project:12'],
+        alice
+      )
+    ).toEqual(new Set(['project:11']))
+    expect((await loadGitLabPermissionSnapshot(connectorId))?.importId).toBe(id)
+  })
+
   it('authorizes only the current completed generation while preserving owner, revision and rewrite gates', async () => {
     const connectorId = await source()
     const otherConnectorId = await source(owners[1])
@@ -446,6 +507,72 @@ describe('permission import persistence and access', () => {
     )
     expect(await hasConnectorPermissionGrant(connectorId, 'project:12', alice)).toBe(false)
     expect(await hasConnectorPermissionGrant(connectorId, 'project:11', bob)).toBe(true)
+  })
+
+  it('counts the distinct active projects sources grant a reader together, and each source’s imported projects', async () => {
+    const alice = 'u:alice@fixture.test'
+    const bob = 'u:bob@fixture.test'
+    const ids: string[] = []
+    for (let index = 0; index < 6; index++) ids.push(await source())
+    const [direct, published, unlisted, object, scalar, unsaved] = ids
+    const save = (
+      connectorId: string,
+      input: Partial<Parameters<typeof writeConnectorPermissions>[2]>
+    ) =>
+      locked(connectorId, (tx) =>
+        writeConnectorPermissions(tx, connectorId, {
+          expectedRevision: 0,
+          metadata,
+          payload: {},
+          groups: [],
+          ...input,
+        })
+      )
+    await save(direct, {
+      groups: [
+        { groupKey: 'project:11', subjects: [alice, bob] },
+        { groupKey: 'project:12', subjects: [alice] },
+      ],
+    })
+    await save(published, {
+      groups: [
+        { groupKey: 'project:11', subjects: [alice] },
+        { groupKey: 'project:12', subjects: [alice] },
+      ],
+    })
+    await save(unlisted, { metadata: { ...metadata, projects: undefined } })
+    await save(object, { metadata: { ...metadata, projects: { id: 11 } } })
+    await save(scalar, { metadata: { ...metadata, projects: 'engineering/allowed' } })
+
+    const importId = await createImport(published, 1)
+    await append(published, importId, {
+      partNumber: 0,
+      field: 'userMapping',
+      content: '1,alice@fixture.test\n',
+    })
+    await append(published, importId, {
+      partNumber: 1,
+      field: 'projectPermissions',
+      content: 'engineering/allowed,1\n',
+    })
+    expect(await countGrantedCollections([published], alice)).toBe(2)
+    await publish(published, importId, 1, [metadata.projects[0]])
+    /** The same project granted under a second path must still count once. */
+    await db
+      .insert(grants)
+      .values({ importId, projectPath: 'engineering/renamed', userId: '1', groupKey: 'project:11' })
+
+    expect(await countGrantedCollections([published], alice)).toBe(1)
+    /** Project 11, granted to alice by both sources, counts once across them. */
+    expect(await countGrantedCollections([direct, published], alice)).toBe(2)
+    expect(await countGrantedCollections(ids, bob)).toBe(1)
+    expect(await countConnectorMetadataItems(ids, 'projects')).toEqual(
+      new Map([
+        [direct, 2],
+        [published, 1],
+      ])
+    )
+    expect((await countConnectorMetadataItems([unsaved], 'projects')).size).toBe(0)
   })
 
   it('preserves large permissions on settings saves and rejects partial or identity-changing replacements', async () => {

@@ -19,7 +19,6 @@ import { FeatureFlagsProvider } from '@/app/workspace/[workspaceId]/providers/fe
 import { AccessControl } from '@/ee/access-control/components/access-control'
 import { GroupDetail } from '@/ee/access-control/components/group-detail'
 import { allowedProvidersKeys } from '@/hooks/queries/allowed-providers'
-import { organizationKeys } from '@/hooks/queries/utils/organization-keys'
 import { permissionGroupKeys } from '@/hooks/queries/utils/permission-group-keys'
 import { useSettingsDirtyStore } from '@/stores/settings/dirty/store'
 
@@ -56,7 +55,6 @@ const group: PermissionGroup = {
   updatedAt: '2026-01-01T00:00:00Z',
   creatorName: null,
   creatorEmail: null,
-  memberCount: 0,
   isDefault: false,
   workspaces: [],
 }
@@ -70,12 +68,6 @@ beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   providersUtilsMockFns.mockGetAllProviderIds.mockReturnValue(['openai', 'anthropic'])
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  client.setQueryData(permissionGroupKeys.members('org-1', 'group-1'), [])
-  client.setQueryData(organizationKeys.roster('org-1'), {
-    members: [],
-    pendingInvitations: [],
-    workspaces: [],
-  })
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -99,17 +91,15 @@ function render(currentGroup = group, unavailableFeatures: string[] = [], tab = 
               dashboards: false,
               'workflow-tests': false,
               changelog: false,
-              'mothership-model-selector': false,
               'mothership-plan-mode': false,
             }}
           >
             <GroupDetail
               group={currentGroup}
               unavailableFeatures={unavailableFeatures}
+              hasDefaultGroup
+              claimedBy={new Map()}
               organizationId='org-1'
-              workspaceOptions={[]}
-              organizationWorkspaces={[]}
-              workspacesLoading={false}
               onBack={() => {}}
               onDeleted={() => {}}
             />
@@ -158,7 +148,6 @@ describe('permission group settings availability', () => {
         groups: [group],
         unavailableFeatures: [],
       })
-      client.setQueryData(permissionGroupKeys.orgWorkspaces('org-1'), [])
       client.setQueryData(allowedProvidersKeys.blacklisted(), { blacklistedProviders: [] })
       const requests: string[] = []
       vi.stubGlobal(

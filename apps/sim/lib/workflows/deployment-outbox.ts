@@ -1,6 +1,6 @@
-import { AuditAction, AuditResourceType, recordAuditOnce } from '@sim/audit'
+import { AuditAction, type AuditActor, AuditResourceType, recordAuditOnce } from '@sim/audit'
 import type { PrincipalActor } from '@sim/auth/principal'
-import { db, workflowDeploymentVersion, workflow as workflowTable } from '@sim/db'
+import { db, workflow as workflowTable, workflowDeploymentVersion } from '@sim/db'
 import { outboxEvent, workspaceOperationReceipt } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { toStringOrNull } from '@sim/utils/coerce'
@@ -10,14 +10,14 @@ import { NextRequest } from 'next/server'
 import { env } from '@/lib/core/config/env'
 import {
   continueOutboxHandler,
-  type DeferredOutboxHandlerResult,
   deferOutboxHandler,
+  type DeferredOutboxHandlerResult,
   enqueueOutboxEvent,
   type OutboxEventContext,
   type OutboxHandler,
   type OutboxHandlerRegistry,
-  type ProcessSingleOutboxResult,
   processOutboxEventById,
+  type ProcessSingleOutboxResult,
 } from '@/lib/core/outbox/service'
 import { generateRequestId } from '@/lib/core/utils/request'
 import { getBaseUrl, getSocketServerUrl } from '@/lib/core/utils/urls'
@@ -70,8 +70,8 @@ import {
   deleteSchedulesForWorkflow,
 } from '@/lib/workflows/schedules'
 import { emitWorkflowDeployedEvent } from '@/lib/workspace-events/emitter'
+import { activateForkSyncProvenance } from '@/lib/workspace-forking/sync-provenance'
 import type { WorkspaceOperationReport } from '@/lib/workspaces/operations/receipts'
-import { activateForkSyncProvenance } from '@/ee/workspace-forking/lib/promote/sync-provenance'
 import type { BlockState } from '@/stores/workflows/workflow/types'
 
 const logger = createLogger('WorkflowDeploymentOutbox')
@@ -121,7 +121,10 @@ export interface PrepareDeploymentV2Payload {
   deploymentVersionId: string
   version: number
   userId: string
+  /** The caller, as the audit entry's metadata records it. */
   actor?: PrincipalActor
+  /** Who the audit entry names. Absent only on events queued before the field existed. */
+  auditActor?: AuditActor
   captureAnalytics?: false
   requestId: string
   checkpoints: DeploymentPreparationCheckpoints
@@ -169,10 +172,24 @@ interface CleanupInactiveSideEffectsPayload {
   requestId?: string
 }
 
+/**
+ * Who a deployment's audit entry names, which can differ from the user it is owned by. An
+ * application use case passes its principal's `resolvePrincipalAuditAttribution`.
+ */
+export type DeploymentAuditActor = AuditActor & { actor?: PrincipalActor }
+
 export async function enqueueWorkflowDeploymentPreparation(
   executor: Pick<typeof db, 'insert'>,
-  payload: PrepareDeploymentV2Payload
+  {
+    auditActor: { actor, actorId, actorName },
+    ...preparation
+  }: Omit<PrepareDeploymentV2Payload, 'actor' | 'auditActor'> & { auditActor: DeploymentAuditActor }
 ): Promise<string> {
+  const payload: PrepareDeploymentV2Payload = {
+    ...preparation,
+    actor,
+    auditActor: { actorId, actorName },
+  }
   return enqueueOutboxEvent(executor, WORKFLOW_DEPLOYMENT_OUTBOX_EVENTS.PREPARE_V2, payload, {
     maxAttempts: DEPLOYMENT_PREPARATION_MAX_ATTEMPTS,
   })
@@ -756,9 +773,11 @@ async function emitPostActivationSideEffects(params: {
   if (!params.checkpoints.auditEmitted) {
     params.context.signal.throwIfAborted()
     const isVersionActivation = params.operation.action === 'activate'
+    const auditActor = params.payload.auditActor ?? { actorId: params.operation.actorId }
     await recordAuditOnce(`${params.operation.id}:deployment-audit`, {
       workspaceId: (params.workflow.workspaceId as string) || null,
-      actorId: params.operation.actorId,
+      actorId: auditActor.actorId,
+      actorName: auditActor.actorName,
       action: isVersionActivation
         ? AuditAction.WORKFLOW_DEPLOYMENT_ACTIVATED
         : AuditAction.WORKFLOW_DEPLOYED,
@@ -1468,6 +1487,7 @@ function parsePrepareDeploymentV2Payload(payload: unknown): PrepareDeploymentV2P
   const version = parseRequiredPositiveInteger(record.version, 'version')
   const userId = parseRequiredString(record.userId, 'userId')
   const actor = parseOptionalPrincipalActor(record.actor)
+  const auditActor = parseOptionalAuditActor(record.auditActor)
   const requestId = parseRequiredString(record.requestId, 'requestId')
   const checkpoints = parseDeploymentPreparationCheckpoints(record.checkpoints)
 
@@ -1488,9 +1508,23 @@ function parsePrepareDeploymentV2Payload(payload: unknown): PrepareDeploymentV2P
     version,
     userId,
     ...(actor ? { actor } : {}),
+    ...(auditActor ? { auditActor } : {}),
     ...(record.captureAnalytics === false ? { captureAnalytics: false as const } : {}),
     requestId,
     checkpoints,
+  }
+}
+
+function parseOptionalAuditActor(value: unknown): AuditActor | undefined {
+  if (value === undefined) return undefined
+  const record = parsePayloadRecord(value)
+  return {
+    actorId:
+      record.actorId === null ? null : parseRequiredString(record.actorId, 'auditActor.actorId'),
+    // Only names the audit entry, so a missing or blank name must never fail the deployment.
+    ...(typeof record.actorName === 'string' && record.actorName
+      ? { actorName: record.actorName }
+      : {}),
   }
 }
 
@@ -1539,16 +1573,22 @@ function parseOptionalPrincipalActor(value: unknown): PrincipalActor | undefined
   throw new Error(`Invalid deployment outbox actor kind: ${kind}`)
 }
 
-/** The workflow run an executor delegation acted for, kept so its audit stays traceable. */
+/** The workflow run or chat a delegation acted for, kept so its audit stays traceable. */
 function parseOptionalActorRun(record: Record<string, unknown>): {
   workflowId?: string
   executionId?: string
+  chatId?: string
+  chatExecutionId?: string
 } {
   const workflowId = toStringOrNull(record.workflowId)
   const executionId = toStringOrNull(record.executionId)
+  const chatId = toStringOrNull(record.chatId)
+  const chatExecutionId = toStringOrNull(record.chatExecutionId)
   return {
     ...(workflowId ? { workflowId } : {}),
     ...(executionId ? { executionId } : {}),
+    ...(chatId ? { chatId } : {}),
+    ...(chatExecutionId ? { chatExecutionId } : {}),
   }
 }
 

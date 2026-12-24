@@ -315,9 +315,10 @@ const EFFECT_ROUTES: EffectRoute[] = [
       ? [
           ...data.deleted
             .filter((item) => item.kind === 'table')
-            .map(
-              (item): ResourceChange => ({ op: 'remove', resource: { type: 'table', id: item.id } })
-            ),
+            .map((item): ResourceChange => ({
+              op: 'remove',
+              resource: { type: 'table', id: item.id },
+            })),
           ...refresh('table'),
           ...refresh('folder'),
         ]
@@ -354,9 +355,10 @@ const EFFECT_ROUTES: EffectRoute[] = [
     ...after(files.v2BulkDeleteFilesContract, (_result, context) => {
       const body = files.v2BulkDeleteFilesBodySchema.parse(context.body)
       /** Every selected file is validated and archived in one application transaction. */
-      return [...new Set(body.fileIds)].map(
-        (id): ResourceChange => ({ op: 'remove', resource: { type: 'file', id } })
-      )
+      return [...new Set(body.fileIds)].map((id): ResourceChange => ({
+        op: 'remove',
+        resource: { type: 'file', id },
+      }))
     }),
     readBody: true,
   },

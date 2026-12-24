@@ -282,8 +282,8 @@ export async function rotateSecret(
 ) {
   const hasRotationRules = Boolean(
     rotationRules?.automaticallyAfterDays ||
-      rotationRules?.duration ||
-      rotationRules?.scheduleExpression
+    rotationRules?.duration ||
+    rotationRules?.scheduleExpression
   )
 
   const command = new RotateSecretCommand({

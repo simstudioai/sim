@@ -20,8 +20,8 @@ import {
   remapConditionIdsInSubBlocks,
   remapVariableIdsInSubBlocks,
   remapWorkflowReferencesInSubBlocks,
-  type SubBlockRecord,
   sanitizeSubBlocksForDuplicate,
+  type SubBlockRecord,
 } from '@/lib/workflows/persistence/remap-internal-ids'
 import { saveWorkflowToNormalizedTables } from '@/lib/workflows/persistence/utils'
 import { finalizeBlockToolPositions } from '@/lib/workflows/references/finalize-tool-positions'
@@ -42,8 +42,8 @@ import type {
   Loop,
   Parallel,
   SubBlockState,
-  WorkflowState,
   Variable as WorkflowStateVariable,
+  WorkflowState,
 } from '@/stores/workflows/workflow/types'
 
 const logger = createLogger('WorkspaceForkCopyWorkflows')
@@ -787,6 +787,7 @@ export async function copyWorkflowStateIntoTarget(
        */
       workspaceId: null,
       subjectUserId: null,
+      subjectHoldsGrants: false,
     },
     tx
   )

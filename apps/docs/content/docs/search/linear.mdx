@@ -7,7 +7,7 @@ Linear Search finds issues and their comments using your own account. It uses **
 
 ## Connect and search
 
-An admin adds **Linear** in **Settings → Sources**, then each member connects Linear in **Integrations**. Search an issue key such as `ENG-42`, a distinctive phrase, or a short issue description. Read the result and follow its Linear link.
+An admin adds **Linear** in **Settings → Sources**, then each member connects Linear in **Integrations**. Search an issue key such as `ENG-42`, a distinctive phrase, or a short issue description.
 
 Linear combines full-text and vector retrieval. Sim includes comments and archived issues, so a discussion can match without the terms appearing in the title. GitHub qualifiers such as `repo:` and `is:pr` do not apply.
 
@@ -19,7 +19,7 @@ Ask Sim to narrow a native query to a project UUID, rather than a project name o
 
 Reads include description, state, assignee, project, and up to 150 comments, capped at 120,000 discussion characters. Authors, timestamps, direct links, and reply relationships are preserved. More comments or failed pagination produce an incomplete-discussion notice.
 
-Standalone project documents and updates are not searchable through this adapter. For weak results, shorten the phrase, try an issue key, or change project scope. Linear's `searchIssues` operation currently has a 30-request-per-minute quota, alongside other API limits. Quota and access failures are reported explicitly.
+Project documents and updates are not searchable. For weak results, shorten the phrase, try an issue key, or change project scope. Linear allows 30 issue searches per minute; quota and access failures are reported.
 
 ## Related docs
 

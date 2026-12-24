@@ -10,7 +10,14 @@ import { eq, sql } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const state = vi.hoisted(() => ({ userId: '', meetings: true, hosted: false }))
+vi.hoisted(() => vi.stubEnv('ELEVENLABS_API_KEY', 'fixture'))
+const state = vi.hoisted(() => ({
+  userId: '',
+  meetings: true,
+  /** The flag document has never been read. */
+  flagsUnread: false,
+  hosted: false,
+}))
 vi.mock('@/lib/core/config/env-flags', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/core/config/env-flags')>()),
   get isBillingEnabled() {
@@ -30,9 +37,12 @@ vi.mock('@/lib/core/config/feature-flags', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/lib/core/config/feature-flags')>()
   const isFeatureEnabled: typeof original.isFeatureEnabled = async (flag, context) =>
     flag === 'meetings' ? state.meetings : original.isFeatureEnabled(flag, context)
-  return { ...original, isFeatureEnabled }
+  const isFeatureKnownEnabled: typeof original.isFeatureKnownEnabled = async (flag, context) =>
+    flag === 'meetings' && state.flagsUnread ? null : isFeatureEnabled(flag, context)
+  return { ...original, isFeatureEnabled, isFeatureKnownEnabled }
 })
 
+import { discoverAccessRequests } from '@/lib/access-requests/application/requests'
 import { updateAdminOrganizationDataRetention } from '@/lib/admin/organizations/settings'
 import {
   appendMeetingLines,
@@ -58,8 +68,8 @@ import {
   PUT as saveRetention,
 } from '@/app/api/organizations/[id]/data-retention/route'
 import {
-  PATCH as patchSettings,
   GET as readSettings,
+  PATCH as patchSettings,
 } from '@/app/api/organizations/[id]/meeting-settings/route'
 import { POST as heartbeatRoute } from '@/app/api/organizations/[id]/meetings/[meetingId]/heartbeat/route'
 import { POST as resumeRoute } from '@/app/api/organizations/[id]/meetings/[meetingId]/resume/route'
@@ -68,7 +78,6 @@ import { POST as speechRoute } from '@/app/api/organizations/[id]/meetings/[meet
 import { POST as stopRoute } from '@/app/api/organizations/[id]/meetings/[meetingId]/stop/route'
 import { GET as readRecordingPolicy } from '@/app/api/organizations/[id]/meetings/recording-policy/route'
 import { GET as listRoute, POST as startRoute } from '@/app/api/organizations/[id]/meetings/route'
-import { discoverAccessRequests } from '@/ee/access-requests/lib/application/requests'
 
 const platformAdmin: AdminPrincipal = {
   kind: 'admin',
@@ -162,6 +171,7 @@ async function withholdRecording(disableMeetingRecording: boolean) {
 
 beforeEach(async () => {
   state.meetings = true
+  state.flagsUnread = false
   state.hosted = false
   organizationId = await addOrganization()
   admin = await addMember(organizationId, 'owner')
@@ -406,15 +416,26 @@ describe('meeting settings', () => {
     await patch({ consentReminder: false })
     expect(await call(readRecordingPolicy, recorder)).toEqual({
       status: 200,
-      body: { policy: { consentReminder: false } },
+      // This deployment stores files locally, which ElevenLabs cannot read, so no audio is kept.
+      body: { policy: { consentReminder: false, keepsAudio: false } },
     })
+  })
+
+  it('tell a recorder that meeting notes are off only when that is known', async () => {
+    state.meetings = false
+    expect((await call(readRecordingPolicy, recorder)).status).toBe(404)
+    state.flagsUnread = true
+    expect((await call(readRecordingPolicy, recorder)).status).toBe(503)
   })
 
   it('change one at a time, the other keeping its value or default', async () => {
     expect((await patch({ consentReminder: false })).body).toEqual({
-      settings: { transcriptSharing: true, consentReminder: false },
+      settings: { transcriptSharing: true, consentReminder: false, transcriptRefinement: true },
     })
     expect((await stored()).meetingSettings).toEqual({ consentReminder: false })
+    expect((await patch({ transcriptRefinement: false })).body).toEqual({
+      settings: { transcriptSharing: true, consentReminder: false, transcriptRefinement: false },
+    })
     expect((await patch({})).status).toBe(400)
   })
 

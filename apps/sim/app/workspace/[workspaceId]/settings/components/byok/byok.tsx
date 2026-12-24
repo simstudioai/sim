@@ -6,6 +6,10 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { useParams } from 'next/navigation'
 import { useQueryState } from 'nuqs'
 import {
+  RequestMoreAccess,
+  useCanRequestMore,
+} from '@/components/access-requests/request-more-access'
+import {
   AnthropicIcon,
   BasetenIcon,
   BrandfetchIcon,
@@ -71,10 +75,6 @@ import {
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
-import {
-  RequestMoreAccess,
-  useCanRequestMore,
-} from '@/ee/access-requests/components/request-more-access'
 import {
   useBYOKKeys,
   useDeleteBYOKKey,
@@ -481,6 +481,14 @@ const MODEL_VENDOR_IDS = new Set(
   PROVIDER_SECTIONS.filter(({ label }) => label === MODELS_LABEL).flatMap(({ ids }) => ids)
 )
 
+/**
+ * Whether self-hosted Sim runs anything on a saved key of `providerId`. Tools, which are what the
+ * search, enrichment and Fal.ai keys serve, read saved keys only on hosted Sim.
+ */
+function isUsedSelfHosted(providerId: string): boolean {
+  return MODEL_VENDOR_IDS.has(providerId) && providerId !== 'falai'
+}
+
 export function BYOK() {
   const params = useParams()
   const workspaceId = (params?.workspaceId as string) || ''
@@ -566,7 +574,10 @@ export function BYOK() {
 
     // A withheld provider that still has a key stays listed, so the key can be removed.
     const offered = PROVIDERS.filter(
-      ({ id }) => !MODEL_VENDOR_IDS.has(id) || isModelProviderAllowed(id) || keysByProvider.has(id)
+      ({ id }) =>
+        keysByProvider.has(id) ||
+        ((hosted || isUsedSelfHosted(id)) &&
+          (!MODEL_VENDOR_IDS.has(id) || isModelProviderAllowed(id)))
     )
     if (inheritedStatus.isError) return offered
 
@@ -579,6 +590,7 @@ export function BYOK() {
         : provider
     )
   }, [
+    hosted,
     inheritedStatus.data?.inheritedProviderIds,
     inheritedStatus.isError,
     isModelProviderAllowed,
@@ -607,7 +619,7 @@ export function BYOK() {
 
   const description = isOrganizationScope
     ? organizationKeys.data?.entitled === false
-      ? 'Not in use without an active organization plan. Adding or updating keys needs a plan; existing keys can still be deleted.'
+      ? 'Organization keys need an active organization plan. Without one, they are not used and can only be deleted.'
       : 'Used by every workspace without its own key.'
     : inheritedStatus.isError
       ? 'Inherited key status unavailable. Refresh to try again.'

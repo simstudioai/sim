@@ -31,8 +31,7 @@ interface AdmitUnattendedTurnInput {
 }
 
 type UnattendedAdmission =
-  | { kind: 'admitted'; run: Awaited<ReturnType<typeof insertRunSegment>> }
-  | { kind: 'duplicate' }
+  { kind: 'admitted'; run: Awaited<ReturnType<typeof insertRunSegment>> } | { kind: 'duplicate' }
 
 /**
  * Admits a turn nobody is watching (a scheduled job's occurrence) as a durable chat turn: the

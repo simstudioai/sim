@@ -403,8 +403,7 @@ export function parseResponsesUsage(
   const inputTokens = usage.input_tokens ?? 0
   const outputTokens = usage.output_tokens ?? 0
   const details = usage.input_tokens_details as
-    | { cached_tokens?: number | null; cache_write_tokens?: number | null }
-    | undefined
+    { cached_tokens?: number | null; cache_write_tokens?: number | null } | undefined
   const cachedTokens = details?.cached_tokens ?? 0
   // Added for GPT-5.6; absent (and free) on earlier model families.
   const cacheWriteTokens = details?.cache_write_tokens ?? 0

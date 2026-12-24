@@ -213,6 +213,17 @@ export const credentialOperations = {
     }),
     'admin'
   ),
+  /** Gated like `delete`: only someone who can disconnect a credential sees what that breaks. */
+  listWorkflowUsage: defineCredentialOperation(
+    defineWorkspaceOperation({
+      id: 'credentials.workflow_usage.list',
+      minimumRole: 'read',
+      workspaceApiKey: 'deny',
+      capability: 'integrations.manage',
+      principalKinds: ['session'],
+    }),
+    'admin'
+  ),
   saveDraft: defineWorkspaceOperation({
     id: 'credentials.drafts.save',
     minimumRole: 'write',
@@ -330,8 +341,9 @@ export const credentialOperations = {
  * builder's definition-time guard nor `check:permission-group-enforcement`,
  * which parses `defineWorkspaceOperation` call sites out of the source text.
  */
-export interface CredentialUserOperation<Id extends string = string>
-  extends ApplicationOperation<Id> {
+export interface CredentialUserOperation<
+  Id extends string = string,
+> extends ApplicationOperation<Id> {
   readonly principalKinds: readonly ['session']
   readonly capability: OperationDeclarableCapability | 'none'
 }

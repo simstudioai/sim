@@ -33,14 +33,23 @@ import {
 } from '@/components/emails/invitations'
 import {
   ConnectionNeedsReconnectEmail,
+  DataDrainFailingEmail,
   DeprecatedModelEmail,
+  GleanImportNoticeEmail,
+  type InactiveWorkspaceEmailRow,
+  InactiveWorkspacesEmail,
   MeetingSharedEmail,
+  OrganizationWebhookDisabledEmail,
   PermissionAccessRequestEmail,
   type PermissionAccessRequestEmailKind,
+  type RetiredWorkspaceEmailRow,
+  RetiredWorkspacesEmail,
   ScheduleDisabledEmail,
   type SubprocessorChange,
   SubprocessorChangeEmail,
   TriggerDisabledEmail,
+  type UnusedDocumentEmailRow,
+  UnusedDocumentsEmail,
 } from '@/components/emails/notifications'
 import { HelpConfirmationEmail } from '@/components/emails/support'
 import type { TrialRefusal } from '@/lib/billing/trial'
@@ -58,10 +67,7 @@ interface WorkspaceInvitation {
 export async function renderOTPEmail(
   otp: string,
   type:
-    | 'sign-in'
-    | 'email-verification'
-    | 'change-email'
-    | 'forget-password' = 'email-verification',
+    'sign-in' | 'email-verification' | 'change-email' | 'forget-password' = 'email-verification',
   chatTitle?: string
 ): Promise<string> {
   return await render(OTPVerificationEmail({ otp, type, chatTitle }))
@@ -190,6 +196,14 @@ export async function renderMeetingSharedEmail(params: {
   return await render(MeetingSharedEmail(params))
 }
 
+export async function renderGleanImportNoticeEmail(params: {
+  kind: 'reminder' | 'registration_rejected'
+  organizationName: string
+  link: string
+}): Promise<string> {
+  return await render(GleanImportNoticeEmail(params))
+}
+
 export async function renderScheduleDisabledEmail(params: {
   recipientName?: string
   resourceName?: string
@@ -198,6 +212,53 @@ export async function renderScheduleDisabledEmail(params: {
   manageLink?: string
 }): Promise<string> {
   return await render(ScheduleDisabledEmail(params))
+}
+
+/** Renders the email telling organization admins that Sim turned off a failing webhook endpoint. */
+export async function renderOrganizationWebhookDisabledEmail(params: {
+  organizationName: string
+  endpointLabel: string
+}): Promise<string> {
+  return await render(OrganizationWebhookDisabledEmail(params))
+}
+
+/** Renders the email telling organization admins that a data drain keeps failing. */
+export async function renderDataDrainFailingEmail(params: {
+  organizationName: string
+  drainName: string
+  drainLink: string
+}): Promise<string> {
+  return await render(DataDrainFailingEmail(params))
+}
+
+/** Renders the monthly report of an organization's workspaces nobody has used in 90 days. */
+export async function renderInactiveWorkspacesEmail(params: {
+  organizationName: string
+  total: number
+  workspaces: InactiveWorkspaceEmailRow[]
+  reviewLink: string
+}): Promise<string> {
+  return await render(InactiveWorkspacesEmail(params))
+}
+
+/** Renders the weekly digest of uploaded documents awaiting a keep-or-remove answer. */
+export async function renderUnusedDocumentsEmail(params: {
+  workspaceName: string
+  unusedDays: number
+  total: number
+  documents: UnusedDocumentEmailRow[]
+  reviewLink: string
+}): Promise<string> {
+  return await render(UnusedDocumentsEmail(params))
+}
+
+/** Renders the notice that departed members' workspaces were retired. */
+export async function renderRetiredWorkspacesEmail(params: {
+  organizationName: string
+  workspaces: RetiredWorkspaceEmailRow[]
+  reviewLink: string
+}): Promise<string> {
+  return await render(RetiredWorkspacesEmail(params))
 }
 
 /** Renders the email telling an owner that a connected account stopped working. */

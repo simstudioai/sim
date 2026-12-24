@@ -43,7 +43,7 @@ function SchemaConstraints({ schema }: SchemaConstraintsProps) {
       {entries.map((key) => (
         <div key={key} className='contents'>
           <dt className='text-[var(--docs-muted)]'>{key}</dt>
-          <dd className='min-w-0 break-words font-mono'>
+          <dd className='min-w-0 font-mono break-words'>
             {typeof schema[key] === 'string' ? schema[key] : JSON.stringify(schema[key])}
           </dd>
         </div>
@@ -64,7 +64,7 @@ export function ApiSchema({ schema: raw, document, name, required, ancestors = [
   const reference = typeof original.$ref === 'string' ? original.$ref : undefined
   if (reference && ancestors.includes(reference))
     return (
-      <p className='py-2 text-[var(--docs-muted)] text-docs-control'>
+      <p className='py-2 text-docs-control text-[var(--docs-muted)]'>
         <code>{name}</code> references recursive schema <code>{reference.split('/').at(-1)}</code>.
         See the complete schema in the OpenAPI download.
       </p>
@@ -95,14 +95,14 @@ export function ApiSchema({ schema: raw, document, name, required, ancestors = [
         {schema.deprecated === true && <NeutralBadge>Deprecated</NeutralBadge>}
       </div>
       {typeof schema.description === 'string' && (
-        <div className='text-[var(--docs-muted)] text-docs-table [&_p]:my-0 [&_p]:text-docs-table [&_p]:text-inherit'>
+        <div className='text-docs-table text-[var(--docs-muted)] [&_p]:my-0 [&_p]:text-docs-table [&_p]:text-inherit'>
           <Markdown>{schema.description}</Markdown>
         </div>
       )}
       <SchemaConstraints schema={schema} />
       {nested ? (
         <details open={!name} className='mt-3 [&[open]>summary>svg]:rotate-90'>
-          <summary className='flex min-h-7 pointer-coarse:min-h-11 w-fit list-none items-center gap-2 rounded-md py-1 text-[var(--docs-muted)] text-docs-control focus-visible:outline-2 focus-visible:outline-[var(--docs-link)] [&::-webkit-details-marker]:hidden'>
+          <summary className='flex min-h-7 w-fit list-none items-center gap-2 rounded-md py-1 text-docs-control text-[var(--docs-muted)] focus-visible:outline-2 focus-visible:outline-[var(--docs-link)] pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden'>
             <ChevronRight className='size-4 transition-transform' />
             {properties.length
               ? `${properties.length} ${properties.length === 1 ? 'field' : 'fields'}`
@@ -131,7 +131,7 @@ export function ApiSchema({ schema: raw, document, name, required, ancestors = [
             )}
             {compositions.map((key) => (
               <section key={key} className='mt-3'>
-                <p className='text-[var(--docs-muted)] text-docs-control'>
+                <p className='text-docs-control text-[var(--docs-muted)]'>
                   {key === 'allOf' ? 'All of' : key === 'oneOf' ? 'Exactly one of' : 'Any of'}
                 </p>
                 {toArray(schema[key]).map((value, index) => (
@@ -157,7 +157,7 @@ export function ApiSchema({ schema: raw, document, name, required, ancestors = [
         </details>
       ) : null}
       {schema.additionalProperties === false && (
-        <p className='mt-2 text-[var(--docs-muted)] text-docs-control'>
+        <p className='mt-2 text-docs-control text-[var(--docs-muted)]'>
           Additional properties are not allowed.
         </p>
       )}

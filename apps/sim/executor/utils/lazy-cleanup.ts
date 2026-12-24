@@ -1,5 +1,6 @@
 import { db } from '@sim/db'
 import { workflowBlocks } from '@sim/db/schema'
+import { sealBlockSubBlocks } from '@sim/db/sealed-json'
 import { createLogger } from '@sim/logger'
 import { and, eq } from 'drizzle-orm'
 import { extractInputFieldsFromBlocks } from '@/lib/workflows/input-format'
@@ -103,7 +104,7 @@ async function persistCleanedMapping(
   try {
     await db.transaction(async (tx) => {
       const [block] = await tx
-        .select({ subBlocks: workflowBlocks.subBlocks })
+        .select({ type: workflowBlocks.type, subBlocks: workflowBlocks.subBlocks })
         .from(workflowBlocks)
         .where(and(eq(workflowBlocks.id, blockId), eq(workflowBlocks.workflowId, workflowId)))
         .limit(1)
@@ -125,7 +126,7 @@ async function persistCleanedMapping(
         await tx
           .update(workflowBlocks)
           .set({
-            subBlocks: subBlocks,
+            subBlocks: sealBlockSubBlocks(block.type, subBlocks),
             updatedAt: new Date(),
           })
           .where(and(eq(workflowBlocks.id, blockId), eq(workflowBlocks.workflowId, workflowId)))

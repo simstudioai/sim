@@ -134,12 +134,12 @@ export function ExtensionChat({ workspaceId, workspaceName }: ExtensionChatProps
           appHref={appHref}
         />
         {chat.error && (
-          <p role='alert' className='px-3 py-2 text-[var(--text-error)] text-caption'>
+          <p role='alert' className='px-3 py-2 text-caption text-[var(--text-error)]'>
             {chat.error}
           </p>
         )}
         {composer.captureError && (
-          <p role='alert' className='px-3 py-2 text-[var(--text-error)] text-caption'>
+          <p role='alert' className='px-3 py-2 text-caption text-[var(--text-error)]'>
             {composer.captureError}
           </p>
         )}
@@ -155,10 +155,10 @@ export function ExtensionChat({ workspaceId, workspaceName }: ExtensionChatProps
           chatId={chat.resolvedChatId}
           messages={chat.messages}
           isSending={chat.isSending}
-          isReconnecting={chat.isReconnecting}
           isLoading={
             Boolean(selectedChatId) && chat.messages.length === 0 && chat.isChatHistoryPending
           }
+          onRetryLoad={chat.retryChatHistory}
           onSubmit={(message, files, contexts) => submit(message, files, contexts, false)}
           onComposerSubmit={submit}
           onStopGeneration={stop}
@@ -182,7 +182,6 @@ export function ExtensionChat({ workspaceId, workspaceName }: ExtensionChatProps
           composerAttachments={composer.attachments}
           composerResourceActions={composer.resourceActions}
           composerToolbarActions={composer.toolbarActions}
-          composerModelSelectorOptions={composer.modelSelectorOptions}
           layout='copilot-view'
           className={cn('h-auto min-h-0', (selectedChatId || chat.messages.length > 0) && 'flex-1')}
         />

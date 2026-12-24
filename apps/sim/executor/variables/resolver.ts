@@ -34,8 +34,8 @@ import { LoopResolver } from '@/executor/variables/resolvers/loop'
 import { ParallelResolver } from '@/executor/variables/resolvers/parallel'
 import {
   type AsyncPathNavigator,
-  RESOLVED_EMPTY,
   type ResolutionContext,
+  RESOLVED_EMPTY,
   type Resolver,
 } from '@/executor/variables/resolvers/reference'
 import { WorkflowResolver } from '@/executor/variables/resolvers/workflow'
@@ -94,7 +94,7 @@ function measureJson(value: unknown): { json: string; size: number } | null {
 
 function getNestedLargeValueMaterializationError(): Error {
   return new Error(
-    'This execution value contains nested large values. Reference the nested field directly so it can be lazy-loaded.'
+    'This execution value contains nested large values. Reference the nested field directly so it can be lazy-loaded, or read the whole value in a JavaScript function without imports.'
   )
 }
 
@@ -274,11 +274,7 @@ function isStructurallyInertConditionLiteral(value: string): boolean {
 
 type ShellQuoteContext = 'single' | 'double' | null
 type CodeStringQuoteContext =
-  | ShellQuoteContext
-  | 'triple-single'
-  | 'triple-double'
-  | 'template'
-  | 'regex'
+  ShellQuoteContext | 'triple-single' | 'triple-double' | 'template' | 'regex'
 type CodeScanMode =
   | { type: 'normal' }
   | { type: 'single' }
@@ -683,8 +679,7 @@ export class VariableResolver {
     }
 
     const language = (block.config?.params as Record<string, unknown> | undefined)?.language as
-      | string
-      | undefined
+      string | undefined
 
     let replacementError: Error | null = null
     let displayResult = ''
@@ -732,6 +727,20 @@ export class VariableResolver {
 
           const effectiveValue = resolved === RESOLVED_EMPTY ? null : resolved
 
+          const nested = await this.bindNestedLargeValues(
+            ctx,
+            effectiveValue,
+            language,
+            scan,
+            index,
+            contextVarAccumulator,
+            offloadState
+          )
+          if (nested) {
+            displayResult += nested.display
+            return nested.replacement
+          }
+
           // Block output: store in contextVarAccumulator and replace the reference
           // with language-specific runtime access to that stored value.
           const varName = `__blockRef_${Object.keys(contextVarAccumulator).length}`
@@ -763,8 +772,6 @@ export class VariableResolver {
               throw getNestedLargeValueMaterializationError()
             }
             replacement = lazyReplacement
-          } else if (containsLargeValueRef(effectiveValue)) {
-            throw getNestedLargeValueMaterializationError()
           } else {
             const offloadedRef = await this.maybeOffloadInlineFunctionContextValue(
               ctx,
@@ -847,8 +854,18 @@ export class VariableResolver {
           throw getNestedLargeValueMaterializationError()
         }
 
-        if (containsLargeValueRef(effectiveValue)) {
-          throw getNestedLargeValueMaterializationError()
+        const nested = await this.bindNestedLargeValues(
+          ctx,
+          effectiveValue,
+          language,
+          scan,
+          index,
+          contextVarAccumulator,
+          offloadState
+        )
+        if (nested) {
+          displayResult += nested.display
+          return nested.replacement
         }
 
         if (
@@ -1092,6 +1109,48 @@ export class VariableResolver {
         error: toError(error).message,
       })
       return null
+    }
+  }
+
+  /**
+   * Binds a value that holds stored large values below its root, such as loop or parallel results
+   * past the large-value threshold, to a `sim.values.readNested` call that loads them when the code
+   * runs. Returns `null` for any other value, including one that is itself a stored reference.
+   */
+  private async bindNestedLargeValues(
+    ctx: ExecutionContext,
+    value: unknown,
+    language: string | undefined,
+    scan: CodeTemplateScan,
+    matchIndex: number,
+    contextVarAccumulator: Record<string, unknown>,
+    offloadState: FunctionContextOffloadState
+  ): Promise<{ replacement: string; display: string } | null> {
+    if (isLargeValueRef(value) || isLargeArrayManifest(value) || !containsLargeValueRef(value)) {
+      return null
+    }
+    if (!this.canUseJavaScriptRuntimeHelpers(language, scan)) {
+      throw getNestedLargeValueMaterializationError()
+    }
+
+    const varName = `__blockRef_${Object.keys(contextVarAccumulator).length}`
+    contextVarAccumulator[varName] =
+      (await this.maybeOffloadInlineFunctionContextValue(
+        ctx,
+        value,
+        language,
+        scan,
+        offloadState
+      )) ?? value
+    const expression = `(await sim.values.readNested(globalThis[${JSON.stringify(varName)}]))`
+    return {
+      replacement: this.formatJavaScriptAsyncExpression(expression, scan, matchIndex, {
+        stringifyInStringContext: true,
+      }),
+      // As for a whole stored value, never render the internal references themselves.
+      display: Array.isArray(value)
+        ? `/* large array · ${value.length} items, fetched at runtime */`
+        : '/* large object, fetched at runtime */',
     }
   }
 
@@ -1907,8 +1966,7 @@ export class VariableResolver {
     const language =
       blockType === BlockType.FUNCTION
         ? ((block?.config?.params as Record<string, unknown> | undefined)?.language as
-            | string
-            | undefined)
+            string | undefined)
         : undefined
 
     const spliceReference = placeholderSplicer(template, options.jsonText)

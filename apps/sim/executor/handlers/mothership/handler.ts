@@ -16,7 +16,7 @@ import {
   projectResolvedModelInput,
   selectModelSchemaInputPaths,
 } from '@/lib/execution/model-input-provenance'
-import { readUserFileContent } from '@/lib/execution/payloads/materialization.server'
+import { readUserFileContentWithContributors } from '@/lib/execution/payloads/materialization.server'
 import {
   inspectPrivateToolMetadataEnvelope,
   inspectPrivateToolMetadataResponseCapability,
@@ -25,6 +25,7 @@ import {
   RESOLVED_SECRET_PROVENANCE_METADATA_V1,
 } from '@/lib/execution/private-tool-metadata'
 import { discoverMcpToolsForOperation } from '@/lib/internal/mcp/discover-tools'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import { assertValidMcpServerToolBindings, MCP_SERVER_ADVANCED_TOOL_TYPE } from '@/lib/mcp/shared'
 import { resolveMcpToolBinding } from '@/lib/mcp/tool-binding'
 import { resolveMothershipConversation } from '@/lib/mothership/conversation-id'
@@ -32,7 +33,12 @@ import { ChatPayloadSchema, ModelSelectionSchema } from '@/lib/mothership/genera
 import { DEFAULT_MOTHERSHIP_EFFORT } from '@/lib/mothership/model-options'
 import { normalizeSecretMountPolicy } from '@/lib/mothership/secret-mount-policy'
 import {
+  governedSubjectHoldsGrants,
+  governedSubjectUserId,
+} from '@/lib/permission-groups/governed-subject'
+import {
   areModelSafeWorkspaceFileKeys,
+  isOpaqueWorkspaceFileEgressSafe,
   MODEL_UNSAFE_WORKSPACE_FILE_ERROR_MESSAGE,
 } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
 import {
@@ -788,6 +794,7 @@ async function buildMothershipFileAttachments(
   )
   if (!modelSafe) throw new Error(MODEL_UNSAFE_WORKSPACE_FILE_ERROR_MESSAGE)
 
+  const { workspaceId } = ctx
   const attachments: MothershipFileAttachment[] = []
   for (let fileIndex = 0; fileIndex < userFiles.length; fileIndex++) {
     const userFile = userFiles[fileIndex]
@@ -800,21 +807,29 @@ async function buildMothershipFileAttachments(
     ) {
       throw new Error('Mothership inline file content cannot contain secret references')
     }
-    const base64 = await readUserFileContent(userFile, {
-      encoding: 'base64',
-      userId: ctx.userId,
-      workspaceId: ctx.workspaceId,
-      workflowId: ctx.workflowId,
-      executionId: ctx.executionId,
-      largeValueExecutionIds: ctx.largeValueExecutionIds,
-      largeValueKeys: ctx.largeValueKeys,
-      fileKeys: ctx.fileKeys,
-      allowLargeValueWorkflowScope: ctx.allowLargeValueWorkflowScope,
-      requestId,
-      logger,
-      maxBytes: MAX_MOTHERSHIP_ATTACHMENT_BYTES,
-      maxSourceBytes: MAX_MOTHERSHIP_ATTACHMENT_BYTES,
-    })
+    const { content: base64, renderedContributingFiles } =
+      await readUserFileContentWithContributors(userFile, {
+        encoding: 'base64',
+        userId: ctx.userId,
+        workspaceId: ctx.workspaceId,
+        workflowId: ctx.workflowId,
+        executionId: ctx.executionId,
+        largeValueExecutionIds: ctx.largeValueExecutionIds,
+        largeValueKeys: ctx.largeValueKeys,
+        fileKeys: ctx.fileKeys,
+        allowLargeValueWorkflowScope: ctx.allowLargeValueWorkflowScope,
+        requestId,
+        logger,
+        reader: createToolFileReader(ctx),
+        maxBytes: MAX_MOTHERSHIP_ATTACHMENT_BYTES,
+        maxSourceBytes: MAX_MOTHERSHIP_ATTACHMENT_BYTES,
+      })
+    // A page or generated document inlines the files it embeds, so each must be safe to send too.
+    for (const identity of renderedContributingFiles ?? []) {
+      if (!workspaceId || !(await isOpaqueWorkspaceFileEgressSafe(workspaceId, identity))) {
+        throw new Error(MODEL_UNSAFE_WORKSPACE_FILE_ERROR_MESSAGE)
+      }
+    }
 
     const content = createFileContentFromBase64(base64, userFile.type)
     if (!content) {
@@ -954,9 +969,16 @@ export class MothershipBlockHandler implements BlockHandler {
     const headers = await buildAuthHeaders(ctx.userId)
     if (!ctx.executorDelegationOrigin)
       throw new Error('Mothership requires workflow delegation provenance')
+    /** A table cell run's stamped subject decides as it does for the run's other blocks. */
+    const governedUserId = governedSubjectUserId(ctx.userId, ctx) ?? null
+    const holdsGrants =
+      governedUserId !== null && governedSubjectHoldsGrants(governedUserId, ctx, false)
     headers['X-Sim-Mcp-Delegation'] = await generateInternalDelegationToken({
       ...ctx.executorDelegationOrigin,
       mcpBlockId: block.id,
+      /** Always this run's own decision, never a claim the delegation it came from carried. */
+      actingUserId: holdsGrants && governedUserId ? governedUserId : undefined,
+      governedSubject: { userId: governedUserId, holdsGrants },
     })
     headers.Accept = 'application/x-ndjson'
     headers[MOTHERSHIP_EXECUTE_STREAM_HEADER] = MOTHERSHIP_EXECUTE_STREAM_VALUE

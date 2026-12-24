@@ -6,8 +6,8 @@ import { resolveAdminActor } from '@/lib/admin/actor'
 import { requireAdmin } from '@/lib/admin/operation'
 import type { AdminSubscriptionOffer } from '@/lib/api/contracts/v1/admin/subscription-offers'
 import {
-  type AcceptSubscriptionOfferFailure,
   acceptSubscriptionOffer,
+  type AcceptSubscriptionOfferFailure,
   getSubscriptionOfferDetails,
   type SubscriptionOfferDetails,
 } from '@/lib/billing/issued-subscriptions/offers/claim'
@@ -92,6 +92,7 @@ export const claimSubscriptionOffer: OperationUseCase<
       offerId: input.offerId,
       token: input.token,
       userId: session.userId,
+      sessionId: session.sessionId,
       userEmail: account.email,
       userName: account.name,
       workspaceIds: input.workspaceIds,

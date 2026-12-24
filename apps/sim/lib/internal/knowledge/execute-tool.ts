@@ -48,6 +48,7 @@ import {
 import type { InternalToolOperationHandler } from '@/lib/internal/tool-operations/types'
 import { internalKnowledgeErrorPolicies } from '@/lib/knowledge/api/route-policies'
 import { KNOWLEDGE_DELEGATION_AUDIENCE } from '@/lib/knowledge/application/authorization'
+import { SearchDeadlineError } from '@/lib/knowledge/search/budget'
 
 const logger = createLogger('KnowledgeToolExecution')
 const MAX_KNOWLEDGE_BODY_BYTES = 2 * 1024 * 1024
@@ -94,7 +95,10 @@ function projectError(
   signal?.throwIfAborted()
   const projected = policy.project(error)
   if (projected && projected.status < 500) return descriptorResponse(projected)
-  logger.error('Knowledge tool execution failed', { requestId, error })
+  // The search deadline is the retrieval budget doing its job, and the caller is told to narrow the
+  // query; an outage or an unrecognised failure stays an error.
+  const level = error instanceof SearchDeadlineError ? 'warn' : 'error'
+  logger[level]('Knowledge tool execution failed', { requestId, error })
   if (projected) return descriptorResponse(projected)
   return descriptorResponse(
     policy.unhandled?.() ?? { status: 500, body: { error: 'Internal server error' } }
@@ -143,6 +147,7 @@ export const executeKnowledgeTool: InternalToolOperationHandler = async (request
     const context = {
       principal,
       governedUserId: request.context.governedUserId,
+      governedSubjectHoldsGrants: request.context.governedSubjectHoldsGrants,
       headers: request.headers,
       signal,
     }

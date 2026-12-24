@@ -1,4 +1,4 @@
-import type { Principal } from '@sim/auth/principal'
+import { type Principal, UNATTRIBUTED_TURN_ACTOR_NAME } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import {
   auditMock,
@@ -72,13 +72,19 @@ function queueWorkspace(
     missingTarget?: boolean
   } = {}
 ) {
-  queueTableRows(schemaMock.workspace, [
-    {
-      ownerId: options.ownerId ?? 'owner',
-      billedAccountUserId: options.billedAccountUserId ?? 'billing',
-      organizationId: options.organizationId ?? null,
-    },
-  ])
+  const workspaceRow = {
+    ownerId: options.ownerId ?? 'owner',
+    billedAccountUserId: options.billedAccountUserId ?? 'billing',
+    organizationId: options.organizationId ?? null,
+  }
+  /** Read once to choose the member row to lock, then again under the workspace row lock. */
+  queueTableRows(schemaMock.workspace, [workspaceRow])
+  queueTableRows(schemaMock.workspace, [workspaceRow])
+  if (options.organizationId)
+    queueTableRows(schemaMock.member, [
+      { userId: options.userId ?? 'target', role: 'member' },
+      { userId: workspaceRow.billedAccountUserId, role: 'owner' },
+    ])
   queueTableRows(
     schemaMock.permissions,
     options.missingTarget
@@ -185,6 +191,24 @@ describe('workspace member removal', () => {
       expect(auditMockFns.mockRecordAudit).toHaveBeenCalledTimes(1)
     }
   )
+
+  it.each([
+    ['the person whose Chat turn it was', true, { actorId: 'actor' }],
+    [
+      'no one for a stand-in turn',
+      false,
+      { actorId: null, actorName: UNATTRIBUTED_TURN_ACTOR_NAME },
+    ],
+  ])('has the freed seat’s entry name %s', async (_label, userIsActing, audit) => {
+    queueWorkspace({ organizationId: 'org' })
+    mocks.removeOrg.mockResolvedValue({ success: true, removed: true, stoppedRuns: [] })
+    await remove('target', { ...delegated, userIsActing })
+    expect(mocks.seats).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        actor: { userId: 'actor', audit: expect.objectContaining(audit) },
+      })
+    )
+  })
 
   it('rejects wrong-workspace and expired delegation before removing access', async () => {
     await expect(remove('target', { ...delegated, workspaceId: 'foreign' })).rejects.toThrow()

@@ -558,7 +558,9 @@ export async function extendLock(
 
 /**
  * Close the Redis connection.
- * Use for graceful shutdown.
+ * Use for graceful shutdown. On a ready connection QUIT follows every command already issued; when
+ * Redis does not answer it within the command timeout, the client is disconnected so it stops
+ * reconnecting and the process can exit. A client the health check already replaced is not closed.
  */
 export async function closeRedisConnection(): Promise<void> {
   if (state.pingInterval) {
@@ -567,10 +569,12 @@ export async function closeRedisConnection(): Promise<void> {
   }
 
   if (state.client) {
+    const client = state.client
     try {
-      await state.client.quit()
+      await client.quit()
     } catch (error) {
       logger.error('Error closing Redis connection', { error })
+      client.disconnect()
     } finally {
       state.client = null
     }

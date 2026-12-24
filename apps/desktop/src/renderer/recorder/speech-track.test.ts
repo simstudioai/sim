@@ -1,6 +1,6 @@
+import type { SpeakerStats, SpeechSessionEvents, SpokenWord } from '@sim/speech-protocol'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ChunkPlacer } from '@/renderer/recorder/audio-timeline'
-import type { SpeechSessionEvents, SpokenWord } from '@/renderer/recorder/speech-session'
 import { SpeechTrack } from '@/renderer/recorder/speech-track'
 import { type CaptureEvent, type HeardLine, MEETING_SAMPLE_RATE } from '@/shared/meeting-capture'
 
@@ -15,15 +15,27 @@ class FakeSession {
   backlog = 0
   unansweredMs = 0
   closed = false
-  commits = 0
+  flushes = 0
+  ends = 0
+  /** Set for a session that tells speakers after their segments. */
+  speakerStats?: SpeakerStats
+  /** Each list of key terms it was told to listen for. */
+  keyterms: (readonly string[])[] = []
 
   constructor(readonly events: SpeechSessionEvents) {}
+
+  updateKeyterms(terms: readonly string[]) {
+    this.keyterms.push(terms)
+  }
 
   sendAudio(samples: Int16Array) {
     this.sentMs += (samples.length / MEETING_SAMPLE_RATE) * 1_000
   }
-  commit() {
-    this.commits += 1
+  flush() {
+    this.flushes += 1
+  }
+  end() {
+    this.ends += 1
   }
   close() {
     this.closed = true
@@ -38,7 +50,7 @@ class FakeSession {
       ...(i > 0 ? [{ text: ' ', startMs, endMs: startMs, spoken: false }] : []),
       { text, startMs, endMs, spoken: true },
     ])
-    this.events.onSegment({ text: spoken.map(([text]) => text).join(' '), words, index: 0 })
+    this.events.onSegment({ text: spoken.map(([text]) => text).join(' '), words, index: null })
   }
 }
 
@@ -51,6 +63,8 @@ let connects: boolean
 let nowMs: number
 /** How loud the meeting is now. */
 let loudness: number
+/** The meeting's key terms, as the page last heard them. */
+let keyterms: readonly string[] | null
 let track: SpeechTrack
 
 const lines = (): HeardLine[] => events.flatMap((e) => (e.type === 'line' ? [e.line] : []))
@@ -84,6 +98,7 @@ beforeEach(async () => {
   connects = true
   nowMs = 0
   loudness = 5_000
+  keyterms = null
   track = new SpeechTrack({
     track: 'me',
     openSession: async () => {
@@ -92,6 +107,7 @@ beforeEach(async () => {
         ? {
             protocol: 'elevenlabs-realtime',
             url: 'wss://x.elevenlabs.io',
+            sampleRate: 16_000,
             maxDurationMs: MAX_SESSION_MS,
           }
         : { retryAfterMs }
@@ -103,6 +119,7 @@ beforeEach(async () => {
       return session
     },
     emit: (event) => events.push(event),
+    keyterms: () => keyterms,
   })
   await vi.advanceTimersByTimeAsync(0)
 })
@@ -126,6 +143,23 @@ describe('reconnecting', () => {
       ['settled', 1_000, 4_000],
       ['unsettled', 6_000, 6_500],
     ])
+  })
+
+  it('repeats to the next session the sound after a turn given only by its bounds', async () => {
+    await listen(10 * SECOND)
+    sessions[0].events.onSegment({
+      text: 'first turn',
+      words: null,
+      index: null,
+      startMs: 1_000,
+      endMs: 3_000,
+    })
+    sessions[0].die()
+    await listen(6 * SECOND)
+
+    // As much as when the session gives the turn's words: all that came after it, and 6s more.
+    expect(sessions[1].sentMs).toBe(12_750)
+    expect(summary()).toEqual([['first turn', 1_000, 3_000]])
   })
 
   it('keeps the last 30 seconds of a longer outage, and says that the rest is missing', async () => {
@@ -343,7 +377,7 @@ describe('rotating', () => {
     await overlap()
     const startMs = sessions[0].sentMs
     await listen(1_500)
-    expect(sessions[0].commits).toBe(1)
+    expect(sessions[0].ends).toBe(1)
     const heardTwice: [string, number, number][] = [
       ['one', 0, 200],
       ['two', 250, 450],
@@ -371,7 +405,7 @@ describe('rotating', () => {
     // From here on neither is sent anything, until the new one takes over.
     sessions[0].backlog = 1_000_000
     await listen(3 * SECOND)
-    expect(sessions[0].commits).toBe(1)
+    expect(sessions[0].ends).toBe(1)
     sessions[1].hear(['next', 0, 100])
     expect(lines().at(-1)?.text).toBe('next')
   })
@@ -408,6 +442,308 @@ describe('rotating', () => {
     expect(lines()).toHaveLength(1)
   })
 
+  it.each([
+    {
+      given: 'words',
+      hear: (session: FakeSession, fromMs: number, toMs: number) =>
+        session.hear(['past', fromMs, toMs]),
+    },
+    {
+      given: 'only its bounds',
+      hear: (session: FakeSession, startMs: number, endMs: number) =>
+        session.events.onSegment({ text: 'past', words: null, index: null, startMs, endMs }),
+    },
+  ])(
+    'reports what the old session hears past the boundary, once, after the new one fails ($given)',
+    async ({ hear }) => {
+      await overlap()
+      const startMs = sessions[0].sentMs
+      sessions[1].die()
+      await listen(750)
+      hear(sessions[0], startMs + 600, startMs + 700)
+      expect(lines().map(({ text }) => text)).toEqual(['past'])
+      await listen(SECOND)
+      expect(lines().map(({ text }) => text)).toEqual(['past'])
+      await listen(5 * SECOND)
+      expect(lines().map(({ text }) => text)).toEqual(['past'])
+    }
+  )
+
+  it('does not repeat what the new session already reported before it failed', async () => {
+    await overlap()
+    const startMs = sessions[0].sentMs
+    await listen(750)
+    sessions[1].hear(['one', 600, 640])
+    sessions[1].hear(['two', 660, 700])
+    sessions[0].hear(['one', startMs + 600, startMs + 640], ['two', startMs + 660, startMs + 700])
+    sessions[1].die()
+    await listen(SECOND)
+    await listen(SECOND)
+    sessions[0].hear(['after', startMs + 1_600, startMs + 1_700])
+    expect(lines().map(({ text }) => text)).toEqual(['one', 'two', 'after'])
+  })
+
+  it('takes no line without times as the reach of what the new session reported', async () => {
+    await overlap()
+    const startMs = sessions[0].sentMs
+    await listen(750)
+    sessions[0].hear(['past', startMs + 600, startMs + 700])
+    sessions[1].events.onSegment({ text: 'Mm.', words: null, index: null })
+    sessions[1].die()
+    await listen(SECOND)
+    expect(lines().map(({ text }) => text)).toEqual(['Mm.', 'past'])
+  })
+
+  it('reports what the new session skipped, between lines it did report, when it fails', async () => {
+    await overlap()
+    const startMs = sessions[0].sentMs
+    await listen(750)
+    sessions[0].hear(['lost', startMs + 560, startMs + 600], ['kept', startMs + 660, startMs + 700])
+    sessions[1].events.onSegment({ text: '', words: null, index: null })
+    sessions[1].hear(['kept', 660, 700])
+    sessions[1].die()
+    expect(lines().map(({ text }) => text)).toEqual(['kept', 'lost'])
+  })
+
+  it('reports what was set aside when the new session fails and the meeting stops at once', async () => {
+    await overlap()
+    const startMs = sessions[0].sentMs
+    await listen(750)
+    sessions[0].hear(['past', startMs + 600, startMs + 700])
+    sessions[1].die()
+    const finished = track.finish()
+    await vi.advanceTimersByTimeAsync(2 * SECOND)
+    await finished
+    expect(
+      lines()
+        .filter(({ kind }) => kind === 'speech')
+        .map(({ text }) => text)
+    ).toEqual(['past'])
+  })
+
+  it('names the speaker of a line set aside once that line is reported', async () => {
+    await overlap()
+    const startMs = sessions[0].sentMs
+    await listen(750)
+    sessions[0].events.onSegment({
+      text: 'past',
+      words: [{ text: 'past', startMs: startMs + 600, endMs: startMs + 700, spoken: true }],
+      index: 3,
+    })
+    sessions[0].events.onSpeaker?.(3, 'speaker_1')
+    expect(events.filter((e) => e.type === 'speaker')).toEqual([])
+    sessions[1].die()
+    const [line] = lines()
+    expect(line?.text).toBe('past')
+    expect(events.filter((e) => e.type === 'speaker')).toEqual([
+      expect.objectContaining({ ref: line?.ref, speaker: 'speaker_1' }),
+    ])
+  })
+
+  it('reports a word the new session left out of a line it reported', async () => {
+    await overlap()
+    const startMs = sessions[0].sentMs
+    await listen(750)
+    sessions[0].hear(
+      ['a', startMs + 600, startMs + 620],
+      ['b', startMs + 640, startMs + 660],
+      ['c', startMs + 680, startMs + 700]
+    )
+    sessions[1].hear(['a', 600, 620], ['c', 680, 700])
+    sessions[1].die()
+    expect(lines().map(({ text }) => text)).toEqual(['a c', 'b'])
+  })
+
+  it('remembers what every failed hand-over reported, not just the last', async () => {
+    await overlap()
+    const startMs = sessions[0].sentMs
+    await listen(750)
+    sessions[1].hear(['one', 600, 640])
+    sessions[1].hear(['two', 660, 700])
+    sessions[1].die()
+    while (sessions.length < 3) await listen(CHUNK_MS)
+    await listen(CHUNK_MS)
+    sessions[2].die()
+    sessions[0].hear(['one', startMs + 600, startMs + 640], ['two', startMs + 660, startMs + 700])
+    expect(lines().map(({ text }) => text)).toEqual(['one', 'two'])
+  })
+
+  it('names a set-aside line by whom its speaker turned out to be', async () => {
+    await overlap()
+    const startMs = sessions[0].sentMs
+    await listen(750)
+    sessions[0].events.onSegment({
+      text: 'past',
+      words: [{ text: 'past', startMs: startMs + 600, endMs: startMs + 700, spoken: true }],
+      index: 3,
+    })
+    sessions[0].events.onSpeaker?.(3, 'speaker_1')
+    sessions[0].events.onSpeakersMerged?.('speaker_1', 'speaker_0')
+    sessions[1].die()
+    expect(events.filter((e) => e.type === 'speaker')).toEqual([
+      expect.objectContaining({ speaker: 'speaker_0' }),
+    ])
+  })
+
+  it('knows a word the new session reported though the old one timed it a little apart', async () => {
+    await overlap()
+    const startMs = sessions[0].sentMs
+    await listen(750)
+    sessions[0].hear(
+      ['a', startMs + 630, startMs + 650],
+      ['b', startMs + 660, startMs + 670],
+      ['c', startMs + 690, startMs + 710]
+    )
+    sessions[1].hear(['a', 600, 620], ['c', 680, 700])
+    sessions[1].die()
+    expect(lines().map(({ text }) => text)).toEqual(['a c', 'b'])
+  })
+
+  it('reports what the old session set aside when it is lost mid hand-over', async () => {
+    await overlap()
+    const startMs = sessions[0].sentMs
+    await listen(750)
+    sessions[0].hear(['past', startMs + 600, startMs + 700])
+    sessions[0].die()
+    expect(lines().map(({ text }) => text)).toEqual(['past'])
+  })
+
+  it('does not take a word for another the new session reported at the same moment', async () => {
+    await overlap()
+    const startMs = sessions[0].sentMs
+    await listen(750)
+    sessions[0].hear(['hello', startMs + 610, startMs + 690])
+    sessions[1].hear(['world', 600, 700])
+    sessions[1].die()
+    expect(lines().map(({ text }) => text)).toEqual(['world', 'hello'])
+  })
+
+  it('keeps a word said twice when the new session reported it once', async () => {
+    await overlap()
+    const startMs = sessions[0].sentMs
+    await listen(750)
+    sessions[0].hear(['no', startMs + 560, startMs + 580], ['no', startMs + 700, startMs + 720])
+    sessions[1].hear(['no', 560, 580])
+    sessions[1].hear(['yes', 800, 820])
+    sessions[1].die()
+    expect(lines().map(({ text }) => text)).toEqual(['no', 'yes', 'no'])
+  })
+
+  it('sends again to the next session what the new one transcribed, if the old one is lost', async () => {
+    await listen(MAX_SESSION_MS * 0.75 - 8 * SECOND)
+    await overlap()
+    await listen(750)
+    sessions[1].hear(['taken', 600, 700])
+    sessions[0].die()
+    while (sessions.length < 3) await listen(CHUNK_MS)
+    const liveFromMs = nowMs
+    await listen(5 * SECOND)
+    // The old session settled none of the last seconds it heard, so all of them go again.
+    expect(sessions[2].sentMs - (nowMs - liveFromMs)).toBeGreaterThanOrEqual(5 * SECOND)
+  })
+
+  it('lets a word the new session reported answer for only one line of the old one', async () => {
+    await overlap()
+    const startMs = sessions[0].sentMs
+    await listen(750)
+    sessions[0].hear(['no', startMs + 560, startMs + 580])
+    sessions[0].hear(['no', startMs + 700, startMs + 720])
+    sessions[1].hear(['no', 560, 580])
+    sessions[1].hear(['yes', 800, 820])
+    sessions[1].die()
+    expect(lines().map(({ text }) => text)).toEqual(['no', 'yes', 'no'])
+  })
+
+  it('does not repeat, in the next session, what the new one reported before the old was lost', async () => {
+    await overlap()
+    const startMs = sessions[0].sentMs
+    await listen(750)
+    sessions[1].hear(['one', 600, 640])
+    sessions[1].hear(['two', 660, 700])
+    sessions[0].die()
+    while (sessions.length < 3) await listen(CHUNK_MS)
+    // Once it has caught up on what was held, the next session's sound runs right up to now.
+    await listen(MINUTE)
+    const at = (meetingMs: number) => sessions[2].sentMs - (nowMs - meetingMs)
+    sessions[2].hear(
+      ['one', at(startMs + 600), at(startMs + 640)],
+      ['two', at(startMs + 660), at(startMs + 700)],
+      ['three', at(startMs + 760), at(startMs + 800)]
+    )
+    const speech = lines().filter(({ kind }) => kind === 'speech')
+    expect(speech.map(({ text }) => text)).toEqual(['one', 'two', 'three'])
+  })
+
+  it('does not repeat, after the old session is lost, a set-aside line the new one reported', async () => {
+    await overlap()
+    const startMs = sessions[0].sentMs
+    await listen(750)
+    sessions[0].hear(['see', startMs + 600, startMs + 640], ['you', startMs + 660, startMs + 700])
+    sessions[1].hear(['see', 600, 640], ['you', 660, 700])
+    sessions[1].die()
+    sessions[0].die()
+    while (sessions.length < 3) await listen(CHUNK_MS)
+    await listen(MINUTE)
+    const at = (meetingMs: number) => sessions[2].sentMs - (nowMs - meetingMs)
+    sessions[2].hear(
+      ['see', at(startMs + 600), at(startMs + 640)],
+      ['you', at(startMs + 660), at(startMs + 700)],
+      ['later', at(startMs + 760), at(startMs + 800)]
+    )
+    const speech = lines().filter(({ kind }) => kind === 'speech')
+    expect(speech.map(({ text }) => text)).toEqual(['see you', 'later'])
+  })
+
+  it('keeps a word said again just across the boundary from where the new session heard it', async () => {
+    await overlap()
+    const startMs = sessions[0].sentMs
+    await listen(750)
+    sessions[1].hear(['no', 550, 590])
+    sessions[1].hear(['yes', 620, 660])
+    sessions[0].hear(['no', startMs + 300, startMs + 340])
+    expect(lines().map(({ text }) => text)).toEqual(['no', 'yes', 'no'])
+  })
+
+  it('names the speaker of both parts of a line split at the boundary, as lines of their own', async () => {
+    await overlap()
+    const startMs = sessions[0].sentMs
+    await listen(750)
+    sessions[0].events.onSegment({
+      text: 'hi there',
+      words: [
+        { text: 'hi', startMs: startMs + 300, endMs: startMs + 340, spoken: true },
+        { text: ' ', startMs: startMs + 340, endMs: startMs + 340, spoken: false },
+        { text: 'there', startMs: startMs + 600, endMs: startMs + 700, spoken: true },
+      ],
+      index: 4,
+    })
+    sessions[0].events.onSpeaker?.(4, 'speaker_1')
+    sessions[1].die()
+    const [first, rest] = lines()
+    expect([first?.text, rest?.text]).toEqual(['hi', 'there'])
+    expect(first?.ref).not.toBe(rest?.ref)
+    expect(events.flatMap((e) => (e.type === 'speaker' ? [[e.ref, e.speaker]] : []))).toEqual([
+      [first?.ref, 'speaker_1'],
+      [rest?.ref, 'speaker_1'],
+    ])
+  })
+
+  it('reports what the old session set aside when the meeting stops mid hand-over', async () => {
+    await overlap()
+    const startMs = sessions[0].sentMs
+    await listen(750)
+    sessions[0].hear(['past', startMs + 600, startMs + 700])
+    expect(lines()).toEqual([])
+    const finished = track.finish()
+    await vi.advanceTimersByTimeAsync(2 * SECOND)
+    await finished
+    expect(
+      lines()
+        .filter(({ kind }) => kind === 'speech')
+        .map(({ text }) => text)
+    ).toEqual(['past'])
+  })
+
   it('stays with the old session when the new one fails, and tries again', async () => {
     await overlap()
     sessions[1].die()
@@ -430,10 +766,10 @@ it('settles what is being said when asked, but not over and over', async () => {
   }
   await ask()
   await ask()
-  expect(sessions[0].commits).toBe(1)
+  expect(sessions[0].flushes).toBe(1)
   await listen(2 * SECOND)
   await ask()
-  expect(sessions[0].commits).toBe(2)
+  expect(sessions[0].flushes).toBe(2)
 })
 
 describe('finishing', () => {
@@ -442,7 +778,7 @@ describe('finishing', () => {
     const finished = vi.fn()
     void track.finish().then(finished)
     await vi.advanceTimersByTimeAsync(200)
-    expect(sessions[0].commits).toBe(1)
+    expect(sessions[0].ends).toBe(1)
     sessions[0].hear(['earlier', 0, 1_000])
     await vi.advanceTimersByTimeAsync(200)
     sessions[0].hear(['goodbye', 2_000, 3_000])
@@ -500,6 +836,109 @@ describe('finishing', () => {
     await listen(8 * SECOND)
     await track.finish()
     expect(summary().at(-1)).toEqual(['[gap]', 5_000, 13_000])
+  })
+})
+
+describe('speakers', () => {
+  const speakers = () => events.flatMap((e) => (e.type === 'speaker' ? [[e.ref, e.speaker]] : []))
+  const say = (session: FakeSession, text: string, index: number) =>
+    session.events.onSegment({
+      text,
+      words: [{ text, startMs: 0, endMs: 500, spoken: true }],
+      index,
+    })
+
+  it.each<[string, string | null]>([
+    ['who it was', 'speaker_1'],
+    ['that nobody was recognized', null],
+  ])('waits to close a session until it tells %s for the last words', async (_what, who) => {
+    await listen(3 * SECOND)
+    const finished = vi.fn()
+    void track.finish().then(finished)
+    await vi.advanceTimersByTimeAsync(200)
+    say(sessions[0], 'goodbye', 7)
+    await vi.advanceTimersByTimeAsync(600)
+    expect(finished).not.toHaveBeenCalled()
+    sessions[0].events.onSpeaker?.(7, who)
+    await vi.advanceTimersByTimeAsync(400)
+    expect(finished).toHaveBeenCalled()
+    const [line] = lines()
+    expect(speakers()).toEqual(who ? [[line?.ref, who]] : [])
+  })
+
+  it('closes a session whose last speaker never comes, though not at once', async () => {
+    await listen(3 * SECOND)
+    const finished = vi.fn()
+    void track.finish().then(finished)
+    say(sessions[0], 'goodbye', 7)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(finished).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(finished).toHaveBeenCalled()
+  })
+
+  it('says who spoke a segment that made no line, under a ref no line has', async () => {
+    await listen(3 * SECOND)
+    sessions[0].events.onSegment({ text: '', words: null, index: 2 })
+    sessions[0].events.onSpeaker?.(2, 'speaker_0')
+    say(sessions[0], 'hello', 3)
+    sessions[0].events.onSpeaker?.(3, 'speaker_1')
+    const [{ ref = '' }] = lines()
+    const session = ref.slice(0, ref.lastIndexOf(':'))
+    expect(lines()).toHaveLength(1)
+    expect(speakers()).toEqual([
+      [`${session}:2`, 'speaker_0'],
+      [ref, 'speaker_1'],
+    ])
+  })
+
+  it('tells what the people of a session are called, by that session', async () => {
+    await listen(3 * SECOND)
+    say(sessions[0], 'hello', 0)
+    sessions[0].events.onSpeakerNames?.(new Map([['speaker_0', 'Dana Kim']]))
+    const ref = lines()[0]?.ref ?? ''
+    expect(events.filter((e) => e.type === 'speaker-names')).toEqual([
+      {
+        type: 'speaker-names',
+        session: ref.slice(0, ref.lastIndexOf(':')),
+        names: { speaker_0: 'Dana Kim' },
+      },
+    ])
+  })
+
+  it('says how well a session told speakers apart once it is over', async () => {
+    await listen(3 * SECOND)
+    const stats = { segments: 4, told: 3, unrecognized: 1, early: 2, split: 1, late: 0 }
+    sessions[0].speakerStats = stats
+    const finished = track.finish()
+    await vi.advanceTimersByTimeAsync(2 * SECOND)
+    await finished
+    expect(events.filter((e) => e.type === 'speaker-stats')).toEqual([
+      expect.objectContaining(stats),
+    ])
+  })
+})
+
+describe('key terms', () => {
+  it('tells the session listening now, and the next ones once they are ready', async () => {
+    keyterms = ['Dana Kim']
+    await listen(SECOND)
+    expect(sessions[0].keyterms).toEqual([['Dana Kim']])
+    keyterms = ['Dana Kim', 'Sim']
+    track.applyKeyterms()
+    expect(sessions[0].keyterms).toEqual([['Dana Kim'], ['Dana Kim', 'Sim']])
+    sessions[0].die()
+    while (sessions.length < 2) await listen(CHUNK_MS)
+    await listen(CHUNK_MS)
+    expect(sessions[1].keyterms).toEqual([['Dana Kim', 'Sim']])
+  })
+
+  it('tells both sessions of a hand-over', async () => {
+    while (sessions.length < 2) await listen(CHUNK_MS)
+    await listen(CHUNK_MS)
+    keyterms = ['Dana Kim']
+    track.applyKeyterms()
+    expect(sessions.map(({ keyterms }) => keyterms)).toEqual([[['Dana Kim']], [['Dana Kim']]])
   })
 })
 

@@ -12,6 +12,7 @@ import { MAX_BUFFERED_TRANSFER_BYTES } from '@/lib/uploads/shared/types'
 import { processSingleFileToUserFile } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { docNotReadyResponse } from '@/lib/uploads/utils/servable-file-response'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import {
   encodeStoragePath,
@@ -24,6 +25,8 @@ const MAX_SUPABASE_RESPONSE_BYTES = 10 * 1024 * 1024
 
 export interface SupabaseOperationContext {
   userId: string
+  workspaceId: string | undefined
+  fileReader: FileReader
   requestId: string
   signal?: AbortSignal
 }
@@ -82,12 +85,13 @@ async function resolveUploadBody(
     return failureResponse(getErrorMessage(error, 'Failed to process file'), 400)
   }
 
-  const denied = await assertToolFileAccess(userFile.key, context.userId, context.requestId, logger)
+  const denied = await assertToolFileAccess(userFile.key, context, context.requestId, logger)
   context.signal?.throwIfAborted()
   if (denied) return denied
 
   try {
     const resolved = await downloadServableFileFromStorage(userFile, context.requestId, logger, {
+      reader: context.fileReader,
       maxBytes: MAX_BUFFERED_TRANSFER_BYTES,
       signal: context.signal,
     })

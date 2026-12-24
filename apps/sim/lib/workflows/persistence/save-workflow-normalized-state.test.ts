@@ -59,6 +59,7 @@ function params(overrides: Record<string, unknown> = {}) {
     requestId: 'request-1',
     workflowId: 'workflow-1',
     userId: 'user-1',
+    userHoldsGrants: true,
     state: STATE,
     ...overrides,
   } as Parameters<typeof saveWorkflowNormalizedState>[0]

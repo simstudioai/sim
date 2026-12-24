@@ -13,7 +13,7 @@ import {
   OAUTH_EGRESS_PROFILE,
   validateMcpServerSsrf,
 } from '@/lib/mcp/domain-check'
-import { McpError } from '@/lib/mcp/types'
+import { McpError, McpOauthTimeoutError } from '@/lib/mcp/types'
 
 const logger = createLogger('McpOauthFetch')
 const transportLogger = createLogger('McpTransportFetch')
@@ -359,7 +359,7 @@ function releaseStreamOnSettle(
  *   SDK's `auth()`/discovery sends `redirect: 'manual'` and would otherwise drop a
  *   cross-origin hop. `'caller'` honors it, for the auth-type probe that needs a 3xx as is.
  * @throws McpSsrfError if a request URL resolves to a blocked IP address
- * @throws McpError if a request exceeds `timeoutMs`
+ * @throws McpOauthTimeoutError if a request exceeds `timeoutMs`
  */
 export function createSsrfGuardedMcpFetch(
   options: { serverUrl?: string; timeoutMs?: number; followRedirects?: 'caller' | 'guard' } = {}
@@ -438,7 +438,7 @@ export function createSsrfGuardedMcpFetch(
       // Relabel only our own deadline — by reason identity, not signal state (which may
       // abort independently just after the deadline).
       if (timeoutSignal.aborted && error === timeoutSignal.reason) {
-        throw new McpError(`MCP authorization request to ${host} timed out after ${timeoutMs}ms`)
+        throw new McpOauthTimeoutError(host, timeoutMs)
       }
       if (isResponseTooLarge(error)) {
         throw new McpError(

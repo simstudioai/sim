@@ -1,25 +1,37 @@
 /**
- * The workspace list's invite plan lookups against real PostgreSQL: a fixed number of statements
- * however many billed users and organizations the viewer's workspaces span, and each one's plan
- * category the same as the single lookup gives.
+ * The workspace list against real PostgreSQL: a first-time viewer's default workspace comes back
+ * with exactly the summary contract's fields, and the invite plan lookups take a fixed number of
+ * statements however many billed users and organizations the viewer's workspaces span, each giving
+ * the same plan category as the single lookup.
  */
-import { authMock } from '@sim/testing/mocks/auth.mock'
+import { authMock, authMockFns } from '@sim/testing/mocks/auth.mock'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/auth', () => authMock)
 
 import { db } from '@sim/db'
-import { member, organization, permissions, subscription, user, workspace } from '@sim/db/schema'
+import {
+  member,
+  organization,
+  permissions,
+  project,
+  subscription,
+  user,
+  workspace,
+} from '@sim/db/schema'
 import { captureStatements } from '@sim/db/testing/statements'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { generateId } from '@sim/utils/id'
-import { inArray } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
+import { NextRequest } from 'next/server'
+import { workspaceSummarySchema } from '@/lib/api/contracts/workspaces'
 import { listWorkspacesForViewer } from '@/lib/workspaces/list'
 import {
   getInvitePlanCategories,
   getInvitePlanCategoryForOrganization,
   getInvitePlanCategoryForUser,
 } from '@/lib/workspaces/policy'
+import { GET } from '@/app/api/workspaces/route'
 
 const userIds: string[] = []
 const organizationIds: string[] = []
@@ -86,7 +98,7 @@ async function seedViewer(count: number) {
   return viewerId
 }
 
-describe('workspace list invite plans in PostgreSQL', () => {
+describe('workspace list in PostgreSQL', () => {
   beforeAll(() => {
     vi.stubGlobal('fetch', async () => new Response(null, { status: 200 }))
   })
@@ -94,11 +106,38 @@ describe('workspace list invite plans in PostgreSQL', () => {
   afterAll(async () => {
     vi.unstubAllGlobals()
     await deleteWorkspaceFixture(db, inArray(workspace.id, workspaceIds))
+    /** The first-load test creates its workspace through the app, Project included. */
+    await db.delete(project).where(inArray(project.ownerId, userIds))
     await db
       .delete(subscription)
       .where(inArray(subscription.referenceId, [...userIds, ...organizationIds]))
     await db.delete(organization).where(inArray(organization.id, organizationIds))
     await db.delete(user).where(inArray(user.id, userIds))
+  })
+
+  it("sends a first-time viewer's new default workspace as the same summary", async () => {
+    const [viewerId] = await seedUsers(1)
+    authMockFns.mockGetSession.mockResolvedValueOnce({
+      user: { id: viewerId, name: 'First load', email: `${viewerId}@workspace-list.test` },
+      session: { activeOrganizationId: null },
+    })
+
+    const response = await GET(new NextRequest('http://localhost/api/workspaces'), {
+      params: Promise.resolve({}),
+    })
+    const created = await db
+      .select({ id: workspace.id })
+      .from(workspace)
+      .where(eq(workspace.ownerId, viewerId))
+    workspaceIds.push(...created.map((row) => row.id))
+    const body = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(body.workspaces).toHaveLength(1)
+    expect(Object.keys(body.workspaces[0]).sort()).toEqual(
+      Object.keys(workspaceSummarySchema.shape).sort()
+    )
+    expect(body.workspaces[0]).toMatchObject({ id: created[0].id, role: 'owner' })
   })
 
   it('lists 40 workspaces with the same statements as 4', async () => {

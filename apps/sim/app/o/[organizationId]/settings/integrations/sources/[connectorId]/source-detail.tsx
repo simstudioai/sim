@@ -11,8 +11,8 @@ import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsa
 import { isApiClientError } from '@/lib/api/client/errors'
 import type { ConnectorData, ConnectorDetailData } from '@/lib/api/contracts/knowledge/connectors'
 import type { ResourceScope } from '@/lib/core/resource-scope'
+import { describeSearchSource } from '@/lib/knowledge/connectors/source-identity'
 import { organizationRoutes } from '@/lib/navigation/paths'
-import { describeSearchSource } from '@/lib/sim-search/source-identity'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { ConnectorActionFeedback } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/connector-actions'
 import { getConnectorSyncState } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/connector-sync-state'
@@ -26,12 +26,12 @@ import {
 import { SettingsField } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
+import { useSearchIntegrations } from '@/ee/sim-search/hooks/search-integrations'
 import {
   isConnectorSyncingOrPending,
   useConnectorDetail,
   useSearchIndex,
 } from '@/hooks/queries/kb/connectors'
-import { useSearchIntegrations } from '@/hooks/queries/search-integrations'
 import { useOAuthReturnForKBConnectors } from '@/hooks/use-oauth-return'
 
 interface OrganizationSourceDetailProps {
@@ -63,9 +63,9 @@ export function OrganizationSourceDetail({ connectorId }: OrganizationSourceDeta
   const failedQuery = accessFailure ?? (index.isError ? index : detail.isError ? detail : null)
   const hasCanonicalDetail = Boolean(
     detail.data &&
-      !detail.isPlaceholderData &&
-      detail.data.id === connectorId &&
-      detail.data.knowledgeBaseId === knowledgeBaseId
+    !detail.isPlaceholderData &&
+    detail.data.id === connectorId &&
+    detail.data.knowledgeBaseId === knowledgeBaseId
   )
   if (failedQuery && (!hasCanonicalDetail || accessFailure))
     return (
@@ -111,8 +111,7 @@ export function OrganizationSourceDetail({ connectorId }: OrganizationSourceDeta
     return (
       <SettingsPanel back={back} title='Member accounts'>
         <SettingsEmptyState variant='inline'>
-          Members search all content their connected accounts can access. Manage this integration’s
-          account mode in Sources.
+          Members search all content their connected accounts can access.
         </SettingsEmptyState>
         <ChipLink href={backHref}>Manage sources</ChipLink>
       </SettingsPanel>

@@ -89,8 +89,7 @@ interface ResolvedWebhookConfig {
 }
 
 type ResolveWebhookConfigResult =
-  | { success: true; config: ResolvedWebhookConfig }
-  | { success: false; error: TriggerSaveError }
+  { success: true; config: ResolvedWebhookConfig } | { success: false; error: TriggerSaveError }
 
 export async function validateTriggerWebhookConfigForDeploy(
   blocks: Record<string, BlockState>
@@ -329,7 +328,8 @@ export function buildProviderConfig(
  * Resolves a trigger credential reference to its canonical platform credential ID while enforcing
  * that the credential belongs to the deployed workflow's workspace and provider. A trigger whose
  * credential field sets `credentialKind: 'service-account'` takes only the service's saved
- * service-account credentials; every other trigger takes only OAuth ones.
+ * service-account credentials, one that sets `'any'` takes either kind, and every other trigger
+ * takes only OAuth ones.
  *
  * Exported for unit testing the service-to-provider boundary; not part of the public deploy API.
  */
@@ -339,12 +339,21 @@ export async function resolveTriggerCredentialId(
   serviceId: string,
   credentialKind?: SubBlockConfig['credentialKind']
 ): Promise<string | null> {
-  const usesServiceAccount = credentialKind === 'service-account'
   const oauthProviderId = getProviderIdFromServiceId(serviceId)
-  const providerId = usesServiceAccount
-    ? getServiceAccountProviderForProviderId(oauthProviderId)
-    : oauthProviderId
-  if (!providerId) return null
+  const serviceAccountProviderId = getServiceAccountProviderForProviderId(oauthProviderId)
+  const isOAuth = and(eq(credential.type, 'oauth'), eq(credential.providerId, oauthProviderId))
+  const isServiceAccount = serviceAccountProviderId
+    ? and(
+        eq(credential.type, 'service_account'),
+        eq(credential.providerId, serviceAccountProviderId)
+      )
+    : undefined
+  const acceptedKind = {
+    oauth: isOAuth,
+    'service-account': isServiceAccount,
+    any: or(isOAuth, isServiceAccount),
+  }[credentialKind ?? 'oauth']
+  if (!acceptedKind) return null
 
   const [resolvedCredential] = await db
     .select({ id: credential.id })
@@ -352,8 +361,7 @@ export async function resolveTriggerCredentialId(
     .where(
       and(
         eq(credential.workspaceId, workspaceId),
-        eq(credential.type, usesServiceAccount ? 'service_account' : 'oauth'),
-        eq(credential.providerId, providerId),
+        acceptedKind,
         or(eq(credential.id, credentialReference), eq(credential.accountId, credentialReference))
       )
     )
@@ -892,7 +900,10 @@ export async function prepareStableTriggerWebhooksForDeploy({
       path: resolved.config.triggerPath,
       routingKey: resolved.config.routingKey,
       providerConfig: resolved.config.providerConfig,
-      desiredConfig: projectDesiredWebhookProviderConfig(resolved.config.providerConfig),
+      desiredConfig: projectDesiredWebhookProviderConfig(
+        resolved.config.provider,
+        resolved.config.providerConfig
+      ),
     })
   }
 

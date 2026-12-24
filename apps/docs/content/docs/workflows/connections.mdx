@@ -6,7 +6,7 @@ description: Reference block outputs with normalized names, nested fields, and a
 import { Tab, Tabs } from '@/components/ui/tabs'
 import { Image } from '@/components/ui/image'
 
-Connections determine when blocks run. **Connection tags** read values from blocks that have already run. This page covers tag syntax and common output shapes; [data flow](/workflows/data-flow) explains how those values become available.
+Connections decide when blocks run. **Connection tags** read values from blocks that have already run. This page covers tag syntax and common output shapes; see [data flow](/workflows/data-flow) for how values become available.
 
 ## Tag syntax
 
@@ -18,7 +18,7 @@ Connections determine when blocks run. **Connection tags** read values from bloc
 - The field path is case-sensitive.
 - `variable`, `loop`, and `parallel` are reserved prefixes for [workflow variables](/workflows/variables) and container context.
 
-Type `<` in a supported field to open the reference picker, or drag an available output into the field:
+Type `<` in a field to pick a reference:
 
 <Image
   variant="detail"
@@ -41,7 +41,7 @@ Use dots for object fields and brackets for array indices:
 <api.data.users[0].name>
 ```
 
-Multiple array indices, such as `items[0][1]`, are supported. Check the output panel for the actual structure; a path depends on what the source block produced.
+Multiple indices, such as `items[0][1]`, are supported.
 
 ## Using tags in text and code
 
@@ -59,13 +59,13 @@ const total = <api.data.total>
 return { greeting: `Hello, ${name}!`, totalWithTax: total * 1.1 }
 ```
 
-Function references preserve value types for JavaScript or Python: strings remain strings, objects remain objects, and `null` remains null. In ordinary text fields, objects are JSON-stringified and primitives become text. Confirm a value is numeric before calculating with it; convert numeric text explicitly when needed.
+In Function code, references keep their type: strings stay strings, objects stay objects, and `null` stays null. In text fields, objects become JSON and other values become text. Convert numeric text explicitly before calculating with it.
 
-When a known source block did not run on the selected path, its reference resolves empty: usually `""`, or `null` in Function code. An unknown block name can remain unsubstituted, while an invalid field can fail resolution. These are different problems; inspect the source output and the run's active path.
+A reference to a block that didn't run on the active path resolves empty: `""`, or `null` in Function code. A reference to an unknown block name can be left as typed, and an invalid field can fail resolution.
 
 ## Common block outputs
 
-These abbreviated examples use blocks named Agent, API, Function, Condition, Router, and Evaluator. Replace that name with your source block's normalized name. Additional and optional fields depend on the block and runtime.
+Abbreviated examples for blocks named after their type. Some blocks add optional fields.
 
 <Tabs items={['Agent', 'API', 'Function', 'Condition', 'Router', 'Evaluator']}>
   <Tab>
@@ -78,7 +78,7 @@ These abbreviated examples use blocks named Agent, API, Function, Condition, Rou
     }
     ```
 
-    Read text with `<agent.content>` and tool activity with `<agent.toolCalls.list>` or `<agent.toolCalls.count>`. A successful structured response exposes its fields at the top level, except names overwritten by standard metadata. See [Agent response format](/workflows/blocks/agent#response-format) for naming guidance, provider support, and malformed-output behavior.
+    Read text with `<agent.content>` and tool activity with `<agent.toolCalls.list>` or `<agent.toolCalls.count>`. A structured response puts its fields at the top level, except names that standard fields overwrite. See [Agent response format](/workflows/blocks/agent#response-format).
   </Tab>
   <Tab>
     ```json
@@ -89,7 +89,7 @@ These abbreviated examples use blocks named Agent, API, Function, Condition, Rou
     }
     ```
 
-    `data` can be any response-body type. These normal outputs describe a successful request. Non-2xx responses, network failures, and timeouts use the [API block's error path](/workflows/blocks/api).
+    `data` holds the response body in any type. Non-2xx responses, network failures, and timeouts take the [API block's error path](/workflows/blocks/api).
   </Tab>
   <Tab>
     ```json
@@ -100,7 +100,7 @@ These abbreviated examples use blocks named Agent, API, Function, Condition, Rou
     }
     ```
 
-    `result` can be any return-value type. `stdout` contains bounded diagnostic output; see [Function output limits](/workflows/blocks/function#outputs). Remote execution includes `files` metadata; local JavaScript can omit that field.
+    `result` is the return value. `stdout` holds console output, up to the [Function output limits](/workflows/blocks/function#outputs). `files` appears for remote execution.
   </Tab>
   <Tab>
     ```json
@@ -115,7 +115,7 @@ These abbreviated examples use blocks named Agent, API, Function, Condition, Rou
     }
     ```
 
-    `conditionResult` reports the rule result. `selectedOption` identifies the selected branch; `selectedPath` describes its next block and can be null when no destination is connected.
+    `selectedOption` identifies the chosen branch; `selectedPath` describes its next block, or is null when nothing is connected.
   </Tab>
   <Tab>
     ```json
@@ -133,7 +133,7 @@ These abbreviated examples use blocks named Agent, API, Function, Condition, Rou
     }
     ```
 
-    `context` is the analyzed input, `selectedRoute` identifies the chosen route, and `reasoning` explains the decision. `selectedPath` describes the destination. A no-match routing error uses Router's error behavior.
+    `context` is the analyzed input, `selectedRoute` the chosen route, `reasoning` why, and `selectedPath` its destination.
   </Tab>
   <Tab>
     ```json
@@ -141,12 +141,17 @@ These abbreviated examples use blocks named Agent, API, Function, Condition, Rou
       "content": "The original content being evaluated",
       "model": "claude-sonnet-5-5",
       "tokens": { "input": 120, "output": 85, "total": 205 },
-      "metric1": 8.5,
-      "metric2": 7.2
+      "accuracy": 4,
+      "tone": "neutral",
+      "passed": true,
+      "results": {
+        "accuracy": { "score": 4, "passed": true },
+        "tone": { "label": "neutral" }
+      }
     }
     ```
 
-    `content` is the evaluated input. Metric names are lowercased. Missing scores or an unparseable response can produce `0`; see [Evaluator outputs](/workflows/blocks/evaluator#outputs) for numeric coercion and validation guidance.
+    `content` is the evaluated input. Each metric appears under its lowercased name, as a score or, for a label metric, the chosen label. `passed` is `true` when every metric with a passing rule passed. See [Evaluator outputs](/workflows/blocks/evaluator#outputs).
   </Tab>
 </Tabs>
 

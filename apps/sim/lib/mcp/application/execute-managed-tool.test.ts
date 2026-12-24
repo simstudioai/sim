@@ -91,6 +91,7 @@ const principal: WorkflowExecutionDelegatedPrincipal = createExecutorPrincipal({
 
 const copilotPrincipal = createCopilotApplicationPrincipal(
   {
+    userIsActing: true,
     userId: 'user-1',
     workspaceId: 'workspace-1',
     chatId: 'chat-1',
@@ -340,6 +341,38 @@ describe('executeManagedMcpToolUseCase', () => {
     expect(mocks.executeTool).toHaveBeenCalledOnce()
     expect(mocks.saveToolSnapshot).toHaveBeenCalledOnce()
     expect(auditWrites.some((write) => write.mock.calls.length > 0)).toBe(true)
+  })
+
+  it.each([
+    ['succeeded', () => mocks.executeTool.mockResolvedValueOnce({ content: [] })],
+    ['failed', () => mocks.executeTool.mockResolvedValueOnce({ isError: true, content: [] })],
+    ['failed', () => mocks.executeTool.mockRejectedValueOnce(new Error('private detail'))],
+  ])('records a sent call once as %s, under the connection it named', async (status, answer) => {
+    mocks.discoverTools.mockResolvedValue([
+      { name: 'search_transcripts', inputSchema: { type: 'object', properties: {} } },
+    ])
+    answer()
+
+    await executeManagedMcpToolUseCase
+      .execute({
+        principal: copilotPrincipal,
+        input: {
+          workspaceId: context.workspaceId,
+          credentialId: context.credentialId,
+          toolName: 'search_transcripts',
+        },
+      })
+      .catch(() => undefined)
+
+    const sent = auditMockFns.mockRecordAudit.mock.calls
+      .map(([entry]) => entry)
+      .filter((entry) => entry.action === 'tool.executed')
+    expect(sent).toHaveLength(1)
+    expect(sent[0]).toMatchObject({
+      resourceId: expect.stringContaining(context.credentialId),
+      metadata: { mcpServerId: context.mcpServerId, status },
+    })
+    expect(JSON.stringify(sent[0])).not.toContain('private detail')
   })
 
   it('reports a checked call’s discovered hints, never sending a destructive or read-only one', async () => {

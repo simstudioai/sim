@@ -1,9 +1,9 @@
 ---
 title: Workflow imports and workspace sync
-description: Preview destination choices, apply imports or workspace sync, and reconcile their operations.
+description: Preview destination choices, apply imports or workspace sync, and check their operations.
 ---
 
-Import an exported workflow as a draft, or fork and synchronize workspaces through the v2 preview-and-apply protocol. Preview the destination bindings, apply those exact choices, then poll the returned operation to verify copies and deployment readiness. The [CLI workflow guide](/cli/workflow-sync) uses the same protocol.
+Import an exported workflow as a draft, or fork and sync workspaces, with the v2 preview-and-apply protocol: preview the destination bindings, apply those exact choices, then poll the returned operation to check copies and deployment readiness. The [CLI workflow guide](/cli/workflow-sync) uses the same protocol.
 
 ## Choose the interface [#cli-and-http-interfaces]
 
@@ -27,7 +27,7 @@ The [sync reference](/api-reference/workspace-sync/previewWorkspacePull) documen
 
 ## Prerequisites and access [#permissions]
 
-Set `BASE_URL` to your deployment origin, without `/api/v2`. Use a personal API key in `X-API-Key`, or an OAuth token in `Authorization: Bearer`. Examples use separate authorized source/destination keys where applicable. Replace all example resource IDs with IDs from your export and destination.
+Set `BASE_URL` to your deployment origin, without `/api/v2`. Use a personal API key in `X-API-Key`, or an OAuth token in `Authorization: Bearer`. Examples use separate source and destination keys where applicable.
 
 | Operation | Required access |
 | --- | --- |
@@ -51,7 +51,7 @@ Forking and sync require the owning organization's Enterprise entitlement on bil
 
 Default exports clear registered credential fields and workspace bindings. `includeReferences=true` adds a versioned manifest of resource IDs and their source occurrences, including nested tools. The manifest contains identities, not secret values. Unresolved environment-variable references remain, and ordinary workflow variable values or literal configuration can remain in the full export. Inspect the payload before sharing it.
 
-Source IDs and imported provenance are labels; they do not grant access to an alleged source workspace. `includeWorkspaceBindings=true` can retain non-secret bindings for a same-workspace round trip; otherwise configure any required bindings reported by import.
+Source IDs and imported provenance are labels; they do not grant access to an alleged source workspace. `includeWorkspaceBindings=true` can retain non-secret bindings for a same-workspace round trip; otherwise configure any required bindings reported by import. The CLI's `sim workflows export` keeps these bindings by default, while the API clears them unless you pass `includeWorkspaceBindings=true`.
 
 Raw HTTP wraps the result in `data`; the CLI unwraps a single resource. Extract that payload before saving it:
 
@@ -146,7 +146,7 @@ curl -sS --fail-with-body -H "X-API-Key: $DESTINATION_API_KEY" \
   "$BASE_URL/api/v2/workflows/import" > import-result.json
 ```
 
-Mapped import atomically creates the draft, graph, variables, required inline custom tools, and receipt. Remapping happens before graph ID regeneration; the result includes `idMap`. Plain imports without mapping options retain their earlier behavior and return no operation receipt. Supplying mapping options, even empty arrays, requires `requestId` and `previewFingerprint`.
+A mapped import creates the draft, its blocks, variables, required inline custom tools, and the operation receipt together, or none of them. Mappings and bindings use source IDs; imported blocks get new IDs, and `idMap` maps each source ID to its new one. An import without mapping options returns no operation receipt. Supplying mapping options, even empty arrays, requires `requestId` and `previewFingerprint`.
 
 Imported workflows remain drafts. Check reported configuration and deploy before using ordinary deployed execution.
 
@@ -169,7 +169,7 @@ Eligible deployed source workflows become **child drafts**. Resources are copied
 
 Push sends deployed workflows from the current workspace to `otherWorkspaceId`. Pull brings them from `otherWorkspaceId` into the current workspace. Either endpoint can run from either side of a direct parent/child edge, with Admin access to both.
 
-Sync can create target workflows, replace mapped target workflows, and archive mapped targets whose source was deleted or archived. It schedules deployments of the admitted snapshots. An undeployed source alone does not archive its mapped target. Excluded workflows remain excluded; review target replacements and retiring trigger URLs before apply.
+Sync can create target workflows, replace mapped target workflows, and archive mapped targets whose source was deleted or archived. It then deploys the synced versions in the target workspace; deployment can finish after apply returns. An undeployed source alone does not archive its mapped target. Excluded workflows remain excluded; review target replacements and retiring trigger URLs before apply.
 
 ### Select mappings and copies
 
@@ -192,7 +192,7 @@ Sync mappings use edge `resourceType` names such as `oauth_credential`, `service
 
 Mapping inspection requires `otherWorkspaceId` and `direction` query fields. Read rows include a storage `id`; writes accept only `resourceType`, `sourceId`, and `targetId`. Project a read page with `jq '[.data[] | {resourceType, sourceId, targetId}]'` before reusing it, and follow `nextCursor` for further pages.
 
-Preview does not persist inline mappings. Apply saves them in the sync transaction. Dependent overrides use source workflow/block/field identities, including original nested-tool indices. Omitting `dependentValues` reuses saved choices; supplying it replaces choices for affected workflows, and `[]` clears them. Values in a target draft alone are not saved sync configuration.
+Preview does not save inline mappings. Apply saves them together with the sync. Dependent overrides use source workflow/block/field identities, including original nested-tool indices. Omitting `dependentValues` reuses saved choices; supplying it replaces choices for affected workflows, and `[]` clears them. Values in a target draft alone are not saved sync configuration.
 
 `dropReferences` acknowledges references deleted in the source; it cannot discard live source resources.
 
@@ -284,11 +284,11 @@ curl -sS --fail-with-body -H "X-API-Key: $SIM_API_KEY" \
 
 Poll with a delay while `status` is `processing`. Terminal outcomes are `completed`, `completed_with_warnings`, `requires_configuration`, and `failed`. Inspect `issues`, `copyProgress`, `deployments[].ready`, `pendingComponents`, and `triggerUrlChanges`.
 
-`applied:true` stays true after a follow-up failure: the transaction committed. Completed imports and forks remain drafts. For sync, check the **exact admitted deployments** in the receipt before treating the destination as ready.
+`applied:true` means the changes were saved; it stays true when follow-up copying or deployment fails. Completed imports and forks remain drafts. For sync, check each entry in the receipt's `deployments` before treating the destination as ready.
 
 ### Retry an uncertain response
 
-Request IDs deduplicate within the receipt workspace. Retain the complete apply request and original ID. Identical authorized retries return the original operation before preview-freshness checks. A changed payload under the same ID, stale preview, or blocked apply returns HTTP `409` with the v2 error envelope; other invalid input can return `400`. Follow-up failures appear on a committed operation.
+Request IDs deduplicate within the receipt workspace. Retain the complete apply request and original ID. An identical authorized retry returns the original operation, even if its preview has since gone stale. A changed payload under the same ID, stale preview, or blocked apply returns HTTP `409` with the v2 error envelope; other invalid input can return `400`. Follow-up failures appear on a committed operation.
 
 After an uncertain response, retry the identical request with its original ID, or query `GET /workspaces/{workspaceId}/operations?requestId=...`. Lists return `{ "data": [...], "nextCursor": ... }`; use operation get for refreshed copy/deployment status.
 
@@ -306,4 +306,3 @@ If a stale preview is refused before commit, obtain a new preview and use a new 
 - [Workspace forking](/platform/enterprise/forks)
 - [Import preview](/api-reference/workspace-sync/previewWorkflowImport)
 - [Operation status](/api-reference/workspace-sync/getWorkspaceOperation)
-- [Workflow-sync repository harness](https://github.com/simstudioai/sim/tree/main/apps/sim/lib/workspaces/__integration__) for `bun run test:workflow-sync`, disposable PostgreSQL, fixture boundaries, and contributor prerequisites

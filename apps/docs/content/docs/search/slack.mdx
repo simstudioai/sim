@@ -5,24 +5,24 @@ description: Search your Slack messages and ask Sim questions from Slack
 
 Connect Slack as a source to search messages and files your account can access. Install **Sim Search** separately to ask questions from Slack. Installing the bot does not connect each person's source accounts or add Sim organization members.
 
-Slack Search uses **Member accounts** and the member's real-time user token. There is no service mode, admin channel selection, or background message indexing.
+Sim Search in Slack uses **Member accounts** and Slack's real-time search with each member's own access. There is no service mode, admin channel selection, or background message indexing.
 
 ## Add Slack as a source
 
 1. An admin adds **Slack** in **Settings → Sources**.
 2. Complete the organization's app setup if needed. Use the official Sim Search app when available, or the deployment's custom app.
-3. Each member selects **Integrations → Slack → ⋯ → Connect** and authorizes their account.
-4. Search a known message, read it, and follow its Slack link. No channel setup or initial sync is needed.
+3. Each member selects **Integrations → Slack → Connect** and authorizes their account.
+4. Search a known message. No channel setup or initial sync is needed.
 
-Members need a Sim invitation or SSO membership separately. Provider app/workspace approval policies still apply.
+Members still need Sim organization membership, through an invitation or SSO.
 
 ## Search messages and files
 
-Sim calls `assistant.search.context` with your user token. Public/private channels, DMs, group DMs, and files follow that account's access and scopes, without an additional organization filter.
+Search runs as your Slack account. Public/private channels, DMs, group DMs, and files follow that account's access and scopes, without an additional organization filter.
 
-Slack search modifiers can narrow the query. Relevance can use semantic matching where available; date ordering uses keyword retrieval and timestamp order. Continue returned provider cursors on the same query and account. Scope, rate-limit, and retrieval failures are reported explicitly.
+Slack search modifiers can narrow the query. Relevance can use semantic matching; date ordering uses keyword search. Continue returned cursors with the same query and account. Scope, rate-limit, and retrieval failures are reported.
 
-Message reads use your thread access. File reads return available previews and source links, not unrestricted attachment downloads. Retention, search freshness, and API limits affect coverage.
+Message reads use your thread access. File reads return previews and source links, not attachment downloads. Slack retention and API limits affect coverage.
 
 ## Use Sim Search in Slack
 
@@ -30,8 +30,8 @@ An admin opens **Settings → Sim Search in Slack** and installs or connects the
 
 - DM **Sim Search**, or mention it in a channel it has joined.
 - Where the installed app exposes slash commands, use `/query [question]` to start a private DM thread. Channel invocations keep personalized answers and account details in DMs.
-- Use `/connect [provider]` where available, or **Home → Connect sources**, to open personal Integrations. Choose **Connect** from the app’s **⋯** menu to start OAuth.
-- Follow source links. Slack's **Stop** control cancels an active answer and queued follow-ups.
+- Use `/connect [provider]` where available, or **Home → Connect sources**, to connect your own accounts.
+- Slack's **Stop** control cancels an active answer and queued follow-ups.
 
 Removing the bot binding is separate from disconnecting your Slack source.
 

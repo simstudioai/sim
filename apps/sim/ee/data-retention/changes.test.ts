@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { emptyPiiStages } from '@/lib/guardrails/pii-entities'
-import { type RetentionState, retentionChanges } from '@/ee/data-retention/changes'
+import { retentionChanges, type RetentionState } from '@/ee/data-retention/changes'
 
 const state: RetentionState = {
   logDays: 'never',
   softDeleteDays: '30',
   taskCleanupDays: '90',
+  unusedDocumentReviewDays: 'never',
+  detachedSourceDays: 'never',
   transcriptDays: '7',
   deletedMeetingDays: '30',
   defaultPii: { id: 'default', stages: emptyPiiStages() },
@@ -18,6 +20,8 @@ describe('retentionChanges', () => {
     [{}, {}],
     [{ logDays: '30' }, { logRetentionHours: 720 }],
     [{ softDeleteDays: 'never' }, { softDeleteRetentionHours: null }],
+    [{ unusedDocumentReviewDays: '90' }, { unusedDocumentReviewHours: 2160 }],
+    [{ detachedSourceDays: '7' }, { detachedConnectorDocumentRetentionHours: 168 }],
     [{ transcriptDays: 'never' }, { meetingTranscriptRetentionHours: null }],
     [{ deletedMeetingDays: 'never' }, { deletedMeetingRetentionHours: null }],
     [{ overrides: [] }, { retentionOverrides: [] }],

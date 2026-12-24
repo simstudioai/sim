@@ -139,6 +139,17 @@ export const tableOperations = {
   }),
   create: toolWriteOperation('tables.create', 'tables.create', 'none'),
   update: writeOperation('tables.update', 'none'),
+  /**
+   * Changing a table's locks. A lock blocks every member's writes, so it is an admin's call; the
+   * first-party settings write demands this on top of `update` when it carries a lock change.
+   */
+  updateLocks: defineWorkspaceOperation({
+    id: 'tables.locks.update',
+    minimumRole: 'admin',
+    workspaceApiKey: 'deny',
+    capability: 'tables.use',
+    principalKinds: ['session'],
+  }),
   delete: writeOperation('tables.delete', 'none'),
   restore: writeOperation('tables.restore', 'none'),
   bulkMove: writeOperation('tables.bulk_move', 'none'),

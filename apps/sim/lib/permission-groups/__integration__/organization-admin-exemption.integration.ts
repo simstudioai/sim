@@ -1,4 +1,4 @@
-/** Organization owners and admins acting under a permission group that restricts their members. */
+/** Permission groups restrict an organization's members, never its owners and admins. */
 
 import type { SessionPrincipal } from '@sim/auth/principal'
 import { db } from '@sim/db'
@@ -12,20 +12,34 @@ import {
   permissions,
   project,
   user,
+  workflow,
   workspace,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
-import { envFlagsMock } from '@sim/testing/mocks/env-flags.mock'
+import { createDelegatedPrincipal } from '@sim/testing/factories/principal.factory'
+import { envFlagsMock, envFlagsMockFns } from '@sim/testing/mocks/env-flags.mock'
 import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/core/config/env-flags', () => ({ ...envFlagsMock, isAccessControlEnabled: true }))
 
+import { readEffectiveAccess } from '@/lib/access-grants/effective-access'
 import { withWorkspaceInvocationScope } from '@/lib/core/application/workspace-invocation-scope'
 import { resendWorkspaceInvitation } from '@/lib/invitations/application/manage-invitation'
 import { sendInvitationBatch } from '@/lib/invitations/application/send-invitation-batch'
 import { createScopedCliTransport } from '@/lib/mothership/agent-cli/scoped-transport'
+import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
+import { readUserPermissionConfig } from '@/lib/permission-groups/application/read-user-config'
+import {
+  getEntitledOrganizationPermissionConfig,
+  getUserPermissionConfig,
+  getUserPermissionConfigForOrganization,
+  resolvePersonalKeyAccess,
+  resolveUserPermissionConfigsForWorkspaces,
+  resolveVerifiedUserAccessControlContext,
+} from '@/lib/permission-groups/resolve.server'
+import { updateWorkflowPublicApi } from '@/lib/workflows/application/update-workflow-deployment-settings'
 import { createWorkspace } from '@/lib/workspaces/create'
 import {
   getWorkspaceCreationPolicy,
@@ -46,6 +60,41 @@ const foreignAdminId = generateId()
 const userIds = [ownerId, adminId, workspaceAdminId, foreignAdminId]
 const fixtureDomain = `${generateId()}.exemption.test`
 
+const DEFAULT_RESTRICTIONS = {
+  disableInvitations: true,
+  disableWorkspaceCreation: true,
+  hideApiKeysTab: true,
+}
+/** One rule of each shape a group holds: a capability, an allowlist and a denylist. */
+const WORKSPACE_RESTRICTIONS = {
+  disableInvitations: true,
+  disablePublicApi: true,
+  hideSecretsTab: true,
+  allowedModelProviders: ['openai'],
+  deniedTools: ['slack_message'],
+}
+
+/** Every way a person's config is resolved, for the workspace and for the organization. */
+async function resolveEverywhere(userId: string, grants: boolean) {
+  const [context, looked, batch] = await Promise.all([
+    resolveVerifiedUserAccessControlContext(userId, workspaceId, organizationId, { grants }),
+    getUserPermissionConfig(userId, workspaceId, { grants }),
+    resolveUserPermissionConfigsForWorkspaces(userId, organizationId, [workspaceId], { grants }),
+  ])
+  const actingUserId = grants ? userId : null
+  const organizationConfigs = await Promise.all([
+    getUserPermissionConfigForOrganization(organizationId, actingUserId),
+    db.transaction((tx) =>
+      getEntitledOrganizationPermissionConfig(organizationId, actingUserId, tx)
+    ),
+  ])
+  return {
+    group: context.permissionGroup?.name ?? null,
+    workspaceConfigs: [context.config, looked, batch.get(workspaceId)],
+    organizationConfigs,
+  }
+}
+
 const session = (userId: string): SessionPrincipal => ({
   kind: 'session',
   userId,
@@ -54,7 +103,12 @@ const session = (userId: string): SessionPrincipal => ({
 const invitee = () => `${generateId()}@${fixtureDomain}`
 
 function inviteFromChat(userId: string, email: string) {
-  const transport = createScopedCliTransport(ORIGIN, { userId, workspaceId, chatId: generateId() })
+  const transport = createScopedCliTransport(ORIGIN, {
+    userId,
+    workspaceId,
+    chatId: generateId(),
+    secretAuthority: { ...NO_SECRET_AUTHORITY, userIsActing: true },
+  })
   return withWorkspaceInvocationScope({ workspaceId, organizationId }, () =>
     transport(`${ORIGIN}/api/v2/workspaces/${workspaceId}/invitations`, {
       method: 'POST',
@@ -147,14 +201,14 @@ describe('organization admins under a group that restricts members', () => {
         name: 'Everyone',
         createdBy: ownerId,
         isDefault: true,
-        config: { disableInvitations: true, disableWorkspaceCreation: true },
+        config: DEFAULT_RESTRICTIONS,
       },
       {
         id: workspaceGroupId,
         organizationId,
         name: 'Workspace',
         createdBy: ownerId,
-        config: { disableInvitations: true },
+        config: WORKSPACE_RESTRICTIONS,
       },
     ])
     await db.insert(permissionGroupWorkspace).values({
@@ -173,6 +227,99 @@ describe('organization admins under a group that restricts members', () => {
       .delete(organization)
       .where(inArray(organization.id, [organizationId, otherOrganizationId]))
     await db.delete(user).where(inArray(user.id, userIds))
+  })
+
+  it.each([
+    ['owner', ownerId],
+    ['admin', adminId],
+  ])('leaves an organization %s unrestricted wherever a config is resolved', async (_, userId) => {
+    expect(await resolveEverywhere(userId, true)).toEqual({
+      group: null,
+      workspaceConfigs: [null, null, null],
+      organizationConfigs: [null, null],
+    })
+    expect(await resolvePersonalKeyAccess(userId, organizationId)).toEqual({
+      config: null,
+      searchApiGranted: true,
+      generalScopesGranted: true,
+    })
+    expect(
+      await readUserPermissionConfig.execute({ principal: session(userId), input: { workspaceId } })
+    ).toMatchObject({ permissionGroupId: null, config: null, entitled: true, isOrgAdmin: true })
+    const access = await readEffectiveAccess(organizationId, userId, workspaceId)
+    expect(access.group).toBeNull()
+    expect(access.settings.find(({ key }) => key === 'hideSecretsTab')).toMatchObject({
+      value: false,
+      source: 'none',
+    })
+    expect(access.settings.find(({ key }) => key === 'allowSearchApi')).toMatchObject({
+      value: true,
+    })
+  })
+
+  it.each([
+    ['only a member of the organization', workspaceAdminId],
+    ['an admin of a different organization', foreignAdminId],
+  ])('governs a workspace admin who is %s', async (_, userId) => {
+    const { group, workspaceConfigs, organizationConfigs } = await resolveEverywhere(userId, true)
+    expect(group).toBe('Workspace')
+    for (const config of workspaceConfigs) expect(config).toMatchObject(WORKSPACE_RESTRICTIONS)
+    for (const config of organizationConfigs) expect(config).toMatchObject(DEFAULT_RESTRICTIONS)
+    expect(await resolvePersonalKeyAccess(userId, organizationId)).toMatchObject({
+      searchApiGranted: false,
+      generalScopesGranted: false,
+    })
+    expect(
+      await readUserPermissionConfig.execute({ principal: session(userId), input: { workspaceId } })
+    ).toMatchObject({ groupName: 'Workspace', config: WORKSPACE_RESTRICTIONS })
+  })
+
+  it('governs a run that is not the admin acting, though it runs as them', async () => {
+    const { group, workspaceConfigs, organizationConfigs } = await resolveEverywhere(adminId, false)
+    expect(group).toBe('Workspace')
+    for (const config of workspaceConfigs) expect(config).toMatchObject(WORKSPACE_RESTRICTIONS)
+    for (const config of organizationConfigs) expect(config).toMatchObject(DEFAULT_RESTRICTIONS)
+  })
+
+  it('lets an admin turn on public API from Chat, but not a turn nobody started as them', async () => {
+    const workflowId = generateId()
+    await db.insert(workflow).values({
+      id: workflowId,
+      userId: ownerId,
+      workspaceId,
+      name: 'Exemption fixture',
+      lastSynced: new Date(),
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    })
+    const enable = (userIsActing: boolean) =>
+      updateWorkflowPublicApi.execute({
+        principal: createDelegatedPrincipal({
+          subjectUserId: adminId,
+          userIsActing,
+          workspaceId,
+          audience: 'sim:workflows',
+          issuedAt: new Date(),
+          expiresAt: new Date(Date.now() + 60_000),
+        }),
+        input: { workflowId, isPublicApi: true },
+      })
+    await expect(enable(false)).rejects.toMatchObject({ detailCode: 'PUBLIC_SHARING_NOT_ALLOWED' })
+    expect(await enable(true)).toMatchObject({ isPublicApi: true })
+  })
+
+  it('holds an admin to the deployment allowlist, which is not a permission group', async () => {
+    envFlagsMockFns.getAllowedIntegrationsFromEnv.mockReturnValue(['slack'])
+    try {
+      const { workspaceConfigs, organizationConfigs } = await resolveEverywhere(adminId, true)
+      const [expected] = workspaceConfigs
+      expect(expected?.allowedIntegrations).toHaveLength(1)
+      expect(expected).toMatchObject({ hideSecretsTab: false, allowedModelProviders: null })
+      for (const config of [...workspaceConfigs, ...organizationConfigs])
+        expect(config).toEqual(expected)
+    } finally {
+      envFlagsMockFns.getAllowedIntegrationsFromEnv.mockReturnValue(null)
+    }
   })
 
   it.each([
@@ -222,14 +369,16 @@ describe('organization admins under a group that restricts members', () => {
         principal: session(userId),
         input: { workspaceIds: [workspaceId], emails: [email], permission: 'read' },
       })
-    ).rejects.toThrow()
+    ).rejects.toThrow('Invitations are not allowed based on your permission group')
     const invitationId = await insertPendingWorkspaceInvitation()
     await expect(
       resendWorkspaceInvitation.execute({
         principal: session(userId),
         input: { invitationId, workspaceId },
       })
-    ).rejects.toThrow("Sending invitations is not available under your organization's permission")
+    ).rejects.toThrow(
+      "Sending invitations is not available under your organization's permission group"
+    )
     expect(await db.select().from(invitation).where(eq(invitation.email, email))).toEqual([])
   })
 

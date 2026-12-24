@@ -14,6 +14,7 @@ import {
   isCredentialGroupProvider,
 } from '@/lib/credential-groups/providers'
 import { isDesktopApp } from '@/lib/desktop'
+import { SEARCH_CONNECTORS } from '@/lib/knowledge/connectors/search-connectors'
 import {
   readSearchConnectionAttempt,
   SEARCH_CONNECTION_ATTEMPT_EVENT,
@@ -24,7 +25,6 @@ import {
 } from '@/lib/knowledge/search/connection-attempt'
 import type { SearchConnectionTarget } from '@/lib/knowledge/search/connection-target'
 import { getServiceConfigByProviderId } from '@/lib/oauth/utils'
-import { SEARCH_CONNECTORS } from '@/lib/sim-search/connectors'
 import { refreshConnectedAccounts } from '@/hooks/queries/organization-accounts'
 import {
   useConnectPersonalSearchIntegration,

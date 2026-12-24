@@ -78,6 +78,8 @@ const { mockCoordinator } = vi.hoisted(() => ({
   mockCoordinator: {
     noteFormState: vi.fn(),
     noteFillResult: vi.fn(),
+    noteLoginSubmitted: vi.fn(),
+    notePasswordTyped: vi.fn(),
     requestPicker: vi.fn(async () => {}),
     noteNavigation: vi.fn(),
     forget: vi.fn(),
@@ -113,6 +115,10 @@ vi.mock('@/main/browser-credentials', () => ({
   ]),
   forgetCredential: vi.fn(async () => []),
   forgetAllCredentials: vi.fn(async () => []),
+  listNeverSaved: vi.fn(async () => []),
+  allowSaving: vi.fn(async () => []),
+  listAgentSignIns: vi.fn(async () => []),
+  revokeAgentSignIn: vi.fn(async () => []),
   clearCredentials: vi.fn(async () => {}),
   initFillCoordinator: vi.fn(() => mockCoordinator),
   fillCoordinator: vi.fn(() => mockCoordinator),
@@ -161,8 +167,8 @@ import { type IpcDeps, registerIpcHandlers } from '@/main/ipc'
 import { LocalFilePermissions } from '@/main/local-file-permissions'
 import { LocalFilesystemService } from '@/main/local-filesystem'
 import { isLocalPageUrl } from '@/main/local-pages'
-import { TerminalRegistry } from '@/main/terminal/registry'
 import { findCachedTerminalThemeProfile, listTerminalThemeProfiles } from '@/main/terminal-themes'
+import { TerminalRegistry } from '@/main/terminal/registry'
 
 const APP = 'https://sim.ai'
 const ESC = '\u001b'
@@ -317,6 +323,7 @@ describe('registerIpcHandlers', () => {
       chooseDirectory: vi.fn(async () => null),
     })
     deps = {
+      browserProfileReady: () => true,
       appOrigin: () => APP,
       getExecutorDevice: () => null,
       platform: 'darwin',
@@ -340,11 +347,13 @@ describe('registerIpcHandlers', () => {
       },
       settings: {
         getPreferences: vi.fn(() => DEFAULT_DESKTOP_PREFERENCES),
+        getStoredPreferences: vi.fn(() => DEFAULT_DESKTOP_PREFERENCES),
         setPreference: vi.fn(),
         setBrowserSearchSuggestionsEnabled: vi.fn(),
         setFullFileAccess: vi.fn(),
         setPreventSleepWhileRunning: vi.fn(),
         setMeetingShortcut: vi.fn(() => DEFAULT_DESKTOP_PREFERENCES),
+        setMeetingSpeakerNames: vi.fn(() => DEFAULT_DESKTOP_PREFERENCES),
         setQuickChatShortcut: vi.fn(),
         setAppearancePreference: vi.fn(),
         setBrowserDefaultZoom: vi.fn(),
@@ -529,6 +538,17 @@ describe('registerIpcHandlers', () => {
     expect(terminalRestore).not.toHaveBeenCalled()
   })
 
+  it('refuses a surface API once that surface is switched off', async () => {
+    deps.settings.getStoredPreferences = vi.fn(() => ({
+      ...DEFAULT_DESKTOP_PREFERENCES,
+      terminalEnabled: false,
+    }))
+    const { invoke } = collectHandlers()
+
+    await expect(invoke.get('terminal-themes:list-profiles')?.(appEvent)).resolves.toEqual([])
+    expect(listTerminalThemeProfiles).not.toHaveBeenCalled()
+  })
+
   it('requires an active user gesture for granting or revoking folder access', async () => {
     const { invoke } = collectHandlers()
     const handler = invoke.get('desktop:local-filesystem')
@@ -650,9 +670,8 @@ describe('registerIpcHandlers', () => {
       screenRecording: true,
     }
     const native = {
-      request: vi.fn(
-        async (method: string): Promise<ComputerUseResult> =>
-          method === 'list_apps' ? { kind: 'apps', apps: [] } : status
+      request: vi.fn(async (method: string): Promise<ComputerUseResult> =>
+        method === 'list_apps' ? { kind: 'apps', apps: [] } : status
       ),
       stop: vi.fn(),
       restartIfIdle: vi.fn(() => true),
@@ -705,6 +724,50 @@ describe('registerIpcHandlers', () => {
     const result = await execute(owner, 'sim_tool_safe_failure', { action: 'status' })
     expect(structuredClone(result)).toEqual({ kind: 'error', error })
     expectComputerListenersRemoved(owner.sender)
+  })
+
+  async function executeStateWithNodeState(options?: { nodeState: boolean }) {
+    const { native, execute } = computerFixture()
+    native.request.mockImplementation(async (method: string) =>
+      method === 'get_app_state'
+        ? {
+            kind: 'state',
+            bundleId: 'com.example.Fixture',
+            snapshotId: 's1',
+            windowId: '1',
+            windows: [],
+            nodes: [
+              { elementId: 'e1', role: 'AXRow', actions: [], selected: true, expanded: true },
+            ],
+            truncated: false,
+          }
+        : { kind: 'apps', apps: [] }
+    )
+    const owner = computerSender(
+      vi.fn(async () =>
+        computerAuthorization({ action: 'get_app_state', bundleId: 'com.example.Fixture' })
+      )
+    )
+    const result = await execute(owner, 'sim_tool_node_state', { action: 'status' }, options)
+    return (result as { nodes: Record<string, unknown>[] }).nodes[0]
+  }
+
+  it('leaves node selection state out for a web app that did not ask for it', async () => {
+    expect(await executeStateWithNodeState()).toEqual({
+      elementId: 'e1',
+      role: 'AXRow',
+      actions: [],
+    })
+  })
+
+  it('sends node selection state to a web app that parses it', async () => {
+    expect(await executeStateWithNodeState({ nodeState: true })).toEqual({
+      elementId: 'e1',
+      role: 'AXRow',
+      actions: [],
+      selected: true,
+      expanded: true,
+    })
   })
 
   it('does not label an unstructured native failure as safely undispatched', async () => {
@@ -1189,6 +1252,189 @@ describe('registerIpcHandlers', () => {
     peek.mockRestore()
   })
 
+  it('opens nothing of a held browser profile until the account signed in is confirmed', async () => {
+    const tabsState = { scopeId: 'chat-held', tabs: [], activeTabId: '1' }
+    const tabContents = { loadURL: vi.fn(async () => {}), isDestroyed: () => false }
+    const add = vi.spyOn(browserSession, 'addTab').mockReturnValue({
+      view: { webContents: tabContents },
+    } as never)
+    const peek = vi.spyOn(browserSession, 'peekTabsState').mockReturnValue(tabsState)
+    let confirm: (owned: boolean) => void = () => {}
+    deps.browserProfileReady = () =>
+      new Promise<boolean>((resolve) => {
+        confirm = resolve
+      })
+    const { invoke } = collectHandlers()
+    const open = () =>
+      invoke.get('browser-agent:open-url')?.(
+        activeAppEvent,
+        CANONICAL_BROWSER_URL_INPUT,
+        'chat-held'
+      )
+
+    // Someone else signed in: the check ends in a wipe, and nothing loaded before it.
+    const beforeWipe = open()
+    await Promise.resolve()
+    expect(add).not.toHaveBeenCalled()
+    confirm(false)
+    await expect(beforeWipe).resolves.toEqual({ scopeId: '', tabs: [], activeTabId: null })
+    expect(add).not.toHaveBeenCalled()
+
+    deps.browserProfileReady = () => true
+    await invoke.get('browser-agent:activate-scope')?.(activeAppEvent, 'chat-held')
+    await expect(open()).resolves.toEqual(tabsState)
+    expect(add).toHaveBeenCalledOnce()
+
+    add.mockRestore()
+    peek.mockRestore()
+  })
+
+  it('records a page-to-chat subscriber even while the browser profile stays held', () => {
+    const subscribe = vi
+      .spyOn(browserSession, 'notePageToChatSubscriber')
+      .mockImplementation(() => {})
+    deps.browserProfileReady = () => Promise.resolve(false)
+    const { on } = collectHandlers()
+
+    // Sent once per renderer; a held profile must not swallow it for good.
+    on.get('browser-agent:add-page-to-chat-subscribed')?.(activeAppEvent)
+    expect(subscribe).toHaveBeenCalledExactlyOnceWith(activeAppEvent.sender)
+
+    subscribe.mockRestore()
+  })
+
+  it('judges the click when a browser call arrives, not after a slow profile check', async () => {
+    const tabsState = { scopeId: 'chat-slow-check', tabs: [], activeTabId: '1' }
+    const tabContents = { loadURL: vi.fn(async () => {}), isDestroyed: () => false }
+    const add = vi.spyOn(browserSession, 'addTab').mockReturnValue({
+      view: { webContents: tabContents },
+    } as never)
+    const peek = vi.spyOn(browserSession, 'peekTabsState').mockReturnValue(tabsState)
+    const { invoke } = collectHandlers()
+    await invoke.get('browser-agent:activate-scope')?.(activeAppEvent, 'chat-slow-check')
+    let confirm: (owned: boolean) => void = () => {}
+    deps.browserProfileReady = () =>
+      new Promise<boolean>((resolve) => {
+        confirm = resolve
+      })
+
+    const opened = invoke.get('browser-agent:open-url')?.(
+      activeAppEvent,
+      CANONICAL_BROWSER_URL_INPUT,
+      'chat-slow-check'
+    )
+    // The account read outlasts the click's window before the owner is confirmed.
+    vi.advanceTimersByTime(10_000)
+    confirm(true)
+    await expect(opened).resolves.toEqual(tabsState)
+    expect(add).toHaveBeenCalledOnce()
+
+    add.mockRestore()
+    peek.mockRestore()
+  })
+
+  it('hides the browser at once while the profile gate is shut, and drops a move it overtook', async () => {
+    const { invoke, on } = collectHandlers()
+    await invoke.get('browser-agent:activate-scope')?.(activeAppEvent, 'chat-hide')
+    let open: (ready: boolean) => void = () => {}
+    deps.browserProfileReady = () =>
+      new Promise<boolean>((resolve) => {
+        open = resolve
+      })
+    const bounds = { x: 0, y: 0, width: 400, height: 300 }
+    const setBounds = on.get('browser-agent:set-panel-bounds')
+    setBounds?.(activeAppEvent, bounds, undefined, 'chat-hide')
+    setBounds?.(activeAppEvent, null, undefined, 'chat-hide')
+    expect(deps.browserPanel.setBounds).toHaveBeenCalledOnce()
+    expect(deps.browserPanel.setBounds).toHaveBeenLastCalledWith(
+      activeSender.sender,
+      null,
+      undefined,
+      'chat-hide'
+    )
+
+    open(true)
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(deps.browserPanel.setBounds).toHaveBeenCalledOnce()
+  })
+
+  it("leaves a window's show held at the profile gate to the panel when another window hides", async () => {
+    const { invoke, on } = collectHandlers()
+    await invoke.get('browser-agent:activate-scope')?.(activeAppEvent, 'chat-two-windows')
+    await invoke.get('browser-agent:activate-scope')?.(appEvent, 'chat-two-windows')
+    let open: (ready: boolean) => void = () => {}
+    deps.browserProfileReady = () =>
+      new Promise<boolean>((resolve) => {
+        open = resolve
+      })
+    const bounds = { x: 0, y: 0, width: 400, height: 300 }
+    const setBounds = on.get('browser-agent:set-panel-bounds')
+    setBounds?.(activeAppEvent, bounds, undefined, 'chat-two-windows')
+    // The panel refuses a hide from a window that does not hold it, so this one cannot undo the show.
+    setBounds?.(appEvent, null, undefined, 'chat-two-windows')
+
+    open(true)
+    await vi.waitFor(() =>
+      expect(deps.browserPanel.setBounds).toHaveBeenLastCalledWith(
+        activeSender.sender,
+        bounds,
+        undefined,
+        'chat-two-windows'
+      )
+    )
+  })
+
+  it('shows the browser once the profile gate opens when nothing overtook the show', async () => {
+    const { invoke, on } = collectHandlers()
+    await invoke.get('browser-agent:activate-scope')?.(activeAppEvent, 'chat-show')
+    let open: (ready: boolean) => void = () => {}
+    deps.browserProfileReady = () =>
+      new Promise<boolean>((resolve) => {
+        open = resolve
+      })
+    const bounds = { x: 0, y: 0, width: 400, height: 300 }
+    on.get('browser-agent:set-panel-bounds')?.(activeAppEvent, bounds, undefined, 'chat-show')
+    expect(deps.browserPanel.setBounds).not.toHaveBeenCalled()
+
+    open(true)
+    await vi.waitFor(() =>
+      expect(deps.browserPanel.setBounds).toHaveBeenCalledWith(
+        activeSender.sender,
+        bounds,
+        undefined,
+        'chat-show'
+      )
+    )
+  })
+
+  it('checks a browser message held behind the profile gate again once the gate opens', async () => {
+    const { invoke, on } = collectHandlers()
+    const panelAction = vi.spyOn(browserDriver, 'handlePanelAction').mockResolvedValue()
+    await invoke.get('browser-agent:activate-scope')?.(activeAppEvent, 'chat-held-send')
+    let open: (ready: boolean) => void = () => {}
+    deps.browserProfileReady = () =>
+      new Promise<boolean>((resolve) => {
+        open = resolve
+      })
+    const action = { action: 'switch-tab', tabId: '1' }
+    on.get('browser-agent:panel-action')?.(activeAppEvent, action, 'chat-held-send')
+    expect(panelAction).not.toHaveBeenCalled()
+
+    // Account data was torn down while it waited: it never runs.
+    deps.accountDataAvailable = () => false
+    open(true)
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(panelAction).not.toHaveBeenCalled()
+
+    deps.accountDataAvailable = () => true
+    on.get('browser-agent:panel-action')?.(activeAppEvent, action, 'chat-held-send')
+    open(true)
+    await vi.waitFor(() => expect(panelAction).toHaveBeenCalledOnce())
+    panelAction.mockRestore()
+  })
+
   it('denies browser scope rekeys unless the sender owns a provisional source', async () => {
     const migrate = vi.spyOn(browserDriver, 'migrateBrowserScope').mockReturnValue(true)
     const { invoke } = collectHandlers()
@@ -1411,6 +1657,8 @@ describe('registerIpcHandlers', () => {
     )
 
     expect(credentialChannels.sort()).toEqual([
+      'browser-credentials:agent-sign-ins',
+      'browser-credentials:allow-saving',
       'browser-credentials:available',
       'browser-credentials:copy',
       'browser-credentials:fill-result',
@@ -1421,8 +1669,12 @@ describe('registerIpcHandlers', () => {
       'browser-credentials:import',
       'browser-credentials:list',
       'browser-credentials:list-fill-options',
+      'browser-credentials:login-submitted',
+      'browser-credentials:never-saved',
+      'browser-credentials:password-typed',
       'browser-credentials:picker',
       'browser-credentials:reveal',
+      'browser-credentials:revoke-agent-sign-in',
       'browser-credentials:show-chooser',
     ])
 
@@ -1476,6 +1728,41 @@ describe('registerIpcHandlers', () => {
 
     handler?.(browserPageEvent, report)
     expect(mockCoordinator.noteFormState).toHaveBeenCalledWith(browserPageEvent.sender, report)
+  })
+
+  it('takes a submitted login only from the built-in browser itself', async () => {
+    const { on } = collectHandlers()
+    const handler = on.get('browser-credentials:login-submitted')
+    const capture = { origin: 'https://example.com', username: 'ada', password: 'hunter2' }
+    const browserPageEvent = {
+      senderFrame: { url: 'https://example.com/login' },
+      sender: { isBrowserTab: true },
+    }
+
+    // A website or the Sim app claiming a typed password could plant one in the save prompt.
+    handler?.(evilEvent, capture)
+    handler?.(appEvent, capture)
+    handler?.(browserPageEvent, { ...capture, password: 42 })
+    expect(mockCoordinator.noteLoginSubmitted).not.toHaveBeenCalled()
+
+    handler?.(browserPageEvent, capture)
+    expect(mockCoordinator.noteLoginSubmitted).toHaveBeenCalledWith(
+      browserPageEvent.sender,
+      capture
+    )
+  })
+
+  it('takes a typed password of any length a vault entry may have', () => {
+    const { on } = collectHandlers()
+    const handler = on.get('browser-credentials:password-typed')
+    const browserPageEvent = {
+      senderFrame: { url: 'https://example.com/login' },
+      sender: { isBrowserTab: true },
+    }
+    const typed = { origin: 'https://example.com', fieldId: 'field-1', password: 'x'.repeat(600) }
+
+    handler?.(browserPageEvent, typed)
+    expect(mockCoordinator.notePasswordTyped).toHaveBeenCalledWith(browserPageEvent.sender, typed)
   })
 
   it('lists and fills only for the renderer-active browser scope', async () => {

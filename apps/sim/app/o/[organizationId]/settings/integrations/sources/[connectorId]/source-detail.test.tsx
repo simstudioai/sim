@@ -29,7 +29,7 @@ vi.mock('next/navigation', () => nextNavigationMock)
 vi.mock('@/app/o/[organizationId]/providers/organization-provider', () => organizationProviderMock)
 vi.mock('@/hooks/use-oauth-return', () => ({ useOAuthReturnForKBConnectors: vi.fn() }))
 vi.mock('@/hooks/queries/kb/connectors', () => kbConnectorsQueriesMock)
-vi.mock('@/hooks/queries/search-integrations', () => ({
+vi.mock('@/ee/sim-search/hooks/search-integrations', () => ({
   useSearchIntegrations: mocks.integrations,
 }))
 vi.mock('@/connectors/registry', () => ({
@@ -100,6 +100,8 @@ const connector: ConnectorData = {
   lastMemberSyncError: null,
   memberSyncConsecutiveFailures: 0,
   accessRewritePending: false,
+  restorableUntil: null,
+  keptDocumentRetentionHours: null,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 }

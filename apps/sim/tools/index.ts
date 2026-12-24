@@ -1,3 +1,5 @@
+import { promisify } from 'node:util'
+import { gzip } from 'node:zlib'
 import { createLogger } from '@sim/logger'
 import { isLoopbackIp, unwrapIpv6Brackets } from '@sim/security/ssrf'
 import { toNumberOrNull, toStringOrNull } from '@sim/utils/coerce'
@@ -5,8 +7,8 @@ import { describeError, getErrorMessage, toError } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import { isPlainRecord, isRecordLike, toRecord } from '@sim/utils/object'
 import { backoffWithJitter, parseRetryAfter } from '@sim/utils/retry'
-import type { FunctionExecuteBody } from '@/lib/api/contracts'
 import { getBYOKKey } from '@/lib/api-key/byok'
+import type { FunctionExecuteBody } from '@/lib/api/contracts'
 import type { InternalSandboxProfile } from '@/lib/auth/internal'
 import {
   BILLING_ATTRIBUTION_HEADER,
@@ -24,6 +26,7 @@ import {
 } from '@/lib/core/errors/database-query-error'
 import {
   classifyFailure,
+  failureLogLevel,
   inheritFailureMarks,
   logFailureOnce,
   markFailureKind,
@@ -54,7 +57,7 @@ import { getBaseUrl, getInternalApiBaseUrl } from '@/lib/core/utils/urls'
 import { collectUserFilesById, isUserFile } from '@/lib/core/utils/user-file'
 import { isSameOrigin } from '@/lib/core/utils/validation'
 import { REJECTED_TOKEN_MINIMUM_AGE_MS } from '@/lib/credentials/token-request-resilience'
-import { SIM_VIA_HEADER, serializeCallChain } from '@/lib/execution/call-chain'
+import { serializeCallChain, SIM_VIA_HEADER } from '@/lib/execution/call-chain'
 import {
   INTERNAL_EXECUTION_DEADLINE_HEADER,
   serializeExecutionDeadlineHeader,
@@ -91,9 +94,10 @@ import {
 } from '@/lib/internal/tool-operations/file-result.server'
 import { getInternalToolOperationHandler } from '@/lib/internal/tool-operations/registry.server'
 import { MAX_TOOL_RESPONSE_BODY_BYTES } from '@/lib/internal/tool-operations/response-limits'
-import type {
-  AuthorizedServiceAccountCredential,
-  InternalToolOperationContext,
+import {
+  type AuthorizedServiceAccountCredential,
+  internalToolHoldsGrants,
+  type InternalToolOperationContext,
 } from '@/lib/internal/tool-operations/types'
 import { DEFAULT_VISION_MODEL } from '@/lib/internal/vision/schema'
 import { hostedKeyMetrics } from '@/lib/monitoring/metrics'
@@ -112,14 +116,19 @@ import {
 } from '@/lib/mothership/secret-mount-policy'
 import { CredentialRevokedError } from '@/lib/oauth/credential-revoked'
 import type { CredentialTokenPayload } from '@/lib/oauth/token-resolution'
-import { governedSubjectUserId } from '@/lib/permission-groups/governed-subject'
+import {
+  governedSubjectHoldsGrants,
+  governedSubjectUserId,
+} from '@/lib/permission-groups/governed-subject'
 import { asModelVendorId } from '@/lib/permission-groups/model-vendors'
+import { assertPermissionsAllowed } from '@/lib/permission-groups/permission-check'
+import type { SentToolWrite } from '@/lib/tool-execution/audit'
 import { type FalAICostMetadata, isFalAICostSource } from '@/lib/tools/falai-pricing'
 import { billUndeliveredFalAICost, scheduleFalAICostSettlement } from '@/lib/tools/falai-settlement'
 import { resolveWorkspaceFileReference } from '@/lib/uploads/contexts/workspace/file-manager'
 import { markWorkspaceFileSecretProvenanceUnknown } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
 import { MAX_FILE_SIZE } from '@/lib/uploads/utils/validation'
-import { assertPermissionsAllowed } from '@/ee/access-control/utils/permission-check'
+import { getBlockTypesByToolName } from '@/blocks/registry'
 import { isCustomTool, isMcpTool } from '@/executor/constants'
 import { resolveSkillContent } from '@/executor/handlers/agent/skills-resolver'
 import type { ExecutionContext, UserFile } from '@/executor/types'
@@ -225,13 +234,11 @@ function resolveToolScope(
     executionId: (executionContext?.executionId ?? ctx?.executionId) as string | undefined,
     callChain: (executionContext?.callChain ?? ctx?.callChain) as string[] | undefined,
     isDeployedContext: (executionContext?.isDeployedContext ?? ctx?.isDeployedContext) as
-      | boolean
-      | undefined,
+      boolean | undefined,
     enforceCredentialAccess: (executionContext?.enforceCredentialAccess ??
       ctx?.enforceCredentialAccess) as boolean | undefined,
     copilotToolExecution: (executionContext?.copilotToolExecution ?? ctx?.copilotToolExecution) as
-      | boolean
-      | undefined,
+      boolean | undefined,
     /**
      * Defaults to what the surface's other flag already implied, so every
      * existing caller keeps its behavior: Copilot resolves both forms, and a
@@ -252,12 +259,16 @@ function resolveToolScope(
 function createInternalToolOperationContext(
   context: ExecutionContext
 ): InternalToolOperationContext {
+  const governed = governedSubjectUserId(context.userId, context)
   return {
     workflowId: context.workflowId,
     workspaceId: context.workspaceId,
     executionId: context.executionId,
     userId: context.userId,
-    governedUserId: governedSubjectUserId(context.userId, context) ?? null,
+    governedUserId: governed ?? null,
+    governedSubjectHoldsGrants: governed
+      ? governedSubjectHoldsGrants(governed, context, false)
+      : false,
     executorDelegationOrigin: context.executorDelegationOrigin,
     mcpBlockId: context.mcpBlockId,
     copilotToolExecution: context.copilotToolExecution,
@@ -1251,6 +1262,7 @@ import { normalizeToolId } from '@/tools/normalize'
  * Next.js 16 has a default middleware/proxy body limit of 10MB.
  */
 const MAX_REQUEST_BODY_SIZE_BYTES = 10 * 1024 * 1024 // 10MB
+const gzipAsync = promisify(gzip)
 
 /**
  * User-friendly error message for body size limit exceeded
@@ -1367,14 +1379,19 @@ function createExternalHttpFailure(errorInfo?: ErrorInfo, extractorId?: string):
 }
 
 /**
- * Attributes a failed in-process operation. Its status is Sim's own, not a third party's: a 4xx
- * is the author's input or code (a Function's 422), a 5xx is Sim's fault.
+ * Attributes a failed in-process operation. Its status is Sim's own: a 4xx is the author's input
+ * or code (a Function's 422) and a 5xx is Sim's fault. A 408 or 429 is the exception: it is a
+ * timeout or rate limit, passed through from upstream or from a capacity limit, and worth retrying.
  */
 function createInternalOperationFailure(errorInfo: ErrorInfo, extractorId?: string): Error {
-  return markFailureKind(
-    createTransformedErrorFromErrorInfo(errorInfo, extractorId),
-    errorInfo.status !== undefined && errorInfo.status < 500 ? 'user' : 'internal'
-  )
+  const { status } = errorInfo
+  const kind =
+    status === 408 || status === 429
+      ? 'third_party_server'
+      : status !== undefined && status < 500
+        ? 'user'
+        : 'internal'
+  return markFailureKind(createTransformedErrorFromErrorInfo(errorInfo, extractorId), kind)
 }
 
 /**
@@ -1484,6 +1501,16 @@ export interface ExecuteToolOptions {
   internalSandboxProfile?: InternalSandboxProfile
   /** Trusted runtime scope for callers that execute a tool outside the workflow engine. */
   operationContext?: InternalToolOperationContext
+  /**
+   * The run a call is made for when its caller passes no `executionContext`: names the run in the
+   * audit trail and nothing else.
+   */
+  auditRun?: ExecutionContext
+}
+
+interface ToolCallOptions extends ExecuteToolOptions {
+  /** Told of a write by a run or a chat turn once nothing is left to stop it from being sent. */
+  onWriteSent?: (write: SentToolWrite) => void
 }
 
 interface PrivateToolResponseMetadataResult {
@@ -1781,10 +1808,70 @@ function getDirectToolModel(toolId: string, params: Record<string, unknown>): st
   return typeof params.model === 'string' && params.model ? params.model : fallback
 }
 
+/**
+ * Runs one tool call. A write a workflow run or a chat turn sends is audited here, once, however
+ * many requests, retries and follow-up tool calls it takes.
+ */
 export async function executeTool(
   toolId: string,
   params: Record<string, any>,
   options: ExecuteToolOptions = {}
+): Promise<ToolResponse> {
+  const sent: { write?: SentToolWrite } = {}
+  let succeeded = false
+  try {
+    const result = await runToolCall(toolId, params, {
+      ...options,
+      onWriteSent: (write) => {
+        sent.write = write
+      },
+    })
+    succeeded = result.success
+    return result
+  } finally {
+    if (sent.write) await auditSentWrite(sent.write, succeeded)
+  }
+}
+
+/** Loaded on use: the recorder reaches the database, which the client-bundled registry must not. */
+async function auditSentWrite(write: SentToolWrite, succeeded: boolean): Promise<void> {
+  try {
+    const { recordSentToolWrite } = await import('@/lib/tool-execution/audit')
+    recordSentToolWrite(write, succeeded ? 'succeeded' : 'failed')
+  } catch (error) {
+    logger.error('Failed to load the tool execution audit', { error: getErrorMessage(error) })
+  }
+}
+
+/**
+ * Checks a call against its caller's permission group, auditing a refusal. The recorder is loaded
+ * on use, as {@link auditSentWrite} loads its own.
+ */
+async function assertToolCallPermitted(
+  permissions: Parameters<typeof assertPermissionsAllowed>[0],
+  toolId: string,
+  auditContext: InternalToolOperationContext | undefined
+): Promise<void> {
+  try {
+    await assertPermissionsAllowed(permissions)
+  } catch (error) {
+    permissions.signal?.throwIfAborted()
+    if (auditContext) {
+      try {
+        const { recordPermissionGroupRefusal } = await import('@/lib/tool-execution/refusal-audit')
+        recordPermissionGroupRefusal(error, { toolId, context: auditContext })
+      } catch (failure) {
+        logger.error('Failed to load the tool refusal audit', { error: getErrorMessage(failure) })
+      }
+    }
+    throw error
+  }
+}
+
+async function runToolCall(
+  toolId: string,
+  params: Parameters<typeof executeTool>[1],
+  options: ToolCallOptions = {}
 ): Promise<ToolResponse> {
   const parentRegistry =
     options.resolvedSecretTraceRegistry ??
@@ -1842,7 +1929,7 @@ export async function executeTool(
 async function executeToolImplementation(
   toolId: string,
   params: Record<string, any>,
-  options: ExecuteToolOptions = {}
+  options: ToolCallOptions = {}
 ): Promise<ToolResponse> {
   const {
     skipPostProcess = false,
@@ -1851,6 +1938,8 @@ async function executeToolImplementation(
     resolvedSecretTraceRegistry: explicitResolvedSecretTraceRegistry,
     internalSandboxProfile,
     operationContext: suppliedOperationContext,
+    auditRun,
+    onWriteSent,
   } = options
   /** A nested operation cannot replace the Assistant's person with workflow execution authority. */
   const executionContext =
@@ -1873,7 +1962,7 @@ async function executeToolImplementation(
   const callerContext =
     executionContext?.sideEffects && isPlainRecord(params._context) ? params._context : undefined
   const executeNestedTool: typeof executeTool = (nestedToolId, nestedParams, nestedOptions = {}) =>
-    executeTool(
+    runToolCall(
       nestedToolId,
       callerContext
         ? { ...nestedParams, _context: { ...callerContext, ...toRecord(nestedParams._context) } }
@@ -1919,15 +2008,13 @@ async function executeToolImplementation(
 
     const scope = resolveToolScope(params, executionContext)
     if (operationContext?.requestMode === 'assistant') {
-      const { assertAssistantIntegrationCall } = await import(
-        '@/lib/mothership/assistant/tool-policy'
-      )
+      const { assertAssistantIntegrationCall } =
+        await import('@/lib/mothership/assistant/tool-policy')
       const { getToolMetadata } = await import('@/tools/metadata')
       const { _context, ...modelParams } = params
       assertAssistantIntegrationCall(getToolMetadata(toolId), modelParams)
-      const { requireAssistantActionExecution } = await import(
-        '@/lib/assistant-actions/execution-scope'
-      )
+      const { requireAssistantActionExecution } =
+        await import('@/lib/assistant-actions/execution-scope')
       await requireAssistantActionExecution(operationContext, toolId, modelParams)
       scope.envReferenceMode = 'off'
       scope.userId = operationContext.userId
@@ -1950,23 +2037,48 @@ async function executeToolImplementation(
       completePendingSecretActivation = resolvedSecretTraceRegistry.beginPendingActivation()
     }
 
+    /**
+     * A call made under an operation context and outside a run (Chat, a direct API call) has no
+     * block for the executor to have judged, so the tool is judged against the blocks that expose
+     * it, and a call with no workspace by its organization's policy.
+     */
+    const callerWithoutBlock = !executionContext && operationContext !== undefined
+    const governingOrganizationId =
+      callerWithoutBlock && !scope.workspaceId ? operationContext?.organizationId : undefined
+    const toolOwnerBlockTypes =
+      callerWithoutBlock && !toolKind ? getBlockTypesByToolName(normalizedToolId) : undefined
+    /** A run decides whose grants count; a call outside one counts its acting person's own. */
+    const grantAuthority = executionContext
+      ? { ctx: executionContext }
+      : {
+          grants: Boolean(
+            operationContext &&
+            scope.userId &&
+            internalToolHoldsGrants(operationContext, scope.userId)
+          ),
+        }
+
     // Runs for ALL tools (not just kinded ones) so the per-tool `deniedTools`
-    // denylist is enforced alongside the existing mcp/custom/skill gates.
-    if (scope.userId && scope.workspaceId) {
+    // denylist is enforced alongside the existing mcp/custom/skill gates. A call with no person,
+    // such as an enrichment cell a workspace API key started, is held to the group alone.
+    const refusalContext =
+      operationContext ?? (auditRun && createInternalToolOperationContext(auditRun))
+    if (scope.workspaceId || governingOrganizationId) {
       effectiveSignal?.throwIfAborted()
-      try {
-        await assertPermissionsAllowed({
+      await assertToolCallPermitted(
+        {
           userId: scope.userId,
           workspaceId: scope.workspaceId,
+          organizationId: governingOrganizationId,
           toolId: normalizedToolId,
           toolKind,
-          ctx: executionContext,
+          toolOwnerBlockTypes,
+          ...grantAuthority,
           signal: effectiveSignal,
-        })
-      } catch (error) {
-        effectiveSignal?.throwIfAborted()
-        throw error
-      }
+        },
+        normalizedToolId,
+        refusalContext
+      )
     }
 
     if (normalizedToolId === 'load_skill') {
@@ -2062,16 +2174,20 @@ async function executeToolImplementation(
         ? tool.hosting?.byokProviderId
         : undefined
     )
-    if ((directModel || modelVendor) && scope.userId && scope.workspaceId) {
+    if ((directModel || modelVendor) && scope.workspaceId) {
       effectiveSignal?.throwIfAborted()
-      await assertPermissionsAllowed({
-        userId: scope.userId,
-        workspaceId: scope.workspaceId,
-        model: directModel,
-        modelVendor,
-        ctx: executionContext,
-        signal: effectiveSignal,
-      })
+      await assertToolCallPermitted(
+        {
+          userId: scope.userId,
+          workspaceId: scope.workspaceId,
+          model: directModel,
+          modelVendor,
+          ...grantAuthority,
+          signal: effectiveSignal,
+        },
+        normalizedToolId,
+        refusalContext
+      )
     }
 
     /**
@@ -2105,6 +2221,8 @@ async function executeToolImplementation(
     if (contextParams.oauthCredential) {
       contextParams.credential = contextParams.oauthCredential
     }
+    /** The credential the call uses, by the id the rest of the audit trail knows it by. */
+    let auditedCredentialId = toStringOrNull(contextParams.credential) ?? undefined
     if (operationContext?.requestMode === 'assistant' && tool.personalToken) {
       if (typeof window !== 'undefined' || !operationContext.workspaceId) {
         throw new Error('Personal tokens require a trusted workspace execution context')
@@ -2128,7 +2246,7 @@ async function executeToolImplementation(
     let refreshCredential: ((signal: AbortSignal) => Promise<void>) | undefined
     // Set only by the credential resolution below, never from tool params.
     let authorizedServiceAccountCredential: AuthorizedServiceAccountCredential | undefined
-    let connectionMissesScopes = false
+    let connectionMissingScopes: string[] = []
     if (contextParams.credential) {
       logger.info('Resolving tool access token', { requestId, toolId: normalizedToolId })
       try {
@@ -2163,9 +2281,8 @@ async function executeToolImplementation(
            * runner below: the resolver pulls the db/audit dependency graph, which must
            * never enter the client-bundled tool registry.
            */
-          const { resolveExecutorCredentialToken } = await import(
-            '@/executor/utils/credential-token'
-          )
+          const { resolveExecutorCredentialToken } =
+            await import('@/executor/utils/credential-token')
           const data: CredentialTokenPayload = await waitWithAbort(
             resolveExecutorCredentialToken({
               requestId,
@@ -2178,7 +2295,9 @@ async function executeToolImplementation(
               scopes: providerScopes,
               impersonateEmail,
               enforceCredentialAccess,
+              viaChat: scope.copilotToolExecution === true,
               executorDelegationOrigin: executionContext?.executorDelegationOrigin,
+              auditContext: operationContext,
               ...(operationContext?.copilotToolExecution
                 ? { copilotExecutionContext: operationContext }
                 : {}),
@@ -2187,6 +2306,7 @@ async function executeToolImplementation(
           )
 
           signal?.throwIfAborted()
+          auditedCredentialId = data.credentialId ?? credentialId
 
           if (credentialTool.oauth?.credentialKind) {
             const actualCredentialKind =
@@ -2213,7 +2333,7 @@ async function executeToolImplementation(
             data.credentialType === 'service_account' && credentialTool.oauth
               ? { credentialId, service: credentialTool.oauth.provider }
               : undefined
-          connectionMissesScopes = Boolean(data.missingScopes?.length)
+          connectionMissingScopes = data.missingScopes ?? []
           for (const paramId of credentialTool.oauth?.authoritativeParams ?? []) {
             contextParams[paramId] = undefined
           }
@@ -2292,7 +2412,7 @@ async function executeToolImplementation(
       } catch (error: any) {
         // A revoked credential is the user's to reconnect; the resolver already logged it.
         if (!(error instanceof CredentialRevokedError)) {
-          logger.error(`Error fetching access token for ${toolId}:`, {
+          logger[failureLogLevel(error)](`Error fetching access token for ${toolId}:`, {
             requestId,
             error: toError(error).message,
           })
@@ -2418,9 +2538,8 @@ async function executeToolImplementation(
 
     if (normalizedToolId === 'deployed_block_executor') {
       logger.info(`Running custom block tool ${toolId}`, { requestId })
-      const { runCustomBlockTool } = await import(
-        '@/executor/handlers/workflow/custom-block-tool-runner'
-      )
+      const { runCustomBlockTool } =
+        await import('@/executor/handlers/workflow/custom-block-tool-runner')
       // Forward the INVOKING run's identifiers so the child's log correlation
       // names a real execution instead of a freshly-minted phantom id. Taken
       // from the server-resolved scope, never from model-supplied params.
@@ -2459,6 +2578,25 @@ async function executeToolImplementation(
           duration: endTime.getTime() - startTime.getTime(),
         },
       }
+    }
+
+    /** A direct call is audited by the use case that authorized its caller. */
+    const auditContext =
+      executionContext || operationContext?.copilotToolExecution
+        ? operationContext
+        : auditRun && createInternalToolOperationContext(auditRun)
+    if (
+      onWriteSent &&
+      auditContext &&
+      tool.effect === 'write' &&
+      !tool.readsWhen?.(contextParams)
+    ) {
+      onWriteSent({
+        toolId: normalizedToolId,
+        toolName: tool.name,
+        credentialId: auditedCredentialId,
+        context: auditContext,
+      })
     }
 
     if (tool.operation) {
@@ -2512,7 +2650,8 @@ async function executeToolImplementation(
             requestId
           )
         }
-        if (connectionMissesScopes) await explainMissingScopes(error, tool)
+        if (connectionMissingScopes.length > 0)
+          await explainMissingScopes(error, tool, connectionMissingScopes)
         throw error
       })
 
@@ -2619,7 +2758,8 @@ async function executeToolImplementation(
               requestId
             )
           }
-          if (connectionMissesScopes) await explainMissingScopes(error, tool)
+          if (connectionMissingScopes.length > 0)
+            await explainMissingScopes(error, tool, connectionMissingScopes)
           throw error
         })
 
@@ -3302,9 +3442,8 @@ async function expireRefusedCoordinatedToken(
   requestId: string
 ): Promise<void> {
   try {
-    const { invalidateCoordinatedClientToken } = await import(
-      '@/lib/credentials/coordinated-client-token'
-    )
+    const { invalidateCoordinatedClientToken } =
+      await import('@/lib/credentials/coordinated-client-token')
     await invalidateCoordinatedClientToken(accessToken, {
       minimumAgeMs: REJECTED_TOKEN_MINIMUM_AGE_MS,
     })
@@ -3348,17 +3487,23 @@ async function explainExpiredServiceAccountToken(
 }
 
 /**
- * Makes a 401 or 403 for a connection that lacks a scope the tool needs ask for a reconnect. The
- * error is edited in place, so it keeps the provider's status and body and its log attribution.
- * Any other failure is left unchanged.
+ * Makes a 401 or 403 for a connection that lacks scopes the tool needs name them and ask for a
+ * reconnect. The error is edited in place, so it keeps the provider's status and body and its log
+ * attribution. Any other failure is left unchanged.
  */
-async function explainMissingScopes(error: unknown, tool: ToolDefinition): Promise<void> {
+async function explainMissingScopes(
+  error: unknown,
+  tool: ToolDefinition,
+  missingScopes: string[]
+): Promise<void> {
   if (!(error instanceof Error) || !('status' in error) || !tool.oauth) return
   if (error.status !== 401 && error.status !== 403) return
   const { getServiceConfigByProviderId } = await import('@/lib/oauth/utils')
   const { provider } = tool.oauth
   const name = getServiceConfigByProviderId(provider)?.name ?? provider
-  error.message = `This ${name} account was connected without a permission this action needs. Reconnect ${name} to grant it, or ask your admin if your organization blocks it. ${name} answered: ${error.message}`
+  const one = missingScopes.length === 1
+  const them = one ? 'it' : 'them'
+  error.message = `This ${name} account was connected without ${one ? 'a permission' : 'permissions'} this action needs: ${missingScopes.join(', ')}. Reconnect ${name} to grant ${them}, or ask your admin if your organization blocks ${them}. ${name} answered: ${error.message}`
 }
 
 /**
@@ -3419,6 +3564,10 @@ async function executeToolRequest(
     }
 
     validateRequestBodySize(requestParams.body)
+    const wireBody =
+      requestParams.body && requestParams.bodyEncoding === 'gzip'
+        ? await gzipAsync(requestParams.body)
+        : requestParams.body
 
     const headersRecord: Record<string, string> = {}
     headers.forEach((value, key) => {
@@ -3459,7 +3608,7 @@ async function executeToolRequest(
           profile: 'requestTarget',
           method: requestParams.method,
           headers: headersRecord,
-          body: requestParams.body ?? undefined,
+          body: wireBody ?? undefined,
           timeout: requestParams.timeout,
           maxResponseBytes,
           signal,

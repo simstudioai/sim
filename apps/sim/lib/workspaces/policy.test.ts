@@ -50,9 +50,10 @@ const { mockAcquirePermissionGroupOrgLock } = permissionGroupLocksMockFns
 const { mockGetOrganizationSubscription } = billingCoreMockFns
 const { mockGetHighestPrioritySubscription } = billingPlanMockFns
 
-afterAll(resetDbChainMock)
-
-afterAll(resetEnvFlagsMock)
+afterAll(() => {
+  resetEnvFlagsMock()
+  resetDbChainMock()
+})
 
 describe('lockWorkspaceCreationContext', () => {
   it('locks the destination organization and user before rejecting a stale org-mode policy', async () => {
@@ -72,6 +73,7 @@ describe('lockWorkspaceCreationContext', () => {
     expect(mockAcquireOrganizationUserMutationLocks).toHaveBeenCalledWith(tx, {
       userId: 'user-1',
       organizationIds: ['org-1'],
+      organizationLock: 'exclusive',
     })
     expect(mockGetUserOrganization).toHaveBeenCalledWith('user-1', tx)
     expect(mockAcquireOrganizationUserMutationLocks.mock.invocationCallOrder[0]).toBeLessThan(
@@ -110,7 +112,7 @@ describe('lockWorkspaceCreationContext', () => {
     setEnvFlags({ isBillingEnabled: false })
     mockAcquireOrganizationUserMutationLocks.mockResolvedValue(undefined)
     mockAcquirePermissionGroupOrgLock.mockResolvedValue(undefined)
-    mockGetUserOrganization.mockResolvedValue({ organizationId: 'org-1', role: 'member' })
+    mockGetUserOrganization.mockResolvedValue({ organizationId: 'org-1', role: 'admin' })
     mockGetEntitledOrganizationPermissionConfig.mockResolvedValue(null)
     const tx = {} as DbOrTx
 
@@ -179,42 +181,13 @@ describe('getWorkspaceCreationPolicy', () => {
     expect(result.blockedReasonCode).toBe('permission-group-denied')
     expect(mockGetEntitledOrganizationPermissionConfig).toHaveBeenCalledWith(
       'org-1',
+      'user-1',
       dbChainMock.db
     )
     // Carried on the policy so creation reuses it instead of re-reading the
     // entitlement: React's `cache()` memo does not span the two calls.
     expect(result.governingPermissionGroupOrganizationId).toBe('org-1')
   })
-
-  it.each(['owner', 'admin'])(
-    'lets an organization %s create an organization workspace the group withholds from members',
-    async (role) => {
-      mockGetUserOrganization.mockResolvedValue({
-        organizationId: 'org-1',
-        role,
-        memberId: 'member-1',
-      })
-      mockIsOrganizationPermissionRegimeActive.mockResolvedValue(true)
-      mockGetEntitledOrganizationPermissionConfig.mockResolvedValue({
-        disableWorkspaceCreation: true,
-      })
-      mockGetOrganizationSubscription.mockResolvedValue({
-        id: 'sub-1',
-        plan: 'enterprise',
-        status: 'active',
-        referenceId: 'org-1',
-      })
-      queueTableRows(member, [{ userId: 'owner-1' }])
-
-      const result = await getWorkspaceCreationPolicy({ userId: 'user-1' })
-
-      expect(result).toMatchObject({
-        canCreate: true,
-        workspaceMode: WORKSPACE_MODE.ORGANIZATION,
-        organizationId: 'org-1',
-      })
-    }
-  )
 
   it('governs the personal workspace a scoped-group member would otherwise escape into', async () => {
     mockGetUserOrganization.mockResolvedValue({
@@ -266,32 +239,6 @@ describe('getWorkspaceCreationPolicy', () => {
     expect(result.canCreate).toBe(false)
     expect(result.blockedReasonCode).toBe('organization-subscription-inactive')
     expect(result.status).toBe(403)
-  })
-
-  it('keeps the personal fallback for the owner of a lapsed organization that restricts creation', async () => {
-    mockGetUserOrganization.mockResolvedValue({
-      organizationId: 'org-1',
-      role: 'owner',
-      memberId: 'member-1',
-    })
-    mockIsOrganizationPermissionRegimeActive.mockResolvedValue(true)
-    mockGetEntitledOrganizationPermissionConfig.mockResolvedValue({
-      disableWorkspaceCreation: true,
-    })
-    mockGetOrganizationSubscription.mockResolvedValue({
-      id: 'sub-1',
-      plan: 'enterprise',
-      status: 'past_due',
-      referenceId: 'org-1',
-    })
-
-    const result = await getWorkspaceCreationPolicy({ userId: 'user-1' })
-
-    expect(result).toMatchObject({
-      canCreate: true,
-      workspaceMode: WORKSPACE_MODE.PERSONAL,
-      organizationId: null,
-    })
   })
 
   it('lets an owner of a lapsed organization fall back to their personal plan', async () => {

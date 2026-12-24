@@ -51,12 +51,27 @@ import {
   extractResponseToolCalls,
   isMaxOutputTokensIncompleteResponse,
   parseResponsesUsage,
+  responseContainsFunctionCall,
   type ResponsesInputItem,
   type ResponsesToolCall,
-  responseContainsFunctionCall,
   toOpenAIModelUsage,
   toResponsesToolChoice,
 } from './utils'
+
+/**
+ * A non-OK `/v1/responses` answer. `status` is the upstream HTTP status, kept as a number so the
+ * failure can be attributed (a rejected key, a provider outage) without parsing the message.
+ */
+class ResponsesApiError extends Error {
+  constructor(
+    providerLabel: string,
+    readonly status: number,
+    detail: string
+  ) {
+    super(`${providerLabel} API error (${status}): ${detail}`)
+    this.name = 'ResponsesApiError'
+  }
+}
 
 /**
  * Rejects a `/v1/responses` body reporting a generation that did not succeed — the
@@ -497,7 +512,7 @@ export async function executeResponsesProviderRequest(
       ? stripReasoningSummary(body)
       : null
     if (!strippedBody) {
-      throw new Error(`${config.providerLabel} API error (${response.status}): ${message}`)
+      throw new ResponsesApiError(config.providerLabel, response.status, message)
     }
 
     reasoningSummariesUnavailable = true
@@ -508,9 +523,7 @@ export async function executeResponsesProviderRequest(
     const retryResponse = await post(strippedBody, abortSignal, startedAt)
     if (!retryResponse.ok) {
       const retryMessage = await parseErrorResponse(retryResponse, startedAt)
-      throw new Error(
-        `${config.providerLabel} API error (${retryResponse.status}): ${retryMessage}`
-      )
+      throw new ResponsesApiError(config.providerLabel, retryResponse.status, retryMessage)
     }
     return retryResponse
   }

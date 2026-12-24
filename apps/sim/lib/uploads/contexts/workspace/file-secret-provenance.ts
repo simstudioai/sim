@@ -1,9 +1,9 @@
 import { db } from '@sim/db'
 import {
   type StoredWorkspaceFileSecretProvenanceEntry,
-  type WorkspaceFileSecretProvenanceEntry,
-  workspaceFileSecretProvenance,
   workspaceFiles,
+  workspaceFileSecretProvenance,
+  type WorkspaceFileSecretProvenanceEntry,
   workspaceFileVersion,
 } from '@sim/db/schema'
 import { compareStrings } from '@sim/utils/string'
@@ -65,8 +65,7 @@ export type WorkspaceFileSecretProvenancePolicy =
   | { mode: 'reinstate'; snapshot: WorkspaceFileSecretProvenanceSnapshot }
 
 export type WorkspaceFileSecretProvenanceWriteDecision =
-  | { safe: true; provenance: WorkspaceFileSecretProvenance }
-  | { safe: false }
+  { safe: true; provenance: WorkspaceFileSecretProvenance } | { safe: false }
 
 export interface WorkspaceFileSecretProvenanceRepresentation {
   sourceProvenance: ResolvedSecretTraceProvenanceV1
@@ -225,15 +224,14 @@ function normalizeExactEntries(
 function serializeExactEntriesForStorage(
   entries: readonly WorkspaceFileSecretProvenanceEntry[]
 ): StoredWorkspaceFileSecretProvenanceEntry[] {
-  return normalizeExactEntries(entries).map(
-    (entry): StoredWorkspaceFileSecretProvenanceEntry =>
-      entry.name
-        ? { ...entry, name: entry.name }
-        : {
-            ...entry,
-            name: ANONYMOUS_WORKSPACE_FILE_SECRET_STORAGE_NAME,
-            anonymous: true,
-          }
+  return normalizeExactEntries(entries).map((entry): StoredWorkspaceFileSecretProvenanceEntry =>
+    entry.name
+      ? { ...entry, name: entry.name }
+      : {
+          ...entry,
+          name: ANONYMOUS_WORKSPACE_FILE_SECRET_STORAGE_NAME,
+          anonymous: true,
+        }
   )
 }
 
@@ -253,8 +251,7 @@ export async function createWorkspaceFileSecretProvenanceFromRegistry(
   registry: ResolvedSecretTraceRegistry | undefined,
   persistedValue: unknown,
   destinationScope:
-    | { userId: string; workspaceId: string }
-    | { userId: string; workspaceId?: undefined },
+    { userId: string; workspaceId: string } | { userId: string; workspaceId?: undefined },
   sourceValue: unknown = persistedValue,
   representations: readonly WorkspaceFileSecretProvenanceRepresentation[] = [],
   representationsComplete = true

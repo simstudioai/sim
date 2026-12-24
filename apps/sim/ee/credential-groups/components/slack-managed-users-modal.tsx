@@ -15,7 +15,6 @@ import {
 import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryClient } from '@tanstack/react-query'
 import { SlackIcon } from '@/components/icons'
-import { SlackSearchSetupWizard } from '@/components/integrations/slack-search-setup-wizard'
 import type { WorkspaceCredential } from '@/lib/api/contracts'
 import type { OrganizationCredential } from '@/lib/api/contracts/organization-credentials'
 import { resourceScopeFields, resourceScopeFromOwner } from '@/lib/core/resource-scope'
@@ -28,10 +27,11 @@ import {
 import { isDesktopApp } from '@/lib/desktop'
 import { connectDesktopSource } from '@/lib/desktop/source-connect'
 import { ConnectSlackBotModal } from '@/app/workspace/[workspaceId]/integrations/components/connect-slack-bot-modal/connect-slack-bot-modal'
+import { useSearchIntegrations } from '@/ee/sim-search/hooks/search-integrations'
+import { SlackSearchSetupWizard } from '@/ee/slack-search/components/slack-search-setup-wizard'
+import { useSlackSearchInstallations } from '@/ee/slack-search/hooks/slack-search'
 import { useStartSlackCredentialGroupConfiguration } from '@/hooks/queries/credential-groups'
 import { useOrganizationAccounts } from '@/hooks/queries/organization-accounts'
-import { useSearchIntegrations } from '@/hooks/queries/search-integrations'
-import { useSlackSearchInstallations } from '@/hooks/queries/slack-search'
 import { credentialGroupKeys } from '@/hooks/queries/utils/credential-group-queries'
 import { organizationAccountsKeys } from '@/hooks/queries/utils/organization-accounts-keys'
 import { slackSearchKeys } from '@/hooks/queries/utils/slack-search-keys'
@@ -67,7 +67,7 @@ function getSlackManagedUsersFailureNotification(reason?: string): {
 } {
   return reason === 'provider_error'
     ? { message: 'Slack authorization canceled', variant: 'warning' }
-    : { message: 'Slack app verification failed. Please try again.', variant: 'error' }
+    : { message: 'Slack app verification failed. Try again.', variant: 'error' }
 }
 
 /** `optionActive` is undefined until the organization has a Slack sign-in option. */
@@ -76,7 +76,7 @@ function memberAccountsMessage(previousAppSetup: boolean, optionActive: boolean 
     return 'Remove app setup on the Slack source to clear the previous Slack app first.'
   if (optionActive === undefined) return 'Verify member permissions in your Slack workspace.'
   if (!optionActive) return 'Enable Slack in Credential Groups first.'
-  return 'Verify member permissions. Members will need to reconnect if their app or permissions change.'
+  return 'Verify member permissions. Members must reconnect if the app or permissions change.'
 }
 
 function isSlackManagedUsersMessage(value: unknown): value is SlackManagedUsersMessage {
@@ -141,14 +141,14 @@ export function SlackManagedUsersModal({
     memberGroup?.id === credentialGroupId
   const sharedAppCanAuthorize = Boolean(
     sharedAppInstalled &&
-      apps.isSuccess &&
-      !apps.isFetching &&
-      !apps.error &&
-      apps.data?.sharedAppAvailable &&
-      selectedApp.enabled &&
-      !selectedApp.needsValidation &&
-      memberSetupSettled &&
-      memberOption?.status === 'active'
+    apps.isSuccess &&
+    !apps.isFetching &&
+    !apps.error &&
+    apps.data?.sharedAppAvailable &&
+    selectedApp.enabled &&
+    !selectedApp.needsValidation &&
+    memberSetupSettled &&
+    memberOption?.status === 'active'
   )
   const memberOnlyCanAuthorize =
     sharedAppWithoutBot &&
@@ -244,7 +244,7 @@ export function SlackManagedUsersModal({
       (!organizationSetup &&
         (!verifiedCredentialId || message.slackBotCredentialId !== verifiedCredentialId))
     ) {
-      toast.error('Slack app verification failed. Please try again.')
+      toast.error('Slack app verification failed. Try again.')
       return
     }
     if (!organizationSetup && !bots.some((bot) => bot.id === verifiedCredentialId)) {
@@ -407,7 +407,7 @@ export function SlackManagedUsersModal({
         expectedState.current = null
         expectedCredentialId.current = null
         setPending(false)
-        toast.error('Slack authorization expired. Please try again.')
+        toast.error('Slack authorization expired. Try again.')
       }, AUTHORIZATION_TIMEOUT_MS)
     } catch (authorizationError) {
       if (popup.current !== opened) return
@@ -472,7 +472,7 @@ export function SlackManagedUsersModal({
           {organizationSetup ? (
             checkingSetup ? (
               <ChipModalField type='custom' title='Sim Search app'>
-                <p role='status' className='text-[var(--text-secondary)] text-sm'>
+                <p role='status' className='text-sm text-[var(--text-secondary)]'>
                   Checking the installed Slack app…
                 </p>
               </ChipModalField>
@@ -488,7 +488,7 @@ export function SlackManagedUsersModal({
               </ChipModalField>
             ) : sharedAppWithoutBot ? (
               <ChipModalField type='custom' title='Member accounts'>
-                <p className='text-[var(--text-secondary)] text-sm'>
+                <p className='text-sm text-[var(--text-secondary)]'>
                   {memberAccountsMessage(
                     previousAppSetup,
                     memberOption && memberOption.status === 'active'
@@ -497,7 +497,7 @@ export function SlackManagedUsersModal({
               </ChipModalField>
             ) : needsApp ? (
               <ChipModalField type='custom' title='Install Sim Search first'>
-                <p className='text-[var(--text-secondary)] text-sm'>
+                <p className='text-sm text-[var(--text-secondary)]'>
                   Install the Sim Search app in your Slack workspace to use the bot and connect
                   Slack accounts.
                 </p>
@@ -521,18 +521,18 @@ export function SlackManagedUsersModal({
                   />
                 ) : (
                   <ChipModalField type='custom' title='Sim Search app'>
-                    <p className='text-[var(--text-body)] text-sm'>
+                    <p className='text-sm text-[var(--text-body)]'>
                       Installed in {selectedApp?.teamName}
                     </p>
                   </ChipModalField>
                 )}
                 <ChipModalField type='custom' title='Member accounts'>
-                  <p className='text-[var(--text-secondary)] text-sm'>
+                  <p className='text-sm text-[var(--text-secondary)]'>
                     {sharedAppInstalled
                       ? sharedAppNeedsUpdate
-                        ? 'Verify member permissions. Members will need to reconnect if their app or permissions change.'
+                        ? 'Verify member permissions. Members must reconnect if the app or permissions change.'
                         : 'The Sim Search installation needs attention. Manage the app to finish setup.'
-                      : 'Verify member permissions. Members will need to reconnect if their app or permissions change.'}
+                      : 'Verify member permissions. Members must reconnect if the app or permissions change.'}
                   </p>
                   {selectedApp && (
                     <Chip onClick={() => setAppSetupOpen(true)} disabled={pending}>
@@ -598,7 +598,7 @@ export function SlackManagedUsersModal({
                     title='Client ID'
                     value={clientId}
                     onChange={setClientId}
-                    placeholder='Paste the Client ID'
+                    placeholder='Paste the client ID'
                     autoComplete='off'
                     disabled={pending}
                     required
@@ -606,10 +606,10 @@ export function SlackManagedUsersModal({
                   <ChipModalField
                     type='input'
                     inputType='password'
-                    title='Client Secret'
+                    title='Client secret'
                     value={clientSecret}
                     onChange={setClientSecret}
-                    placeholder='Paste the Client Secret'
+                    placeholder='Paste the client secret'
                     autoComplete='off'
                     disabled={pending}
                     required

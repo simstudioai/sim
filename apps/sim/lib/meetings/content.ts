@@ -1,29 +1,30 @@
 import { db } from '@sim/db'
 import {
   meeting,
-  meetingAttendee,
   meetingNote,
   meetingSegment,
+  meetingSpeaker,
   meetingSummary,
   user,
 } from '@sim/db/schema'
+import { formatElapsed } from '@sim/utils/formatting'
 import { and, asc, desc, eq, gte, isNull, lte, type SQL, sql } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import { type MeetingReader, readableMeetings, transcriptUnavailable } from '@/lib/meetings/access'
+import { selectAttendees } from '@/lib/meetings/attendees'
 import {
+  MEETING_IMPORT_SOURCE_NAMES,
+  MEETING_INVITE_MAX_LENGTH,
   MEETING_LINE_OVERHEAD_BYTES,
   MEETING_TRANSCRIPT_READ_MAX_BYTES,
 } from '@/lib/meetings/constants'
 import { MeetingNotFoundError } from '@/lib/meetings/errors'
-import { lineColumns } from '@/lib/meetings/lines'
-import { formatOffset } from '@/lib/meetings/offset'
+import { lineColumns, namesLine, speakerNameColumn } from '@/lib/meetings/lines'
 
 /** Characters shown of what a person can write without limit. */
 const SUMMARY_CHARACTERS = 100_000
 const NOTES_CHARACTERS = 100_000
-const INVITE_CHARACTERS = 20_000
 const GIST_CHARACTERS = 2_000
-const ATTENDEES = 200
 const EARLIER_LEFT_OUT = '[Earlier lines are left out: the meeting is too long to show whole.]'
 const LATER_LEFT_OUT = '[Later lines are left out: the meeting is too long to show whole.]'
 const REST_LEFT_OUT = '[The rest is left out.]'
@@ -33,7 +34,7 @@ const LINES_PER_PART = 100
 export type MeetingLine = Pick<
   typeof meetingSegment.$inferSelect,
   'seq' | 'capture' | 'kind' | 'track' | 'speakerLabel' | 'text' | 'startMs' | 'endMs'
->
+> & { speakerName: string | null }
 
 /**
  * As many lines of a transcript as fit in one read, in order: those that follow line `from`, or the
@@ -46,12 +47,13 @@ function transcriptLines(where: SQL | undefined, from: number | undefined) {
       ...lineColumns,
       total: sql<number>`count(*) OVER ()`.mapWith(Number).as('total'),
       bytes:
-        sql<number>`sum(octet_length(${meetingSegment.text}) + ${MEETING_LINE_OVERHEAD_BYTES}) OVER (ORDER BY ${nearest})`
+        sql<number>`sum(octet_length(${meetingSegment.text}) + coalesce(octet_length(${speakerNameColumn}), 0) + ${MEETING_LINE_OVERHEAD_BYTES}) OVER (ORDER BY ${nearest})`
           .mapWith(Number)
           .as('bytes'),
     })
     .from(meetingSegment)
     .innerJoin(meeting, eq(meeting.id, meetingSegment.meetingId))
+    .leftJoin(meetingSpeaker, namesLine)
     .where(and(where, from === undefined ? undefined : gte(meetingSegment.seq, from)))
     .as('measured')
   return db
@@ -83,6 +85,7 @@ export async function readMeetingContent(
         id: meeting.id,
         title: meeting.title,
         status: meeting.status,
+        importSource: meeting.importSource,
         startedAt: meeting.startedAt,
         updatedAt: meeting.updatedAt,
         timeZone: meeting.timeZone,
@@ -95,7 +98,7 @@ export async function readMeetingContent(
         notes: leading(meetingNote.content, NOTES_CHARACTERS),
         invite: leading(
           sql`CASE WHEN ${isOwner} THEN ${meeting.calendarEvent} ->> 'description' END`,
-          INVITE_CHARACTERS
+          MEETING_INVITE_MAX_LENGTH
         ),
       })
       .from(meeting)
@@ -103,13 +106,7 @@ export async function readMeetingContent(
       .leftJoin(meetingSummary, eq(meetingSummary.meetingId, meeting.id))
       .leftJoin(meetingNote, and(eq(meetingNote.meetingId, meeting.id), isOwner))
       .where(readable),
-    db
-      .select({ name: meetingAttendee.name, email: meetingAttendee.email })
-      .from(meetingAttendee)
-      .innerJoin(meeting, eq(meeting.id, meetingAttendee.meetingId))
-      .where(readable)
-      .orderBy(asc(meetingAttendee.email))
-      .limit(ATTENDEES),
+    selectAttendees(readable),
     transcriptLines(and(readable, isNull(transcriptUnavailable(reader))), fromLine),
   ])
   if (!row) throw new MeetingNotFoundError()
@@ -120,10 +117,10 @@ export async function readMeetingContent(
 export type MeetingContent = Awaited<ReturnType<typeof readMeetingContent>>
 
 export function formatMeetingLine(line: Omit<MeetingLine, 'seq' | 'capture'>): string {
-  const time = formatOffset(line.startMs)
-  if (line.kind === 'gap') return `[${time} to ${formatOffset(line.endMs)}: audio lost]`
-  const voice =
-    line.track === 'me' ? 'Me' : line.speakerLabel ? `Others (${line.speakerLabel})` : 'Others'
+  const time = formatElapsed(line.startMs)
+  if (line.kind === 'gap') return `[${time} to ${formatElapsed(line.endMs)}: audio lost]`
+  const speaker = line.speakerName ?? line.speakerLabel
+  const voice = line.track === 'me' ? 'Me' : speaker ? `Others (${speaker})` : 'Others'
   return `[${time}] ${voice}: ${line.text}`
 }
 
@@ -148,12 +145,13 @@ export function formatTranscript({
       ? LATER_LEFT_OUT
       : transcriptFullAtMs === null
         ? undefined
-        : `[The transcript is full and ends at ${formatOffset(transcriptFullAtMs)}. What was said after that is not known.]`
+        : `[The transcript is full and ends at ${formatElapsed(transcriptFullAtMs)}. What was said after that is not known.]`
   if (ending && parts.length) parts.push(`${parts.pop()}\n${ending}`)
   return parts
 }
 
 const TRANSCRIPT_UNAVAILABLE = {
+  imported: 'None: the meeting was imported without one.',
   sharing_off: 'Not available: the organization has turned off sharing transcripts.',
   retention: "Not available: deleted under the organization's retention policy.",
 } as const
@@ -189,13 +187,22 @@ function transcriptNotice(
 const section = (title: string, text: string | null | undefined) =>
   text?.trim() ? `# ${title}\n${text.trim()}` : undefined
 
+/** The summary, or that an imported meeting has none: one recorded in Sim may still get its own. */
+function summaryText({ gist, body, importSource }: MeetingContent): string | null {
+  if (gist !== null) return `${gist}\n\n${body}`
+  return importSource && 'None: the meeting was imported without one.'
+}
+
 /** A meeting's details, summary and, for its owner, notes and invite: all but the transcript. */
 export function formatMeetingDetails(content: MeetingContent): string {
+  const origin = content.importSource
+    ? `Imported from ${MEETING_IMPORT_SOURCE_NAMES[content.importSource]} by`
+    : 'Recorded by'
   const facts = [
     `Title: ${content.title}`,
     `Started: ${formatMeetingStart(content, 'short')} (${content.timeZone})`,
     `Status: ${STATUS[content.status]}`,
-    `Recorded by: ${content.ownerName}${content.isOwner ? ', the person asking' : ''}`,
+    `${origin}: ${content.ownerName}${content.isOwner ? ', the person asking' : ''}`,
     ...(content.attendees.length
       ? [
           `Invited: ${content.attendees
@@ -208,7 +215,7 @@ export function formatMeetingDetails(content: MeetingContent): string {
   return [
     section('Meeting', facts.join('\n')),
     section('Transcript', notice),
-    section('Summary', content.gist === null ? null : `${content.gist}\n\n${content.body}`),
+    section('Summary', summaryText(content)),
     section("The person's private notes", content.notes),
     section('Calendar invite, seen only by the person', content.invite),
   ]

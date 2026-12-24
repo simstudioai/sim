@@ -4,12 +4,13 @@ import { type ReactNode, type RefObject, useCallback, useMemo, useRef, useState 
 import { usePrefersReducedMotion } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
+import dynamic from 'next/dynamic'
 import {
   AGENT_STREAM_PROTOCOL_HEADER,
   AGENT_STREAM_PROTOCOL_V1,
   CHAT_OUTPUT_PROTOCOL_V1,
 } from '@/lib/workflows/streaming/agent-stream-protocol'
-import { DesktopTitleBarLane } from '@/app/_shell/desktop-title-bar'
+import { VerifyEmailRequired } from '@/app/(auth)/components'
 import {
   ChatErrorState,
   ChatHeader,
@@ -28,10 +29,13 @@ import {
 import { useChatStreaming } from '@/app/(interfaces)/chat/hooks'
 import { readFileAsDataUrl } from '@/app/(interfaces)/chat/utils'
 import { InterfacesShell } from '@/app/(interfaces)/components'
-import SSOAuth from '@/ee/sso/components/sso-auth'
+import { DesktopTitleBarLane } from '@/app/_shell/desktop-title-bar'
 import { useDeployedChatConfig } from '@/hooks/queries/chats'
 import { useGitHubStars } from '@/hooks/queries/github-stars'
 import { useMobileViewport } from '@/hooks/use-mobile-viewport'
+
+/** Loaded only for a chat that requires SSO. */
+const SSOAuth = dynamic(() => import('@/ee/sso/components/sso-auth'), { loading: () => null })
 
 const logger = createLogger('ChatClient')
 
@@ -332,6 +336,10 @@ export default function ChatClient({ identifier }: { identifier: string }) {
         <ChatErrorState error={CHAT_ERROR_MESSAGES.CHAT_UNAVAILABLE} />
       </InterfacesShell>
     )
+  }
+
+  if (chatConfigResult?.kind === 'verify_email') {
+    return <VerifyEmailRequired {...chatConfigResult.step} returnTo={`/chat/${identifier}`} />
   }
 
   if (authRequired) {

@@ -46,7 +46,7 @@ vi.mock('@/lib/guardrails/validate-regex', () => ({ validateRegex: mocks.validat
 vi.mock('@/lib/guardrails/validation-client', () => ({
   validatePIIViaHttp: mocks.validatePIIViaHttp,
 }))
-vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
+vi.mock('@/lib/permission-groups/permission-check', () => permissionCheckMock)
 vi.mock('@/lib/internal/aws/credentials', () => internalAwsCredentialsMock)
 vi.mock('@/lib/oauth/token-resolution', () => ({ recordCredentialAccess: vi.fn() }))
 

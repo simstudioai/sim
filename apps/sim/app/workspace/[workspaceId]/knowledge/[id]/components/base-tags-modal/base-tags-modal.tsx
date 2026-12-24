@@ -53,13 +53,13 @@ function DocumentList({ documents, totalCount }: DocumentListProps) {
           return (
             <div key={doc.id} className='flex items-center gap-2 border-b p-2 last:border-b-0'>
               <DocumentIcon className='size-4 shrink-0 text-[var(--text-muted)]' />
-              <span className='min-w-0 max-w-[120px] truncate text-[var(--text-primary)] text-caption'>
+              <span className='max-w-[120px] min-w-0 truncate text-caption text-[var(--text-primary)]'>
                 {doc.name}
               </span>
               {doc.tagValue && (
                 <>
                   <div className='mb-[-1.5px] h-[14px] w-[1.25px] shrink-0 rounded-full bg-[var(--border-1)]' />
-                  <span className='min-w-0 flex-1 truncate text-[var(--text-muted)] text-caption'>
+                  <span className='min-w-0 flex-1 truncate text-caption text-[var(--text-muted)]'>
                     {doc.tagValue}
                   </span>
                 </>
@@ -68,7 +68,7 @@ function DocumentList({ documents, totalCount }: DocumentListProps) {
           )
         })}
         {hasMore && (
-          <div className='p-2 text-[var(--text-muted)] text-caption'>
+          <div className='p-2 text-caption text-[var(--text-muted)]'>
             and {totalCount - displayLimit} more documents
           </div>
         )}
@@ -261,7 +261,7 @@ export function BaseTagsModal({ open, onOpenChange, knowledgeBaseId }: BaseTagsM
             <div className='flex flex-col gap-2'>
               {kbTagDefinitions.length === 0 && !isCreatingTag && (
                 <div className='rounded-md border p-4 text-center'>
-                  <p className='text-[var(--text-tertiary)] text-caption'>No tags yet</p>
+                  <p className='text-caption text-[var(--text-tertiary)]'>No tags yet</p>
                 </div>
               )}
 
@@ -279,14 +279,14 @@ export function BaseTagsModal({ open, onOpenChange, knowledgeBaseId }: BaseTagsM
                       handleKeyboardActivation(event, () => handleViewDocuments(tag))
                     }}
                   >
-                    <span className='min-w-0 truncate text-[var(--text-primary)] text-caption'>
+                    <span className='min-w-0 truncate text-caption text-[var(--text-primary)]'>
                       {tag.displayName}
                     </span>
-                    <span className='rounded-[3px] bg-[var(--surface-3)] px-1.5 py-0.5 text-[var(--text-muted)] text-micro'>
+                    <span className='rounded-[3px] bg-[var(--surface-3)] px-1.5 py-0.5 text-micro text-[var(--text-muted)]'>
                       {FIELD_TYPE_LABELS[tag.fieldType] || tag.fieldType}
                     </span>
                     <div className='mb-[-1.5px] h-[14px] w-[1.25px] shrink-0 rounded-full bg-[var(--border-1)]' />
-                    <span className='min-w-0 flex-1 text-[var(--text-muted)] text-caption'>
+                    <span className='min-w-0 flex-1 text-caption text-[var(--text-muted)]'>
                       {usage.documentCount} document{usage.documentCount !== 1 ? 's' : ''}
                     </span>
                     <div className='flex shrink-0 items-center gap-1'>

@@ -26,8 +26,8 @@ import { normalizeSelectOptionsInput } from '@/lib/table/select-options'
 import type { ColumnDefinition, ColumnType, RowData, SelectOption } from '@/lib/table/types'
 import { finding } from '@/lib/workspace-source/application/findings'
 import {
-  type StoredTableState,
   sourceColumns,
+  type StoredTableState,
 } from '@/lib/workspace-source/application/kinds/table/stored'
 import type { WorkspaceSourceDiagnostic } from '@/lib/workspace-source/application/types'
 

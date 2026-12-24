@@ -142,8 +142,7 @@ function ServerDetailView({
     setToolToView(tool)
     setEditingDescription(tool.toolDescription || '')
     const schema = tool.parameterSchema as
-      | { properties?: Record<string, { type?: string; description?: string }> }
-      | undefined
+      { properties?: Record<string, { type?: string; description?: string }> } | undefined
     const properties = schema?.properties
     if (properties) {
       const descriptions: Record<string, string> = {}
@@ -230,8 +229,7 @@ function ServerDetailView({
     const descriptionChanged = editingDescription.trim() !== (toolToView.toolDescription || '')
 
     const schema = toolToView.parameterSchema as
-      | { properties?: Record<string, { type?: string; description?: string }> }
-      | undefined
+      { properties?: Record<string, { type?: string; description?: string }> } | undefined
     const properties = schema?.properties || {}
     const paramDescriptionsChanged = Object.keys(properties).some((name) => {
       const original = properties[name]?.description || ''
@@ -443,10 +441,7 @@ function ServerDetailView({
             {activeServerTab === 'workflows' && (
               <div className='flex flex-col gap-4.5'>
                 {tools.length === 0 ? (
-                  <p className='text-[var(--text-muted)] text-sm'>
-                    No workflows added yet. Click &quot;Add Workflow&quot; to add a deployed
-                    workflow.
-                  </p>
+                  <p className='text-sm text-[var(--text-muted)]'>No workflows added yet</p>
                 ) : (
                   <div className={RESOURCE_LIST_STACK}>
                     {tools.map((tool) => (
@@ -476,7 +471,7 @@ function ServerDetailView({
                 )}
 
                 {deployedWorkflows.length === 0 && !isLoadingWorkflows && (
-                  <p className='mt-1 text-[var(--text-muted)] text-caption'>
+                  <p className='mt-1 text-caption text-[var(--text-muted)]'>
                     Deploy a workflow first to add it to this server.
                   </p>
                 )}
@@ -486,7 +481,7 @@ function ServerDetailView({
             {activeServerTab === 'details' && (
               <div className='flex flex-col gap-4.5'>
                 <div className='grid grid-cols-[1fr_1fr_1fr] gap-x-6 gap-y-3.5'>
-                  <SettingsField label='Server Name'>{server.name}</SettingsField>
+                  <SettingsField label='Server name'>{server.name}</SettingsField>
                   <SettingsField label='Transport'>Streamable-HTTP</SettingsField>
                   <SettingsField label='Access'>
                     {server.isPublic ? 'Public' : 'Private'}
@@ -503,8 +498,8 @@ function ServerDetailView({
 
                 <div>
                   <div className='mb-[6.5px] flex items-center justify-between'>
-                    <span className='block pl-0.5 text-[var(--text-muted)] text-small'>
-                      MCP Client
+                    <span className='block pl-0.5 text-small text-[var(--text-muted)]'>
+                      MCP client
                     </span>
                   </div>
                   <ChipButtonGroup
@@ -523,9 +518,8 @@ function ServerDetailView({
                 {activeConfigTab === 'sim' ? (
                   <div className='rounded-lg border border-[var(--border-1)] p-4'>
                     <div className='flex flex-col gap-3'>
-                      <p className='text-[var(--text-secondary)] text-small'>
-                        Add this MCP server to your workspace so you can use its tools in other
-                        workflows via the MCP block.
+                      <p className='text-small text-[var(--text-secondary)]'>
+                        Add this server to this workspace's MCP tools to use it in the MCP block.
                       </p>
                       <Button
                         variant='primary'
@@ -562,17 +556,17 @@ function ServerDetailView({
                         ) : addedToWorkspace ? (
                           <>
                             <Check className='mr-1.5 size-[14px]' />
-                            Added to Workspace
+                            Added to workspace
                           </>
                         ) : (
                           <>
                             <Server className='mr-1.5 size-[14px]' />
-                            Add to Workspace
+                            Add to workspace
                           </>
                         )}
                       </Button>
                       {addToWorkspaceMutation.isError && (
-                        <p className='text-[var(--text-error)] text-caption'>
+                        <p className='text-caption text-[var(--text-error)]'>
                           {addToWorkspaceMutation.error?.message || 'Failed to add server'}
                         </p>
                       )}
@@ -581,7 +575,7 @@ function ServerDetailView({
                 ) : (
                   <div>
                     <div className='mb-[6.5px] flex items-center justify-between'>
-                      <span className='block pl-0.5 text-[var(--text-primary)] text-sm'>
+                      <span className='block pl-0.5 text-sm text-[var(--text-primary)]'>
                         Configuration
                       </span>
                       <Button
@@ -614,7 +608,7 @@ function ServerDetailView({
                       {activeConfigTab === 'cursor' && (
                         <a
                           href={getCursorInstallUrl(server.isPublic, server.name)}
-                          className='absolute top-1.5 right-2 inline-flex rounded-md bg-[var(--surface-5)] ring-[length:var(--border-width)] ring-[var(--border-1)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[var(--selection)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-2)]'
+                          className='absolute top-1.5 right-2 inline-flex rounded-md bg-[var(--surface-5)] ring-[length:var(--border-width)] ring-[var(--border-1)] focus-visible:ring-2 focus-visible:ring-[var(--selection)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-2)] focus-visible:outline-hidden'
                         >
                           <img
                             src='https://cursor.com/deeplink/mcp-install-dark.svg'
@@ -625,19 +619,19 @@ function ServerDetailView({
                       )}
                     </div>
                     {activeConfigTab === 'codex' && server.isPublic && (
-                      <p className='mt-2 text-[var(--text-muted)] text-caption'>
+                      <p className='mt-2 text-caption text-[var(--text-muted)]'>
                         Add this to <span className='font-mono'>~/.codex/config.toml</span>.
                       </p>
                     )}
                     {!server.isPublic && (
-                      <p className='mt-2 text-[var(--text-muted)] text-caption'>
+                      <p className='mt-2 text-caption text-[var(--text-muted)]'>
                         {activeConfigTab === 'codex' ? (
                           <>
                             Add this to <span className='font-mono'>~/.codex/config.toml</span> and
-                            set the SIM_API_KEY environment variable with an existing API key
+                            set the SIM_API_KEY environment variable to a Sim API key
                           </>
                         ) : (
-                          'Replace $SIM_API_KEY with your API key'
+                          'Replace $SIM_API_KEY with a Sim API key'
                         )}
                         {canManage && (
                           <>
@@ -665,12 +659,12 @@ function ServerDetailView({
         <ChipConfirmModal
           open={!!toolToDelete}
           onOpenChange={(open) => !open && setToolToDelete(null)}
-          srTitle='Remove Workflow'
-          title='Remove Workflow'
+          srTitle='Remove workflow'
+          title='Remove workflow'
           text={[
             'Remove ',
             { text: toolToDelete?.toolName ?? 'this workflow', bold: true },
-            ' from this server? The workflow will remain deployed and can be added back later.',
+            ' from this server? It stays deployed, and you can add it back later.',
           ]}
           confirm={{
             label: 'Remove',
@@ -690,7 +684,7 @@ function ServerDetailView({
               setEditingParameterDescriptions({})
             }
           }}
-          srTitle={toolToView?.toolName ?? 'Edit Tool'}
+          srTitle={toolToView?.toolName ?? 'Edit tool'}
         >
           <ChipModalHeader onClose={() => setToolToView(null)}>
             {toolToView?.toolName}
@@ -721,7 +715,7 @@ function ServerDetailView({
                       >
                         <div className='flex items-center justify-between bg-[var(--surface-4)] px-2.5 py-[5px]'>
                           <div className='flex min-w-0 flex-1 items-center gap-2'>
-                            <span className='block truncate text-[var(--text-tertiary)] text-base'>
+                            <span className='block truncate text-base text-[var(--text-tertiary)]'>
                               {name}
                             </span>
                             <Badge variant='type' size='sm'>
@@ -729,7 +723,7 @@ function ServerDetailView({
                             </Badge>
                           </div>
                         </div>
-                        <div className='rounded-b-[4px] border-[var(--border-1)] border-t bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
+                        <div className='rounded-b-[4px] border-t border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
                           <div className='flex flex-col gap-1.5'>
                             <Label>Description</Label>
                             <ChipInput
@@ -748,7 +742,7 @@ function ServerDetailView({
                     ))}
                   </div>
                 ) : (
-                  <p className='text-[var(--text-muted)] text-sm'>
+                  <p className='text-sm text-[var(--text-muted)]'>
                     No inputs configured for this workflow.
                   </p>
                 )
@@ -774,7 +768,7 @@ function ServerDetailView({
               setSelectedWorkflowId(null)
             }
           }}
-          srTitle='Add Workflow'
+          srTitle='Add workflow'
         >
           <ChipModalHeader
             onClose={() => {
@@ -782,14 +776,10 @@ function ServerDetailView({
               setSelectedWorkflowId(null)
             }}
           >
-            Add Workflow
+            Add workflow
           </ChipModalHeader>
           <ChipModalBody>
-            <p className='px-2 text-[var(--text-secondary)] text-sm'>
-              Select a deployed workflow to add to this MCP server. The workflow will be available
-              as a tool.
-            </p>
-            <ChipModalField type='custom' title='Select Workflow'>
+            <ChipModalField type='custom' title='Workflow'>
               <ChipSelect
                 options={workflowOptions}
                 value={selectedWorkflowId || undefined}
@@ -816,7 +806,7 @@ function ServerDetailView({
               setSelectedWorkflowId(null)
             }}
             primaryAction={{
-              label: addToolMutation.isPending ? 'Adding...' : 'Add Workflow',
+              label: addToolMutation.isPending ? 'Adding...' : 'Add workflow',
               onClick: handleAddWorkflow,
               disabled: !selectedWorkflowId || addToolMutation.isPending,
             }}
@@ -831,9 +821,9 @@ function ServerDetailView({
               setShowEditServer(false)
             }
           }}
-          srTitle='Edit Server'
+          srTitle='Edit server'
         >
-          <ChipModalHeader onClose={() => setShowEditServer(false)}>Edit Server</ChipModalHeader>
+          <ChipModalHeader onClose={() => setShowEditServer(false)}>Edit server</ChipModalHeader>
           <ChipModalBody>
             <ChipModalField
               type='input'
@@ -841,7 +831,7 @@ function ServerDetailView({
               required
               value={editServerName}
               onChange={setEditServerName}
-              placeholder='e.g., My MCP Server'
+              placeholder='e.g., My MCP server'
             />
             <ChipModalField
               type='textarea'
@@ -861,7 +851,7 @@ function ServerDetailView({
                   <ChipButtonGroupItem value='private'>Private</ChipButtonGroupItem>
                   <ChipButtonGroupItem value='public'>Public</ChipButtonGroupItem>
                 </ChipButtonGroup>
-                <p className='text-[var(--text-muted)] text-caption'>
+                <p className='text-caption text-[var(--text-muted)]'>
                   {editServerIsPublic
                     ? 'Anyone with the URL can call this server without authentication'
                     : 'Clients sign in with OAuth, or send a Sim API key in the X-API-Key header'}
@@ -989,8 +979,8 @@ export function WorkflowMcpServers() {
     <ChipConfirmModal
       open={!!serverToDelete}
       onOpenChange={(open) => !open && setServerToDelete(null)}
-      srTitle='Delete MCP Server'
-      title='Delete MCP Server'
+      srTitle='Delete MCP server'
+      title='Delete MCP server'
       text={[
         'Delete ',
         { text: serverToDelete?.name ?? 'this server', bold: true },

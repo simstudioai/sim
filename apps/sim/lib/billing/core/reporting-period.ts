@@ -117,7 +117,7 @@ export function resolveSubscriptionUsagePeriod(
 
 /** Resolves a paid subscription's canonical usage window, including the open fallback window. */
 export function resolveSubscriptionUsagePeriodOrDefault(
-  subscription: SubscriptionPeriodInput,
+  subscription: SubscriptionPeriodInput | null | undefined,
   now: Date = new Date()
 ): ResolvedUsagePeriod {
   return (
@@ -128,4 +128,58 @@ export function resolveSubscriptionUsagePeriodOrDefault(
       interval: null,
     }
   )
+}
+
+/** A payer period at most this long is already one budget month. */
+const MAX_MONTHLY_PERIOD_MS = 32 * 24 * 60 * 60 * 1000
+
+/** `anchor` moved by whole calendar months, its day clamped to the month's last, time kept. */
+function addCalendarMonths(anchor: Date, months: number): Date {
+  const date = calendarDateAtOffset(anchor, months)
+  date.setUTCHours(
+    anchor.getUTCHours(),
+    anchor.getUTCMinutes(),
+    anchor.getUTCSeconds(),
+    anchor.getUTCMilliseconds()
+  )
+  return date
+}
+
+/**
+ * The month a workspace credit budget is judged in, `[start, end)`, for the payer period a run is
+ * billed to (SIM-1156): a monthly payer period is the month itself; a longer one (an annual
+ * subscription or reporting window) is sliced into months anchored on its start, the last slice
+ * ending with the period; the open default window becomes the UTC calendar month.
+ */
+export function resolveBudgetMonth(
+  period: { start: Date; end: Date; source?: UsagePeriodSource },
+  now: Date = new Date()
+): { start: Date; end: Date } {
+  const { start, end } = period
+  const open = defaultBillingPeriod()
+  if (
+    period.source === 'default' ||
+    (start.getTime() === open.start.getTime() && end.getTime() === open.end.getTime())
+  ) {
+    return {
+      start: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)),
+      end: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)),
+    }
+  }
+  if (end.getTime() - start.getTime() <= MAX_MONTHLY_PERIOD_MS) return { start, end }
+
+  const elapsedMonths =
+    (now.getUTCFullYear() - start.getUTCFullYear()) * 12 + now.getUTCMonth() - start.getUTCMonth()
+  let offset = Math.max(0, elapsedMonths)
+  let sliceStart = addCalendarMonths(start, offset)
+  if (offset > 0 && sliceStart.getTime() > now.getTime()) {
+    offset -= 1
+    sliceStart = addCalendarMonths(start, offset)
+  }
+  const sliceEnd = addCalendarMonths(start, offset + 1)
+  return {
+    start: sliceStart,
+    end:
+      sliceStart.getTime() < end.getTime() && sliceEnd.getTime() > end.getTime() ? end : sliceEnd,
+  }
 }

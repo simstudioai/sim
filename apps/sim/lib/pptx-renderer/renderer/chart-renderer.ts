@@ -7,6 +7,7 @@ const logger = createLogger('PptxChartRenderer')
  */
 
 import type * as echarts from 'echarts'
+import { SSF } from 'xlsx'
 import { format, graphic, init } from '@/lib/pptx-renderer/renderer/echarts-runtime'
 import type { ChartNodeData } from '../model/nodes/chart-node'
 import type { SafeXmlNode } from '../parser/xml-parser'
@@ -34,7 +35,7 @@ interface SeriesData {
 interface AxisInfo {
   deleted: boolean
   tickLblPos: string // 'nextTo' | 'none' | 'high' | 'low'
-  numFmt?: string // formatCode from axis numFmt
+  numFmt?: string | null // formatCode from axis numFmt; null when linked to the source data
   min?: number
   max?: number
   hasMajorGridlines: boolean
@@ -53,6 +54,9 @@ interface DataLabelConfig {
   color?: string // text color from dLbls > txPr
   fontSize?: number // font size from dLbls > txPr > defRPr@sz
   bold?: boolean // font bold from dLbls > txPr > defRPr@b
+  numFmt?: string | null // dLbls > numFmt formatCode; null when linked to the source data
+  separator?: string // dLbls > separator, between the parts of one label
+  showLeaderLines?: boolean
 }
 
 type OoxmlChartType =
@@ -89,142 +93,136 @@ const CHART_TYPE_ELEMENTS: OoxmlChartType[] = [
 ]
 
 /**
- * Extract text values from a strRef or strCache structure.
- * Path: strRef > strCache > pt (with idx attr) > v
+ * Most points read from one data source. `c:ptCount` and `c:pt@idx` come from the file, so
+ * they are clamped before they size an array.
  */
-function extractStringValues(refNode: SafeXmlNode): string[] {
-  const cache = refNode.child('strRef').exists()
-    ? refNode.child('strRef').child('strCache')
-    : refNode.child('strCache')
+const MAX_CHART_POINTS = 10_000
 
-  if (!cache.exists()) {
-    // Try numRef > numCache as fallback (categories can be numeric)
-    const numCache = refNode.child('numRef').exists()
-      ? refNode.child('numRef').child('numCache')
-      : refNode.child('numCache')
-    if (numCache.exists()) {
-      return extractNumericValuesAsStrings(numCache)
-    }
-    return []
+interface PointCache {
+  /** Element holding `c:ptCount` (and `c:formatCode` for a numeric cache). */
+  cache: SafeXmlNode
+  /** Element holding the `c:pt` children. */
+  points: SafeXmlNode
+  numeric: boolean
+}
+
+const POINT_CACHE_PATHS: { path: string[]; numeric: boolean }[] = [
+  { path: ['strRef', 'strCache'], numeric: false },
+  { path: ['strCache'], numeric: false },
+  { path: ['strLit'], numeric: false },
+  { path: ['multiLvlStrRef', 'multiLvlStrCache'], numeric: false },
+  { path: ['numRef', 'numCache'], numeric: true },
+  { path: ['numCache'], numeric: true },
+  { path: ['numLit'], numeric: true },
+]
+
+/**
+ * Find the point cache of a data source (`c:cat`, `c:val`, `c:xVal`, ...), which may hold a
+ * reference with a cached copy (`strRef`, `numRef`, `multiLvlStrRef`) or a literal
+ * (`strLit`, `numLit`). For a multi-level category source the first `c:lvl` is the innermost
+ * level, the one PowerPoint labels each point with.
+ */
+function findPointCache(source: SafeXmlNode): PointCache | undefined {
+  for (const { path, numeric } of POINT_CACHE_PATHS) {
+    const cache = path.reduce((node, name) => node.child(name), source)
+    if (!cache.exists()) continue
+    const points = path[0] === 'multiLvlStrRef' ? cache.child('lvl') : cache
+    return { cache, points, numeric }
   }
+  return undefined
+}
 
-  const ptCount = cache.child('ptCount').numAttr('val') ?? 0
-  const values: string[] = new Array(ptCount).fill('')
-
-  for (const pt of cache.children('pt')) {
+/**
+ * Read a cache's points into an array indexed by `c:pt@idx`. `c:ptCount` is optional, so the
+ * array also reaches the highest point index; points past `MAX_CHART_POINTS` are dropped.
+ */
+function readPoints<T>(cache: PointCache, empty: T, parse: (raw: string) => T): T[] {
+  const points: [number, SafeXmlNode][] = []
+  let length = cache.cache.child('ptCount').numAttr('val') ?? 0
+  for (const pt of cache.points.children('pt')) {
     const idx = pt.numAttr('idx')
-    if (idx !== undefined) {
-      const v = pt.child('v').text()
-      values[idx] = v
-    }
+    if (idx === undefined || !Number.isInteger(idx) || idx < 0 || idx >= MAX_CHART_POINTS) continue
+    points.push([idx, pt])
+    length = Math.max(length, idx + 1)
   }
-
+  const values: T[] = new Array(Math.min(Math.max(0, Math.floor(length)), MAX_CHART_POINTS)).fill(
+    empty
+  )
+  for (const [idx, pt] of points) values[idx] = parse(pt.child('v').text())
   return values
 }
 
-/**
- * Extract the formatCode from a numRef > numCache > formatCode structure.
- */
-function extractFormatCode(refNode: SafeXmlNode): string | undefined {
-  const cache = refNode.child('numRef').exists()
-    ? refNode.child('numRef').child('numCache')
-    : refNode.child('numCache')
-
-  if (!cache.exists()) return undefined
-
-  const fc = cache.child('formatCode')
-  if (!fc.exists()) return undefined
-
-  const text = fc.text()
-  return text || undefined
+function parseNumber(raw: string): number {
+  const n = Number.parseFloat(raw)
+  return Number.isFinite(n) ? n : 0
 }
 
 /**
- * Format a numeric value according to its numCache formatCode.
- * Handles percentage formats (containing '%') and general numbers.
+ * Read the labels of a category (or x-value) data source. Numeric categories with a date
+ * format code are shown as dates.
+ */
+function extractStringValues(source: SafeXmlNode): string[] {
+  const cache = findPointCache(source)
+  if (!cache) return []
+  const fc = cache.numeric ? cache.cache.child('formatCode').text() : ''
+  const isDateFmt = fc && /[yYmMdD]/.test(fc) && !/[#0]/.test(fc)
+  return readPoints(cache, '', (raw) =>
+    isDateFmt && raw ? excelSerialToDateString(Number.parseFloat(raw)) : raw
+  )
+}
+
+function extractFormatCode(source: SafeXmlNode): string | undefined {
+  const cache = findPointCache(source)
+  return (cache?.numeric && cache.cache.child('formatCode').text()) || undefined
+}
+
+function extractNumericValues(source: SafeXmlNode): number[] {
+  const cache = findPointCache(source)
+  return cache?.numeric ? readPoints(cache, 0, parseNumber) : []
+}
+
+/**
+ * Read a `c:numFmt` element's format code: `undefined` when there is none, and `null` when it
+ * is `sourceLinked`, which means "use the series' own format code" and so overrides a format
+ * set further up (a point label's linked format beats its series labels' fixed one).
+ */
+function extractNumFmt(parent: SafeXmlNode): string | null | undefined {
+  const numFmt = parent.child('numFmt')
+  if (!numFmt.exists()) return undefined
+  const sourceLinked = numFmt.attr('sourceLinked')
+  if (sourceLinked === '1' || sourceLinked === 'true') return null
+  return numFmt.attr('formatCode') || undefined
+}
+
+function extractSeparator(dLbls: SafeXmlNode): string | undefined {
+  const separator = dLbls.child('separator')
+  return separator.exists() ? separator.text() : undefined
+}
+
+/** The first series format code that says more than `General`. */
+function seriesFormatCode(seriesArr: SeriesData[]): string | undefined {
+  return seriesArr.find((s) => s.formatCode && s.formatCode !== 'General')?.formatCode
+}
+
+/** Excel caps a number format code at 255 characters; longer codes fall back to General. */
+const MAX_FORMAT_CODE_LENGTH = 255
+
+/**
+ * Format a number with an Excel number format code (`$#,##0`, `0.0%`, `#,##0;(#,##0)`, ...),
+ * the way PowerPoint formats chart axis and data labels.
  */
 function formatValue(value: number, formatCode: string | undefined): string {
-  if (!formatCode || formatCode === 'General') {
-    // No format or "General": show a sensible number of decimal places.
-    // Avoid ugly long floats (e.g. 0.91509433962264153 → "0.92").
-    if (Number.isInteger(value)) return String(value)
-    // Up to 2 decimal places, strip trailing zeros
-    return Number.parseFloat(value.toFixed(2)).toString()
+  if (formatCode && formatCode !== 'General' && formatCode.length <= MAX_FORMAT_CODE_LENGTH) {
+    try {
+      const formatted: unknown = SSF.format(formatCode, value)
+      if (typeof formatted === 'string') return formatted
+    } catch (error) {
+      logger.warn('Unsupported chart number format', { formatCode, error })
+    }
   }
-
-  // Percentage format: the raw value is a fraction (e.g., 0.213 means 21.3%)
-  if (formatCode.includes('%')) {
-    const match = formatCode.match(/0\.(0+)%/)
-    const decimals = match ? match[1].length : 0
-    const pctValue = value * 100
-    return `${pctValue.toFixed(decimals)}%`
-  }
-
-  // Numeric format with decimal places: e.g. "0.00", "#,##0.0"
-  const decMatch = formatCode.match(/\.(0+|#+)/)
-  if (decMatch) {
-    const decimals = decMatch[1].length
-    return Number.parseFloat(value.toFixed(decimals)).toString()
-  }
-
-  // Integer format: "0", "#,##0"
-  if (/^[#0,]+$/.test(formatCode.replace(/[[\]"\\]/g, ''))) {
-    return Math.round(value).toString()
-  }
-
-  // Fallback: reasonable precision
+  // General: avoid long floats such as 0.91509433962264153 by keeping up to 2 decimals.
   if (Number.isInteger(value)) return String(value)
   return Number.parseFloat(value.toFixed(2)).toString()
-}
-
-/**
- * Extract numeric values from a numRef > numCache structure.
- */
-function extractNumericValues(refNode: SafeXmlNode): number[] {
-  const cache = refNode.child('numRef').exists()
-    ? refNode.child('numRef').child('numCache')
-    : refNode.child('numCache')
-
-  if (!cache.exists()) return []
-
-  const ptCount = cache.child('ptCount').numAttr('val') ?? 0
-  const values: number[] = new Array(ptCount).fill(0)
-
-  for (const pt of cache.children('pt')) {
-    const idx = pt.numAttr('idx')
-    if (idx !== undefined) {
-      const v = Number.parseFloat(pt.child('v').text())
-      values[idx] = Number.isNaN(v) ? 0 : v
-    }
-  }
-
-  return values
-}
-
-/**
- * Extract numeric cache values as strings (for category axis that uses numbers).
- */
-function extractNumericValuesAsStrings(cache: SafeXmlNode): string[] {
-  const ptCount = cache.child('ptCount').numAttr('val') ?? 0
-  const values: string[] = new Array(ptCount).fill('')
-
-  // Check if this is a date format — format date serial numbers to human-readable strings
-  const fc = cache.child('formatCode').text()
-  const isDateFmt = fc && /[yYmMdD]/.test(fc) && !/[#0]/.test(fc)
-
-  for (const pt of cache.children('pt')) {
-    const idx = pt.numAttr('idx')
-    if (idx !== undefined) {
-      const raw = pt.child('v').text()
-      if (isDateFmt && raw) {
-        values[idx] = excelSerialToDateString(Number.parseFloat(raw))
-      } else {
-        values[idx] = raw
-      }
-    }
-  }
-
-  return values
 }
 
 /**
@@ -427,14 +425,6 @@ function extractDataPointColors(
   return colors.length > 0 ? colors : undefined
 }
 
-/** In OOXML, boolean elements are true when present unless val="0" or val="false". */
-function parseDlblBool(dLbls: SafeXmlNode, childName: string): boolean {
-  const el = dLbls.child(childName)
-  if (!el.exists()) return false
-  const val = el.attr('val')
-  return val !== '0' && val !== 'false'
-}
-
 /**
  * Extract text color from a txPr element: txPr > p > pPr > defRPr > solidFill.
  */
@@ -455,29 +445,47 @@ function extractTxPrColor(parentNode: SafeXmlNode, ctx: RenderContext): string |
 }
 
 /**
+ * The settings a `c:dLbls` or `c:dLbl` element states itself. Anything it leaves out is
+ * inherited from the labels it sits under (chart type, then series, then point).
+ */
+function parseDataLabelSettings(el: SafeXmlNode, ctx: RenderContext): Partial<DataLabelConfig> {
+  const cfg: Partial<DataLabelConfig> = {}
+  if (!el.exists()) return cfg
+  for (const flag of [
+    'showVal',
+    'showCatName',
+    'showSerName',
+    'showPercent',
+    'showLeaderLines',
+  ] as const) {
+    const value = parseDlblBoolOptional(el, flag)
+    if (value !== undefined) cfg[flag] = value
+  }
+  const posNode = el.child('dLblPos')
+  if (posNode.exists()) cfg.position = posNode.attr('val') || undefined
+  const txStyle = extractTxPrStyle(el, ctx)
+  const color = txStyle?.color ?? extractTxPrColor(el, ctx)
+  if (color) cfg.color = color
+  if (txStyle?.fontSize !== undefined) cfg.fontSize = txStyle.fontSize
+  if (txStyle?.bold !== undefined) cfg.bold = txStyle.bold
+  const numFmt = extractNumFmt(el)
+  if (numFmt !== undefined) cfg.numFmt = numFmt
+  const separator = extractSeparator(el)
+  if (separator !== undefined) cfg.separator = separator
+  return cfg
+}
+
+/**
  * Parse c:dLbls (data labels) configuration from a chart type node or series.
  */
 function parseDataLabels(node: SafeXmlNode, ctx: RenderContext): DataLabelConfig | undefined {
   const dLbls = node.child('dLbls')
   if (!dLbls.exists()) return undefined
-
-  const showVal = parseDlblBool(dLbls, 'showVal')
-  const showCatName = parseDlblBool(dLbls, 'showCatName')
-  const showSerName = parseDlblBool(dLbls, 'showSerName')
-  const showPercent = parseDlblBool(dLbls, 'showPercent')
-  const posNode = dLbls.child('dLblPos')
-  const position = posNode.exists() ? posNode.attr('val') || undefined : undefined
-
-  const txStyle = extractTxPrStyle(dLbls, ctx)
-  const color = txStyle?.color ?? extractTxPrColor(dLbls, ctx)
-  const fontSize = txStyle?.fontSize
-  const bold = txStyle?.bold
-
-  if (!showVal && !showCatName && !showSerName && !showPercent) return undefined
-
-  return { showVal, showCatName, showSerName, showPercent, position, color, fontSize, bold }
+  const config: DataLabelConfig = { ...NO_DATA_LABELS, ...parseDataLabelSettings(dLbls, ctx) }
+  return hasVisibleDataLabel(config) ? config : undefined
 }
 
+/** In OOXML, a boolean element is true when present unless val="0" or val="false". */
 function parseDlblBoolOptional(dLbl: SafeXmlNode, childName: string): boolean | undefined {
   const el = dLbl.child(childName)
   if (!el.exists()) return undefined
@@ -497,25 +505,7 @@ function parsePointDataLabelOverrides(
   for (const dLbl of dLbls.children('dLbl')) {
     const idx = dLbl.child('idx').numAttr('val')
     if (idx === undefined) continue
-    const txStyle = extractTxPrStyle(dLbl, ctx)
-    const posNode = dLbl.child('dLblPos')
-    const cfg: Partial<DataLabelConfig> = {}
-    const showVal = parseDlblBoolOptional(dLbl, 'showVal')
-    const showCatName = parseDlblBoolOptional(dLbl, 'showCatName')
-    const showSerName = parseDlblBoolOptional(dLbl, 'showSerName')
-    const showPercent = parseDlblBoolOptional(dLbl, 'showPercent')
-    if (showVal !== undefined) cfg.showVal = showVal
-    if (showCatName !== undefined) cfg.showCatName = showCatName
-    if (showSerName !== undefined) cfg.showSerName = showSerName
-    if (showPercent !== undefined) cfg.showPercent = showPercent
-    if (posNode.exists()) cfg.position = posNode.attr('val') || undefined
-    if (txStyle?.color) cfg.color = txStyle.color
-    else {
-      const c = extractTxPrColor(dLbl, ctx)
-      if (c) cfg.color = c
-    }
-    if (txStyle?.fontSize !== undefined) cfg.fontSize = txStyle.fontSize
-    if (txStyle?.bold !== undefined) cfg.bold = txStyle.bold
+    const cfg = parseDataLabelSettings(dLbl, ctx)
     if (Object.keys(cfg).length > 0) out.set(idx, cfg)
   }
   return out
@@ -859,53 +849,43 @@ function getLegendTopPx(hasTitle: boolean, legendInfo: LegendInfo | undefined): 
   return hasTitle ? 26 : 6
 }
 
-function getLegendPlacement(
-  legendInfo: LegendInfo | undefined
-): 'left' | 'right' | 'top' | 'bottom' | 'none' {
-  if (
-    !legendInfo ||
-    legendInfo.overlay ||
-    !legendInfo.option ||
-    typeof legendInfo.option !== 'object'
-  ) {
-    return 'none'
-  }
-  const opt = legendInfo.option as Record<string, unknown>
-  if (opt.bottom !== undefined) return 'bottom'
-  if (opt.top !== undefined && opt.left === undefined && opt.right === undefined) return 'top'
-  if (opt.left !== undefined) return 'left'
-  if (opt.right !== undefined) return 'right'
-  return 'none'
+/**
+ * Pie radius within the series box that `applyLegendLayout` sizes. Outside labels need room
+ * around the pie; a doughnut's hole follows `c:holeSize` (a percentage of the outer radius).
+ */
+function computePieRadius(
+  isDoughnut: boolean,
+  labelsOutside: boolean,
+  holeSize: number | undefined
+): [string, string] | string {
+  const outerRadius = labelsOutside ? 80 : 90
+  if (!isDoughnut) return `${outerRadius}%`
+  const holeFraction =
+    holeSize !== undefined && holeSize > 0 && holeSize < 100 ? holeSize / 100 : 0.57
+  return [`${Math.round(outerRadius * holeFraction)}%`, `${outerRadius}%`]
 }
 
-function computePieLayout(
-  legendInfo: LegendInfo | undefined,
-  isDoughnut: boolean,
-  showLabel: boolean
-): { center: [string, string]; radius: [string, string] | string } {
-  const placement = getLegendPlacement(legendInfo)
-  let center: [string, string] = ['50%', '55%']
-  let outerRadius = showLabel ? 78 : 82
+/**
+ * PowerPoint draws doughnut labels on the ring, and pie labels inside the slice unless the
+ * label position is `outEnd` (`bestFit`, the default, keeps them inside when they fit).
+ */
+function mapPieLabelPosition(
+  position: string | undefined,
+  isDoughnut: boolean
+): 'inside' | 'outside' {
+  if (isDoughnut) return 'inside'
+  return position === 'outEnd' ? 'outside' : 'inside'
+}
 
-  if (placement === 'right') {
-    center = ['38%', '55%']
-    outerRadius = 82
-  } else if (placement === 'left') {
-    center = ['62%', '55%']
-    outerRadius = 82
-  } else if (placement === 'top') center = ['50%', '60%']
-  else if (placement === 'bottom') center = ['50%', '45%']
+const NO_DATA_LABELS: DataLabelConfig = {
+  showVal: false,
+  showCatName: false,
+  showSerName: false,
+  showPercent: false,
+}
 
-  if (placement === 'top' || placement === 'bottom') {
-    outerRadius -= 4
-  }
-
-  if (!isDoughnut) {
-    return { center, radius: `${outerRadius}%` }
-  }
-
-  const innerRadius = Math.round(outerRadius * 0.57)
-  return { center, radius: [`${innerRadius}%`, `${outerRadius}%`] }
+function hasVisibleDataLabel(cfg: DataLabelConfig): boolean {
+  return cfg.showVal || cfg.showCatName || cfg.showSerName || cfg.showPercent
 }
 
 function pieExplosionToOffset(explosion: number): number {
@@ -1125,8 +1105,7 @@ function parseAxisNode(ax: SafeXmlNode, ctx: RenderContext): AxisInfo {
   if (!ax.exists()) return { ...DEFAULT_AXIS_INFO }
   const deleted = ax.child('delete').attr('val') === '1'
   const tickLblPos = ax.child('tickLblPos').attr('val') || 'nextTo'
-  const numFmtNode = ax.child('numFmt')
-  const numFmt = numFmtNode.exists() ? numFmtNode.attr('formatCode') || undefined : undefined
+  const numFmt = extractNumFmt(ax)
   const scaling = ax.child('scaling')
   const minNode = scaling.child('min')
   const maxNode = scaling.child('max')
@@ -1141,7 +1120,7 @@ function parseAxisNode(ax: SafeXmlNode, ctx: RenderContext): AxisInfo {
   return {
     deleted,
     tickLblPos,
-    numFmt: numFmt && numFmt !== 'General' ? numFmt : undefined,
+    numFmt,
     min: min !== undefined && !Number.isNaN(min) ? min : undefined,
     max: max !== undefined && !Number.isNaN(max) ? max : undefined,
     hasMajorGridlines,
@@ -1222,8 +1201,14 @@ function applyAxisInfo(
     if (info.max !== undefined) axisDef.max = info.max
   }
 
-  // Axis numFmt → label formatter (only for value axis, and only if not already set by series pctFormat)
-  if (kind === 'value' && info.numFmt && !info.deleted && info.tickLblPos !== 'none') {
+  // Axis numFmt → label formatter (only for value axis, and only if the chart builder set none)
+  if (
+    kind === 'value' &&
+    info.numFmt &&
+    info.numFmt !== 'General' &&
+    !info.deleted &&
+    info.tickLblPos !== 'none'
+  ) {
     const existingLabel = (axisDef.axisLabel as Record<string, unknown>) || {}
     if (!existingLabel.formatter) {
       const nf = info.numFmt
@@ -1306,6 +1291,19 @@ function buildBarChartOption(
   const legendTextStyle = { fontSize: 10, ...(legendInfo?.textStyle ?? {}) }
 
   const isStacked = grouping === 'stacked' || grouping === 'percentStacked'
+  // A 100% stacked chart plots each point as its share of the category total.
+  const categoryTotals =
+    grouping === 'percentStacked'
+      ? Array.from(
+          { length: seriesArr.reduce((n, s) => Math.max(n, s.values.length), 0) },
+          (_, i) => seriesArr.reduce((sum, s) => sum + Math.abs(s.values[i] ?? 0), 0)
+        )
+      : undefined
+  const plotValue = (v: number, pointIdx: number) => {
+    if (!categoryTotals) return v
+    const total = categoryTotals[pointIdx] ?? 0
+    return total === 0 ? 0 : v / total
+  }
 
   // Parse data labels: in OOXML they can be on chart type (barChart) or on series (ser); try both
   let sharedLabels = parseDataLabels(chartTypeNode, ctx)
@@ -1320,8 +1318,6 @@ function buildBarChartOption(
     .map((x) => x.ser)
 
   const series: echarts.BarSeriesOption[] = seriesArr.map((s, idx) => {
-    // Capture formatCode for use in label formatter closure
-    const fc = s.formatCode
     const perSeriesLabels =
       parseDataLabels(serNodesByOrder[idx] ?? chartTypeNode, ctx) ?? sharedLabels
 
@@ -1335,12 +1331,11 @@ function buildBarChartOption(
             fontSize: cfg.fontSize ?? 9,
             ...(cfg.color ? { color: cfg.color } : {}),
             ...(cfg.bold === true ? { fontWeight: 'bold' } : {}),
-            formatter: (params: any) => {
-              const rawVal = params?.value
-              const val =
-                rawVal && typeof rawVal === 'object' && 'value' in rawVal ? rawVal.value : rawVal
-              if (val === 0 || val === null) return ''
-              return formatValue(val, fc)
+            formatter: (params: { dataIndex: number }) => {
+              // Labels show the source value, also on a 100% stacked chart.
+              const val = s.values[params.dataIndex]
+              if (val === 0 || val === undefined) return ''
+              return formatValue(val, cfg.numFmt ?? s.formatCode)
             },
           }
         : undefined
@@ -1349,20 +1344,11 @@ function buildBarChartOption(
     const label: echarts.BarSeriesOption['label'] = buildLabel(perSeriesLabels)
     const dLblsNode = (serNodesByOrder[idx] ?? chartTypeNode).child('dLbls')
     const pointOverrides = parsePointDataLabelOverrides(dLblsNode, ctx)
-    const data: echarts.BarSeriesOption['data'] = s.values.map((v, pointIdx) => {
+    const data: echarts.BarSeriesOption['data'] = s.values.map((rawValue, pointIdx) => {
+      const v = plotValue(rawValue, pointIdx)
       const ov = pointOverrides.get(pointIdx)
       if (!ov) return v
-      const merged: DataLabelConfig = {
-        showVal: perSeriesLabels?.showVal ?? false,
-        showCatName: perSeriesLabels?.showCatName ?? false,
-        showSerName: perSeriesLabels?.showSerName ?? false,
-        showPercent: perSeriesLabels?.showPercent ?? false,
-        position: perSeriesLabels?.position,
-        color: perSeriesLabels?.color,
-        fontSize: perSeriesLabels?.fontSize,
-        bold: perSeriesLabels?.bold,
-        ...ov,
-      }
+      const merged: DataLabelConfig = { ...(perSeriesLabels ?? NO_DATA_LABELS), ...ov }
       return {
         value: v,
         label: buildLabel(merged),
@@ -1398,15 +1384,22 @@ function buildBarChartOption(
   }
   applyAxisInfo(categoryAxisDef, categoryAxis, 'category')
 
-  // Check if any series uses percentage format; axis numFmt takes priority
-  const pctFormat =
-    valueAxis.numFmt || seriesArr.find((s) => s.formatCode?.includes('%'))?.formatCode
+  // An explicit axis format (General included) wins; a missing or source-linked one follows the
+  // series. A 100% stacked axis runs over shares, which PowerPoint labels as percentages.
+  const valueAxisFormat = categoryTotals
+    ? valueAxis.numFmt && valueAxis.numFmt !== 'General'
+      ? valueAxis.numFmt
+      : '0%'
+    : (valueAxis.numFmt ?? seriesFormatCode(seriesArr))
   const valueAxisDef: Record<string, unknown> = {
     type: 'value',
-    ...(pctFormat
+    ...(categoryTotals
+      ? { min: seriesArr.some((s) => s.values.some((v) => v < 0)) ? -1 : 0, max: 1 }
+      : {}),
+    ...(valueAxisFormat
       ? {
           axisLabel: {
-            formatter: (val: number) => formatValue(val, pctFormat),
+            formatter: (val: number) => formatValue(val, valueAxisFormat),
           },
         }
       : {}),
@@ -1418,8 +1411,6 @@ function buildBarChartOption(
   // When value axis is hidden, reduce left/right padding so bars use full width
   const gridLeft = valueAxis.deleted && !isHorizontal ? 4 : 10
   const gridRight = 10
-  // Determine a shared format code for tooltips: prefer axis numFmt, then first series formatCode
-  const tooltipFmt = pctFormat || seriesArr.find((s) => s.formatCode)?.formatCode
   const gridBottom = getGridBottomPx(legendInfo)
   const manualGrid = extractManualLayoutGrid(chartNode)
   const containLabel = !hasManualGrid(manualGrid)
@@ -1435,12 +1426,12 @@ function buildBarChartOption(
       : undefined,
     tooltip: {
       trigger: 'axis' as const,
-      ...(tooltipFmt
+      ...(valueAxisFormat
         ? {
             valueFormatter: (value: unknown) =>
               formatValue(
                 Array.isArray(value) ? (value[0] as number) : (value as number),
-                tooltipFmt
+                valueAxisFormat
               ),
           }
         : {}),
@@ -1504,14 +1495,13 @@ function buildLineChartOption(
   const plotArea = chartNode.child('plotArea')
   const { valueAxis, categoryAxis } = parseAxes(plotArea, ctx)
 
-  const pctFormat =
-    valueAxis.numFmt || seriesArr.find((s) => s.formatCode?.includes('%'))?.formatCode
+  const valueAxisFormat = valueAxis.numFmt ?? seriesFormatCode(seriesArr)
   const yAxisDef: Record<string, unknown> = {
     type: 'value',
-    ...(pctFormat
+    ...(valueAxisFormat
       ? {
           axisLabel: {
-            formatter: (val: number) => formatValue(val, pctFormat),
+            formatter: (val: number) => formatValue(val, valueAxisFormat),
           },
         }
       : {}),
@@ -1528,7 +1518,6 @@ function buildLineChartOption(
   const gridTop = getGridTopPx(!!title, legendInfo)
   const legendTopPx = getLegendTopPx(!!title, legendInfo)
   const gridLeft = valueAxis.deleted ? 4 : 10
-  const tooltipFmt = pctFormat || seriesArr.find((s) => s.formatCode)?.formatCode
   const gridBottom = getGridBottomPx(legendInfo)
   const manualGrid = extractManualLayoutGrid(chartNode)
   const containLabel = !hasManualGrid(manualGrid)
@@ -1543,12 +1532,12 @@ function buildLineChartOption(
       : undefined,
     tooltip: {
       trigger: 'axis' as const,
-      ...(tooltipFmt
+      ...(valueAxisFormat
         ? {
             valueFormatter: (value: unknown) =>
               formatValue(
                 Array.isArray(value) ? (value[0] as number) : (value as number),
-                tooltipFmt
+                valueAxisFormat
               ),
           }
         : {}),
@@ -1599,100 +1588,92 @@ function buildPieChartOption(
     return { title: title ? { text: title } : undefined }
   }
 
-  // Parse data labels: for pie, prefer first series (ser) over chart-type — left/right pies may differ
+  // The series' c:dLbls refines the chart type's, and a c:dLbl inside it overrides one point,
+  // e.g. a percentage-only label on a series that also names categories.
   const firstSer = chartTypeNode.children('ser')[0]
-  let sharedLabels = firstSer?.exists() ? parseDataLabels(firstSer, ctx) : undefined
-  if (!sharedLabels) sharedLabels = parseDataLabels(chartTypeNode, ctx)
-
-  // Check if dLbls explicitly exists — if it does but parseDataLabels returned undefined,
-  // that means all show flags are explicitly false → labels should be hidden.
-  const hasDLblsNode =
-    (firstSer?.exists() && firstSer.child('dLbls').exists()) ||
-    chartTypeNode.child('dLbls').exists()
-  const dLblsExplicitlyOff = hasDLblsNode && !sharedLabels
+  const chartTypeDLbls = chartTypeNode.child('dLbls')
+  const seriesDLbls = firstSer?.child('dLbls')
+  const seriesLabels: DataLabelConfig = {
+    ...NO_DATA_LABELS,
+    ...parseDataLabelSettings(chartTypeDLbls, ctx),
+    ...(seriesDLbls ? parseDataLabelSettings(seriesDLbls, ctx) : {}),
+  }
+  const pointOverrides = parsePointDataLabelOverrides(
+    seriesDLbls?.exists() ? seriesDLbls : chartTypeDLbls,
+    ctx
+  )
+  const fc = firstSeries.formatCode
+  const total = firstSeries.values.reduce((sum, v) => sum + Math.abs(v), 0)
+  const labelConfigs: DataLabelConfig[] = firstSeries.categories.map((_, i) => {
+    const override = pointOverrides.get(i)
+    return override ? { ...seriesLabels, ...override } : seriesLabels
+  })
+  const formatLabel = (cfg: DataLabelConfig, name: string, value: number): string => {
+    const parts: string[] = []
+    if (cfg.showSerName) parts.push(firstSeries.name)
+    if (cfg.showCatName) parts.push(name)
+    if (cfg.showVal) parts.push(formatValue(value, cfg.numFmt ?? fc))
+    if (cfg.showPercent) {
+      const share = total === 0 ? 0 : Math.abs(value) / total
+      parts.push(formatValue(share, cfg.numFmt?.includes('%') ? cfg.numFmt : '0%'))
+    }
+    return parts.join(cfg.separator ?? ', ')
+  }
 
   const explosions = firstSer ? parseExplosion(firstSer, firstSeries.categories.length) : undefined
 
-  const pieData = firstSeries.categories.map((cat, i) => {
-    const item: any = {
+  let labelsOutside = false
+  const pieData: echarts.PieSeriesOption['data'] = labelConfigs.map((cfg, i) => {
+    const cat = firstSeries.categories[i]
+    const show = hasVisibleDataLabel(cfg)
+    const position = mapPieLabelPosition(cfg.position, isDoughnut)
+    if (show && position === 'outside') labelsOutside = true
+    return {
       name: cat || `Item ${i + 1}`,
       value: firstSeries.values[i] ?? 0,
+      ...(firstSeries.dataPointColors?.[i]
+        ? { itemStyle: { color: firstSeries.dataPointColors[i] } }
+        : {}),
+      ...(explosions?.[i] && explosions[i] > 0
+        ? { selected: true, selectedOffset: pieExplosionToOffset(explosions[i]) }
+        : {}),
+      label: {
+        show,
+        position,
+        ...(cfg.color ? { color: cfg.color } : {}),
+        ...(cfg.fontSize !== undefined ? { fontSize: cfg.fontSize } : {}),
+        ...(cfg.bold === true ? { fontWeight: 'bold' as const } : {}),
+      },
+      labelLine: { show: position === 'outside' && cfg.showLeaderLines === true },
     }
-    if (firstSeries.dataPointColors?.[i]) {
-      item.itemStyle = { color: firstSeries.dataPointColors[i] }
-    }
-    // Explosion (selected offset)
-    if (explosions?.[i] && explosions[i] > 0) {
-      item.selected = true
-      item.selectedOffset = pieExplosionToOffset(explosions[i])
-    }
-    return item
   })
 
-  // Build label formatter based on data label config; show value and percent when requested
-  const fc = firstSeries.formatCode
-  let labelFormatter: string | ((params: any) => string) = '{b}: {c} ({d}%)'
-  if (sharedLabels) {
-    if (sharedLabels.showVal && fc && fc.includes('%')) {
-      labelFormatter = (params: any) => {
-        const parts: string[] = []
-        if (sharedLabels!.showCatName) parts.push(params.name)
-        parts.push(formatValue(params.value, fc))
-        if (sharedLabels!.showPercent) parts.push(`${params.percent}%`)
-        return parts.join(', ')
-      }
-    } else {
-      const parts: string[] = []
-      if (sharedLabels.showCatName) parts.push('{b}')
-      if (sharedLabels.showVal) parts.push('{c}')
-      if (sharedLabels.showPercent) parts.push('{d}%')
-      if (parts.length > 0) {
-        labelFormatter = parts.join(' ')
-      } else {
-        // All show* flags are false — hide labels entirely
-        labelFormatter = ''
-      }
-    }
-  }
-
-  // Determine whether labels should be shown:
-  // - If dLbls exists with all show flags=false → labels explicitly disabled
-  // - If no dLbls exist → keep labels hidden by default, matching PowerPoint's default pie output
-  // - If sharedLabels has any show flag true → show labels
-  const showLabel =
-    !dLblsExplicitlyOff &&
-    !!sharedLabels &&
-    (sharedLabels.showVal ||
-      sharedLabels.showCatName ||
-      sharedLabels.showSerName ||
-      sharedLabels.showPercent)
-  const pieLayout = computePieLayout(legendInfo, isDoughnut, showLabel)
-
+  const holeSize = chartTypeNode.child('holeSize').numAttr('val')
   const series: echarts.PieSeriesOption[] = [
     {
       type: 'pie' as const,
       name: firstSeries.name,
-      radius: pieLayout.radius,
-      center: pieLayout.center,
+      radius: computePieRadius(isDoughnut, labelsOutside, holeSize),
+      center: ['50%', '50%'],
       data: pieData,
       selectedMode: explosions ? 'multiple' : false,
       label: {
-        show: showLabel,
-        formatter: labelFormatter,
-        fontSize: sharedLabels?.fontSize ?? 10,
-        ...(sharedLabels?.bold === true ? { fontWeight: 'bold' as const } : {}),
-        position:
-          sharedLabels?.position === 'outEnd'
-            ? 'outside'
-            : sharedLabels?.position === 'ctr'
-              ? 'inside'
-              : 'outside',
+        formatter: (params: { dataIndex: number; name: string }) =>
+          formatLabel(
+            labelConfigs[params.dataIndex] ?? NO_DATA_LABELS,
+            params.name,
+            firstSeries.values[params.dataIndex] ?? 0
+          ),
+        fontSize: seriesLabels.fontSize ?? 10,
+        // PowerPoint never truncates a data label; ECharts would cut outside labels to the box.
+        overflow: 'none' as const,
+        ...(seriesLabels.bold === true ? { fontWeight: 'bold' as const } : {}),
       },
+      labelLine: { length: 8, length2: 8 },
     },
   ]
 
   const legendTopPx = getLegendTopPx(!!title, legendInfo)
-  const tooltipFmt = fc
   return {
     title: title
       ? {
@@ -1704,13 +1685,10 @@ function buildPieChartOption(
       : undefined,
     tooltip: {
       trigger: 'item' as const,
-      ...(tooltipFmt
+      ...(fc
         ? {
             valueFormatter: (value: unknown) =>
-              formatValue(
-                Array.isArray(value) ? (value[0] as number) : (value as number),
-                tooltipFmt
-              ),
+              formatValue(Array.isArray(value) ? (value[0] as number) : (value as number), fc),
           }
         : {}),
     },
@@ -2555,61 +2533,174 @@ function applyDefaultFontFamily(option: echarts.EChartsOption, fontFamily: strin
   }
 }
 
+/** Gap between the legend and the edge of the chart, and between the legend and the plot. */
+const LEGEND_EDGE_PX = 8
+const LEGEND_GAP_PX = 8
+/** ECharts legend defaults: padding around the legend box and the gap between its items. */
+const LEGEND_PADDING_PX = 5
+const LEGEND_ITEM_GAP_PX = 10
+/** Gap between a legend entry's icon and its name. */
+const LEGEND_LABEL_GAP_PX = 6
+
+/** Rough rendered width of a label: CJK glyphs are about one em wide, Latin about half. */
+function estimateTextWidth(text: string, fontSize: number): number {
+  let width = 0
+  for (const ch of text) {
+    width += ch.charCodeAt(0) > 0x2e80 ? fontSize : fontSize * 0.55
+  }
+  return width
+}
+
+/** `c:legendPos` values not listed draw the legend at the right, as `extractLegendInfo` does. */
+const LEGEND_PLACEMENTS = new Map<string, 'top' | 'bottom' | 'left'>([
+  ['t', 'top'],
+  ['b', 'bottom'],
+  ['l', 'left'],
+])
+
+/** Most of the chart's width or height a legend may take from the plot. */
+const MAX_LEGEND_SHARE = 0.5
+/** Most of the chart's width or height that pie label insets may take, so the pie keeps a size. */
+const MAX_PIE_INSET_SHARE = 0.8
+
 /**
- * Adjust grid margins to prevent legend/chart overlap.
- * When legend is at right or left with overlay=false, the grid needs a larger
- * margin so that chart bars/lines don't extend into the legend area.
+ * Reserve room for a legend that does not overlay the plot (`c:overlay val="0"`), so axis
+ * labels, the plot and pie slices never sit under it. A legend at the top or bottom is
+ * horizontal and wraps into rows across the chart width; one at the side is a vertical column.
  */
-function applyLegendGridMargins(
+function applyLegendLayout(
   option: echarts.EChartsOption,
   chartNode: SafeXmlNode,
-  defaultFs: number | undefined
+  defaultFs: number | undefined,
+  size: { w: number; h: number }
 ): void {
-  const opt = option as any
-  if (!opt.grid || !opt.legend) return
-  if (opt.legend.show === false) return
+  const legend = getLegendOptionObject(option.legend)
+  const legendNode = chartNode.child('legend')
+  const hasLegend =
+    legend !== null &&
+    legend.show !== false &&
+    legendNode.exists() &&
+    legendNode.child('overlay').attr('val') !== '1' &&
+    !legendNode.child('layout').child('manualLayout').exists()
+  const grid = getGridOptionObject(option.grid)
+  const pieSeries = (Array.isArray(option.series) ? option.series : []).filter(
+    (s): s is echarts.PieSeriesOption => s.type === 'pie'
+  )
 
-  const legend = chartNode.child('legend')
-  if (!legend.exists()) return
-  const overlay = legend.child('overlay').attr('val') === '1'
-  if (overlay) return
+  const names = hasLegend
+    ? (legend.data ?? []).map((d) => (typeof d === 'string' ? d : d.name)).filter(Boolean)
+    : []
+  const fontSize = legend?.textStyle?.fontSize ?? defaultFs ?? 12
+  const iconWidth = Number(legend?.itemWidth) || fontSize
+  const rowHeight = Math.max(Number(legend?.itemHeight) || fontSize, Math.ceil(fontSize * 1.25))
+  const position = legendNode.child('legendPos').attr('val') || 'r'
+  const placement = names.length === 0 ? 'none' : (LEGEND_PLACEMENTS.get(position) ?? 'right')
 
-  const posVal = legend.child('legendPos').attr('val') || 'r'
-
-  // Only adjust for side-positioned legends
-  if (posVal === 'r' || posVal === 'l') {
-    // Estimate legend width based on legend names and font size
-    const legendData = opt.legend.data as (string | { name: string })[] | undefined
-    if (!legendData || legendData.length === 0) return
-
-    const names = legendData.map((d: string | { name: string }) =>
-      typeof d === 'string' ? d : d.name
-    )
-    const fs = opt.legend?.textStyle?.fontSize ?? defaultFs ?? 12
-    const iconWidth = Number(opt.legend?.itemWidth) || fs
-    // Estimate legend width: icon (~fontSize) + gap + text + padding
-    // Measure max text width considering CJK (wider) vs Latin (narrower) chars
-    let maxTextPx = 0
-    for (const n of names) {
-      let w = 0
-      for (const ch of n) {
-        w += ch.charCodeAt(0) > 0x2e80 ? fs : fs * 0.55
+  const itemWidths = names.map(
+    (n) => iconWidth + LEGEND_LABEL_GAP_PX + estimateTextWidth(n, fontSize)
+  )
+  const reserve = { top: 0, right: 0, bottom: 0, left: 0 }
+  if (placement === 'top' || placement === 'bottom') {
+    const rowWidth = size.w - 2 * LEGEND_PADDING_PX
+    let rows = 1
+    let used = 0
+    for (const w of itemWidths) {
+      if (used > 0 && used + LEGEND_ITEM_GAP_PX + w > rowWidth) {
+        rows++
+        used = w
+      } else {
+        used += (used > 0 ? LEGEND_ITEM_GAP_PX : 0) + w
       }
-      if (w > maxTextPx) maxTextPx = w
     }
-    const estimatedLegendPx = iconWidth + 8 + maxTextPx + 14
-    const gridMarginPx = Math.max(84, Math.round(estimatedLegendPx + 18))
-
-    // Check if manual grid layout was applied — don't override
-    if (typeof opt.grid.left === 'string' && opt.grid.left.includes('%')) return
-    if (typeof opt.grid.right === 'string' && opt.grid.right.includes('%')) return
-
-    if (posVal === 'r') {
-      opt.grid.right = gridMarginPx
+    const legendHeight = rows * rowHeight + (rows - 1) * LEGEND_ITEM_GAP_PX + 2 * LEGEND_PADDING_PX
+    if (placement === 'bottom') {
+      if (legend) legend.bottom = LEGEND_EDGE_PX
+      reserve.bottom = LEGEND_EDGE_PX + legendHeight + LEGEND_GAP_PX
     } else {
-      opt.grid.left = gridMarginPx
+      const legendTop = typeof legend?.top === 'number' ? legend.top : LEGEND_EDGE_PX
+      reserve.top = legendTop + legendHeight + LEGEND_GAP_PX
+    }
+  } else if (placement === 'left' || placement === 'right') {
+    // Side legends render as a DOM overlay inset 2% from the edge (buildCustomLegendOverlay).
+    const legendWidth = itemWidths.reduce((max, w) => Math.max(max, w), 0) + 2 * LEGEND_PADDING_PX
+    const sideReserve = Math.round(size.w * 0.02 + legendWidth + LEGEND_GAP_PX)
+    reserve[placement] = sideReserve
+  }
+
+  if (grid) {
+    if (!hasManualGrid(extractManualLayoutGrid(chartNode))) {
+      // A legend with many entries may not push the plot out of the chart.
+      if (placement === 'left' || placement === 'right') {
+        grid[placement] = Math.max(84, Math.min(reserve[placement], size.w * MAX_LEGEND_SHARE))
+      } else if (placement === 'bottom') {
+        const bottom = Math.min(reserve.bottom, size.h * MAX_LEGEND_SHARE)
+        grid.bottom = Math.max(Number(grid.bottom) || 0, bottom)
+      } else if (placement === 'top') {
+        grid.top = Math.max(Number(grid.top) || 0, Math.min(reserve.top, size.h * MAX_LEGEND_SHARE))
+      }
     }
   }
+
+  if (pieSeries.length > 0) {
+    const title = Array.isArray(option.title) ? option.title[0] : option.title
+    const titleFontSize = Number(title?.textStyle?.fontSize ?? defaultFs ?? 12)
+    const titleReserve = title?.text ? Math.ceil(titleFontSize * 1.25) + 2 * LEGEND_PADDING_PX : 0
+    for (const s of pieSeries) {
+      const labelInset = estimateOutsidePieLabelInset(s, defaultFs)
+      const [top, bottom] = fitInsets(
+        Math.max(reserve.top, titleReserve) + LEGEND_PADDING_PX + labelInset.vertical,
+        reserve.bottom + LEGEND_PADDING_PX + labelInset.vertical,
+        size.h
+      )
+      const [left, right] = fitInsets(
+        reserve.left + LEGEND_PADDING_PX + labelInset.horizontal,
+        reserve.right + LEGEND_PADDING_PX + labelInset.horizontal,
+        size.w
+      )
+      s.top = top
+      s.bottom = bottom
+      s.left = left
+      s.right = right
+    }
+  }
+}
+
+/** Shrink two opposite insets in proportion when together they leave too little of `extent`. */
+function fitInsets(start: number, end: number, extent: number): [number, number] {
+  const limit = Math.max(0, extent) * MAX_PIE_INSET_SHARE
+  const total = start + end
+  if (total <= limit) return [start, end]
+  const scale = total > 0 ? limit / total : 0
+  return [Math.floor(start * scale), Math.floor(end * scale)]
+}
+
+/**
+ * Room around a pie for labels drawn outside its slices, so the widest one (its category,
+ * value and percentage) stays inside the chart instead of running off its edge.
+ */
+function estimateOutsidePieLabelInset(
+  pie: echarts.PieSeriesOption,
+  defaultFs: number | undefined
+): { horizontal: number; vertical: number } {
+  const seriesFontSize = Number(pie.label?.fontSize ?? defaultFs ?? 10)
+  let horizontal = 0
+  let vertical = 0
+  for (const item of Array.isArray(pie.data) ? pie.data : []) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue
+    const label = item.label
+    if (!label?.show || label.position !== 'outside') continue
+    const fontSize = Number(label.fontSize ?? seriesFontSize)
+    horizontal = Math.max(horizontal, estimateTextWidth(`${item.name ?? ''}, 100%`, fontSize))
+    vertical = Math.max(vertical, Math.ceil(fontSize * 1.5))
+  }
+  return { horizontal: Math.round(horizontal), vertical }
+}
+
+type GridOptionObject = Partial<Record<'left' | 'right' | 'top' | 'bottom', unknown>>
+
+function getGridOptionObject(grid: echarts.EChartsOption['grid']): GridOptionObject | null {
+  if (!grid) return null
+  return ((Array.isArray(grid) ? grid[0] : grid) as GridOptionObject | undefined) ?? null
 }
 
 /**
@@ -2861,6 +2952,13 @@ function buildCustomLegendOverlay(
     : []
 
   const rawData = legend.data ?? []
+  const allSeries = Array.isArray(option.series)
+    ? option.series
+    : option.series
+      ? [option.series]
+      : []
+  // A pie's legend lists its slices, so each entry takes that slice's color.
+  const pie = allSeries[0]?.type === 'pie' ? allSeries[0] : undefined
   type LegendOverlayEntry = {
     name: string
     icon: string | undefined
@@ -2872,9 +2970,8 @@ function buildCustomLegendOverlay(
       const name = typeof item === 'string' ? item : item.name
       const itemIcon = typeof item === 'string' ? undefined : item.icon
       if (!name) return null
-      const series = (
-        Array.isArray(option.series) ? option.series : option.series ? [option.series] : []
-      )[index] as Record<string, unknown> | undefined
+      const series = (pie && Array.isArray(pie.data) ? pie.data[index] : allSeries[index]) as
+        Record<string, unknown> | undefined
       const lineStyle = (series?.lineStyle as Record<string, unknown> | undefined) ?? {}
       const itemStyle = (series?.itemStyle as Record<string, unknown> | undefined) ?? {}
       const color =
@@ -2920,7 +3017,7 @@ function buildCustomLegendOverlay(
     const row = document.createElement('div')
     row.style.display = 'flex'
     row.style.alignItems = 'center'
-    row.style.gap = '6px'
+    row.style.gap = `${LEGEND_LABEL_GAP_PX}px`
 
     row.appendChild(
       createLegendIcon(entry.icon, entry.color, itemWidth, itemHeight, entry.lineWidth)
@@ -3065,9 +3162,13 @@ function mergeCartesianComboOptions(
 
 /**
  * Parse a chart XML (chartSpace root) into an ECharts option object and optional data table info.
- * Exported for unit testing.
+ * `size` is the chart frame in slide pixels, which the legend and pie layout are fitted to.
  */
-function parseChartXml(chartXml: SafeXmlNode, ctx: RenderContext): ParseChartResult {
+function parseChartXml(
+  chartXml: SafeXmlNode,
+  ctx: RenderContext,
+  size: { w: number; h: number }
+): ParseChartResult {
   const chartCtx = createChartRenderContext(chartXml, ctx)
   const chartPalette = buildChartPalette(chartXml, chartCtx)
   // Navigate: chartSpace > chart > plotArea
@@ -3128,7 +3229,7 @@ function parseChartXml(chartXml: SafeXmlNode, ctx: RenderContext): ParseChartRes
       applyDefaultFontFamily(option, defaultFontFamily)
     }
 
-    applyLegendGridMargins(option, chart, defaultFs)
+    applyLegendLayout(option, chart, defaultFs, size)
 
     // Apply PowerPoint-like nice axis range (adds headroom beyond data max)
     applyNiceAxisRange(option)
@@ -3207,7 +3308,7 @@ export function renderChart(node: ChartNodeData, ctx: RenderContext): HTMLElemen
   chartDiv.style.overflow = 'hidden'
   wrapper.appendChild(chartDiv)
 
-  const { option, dataTable } = parseChartXml(chartXml, ctx)
+  const { option, dataTable } = parseChartXml(chartXml, ctx, node.size)
   const customLegend = buildCustomLegendOverlay(option, node.size)
   const legendOption = getLegendOptionObject(option.legend)
   if (customLegend && legendOption) {

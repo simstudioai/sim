@@ -1,5 +1,6 @@
 import type { InvitationStatus } from '@sim/db/schema'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
+import type { KeysetPage } from '@/lib/api/list-query'
 import {
   getOrganizationSeatAnalytics,
   getOrganizationSeatInfo,
@@ -10,7 +11,10 @@ import {
 } from '@/lib/core/application/authorized-organization-use-case'
 import { requireOAuthOperationScope } from '@/lib/core/application/oauth-authorization'
 import type { OperationUseCase } from '@/lib/core/application/operation'
-import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
+import {
+  authorizeOrganizationOperation,
+  type OrganizationMembershipContext,
+} from '@/lib/core/application/organization-authorization'
 import { PrincipalKindAuthorizationError } from '@/lib/core/application/workspace-authorization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { resolveKnowledgeAccessAvailability } from '@/lib/knowledge/access/availability'
@@ -28,17 +32,24 @@ import {
   listOrganizationInvitationWorkspaceRecords,
   listOrganizationRecordsForUser,
   listOrganizationWorkspaceRecords,
+  organizationCursorKeys,
   type OrganizationInvitationSortBy,
   type OrganizationListOptions,
   type OrganizationSortBy,
+  type OrganizationWorkspaceFilters,
+  type OrganizationWorkspaceListSortBy,
   type OrganizationWorkspaceSortBy,
-  organizationCursorKeys,
   requireOrganizationInvitationRecord,
   requireOrganizationRecord,
 } from '@/lib/organizations/queries'
 import { refuseCapability } from '@/lib/permission-groups/capabilities'
 import { isOrganizationCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
 import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
+import { withWorkspaceActivity, type WorkspaceActivity } from '@/lib/workspaces/inactivity'
+
+type OrganizationWorkspaceRecord = Awaited<
+  ReturnType<typeof listOrganizationWorkspaceRecords>
+>['data'][number]
 
 export interface OrganizationInput {
   organizationId: string
@@ -111,10 +122,18 @@ export const getOrganization = defineAuthorizedOrganizationUseCase({
     let chatAccess: OrganizationChatAccess | undefined
     if (input.includeChatAccess) {
       const [config, searchAccess] = await Promise.all([
-        getUserPermissionConfigForOrganization(context.organizationId),
+        getUserPermissionConfigForOrganization(
+          context.organizationId,
+          context.grants ? context.userId : null
+        ),
         resolveKnowledgeAccessAvailability({ organizationId: context.organizationId }),
       ])
-      chatAccess = projectOrganizationChatAccess({ role: context.role, config, searchAccess })
+      chatAccess = projectOrganizationChatAccess({
+        role: context.role,
+        seatClass: context.seatClass,
+        config,
+        searchAccess,
+      })
     }
     return {
       ...organization,
@@ -128,10 +147,16 @@ export const getOrganization = defineAuthorizedOrganizationUseCase({
 })
 
 /** permission-group-enforced: organization.member_directory — administrators retain their member-management surface. */
-export async function requireOrganizationMemberDirectory(organizationId: string, role: string) {
+export async function requireOrganizationMemberDirectory(
+  membership: Pick<OrganizationMembershipContext, 'organizationId' | 'userId' | 'role' | 'grants'>
+) {
   if (
-    !isOrgAdminRole(role) &&
-    (await isOrganizationCapabilityWithheld(organizationId, 'organization.member_directory'))
+    !isOrgAdminRole(membership.role) &&
+    (await isOrganizationCapabilityWithheld(
+      membership.organizationId,
+      membership.grants ? membership.userId : null,
+      'organization.member_directory'
+    ))
   )
     refuseCapability('organization.member_directory')
 }
@@ -143,10 +168,8 @@ export async function requireOrganizationMemberDirectory(organizationId: string,
  */
 export const listOrganizationMembers = defineAuthorizedOrganizationUseCase({
   operation: organizationOperations.listMembers,
-  authorizeResource: ({ input, context }) =>
-    'role' in context
-      ? requireOrganizationMemberDirectory(input.organizationId, context.role)
-      : undefined,
+  authorizeResource: ({ context }) =>
+    'role' in context ? requireOrganizationMemberDirectory(context) : undefined,
   async execute({
     input,
     context,
@@ -164,13 +187,23 @@ export const listOrganizationMembers = defineAuthorizedOrganizationUseCase({
   },
 })
 
+/**
+ * A page of the organization's workspaces. The inactive ones also carry their activity, so an
+ * administrator can see who owns each one and how long it has gone unused before archiving it.
+ */
 export const listOrganizationWorkspaces = defineAuthorizedOrganizationUseCase({
   operation: organizationOperations.listWorkspaces,
-  execute: ({
+  async execute({
     input,
   }: {
-    input: OrganizationInput & OrganizationListOptions<OrganizationWorkspaceSortBy>
-  }) => listOrganizationWorkspaceRecords(input.organizationId, input),
+    input: OrganizationInput &
+      OrganizationListOptions<OrganizationWorkspaceListSortBy> &
+      OrganizationWorkspaceFilters
+  }): Promise<KeysetPage<OrganizationWorkspaceRecord & { activity?: WorkspaceActivity | null }>> {
+    const page = await listOrganizationWorkspaceRecords(input.organizationId, input)
+    if (input.activity !== 'inactive') return page
+    return { ...page, data: await withWorkspaceActivity(page.data) }
+  },
 })
 
 export const listOrganizationInvitations = defineAuthorizedOrganizationUseCase({

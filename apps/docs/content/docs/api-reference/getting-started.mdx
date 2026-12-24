@@ -12,7 +12,7 @@ Use the v2 API to run workflows and manage resources you can access. This guide 
 
 Sim Cloud uses `https://www.sim.ai`, with API paths under `/api/v2`. There is no `api.sim.ai` host. For self-hosted Sim, replace the origin with your deployment URL.
 
-Download the [OpenAPI 3.1 specification](/openapi.json) for client generation, request validation, and API tooling.
+Download the [OpenAPI 3.1 specification](/openapi.json) to generate clients or validate requests.
 
 The [CLI](/cli) (`bun add -g sim`) runs workflows and manages resources from a terminal.
 
@@ -22,7 +22,7 @@ The [CLI](/cli) (`bun add -g sim`) runs workflows and manages resources from a t
 <Step>
 ### Create an API key
 
-Open **Account settings → Sim API keys** for a personal key, or **Workspace settings → Sim API keys** for a workspace key. Set `SIM_API_KEY` in your server environment. See [Authentication](/api-reference/authentication) for key types, access policies, and OAuth tokens. The CLI also supports browser sign-in with `sim login`.
+Open **Settings → Sim API keys** and create a personal or workspace key. Set `SIM_API_KEY` in your server environment. See [Authentication](/api-reference/authentication) for key types, access policies, and OAuth tokens. The CLI also supports browser sign-in with `sim login`.
 </Step>
 <Step>
 ### Find the workflow ID
@@ -138,7 +138,7 @@ curl --fail-with-body \
 
 Runs need not pass through every state. A human pause requires submitted input; a time pause can resume automatically. See [Get workflow run](/api-reference/workflow-runs/getWorkflowRunV2) and the effective [data retention policy](/platform/enterprise/data-retention).
 
-Authenticated callers can send `X-Run-Id` to choose a run ID. It is a one-shot claim: reuse returns `409`, not the original response. After an uncertain enqueue or lost response, reconcile the original run ID before starting another run. A missing record does not by itself prove that no work started.
+Authenticated callers can send `X-Run-Id` to choose a run ID. Each ID can start only one run: reusing it returns `409`, not the original response. After a lost or uncertain response, read the run with that ID before starting another. A `404` for it does not by itself prove that the run never started.
 
 For SSE tokens or a synchronous NDJSON response with heartbeats, see [API streaming](/workflows/deployment/api#streaming).
 
@@ -190,7 +190,7 @@ Every response carries an `x-request-id` header, and an error repeats the same i
 | `403` | Access denied | Check role, scope, resource access, and permission policies |
 | `404` | Resource not found or concealed | Check the ID and selected workspace |
 | `409` | State, preview, or run-ID conflict | Follow the endpoint's conflict/reconciliation procedure |
-| `429` | Rate or capacity limit | Honor `Retry-After` before retrying an admitted-safe request |
+| `429` | Rate or capacity limit | Wait for `Retry-After`, then retry if sending the request again is safe |
 
 Other statuses and endpoint-specific recovery are documented in each reference. `error.details` may be a validation-issue array or an object with additional context. An execution that started and failed instead returns a run resource with `status: "failed"`.
 
@@ -235,13 +235,21 @@ if [ -n "$CURSOR" ]; then
 fi
 ```
 
-Some endpoints return an unpaginated bounded inventory or a provider-specific partial result. Follow that endpoint's pagination and truncation fields.
+Some endpoints return their whole list in one response, up to a fixed maximum, or a partial result from an external service. Check that endpoint's pagination and truncation fields.
 
 ## Rate limits
 
-V2 request limits apply to the credential and its user or workspace. Workflow execution also applies separate synchronous/asynchronous execution buckets, quota, and concurrency policy. Writing workflow source (applying it, or creating a workflow from it) draws on one tighter budget of its own, 20 requests a minute with bursts of up to 40, on every plan. A dry run, which writes nothing, draws on the source plan budget the plan routes use instead, 30 requests a minute with bursts of up to 60. Plan and deployment configuration determine the other limits.
+V2 request limits apply to the credential and its user or workspace. Workflow execution has separate limits for synchronous and asynchronous runs, plus usage and concurrency limits. Workflow source has its own limits, the same on every plan; your plan and deployment configuration set the rest:
 
-A rate-limited request returns `429`; `Retry-After` gives seconds to wait. Inspect [Billing status](/api-reference/billing/getBillingStatus) for a workspace's current credits and storage. Async mode does not bypass admission or usage limits.
+| Request | Limit |
+| --- | --- |
+| Write source: apply it, or create a workflow from it | 20 a minute, bursts of up to 40 |
+| Plan source: a dry run or status check, which writes nothing | 30 a minute, bursts of up to 60 |
+| Read a workspace as source | 5 a minute, bursts of up to 10 |
+
+Reading workspace source counts once per request. A workspace source apply or dry run counts once for each workflow folder it sends with changes, plus once per 2 MB of other source text and per 5,000 listed files, and at least once.
+
+A rate-limited request returns `429`; `Retry-After` gives seconds to wait. Inspect [Billing status](/api-reference/billing/getBillingStatus) for a workspace's current credits and storage. Async mode does not bypass rate or usage limits.
 
 ## Related docs
 

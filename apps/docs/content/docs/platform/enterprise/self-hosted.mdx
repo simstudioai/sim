@@ -7,19 +7,19 @@ import { Callout } from '@/components/ui/callout'
 import { Step, Steps } from '@/components/ui/steps'
 import { Tab, Tabs } from '@/components/ui/tabs'
 
-On a self-hosted deployment with billing disabled, enable enterprise features through environment variables. Then create an organization and attach its workspaces: PII redaction, permission groups, custom blocks, data drains, and organization audit scope depend on the organization that owns a workspace.
+On a self-hosted deployment with billing disabled, enable enterprise features through environment variables, then create an organization and attach its workspaces. Most enterprise features, such as PII redaction, permission groups, custom blocks, data drains, and audit logs, apply only to workspaces an organization owns.
 
-This guide covers the standard billing-disabled configuration. If billing is enabled, subscription gates apply and instance-organization variables are ignored.
+With billing enabled, subscriptions decide access instead and the instance-organization variables are ignored.
 
 ## Enable the feature set
 
-Set the server flag, then restart the application:
+Set the server flag, then apply it: `npx sim-setup restart` (or `docker compose up -d`) on Compose, or `helm upgrade`:
 
 ```bash
 ENTERPRISE_ENABLED=true
 ```
 
-The server flag controls access and everything the browser shows, including SSO on the login page and the Function block's **Sandbox** selector: the browser reads the server's resolved settings, so there is no `NEXT_PUBLIC_` variable to set. Browser variables left over from older releases do nothing; on a Compose install or source checkout, `npx sim-setup doctor` reports them. See [Verify your install](/platform/self-hosting/verify).
+The browser reads these flags from the server, so there are no `NEXT_PUBLIC_` variables to set. Leftover browser variables from older releases do nothing; `npx sim-setup doctor` reports them on a Compose install or source checkout.
 
 Individual flags override the master switch. For example, to enable the suite with data drains disabled:
 
@@ -30,7 +30,7 @@ DATA_DRAINS_ENABLED=false
 
 You can also leave the master switch unset and enable individual features. The [feature flag reference](#feature-flag-reference) lists them all.
 
-The suite includes retention deletion. Review any retention windows your organizations have configured before turning it on, or set `DATA_RETENTION_ENABLED=false`.
+The suite includes retention deletion. Check any retention windows your organizations have configured before turning it on, or set `DATA_RETENTION_ENABLED=false`.
 
 ## Choose an organization model
 
@@ -49,7 +49,7 @@ INSTANCE_ORG_SLUG=acme-inc
 INSTANCE_ORG_OWNER_EMAIL=admin@acme.com
 ```
 
-The organization is created on the first signup after enabling this mode. If the owner email is unset or does not match an existing account, the account that triggers creation becomes the owner. Transfer ownership later through the Admin API if needed. Creation is idempotent across replicas.
+The organization is created at the first signup after you set this. If the owner email is unset or matches no account, the account that signs up becomes the owner; you can transfer ownership later through the Admin API.
 
 #### Backfill existing accounts and workspaces
 
@@ -69,7 +69,7 @@ INSTANCE_ORG_OWNER_EMAIL=admin@acme.com \
   bun run apps/sim/scripts/consolidate-users-into-organization.ts --apply
 ```
 
-The script adds accounts to the organization and attaches their workspaces. It is a dry run unless you pass `--apply`, and is safe to rerun. Accounts already in another organization are reported and skipped because an account can belong to only one organization. When the instance organization already exists, the script uses its current owner.
+The script adds accounts to the organization and attaches their workspaces. It is a dry run without `--apply`, and safe to rerun. Accounts already in another organization are skipped. If the organization already exists, the script keeps its current owner.
 
 ### Separate organizations managed through the Admin API
 
@@ -81,13 +81,13 @@ Generate an admin key once:
 openssl rand -hex 32
 ```
 
-Persist that value as `ADMIN_API_KEY` in the **application's environment**, then restart the application. Use the same value in the shell or client issuing the following requests:
+Set it as `ADMIN_API_KEY` in the **app's environment** and recreate the app, then use the same value in the shell that sends the requests below:
 
 ```bash
 ADMIN_API_KEY='<the-same-key-configured-on-the-application>'
 ```
 
-Generating or assigning a value in the caller's shell does not configure the running application. Requests use the exact `x-admin-key` header.
+Requests send it in the `x-admin-key` header.
 
 <Steps>
 <Step>
@@ -119,7 +119,7 @@ curl -X POST https://sim.example.com/api/v1/admin/organizations/$ORG_ID/members 
 <Step>
 ### Attach a workspace
 
-Enterprise settings apply only to workspaces the organization owns. Generate a fresh UUID for each new move. From the repository root:
+Enterprise settings apply only to workspaces the organization owns. Each move needs a new operation ID. From the repository root:
 
 ```bash
 OPERATION_ID=$(bun -e 'import { generateId } from "@sim/utils/id"; process.stdout.write(generateId())')
@@ -130,7 +130,7 @@ curl -X POST https://sim.example.com/api/v1/admin/dashboard/workspaces/$WORKSPAC
   -d "{\"operationId\": \"$OPERATION_ID\", \"destinationOrganizationId\": \"$ORG_ID\"}"
 ```
 
-Keep the same `OPERATION_ID` when retrying this move; generate a new one only for a new operation. Inspect `data.followUpJobs` in the response for pending or failed follow-up work. Check it again with:
+Reuse the same `OPERATION_ID` to retry a move. `data.followUpJobs` in the response lists pending or failed follow-up work; check it again with:
 
 ```bash
 curl "https://sim.example.com/api/v1/admin/dashboard/workspaces/$WORKSPACE_ID/move-operations/$OPERATION_ID?destinationOrganizationId=$ORG_ID" \
@@ -164,7 +164,7 @@ curl -X PATCH https://sim.example.com/api/v1/admin/organizations/$ORG_ID/session
 </Step>
 </Steps>
 
-When invitations are disabled with `DISABLE_INVITATIONS`, use the Admin API to manage organization membership and workspace access. Internal members join the organization. External workspace members receive access to a specific workspace without joining the organization.
+With `DISABLE_INVITATIONS` set, manage organization membership and workspace access through the Admin API.
 
 ### Read audit logs and permission groups
 
@@ -184,13 +184,11 @@ curl "https://sim.example.com/api/v1/admin/access-control?organizationId=$ORG_ID
   -H "x-admin-key: $ADMIN_API_KEY"
 ```
 
-The organization-scoped `/api/v1/audit-logs` endpoint uses an API key whose owner is an organization admin or owner. Use the admin endpoint when no organization exists yet. See [Audit logs](/platform/enterprise/audit-logs).
+The organization endpoint `/api/v1/audit-logs` instead takes a personal API key of an organization owner or **Admin**. See [Audit logs](/platform/enterprise/audit-logs).
 
 ### Delete an organization
 
-Deleting an organization removes its memberships, invitations, permission groups, and organization settings. Its workspaces are detached and survive. A non-terminal subscription prevents deletion; cancel it first.
-
-Confirm the target by passing its exact slug:
+Deleting an organization removes its memberships, invitations, permission groups, and settings. Its workspaces are detached but kept. An active subscription blocks deletion; cancel it first. Pass the organization's slug to confirm:
 
 ```bash
 curl -X DELETE "https://sim.example.com/api/v1/admin/organizations/$ORG_ID?confirmSlug=acme-inc" \
@@ -199,17 +197,15 @@ curl -X DELETE "https://sim.example.com/api/v1/admin/organizations/$ORG_ID?confi
 
 ## Schedule the background jobs
 
-The shipped schedules already run data drains, SCIM reconciliation, OAuth token cleanup, and activity history retention; see [Background jobs](/platform/self-hosting/background-jobs) for the full list, `CRON_SECRET`, and operations. They leave out the retention endpoints for logs, soft deletes, Chat tasks, and file versions.
+The shipped schedules run data drains, SCIM reconciliation, OAuth token cleanup, and activity history retention; see [Background jobs](/platform/self-hosting/scaling#background-jobs). They don't include the retention cleanup endpoints.
 
 <Callout type="warn">
-  Configuring retention windows and enabling deletion are separate actions. Set `DATA_RETENTION_ENABLED=true` to allow retention cleanup, and schedule the retention endpoints yourself, as in [Jobs you schedule yourself](/platform/self-hosting/background-jobs#schedule-upload-session-cleanup). Neither the flag alone nor the shipped schedules expire retained product data. Billing-disabled deployments use only explicitly configured windows, without hosted-plan defaults. See [Data retention](/platform/enterprise/data-retention) for effective policy.
+  Nothing expires until `DATA_RETENTION_ENABLED` is on, a retention window is set, and you schedule the [retention endpoints](/platform/enterprise/data-retention#enable-cleanup-and-schedule-it) yourself, as in [Jobs you schedule yourself](/platform/self-hosting/scaling#schedule-upload-session-cleanup).
 </Callout>
 
 ## Feature flag reference
 
-Explicit individual flags override the master switch, including when set to `false`. With billing disabled and no enterprise flags set, session policies and the Sim Mailer inbox remain enabled by default. Other features require opt-in.
-
-Each feature is one server variable. Permission groups also turn on organizations, and organizations are always on when billing is enabled.
+Individual flags override the master switch, including when set to `false`. Without any flags, only session policies and the Sim Mailer inbox are on. Permission groups also turn on organizations, and organizations are always on when billing is enabled.
 
 | Feature | Variable |
 | --- | --- |
@@ -224,24 +220,25 @@ Each feature is one server variable. Permission groups also turn on organization
 | Session policies — enabled by default | `SESSION_POLICIES_ENABLED` |
 | Retention deletion | `DATA_RETENTION_ENABLED` |
 | Data drains | `DATA_DRAINS_ENABLED` |
-| Credential groups | `CREDENTIAL_GROUPS` |
+| Credential Groups | `CREDENTIAL_GROUPS` |
+| [Sim Search](/platform/self-hosting/integrations-oauth#sim-search) — not covered by `ENTERPRISE_ENABLED`; also needs credential groups | `KNOWLEDGE_MEMBER_ACCESS` |
 | Workspace forks | `FORKING_ENABLED` |
 | Sim Mailer inbox — enabled by default; needs `COPILOT_API_KEY` and `AGENTMAIL_API_KEY` | `INBOX_ENABLED` |
 | Sandboxes | `SANDBOXES_ENABLED` |
 
 ### Sandbox readiness
 
-Shell needs only a ready remote execution provider (credentials and an immutable Function base image), not the Sandbox entitlement: the Function block offers it once the server verifies that provider. Custom sandboxes need both the entitlement and the ready provider; until then **Settings → Sandboxes** shows an upgrade notice instead of a sandbox list.
+Shell needs a ready remote execution provider (credentials and an immutable Function base image), but not the Sandboxes feature. Custom sandboxes need both the feature and the provider; until then **Settings → Sandboxes** shows an upgrade notice.
 
-JavaScript without `import`, `require`, a selected sandbox, or a sandbox file-path reference runs in local Node child workers in the app container when Sandbox flags are off. Python, Shell, JavaScript with external imports, and selected custom Sandboxes require the remote Function base and fail with a configuration error until it is ready. See [Sandboxes](/platform/self-hosting/sandboxes).
+With sandboxes off, plain JavaScript (no `import`, `require`, selected sandbox, or sandbox file path) runs in the app container. Python, Shell, JavaScript with imports, and custom sandboxes need the remote Function base and fail with a configuration error until it is ready. See [Code sandboxes](/platform/self-hosting/sandboxes).
 
 ## Verify the setup
 
 | Symptom | Check |
 | --- | --- |
-| A settings section is missing | Check its server flag and restart the app after changing environment variables. These values load at boot; a rebuild is not needed. |
-| The login page has no SSO option, or Function has no Sandbox selector | Check `SSO_ENABLED` (or `ENTERPRISE_ENABLED`) and Sandbox readiness, then restart the app. Run `npx sim-setup doctor` to check Sandbox readiness. |
-| **Settings → Sandboxes** shows an upgrade notice | Check Sandbox entitlement, provider credentials, and the immutable Function base. |
+| A settings section is missing | Check its flag, and recreate the app after changing environment variables (`docker compose restart` keeps the old ones). No rebuild is needed. |
+| The login page has no SSO option, or Function has no Sandbox selector | Check `SSO_ENABLED` (or `ENTERPRISE_ENABLED`) and Sandbox readiness, then recreate the app. Run `npx sim-setup doctor` to check Sandbox readiness. |
+| **Settings → Sandboxes** is missing | Check Sandbox entitlement, provider credentials, and the immutable Function base. |
 | An enabled feature has no effect in a workspace | Confirm that the workspace belongs to an organization. Use the backfill or workspace move procedure if needed. |
 | Retention deletes nothing | Check `DATA_RETENTION_ENABLED`, explicit windows, scheduler requests, and `CRON_SECRET`. |
 
@@ -255,6 +252,7 @@ A workspace with `personal` mode or a null `organization_id` does not inherit or
 
 ## Related docs
 
+- [Run your own Mothership](/platform/enterprise/mothership)
 - [Environment variables](/platform/self-hosting/environment-variables)
 - [Single sign-on](/platform/enterprise/sso)
 - [Send logs to a SIEM](/platform/enterprise/siem)

@@ -4,6 +4,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { isTriggerDevEnabled } from '@/lib/core/config/env-flags'
 import { runDetached } from '@/lib/core/utils/background'
 import { generateRequestId } from '@/lib/core/utils/request'
+import type { ForkContentRefMaps } from '@/lib/workspace-forking/remap-content-refs'
 import { finishBackgroundWork } from '@/ee/workspace-forking/lib/background-work/store'
 import { clearFailedForkResourceReferences } from '@/ee/workspace-forking/lib/copy/cleanup-failed'
 import type { BlobCopyTask } from '@/ee/workspace-forking/lib/copy/copy-files'
@@ -17,7 +18,6 @@ import {
   type ForkCopyControl,
   rethrowForkCopyInterruption,
 } from '@/ee/workspace-forking/lib/copy/progress'
-import type { ForkContentRefMaps } from '@/ee/workspace-forking/lib/remap/remap-content-refs'
 
 const logger = createLogger('WorkspaceForkContentCopy')
 
@@ -177,6 +177,7 @@ export async function runForkContentCopy(
           childWorkspaceId: contentPlan.childWorkspaceId,
           failures: [...resourceCounts.failures, ...fileFailures],
           deployedTargetWorkflowIds: payload.deployedTargetWorkflowIds,
+          documentMappingContext: contentPlan.documentMappingContext,
           requestId,
         })
     const copied = resourceCounts.copied + fileCounts.copied

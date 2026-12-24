@@ -10,6 +10,7 @@ import {
   markCopilotWorkspaceInvocation,
 } from '@/lib/core/application/copilot-workspace-invocation'
 import { createCopilotChatPrincipal } from '@/lib/mothership/auth/application-delegation'
+import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 import {
   selectedReferenceValues,
   workflowSelectorValidator,
@@ -89,11 +90,11 @@ describe('workflow selector validation', () => {
     async (audience) => {
       const original = {
         ...createCopilotChatPrincipal(
-          { userId: 'actor', workspaceId: 'destination', chatId: 'chat' },
+          { userIsActing: true, userId: 'actor', workspaceId: 'destination', chatId: 'chat' },
           audience
         ),
       }
-      markCopilotWorkspaceInvocation(original)
+      markCopilotWorkspaceInvocation(original, NO_SECRET_AUTHORITY)
       await workflowSelectorValidator(
         original,
         'destination'
@@ -116,6 +117,7 @@ describe('workflow selector validation', () => {
       const original = {
         ...createCopilotChatPrincipal(
           {
+            userIsActing: true,
             userId: 'actor',
             workspaceId: kind === 'foreign-workspace' ? 'other' : 'destination',
             chatId: 'chat',
@@ -123,7 +125,7 @@ describe('workflow selector validation', () => {
           kind === 'wrong-audience' ? 'sim:files' : 'sim:workflows'
         ),
       }
-      if (kind !== 'unbranded') markCopilotWorkspaceInvocation(original)
+      if (kind !== 'unbranded') markCopilotWorkspaceInvocation(original, NO_SECRET_AUTHORITY)
       if (kind === 'expired') original.expiresAt = new Date(0)
       expect(() => workflowSelectorValidator(original, 'destination')).toThrow(
         'current workspace invocation'

@@ -35,7 +35,7 @@ export const sortRangeV2Tool: ToolConfig<
   GoogleSheetsV2SortRangeResponse
 > = {
   id: 'google_sheets_sort_range_v2',
-  name: 'Sort Range V2',
+  name: 'Sort Range',
   description:
     'Sort the rows of a range by one column. Start the range below a header row so the header stays put.',
   version: '2.0.0',

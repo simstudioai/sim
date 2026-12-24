@@ -4,22 +4,32 @@ import { createLogger } from '@sim/logger'
 import {
   isOrgAdminRole,
   ORG_ADMIN_ROLES,
+  permissionSatisfies,
   type PermissionType as WorkspacePermission,
 } from '@sim/platform-authz/workspace'
 import { getPostgresErrorCode } from '@sim/utils/errors'
 import { and, eq, inArray, notInArray, sql } from 'drizzle-orm'
+import { closeSatisfiedMembershipRequestTx } from '@/lib/access-requests/filing'
+import {
+  lockInvitationApprovalGroups,
+  needsInvitationApproval,
+  readInvitationApproval,
+} from '@/lib/access-requests/invitation-approval'
 import { ForbiddenOperationError } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { HttpError } from '@/lib/core/utils/http-error'
 import { syncWorkspaceEnvCredentials } from '@/lib/credentials/environment'
 import { isRetryableTransactionError, withTransactionRetry } from '@/lib/db/transaction'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
+import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
+import { lockOrganizationMemberRows } from '@/lib/organizations/members/locks'
+import { assertWorkspaceAccessNotScimManaged } from '@/lib/scim/managed-membership'
 import type { WorkspacePermissionUpdate } from '@/lib/workspaces/permissions/input'
 import {
   getEffectiveWorkspacePermission,
   getWorkspaceWithOwner,
 } from '@/lib/workspaces/permissions/utils'
-import { assertWorkspaceAccessNotScimManaged } from '@/ee/scim/lib/managed-membership'
+import { WORKSPACE_RETIRED_MESSAGE } from '@/lib/workspaces/retirement/state'
 
 const logger = createLogger('WorkspacesPermissionsAPI')
 
@@ -336,15 +346,22 @@ export async function updateWorkspacePermissionRecords(
 
   /**
    * Retried on contention: the ordered locks below close this route against
-   * itself, but member removal takes the billed account before the departing
-   * user, so a cross-path cycle remains — and the bounded lock wait turns a
-   * slow competing writer into an abort of its own. Both are the database
-   * asking for a retry, and answering either with a 500 would surface as
-   * "Internal server error" for a click that would have worked.
+   * itself, and the workspace's invitation key against member removal, which
+   * takes it first too — but the bounded lock wait turns a slow competing
+   * writer into an abort of its own. That is the database asking for a retry,
+   * and answering it with a 500 would surface as "Internal server error" for a
+   * click that would have worked.
    */
   const { previousRoles, changedUserIds } = await withWorkspacePermissionTransaction(
     workspaceId,
     async (tx) => {
+      /**
+       * The workspace's invitation key first, as every writer holding the workspace membership
+       * locks takes it: resolving a membership request locks the request before these rows, and
+       * closing a request this change answers would otherwise lock them the other way round.
+       */
+      await acquireInvitationMutationLocks(tx, { invitationIds: [], workspaceIds: [workspaceId] })
+      await boundWorkspacePermissionLockWaits(tx)
       /**
        * An inherited org-admin grant lives in `member`, not `permissions`, so it
        * is fenced separately — and first, so every invocation of this route takes
@@ -362,14 +379,7 @@ export async function updateWorkspacePermissionRecords(
        */
       let orgAdminUserIds: ReadonlySet<string> = new Set()
       if (organizationId) {
-        const lockedMembers = await tx
-          .select({ userId: member.userId, role: member.role })
-          .from(member)
-          .where(
-            and(eq(member.organizationId, organizationId), inArray(member.userId, lockUserIds))
-          )
-          .orderBy(member.userId)
-          .for('update')
+        const lockedMembers = await lockOrganizationMemberRows(tx, organizationId, lockUserIds)
         orgAdminUserIds = new Set(
           lockedMembers.filter((row) => isOrgAdminRole(row.role)).map((row) => row.userId)
         )
@@ -403,6 +413,15 @@ export async function updateWorkspacePermissionRecords(
       if (!lockedWorkspace || lockedWorkspace.organizationId !== organizationId) {
         throw new WorkspaceContextChangedError()
       }
+      /** A retired workspace is read-only: access can still be taken away, not changed. */
+      const [lifecycle] = await tx
+        .select({ retiredAt: workspace.retiredAt })
+        .from(workspace)
+        .where(eq(workspace.id, workspaceId))
+        .limit(1)
+      if (lifecycle?.retiredAt) {
+        throw new ForbiddenOperationError('WORKSPACE_RETIRED', WORKSPACE_RETIRED_MESSAGE)
+      }
 
       const lockedViolation = findInheritedRoleViolation(updates, {
         ownerId: lockedWorkspace.ownerId,
@@ -425,9 +444,9 @@ export async function updateWorkspacePermissionRecords(
        * the caller matters — two admins editing each other would otherwise take
        * self-then-target in opposite orders and deadlock.
        *
-       * It does not order against other writers of these rows (member removal
-       * takes the billed account before the departing user), so it closes this
-       * route against itself rather than closing the table globally.
+       * Writers that take these rows in another order (member removal takes the
+       * billed account before the departing user) hold the workspace's
+       * invitation key first, as this route does, so they never interleave.
        */
       const lockedRows = await tx
         .select({ userId: permissions.userId, permissionType: permissions.permissionType })
@@ -475,6 +494,30 @@ export async function updateWorkspacePermissionRecords(
           userId: removedUserId,
         })
         throw new StaleWorkspaceMembershipError(removedUserId)
+      }
+
+      /**
+       * Raising a member is adding access, so where the caller's group requires invitation
+       * approval it takes an organization admin, as an invitation would. Their organization role
+       * is locked above; lowering stays theirs to do.
+       */
+      const raisesAccess = updates.some(
+        (update) =>
+          !permissionSatisfies(lockedByUserId.get(update.userId) ?? null, update.permissions)
+      )
+      /** Holds the caller's approval until commit; taken after the rows, as invitation writes do. */
+      await lockInvitationApprovalGroups(tx, [workspaceId])
+      await boundWorkspacePermissionLockWaits(tx)
+      if (
+        raisesAccess &&
+        needsInvitationApproval(
+          await readInvitationApproval(actorId, workspaceId, { executor: tx })
+        )
+      ) {
+        throw new WorkspacePermissionError(
+          403,
+          "Your permission group needs an organization admin to approve raising a member's access. Invite them again with the new permission to send a request."
+        )
       }
 
       const demotedAdminIds = updates
@@ -531,13 +574,26 @@ export async function updateWorkspacePermissionRecords(
           )
       }
 
+      if (organizationId) {
+        for (const update of changedUpdates) {
+          await closeSatisfiedMembershipRequestTx(tx, {
+            organizationId,
+            workspaceId,
+            userId: update.userId,
+            permission: update.permissions,
+            grantedBy: { kind: 'user', userId: actorId },
+          })
+        }
+      }
+
       return {
         previousRoles: lockedByUserId,
         changedUserIds: new Set(changedUpdates.map((update) => update.userId)),
       }
     }
   ).catch((error) => {
-    if (error instanceof ForbiddenOperationError) throw new DirectoryManagedMemberError(error)
+    if (error instanceof ForbiddenOperationError && error.detailCode === 'SCIM_MANAGED_MEMBERSHIP')
+      throw new DirectoryManagedMemberError(error)
     throw error
   })
 

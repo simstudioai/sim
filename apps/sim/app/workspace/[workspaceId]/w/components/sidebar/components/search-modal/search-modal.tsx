@@ -2,6 +2,7 @@
 
 import {
   type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
   useCallback,
   useDeferredValue,
   useEffect,
@@ -39,6 +40,8 @@ import { createLogger } from '@sim/logger'
 import { Command } from 'cmdk'
 import { useParams, useRouter } from 'next/navigation'
 import { createPortal } from 'react-dom'
+import { useWorkspaceAccessRequestFeatures } from '@/components/access-requests/permission-access-boundary'
+import { useKnowledgeConnectorAccess } from '@/components/access-requests/use-knowledge-connector-access'
 import { supportsAtomicBrowserPanelOcclusion } from '@/lib/browser-agent/transport'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { MothershipHandoffStorage } from '@/lib/core/utils/browser-storage'
@@ -78,18 +81,16 @@ import {
   MAX_RESULTS_PER_GROUP,
   PAGE_CONTEXT_HOISTED_SECTION,
   PAGE_MATCH_TIER,
-  SEARCH_SECTIONS,
-  SECTION_LABELS,
   scoreActions,
   scoreSectionItems,
+  SEARCH_SECTIONS,
+  SECTION_LABELS,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/utils'
 import {
   CMDK_ITEM_GAP_CLASS,
   CMDK_SECTION_GAP_CLASS,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
 import { SIDEBAR_SCROLL_EVENT } from '@/app/workspace/[workspaceId]/w/components/sidebar/sidebar'
-import { useWorkspaceAccessRequestFeatures } from '@/ee/access-requests/components/permission-access-boundary'
-import { useKnowledgeConnectorAccess } from '@/ee/access-requests/components/use-knowledge-connector-access'
 import { useFolderMap } from '@/hooks/queries/folders'
 import { useKnowledgeBasesQuery } from '@/hooks/queries/kb/knowledge'
 import { useTablesList } from '@/hooks/queries/tables'
@@ -128,6 +129,14 @@ const EMPTY_FOLDER_MAP: Record<string, WorkflowFolder> = {}
 export type { SearchModalProps } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/utils'
 
 type SearchModalContentProps = Omit<SearchModalProps, 'open'>
+
+interface ResultListProps {
+  search: string
+  onSearchChange: (value: string) => void
+  selectionKey: string
+  children: ReactNode
+  emptyMessage?: string
+}
 
 export function SearchModal({ open, ...props }: SearchModalProps) {
   const [mounted, setMounted] = useState(false)
@@ -170,11 +179,6 @@ function SearchModalContent({
   const deployment = useDeploymentShape()
   const workspaceId = params.workspaceId as string
   const currentWorkflowId = params.workflowId as string | undefined
-  const inputRef = useRef<HTMLInputElement>(null)
-  const listRef = useRef<HTMLDivElement>(null)
-  const atomicBrowserOcclusion = supportsAtomicBrowserPanelOcclusion()
-  const nativeSurfaceReady = useNativeSurfaceOcclusionReady(true, 'modal')
-  const visuallyOpen = nativeSurfaceReady
   const { navigateToSettings } = useSettingsNavigation()
   const {
     config: permissionConfig,
@@ -713,8 +717,6 @@ function SearchModalContent({
    * commit. Handlers keep reading the live value via `searchRef`.
    */
   const deferredSearch = useDeferredValue(search)
-  /** Tab-toggled ask mode: Enter hands the typed query to Sim as a new chat. */
-  const [askMode, setAskMode] = useState(false)
   const searchRef = useRef(search)
   searchRef.current = search
 
@@ -741,67 +743,6 @@ function SearchModalContent({
           })),
     [fetchedFiles, workspaceId, permissionConfig.hideFilesTab]
   )
-
-  /**
-   * Focus once the dialog is actually visible: under atomic browser-panel
-   * occlusion `autoFocus` is suppressed, and `.focus()` is a no-op while the
-   * surface still carries `invisible`.
-   */
-  useEffect(() => {
-    if (!visuallyOpen) return
-    inputRef.current?.focus()
-  }, [visuallyOpen])
-
-  const handleSearchChange = useCallback((value: string) => {
-    setSearch(value)
-    requestAnimationFrame(() => {
-      if (listRef.current) listRef.current.scrollTop = 0
-    })
-  }, [])
-
-  /**
-   * Tab flips between searching and asking Sim, keeping the typed text. On the
-   * way back the ask row unmounts while cmdk still remembers it as selected,
-   * so Home re-anchors the selection once the result rows are back.
-   */
-  const handleSearchKeyDown = useCallback(
-    (event: ReactKeyboardEvent<HTMLInputElement>) => {
-      if (event.key !== 'Tab' || !canUseChat) return
-      event.preventDefault()
-      setAskMode((mode) => !mode)
-      requestAnimationFrame(() => {
-        inputRef.current?.dispatchEvent(
-          new KeyboardEvent('keydown', { key: 'Home', bubbles: true })
-        )
-      })
-    },
-    [canUseChat]
-  )
-
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        onOpenChangeRef.current(false)
-      }
-    }
-
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [])
-
-  /**
-   * cmdk re-anchors selection on input change against the rows the DOM still
-   * shows, but ranking runs against the deferred query, so those rows are one
-   * keystroke stale. When the re-ranked list lands, the stale pick either
-   * lingers mid-list (it still matches, demoted) or dangles on an unmounted
-   * row (cmdk only self-heals when the selected row is the last one removed),
-   * leaving the first visible row unfocused. Re-anchor once the list the
-   * ranking agrees with has committed.
-   */
-  useEffect(() => {
-    inputRef.current?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }))
-  }, [deferredSearch])
 
   const handleBlockSelect = useCallback(
     (block: SearchBlockItem, type: 'block' | 'trigger' | 'tool') => {
@@ -1060,10 +1001,6 @@ function SearchModalContent({
     })
   }, [workspaceId, handleNewChatFromQuery])
 
-  const handleOverlayClick = useCallback(() => {
-    onOpenChangeRef.current(false)
-  }, [])
-
   const onCanvas = pageContext === 'workflow'
   const actionsByGroup = useMemo(() => {
     const available = actions.filter(
@@ -1248,7 +1185,6 @@ function SearchModalContent({
     pages,
   ])
 
-  const searchQuery = search.trim()
   /* Mode follows the DEFERRED query the ranking ran against — keying it on the
      live value would flip the layout a frame before the entries agree with it. */
   const isSearching = Boolean(deferredSearch.trim())
@@ -1273,7 +1209,6 @@ function SearchModalContent({
         : [],
     [orderedSections, entriesBySection, isSearching]
   )
-  const askSimLabel = searchQuery ? `New chat: ${searchQuery}` : 'Start a new chat'
   const sectionGroups = useMemo(() => {
     if (isSearching) return []
     const actionEntriesByLabel = (label: ActionGroupLabel) =>
@@ -1359,6 +1294,126 @@ function SearchModalContent({
     ]
   )
 
+  return (
+    <SearchDialog
+      search={search}
+      onSearchChange={setSearch}
+      selectionKey={deferredSearch}
+      onOpenChange={onOpenChange}
+      pageContext={pageContext}
+      onAsk={canUseChat ? handleAskSim : undefined}
+    >
+      {isSearching ? (
+        <SearchEntryGroup variant='results' entries={searchResults} handlers={entryHandlers} />
+      ) : (
+        sectionGroups.map(({ key, heading, entries }) => (
+          <SearchEntryGroup
+            key={key}
+            variant='section'
+            heading={heading}
+            entries={entries}
+            handlers={entryHandlers}
+          />
+        ))
+      )}
+    </SearchDialog>
+  )
+}
+
+interface SearchDialogProps
+  extends ResultListProps, Pick<SearchModalProps, 'onOpenChange' | 'pageContext'> {
+  onAsk?: () => void
+}
+
+/** The palette's frame, search field and keyboard controls around a caller's own results. */
+export function SearchDialog({
+  search,
+  onSearchChange,
+  selectionKey,
+  onOpenChange,
+  pageContext,
+  onAsk,
+  children,
+  emptyMessage = 'No results found',
+}: SearchDialogProps) {
+  const canUseChat = Boolean(onAsk)
+  const askSimLabel = search.trim() ? `New chat: ${search.trim()}` : 'Start a new chat'
+  const inputRef = useRef<HTMLInputElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
+  const atomicBrowserOcclusion = supportsAtomicBrowserPanelOcclusion()
+  const nativeSurfaceReady = useNativeSurfaceOcclusionReady(true, 'modal')
+  const visuallyOpen = nativeSurfaceReady
+  const movedSelection = useRef(false)
+  /** Tab-toggled ask mode: Enter hands the typed query to Sim as a new chat. */
+  const [asking, setAskMode] = useState(false)
+  const askMode = asking && canUseChat
+  /**
+   * Focus once the dialog is actually visible: under atomic browser-panel
+   * occlusion `autoFocus` is suppressed, and `.focus()` is a no-op while the
+   * surface still carries `invisible`.
+   */
+  useEffect(() => {
+    if (!visuallyOpen) return
+    inputRef.current?.focus()
+  }, [visuallyOpen])
+
+  const handleSearchChange = (value: string) => {
+    movedSelection.current = false
+    onSearchChange(value)
+    requestAnimationFrame(() => {
+      if (listRef.current) listRef.current.scrollTop = 0
+    })
+  }
+
+  /**
+   * Tab flips between searching and asking Sim, keeping the typed text. On the
+   * way back the ask row unmounts while cmdk still remembers it as selected,
+   * so Home re-anchors the selection once the result rows are back.
+   */
+  const handleSearchKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (
+      event.key === 'ArrowDown' ||
+      event.key === 'ArrowUp' ||
+      event.key === 'Tab' ||
+      event.key === 'End'
+    ) {
+      movedSelection.current = true
+    }
+    if (event.key !== 'Tab' || !canUseChat) return
+    event.preventDefault()
+    setAskMode((mode) => !mode)
+    requestAnimationFrame(() => {
+      inputRef.current?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }))
+    })
+  }
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        onOpenChange(false)
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [onOpenChange])
+
+  /**
+   * cmdk re-anchors selection on input change against the rows the DOM still
+   * shows, but ranking runs against the deferred query, so those rows are one
+   * keystroke stale. When the re-ranked list lands, the stale pick either
+   * lingers mid-list (it still matches, demoted) or dangles on an unmounted
+   * row (cmdk only self-heals when the selected row is the last one removed),
+   * leaving the first visible row unfocused. Re-anchor once the list the
+   * ranking agrees with has committed.
+   */
+  useEffect(() => {
+    // Late results must not replace a row the user has already chosen, while it is still listed.
+    if (movedSelection.current && listRef.current?.querySelector('[aria-selected="true"]')) return
+    inputRef.current?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }))
+  }, [selectionKey])
+
   return createPortal(
     <>
       <div
@@ -1366,7 +1421,7 @@ function SearchModalContent({
           'fixed inset-0 z-[var(--z-modal)] transition-opacity duration-100',
           visuallyOpen ? 'opacity-100' : 'opacity-0'
         )}
-        onClick={handleOverlayClick}
+        onClick={() => onOpenChange(false)}
         aria-hidden={!visuallyOpen}
         data-native-surface-occlusion='modal'
       />
@@ -1377,7 +1432,7 @@ function SearchModalContent({
         aria-hidden={!visuallyOpen}
         aria-label='Search'
         className={cn(
-          '-translate-x-1/2 fixed top-[15%] z-[var(--z-modal)] w-[min(500px,calc(100%-32px))] rounded-xl border border-[var(--border-muted)] bg-[var(--surface-4)] p-[3px] dark:bg-[var(--surface-5)]',
+          'fixed top-[15%] z-[var(--z-modal)] w-[min(500px,calc(100%-32px))] -translate-x-1/2 rounded-xl border border-[var(--border-muted)] bg-[var(--surface-4)] p-[3px] dark:bg-[var(--surface-5)]',
           visuallyOpen ? 'visible opacity-100' : 'invisible opacity-0'
         )}
         style={{
@@ -1405,38 +1460,24 @@ function SearchModalContent({
               <CommandFadedList
                 ref={listRef}
                 className={cn(
-                  'scrollbar-none max-h-[min(448px,calc(85dvh-26px))] [clip-path:inset(3px_round_13px)]',
+                  'max-h-[min(448px,calc(85dvh-26px))] scrollbar-none [clip-path:inset(3px_round_13px)]',
                   CMDK_ITEM_GAP_CLASS,
                   CMDK_SECTION_GAP_CLASS
                 )}
               >
-                <Command.Empty className='flex items-center justify-center px-4 py-6 text-[var(--text-subtle)] text-sm'>
-                  No results found
+                <Command.Empty className='flex items-center justify-center px-4 py-6 text-sm text-[var(--text-subtle)]'>
+                  {emptyMessage}
                 </Command.Empty>
 
-                {askMode ? (
+                {askMode && onAsk ? (
                   <MemoizedActionItem
                     value={askSimLabel}
-                    onSelect={handleAskSim}
+                    onSelect={onAsk}
                     icon={Home}
                     name={askSimLabel}
                   />
-                ) : isSearching ? (
-                  <SearchEntryGroup
-                    variant='results'
-                    entries={searchResults}
-                    handlers={entryHandlers}
-                  />
                 ) : (
-                  sectionGroups.map(({ key, heading, entries }) => (
-                    <SearchEntryGroup
-                      key={key}
-                      variant='section'
-                      heading={heading}
-                      entries={entries}
-                      handlers={entryHandlers}
-                    />
-                  ))
+                  children
                 )}
               </CommandFadedList>
               <CommandSearch
@@ -1451,7 +1492,7 @@ function SearchModalContent({
                 placeholder={askMode ? 'Ask Sim anything...' : 'Search anything...'}
                 endAdornment={
                   canUseChat ? (
-                    <span className='shrink-0 whitespace-nowrap text-[var(--text-subtle)] text-xs'>
+                    <span className='shrink-0 text-xs whitespace-nowrap text-[var(--text-subtle)]'>
                       {askMode ? '⇥ Search' : '⇥ Ask Sim'}
                     </span>
                   ) : undefined

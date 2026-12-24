@@ -13,7 +13,6 @@ const adminV1PermissionGroupSchema = z.object({
   name: z.string(),
   description: z.string().nullable(),
   isDefault: z.boolean(),
-  memberCount: z.number(),
   createdAt: z.string(),
   createdByUserId: z.string(),
   createdByEmail: z.string().nullable(),
@@ -39,7 +38,6 @@ const adminV1AccessControlListResultSchema = z.object({
 const adminV1AccessControlDeleteResultSchema = z.object({
   success: z.literal(true),
   deletedCount: z.number(),
-  membersRemoved: z.number(),
   reason: z.string().optional(),
   message: z.string().optional(),
 })

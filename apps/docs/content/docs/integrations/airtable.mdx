@@ -10,11 +10,11 @@ import { ReferenceDetails } from "@/components/ui/reference-details"
 
 
 {/* MANUAL-CONTENT-START:intro */}
-Use [Airtable](https://airtable.com/) to list bases and table schemas, read or write records, read and add record comments, create or update tables and fields, and start workflows from record changes. Accounts connected before the comment and table/field operations were added need to reconnect Airtable to use them. Self-hosted deployments must first enable the new scopes on their Airtable OAuth app; see [Integrations and OAuth](/platform/self-hosting/integrations-oauth#everything-else). For token setup, see [Personal Access Tokens](/integrations/airtable-service-account).
+Use [Airtable](https://airtable.com/) to list bases and table schemas, read or write records, read and add record comments, create or update tables and fields, and start workflows from record changes. An Airtable account connected without the comment, table, or field scopes must reconnect to use those operations. Self-hosted deployments must first enable those scopes on their Airtable OAuth app; see [Integrations and OAuth](/platform/self-hosting/integrations-oauth#everything-else). For token setup, see [personal access tokens](/integrations/airtable-service-account).
 
-Trigger mode handles record creation, updates, and deletion. Inspect `payloads` or `latestPayload` for Airtable's raw changes; deleted record IDs are under `changedTablesById[tableId].destroyedRecordIds`. The `airtableChanges` array currently consolidates created and updated records and returns changed cell values in `changedFields`, with the prior values in `previousFields`. With **Include Full Record Data** on, `changedFields` also holds the record's unchanged fields.
+Trigger mode handles record creation, updates, and deletion. Inspect `payloads` or `latestPayload` for Airtable's raw changes; deleted record IDs are under `changedTablesById[tableId].destroyedRecordIds`. The `airtableChanges` array consolidates created and updated records and returns changed cell values in `changedFields`, with the prior values in `previousFields`. With **Include Full Record Data** on, `changedFields` also holds the record's unchanged fields.
 
-Sim registers the Airtable webhook when you deploy and keeps it alive afterwards. Its options are fixed at registration: a webhook registered before `previousFields` and full record data were supported keeps its original options until it is recreated. Change a trigger setting, such as toggling **Include Full Record Data**, and redeploy to recreate it with the current options. Redeploying without a settings change keeps the existing webhook.
+Sim registers the Airtable webhook when you deploy and keeps it alive afterwards. Its options are fixed at registration, so a webhook registered by an older deployment may not include `previousFields` or full record data. Change a trigger setting, such as toggling **Include Full Record Data**, and redeploy to recreate it with the current options. Redeploying without a settings change keeps the existing webhook.
 {/* MANUAL-CONTENT-END */}
 
 Connection guides: [Personal access tokens](/integrations/airtable-service-account).
@@ -335,6 +335,11 @@ Get the schema of all tables, fields, and views in an Airtable base
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `tables` | json | Array of table schemas with fields and views |
+|   ↳ `id` | string |  |
+|   ↳ `name` | string |  |
+|   ↳ `description` | string |  |
+|   ↳ `fields` | json |  |
+|   ↳ `views` | json |  |
 | `metadata` | json | Operation metadata including total tables count |
 
 </ReferenceDetails>
@@ -360,6 +365,20 @@ List the comments on an Airtable record
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `comments` | array | Comments on the record, newest first |
+|   ↳ `id` | string | Comment ID \(starts with "com"\) |
+|   ↳ `text` | string | Comment text |
+|   ↳ `author` | object | User who wrote the comment |
+|     ↳ `id` | string | User ID |
+|     ↳ `email` | string | User email |
+|     ↳ `name` | string | User name |
+|   ↳ `createdTime` | string | When the comment was created \(ISO 8601\) |
+|   ↳ `lastUpdatedTime` | string | When the comment was last edited \(ISO 8601\) |
+|   ↳ `parentCommentId` | string | ID of the comment this one replies to |
+|   ↳ `mentioned` | json | Users and groups mentioned in the comment, keyed by ID |
+|   ↳ `reactions` | array | Emoji reactions on the comment |
+|     ↳ `emoji` | json | Reaction emoji \(\{ unicodeCharacter \}\) |
+|     ↳ `reactingUser` | json | Reacting user \(\{ userId, email, name \}\) |
+|   ↳ `attachments` | array | Files attached to the comment \(each URL expires 2 hours after it is returned\) |
 | `metadata` | json | Pagination offset and the number of comments returned |
 |   ↳ `offset` | string | Pagination offset for the next page |
 |   ↳ `totalComments` | number | Number of comments returned |
@@ -387,6 +406,20 @@ Add a comment, or a reply to a comment, on an Airtable record
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `comment` | object | The created comment |
+|   ↳ `id` | string | Comment ID \(starts with "com"\) |
+|   ↳ `text` | string | Comment text |
+|   ↳ `author` | object | User who wrote the comment |
+|     ↳ `id` | string | User ID |
+|     ↳ `email` | string | User email |
+|     ↳ `name` | string | User name |
+|   ↳ `createdTime` | string | When the comment was created \(ISO 8601\) |
+|   ↳ `lastUpdatedTime` | string | When the comment was last edited \(ISO 8601\) |
+|   ↳ `parentCommentId` | string | ID of the comment this one replies to |
+|   ↳ `mentioned` | json | Users and groups mentioned in the comment, keyed by ID |
+|   ↳ `reactions` | array | Emoji reactions on the comment |
+|     ↳ `emoji` | json | Reaction emoji \(\{ unicodeCharacter \}\) |
+|     ↳ `reactingUser` | json | Reacting user \(\{ userId, email, name \}\) |
+|   ↳ `attachments` | array | Files attached to the comment \(each URL expires 2 hours after it is returned\) |
 
 </ReferenceDetails>
 
@@ -410,6 +443,20 @@ Create a table, with its fields, in an Airtable base
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `table` | object | The created table, with its fields and views |
+|   ↳ `id` | string | Table ID \(starts with "tbl"\) |
+|   ↳ `name` | string | Table name |
+|   ↳ `description` | string | Table description |
+|   ↳ `primaryFieldId` | string | ID of the primary field |
+|   ↳ `fields` | array | Fields in the table |
+|     ↳ `id` | string | Field ID \(starts with "fld"\) |
+|     ↳ `name` | string | Field name |
+|     ↳ `type` | string | Field type \(e.g., singleLineText, number\) |
+|     ↳ `description` | string | Field description |
+|     ↳ `options` | json | Type-specific field options |
+|   ↳ `views` | array | Views in the table |
+|     ↳ `id` | string | View ID \(starts with "viw"\) |
+|     ↳ `name` | string | View name |
+|     ↳ `type` | string | View type \(grid, form, calendar, gallery, kanban, timeline, block\) |
 
 </ReferenceDetails>
 
@@ -433,6 +480,20 @@ Rename an Airtable table or change its description
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `table` | object | The updated table, with its fields and views |
+|   ↳ `id` | string | Table ID \(starts with "tbl"\) |
+|   ↳ `name` | string | Table name |
+|   ↳ `description` | string | Table description |
+|   ↳ `primaryFieldId` | string | ID of the primary field |
+|   ↳ `fields` | array | Fields in the table |
+|     ↳ `id` | string | Field ID \(starts with "fld"\) |
+|     ↳ `name` | string | Field name |
+|     ↳ `type` | string | Field type \(e.g., singleLineText, number\) |
+|     ↳ `description` | string | Field description |
+|     ↳ `options` | json | Type-specific field options |
+|   ↳ `views` | array | Views in the table |
+|     ↳ `id` | string | View ID \(starts with "viw"\) |
+|     ↳ `name` | string | View name |
+|     ↳ `type` | string | View type \(grid, form, calendar, gallery, kanban, timeline, block\) |
 
 </ReferenceDetails>
 
@@ -458,6 +519,11 @@ Add a field (column) to an Airtable table
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `field` | object | The created field |
+|   ↳ `id` | string | Field ID \(starts with "fld"\) |
+|   ↳ `name` | string | Field name |
+|   ↳ `type` | string | Field type \(e.g., singleLineText, number\) |
+|   ↳ `description` | string | Field description |
+|   ↳ `options` | json | Type-specific field options |
 
 </ReferenceDetails>
 
@@ -483,6 +549,11 @@ Rename an Airtable field, or change its description or a formula field's formula
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `field` | object | The updated field |
+|   ↳ `id` | string | Field ID \(starts with "fld"\) |
+|   ↳ `name` | string | Field name |
+|   ↳ `type` | string | Field type \(e.g., singleLineText, number\) |
+|   ↳ `description` | string | Field description |
+|   ↳ `options` | json | Type-specific field options |
 
 </ReferenceDetails>
 
@@ -500,12 +571,12 @@ Trigger workflow from Airtable record changes like create, update, and delete ev
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | This trigger requires airtable credentials to access your account. |
-| `baseId` | string | Yes | The ID of the Airtable Base this webhook will monitor. |
-| `tableId` | string | Yes | The ID of the table within the Base that the webhook will monitor. |
-| `includeCellValues` | boolean | No | Enable to receive the complete record data in the payload, not just changes. Changing this recreates the Airtable webhook when you redeploy. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Credentials | Credential | Yes | Airtable account that can manage webhooks and read records in the base. |
+| Base ID | Text | Yes | The ID of the Airtable Base this webhook will monitor. |
+| Table ID | Text | Yes | The ID of the table within the Base that the webhook will monitor. |
+| Include Full Record Data | Toggle | No | Enable to receive the complete record data in the payload, not just changes. Changing this recreates the Airtable webhook when you redeploy. |
 
 #### Output
 

@@ -19,6 +19,10 @@ export interface RetentionState {
   logDays: string
   softDeleteDays: string
   taskCleanupDays: string
+  /** `'never'` here means the review is off: unused uploads are never asked about. */
+  unusedDocumentReviewDays: string
+  /** `'never'` here means the policy is off: disconnected documents stay as standalone entries. */
+  detachedSourceDays: string
   /** These are null where the organization does not have meeting notes. */
   transcriptDays: string | null
   deletedMeetingDays: string | null
@@ -91,6 +95,10 @@ export function retentionChanges(
   if (differs('logDays')) changes.logRetentionHours = daysToHours(next.logDays)
   if (differs('softDeleteDays')) changes.softDeleteRetentionHours = daysToHours(next.softDeleteDays)
   if (differs('taskCleanupDays')) changes.taskCleanupHours = daysToHours(next.taskCleanupDays)
+  if (differs('unusedDocumentReviewDays'))
+    changes.unusedDocumentReviewHours = daysToHours(next.unusedDocumentReviewDays)
+  if (differs('detachedSourceDays'))
+    changes.detachedConnectorDocumentRetentionHours = daysToHours(next.detachedSourceDays)
   if (differs('transcriptDays') && next.transcriptDays !== null)
     changes.meetingTranscriptRetentionHours = daysToHours(next.transcriptDays)
   if (differs('deletedMeetingDays') && next.deletedMeetingDays !== null)

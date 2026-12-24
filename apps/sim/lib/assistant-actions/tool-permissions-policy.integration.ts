@@ -61,6 +61,7 @@ describe('organization Assistant tool permissions', () => {
         principal: {
           kind: 'organization_delegated',
           serviceId: 'copilot',
+          userIsActing: true,
           subjectUserId: ownerId,
           organizationId,
           delegationId: generateId(),

@@ -22,6 +22,7 @@ const now = Date.now()
 const CHAT: Principal = {
   kind: 'delegated',
   serviceId: 'copilot',
+  userIsActing: true,
   subjectUserId: 'user-1',
   workspaceId: 'workspace-1',
   delegationId: 'delegation-1',

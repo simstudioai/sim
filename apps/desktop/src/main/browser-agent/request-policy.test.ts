@@ -1,30 +1,31 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { UrlGuardResult } from '@/main/browser-agent/url-guard'
 
 vi.mock('electron', () => import('@/test/electron-mock'))
 const guards = vi.hoisted(() => ({
-  checkAgentUrl: vi.fn(async () => ({ ok: true })),
-  isBlockedRequestUrl: vi.fn(() => false),
+  checkAgentUrl: vi.fn(async (): Promise<UrlGuardResult> => ({ ok: true })),
   isBlockedSubresourceUrl: vi.fn(async () => false),
-  subresourceNeedsResolution: vi.fn(() => true),
 }))
 vi.mock('@/main/browser-agent/url-guard', () => guards)
 
-import { WebContentsView } from 'electron'
+import { net, type WebContents, WebContentsView } from 'electron'
 import { registerAgentNavigation, registerAgentWebContents } from '@/main/browser-agent/registry'
-import { allowBrowserRequest, handleBrowserRequest } from '@/main/browser-agent/request-policy'
+import {
+  allowBrowserRequest,
+  explainRefusedNavigation,
+  handleBrowserRequest,
+} from '@/main/browser-agent/request-policy'
+import { agentSecrets } from '@/main/browser-credentials/agent-secrets'
 
 describe('authenticated browser request policy', () => {
   beforeEach(() => {
     guards.checkAgentUrl.mockResolvedValue({ ok: true })
-    guards.isBlockedRequestUrl.mockReturnValue(false)
     guards.isBlockedSubresourceUrl.mockResolvedValue(false)
-    guards.subresourceNeedsResolution.mockReturnValue(true)
   })
 
   it.each(['script', 'font', 'image', 'xhr'] as const)(
     'rejects unsupported schemes before the %s host guard',
     async (resourceType) => {
-      guards.subresourceNeedsResolution.mockReturnValue(resourceType !== 'font')
       for (const url of [
         'file:///etc/passwd',
         'chrome://settings/',
@@ -37,7 +38,6 @@ describe('authenticated browser request policy', () => {
       ]) {
         expect(await allowBrowserRequest({ url, method: 'GET', resourceType }), url).toBe(false)
       }
-      expect(guards.isBlockedRequestUrl).not.toHaveBeenCalled()
       expect(guards.isBlockedSubresourceUrl).not.toHaveBeenCalled()
     }
   )
@@ -122,8 +122,7 @@ describe('authenticated browser request policy', () => {
     expect(
       await allowBrowserRequest({ webContents: contents, url, method: 'GET', resourceType: 'xhr' })
     ).toBe(false)
-    expect(guards.checkAgentUrl).toHaveBeenCalledWith(url)
-    expect(guards.isBlockedSubresourceUrl).toHaveBeenCalledWith(url)
+    expect(guards.isBlockedSubresourceUrl).toHaveBeenCalledTimes(2)
   })
 
   it('fails closed on guard errors and tolerates a loader disappearing during DNS', async () => {
@@ -136,5 +135,63 @@ describe('authenticated browser request policy', () => {
       callback
     )
     await vi.waitFor(() => expect(callback).toHaveBeenCalledExactlyOnceWith({ cancel: true }))
+  })
+
+  describe('explaining a refused page load', () => {
+    const refused = (url: string) => ({
+      kind: 'load-error' as const,
+      code: -20,
+      description: 'ERR_BLOCKED_BY_CLIENT',
+      url,
+    })
+    const loadPage = (contents: WebContents, url: string) =>
+      allowBrowserRequest({ webContents: contents, url, method: 'GET', resourceType: 'mainFrame' })
+
+    it('reports a host that cannot be looked up while offline as offline', async () => {
+      const contents = new WebContentsView().webContents
+      const url = 'https://gone.example/'
+      guards.checkAgentUrl.mockResolvedValue({ ok: false, refusal: 'unresolved' })
+      vi.mocked(net.isOnline).mockReturnValueOnce(false)
+
+      expect(await loadPage(contents, url)).toBe(false)
+      expect(explainRefusedNavigation(contents, refused(url))).toMatchObject({
+        code: -106,
+        description: 'ERR_INTERNET_DISCONNECTED',
+      })
+    })
+
+    it('reports an address carrying a filled password as refused for that, matched by its redacted form', async () => {
+      const contents = new WebContentsView().webContents
+      agentSecrets.rememberAgentFill('hunter22', contents, 'https://example.com')
+      try {
+        const url = 'https://example.com/next?pw=hunter22'
+        expect(await loadPage(contents, url)).toBe(false)
+        const issue = explainRefusedNavigation(
+          contents,
+          refused(agentSecrets.redact(url, contents))
+        )
+        expect(issue).toMatchObject({ code: -20, refusal: 'password-in-address' })
+      } finally {
+        agentSecrets.clear()
+      }
+    })
+
+    it('says a form sent between Sim and another site was refused, and a moved GET was not', async () => {
+      const contents = new WebContentsView().webContents
+      registerAgentWebContents(contents)
+      registerAgentNavigation(contents, () => true)
+      const url = 'https://www.dev.sim.ai/sso/callback'
+      const submit = (method: string) =>
+        allowBrowserRequest({ webContents: contents, url, method, resourceType: 'mainFrame' })
+
+      expect(await submit('POST')).toBe(false)
+      expect(explainRefusedNavigation(contents, refused(url))).toMatchObject({
+        code: -20,
+        refusal: 'cross-session-form',
+      })
+
+      expect(await submit('GET')).toBe(false)
+      expect(explainRefusedNavigation(contents, refused(url))).not.toHaveProperty('refusal')
+    })
   })
 })

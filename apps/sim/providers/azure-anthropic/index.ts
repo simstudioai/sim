@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { createLogger } from '@sim/logger'
 import { env } from '@/lib/core/config/env'
+import { UserFailure } from '@/lib/core/errors/user-failure'
 import { createPinnedFetch, validateUrlWithDNS } from '@/lib/core/security/input-validation.server'
 import type { StreamingExecution } from '@/executor/types'
 import { executeAnthropicProviderRequest } from '@/providers/anthropic/core'
@@ -51,7 +52,7 @@ export const azureAnthropicProvider: ProviderConfig = {
 
     const apiKey = request.apiKey
     if (!apiKey) {
-      throw new Error('API key is required for Azure Anthropic.')
+      throw new UserFailure('API key is required for Azure Anthropic.')
     }
 
     const normalizedEndpoint = azureEndpoint.replace(/\/$/, '')

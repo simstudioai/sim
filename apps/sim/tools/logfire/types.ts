@@ -97,8 +97,7 @@ export interface LogfireRecord {
 
 /**
  * Output schema for one {@link LogfireRecord}. Kept beside the interface it
- * describes so the two stay in step, and in this file because the docs
- * generator only resolves `items:` const references from a tool's `types.ts`.
+ * describes so the two stay in step.
  */
 export const LOGFIRE_RECORD_OUTPUT_ITEM: NonNullable<ToolOutputProperty['items']> = {
   type: 'object',

@@ -39,4 +39,10 @@ describe('describeRecording', () => {
     const message = describeRecording({ ...RECORDING, connection: 'reconnecting', tracks, phase })
     expect(message?.text).toMatch(text)
   })
+
+  it('says transcription will pick up again while only speech-to-text is out of reach', () => {
+    const tracks = { me: 'live', others: 'reconnecting' } as const
+    expect(describeRecording({ ...RECORDING, tracks })?.text).toMatch(/pick up/)
+    expect(describeRecording({ ...RECORDING, tracks, phase: 'paused' })).toBeNull()
+  })
 })

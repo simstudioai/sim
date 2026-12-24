@@ -162,12 +162,11 @@ const GROUP_DOCUMENTATION: Record<string, GroupDocumentation> = {
     ],
   },
   'permission-groups': {
-    description:
-      'Manage organization permission groups, their configuration, and member assignments.',
+    description: 'Manage organization permission groups, their configuration, and workspaces.',
     notes: [
       'Use the linked API request schema for the supported `--config` keys. Supplied arrays replace their entire lists; omitted settings remain unchanged on update.',
     ],
-    related: [['Permission groups', '/platform/permissions']],
+    related: [['Permission groups', '/platform/enterprise/access-control']],
   },
   profiles: {
     description: 'List profiles and add a workspace profile that shares a stored login.',
@@ -349,7 +348,6 @@ const GROUP_SECTIONS: Record<string, readonly CommandSection[]> = {
   ],
   'permission-groups': [
     { title: 'Group configuration', prefixes: ['list', 'get', 'create', 'update'] },
-    { title: 'Member assignments', prefixes: ['members'] },
     { title: 'Delete groups', prefixes: ['delete'] },
   ],
   skills: [
@@ -1408,8 +1406,7 @@ function main(): void {
     fs.writeFileSync(path.join(OUTPUT_DIR, name), content)
   }
   console.log(
-    `Wrote ${expected.size} files to ${path.relative(ROOT, OUTPUT_DIR)}` +
-      (stale.length > 0 ? `, removed ${stale.length} orphaned` : '')
+    `Wrote ${expected.size} files to ${path.relative(ROOT, OUTPUT_DIR)}${stale.length > 0 ? `, removed ${stale.length} orphaned` : ''}`
   )
 }
 

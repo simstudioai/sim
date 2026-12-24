@@ -336,7 +336,7 @@ describe('OAuth token route in PostgreSQL', () => {
       })
       await db
         .insert(schema.member)
-        .values({ id: generateId(), userId, organizationId, role: 'owner' })
+        .values({ id: generateId(), userId, organizationId, role: 'member' })
       await db.insert(schema.subscription).values({
         id: generateId(),
         plan: 'enterprise',
@@ -513,7 +513,7 @@ describe('OAuth token route in PostgreSQL', () => {
       })
       await db
         .insert(schema.member)
-        .values({ id: `oauth-route-member-${testId}`, userId, organizationId, role: 'owner' })
+        .values({ id: `oauth-route-member-${testId}`, userId, organizationId, role: 'member' })
       await db
         .insert(schema.userStats)
         .values({ id: `oauth-route-stats-${testId}`, userId, billingBlocked: false })
@@ -540,7 +540,9 @@ describe('OAuth token route in PostgreSQL', () => {
         isDefault: true,
         config: {},
       })
-      expect(await isCapabilityWithheldForUser(userId, 'oauth_apps.use')).toBe(false)
+      expect(await isCapabilityWithheldForUser(userId, 'oauth_apps.use', { grants: true })).toBe(
+        false
+      )
       const firstVerifier = `${testId}-first-verifier-with-more-than-forty-three-characters`
       const firstTokens = await exchangeAuthorizationCode(
         await issueAuthorizationCode(firstVerifier),
@@ -769,7 +771,9 @@ describe('OAuth token route in PostgreSQL', () => {
         .update(schema.permissionGroup)
         .set({ config: { disableOAuthAppAccess: true } })
         .where(eq(schema.permissionGroup.id, groupId))
-      expect(await isCapabilityWithheldForUser(userId, 'oauth_apps.use')).toBe(true)
+      expect(await isCapabilityWithheldForUser(userId, 'oauth_apps.use', { grants: true })).toBe(
+        true
+      )
       const blockedCachedConsent = await auth.handler(
         new Request(await createAuthorizeUrl(withheldVerifier), {
           headers: { cookie: sessionCookie },

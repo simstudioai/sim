@@ -12,7 +12,7 @@ Call a deployed workflow at `POST /api/v2/workflows/{workflow-id}/execute`. Choo
 
 You need workspace **Admin** access and the applicable deployment permission. Test with **Run**, then open **Deploy → General** and click **Deploy** or **Update**. [Deployment](/workflows/deployment) covers versions, comparison, rollback, and undeploying.
 
-Ordinary API calls use the active snapshot. Editing the draft does not change that version. Deploy an update before expecting a normal API call to use your changes.
+API calls run the live version, so deploy an update before calling with your changes.
 
 ### Run an earlier version [#run-a-version]
 
@@ -29,7 +29,7 @@ curl -X POST 'https://www.sim.ai/api/v2/workflows/{workflow-id}/execute' \
 
 Send a valid Sim API key in `X-API-Key`, or use a supported OAuth access token. Deployed workflow execution requires access to the workflow's workspace; OAuth callers also need the operation's `api:write` scope. See [API authentication](/api-reference/authentication).
 
-Generate keys in **Settings → Sim API keys** or **Deploy → API → Generate API Key**. Keep the key available to your application as `SIM_API_KEY`.
+Generate keys in **Settings → Sim API keys** or **Deploy → API → Generate API Key**. The examples read it from `SIM_API_KEY`.
 
 ### API info and public access
 
@@ -50,7 +50,7 @@ curl -X POST 'https://www.sim.ai/api/v2/workflows/{workflow-id}/execute' \
   -d '{"input":{"message":"Summarize this article"}}'
 ```
 
-The **API** tab offers cURL, Python, JavaScript, and TypeScript examples. Replace example identifiers and supply your own key before calling them.
+The **API** tab has the same call in cURL, Python, JavaScript, and TypeScript.
 
 ## Execution modes
 
@@ -250,7 +250,7 @@ A completed response includes the result when requested:
 | Status | Meaning |
 | --- | --- |
 | `queued` | Waiting to be picked up |
-| `pending` | Durable record exists; execution has not started |
+| `pending` | Accepted and recorded; execution has not started |
 | `running` | Executing |
 | `paused` | Waiting for a resume condition or submitted input |
 | `redacting` | Finished execution; output is still being scrubbed |
@@ -295,7 +295,7 @@ A draft run supports sync or streaming, not async; `run.dry` runs it without sen
 
 ### Execution time limits
 
-See [run duration](/workflows/how-it-runs#how-long-a-run-can-take) for current billing-enabled defaults and self-hosted configuration. Async callers can shorten, but never extend, the account policy.
+See [run duration](/workflows/how-it-runs#how-long-a-run-can-take) for billing-enabled defaults and self-hosted configuration. Async callers can shorten, but never extend, the account policy.
 
 ### Execution retention
 
@@ -314,15 +314,15 @@ A request rejected for rate or capacity limits can return `429` or `503`. V2 use
 }
 ```
 
-Use the HTTP status and `Retry-After` header for retry timing. If an async enqueue outcome is uncertain and the error includes a run ID, reconcile that run before repeating a request. `X-Run-Id` claims are one-shot identifiers, not cached-response replay keys; a conflict or missing run does not prove the first call had no effects.
+Use the HTTP status and `Retry-After` header for retry timing. To retry safely, send your own run ID in the `X-Run-Id` request header (API-key and OAuth callers). Reusing an ID returns `409` with `RUN_ID_CONFLICT` instead of starting another run; it does not return the first call's result. If a response leaves it unclear whether the run started, such as a `503` that includes a run ID, check that run before retrying, and don't retry with a new or omitted ID, which can start a second run. A `409` or a `404` for that run does not prove the first call had no effects.
 
 ### Rate limits
 
-Plan and deployment policy govern rate and concurrent execution limits. `X-RateLimit-*` headers describe the applicable request limit. Async mode remains subject to admission and execution limits; it does not bypass them.
+Plan and deployment policy govern rate and concurrent execution limits. `X-RateLimit-*` headers describe the applicable request limit. Async runs are subject to the same rate and execution limits.
 
 ### API key management
 
-Revoke a compromised key in **Settings → Sim API keys**, create a replacement, and update callers. Use separate keys for applications or environments and the appropriate personal/workspace scope. See [authentication](/api-reference/authentication) for key lifecycle and access.
+Revoke a compromised key in **Settings → Sim API keys**, create a replacement, and update callers. See [authentication](/api-reference/authentication) for key lifecycle and access.
 
 ## Related docs
 

@@ -1,6 +1,7 @@
 import { db } from '@sim/db'
 import {
   document,
+  documentLastUsed,
   documentSecretProvenance,
   embedding,
   embeddingSecretProvenance,
@@ -129,10 +130,10 @@ import {
   ProviderCapacityContinuationExhaustedError,
 } from '@/lib/knowledge/documents/processing-provider-deferral'
 import { scheduleDocumentProcessingQuotaContinuation } from '@/lib/knowledge/documents/processing-quota-continuation'
+import { stalledDocumentProcessingSelection } from '@/lib/knowledge/documents/processing-recovery-policy'
 import {
   DOCUMENT_LIVENESS_BATCH_SIZE,
   documentProcessingSnapshotCondition,
-  findAbandonedDocumentProcessing,
   inspectDocumentProcessingLiveness,
   processingSnapshotColumns,
 } from '@/lib/knowledge/documents/processing-recovery-queue'
@@ -2999,11 +3000,13 @@ export async function getDocuments(
     characterCount: number
     processingStatus: DocumentProcessingStatus
     processingOutcome: DocumentProcessingOutcome
+    processingStalled: boolean
     processingStartedAt: Date | null
     processingCompletedAt: Date | null
     processingError: string | null
     enabled: boolean
     uploadedAt: Date
+    lastUsedAt: Date | null
     tag1: string | null
     tag2: string | null
     tag3: string | null
@@ -3035,6 +3038,7 @@ export async function getDocuments(
   const { limit = 50, offset = 0, sortBy = 'filename', sortOrder = 'asc' } = options
 
   const whereConditions = documentListConditions(knowledgeBaseId, options)
+  const observedAt = new Date()
 
   const getOrderByColumn = () => {
     switch (sortBy) {
@@ -3077,11 +3081,13 @@ export async function getDocuments(
         characterCount: document.characterCount,
         processingStatus: document.processingStatus,
         processingOutcome: documentProcessingOutcomeSelection(),
+        processingStalled: stalledDocumentProcessingSelection(observedAt),
         processingStartedAt: document.processingStartedAt,
         processingCompletedAt: document.processingCompletedAt,
         processingError: document.processingError,
         enabled: document.enabled,
         uploadedAt: document.uploadedAt,
+        lastUsedAt: documentLastUsed.lastUsedAt,
         tag1: document.tag1,
         tag2: document.tag2,
         tag3: document.tag3,
@@ -3105,6 +3111,7 @@ export async function getDocuments(
       })
       .from(document)
       .leftJoin(knowledgeConnector, eq(document.connectorId, knowledgeConnector.id))
+      .leftJoin(documentLastUsed, eq(documentLastUsed.documentId, document.id))
 
   let total = 0
   for await (const accessCondition of knowledgeReadAccessBatches(access, whereConditions)) {
@@ -3196,11 +3203,13 @@ export async function getDocuments(
       characterCount: doc.characterCount,
       processingStatus: doc.processingStatus as DocumentProcessingStatus,
       processingOutcome: doc.processingOutcome,
+      processingStalled: doc.processingStalled,
       processingStartedAt: doc.processingStartedAt,
       processingCompletedAt: doc.processingCompletedAt,
       processingError: doc.processingError,
       enabled: doc.enabled,
       uploadedAt: doc.uploadedAt,
+      lastUsedAt: doc.lastUsedAt,
       tag1: doc.tag1,
       tag2: doc.tag2,
       tag3: doc.tag3,
@@ -3363,6 +3372,7 @@ export async function getDocumentsAfter(
 export type ActiveKnowledgeDocument = typeof document.$inferSelect & {
   connectorType: string | null
   processingOutcome: DocumentProcessingOutcome
+  processingStalled: boolean
 }
 
 /**
@@ -3380,6 +3390,7 @@ export async function getKnowledgeDocument(
     .select({
       ...getTableColumns(document),
       processingOutcome: documentProcessingOutcomeSelection(),
+      processingStalled: stalledDocumentProcessingSelection(new Date()),
       connectorType: knowledgeConnector.connectorType,
     })
     .from(document)
@@ -3409,6 +3420,7 @@ export async function getKnowledgeDocumentById(
     .select({
       ...getTableColumns(document),
       processingOutcome: documentProcessingOutcomeSelection(),
+      processingStalled: stalledDocumentProcessingSelection(new Date()),
       connectorType: knowledgeConnector.connectorType,
     })
     .from(document)
@@ -4009,7 +4021,15 @@ export async function retryDocumentProcessing(
     mimeType: string
   },
   requestId: string,
-  billingAttribution: BillingAttributionSnapshot | undefined
+  billingAttribution: BillingAttributionSnapshot | undefined,
+  options: {
+    /**
+     * The caller just reopened a dead `processing` claim (`reclaimStaleDocumentProcessingClaim`),
+     * which is itself the proof nothing is working on it: requeue without the queue grace or the
+     * liveness lookup, whose old run would otherwise read as queued work.
+     */
+    reclaimed?: boolean
+  } = {}
 ): Promise<{ success: boolean; status: string; message: string }> {
   const [observed] = await db
     .select(processingSnapshotColumns)
@@ -4023,11 +4043,23 @@ export async function retryDocumentProcessing(
       )
     )
     .limit(1)
+  const reopenedByCaller =
+    options.reclaimed === true &&
+    observed?.processingStatus === 'pending' &&
+    observed.processingQueuedAt === null &&
+    observed.processingQueueToken === null
+  const liveness =
+    observed && !reopenedByCaller && ['pending', 'failed'].includes(observed.processingStatus)
+      ? await inspectDocumentProcessingLiveness([observed])
+      : null
   const mayReplace =
     observed &&
-    (observed.processingStatus === 'completed' ||
-      (['pending', 'failed'].includes(observed.processingStatus) &&
-        (await findAbandonedDocumentProcessing([observed])).length === 1))
+    (reopenedByCaller ||
+      observed.processingStatus === 'completed' ||
+      liveness?.abandoned.length === 1)
+  /** Neither live nor abandoned: the lookup could not tell, so nothing proves it is queued. */
+  const livenessUnknown =
+    liveness !== null && liveness.abandoned.length === 0 && liveness.live.length === 0
   /** Age alone does not prove a queued generation was lost. */
   const queuedGraceCutoff = new Date(Date.now() - QUEUED_DISPATCH_GRACE_MS)
   const requeued =
@@ -4058,17 +4090,19 @@ export async function retryDocumentProcessing(
             documentProcessingSnapshotCondition(observed),
             or(isNull(document.connectorId), isNotNull(document.contentHash)),
             not(skippedDocumentCondition()),
-            or(
-              inArray(document.processingStatus, ['completed', 'failed']),
-              and(
-                eq(document.processingStatus, 'pending'),
-                sql`COALESCE(${document.processingQueuedAt}, ${document.uploadedAt}) < ${sql.param(queuedGraceCutoff, document.processingQueuedAt)}`,
-                or(
-                  isNull(document.processingDeferredUntil),
-                  lt(document.processingDeferredUntil, queuedGraceCutoff)
-                )
-              )
-            ),
+            reopenedByCaller
+              ? and(eq(document.processingStatus, 'pending'), isNull(document.processingQueuedAt))
+              : or(
+                  inArray(document.processingStatus, ['completed', 'failed']),
+                  and(
+                    eq(document.processingStatus, 'pending'),
+                    sql`COALESCE(${document.processingQueuedAt}, ${document.uploadedAt}) < ${sql.param(queuedGraceCutoff, document.processingQueuedAt)}`,
+                    or(
+                      isNull(document.processingDeferredUntil),
+                      lt(document.processingDeferredUntil, queuedGraceCutoff)
+                    )
+                  )
+                ),
             isNull(document.archivedAt),
             isNull(document.deletedAt)
           )
@@ -4120,6 +4154,13 @@ export async function retryDocumentProcessing(
         status: 'failed',
         message: 'Source content could not be downloaded. Sync the connector to retry.',
       }
+    if (livenessUnknown) {
+      return {
+        success: false,
+        status: 'unconfirmed',
+        message: "Couldn't confirm the document's queue state. Try again shortly.",
+      }
+    }
     logger.info(`Document retry skipped, already queued: ${documentId}`, { requestId })
     return {
       success: true,
@@ -4873,4 +4914,13 @@ async function excludeConnectorKnowledgeDocuments(
     })
   }
   return updated.length
+}
+
+/** When a document's content was last used (`document_last_used`), or null if not since tracking began. */
+export async function getDocumentLastUsedAt(documentId: string): Promise<Date | null> {
+  const [row] = await db
+    .select({ lastUsedAt: documentLastUsed.lastUsedAt })
+    .from(documentLastUsed)
+    .where(eq(documentLastUsed.documentId, documentId))
+  return row?.lastUsedAt ?? null
 }

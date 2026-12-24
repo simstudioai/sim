@@ -34,6 +34,7 @@ import {
 } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { MAX_FILE_SIZE } from '@/lib/uploads/utils/validation'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { servesStoredBytes } from '@/lib/workspace-files/stored-bytes'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import type { UserFile } from '@/executor/types'
@@ -356,7 +357,10 @@ async function writeExcelValues(
 
 export async function uploadOneDriveFile(
   input: OneDriveUploadInput,
-  context: OneDriveOperationContext
+  context: OneDriveOperationContext & {
+    workspaceId: string | undefined
+    fileReader: FileReader
+  }
 ) {
   context.signal?.throwIfAborted()
   const excelValues = normalizeExcelValues(input.values)
@@ -386,7 +390,12 @@ export async function uploadOneDriveFile(
     } catch (error) {
       throw new OneDriveOperationError(getErrorMessage(error, 'Failed to process file'), 400)
     }
-    const denied = await assertToolFileAccess(userFile.key, context.userId, requestId, logger)
+    const denied = await assertToolFileAccess(
+      userFile.key,
+      { userId: context.userId, workspaceId: context.workspaceId },
+      requestId,
+      logger
+    )
     context.signal?.throwIfAborted()
     if (denied) throw new OneDriveOperationError('File not found', denied.status)
     mimeType = userFile.type || 'application/octet-stream'
@@ -403,6 +412,7 @@ export async function uploadOneDriveFile(
       try {
         const sized = storedBytes === undefined ? userFile : { ...userFile, size: storedBytes }
         const downloaded = await downloadServableFileFromStorage(sized, requestId, logger, {
+          reader: context.fileReader,
           maxBytes: MAX_SIMPLE_UPLOAD_BYTES,
           signal: context.signal,
         })

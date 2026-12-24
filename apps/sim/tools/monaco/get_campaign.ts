@@ -6,7 +6,7 @@ import {
   type MonacoCampaignDetailResponse,
   type MonacoGetCampaignParams,
 } from '@/tools/monaco/types'
-import { MONACO_API_BASE, mapMonacoCampaignDetail, monacoHeaders } from '@/tools/monaco/utils'
+import { mapMonacoCampaignDetail, MONACO_API_BASE, monacoHeaders } from '@/tools/monaco/utils'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 

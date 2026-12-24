@@ -11,9 +11,9 @@ First confirm you can find a document in the organization's **Search**. [Connect
 
 1. Open **Settings → Search MCP** in the organization view.
 2. Select your **App** and copy its displayed URL, command, or configuration.
-3. Add it in your app using the instructions below, sign in to Sim, and approve Search access. Each teammate signs in separately; this flow needs no API key.
+3. Add it in your app using the instructions below, sign in to Sim, and approve Search access. Each teammate signs in separately; this flow needs no API key. A client that can't sign in can send a personal [API key](/search/api) instead, if an organization **Admin** allows it.
 
-These are common client setups. Use the instructions displayed in Sim for other listed apps.
+For other apps, follow the instructions shown in Sim.
 
 | App | Finish setup |
 | --- | --- |
@@ -64,11 +64,14 @@ The connection applies to the organization whose URL you copied. It does not add
 
 If sign-in expires, reconnect in your app. To revoke its Sim authorization, open **Settings → General → Authorized apps**, find the app, and revoke it. This blocks future requests but does not remove content already returned to the app.
 
+Organization admins see every app members connected to Sim Search under **Connected apps** on the Search MCP settings page: one row per app, with how many members used it in the last 90 days, how many are still connected, and when it was last used. Past 2,000 member connections, the list covers only the 2,000 most recently used. Revoking an app there signs every member of the organization out of every install of it, everywhere in Sim, not only in Sim Search. Members can connect it again unless **OAuth App Access** in the organization's default permission group refuses it and none of their grants allows it; see [Access control](/platform/enterprise/access-control). An app's name is the one it reported when it registered.
+
 If MCP is unavailable, ask an admin to check Search availability and MCP policy. For missing results, check the same query in Sim Search, your provider connection, and source settings.
 
 ## Related docs
 
 - [Connect your account](/search/connect-your-account)
+- [Search API](/search/api) — search from your own code
 - [Workspace MCP tools](/agents/mcp) — connect external servers to Sim agents
 - [Workflow MCP deployment](/workflows/deployment/mcp) — expose workflows as tools
 

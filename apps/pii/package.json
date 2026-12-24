@@ -2,5 +2,8 @@
   "name": "@sim/pii",
   "version": "0.0.0",
   "private": true,
-  "description": "PII detection + anonymization service (Microsoft Presidio, FastAPI). Python service built as a container image (docker/pii.Dockerfile); not part of the JS/turbo build."
+  "description": "PII detection + anonymization service (Microsoft Presidio, FastAPI). Python service built as a container image (docker/pii.Dockerfile); its only turbo task is `test`, which runs its Python tests.",
+  "scripts": {
+    "test": "sh scripts/test.sh"
+  }
 }

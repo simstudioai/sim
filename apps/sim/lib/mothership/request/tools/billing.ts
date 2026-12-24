@@ -1,5 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { CHAT_PLAN_REQUIRED_UPGRADE } from '@/lib/billing/chat-plan'
+import type { UsageLimitScope } from '@/lib/billing/core/attribution'
+import { closeSearchAnswer } from '@/lib/billing/search-requests/record'
 import {
   formatUsageUpgradeTag,
   resolveUsageUpgradePayload,
@@ -33,7 +35,7 @@ export async function handleBillingLimitResponse(
   context: StreamingContext,
   execContext: ExecutionContext,
   options: OrchestratorOptions,
-  scope?: 'actor' | 'payer' | 'member'
+  scope?: UsageLimitScope
 ): Promise<void> {
   const payload = await resolveUsageUpgradePayload(userId, execContext.billingAttribution, scope)
   await endTurnWithUpgradeCard(payload, context, execContext, options)
@@ -54,6 +56,7 @@ async function endTurnWithUpgradeCard(
   execContext: ExecutionContext,
   options: OrchestratorOptions
 ): Promise<void> {
+  if (context.messageId) await closeSearchAnswer(context.messageId, 'refused')
   const syntheticContent = formatUsageUpgradeTag(payload)
   // The card is this turn's terminal even when the refused leg follows one that already ended.
   context.streamComplete = false

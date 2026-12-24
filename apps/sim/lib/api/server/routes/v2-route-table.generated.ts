@@ -200,6 +200,11 @@ export const V2_ROUTES: readonly V2RouteEntry[] = [
       import('@/app/api/v2/knowledge/[knowledgeBaseId]/connectors/[connectorId]/documents/route'),
   },
   {
+    pattern: '/api/v2/knowledge/{knowledgeBaseId}/connectors/{connectorId}/restore',
+    load: () =>
+      import('@/app/api/v2/knowledge/[knowledgeBaseId]/connectors/[connectorId]/restore/route'),
+  },
+  {
     pattern: '/api/v2/knowledge/{knowledgeBaseId}/connectors/{connectorId}/sync',
     load: () =>
       import('@/app/api/v2/knowledge/[knowledgeBaseId]/connectors/[connectorId]/sync/route'),
@@ -220,9 +225,7 @@ export const V2_ROUTES: readonly V2RouteEntry[] = [
   {
     pattern: '/api/v2/knowledge/{knowledgeBaseId}/documents/{documentId}/chunks/{chunkId}',
     load: () =>
-      import(
-        '@/app/api/v2/knowledge/[knowledgeBaseId]/documents/[documentId]/chunks/[chunkId]/route'
-      ),
+      import('@/app/api/v2/knowledge/[knowledgeBaseId]/documents/[documentId]/chunks/[chunkId]/route'),
   },
   {
     pattern: '/api/v2/knowledge/{knowledgeBaseId}/documents/{documentId}/content',
@@ -246,9 +249,7 @@ export const V2_ROUTES: readonly V2RouteEntry[] = [
   {
     pattern: '/api/v2/knowledge/{knowledgeBaseId}/documents/uploads/{uploadId}/complete',
     load: () =>
-      import(
-        '@/app/api/v2/knowledge/[knowledgeBaseId]/documents/uploads/[uploadId]/complete/route'
-      ),
+      import('@/app/api/v2/knowledge/[knowledgeBaseId]/documents/uploads/[uploadId]/complete/route'),
   },
   {
     pattern: '/api/v2/knowledge/{knowledgeBaseId}/documents/uploads/{uploadId}/parts',
@@ -340,29 +341,45 @@ export const V2_ROUTES: readonly V2RouteEntry[] = [
     load: () => import('@/app/api/v2/organizations/[organizationId]/route'),
   },
   {
+    pattern: '/api/v2/organizations/{organizationId}/access-grants',
+    load: () => import('@/app/api/v2/organizations/[organizationId]/access-grants/route'),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/access-grants/{grantId}',
+    load: () => import('@/app/api/v2/organizations/[organizationId]/access-grants/[grantId]/route'),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/access-grants/{grantId}/members',
+    load: () =>
+      import('@/app/api/v2/organizations/[organizationId]/access-grants/[grantId]/members/route'),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/access-grants/{grantId}/members/{userId}',
+    load: () =>
+      import('@/app/api/v2/organizations/[organizationId]/access-grants/[grantId]/members/[userId]/route'),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/access-grants/holders',
+    load: () => import('@/app/api/v2/organizations/[organizationId]/access-grants/holders/route'),
+  },
+  {
     pattern: '/api/v2/organizations/{organizationId}/access-requests',
     load: () => import('@/app/api/v2/organizations/[organizationId]/access-requests/route'),
   },
   {
     pattern: '/api/v2/organizations/{organizationId}/access-requests/{requestId}/cancel',
     load: () =>
-      import(
-        '@/app/api/v2/organizations/[organizationId]/access-requests/[requestId]/cancel/route'
-      ),
+      import('@/app/api/v2/organizations/[organizationId]/access-requests/[requestId]/cancel/route'),
   },
   {
     pattern: '/api/v2/organizations/{organizationId}/access-requests/{requestId}/preview',
     load: () =>
-      import(
-        '@/app/api/v2/organizations/[organizationId]/access-requests/[requestId]/preview/route'
-      ),
+      import('@/app/api/v2/organizations/[organizationId]/access-requests/[requestId]/preview/route'),
   },
   {
     pattern: '/api/v2/organizations/{organizationId}/access-requests/{requestId}/resolve',
     load: () =>
-      import(
-        '@/app/api/v2/organizations/[organizationId]/access-requests/[requestId]/resolve/route'
-      ),
+      import('@/app/api/v2/organizations/[organizationId]/access-requests/[requestId]/resolve/route'),
   },
   {
     pattern: '/api/v2/organizations/{organizationId}/access-requests/discovery',
@@ -377,6 +394,10 @@ export const V2_ROUTES: readonly V2RouteEntry[] = [
     pattern: '/api/v2/organizations/{organizationId}/access-requests/settings',
     load: () =>
       import('@/app/api/v2/organizations/[organizationId]/access-requests/settings/route'),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/assistant',
+    load: () => import('@/app/api/v2/organizations/[organizationId]/assistant/route'),
   },
   {
     pattern: '/api/v2/organizations/{organizationId}/domains',
@@ -408,9 +429,20 @@ export const V2_ROUTES: readonly V2RouteEntry[] = [
   {
     pattern: '/api/v2/organizations/{organizationId}/invitations/{invitationId}/workspaces',
     load: () =>
-      import(
-        '@/app/api/v2/organizations/[organizationId]/invitations/[invitationId]/workspaces/route'
-      ),
+      import('@/app/api/v2/organizations/[organizationId]/invitations/[invitationId]/workspaces/route'),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/meetings',
+    load: () => import('@/app/api/v2/organizations/[organizationId]/meetings/route'),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/meetings/{meetingId}',
+    load: () => import('@/app/api/v2/organizations/[organizationId]/meetings/[meetingId]/route'),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/meetings/{meetingId}/transcript',
+    load: () =>
+      import('@/app/api/v2/organizations/[organizationId]/meetings/[meetingId]/transcript/route'),
   },
   {
     pattern: '/api/v2/organizations/{organizationId}/members',
@@ -419,6 +451,11 @@ export const V2_ROUTES: readonly V2RouteEntry[] = [
   {
     pattern: '/api/v2/organizations/{organizationId}/members/{userId}',
     load: () => import('@/app/api/v2/organizations/[organizationId]/members/[userId]/route'),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/members/{userId}/effective-access',
+    load: () =>
+      import('@/app/api/v2/organizations/[organizationId]/members/[userId]/effective-access/route'),
   },
   {
     pattern: '/api/v2/organizations/{organizationId}/members/{userId}/usage-limit',
@@ -435,25 +472,23 @@ export const V2_ROUTES: readonly V2RouteEntry[] = [
       import('@/app/api/v2/organizations/[organizationId]/permission-groups/[groupId]/route'),
   },
   {
-    pattern: '/api/v2/organizations/{organizationId}/permission-groups/{groupId}/members',
+    pattern: '/api/v2/organizations/{organizationId}/retired-workspaces/{workspaceId}/move',
     load: () =>
-      import(
-        '@/app/api/v2/organizations/[organizationId]/permission-groups/[groupId]/members/route'
-      ),
+      import('@/app/api/v2/organizations/[organizationId]/retired-workspaces/[workspaceId]/move/route'),
   },
   {
-    pattern: '/api/v2/organizations/{organizationId}/permission-groups/{groupId}/members/{userId}',
+    pattern: '/api/v2/organizations/{organizationId}/retired-workspaces/{workspaceId}/report',
     load: () =>
-      import(
-        '@/app/api/v2/organizations/[organizationId]/permission-groups/[groupId]/members/[userId]/route'
-      ),
+      import('@/app/api/v2/organizations/[organizationId]/retired-workspaces/[workspaceId]/report/route'),
   },
   {
-    pattern: '/api/v2/organizations/{organizationId}/permission-groups/{groupId}/members/bulk',
+    pattern: '/api/v2/organizations/{organizationId}/retired-workspaces/{workspaceId}/report/items',
     load: () =>
-      import(
-        '@/app/api/v2/organizations/[organizationId]/permission-groups/[groupId]/members/bulk/route'
-      ),
+      import('@/app/api/v2/organizations/[organizationId]/retired-workspaces/[workspaceId]/report/items/route'),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/search',
+    load: () => import('@/app/api/v2/organizations/[organizationId]/search/route'),
   },
   {
     pattern: '/api/v2/organizations/{organizationId}/search/sources',
@@ -467,32 +502,24 @@ export const V2_ROUTES: readonly V2RouteEntry[] = [
   {
     pattern: '/api/v2/organizations/{organizationId}/search/sources/{sourceId}/permissions',
     load: () =>
-      import(
-        '@/app/api/v2/organizations/[organizationId]/search/sources/[sourceId]/permissions/route'
-      ),
+      import('@/app/api/v2/organizations/[organizationId]/search/sources/[sourceId]/permissions/route'),
   },
   {
     pattern: '/api/v2/organizations/{organizationId}/search/sources/{sourceId}/permissions/imports',
     load: () =>
-      import(
-        '@/app/api/v2/organizations/[organizationId]/search/sources/[sourceId]/permissions/imports/route'
-      ),
+      import('@/app/api/v2/organizations/[organizationId]/search/sources/[sourceId]/permissions/imports/route'),
   },
   {
     pattern:
       '/api/v2/organizations/{organizationId}/search/sources/{sourceId}/permissions/imports/{importId}/complete',
     load: () =>
-      import(
-        '@/app/api/v2/organizations/[organizationId]/search/sources/[sourceId]/permissions/imports/[importId]/complete/route'
-      ),
+      import('@/app/api/v2/organizations/[organizationId]/search/sources/[sourceId]/permissions/imports/[importId]/complete/route'),
   },
   {
     pattern:
       '/api/v2/organizations/{organizationId}/search/sources/{sourceId}/permissions/imports/{importId}/parts/{partNumber}',
     load: () =>
-      import(
-        '@/app/api/v2/organizations/[organizationId]/search/sources/[sourceId]/permissions/imports/[importId]/parts/[partNumber]/route'
-      ),
+      import('@/app/api/v2/organizations/[organizationId]/search/sources/[sourceId]/permissions/imports/[importId]/parts/[partNumber]/route'),
   },
   {
     pattern: '/api/v2/organizations/{organizationId}/search/sources/discoveries',
@@ -502,9 +529,7 @@ export const V2_ROUTES: readonly V2RouteEntry[] = [
   {
     pattern: '/api/v2/organizations/{organizationId}/search/sources/discoveries/{discoveryId}',
     load: () =>
-      import(
-        '@/app/api/v2/organizations/[organizationId]/search/sources/discoveries/[discoveryId]/route'
-      ),
+      import('@/app/api/v2/organizations/[organizationId]/search/sources/discoveries/[discoveryId]/route'),
   },
   {
     pattern: '/api/v2/organizations/{organizationId}/search/sources/prepare',
@@ -526,9 +551,11 @@ export const V2_ROUTES: readonly V2RouteEntry[] = [
   {
     pattern: '/api/v2/organizations/{organizationId}/sso/providers/{providerId}/primary',
     load: () =>
-      import(
-        '@/app/api/v2/organizations/[organizationId]/sso/providers/[providerId]/primary/route'
-      ),
+      import('@/app/api/v2/organizations/[organizationId]/sso/providers/[providerId]/primary/route'),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/usage-limits/default',
+    load: () => import('@/app/api/v2/organizations/[organizationId]/usage-limits/default/route'),
   },
   {
     pattern: '/api/v2/organizations/{organizationId}/usage/breakdown',
@@ -539,12 +566,45 @@ export const V2_ROUTES: readonly V2RouteEntry[] = [
     load: () => import('@/app/api/v2/organizations/[organizationId]/usage/events/route'),
   },
   {
+    pattern: '/api/v2/organizations/{organizationId}/usage/search-requests',
+    load: () => import('@/app/api/v2/organizations/[organizationId]/usage/search-requests/route'),
+  },
+  {
     pattern: '/api/v2/organizations/{organizationId}/usage/summary',
     load: () => import('@/app/api/v2/organizations/[organizationId]/usage/summary/route'),
   },
   {
+    pattern: '/api/v2/organizations/{organizationId}/webhooks',
+    load: () => import('@/app/api/v2/organizations/[organizationId]/webhooks/route'),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/webhooks/{webhookId}',
+    load: () => import('@/app/api/v2/organizations/[organizationId]/webhooks/[webhookId]/route'),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/webhooks/{webhookId}/deliveries',
+    load: () =>
+      import('@/app/api/v2/organizations/[organizationId]/webhooks/[webhookId]/deliveries/route'),
+  },
+  {
+    pattern:
+      '/api/v2/organizations/{organizationId}/webhooks/{webhookId}/deliveries/{deliveryId}/redeliver',
+    load: () =>
+      import('@/app/api/v2/organizations/[organizationId]/webhooks/[webhookId]/deliveries/[deliveryId]/redeliver/route'),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/webhooks/{webhookId}/rotate-secret',
+    load: () =>
+      import('@/app/api/v2/organizations/[organizationId]/webhooks/[webhookId]/rotate-secret/route'),
+  },
+  {
     pattern: '/api/v2/organizations/{organizationId}/workspaces',
     load: () => import('@/app/api/v2/organizations/[organizationId]/workspaces/route'),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/workspaces/{workspaceId}/usage-limit',
+    load: () =>
+      import('@/app/api/v2/organizations/[organizationId]/workspaces/[workspaceId]/usage-limit/route'),
   },
   {
     pattern: '/api/v2/projects/{projectId}/files',
@@ -1080,6 +1140,10 @@ export const V2_ROUTES: readonly V2RouteEntry[] = [
   {
     pattern: '/api/v2/workspaces/{workspaceId}/source/plan',
     load: () => import('@/app/api/v2/workspaces/[workspaceId]/source/plan/route'),
+  },
+  {
+    pattern: '/api/v2/workspaces/{workspaceId}/usage-limit',
+    load: () => import('@/app/api/v2/workspaces/[workspaceId]/usage-limit/route'),
   },
   {
     pattern: '/api/v2/workspaces/{workspaceId}/workflows/source',

@@ -250,7 +250,7 @@ export const readTool: ToolConfig<MicrosoftExcelToolParams, MicrosoftExcelReadRe
 
 export const readV2Tool: ToolConfig<MicrosoftExcelV2ToolParams, MicrosoftExcelV2ReadResponse> = {
   id: 'microsoft_excel_read_v2',
-  name: 'Read from Microsoft Excel V2',
+  name: 'Read from Microsoft Excel',
   description: 'Read data from a specific sheet in a Microsoft Excel spreadsheet',
   version: '2.0.0',
   effect: 'read',

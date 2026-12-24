@@ -8,17 +8,18 @@ import { ResponseAborted } from 'next/dist/server/web/spec-extension/adapters/ne
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OutboundRoutingError } from '@/lib/core/network/routing'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { NativeRefusal, NativeSearchError } from '@/lib/knowledge/live/http'
+import { LiveReadError } from '@/lib/knowledge/live/read-error'
 import {
   describeSearchRequest,
   documentKindLabel,
   measureSearchStage,
   recordSearchProviderResult,
   withSearchDiagnostics,
+  withSearchDiagnosticScope,
   withSearchProviderDiagnostics,
   withSearchRequestDiagnostics,
 } from '@/lib/knowledge/search/diagnostics'
-import { NativeSearchError } from '@/lib/sim-search/live/http'
-import { LiveReadError } from '@/lib/sim-search/live/read-error'
 
 const logs = getMockLogger('KnowledgeSearchDiagnostics')
 
@@ -205,6 +206,7 @@ describe('search pipeline diagnostics', () => {
     })
     expect(shape).toEqual({
       queryTermCount: 3,
+      nativeQueryTermCount: 2,
       sortBy: 'newest',
       dateWindowDays: 14.5,
       nativeQueries: [
@@ -232,6 +234,29 @@ describe('search pipeline diagnostics', () => {
       ],
     })
     expect(JSON.stringify(shape)).not.toContain('private')
+  })
+
+  it('counts the words of native queries sent without a plain query', () => {
+    expect(
+      describeSearchRequest({
+        query: '',
+        nativeQueries: [
+          { provider: 'gitlab', query: 'retry backoff jitter' },
+          { provider: 'slack', query: 'incident' },
+        ],
+      })
+    ).toMatchObject({ queryTermCount: 0, nativeQueryTermCount: 4 })
+  })
+
+  it('stamps the IDs of the run a search serves on its summary', async () => {
+    const run = { organizationId: 'org', workspaceId: 'ws', workflowId: 'wf', executionId: 'ex' }
+    await withSearchDiagnosticScope(run, () =>
+      withSearchDiagnostics({ surface: 'workflow' }, async () => {})
+    )
+    expect(logs.info).toHaveBeenLastCalledWith(
+      'Knowledge search completed',
+      expect.objectContaining({ ...run, surface: 'workflow', outcome: 'success' })
+    )
   })
 
   it('keeps a document kind only when it is a bounded token', () => {
@@ -269,6 +294,34 @@ describe('search pipeline diagnostics', () => {
     ])
     const logged = JSON.stringify(logs.info.mock.calls)
     for (const error of failures) expect(logged).not.toContain(error.message)
+  })
+
+  it('names a request that outlasted its own timeout, and why Sim refused one, never their messages', async () => {
+    const failures = [
+      Object.assign(new Error('private socket text'), { code: 'ETIMEDOUT' }),
+      new TypeError('fetch failed', {
+        cause: Object.assign(new Error('private'), { code: 'UND_ERR_HEADERS_TIMEOUT' }),
+      }),
+      new NativeRefusal('group_moved', 'private refusal text'),
+      new NativeSearchError('timeout', 'private provider timeout text'),
+    ]
+    for (const error of failures)
+      await expect(
+        withSearchDiagnostics({ operation: 'read_document' }, async () => {
+          throw error
+        })
+      ).rejects.toBe(error)
+    const summaries = logs.info.mock.calls
+      .filter(([message]) => message === 'Knowledge search completed')
+      .slice(-failures.length)
+      .map(([, fields]) => fields?.failure)
+    expect(summaries).toEqual([
+      { reason: 'timeout', code: 'ETIMEDOUT' },
+      { reason: 'timeout', causeCode: 'UND_ERR_HEADERS_TIMEOUT' },
+      { reason: 'provider_validation', refusal: 'group_moved' },
+      { reason: 'timeout' },
+    ])
+    expect(JSON.stringify(logs.info.mock.calls)).not.toContain('private')
   })
 
   it('tells a caller disconnect, a cancellation, a timeout, and an egress refusal apart', async () => {

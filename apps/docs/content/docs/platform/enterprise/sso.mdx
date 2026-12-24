@@ -9,22 +9,18 @@ import { Tab, Tabs } from '@/components/ui/tabs'
 
 Single sign-on (SSO) lets members authenticate through your organization's identity provider. Sim supports OpenID Connect (OIDC) and SAML 2.0, with multiple providers per organization.
 
-SSO authenticates accounts. First-sign-in provisioning can add organization membership, but workspace access is granted separately. Use [directory provisioning](/platform/enterprise/scim) to manage members and group-based access from your directory.
+SSO handles sign-in. It can add people to the organization on first sign-in, but never gives workspace access; use [directory provisioning](/platform/enterprise/scim) to manage members and group-based access from your directory.
 
 ## Before you start
 
-- On Sim Cloud, use an Enterprise organization and an organization owner or admin account.
+- On Sim Cloud, use an Enterprise organization and an organization owner or **Admin** account.
 - On self-hosted deployments, enable the [SSO flags](#self-hosted-setup) and create an organization.
-- [Verify the email domain](/platform/enterprise/verified-domains) before saving its provider.
-- Choose a **Provider ID** before configuring the identity provider. It is globally unique across Sim organizations, appears in callback URLs, and cannot be changed after saving. Use an organization-specific ID such as `acme-okta`.
-
-<Callout type="warn">
-  Domain verification authorizes your identity provider to sign in accounts on that domain. Removing the verified domain in Sim stops new SSO sign-ins through its providers until verification is restored. It does not end existing sessions.
-</Callout>
+- [Verify the email domain](/platform/enterprise/verified-domains) before saving its provider. Removing a verified domain stops new SSO sign-ins through its providers until it's verified again; existing sessions continue.
+- Choose a **Provider ID** before configuring the identity provider. It must be unique across all Sim organizations, appears in callback URLs, and can't be changed after saving. Use an organization-specific ID such as `acme-okta`.
 
 ## Configure a provider
 
-Open **Settings → Organization → Single sign-on**. The page has these tabs:
+Open **Settings → Organization → Single sign-on**:
 
 | Tab | Configure |
 | --- | --- |
@@ -32,28 +28,26 @@ Open **Settings → Organization → Single sign-on**. The page has these tabs:
 | **Domains** | Domain ownership shared by SSO and SCIM |
 | **Provisioning** | SCIM connection, tokens, rules, group mappings, and activity |
 
-On self-hosted deployments, **Provisioning** appears when SCIM is enabled. Switching tabs preserves an unsaved sign-in draft while you remain on this page. Select **Save** or **Update** to commit changes. The selected tab and provider are in the URL, so you can bookmark or share them.
-
-Under **Sign-in**, select **Add identity provider**, or select an existing provider to view it. Use **Domains** to verify ownership first.
+On self-hosted deployments, **Provisioning** appears when SCIM is enabled. To add a provider, select **Add identity provider** under **Sign-in**.
 
 ### Choose a protocol
 
-Use OIDC when your provider supports OpenID Connect, or SAML 2.0 for a SAML connection. The provider guides below cover Okta, Microsoft Entra ID, Google Workspace, and AD FS.
+Use whichever your identity provider supports. The [provider guides](#provider-guides) cover Okta, Microsoft Entra ID, Google Workspace, and AD FS.
 
 ### Enter the required fields
 
 | Field | Value |
 | --- | --- |
-| **Provider ID** | Letters, numbers, and dashes only. Choose a globally unique ID, such as `acme-okta`. Sim rejects an ID already used by another organization. |
+| **Provider ID** | Letters, numbers, and dashes, unique across Sim, such as `acme-okta` |
 | **Issuer URL** | Your identity provider's HTTPS issuer URL |
 | **Domain** | The verified email domain served by this connection, such as `acme.com` |
 | **On first SSO sign-in** | **Automatic** adds new organization members; **Invite only** authenticates without adding membership. See [membership behavior](#membership-and-account-linking). |
 
-For OIDC, also enter **Client ID** and **Client secret**. Sim discovers authorization, token, UserInfo, and JWKS endpoints from `{issuer}/.well-known/openid-configuration`. Under **Advanced options**, you can set **Scopes** (default `openid,profile,email`) and override authorization, token, or JWKS endpoints if discovery does not supply usable values.
+For OIDC, also enter **Client ID** and **Client secret**. Sim discovers authorization, token, UserInfo, and JWKS endpoints from `{issuer}/.well-known/openid-configuration`. **Advanced options** sets **Scopes** (default `openid,profile,email`) and can override the discovered endpoints.
 
-For SAML, also enter **Entry point URL**, the provider's SSO service URL, and **Identity provider certificate**, its Base64 X.509 certificate. Under **Advanced options**, you can configure Audience, Callback URL override, signed-assertion requirements, NameID format, and IdP metadata XML. Metadata does not replace the required certificate.
+For SAML, also enter **Entry point URL**, the provider's SSO service URL, and **Identity provider certificate**, its Base64 X.509 certificate. **Advanced options** sets Audience, Callback URL override, signed-assertion requirements, NameID format, and IdP metadata XML. Metadata doesn't replace the certificate.
 
-**Attribute mapping** lets either protocol override the email, name, and stable user-ID claim names. Leave a mapping blank to use the protocol default.
+**Attribute mapping** overrides the claim names for email, name, and user ID; blank uses the protocol default.
 
 ### Register the callback URL
 
@@ -64,7 +58,7 @@ Copy **Callback URL** for OIDC or **ACS URL (Reply URL)** for SAML, then registe
 | OIDC | `https://<your-sim-domain>/api/auth/sso/callback/{provider-id}` |
 | SAML | `https://<your-sim-domain>/api/auth/sso/saml2/callback/{provider-id}` |
 
-Sim Cloud uses `www.sim.ai`; self-hosted deployments use their public domain. Use your chosen **Provider ID** in both systems. For SAML, register the **SP Entity ID** as the provider's audience/Entity ID. If you set a **Callback URL override**, Sim's copyable ACS URL uses that override.
+Sim Cloud uses `www.sim.ai`; self-hosted deployments use their public domain. For SAML, also register Sim's **SP entity ID** as the provider's audience (Entity ID). A **Callback URL override** replaces the ACS URL Sim shows.
 
 ## Provider guides
 
@@ -116,7 +110,7 @@ See [Okta OIDC setup](https://help.okta.com/en-us/content/topics/apps/apps_app_i
    ```
 3. Open **Certificates & secrets → New client secret**. Copy the secret value immediately; it is shown once.
 4. From **Overview**, copy **Application (client) ID** and **Directory (tenant) ID**.
-5. Keep `email` in Sim's OIDC scopes. You can also request **email** under **Token configuration → Add optional claim → ID**. Confirm that the account supplies an email in your verified domain: a user principal name is not necessarily that address, and the email claim is not guaranteed for every account.
+5. Keep `email` in Sim's OIDC scopes, and optionally add **email** under **Token configuration → Add optional claim → ID**. Check that accounts supply an email in your verified domain: the user principal name isn't always that address, and not every account has an email claim.
 6. If **Enterprise applications → your app → Properties → Assignment required** is **Yes**, assign the people or groups who should sign in. Entra rejects unassigned accounts before they reach Sim.
 
 | Sim field | Value |
@@ -135,7 +129,7 @@ See [Microsoft app registration](https://learn.microsoft.com/en-us/entra/identit
 
 1. Open **Enterprise applications → New application → Create your own application**. Choose **Integrate any other application you don't find in the gallery**.
 2. Open **Single sign-on** and select **SAML**.
-3. In **Basic SAML Configuration**, set **Identifier (Entity ID)** to Sim's **SP Entity ID**, and **Reply URL (Assertion Consumer Service URL)** to Sim's **ACS URL (Reply URL)**.
+3. In **Basic SAML Configuration**, set **Identifier (Entity ID)** to Sim's **SP entity ID**, and **Reply URL (Assertion Consumer Service URL)** to Sim's **ACS URL (Reply URL)**.
 4. Under **Attributes & Claims**, retain the standard schema claim URIs for email, name, and name identifier, or configure matching **Attribute mapping** in Sim.
 5. Under **SAML Certificates**, download **Certificate (Base64)** for Sim's required certificate field. You can also download **Federation Metadata XML** for **IdP metadata XML** under Advanced options; it does not replace the certificate.
 6. From the application's **Set up** panel, copy **Login URL** and **Microsoft Entra Identifier**.
@@ -151,7 +145,7 @@ See [Microsoft app registration](https://learn.microsoft.com/en-us/entra/identit
 | **Identity provider certificate** | Contents of Certificate (Base64) |
 
 <Callout type="warn">
-  The Entity ID registered in Entra must match Sim's **SP Entity ID** exactly. Sim validates the assertion's audience against it; a mismatch prevents sign-in.
+  The Entity ID registered in Entra must match Sim's **SP entity ID** exactly, or sign-in fails.
 </Callout>
 
 See [Microsoft SAML setup](https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/add-application-portal-setup-sso).
@@ -176,14 +170,14 @@ See [Microsoft SAML setup](https://learn.microsoft.com/en-us/entra/identity/ente
 | **Client ID** | From Google Cloud Console |
 | **Client secret** | From Google Cloud Console |
 
-**Internal** restricts the OAuth app to your Workspace organization; Sim's verified **Domain** selects the email domain this SSO connection serves. See [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect) and [OAuth consent setup](https://developers.google.com/workspace/guides/configure-oauth-consent).
+See [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect) and [OAuth consent setup](https://developers.google.com/workspace/guides/configure-oauth-consent).
 
 </Tab>
 <Tab value="ad-fs" id="ad-fs">
 
 1. Open **AD FS Management → Relying Party Trusts → Add Relying Party Trust**.
 2. Choose **Claims aware**, then **Enter data about the relying party manually**.
-3. Set **Relying party identifier** to Sim's **SP Entity ID**. Sim Cloud normally shows `https://www.sim.ai`; copy the value from your own deployment.
+3. Set **Relying party identifier** to Sim's **SP entity ID**. Sim Cloud normally shows `https://www.sim.ai`; copy the value from your own deployment.
 4. Add a **SAML Assertion Consumer Service** endpoint with HTTP POST binding:
    ```
    https://<your-sim-domain>/api/auth/sso/saml2/callback/acme-adfs
@@ -201,7 +195,7 @@ See [Microsoft SAML setup](https://learn.microsoft.com/en-us/entra/identity/ente
 | **Identity provider certificate** | Contents of the exported Base64 certificate |
 
 <Callout type="warn">
-  **Issuer URL** identifies AD FS; **SP Entity ID** identifies Sim. Sim's form requires an HTTPS issuer. AD FS may use an `http://` Federation Service identifier: work with your AD FS administrator to resolve that mismatch before changing an existing federation's identifier.
+  Sim requires an HTTPS **Issuer URL**, but AD FS may use an `http://` Federation Service identifier. Resolve that with your AD FS administrator before changing an existing federation's identifier.
 </Callout>
 
 See [Microsoft relying-party setup](https://learn.microsoft.com/en-us/windows-server/identity/ad-fs/operations/create-a-relying-party-trust).
@@ -211,15 +205,15 @@ See [Microsoft relying-party setup](https://learn.microsoft.com/en-us/windows-se
 
 ## Save and verify sign-in
 
-Select **Save** for a new provider. Sign out, select **Sign in with SSO** on your deployment's login page, and enter an email in the verified domain. Sim selects the domain's provider, redirects to it, and returns the authenticated account to Sim.
+Save the provider, sign out, select **Sign in with SSO**, and enter an email in the verified domain. Sim sends you to the domain's provider and back.
 
 If multiple providers serve the domain, ordinary sign-in uses the one marked **Primary**. Other providers can be reached through their **Test sign-in link**.
 
 <Callout type="warn">
-  Start SAML testing from Sim's **Sign in with SSO** flow. Sim rejects unsolicited SAML assertions, so a test started from an identity-provider app portal can fail even with a correct configuration.
+  Test SAML from Sim's **Sign in with SSO**. Sim rejects unsolicited SAML assertions, so a test started from the identity provider's app portal fails even when configured correctly.
 </Callout>
 
-An OIDC dashboard can use the saved provider's **Initiate login URL**. Sim starts that provider's sign-in without asking for an email when the domain is verified and the launch includes a matching issuer. An already signed-in account goes directly to Sim.
+An OIDC dashboard tile can use the provider's **Initiate login URL**, which starts sign-in without asking for an email when the domain is verified and the launch includes the provider's issuer.
 
 ## Membership and account linking
 
@@ -227,51 +221,47 @@ Under **First sign-in → On first SSO sign-in**, choose:
 
 | Mode | Organization membership |
 | --- | --- |
-| **Automatic** | Adds a new account as a **Member** without an organization invitation. Team seat counts grow with membership; fixed-seat plans require available capacity. IdP role claims do not select the organization role. |
-| **Invite only** | Authenticates the account without creating membership. Existing membership and workspace access remain available; grant new access separately. |
+| **Automatic** | Adds a new account as a **Member** without an invitation. A Team plan adds a billed seat for each new member; fixed-seat plans need a free seat. Identity provider role claims don't set the organization role. |
+| **Invite only** | Signs the account in without adding membership. |
 
-Neither mode grants workspace access. After sign-in, members enter a workspace they can access or see a no-access state until an administrator grants access. For directory-managed workspace grants, push a group through [SCIM](/platform/enterprise/scim) and map it to a workspace.
+Neither mode gives workspace access; an administrator grants it, or [SCIM](/platform/enterprise/scim) group mappings do. Pending invitations and external workspace access take precedence over automatic membership.
 
-Pending invitations and existing external workspace access take precedence over automatic membership, preserving their intended roles and grants. External workspace members access a specific workspace without joining the organization or consuming its seats.
+When an SSO sign-in asserts the email of an existing Sim account, Sim links it, without needing an `email_verified` claim. It matches the exact email, not aliases or other user principal names, so keep sending the same email when switching providers.
 
-When a new SSO identity asserts the email of an existing Sim account, Sim links it automatically. The provider's verified domain authorizes that linking for OIDC and SAML without requiring an `email_verified` claim. Sim matches the asserted email; it does not resolve aliases or different user principal names to an existing address. Send the same email when switching providers to preserve the account and its access.
-
-An active, entitled SCIM connection can override **Automatic** with **Disable just-in-time provisioning**. Existing members, including invited members, can still sign in. See [Provisioning and SSO together](/platform/enterprise/scim#provisioning-and-sso-together).
+An active SCIM connection can override **Automatic** with **Disable just-in-time provisioning**. See [Provisioning and SSO together](/platform/enterprise/scim#provisioning-and-sso-together).
 
 ## Require single sign-on
 
-In **Sign-in**, set **Allowed sign-in methods** to **Single sign-on**. This option becomes available when the organization has an identity provider on a verified domain.
+In **Sign-in**, set **Allowed sign-in methods** to **Single sign-on**. This needs an identity provider on a verified domain.
 
-- The requirement applies when a session is created. Turning it on leaves current sessions active; members meet it at their next sign-in. Use **Settings → Organization → Security → Sign out all members** to revoke current member sessions too.
-- Members who try password, email-code, or social sign-in see a message directing them to the identity provider.
+- It applies at sign-in, so current sessions stay active. To end them, use **Sign out all members** in **Settings → Organization → Security**.
+- Members who try password, email code, or social sign-in are sent to the identity provider.
 - Organization owners retain the deployment's other enabled sign-in methods for recovery. An owner who has only used SSO can set a password through **Forgot password** and turn off the requirement if the provider fails.
-- The requirement stops enforcing if no sign-in provider remains on a verified domain, or the organization loses SSO entitlement. It can be switched back to other methods at any time.
-- Desktop handoff from an already authenticated browser remains available because it derives from an admitted session.
+- It stops applying if no provider remains on a verified domain or the organization loses SSO entitlement.
+- The desktop app can still sign in from a browser that already has a session.
 
-Turning the requirement off permits the deployment's other configured sign-in methods again. Enabling an SSO provider alone does not disable them.
+Adding an SSO provider alone doesn't turn off other sign-in methods.
 
 ### Offboard a member
 
-Disabling an account in the identity provider stops future SSO authentication. SSO alone does not revoke current Sim sessions or other sign-in methods. Remove the member in Sim as part of offboarding, or use [SCIM deactivation](/platform/enterprise/scim#what-it-does) to suspend access. SCIM suspension stops sign-in and personal API keys while preserving ownership; shared workspace keys continue working.
+Disabling an account in the identity provider stops future SSO sign-ins but doesn't end current Sim sessions or other sign-in methods. Remove the member in Sim, or use [SCIM deactivation](/platform/enterprise/scim#what-it-does), which stops sign-in and personal API keys but keeps ownership; shared workspace keys keep working.
 
 ## Edit or replace a provider
 
-Select a saved provider under **Sign-in**, then select **Edit**. Its **Provider ID** stays fixed. Select **Update** to save, or **Discard** to abandon edits.
+Select a saved provider under **Sign-in**, then **Edit**. Everything but the **Provider ID** can change. Saved OIDC secrets stay masked; select **Replace** to enter a new one.
 
-Saved OIDC secrets appear masked, with a suffix when available. **Replace** enters a new secret; **Keep saved** cancels replacement. SCIM settings in **Provisioning** save immediately and have no page-level Save action.
-
-Deleting a provider removes its sign-in path, while accounts and memberships remain. If another verified provider serves the same domain, it becomes primary when the deleted provider was primary. Otherwise accounts must use another allowed sign-in method until a provider serves the domain again.
+Deleting a provider keeps accounts and memberships. If it was primary, another provider on the same domain becomes primary; otherwise members use another allowed sign-in method until a provider serves the domain again.
 
 ### Switching identity providers
 
-Configure and test a new provider before switching a domain:
+Test a new provider before switching a domain to it:
 
 1. Add it with the same verified domain. The current provider remains **Primary**.
-2. Open the new provider and copy **Test sign-in link**. Test accounts use that provider; ordinary sign-in still uses the current primary.
+2. Sign in with test accounts through the new provider's **Test sign-in link**. Ordinary sign-in still uses the current primary.
 3. Confirm the new provider asserts the same account emails, then select **Make primary**. New sign-ins use it; existing sessions remain active.
 4. Keep the old provider to switch back with **Make primary**, or delete it after verification.
 
-Different domains can also use different providers, such as Okta for `eng.acme.com` and Entra for `acme.com`. SCIM remains organization-wide alongside these providers.
+Different domains can use different providers, such as Okta for `eng.acme.com` and Entra for `acme.com`.
 
 ## Self-hosted setup
 
@@ -291,14 +281,14 @@ SCIM_ENABLED=true
 
 `SSO_TRUSTED_PROVIDER_IDS` is an optional comma-separated list for non-SSO provider account linking. It does not authorize SSO linking; SSO trust comes from the provider's verified domain.
 
-Restricted networks can use the server-only `SSO_SKIP_DOMAIN_VERIFICATION=true` setting. Add the domain and select **Verify** before saving SSO. See [DNS requirements](/platform/enterprise/verified-domains#restricted-networks) and [bypass trust consequences](/platform/enterprise/verified-domains#skip-dns-verification).
+On networks that can't reach public DNS, see [Restricted networks](/platform/enterprise/verified-domains#restricted-networks) and [Skip DNS verification](/platform/enterprise/verified-domains#skip-dns-verification).
 
 ### Script-based registration
 
-Deployment operators can register directly against the database from the repository root. Provide `DATABASE_URL` or `POSTGRES_URL`, an existing account's `SSO_USER_EMAIL`, and `SSO_ORGANIZATION_ID` to bind the provider to the organization. Without the organization ID, the provider is user-scoped and does not add organization membership at first sign-in.
+Operators can register a provider directly in the database from the repository root. Provide `DATABASE_URL` or `POSTGRES_URL`, an existing account's `SSO_USER_EMAIL`, and `SSO_ORGANIZATION_ID`. Without the organization ID, the provider belongs to the user and doesn't add organization membership at first sign-in.
 
 <Callout type="warn">
-  Direct registration replaces the stored configuration for the same **Provider ID** and records its organization domain as verified without the DNS challenge. Run it only with operator authority and the intended organization ID. This bypasses the ordinary Settings verification flow.
+  The script replaces any provider with the same **Provider ID** and marks its domain verified without the DNS check. Double-check the organization ID.
 </Callout>
 
 OIDC example:
@@ -338,7 +328,7 @@ SSO_SAML_CERT="-----BEGIN CERTIFICATE-----
 bun run packages/db/scripts/register-sso-provider.ts
 ```
 
-The script prints the callback URL to register in the identity provider. These commands configure the database; persist the SSO feature flags in the running application's environment separately.
+The script prints the callback URL to register in the identity provider. It only writes the database: set the SSO flags in the app's environment too.
 
 To remove one provider:
 

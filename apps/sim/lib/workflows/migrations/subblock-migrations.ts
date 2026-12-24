@@ -15,6 +15,7 @@ import { sanitizeMalformedSubBlocks } from '@/lib/workflows/sanitization/subbloc
 import { buildSubBlockValues } from '@/lib/workflows/subblocks/visibility'
 import { getBlock } from '@/blocks'
 import type { BlockState } from '@/stores/workflows/workflow/types'
+import { resolveBlockTriggerId } from '@/triggers/webhook-url'
 
 const logger = createLogger('SubblockMigrations')
 
@@ -52,6 +53,11 @@ export interface SubblockIdMigration {
    * Omit for an unconditional rename.
    */
   whenOperation?: readonly string[]
+  /**
+   * Apply only when the block deploys as one of these triggers. Needed when the legacy ID was
+   * shared by a trigger field and an action field of the same block.
+   */
+  whenTrigger?: readonly string[]
   /**
    * Apply only when the stored value passes this check. Needed when the legacy
    * ID served two incompatible value spaces that the stored `operation` alone
@@ -116,6 +122,17 @@ function isFieldProjection(value: unknown): boolean {
  * secret onto a live subblock.
  */
 export const SUBBLOCK_ID_MIGRATIONS: Record<string, readonly SubblockIdMigration[]> = {
+  /**
+   * The chat trigger's `chatId` field became `triggerChatId`. The Select Chat action field used the
+   * same ID, so only blocks running the chat trigger are renamed.
+   */
+  microsoft_teams: [
+    {
+      from: 'chatId',
+      to: 'triggerChatId',
+      whenTrigger: ['microsoftteams_chat_subscription'],
+    },
+  ],
   microsoft_excel: [{ from: 'valueInputOption', to: '_removed_valueInputOption' }],
   microsoft_excel_v2: [
     { from: 'valueInputOption', to: '_removed_valueInputOption' },
@@ -137,6 +154,11 @@ export const SUBBLOCK_ID_MIGRATIONS: Record<string, readonly SubblockIdMigration
   google_ads: [{ from: 'developerToken', to: '_removed_developerToken' }],
   /** Google shut down the Deep Research agent, the only model that read a previous interaction. */
   agent: [{ from: 'previousInteractionId', to: '_removed_previousInteractionId' }],
+  /** Hidden fields the handler never read: it builds its own prompt and fixes the temperature. */
+  evaluator: [
+    { from: 'systemPrompt', to: '_removed_systemPrompt' },
+    { from: 'temperature', to: '_removed_temperature' },
+  ],
   /** Help Scout triggers now register their own webhook and generate its signing secret. */
   helpscout: [{ from: 'webhookSecret', to: '_removed_webhookSecret' }],
   instagram: [{ from: 'metrics', to: 'insightMetrics' }],
@@ -341,6 +363,32 @@ export const SUBBLOCK_ID_MIGRATIONS: Record<string, readonly SubblockIdMigration
     { from: 'clientSecret', to: '_removed_clientSecret' },
     { from: 'region', to: '_removed_region' },
   ],
+  /**
+   * The triggers' `siteId` and `collectionId` fields became `triggerSiteId` and
+   * `triggerCollectionId`. The action fields used the same IDs, so only blocks running a trigger are
+   * renamed.
+   */
+  webflow: [
+    {
+      from: 'siteId',
+      to: 'triggerSiteId',
+      whenTrigger: [
+        'webflow_collection_item_created',
+        'webflow_collection_item_changed',
+        'webflow_collection_item_deleted',
+        'webflow_form_submission',
+      ],
+    },
+    {
+      from: 'collectionId',
+      to: 'triggerCollectionId',
+      whenTrigger: [
+        'webflow_collection_item_created',
+        'webflow_collection_item_changed',
+        'webflow_collection_item_deleted',
+      ],
+    },
+  ],
   /** Parallel's V1 Extract always returns excerpts; the opt-out toggle has no replacement. */
   parallel_ai: [{ from: 'excerpts', to: '_removed_excerpts' }],
   /**
@@ -440,10 +488,10 @@ function selectedOperation(
  * Returns a new subBlocks record if anything changed, or the original if not.
  */
 function migrateBlockSubblockIds(
-  blockType: string,
-  subBlocks: Record<string, BlockState['subBlocks'][string]>,
+  block: BlockState,
   migrations: readonly SubblockIdMigration[]
 ): { subBlocks: Record<string, BlockState['subBlocks'][string]>; migrated: boolean } {
+  const { type: blockType, subBlocks } = block
   let touched = false
   for (const { from } of migrations) {
     if (from in subBlocks) {
@@ -457,9 +505,10 @@ function migrateBlockSubblockIds(
   const result = { ...subBlocks }
   const blockConfig = getBlock(blockType)
   const operation = selectedOperation(subBlocks)
+  const trigger = resolveBlockTriggerId(block)
   let migrated = false
 
-  for (const { from, to, whenOperation, whenValue } of migrations) {
+  for (const { from, to, whenOperation, whenTrigger, whenValue } of migrations) {
     if (!(from in result)) continue
 
     // A `_removed_` target means the field no longer exists in the block. Drop
@@ -473,12 +522,13 @@ function migrateBlockSubblockIds(
       continue
     }
 
-    if (whenOperation) {
-      // Scoped renames only fire for the operation that owned the written
-      // value. The source ID is still a live control for some other operation,
-      // so applying one outside its scope would steal that operation's value —
-      // and so would deleting the source outside its scope.
-      if (operation === null || !whenOperation.includes(operation)) continue
+    if (whenOperation || whenTrigger) {
+      // Scoped renames only fire for the operation or trigger that owned the
+      // written value. The source ID can be a live control for some other
+      // operation, so applying one outside its scope would steal that
+      // operation's value — and so would deleting the source outside its scope.
+      if (whenOperation && (operation === null || !whenOperation.includes(operation))) continue
+      if (whenTrigger && (trigger === undefined || !whenTrigger.includes(trigger))) continue
 
       /**
        * The collision guard for a scoped rename, and the whole discriminator
@@ -600,7 +650,7 @@ export function migrateSubblockIds(blocks: Record<string, BlockState>): {
     const normalized = migrateGreenhouseAgentInputs(migrateMcpOperationControls(block))
     const migrations = SUBBLOCK_ID_MIGRATIONS[block.type]
     const renamed = migrations
-      ? migrateBlockSubblockIds(block.type, normalized.subBlocks, migrations)
+      ? migrateBlockSubblockIds(normalized, migrations)
       : { subBlocks: normalized.subBlocks, migrated: false }
     const purged = dropParkedSubblocks(renamed.subBlocks)
     const changedSubBlocks = renamed.migrated || purged.dropped

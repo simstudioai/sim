@@ -8,7 +8,7 @@ import { Tab, Tabs } from '@/components/ui/tabs'
 
 Sim Cloud measures billable usage in **credits**: **1 credit = $0.005**, or **$1 = 200 credits**. For example, $10 of usage is 2,000 credits.
 
-The plan and execution tables below describe Cloud defaults. Enterprise agreements and deployment configuration can change them. Billing-disabled self-hosted deployments do not apply Sim plan-based usage billing; provider and infrastructure costs still apply. See [Self-hosted limits](#self-hosted-limits).
+The tables below are Cloud defaults; Enterprise agreements can change them. Self-hosted deployments without billing charge no credits, though provider and infrastructure costs still apply. See [Self-hosted limits](#self-hosted-limits).
 
 ## What a workflow run costs
 
@@ -21,9 +21,9 @@ A billable workflow run can include:
 | Hosted tools | Operation charges when using Sim-provided provider keys |
 | Sandbox runtime | Applicable runtime charges, such as a Pi sandbox |
 
-Sim-hosted models and tools, and Chat with Sim, are available on paid plans. On the Free plan, add your own provider keys under **Settings → BYOK**; a run that needs a Sim-hosted key fails with an upgrade message instead. Free credits cover run charges, code execution, knowledge base indexing, and AI-assisted editing in the workflow editor.
+Sim-hosted models and tools, and Chat with Sim, are available on paid plans. On the Free plan, add your own provider keys under **Settings → BYOK**; a run that needs a Sim-hosted key fails with an upgrade message instead. Free credits cover run charges, code execution, knowledge base indexing, and AI generation in editor fields (shown as **Wand** in usage reports).
 
-With your own provider keys, you pay the provider directly for those calls. The workflow base charge and unrelated hosted-tool or sandbox usage still apply. Local Ollama or vLLM inference avoids an external model API charge, but still needs infrastructure and any enabled Sim run charge.
+With your own provider keys, you pay the provider directly for those calls; the base run charge and any hosted-tool or sandbox usage still apply. Local Ollama or vLLM models have no model charge.
 
 For a simple uncached model call, with prices in USD per million tokens:
 
@@ -32,17 +32,17 @@ modelCostUSD = (inputTokens × inputPrice + outputTokens × outputPrice) / 1,000
 runCredits = 1 + billableModelCostUSD × 200 + hostedToolCostUSD × 200 + sandboxCostUSD × 200
 ```
 
-Cached input, cache writes, model routing, and provider-specific usage can change the calculation. Use the recorded run cost to compare configurations. Internal child executions that share their parent's base charge do not add another base fee.
+Cached input, cache writes, and model routing change the calculation, so compare configurations by their recorded run cost. Child workflows that run inside a parent don't add another base charge.
 
 ### Inspect recorded usage
 
-Open a run in **Logs → Overview** to inspect its cost rows, **Total**, and available input/output token counts. Current runs list ledger items such as **Base Run** and model or tool charges. Older runs may contain only a total. Displayed credit rows are apportioned so they add up to the displayed total.
+A run in **Logs** shows its cost items, such as **Base Run** and model or tool charges, its **Total**, and token counts. Older runs may show only a total.
 
-Chat, Knowledge Base processing, and dictation also record usage outside ordinary workflow runs. The **Agent block** source label in organization Insights refers to the **Sim Chat** workflow block, whose usage is metered separately from its containing workflow. Ordinary Agent model calls are part of Workflow usage. See [Usage monitoring](/platform/enterprise/usage-tracking) for attribution.
+Chat, knowledge base processing, and dictation also record usage outside ordinary workflow runs. The **Agent block** source label in organization Insights refers to the **Sim Chat** workflow block, whose usage is metered separately from its containing workflow. Ordinary Agent model calls are part of Workflow usage. See [Insights](/platform/enterprise/usage-tracking) for attribution.
 
 ### Hosted tool rates
 
-These are configured hosted-tool base rates in USD, not a provider's retail subscription price. Actual usage is recorded per operation. A provider credit, such as a Firecrawl credit, is a different unit from a Sim credit.
+Rates are in USD and recorded per operation. A provider credit, such as a Firecrawl credit, is a different unit from a Sim credit.
 
 | Provider | Operation | Base rate |
 | --- | --- | --- |
@@ -71,18 +71,18 @@ These are configured hosted-tool base rates in USD, not a provider's retail subs
 | Brandfetch | Search | No hosted-tool charge |
 | Brandfetch | Get Brand | $0.04 per request |
 
-Supported providers can use your own keys instead. A workflow containing a no-charge tool still has its base run charge.
+A run that uses a no-charge tool still has its base run charge.
 
 ## Bring your own key (BYOK)
 
-Store your provider keys under **Settings → BYOK** to use them instead of Sim-hosted keys. BYOK avoids Sim's model or tool usage charge for the provider calls it covers; you pay that provider directly.
+Keys saved under **Settings → BYOK** replace Sim-hosted keys: Sim doesn't charge for the calls they cover, and you pay the provider directly.
 
 ### Key scope and precedence
 
 | Scope | Applies to | Who manages it | Cloud availability |
 | --- | --- | --- | --- |
-| **Workspace** | One workspace | Workspace Admin | Any plan |
-| **Organization** | Current and future workspaces in the organization | Organization Owner or Admin | Active Pro for Teams, Max for Teams, or Enterprise |
+| **Workspace** | One workspace | Workspace **Admin** | Any plan |
+| **Organization** | Current and future workspaces in the organization | Organization owner or **Admin** | Active Pro for Teams, Max for Teams, or Enterprise |
 
 Saved-key precedence is resolved separately for each provider:
 
@@ -92,38 +92,40 @@ Saved-key precedence is resolved separately for each provider:
 
 On Sim Cloud, for Vercel AI Gateway, Fireworks, Together AI, Baseten, Mistral, Nebius, MiniMax, Alibaba Cloud, Ollama Cloud, Thinking Machines, and Kie models, a saved key is enough: the Agent block's **API Key** field can stay empty, and a key entered there is used only when no saved key applies.
 
-A workspace OpenAI key does not override the organization's Anthropic key. The settings page marks inherited providers so you can inspect inheritance before adding an override. A nonempty workspace pool is exclusive; a corrupt workspace key is not a reason to borrow an organization key.
+On self-hosted Sim, keys are saved per workspace and serve Agent and other model blocks and knowledge bases. A saved key is enough for every model provider on the page, and is used instead of a key entered in a block. Tools need their key in the block, and so does the Knowledge block's reranker unless the server has a Cohere key. Chat's own models never run on a saved key; they are configured on the Mothership. See [Models, Chat, and knowledge bases](/platform/self-hosting/chat).
+
+Precedence is per provider: a workspace OpenAI key doesn't override the organization's Anthropic key. While a workspace has keys for a provider, Sim never falls back to the organization's key for it, even if a workspace key fails.
 
 ### Add or remove keys
 
 1. Open **Settings → BYOK**.
-2. Choose **Workspace**, or **Organization** if you are an organization administrator.
-3. Select **Add Key** for the provider, enter the key, and save.
+2. Choose **Workspace**, or **Organization** if you are an organization **Admin**.
+3. Select **Add key** for the provider, enter the key, and save.
 
-You can store several keys for a provider in each scope. Requests rotate across the keys in the selected pool. Keys are encrypted at rest; the browser receives a masked display value, not the full saved key.
+You can store several keys per provider in each scope; requests rotate across them. Keys are encrypted at rest and shown masked.
 
-Deleting the last workspace key lets that provider inherit an eligible organization key or use its next available configured source. Deleting an organization key affects workspaces that inherited it. Key deletion takes effect on subsequent resolution.
+Deleting the last workspace key for a provider makes the workspace inherit the organization key, or the next source. Deletions apply from the next call.
 
-If the organization's plan lapses, its keys stop applying and workspaces use their next available source. Saved organization keys remain, and organization administrators can delete them; adding or updating them requires an active organization plan.
+If the organization's plan lapses, its keys stop applying. They stay saved and **Admins** can delete them, but adding or updating them needs an active plan.
 
 <Callout type="warn">
-The Pi block's **Create PR**, **Update PR**, and **Plan** modes run a model client inside a sandbox. The resolved key, including an inherited organization key, is exposed to that sandbox. To keep an organization key out, configure a workspace key for that provider. Pi web search requires an explicit block key and does not fall back to stored keys. See [Pi](/workflows/blocks/pi).
+The Pi block's **Create PR**, **Update PR**, and **Plan** modes run a model client inside a sandbox, which can read the key, including an inherited organization key. To keep an organization key out, add a workspace key for that provider. Pi web search needs a key in the block. See [Pi](/workflows/blocks/pi).
 </Callout>
 
 ### Provider catalog
 
-The settings page groups keys into **Models**, **Search & web**, and **Enrichment**. It is the current catalog; the following lists describe the supported uses.
+The settings page groups keys into **Models**, **Search & web**, and **Enrichment**.
 
 <Tabs items={['Models', 'Search & web', 'Enrichment']}>
   <Tab>
     | Provider | Use |
     | --- | --- |
-    | OpenAI | Model calls and Knowledge Base embeddings |
+    | OpenAI | Model calls and knowledge base embeddings |
     | Anthropic | Model calls |
     | Google | Model calls |
-    | Mistral | Model calls and Knowledge Base OCR |
+    | Mistral | Model calls and knowledge base OCR |
     | Z.ai | Model calls |
-    | Cohere | Embeddings and Knowledge Base reranking |
+    | Cohere | Embeddings and knowledge base reranking |
     | xAI | Model calls |
     | Kimi | Model calls |
     | TypeSafe | Jev evaluation models |
@@ -176,8 +178,6 @@ The settings page groups keys into **Models**, **Search & web**, and **Enrichmen
 
 ## Cloud plans and credit allowances
 
-Current monthly pricing and allocations are:
-
 | Plan | Monthly price | Included credits | Weekly refresh |
 | --- | --- | --- | --- |
 | Free | $0 | 1,000 one-time | None |
@@ -185,7 +185,7 @@ Current monthly pricing and allocations are:
 | Max | $100 per seat | 25,000/month per seat | 4,000/week per seat |
 | Enterprise | By agreement | By agreement | By agreement |
 
-Pro and Max are available for individuals or teams. Team subscriptions pool credits across internal seats. For example, Max for Teams with three seats has a 75,000-credit monthly allocation and a 12,000-credit weekly refresh allowance. External collaborators do not add seats, but their work in an organization-owned workspace is billed to that organization.
+Pro and Max are available for individuals or teams. Team subscriptions pool credits across seats: Max for Teams with three seats has 75,000 credits a month and a 12,000-credit weekly refresh. External collaborators don't take seats, but their work in the organization's workspaces is billed to it.
 
 ### Pro free trial
 
@@ -193,43 +193,48 @@ A new individual Pro subscriber gets a 14-day free trial. Checkout requires a ca
 
 A trial needs a credit or debit card: prepaid cards can't start a trial, and nothing is charged, so you can check out again with another card. Each account and each card can start one trial. A checkout whose card already started a trial is charged right away instead. Team plans and Max don't include a trial.
 
-See [current pricing](https://www.sim.ai/pricing) and **Settings → Subscription** for the plan available to your account. Internal membership, external eligibility, and workspace migration are explained in [Roles and permissions](/platform/permissions#internal-and-external-membership).
+See [current pricing](https://www.sim.ai/pricing), and [Roles and permissions](/platform/permissions#internal-and-external-membership) for internal and external membership.
 
 ### Weekly refresh
 
-Each seven-day window from the billing period's start excludes usage up to the weekly refresh allowance from billable usage. It is an allowance against that week's usage, not an accumulating wallet balance. Unused allowance does not carry forward. Team allowances scale with seats.
+In each seven-day window from the start of the billing period, usage up to the weekly refresh isn't billed. Unused refresh doesn't carry over. Team allowances scale with seats.
 
 ### Annual billing
 
-Pro and Max annual subscriptions have a 15% discount while retaining their advertised included credits. An annual billing period is the whole year, so it includes twelve months of credits up front (72,000 per seat on Pro, 300,000 on Max), usable any time during the year. Team pricing uses the same per-seat rate.
+Annual Pro and Max subscriptions cost 15% less and include twelve months of credits up front (72,000 per seat on Pro, 300,000 on Max), usable any time that year. Teams pay the same per-seat rate.
 
 | Plan | Monthly billing | Annual equivalent per month | Annual price per seat |
 | --- | --- | --- | --- |
 | Pro | $25 | $21.25 | $255 |
 | Max | $100 | $85 | $1,020 |
 
-Use subscription settings to choose the billing interval. The usage display names the current billing period; check it when comparing usage across an interval change.
+Choose the billing interval under **Settings → Subscription**.
 
 ## Control spending
 
 By default, paid usage is capped at the included allowance and any applied credit balance. Under **Settings → Subscription**, either:
 
-- Turn on **Allow usage to go past included usage** under **Enable on-demand usage** to remove the normal usage cap.
+- Turn on **Allow usage beyond your plan's included amount** under **On-demand usage** to remove the cap.
 - Set a higher **Usage limit** to allow overage up to a specific ceiling.
 
-Applied credit balance increases the covered allowance. A balance grant alone does not enable on-demand billing. Disabling on-demand returns the limit to the covered amount; the control is disabled while current usage is already above that amount, until usage falls back or the period resets.
+An applied credit balance adds to the allowance but doesn't turn on on-demand usage. Turning on-demand off returns the limit to the covered amount; you can't turn it off while usage is already above that amount.
 
-Organization owners and admins manage organization billing and spend limits. Workspace Admin access alone does not grant that authority. Organization **Manage credits** controls a member's usage cap; it is not a credit-purchase control.
+Organization owners and **Admins** manage organization billing and limits; workspace Admins can't. Organization limits always apply on top of these:
+
+- **Default member limit**, under organization **Usage**, caps every member who has no cap of their own, **Admins** included. It doesn't cover the organization owner, whose account also runs scheduled and automated work.
+- **Manage credits** sets one member's cap, which replaces the default. A cap on the owner also limits their automated work. With a default set, **No limit** exempts a member and **Reset to default** returns them to it.
+- When ownership moves, the new owner's own cap is removed. With a default set, a former owner who stays as an **Admin** without their own cap gets **No limit**.
+- **Monthly budget** (in a workspace's view under organization **Usage**, or **Manage budget** under organization **Workspaces**) caps the credits all runs in that team workspace can use each month. Member caps don't apply to runs there. Every workspace member sees the budget and this month's use at the top of **Teammates**.
 
 ### Subscription and overage example
 
-If a Pro account has 7,000 billable credits after weekly-refresh deductions and applied credits, its charge is $25 for the subscription plus $5 for the 1,000-credit overage. Continuing beyond the allowance requires on-demand usage or a higher limit.
+If a Pro account has 7,000 billable credits after weekly refresh and applied credits, it pays $25 for the subscription plus $5 for the 1,000-credit overage. Going past the allowance needs on-demand usage or a higher limit.
 
-For team plans, overage is calculated against the organization's pooled allowance. Usage in organization-owned workspaces is billed to that organization, including external collaborators' work. Attributed human usage can also count toward the person's organization member cap. The organization receives one bill. Enterprise usage and limits follow the agreement rather than ordinary Pro/Max overage billing.
+On team plans, overage is measured against the pooled allowance and the organization gets one bill, including external collaborators' work in its workspaces. A person's usage outside budgeted workspaces also counts toward their member cap. Enterprise billing follows the agreement.
 
 ### Threshold billing
 
-The default incremental billing threshold is $100 of unbilled overage, equivalent to 20,000 credits. Sim automatically settles eligible overage during the billing period instead of waiting for one large period-end bill.
+Sim bills overage during the period each time unbilled overage reaches $100 (20,000 credits) by default, instead of in one large bill at the end.
 
 | Point in period | Total overage | New settlement |
 | --- | --- | --- |
@@ -237,17 +242,17 @@ The default incremental billing threshold is $100 of unbilled overage, equivalen
 | Day 15 | $180 | None; only $60 remains unbilled |
 | Day 20 | $260 | $140, the unbilled amount since the first settlement |
 
-Any remaining eligible overage is settled at period end. Applied balances and billing eligibility affect the amount charged.
+Any remaining overage is billed at period end, less applied balances.
 
 ## Cloud limits
 
-These defaults follow the paid tier: Pro and Pro for Teams share Pro limits; Max and Max for Teams share Max limits. Enterprise values may be customized. Request rate, concurrent runs, storage, and run duration are separate limits.
+Team plans share their tier's limits: Pro for Teams has Pro limits, Max for Teams has Max limits. Enterprise values can be customized.
 
 ### Workspaces
 
-Free accounts have one personal workspace by default and Pro accounts up to three. Organization workspaces are uncapped for eligible organization owners and admins. For Max and other current account limits, check the workspace creation controls and [pricing](https://www.sim.ai/pricing), rather than assuming a personal-workspace cap from another deployment.
+Free accounts have one personal workspace, Pro up to three, and Max up to ten. Organization owners and **Admins** can create unlimited organization workspaces.
 
-Accepting internal membership moves owned personal workspaces into the organization. See [Joining an organization](/platform/permissions#joining-an-organization) for the ownership and seat consequences.
+Joining an organization as an internal member moves your personal workspaces into it. See [Joining an organization](/platform/permissions#joining-an-organization).
 
 ### Rate limits
 
@@ -258,7 +263,7 @@ Accepting internal membership moves owned personal workspaces into the organizat
 | Max | 300 | 2,500 |
 | Enterprise default | 600 | 5,000 |
 
-Execution rate buckets can burst above the sustained per-minute rate. General API endpoint requests have a separate request bucket; these run rates do not describe every API call. See [API usage and limits](/api-reference/getting-started).
+Runs can burst above the per-minute rate. Other API requests have a separate limit; see [API usage and limits](/api-reference/getting-started).
 
 ### Concurrent executions
 
@@ -269,7 +274,7 @@ Execution rate buckets can burst above the sustained per-minute rate. General AP
 | Max | 200 |
 | Enterprise default | 1,000; customizable |
 
-The limit applies per billing account. An organization's workspaces, members, and API keys share its concurrency pool. An admitted async run holds a slot while queued and running; a synchronous run holds one while running. Workflow-in-workflow blocks execute within the parent run and do not consume another slot.
+The limit applies per billing account, so an organization's workspaces, members, and API keys share it. An async run holds a slot while queued and running; a synchronous run while running. Child workflows run inside the parent's slot.
 
 ### File storage
 
@@ -280,7 +285,7 @@ The limit applies per billing account. An organization's workspaces, members, an
 | Max | 500 GiB |
 | Enterprise | 500 GiB; customizable |
 
-Organization storage is pooled across its workspaces. Storage limits are independent of the credit allowance.
+Organization storage is pooled across its workspaces.
 
 ### Run time limits
 
@@ -290,23 +295,19 @@ Organization storage is pooled across its workspaces. Storage limits are indepen
 | Pro / Max, including team subscriptions | 50 minutes | 90 minutes |
 | Enterprise default | 50 minutes | 90 minutes; configurable up to 7 days |
 
-Synchronous execution waits for the workflow to finish and returns its result, or streams it when streaming is selected. Asynchronous API calls, webhooks, schedules, polling triggers, and table workflow columns run in the background.
-
-A direct async API request can shorten the account's timeout for that request; it cannot extend it. A run exceeding its limit fails with a timeout error. Individual blocks, remote sandboxes, and providers can have shorter independent limits. See [How workflows run](/workflows/how-it-runs).
+Async API calls, webhooks, schedules, polling triggers, and table workflow columns run asynchronously. An async API request can shorten its timeout but not extend it. A run past its limit fails with a timeout error. Blocks, sandboxes, and providers can have shorter limits of their own. See [How workflows run](/workflows/how-it-runs).
 
 ### Self-hosted limits
 
-Billing-disabled deployments have no default plan-based workspace cap, workflow timeout, or storage enforcement. Operators can opt into rate, storage, and workflow timeout enforcement with the corresponding free-tier environment settings. The hosted billing-account concurrency reservation applies only when hosting and billing are enabled.
-
-This does not remove protocol, provider, block, sandbox, or deployment resource limits. See [Self-hosting configuration](/platform/self-hosting/environment-variables) for exact settings.
+Deployments without billing have no workspace limit, run timeout, or storage limit by default, and no concurrency limit. Operators can turn on rate, storage, and timeout limits with environment variables; see [Self-hosting configuration](/platform/self-hosting/environment-variables#limits). Provider, block, and sandbox limits still apply.
 
 ## Monitor usage through the UI or API
 
-Use **Settings → Subscription** to inspect the current allowance, usage limit, billing period, on-demand setting, and plan. Organization administrators can inspect [Usage monitoring](/platform/enterprise/usage-tracking) for source, workspace, and member attribution.
+**Settings → Subscription** shows your plan, allowance, usage limit, billing period, and on-demand setting. Organization owners and **Admins** can see usage by source, workspace, and member in [Insights](/platform/enterprise/usage-tracking).
 
-For workspace billing information, use [Get billing status](/api-reference/billing/getBillingStatus). [List billing logs](/api-reference/billing/listBillingLogs) exposes billable events. Billing and run-resource responses use credits, while Logs endpoints explicitly report USD; use each endpoint's documented unit.
+Through the API, use [Get billing status](/api-reference/billing/getBillingStatus) and [List billing logs](/api-reference/billing/listBillingLogs). Billing endpoints report credits; Logs endpoints report USD.
 
-The legacy `GET /api/users/me/usage-limits` endpoint accepts an API key in `X-API-Key`. It reports the authenticated account or key owner's usage and subscription, which can differ from a workflow's workspace payer. Its `usage.currentPeriodCost` and `usage.limit` are in USD. It also returns storage `usedBytes`, `limitBytes`, and `percentUsed`.
+The legacy `GET /api/users/me/usage-limits` endpoint takes an API key in `X-API-Key` and reports the key owner's usage and subscription, which can differ from the workspace that pays for a workflow. Its `usage.currentPeriodCost` and `usage.limit` are in USD. It also returns storage `usedBytes`, `limitBytes`, and `percentUsed`.
 
 Its rate fields are:
 
@@ -317,13 +318,11 @@ Its rate fields are:
 | `remaining` | Available tokens, up to `maxBurst` |
 | `resetAt` | Reported bucket reset time |
 
-See [API authentication](/api-reference/authentication) before selecting a personal or workspace key for monitoring.
-
 ## Voice dictation usage
 
-Chat dictation uses ElevenLabs Scribe v2 Realtime. A workspace or organization dictation session has a three-minute maximum and records its charge when the token is issued, even if you stop speaking earlier. Its configured base cost is $0.024 per session, before the deployment's applicable cost policy.
+A dictation session lasts up to three minutes and costs $0.024, charged when it starts.
 
-The deployment must configure `ELEVENLABS_API_KEY`; dictation controls are hidden when the service is unavailable. Deployed-chat voice mode is a separate surface; see [Chat deployments](/workflows/deployment/chat) for its setup rather than applying the dictation session limit to it.
+Self-hosted deployments turn on dictation by setting `ELEVENLABS_API_KEY`. Voice in deployed chats is separate; see [Chat deployments](/workflows/deployment/chat).
 
 ## Related docs
 

@@ -305,12 +305,10 @@ export interface ResolvedSecretTraceMatch {
 export type ResolvedSecretInputPath = readonly string[]
 
 export type ResolvedSecretInputProjection =
-  | { complete: true; value: Record<string, unknown> }
-  | { complete: false }
+  { complete: true; value: Record<string, unknown> } | { complete: false }
 
 export type ResolvedSecretModelEgressSnapshot =
-  | { complete: true; matches: readonly ResolvedSecretTraceMatch[] }
-  | { complete: false }
+  { complete: true; matches: readonly ResolvedSecretTraceMatch[] } | { complete: false }
 
 export type ResolvedSecretModelReferenceResolution<T> =
   | {
@@ -1966,12 +1964,10 @@ export class ResolvedSecretTraceRegistry {
     const modelEntries = [...this.activeEntries.values()]
     const legacyAliasEntries = modelEntries
       .filter((entry) => entry.name.length > 0)
-      .map(
-        (entry): ActiveSecretEntry => ({
-          ...entry,
-          plaintext: createLegacyRuntimeAlias(entry.name),
-        })
-      )
+      .map((entry): ActiveSecretEntry => ({
+        ...entry,
+        plaintext: createLegacyRuntimeAlias(entry.name),
+      }))
     const matches = this.withJsonStringEncodedMatches(
       this.buildMatches([...modelEntries, ...legacyAliasEntries])
     )

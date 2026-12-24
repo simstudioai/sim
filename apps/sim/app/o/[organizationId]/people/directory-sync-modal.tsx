@@ -13,7 +13,7 @@ import {
 } from '@sim/emcn'
 import type { PeopleSyncConfig, PeopleSyncStatus } from '@/lib/api/contracts/people-sync'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
-import { countLabel } from '@/app/o/[organizationId]/people/count-label'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { DirectorySyncForm } from '@/app/o/[organizationId]/people/directory-sync-form'
 import { DirectorySyncWarnings } from '@/app/o/[organizationId]/people/directory-sync-warnings'
 import { IMPORT_SOURCES } from '@/app/o/[organizationId]/people/import-source'
@@ -116,7 +116,7 @@ function SyncStatus({ sync, onOpenWarnings }: SyncStatusProps) {
       <ChipModalField type='custom' title='Connection'>
         {() => (
           <div className='flex flex-wrap items-center justify-between gap-2'>
-            <span className='min-w-0 break-words text-[var(--text-body)] text-small'>
+            <span className='min-w-0 text-small break-words text-[var(--text-body)]'>
               {SOURCES[sync.source].name}
               {sync.domain && ` · ${sync.domain}`}
             </span>
@@ -140,7 +140,7 @@ function SyncStatus({ sync, onOpenWarnings }: SyncStatusProps) {
                 navigable
               />
             ) : (
-              <p className='text-[var(--text-body)] text-small'>{summary.title}</p>
+              <p className='text-small text-[var(--text-body)]'>{summary.title}</p>
             )
           }
         </ChipModalField>

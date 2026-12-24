@@ -53,8 +53,8 @@ import { resolveProvider } from '@/lib/execution/remote-sandbox/provider'
 import {
   provisionRuntimeDependencies,
   type ResolvedSandbox,
-  RUNTIME_INSTALL_TIMEOUT_MS,
   resolveWorkspaceSandbox,
+  RUNTIME_INSTALL_TIMEOUT_MS,
 } from '@/lib/execution/remote-sandbox/resolve'
 import {
   ensureSessionSandbox,
@@ -307,6 +307,19 @@ async function launchWithVerifiedCli<T>(
 
 function throwIfSandboxTimedOut(result: { timedOut?: boolean }): void {
   if (result.timedOut) throw new DOMException('timeout', 'AbortError')
+}
+
+/**
+ * The level a failed run logs at: `error` for the sandbox's own faults (a provider limit, SIGKILL's
+ * 137, usually out of memory, or a provider's -1), `warn` for user code that exited non-zero.
+ */
+function failedRunLogLevel(result: {
+  exitCode?: number
+  providerFailure?: 'provider_limit'
+}): 'error' | 'warn' {
+  return result.providerFailure || result.exitCode === 137 || result.exitCode === -1
+    ? 'error'
+    : 'warn'
 }
 
 /** Bounds the output-directory listing a timeout report adds; a slow listing reports no files. */
@@ -1113,7 +1126,7 @@ async function executeInSandboxWithinBudget(
 
     if (execution.error) {
       const errorMessage = `${execution.error.name}: ${execution.error.value}`
-      logger.error('Sandbox execution failed', {
+      logger[failedRunLogLevel(execution)]('Sandbox execution failed', {
         sandboxId,
         exitCode: execution.exitCode,
         hasTraceback: Boolean(execution.error.traceback),
@@ -1348,7 +1361,7 @@ async function executeShellInSandboxWithinBudget(
       const errorMessage = output
         ? `${describeProcessExit(result.exitCode)}: ${output}`
         : describeProcessExit(result.exitCode)
-      logger.error('Sandbox shell execution error', {
+      logger[failedRunLogLevel(result)]('Sandbox shell execution error', {
         sandboxId,
         exitCode: result.exitCode,
       })

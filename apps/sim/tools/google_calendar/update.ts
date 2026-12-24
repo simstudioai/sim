@@ -9,9 +9,9 @@ import {
   type GoogleCalendarUpdateResponse,
 } from '@/tools/google_calendar/types'
 import {
-  ATTACHMENTS_PARAM,
   applyEventOptions,
   assertRecurringTimeZone,
+  ATTACHMENTS_PARAM,
   buildEventDateTime,
   buildEventDetails,
   buildGoogleMeetConferenceData,
@@ -121,7 +121,7 @@ export const updateTool: ToolConfig<GoogleCalendarUpdateParams, GoogleCalendarUp
     sendUpdates: {
       type: 'string',
       required: false,
-      visibility: 'user-only',
+      visibility: 'user-or-llm',
       description: 'How to send updates to attendees: all, externalOnly, or none',
     },
     ...EVENT_OPTION_PARAMS,
@@ -266,6 +266,20 @@ export const updateV2Tool: ToolConfig<GoogleCalendarUpdateParams, GoogleCalendar
     description: 'Update an existing event in Google Calendar.',
     version: '2.0.0',
     effect: 'write',
+    assistant: {
+      version: 1,
+      reviewFields: [
+        { name: 'calendarId', label: 'Calendar', target: true },
+        { name: 'eventId', label: 'Event', target: true },
+        { name: 'summary', label: 'Title', editable: true },
+        { name: 'startDateTime', label: 'Starts', editable: true },
+        { name: 'endDateTime', label: 'Ends', editable: true },
+        { name: 'attendees', label: 'Guests', target: true },
+        { name: 'sendUpdates', label: 'Email guests' },
+        { name: 'location', label: 'Location', editable: true },
+        { name: 'description', label: 'Description', format: 'multiline', editable: true },
+      ],
+    },
     errorExtractor: updateTool.errorExtractor,
     oauth: updateTool.oauth,
     params: updateTool.params,

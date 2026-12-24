@@ -9,6 +9,7 @@ import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
+import { resolveEmailVerificationRoute } from '@/lib/auth/email-verification-route'
 import { asOrchestrationError } from '@/lib/core/orchestration/types'
 import type { ResourceOwner } from '@/lib/core/resource-scope'
 import { resourceScopeFromOwner } from '@/lib/core/resource-scope'
@@ -33,7 +34,6 @@ import { getCredentialGroupProviderService } from '@/lib/credential-groups/provi
 import { enforcePublicCredentialGroupIpRateLimit } from '@/lib/credential-groups/rate-limit'
 import { APP_ENTRY_PATH, organizationRoutes } from '@/lib/navigation/paths'
 import { AuthHeader } from '@/app/(auth)/components'
-import { resolveEmailVerificationRoute } from '@/app/(auth)/components/oauth-provider-checker'
 import { OAuthConnectLink } from '@/app/credential-groups/enroll/[token]/oauth-reconnect-link'
 import { CredentialGroupOAuthToast } from '@/app/credential-groups/enroll/[token]/oauth-toast'
 import {
@@ -187,7 +187,6 @@ function UnavailableSearchConnection({
 const OAUTH_MESSAGES = {
   ...CREDENTIAL_GROUP_OAUTH_FAILURE_MESSAGES,
   denied: 'Authorization was canceled. Nothing was connected.',
-  permissions_required: 'All requested permissions are required to connect this account.',
   configuration_changed: 'This connection changed. Reload the page and try again.',
   unavailable: 'Account authorization is temporarily unavailable. Try again.',
   failed: 'Failed to connect your account. Try again.',
@@ -235,19 +234,17 @@ export default async function CredentialGroupEnrollmentPage({
       <VerifyEmail
         token={token}
         callbackUrl={callbackUrl}
-        verification={await resolveEmailVerificationRoute()}
+        verification={await resolveEmailVerificationRoute(session.user.email)}
         slackHref={slackHref}
       />
     )
   const explainLinkProblem = async (fallbackMessage?: string) => (
     <EnrollmentLinkProblem
       token={token}
-      outcome={
-        await explainCredentialGroupEnrollmentLink.execute({
-          principal: { kind: 'session', userId: session.user.id, sessionId: session.session.id },
-          input: { invitationToken: token },
-        })
-      }
+      outcome={await explainCredentialGroupEnrollmentLink.execute({
+        principal: { kind: 'session', userId: session.user.id, sessionId: session.session.id },
+        input: { invitationToken: token },
+      })}
       signedInEmail={session.user.email}
       callbackUrl={callbackUrl}
       fallbackMessage={fallbackMessage}

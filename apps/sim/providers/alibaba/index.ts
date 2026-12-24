@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import OpenAI from 'openai'
+import { UserFailure } from '@/lib/core/errors/user-failure'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import type { StreamingExecution } from '@/executor/types'
 import {
@@ -32,7 +33,7 @@ type ReasoningEffort = NonNullable<ChatCompletionPayload['reasoning_effort']>
  * calls, and every `stream: false` request) turn thinking off, trading reasoning on those
  * calls for a request that cannot fail on the mode.
  */
-const STREAM_ONLY_THINKING_MODELS: ReadonlySet<string> = new Set(['qwen3.8-27b'])
+const STREAM_ONLY_THINKING_MODELS: ReadonlySet<string> = new Set(['qwen4-35b-a3b', 'qwen3.8-27b'])
 
 /**
  * Maps the Agent block's thinking settings onto Model Studio's request fields for one call.
@@ -82,7 +83,7 @@ export const alibabaProvider: ProviderConfig = {
   executeRequest: async (
     request: ProviderRequest
   ): Promise<ProviderResponse | StreamingExecution> => {
-    if (!request.apiKey) throw new Error('API key is required for Alibaba Cloud')
+    if (!request.apiKey) throw new UserFailure('API key is required for Alibaba Cloud')
     const client = new OpenAI({
       ...openAICompatTransport(),
       fetch: outboundFetch,

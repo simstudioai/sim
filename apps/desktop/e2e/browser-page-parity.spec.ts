@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ElectronApplication, Page } from '@playwright/test'
@@ -9,8 +10,8 @@ import {
   type FixtureServer,
   focusFirstWindow,
   serve,
-  ToolAuthorizer,
   test,
+  ToolAuthorizer,
 } from './harness'
 
 /**
@@ -36,6 +37,8 @@ const PAGES: Record<string, string> = {
   '/image':
     '<!doctype html><title>image</title><img id="pic" src="/pixel.png" width="200" height="200">',
   '/links': '<!doctype html><title>links</title><a id="link" href="/landing">Landing</a>',
+  '/video':
+    '<!doctype html><title>video</title><video id="clip" src="/clip.webm" width="200" height="120" controls></video>',
   '/fullscreen': `<!doctype html><title>fullscreen</title>
 <button id="go" style="width:200px;height:80px">Fullscreen</button>
 <script>
@@ -45,6 +48,12 @@ document.getElementById('go').onclick = () => document.documentElement.requestFu
 )
 document.onfullscreenchange = () => { if (!document.fullscreenElement) document.title = 'exited' }
 </script>`,
+  '/popups': `<!doctype html><title>popups</title>
+<button id="open" style="width:200px;height:80px" onclick="window.open('/opened')">Open</button>
+<script>for (let i = 0; i < 5; i++) window.open('/ad-' + i)</script>`,
+  '/nag': `<!doctype html><title>nag</title>
+<button id="nag" style="width:200px;height:80px"
+  onclick="for (let i = 0; i < 3; i++) alert('nag ' + i); document.title = 'nagged'">Nag</button>`,
 }
 
 type Bridge = DesktopBridge & { pageDialog?: BrowserPageDialog | null }
@@ -184,6 +193,13 @@ test.describe('browser page parity with Chrome', () => {
   }
 
   const pageUrl = () => visiblePage<string>('url')
+  const tabs = () =>
+    shell.evaluate(
+      async (scope) =>
+        (await (globalThis as Bridge).simDesktop.browserAgent.activateScope(scope)).tabs,
+      SCOPE
+    )
+  const tabUrls = async () => (await tabs()).map((tab) => tab.url)
   const pageTitle = () => visiblePage<string>('title')
   const pageDialog = () => shell.evaluate(() => (globalThis as Bridge).pageDialog ?? null)
 
@@ -308,6 +324,21 @@ test.describe('browser page parity with Chrome', () => {
     await expect.poll(() => readdirSync(downloads)).toEqual(['pixel.png'])
     expect(readFileSync(join(downloads, 'pixel.png')).equals(PNG)).toBe(true)
     expect(imageReferrers).toEqual([`${site}/image`])
+    if (IS_MAC) {
+      // Quarantined, so Gatekeeper checks the file on first open, with where it came from.
+      const file = join(downloads, 'pixel.png')
+      const xattr = (...args: string[]) =>
+        execFileSync('xattr', [...args, file], { encoding: 'utf8' })
+      expect(xattr('-p', 'com.apple.quarantine')).toMatch(/^[0-9a-f]{4};/)
+      const whereFroms = execFileSync('plutil', ['-convert', 'json', '-o', '-', '-'], {
+        input: Buffer.from(
+          xattr('-px', 'com.apple.metadata:kMDItemWhereFroms').replace(/\s/g, ''),
+          'hex'
+        ),
+        encoding: 'utf8',
+      })
+      expect(JSON.parse(whereFroms)[0]).toBe(`${site}/pixel.png`)
+    }
   })
 
   test("the page menu's Open Link in New Tab sends the page as referrer", async () => {
@@ -315,6 +346,43 @@ test.describe('browser page parity with Chrome', () => {
     await openPageMenu('#link')
     await choosePageMenuItem('Open Link in New Tab')
     await expect.poll(() => referrers).toEqual([`${site}/links`])
+  })
+
+  test('the page menu on a video offers its address, as on an image', async () => {
+    await navigate('/video')
+    const labels = await openPageMenu('#clip')
+    expect(labels).toEqual(
+      expect.arrayContaining(['Open Video in New Tab', 'Save Video', 'Copy Video Address'])
+    )
+    await choosePageMenuItem('Open Video in New Tab')
+    await expect.poll(tabUrls).toContain(`${site}/clip.webm`)
+  })
+
+  test('Reopen Closed Tab brings back the closed page with its history', async () => {
+    await navigate('/first')
+    await navigate('/second')
+    await authorizer.execute(shell, SCOPE, 'browser_open_tab', { url: `${site}/other` })
+    const closing = (await tabs()).find((tab) => tab.url === `${site}/second`)
+    expect(closing).toBeDefined()
+    await panelAction({ action: 'close-tab', tabId: closing?.tabId })
+    await expect.poll(pageUrl).not.toBe(`${site}/second`)
+
+    await app.evaluate(({ BrowserWindow, Menu }) => {
+      const win = BrowserWindow.getAllWindows()[0]
+      const find = (menu: Electron.Menu | null): Electron.MenuItem | undefined =>
+        menu?.items
+          .map((item) => (item.label === 'Reopen Closed Tab' ? item : find(item.submenu ?? null)))
+          .find(Boolean)
+      const item = find(Menu.getApplicationMenu())
+      if (!item) throw new Error('No Reopen Closed Tab item')
+      item.click(undefined, win, win.webContents)
+    })
+    await expect.poll(pageUrl).toBe(`${site}/second`)
+    const history = await app.evaluate(() => {
+      const contents = (globalThis as MainFixture).visibleView?.()?.webContents
+      return contents?.navigationHistory.getAllEntries().map((entry) => entry.url)
+    })
+    expect(history?.slice(-2)).toEqual([`${site}/first`, `${site}/second`])
   })
 
   test('tab keys, and history keys off macOS, typed in the page follow Chrome', async () => {
@@ -365,6 +433,46 @@ test.describe('browser page parity with Chrome', () => {
     await expect.poll(() => visiblePage<boolean>('loading')).toBe(true)
     await inPage({ kind: 'key', keyCode: 'Escape' })
     await expect.poll(() => visiblePage<boolean>('loading'), { timeout: 3_000 }).toBe(false)
+  })
+
+  /** Every page whose address starts with `prefix`, wherever it opened. */
+  const pagesAt = (prefix: string) =>
+    app.evaluate(
+      ({ webContents }, prefix) =>
+        webContents
+          .getAllWebContents()
+          .filter((contents) => !contents.isDestroyed() && contents.getURL().startsWith(prefix))
+          .map((contents) => contents.getURL()),
+      prefix
+    )
+
+  test('a page opens tabs only from a click, as Chrome blocks popups without one', async () => {
+    await navigate('/popups')
+    await inPage({ kind: 'click', selector: '#open' })
+    // Popups are decided in order, so once the clicked one opened the on-load ones were decided.
+    await expect.poll(() => pagesAt(`${site}/opened`)).toHaveLength(1)
+    expect(await pagesAt(`${site}/ad-`)).toEqual([])
+  })
+
+  test('a page alerting in a loop can be stopped from its dialog', async () => {
+    await app.evaluate(({ dialog }) => {
+      const fixture = globalThis as typeof globalThis & { dialogCheckboxes?: string[] }
+      fixture.dialogCheckboxes = []
+      // The native sheet cannot be clicked from a test: tick its checkbox whenever it offers one.
+      dialog.showMessageBox = (async (...args: unknown[]) => {
+        const options = args.at(-1) as Electron.MessageBoxOptions
+        fixture.dialogCheckboxes?.push(options.checkboxLabel ?? '')
+        return { response: 0, checkboxChecked: Boolean(options.checkboxLabel) }
+      }) as typeof dialog.showMessageBox
+    })
+    await navigate('/nag')
+    await inPage({ kind: 'click', selector: '#nag' })
+    await expect.poll(pageTitle).toBe('nagged')
+    expect(
+      await app.evaluate(
+        () => (globalThis as typeof globalThis & { dialogCheckboxes?: string[] }).dialogCheckboxes
+      )
+    ).toEqual(['', 'Prevent this page from creating additional dialogs'])
   })
 
   test("a page's fullscreen fills the browser panel and Escape leaves it", async () => {

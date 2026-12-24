@@ -5,156 +5,192 @@ description: Limit models, blocks, tools, and platform actions for people in you
 
 import { Callout } from '@/components/ui/callout'
 
-Permission groups restrict what people can use in an organization's workspaces. Set a provider or block allowlist, deny individual models or tool operations, or limit platform actions such as exports and deployments. Workspace membership and roles still determine which resources a person can access; a group does not grant access.
+Permission groups restrict what people can use in an organization's workspaces: model providers, blocks, individual tools, and platform actions such as exports and deployments. Workspace roles still decide what a person can reach. [Grants](#grants) lift a restriction for specific people. Organization owners and **Admins** are exempt; see [Owners and Admins](#owners-and-admins).
 
-Organization owners and admins manage groups under **Settings → Organization → Permission groups**. Billing-enabled deployments require Enterprise. Billing-disabled deployments use the feature configuration described under [Self-hosted setup](#self-hosted-setup). Workspaces without an organization have no permission groups.
+Organization owners and **Admins** manage groups under **Settings → Organization → Permission groups**. Billing-enabled deployments require Enterprise; for self-hosted deployments without billing, see [Self-hosted setup](#self-hosted-setup).
 
 ## Create and configure a group
 
 1. Open **Settings → Organization → Permission groups** and click **Create group**.
-2. Enter a name and optional description. Select at least one workspace, or make the group the **Default group** for the organization.
-3. Open the group's row. Configure its **General**, **Model Providers**, **Blocks**, and **Platform** tabs.
-4. Click **Save** to save its name, description, and permission configuration.
+2. Enter a name, then select its workspaces or make it the organization's **Default group**.
+3. Open the group and configure its **General**, **Model Providers**, **Blocks**, and **Platform** tabs.
+4. Click **Save**.
 
 <Callout type="warn">
-Changes to workspace scope, the default-group switch, and membership take effect immediately. **Discard** only discards the buffered name, description, and permission changes.
+Workspace and default-group changes apply immediately. Everything else applies when you click **Save**.
 </Callout>
 
-Choose an access state in the provider, block, and platform permission lists:
+Each provider, block, and platform feature has one of three states:
 
-| State | What members can do |
+| State | What people can do |
 | --- | --- |
-| **Allowed** | Use the item, subject to their workspace role and deployment settings. |
-| **Can request** | Discover the item and ask an administrator for access when their role and deployment settings permit it. Use stays blocked until approved. |
-| **Unavailable** | Cannot use or request the item. It is omitted from normal discovery; direct links remain restricted. |
+| **Allowed** | Use it, within their workspace role. |
+| **Can request** | See it and ask an administrator for access. |
+| **Unavailable** | Neither use nor request it. Use this for software your organization has not approved. |
 
-Use **Unavailable** for software your organization has not procured. Existing groups retain their permissions and request behavior until you change them. **Project Issues** keeps its separate checklist: checked projects are restricted.
-
-Search and the state filter narrow each list. **Set shown to…** changes only the visible, editable rows and offers choices supported by all of them. Changes remain a draft until **Save**; **Discard** restores the saved configuration.
-
-A restricted parent also restricts its children. Expand a provider, integration, or platform feature to inspect its models, tools, connectors, or authentication modes. Allow the parent before editing its children. Child choices are preserved when a parent changes. An unavailable child stays unavailable even if its parent allows requests. Requests cannot bypass an unavailable parent.
-
-The info icon beside an item explains its restriction and, for inherited choices, names the parent to change. Hover or focus the icon to read the help, or click or tap to keep it open. Press Escape or click outside to dismiss it.
-
-These choices configure the group's policy, independently of the deployment's current availability. **Allowed** and **Can request** cannot enable a deployment-disabled feature or bypass a workspace role. Members only discover and request items available to their deployment and role. Custom blocks, private dynamically discovered models, and other items outside the public request catalog do not offer **Can request**.
+Restricting a parent, such as a provider or an integration, restricts everything under it. Expand an allowed parent to restrict individual models, tools, or modes inside it.
 
 ### General
 
-The **General** tab sets the name, description, workspaces, members, and default-group status. Sim selects a single governing group for each person and workspace:
+Groups govern workspaces, not people. Each workspace has one governing group:
 
-1. A non-default group targeting that workspace with the person as an explicit member.
-2. Otherwise, a non-default group targeting that workspace in inheritance membership mode with no named members. It governs all workspace members, including external members.
-3. Otherwise, the organization's default group, if configured.
-4. Otherwise, no permission-group restrictions.
+1. The group that lists the workspace. It governs everyone there, including external members, except organization owners and **Admins**.
+2. Otherwise, the organization's default group.
+3. Otherwise, no restrictions.
 
-The default is a fallback. Its restrictions are not combined with a selected workspace group. Only one group can be the organization default; it applies across the organization's workspaces and ignores a named-member list.
-
-An ordinary workspace group starts by governing all members of its selected workspaces. Adding named members narrows it to those people. Removing its last member can make it govern everyone again. **SCIM explicit-membership groups behave differently:** an empty explicit group governs nobody. See [SCIM provisioning](/platform/enterprise/scim).
-
-Assignment checks allow at most one all-members group per workspace and at most one explicit group per person on a shared workspace. Conflicting individual assignments are rejected; conflicting people in bulk additions are skipped. Scope changes or removing the last inheritance-mode member can also be rejected if they would create a conflict. Sim does not silently move memberships between groups.
-
-A non-default group needs a workspace when created, but you can later remove all its workspaces. It then governs nobody until you add a workspace. External workspace members cannot be selected as named organization members; the workspace's all-members group or organization default can still govern them.
+A workspace can be listed by only one group. The default group is a fallback: its restrictions are not added to a workspace's group. Making a group the default turns the previous default into an ordinary group with no workspaces.
 
 ### Model Providers
 
-All providers are allowed by default. Select a subset to allow only those providers. A workspace's **BYOK** page then lists only those model providers, Cohere and Fal.ai unless you restrict them, plus any that already have a key so you can remove it. If members can request a restricted provider, the list ends with **Request access**. Expand a provider to deny individual models while leaving its other models available.
+All providers are allowed until you restrict them. Expand a provider to restrict individual models. A workspace's **BYOK** page lists only the allowed providers, plus any that already have a key so it can be removed.
 
-The list also has Cohere (embeddings and reranking) and Fal.ai (image, video, and audio generation). Both stay allowed until you restrict them, even in a group that allows only some providers. In the API, they are the `cohere` and `falai` values of `deniedModelVendors`. If Cohere is restricted, knowledge base search still works but results are not reranked. For every other provider, the setting covers chat models only: a restricted OpenAI can still create knowledge base embeddings, and a restricted Mistral can still read scanned documents.
+The list includes Cohere (embeddings and reranking) and Fal.ai (image, video, and audio generation). Allowing only some providers doesn't restrict them; restrict them directly. Restricting Cohere turns off reranking in knowledge base search. Restricting any other provider covers chat models only: knowledge base embeddings and document reading keep working. AI text generation in the editor and meeting summaries always use Sim's own model.
 
-The **Agent default** chooses the initial model for new Agent blocks. Choose an allowed model, or **Platform default** to use Sim's default. This setting does not itself restrict models or rewrite existing blocks.
+**Agent default** sets the model new Agent blocks start with. It does not restrict models or change existing blocks.
 
 ### Blocks
 
-**Core Blocks** contains blocks such as Agent, API, and Function; **Integrations and Triggers** contains integration blocks. All are allowed by default. Select a subset to restrict block types, then expand an integration to deny individual operations—for example, allow reads while refusing deletes.
-
-The `start_trigger` entry block is always allowed. Existing workflows are not rewritten when a restriction changes. A run fails if it reaches a blocked type, provider, model, or tool operation.
+All blocks are allowed until you restrict them. Expand an integration to restrict individual operations, for example to allow reads but not deletes. The **Start** block is always allowed. Existing workflows are not rewritten: a run fails when it reaches a restricted block, model, or tool.
 
 ### Platform
 
-Most platform restrictions refuse the protected operation at the server and leave it out of the pages members see. **Trace Spans** and **Execution Cost** instead control which fields an otherwise authorized log read or export returns.
+Restricted features are hidden from members and refused by the server, except where the table says what is left out.
 
-| Category | Permission | Effect when restricted |
+| Category | Permission | When restricted |
 | --- | --- | --- |
-| Modules | Chat | Prevents using Chat to ask Sim to build or edit. |
-| Modules | Sim Mailer | Prevents reading or sending through the Sim Mailer inbox. |
-| Modules | Sandboxes | Prevents viewing, creating, or changing workspace sandboxes. |
-| Knowledge Base | Knowledge Base | Prevents opening, searching, or querying knowledge bases. |
-| Knowledge Base | Knowledge Base Creation | Prevents creating bases; existing permitted bases remain usable. |
-| Knowledge Base | Knowledge Base Uploads | Prevents uploading documents or adding workspace files. Connectors still work, so restrict this to allow connectors only. |
-| Knowledge Base | Knowledge Base Export | Prevents exporting a knowledge base. |
-| Tables | Tables | Prevents table reads and writes. |
-| Tables | Table Creation | Prevents creating tables. |
-| Tables | Table Export | Prevents whole-table CSV or JSON downloads. |
-| Files | Files | Prevents listing, uploading, or downloading workspace files. |
-| Files | Public Sharing | Prevents creating file-share links. |
-| Files | Bulk Download | Prevents downloading folders as archives. |
-| Deployment | Public API | Refuses governed public API access to deployed workflows. |
-| Deployment | API Deployment | Prevents deploying workflows as API endpoints. |
-| Deployment | MCP Server | Prevents exposing workflows through MCP servers. |
-| Deployment | Chat Deployment | Prevents deploying workflows as chats. |
-| Deployment | Webhook Triggers | Prevents exposing workflows through inbound webhooks. |
-| Tools | MCP Tools | Prevents agents from calling MCP tools. |
-| Tools | Custom Tools | Prevents agents from calling custom tools. |
-| Tools | Skills | Prevents agents from loading skills. |
-| Tools | Tool Auto-Approval | Prevents storing an always-allow preference for tool calls. |
-| Tools | Computer Use | Prevents Chat from operating apps on a member's Mac, even when the device allows it. |
-| Logs | Trace Spans | Withholds per-block spans from log reads and API responses. |
-| Logs | Log Export | Prevents CSV execution-log downloads. |
-| Logs | Execution Cost | Omits cost and token spend from governed logs and member exports. Organization-admin data drains are not projected this way. |
-| Collaboration | Invitations | Prevents workspace or organization invitations in the applicable scope; organization owners and admins can still invite. |
-| Collaboration | Workspace Creation | Prevents creating workspaces; organization owners and admins can still create them. |
-| Collaboration | Member Directory | Withholds the organization roster's names and emails; organization owners and admins retain access. |
-| Credentials & Access | Integrations | Prevents viewing, adding, or removing integration connections. |
-| Credentials & Access | Secrets | Prevents reading, adding, or changing workspace environment variables. |
-| Credentials & Access | API Keys | Prevents listing, creating, or revoking workspace API keys. |
-| Credentials & Access | Personal API Keys | Prevents using personal API keys against the workspace. OAuth apps follow **OAuth App Access** instead. |
-| Credentials & Access | Personal Credentials | Prevents connecting personal credentials, leaving workspace-shared credentials available. |
-| Credentials & Access | CLI Access | Prevents CLI login approval and use of CLI OAuth tokens for the public API. API keys retain their separate policies. |
-| Credentials & Access | OAuth App Access | Prevents OAuth apps from accessing governed workspaces. |
+| Modules | Chat | Members can't use Chat to build or edit. |
+| Modules | Sim Mailer | Members can't read or send through the Sim Mailer inbox. |
+| Modules | Sandboxes | Members can't view, create, or change sandboxes. |
+| Knowledge Base | Knowledge Base | Members can't open, search, or query knowledge bases. |
+| Knowledge Base | Knowledge Base Creation | Members can't create knowledge bases. |
+| Knowledge Base | Knowledge Base Uploads | Members can't upload documents. Connectors still sync, so restrict this to allow connectors only. |
+| Knowledge Base | Knowledge Base Export | Members can't export a knowledge base. |
+| Tables | Tables | Members can't read or write tables. |
+| Tables | Table Creation | Members can't create tables. |
+| Tables | Table Export | Members can't download whole tables. |
+| Files | Files | Members can't list, upload, or download files. |
+| Files | Public Sharing | Members can't create file-share links. |
+| Files | Bulk Download | Members can't download folders as archives. |
+| Deployment | Public API | Deployed workflows can't be called through the public API. |
+| Deployment | API Deployment | Members can't deploy workflows as APIs. |
+| Deployment | MCP Server | Members can't expose workflows as MCP servers. |
+| Deployment | Chat Deployment | Members can't deploy workflows as chats. |
+| Deployment | Generic Webhook Triggers | Members can't expose workflows through generic webhooks. Provider and polling triggers still work. |
+| Tools | MCP Tools | Agents can't call MCP tools. |
+| Tools | Custom Tools | Agents can't call custom tools. |
+| Tools | Skills | Agents can't load skills. |
+| Tools | Tool Auto-Approval | Members can't skip confirmation for future tool calls. |
+| Tools | Computer Use | Chat can't operate apps on members' Macs. |
+| Logs | Trace Spans | Logs, run results, and API responses leave out run inputs, outputs, and trace spans. |
+| Logs | Log Export | Members can't download execution logs. |
+| Logs | Execution Cost | Logs and exports leave out cost and token usage. [Data drains](/platform/enterprise/data-drains) still include it. |
+| Collaboration | Invitations | Members can't invite people. With **Invites need approval** on, workspace Admins can instead ask an organization owner or Admin to add organization members. Owners and **Admins** always invite directly. |
+| Collaboration | Workspace Creation | Members can't create workspaces. |
+| Collaboration | Member Directory | Members can't see the organization's member list. People still see others in workspaces they share, and owners and **Admins** see everyone. |
+| Credentials & Access | Integrations | Members can't view, add, or remove integration connections. |
+| Credentials & Access | Secrets | Members can't view, add, or change secrets. |
+| Credentials & Access | API Keys | Members can't manage workspace API keys. In the default group, they also can't create personal API keys, though they can delete their own. |
+| Credentials & Access | Personal API Keys | Personal API keys can't be used in the group's workspaces. |
+| Credentials & Access | Personal Credentials | Members can't connect personal credentials. Shared credentials still work. |
+| Credentials & Access | CLI Access | Members can't sign in to the Sim CLI or use an existing sign-in. To also stop the CLI using a personal API key, restrict **Personal API Keys**. |
+| Credentials & Access | OAuth App Access | OAuth apps can't access the group's workspaces. See [OAuth app allowlist](#oauth-app-allowlist). |
+| Credentials & Access | Agent Sign-In | Chat can't fill a login a member saved in Sim's desktop browser. |
+| Privacy | Browser Telemetry | Members' browsers stop sending diagnostics to Sim, within an hour for pages already open. |
 
-Additional lists narrow selected capabilities:
+Some features have a further list:
 
-- **Knowledge Base** has a connector allowlist. Leave it unrestricted to allow all connectors, or select permitted sources. When members add a source, they see the permitted ones, followed by the ones they can request, each with **Request access**. Unavailable sources are not listed.
-- **Public Sharing** has an auth-mode allowlist: Anyone with link, Password, Email, and SSO.
-- **Chat Deployment** has an auth-mode allowlist: Public, Password, Email, and SSO.
-- **OAuth App Access** has a list of allowed apps. Leave it on **Any app**, or choose **Only these apps** and pick from Claude, ChatGPT, Gemini, Perplexity, Mistral, Devin, Notion, Antigravity, Replit, Lovable, Dust, v0, Make, Command-line apps, Cursor, VS Code, and Grok. Add any other app, such as your Databricks workspace, by its HTTPS address; a pasted callback URL is saved as its address. Sim recognizes each app by where it receives its sign-in code, not by the name it registers. Apps that sign in on the member's own device can't be told apart, so the Sim CLI, Claude Code, Codex CLI, Devin CLI, and other command-line apps are allowed together; the Sim CLI also still needs **CLI Access**; Cursor is listed separately by its `cursor://` app link and its cloud agents, but current versions also register a callback on the member's device, so choosing it also allows **Command-line apps**; VS Code and Grok work the same way. An app is allowed only when every callback it registered is allowed, and removing an app ends its existing grants on their next request. Signing in to an app and the Sim Search setup page follow the organization's default group, so set the list there to limit which apps members can connect; with no default group, any app can sign in. A workspace group's list still refuses other apps in its workspaces. The setup page shows only the apps that list allows. The list doesn't cover API keys: a member can still connect any app with a personal API key unless you also restrict **Personal API Keys** here. Use that restriction rather than a workspace's **Allow personal API keys** switch, which also blocks OAuth apps in that workspace.
-- **Project Issues** restricts issue access for the checked projects. Governed teammates must have workspace access to every active environment in a selected project.
+- **Knowledge Base**: which connectors members can add.
+- **Public Sharing**: which link types are allowed (Anyone with link, Password, Email, SSO).
+- **Chat Deployment**: which access types are allowed (Public, Password, Email, SSO).
+- **Project Issues**: in the checked projects, members see issues only if they can access every active environment of the project.
 
-Restricting **Tool Auto-Approval** prevents remembering approval for future calls. It does not undo approval of the current call or force confirmation for tools that do not require it. Future calls that require confirmation prompt again.
+#### OAuth app allowlist
+
+Leave **OAuth App Access** on **Any app**, or choose **Only these apps** and pick from Claude, ChatGPT, Gemini, Perplexity, Mistral, Devin, Notion, Antigravity, Replit, Lovable, Dust, v0, Make, Cursor, VS Code, Grok, and **Command-line apps**. Add any other app by its HTTPS address.
+
+- **Command-line apps** covers apps that sign in on the member's own device, such as Claude Code, Codex, the Sim CLI, and Gemini CLI. Choose all of them or pick some. The Sim CLI also needs **CLI Access**.
+- Command-line apps are identified by the name they register, which isn't verified, so picking individual ones doesn't stop an app that copies another's name.
+- Signing in follows the default group's list, plus the member's grants. With no default group, any app can sign in. An app a member can't sign in with can't call the organization's workspaces either.
+- A workspace group's list also refuses other apps in its workspaces.
+- Removing an app ends its access on its next request.
+- The list doesn't cover API keys. To stop members connecting other apps with a personal key, restrict **Personal API Keys**.
+
+#### Search API
+
+**Search API** gives access rather than restricting it. It lets people use organization Search and the Assistant with their own API keys, through the [Search API](/search/api) and [Search MCP](/search/mcp), even where **API Keys** and **Personal API Keys** are restricted. It is off by default for everyone except organization owners and **Admins**.
+
+Turn it on in the default group for all members, or give it to specific people with a [grant](#grants) that applies everywhere. The default group must still allow **Knowledge Base** for Search and **Chat** for the Assistant.
 
 #### Organization-level permissions
 
-**Workspace Creation** and **Member Directory** read only the organization default, because those actions have no workspace scope. Other groups show them as inactive with an **Organization** tag, and **Set shown to…** skips them. With **Member Directory** withheld, people granted access to a workspace still see each other there, but not organization owners and admins who only inherit access to it. A newly created workspace uses the organization default until you add it to a workspace group.
+**Workspace Creation**, **Member Directory**, and **Browser Telemetry** have no workspace, so only the default group sets them. Account-level actions also follow the default group: sending organization invitations, approving CLI sign-in, authorizing OAuth apps, and creating personal API keys.
 
-**Integrations**, **API Keys**, **Invitations**, **Personal API Keys**, **CLI Access**, and **OAuth App Access** use the selected workspace group for workspace operations. Account-level operations use the organization default: minting a personal key, sending organization invitations, approving CLI login, authorizing or refreshing OAuth, and account-level billing or audit reads.
+To let only a few people create personal API keys, restrict **API Keys** in the default group and give those people a [grant](#grants) that applies everywhere.
 
 ## How enforcement applies
 
-A human's governing group applies to session, personal API-key, OAuth, and delegated operations. Workflow restrictions are checked during execution, including deployments invoked by API, schedule, or webhook, using the operation's authorized identity. They do not replace workspace roles, credential access, or OAuth scopes.
+A workspace's group applies to everything done there: in the app, through personal, workspace, and organization API keys, and through OAuth apps. Workspace and organization API keys never carry a person's grants. Workflow restrictions are checked when the workflow runs, whether from the editor, API, schedule, or webhook.
 
-A **workspace API key** acts as the workspace. It has workspace-role and operation policies but no human user's permission group; Sim does not apply the key creator's group as a substitute. A human's permission to create or manage that key is still governed.
+Chat leaves restricted blocks out of what it builds. A step that uses a restricted tool still fails when it runs. If an existing workflow fails after a change, remove the restricted item or change the group.
 
-Chat filters restricted blocks from its available block catalog. Generated steps can still reference a restricted MCP tool, custom tool, or skill; execution rejects the restricted operation when reached. After changing a group, verify both the person's available UI and a representative authorized run. For an existing workflow that fails, remove the restricted item or change the governing policy.
+### Owners and Admins
+
+No permission group restricts an organization owner or **Admin** in their own organization. They can use every model, block, tool, and platform feature, including **Search API**, in the app, in Chat, through their own API keys and OAuth apps, and in workflows they run themselves.
+
+- Only the organization role counts. A workspace **Admin** who is an organization **Member** or an external member follows the workspace's group.
+- Runs started by a schedule, webhook, workspace API key, or public chat follow the group, even when they run under an owner's or Admin's name. A workflow that works when an Admin runs it can still fail on a schedule.
+- `ALLOWED_INTEGRATIONS` and other instance-wide settings still apply to them.
+
+## Grants
+
+A grant gives named people more than their workspace's group allows, without changing the group.
+
+Manage grants in **Settings → Grants**. A grant has a name, a reason, its items, and its people: members you add, plus optionally one [SCIM](/platform/enterprise/scim) group whose members follow your directory. It applies everywhere or only in chosen workspaces, and can end on a date (the last day of access, in UTC) for the whole grant or for one person.
+
+- A grant only unlocks items the group marks **Can request**. **Unavailable** items stay unavailable.
+- Search API, OAuth apps, and other account-level items need a grant that applies everywhere.
+- Grants apply only to organization members. Leaving the organization removes someone from every grant.
+- A grant applies only when that person is acting: in the editor, in Chat, in Chat tasks they scheduled, and in their own API calls. Workflow runs started by a schedule, webhook, workspace API key, or public chat use the group alone, even when they run under the person's name.
+
+To see why a member has a setting, use **Check access** in **Settings → Grants**, or **View access** on a member. Grants are also available through the [API](/api-reference) and `sim grants`.
 
 ## Access requests
 
-Members can request items marked **Can request** from a locked feature or **Settings → Requests → Browse access**. Administrators review the request and its impact before approving. Approval updates the governing permission group, so it affects everyone governed by that group; it is not a personal exception.
+Members can request items marked **Can request** from a locked feature or from **Settings → Requests → Browse access**. When approving, choose **Approve as**:
 
-An organization administrator can pause requests in **Settings → Requests → Review requests**. Requestable features remain discoverable, but new requests and approvals are disabled. The group's saved choices, request history, and cancellation remain available. Changing an item to **Unavailable** also prevents approval of an older pending request for that item or a dependent child. Administrators can still decline those requests.
+- **Grant to this person** (default) gives only the requester access, with an optional end date. A request made outside a workspace is granted everywhere.
+- **Allow for everyone under** *group* changes the group, so everyone it governs gets access.
 
-The API keeps the existing access fields. The optional `deniedAccessRequests` list stores canonical target keys such as `integration:salesforce` and `feature:hideTablesTab`. An absent or empty list preserves the previous request behavior. Partial configuration updates retain unspecified choices. Request approval never changes this list. Member credit-limit requests remain separate from permission-group access settings.
+An organization **Admin** can pause requests in **Settings → Requests → Review requests**. Making an item **Unavailable** also blocks approval of pending requests for it.
+
+## Upgrading from member-based groups
+
+Groups used to apply to the people listed on them. They now govern workspaces only. On upgrade, people whose group let them create personal API keys or use Search API keep that through a grant named after the group with **(people)** added, such as **Engineering (people)**. Other per-person exceptions are not carried over: a group that named people now governs everyone in its workspaces, or releases them. The audit log records which under **Permission group migration**; review those workspaces and add grants where needed.
+
+<Callout type="warn">
+Self-hosted: if you are on a release earlier than v0.9.87, upgrade to v0.9.87 first and run the migration below. Later releases delete the old member lists for good and no longer include the migration.
+</Callout>
+
+From `apps/sim` in a checkout of v0.9.87, with `DATABASE_URL` set to your database, run a dry run and then apply it:
+
+```bash
+bun run scripts/migrate-permission-group-members.ts
+bun run scripts/migrate-permission-group-members.ts --apply
+```
+
+Upgrade past v0.9.87 once a dry run reports `0 organizations to migrate`.
 
 ## Self-hosted setup
 
-On billing-disabled deployments, enable permission groups through the enterprise feature configuration or explicitly set:
+On billing-disabled deployments, enable permission groups through the enterprise feature configuration or set:
 
 ```bash
 ACCESS_CONTROL_ENABLED=true
 ```
 
-The enterprise master configuration can enable the feature; an explicit feature value takes precedence. Billing-enabled self-hosted deployments still require Enterprise. See [self-hosted enterprise setup](/platform/enterprise/self-hosted).
+See [self-hosted enterprise setup](/platform/enterprise/self-hosted).
 
-`ALLOWED_INTEGRATIONS` adds an instance-wide block allowlist. A block must satisfy both that list and the applicable group policy; `start_trigger` remains available.
+`ALLOWED_INTEGRATIONS` adds an instance-wide block allowlist. A block must pass both it and the group; the Start block is always allowed.
 
 ```bash
 ALLOWED_INTEGRATIONS=slack,gmail,agent,function,condition

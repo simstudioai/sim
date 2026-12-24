@@ -19,8 +19,7 @@ const RETRYABLE_POLL_STATUSES = new Set([409, 429, 500, 502, 503, 504])
 const PAIRING_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
 export type AuthPollResult =
-  | { status: 'pending'; retryAfterMs?: number }
-  | { status: 'complete'; apiKey: string }
+  { status: 'pending'; retryAfterMs?: number } | { status: 'complete'; apiKey: string }
 
 /** Opens a safely encoded URL across platforms, including Windows' cmd-backed `start`. */
 export function openBrowser(url: string): void {

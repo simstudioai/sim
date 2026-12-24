@@ -11,8 +11,9 @@ import {
   permissions,
   uploadSession,
   user,
-  type WorkspaceFileRow,
   workspace,
+  workspaceFileLastUsed,
+  type WorkspaceFileRow,
   workspaceFiles,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
@@ -38,8 +39,8 @@ import {
   not,
   or,
   type SQL,
-  type SQLWrapper,
   sql,
+  type SQLWrapper,
 } from 'drizzle-orm'
 import type { ShareRecord } from '@/lib/api/contracts/public-shares'
 import type { V2FileSortBy } from '@/lib/api/contracts/v2/files'
@@ -47,8 +48,8 @@ import {
   type CursorKey,
   encodeKeyset,
   INVALID_CURSOR_MESSAGE,
-  type KeysetKey,
   keysetAfter,
+  type KeysetKey,
   keysetOrderBy,
   type ListSortOrder,
   numberKey,
@@ -108,6 +109,7 @@ import {
   type WorkspaceFileSecretProvenancePolicy,
 } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
 import {
+  cancelWorkspaceFileStorageCleanupInTx,
   enqueueWorkspaceFileStorageCleanups,
   processWorkspaceFileStorageCleanupsNow,
 } from '@/lib/uploads/contexts/workspace/file-storage-cleanup-outbox'
@@ -146,12 +148,13 @@ import {
   VfsPathError,
 } from '@/lib/vfs/path'
 import type { FileBrowserSize, FileBrowserType } from '@/lib/workspace-files/browser'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { lockFileDirectories } from '@/lib/workspace-files/locks'
 import {
   OWNED_FILE_CONTEXTS,
   type OwnedFileContext,
-  type OwnedFileNamespace,
   ownedFileKind,
+  type OwnedFileNamespace,
   parseOwnedFileReference,
 } from '@/lib/workspace-files/owned-files'
 import {
@@ -220,6 +223,8 @@ export interface WorkspaceFileRecord {
    * read) always populates it from the NOT NULL column.
    */
   contentUpdatedAt?: Date | null
+  /** When the content was last returned to a person or an agent, at most once a day (`lib/content-use`). */
+  lastUsedAt?: Date | null
   /** Pass-through to `downloadFile` when not default `workspace` (e.g. chat mothership uploads). */
   storageContext?: 'workspace' | 'mothership'
   /**
@@ -238,8 +243,10 @@ export interface VersionedWorkspaceFileRecord extends WorkspaceFileRecord {
 }
 
 /** Shared file metadata never substitutes an environment ID for its owning Project. */
-export interface OwnedFileRecord<O extends EditableFileOwner = EditableFileOwner>
-  extends Omit<WorkspaceFileRecord, 'workspaceId' | 'storageContext' | 'vfsNamespace'> {
+export interface OwnedFileRecord<O extends EditableFileOwner = EditableFileOwner> extends Omit<
+  WorkspaceFileRecord,
+  'workspaceId' | 'storageContext' | 'vfsNamespace'
+> {
   owner: O
   folderId: string | null
   folderPath: string | null
@@ -303,7 +310,7 @@ function matchesWorkspaceFilePattern(key: string): boolean {
  * Format: workspace/{workspaceId}/{timestamp}-{random}-{filename}
  * @returns workspaceId if key matches pattern, null otherwise
  */
-export function parseWorkspaceFileKey(key: string): string | null {
+function parseWorkspaceFileKey(key: string): string | null {
   if (!matchesWorkspaceFilePattern(key)) {
     return null
   }
@@ -522,6 +529,11 @@ export interface StagedFileContent {
 
 const stagedFileContents = new WeakSet<StagedFileContent>()
 const adoptedUploadContents = new WeakSet<StagedFileContent>()
+/** The scheduled cleanup of content staged with `deleteIfAbandoned`, which its commit takes back. */
+const abandonedContentCleanups = new WeakMap<StagedFileContent, string>()
+
+/** Long after any process that staged content could still commit it. */
+const STAGED_CONTENT_ABANDONED_AFTER_MS = 6 * 60 * 60 * 1000
 
 export interface PlannedFileIdentity {
   readonly id: string
@@ -572,15 +584,23 @@ export async function stageFileContent(args: {
   contentType: string
   content: Buffer
   folderId?: string | null
+  /** What the stored object is called where the file's own name should not show; its name by default. */
+  storageName?: string
+  /**
+   * Deletes the object hours later unless `commitFileCreateInTx` or `commitFileContentInTx` took
+   * it, so that nothing is left behind by a process that died in between.
+   */
+  deleteIfAbandoned?: boolean
   signal?: AbortSignal
 }): Promise<StagedFileContent> {
   args.signal?.throwIfAborted()
   const name = normalizeWorkspaceFileItemName(args.name, 'File')
   const owner = Object.freeze({ ...args.owner })
+  const storageName = args.storageName ?? name
   const key =
     owner.entityType === 'workspace'
-      ? generateWorkspaceFileKey(owner.entityId, name)
-      : `project/${owner.entityId}/${buildStorageKeySegment(`${Date.now()}-${generateShortId(16)}-`, name)}`
+      ? generateWorkspaceFileKey(owner.entityId, storageName)
+      : `project/${owner.entityId}/${buildStorageKeySegment(`${Date.now()}-${generateShortId(16)}-`, storageName)}`
   const staged = Object.freeze({
     owner,
     key,
@@ -589,6 +609,12 @@ export async function stageFileContent(args: {
     contentType: args.contentType,
     contentHash: sha256Hex(args.content),
   })
+  if (args.deleteIfAbandoned) {
+    const [cleanupId] = await enqueueWorkspaceFileStorageCleanups(db, [key], owner.entityType, {
+      availableAt: new Date(Date.now() + STAGED_CONTENT_ABANDONED_AFTER_MS),
+    })
+    abandonedContentCleanups.set(staged, cleanupId)
+  }
   stagedFileContents.add(staged)
   try {
     const uploaded = await uploadFile({
@@ -599,7 +625,7 @@ export async function stageFileContent(args: {
       preserveKey: true,
       customKey: key,
       metadata: {
-        originalName: name,
+        originalName: storageName,
         uploadedAt: new Date().toISOString(),
         purpose: owner.entityType,
         userId: args.userId,
@@ -630,6 +656,16 @@ function assertStagedFileOwner(owner: EditableFileOwner, staged: StagedFileConte
   }
 }
 
+/** Keeps the staged object for the file this transaction gives it to. */
+async function keepStagedFileContentInTx(
+  tx: DbTransaction,
+  staged: StagedFileContent
+): Promise<void> {
+  const cleanupId = abandonedContentCleanups.get(staged)
+  if (cleanupId && !(await cancelWorkspaceFileStorageCleanupInTx(tx, cleanupId)))
+    throw new Error('Staged file content was abandoned before it was committed')
+}
+
 /** Discards definitely uncommitted bytes without replacing the operation's original failure. */
 export async function discardStagedFileContent(staged: StagedFileContent): Promise<void> {
   assertStagedFileOwner(staged.owner, staged)
@@ -637,7 +673,11 @@ export async function discardStagedFileContent(staged: StagedFileContent): Promi
     throw new Error('Staged bytes are owned by their upload session')
   let events: string[]
   try {
-    events = await enqueueWorkspaceFileStorageCleanups(db, [staged.key], staged.owner.entityType)
+    events = await db.transaction(async (tx) => {
+      const cleanupId = abandonedContentCleanups.get(staged)
+      if (cleanupId) await cancelWorkspaceFileStorageCleanupInTx(tx, cleanupId)
+      return enqueueWorkspaceFileStorageCleanups(tx, [staged.key], staged.owner.entityType)
+    })
   } catch (error) {
     logger.warn('Staged cleanup could not be persisted; attempting direct deletion', {
       owner: staged.owner,
@@ -697,6 +737,8 @@ export async function commitFileCreateInTx(
     owner: EditableFileOwner
     staged: StagedFileContent
     userId: string
+    /** The file's name where it is decided after the bytes were staged; theirs by default. */
+    name?: string
     folderId?: string | null
     folderPath?: string
     exactName?: boolean
@@ -734,13 +776,15 @@ export async function commitFileCreateInTx(
       .limit(1)
     return Boolean(row)
   }
-  let name = args.staged.name
+  const requestedName =
+    args.name === undefined ? args.staged.name : normalizeWorkspaceFileItemName(args.name, 'File')
+  let name = requestedName
   if (await exists(name)) {
     if (args.exactName) throw new FileConflictError(name)
     let suffix = 1
     do {
       name = withCopySuffix(
-        args.staged.name,
+        requestedName,
         suffix <= MAX_NUMBERED_COPY_SUFFIX ? suffix : generateShortId(8)
       )
       suffix += 1
@@ -756,6 +800,7 @@ export async function commitFileCreateInTx(
     size: args.staged.size,
   })
   if (!inserted) throw new FileConflictError(name)
+  await keepStagedFileContentInTx(tx, args.staged)
   if (args.secretProvenance) {
     await replaceWorkspaceFileSecretProvenanceInTx(
       tx,
@@ -1466,7 +1511,7 @@ export async function trackChatUpload(
           if (updated.length === 0) {
             // The ownership lookup is a separate statement, so re-assert every
             // predicate here — this UPDATE is the atomic check. A concurrent
-            // `save_upload` flips the same row to context='workspace' and
+            // save of the upload to the workspace flips the same row to context='workspace' and
             // clears chatId; matching on id alone would drag that saved file back
             // into chat scope, hiding it from the Files listing and re-exposing it
             // to the chat-delete cascade.
@@ -1585,6 +1630,7 @@ export function mapFileRecord<const O extends EditableFileOwner>(
     uploadedAt: file.uploadedAt,
     updatedAt: file.updatedAt,
     contentUpdatedAt: file.contentUpdatedAt,
+    lastUsedAt: file.lastUsedAt,
   }
 }
 
@@ -1626,7 +1672,7 @@ function mapChatUploadRecord(file: WorkspaceFileRow, workspaceId: string): Works
 }
 
 async function mapSingleWorkspaceFileRecord(
-  file: WorkspaceFileRow,
+  file: WorkspaceFileRow & WithLastUsed,
   workspaceId: string
 ): Promise<WorkspaceFileRecord> {
   if (file.context === 'mothership') {
@@ -1771,6 +1817,12 @@ function workspaceFileScopeCondition(
     : and(...base, isNull(workspaceFiles.deletedAt))
 }
 
+/** When the file's content was last used (`workspace_file_last_used`), read by primary key. */
+const fileLastUsedAt = sql<Date | null>`(SELECT ${workspaceFileLastUsed.lastUsedAt}
+  FROM ${workspaceFileLastUsed} WHERE ${workspaceFileLastUsed.fileId} = ${workspaceFiles.id})`.mapWith(
+  workspaceFileLastUsed.lastUsedAt
+)
+
 /**
  * The columns {@link mapWorkspaceFileRecord} reads. These list reads are workspace-wide,
  * so `select()` would ship five unprojected columns for every row of the scan.
@@ -1792,8 +1844,31 @@ const workspaceFileListColumns = {
   contentUpdatedAt: workspaceFiles.contentUpdatedAt,
 } as const
 
+/**
+ * When each of these files' content was last used, by primary key, for a page whose own query
+ * cannot carry the per-row read.
+ */
+export async function readFileLastUsedAt(
+  fileIds: readonly string[],
+  client: DbOrTx = db
+): Promise<Map<string, Date>> {
+  if (fileIds.length === 0) return new Map()
+  const rows = await client
+    .select({ fileId: workspaceFileLastUsed.fileId, lastUsedAt: workspaceFileLastUsed.lastUsedAt })
+    .from(workspaceFileLastUsed)
+    .where(inArray(workspaceFileLastUsed.fileId, [...fileIds]))
+  return new Map(rows.map((row) => [row.fileId, row.lastUsedAt]))
+}
+
+/** The listing columns plus `lastUsedAt`, for the listings that present it. */
+const presentedWorkspaceFileColumns = { ...workspaceFileListColumns, lastUsedAt: fileLastUsedAt }
+
+/** When the file's content was last used, read only by the queries that present it. */
+type WithLastUsed = { lastUsedAt?: Date | null }
+
 /** A row carrying exactly the columns {@link mapWorkspaceFileRecord} needs; a full row satisfies it. */
-type WorkspaceFileListRow = Pick<WorkspaceFileRow, keyof typeof workspaceFileListColumns>
+type WorkspaceFileListRow = Pick<WorkspaceFileRow, keyof typeof workspaceFileListColumns> &
+  WithLastUsed
 
 /** Resolves `folderPath` for a page of rows, reading the folder tree only if any row needs it. */
 async function hydrateWorkspaceFilePaths(
@@ -1823,7 +1898,7 @@ export async function listWorkspaceFiles(
 ): Promise<WorkspaceFileRecord[]> {
   try {
     const files = await db
-      .select(workspaceFileListColumns)
+      .select(presentedWorkspaceFileColumns)
       .from(workspaceFiles)
       .where(workspaceFileScopeCondition(workspaceId, options?.scope ?? 'active'))
       .orderBy(workspaceFiles.uploadedAt, workspaceFiles.id)
@@ -1850,7 +1925,7 @@ function workspaceFilePageColumns(sortBy: WorkspaceFileSortBy) {
   const column =
     sortBy === 'uploadedAt' || sortBy === 'updatedAt' ? TIMESTAMP_SORT_COLUMNS[sortBy] : null
   return {
-    ...workspaceFileListColumns,
+    ...presentedWorkspaceFileColumns,
     timestampCursor: column ? preciseTimestampText(column) : sql<string>`''`,
   }
 }
@@ -2130,7 +2205,15 @@ async function readComputedSortPage(
     .where(resumeCondition(keys, options.after, options.sortOrder))
     .orderBy(...keysetOrderBy(keys, options.sortOrder))
     .limit(options.limit + 1)
-  return cutPage(keys, rows, options.limit)
+  const cut = cutPage(keys, rows, options.limit)
+  const lastUsed = await readFileLastUsedAt(
+    cut.page.map((row) => row.id),
+    client
+  )
+  return {
+    ...cut,
+    page: cut.page.map((row) => ({ ...row, lastUsedAt: lastUsed.get(row.id) ?? null })),
+  }
 }
 
 function normalizeWorkspaceFileReferenceSegments(fileReference: string): string[] {
@@ -2811,7 +2894,12 @@ export async function loadActiveWorkspaceContext(
 export async function getWorkspaceFile(
   workspaceId: string,
   fileId: string,
-  options?: WorkspaceFileLookupOptions & { includeDeleted?: boolean; throwOnError?: boolean }
+  options?: WorkspaceFileLookupOptions & {
+    includeDeleted?: boolean
+    throwOnError?: boolean
+    /** Also read when the content was last used, for a read that presents it. */
+    includeLastUsed?: boolean
+  }
 ): Promise<WorkspaceFileRecord | null> {
   try {
     const { includeDeleted = false } = options ?? {}
@@ -2828,9 +2916,13 @@ export async function getWorkspaceFile(
       )
       .limit(1)
 
-    if (files.length === 0) return null
+    const [row] = files
+    if (!row) return null
+    const lastUsedAt = options?.includeLastUsed
+      ? ((await readFileLastUsedAt([row.id])).get(row.id) ?? null)
+      : undefined
 
-    return mapSingleWorkspaceFileRecord(files[0], workspaceId)
+    return mapSingleWorkspaceFileRecord({ ...row, lastUsedAt }, workspaceId)
   } catch (error) {
     logger.error(`Failed to get workspace file ${fileId}:`, error)
     if (options?.throwOnError) throw error
@@ -2851,6 +2943,7 @@ export async function getWorkspaceFileWithCurrentVersion(
     .select({
       file: workspaceFiles,
       currentVersion: currentWorkspaceFileVersionNumberSql(),
+      lastUsedAt: fileLastUsedAt,
     })
     .from(workspaceFiles)
     .where(
@@ -2866,7 +2959,10 @@ export async function getWorkspaceFileWithCurrentVersion(
     .limit(1)
   if (!row) return null
   return {
-    ...(await mapSingleWorkspaceFileRecord(row.file, workspaceId)),
+    ...(await mapSingleWorkspaceFileRecord(
+      { ...row.file, lastUsedAt: row.lastUsedAt },
+      workspaceId
+    )),
     currentVersion: row.currentVersion,
   }
 }
@@ -2910,10 +3006,11 @@ export async function getWorkspaceFileVersionsByKey(
  */
 export async function fetchServableWorkspaceFileBuffer(
   fileRecord: WorkspaceFileRecord,
-  options: { maxBytes: number; signal?: AbortSignal; requestId?: string }
+  options: { maxBytes: number; signal?: AbortSignal; requestId?: string; reader: FileReader }
 ): Promise<ServableFile> {
   const { downloadServableFileFromStorage } = await import('@/lib/uploads/utils/file.server')
 
+  // Callers that return these bytes record the use by file id; ingestion and copies record none.
   return downloadServableFileFromStorage(
     {
       id: fileRecord.id,
@@ -2926,7 +3023,7 @@ export async function fetchServableWorkspaceFileBuffer(
     },
     options.requestId ?? generateRequestId(),
     logger,
-    options
+    { ...options, recordUse: false }
   )
 }
 
@@ -3023,6 +3120,7 @@ export async function commitFileContentInTx(tx: DbTransaction, options: CommitFi
     currentFile.contentUpdatedAt.getTime() !== options.expectedUpdatedAt.getTime()
   )
     throw new ContentVersionConflictError(fileId)
+  await keepStagedFileContentInTx(tx, staged)
   if (options.collabDocState) await saveCollabDocStateInTx(tx, fileId, options.collabDocState)
   const versionHead = await loadWorkspaceFileVersionHead(fileId, tx)
   const missingProjectProvenance =

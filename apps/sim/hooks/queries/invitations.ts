@@ -38,6 +38,7 @@ import { accessRequestKeys } from '@/hooks/queries/utils/access-request-keys'
 import { workspaceCredentialKeys } from '@/hooks/queries/utils/credential-keys'
 import { subscriptionKeys } from '@/hooks/queries/utils/subscription-keys'
 import { LEAVE_WORKSPACE_MUTATION_KEY, workspaceKeys } from '@/hooks/queries/workspace'
+import { workspaceHostKeys } from '@/hooks/queries/workspace-host'
 
 export const invitationKeys = {
   all: ['invitations'] as const,
@@ -256,6 +257,7 @@ export function useSendWorkspaceInvitations() {
       emails,
       permission,
       membership,
+      seatClass,
       organizationId,
     }: SendInvitationsParams): Promise<SendInvitationsResult> => {
       const result = await requestJson(batchWorkspaceInvitationsContract, {
@@ -264,6 +266,7 @@ export function useSendWorkspaceInvitations() {
           emails,
           permission,
           membership,
+          seatClass,
           organizationId: organizationId ?? undefined,
         },
       })
@@ -537,6 +540,9 @@ export function useUpdateWorkspacePermissions() {
     onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({
         queryKey: workspaceKeys.permissions(variables.workspaceId),
+      })
+      queryClient.invalidateQueries({
+        queryKey: workspaceHostKeys.detail(variables.workspaceId),
       })
       if (variables.organizationId) {
         queryClient.invalidateQueries({

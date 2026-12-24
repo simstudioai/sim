@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  confluencePageAcl,
   type ConfluencePrincipal,
   type ConfluenceRestriction,
-  confluencePageAcl,
   confluenceSubjectToken,
 } from '@/lib/knowledge/access/confluence-permissions'
 import { ACCESS_TOKEN_PATTERN, subjectToken } from '@/lib/knowledge/access/tokens'

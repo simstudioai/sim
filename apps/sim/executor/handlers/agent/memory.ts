@@ -4,6 +4,7 @@ import { createLogger } from '@sim/logger'
 import { getPostgresErrorCode } from '@sim/utils/errors'
 import { isPlainRecord } from '@sim/utils/object'
 import { and, eq } from 'drizzle-orm'
+import { UserFailure } from '@/lib/core/errors/user-failure'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { isUserFileWithMetadata } from '@/lib/core/utils/user-file'
 import {
@@ -114,8 +115,8 @@ function isOptionalMemoryStorageFailure(error: unknown): boolean {
           'CONNECTION_ENDED',
           'CONNECT_TIMEOUT',
         ].includes(code))) ||
-      (error instanceof Error &&
-        (error.name === 'DrizzleQueryError' || error.name === 'PostgresError'))
+    (error instanceof Error &&
+      (error.name === 'DrizzleQueryError' || error.name === 'PostgresError'))
   )
 }
 
@@ -822,10 +823,10 @@ export class Memory {
 
   private validateConversationId(conversationId?: string): void {
     if (!conversationId || conversationId.trim() === '') {
-      throw new Error('Conversation ID is required')
+      throw new UserFailure('Conversation ID is required')
     }
     if (conversationId.length > MEMORY.MAX_CONVERSATION_ID_LENGTH) {
-      throw new Error(
+      throw new UserFailure(
         `Conversation ID too long (max ${MEMORY.MAX_CONVERSATION_ID_LENGTH} characters)`
       )
     }
@@ -835,7 +836,7 @@ export class Memory {
     if (content === null) return
     const size = Buffer.byteLength(content, 'utf8')
     if (size > MEMORY.MAX_MESSAGE_CONTENT_BYTES) {
-      throw new Error(
+      throw new UserFailure(
         `Message content too large (${size} bytes, max ${MEMORY.MAX_MESSAGE_CONTENT_BYTES})`
       )
     }

@@ -103,7 +103,7 @@ async function settledRun(executionId: string) {
         includeOutput: true,
         selectedOutputs: [],
         workspaceId,
-        viewerUserId: ownerId,
+        viewer: { userId: ownerId, grants: true },
       })
       if (status?.status !== 'completed' && status?.status !== 'failed') {
         throw new Error(`Run ${executionId} has not settled: ${status?.status}`)

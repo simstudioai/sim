@@ -46,7 +46,7 @@ The UI can also show **Skipped**, a separate indexing outcome for content that c
 
 Confirm that both the document and its relevant chunks are enabled. **Update Chunk** with `enabled: false` removes a chunk from search without deleting it; connector-managed chunks are read-only.
 
-Excluded, archived, or deleted documents do not appear in search. For connector documents, inspect whether they are included and whether the acting principal has current source access. A workspace-shared connection and a permission-aware connection can expose different document sets. See [Connectors](/knowledgebase/connectors).
+Excluded, archived, or deleted documents do not appear in search. For connector documents, inspect whether they are included and whether the person or key running the search has current access at the source. A workspace-shared connection and a permission-aware connection can expose different document sets. See [Connectors](/knowledgebase/connectors).
 
 ### Check tag filters
 
@@ -72,7 +72,7 @@ If chunks return but do not answer the question, work through these changes:
 
 Overlap can preserve context across adjacent chunks. Its default is 200 tokens for strategies that apply overlap. See [chunking strategies](/knowledgebase/chunking-strategies) before changing boundaries or reprocessing documents.
 
-Reranking adds a model call and latency. Completed hosted-key calls are metered as one search unit; BYOK calls are billed by the provider. If the reranker is unavailable, the search retains its retrieval order and does not add `rerankerScore`. See [workflow retrieval](/knowledgebase/using-in-workflows) and [Costs](/platform/costs).
+Reranking adds a model call, latency, and cost; see [Rerank results](/knowledgebase/using-in-workflows#rerank-results).
 
 ## Duplicates
 

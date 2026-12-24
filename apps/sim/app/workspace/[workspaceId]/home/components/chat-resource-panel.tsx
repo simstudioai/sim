@@ -59,6 +59,7 @@ export function ChatResourcePanel({
     collapseResource,
     expandResource,
     mothershipRef,
+    chatAreaRef,
     handleResourceResizePointerDown,
     handleResourceResizeKeyDown,
     handleResourceResizeFocus,
@@ -73,6 +74,7 @@ export function ChatResourcePanel({
   )
   return (
     <ChatPanelLayout
+      ref={chatAreaRef}
       header={header}
       collapsed={isResourceCollapsed}
       label='resource view'

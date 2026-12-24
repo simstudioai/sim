@@ -13,6 +13,9 @@ import { getConfiguredRedisUrl, getRedisConnectionDefaults } from '@/lib/core/co
 
 const logger = createLogger('PubSub')
 
+/** How long a disposed channel waits for what it published before it drops the connection. */
+const DISPOSE_DRAIN_MS = 2_000
+
 export interface PubSubChannel<T> {
   publish(event: T): void
   subscribe(handler: (event: T) => void): () => void
@@ -49,6 +52,8 @@ class RedisPubSubChannel<T> implements PubSubChannel<T> {
   private subscribed: Promise<void> = Promise.resolve()
   private markSubscribed: () => void = noop
   private readyListeners = new Set<() => void>()
+  /** Settles with the latest publication, and so after every earlier one on the connection. */
+  private lastPublish: Promise<unknown> = Promise.resolve()
 
   constructor(
     redisUrl: string,
@@ -127,7 +132,7 @@ class RedisPubSubChannel<T> implements PubSubChannel<T> {
   }
 
   publish(event: T): void {
-    this.pub.publish(this.config.channel, JSON.stringify(event)).catch((err) => {
+    this.lastPublish = this.pub.publish(this.config.channel, JSON.stringify(event)).catch((err) => {
       logger.error(`Failed to publish to ${this.config.label}:`, err)
     })
   }
@@ -173,9 +178,17 @@ class RedisPubSubChannel<T> implements PubSubChannel<T> {
     this.pub.on('error', noop)
     this.sub.on('error', noop)
 
-    this.sub.unsubscribe().catch(noop)
-    this.pub.quit().catch(noop)
-    this.sub.quit().catch(noop)
+    // A subscriber has nothing to send, and a QUIT queued without a reachable Redis would keep it
+    // reconnecting, and the process alive, forever. The count ignores a subscribe this aborts.
+    this.closedConnections += 1
+    this.sub.disconnect()
+    // On a connection still starting, ioredis sends QUIT at once and drops what it has queued, so
+    // the publications go first. Without a reachable Redis they never settle; disconnecting does.
+    const drain = setTimeout(() => this.pub.disconnect(), DISPOSE_DRAIN_MS)
+    this.lastPublish
+      .then(() => this.pub.quit())
+      .catch(noop)
+      .finally(() => clearTimeout(drain))
     logger.info(`${this.config.label} Redis pub/sub disposed`)
   }
 }

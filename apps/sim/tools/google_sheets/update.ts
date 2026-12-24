@@ -149,7 +149,7 @@ export const updateTool: ToolConfig<GoogleSheetsToolParams, GoogleSheetsUpdateRe
 
 export const updateV2Tool: ToolConfig<GoogleSheetsV2ToolParams, GoogleSheetsV2UpdateResponse> = {
   id: 'google_sheets_update_v2',
-  name: 'Update Google Sheets V2',
+  name: 'Update Google Sheets',
   description: 'Update data in a specific sheet in a Google Sheets spreadsheet',
   version: '2.0.0',
   effect: 'write',

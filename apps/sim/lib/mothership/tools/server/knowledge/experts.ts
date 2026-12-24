@@ -7,7 +7,6 @@ import {
   expertReportingLineHint,
   ORGANIZATION_TOOL_CATALOG,
 } from '@/lib/internal/organization-search/catalog'
-import { searchExperts } from '@/lib/knowledge/application/experts'
 import { activityCitationId } from '@/lib/knowledge/search/citation'
 import {
   executeCopilotOrganizationKnowledgeUseCase,
@@ -49,6 +48,7 @@ export const searchExpertsServerTool: BaseServerTool = {
           success: false,
           message: 'Expert search arguments contain protected content. Rephrase them.',
         }
+      const { searchExperts } = await import('@/ee/sim-search/application/experts')
       const data = await executeCopilotOrganizationKnowledgeUseCase(context, searchExperts, {
         ...input.data,
         organizationId: context.organizationId,

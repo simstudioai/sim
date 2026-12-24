@@ -29,7 +29,7 @@ const useCase = { operation: organizationSecretOperations.mount, execute: mocks.
 beforeEach(() => {
   vi.resetAllMocks()
   resetDbChainMock()
-  setEnvFlags({ isMothershipBenchmarkEnabled: true })
+  setEnvFlags({ isMothershipPlanEnabled: true })
   queueTableRows(user, [{ role: 'admin' }])
   queueTableRows(settings, [{ superUserModeEnabled: true }])
   mocks.config.mockResolvedValue(null)
@@ -94,10 +94,6 @@ describe('Build and Plan Generic Secrets delegation', () => {
   it.each(['agent', 'plan'])(
     'rechecks Build permission before mounting in %s',
     async (requestMode) => {
-      resetDbChainMock()
-      setEnvFlags({ isBillingEnabled: false })
-      queueTableRows(member, [{ role: 'member' }])
-      queueTableRows(copilotChats, [{ id: 'chat' }])
       mocks.config.mockResolvedValue({ disableWorkspaceCreation: true })
       await expect(
         executeOrganizationSecretUseCase({ ...context, requestMode }, useCase, { names: ['TOKEN'] })

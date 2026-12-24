@@ -253,7 +253,7 @@ export function McpDynamicArgs({
             />
             <Label
               htmlFor={`${paramName}-switch`}
-              className='cursor-pointer font-normal leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70'
+              className='cursor-pointer leading-none font-normal peer-disabled:cursor-not-allowed peer-disabled:opacity-70'
             >
               {formatParameterLabel(paramName)}
             </Label>
@@ -336,7 +336,7 @@ export function McpDynamicArgs({
               className='[&_[class*=SliderTrack]]:h-1 [&_[role=slider]]:h-4 [&_[role=slider]]:w-4'
             />
             <div
-              className='absolute text-muted-foreground text-sm'
+              className='absolute text-sm text-muted-foreground'
               style={{
                 left: `clamp(0%, ${normalizedPosition}%, 100%)`,
                 transform: 'translateX(-50%)',
@@ -478,7 +478,7 @@ export function McpDynamicArgs({
   if (!selectedTool) {
     return (
       <div className='rounded-lg border p-8 text-center'>
-        <p className='text-muted-foreground text-sm'>Select a tool to configure its parameters</p>
+        <p className='text-sm text-muted-foreground'>Select a tool to configure its parameters</p>
       </div>
     )
   }
@@ -486,14 +486,14 @@ export function McpDynamicArgs({
   if (selectedTool && !cachedSchema && !selectedToolConfig && isLoading) {
     return (
       <div className='rounded-lg border p-8 text-center'>
-        <p className='text-muted-foreground text-sm'>Loading parameters...</p>
+        <p className='text-sm text-muted-foreground'>Loading parameters...</p>
       </div>
     )
   }
 
   if (!toolSchema) {
     return (
-      <p className='text-[var(--text-error)] text-small'>
+      <p className='text-small text-[var(--text-error)]'>
         This tool is unavailable. Refresh or select another.
       </p>
     )
@@ -502,7 +502,7 @@ export function McpDynamicArgs({
   if (!toolSchema?.properties || Object.keys(toolSchema.properties).length === 0) {
     return (
       <div className='rounded-lg border p-8 text-center'>
-        <p className='text-muted-foreground text-sm'>This tool has no parameters</p>
+        <p className='text-sm text-muted-foreground'>This tool has no parameters</p>
       </div>
     )
   }

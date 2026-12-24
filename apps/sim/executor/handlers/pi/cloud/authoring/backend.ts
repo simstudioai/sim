@@ -53,8 +53,8 @@ import {
   PUSH_ERR_PATH,
   PUSH_ERROR_MAX,
   PUSH_SCRIPT,
-  REPO_DIR,
   raceAbort,
+  REPO_DIR,
   resolvePiTimeoutMs,
   scrubGitSecrets,
   toolResultError,
@@ -70,8 +70,8 @@ import { buildPiPrompt } from '@/executor/handlers/pi/core/context'
 import {
   applyPiEvent,
   createPiTotals,
-  type PiRunTotals,
   parseJsonLine,
+  type PiRunTotals,
 } from '@/executor/handlers/pi/core/events'
 import { mapThinkingLevel, providerApiKeyEnvVar } from '@/executor/handlers/pi/core/keys'
 import { createScrubbedPiError, scrubPiEvent } from '@/executor/handlers/pi/core/redaction'
@@ -182,7 +182,7 @@ async function openPullRequest(
       draft,
       apiKey: params.githubToken,
     },
-    { signal }
+    { signal, auditRun: params.auditRun }
   )
 
   if (!result.success) {
@@ -260,7 +260,7 @@ async function updatePullRequest(
         ...(base ? { base } : {}),
         apiKey: params.githubToken,
       },
-      { signal }
+      { signal, auditRun: params.auditRun }
     )
     if (!result.success) {
       throw toolResultError(`PR update failed for branch ${params.targetBranch}`, result)
@@ -667,6 +667,7 @@ async function runCloudAuthoringPi(
       reviewMentions: params.babysit.reviewMentions,
       ...(params.babysit.executionId ? { executionId: params.babysit.executionId } : {}),
       executionBudgetMs: Math.min(remainingExecutionMs, sandboxBudgetMs),
+      auditRun: params.auditRun,
     },
     context
   )

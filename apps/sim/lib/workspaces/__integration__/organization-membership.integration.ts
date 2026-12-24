@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import type { OrganizationApiKeyScope } from '@sim/db/schema'
+import type { OrganizationApiKeyScope } from '@sim/db/organization-api-key-scopes'
 import {
   apiKey,
   auditLog,
@@ -33,10 +33,10 @@ import {
 } from '@/lib/workspaces/permissions/membership-store'
 import {
   DELETE as removeMember,
-  PUT as setMember,
   PATCH as updateMember,
+  PUT as setMember,
 } from '@/app/api/v2/workspaces/[workspaceId]/members/[userId]/route'
-import { addGroupMember, insertScimGroup } from '@/ee/scim/lib/repository/groups'
+import { addGroupMembers, insertScimGroup } from '@/ee/scim/lib/repository/groups'
 
 /** Directory provisioning on a self-hosted deployment, so a locked SCIM mapping is refused. */
 vi.mock('@/lib/core/config/env-flags', () => ({ ...envFlagsMock, isScimEnabled: true }))
@@ -685,7 +685,7 @@ describe('organization workspace membership against PostgreSQL', () => {
       .select({ id: scimUser.id })
       .from(scimUser)
       .where(eq(scimUser.userId, f.users.managed))
-    await addGroupMember(db, { groupId: group.id, scimUserId: managed.id })
+    await addGroupMembers(db, { groupId: group.id, scimUserIds: [managed.id] })
 
     const change = await call(f.orgKey, 'PUT', f.users.managed, { body: { role: 'read' } })
     const repeat = await call(f.orgKey, 'PUT', f.users.managed, { body: { role: 'write' } })
@@ -782,7 +782,13 @@ describe('organization workspace membership against PostgreSQL', () => {
           organizationId: f.orgId,
           userId: f.users.target,
           role: 'write',
-          actor: { kind: 'organization', organizationId: f.orgId },
+          mode: 'set',
+          actor: {
+            kind: 'organization_api_key',
+            organizationId: f.orgId,
+            keyId: generateId(),
+            keyName: 'Access automation',
+          },
           audit: {
             operation: workspaceMemberOperations.set,
             principal: {

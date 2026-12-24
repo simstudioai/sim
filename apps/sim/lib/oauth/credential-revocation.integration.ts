@@ -85,10 +85,12 @@ async function rawTokens() {
   return row
 }
 
-/** Sealing is the default with the fixture's hex key; `false` is the operator opt-out. */
-function sealWrites(enabled: boolean) {
-  if (enabled) Reflect.deleteProperty(process.env, 'ENCRYPT_ACCOUNT_TOKENS')
-  else process.env.ENCRYPT_ACCOUNT_TOKENS = 'false'
+/** Stores the fixture chain in plaintext, as rows written before writes were sealed are. */
+async function storePlaintextChain() {
+  await db.execute(
+    sql`UPDATE account SET access_token = 'expired-access', refresh_token = 'issued-refresh'
+      WHERE id = ${accountId}`
+  )
 }
 
 async function resolveToken(rowId = accountId) {
@@ -186,7 +188,6 @@ beforeEach(async () => {
 })
 
 afterEach((context) => {
-  sealWrites(false)
   process.env.ENCRYPTION_KEY = fixtureEncryptionKey
   pausedProvider?.release.resolve()
   checks.push({
@@ -461,17 +462,7 @@ describe('OAuth refresh-token revocation against PostgreSQL and Redis', () => {
 })
 
 describe('OAuth refresh chains with sealed account tokens', () => {
-  async function sealStoredChain() {
-    sealWrites(true)
-    await db
-      .update(account)
-      .set({ accessToken: 'expired-access', refreshToken: 'issued-refresh' })
-      .where(eq(account.id, accountId))
-  }
-
   it('stores tokens sealed and reads them back as plaintext', async () => {
-    await sealStoredChain()
-
     const raw = await rawTokens()
     expect(raw.access_token).toMatch(/^enc:v1:/)
     expect(raw.refresh_token).toMatch(/^enc:v1:/)
@@ -483,7 +474,7 @@ describe('OAuth refresh chains with sealed account tokens', () => {
   })
 
   it('keeps writing readable tokens when ENCRYPTION_KEY cannot seal them', async () => {
-    sealWrites(true)
+    await storePlaintextChain()
     process.env.ENCRYPTION_KEY = 'not-hex'.repeat(6)
     providerAnswer = REFRESHED
 
@@ -491,19 +482,8 @@ describe('OAuth refresh chains with sealed account tokens', () => {
     expect(await rawTokens()).toMatchObject({ access_token: 'fresh-access' })
   })
 
-  it('writes plaintext tokens when the operator opts out of sealing', async () => {
-    sealWrites(false)
-    providerAnswer = REFRESHED
-
-    await expect(resolveToken()).resolves.toEqual({ accessToken: 'fresh-access', refreshed: true })
-    expect(await rawTokens()).toMatchObject({
-      access_token: 'fresh-access',
-      refresh_token: 'issued-refresh',
-    })
-  })
-
-  it('rotates a chain stored before sealing was enabled', async () => {
-    sealWrites(true)
+  it('rotates a chain stored before writes were sealed', async () => {
+    await storePlaintextChain()
     providerAnswer = REFRESHED
 
     await expect(resolveToken()).resolves.toEqual({ accessToken: 'fresh-access', refreshed: true })
@@ -514,33 +494,15 @@ describe('OAuth refresh chains with sealed account tokens', () => {
     expect((await storedAccount()).accessToken).toBe('fresh-access')
   })
 
-  it('rotates a sealed chain on a process that does not seal writes', async () => {
-    await sealStoredChain()
-    sealWrites(false)
-    providerAnswer = REFRESHED
-
-    await expect(resolveToken()).resolves.toEqual({ accessToken: 'fresh-access', refreshed: true })
-    expect(await rawTokens()).toMatchObject({
-      access_token: 'fresh-access',
-      refresh_token: expect.stringMatching(/^enc:v1:/),
-    })
-  })
-
-  it('records a revocation against a sealed chain on a process that does not seal writes', async () => {
-    await sealStoredChain()
-    sealWrites(false)
-
-    await expect(resolveToken()).rejects.toBeInstanceOf(CredentialRevokedError)
-    await expect(getCredentialTerminalRefreshError(credentialId)).resolves.toEqual({
-      errorCode: 'invalid_grant',
-      providerId: PROVIDER_ID,
-    })
-  })
-
   it('keeps a revocation recorded before the chain was sealed', async () => {
+    await storePlaintextChain()
     await expect(resolveToken()).rejects.toBeInstanceOf(CredentialRevokedError)
     await expireRedisFlags()
-    await sealStoredChain()
+    await db
+      .update(account)
+      .set({ accessToken: 'expired-access', refreshToken: 'issued-refresh' })
+      .where(eq(account.id, accountId))
+    expect((await rawTokens()).refresh_token).toMatch(/^enc:v1:/)
 
     await expect(resolveToken()).rejects.toBeInstanceOf(CredentialRevokedError)
     expect(providerRequests).toBe(1)

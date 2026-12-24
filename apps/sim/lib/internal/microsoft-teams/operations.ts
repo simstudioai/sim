@@ -32,6 +32,7 @@ import { MAX_BUFFERED_TRANSFER_BYTES } from '@/lib/uploads/shared/types'
 import { docNotReadyMessage, isDocNotReadyError } from '@/lib/uploads/utils/doc-not-ready'
 import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import type { UserFile } from '@/executor/types'
 import { conversationMember } from '@/tools/microsoft_teams/utils'
@@ -51,6 +52,8 @@ export interface MicrosoftTeamsOperationContext {
   requestId?: string
   signal?: AbortSignal
   userId?: string
+  workspaceId: string | undefined
+  fileReader: FileReader
 }
 
 interface TeamsAttachmentRef {
@@ -201,7 +204,12 @@ async function uploadFilesForMessage(
     context.signal?.throwIfAborted()
     if (file.size > MAX_BUFFERED_TRANSFER_BYTES) throw fileSizeError(file)
     if (totalBytes + file.size > MAX_BUFFERED_TRANSFER_BYTES) throw totalSizeError()
-    const denied = await assertToolFileAccess(file.key, context.userId, requestId, logger)
+    const denied = await assertToolFileAccess(
+      file.key,
+      { userId: context.userId, workspaceId: context.workspaceId },
+      requestId,
+      logger
+    )
     context.signal?.throwIfAborted()
     if (denied) throw new MicrosoftTeamsOperationError('File not found', denied.status)
 
@@ -210,6 +218,7 @@ async function uploadFilesForMessage(
     try {
       const remainingBudget = MAX_BUFFERED_TRANSFER_BYTES - totalBytes
       const downloaded = await downloadServableFileFromStorage(file, requestId, logger, {
+        reader: context.fileReader,
         maxBytes: remainingBudget,
         signal: context.signal,
       })

@@ -11,8 +11,8 @@ import { fetchWithRetry, secureFetchWithRetry } from '@/lib/knowledge/documents/
 import {
   createRetryableHttpError,
   isRetryableError,
-  type RetryOptions,
   readBoundedHttpErrorPayload,
+  type RetryOptions,
 } from '@/lib/knowledge/documents/utils'
 import { extractCursor } from '@/connectors/confluence/cursor'
 import { confluenceConnectorMeta } from '@/connectors/confluence/meta'
@@ -314,9 +314,7 @@ type ParentAttachmentListing =
       ok: false
       status: number
       reason:
-        | 'attachment_scope_mismatch'
-        | 'attachment_access_denied'
-        | 'attachment_listing_unavailable'
+        'attachment_scope_mismatch' | 'attachment_access_denied' | 'attachment_listing_unavailable'
       error: unknown
     }
 

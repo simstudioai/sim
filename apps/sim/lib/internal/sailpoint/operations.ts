@@ -7,15 +7,16 @@ import {
   getSailPointErrorMessage,
   readTotalCount,
   type SailPointAuth,
+  sailpointFetch,
   type SailPointFetchResult,
   type SailPointHosts,
-  sailpointFetch,
 } from '@/lib/internal/sailpoint/client'
 import type { SailPointInput } from '@/lib/internal/sailpoint/schema'
 import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
-import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { parseRawFileInput } from '@/lib/uploads/utils/file-schemas'
+import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { docNotReadyResponse } from '@/lib/uploads/utils/servable-file-response'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
@@ -27,6 +28,8 @@ export interface SailPointOperationContext {
   requestId: string
   signal?: AbortSignal
   userId?: string
+  workspaceId: string | undefined
+  fileReader: FileReader
 }
 
 type InputRecord = SailPointInput & Record<string, unknown>
@@ -301,7 +304,7 @@ async function executeLoad(
 
     const denied = await assertToolFileAccess(
       userFile.key,
-      context.userId,
+      { userId: context.userId, workspaceId: context.workspaceId },
       context.requestId,
       logger
     )
@@ -313,7 +316,7 @@ async function executeLoad(
         userFile,
         context.requestId,
         logger,
-        { maxBytes: MAX_SAILPOINT_CSV_BYTES, signal: context.signal }
+        { reader: context.fileReader, maxBytes: MAX_SAILPOINT_CSV_BYTES, signal: context.signal }
       )
       fileBuffer = downloaded.buffer
       fileName = userFile.name || fileName

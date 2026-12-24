@@ -3,9 +3,7 @@ title: Quick reference
 description: Look up workspace and workflow builder actions.
 ---
 
-Look up an action by task, or use your browser's find command to search this page. `Mod` means `Cmd` on macOS and `Ctrl` on Windows and Linux. See [Keyboard shortcuts](/keyboard-shortcuts) for the full shortcut reference.
-
-Edit permissions, Admin permissions, and resource locks determine which controls are available.
+`Mod` means `Cmd` on macOS and `Ctrl` on Windows and Linux. See [Keyboard shortcuts](/keyboard-shortcuts) for every shortcut. Your workspace permission and resource locks decide which controls you see.
 
 ## Workspaces
 
@@ -99,16 +97,16 @@ Deploying and changing the live version require workspace Admin permission. Draf
 | View deployment status | The top chip reads **Deploy**, **Update**, or **Live**. Open it for deployment details. |
 | Restore an earlier live version | Deployment → **General → Versions → Version actions → Promote to live**, then confirm. **Load deployment** instead loads that version into the draft. |
 | Add a version description | **General → Versions → Add description** or **Edit description**. Enter text or choose **Generate**. |
-| Copy an API request example | Deployment → **API** → choose **cURL**, then copy the request sample. Keep its authentication headers and required inputs. |
+| Copy an API request example | Deployment → **API** → choose **cURL**, then copy the request sample. |
 
 ## Variables and secrets
 
 | Task | How |
 | --- | --- |
 | Add, edit, or delete a workflow variable | Workflow More actions menu → **Variables**. Click **+** to add, edit **Name**, **Type**, and **Value**, or use the variable's delete control. |
-| Add an environment variable | **Settings → Workspace → Secrets**. Enter a name and value in a workspace or personal row, then **Save**. See [Variables](/workflows/variables) for scope and overrides. |
+| Add a secret | **Settings → Secrets**. Enter a name and value in a workspace or personal row, then **Save**. See [Variables](/workflows/variables) for scope and overrides. |
 | Reference a workflow variable | Use `<variable.name>` in a block input. |
-| Reference an environment variable | Use `{{ENV_VAR}}` in a block input. |
+| Reference a secret | Use `{{KEY}}` in a block input. |
 
 ## Related docs
 

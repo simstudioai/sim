@@ -6,6 +6,7 @@
  * the deployment orchestration — not a route-local access helper.
  */
 
+import { db } from '@sim/db'
 import {
   auditMock,
   auditMockFns,
@@ -23,7 +24,12 @@ import {
   permissionCheckMock,
   permissionCheckMockFns,
 } from '@sim/testing/mocks/permission-check.mock'
+import {
+  permissionGroupScopeMock,
+  permissionGroupScopeMockFns,
+} from '@sim/testing/mocks/permission-group-scope.mock'
 import { createMockRequest } from '@sim/testing/mocks/request.mock'
+import { triggersMock, triggersMockFns } from '@sim/testing/mocks/triggers.mock'
 import {
   workflowDeploymentStatusMock,
   workflowDeploymentStatusMockFns,
@@ -39,6 +45,9 @@ import {
 } from '@sim/testing/mocks/workspace-context.mock'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PermissionGroupCapabilityError } from '@/lib/permission-groups/capability-error'
+import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
+import type { GraphAdmission } from '@/lib/workflows/orchestration'
+import type { WorkflowState } from '@/stores/workflows/workflow/types'
 
 const mocks = vi.hoisted(() => ({
   getChatDeploymentWithWorkspace: vi.fn(),
@@ -58,7 +67,9 @@ vi.mock('@/lib/chat-deployments/queries', () => ({
 vi.mock('@/lib/core/security/encryption', () => encryptionMock)
 vi.mock('@/lib/workflows/orchestration', () => workflowsOrchestrationMock)
 vi.mock('@/lib/workflows/deployment-status', () => workflowDeploymentStatusMock)
-vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
+vi.mock('@/lib/permission-groups/permission-check', () => permissionCheckMock)
+vi.mock('@/lib/permission-groups/config-scope.server', () => permissionGroupScopeMock)
+vi.mock('@/triggers', () => triggersMock)
 
 import { GET, PATCH } from '@/app/api/chat/manage/[id]/route'
 
@@ -348,6 +359,52 @@ describe('internal chat deployment routes', () => {
           'A workflow deployment is still preparing. Retry the chat update after it becomes active.'
         )
         expect(mockPerformFullDeploy).not.toHaveBeenCalled()
+        expect(mocks.updateChatDeploymentRow).not.toHaveBeenCalled()
+      })
+
+      it('refuses with 403 a redeploy that would make a new webhook trigger live', async () => {
+        mockCheckNeedsRedeployment.mockResolvedValue(true)
+        permissionGroupScopeMockFns.mockResolvePermissionGroupConfig.mockResolvedValue({
+          ...DEFAULT_PERMISSION_GROUP_CONFIG,
+          disableWebhookTriggers: true,
+        })
+        triggersMockFns.mockIsTriggerValid.mockImplementation((id) => id === 'generic_webhook')
+        mockPerformFullDeploy.mockImplementation(async (params: { admitDraft: GraphAdmission }) => {
+          const verdict = await params.admitDraft(
+            {
+              blocks: {
+                hook: {
+                  id: 'hook',
+                  type: 'generic_webhook',
+                  name: 'Webhook',
+                  position: { x: 0, y: 0 },
+                  enabled: true,
+                  triggerMode: true,
+                  outputs: {},
+                  subBlocks: {
+                    selectedTriggerId: {
+                      id: 'selectedTriggerId',
+                      type: 'dropdown',
+                      value: 'generic_webhook',
+                    },
+                  },
+                },
+              },
+              edges: [],
+              loops: {},
+              parallels: {},
+            } as WorkflowState,
+            db
+          )
+          const refusal = typeof verdict === 'function' ? await verdict(db) : verdict
+          return refusal
+            ? { success: false, error: refusal.message, errorCode: refusal.code }
+            : { success: true, version: 2, latestDeploymentAttempt: { status: 'active' } }
+        })
+
+        const response = await patch({ title: 'New title' })
+
+        expect(response.status).toBe(403)
         expect(mocks.updateChatDeploymentRow).not.toHaveBeenCalled()
       })
 

@@ -8,6 +8,7 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
+import { PermissionAccessBoundary } from '@/components/access-requests/permission-access-boundary'
 import type { TableDefinition } from '@/lib/table'
 import { generateUniqueTableName, MAX_TABLE_BATCH_ITEMS } from '@/lib/table/constants'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
@@ -21,9 +22,9 @@ import {
   buildMoveOptionsExcludingSubtrees,
   EMPTY_LOCATION_CELL,
   FOLDER_LOCATION_COLUMN,
-  FOLDERED_RESOURCE_HEADERS,
-  FolderContextMenu,
   folderBreadcrumbItems,
+  FolderContextMenu,
+  FOLDERED_RESOURCE_HEADERS,
   folderLocationLabel,
   folderRow,
   folderRowId,
@@ -85,7 +86,6 @@ import {
   tablesSortParams,
   tablesUrlKeys,
 } from '@/app/workspace/[workspaceId]/tables/search-params'
-import { PermissionAccessBoundary } from '@/ee/access-requests/components/permission-access-boundary'
 import { useCreateFolder, useDeleteFolderMutation, useUpdateFolder } from '@/hooks/queries/folders'
 import { usePinItem, usePinnedIds, useUnpinItem } from '@/hooks/queries/pinned-items'
 import {
@@ -137,8 +137,7 @@ const EMPTY_TABLES: TableDefinition[] = []
 
 /** A list row (and the right-clicked row), resolved to the entity it refers to. */
 type TableResourceItem =
-  | { kind: 'table'; table: TableDefinition }
-  | { kind: 'folder'; folder: WorkflowFolder }
+  { kind: 'table'; table: TableDefinition } | { kind: 'folder'; folder: WorkflowFolder }
 
 export function Tables() {
   return (
@@ -767,7 +766,7 @@ function TablesContent() {
           <button
             type='button'
             onClick={clearTableFilters}
-            className='flex h-[32px] w-full items-center justify-center rounded-md text-[var(--text-secondary)] text-caption transition-colors hover-hover:bg-[var(--surface-active)]'
+            className='flex h-[32px] w-full items-center justify-center rounded-md text-caption text-[var(--text-secondary)] transition-colors hover-hover:bg-[var(--surface-active)]'
           >
             Clear all filters
           </button>

@@ -59,8 +59,7 @@ export const workflowRegistryStoreMockFns = {
   mockSetState: vi.fn(
     (
       partial:
-        | Record<string, unknown>
-        | ((state: Record<string, unknown>) => Record<string, unknown>),
+        Record<string, unknown> | ((state: Record<string, unknown>) => Record<string, unknown>),
       replace?: boolean
     ): void => {
       const previous = registryState

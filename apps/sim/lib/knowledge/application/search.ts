@@ -5,6 +5,7 @@ import { type BillingAttributionSnapshot, toBillingContext } from '@/lib/billing
 import { checkSearchUsageLimits } from '@/lib/billing/core/usage-gate-cache'
 import { recordUsage } from '@/lib/billing/core/usage-log'
 import { checkAndBillPayerOverageThreshold } from '@/lib/billing/threshold-billing'
+import { recordContentUse } from '@/lib/content-use/record'
 import { admitContent } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { resourceScopeFromOwner, resourceScopeKey } from '@/lib/core/resource-scope'
@@ -51,6 +52,7 @@ import {
 import { getDocumentTagDefinitionsByKnowledgeBaseIds } from '@/lib/knowledge/tags/service'
 import type { DocumentTagDefinition } from '@/lib/knowledge/tags/types'
 import type { StructuredFilter } from '@/lib/knowledge/types'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { isModelVendorAllowed } from '@/lib/permission-groups/model-vendors.server'
 import { estimateTokenCount } from '@/lib/tokenization/estimators'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
@@ -101,6 +103,8 @@ export interface SearchKnowledgeInput {
    * the principal's own subject decides.
    */
   governedUserId?: string | null
+  /** Whether `governedUserId`'s access grants count; false for a run no person started. */
+  governedSubjectHoldsGrants?: boolean
   /** Honored only for an authenticated executor delegation. */
   skipUsageBilling?: boolean
   resolveBillingAttribution?(workspaceId: string): Promise<BillingAttributionSnapshot>
@@ -112,6 +116,11 @@ export interface SearchKnowledgeInput {
   resultSecretRegistry?: ResolvedSecretTraceRegistry
   /** Trusted adapter identity for telemetry; never accepted from a model or HTTP body. */
   surface?: 'dashboard' | 'mcp' | 'copilot' | 'workflow' | 'api' | 'slack'
+  /**
+   * False when no person or agent reads the results (the hallucination guardrail), so returning
+   * them is not a use of the documents. Trusted callers only; defaults to true.
+   */
+  recordUse?: boolean
   /** Cancellation from the trusted transport or executor, never a serialized request field. */
   signal?: AbortSignal
 }
@@ -288,18 +297,29 @@ interface KnowledgeSearchExecution {
 /** Whether this search may spend a rerank: a Cohere key exists and the searcher's group allows Cohere. */
 async function canRerank(
   principal: Principal,
-  input: Pick<SearchKnowledgeInput, 'rerankerApiKey' | 'governedUserId'>,
+  input: Pick<
+    SearchKnowledgeInput,
+    'rerankerApiKey' | 'governedUserId' | 'governedSubjectHoldsGrants'
+  >,
   context: { workspaceId?: string; organizationId?: string }
 ): Promise<boolean> {
+  const userId =
+    input.governedUserId === undefined
+      ? (resolvePrincipalSubjectUserId(principal) ?? null)
+      : input.governedUserId
+  /** With no person (an API key, a run no one started), the group applies alone. */
+  const grants =
+    userId !== null &&
+    (input.governedUserId === undefined
+      ? principalHoldsGrants(principal, userId)
+      : input.governedSubjectHoldsGrants === true)
   const [hasCredential, isAllowed] = await Promise.all([
     hasRerankerCredential(context.workspaceId, input.rerankerApiKey),
     isModelVendorAllowed('cohere', {
-      userId:
-        input.governedUserId === undefined
-          ? (resolvePrincipalSubjectUserId(principal) ?? null)
-          : input.governedUserId,
+      userId,
       workspaceId: context.workspaceId,
       organizationId: context.organizationId,
+      grants,
     }),
   ])
   return hasCredential && isAllowed
@@ -807,13 +827,15 @@ async function afterKnowledgeSearch({
 }: {
   principal: Principal
   context: KnowledgeResourceContext
-  input: Pick<SearchKnowledgeInput, 'surface'>
+  input: Pick<SearchKnowledgeInput, 'surface' | 'recordUse'>
   result: SearchKnowledgeResult
 }): Promise<void> {
+  const documentIds = [...new Set(result.results.map((item) => item.documentId))]
+  if (input.recordUse !== false) recordContentUse({ documentIds })
   PlatformEvents.knowledgeBaseSearched({
     knowledgeBaseId: result.knowledgeBaseId,
     knowledgeBaseIds: result.knowledgeBaseIds,
-    documentIds: [...new Set(result.results.map((item) => item.documentId))],
+    documentIds,
     connectorTypes: [
       ...new Set(
         result.results.flatMap((item) => (item.connectorType ? [item.connectorType] : []))

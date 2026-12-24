@@ -47,6 +47,20 @@ describe('browser extension frame boundary', () => {
   )
 })
 
+describe('chat embed policy', () => {
+  afterEach(() => setEnv({ NEXT_PUBLIC_POSTHOG_HOST: undefined }))
+
+  it('lets any site frame a chat and reach the runtime PostHog edge from it', async () => {
+    setEnv({ NEXT_PUBLIC_POSTHOG_HOST: 'https://e.sim.test' })
+    const response = await proxy(new NextRequest('https://app.sim.test/chat/support'))
+    const policy = response.headers.get('Content-Security-Policy') ?? ''
+    expect(policy).toContain('frame-ancestors *')
+    expect(policy).toMatch(/connect-src[^;]* https:\/\/e\.sim\.test/)
+    expect(policy).toMatch(/script-src[^;]* https:\/\/appsforoffice\.microsoft\.com/)
+    expect(response.headers.has('X-Frame-Options')).toBe(false)
+  })
+})
+
 const EXPOSED_HEADERS =
   'Retry-After, WWW-Authenticate, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset, X-Request-Id, X-Run-Id'
 
@@ -149,6 +163,14 @@ describe('proxy on the dedicated MCP host', () => {
     expect(response.headers.get('Access-Control-Allow-Headers')).toContain('Authorization')
   })
 
+  it('passes on the length a client declared for an endpoint body Next.js will cut off', () => {
+    const request = mcpRequest('/mcp')
+    request.headers.set('content-length', String(10 * 1024 * 1024 + 1))
+    expect(proxy(request).headers.get('x-middleware-request-x-sim-declared-body-length')).toBe(
+      String(10 * 1024 * 1024 + 1)
+    )
+  })
+
   it('serves nothing else on the MCP host', () => {
     expect(proxy(mcpRequest('/login', 'GET')).status).toBe(404)
   })
@@ -201,6 +223,7 @@ describe('proxy matcher', () => {
   it('leaves the document snapshot persists unbuffered, so a whole snapshot reaches the route', () => {
     expect(matches('/api/internal/file-doc/persist')).toBe(false)
     expect(matches('/api/internal/project-file-doc/project-1/file-1/persist')).toBe(false)
+    expect(matches('/api/internal/meeting-doc/meeting-1/notes/persist')).toBe(false)
   })
 
   it('leaves a workspace source apply and plan unbuffered, so a body past 10 MB reaches the route', () => {
@@ -227,7 +250,33 @@ describe('proxy matcher', () => {
   })
 })
 
-describe('signed-in login with an OAuth authorize callback', () => {
+describe('API request bodies past the proxy limit', () => {
+  const PROXY_LIMIT = 10 * 1024 * 1024
+  const put = (headers: Record<string, string>) =>
+    proxy(new NextRequest('https://app.sim.test/api/v2/widgets', { method: 'PUT', headers }))
+
+  it('passes on the length the client declared, which Next.js rewrites once it cuts the body off', () => {
+    const response = put({ 'content-length': String(PROXY_LIMIT + 1) })
+    expect(response.headers.get('x-middleware-request-x-sim-declared-body-length')).toBe(
+      String(PROXY_LIMIT + 1)
+    )
+  })
+
+  it("drops a declared length the client sent itself, so it can't loosen a route's limit", () => {
+    const response = put({ 'content-length': '20', 'x-sim-declared-body-length': '1' })
+    const forwarded = response.headers.get('x-middleware-override-headers')?.split(',')
+    expect(forwarded).toContain('content-length')
+    expect(forwarded).not.toContain('x-sim-declared-body-length')
+    expect(response.headers.get('x-middleware-request-x-sim-declared-body-length')).toBeNull()
+  })
+
+  it('leaves a body within the limit untouched', () => {
+    const response = put({ 'content-length': String(PROXY_LIMIT) })
+    expect(response.headers.get('x-middleware-override-headers')).toBeNull()
+  })
+})
+
+describe('login callbacks with a session cookie', () => {
   function signedInLogin(callbackUrl: string) {
     const url = new URL('https://app.sim.test/login')
     url.searchParams.set('callbackUrl', callbackUrl)
@@ -235,6 +284,16 @@ describe('signed-in login with an OAuth authorize callback', () => {
       headers: { cookie: 'better-auth.session_token=session-token.signature' },
     })
   }
+
+  it('preserves the Zoom install callback when an expired session leaves a cookie', async () => {
+    const response = await proxy(signedInLogin('/marketplace/zoom'))
+    expect(response.headers.get('x-middleware-next')).toBe('1')
+  })
+
+  it('keeps the signed-in redirect for other Marketplace destinations', async () => {
+    const response = await proxy(signedInLogin('/marketplace/zoom/other'))
+    expect(response.headers.get('location')).toBe('https://app.sim.test/home')
+  })
 
   it('shows the form so an OAuth client can reauthenticate its user', async () => {
     const response = await proxy(
@@ -440,5 +499,47 @@ describe('cookie-authenticated API mutations from other origins', () => {
       })
     )
     expect(response.status).toBe(200)
+  })
+})
+
+describe('unsubscribe links', () => {
+  const LINK = `/unsubscribe?${new URLSearchParams({ token: 'v2:1:marketing:nonce:mac', email: 'person@example.com' })}`
+  const SESSION_COOKIE = 'better-auth.session_token=session-token.signature'
+
+  it('sends a one-click POST from a mail provider to the unsubscribe API, signed out', () => {
+    const response = proxy(
+      new NextRequest(`https://app.sim.test${LINK}`, {
+        method: 'POST',
+        headers: {
+          cookie: `theme=dark; ${SESSION_COOKIE}`,
+          'content-type': 'application/x-www-form-urlencoded',
+        },
+        body: 'List-Unsubscribe=One-Click',
+      })
+    )
+    const rewrite = new URL(response.headers.get('x-middleware-rewrite') ?? '')
+    expect(rewrite.pathname).toBe('/api/users/me/settings/unsubscribe')
+    expect(rewrite.search).toBe(new URL(`https://app.sim.test${LINK}`).search)
+    expect(response.headers.get('x-middleware-request-cookie')).toBe('theme=dark')
+    expect(response.headers.get('Referrer-Policy')).toBe('no-referrer')
+  })
+
+  it('renders the preferences page for a browser opening the link', () => {
+    const response = proxy(new NextRequest(`https://app.sim.test${LINK}`))
+    expect(response.headers.has('x-middleware-rewrite')).toBe(false)
+    expect(response.headers.get('Referrer-Policy')).toBe('no-referrer')
+  })
+
+  it.each([
+    '/reset-password?token=abc',
+    '/invite/inv-1?token=abc',
+    '/offers/claim/offer-1?token=abc',
+    '/enterprise/claim/offer-1?token=abc',
+    '/login?callbackUrl=%2Finvite%2Finv-1%3Ftoken%3Dabc&invite_flow=true',
+    '/signup?callbackUrl=%2Foffers%2Fclaim%2Foffer-1%3Ftoken%3Dabc&invite_flow=true',
+  ])('keeps the token in %s out of the Referer header', (path) => {
+    expect(
+      proxy(new NextRequest(`https://app.sim.test${path}`)).headers.get('Referrer-Policy')
+    ).toBe('no-referrer')
   })
 })

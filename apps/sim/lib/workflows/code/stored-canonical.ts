@@ -14,9 +14,9 @@
  */
 import {
   type BlockCatalog,
+  canonicalize,
   type CanonicalizeResult,
   type CanonicalWorkflowMeta,
-  canonicalize,
   type ResourceKeyResolver,
 } from '@sim/workflow-code'
 import type { WorkflowState } from '@sim/workflow-types/workflow'

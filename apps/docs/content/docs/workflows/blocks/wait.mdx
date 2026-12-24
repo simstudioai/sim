@@ -23,9 +23,9 @@ A two-second wait spaces the two API requests apart. It can also sit between pol
 | **Unit** | **Seconds** or **Minutes** with Async off; **Minutes**, **Hours**, or **Days** with Async on. |
 | **Async** | Off: wait in the running execution, up to 5 minutes. On: suspend and schedule resumption, up to 30 days. |
 
-Async always suspends the run, even for a short duration. The resume poller picks it up after the scheduled time, so `resumeAt` is not an exact execution-time guarantee. Self-hosted deployments need their [resume scheduler](/platform/self-hosting/background-jobs) configured for automatic resumption.
+Async always suspends the run, even for a short duration. The run resumes shortly after the scheduled time, not exactly at `resumeAt`. Self-hosted deployments need their [resume scheduler](/platform/self-hosting/scaling#background-jobs) configured for automatic resumption.
 
-An async wait can't run inside a workflow that another workflow calls yet; see [Workflow](/workflows/blocks/workflow#approvals-and-async-waits).
+An async wait can't run inside a workflow that another workflow calls; see [Workflow](/workflows/blocks/workflow#approvals-and-async-waits).
 
 ## Outputs
 
@@ -35,13 +35,13 @@ An async wait can't run inside a workflow that another workflow calls yet; see [
 | `<wait.waitDuration>` | Requested duration in milliseconds |
 | `<wait.resumeAt>` | Scheduled ISO resume timestamp for an async wait |
 
-Stopping a run cancels an active wait. A delay extends the workflow's wall-clock completion time; log duration and resumed execution records describe execution separately.
+Stopping a run cancels an active wait.
 
 ## Send a delayed follow-up
 
 <WorkflowPreview workflow={WAIT_FOLLOWUP_WORKFLOW} />
 
-Enable Async and select two days to suspend the run before the follow-up step. Configure that step's messaging tool to send the notification.
+Enable Async and select two days to suspend the run before the follow-up step.
 
 ## Related docs
 

@@ -52,13 +52,18 @@ import {
   resolveEnterpriseWorkflowExecutionTimeoutFallbackSeconds,
 } from '@/lib/billing/execution-timeout-defaults'
 import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
-import { setOrgMemberUsageLimit } from '@/lib/billing/organizations/member-limits'
+import {
+  getOrgDefaultMemberUsageLimit,
+  resolveOrgMemberUsageLimit,
+  setOrgMemberUsageLimit,
+} from '@/lib/billing/organizations/member-limits'
 import {
   acquireOrganizationMutationLock,
   getOrganizationTransferCredentialDependencies,
   removeUserFromOrganization,
   transferOrganizationOwnership,
 } from '@/lib/billing/organizations/membership'
+import { countMemberSeats, memberSeatCount } from '@/lib/billing/organizations/seat-usage'
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
 import { SPONSORED_TEAM_LIMIT_EDIT_REFUSAL } from '@/lib/billing/sponsorships/constants'
 import { recordSponsorshipSeatsTx } from '@/lib/billing/sponsorships/lifecycle'
@@ -82,6 +87,7 @@ import { executeTransactionallyIdempotent } from '@/lib/core/idempotency/transac
 import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
 import type { DbOrTx } from '@/lib/db/types'
 import { deliverRunStops } from '@/lib/mothership/request/application/stop-delivery'
+import { assertRoleFitsSeatClass } from '@/lib/organizations/members/seat-class'
 import { identityHadFreeAllowance } from '@/lib/users/free-allowance'
 import { ownedAttachableWorkspacesWhere } from '@/lib/workspaces/organization-workspaces'
 
@@ -187,6 +193,8 @@ async function getLatestSubscription(organizationId: string) {
 interface DashboardOrganizationSummaryInput {
   org: Pick<typeof organization.$inferSelect, 'id' | 'name' | 'orgUsageLimit' | 'creditBalance'>
   memberCount: number
+  /** Members who use a seat: `memberCount` without Search-only members. */
+  memberSeats: number
   externalCollaboratorCount: number
   latestSubscription: typeof subscription.$inferSelect | null
   provisioning: EnterpriseProvisioningView | null
@@ -218,6 +226,7 @@ function isBillingInterval(value: string | null | undefined): value is 'month' |
 function buildDashboardOrganizationSummary({
   org,
   memberCount,
+  memberSeats,
   externalCollaboratorCount,
   latestSubscription,
   provisioning,
@@ -227,7 +236,7 @@ function buildDashboardOrganizationSummary({
   usagePeriod,
 }: DashboardOrganizationSummaryInput) {
   const metadata = toRecord(latestSubscription?.metadata)
-  const teamEconomics = getTeamOrganizationEconomics(latestSubscription ?? undefined, memberCount)
+  const teamEconomics = getTeamOrganizationEconomics(latestSubscription ?? undefined, memberSeats)
   const invoiceAmountCents = metadataNumber(metadata, 'invoiceAmountCents')
   const monthlyPrice = metadataNumber(metadata, 'monthlyPrice')
   const subscriptionInterval = latestSubscription?.billingInterval
@@ -237,7 +246,7 @@ function buildDashboardOrganizationSummary({
   const seats =
     latestSubscription?.plan === 'enterprise'
       ? Math.max(0, Math.round(metadataNumber(metadata, 'seats') ?? 0))
-      : memberCount
+      : memberSeats
   const concurrencyLimit =
     latestSubscription?.plan === 'enterprise'
       ? getBillingConcurrencyLimit(
@@ -482,7 +491,10 @@ async function getDashboardOrganizationSummary(organizationId: string) {
   const [[org], [memberCountRow], [externalCountRow], latestSubscription, provisionings] =
     await Promise.all([
       db.select().from(organization).where(eq(organization.id, organizationId)).limit(1),
-      db.select({ value: count() }).from(member).where(eq(member.organizationId, organizationId)),
+      db
+        .select({ value: count(), seats: memberSeatCount })
+        .from(member)
+        .where(eq(member.organizationId, organizationId)),
       db
         .select({ value: countDistinct(permissions.userId) })
         .from(permissions)
@@ -520,6 +532,7 @@ async function getDashboardOrganizationSummary(organizationId: string) {
     ...buildDashboardOrganizationSummary({
       org,
       memberCount: memberCountRow?.value ?? 0,
+      memberSeats: memberCountRow?.seats ?? 0,
       externalCollaboratorCount: externalCountRow?.value ?? 0,
       latestSubscription,
       provisioning: provisionings.get(organizationId) ?? null,
@@ -565,6 +578,7 @@ export async function listDashboardOrganizations({ search, limit, offset }: Pagi
       .select({
         organizationId: member.organizationId,
         memberCount: count(),
+        memberSeats: memberSeatCount,
         ownerId: sql<string | null>`max(${user.id}) filter (where ${member.role} = 'owner')`,
         ownerName: sql<string | null>`max(${user.name}) filter (where ${member.role} = 'owner')`,
         ownerEmail: sql<string | null>`max(${user.email}) filter (where ${member.role} = 'owner')`,
@@ -632,6 +646,7 @@ export async function listDashboardOrganizations({ search, limit, offset }: Pagi
     const { subscription: _subscription, ...summary } = buildDashboardOrganizationSummary({
       org,
       memberCount: membership?.memberCount ?? 0,
+      memberSeats: membership?.memberSeats ?? 0,
       externalCollaboratorCount: externalCountByOrganization.get(org.id) ?? 0,
       latestSubscription,
       provisioning: provisionings.get(org.id) ?? null,
@@ -781,24 +796,26 @@ export async function getDashboardOrganization(
         ...externalRows.map((row) => row.userId),
       ]),
     ]
-    const [limitRows, spendByOrganization, historicalActorSpend] = await Promise.all([
-      visibleUserIds.length === 0
-        ? Promise.resolve([])
-        : db
-            .select({
-              userId: organizationMemberUsageLimit.userId,
-              limit: organizationMemberUsageLimit.usageLimit,
-            })
-            .from(organizationMemberUsageLimit)
-            .where(
-              and(
-                eq(organizationMemberUsageLimit.organizationId, organizationId),
-                inArray(organizationMemberUsageLimit.userId, visibleUserIds)
-              )
-            ),
-      readDashboardLedgerSpendByUser([window], visibleUserIds),
-      readDashboardHistoricalActorSpend(organizationId, usagePeriod),
-    ])
+    const [limitRows, defaultLimitDollars, spendByOrganization, historicalActorSpend] =
+      await Promise.all([
+        visibleUserIds.length === 0
+          ? Promise.resolve([])
+          : db
+              .select({
+                userId: organizationMemberUsageLimit.userId,
+                usageLimit: organizationMemberUsageLimit.usageLimit,
+              })
+              .from(organizationMemberUsageLimit)
+              .where(
+                and(
+                  eq(organizationMemberUsageLimit.organizationId, organizationId),
+                  inArray(organizationMemberUsageLimit.userId, visibleUserIds)
+                )
+              ),
+        getOrgDefaultMemberUsageLimit(organizationId),
+        readDashboardLedgerSpendByUser([window], visibleUserIds),
+        readDashboardHistoricalActorSpend(organizationId, usagePeriod),
+      ])
     return {
       memberRows,
       externalRows,
@@ -806,6 +823,7 @@ export async function getDashboardOrganization(
       workspaceCountRows,
       configurationIntent,
       limitRows,
+      defaultLimitDollars,
       spendByOrganization,
       historicalActorSpend,
     }
@@ -817,7 +835,19 @@ export async function getDashboardOrganization(
       ? readDashboardEnterpriseSelfServe(organizationId, subscriptionRow)
       : Promise.resolve(null),
   ])
-  const limits = new Map(page.limitRows.map((row) => [row.userId, Number(row.limit)]))
+  const ownLimits = new Map(page.limitRows.map((row) => [row.userId, row]))
+  const capOf = (userId: string, role?: string) => {
+    const cap = resolveOrgMemberUsageLimit({
+      defaultLimit: page.defaultLimitDollars,
+      memberRow: ownLimits.get(userId),
+      isOwner: role === 'owner',
+    })
+    return {
+      usageLimitDollars: cap.memberLimit,
+      effectiveUsageLimitDollars: cap.limit,
+      usageLimitSource: cap.source,
+    }
+  }
   const usageByUser = page.spendByOrganization.get(organizationId) ?? new Map<string, number>()
   const runsOf = (userId: string) => (workflowRuns ? (workflowRuns.byUser.get(userId) ?? 0) : null)
   let historicalUsedDollars = 0
@@ -840,7 +870,7 @@ export async function getDashboardOrganization(
     },
     members: page.memberRows.map((row) => ({
       ...row,
-      usageLimitDollars: limits.get(row.userId) ?? null,
+      ...capOf(row.userId, row.role),
       usageDollars: usageByUser.get(row.userId) ?? 0,
       usageCredits: dollarsToCredits(usageByUser.get(row.userId) ?? 0),
       workflowRuns: runsOf(row.userId),
@@ -848,7 +878,7 @@ export async function getDashboardOrganization(
     externalCollaborators: page.externalRows.map((row) => ({
       ...row,
       workspaceCount: row.workspaceCount,
-      usageLimitDollars: limits.get(row.userId) ?? null,
+      ...capOf(row.userId),
       usageDollars: usageByUser.get(row.userId) ?? 0,
       usageCredits: dollarsToCredits(usageByUser.get(row.userId) ?? 0),
       workflowRuns: runsOf(row.userId),
@@ -951,16 +981,13 @@ export async function updateDashboardEnterpriseSeats(
       .for('update')
       .limit(1)
     if (!subscriptionRow) throw new Error('Active Enterprise subscription not found')
-    const [memberCountRow] = await tx
-      .select({ value: count() })
-      .from(member)
-      .where(eq(member.organizationId, organizationId))
+    const memberSeats = await countMemberSeats(tx, organizationId)
     const pendingSeats = await countPendingSeatInvitations(organizationId, tx)
-    const requiredSeats = (memberCountRow?.value ?? 0) + pendingSeats
+    const requiredSeats = memberSeats + pendingSeats
     // A self-serve contract's seats are its committed baseline; members past it are trued up.
     if (seats < requiredSeats && !isEnterpriseSelfServe(subscriptionRow)) {
       throw new Error(
-        `Seat capacity cannot be below ${requiredSeats} occupied or reserved seats (${memberCountRow?.value ?? 0} members and ${pendingSeats} pending invitations)`
+        `Seat capacity cannot be below ${requiredSeats} occupied or reserved seats (${memberSeats} members and ${pendingSeats} pending invitations)`
       )
     }
     // A pilot's seat cap is its sponsorship's, recorded here under the lock; the metadata intent
@@ -1210,12 +1237,9 @@ export async function updateDashboardEnterpriseSelfServe(
 
     if (!values.enabled) {
       // Off restores the hard seat cap, which the contract webhook refuses below occupied seats.
-      const [memberCountRow] = await tx
-        .select({ value: count() })
-        .from(member)
-        .where(eq(member.organizationId, organizationId))
       const requiredSeats =
-        (memberCountRow?.value ?? 0) + (await countPendingSeatInvitations(organizationId, tx))
+        (await countMemberSeats(tx, organizationId)) +
+        (await countPendingSeatInvitations(organizationId, tx))
       const contractSeats = metadataNumber(toRecord(subscriptionRow.metadata), 'seats') ?? 0
       if (contractSeats < requiredSeats) {
         throw new Error(
@@ -1394,11 +1418,10 @@ export async function updateDashboardOrganizationLimits(
       return true
     }
 
-    const [memberCountRow] = await tx
-      .select({ value: count() })
-      .from(member)
-      .where(eq(member.organizationId, organizationId))
-    const teamEconomics = getTeamOrganizationEconomics(subscriptionRow, memberCountRow?.value ?? 0)
+    const teamEconomics = getTeamOrganizationEconomics(
+      subscriptionRow,
+      await countMemberSeats(tx, organizationId)
+    )
     const planAllowance = teamEconomics?.planAllowanceDollars ?? 0
     if (!(await getOrganizationBillingPolicy(tx, organizationId)).policy.adminLimitEditable) {
       throw new Error(SPONSORED_TEAM_LIMIT_EDIT_REFUSAL)
@@ -1499,13 +1522,9 @@ export async function grantDashboardOrganizationBalance(
               desc(subscription.id)
             )
             .limit(1)
-          const [memberCountRow] = await tx
-            .select({ value: count() })
-            .from(member)
-            .where(eq(member.organizationId, organizationId))
           const teamEconomics = getTeamOrganizationEconomics(
             subscriptionRow,
-            memberCountRow?.value ?? 0
+            await countMemberSeats(tx, organizationId)
           )
           const planAllowanceDollars = teamEconomics?.planAllowanceDollars ?? 0
           const subscriptionMetadata = toRecord(subscriptionRow?.metadata)
@@ -1590,7 +1609,7 @@ export async function grantDashboardOrganizationBalance(
       resourceType: AuditResourceType.BILLING,
       resourceId: organizationId,
       description: `Admin granted $${amountDollars} in prepaid balance to organization`,
-      metadata: { amountDollars, reason: normalizedReason, operationId },
+      metadata: { organizationId, amountDollars, reason: normalizedReason, operationId },
     })
   }
   return granted
@@ -1860,6 +1879,7 @@ export async function updateDashboardOrganizationMember(
       throw new Error('Use ownership transfer for owners')
     }
     if (values.role) {
+      assertRoleFitsSeatClass(values.role, memberRow.seatClass)
       await tx.update(member).set({ role: values.role }).where(eq(member.id, memberId))
     }
     if (values.usageLimitDollars !== undefined) {
@@ -1907,7 +1927,7 @@ export async function removeDashboardOrganizationMember(
     await reconcileOrganizationSeats({
       organizationId,
       reason: 'admin-member-removed',
-      actorId: actor.id ?? undefined,
+      ...(actor.id ? { actor: { userId: actor.id, audit: { actorId: actor.id } } } : {}),
     })
   } catch {
     // See add path: reconciliation is retry-safe and must not turn a committed
@@ -1956,6 +1976,11 @@ export async function transferDashboardOrganizationOwnership(
     resourceType: AuditResourceType.ORGANIZATION,
     resourceId: organizationId,
     description: 'Admin transferred organization ownership',
-    metadata: { previousOwnerUserId: currentOwner.userId, newOwnerUserId },
+    metadata: {
+      previousOwnerUserId: currentOwner.userId,
+      newOwnerUserId,
+      newOwnerCreditLimitCleared: result.newOwnerCreditLimitCleared,
+      formerOwnerSetToNoLimit: result.formerOwnerSetToNoLimit,
+    },
   })
 }

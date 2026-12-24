@@ -25,7 +25,7 @@ For aggregation across many rows, a one-off transform, or a decision tied to an 
 5. Leave **Auto-run workflow** off for manual runs, or enable it and select at least one **Run after** column.
 6. Select **Save**. Rename the created output columns if needed.
 
-Mapped column values populate the named Start fields. The workflow also receives row context: the row's other non-own-output cells, headers, row ID, table ID/name, and timestamp. When no input mappings are configured, non-own-output columns also supply the input values. Mappings do not restrict which row data the workflow can read.
+Mapped column values populate the named Start fields. The workflow also receives row context: the row's cells other than this group's output columns, their column headers, the row ID, the table ID and name, and a timestamp. When no input mappings are configured, those cells supply the Start input values by column name. Mappings do not restrict which row data the workflow can read.
 
 The group writes selected outputs automatically; unselected outputs are not added as group result columns. Table blocks inside the workflow can make additional changes to rows.
 
@@ -64,7 +64,7 @@ Table-wide controls honor the active filter and use **filtered rows** in their l
 
 Auto-run initially skips completed, errored, or cancelled attempts; errors do not retry continuously without a change. Changing a satisfied dependency or clearing an output can re-arm automatic work downstream. Changes during execution can cancel or restart dependent work and incur additional run cost.
 
-Normal table-run coordination avoids overlapping group work on the same row, but it is not a guarantee against edits, independent workflow writes, or degraded coordination. Do not use the run controls as an atomic row-claim mechanism.
+Sim normally avoids running the same group on a row twice at once, but this is not guaranteed, and edits or writes from other workflows can change the row during a run. Don't rely on the run controls to give one run exclusive use of a row.
 
 ## Execution states
 
@@ -85,9 +85,9 @@ The running-count control shows active work. Select **Stop all** to cancel activ
 
 ## Inspect and retry a run
 
-Open a cell's menu and select **View execution** to inspect available block inputs, outputs, timing, status, and costs in its [run trace](/logs-debugging). On an error, check the resolved inputs and the failing step, then correct the configuration or data.
+Open a cell's menu and select **View execution** to inspect block inputs, outputs, timing, status, and costs in its [run trace](/logs-debugging).
 
-Select **Re-run cell** to run the group again for that row. Its selected outputs update as results arrive. For a wider retry, choose the appropriate group-header action and check its filter and row scope before starting.
+Select **Re-run cell** to run the group again for that row, or use the group header's run menu for more rows.
 
 ## Related docs
 

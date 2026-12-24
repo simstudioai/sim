@@ -20,17 +20,19 @@ import { ArrowLeft, ChevronDown, Eye, EyeOff } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
+import { SEAT_CLASS_OPTIONS } from '@/components/permissions'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import type { SsoProviderView, SsoRegistrationBody } from '@/lib/api/contracts/auth'
+import { SSO_TRUSTED_PROVIDERS } from '@/lib/auth/sso/constants'
+import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { REDACTED_MARKER } from '@/lib/core/security/redaction'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { SettingsField } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { SettingRow } from '@/ee/components/setting-row'
-import { SSO_TRUSTED_PROVIDERS } from '@/ee/sso/constants'
 import { useConfigureSSO } from '@/ee/sso/hooks/sso'
 
 const logger = createLogger('SSO')
@@ -114,7 +116,7 @@ function ClientSecretField({
       <ChipInput
         id={CLIENT_SECRET_FIELD_ID}
         type='text'
-        placeholder='Enter Client Secret'
+        placeholder='Enter client secret'
         className='min-w-0 flex-1'
         value={value}
         name='sso_client_key'
@@ -188,6 +190,18 @@ const DEFAULT_FORM_DATA = {
   tokenEndpoint: '',
   jwksEndpoint: '',
   jitProvisioningEnabled: true,
+  jitSeatClass: 'platform' as SeatClass,
+}
+
+type SeatClass = NonNullable<SsoProviderView['jitSeatClass']>
+
+function firstSignInText(isAutomatic: boolean, seatClass: SeatClass): string {
+  if (!isAutomatic) {
+    return 'Invite or provision new members before they sign in. Existing members keep their access.'
+  }
+  return seatClass === 'search'
+    ? 'New users join as Members with Sim Search only and use no seat.'
+    : 'New users join as Members and use a seat. Grant workspace access separately.'
 }
 
 interface SsoProviderSettingsProps {
@@ -219,6 +233,7 @@ export function SsoProviderSettings({
   onMakePrimary,
 }: SsoProviderSettingsProps) {
   const existingJitProvisioningEnabled = existingProvider?.jitProvisioningEnabled ?? true
+  const { instanceOrganization } = useDeploymentShape()
   const configureSSOMutation = useConfigureSSO()
 
   const [isEditing, setIsEditing] = useState(false)
@@ -276,9 +291,9 @@ export function SsoProviderSettings({
   const validateDomain = (value: string): string[] => {
     const out: string[] = []
     if (!value || !value.trim()) return ['Domain is required.']
-    if (/^https?:\/\//i.test(value.trim())) out.push('Do not include protocol (https://).')
+    if (/^https?:\/\//i.test(value.trim())) out.push('Leave out the protocol (https://).')
     if (!/^[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(value.trim()))
-      out.push('Enter a valid domain like company.com')
+      out.push('Enter a valid domain, like company.com')
     return out
   }
 
@@ -311,14 +326,14 @@ export function SsoProviderSettings({
       newErrors.clientSecret =
         hasStoredClientSecret && !isReplacingClientSecret
           ? []
-          : validateRequired('Client Secret', data.clientSecret)
+          : validateRequired('Client secret', data.clientSecret)
       if (!data.scopes || !data.scopes.trim()) {
-        newErrors.scopes = ['Scopes are required for OIDC providers']
+        newErrors.scopes = ['Scopes are required.']
       }
     } else if (providerType === 'saml') {
       newErrors.entryPoint = validateIssuerUrl(data.entryPoint || '')
       if (!newErrors.entryPoint.length && !data.entryPoint) {
-        newErrors.entryPoint = ['Entry Point URL is required for SAML providers']
+        newErrors.entryPoint = ['Entry point URL is required.']
       }
       newErrors.cert = validateRequired('Certificate', data.cert)
     }
@@ -364,6 +379,7 @@ export function SsoProviderSettings({
               domain: formData.domain,
               orgId: organizationId,
               jitProvisioningEnabled: formData.jitProvisioningEnabled,
+              jitSeatClass: formData.jitSeatClass,
               mapping: {
                 id: formData.mapId.trim() || OIDC_DEFAULT_MAPPING.id,
                 email: formData.mapEmail.trim() || OIDC_DEFAULT_MAPPING.email,
@@ -394,6 +410,7 @@ export function SsoProviderSettings({
               domain: formData.domain,
               orgId: organizationId,
               jitProvisioningEnabled: formData.jitProvisioningEnabled,
+              jitSeatClass: formData.jitSeatClass,
               mapping: {
                 id: formData.mapId.trim() || SAML_DEFAULT_MAPPING.id,
                 email: formData.mapEmail.trim() || SAML_DEFAULT_MAPPING.email,
@@ -420,7 +437,7 @@ export function SsoProviderSettings({
       setShowAdvanced(false)
       setIsReplacingClientSecret(false)
     } catch (err) {
-      const message = getErrorMessage(err, 'Unknown error occurred')
+      const message = getErrorMessage(err, 'Failed to save identity provider')
       toast.error(message)
       logger.error('Failed to configure SSO provider', { error: err })
     }
@@ -523,6 +540,7 @@ export function SsoProviderSettings({
         tokenEndpoint,
         jwksEndpoint,
         jitProvisioningEnabled: existingProvider.jitProvisioningEnabled ?? true,
+        jitSeatClass: existingProvider.jitSeatClass ?? 'platform',
       }
       setFormData(snapshot)
       setOriginalFormData(snapshot)
@@ -589,13 +607,13 @@ export function SsoProviderSettings({
                 value={providerCallbackUrl}
                 copyLabel='Copy callback URL'
               />
-              <p className='text-[var(--text-muted)] text-caption'>
-                Configure this in your identity provider
+              <p className='text-caption text-[var(--text-muted)]'>
+                Add this to your identity provider.
               </p>
             </SettingRow>
 
             {existingProvider.providerType === 'saml' && (
-              <SettingRow label='SP Entity ID' htmlFor='sso-entity-id'>
+              <SettingRow label='SP entity ID' htmlFor='sso-entity-id'>
                 <ChipCopyInput id='sso-entity-id' value={getBaseUrl()} copyLabel='Copy entity ID' />
               </SettingRow>
             )}
@@ -607,8 +625,8 @@ export function SsoProviderSettings({
                   value={`${getBaseUrl()}/sso/launch/${encodedProviderId}`}
                   copyLabel='Copy initiate login URL'
                 />
-                <p className='text-[var(--text-muted)] text-caption'>
-                  Configure this in your identity provider to open Sim from its app dashboard
+                <p className='text-caption text-[var(--text-muted)]'>
+                  Add this to your identity provider to open Sim from its app dashboard.
                 </p>
               </SettingRow>
             )}
@@ -620,7 +638,7 @@ export function SsoProviderSettings({
                   value={`${getBaseUrl()}/sso?provider=${encodedProviderId}`}
                   copyLabel='Copy test sign-in link'
                 />
-                <p className='text-[var(--text-muted)] text-caption'>
+                <p className='text-caption text-[var(--text-muted)]'>
                   {`People at ${existingProvider.domain} still sign in through the primary provider. Share this link to try this one first.`}
                 </p>
               </SettingRow>
@@ -633,13 +651,14 @@ export function SsoProviderSettings({
             label='On first SSO sign-in'
             labelTooltip='SCIM provisioning rules can turn off automatic membership.'
           >
-            <p className='text-[var(--text-body)] text-small'>
+            <p className='text-small text-[var(--text-body)]'>
               {existingJitProvisioningEnabled ? 'Automatic' : 'Invite only'}
             </p>
-            <p className='text-[var(--text-muted)] text-caption'>
-              {existingJitProvisioningEnabled
-                ? 'New users join as Members and use a seat. Grant workspace access separately.'
-                : 'Invite or provision new members before they sign in. Existing members keep their access.'}
+            <p className='text-caption text-[var(--text-muted)]'>
+              {firstSignInText(
+                existingJitProvisioningEnabled,
+                existingProvider?.jitSeatClass ?? 'platform'
+              )}
             </p>
           </SettingRow>
         </SettingsSection>
@@ -675,7 +694,7 @@ export function SsoProviderSettings({
           type='text'
           name='fakeusernameremembered'
           autoComplete='username'
-          className='-left-[9999px] pointer-events-none absolute opacity-0'
+          className='pointer-events-none absolute -left-[9999px] opacity-0'
           tabIndex={-1}
           readOnly
         />
@@ -683,7 +702,7 @@ export function SsoProviderSettings({
           type='password'
           name='fakepasswordremembered'
           autoComplete='current-password'
-          className='-left-[9999px] pointer-events-none absolute opacity-0'
+          className='pointer-events-none absolute -left-[9999px] opacity-0'
           tabIndex={-1}
           readOnly
         />
@@ -691,7 +710,7 @@ export function SsoProviderSettings({
           type='email'
           name='fakeemailremembered'
           autoComplete='email'
-          className='-left-[9999px] pointer-events-none absolute opacity-0'
+          className='pointer-events-none absolute -left-[9999px] opacity-0'
           tabIndex={-1}
           readOnly
         />
@@ -715,7 +734,7 @@ export function SsoProviderSettings({
         <fieldset disabled={configureSSOMutation.isPending} className='flex min-w-0 flex-col gap-7'>
           {!existingProvider && (
             <div className='flex flex-wrap items-center justify-between gap-2'>
-              <p className='text-[var(--text-muted)] text-caption'>
+              <p className='text-caption text-[var(--text-muted)]'>
                 Use a verified email domain for this connection.
               </p>
               <Chip onClick={onOpenDomains}>Manage domains</Chip>
@@ -759,7 +778,7 @@ export function SsoProviderSettings({
                       value={formData.providerId}
                       copyLabel='Copy provider ID'
                     />
-                    <p className='text-[var(--text-muted)] text-caption'>
+                    <p className='text-caption text-[var(--text-muted)]'>
                       Cannot be changed after saving.
                     </p>
                   </>
@@ -773,7 +792,7 @@ export function SsoProviderSettings({
                       placeholder='Select or enter a provider ID'
                       editable
                     />
-                    <p className='text-[var(--text-muted)] text-caption'>
+                    <p className='text-caption text-[var(--text-muted)]'>
                       Unique across Sim, e.g. acme-entra. Cannot be changed later.
                     </p>
                   </>
@@ -839,7 +858,7 @@ export function SsoProviderSettings({
                     <ChipInput
                       id='sso-client-id'
                       type='text'
-                      placeholder='Enter Client ID'
+                      placeholder='Enter client ID'
                       value={formData.clientId}
                       name='sso_client_identifier'
                       autoComplete='off'
@@ -912,8 +931,8 @@ export function SsoProviderSettings({
                               onChange={(e) => handleInputChange('scopes', e.target.value)}
                               error={showErrors && errors.scopes.length > 0}
                             />
-                            <p className='text-[var(--text-muted)] text-caption'>
-                              Comma-separated list of OIDC scopes to request
+                            <p className='text-caption text-[var(--text-muted)]'>
+                              Comma-separated.
                             </p>
                           </SettingRow>
                           <SettingRow
@@ -959,9 +978,6 @@ export function SsoProviderSettings({
                               spellCheck={false}
                               onChange={(e) => handleInputChange('jwksEndpoint', e.target.value)}
                             />
-                            <p className='text-[var(--text-muted)] text-caption'>
-                              Only needed if your provider doesn’t publish them.
-                            </p>
                           </SettingRow>
                         </div>
                       </ExpandableContent>
@@ -1025,11 +1041,11 @@ export function SsoProviderSettings({
                     <Expandable expanded={showAdvanced}>
                       <ExpandableContent id='sso-advanced'>
                         <div className='flex flex-col gap-4.5 pt-2'>
-                          <SettingRow label='Audience (Entity ID)' htmlFor='sso-audience' optional>
+                          <SettingRow label='Audience (entity ID)' htmlFor='sso-audience' optional>
                             <ChipInput
                               id='sso-audience'
                               type='text'
-                              placeholder='Enter Audience'
+                              placeholder='Enter audience'
                               value={formData.audience}
                               autoComplete='off'
                               autoCapitalize='none'
@@ -1084,7 +1100,7 @@ export function SsoProviderSettings({
                           <SettingRow label='IdP metadata XML' htmlFor='sso-metadata' optional>
                             <ChipTextarea
                               id='sso-metadata'
-                              placeholder='Paste IDP metadata XML here'
+                              placeholder='Paste IdP metadata XML'
                               value={formData.idpMetadata}
                               autoComplete='off'
                               autoCapitalize='none'
@@ -1110,22 +1126,19 @@ export function SsoProviderSettings({
                   value={callbackUrl}
                   copyLabel='Copy callback URL'
                 />
-                <p className='text-[var(--text-muted)] text-caption'>
-                  Configure this in your identity provider
+                <p className='text-caption text-[var(--text-muted)]'>
+                  Add this to your identity provider.
                 </p>
               </SettingRow>
 
               {/** Sim publishes no SP metadata document; these are the values it would carry. */}
               {isSaml && (
-                <SettingRow label='SP Entity ID' htmlFor='sso-entity-id'>
+                <SettingRow label='SP entity ID' htmlFor='sso-entity-id'>
                   <ChipCopyInput
                     id='sso-entity-id'
                     value={getBaseUrl()}
                     copyLabel='Copy entity ID'
                   />
-                  <p className='text-[var(--text-muted)] text-caption'>
-                    Use this as Sim's entity ID in your identity provider.
-                  </p>
                 </SettingRow>
               )}
 
@@ -1180,8 +1193,8 @@ export function SsoProviderSettings({
                           spellCheck={false}
                           onChange={(e) => handleInputChange('mapId', e.target.value)}
                         />
-                        <p className='text-[var(--text-muted)] text-caption'>
-                          Must be stable and unique per user — changing it later re-links accounts.
+                        <p className='text-caption text-[var(--text-muted)]'>
+                          Must be stable and unique per user. Changing it later re-links accounts.
                         </p>
                       </SettingRow>
                     </div>
@@ -1207,12 +1220,20 @@ export function SsoProviderSettings({
                   { value: 'invite-only', label: 'Invite only' },
                 ]}
               />
-              <p className='text-[var(--text-muted)] text-caption'>
-                {formData.jitProvisioningEnabled
-                  ? 'New users join as Members and use a seat. Grant workspace access separately.'
-                  : 'Invite or provision new members before they sign in. Existing members keep their access.'}
+              <p className='text-caption text-[var(--text-muted)]'>
+                {firstSignInText(formData.jitProvisioningEnabled, formData.jitSeatClass)}
               </p>
             </SettingRow>
+            {formData.jitProvisioningEnabled && !instanceOrganization && (
+              <SettingRow label='Access for new members'>
+                <ChipSwitch
+                  value={formData.jitSeatClass}
+                  onChange={(value) => handleInputChange('jitSeatClass', value)}
+                  aria-label='Access for new SSO members'
+                  options={SEAT_CLASS_OPTIONS}
+                />
+              </SettingRow>
+            )}
           </SettingsSection>
         </fieldset>
       </form>

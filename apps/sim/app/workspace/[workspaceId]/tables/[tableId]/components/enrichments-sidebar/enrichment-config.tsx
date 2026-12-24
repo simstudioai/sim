@@ -232,7 +232,7 @@ export function EnrichmentConfig({
 
   return (
     <div className='flex h-full flex-col'>
-      <div className='flex min-h-[48px] items-center justify-between border-[var(--border)] border-b px-3 py-[8.5px] max-md:pointer-coarse:py-0.5'>
+      <div className='flex min-h-[48px] items-center justify-between border-b border-[var(--border)] px-3 py-[8.5px] max-md:pointer-coarse:py-0.5'>
         <div className='flex min-w-0 items-center gap-1.5'>
           <Button
             variant='ghost'
@@ -244,7 +244,7 @@ export function EnrichmentConfig({
           >
             <ArrowLeft className='size-[14px]' />
           </Button>
-          <OverflowText label={enrichment.name} className='text-[var(--text-primary)] text-small' />
+          <OverflowText label={enrichment.name} className='text-small text-[var(--text-primary)]' />
         </div>
         <Button
           variant='ghost'
@@ -258,11 +258,11 @@ export function EnrichmentConfig({
         </Button>
       </div>
 
-      <div className='flex-1 overflow-y-auto overflow-x-hidden px-2 pt-3 pb-2 [overflow-anchor:none]'>
+      <div className='flex-1 overflow-x-hidden overflow-y-auto px-2 pt-3 pb-2 [overflow-anchor:none]'>
         <div className='flex flex-col gap-[9.5px]'>
-          <Label className='flex items-baseline gap-1.5 whitespace-nowrap pl-0.5'>Inputs</Label>
+          <Label className='flex items-baseline gap-1.5 pl-0.5 whitespace-nowrap'>Inputs</Label>
           {enrichment.inputs.length === 0 ? (
-            <p className='pl-0.5 text-[var(--text-tertiary)] text-caption'>No inputs needed</p>
+            <p className='pl-0.5 text-caption text-[var(--text-tertiary)]'>No inputs needed</p>
           ) : (
             <div className='flex flex-col gap-2'>
               {enrichment.inputs.map((input) => (
@@ -368,7 +368,7 @@ export function EnrichmentConfig({
         )}
       </div>
 
-      <div className='flex items-center justify-end gap-2 border-[var(--border)] border-t px-2 py-3'>
+      <div className='flex items-center justify-end gap-2 border-t border-[var(--border)] px-2 py-3'>
         <Button
           variant='default'
           size='sm'

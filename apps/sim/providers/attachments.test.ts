@@ -12,8 +12,8 @@ import {
   formatAttachmentSizes,
   formatMessagesForProvider,
   getProviderAttachmentMaxBytes,
-  INLINE_ATTACHMENT_THRESHOLD_BYTES,
   inferAttachmentMimeType,
+  INLINE_ATTACHMENT_THRESHOLD_BYTES,
   isProviderAttachmentFilenameModelBound,
   LARGE_FILE_PATH_THRESHOLD_BYTES,
   prepareProviderAttachments,
@@ -266,6 +266,16 @@ describe('provider attachments', () => {
           },
         },
       },
+    ])
+  })
+
+  it('adds text to a Bedrock document message without any, which Converse refuses', () => {
+    expect(buildBedrockMessageContent('', [pdfFile], 'bedrock')).toMatchObject([
+      { text: expect.stringMatching(/\S/) },
+      { document: { format: 'pdf' } },
+    ])
+    expect(buildBedrockMessageContent('', [imageFile], 'bedrock')).toMatchObject([
+      { image: { format: 'png' } },
     ])
   })
 

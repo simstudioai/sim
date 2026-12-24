@@ -188,8 +188,7 @@ async function formatTeamsGraphNotification(
   if (!chatId || !messageId) {
     const collectionMatch = resource.match(/chats\/([^/]+)\/messages$/)
     const rdId = ((body?.value as unknown[])?.[0] as Record<string, unknown>)?.resourceData as
-      | Record<string, unknown>
-      | undefined
+      Record<string, unknown> | undefined
     const rdIdValue = rdId?.id as string | undefined
     if (collectionMatch && rdIdValue) {
       chatId = collectionMatch[1]
@@ -431,8 +430,7 @@ async function formatTeamsGraphNotification(
                         { maxBytes: MAX_TEAMS_MESSAGE_BYTES, label: 'Teams attachment metadata' }
                       )
                       const downloadUrl = metadata['@microsoft.graph.downloadUrl'] as
-                        | string
-                        | undefined
+                        string | undefined
 
                       if (downloadUrl) {
                         const downloadRes = await fetchWithDNSPinning(
@@ -576,6 +574,14 @@ async function formatTeamsGraphNotification(
   }
 }
 
+/**
+ * The chat a Teams chat subscription watches. `triggerChatId` is the trigger's field id; webhooks
+ * deployed before that field was renamed store the chat under `chatId`.
+ */
+export function getTeamsSubscriptionChatId(config: Record<string, unknown>): string | undefined {
+  return (config.triggerChatId || config.chatId) as string | undefined
+}
+
 export const microsoftTeamsHandler: WebhookProviderHandler = {
   handleChallenge(_body: unknown, request: NextRequest, requestId: string) {
     const url = new URL(request.url)
@@ -699,7 +705,7 @@ export const microsoftTeamsHandler: WebhookProviderHandler = {
     }
 
     const credentialId = config.credentialId as string | undefined
-    const chatId = config.chatId as string | undefined
+    const chatId = getTeamsSubscriptionChatId(config)
 
     if (!credentialId) {
       logger.warn(`Missing credentialId for Teams chat subscription ${webhook.id}`, { requestId })
@@ -785,7 +791,7 @@ export const microsoftTeamsHandler: WebhookProviderHandler = {
         })
 
         let userFriendlyMessage = 'Failed to create Teams subscription'
-        if (res.status === 401 || res.status === 403) {
+        if (res.status === 401) {
           userFriendlyMessage =
             'Authentication failed. Please reconnect your Microsoft Teams account and ensure you have the necessary permissions.'
         } else if (res.status === 404) {

@@ -60,7 +60,7 @@ export function ReplacementControls({
       )}
 
       <div className='flex items-center justify-between gap-2 max-md:flex-wrap'>
-        <span className='text-[var(--text-muted)] text-xs'>
+        <span className='text-xs text-[var(--text-muted)]'>
           {eligibleCount} replaceable match{eligibleCount === 1 ? '' : 'es'}
         </span>
         <div className='flex shrink-0 gap-1.5 max-md:ml-auto'>

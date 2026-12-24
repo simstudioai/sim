@@ -8,8 +8,8 @@ import {
 import { createLogger } from '@sim/logger'
 import {
   getTransientDatabaseFailure,
-  type TransientDatabaseFailureClass,
   toError,
+  type TransientDatabaseFailureClass,
 } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { randomInt } from '@sim/utils/random'
@@ -68,9 +68,9 @@ import {
   CONNECTOR_AUTO_DISABLED_ERROR,
   CONNECTOR_FAILURE_BACKOFF_CAP_MINUTES,
   CONNECTOR_SYNC_MAX_DURATION_SECONDS,
+  connectorFailureBackoffMinutes,
   CREDENTIAL_REMOVED_SYNC_ERROR,
   CREDENTIAL_REVOKED_SYNC_ERROR,
-  connectorFailureBackoffMinutes,
   EGRESS_RETRY_DELAY_MS,
   MAX_CONSECUTIVE_FAILURES,
 } from '@/lib/knowledge/connectors/sync-limits'
@@ -80,12 +80,12 @@ import {
   buildSyncUnscheduledUpdate,
   createContentSyncLease,
   holdsSyncLockToken,
-  LOCKABLE_CONNECTOR_STATUSES,
   leaseTransaction,
+  LOCKABLE_CONNECTOR_STATUSES,
   RUNNABLE_CONNECTOR_STATUSES,
+  stillHoldsSyncLock,
   SyncLockLostException,
   type SyncRunLease,
-  stillHoldsSyncLock,
 } from '@/lib/knowledge/connectors/sync-lock'
 import {
   type KnowledgeBaseOwner,
@@ -93,9 +93,8 @@ import {
   restoreWorkspaceDocumentAcls,
 } from '@/lib/knowledge/connectors/sync-persistence'
 import {
-  ConnectorDeletedException,
-  ConnectorSyncCapacityError,
   checkSyncTargetPresence,
+  ConnectorDeletedException,
   countLiveConnectorDocuments,
   keepsRecordedDocCount,
   RETRY_WINDOW_DAYS,
@@ -109,6 +108,7 @@ import { isCredentialRevocationError } from '@/lib/oauth/refresh-error-codes'
 import { isWorkspaceRetired } from '@/lib/workspaces/retirement/state'
 import { connectorHasAuthSource, connectorUsesCredential } from '@/connectors/auth'
 import { CONNECTOR_REGISTRY } from '@/connectors/registry.server'
+import { ConnectorSyncCapacityError } from '@/connectors/source-error'
 import type {
   ConnectorAuthConfig,
   ConnectorConfig,

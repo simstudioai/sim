@@ -37,6 +37,21 @@ function workspacePermissionSatisfies(
 }
 
 /**
+ * The caller's permission on the workspace that owns a file. A caller acting for one workspace
+ * holds none on another, and one acting for no workspace (`null`) holds none at all: an
+ * unattended run authorizes as the workspace's billed account, an organization owner whose grants
+ * reach every workspace in the organization. `undefined` leaves the caller unbound.
+ */
+async function ownerWorkspacePermission(
+  userId: string,
+  ownerWorkspaceId: string,
+  actingWorkspaceId: string | null | undefined
+): Promise<WorkspacePermission | null> {
+  if (actingWorkspaceId !== undefined && ownerWorkspaceId !== actingWorkspaceId) return null
+  return getUserEntityPermissions(userId, 'workspace', ownerWorkspaceId)
+}
+
+/**
  * Lookup the workspace-scoped binding for a storage key.
  *
  * Matches either context stored under the `workspace/` prefix rather than
@@ -101,6 +116,9 @@ async function lookupWorkspaceFileByKey(
  * @param userId The authenticated user ID
  * @param customConfig Optional custom storage configuration
  * @param context Optional explicit storage context
+ * @param options.workspaceId The workspace the caller acts for. When set, a workspace grant counts
+ * only on this workspace; `null` means no workspace, so no workspace grant counts. Personal
+ * ownership (such as a Copilot output) is unaffected either way.
  * @returns Promise<boolean> True if user has access, false otherwise
  */
 export async function verifyFileAccess(
@@ -108,7 +126,11 @@ export async function verifyFileAccess(
   userId: string,
   customConfig?: StorageConfig,
   context?: StorageContext | 'general',
-  options?: { requireWrite?: boolean; knowledgeAccess?: KnowledgeFileAccess }
+  options?: {
+    requireWrite?: boolean
+    knowledgeAccess?: KnowledgeFileAccess
+    workspaceId?: string | null
+  }
 ): Promise<boolean> {
   /** Prefix-based context checks below would read `og-images/../workspace/...` as public. */
   if (hasDotSegment(cloudKey)) return false
@@ -121,12 +143,17 @@ export async function verifyFileAccess(
   )
     return false
   const requireWrite = options?.requireWrite ?? false
+  const actingWorkspaceId = options?.workspaceId
   try {
     const canonical = await getFileMetadataByKey(cloudKey, undefined, { includeDeleted: true })
     if (canonical?.projectId != null || canonical?.context === 'project') return false
     if (canonical && isWorkspaceScopedContext(canonical.context)) {
       if (canonical.deletedAt || !canonical.workspaceId) return false
-      const permission = await getUserEntityPermissions(userId, 'workspace', canonical.workspaceId)
+      const permission = await ownerWorkspacePermission(
+        userId,
+        canonical.workspaceId,
+        actingWorkspaceId
+      )
       return workspacePermissionSatisfies(permission, requireWrite)
     }
     const keyContext = inferContextFromKey(cloudKey)
@@ -135,10 +162,16 @@ export async function verifyFileAccess(
     if (keyContext === 'knowledge-base') {
       return requireWrite
         ? verifyKBFileWriteAccess(cloudKey, userId)
-        : verifyKBFileAccess(cloudKey, userId, options?.knowledgeAccess)
+        : verifyKBFileAccess(cloudKey, userId, actingWorkspaceId, options?.knowledgeAccess)
     }
     if (context === 'general') {
-      return await verifyRegularFileAccess(cloudKey, userId, customConfig, requireWrite)
+      return await verifyRegularFileAccess(
+        cloudKey,
+        userId,
+        actingWorkspaceId,
+        customConfig,
+        requireWrite
+      )
     }
 
     // Infer context from key if not explicitly provided
@@ -159,12 +192,18 @@ export async function verifyFileAccess(
 
     // 1. Workspace / mothership files: Check database first (most reliable for both local and cloud)
     if (isWorkspaceScopedContext(inferredContext)) {
-      return await verifyWorkspaceFileAccess(cloudKey, userId, customConfig, requireWrite)
+      return await verifyWorkspaceFileAccess(
+        cloudKey,
+        userId,
+        actingWorkspaceId,
+        customConfig,
+        requireWrite
+      )
     }
 
     // 2. Execution files: workspace_id/workflow_id/execution_id/filename
     if (inferredContext === 'execution') {
-      return await verifyExecutionFileAccess(cloudKey, userId, requireWrite)
+      return await verifyExecutionFileAccess(cloudKey, userId, actingWorkspaceId, requireWrite)
     }
 
     // 3. Copilot files: Check database first, then metadata, then path pattern (legacy)
@@ -176,17 +215,29 @@ export async function verifyFileAccess(
     if (inferredContext === 'knowledge-base') {
       return requireWrite
         ? verifyKBFileWriteAccess(cloudKey, userId)
-        : verifyKBFileAccess(cloudKey, userId, options?.knowledgeAccess)
+        : verifyKBFileAccess(cloudKey, userId, actingWorkspaceId, options?.knowledgeAccess)
     }
 
     // 5. Chat files: chat/filename
     if (inferredContext === 'chat') {
-      return await verifyChatFileAccess(cloudKey, userId, customConfig, requireWrite)
+      return await verifyChatFileAccess(
+        cloudKey,
+        userId,
+        actingWorkspaceId,
+        customConfig,
+        requireWrite
+      )
     }
 
     // 6. Regular uploads: UUID-filename or timestamp-filename
     // Check metadata for userId/workspaceId, or database for workspace files
-    return await verifyRegularFileAccess(cloudKey, userId, customConfig, requireWrite)
+    return await verifyRegularFileAccess(
+      cloudKey,
+      userId,
+      actingWorkspaceId,
+      customConfig,
+      requireWrite
+    )
   } catch (error) {
     logger.error('Error verifying file access:', { cloudKey, userId, error })
     // Deny access on error to be safe
@@ -213,6 +264,7 @@ async function isRetainedVersionKey(cloudKey: string, userId: string): Promise<b
 async function verifyWorkspaceFileAccess(
   cloudKey: string,
   userId: string,
+  actingWorkspaceId: string | null | undefined,
   customConfig?: StorageConfig,
   requireWrite = false
 ): Promise<boolean> {
@@ -234,10 +286,10 @@ async function verifyWorkspaceFileAccess(
     // Priority 1: Check database (most reliable, works for both local and cloud)
     const workspaceFileRecord = await lookupWorkspaceFileByKey(cloudKey)
     if (workspaceFileRecord) {
-      const permission = await getUserEntityPermissions(
+      const permission = await ownerWorkspacePermission(
         userId,
-        'workspace',
-        workspaceFileRecord.workspaceId
+        workspaceFileRecord.workspaceId,
+        actingWorkspaceId
       )
       if (workspacePermissionSatisfies(permission, requireWrite)) {
         logger.debug('Workspace file access granted (database lookup)', {
@@ -263,7 +315,7 @@ async function verifyWorkspaceFileAccess(
     const workspaceId = metadata.workspaceId
 
     if (workspaceId) {
-      const permission = await getUserEntityPermissions(userId, 'workspace', workspaceId)
+      const permission = await ownerWorkspacePermission(userId, workspaceId, actingWorkspaceId)
       if (workspacePermissionSatisfies(permission, requireWrite)) {
         logger.debug('Workspace file access granted (metadata)', {
           userId,
@@ -370,6 +422,7 @@ async function verifyPublicAssetWriteAccess(
 async function verifyExecutionFileAccess(
   cloudKey: string,
   userId: string,
+  actingWorkspaceId: string | null | undefined,
   requireWrite = false
 ): Promise<boolean> {
   const parts = cloudKey.split('/')
@@ -397,7 +450,7 @@ async function verifyExecutionFileAccess(
     return false
   }
 
-  const permission = await getUserEntityPermissions(userId, 'workspace', workspaceId)
+  const permission = await ownerWorkspacePermission(userId, workspaceId, actingWorkspaceId)
   if (!workspacePermissionSatisfies(permission, requireWrite)) {
     logger.warn('User does not have workspace access for execution file', {
       userId,
@@ -552,6 +605,7 @@ async function resolveKnowledgeFileAccess(
 async function verifyKBFileAccess(
   cloudKey: string,
   userId: string,
+  actingWorkspaceId: string | null | undefined,
   knowledgeAccess?: KnowledgeFileAccess
 ): Promise<boolean> {
   try {
@@ -586,7 +640,11 @@ async function verifyKBFileAccess(
       return false
     }
 
-    const permission = await getUserEntityPermissions(userId, 'workspace', binding.workspaceId)
+    const permission = await ownerWorkspacePermission(
+      userId,
+      binding.workspaceId,
+      actingWorkspaceId
+    )
     if (permission === null) {
       logger.warn('User does not have workspace access for KB file', {
         userId,
@@ -661,6 +719,7 @@ export async function verifyKBFileWriteAccess(cloudKey: string, userId: string):
 async function verifyChatFileAccess(
   cloudKey: string,
   userId: string,
+  actingWorkspaceId: string | null | undefined,
   customConfig?: StorageConfig,
   requireWrite = false
 ): Promise<boolean> {
@@ -675,7 +734,7 @@ async function verifyChatFileAccess(
       return false
     }
 
-    const permission = await getUserEntityPermissions(userId, 'workspace', workspaceId)
+    const permission = await ownerWorkspacePermission(userId, workspaceId, actingWorkspaceId)
     if (!workspacePermissionSatisfies(permission, requireWrite)) {
       logger.warn('User does not have workspace access for chat file', {
         userId,
@@ -701,6 +760,7 @@ async function verifyChatFileAccess(
 async function verifyRegularFileAccess(
   cloudKey: string,
   userId: string,
+  actingWorkspaceId: string | null | undefined,
   customConfig?: StorageConfig,
   requireWrite = false
 ): Promise<boolean> {
@@ -709,10 +769,10 @@ async function verifyRegularFileAccess(
     // This handles legacy files that might not have metadata
     const workspaceFileRecord = await lookupWorkspaceFileByKey(cloudKey)
     if (workspaceFileRecord) {
-      const permission = await getUserEntityPermissions(
+      const permission = await ownerWorkspacePermission(
         userId,
-        'workspace',
-        workspaceFileRecord.workspaceId
+        workspaceFileRecord.workspaceId,
+        actingWorkspaceId
       )
       if (workspacePermissionSatisfies(permission, requireWrite)) {
         logger.debug('Regular file access granted (workspace file from database)', {
@@ -738,8 +798,8 @@ async function verifyRegularFileAccess(
     const fileUserId = metadata.userId
     const workspaceId = metadata.workspaceId
 
-    // If file has userId, verify ownership
-    if (fileUserId) {
+    // A workspace-owned object answers to its workspace when the caller is bound to one.
+    if (fileUserId && !(workspaceId && actingWorkspaceId !== undefined)) {
       if (fileUserId === userId) {
         logger.debug('Regular file access granted (userId match)', { userId, cloudKey })
         return true
@@ -750,7 +810,7 @@ async function verifyRegularFileAccess(
 
     // If file has workspaceId, verify workspace membership
     if (workspaceId) {
-      const permission = await getUserEntityPermissions(userId, 'workspace', workspaceId)
+      const permission = await ownerWorkspacePermission(userId, workspaceId, actingWorkspaceId)
       if (workspacePermissionSatisfies(permission, requireWrite)) {
         logger.debug('Regular file access granted (workspace membership)', {
           userId,
@@ -777,16 +837,18 @@ async function verifyRegularFileAccess(
 }
 
 /**
- * Guard helper for tool routes that download user files from storage.
+ * Guard helper for tool operations that download user files from storage.
  *
- * Validates that `key` is a non-empty string, that `userId` is present, and
- * that the authenticated user owns the file. Returns a 404 `NextResponse` on
- * any failure so callers can `return` it immediately; returns `null` when
- * access is granted.
+ * Validates that `key` is a non-empty string and that the run may read the file: its user has
+ * access and, for a workspace-owned file, the file belongs to the run's workspace. An unattended
+ * run's user is the workspace's billed account, whose grants can reach other workspaces, so every
+ * caller must state the workspace, and a read with none gets no workspace grant (a person's own
+ * files still pass). Returns a 404 `NextResponse` on any failure so callers can
+ * `return` it immediately; returns `null` when access is granted.
  */
 export async function assertToolFileAccess(
   key: unknown,
-  userId: string,
+  reader: { userId: string; workspaceId: string | undefined },
   requestId: string,
   routeLogger: ReturnType<typeof createLogger>
 ): Promise<NextResponse | null> {
@@ -794,9 +856,12 @@ export async function assertToolFileAccess(
     routeLogger.warn('File access check rejected: missing key', { requestId })
     return NextResponse.json({ success: false, error: 'File not found' }, { status: 404 })
   }
-  const hasAccess = await verifyFileAccess(key, userId)
+  const { userId, workspaceId } = reader
+  const hasAccess = await verifyFileAccess(key, userId, undefined, undefined, {
+    workspaceId: workspaceId ?? null,
+  })
   if (!hasAccess) {
-    routeLogger.warn('File access denied for user', { requestId, userId, key })
+    routeLogger.warn('File access denied for user', { requestId, userId, workspaceId, key })
     return NextResponse.json({ success: false, error: 'File not found' }, { status: 404 })
   }
   return null

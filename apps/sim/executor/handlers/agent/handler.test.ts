@@ -16,8 +16,8 @@ import {
   permissionCheckMock,
   permissionCheckMockFns,
 } from '@sim/testing/mocks/permission-check.mock'
-import { providersMock, providersMockFns } from '@sim/testing/mocks/providers.mock'
 import { providersUtilsMock, providersUtilsMockFns } from '@sim/testing/mocks/providers-utils.mock'
+import { providersMock, providersMockFns } from '@sim/testing/mocks/providers.mock'
 import { toolsMock } from '@sim/testing/mocks/tools.mock'
 import {
   workspaceFileSecretProvenanceMock,
@@ -37,7 +37,6 @@ import {
   vi,
 } from 'vitest'
 import { resetDeploymentShape } from '@/lib/core/config/deployment-shape'
-import { classifyFailure } from '@/lib/core/errors/failure-log'
 import type { AgentTurnSession } from '@/lib/memory/agent-turn-session'
 import { SIM_AUTO_SYSTEM_PREAMBLE } from '@/lib/model-router/resolve'
 import * as userFileBase64 from '@/lib/uploads/utils/user-file-base64.server'
@@ -76,7 +75,6 @@ const mockResolveBedrockCredentialSession =
   llmBedrockCredentialMockFns.mockResolveBedrockCredentialSession
 mockImportWorkspaceFileSecretProvenanceForModelView.mockResolvedValue(true)
 providersUtilsMockFns.mockGetProviderFromModel.mockReturnValue('mock-provider')
-providersUtilsMockFns.mockGetApiKey.mockReturnValue('mock-api-key')
 
 process.env.NEXT_PUBLIC_APP_URL = 'http://localhost:3000'
 
@@ -95,7 +93,7 @@ vi.mock('@/lib/internal/mcp/discover-tools', () => ({
   discoverMcpToolsForOperation: mockDiscoverMcpToolsForOperation,
 }))
 
-vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
+vi.mock('@/lib/permission-groups/permission-check', () => permissionCheckMock)
 
 vi.mock(
   '@/lib/uploads/contexts/workspace/file-secret-provenance',
@@ -359,6 +357,17 @@ describe('AgentBlockHandler', () => {
       expect(mockExecuteProviderRequest).toHaveBeenCalledOnce()
     })
 
+    it('keeps the cloud account a decision model runs in', async () => {
+      const cloud = { vertexProject: 'acme-project', vertexLocation: 'eu' }
+      mockGetProviderFromModel.mockReturnValue('vertex')
+      await handler.execute(mockContext, mockBlock, {
+        ...inputs,
+        ...cloud,
+        model: 'vertex/gemini-decision-2',
+      })
+      expect(mockExecuteProviderRequest.mock.calls[0][1]).toMatchObject(cloud)
+    })
+
     it.each(['evaluationState', 'evaluationQuestions'] as const)(
       'projects secrets in %s before the provider boundary',
       async (field) => {
@@ -383,6 +392,113 @@ describe('AgentBlockHandler', () => {
         expect(request.apiKey).toBe('test-key')
       }
     )
+
+    describe('with files', () => {
+      const receipt = {
+        id: 'receipt',
+        name: 'receipt.pdf',
+        url: '/files/receipt.pdf',
+        size: 8,
+        type: 'application/pdf',
+        key: 'workspace/test-workspace/receipt.pdf',
+        base64: 'Zm9yZ2Vk',
+      }
+      const stored = 'JVBERi0xLjQ='
+      const source = {
+        fileId: 'source',
+        key: 'workspace/test-workspace/source.csv',
+        context: 'workspace' as const,
+      }
+      const hydrate = (generatedFrom?: typeof source) =>
+        vi
+          .spyOn(userFileBase64, 'hydrateUserFilesWithBase64')
+          .mockImplementation(async (value, options) => {
+            const files = value as (typeof receipt)[]
+            for (const file of files) {
+              if (generatedFrom) await options.onServableFileContributors?.(file, [generatedFrom])
+            }
+            return files.map((file) => ({ ...file, base64: stored })) as typeof value
+          })
+
+      it('sends a decision model that reads files their bytes from storage beside the state', async () => {
+        const read = hydrate()
+        mockGetProviderFromModel.mockReturnValue('google')
+        await handler.execute(mockContext, mockBlock, {
+          ...inputs,
+          model: 'gemini-decision-2',
+          files: [receipt],
+        })
+        expect(mockExecuteProviderRequest.mock.calls[0][1].evaluation).toEqual({
+          state: 'Task complete',
+          questions,
+          files: [expect.objectContaining({ key: receipt.key, base64: stored })],
+        })
+        expect(read.mock.calls[0][0]).toEqual([
+          expect.objectContaining({ key: receipt.key, base64: undefined }),
+        ])
+      })
+
+      it('shows a file name resolved from a secret as its placeholder', async () => {
+        const registry = new ResolvedSecretTraceRegistry([
+          { name: 'PRIVATE_TEXT', plaintext: 'private value', encryptedValue: 'encrypted' },
+        ])
+        const path = ['files', '0', 'name']
+        registry.recordResolvedAtInputPath('PRIVATE_TEXT', 'private value', path)
+        registry.recordResolvedInputProjection(path, 'private value', '{{PRIVATE_TEXT}}')
+        mockContext.resolvedSecretTraceRegistry = registry
+        hydrate()
+        mockGetProviderFromModel.mockReturnValue('google')
+        await handler.execute(mockContext, mockBlock, {
+          ...inputs,
+          model: 'gemini-decision-2',
+          files: [{ ...receipt, name: 'private value' }],
+        })
+        const { evaluation } = mockExecuteProviderRequest.mock.calls[0][1]
+        expect(JSON.stringify(evaluation)).not.toContain('private value')
+        expect(evaluation.files[0].name).toBe('{{PRIVATE_TEXT}}')
+      })
+
+      it('reads a generated PDF whose whole name is a secret, passing on only the placeholder', async () => {
+        const registry = new ResolvedSecretTraceRegistry([
+          { name: 'REPORT_NAME', plaintext: 'q4-report.pdf', encryptedValue: 'encrypted' },
+        ])
+        const path = ['files', '0', 'name']
+        registry.recordResolvedAtInputPath('REPORT_NAME', 'q4-report.pdf', path)
+        registry.recordResolvedInputProjection(path, 'q4-report.pdf', '{{REPORT_NAME}}')
+        mockContext.resolvedSecretTraceRegistry = registry
+        const read = hydrate()
+        mockGetProviderFromModel.mockReturnValue('google')
+        await handler.execute(mockContext, mockBlock, {
+          ...inputs,
+          model: 'gemini-decision-2',
+          files: [{ ...receipt, name: 'q4-report.pdf', type: 'text/x-pdflibjs' }],
+        })
+        expect(read.mock.calls[0][0]).toEqual([
+          expect.objectContaining({ name: '{{REPORT_NAME}}.pdf', type: 'text/x-pdflibjs' }),
+        ])
+        expect(JSON.stringify(read.mock.calls)).not.toContain('q4-report')
+        const { evaluation } = mockExecuteProviderRequest.mock.calls[0][1]
+        expect(JSON.stringify(evaluation)).not.toContain('q4-report')
+        expect(evaluation.files[0]).toMatchObject({
+          name: '{{REPORT_NAME}}.pdf',
+          type: 'application/pdf',
+        })
+      })
+
+      it('fails instead of deciding without a file that holds a secret', async () => {
+        hydrate(source)
+        mockImportWorkspaceFileSecretProvenanceForModelView.mockResolvedValueOnce(false)
+        mockGetProviderFromModel.mockReturnValue('google')
+        await expect(
+          handler.execute(mockContext, mockBlock, {
+            ...inputs,
+            model: 'gemini-decision-2',
+            files: [receipt],
+          })
+        ).rejects.toThrow('could not be verified for model use')
+        expect(mockExecuteProviderRequest).not.toHaveBeenCalled()
+      })
+    })
 
     it('refuses an evaluation model as a conversational fallback, without retry, before executing the primary', async () => {
       await expect(
@@ -1838,6 +1954,37 @@ describe('AgentBlockHandler', () => {
       })
     })
 
+    it.each([
+      ['no messages', undefined],
+      ['only a system prompt', [{ role: 'system' as const, content: 'Read the receipt.' }]],
+    ])('sends files on an automatic user message when there is %s', async (_label, messages) => {
+      mockGetProviderFromModel.mockReturnValue('openai')
+
+      await handler.execute(mockContext, mockBlock, {
+        model: 'gpt-4o',
+        apiKey: 'test-api-key',
+        messages,
+        files: [
+          {
+            id: 'file-1',
+            key: 'workspace/ws-1/example.png',
+            name: 'example.png',
+            url: '/api/files/serve/workspace%2Fws-1%2Fexample.png?context=workspace',
+            size: 128,
+            type: 'image/png',
+            base64: 'aW1hZ2U=',
+          },
+        ],
+      })
+
+      const sent = mockExecuteProviderRequest.mock.calls[0][1].messages as Message[]
+      expect(sent.map((message) => message.role)).toEqual(['system', 'user'])
+      expect(sent[1]).toMatchObject({
+        content: 'See the attached files.',
+        files: [{ id: 'file-1', base64: 'aW1hZ2U=' }],
+      })
+    })
+
     it('should attach files to the last user message only', async () => {
       const inputs = {
         model: 'gpt-4o',
@@ -3168,27 +3315,6 @@ describe('AgentBlockHandler', () => {
       expect(error.message).toContain('Provider request timed out')
       expect(error.message).toContain('phase=reading-response-body')
       expect(error.message).toContain('status=200')
-    })
-
-    it.each([
-      [
-        'wraps it as the cause',
-        Object.assign(
-          new Error('Invalid API key', {
-            cause: Object.assign(new Error('Invalid API key'), { status: 401 }),
-          }),
-          { name: 'ProviderError' }
-        ),
-      ],
-      ['throws a plain status record', { status: 401, message: 'Invalid API key' }],
-    ])("logs a rejected provider key as Sim's failure when the provider %s", async (_, thrown) => {
-      const inputs = { model: 'gpt-4o', userPrompt: 'hi', apiKey: 'test-api-key' }
-      mockGetProviderFromModel.mockReturnValue('openai')
-      mockExecuteProviderRequest.mockRejectedValueOnce(thrown)
-
-      const error = await handler.execute(mockContext, mockBlock, inputs).catch((e) => e)
-
-      expect(classifyFailure(error)).toBe('internal')
     })
 
     /**

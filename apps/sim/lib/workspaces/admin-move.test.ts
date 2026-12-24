@@ -104,6 +104,9 @@ const EMPTY_CREDENTIALS = {
   truncatedEnvironmentVariableKeys: 0,
 }
 
+vi.mock('@/lib/workspaces/access/workspace-access', () => ({
+  revokeSearchOnlyMemberAccessTx: vi.fn(),
+}))
 vi.mock('@sim/audit', () => auditMock)
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
 vi.mock('@/lib/billing/storage/payer-transfer', () => billingPayerTransferMock)
@@ -215,10 +218,16 @@ beforeEach(() => {
   collectWorkspaceCredentialSummary.mockResolvedValue(EMPTY_CREDENTIALS)
   getSourceOrganization.mockResolvedValue(SOURCE_ORGANIZATION)
   changeProjectAndWorkspaceStoragePayersInTx.mockResolvedValue({
-    billableBytes: 128,
-    newPayer: { type: 'organization', id: destination.id },
-    oldPayer: { type: 'user', id: personalWorkspace.billedAccountUserId },
-    repairedWorkspaceLedger: false,
+    projects: [],
+    workspaces: [
+      {
+        billableBytes: 128,
+        newPayer: { type: 'organization', id: destination.id },
+        oldPayer: { type: 'user', id: personalWorkspace.billedAccountUserId },
+        repairedWorkspaceLedger: false,
+      },
+    ],
+    removedProjects: [],
   })
 })
 

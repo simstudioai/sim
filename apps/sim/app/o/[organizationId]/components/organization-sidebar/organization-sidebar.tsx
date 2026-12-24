@@ -2,7 +2,7 @@
 
 import { type ComponentProps, memo, useRef, useState } from 'react'
 import { Chip, cn, scrollFadeAttributes, scrollFadeClass, useScrollEdges } from '@sim/emcn'
-import { PanelLeft } from '@sim/emcn/icons'
+import { PanelLeft, Search } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { usePathname } from 'next/navigation'
 import { isMacPlatform } from '@/lib/core/utils/platform'
@@ -17,6 +17,7 @@ import {
 } from '@/app/o/[organizationId]/components/organization-sidebar/components'
 import { useOrganizationChats } from '@/app/o/[organizationId]/components/organization-sidebar/hooks'
 import { buildOrganizationNavItems } from '@/app/o/[organizationId]/components/organization-sidebar/navigation'
+import { OrganizationSearchResults } from '@/app/o/[organizationId]/components/organization-sidebar/organization-search-results'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { OrganizationSettingsSidebar } from '@/app/o/[organizationId]/settings/organization-settings-sidebar'
 import { useSidebarChrome } from '@/app/workspace/[workspaceId]/components/workspace-chrome'
@@ -40,6 +41,7 @@ import { isSidebarBackgroundClick } from '@/app/workspace/[workspaceId]/w/compon
 import { useContextMenu } from '@/hooks/use-context-menu'
 import { usePostHog } from '@/hooks/use-posthog'
 import { useFolderStore } from '@/stores/folders/store'
+import { useSearchModalStore } from '@/stores/modals/search/store'
 
 const logger = createLogger('OrganizationSidebar')
 
@@ -50,22 +52,30 @@ const logger = createLogger('OrganizationSidebar')
  */
 const DRAG_EXEMPT_CLASS = '[-webkit-app-region:no-drag]'
 
-interface OrganizationChatsProps
-  extends Omit<ComponentProps<typeof ChatsSection>, 'chats' | 'isLoading'> {
+interface OrganizationChatsProps extends Omit<
+  ComponentProps<typeof ChatsSection>,
+  'chats' | 'isLoading' | 'isFailed' | 'onRetry'
+> {
   organizationId: string
 }
 
 interface OrganizationSidebarProps {
-  benchmarkEnabled?: boolean
   simLinksEnabled?: boolean
   peopleEnabled?: boolean
   meetingsEnabled?: boolean
 }
 
 function OrganizationChats({ organizationId, ...props }: OrganizationChatsProps) {
-  const { chats, isLoading } = useOrganizationChats(organizationId)
+  const { chats, isLoading, isFailed, refetch } = useOrganizationChats(organizationId)
   return (
-    <ChatsSection {...props} organizationId={organizationId} chats={chats} isLoading={isLoading} />
+    <ChatsSection
+      {...props}
+      organizationId={organizationId}
+      chats={chats}
+      isLoading={isLoading}
+      isFailed={isFailed}
+      onRetry={refetch}
+    />
   )
 }
 
@@ -77,7 +87,6 @@ function OrganizationChats({ organizationId, ...props }: OrganizationChatsProps)
  * the chrome through {@link useSidebarChrome}.
  */
 export const OrganizationSidebar = memo(function OrganizationSidebar({
-  benchmarkEnabled = false,
   simLinksEnabled = false,
   peopleEnabled = false,
   meetingsEnabled = false,
@@ -101,11 +110,13 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
   })
 
   const isMac = isMacPlatform()
+  const isSearchOpen = useSearchModalStore((state) => state.isOpen)
+  const openSearch = useSearchModalStore((state) => state.open)
+  const canSearchChats = mothershipAvailable && (canBuild || searchAccess.memberScoped)
   const canUseHome = mothershipAvailable && canBuild
   const navItems = buildOrganizationNavItems(organization.id, {
     searchAvailable: searchAccess.memberScoped,
     mothershipAvailable: canUseHome,
-    benchmarkEnabled,
     simLinksEnabled,
     peopleEnabled,
     meetingsEnabled,
@@ -171,6 +182,13 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
   useRegisterGlobalCommands(() =>
     createCommands([
       {
+        id: 'open-search',
+        handler: () => {
+          const modal = useSearchModalStore.getState()
+          modal.setOpen(!modal.isOpen)
+        },
+      },
+      {
         id: 'toggle-sidebar',
         handler: () => {
           toggleCollapsed()
@@ -215,9 +233,23 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
                 'flex h-[30px] items-center gap-[1px] overflow-hidden max-md:hidden',
                 isCollapsed
                   ? 'w-0 opacity-0'
-                  : 'w-[32px] [[data-sim-desktop-title-bar=inset]_&]:w-0'
+                  : 'w-[65px] [[data-sim-desktop-title-bar=inset]_&]:w-[32px]'
               )}
             >
+              <SidebarTooltip
+                label='Search'
+                enabled={!isCollapsed}
+                side='bottom'
+                shortcut={isMac ? '⌘K' : 'Ctrl+K'}
+              >
+                <Chip
+                  leftIcon={Search}
+                  aria-label='Search'
+                  onClick={() => openSearch()}
+                  tabIndex={isCollapsed ? -1 : undefined}
+                  className={DRAG_EXEMPT_CLASS}
+                />
+              </SidebarTooltip>
               <SidebarTooltip
                 label='Collapse sidebar'
                 enabled={!isCollapsed}
@@ -281,7 +313,7 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
                   SIDEBAR_DIVIDER_PAD_BELOW_CLASS,
                   SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
                   scrollFadeClass,
-                  'flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden'
+                  'flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto'
                 )}
                 {...scrollFadeAttributes(scrollEdges)}
               >
@@ -291,7 +323,7 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
                     isCollapsed={isCollapsed}
                     pathname={pathname}
                   />
-                  {mothershipAvailable && (canBuild || searchAccess.memberScoped) && (
+                  {canSearchChats && (
                     <OrganizationChats
                       key={organization.id}
                       organizationId={organization.id}
@@ -323,6 +355,14 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
         </div>
       </aside>
 
+      {isSearchOpen && (
+        <OrganizationSearchResults
+          key={organization.id}
+          organizationId={organization.id}
+          pages={navItems}
+          canSearchChats={canSearchChats}
+        />
+      )}
       <HelpModal open={isHelpModalOpen} onOpenChange={setIsHelpModalOpen} />
 
       {/* Not on the peek card: the resize hook writes an inline `--sidebar-width` that

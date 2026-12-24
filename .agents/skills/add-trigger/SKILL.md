@@ -297,6 +297,8 @@ If they differ: the tag dropdown shows fields that don't exist, or actual data h
 
 If the service API supports programmatic webhook creation, implement `createSubscription` and `deleteSubscription` on the handler. The orchestration layer calls these automatically — **no code touches `route.ts`, `provider-subscriptions.ts`, or `deploy.ts`**.
 
+If the provider also has a manual mode where the user types `webhookSecret`, `signingSecret`, `secretToken`, or `eventTypes`, declare `createsSubscription(config)` too, returning whether this config registers a subscription. Without it, a redeploy that changes only one of those fields keeps the old value.
+
 ```typescript
 import { readResponseJsonWithLimit } from '@/lib/core/utils/stream-limits'
 import { getNotificationUrl, getProviderConfig } from '@/lib/webhooks/provider-subscription-utils'
@@ -366,7 +368,7 @@ export function buildOutputs(): Record<string, TriggerOutput> {
 
 Use polling when the service lacks reliable webhooks (e.g., Google Sheets, Google Drive, Google Calendar, Gmail, RSS, IMAP). Polling triggers do NOT use `buildTriggerSubBlocks` — they define subBlocks manually.
 
-Before writing a polling trigger, read `references/polling.md`: directory layout, the `PollingProviderHandler` template and its key patterns (provider-specific first poll, per-item failures, versioned idempotency keys, the per-poll cap and where the cursor stops, `outboundFetch` and `PollFetchError`, static log messages, server-side timestamps), canonical selector/manual-id pairs, the `poller.ts` config with `polling: true` and its own provider ID, the 4 registration places plus block wiring, the Helm cron job plus matching `docker/crontab` line (`bun run check:cron-parity`) and self-hosting docs, and reference implementations.
+Before writing a polling trigger, read `references/polling.md`: directory layout, the `PollingProviderHandler` template and its key patterns (provider-specific first poll, per-item failures, versioned idempotency keys, the per-poll cap and where the cursor stops, `outboundFetch` and `PollFetchError`, static log messages, server-side timestamps), canonical selector/manual-id pairs, the `poller.ts` config with `polling: true` and its own provider ID, the 4 registration places plus block wiring, the `docker/crontab` line (`bun run check:crontab`) and self-hosting docs, and reference implementations.
 
 ## Option Lists: `selectorKey` or `options`, never a per-block fetcher
 
@@ -421,7 +423,7 @@ registered `InternalToolConfig.operation`; a `directExecution` property fails
 - [ ] Each item has its own try/catch; item failures never reach `recordPollSourceFailure`
 - [ ] Runs per poll are capped (`MAX_ITEMS_PER_POLL`), and the cursor never passes an item that was cut off or failed
 - [ ] Log and `recordPollSourceFailure` messages are static; ids go in metadata
-- [ ] Added cron job to `helm/sim/values.yaml` and the matching `docker/crontab` line; `bun run check:cron-parity` passes
+- [ ] Added the `docker/crontab` line with its `# <name>: <description>` comment; `bun run check:crontab` passes
 - [ ] Ran `bun run generate:self-hosting-docs` and committed the result
 - [ ] Payload shape matches trigger `outputs` schema
 

@@ -26,6 +26,12 @@ MAX_GRANTS = 5_000_000
 MAX_MEMBERSHIPS = 50_000_000
 MAX_PROJECT_READERS = 50_000
 MAX_PROJECTS = 50_000
+READER_ROLE = 20
+# Lists this short are read in full: working them out from the parent group would not save requests.
+SHORT_LIST = 300
+MAX_READS = 5
+# Each batch reads its parent groups again, so it is large; a change to one repeats the batch.
+BATCH_PROJECTS = 100
 EMAIL = re.compile(
     r"[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@"
     r"[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?"
@@ -35,6 +41,22 @@ EMAIL = re.compile(
 
 class ExportError(Exception):
     """An incomplete or unsafe export must not be uploaded."""
+
+
+class ChangedError(ExportError):
+    """GitLab changed between two pages of one list, so that list must be read again."""
+
+
+class ParentChangedError(ExportError):
+    """A parent group changed after its members were read, so results resting on them are unproven."""
+
+
+class UnavailableError(ExportError):
+    """GitLab refused one resource: missing, moved, or hidden from the token."""
+
+    def __init__(self, message, status):
+        super().__init__(message)
+        self.status = status
 
 
 class NoRedirects(HTTPRedirectHandler):
@@ -90,6 +112,8 @@ class GitLab:
                 retry_after = error.headers.get("Retry-After")
                 error.close()
                 message = f"GitLab GET {path} failed (HTTP {status}); no export published."
+                if status in (301, 302, 307, 308, 403, 404):
+                    raise UnavailableError(message, status) from None
                 if status not in (429, 500, 502, 503, 504) or attempt == 3:
                     raise ExportError(message) from None
             except (URLError, TimeoutError, OSError, HTTPException) as error:
@@ -173,75 +197,254 @@ def project_identity(record):
     return project_id, project_path
 
 
-def export(client, project, profiles, project_path=None):
-    if project_path is None:
-        record, _ = client.get("projects/" + resource_id(project))
-        project_id, project_path = project_identity(record)
-    else:
-        project_id = identifier(project)
-    users, emails, seen_members = {}, {}, set()
-    today = datetime.now(timezone.utc).date()
-    page = 1
-    expected_total = None
-    while page <= MAX_USERS // 100 + 1:
-        members, headers = client.get(f"projects/{project_id}/members/all",
-                                      {"per_page": 100, "page": page})
-        if not isinstance(members, list) or len(members) > 100:
-            raise ExportError("GitLab returned an invalid membership page.")
-        total = headers.get("X-Total")
+def member_page(client, source, page=1, *, direct=False, user_ids=None):
+    """One page of a project's or group's members, as {user ID: (active, role, expiry, membership state)}."""
+    query = {"per_page": 100, "page": page}
+    if user_ids:
+        query["user_ids"] = ",".join(map(str, user_ids))
+    members, headers = client.get(f"{source}/members" + ("" if direct else "/all"), query)
+    if not isinstance(members, list) or len(members) > 100:
+        raise ExportError("GitLab returned an invalid membership page.")
+    total = headers.get("X-Total")
+    if total is not None:
+        if not re.fullmatch(r"[0-9]{1,6}", total) or int(total) > MAX_USERS:
+            raise ExportError("GitLab membership total is invalid or exceeds the 500,000-row limit.")
+        total = int(total)
+    rows = {}
+    for member in members:
+        if not isinstance(member, dict):
+            raise ExportError("GitLab returned an invalid membership.")
+        user_id = identifier(member.get("id"))
+        if user_id in rows:
+            raise ChangedError("GitLab membership pagination repeated a user. Rerun the export.")
+        role = member.get("access_level")
+        if type(role) is not int:
+            raise ExportError("GitLab returned a membership without an access level.")
+        rows[user_id] = (active(member), role, member.get("expires_at"), member.get("membership_state", "active"))
+    next_page = headers.get("X-Next-Page")
+    if next_page is None:
+        next_page = str(page + 1) if len(members) == 100 else ""
+    if next_page and (not re.fullmatch(r"[0-9]+", next_page) or int(next_page) != page + 1 or not members):
+        raise ExportError("GitLab returned invalid membership pagination.")
+    return rows, total, bool(next_page)
+
+
+def all_pages(client, source, first, **options):
+    """Every member of a list whose first page is already read."""
+    rows, expected_total, more = first
+    found, page = dict(rows), 1
+    while more:
+        page += 1
+        if page > MAX_USERS // 100 + 1:
+            raise ExportError("GitLab membership pagination exceeds its limit.")
+        rows, total, more = member_page(client, source, page, **options)
         if total is not None:
-            if not re.fullmatch(r"[0-9]{1,6}", total) or int(total) > MAX_USERS:
-                raise ExportError("GitLab membership total is invalid or exceeds the 500,000-row limit.")
-            if expected_total is not None and int(total) != expected_total:
-                raise ExportError("GitLab membership total changed during pagination. Rerun the export.")
-            expected_total = int(total)
-        for member in members:
-            if not isinstance(member, dict):
-                raise ExportError("GitLab returned an invalid membership.")
-            user_id = identifier(member.get("id"))
-            if user_id in seen_members:
-                raise ExportError("GitLab membership pagination repeated a user. Rerun the export.")
-            seen_members.add(user_id)
-            if len(seen_members) > MAX_USERS:
-                raise ExportError("Project membership exceeds the 500,000-row limit.")
-            role = member.get("access_level")
-            if type(role) is not int:
-                raise ExportError("GitLab returned a membership without an access level.")
-            if not active(member) or role < 20:
-                continue
-            expiry = member.get("expires_at")
-            if expiry is not None:
+            if expected_total is not None and total != expected_total:
+                raise ChangedError("GitLab membership total changed during pagination. Rerun the export.")
+            expected_total = total
+        if not found.keys().isdisjoint(rows):
+            raise ChangedError("GitLab membership pagination repeated a user. Rerun the export.")
+        found.update(rows)
+        if len(found) > MAX_USERS:
+            raise ExportError("Project membership exceeds the 500,000-row limit.")
+    if expected_total is not None and len(found) != expected_total:
+        raise ChangedError("Exported membership count does not match GitLab's total. Rerun the export.")
+    return found
+
+
+def page_count(total):
+    return max(1, (total + 99) // 100)
+
+
+def inherited_settles(member):
+    """
+    Whether a parent group's membership already decides access below it. GitLab can raise a role or
+    extend an expiry further down but never lower them, and an inactive account is inactive everywhere.
+    A membership still awaiting a seat grants nothing yet.
+    """
+    is_active, role, expires_at, state = member
+    return not is_active or (role >= READER_ROLE and expires_at is None and state == "active")
+
+
+def from_inherited(client, source, first, inherited, groups):
+    """
+    Every member of `source` worked out from its parent group's members, or None when that cannot be
+    proven or would not save requests. Everyone in the parent group is a member below it, so once
+    the people found number exactly GitLab's own total, nobody is missing or extra.
+    """
+    rows, total, _ = first
+    pages_left = page_count(total) - 1
+    found = {user_id: member for user_id, member in inherited.items() if inherited_settles(member)}
+    found.update(rows)
+    ask = inherited.keys() - found.keys()
+    if len(found) + len(ask) < total:
+        direct = member_page(client, source, direct=True)
+        pages_left -= page_count(direct[1] or 0)
+        if direct[1] is None or pages_left <= 0:
+            return None
+        ask |= all_pages(client, source, direct, direct=True).keys() - found.keys()
+    if len(found) + len(ask) < total and source.startswith("projects/"):
+        pages_left -= 1
+        ask |= groups.invited(source) - found.keys()
+    if not len(found) <= total <= len(found) + len(ask) or (ask and page_count(len(ask)) >= pages_left):
+        return None
+    ask = sorted(ask)
+    for start in range(0, len(ask), 100):
+        wanted = ask[start:start + 100]
+        # GitLab answers with each person's effective role here, whichever group or invite grants it.
+        answer, _, _ = member_page(client, source, user_ids=wanted)
+        if not answer.keys() <= set(wanted):
+            return None
+        found.update(answer)
+    return found if len(found) == total else None
+
+
+class GroupMembers:
+    """
+    Members of the groups above the projects being exported, read once and shared below. Nothing
+    resting on these lists may be published until `unchanged` has read them again: a parent that
+    lost a member can hide someone else below it behind an equal count.
+    """
+
+    def __init__(self, client, root):
+        self.client = client
+        self.root = root
+        self.groups = {}
+        self.invitees = {}
+        self.used = False
+
+    def get(self, path):
+        """(GitLab's total, members), or None when the token cannot list the group."""
+        if not in_group(path, self.root):
+            return None
+        if path not in self.groups:
+            source = "groups/" + resource_id(path)
+            try:
+                first = member_page(self.client, source)
+                members = effective_members(self.client, source, first, self, path.rpartition("/")[0])
+            except UnavailableError:
+                self.groups[path] = None
+            else:
+                # Minimal Access belongs to a top-level group only; nothing below inherits it.
+                self.groups[path] = (first[1], {
+                    user_id: member for user_id, member in members.items() if member[1] >= 10})
+        return self.groups[path]
+
+    def invited(self, source):
+        """Everyone in the groups invited to a project, as candidates for GitLab to confirm."""
+        record, _ = self.client.get(source)
+        shares = record.get("shared_with_groups") if isinstance(record, dict) else None
+        people = set()
+        for share in shares if isinstance(shares, list) else []:
+            group_id = identifier(share.get("group_id") if isinstance(share, dict) else None)
+            if group_id not in self.invitees:
+                group = f"groups/{group_id}"
                 try:
-                    expired = date.fromisoformat(expiry) <= today
-                except (TypeError, ValueError):
-                    raise ExportError("GitLab returned an invalid membership expiry.") from None
-                if expired:
-                    continue
-            if user_id not in profiles:
+                    self.invitees[group_id] = set(all_pages(self.client, group, member_page(self.client, group)))
+                except (UnavailableError, ChangedError):
+                    self.invitees[group_id] = set()
+            people |= self.invitees[group_id]
+        return people
+
+    def start_batch(self, path):
+        """Keeps only the parents of the next project, so memory doesn't grow with the group."""
+        self.groups = {group: entry for group, entry in self.groups.items() if path.startswith(group + "/")}
+        self.used = False
+
+    def unchanged(self):
+        """Reads every list again and tells whether all are the same; the new ones serve the next batch."""
+        before, self.groups, self.invitees = self.groups, {}, {}
+        try:
+            for path in list(before):
+                # Released once compared, so two full sets of lists are never held.
+                entry = before.pop(path)
+                if entry and (self.get(path) or (None, None))[1] != entry[1]:
+                    return False
+        except (ChangedError, ParentChangedError):
+            return False
+        return True
+
+    def outdated(self, path):
+        """Whether GitLab already counts different members in a group than were read."""
+        try:
+            return member_page(self.client, "groups/" + resource_id(path))[1] != self.groups[path][0]
+        except UnavailableError:
+            return True
+
+    def clear(self):
+        self.groups, self.invitees = {}, {}
+
+
+def effective_members(client, source, first, groups, parent):
+    """Every member of a project or group, through its parent group when that takes fewer requests."""
+    _, total, more = first
+    inherited = groups.get(parent) if groups and more and total is not None and total > SHORT_LIST else None
+    if inherited is None:
+        return all_pages(client, source, first)
+    members = from_inherited(client, source, first, inherited[1], groups)
+    if members is not None:
+        groups.used = True
+        return members
+    if groups.outdated(parent):
+        # The parent's list is out of date, so every project below it would be read in full.
+        raise ParentChangedError("A parent group's members changed during export. Rerun the export.")
+    return all_pages(client, source, first)
+
+
+def is_reader(member, today):
+    is_active, role, expires_at, _ = member
+    if not is_active or role < READER_ROLE:
+        return False
+    if expires_at is None:
+        return True
+    try:
+        return date.fromisoformat(expires_at) > today
+    except (TypeError, ValueError):
+        raise ExportError("GitLab returned an invalid membership expiry.") from None
+
+
+def reread(read, *args):
+    """Reads again when people or projects changed between two pages of one list."""
+    for attempt in range(MAX_READS):
+        try:
+            return read(*args)
+        except ChangedError:
+            if attempt == MAX_READS - 1:
+                raise
+
+
+def project_readers(client, project, profiles, groups=None):
+    """(reader IDs, requests that reading the project's member list in full takes)."""
+    project_id, project_path = project
+    source = f"projects/{project_id}"
+    members = effective_members(
+        client, source, member_page(client, source), groups, project_path.rpartition("/")[0])
+    today = datetime.now(timezone.utc).date()
+    readers = {}
+    for user_id, member in members.items():
+        if not is_reader(member, today):
+            continue
+        if user_id not in profiles:
+            try:
                 profile, _ = client.get(f"users/{user_id}")
-                profiles[user_id] = verified_email(profile, user_id)
-                if len(profiles) > MAX_USERS:
-                    raise ExportError("Group identities exceed the 500,000-row limit.")
-            email = profiles[user_id]
-            if email is None:
-                continue
-            if email in emails and emails[email] != user_id:
-                raise ExportError("Multiple GitLab users share an email. Resolve the identity conflict first.")
-            emails[email] = user_id
-            users[user_id] = email
-        next_page = headers.get("X-Next-Page")
-        if next_page is None:
-            next_page = str(page + 1) if len(members) == 100 else ""
-        if not next_page:
-            break
-        if not re.fullmatch(r"[0-9]+", next_page) or int(next_page) != page + 1 or not members:
-            raise ExportError("GitLab returned invalid membership pagination.")
-        page = int(next_page)
-    else:
-        raise ExportError("GitLab membership pagination exceeds its limit.")
-    if expected_total is not None and len(seen_members) != expected_total:
-        raise ExportError("Exported membership count does not match GitLab's total. Rerun the export.")
-    return project_path, users
+            except UnavailableError as error:
+                # The account may have been deleted since its group was read.
+                raise (ParentChangedError if groups else ChangedError)(str(error)) from None
+            profiles[user_id] = verified_email(profile, user_id)
+            if len(profiles) > MAX_USERS:
+                raise ExportError("Group identities exceed the 500,000-row limit.")
+        email = profiles[user_id]
+        if email is None:
+            continue
+        if email in readers:
+            raise ExportError("Multiple GitLab users share an email. Resolve the identity conflict first.")
+        readers[email] = user_id
+    return readers.values(), page_count(len(members))
+
+
+def in_group(path, group, include_subgroups=True):
+    """Whether a group path is the exported group or, with subgroups, below it."""
+    return path == group or (include_subgroups and path.startswith(group + "/"))
 
 
 def group_projects(client, group, include_subgroups):
@@ -267,15 +470,14 @@ def group_projects(client, group, include_subgroups):
             if not re.fullmatch(r"[0-9]{1,6}", total) or int(total) > MAX_PROJECTS:
                 raise ExportError("GitLab group total is invalid or exceeds the 50,000-project limit.")
             if expected_total is not None and expected_total != int(total):
-                raise ExportError("GitLab group project total changed during export.")
+                raise ChangedError("GitLab group project total changed during export.")
             expected_total = int(total)
         for row in rows:
             project_id, project_path = project_identity(row)
-            namespace = project_path.rpartition("/")[0]
-            if not (namespace == path or (include_subgroups and namespace.startswith(path + "/"))):
+            if not in_group(project_path.rpartition("/")[0], path, include_subgroups):
                 raise ExportError("GitLab returned a project outside the configured group.")
             if project_id in seen_ids or project_path in seen_paths:
-                raise ExportError("GitLab group pagination repeated a project.")
+                raise ChangedError("GitLab group pagination repeated a project.")
             seen_ids.add(project_id)
             seen_paths.add(project_path)
             projects.append((project_id, project_path))
@@ -295,10 +497,105 @@ def group_projects(client, group, include_subgroups):
     else:
         raise ExportError("GitLab group exceeded its pagination limit.")
     if expected_total is not None and len(projects) != expected_total:
-        raise ExportError("GitLab group project total does not match the complete listing.")
+        raise ChangedError("GitLab group project total does not match the complete listing.")
     if not projects:
         raise ExportError("No accessible projects in the GitLab group.")
     return group_id, path, sorted(projects)
+
+
+def write_readers(exported, project_id, project_path, readers):
+    exported.write(" ".join(map(str, (project_id, project_path, *sorted(readers)))) + "\n")
+
+
+def export_batch(client, batch, profiles, members, missing, exported):
+    """
+    Saves the readers of some projects, again if a group above them changed. Returns
+    [(project, reader count, requests a full read takes)].
+    """
+    saved_before = exported.tell()
+    for attempt in range(MAX_READS):
+        groups = members if attempt < MAX_READS - 1 else None
+        if groups:
+            groups.start_batch(batch[0][1])
+        exported.seek(saved_before)
+        exported.truncate()
+        results = []
+        try:
+            for project in batch:
+                try:
+                    readers, full_read = reread(project_readers, client, project, profiles, groups)
+                except UnavailableError as error:
+                    if error.status != 404:
+                        raise
+                    missing[project] = error
+                    continue
+                write_readers(exported, *project, readers)
+                results.append((project, len(readers), full_read))
+        except ParentChangedError:
+            groups.clear()
+            continue
+        if not groups or not groups.used or groups.unchanged():
+            break
+    return results
+
+
+def unlisted_projects(client, path, include_subgroups, known, listed):
+    """
+    Exported projects the new listing left out that are still in the group. GitLab reports no total
+    above 10,000 projects, so deleting one mid-listing can shift another past the page boundary.
+    """
+    listed_ids = {project_id for project_id, _ in listed}
+    for project_id in sorted({project_id for project_id, _ in known} - listed_ids):
+        try:
+            record, _ = client.get(f"projects/{project_id}")
+        except UnavailableError:
+            continue
+        project = project_identity(record)
+        if in_group(project[1].rpartition("/")[0], path, include_subgroups):
+            yield project
+
+
+def export_group(client, group, include_subgroups, compact, profiles, exported):
+    """
+    Exports every project in a group, then lists the group again and exports what was added, moved
+    or renamed meanwhile. Returns the final {project ID: path}; readers saved for anything else are
+    out of date and must not be published.
+    """
+    group_id, path, projects = reread(group_projects, client, group, include_subgroups)
+    members = GroupMembers(client, path)
+    # Requests that sharing parent lists may cost beyond what it saves before projects are simply
+    # read in full, so an unusual group never needs many more requests than that.
+    credit = len(projects)
+    done = {}
+    for _ in range(MAX_READS):
+        missing = {}
+        memberships = sum(done.get(project, 0) for project in projects)
+        waiting = sorted(set(projects) - done.keys(), key=lambda item: item[1].split("/"))
+        for start in range(0, len(waiting), BATCH_PROJECTS):
+            batch = waiting[start:start + BATCH_PROJECTS]
+            requests, known = client.requests, len(profiles)
+            results = export_batch(client, batch, profiles, members if credit >= 0 else None, missing, exported)
+            credit -= client.requests - requests - (len(profiles) - known)
+            credit += sum(full_read for _, _, full_read in results)
+            for project, readers, _ in results:
+                done[project] = readers
+                memberships += readers
+                if not compact and memberships > MAX_GRANTS:
+                    raise ExportError(f"project-permissions.csv exceeds Sim's {MAX_GRANTS:,}-row limit. Use --compact.")
+                if compact and (readers > MAX_PROJECT_READERS or memberships > MAX_MEMBERSHIPS):
+                    raise ExportError("Compact exports allow 50,000 readers per project and 50 million memberships per group.")
+        latest_id, latest_path, projects = reread(group_projects, client, group_id, include_subgroups)
+        if (latest_id, latest_path) != (group_id, path):
+            raise ExportError("The GitLab group changed path during export. Rerun the export.")
+        projects.extend(unlisted_projects(client, path, include_subgroups, done, projects))
+        late = set(projects) - done.keys()
+        if not late:
+            return dict(projects)
+    for project in late & missing.keys():
+        raise missing[project]
+    print(f"{len(late)} projects added or moved at the end of the export have no readers until the next one.",
+          file=sys.stderr)
+    return dict(done.keys() & set(projects))
 
 
 def write_export(output, grants, users, *, compact=False):
@@ -362,32 +659,37 @@ def main():
     if output.exists() or output.is_symlink():
         raise ExportError("Output directory already exists. Choose a new directory for a fresh export.")
     client = GitLab(args.gitlab_url, token, args.requests_per_minute)
-    group_snapshot = group_projects(client, args.group, args.include_subgroups) if args.group else None
-    projects = group_snapshot[2] if group_snapshot else [(args.project, None)]
     profiles, users, emails = {}, {}, {}
+    output.parent.mkdir(parents=True, exist_ok=True)
+    # Rows wait here until the final project list confirms them, then the CSVs are written.
+    with tempfile.TemporaryFile("w+", encoding="utf-8", dir=output.parent) as exported:
+        if args.group:
+            current = export_group(client, args.group, args.include_subgroups, args.compact, profiles, exported)
+        else:
+            record, _ = client.get("projects/" + resource_id(args.project))
+            project = project_identity(record)
+            readers, _ = reread(project_readers, client, project, profiles)
+            current = dict([project])
+            write_readers(exported, *project, readers)
 
-    def grants():
-        memberships = 0
-        for project_id, expected_path in projects:
-            project_path, readers = export(client, project_id, profiles, expected_path)
-            memberships += len(readers)
-            if args.compact and (len(readers) > MAX_PROJECT_READERS or memberships > MAX_MEMBERSHIPS):
-                raise ExportError("Compact exports allow 50,000 readers per project and 50 million memberships per group.")
-            ids = sorted(readers)
-            for user_id in ids:
-                email = readers[user_id]
-                if email in emails and emails[email] != user_id:
-                    raise ExportError("Multiple GitLab users share an email. Resolve the identity conflict first.")
-                emails[email] = user_id
-                users[user_id] = email
-                if not args.compact:
-                    yield project_path, user_id
-            if args.compact and ids:
-                yield project_path, " ".join(map(str, ids))
-        if group_snapshot and group_snapshot != group_projects(client, args.group, args.include_subgroups):
-            raise ExportError("GitLab group projects changed during export. Rerun the export.")
+        def grants():
+            exported.seek(0)
+            for line in exported:
+                project_id, project_path, *ids = line.split()
+                if current.get(int(project_id)) != project_path:
+                    continue
+                for user_id in map(int, ids):
+                    email = profiles[user_id]
+                    if email in emails and emails[email] != user_id:
+                        raise ExportError("Multiple GitLab users share an email. Resolve the identity conflict first.")
+                    emails[email] = user_id
+                    users[user_id] = email
+                    if not args.compact:
+                        yield project_path, user_id
+                if args.compact and ids:
+                    yield project_path, " ".join(ids)
 
-    write_export(output, grants(), users, compact=args.compact)
+        write_export(output, grants(), users, compact=args.compact)
     print(f"Exported {len(users)} readers to {output}/users.csv and {output}/project-permissions.csv")
 
 

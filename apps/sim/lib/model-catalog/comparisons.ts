@@ -24,13 +24,15 @@ import { resolveModelTokenPricing } from '@/providers/pricing'
  * when this module loads, which fails the build instead of shipping a broken or thin page.
  */
 const MODEL_COMPARISON_PAIRS: ReadonlyArray<readonly [string, string]> = [
-  ['claude-opus-5-5', 'claude-sonnet-5-5'],
-  ['claude-sonnet-5-5', 'claude-haiku-5-5'],
-  ['claude-opus-5-5', 'claude-haiku-5-5'],
-  ['claude-fable-5-1', 'claude-opus-5-5'],
+  ['claude-opus-5-6', 'claude-sonnet-5-6'],
+  ['claude-opus-5-6', 'claude-opus-5-5'],
+  ['claude-sonnet-5-6', 'claude-sonnet-5-5'],
+  ['claude-sonnet-5-6', 'claude-haiku-5-5'],
+  ['claude-opus-5-6', 'claude-haiku-5-5'],
+  ['claude-fable-5-1', 'claude-opus-5-6'],
   ['claude-fable-5-1', 'claude-haiku-5-5'],
-  ['claude-opus-5-5', 'claude-opus-4-8'],
-  ['claude-sonnet-5-5', 'claude-sonnet-4-6'],
+  ['claude-opus-5-6', 'claude-opus-4-8'],
+  ['claude-sonnet-5-6', 'claude-sonnet-4-6'],
   ['claude-opus-4-7', 'claude-sonnet-4-6'],
   ['claude-haiku-5-5', 'claude-haiku-4-5'],
   ['gpt-6-astra', 'gpt-6-sol'],
@@ -43,22 +45,22 @@ const MODEL_COMPARISON_PAIRS: ReadonlyArray<readonly [string, string]> = [
   ['gpt-5.4-mini', 'gpt-5.4-nano'],
   ['gemini-4-carbon', 'gemini-3.8-flash'],
   ['gemini-3.8-flash', 'gemini-3.5-flash-lite'],
-  ['claude-opus-5-5', 'gpt-6-astra'],
-  ['claude-opus-5-5', 'gemini-4-carbon'],
+  ['claude-opus-5-6', 'gpt-6-astra'],
+  ['claude-opus-5-6', 'gemini-4-carbon'],
   ['gpt-6-astra', 'gemini-4-carbon'],
-  ['claude-sonnet-5-5', 'gpt-6-sol'],
-  ['claude-sonnet-5-5', 'gemini-4-carbon'],
+  ['claude-sonnet-5-6', 'gpt-6-sol'],
+  ['claude-sonnet-5-6', 'gemini-4-carbon'],
   ['gpt-6-sol', 'gemini-4-carbon'],
-  ['claude-opus-5-5', 'grok-4.7'],
+  ['claude-opus-5-6', 'grok-4.7'],
   ['gpt-6-astra', 'grok-4.7'],
   ['gemini-4-carbon', 'grok-4.7'],
-  ['claude-opus-5-5', 'deepseek-v4-pro'],
+  ['claude-opus-5-6', 'deepseek-v4-pro'],
   ['gpt-6-sol', 'deepseek-v4-pro'],
   ['gemini-4-carbon', 'deepseek-v4-pro'],
   ['deepseek-v4-pro', 'kimi-k3'],
-  ['claude-sonnet-5-5', 'kimi-k3'],
-  ['claude-sonnet-5-5', 'glm-5.3'],
-  ['claude-opus-5-5', 'mistral-large-4'],
+  ['claude-sonnet-5-6', 'kimi-k3'],
+  ['claude-sonnet-5-6', 'glm-5.3'],
+  ['claude-opus-5-6', 'mistral-large-4'],
   ['claude-haiku-5-5', 'gpt-6-luna'],
   ['claude-haiku-5-5', 'gemini-3.8-flash'],
   ['gpt-6-luna', 'gemini-3.8-flash'],
@@ -225,7 +227,7 @@ function buildCostSentence({ a, b }: ModelComparison): string {
   }
 
   const [cheaper, pricier] = costA < costB ? [a, b] : [b, a]
-  return `${cheaper.model.displayName} is ${formatRatio(ratio)} cheaper than ${pricier.model.displayName}: ${workload} cost ${formatPrice(sampleWorkloadCost(cheaper.model))} versus ${formatPrice(sampleWorkloadCost(pricier.model))} at standard rates.`
+  return `${pricier.model.displayName} costs ${formatRatio(ratio)} as much as ${cheaper.model.displayName}: ${workload} cost ${formatPrice(sampleWorkloadCost(pricier.model))} versus ${formatPrice(sampleWorkloadCost(cheaper.model))} at standard rates.`
 }
 
 function buildRateSentence({ a, b }: ModelComparison): string {
@@ -333,8 +335,8 @@ export function buildComparisonFaqs(comparison: ModelComparison): CatalogFaq[] {
       answer: buildComparisonVerdict(comparison).join(' '),
     },
     {
-      question: `Can I use ${a.model.displayName} and ${b.model.displayName} in the same Sim agent?`,
-      answer: `Yes. Both models are available in the Sim Agent block, and each Agent block selects its own model. One agent can run ${cheaper.model.displayName} on high-volume steps and ${pricier.model.displayName} on the steps that need it, and switching a block's model does not change the rest of the agent.`,
+      question: `Can I use ${a.model.displayName} and ${b.model.displayName} in the same Sim workflow?`,
+      answer: `Yes. Both models are available in the Sim Agent block, and each Agent block selects its own model. One workflow can run ${cheaper.model.displayName} on high-volume steps and ${pricier.model.displayName} on the steps that need it, and switching a block's model does not change the rest of the workflow.`,
     },
   ]
 }

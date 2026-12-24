@@ -69,15 +69,25 @@ export interface ResolvedHost {
  */
 export async function resolveHostAddresses(
   host: string,
-  options: { timeoutMs?: number; signal?: AbortSignal } = {}
+  options: {
+    timeoutMs?: number
+    signal?: AbortSignal
+    /**
+     * Called once the resolver itself answers, which can be after this call
+     * gave up on it: `getaddrinfo` holds a threadpool slot until then, so a
+     * caller budgeting lookups frees its slot here, not at the deadline. Not
+     * called when an already-aborted `signal` stops the lookup from starting.
+     */
+    onLookupSettled?: () => void
+  } = {}
 ): Promise<ResolvedHost> {
-  const { timeoutMs = DEFAULT_DNS_TIMEOUT_MS, signal } = options
+  const { timeoutMs = DEFAULT_DNS_TIMEOUT_MS, signal, onLookupSettled } = options
   signal?.throwIfAborted()
   const lookup = dns.lookup(host, { all: true, verbatim: true })
   // If the timeout wins the race the lookup stays pending; its eventual
   // settlement is swallowed so a late rejection cannot surface as an unhandled
   // one.
-  lookup.catch(() => {})
+  lookup.then(onLookupSettled, onLookupSettled).catch(() => {})
   let timer: NodeJS.Timeout | undefined
   let onAbort: (() => void) | undefined
   try {

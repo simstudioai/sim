@@ -84,12 +84,6 @@ const FEATURE_FLAGS = {
       'counts against, or is stopped by, a usage limit. Organization targeting only; AppConfig-only.',
     fallback: null,
   },
-  'mothership-model-selector': {
-    description:
-      'Show the Mothership model selector, model-specific effort levels, and Fast for supported ' +
-      'models. Global on/off only; disabled uses Astra with simplified effort labels.',
-    fallback: 'MSHIP_MODEL_SELECTOR',
-  },
   'agent-memory-history': {
     description:
       'Capture durable Workflow Agent tool history and continue existing retries. Supports workspace rollout targeting; version-aware memory storage remains active when capture is disabled.',
@@ -106,6 +100,15 @@ const FEATURE_FLAGS = {
       'targeting for setup, personal connections, and bot execution. Off-AppConfig falls back ' +
       'to SLACK_SEARCH_SHARED_APP.',
     fallback: 'SLACK_SEARCH_SHARED_APP',
+  },
+  'gitlab-combined-group-search': {
+    description:
+      'Search an organization’s administrator-managed GitLab group sources with CSV permissions ' +
+      'that share a host, token and settings as one account: one instance-wide request per ' +
+      'collection instead of one per group. Results follow each group’s daily import for project ' +
+      'moves and grants. Supports organization rollout; disabled by default. ' +
+      'Off-AppConfig falls back to GITLAB_COMBINED_GROUP_SEARCH.',
+    fallback: 'GITLAB_COMBINED_GROUP_SEARCH',
   },
   'trigger-eu-region': {
     description:
@@ -131,45 +134,6 @@ const FEATURE_FLAGS = {
       'modes use workspaceId; workspace retrieval defaults may additionally use user/admin ' +
       'targeting. Off-AppConfig falls back to KNOWLEDGE_MEMBER_ACCESS.',
     fallback: 'KNOWLEDGE_MEMBER_ACCESS',
-  },
-  'isolated-vm-local-workers': {
-    description:
-      'Kill switch: run JavaScript sandbox workers as local child processes even where ' +
-      'IVM_REMOTE_WORKER_URL names a dedicated worker host. Global on/off only; off by default, ' +
-      'so a configured host is used unless this is turned on. AppConfig-only: when AppConfig is ' +
-      'unreachable the host stays in use.',
-    fallback: null,
-  },
-  'organization-activity-rollup-reads': {
-    description:
-      'Serve organization activity summaries and breakdowns from the hourly workflow activity ' +
-      'rollup where it covers the window, with identical results. Supports organization rollout; ' +
-      'off by default, which reads the source tables. Off-AppConfig falls back to ' +
-      'ORGANIZATION_ACTIVITY_ROLLUP_READS.',
-    fallback: 'ORGANIZATION_ACTIVITY_ROLLUP_READS',
-  },
-  'activity-rollup-maintenance': {
-    description:
-      'Run the activity rollup pass on its cron: backfill and maintain workflow_activity_hourly. ' +
-      'Global on/off only; off by default, which starts no pass. Off-AppConfig falls back to ' +
-      'ACTIVITY_ROLLUP_MAINTENANCE.',
-    fallback: 'ACTIVITY_ROLLUP_MAINTENANCE',
-  },
-  'mothership-abandoned-run-takeover-disabled': {
-    description:
-      'Kill switch for Sim taking over Chat runs whose controller died (a deploy or a crash) and ' +
-      're-running their interrupted tool. Global on/off only; on stops every takeover scan. ' +
-      'Off by default, so takeovers run unless this is turned on.',
-    fallback: null,
-  },
-  'sponsored-subscriptions': {
-    description:
-      'Allow issuing sponsorships: the admin sponsored Team and Enterprise pilot issue, and ' +
-      'sponsored subscription offers. Paid Enterprise offers are unaffected. Global on/off only; ' +
-      'off by default. Keep it off on prod until the previous release has fully drained: that ' +
-      'release treats a sponsored Team as a paid Team. Remove in SIM-941. Off-AppConfig falls ' +
-      'back to SPONSORED_SUBSCRIPTIONS.',
-    fallback: 'SPONSORED_SUBSCRIPTIONS',
   },
 } satisfies Record<string, FeatureFlagDefinition>
 

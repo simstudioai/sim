@@ -8,8 +8,8 @@ import {
 import { CLIENT_CREDENTIALS_AUTH_METHOD } from '@/lib/credentials/token-service-accounts/descriptors'
 import {
   fetchProvider,
-  TokenServiceAccountValidationError,
   throwForProviderResponse,
+  TokenServiceAccountValidationError,
 } from '@/lib/credentials/token-service-accounts/errors'
 import type {
   TokenServiceAccountFields,
@@ -22,8 +22,10 @@ import {
 } from '@/lib/credentials/token-service-accounts/validators/http'
 import { githubTokenExpiration, gitlabTokenExpiration } from '@/lib/credentials/vendor-token-expiry'
 import { buildJupyterAuthHeaders, normalizeJupyterServerUrl } from '@/lib/internal/jupyter/protocol'
+import { normalizeBambooHRCompanyDomain } from '@/lib/oauth/bamboohr'
 import { getDashboardHost } from '@/tools/amplitude/utils'
 import { ashbyAuthHeaders } from '@/tools/ashby/utils'
+import { bambooHRHeaders, bambooHRUrl } from '@/tools/bamboohr/utils'
 import { BITBUCKET_API_BASE, bitbucketHeaders } from '@/tools/bitbucket/utils'
 import { CBINSIGHTS_API_BASE } from '@/tools/cbinsights/utils'
 import { checkrHeaders } from '@/tools/checkr/utils'
@@ -714,6 +716,26 @@ export const validateGammaServiceAccount = tokenCheckValidator({
   request: ({ apiToken }) => ({
     url: 'https://public-api.gamma.app/v1.0/themes?limit=1',
     headers: { 'X-API-KEY': apiToken, Accept: 'application/json' },
+  }),
+})
+
+/**
+ * Reads the company's basic information, which BambooHR gives to any authenticated caller whatever
+ * the user's access level, so a refusal is about the key: 401 for an unknown one, and 403 once
+ * repeated unknown keys have paused API access.
+ * https://documentation.bamboohr.com/reference/get-company-information
+ * https://documentation.bamboohr.com/docs/getting-started
+ */
+export const validateBambooHRServiceAccount = tokenCheckValidator({
+  serviceLabel: 'BambooHR',
+  domain: ({ domain }) => {
+    const companyDomain = normalizeBambooHRCompanyDomain(domain ?? '')
+    if (!companyDomain) throw new Error('invalid company domain')
+    return companyDomain
+  },
+  request: ({ apiToken, domain = '' }) => ({
+    url: bambooHRUrl({ domain }, '/api/v1/company_information'),
+    headers: bambooHRHeaders({ accessToken: apiToken, credentialType: 'service_account' }),
   }),
 })
 

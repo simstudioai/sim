@@ -2,6 +2,7 @@ import { DuoIcon } from '@/components/icons'
 import {
   AuthMode,
   type BlockConfig,
+  type BlockMeta,
   type BlockToolParamsContext,
   IntegrationType,
 } from '@/blocks/types'
@@ -92,7 +93,6 @@ export const DuoBlock: BlockConfig = {
   type: 'duo',
   name: 'Duo',
   description: 'Confirm people with Duo, manage Duo users and devices, and read Duo logs',
-  preview: true,
   authMode: AuthMode.OAuth,
   longDescription:
     'Ask a person to confirm on their phone with Duo before a workflow continues, check passcodes, verify identities, manage Duo users, bypass codes, groups, phones, hardware tokens, security keys, and devices, read applications, policies, and administrators, and read sign-in, activity, and telephony logs.',
@@ -1742,3 +1742,98 @@ export const DuoBlock: BlockConfig = {
     },
   },
 }
+
+export const DuoBlockMeta = {
+  tags: ['identity', 'automation'],
+  url: 'https://duo.com',
+  templates: [
+    {
+      icon: DuoIcon,
+      title: 'Duo approval before sensitive actions',
+      prompt:
+        'Build a workflow that sends a Duo Push to the requesting user before running a sensitive action, waits for the push status, and only continues when the user approves it.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'automation'],
+    },
+    {
+      icon: DuoIcon,
+      title: 'Duo bypass user audit',
+      prompt:
+        'Create a scheduled weekly workflow that lists Duo users, flags anyone in bypass status or with no enrolled phone, and posts the list to the security Slack channel.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'monitoring'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: DuoIcon,
+      title: 'Duo sign-in log review',
+      prompt:
+        'Build a scheduled daily workflow that reads Duo authentication logs, summarizes denied and fraud-reported sign-ins by user and application, and writes the summary to a security table.',
+      modules: ['scheduled', 'tables', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'monitoring'],
+    },
+    {
+      icon: DuoIcon,
+      title: 'Duo offboarding cleanup',
+      prompt:
+        'Create a workflow that takes a departing employee email, finds the matching Duo user, removes them from their groups, and sends the user to trash, then records the action in a Jira ticket.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['hr', 'enterprise'],
+      alsoIntegrations: ['jira'],
+    },
+    {
+      icon: DuoIcon,
+      title: 'Duo help desk caller check',
+      prompt:
+        'Create a workflow that takes a caller username, sends them a Duo verification push, checks the result, and records whether the caller was verified in a Jira ticket before the help desk continues.',
+      modules: ['agent', 'workflows'],
+      category: 'support',
+      tags: ['support', 'enterprise'],
+      alsoIntegrations: ['jira'],
+    },
+    {
+      icon: DuoIcon,
+      title: 'Duo administrator access review',
+      prompt:
+        'Build a scheduled monthly workflow that lists Duo administrators with their roles and last sign-in, flags accounts that look unused, and writes the review to a compliance table.',
+      modules: ['scheduled', 'tables', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'reporting'],
+    },
+    {
+      icon: DuoIcon,
+      title: 'Duo stale bypass code cleanup',
+      prompt:
+        'Create a scheduled weekly workflow that lists Duo bypass codes, finds the ones that never expire, and posts them with their users to the security Slack channel for review.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'monitoring'],
+      alsoIntegrations: ['slack'],
+    },
+  ],
+  skills: [
+    {
+      name: 'verify-user-with-push',
+      description: 'Confirm a person is who they say they are with a Duo verification push.',
+      content:
+        '# Verify User With Push\n\nConfirm a caller or requester with Duo before acting for them.\n\n## Steps\n1. Run Find User or Get User to confirm the Duo user and their enrolled phones.\n2. Run Send Verification Push to the user, then read the result with Get Verification Push.\n3. Treat anything other than a confirmed match as unverified.\n\n## Output\nState whether the person was verified, and the time of the check.',
+    },
+    {
+      name: 'investigate-sign-ins',
+      description: 'Review a Duo user sign-in history for denied or suspicious attempts.',
+      content:
+        '# Investigate Sign-Ins\n\nReview recent Duo activity for one user.\n\n## Steps\n1. Run Find User to get the Duo user.\n2. Run Get Authentication Logs for the time window, filtered to that user.\n3. Group the results by result, factor, application, and location, and call out denied or fraud-reported attempts.\n\n## Output\nA short timeline of sign-ins with any attempts that need follow-up.',
+    },
+    {
+      name: 'reset-lost-phone',
+      description:
+        'Handle a lost phone by removing it from the user and sending a new activation link.',
+      content:
+        '# Reset Lost Phone\n\nRecover Duo access for a user who lost their phone.\n\n## Steps\n1. Run Find User, then List User Phones to find the lost phone.\n2. Run Remove Phone from User for the lost phone.\n3. Add the new phone with Create Phone and Add Phone to User, then run Text Activation Link.\n4. Only run Create Bypass Codes when the user must sign in before the new phone is active.\n\n## Output\nConfirm which phone was removed, which was added, and whether bypass codes were issued.',
+    },
+  ],
+} as const satisfies BlockMeta

@@ -352,7 +352,13 @@ export const updateCredentialGroupBodySchema = z
 export const createCredentialGroupMcpConnectorBodySchema = z.discriminatedUnion('connectorId', [
   z.object({ connectorId: z.literal('fireflies') }).strict(),
   z.object({ connectorId: z.literal('granola') }).strict(),
-  z.object({ connectorId: z.literal('hex') }).strict(),
+  z
+    .object({
+      connectorId: z.literal('hex'),
+      /** The Hex workspace address, such as eu.hex.tech. Absent means app.hex.tech. */
+      host: z.string().trim().min(1, 'Hex workspace host is required').max(2048).optional(),
+    })
+    .strict(),
   z.object({ connectorId: z.literal('notion') }).strict(),
   z.object({ connectorId: z.literal('coda') }).strict(),
   z.object({ connectorId: z.literal('hubspot') }).strict(),
@@ -367,12 +373,35 @@ export const createCredentialGroupMcpConnectorBodySchema = z.discriminatedUnion(
       oauthClientSecret: z.string().trim().min(1).max(2048).optional(),
     })
     .strict(),
+  z
+    .object({
+      connectorId: z.literal('glean'),
+      url: z.string().trim().url('Enter a valid Glean MCP URL').max(2048),
+      /** The organization's own client. Without one, Sim registers itself with their Glean. */
+      oauthClientId: z.string().trim().min(1, 'OAuth Client ID is required').max(512).optional(),
+      oauthClientSecret: z
+        .string()
+        .trim()
+        .min(1, 'OAuth Client Secret is required')
+        .max(2048)
+        .optional(),
+    })
+    .strict()
+    .superRefine(({ oauthClientId, oauthClientSecret }, ctx) => {
+      if ((oauthClientId === undefined) === (oauthClientSecret === undefined)) return
+      ctx.addIssue({
+        code: 'custom',
+        path: [oauthClientId === undefined ? 'oauthClientId' : 'oauthClientSecret'],
+        message: 'Enter both the OAuth client ID and secret, or neither',
+      })
+    }),
 ])
 
 const updateCredentialGroupMcpConnectorBodySchema = z
   .object({
     name: z.string().trim().min(1, 'Name is required').max(100).optional(),
-    url: z.string().trim().url('Enter a valid Databricks MCP URL').max(2048).optional(),
+    /** Databricks: the MCP URL. Hex: the workspace host. */
+    url: z.string().trim().min(1, 'Enter the MCP URL or workspace host').max(2048).optional(),
     oauthClientId: z.string().trim().min(1, 'OAuth Client ID is required').max(512).optional(),
     oauthClientSecret: z.string().trim().min(1).max(2048).nullable().optional(),
   })

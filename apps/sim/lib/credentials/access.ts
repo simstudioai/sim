@@ -56,8 +56,7 @@ export const SHARED_CREDENTIAL_TYPES = credentialTypeEnum.enumValues.filter(
  * entirely, so they carry no user id — callers pass their existing one through.
  */
 export type CredentialTokenIdentity =
-  | { kind: 'service_account' }
-  | { kind: 'oauth'; userId: string }
+  { kind: 'service_account' } | { kind: 'oauth'; userId: string }
 
 /**
  * Resolves which user a credential's token must be read as, for background jobs
@@ -66,7 +65,7 @@ export type CredentialTokenIdentity =
  * Workspace-scoped OAuth credentials are shared, so the member who authorized one
  * is frequently not the user driving the job. Token reads are scoped to
  * `account.userId`, so a job passing its own user id resolves no token at all.
- * Mirrors the ownership resolution in `authorizeCredentialUse`: the credential must
+ * Mirrors the ownership resolution in `authorizeCredentialUseForAuth`: the credential must
  * belong to `workspaceId`, and its owner must still have access to that workspace.
  *
  * @returns the identity to read the token as, or `null` when the credential is
@@ -236,6 +235,17 @@ export function canUseCredential(access: CredentialActorContext): boolean {
 }
 
 /**
+ * Whether Chat may use a credential for this user. An OAuth credential is someone's own login,
+ * and Chat can reach everything it reaches, so Chat uses one only for its members: the derived
+ * admin role a workspace admin holds lets them manage it, or add themselves, but not have Chat
+ * act through it. Every other type follows {@link canUseCredential}.
+ */
+export function canChatUseCredential(access: CredentialActorContext): boolean {
+  if (access.credential?.type !== 'oauth') return canUseCredential(access)
+  return access.hasWorkspaceAccess && Boolean(access.member)
+}
+
+/**
  * Resolves user access context for a credential. Pass `workspaceAccess` when the
  * caller has already resolved access for the credential's workspace to skip a
  * redundant lookup; it is reused only when it matches the credential's workspace.
@@ -330,9 +340,9 @@ export async function getCredentialActorContext(
  * Deliberately DIVERGES from the skill sibling (`removeWorkspaceSkillMembershipsTx`
  * deletes active rows): credential access is explicit-rows-only, so a revoked
  * row here is an inert tombstone the env-credential join sync uses to avoid
- * resurrecting access. Skills have an implicit workspace-shared grant, where a
- * revoked row is a live per-skill DENY marker and a kept-active row would
- * re-grant on rejoin — do not "harmonize" either helper toward the other.
+ * resurrecting access. Skill rows grant editing only, since everyone in the
+ * workspace already uses every skill, so deleting them is enough there — do not
+ * "harmonize" either helper toward the other.
  */
 export async function revokeWorkspaceCredentialMembershipsTx(
   tx: DbOrTx,

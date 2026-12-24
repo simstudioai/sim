@@ -31,7 +31,7 @@ export function Inbox() {
     return (
       <SettingsPanel>
         <SettingsEmptyState>
-          {getErrorMessage(error, 'Failed to load Inbox settings')}
+          {getErrorMessage(error, 'Failed to load Sim Mailer settings')}
         </SettingsEmptyState>
       </SettingsPanel>
     )
@@ -72,7 +72,7 @@ export function Inbox() {
           {canAdmin && <InboxSettingsTab />}
 
           <SettingsSection label='Inbox'>
-            <p className='mb-3 text-[var(--text-muted)] text-caption'>
+            <p className='mb-3 text-caption text-[var(--text-muted)]'>
               Email tasks received by this workspace.
             </p>
             <InboxTaskList />

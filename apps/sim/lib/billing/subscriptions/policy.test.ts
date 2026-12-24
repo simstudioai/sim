@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   type BillingPolicy,
+  billingPolicy,
   type BillingPolicySponsorship,
   type BillingPolicySubscription,
-  billingPolicy,
 } from '@/lib/billing/subscriptions/policy'
 
 const contract = {

@@ -10,6 +10,8 @@ import {
   resolveEnterpriseFeatures,
 } from '@sim/deployment-config/enterprise-features'
 import {
+  EMAIL_CAPABILITY,
+  inspectCapability,
   isSandboxKindAvailable,
   knowledgeEmbeddingFamily,
   LLM_KEY_POOLS,
@@ -28,7 +30,7 @@ import {
   readProjectedEnterpriseFeatures,
   readProjectedRegistrationMode,
 } from './deployment-projection'
-import { env, envBoolean, envNumber, getEnv } from './env'
+import { env, envBoolean, getEnv } from './env'
 
 /**
  * Is the application running in production mode
@@ -73,21 +75,23 @@ const forceHosted = !isProd && isTruthyEnv(getEnv('NEXT_PUBLIC_FORCE_HOSTED'))
 export const isHosted = forceHosted || isSimHostedHostname(appHostname)
 
 /**
- * Are the Chat module's surfaces shown. On by default, so a deployment that
- * already has `COPILOT_API_KEY` keeps Chat without setting anything; the setup
- * wizard writes the opt-out when you skip the key.
+ * Are the Chat module's surfaces shown. On Sim Cloud always; on a self-hosted deployment only once
+ * `COPILOT_API_KEY` connects it to a Mothership, so an install without one shows no Chat surfaces
+ * that reject every message. `NEXT_PUBLIC_CHAT_DISABLED` hides Chat everywhere.
  *
- * This governs presentation only. Whether Chat can actually reach the mothership
- * is a separate question answered by `COPILOT_API_KEY`, which gates the paths
- * that need it (the Sim Chat block, prompt-job claims, inbox execution). Keeping
- * them separate is what lets this be a single variable: the secret key could
- * never be read in the browser, but `NEXT_PUBLIC_CHAT_DISABLED` can — no twin to
- * keep in sync.
+ * This governs presentation only; the paths that call the Mothership (the Sim Chat block,
+ * prompt-job claims, inbox execution) check `COPILOT_API_KEY` themselves. The key never reaches
+ * the browser, which reads the server's answer from the deployment-shape projection. A document
+ * without one (a bare 404 or `global-error` shell) shows Chat only on a Sim Cloud hostname.
  *
  * Read at module scope or inline during render only. Resolving it through
  * `useState`/`useEffect` would render chat surfaces before removing them.
  */
-export const isChatEnabled = !isTruthyEnv(getEnv('NEXT_PUBLIC_CHAT_DISABLED'))
+export const isChatEnabled =
+  !isTruthyEnv(getEnv('NEXT_PUBLIC_CHAT_DISABLED')) &&
+  (typeof window === 'undefined'
+    ? isHosted || Boolean(env.COPILOT_API_KEY)
+    : (readProjectedBoolean('chatEnabled') ?? isSimHostedHostname(window.location.hostname)))
 
 /**
  * Forces the sidebar service-status notice into its critical preview state.
@@ -106,18 +110,15 @@ export const isStatusNoticePreviewEnabled = isTruthyEnv(getEnv('NEXT_PUBLIC_STAT
  * safety toggle. With it off nothing is stamped, gated, or persisted, and an
  * approval stamp arriving from the worker is cleared on the way to the client.
  *
- * The gate is a property of the lane, not only of the tool. Sim can hold a call
- * for a decision on the dispatch lane, where a streaming context and a decision
- * row exist. It cannot on the in-band route (`POST /api/copilot/tools/execute`),
- * which the mothership drives for background lanes, so that route refuses a
- * `requiresApproval` tool outright rather than running it ungated — see
- * `toolRequiresApprovalLane`. Any new execution lane has to answer the same
- * question before this flag is turned on.
+ * The gate is a property of the lane, not only of the tool: Sim holds a call for
+ * a decision on the dispatch lane, where a streaming context and a decision row
+ * exist. Any new execution lane has to answer the same question before this flag
+ * is turned on.
  */
 export const isCopilotToolPermissionsEnabled = isTruthyEnv(env.COPILOT_TOOL_PERMISSIONS_ENABLED)
 
-/** Deployment-only opt-in; authenticated resource permissions still apply. */
-export const isMothershipBenchmarkEnabled = isTruthyEnv(env.MOTHERSHIP_BENCHMARK_ENABLED)
+/** Deployment opt-in for Mothership Plan mode and memory spaces; still limited to effective super-users. */
+export const isMothershipPlanEnabled = isTruthyEnv(env.MOTHERSHIP_BENCHMARK_ENABLED)
 
 /**
  * Present Sim's Client ID Metadata Document URL as its `client_id` to MCP authorization servers
@@ -148,6 +149,16 @@ export const isBillingEnabled = resolveServerSwitch(env.BILLING_ENABLED, 'billin
  * Is email verification enabled
  */
 export const isEmailVerificationEnabled = isTruthyEnv(env.EMAIL_VERIFICATION_ENABLED)
+
+/**
+ * Whether an email provider is configured, so a sent email goes somewhere. Server-resolved; the
+ * browser reads the deployment-shape projection, and assumes yes on a document without one, so a
+ * missing projection never claims email is off.
+ */
+export const isEmailConfigured =
+  typeof window === 'undefined'
+    ? inspectCapability(EMAIL_CAPABILITY, env).configured
+    : (readProjectedBoolean('emailConfigured') ?? true)
 
 /**
  * Is authentication disabled (for self-hosted deployments behind private networks)
@@ -765,7 +776,7 @@ export function getAllowedMcpDomainsFromEnv(): string[] | null {
  *
  * `COST_MULTIPLIER` is declared as a number but arrives as a string from
  * `process.env` because `createEnv` skips validation, so it is normalized
- * through {@link envNumber}. Unset, empty, non-numeric, and negative values
+ * through `envNumber`. Unset, empty, non-numeric, and negative values
  * fall back to 1.
  */
 export function getCostMultiplier(): number {

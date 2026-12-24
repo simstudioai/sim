@@ -46,7 +46,7 @@ List files and folders in Google Drive with complete metadata
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `folderSelector` | string | No | Google Drive folder ID to list files from \(e.g., 1ABCxyz...\) |
-| `folderId` | string | No | The ID of the folder to list files from \(internal use\) |
+| `folderId` | string | No | ID of the folder to list files from. Takes precedence over the selected folder. |
 | `query` | string | No | Search term to filter files by name \(e.g. "budget" finds files with "budget" in the name\). Do NOT use Google Drive query syntax here - just provide a plain search term. |
 | `pageSize` | number | No | The maximum number of files to return \(default: 100\) |
 | `pageToken` | string | No | The page token to use for pagination |
@@ -78,6 +78,7 @@ List files and folders in Google Drive with complete metadata
 |   ↳ `starred` | boolean | Whether file is starred |
 |   ↳ `trashed` | boolean | Whether file is in trash |
 |   ↳ `explicitlyTrashed` | boolean | Whether explicitly trashed |
+|   ↳ `properties` | json | Custom properties |
 |   ↳ `appProperties` | json | App-specific properties |
 |   ↳ `createdTime` | string | File creation time |
 |   ↳ `modifiedTime` | string | Last modification time |
@@ -203,6 +204,7 @@ Get content from a file in Google Drive with complete metadata (exports Google W
 |   ↳ `starred` | boolean | Whether file is starred |
 |   ↳ `trashed` | boolean | Whether file is in trash |
 |   ↳ `explicitlyTrashed` | boolean | Whether explicitly trashed |
+|   ↳ `properties` | json | Custom properties |
 |   ↳ `appProperties` | json | App-specific properties |
 |   ↳ `createdTime` | string | File creation time |
 |   ↳ `modifiedTime` | string | Last modification time |
@@ -251,7 +253,7 @@ Create a new folder in Google Drive with complete metadata returned
 | --------- | ---- | -------- | ----------- |
 | `fileName` | string | Yes | Name of the folder to create |
 | `folderSelector` | string | No | Google Drive parent folder ID to create the folder in \(e.g., 1ABCxyz...\) |
-| `folderId` | string | No | ID of the parent folder \(internal use\) |
+| `folderId` | string | No | ID of the parent folder. Used when no parent folder is selected. |
 
 #### Output
 
@@ -275,6 +277,7 @@ Create a new folder in Google Drive with complete metadata returned
 |   ↳ `starred` | boolean | Whether folder is starred |
 |   ↳ `trashed` | boolean | Whether folder is in trash |
 |   ↳ `explicitlyTrashed` | boolean | Whether explicitly trashed |
+|   ↳ `properties` | json | Custom properties |
 |   ↳ `appProperties` | json | App-specific properties |
 |   ↳ `folderColorRgb` | string | Folder color |
 |   ↳ `createdTime` | string | Folder creation time |
@@ -313,7 +316,7 @@ Upload a file to Google Drive with complete metadata returned
 | `content` | string | No | Text content to upload \(use this OR file, not both\) |
 | `mimeType` | string | No | The MIME type of the file to upload \(auto-detected from file if not provided\) |
 | `folderSelector` | string | No | Google Drive folder ID to upload the file to \(e.g., 1ABCxyz...\) |
-| `folderId` | string | No | The ID of the folder to upload the file to \(internal use\) |
+| `folderId` | string | No | ID of the folder to upload the file to. Used when no folder is selected. |
 
 #### Output
 
@@ -340,6 +343,7 @@ Upload a file to Google Drive with complete metadata returned
 |   ↳ `starred` | boolean | Whether file is starred |
 |   ↳ `trashed` | boolean | Whether file is in trash |
 |   ↳ `explicitlyTrashed` | boolean | Whether explicitly trashed |
+|   ↳ `properties` | json | Custom properties |
 |   ↳ `appProperties` | json | App-specific properties |
 |   ↳ `createdTime` | string | File creation time |
 |   ↳ `modifiedTime` | string | Last modification time |
@@ -416,6 +420,7 @@ Download a file from Google Drive with complete metadata (exports Google Workspa
 |   ↳ `starred` | boolean | Whether file is starred |
 |   ↳ `trashed` | boolean | Whether file is in trash |
 |   ↳ `explicitlyTrashed` | boolean | Whether explicitly trashed |
+|   ↳ `properties` | json | Custom properties |
 |   ↳ `appProperties` | json | App-specific properties |
 |   ↳ `createdTime` | string | File creation time |
 |   ↳ `modifiedTime` | string | Last modification time |
@@ -1008,6 +1013,14 @@ Reply to a comment on a file in Google Drive
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `reply` | json | The created reply |
+|   ↳ `id` | string | Reply ID |
+|   ↳ `content` | string | Plain text content of the reply |
+|   ↳ `htmlContent` | string | HTML-formatted content of the reply |
+|   ↳ `author` | json | User who authored the reply |
+|   ↳ `createdTime` | string | When the reply was created |
+|   ↳ `modifiedTime` | string | When the reply was last modified |
+|   ↳ `deleted` | boolean | Whether the reply has been deleted |
+|   ↳ `action` | string | Action the reply performed on its comment \(resolve or reopen\) |
 
 </ReferenceDetails>
 
@@ -1030,6 +1043,14 @@ Resolve a comment on a file in Google Drive, optionally with a closing reply
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `reply` | json | The reply that resolved the comment |
+|   ↳ `id` | string | Reply ID |
+|   ↳ `content` | string | Plain text content of the reply |
+|   ↳ `htmlContent` | string | HTML-formatted content of the reply |
+|   ↳ `author` | json | User who authored the reply |
+|   ↳ `createdTime` | string | When the reply was created |
+|   ↳ `modifiedTime` | string | When the reply was last modified |
+|   ↳ `deleted` | boolean | Whether the reply has been deleted |
+|   ↳ `action` | string | Action the reply performed on its comment \(resolve or reopen\) |
 
 </ReferenceDetails>
 
@@ -1145,6 +1166,9 @@ List the labels applied to a file in Google Drive, with their field values
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `labels` | array | Labels applied to the file |
+|   ↳ `id` | string | Label ID |
+|   ↳ `revisionId` | string | Revision ID of the label |
+|   ↳ `fields` | json | Label field values keyed by field ID; each has valueType and one of dateString, integer, selection, text, or user |
 | `nextPageToken` | string | Page token for the next page of labels; absent when the end of the list has been reached |
 
 </ReferenceDetails>
@@ -1167,6 +1191,9 @@ Apply, update, or remove labels and their field values on a file in Google Drive
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `modifiedLabels` | array | Labels that were added or changed |
+|   ↳ `id` | string | Label ID |
+|   ↳ `revisionId` | string | Revision ID of the label |
+|   ↳ `fields` | json | Label field values keyed by field ID; each has valueType and one of dateString, integer, selection, text, or user |
 
 </ReferenceDetails>
 
@@ -1190,6 +1217,16 @@ List the shared drives the user is a member of, or the domain's shared drives
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `drives` | array | List of shared drives |
+|   ↳ `id` | string | Shared drive ID |
+|   ↳ `name` | string | Shared drive name |
+|   ↳ `colorRgb` | string | Color of the shared drive as an RGB hex string |
+|   ↳ `backgroundImageLink` | string | Link to the background image |
+|   ↳ `capabilities` | json | What the current user can do on the shared drive |
+|   ↳ `themeId` | string | Theme ID of the shared drive |
+|   ↳ `createdTime` | string | When the shared drive was created |
+|   ↳ `hidden` | boolean | Whether the shared drive is hidden from default view |
+|   ↳ `restrictions` | json | Restrictions on the shared drive |
+|   ↳ `orgUnitId` | string | Organizational unit of the shared drive \(admin access only\) |
 | `nextPageToken` | string | Page token for the next page of shared drives; absent when the end of the list has been reached |
 
 </ReferenceDetails>
@@ -1212,6 +1249,16 @@ Create a new shared drive
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `drive` | json | The created shared drive |
+|   ↳ `id` | string | Shared drive ID |
+|   ↳ `name` | string | Shared drive name |
+|   ↳ `colorRgb` | string | Color of the shared drive as an RGB hex string |
+|   ↳ `backgroundImageLink` | string | Link to the background image |
+|   ↳ `capabilities` | json | What the current user can do on the shared drive |
+|   ↳ `themeId` | string | Theme ID of the shared drive |
+|   ↳ `createdTime` | string | When the shared drive was created |
+|   ↳ `hidden` | boolean | Whether the shared drive is hidden from default view |
+|   ↳ `restrictions` | json | Restrictions on the shared drive |
+|   ↳ `orgUnitId` | string | Organizational unit of the shared drive \(admin access only\) |
 
 </ReferenceDetails>
 
@@ -1231,14 +1278,13 @@ Triggers when files are created, modified, or deleted in Google Drive
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Connect your Google account to access Google Drive. |
-| `folderId` | file-selector | No | Optional: The folder to monitor. Leave empty to monitor all files in Drive. |
-| `manualFolderId` | string | No | Optional: The folder ID from the Google Drive URL to monitor. Leave empty to monitor all files. |
-| `mimeTypeFilter` | string | No | Optional: Only trigger for specific file types. |
-| `eventTypeFilter` | string | No | Only trigger for specific change types. Defaults to all changes. |
-| `includeSharedDrives` | boolean | No | Include files from shared \(team\) drives. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Credentials | Credential | Yes | Connect your Google account to access Google Drive. |
+| Folder | Selector or manual entry | No | Optional: The folder to monitor. Leave empty to monitor all files in Drive. Manual entry: Optional: The folder ID from the Google Drive URL to monitor. Leave empty to monitor all files. |
+| File Type Filter | Dropdown | No | Optional: Only trigger for specific file types. |
+| Event Type | Dropdown | No | Only trigger for specific change types. Defaults to all changes. |
+| Include Shared Drives | Toggle | No | Include files from shared \(team\) drives. |
 
 #### Output
 

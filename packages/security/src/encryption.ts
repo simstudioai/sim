@@ -1,6 +1,8 @@
 import {
   createCipheriv,
   createDecipheriv,
+  createHmac,
+  type DecipherGCM,
   hkdfSync,
   randomBytes,
   timingSafeEqual,
@@ -34,37 +36,61 @@ export async function encrypt(
   }
 }
 
+/** Why a stored secret did not decrypt or open. Safe to log; never part of what users see. */
+export type SecretDecryptionFailure = 'malformed' | 'wrong-key' | 'auth-failed' | 'key-unavailable'
+
+/**
+ * A stored secret that could not be decrypted or opened. Every cause carries the same message, so
+ * a caller that shows, stores or logs `message` reveals nothing about why it failed; `reason` is
+ * the safe category for logs. Wrong-key and tampered values both fail GCM authentication in the
+ * legacy `iv:ciphertext:authTag` format, so only sealed envelopes, which name their key, report
+ * `wrong-key`.
+ */
+export class SecretDecryptionError extends Error {
+  readonly reason: SecretDecryptionFailure
+
+  constructor(reason: SecretDecryptionFailure) {
+    super('Stored secret could not be decrypted')
+    this.name = 'SecretDecryptionError'
+    this.reason = reason
+  }
+}
+
+/** The safe log reason for a decryption failure; any other error counts as malformed input. */
+export function secretDecryptionReason(error: unknown): SecretDecryptionFailure {
+  return error instanceof SecretDecryptionError ? error.reason : 'malformed'
+}
+
 /**
  * AES-256-GCM decryption primitive. Expects input produced by {@link encrypt}
- * in the format `iv:ciphertext:authTag`. Throws when the format is malformed
- * or when the GCM auth tag does not verify (tampered ciphertext, wrong key).
+ * in the format `iv:ciphertext:authTag`. Throws {@link SecretDecryptionError}
+ * when the key is unusable, the format is malformed, or the GCM auth tag does
+ * not verify (tampered ciphertext, wrong key).
  */
 export async function decrypt(encryptedValue: string, key: Buffer): Promise<{ decrypted: string }> {
-  assertKey(key)
+  if (key.length !== 32) throw new SecretDecryptionError('key-unavailable')
 
   const parts = encryptedValue.split(':')
-  if (parts.length < 3) {
-    throw new Error('Invalid encrypted value format. Expected "iv:encrypted:authTag"')
-  }
-
   const ivHex = parts[0]
   const authTagHex = parts[parts.length - 1]
+  if (parts.length < 3 || !ivHex || !authTagHex) throw new SecretDecryptionError('malformed')
   const encrypted = parts.slice(1, -1).join(':')
 
-  if (!ivHex || !authTagHex) {
-    throw new Error('Invalid encrypted value format. Expected "iv:encrypted:authTag"')
+  let decipher: DecipherGCM
+  try {
+    decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(ivHex, 'hex'), {
+      authTagLength: 16,
+    })
+    decipher.setAuthTag(Buffer.from(authTagHex, 'hex'))
+  } catch {
+    throw new SecretDecryptionError('malformed')
   }
 
-  const iv = Buffer.from(ivHex, 'hex')
-  const authTag = Buffer.from(authTagHex, 'hex')
-
-  const decipher = createDecipheriv('aes-256-gcm', key, iv, { authTagLength: 16 })
-  decipher.setAuthTag(authTag)
-
-  let decrypted = decipher.update(encrypted, 'hex', 'utf8')
-  decrypted += decipher.final('utf8')
-
-  return { decrypted }
+  try {
+    return { decrypted: decipher.update(encrypted, 'hex', 'utf8') + decipher.final('utf8') }
+  } catch {
+    throw new SecretDecryptionError('auth-failed')
+  }
 }
 
 function assertKey(key: Buffer): void {
@@ -140,22 +166,54 @@ export function seal(plaintext: string, key: Buffer, context: string): string {
 }
 
 /**
- * Opens an envelope produced by {@link seal}. Throws when the value is not a well-formed envelope,
- * was sealed under a different key or context, or fails GCM authentication.
+ * Opens an envelope produced by {@link seal}. Throws {@link SecretDecryptionError} when the key is
+ * unusable, the value is not a well-formed envelope, it was sealed under a different key, or it
+ * fails GCM authentication (tampered, or sealed for another context).
  */
 export function unseal(value: string, key: Buffer, context: string): string {
+  if (key.length !== 32) throw new SecretDecryptionError('key-unavailable')
   const match = SEALED_ENVELOPE.exec(value)
-  if (!match) throw new Error('Value is not a sealed envelope')
+  if (!match) throw new SecretDecryptionError('malformed')
   const [, keyId, ivHex, ciphertextHex, authTagHex] = match
   const keys = deriveSealingKeys(key)
-  if (keyId !== keys.keyId) throw new Error('Sealed envelope was sealed under a different key')
+  if (keyId !== keys.keyId) throw new SecretDecryptionError('wrong-key')
   const decipher = createDecipheriv('aes-256-gcm', keys.cipherKey, Buffer.from(ivHex, 'hex'), {
     authTagLength: 16,
   })
   decipher.setAAD(Buffer.from(context, 'utf8'))
   decipher.setAuthTag(Buffer.from(authTagHex, 'hex'))
-  return Buffer.concat([
-    decipher.update(Buffer.from(ciphertextHex, 'hex')),
-    decipher.final(),
-  ]).toString('utf8')
+  try {
+    return Buffer.concat([
+      decipher.update(Buffer.from(ciphertextHex, 'hex')),
+      decipher.final(),
+    ]).toString('utf8')
+  } catch {
+    throw new SecretDecryptionError('auth-failed')
+  }
+}
+
+/**
+ * A keyed digest of `data` (HMAC-SHA256, hex) under a key derived from `key` for `purpose`. Use it
+ * where a stored hash covers values that may hold secrets: an unkeyed hash of a short secret can
+ * be brute-forced offline by anyone who reads the database, a keyed one cannot without the key.
+ * Each purpose derives its own key, so digests from different uses never match each other.
+ */
+export function keyedDigestHex(data: string, key: Buffer, purpose: string): string {
+  return createHmac('sha256', digestKeyFor(key, purpose)).update(data, 'utf8').digest('hex')
+}
+
+/** Derived digest keys by purpose, for the one deployment key a process holds. */
+const cachedDigestKeys = new Map<string, { key: Buffer; digestKey: Buffer }>()
+
+function digestKeyFor(key: Buffer, purpose: string): Buffer {
+  const cached = cachedDigestKeys.get(purpose)
+  if (cached && cached.key.length === key.length && timingSafeEqual(cached.key, key)) {
+    return cached.digestKey
+  }
+  assertKey(key)
+  const digestKey = Buffer.from(
+    hkdfSync('sha256', key, Buffer.alloc(0), `sim:digest:v1:${purpose}`, 32)
+  )
+  cachedDigestKeys.set(purpose, { key: Buffer.from(key), digestKey })
+  return digestKey
 }

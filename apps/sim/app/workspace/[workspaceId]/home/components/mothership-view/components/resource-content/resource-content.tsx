@@ -7,8 +7,8 @@ import {
   PlayOutline,
   Skeleton,
   TabStripAction,
-  Tooltip,
   toast,
+  Tooltip,
 } from '@sim/emcn'
 import {
   Download,
@@ -111,7 +111,7 @@ const FILE_NOT_FOUND = (
     <FileX className='size-[32px] text-[var(--text-icon)]' />
     <div className='flex flex-col items-center gap-1'>
       <h2 className='text-[20px] text-[var(--text-primary)]'>File not found</h2>
-      <p className='text-[var(--text-body)] text-small'>This file may have been deleted or moved</p>
+      <p className='text-small text-[var(--text-body)]'>This file may have been deleted or moved</p>
     </div>
   </div>
 )
@@ -497,9 +497,7 @@ function EmbeddedWorkflowActions({ workspaceId, workflowId }: EmbeddedWorkflowAc
     void setActiveWorkflow(workflowId)
   }, [workflowId, setActiveWorkflow])
 
-  const isRunButtonDisabled =
-    !isExecuting &&
-    (isUsageGateLoading || (!effectivePermissions.canRead && !effectivePermissions.isLoading))
+  const isRunButtonDisabled = !isExecuting && (isUsageGateLoading || !effectivePermissions.canRead)
 
   const handleRun = async () => {
     setActiveWorkflow(workflowId)
@@ -912,7 +910,7 @@ function ResolveEmbeddedWorkflow({ workspaceId, workflowId }: EmbeddedWorkflowPr
       <WorkflowX className='size-[32px] text-[var(--text-icon)]' />
       <div className='flex flex-col items-center gap-1'>
         <h2 className='text-[20px] text-[var(--text-primary)]'>Workflow not found</h2>
-        <p className='text-[var(--text-body)] text-small'>
+        <p className='text-small text-[var(--text-body)]'>
           This workflow may have been deleted or moved
         </p>
       </div>
@@ -1045,7 +1043,7 @@ function EmbeddedFolder({ workspaceId, folderId }: EmbeddedFolderProps) {
         <FolderIcon className='size-[32px] text-[var(--text-icon)]' />
         <div className='flex flex-col items-center gap-1'>
           <h2 className='text-[20px] text-[var(--text-primary)]'>Folder not found</h2>
-          <p className='text-[var(--text-body)] text-small'>
+          <p className='text-small text-[var(--text-body)]'>
             This folder may have been deleted or moved
           </p>
         </div>
@@ -1057,7 +1055,7 @@ function EmbeddedFolder({ workspaceId, folderId }: EmbeddedFolderProps) {
     <div className='flex h-full flex-col overflow-y-auto p-6'>
       <h2 className='mb-4 text-[16px] text-[var(--text-primary)]'>{folder.name}</h2>
       {folderWorkflows.length === 0 ? (
-        <p className='text-[var(--text-muted)] text-small'>No workflows in this folder</p>
+        <p className='text-small text-[var(--text-muted)]'>No workflows in this folder</p>
       ) : (
         <div className='flex flex-col gap-1'>
           {folderWorkflows.map((w) => (
@@ -1068,7 +1066,7 @@ function EmbeddedFolder({ workspaceId, folderId }: EmbeddedFolderProps) {
               className='flex items-center gap-2 rounded-[6px] px-3 py-2 text-left transition-colors hover:bg-[var(--surface-4)]'
             >
               <WorkflowIcon className='size-[14px] shrink-0 text-[var(--text-icon)]' />
-              <OverflowText label={w.name} className='text-[var(--text-primary)] text-small' />
+              <OverflowText label={w.name} className='text-small text-[var(--text-primary)]' />
             </button>
           ))}
         </div>
@@ -1111,7 +1109,7 @@ function EmbeddedLog({ workspaceId, logId, executionId, onNotFound }: EmbeddedLo
         <Library className='size-[32px] text-[var(--text-icon)]' />
         <div className='flex flex-col items-center gap-1'>
           <h2 className='text-[20px] text-[var(--text-primary)]'>Log not found</h2>
-          <p className='text-[var(--text-body)] text-small'>
+          <p className='text-small text-[var(--text-body)]'>
             This log may have been deleted or is no longer available
           </p>
         </div>

@@ -2,8 +2,8 @@ import type { NewRelicGetEntityParams, NewRelicGetEntityResponse } from '@/tools
 import {
   getNerdGraphEndpoint,
   gqlString,
-  type NewRelicRawEntity,
   newRelicHeaders,
+  type NewRelicRawEntity,
   normalizeNewRelicEntity,
   parseNerdGraphResponse,
 } from '@/tools/new_relic/utils'

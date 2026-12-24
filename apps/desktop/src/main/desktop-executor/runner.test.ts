@@ -40,6 +40,7 @@ function runner(overrides: Partial<DesktopToolRunnerDeps> = {}) {
       cancelTool: vi.fn(),
       hasSession: () => true,
       restoreScope: vi.fn(),
+      profileReady: () => true,
     },
     terminal: { executeTool: vi.fn(), cancelTool: vi.fn(async () => true) },
     localFiles: {
@@ -136,6 +137,39 @@ describe('background terminal calls', () => {
 
     expect(completion.status).toBe('error')
     expect(started).toEqual(['wedged'])
+  })
+})
+
+describe('browser calls', () => {
+  it('never runs a browser action switched off while the account check ran', async () => {
+    let browserEnabled = true
+    const executeTool = vi.fn()
+    const completion = await runner({
+      preferences: () => ({ browserEnabled, terminalEnabled: true }),
+      browser: {
+        executeTool,
+        cancelTool: vi.fn(),
+        hasSession: () => true,
+        restoreScope: vi.fn(),
+        profileReady: async () => {
+          browserEnabled = false
+          return true
+        },
+      },
+    }).run(
+      {
+        toolCallId: 'navigate-1',
+        toolName: 'browser_navigate',
+        args: { url: 'https://example.com' },
+        chatId: 'chat-b',
+        workspaceId: 'ws-1',
+        executionToken: 'token-navigate-1',
+      },
+      new AbortController().signal
+    )
+
+    expect(completion.data).toMatchObject({ notStarted: true })
+    expect(executeTool).not.toHaveBeenCalled()
   })
 })
 

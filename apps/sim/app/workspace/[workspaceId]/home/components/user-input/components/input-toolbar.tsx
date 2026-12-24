@@ -2,17 +2,13 @@
 
 import type { ReactNode, RefObject } from 'react'
 import { cn } from '@sim/emcn'
-import {
-  ModelSelector,
-  type ModelSelectorOptions,
-} from '@/app/workspace/[workspaceId]/home/components/user-input/components/model-selector'
+import { EffortSelector } from '@/app/workspace/[workspaceId]/home/components/user-input/components/effort-selector'
 
 interface InputToolbarProps {
   leadingControls: ReactNode
-  showModelSelector?: boolean
+  showEffortSelector?: boolean
   plan?: boolean
   selectionControl?: ReactNode
-  modelSelectorOptions?: ModelSelectorOptions
   voiceControl?: ReactNode
   beforeSubmitControl?: ReactNode
   submitControl?: ReactNode
@@ -26,10 +22,9 @@ interface InputToolbarProps {
 /** Shared control order for organization and workspace chat inputs. */
 export function InputToolbar({
   leadingControls,
-  showModelSelector = true,
+  showEffortSelector = true,
   plan = false,
   selectionControl,
-  modelSelectorOptions,
   voiceControl,
   beforeSubmitControl,
   submitControl,
@@ -50,7 +45,7 @@ export function InputToolbar({
       <div
         ref={leadingRef}
         className={cn(
-          'flex min-h-[30px] shrink-0 items-center @max-[280px]/input-toolbar:gap-0 gap-1',
+          'flex min-h-[30px] shrink-0 items-center gap-1 @max-[280px]/input-toolbar:gap-0',
           editor && 'col-start-1',
           editor && (expanded ? 'row-start-2' : 'row-start-1')
         )}
@@ -67,17 +62,16 @@ export function InputToolbar({
       <div
         ref={trailingRef}
         className={cn(
-          'ml-auto flex min-h-[30px] shrink-0 items-center @max-[280px]/input-toolbar:gap-0 gap-1',
+          'ml-auto flex min-h-[30px] shrink-0 items-center gap-1 @max-[280px]/input-toolbar:gap-0',
           editor && 'col-start-3',
           editor && (expanded ? 'row-start-2' : 'row-start-1')
         )}
       >
         {trailingControls ?? (
           <>
-            {(selectionControl || showModelSelector || voiceControl) && (
+            {(selectionControl || showEffortSelector || voiceControl) && (
               <div className='flex items-center gap-[inherit]'>
-                {selectionControl ??
-                  (showModelSelector && <ModelSelector plan={plan} {...modelSelectorOptions} />)}
+                {selectionControl ?? (showEffortSelector && <EffortSelector plan={plan} />)}
                 {voiceControl}
               </div>
             )}

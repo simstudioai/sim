@@ -12,6 +12,7 @@ import { GmailOperationError } from '@/lib/internal/gmail/errors'
 import { docNotReadyMessage, isDocNotReadyError } from '@/lib/uploads/utils/doc-not-ready'
 import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
 import { downloadServableFilesWithinBudget } from '@/lib/uploads/utils/file.server'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import { base64UrlEncode, buildMimeMessage, buildSimpleEmailMessage } from '@/tools/gmail/utils'
 
@@ -22,6 +23,8 @@ export interface GmailMailOperationContext {
   requestId: string
   signal?: AbortSignal
   userId?: string
+  workspaceId: string | undefined
+  fileReader: FileReader
 }
 
 type MailInput = GmailDraftBody | GmailEditDraftBody | GmailSendBody
@@ -43,7 +46,7 @@ async function buildRawMessage(
   context: GmailMailOperationContext,
   client: GmailClient
 ): Promise<string> {
-  const { requestId, signal, userId } = context
+  const { requestId, signal, userId, workspaceId } = context
   const threading = input.replyToMessageId
     ? await client.threadingHeaders(input.replyToMessageId, signal)
     : {}
@@ -63,7 +66,12 @@ async function buildRawMessage(
       }
       for (const file of attachments) {
         signal?.throwIfAborted()
-        const denied = await assertToolFileAccess(file.key, userId, requestId, logger)
+        const denied = await assertToolFileAccess(
+          file.key,
+          { userId, workspaceId },
+          requestId,
+          logger
+        )
         if (denied) {
           throw new GmailOperationError('File not found', denied.status, {
             success: false,
@@ -75,6 +83,7 @@ async function buildRawMessage(
       let resolved: Awaited<ReturnType<typeof downloadServableFilesWithinBudget>>
       try {
         resolved = await downloadServableFilesWithinBudget(attachments, requestId, logger, {
+          reader: context.fileReader,
           totalMaxBytes: GMAIL_ATTACHMENT_MAX_BYTES,
           label: 'Total attachment size',
           signal,

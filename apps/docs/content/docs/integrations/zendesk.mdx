@@ -1260,6 +1260,7 @@ Unified search across tickets, users, and organizations in Zendesk
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `results` | array | Array of result objects \(tickets, users, or organizations depending on search query\) |
 | `paging` | object | Cursor-based pagination information |
 |   ↳ `after_cursor` | string | Cursor for fetching the next page of results |
 |   ↳ `has_more` | boolean | Whether more results are available |
@@ -1267,7 +1268,6 @@ Unified search across tickets, users, and organizations in Zendesk
 | `metadata` | object | Response metadata |
 |   ↳ `total_returned` | number | Number of items returned in this response |
 |   ↳ `has_more` | boolean | Whether more items are available |
-| `results` | array | Array of result objects \(tickets, users, or organizations depending on search query\) |
 
 </ReferenceDetails>
 
@@ -1310,13 +1310,6 @@ List the public replies and internal notes on a ticket
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `paging` | object | Cursor-based pagination information |
-|   ↳ `after_cursor` | string | Cursor for fetching the next page of results |
-|   ↳ `has_more` | boolean | Whether more results are available |
-|   ↳ `next_page` | string | URL for next page of results |
-| `metadata` | object | Response metadata |
-|   ↳ `total_returned` | number | Number of items returned in this response |
-|   ↳ `has_more` | boolean | Whether more items are available |
 | `comments` | array | Comments on the ticket |
 |   ↳ `id` | number | Comment ID |
 |   ↳ `type` | string | Comment or VoiceComment |
@@ -1335,6 +1328,13 @@ List the public replies and internal notes on a ticket
 |     ↳ `size` | number | File size in bytes |
 |     ↳ `inline` | boolean | Whether the file is shown inline in the comment |
 |     ↳ `malware_scan_result` | string | Result of the malware scan |
+| `paging` | object | Cursor-based pagination information |
+|   ↳ `after_cursor` | string | Cursor for fetching the next page of results |
+|   ↳ `has_more` | boolean | Whether more results are available |
+|   ↳ `next_page` | string | URL for next page of results |
+| `metadata` | object | Response metadata |
+|   ↳ `total_returned` | number | Number of items returned in this response |
+|   ↳ `has_more` | boolean | Whether more items are available |
 
 </ReferenceDetails>
 
@@ -1474,13 +1474,6 @@ List the full update history of a ticket, including field changes and comments
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `paging` | object | Cursor-based pagination information |
-|   ↳ `after_cursor` | string | Cursor for fetching the next page of results |
-|   ↳ `has_more` | boolean | Whether more results are available |
-|   ↳ `next_page` | string | URL for next page of results |
-| `metadata` | object | Response metadata |
-|   ↳ `total_returned` | number | Number of items returned in this response |
-|   ↳ `has_more` | boolean | Whether more items are available |
 | `audits` | array | Updates made to the ticket. Archived tickets return all audits at once |
 |   ↳ `id` | number | Audit ID |
 |   ↳ `ticket_id` | number | Ticket ID |
@@ -1488,6 +1481,13 @@ List the full update history of a ticket, including field changes and comments
 |   ↳ `created_at` | string | When the update was made \(ISO 8601 format\) |
 |   ↳ `via` | json | How the update was made \(channel, source\) |
 |   ↳ `events` | array | What the update did. Fields depend on the event type, such as Comment \(body, public\) or Change \(field_name, previous_value, value\) |
+| `paging` | object | Cursor-based pagination information |
+|   ↳ `after_cursor` | string | Cursor for fetching the next page of results |
+|   ↳ `has_more` | boolean | Whether more results are available |
+|   ↳ `next_page` | string | URL for next page of results |
+| `metadata` | object | Response metadata |
+|   ↳ `total_returned` | number | Number of items returned in this response |
+|   ↳ `has_more` | boolean | Whether more items are available |
 
 </ReferenceDetails>
 
@@ -1567,13 +1567,6 @@ List the shared and personal views available to the signed-in user
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `paging` | object | Cursor-based pagination information |
-|   ↳ `after_cursor` | string | Cursor for fetching the next page of results |
-|   ↳ `has_more` | boolean | Whether more results are available |
-|   ↳ `next_page` | string | URL for next page of results |
-| `metadata` | object | Response metadata |
-|   ↳ `total_returned` | number | Number of items returned in this response |
-|   ↳ `has_more` | boolean | Whether more items are available |
 | `views` | array | Views |
 |   ↳ `id` | number | View ID |
 |   ↳ `title` | string | View title |
@@ -1585,6 +1578,13 @@ List the shared and personal views available to the signed-in user
 |   ↳ `restriction` | json | Who may access the view; null when everyone in the account can |
 |   ↳ `created_at` | string | When it was created \(ISO 8601 format\) |
 |   ↳ `updated_at` | string | When it was last updated \(ISO 8601 format\) |
+| `paging` | object | Cursor-based pagination information |
+|   ↳ `after_cursor` | string | Cursor for fetching the next page of results |
+|   ↳ `has_more` | boolean | Whether more results are available |
+|   ↳ `next_page` | string | URL for next page of results |
+| `metadata` | object | Response metadata |
+|   ↳ `total_returned` | number | Number of items returned in this response |
+|   ↳ `has_more` | boolean | Whether more items are available |
 
 </ReferenceDetails>
 
@@ -1688,13 +1688,6 @@ List the macros available to the signed-in user. Admins also get the personal ma
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `paging` | object | Cursor-based pagination information |
-|   ↳ `after_cursor` | string | Cursor for fetching the next page of results |
-|   ↳ `has_more` | boolean | Whether more results are available |
-|   ↳ `next_page` | string | URL for next page of results |
-| `metadata` | object | Response metadata |
-|   ↳ `total_returned` | number | Number of items returned in this response |
-|   ↳ `has_more` | boolean | Whether more items are available |
 | `macros` | array | Macros |
 |   ↳ `id` | number | Macro ID |
 |   ↳ `url` | string | API URL of the macro |
@@ -1710,6 +1703,13 @@ List the macros available to the signed-in user. Admins also get the personal ma
 |   ↳ `restriction` | json | Who may use the macro; null when everyone in the account can |
 |   ↳ `created_at` | string | When it was created \(ISO 8601 format\) |
 |   ↳ `updated_at` | string | When it was last updated \(ISO 8601 format\) |
+| `paging` | object | Cursor-based pagination information |
+|   ↳ `after_cursor` | string | Cursor for fetching the next page of results |
+|   ↳ `has_more` | boolean | Whether more results are available |
+|   ↳ `next_page` | string | URL for next page of results |
+| `metadata` | object | Response metadata |
+|   ↳ `total_returned` | number | Number of items returned in this response |
+|   ↳ `has_more` | boolean | Whether more items are available |
 
 </ReferenceDetails>
 
@@ -1762,13 +1762,6 @@ List the agent groups tickets can be assigned to
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `paging` | object | Cursor-based pagination information |
-|   ↳ `after_cursor` | string | Cursor for fetching the next page of results |
-|   ↳ `has_more` | boolean | Whether more results are available |
-|   ↳ `next_page` | string | URL for next page of results |
-| `metadata` | object | Response metadata |
-|   ↳ `total_returned` | number | Number of items returned in this response |
-|   ↳ `has_more` | boolean | Whether more items are available |
 | `groups` | array | Groups |
 |   ↳ `id` | number | Group ID |
 |   ↳ `url` | string | API URL of the group |
@@ -1779,6 +1772,13 @@ List the agent groups tickets can be assigned to
 |   ↳ `deleted` | boolean | Whether the group is deleted |
 |   ↳ `created_at` | string | When it was created \(ISO 8601 format\) |
 |   ↳ `updated_at` | string | When it was last updated \(ISO 8601 format\) |
+| `paging` | object | Cursor-based pagination information |
+|   ↳ `after_cursor` | string | Cursor for fetching the next page of results |
+|   ↳ `has_more` | boolean | Whether more results are available |
+|   ↳ `next_page` | string | URL for next page of results |
+| `metadata` | object | Response metadata |
+|   ↳ `total_returned` | number | Number of items returned in this response |
+|   ↳ `has_more` | boolean | Whether more items are available |
 
 </ReferenceDetails>
 
@@ -1869,13 +1869,6 @@ List system and custom ticket fields with their IDs and dropdown options
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `paging` | object | Cursor-based pagination information |
-|   ↳ `after_cursor` | string | Cursor for fetching the next page of results |
-|   ↳ `has_more` | boolean | Whether more results are available |
-|   ↳ `next_page` | string | URL for next page of results |
-| `metadata` | object | Response metadata |
-|   ↳ `total_returned` | number | Number of items returned in this response |
-|   ↳ `has_more` | boolean | Whether more items are available |
 | `ticket_fields` | array | Ticket fields |
 |   ↳ `id` | number | Ticket field ID, used as the key in custom fields |
 |   ↳ `url` | string | API URL of the ticket field |
@@ -1897,6 +1890,13 @@ List system and custom ticket fields with their IDs and dropdown options
 |     ↳ `value` | string | Value to set on a ticket |
 |   ↳ `created_at` | string | When it was created \(ISO 8601 format\) |
 |   ↳ `updated_at` | string | When it was last updated \(ISO 8601 format\) |
+| `paging` | object | Cursor-based pagination information |
+|   ↳ `after_cursor` | string | Cursor for fetching the next page of results |
+|   ↳ `has_more` | boolean | Whether more results are available |
+|   ↳ `next_page` | string | URL for next page of results |
+| `metadata` | object | Response metadata |
+|   ↳ `total_returned` | number | Number of items returned in this response |
+|   ↳ `has_more` | boolean | Whether more items are available |
 
 </ReferenceDetails>
 
@@ -2177,6 +2177,26 @@ Search Help Center articles. Returns matches without their body; use Get Article
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `articles` | array | Matching articles, most relevant first |
+|   ↳ `id` | number | Article ID |
+|   ↳ `url` | string | API URL of the article |
+|   ↳ `html_url` | string | URL of the article in Help Center |
+|   ↳ `title` | string | Article title |
+|   ↳ `locale` | string | Locale the article is shown in |
+|   ↳ `source_locale` | string | Source locale of the article |
+|   ↳ `author_id` | number | User ID of the author |
+|   ↳ `section_id` | number | Section ID |
+|   ↳ `draft` | boolean | Whether the article is a draft |
+|   ↳ `promoted` | boolean | Whether the article is promoted |
+|   ↳ `label_names` | array | Labels on the article |
+|   ↳ `user_segment_id` | number | User segment that can see the article; null when everyone can |
+|   ↳ `permission_group_id` | number | Permission group that can edit the article |
+|   ↳ `vote_sum` | number | Upvotes minus downvotes |
+|   ↳ `vote_count` | number | Total votes |
+|   ↳ `created_at` | string | When it was created \(ISO 8601 format\) |
+|   ↳ `updated_at` | string | When it was last updated \(ISO 8601 format\) |
+|   ↳ `edited_at` | string | When the article was last edited \(ISO 8601 format\) |
+|   ↳ `snippet` | string | Matching excerpt, with matches inside &lt;em&gt; tags |
 | `paging` | object | Cursor-based pagination information |
 |   ↳ `after_cursor` | string | Cursor for fetching the next page of results |
 |   ↳ `has_more` | boolean | Whether more results are available |
@@ -2184,7 +2204,6 @@ Search Help Center articles. Returns matches without their body; use Get Article
 | `metadata` | object | Response metadata |
 |   ↳ `total_returned` | number | Number of items returned in this response |
 |   ↳ `has_more` | boolean | Whether more items are available |
-| `articles` | array | Matching articles, most relevant first |
 
 </ReferenceDetails>
 
@@ -2206,6 +2225,25 @@ Get a Help Center article with its full HTML body
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `article` | object | Help Center article |
+|   ↳ `id` | number | Article ID |
+|   ↳ `url` | string | API URL of the article |
+|   ↳ `html_url` | string | URL of the article in Help Center |
+|   ↳ `title` | string | Article title |
+|   ↳ `locale` | string | Locale the article is shown in |
+|   ↳ `source_locale` | string | Source locale of the article |
+|   ↳ `author_id` | number | User ID of the author |
+|   ↳ `section_id` | number | Section ID |
+|   ↳ `draft` | boolean | Whether the article is a draft |
+|   ↳ `promoted` | boolean | Whether the article is promoted |
+|   ↳ `label_names` | array | Labels on the article |
+|   ↳ `user_segment_id` | number | User segment that can see the article; null when everyone can |
+|   ↳ `permission_group_id` | number | Permission group that can edit the article |
+|   ↳ `vote_sum` | number | Upvotes minus downvotes |
+|   ↳ `vote_count` | number | Total votes |
+|   ↳ `created_at` | string | When it was created \(ISO 8601 format\) |
+|   ↳ `updated_at` | string | When it was last updated \(ISO 8601 format\) |
+|   ↳ `edited_at` | string | When the article was last edited \(ISO 8601 format\) |
+|   ↳ `body` | string | HTML body of the article |
 
 </ReferenceDetails>
 
@@ -2223,11 +2261,11 @@ Trigger workflow when a comment is added to a Zendesk ticket
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `subdomain` | string | Yes | Your Zendesk subdomain. |
-| `email` | string | Yes | Email of a Zendesk admin used with the API token. |
-| `apiToken` | string | Yes | Used to create the webhook. Requires admin access. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Subdomain | Text | Yes | Your Zendesk subdomain. |
+| Admin Email | Text | Yes | Email of a Zendesk admin used with the API token. |
+| API Token | Text | Yes | Used to create the webhook. Requires admin access. |
 
 #### Output
 
@@ -2265,11 +2303,11 @@ Trigger workflow when a new ticket is created in Zendesk
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `subdomain` | string | Yes | Your Zendesk subdomain. |
-| `email` | string | Yes | Email of a Zendesk admin used with the API token. |
-| `apiToken` | string | Yes | Used to create the webhook. Requires admin access. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Subdomain | Text | Yes | Your Zendesk subdomain. |
+| Admin Email | Text | Yes | Email of a Zendesk admin used with the API token. |
+| API Token | Text | Yes | Used to create the webhook. Requires admin access. |
 
 #### Output
 
@@ -2307,11 +2345,11 @@ Trigger workflow from any Zendesk ticket event
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `subdomain` | string | Yes | Your Zendesk subdomain. |
-| `email` | string | Yes | Email of a Zendesk admin used with the API token. |
-| `apiToken` | string | Yes | Used to create the webhook. Requires admin access. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Subdomain | Text | Yes | Your Zendesk subdomain. |
+| Admin Email | Text | Yes | Email of a Zendesk admin used with the API token. |
+| API Token | Text | Yes | Used to create the webhook. Requires admin access. |
 
 #### Output
 
@@ -2349,11 +2387,11 @@ Trigger workflow when a ticket priority changes in Zendesk
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `subdomain` | string | Yes | Your Zendesk subdomain. |
-| `email` | string | Yes | Email of a Zendesk admin used with the API token. |
-| `apiToken` | string | Yes | Used to create the webhook. Requires admin access. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Subdomain | Text | Yes | Your Zendesk subdomain. |
+| Admin Email | Text | Yes | Email of a Zendesk admin used with the API token. |
+| API Token | Text | Yes | Used to create the webhook. Requires admin access. |
 
 #### Output
 
@@ -2391,11 +2429,11 @@ Trigger workflow when a ticket status changes in Zendesk
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `subdomain` | string | Yes | Your Zendesk subdomain. |
-| `email` | string | Yes | Email of a Zendesk admin used with the API token. |
-| `apiToken` | string | Yes | Used to create the webhook. Requires admin access. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Subdomain | Text | Yes | Your Zendesk subdomain. |
+| Admin Email | Text | Yes | Email of a Zendesk admin used with the API token. |
+| API Token | Text | Yes | Used to create the webhook. Requires admin access. |
 
 #### Output
 

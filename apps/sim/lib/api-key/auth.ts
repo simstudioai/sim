@@ -75,21 +75,6 @@ export async function createApiKey(useStorage = true): Promise<{
 }
 
 /**
- * Decrypts an API key from storage for display purposes
- * @param encryptedKey - The encrypted API key from the database
- * @returns Promise<string> - The decrypted API key
- */
-async function decryptApiKeyFromStorage(encryptedKey: string): Promise<string> {
-  try {
-    const { decrypted } = await decryptApiKey(encryptedKey)
-    return decrypted
-  } catch (error) {
-    logger.error('API key decryption error:', { error })
-    throw new Error('Failed to decrypt API key')
-  }
-}
-
-/**
  * Gets the last 4 characters of an API key for display purposes
  * @param apiKey - The API key (plain text)
  * @returns string - The last 4 characters
@@ -106,8 +91,8 @@ function getApiKeyLast4(apiKey: string): string {
 export async function getApiKeyDisplayFormat(encryptedKey: string): Promise<string> {
   try {
     if (isEncryptedKey(encryptedKey)) {
-      const decryptedKey = await decryptApiKeyFromStorage(encryptedKey)
-      return formatApiKeyForDisplay(decryptedKey)
+      const { decrypted } = await decryptApiKey(encryptedKey)
+      return formatApiKeyForDisplay(decrypted)
     }
     // For plain text keys (legacy), format directly
     return formatApiKeyForDisplay(encryptedKey)

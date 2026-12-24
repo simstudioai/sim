@@ -8,14 +8,14 @@ vi.mock('@/lib/billing/storage', () => billingStorageMock)
 vi.mock('@/lib/billing/core/billing', () => billingCoreMock)
 vi.mock('@/lib/billing/core/plan', () => billingPlanMock)
 
-vi.mock('@/ee/workspace-forking/lib/lineage/authz', () => workspaceForkingAuthzMock)
+vi.mock('@/lib/workspace-forking/authz', () => workspaceForkingAuthzMock)
 
 import type { DbOrTx } from '@/lib/db/types'
+import { ForkError } from '@/lib/workspace-forking/authz'
 import {
   assertForkStorageHeadroom,
   sumForkCopyBytes,
 } from '@/ee/workspace-forking/lib/copy/storage-quota'
-import { ForkError } from '@/ee/workspace-forking/lib/lineage/authz'
 
 const { mockCheckStorageQuotaForBillingContext, mockResolveStorageBillingContext } =
   billingStorageMockFns

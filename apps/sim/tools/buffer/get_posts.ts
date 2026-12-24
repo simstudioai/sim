@@ -5,14 +5,14 @@ import {
   BUFFER_POST_SELECTION,
   BUFFER_POST_STATUSES,
   type BufferGetPostsParams,
-  type BufferPostsResponse,
   bufferHeaders,
   bufferPageSize,
+  type BufferPostsResponse,
   mapBufferPageInfo,
   mapBufferPost,
   PAGE_INFO_OUTPUT_PROPERTIES,
-  POST_OUTPUT_PROPERTIES,
   parseBufferGraphQLResponse,
+  POST_OUTPUT_PROPERTIES,
 } from '@/tools/buffer/types'
 import { BUFFER_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'

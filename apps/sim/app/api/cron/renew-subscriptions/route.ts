@@ -23,6 +23,7 @@ import {
   getNotificationUrl,
 } from '@/lib/webhooks/provider-subscription-utils'
 import { getProviderHandler, listRenewableProviders } from '@/lib/webhooks/providers'
+import { getTeamsSubscriptionChatId } from '@/lib/webhooks/providers/microsoft-teams'
 
 const logger = createLogger('WebhookSubscriptionRenewal')
 
@@ -49,7 +50,7 @@ async function recreateSubscription(
   config: Record<string, any>,
   accessToken: string
 ): Promise<{ id: string; expirationDateTime: string } | null> {
-  const chatId = config.chatId as string | undefined
+  const chatId = getTeamsSubscriptionChatId(config)
   if (!chatId) {
     logger.error(`Missing chatId for webhook ${webhook.id}, cannot recreate subscription`)
     return null
@@ -316,7 +317,7 @@ async function renewExpiringSubscriptions(): Promise<{
 
 /**
  * Cron endpoint to renew Teams subscriptions and Airtable webhooks before they expire.
- * Configured in helm/sim/values.yaml under cronjobs.jobs.renewSubscriptions.
+ * Scheduled in docker/crontab (renew-subscriptions).
  *
  * Acknowledges the cron call immediately and renews subscriptions in the
  * background; a Redis lock prevents overlapping runs.

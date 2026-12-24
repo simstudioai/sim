@@ -82,6 +82,7 @@ function queueMappedDocumentCopy(
   dbChainMockFns.limit
     .mockResolvedValueOnce([])
     .mockResolvedValueOnce([source])
+    .mockResolvedValueOnce([{ id: 'child-doc-1' }])
     .mockResolvedValueOnce([provenanceRow])
     .mockResolvedValueOnce([])
 }
@@ -289,30 +290,6 @@ describe('copyForkResourceContent', () => {
     ).toBe(true)
   })
 
-  it('keeps a copied KB alive when the stale-plan probe fails', async () => {
-    // The probe runs on every KB with referenced documents, but the state it repairs only exists
-    // inside a rollout window. Letting it reach the KB catch would delete a complete copy and
-    // clear every reference to it over a transient SELECT.
-    dbChainMockFns.where.mockImplementationOnce(() => ({
-      then: (resolve: (rows: unknown[]) => unknown) => resolve([{ total: 0 }]),
-    }))
-    dbChainMockFns.where.mockImplementationOnce(() => {
-      throw new Error('stale-plan probe failed')
-    })
-    dbChainMockFns.limit.mockResolvedValueOnce([])
-
-    const result = await copyForkResourceContent({
-      contentPlan: basePlan({
-        knowledgeBases: [
-          { sourceId: 'src-kb', childId: 'child-kb', documentIdMap: { 'doc-1': 'child-doc-1' } },
-        ],
-      }),
-      requestId: 'test',
-    })
-
-    expect(result).toEqual({ copied: 1, failed: 0, failures: [] })
-  })
-
   it('uses the blob content digest so a retry cannot adopt an older failed snapshot', async () => {
     dbChainMockFns.limit
       .mockResolvedValueOnce([sourceDoc])
@@ -487,8 +464,8 @@ describe('copyForkResourceContent', () => {
         id: 'child-doc-1',
         knowledgeBaseId: 'child-kb',
         storageKey: `kb/fork-child-doc-1-${'a'.repeat(64)}`,
-        archivedAt: null,
         deletedAt: null,
+        finished: true,
       },
     ])
 
@@ -516,8 +493,8 @@ describe('copyForkResourceContent', () => {
         id: 'child-doc-1',
         knowledgeBaseId: 'other-kb',
         storageKey: 'kb/fork-child-doc-1',
-        archivedAt: null,
         deletedAt: null,
+        finished: true,
       },
     ])
 
@@ -700,6 +677,7 @@ describe('copyForkResourceContent', () => {
     dbChainMockFns.limit
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([source])
+      .mockResolvedValueOnce([{ id: 'child-doc-1' }])
       .mockResolvedValueOnce([source])
       .mockResolvedValueOnce([
         {
@@ -733,7 +711,13 @@ describe('copyForkResourceContent', () => {
     expect(result).toEqual({
       copied: 0,
       failed: 1,
-      failures: [{ kind: 'knowledge-document', childId: 'child-doc-1' }],
+      failures: [
+        {
+          kind: 'knowledge-document',
+          childId: 'child-doc-1',
+          childKnowledgeBaseId: 'existing-target-kb',
+        },
+      ],
     })
     expect(progress).toEqual(prior)
     expect(dbChainMockFns.values.mock.calls).toHaveLength(copiedWrites)
@@ -798,7 +782,13 @@ describe('copyForkResourceContent', () => {
       requestId: 'test',
     })
 
-    expect(result.failures).toEqual([{ kind: 'knowledge-document', childId: 'child-doc-1' }])
+    expect(result.failures).toEqual([
+      {
+        kind: 'knowledge-document',
+        childId: 'child-doc-1',
+        childKnowledgeBaseId: 'existing-target-kb',
+      },
+    ])
     expect(mockIncrementStorageUsageInTx).not.toHaveBeenCalled()
   })
 })
@@ -1136,7 +1126,7 @@ describe('planForkMappedKbDocumentCopies', () => {
       id: string
       knowledgeBaseId: string
       storageKey: string | null
-      archivedAt: Date | null
+      finished: boolean
       deletedAt: Date | null
     }> = []
   ) {
@@ -1146,8 +1136,8 @@ describe('planForkMappedKbDocumentCopies', () => {
     const tx = {
       select: () => {
         return {
-          from: (table: unknown) => ({
-            where: (condition: unknown) => {
+          from: (table: unknown) => {
+            const where = (condition: unknown) => {
               if (table === schemaMock.knowledgeBase) {
                 const rows = Promise.resolve([{ id: 'target-kb' }])
                 return Object.assign(rows, { for: () => rows })
@@ -1155,8 +1145,9 @@ describe('planForkMappedKbDocumentCopies', () => {
               wheres.push(condition)
               const rows = selectCalls++ === 0 ? docs : existingTargets
               return Promise.resolve(rows)
-            },
-          }),
+            }
+            return { where, leftJoin: () => ({ where }) }
+          },
         }
       },
       insert: () => ({
@@ -1256,8 +1247,8 @@ describe('planForkMappedKbDocumentCopies', () => {
           id: childDocId,
           knowledgeBaseId: 'target-kb',
           storageKey: null,
-          archivedAt: null,
           deletedAt: null,
+          finished: true,
         },
       ]
     )
@@ -1285,8 +1276,8 @@ describe('planForkMappedKbDocumentCopies', () => {
           id: childDocId,
           knowledgeBaseId: 'target-kb',
           storageKey: null,
-          archivedAt: new Date('2026-08-06T00:00:00.000Z'),
           deletedAt: null,
+          finished: false,
         },
       ]
     )
@@ -1316,8 +1307,8 @@ describe('planForkMappedKbDocumentCopies', () => {
           id: childDocId,
           knowledgeBaseId: 'other-kb',
           storageKey: `kb/fork-${childDocId}`,
-          archivedAt: null,
           deletedAt: null,
+          finished: true,
         },
       ]
     )

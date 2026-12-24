@@ -1,10 +1,10 @@
-import type { DelegatedPrincipal } from '@sim/auth/principal'
+import type { DelegatedPrincipal, Principal } from '@sim/auth/principal'
 import { WORKSPACE_FILES_DELEGATION_AUDIENCE } from '@/lib/workspace-files/application/authorization'
 
 const WORKSPACE_FILE_DELEGATION_TTL_MS = 5 * 60 * 1000
 
 export interface WorkspaceFileDelegationInput {
-  serviceId: DelegatedPrincipal['serviceId']
+  serviceId: 'executor'
   subjectUserId: string
   workspaceId: string
   delegationId: string
@@ -73,4 +73,32 @@ export function rebindWorkspaceFileDelegatedPrincipal(
       ...(input.executionId ? { executionId: input.executionId } : {}),
     },
   }
+}
+
+/**
+ * A delegated caller arrives with its calling use case's audience (`sim:tool-execution`),
+ * but workspace-file use cases admit only `sim:workspace-files`; they still check the
+ * subject's access. A delegation for another workspace is left for them to refuse.
+ */
+export function bindWorkspaceFilePrincipal(
+  principal: Principal,
+  workspaceId: string,
+  requestId: string
+): Principal {
+  if (
+    principal.kind !== 'delegated' ||
+    principal.audience === WORKSPACE_FILES_DELEGATION_AUDIENCE ||
+    principal.workspaceId !== workspaceId
+  ) {
+    return principal
+  }
+  const scope = principal.resourceScope
+  return rebindWorkspaceFileDelegatedPrincipal({
+    principal,
+    workspaceId,
+    delegationId: `file-tool:${requestId}`,
+    fileId: scope?.fileId,
+    chatId: scope?.chatId,
+    executionId: scope?.executionId,
+  })
 }

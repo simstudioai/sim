@@ -5,6 +5,7 @@ import { DEFAULT_MAX_JSON_BODY_BYTES } from '@/lib/api/server/validation'
 import { DataverseOperationError } from '@/lib/internal/microsoft-dataverse/errors'
 import { executeDataverseUploadFile } from '@/lib/internal/microsoft-dataverse/operations'
 import { dataverseUploadFileInputSchema } from '@/lib/internal/microsoft-dataverse/schema'
+import { createToolFileReader } from '@/lib/internal/principals/tool-file-reader'
 import type { InternalToolOperationHandler } from '@/lib/internal/tool-operations/types'
 
 const logger = createLogger('DataverseToolExecution')
@@ -52,6 +53,8 @@ export const executeMicrosoftDataverseTool: InternalToolOperationHandler = async
       requestId: request.requestId,
       signal: request.signal,
       userId,
+      workspaceId: request.context.workspaceId,
+      fileReader: createToolFileReader(request.context),
     })
     request.signal?.throwIfAborted()
     return Response.json(result)

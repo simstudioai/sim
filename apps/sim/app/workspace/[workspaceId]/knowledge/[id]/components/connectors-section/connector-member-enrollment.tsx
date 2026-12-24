@@ -50,7 +50,7 @@ export function ConnectorMemberEnrollment({
         }
       />
       {enrollment.error && (
-        <p role='alert' className='text-[var(--text-error)] text-caption'>
+        <p role='alert' className='text-caption text-[var(--text-error)]'>
           {enrollment.error.message}
         </p>
       )}

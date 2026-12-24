@@ -100,6 +100,29 @@ describe('DesktopChatSessionStore', () => {
     expect(restarted.getTerminal(ORIGIN, 'chat-a')).toEqual(TERMINAL)
   })
 
+  it('keeps the browser tabs an expired session leaves for their owner, and drops them for someone else', () => {
+    const provider = encryption()
+    const first = open(provider)
+    first.setBrowser(ORIGIN, 'chat-a', BROWSER)
+    first.setTerminal(ORIGIN, 'chat-a', TERMINAL)
+    first.setTerminal(ORIGIN, 'chat-b', TERMINAL)
+    expect(first.flush()).toBe(true)
+
+    // Teardown and crash recovery both run before the store is otherwise read.
+    const expired = new DesktopChatSessionStore(filePath, { encryption: provider })
+    expired.clearComponent('terminal')
+    const owner = open(provider)
+    expect(owner.getBrowser(ORIGIN, 'chat-a')).toEqual(BROWSER)
+    expect(owner.getTerminal(ORIGIN, 'chat-a')).toBeNull()
+    expect(owner.getTerminal(ORIGIN, 'chat-b')).toBeNull()
+
+    owner.setTerminal(ORIGIN, 'chat-c', TERMINAL)
+    owner.clearComponent('browser')
+    const someoneElse = open(provider)
+    expect(someoneElse.getBrowser(ORIGIN, 'chat-a')).toBeNull()
+    expect(someoneElse.getTerminal(ORIGIN, 'chat-c')).toEqual(TERMINAL)
+  })
+
   it('encrypts the complete descriptor payload and writes it owner-only', () => {
     const provider = encryption()
     const store = open(provider)

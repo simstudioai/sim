@@ -14,17 +14,23 @@ vi.mock('electron', async () => ({
 const page = vi.hoisted(() => ({
   onEvent: (_event: unknown): void => {},
   halt: async (): Promise<void> => {},
+  /** Whether each start was told to keep the audio. */
+  keptAudio: [] as boolean[],
 }))
 vi.mock('@/main/meetings/capture-window', () => ({
   createMeetingCapture: (deps: Pick<typeof page, 'onEvent'>) => {
     page.onEvent = deps.onEvent
     return {
-      start() {},
+      start(_elapsedMs: number, keepAudio: boolean) {
+        page.keptAudio.push(keepAudio)
+      },
       async pause() {},
       async flush() {},
       halt: () => page.halt(),
       abort() {},
       retry() {},
+      switchMicrophone() {},
+      updateKeyterms() {},
     }
   },
 }))
@@ -46,12 +52,14 @@ let sessionReads: number
 /** Sim refuses everything, as it does once a session is over. */
 let sessionOver: boolean
 let recording: DesktopMeetingRecording | null
-let policy: { consentReminder: boolean } | 'forbidden' | 'unreadable'
+let policy: { consentReminder: boolean; keepsAudio?: boolean } | 'forbidden' | 'unreadable'
 let started: string[]
 /** The consent reminder: how often it was shown, and how the person answers it. */
 let reminders: number
 let organizations: { id: string; name: string }[]
 let named: string | null
+/** What each reminder was told of the audio. */
+let toldKeepsAudio: boolean[]
 let answerConsent: (signal: AbortSignal) => Promise<boolean>
 let service: MeetingService
 
@@ -99,9 +107,10 @@ function launch(): void {
     accountDataAvailable: () => true,
     readOrganizationId: async () => ORG.organizationId,
     readOrganizations: async () => organizations,
-    askConsent: (signal, organization) => {
+    askConsent: (signal, organization, keepsAudio) => {
       reminders += 1
       named = organization
+      toldKeepsAudio.push(keepsAudio)
       return answerConsent(signal)
     },
     onAccess: (next) => {
@@ -110,7 +119,11 @@ function launch(): void {
     onRecording: (next) => {
       recording = next
     },
+    onSettled: () => {},
     onTranscript: () => {},
+    microphone: () => null,
+    onMicrophones: () => {},
+    takeSpeakerTurns: () => [],
   })
   service.start()
 }
@@ -150,6 +163,8 @@ beforeEach(async () => {
   reminders = 0
   organizations = []
   named = null
+  toldKeepsAudio = []
+  page.keptAudio = []
   answerConsent = async () => true
   page.halt = async () => {}
   launch()
@@ -313,6 +328,17 @@ it('says why it cannot record when nobody is signed in', async () => {
   expect(await service.record(ORG)).toEqual({ ok: false, reason: 'signed_out' })
 })
 
+it('offers recording as soon as Meetings is opened in an app Sim told no', async () => {
+  await service.signOut()
+  policy = 'forbidden'
+  launch()
+  await aWhile()
+  expect(access).toBeNull()
+  policy = { consentReminder: false }
+  expect(await service.readPolicy(ORG.organizationId)).toEqual({ canRecord: true })
+  await vi.waitFor(() => expect(access).toEqual(ORG))
+})
+
 describe('quitting', () => {
   it('keeps the last words, and sends them at the next launch', async () => {
     expect(await service.record(ORG)).toEqual({ ok: true })
@@ -374,6 +400,26 @@ describe('the consent reminder', () => {
     policy = { consentReminder: false }
     expect(await service.record(ORG)).toEqual({ ok: true })
     expect(reminders).toBe(1)
+  })
+
+  it('says no audio is kept, and keeps none, unless the organization keeps it', async () => {
+    policy = 'unreadable'
+    expect(await service.record(ORG)).toEqual({ ok: true })
+    await service.stop()
+    policy = { consentReminder: true }
+    expect(await service.record(ORG)).toEqual({ ok: true })
+    await service.stop()
+    policy = { consentReminder: true, keepsAudio: true }
+    expect(await service.record(ORG)).toEqual({ ok: true })
+    expect(toldKeepsAudio).toEqual([false, false, true])
+    expect(page.keptAudio).toEqual([false, false, true])
+  })
+
+  it('keeps the audio as the organization says, though it reminds nobody', async () => {
+    policy = { consentReminder: false, keepsAudio: true }
+    expect(await service.record(ORG)).toEqual({ ok: true })
+    expect(reminders).toBe(0)
+    expect(page.keptAudio).toEqual([true])
   })
 
   it('is not shown to someone who may not record', async () => {

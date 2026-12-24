@@ -24,10 +24,10 @@ import {
 import type { ConnectorConfig, ExternalDocument, ExternalDocumentList } from '@/connectors/types'
 import {
   BoundedLines,
+  computeContentHash,
   CONNECTOR_MAX_FILE_BYTES,
   CONNECTOR_TEXT_DOCUMENT_MAX_BYTES,
   ConnectorFileTooLargeError,
-  computeContentHash,
   joinTagArray,
   markSkipped,
   parseTagDate,

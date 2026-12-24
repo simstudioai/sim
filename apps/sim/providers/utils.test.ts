@@ -1,6 +1,6 @@
-import { envFlagsMockFns, resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
+import { envFlagsMockFns, resetEnvFlagsMock } from '@sim/testing'
 import { omit } from '@sim/utils/object'
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const workflowMetadataMocks = vi.hoisted(() => ({
   readWorkflowInputFieldsForTool: vi.fn(),
@@ -55,7 +55,6 @@ import {
   calculateCost,
   describeModelLevel,
   formatCost,
-  getApiKey,
   getBaseModelProviders,
   getProviderFromModel,
   isGemini3OrLaterModel,
@@ -64,7 +63,6 @@ import {
   shouldBillModelUsage,
   transformBlockTool,
 } from '@/providers/utils'
-import { useProvidersStore } from '@/stores/providers/store'
 import { bitbucketCreateBranchTool } from '@/tools/bitbucket/create_branch'
 import { cbinsightsSearchFirmographicsTool } from '@/tools/cbinsights/search_firmographics'
 import { checkrCreateReportTool } from '@/tools/checkr/create_report'
@@ -123,9 +121,6 @@ import { trelloListListsTool } from '@/tools/trello/list_lists'
 import { trelloUpdateListTool } from '@/tools/trello/update_list'
 import { falaiVideoTool } from '@/tools/video/falai'
 import { runwayVideoTool } from '@/tools/video/runway'
-
-const mockGetRotatingApiKey = vi.fn().mockReturnValue('rotating-server-key')
-const originalRequire = module.require
 
 describe('integration filters through agent execution', () => {
   it.each([
@@ -1189,92 +1184,6 @@ describe('Excel targets through agent execution', () => {
 
 afterAll(resetEnvFlagsMock)
 
-describe('getApiKey', () => {
-  const originalEnv = { ...process.env }
-
-  beforeEach(() => {
-    setEnvFlags({ isHosted: false })
-
-    module.require = vi.fn(() => ({
-      getRotatingApiKey: mockGetRotatingApiKey,
-    }))
-  })
-
-  afterEach(() => {
-    process.env = { ...originalEnv }
-    module.require = originalRequire
-  })
-
-  it('should fall back to user key in hosted environment if rotation fails', () => {
-    setEnvFlags({ isHosted: true })
-
-    module.require = vi.fn(() => {
-      throw new Error('Rotation failed')
-    })
-
-    const key = getApiKey('openai', 'gpt-4o', 'user-fallback-key')
-    expect(key).toBe('user-fallback-key')
-  })
-
-  it('should throw error in hosted environment if rotation fails and no user key', () => {
-    setEnvFlags({ isHosted: true })
-
-    module.require = vi.fn(() => {
-      throw new Error('Rotation failed')
-    })
-
-    expect(() => getApiKey('openai', 'gpt-4o')).toThrow('No API key available for openai gpt-4o')
-  })
-
-  it('should require user key for non-OpenAI/Anthropic providers even in hosted environment', () => {
-    setEnvFlags({ isHosted: true })
-
-    const key = getApiKey('other-provider', 'some-model', 'user-key')
-    expect(key).toBe('user-key')
-
-    expect(() => getApiKey('other-provider', 'some-model')).toThrow(
-      'API key is required for other-provider some-model'
-    )
-  })
-
-  it('should require user key for models NOT in hosted list even if provider matches', () => {
-    setEnvFlags({ isHosted: true })
-
-    const key1 = getApiKey('anthropic', 'claude-sonnet-4-20250514', 'user-key-anthropic')
-    expect(key1).toBe('user-key-anthropic')
-
-    expect(() => getApiKey('anthropic', 'claude-sonnet-4-20250514')).toThrow(
-      'API key is required for anthropic claude-sonnet-4-20250514'
-    )
-
-    const key2 = getApiKey('openai', 'gpt-4o-2024-08-06', 'user-key-openai')
-    expect(key2).toBe('user-key-openai')
-
-    expect(() => getApiKey('openai', 'gpt-4o-2024-08-06')).toThrow(
-      'API key is required for openai gpt-4o-2024-08-06'
-    )
-  })
-
-  it.each(['ollama', 'vllm', 'litellm'] as const)(
-    'uses the routed cloud provider credentials despite a name collision in %s discovery',
-    (localProvider) => {
-      const originalProviders = useProvidersStore.getState().providers
-      useProvidersStore.setState({
-        providers: {
-          ...originalProviders,
-          [localProvider]: { ...originalProviders[localProvider], models: ['azure/MyDeployment'] },
-        },
-      })
-      try {
-        expect(getApiKey('azure-openai', 'azure/MyDeployment', 'azure-key')).toBe('azure-key')
-        expect(() => getApiKey('azure-openai', 'azure/MyDeployment')).toThrow('API key is required')
-      } finally {
-        useProvidersStore.setState({ providers: originalProviders })
-      }
-    }
-  )
-})
-
 describe('Cost Calculation', () => {
   describe('calculateCost', () => {
     it('should select pricing tiers from the full request input size', () => {
@@ -2033,6 +1942,7 @@ describe('isGemini3OrLaterModel', () => {
     'vertex/google/gemini-3.8-flash',
     'vertex/publishers/google/models/gemini-3.8-flash',
     'vertex/projects/test-project/locations/global/publishers/google/models/gemini-3.8-flash',
+    'vertex/gemini-helium',
   ])('recognizes the Gemini family in %s', (model) => {
     expect(isGemini3OrLaterModel(model)).toBe(true)
   })

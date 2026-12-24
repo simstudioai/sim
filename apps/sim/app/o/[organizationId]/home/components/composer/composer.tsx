@@ -1,18 +1,17 @@
 'use client'
 
-import { type ReactNode, useEffect, useRef } from 'react'
+import { type ReactNode, useEffect, useMemo, useRef } from 'react'
 import {
   Chip,
-  ComposerActionButton,
   cn,
+  ComposerActionButton,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuTrigger,
-  Tooltip,
   toast,
+  Tooltip,
 } from '@sim/emcn'
 import { ArrowUp, Paperclip, Plus, Search, Slash, StopFilled } from '@sim/emcn/icons'
-import { useQueries } from '@tanstack/react-query'
 import { UNAVAILABLE_CONTEXT_NOTICE } from '@/lib/mothership/chat/context'
 import { ASSISTANT_IMAGE_ACCEPT_ATTRIBUTE } from '@/lib/uploads/shared/assistant-images'
 import { MOTHERSHIP_ACCEPT_ATTRIBUTE } from '@/lib/uploads/utils/validation'
@@ -24,7 +23,6 @@ import { DropOverlay } from '@/app/workspace/[workspaceId]/home/components/user-
 import { InputToolbar } from '@/app/workspace/[workspaceId]/home/components/user-input/components/input-toolbar'
 import { MicButton } from '@/app/workspace/[workspaceId]/home/components/user-input/components/mic-button/mic-button'
 import { MicrophonePermissionHelp } from '@/app/workspace/[workspaceId]/home/components/user-input/components/microphone-permission-help/microphone-permission-help'
-import type { ModelSelectorOptions } from '@/app/workspace/[workspaceId]/home/components/user-input/components/model-selector'
 import {
   PromptEditor,
   usePromptEditor,
@@ -34,8 +32,7 @@ import { usePromptHistory } from '@/app/workspace/[workspaceId]/home/components/
 import type { ChatMessage, ChatRequestMode } from '@/app/workspace/[workspaceId]/home/types'
 import type { useFileAttachments } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/copilot/components/user-input/hooks/use-file-attachments'
 import { filterContextsPresentInMessage } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/copilot/components/user-input/utils'
-import { getSkillsQueryOptions } from '@/hooks/queries/skills'
-import { useWorkspacesQuery } from '@/hooks/queries/workspace'
+import { isSkillListLoading, useOrganizationSkills } from '@/hooks/queries/skills'
 import { useAnimatedPlaceholder } from '@/hooks/use-animated-placeholder'
 import { useChatInputFocus } from '@/hooks/use-chat-input-focus'
 import type {
@@ -68,7 +65,6 @@ interface ComposerProps {
   attachments?: ReactNode
   resourceActions?: ReactNode
   toolbarActions?: ReactNode
-  modelSelectorOptions?: ModelSelectorOptions
 }
 
 /** Organization composer with scoped resources, attachments, voice, and draft restoration. */
@@ -91,7 +87,6 @@ export function Composer({
   attachments,
   resourceActions,
   toolbarActions,
-  modelSelectorOptions,
 }: ComposerProps) {
   const attachedFilesRef = useRef(files.attachedFiles)
   attachedFilesRef.current = files.attachedFiles
@@ -99,24 +94,21 @@ export function Composer({
   const searchInput = imagesOnly && !compact
   const hasAdditionalAttachments = Boolean(attachments)
   const { organization } = useOrganizationContext()
-  const { data: allWorkspaces = [] } = useWorkspacesQuery(!imagesOnly)
-  const workspaces = (imagesOnly ? [] : allWorkspaces).filter(
-    (workspace) => workspace.organizationId === organization.id
-  )
-  const skillQueries = useQueries({
-    queries: workspaces.map((workspace) => getSkillsQueryOptions(workspace.id)),
+  /**
+   * Skills are reached for with `/`, typed or arriving in restored text (a draft, a queued message,
+   * a template), so their names load then, in one request; afterwards they stay cached.
+   */
+  const organizationSkills = useOrganizationSkills(organization.id, {
+    enabled: !imagesOnly && value.includes('/'),
   })
-  const skills = imagesOnly
-    ? []
-    : organizationSkillOptions(
-        workspaces.map((workspace, index) => ({
-          ...workspace,
-          skills: skillQueries[index].isPlaceholderData ? [] : (skillQueries[index].data ?? []),
-        }))
-      )
+  const skills = useMemo(
+    () => (imagesOnly ? [] : organizationSkillOptions(organizationSkills.data ?? [])),
+    [imagesOnly, organizationSkills.data]
+  )
   const editor = usePromptEditor({
     workspaceId: '',
     availableSkills: skills,
+    availableSkillsLoading: !imagesOnly && isSkillListLoading(organizationSkills),
     organizationId: organization.id,
     contextsEnabled: !imagesOnly,
     initialValue: value,
@@ -135,7 +127,7 @@ export function Composer({
   const lastPublished = useRef(value)
   useEffect(() => {
     if (value !== lastPublished.current) {
-      editorRef.current.setValue(value)
+      editorRef.current.setValue(value, { seed: true })
       if (!value) editorRef.current.setContexts([])
       lastPublished.current = value
       if (value) textareaRef.current?.focus()
@@ -167,6 +159,7 @@ export function Composer({
     onChange: (text) => editor.setValue(text),
   })
   const canSubmit =
+    !editor.skillsResolving &&
     !files.attachedFiles.some((file) => file.uploading) &&
     (value.trim().length > 0 ||
       files.attachedFiles.some((file) => file.key) ||
@@ -366,8 +359,7 @@ export function Composer({
       ) : (
         <InputToolbar
           plan={requestMode === 'plan'}
-          showModelSelector={!imagesOnly}
-          modelSelectorOptions={imagesOnly ? undefined : modelSelectorOptions}
+          showEffortSelector={!imagesOnly}
           leadingControls={leadingControls}
           voiceControl={voiceControl}
           submitControl={submitControl}

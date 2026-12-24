@@ -22,8 +22,8 @@ import {
   app,
   BrowserWindow,
   dialog,
-  session as electronSession,
   Menu,
+  session as electronSession,
   shell,
   WebContentsView,
 } from 'electron'
@@ -35,6 +35,7 @@ import {
 import * as panel from '@/main/browser-agent/panel'
 import { agentAppOrigin, routeAgentNavigation } from '@/main/browser-agent/registry'
 import * as sessionModule from '@/main/browser-agent/session'
+import { agentSecrets } from '@/main/browser-credentials/agent-secrets'
 import type { BrowserSessionSnapshot } from '@/main/desktop-chat-session-store'
 
 type SessionModule = typeof import('@/main/browser-agent/session')
@@ -81,13 +82,6 @@ interface MockView {
     capturePage: ReturnType<typeof vi.fn>
     findInPage: ReturnType<typeof vi.fn>
     stopFindInPage: ReturnType<typeof vi.fn>
-    navigationHistory: {
-      canGoBack: ReturnType<typeof vi.fn>
-      canGoForward: ReturnType<typeof vi.fn>
-      getActiveIndex: ReturnType<typeof vi.fn>
-      goBack: ReturnType<typeof vi.fn>
-      goForward: ReturnType<typeof vi.fn>
-    }
   }
   setBackgroundColor: ReturnType<typeof vi.fn>
   setBounds: ReturnType<typeof vi.fn>
@@ -176,6 +170,20 @@ function _hostResizeHandler(win: BrowserWindow): () => void {
   return handler as () => void
 }
 
+/** The mocked web contents of a tab the test expects to exist. */
+function tabContents(tab: { view: unknown } | null | undefined): MockView['webContents'] {
+  if (!tab) throw new Error('expected a tab')
+  return (tab.view as MockView).webContents
+}
+
+/** The user's click on a page, the activation it needs to open a popup. */
+function clickPage(contents: { on: { mock: { calls: unknown[][] } } }): void {
+  const handler = contents.on.mock.calls.find(([event]) => event === 'before-mouse-event')?.[1] as
+    ((_event: unknown, mouse: { type: string }) => void) | undefined
+  if (!handler) throw new Error('no mouse listener bound')
+  handler({}, { type: 'mouseDown' })
+}
+
 function mainFrameNavigationStarted(
   contents: MockView['webContents'],
   isSameDocument = false,
@@ -249,6 +257,7 @@ interface MockDownloadHarness {
     pause: ReturnType<typeof vi.fn>
     resume: ReturnType<typeof vi.fn>
     cancel: ReturnType<typeof vi.fn>
+    canResume: ReturnType<typeof vi.fn>
     on: ReturnType<typeof vi.fn>
     once: ReturnType<typeof vi.fn>
   }
@@ -294,6 +303,7 @@ function mockDownloadItem({
     pause: vi.fn(),
     resume: vi.fn(),
     cancel: vi.fn(),
+    canResume: vi.fn(() => false),
     on: vi.fn(),
     once: vi.fn(),
   }
@@ -307,14 +317,12 @@ function mockDownloadItem({
     },
     emitUpdated: (state = 'progressing') => {
       const handler = item.on.mock.calls.find(([eventName]) => eventName === 'updated')?.[1] as
-        | ((event: unknown, nextState: 'progressing' | 'interrupted') => void)
-        | undefined
+        ((event: unknown, nextState: 'progressing' | 'interrupted') => void) | undefined
       handler?.({}, state)
     },
     emitDone: (state) => {
       const handler = item.once.mock.calls.find(([eventName]) => eventName === 'done')?.[1] as
-        | ((event: unknown, nextState: MockDownloadDoneState) => void)
-        | undefined
+        ((event: unknown, nextState: MockDownloadDoneState) => void) | undefined
       const savePath = item.setSavePath.mock.calls.at(-1)?.[0] as string | undefined
       if (state === 'completed' && savePath) writeFileSync(savePath, filename)
       handler?.({}, state)
@@ -348,8 +356,7 @@ function startMockDownload(contents: MockView['webContents'], download: MockDown
   const willDownload = webSession.on.mock.calls.find(
     ([eventName]) => eventName === 'will-download'
   )?.[1] as
-    | ((event: unknown, item: MockDownloadHarness['item'], contents: unknown) => void)
-    | undefined
+    ((event: unknown, item: MockDownloadHarness['item'], contents: unknown) => void) | undefined
   if (!willDownload) throw new Error('no will-download listener bound')
   willDownload({}, download.item, contents)
 }
@@ -505,79 +512,49 @@ describe('browser-agent session', () => {
     )
   })
 
-  it('selects and starts the active restore before three bounded background loads', async () => {
+  it('loads only the selected saved tab and each other tab once it is selected', () => {
     const tabs = Array.from({ length: 7 }, (_, index) => ({
       url: `https://restore-${index}.example/`,
     }))
     const { persistence } = memoryBrowserPersistence({
-      'chat-restore-order': {
-        v: 1,
-        tabs,
-        activeIndex: 5,
-        downloads: [],
-      },
+      'chat-restore-lazy': { v: 1, tabs, activeIndex: 5, downloads: [] },
     })
     const createdContents: MockView['webContents'][] = []
-    const resolveLoads: Array<(() => void) | undefined> = []
     session = freshSession(
       win,
       {
         onTabCreated: (webContents) => {
           const contents = webContents as unknown as MockView['webContents']
-          const index = createdContents.push(contents) - 1
-          contents.loadURL.mockImplementation(
-            () =>
-              new Promise<void>((resolve) => {
-                resolveLoads[index] = resolve
-              })
-          )
+          createdContents.push(contents)
+          contents.loadURL.mockImplementation(() => new Promise<void>(() => {}))
         },
       },
       persistence
     )
 
-    session.withBrowserScope('chat-restore-order', () => session.restoreBrowserSession())
+    session.withBrowserScope('chat-restore-lazy', () => session.restoreBrowserSession())
 
     expect(
-      session.withBrowserScope('chat-restore-order', () => session.getTabsState())
+      session.withBrowserScope('chat-restore-lazy', () => session.getTabsState())
     ).toMatchObject({
       activeTabId: '6',
-      tabs: [
-        { tabId: '1' },
-        { tabId: '2' },
-        { tabId: '3' },
-        { tabId: '4' },
-        { tabId: '5' },
-        { tabId: '6', active: true },
-        { tabId: '7' },
-      ],
+      tabs: tabs.map(({ url }, index) => ({ tabId: String(index + 1), url })),
     })
-    expect(createdContents[5].loadURL).toHaveBeenCalledWith(tabs[5].url)
-    expect(createdContents[5].loadURL.mock.invocationCallOrder[0]).toBeLessThan(
-      createdContents[0].loadURL.mock.invocationCallOrder[0]
+    expect(createdContents.map((contents) => contents.loadURL.mock.calls)).toEqual(
+      tabs.map(({ url }, index) => (index === 5 ? [[url]] : []))
     )
-    expect(
-      createdContents.filter((contents) => contents.loadURL.mock.calls.length > 0)
-    ).toHaveLength(4)
-    expect(createdContents[3].loadURL).not.toHaveBeenCalled()
 
-    resolveLoads[0]?.()
-    await vi.waitFor(() => {
-      expect(createdContents[3].loadURL).toHaveBeenCalledWith(tabs[3].url)
-    })
+    session.withBrowserScope('chat-restore-lazy', () => session.switchTab('2'))
+    expect(createdContents[1].loadURL).toHaveBeenCalledWith(tabs[1].url)
+    expect(createdContents[2].loadURL).not.toHaveBeenCalled()
   })
 
-  it('preempts a background restore for a user-selected queued tab', async () => {
+  it('bounds concurrent restores and loads the latest selection first', async () => {
     const tabs = Array.from({ length: 7 }, (_, index) => ({
       url: `https://priority-${index}.example/`,
     }))
     const { persistence } = memoryBrowserPersistence({
-      'chat-restore-priority': {
-        v: 1,
-        tabs,
-        activeIndex: 0,
-        downloads: [],
-      },
+      'chat-restore-priority': { v: 1, tabs, activeIndex: 0, downloads: [] },
     })
     const createdContents: MockView['webContents'][] = []
     const resolveLoads: Array<(() => void) | undefined> = []
@@ -600,37 +577,27 @@ describe('browser-agent session', () => {
 
     session.withBrowserScope('chat-restore-priority', () => {
       session.restoreBrowserSession()
-      session.switchTab('7')
-      session.closeTab('5')
+      for (const tabId of ['2', '3', '4', '5', '6', '7']) session.switchTab(tabId)
     })
-    expect(createdContents[6].loadURL).toHaveBeenCalledWith(tabs[6].url)
     expect(
-      createdContents.slice(1, 4).some((contents) => contents.stop.mock.calls.length > 0)
-    ).toBe(true)
-    resolveLoads[1]?.()
+      createdContents.filter((contents) => contents.loadURL.mock.calls.length > 0)
+    ).toHaveLength(4)
     expect(createdContents[4].loadURL).not.toHaveBeenCalled()
 
-    resolveLoads[2]?.()
+    resolveLoads[0]?.()
     await vi.waitFor(() => {
-      expect(createdContents[5].loadURL).toHaveBeenCalledWith(tabs[5].url)
+      expect(createdContents[6].loadURL).toHaveBeenCalledWith(tabs[6].url)
     })
     expect(createdContents[4].loadURL).not.toHaveBeenCalled()
-
-    resolveLoads[3]?.()
-    await vi.waitFor(() => {
-      expect(createdContents[1].loadURL).toHaveBeenCalledTimes(2)
-    })
   })
 
   it('releases hung global restore slots so another task can make progress', async () => {
     vi.useFakeTimers()
     try {
-      const firstTabs = Array.from({ length: 6 }, (_, index) => ({
+      const firstTabs = Array.from({ length: 4 }, (_, index) => ({
         url: `https://hung-a-${index}.example/`,
       }))
-      const secondTabs = Array.from({ length: 2 }, (_, index) => ({
-        url: `https://waiting-b-${index}.example/`,
-      }))
+      const secondTabs = [{ url: 'https://waiting-b.example/' }]
       const { persistence } = memoryBrowserPersistence({
         'chat-hung-a': { v: 1, tabs: firstTabs, activeIndex: 0, downloads: [] },
         'chat-waiting-b': { v: 1, tabs: secondTabs, activeIndex: 0, downloads: [] },
@@ -648,21 +615,20 @@ describe('browser-agent session', () => {
         persistence
       )
 
-      session.withBrowserScope('chat-hung-a', () => session.restoreBrowserSession())
+      session.withBrowserScope('chat-hung-a', () => {
+        session.restoreBrowserSession()
+        for (const tabId of ['2', '3', '4']) session.switchTab(tabId)
+      })
       session.withBrowserScope('chat-waiting-b', () => session.restoreBrowserSession())
-      const waitingBackground = createdContents[7]
-      expect(waitingBackground.loadURL).not.toHaveBeenCalled()
+      const waiting = createdContents[4]
+      expect(waiting.loadURL).not.toHaveBeenCalled()
 
-      await vi.advanceTimersByTimeAsync(15_000)
+      await vi.advanceTimersByTimeAsync(20_000)
 
       expect(
-        createdContents.slice(1, 4).every((contents) => contents.stop.mock.calls.length > 0)
+        createdContents.slice(0, 4).every((contents) => contents.stop.mock.calls.length > 0)
       ).toBe(true)
-      expect(waitingBackground.loadURL).not.toHaveBeenCalled()
-
-      await vi.advanceTimersByTimeAsync(15_000)
-
-      expect(waitingBackground.loadURL).toHaveBeenCalledWith(secondTabs[1].url)
+      expect(waiting.loadURL).toHaveBeenCalledWith(secondTabs[0].url)
     } finally {
       vi.useRealTimers()
     }
@@ -694,8 +660,12 @@ describe('browser-agent session', () => {
       persistence
     )
 
-    session.withBrowserScope('chat-replace-restore', () => session.restoreBrowserSession())
+    session.withBrowserScope('chat-replace-restore', () => {
+      session.restoreBrowserSession()
+      for (const tabId of ['2', '3', '4', '6']) session.switchTab(tabId)
+    })
     const queued = createdContents[5]
+    expect(queued.loadURL).not.toHaveBeenCalled()
     const replacement = 'https://fresh.example/'
     session.withBrowserScope('chat-replace-restore', () => {
       session.prepareExplicitNavigation(queued as unknown as WebContents)
@@ -715,12 +685,7 @@ describe('browser-agent session', () => {
       url: `https://suspended-${index}.example/`,
     }))
     const { persistence } = memoryBrowserPersistence({
-      'chat-restore-suspended': {
-        v: 1,
-        tabs,
-        activeIndex: 0,
-        downloads: [],
-      },
+      'chat-restore-suspended': { v: 1, tabs, activeIndex: 0, downloads: [] },
     })
     const createdContents: MockView['webContents'][] = []
     const resolveLoads: Array<(() => void) | undefined> = []
@@ -741,7 +706,10 @@ describe('browser-agent session', () => {
       persistence
     )
 
-    session.withBrowserScope('chat-restore-suspended', () => session.restoreBrowserSession())
+    session.withBrowserScope('chat-restore-suspended', () => {
+      session.restoreBrowserSession()
+      for (const tabId of ['2', '3', '4', '5', '6']) session.switchTab(tabId)
+    })
     expect(
       createdContents.filter((contents) => contents.loadURL.mock.calls.length > 0)
     ).toHaveLength(4)
@@ -936,40 +904,6 @@ describe('browser-agent session', () => {
     expect(restoredTab?.pendingRestoreUrl).toBe('https://retained.example/')
   })
 
-  it('treats a failed navigation as a synthetic Back and Forward history entry', async () => {
-    const mockContents = (session.ensureTab().view as unknown as MockView).webContents
-    const contents = mockContents as unknown as WebContents
-    mockContents.getURL.mockReturnValue('https://example.com/committed')
-    mockContents.navigationHistory.getActiveIndex.mockReturnValue(3)
-    session.recordPageLoadFailure(contents, {
-      kind: 'load-error',
-      code: -102,
-      description: 'ERR_CONNECTION_REFUSED',
-      url: 'https://example.com/failed',
-    })
-
-    expect(session.canGoBack(contents)).toBe(true)
-    expect(session.listTabs()[0]).toMatchObject({
-      url: 'https://example.com/failed',
-      issue: { kind: 'load-error' },
-    })
-
-    expect(session.goBack(contents)).toBe(true)
-    expect(session.listTabs()[0]).toMatchObject({ url: 'https://example.com/committed' })
-    expect(session.listTabs()[0]).not.toHaveProperty('issue')
-    expect(session.canGoForward(contents)).toBe(true)
-
-    mockContents.navigationHistory.getActiveIndex.mockReturnValue(2)
-    mockContents.navigationHistory.canGoForward.mockReturnValue(true)
-    expect(session.goForward(contents)).toBe(true)
-    expect(mockContents.navigationHistory.goForward).toHaveBeenCalledTimes(1)
-    mainFrameNavigationStarted(mockContents)
-
-    mockContents.navigationHistory.getActiveIndex.mockReturnValue(3)
-    expect(session.goForward(contents)).toBe(true)
-    expect(mockContents.loadURL).toHaveBeenCalledWith('https://example.com/failed')
-  })
-
   it('recovers unresponsive tabs and clears the issue when Chromium responds again', () => {
     const mockContents = (session.ensureTab().view as unknown as MockView).webContents
     const contents = mockContents as unknown as WebContents
@@ -997,6 +931,26 @@ describe('browser-agent session', () => {
     expect(mockContents.forcefullyCrashRenderer).toHaveBeenCalled()
     gone?.({}, { reason: 'killed' })
     expect(mockContents.reload).toHaveBeenCalled()
+  })
+
+  it('reloads a crashed tab once it is selected, but not when the shown tab is selected again', () => {
+    const crashed = session.ensureTab()
+    session.addTab()
+    const crashedContents = (crashed.view as unknown as MockView).webContents
+    crashedContents.getURL.mockReturnValue('https://example.com/report')
+    const gone = crashedContents.on.mock.calls.find(
+      ([eventName]) => eventName === 'render-process-gone'
+    )?.[1] as ((event: unknown, details: { reason: string }) => void) | undefined
+
+    gone?.({}, { reason: 'oom' })
+    session.switchTab(crashed.id)
+    expect(crashedContents.reload).toHaveBeenCalledOnce()
+
+    session.switchTab(crashed.id)
+    expect(crashedContents.reload).toHaveBeenCalledOnce()
+    expect(session.pageIssueForContents(crashedContents as unknown as WebContents)).toMatchObject({
+      kind: 'crashed',
+    })
   })
 
   it('closes only the native browser tab targeted by the application menu accelerator', () => {
@@ -1245,6 +1199,7 @@ describe('browser-agent session', () => {
     expect(contents.session.setPermissionCheckHandler).toHaveBeenCalled()
 
     const openHandler = contents.setWindowOpenHandler.mock.calls[0][0] as PopupHandler
+    clickPage(contents)
     const popup = openHandler({ url: 'https://example.com/popup' })
     expect(popup).toMatchObject({ action: 'allow', outlivesOpener: true })
     const adopted = popup.createWindow?.({ webContents: {} as never })
@@ -1270,12 +1225,36 @@ describe('browser-agent session', () => {
     const source = (session.ensureTab().view as unknown as MockView).webContents
     const openWindow = source.setWindowOpenHandler.mock.calls[0]?.[0] as PopupHandler
 
+    clickPage(source)
     openWindow({ url: 'https://example.com/later' }).createWindow?.({})
-    const popup = (session.activeTab()?.view as unknown as MockView).webContents
+    const popup = tabContents(session.activeTab())
     expect(popup).not.toBe(source)
     expect(popup.loadURL).toHaveBeenCalledWith('https://example.com/later', expect.anything())
     expect(openWindow({ url: 'javascript:alert(1)' })).toEqual({ action: 'deny' })
     expect(session.listTabs()).toHaveLength(2)
+  })
+
+  it('keeps a password the user entered struck in a tab its page opens with it in the address', () => {
+    const source = (session.ensureTab().view as unknown as MockView).webContents
+    const openWindow = source.setWindowOpenHandler.mock.calls[0]?.[0] as PopupHandler
+    agentSecrets.rememberUserEntry(
+      'picked-secret',
+      source as unknown as WebContents,
+      'https://example.com'
+    )
+    try {
+      const url = 'https://other.example/?p=picked-secret'
+      clickPage(source)
+      openWindow({ url }).createWindow?.({})
+      const opened = tabContents(session.activeTab())
+      expect(opened).not.toBe(source)
+      vi.mocked(opened.getURL).mockReturnValue(url)
+      expect(agentSecrets.redact(url, opened as unknown as WebContents)).toBe(
+        'https://other.example/?p=[redacted]'
+      )
+    } finally {
+      agentSecrets.clear()
+    }
   })
 
   it('lets internal page popups navigate after the network check', async () => {
@@ -1285,7 +1264,7 @@ describe('browser-agent session', () => {
     const destination = 'http://127.0.0.1:4099/private?token=secret'
 
     openWindow({ url: destination }).createWindow?.({})
-    const popup = (session.activeTab()?.view as unknown as MockView).webContents
+    const popup = tabContents(session.activeTab())
     const request = beginMainFrameRequest(popup, destination)
 
     await expect(request).resolves.toEqual({ cancel: false })
@@ -1842,7 +1821,7 @@ describe('browser-agent session', () => {
       expect(event.preventDefault).not.toHaveBeenCalled()
       expect(openFindCalls()).toHaveLength(0)
 
-      session.noteFindKeyFromPage(contents as unknown as WebContents, false)
+      session.notePageKeyFromPage(contents as unknown as WebContents, 'f', false)
       expect(openFindCalls()).toHaveLength(1)
     })
 
@@ -1850,7 +1829,7 @@ describe('browser-agent session', () => {
       const contents = (session.ensureTab().view as unknown as MockView).webContents
       pressFind(contents)
 
-      session.noteFindKeyFromPage(contents as unknown as WebContents, true)
+      session.notePageKeyFromPage(contents as unknown as WebContents, 'f', true)
 
       expect(openFindCalls()).toHaveLength(0)
     })
@@ -1865,7 +1844,7 @@ describe('browser-agent session', () => {
           handler({ isMainFrame: true, isSameDocument: false, url: 'https://example.com/next' })
         }
         await vi.advanceTimersByTimeAsync(1_000)
-        session.noteFindKeyFromPage(contents as unknown as WebContents, false)
+        session.notePageKeyFromPage(contents as unknown as WebContents, 'f', false)
 
         expect(openFindCalls()).toHaveLength(0)
       } finally {
@@ -1876,7 +1855,7 @@ describe('browser-agent session', () => {
     it('ignores a page report no user keypress asked for', () => {
       const contents = (session.ensureTab().view as unknown as MockView).webContents
 
-      session.noteFindKeyFromPage(contents as unknown as WebContents, false)
+      session.notePageKeyFromPage(contents as unknown as WebContents, 'f', false)
 
       expect(openFindCalls()).toHaveLength(0)
     })
@@ -1907,6 +1886,146 @@ describe('browser-agent session', () => {
       } finally {
         vi.useRealTimers()
       }
+    })
+  })
+
+  describe('ask about this page', () => {
+    type PageContents = MockView['webContents'] & {
+      executeJavaScriptInIsolatedWorld: ReturnType<typeof vi.fn>
+    }
+    const chatSends = () =>
+      vi
+        .mocked(win.webContents.send)
+        .mock.calls.filter(
+          ([channel]) =>
+            channel === 'browser-agent:add-to-chat' || channel === 'browser-agent:add-page-to-chat'
+        )
+
+    function pageWithSelection(selection: Promise<unknown>): PageContents {
+      const contents = (session.ensureTab().view as unknown as MockView).webContents as PageContents
+      contents.getURL.mockReturnValue('https://example.com/pricing')
+      contents.getTitle.mockReturnValue('t'.repeat(500))
+      contents.executeJavaScriptInIsolatedWorld.mockReturnValue(selection)
+      return contents
+    }
+
+    function pressKey(contents: MockView['webContents'], key: 'e' | 'f') {
+      const keyDown = contents.on.mock.calls.find(
+        ([eventName]) => eventName === 'before-input-event'
+      )?.[1] as (event: { preventDefault: () => void }, input: Record<string, unknown>) => void
+      const event = { preventDefault: vi.fn() }
+      keyDown(event, {
+        type: 'keyDown',
+        key,
+        code: `Key${key.toUpperCase()}`,
+        isAutoRepeat: false,
+        isComposing: false,
+        shift: false,
+        alt: false,
+        control: process.platform !== 'darwin',
+        meta: process.platform === 'darwin',
+      })
+      return event
+    }
+
+    beforeEach(() => {
+      panel.setPanelBounds({ x: 100, y: 50, width: 800, height: 600 })
+      vi.mocked(win.webContents.send).mockClear()
+      session.notePageToChatSubscriber(win.webContents)
+    })
+
+    it('leaves an app that does not listen for whole pages alone, window and all', async () => {
+      const contents = pageWithSelection(Promise.resolve(''))
+      // The app reloaded into a version that never says it listens.
+      const listeners: ReadonlyArray<readonly unknown[]> = vi.mocked(win.webContents.on).mock.calls
+      const navigated = listeners.find(
+        ([eventName]) => eventName === 'did-navigate'
+      )?.[1] as () => void
+      navigated()
+      vi.mocked(win.webContents.focus).mockClear()
+
+      await session.addPageToChat(contents as unknown as WebContents)
+
+      expect(chatSends()).toHaveLength(0)
+      expect(win.webContents.focus).not.toHaveBeenCalled()
+    })
+
+    it('sends a page with nothing selected on its own channel, never as an empty selection', async () => {
+      const contents = pageWithSelection(Promise.resolve('  \n '))
+
+      await session.addPageToChat(contents as unknown as WebContents)
+
+      // Renderers older than whole-page asks only listen on add-to-chat, and their chat
+      // rejects a selection without text, so a whole page must never arrive there.
+      expect(chatSends()).toEqual([
+        [
+          'browser-agent:add-page-to-chat',
+          {
+            tabId: expect.any(String),
+            scopeId: 'chat-test',
+            url: 'https://example.com/pricing',
+            title: 't'.repeat(200),
+          },
+        ],
+      ])
+    })
+
+    it('sends selected text as a selection', async () => {
+      const contents = pageWithSelection(Promise.resolve('Pro plan: $20'))
+
+      await session.addPageToChat(contents as unknown as WebContents)
+
+      expect(chatSends()).toEqual([
+        [
+          'browser-agent:add-to-chat',
+          expect.objectContaining({ text: 'Pro plan: $20', url: 'https://example.com/pricing' }),
+        ],
+      ])
+    })
+
+    it('attaches the page without its selection when the page never answers', async () => {
+      vi.useFakeTimers()
+      try {
+        const contents = pageWithSelection(new Promise(() => {}))
+        const asked = session.addPageToChat(contents as unknown as WebContents)
+
+        await vi.advanceTimersByTimeAsync(500)
+        await asked
+
+        expect(chatSends().map(([channel]) => channel)).toEqual(['browser-agent:add-page-to-chat'])
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('sends nothing for a chat whose browser is no longer the visible one', async () => {
+      const contents = pageWithSelection(Promise.resolve(''))
+      session.activateBrowserScope('chat-elsewhere')
+
+      await session.withBrowserScope('chat-test', () =>
+        session.addPageToChat(contents as unknown as WebContents)
+      )
+
+      expect(chatSends()).toHaveLength(0)
+    })
+
+    it('leaves Mod+E to a page that kept it, without touching a pending Mod+F', async () => {
+      const contents = pageWithSelection(Promise.resolve(''))
+      const findEvent = pressKey(contents, 'f')
+      const askEvent = pressKey(contents, 'e')
+
+      session.notePageKeyFromPage(contents as unknown as WebContents, 'e', true)
+      session.notePageKeyFromPage(contents as unknown as WebContents, 'f', false)
+      await Promise.resolve()
+
+      expect(askEvent.preventDefault).not.toHaveBeenCalled()
+      expect(findEvent.preventDefault).not.toHaveBeenCalled()
+      expect(
+        vi
+          .mocked(win.webContents.send)
+          .mock.calls.filter(([channel]) => channel === 'browser-agent:open-find')
+      ).toHaveLength(1)
+      expect(chatSends()).toHaveLength(0)
     })
   })
 
@@ -1960,10 +2079,14 @@ describe('browser-agent session', () => {
     const clearStorageData = vi.fn(async () => {})
     const clearCache = vi.fn(async () => {})
     const clearAuthCache = vi.fn(async () => {})
+    const flushStorageData = vi.fn()
+    const flushStore = vi.fn(async () => {})
     vi.mocked(electronSession.fromPartition).mockReturnValue({
       clearStorageData,
       clearCache,
       clearAuthCache,
+      flushStorageData,
+      cookies: { flushStore },
     } as unknown as ReturnType<typeof electronSession.fromPartition>)
     const { persistence, snapshots } = memoryBrowserPersistence()
     session = freshSession(win, {}, persistence)
@@ -1984,6 +2107,41 @@ describe('browser-agent session', () => {
     expect(clearCache).toHaveBeenCalled()
     // Chromium keeps typed HTTP sign-in credentials outside storage and cache.
     expect(clearAuthCache).toHaveBeenCalled()
+    // Written to disk before sign-out reports done, so a crash cannot restore the sign-ins.
+    expect(flushStore.mock.invocationCallOrder[0]).toBeGreaterThan(
+      clearStorageData.mock.invocationCallOrder[0]
+    )
+    expect(flushStorageData).toHaveBeenCalled()
+  })
+
+  it("refuses repeated popups from the agent's page after one agent input", () => {
+    const tab = session.addAutomationTab('https://example.com/agent')
+    const contents = tabContents(tab)
+    session.setAutomationActive(true)
+    try {
+      const openWindow = contents.setWindowOpenHandler.mock.calls[0]?.[0] as PopupHandler
+      expect(openWindow({ url: 'https://example.com/unprompted' })).toEqual({ action: 'deny' })
+      // The agent's click, as its input dispatch records it.
+      tab.lastAgentInputAt = Date.now()
+      expect(openWindow({ url: 'https://example.com/sign-in' })).toMatchObject({ action: 'allow' })
+      expect(openWindow({ url: 'https://example.com/again' })).toEqual({ action: 'deny' })
+    } finally {
+      session.setAutomationActive(false)
+    }
+  })
+
+  it('refuses a popup the page opens without a click or key', () => {
+    const source = tabContents(session.ensureTab())
+    const openWindow = source.setWindowOpenHandler.mock.calls[0]?.[0] as PopupHandler
+    for (let index = 0; index < 5; index++) {
+      expect(openWindow({ url: `https://example.com/ad-${index}` })).toEqual({ action: 'deny' })
+    }
+    expect(session.listTabs()).toHaveLength(1)
+
+    clickPage(source)
+    expect(openWindow({ url: 'https://example.com/sign-in' })).toMatchObject({ action: 'allow' })
+    // The click is spent on the first popup, as in Chrome.
+    expect(openWindow({ url: 'https://example.com/ad' })).toEqual({ action: 'deny' })
   })
 
   it('hides the panel when the renderer stops renewing its bounds lease', async () => {
@@ -2038,8 +2196,7 @@ describe('browser-agent session', () => {
     const willDownload = webSession.on.mock.calls.find(
       ([eventName]) => eventName === 'will-download'
     )?.[1] as
-      | ((event: unknown, item: Record<string, unknown>, contents: unknown) => void)
-      | undefined
+      ((event: unknown, item: Record<string, unknown>, contents: unknown) => void) | undefined
     const item = {
       getFilename: vi.fn(() => 'report.csv'),
       getMimeType: vi.fn(() => 'text/csv'),
@@ -2075,8 +2232,7 @@ describe('browser-agent session', () => {
     expect(onDownloadsChanged.mock.calls.at(-1)?.[0].downloads[0]).not.toHaveProperty('savePath')
 
     const done = item.once.mock.calls.find(([eventName]) => eventName === 'done')?.[1] as
-      | ((event: unknown, state: 'completed') => void)
-      | undefined
+      ((event: unknown, state: 'completed') => void) | undefined
     writeFileSync(stagingPath, 'report')
     done?.({}, 'completed')
 
@@ -2098,8 +2254,7 @@ describe('browser-agent session', () => {
     vi.mocked(shell.showItemInFolder).mockClear()
     expect(session.showBrowserDownloadsMenu('chat-test', win, { x: 10, y: 20 })).toBe(true)
     const template = vi.mocked(Menu.buildFromTemplate).mock.calls[0]?.[0] as
-      | MenuItemConstructorOptions[]
-      | undefined
+      MenuItemConstructorOptions[] | undefined
     expect(template?.[0]).toMatchObject({ label: 'report.csv', sublabel: '20 B', enabled: true })
     const reveal = template?.[0]?.click as (() => void) | undefined
     reveal?.()
@@ -2219,8 +2374,7 @@ describe('browser-agent session', () => {
     vi.mocked(Menu.buildFromTemplate).mockClear()
     session.showBrowserDownloadsMenu('chat-test', win, { x: 10, y: 20 })
     const template = vi.mocked(Menu.buildFromTemplate).mock.calls[0]?.[0] as
-      | MenuItemConstructorOptions[]
-      | undefined
+      MenuItemConstructorOptions[] | undefined
     expect(template?.[0]?.sublabel).toContain(
       'the finished download could not be moved to its destination'
     )
@@ -2256,6 +2410,33 @@ describe('browser-agent session', () => {
     ])
   })
 
+  it('stops a download Chromium leaves interrupted for the user, freeing its slot and files', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'sim-browser-downloads-'))
+    session = freshSession(win, {}, undefined, {
+      getDirectory: () => directory,
+      getFreeDiskBytes: () => Number.MAX_SAFE_INTEGER,
+    })
+    const contents = (session.ensureTab().view as unknown as MockView).webContents
+    const stalled = mockDownloadItem({ filename: 'stalled.bin', totalBytes: 100 })
+    startMockDownload(contents, stalled)
+    await vi.waitFor(() => expect(stalled.item.resume).toHaveBeenCalledOnce())
+    writeFileSync(expectOnlyStagingSavePath(stalled.item, directory), 'partial')
+
+    // A network or server failure: resumable, so Electron never emits 'done' by itself.
+    stalled.item.canResume.mockReturnValue(true)
+    stalled.emitUpdated('interrupted')
+    expect(stalled.item.cancel).toHaveBeenCalledOnce()
+    stalled.emitDone('cancelled')
+
+    await vi.waitFor(() => expect(readdirSync(directory)).toEqual([]))
+    expect(session.getBrowserDownloadsState('chat-test').downloads).toEqual([
+      expect.objectContaining({ filename: 'stalled.bin', state: 'interrupted' }),
+    ])
+    const next = [mockDownloadItem({ filename: 'a.bin' }), mockDownloadItem({ filename: 'b.bin' })]
+    for (const download of next) startMockDownload(contents, download)
+    for (const download of next) expect(download.item.cancel).not.toHaveBeenCalled()
+  })
+
   it('rejects a declared download above the byte cap with safe visible metadata', () => {
     const directory = mkdtempSync(join(tmpdir(), 'sim-browser-downloads-'))
     session = freshSession(win, {}, undefined, {
@@ -2285,8 +2466,7 @@ describe('browser-agent session', () => {
     vi.mocked(Menu.buildFromTemplate).mockClear()
     session.showBrowserDownloadsMenu('chat-test', win, { x: 10, y: 20 })
     const template = vi.mocked(Menu.buildFromTemplate).mock.calls[0]?.[0] as
-      | MenuItemConstructorOptions[]
-      | undefined
+      MenuItemConstructorOptions[] | undefined
     expect(template?.[0]).toMatchObject({
       label: 'oversized.zip',
       enabled: false,
@@ -2378,6 +2558,34 @@ describe('browser-agent session', () => {
     secondProbe.resolve(Number.MAX_SAFE_INTEGER)
     await vi.waitFor(() => expect(first.item.resume).toHaveBeenCalledOnce())
     await vi.waitFor(() => expect(second.item.resume).toHaveBeenCalledOnce())
+  })
+
+  it('resumes a download whose progress update arrives while its destination is being claimed', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'sim-browser-downloads-'))
+    const claim = deferred<void>()
+    const claimFile = vi.fn(() => claim.promise)
+    const probes: ReturnType<typeof deferred<number>>[] = []
+    const getFreeDiskBytes = vi.fn(() => {
+      const probe = deferred<number>()
+      probes.push(probe)
+      return probe.promise
+    })
+    session = freshSession(win, {}, undefined, {
+      getDirectory: () => directory,
+      getFreeDiskBytes,
+      claimFile,
+    })
+    const contents = (session.ensureTab().view as unknown as MockView).webContents
+    const download = mockDownloadItem({ filename: 'claimed-late.pdf', totalBytes: 100 })
+
+    startMockDownload(contents, download)
+    await vi.waitFor(() => expect(claimFile).toHaveBeenCalledOnce())
+    download.emitUpdated()
+    claim.resolve()
+    await vi.waitFor(() => expect(getFreeDiskBytes).toHaveBeenCalledOnce())
+    probes[0].resolve(Number.MAX_SAFE_INTEGER)
+
+    await vi.waitFor(() => expect(download.item.resume).toHaveBeenCalledOnce())
   })
 
   it('stops an unknown-size download immediately when its received bytes cross the cap', async () => {
@@ -2729,8 +2937,7 @@ describe('browser-agent session', () => {
     const willDownload = webSession.on.mock.calls.find(
       ([eventName]) => eventName === 'will-download'
     )?.[1] as
-      | ((event: unknown, item: Record<string, unknown>, contents: unknown) => void)
-      | undefined
+      ((event: unknown, item: Record<string, unknown>, contents: unknown) => void) | undefined
     const item = {
       getFilename: vi.fn(() => 'late.txt'),
       getMimeType: vi.fn(() => 'text/plain'),
@@ -2745,8 +2952,7 @@ describe('browser-agent session', () => {
     }
     willDownload?.({}, item, contents)
     const done = item.once.mock.calls.find(([eventName]) => eventName === 'done')?.[1] as
-      | ((event: unknown, state: 'completed') => void)
-      | undefined
+      ((event: unknown, state: 'completed') => void) | undefined
 
     session.disposeBrowserScope('chat-test')
     done?.({}, 'completed')
@@ -2816,7 +3022,7 @@ describe('reopening a closed tab', () => {
     const reopened = session.reopenClosedTab()
 
     // Falls back to a blank tab rather than re-sending the credentials.
-    expect((reopened?.view as unknown as MockView).webContents.loadURL).not.toHaveBeenCalled()
+    expect(tabContents(reopened).loadURL).not.toHaveBeenCalled()
   })
 
   it('drops a non-http scheme from the reopen list', () => {
@@ -2827,7 +3033,7 @@ describe('reopening a closed tab', () => {
 
     const reopened = session.reopenClosedTab()
 
-    expect((reopened?.view as unknown as MockView).webContents.loadURL).not.toHaveBeenCalled()
+    expect(tabContents(reopened).loadURL).not.toHaveBeenCalled()
   })
 })
 
@@ -2892,10 +3098,13 @@ describe('first-party browser sessions', () => {
 
   it("opens a deferred blank popup in its opener's session", () => {
     const session = initialize()
-    const opener = session.addAutomationTab(`${origin}/home`).view.webContents
+    const openerTab = session.addAutomationTab(`${origin}/home`)
+    const opener = openerTab.view.webContents
     Object.assign(opener, { session: appSession })
     const openWindow = vi.mocked(opener.setWindowOpenHandler).mock.calls[0]?.[0] as PopupHandler
 
+    session.switchTab(openerTab.id)
+    clickPage(opener as unknown as MockView['webContents'])
     const popup = openWindow({ url: 'about:blank', disposition: 'background-tab' }).createWindow?.(
       {}
     ) as WebContents
@@ -2918,15 +3127,79 @@ describe('first-party browser sessions', () => {
     expect(original.close).not.toHaveBeenCalled()
     expect(session.navigationTarget(original)).toBe(destination)
     expect(session.automationTab()?.view.webContents).toBe(destination)
-    session.recordPageLoadFailure(original, {
-      kind: 'load-error',
-      code: -2,
-      description: 'ERR_FAILED',
-      url: 'https://example.com/',
-    })
-    expect(session.pageIssueForContents(original)).toBeUndefined()
     expect(routeAgentNavigation(original, `${origin}/home`)).toBe(false)
     expect(session.navigationTarget(original)).toBe(original)
+  })
+
+  it("leaves the agent's view of the page in front alone when a background tab changes session", () => {
+    const onActiveTabChanged = vi.fn()
+    const onTabsChanged = vi.fn()
+    const session = freshSession(
+      null,
+      { onActiveTabChanged, onTabsChanged },
+      undefined,
+      undefined,
+      {
+        origin,
+        session: appSession,
+      }
+    )
+    const front = session.addAutomationTab('https://example.com/')
+    const background = session.addTab()
+    session.switchTab(front.id)
+    const original = background.view.webContents
+    vi.mocked(original.getURL).mockReturnValue('about:blank')
+    onActiveTabChanged.mockClear()
+    onTabsChanged.mockClear()
+
+    const moved = session.tabForNavigation(original, `${origin}/home`)
+
+    expect(moved).not.toBe(original)
+    expect(onActiveTabChanged).not.toHaveBeenCalled()
+    expect(onTabsChanged).toHaveBeenCalled()
+  })
+
+  it('keeps a muted blank tab muted when it moves into the app session', () => {
+    const session = initialize()
+    const tab = session.addAutomationTab()
+    const original = tab.view.webContents
+    vi.mocked(original.getURL).mockReturnValue('about:blank')
+    session.setTabAudioMuted(tab.id, true)
+
+    const destination = session.tabForNavigation(original, `${origin}/home`)
+
+    expect(destination).not.toBe(original)
+    expect(destination.setAudioMuted).toHaveBeenCalledWith(true)
+  })
+
+  it('keeps a password the user entered struck when the tab gets a new view', () => {
+    const session = initialize()
+    const original = session.addAutomationTab().view.webContents
+    vi.mocked(original.getURL).mockReturnValue('about:blank')
+    agentSecrets.rememberUserEntry('picked-secret', original, 'https://login.example')
+    try {
+      const replacement = session.tabForNavigation(original, `${origin}/home`)
+      expect(replacement).not.toBe(original)
+      // The tab keeps its title, which no address of it needs to have carried.
+      expect(agentSecrets.redact('Welcome picked-secret', replacement)).toBe('Welcome [redacted]')
+    } finally {
+      agentSecrets.clear()
+    }
+  })
+
+  it('keeps a password the user entered struck in the tab a cross-session address opens', () => {
+    const session = initialize()
+    const original = session.addAutomationTab(`${origin}/home`).view.webContents
+    agentSecrets.rememberUserEntry('picked-secret', original, origin)
+    try {
+      const url = 'https://example.com/?p=picked-secret'
+      const destination = session.tabForNavigation(original, url)
+      expect(destination).not.toBe(original)
+      vi.mocked(destination.getURL).mockReturnValue(url)
+      expect(agentSecrets.redact(url, destination)).toBe('https://example.com/?p=[redacted]')
+    } finally {
+      agentSecrets.clear()
+    }
   })
 
   it('does not replay cross-session form submissions as GET requests', () => {

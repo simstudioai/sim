@@ -5,8 +5,8 @@ import {
   type GoogleCalendarImportEventRequestBody,
 } from '@/tools/google_calendar/types'
 import {
-  ATTACHMENTS_PARAM,
   applyEventOptions,
+  ATTACHMENTS_PARAM,
   buildEventCore,
   EVENT_DETAIL_OUTPUTS,
   EVENT_OPTION_PARAMS,

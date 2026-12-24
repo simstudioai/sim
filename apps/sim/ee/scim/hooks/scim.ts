@@ -3,7 +3,6 @@ import { requestJson } from '@/lib/api/client/request'
 import {
   configureScimConnectionContract,
   deleteScimGroupMappingContract,
-  getScimConnectionContract,
   issueScimCredentialContract,
   listScimActivityContract,
   listScimGroupMappingsContract,
@@ -13,35 +12,13 @@ import {
   type ScimGroupMappingBody,
   upsertScimGroupMappingContract,
 } from '@/lib/api/contracts/organization-scim'
-import { permissionGroupKeys } from '@/hooks/queries/utils/permission-group-keys'
+import { scimKeys } from '@/hooks/queries/scim'
+import { invalidateAccessViews } from '@/hooks/queries/utils/access-grant-keys'
 
-const SCIM_CONNECTION_STALE_TIME = 30 * 1000
 const SCIM_MAPPINGS_STALE_TIME = 30 * 1000
 /** Activity is a debugging surface; it polls while mounted so a sync in progress shows up without a reload. */
 const SCIM_ACTIVITY_STALE_TIME = 10 * 1000
 const SCIM_ACTIVITY_REFETCH_INTERVAL = 15 * 1000
-
-export const scimKeys = {
-  all: ['scim'] as const,
-  connections: () => [...scimKeys.all, 'connection'] as const,
-  connection: (organizationId?: string) =>
-    [...scimKeys.connections(), organizationId ?? ''] as const,
-  mappingLists: () => [...scimKeys.all, 'mappings'] as const,
-  mappings: (organizationId?: string) =>
-    [...scimKeys.mappingLists(), organizationId ?? ''] as const,
-  activities: () => [...scimKeys.all, 'activity'] as const,
-  activity: (organizationId?: string) => [...scimKeys.activities(), organizationId ?? ''] as const,
-}
-
-export function useScimConnection(organizationId?: string, enabled = true) {
-  return useQuery({
-    queryKey: scimKeys.connection(organizationId),
-    queryFn: ({ signal }) =>
-      requestJson(getScimConnectionContract, { params: { id: organizationId as string }, signal }),
-    enabled: Boolean(organizationId) && enabled,
-    staleTime: SCIM_CONNECTION_STALE_TIME,
-  })
-}
 
 export function useScimGroupMappings(organizationId?: string, enabled = true) {
   return useQuery({
@@ -140,7 +117,8 @@ export function useUpsertScimGroupMapping() {
       requestJson(upsertScimGroupMappingContract, { params: { id: organizationId }, body }),
     onSettled: (_data, _error, { organizationId }) => {
       queryClient.invalidateQueries({ queryKey: scimKeys.mappings(organizationId) })
-      queryClient.invalidateQueries({ queryKey: permissionGroupKeys.all })
+      // Mappings move workspace access and the admin role, which effective access reads.
+      invalidateAccessViews(queryClient)
     },
   })
 }
@@ -157,7 +135,7 @@ export function useDeleteScimGroupMapping() {
       requestJson(deleteScimGroupMappingContract, { params: { id: organizationId, mappingId } }),
     onSettled: (_data, _error, { organizationId }) => {
       queryClient.invalidateQueries({ queryKey: scimKeys.mappings(organizationId) })
-      queryClient.invalidateQueries({ queryKey: permissionGroupKeys.all })
+      invalidateAccessViews(queryClient)
     },
   })
 }
@@ -170,7 +148,7 @@ export function useReconcileScimConnection() {
     onSettled: (_data, _error, organizationId) => {
       queryClient.invalidateQueries({ queryKey: scimKeys.connection(organizationId) })
       queryClient.invalidateQueries({ queryKey: scimKeys.mappings(organizationId) })
-      queryClient.invalidateQueries({ queryKey: permissionGroupKeys.all })
+      invalidateAccessViews(queryClient)
     },
   })
 }

@@ -2,14 +2,14 @@ import { AuditAction, AuditResourceType } from '@sim/audit'
 import { db } from '@sim/db'
 import { organization } from '@sim/db/schema'
 import { eq } from 'drizzle-orm'
+import { invalidateSsoPolicyCache } from '@/lib/auth/sso-policy'
 import { ssoSettingsOperations } from '@/lib/auth/sso/application/operations'
 import { hasSignInCapableSsoProvider } from '@/lib/auth/sso/verified-provider'
-import { invalidateSsoPolicyCache } from '@/lib/auth/sso-policy'
 import { isOrganizationFeatureEntitled } from '@/lib/billing/core/subscription'
+import { authorizeOrganizationAttempt } from '@/lib/core/application/attempt-authorization'
 import { recordProjectedUseCaseAuditEntries } from '@/lib/core/application/authorized-workspace-use-case'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import type { OperationUseCase } from '@/lib/core/application/operation'
-import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
 import { isBillingEnabled, isSsoEnabled } from '@/lib/core/config/env-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 
@@ -54,7 +54,7 @@ export const readSsoRequirement: OperationUseCase<
 > = {
   operation: readSsoRequirementOperation,
   async execute({ principal, input }) {
-    const { organizationId } = await authorizeOrganizationOperation(
+    const { organizationId } = await authorizeOrganizationAttempt(
       principal,
       readSsoRequirementOperation,
       input
@@ -79,7 +79,7 @@ export const setSsoRequirement: OperationUseCase<
 > = {
   operation: setSsoRequirementOperation,
   async execute({ principal, input, request }) {
-    const { organizationId } = await authorizeOrganizationOperation(
+    const { organizationId } = await authorizeOrganizationAttempt(
       principal,
       setSsoRequirementOperation,
       input
@@ -94,8 +94,8 @@ export const setSsoRequirement: OperationUseCase<
       throw new ForbiddenOperationError(
         isBillingEnabled ? 'ENTERPRISE_PLAN_REQUIRED' : 'SSO_DISABLED',
         isBillingEnabled
-          ? 'Single Sign-On is available on Enterprise plans only'
-          : 'Single Sign-On is disabled. Set ENTERPRISE_ENABLED or SSO_ENABLED to enable it.'
+          ? 'Single sign-on is available on Enterprise plans only'
+          : 'Single sign-on is disabled. Set ENTERPRISE_ENABLED or SSO_ENABLED to enable it.'
       )
     }
 

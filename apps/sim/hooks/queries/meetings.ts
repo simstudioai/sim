@@ -11,6 +11,12 @@ import { isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import type { ContractJsonResponse } from '@/lib/api/contracts'
 import {
+  linkMeetingCalendarEventContract,
+  listMeetingCalendarEventsContract,
+  type NearbyCalendarEvent,
+  unlinkMeetingCalendarEventContract,
+} from '@/lib/api/contracts/meeting-calendar'
+import {
   listMeetingSharesContract,
   resendMeetingShareEmailContract,
   shareMeetingContract,
@@ -22,6 +28,7 @@ import {
   getMeetingContract,
   listMeetingsContract,
   type Meeting,
+  nameMeetingSpeakerContract,
   readMeetingTranscriptContract,
   restoreMeetingContract,
   updateMeetingContract,
@@ -31,6 +38,10 @@ import { MEETING_TRANSCRIPT_PAGE_SIZE } from '@/lib/meetings/constants'
 export type MeetingView = 'mine' | 'shared' | 'deleted'
 
 const MEETINGS_STALE_TIME = 30 * 1000
+/** Read again whenever they are shown, since people leave to connect a calendar and come back. */
+const CALENDAR_EVENTS_STALE_TIME = 0
+/** Forgotten once out of sight, so an old answer never stands in for one that fails. */
+const CALENDAR_EVENTS_GC_TIME = 0
 
 /** An open page finds out this often that it may no longer show what it shows. */
 const ACCESS_CHECK_MS = 60 * 1000
@@ -52,12 +63,15 @@ const meetingKeys = {
     [...meetingKeys.all, organizationId, 'detail', meetingId] as const,
   meeting: (organizationId: string, meetingId: string) =>
     [...meetingKeys.detail(organizationId, meetingId), 'meeting'] as const,
-  transcript: (organizationId: string, meetingId: string) =>
-    [...meetingKeys.detail(organizationId, meetingId), 'transcript'] as const,
-  transcriptNews: (organizationId: string, meetingId: string) =>
-    [...meetingKeys.detail(organizationId, meetingId), 'transcript-news'] as const,
+  /** Each revision is its own query, so lines replaced by a second transcription are read afresh. */
+  transcript: (organizationId: string, meetingId: string, revision: number) =>
+    [...meetingKeys.detail(organizationId, meetingId), 'transcript', revision] as const,
+  transcriptNews: (organizationId: string, meetingId: string, revision: number) =>
+    [...meetingKeys.detail(organizationId, meetingId), 'transcript-news', revision] as const,
   shares: (organizationId: string, meetingId: string) =>
     [...meetingKeys.detail(organizationId, meetingId), 'shares'] as const,
+  calendarEvents: (organizationId: string, meetingId: string) =>
+    [...meetingKeys.detail(organizationId, meetingId), 'calendar-events'] as const,
 }
 
 /** Whether a meeting is about to change on its own: still recording, or being summarized. */
@@ -126,6 +140,8 @@ export function useMeeting(organizationId: string, meetingId: string) {
   })
 }
 
+type MeetingList = InfiniteData<ContractJsonResponse<typeof listMeetingsContract>>
+
 type TranscriptPage = ContractJsonResponse<typeof readMeetingTranscriptContract>
 type Transcript = InfiniteData<TranscriptPage, number | undefined>
 
@@ -170,11 +186,14 @@ function isTranscriptLive({ status, endedAt }: Pick<Meeting, 'status' | 'endedAt
  */
 export function useMeetingTranscript(
   organizationId: string,
-  meeting: Pick<Meeting, 'id' | 'status' | 'endedAt' | 'transcriptUnavailable'>,
+  meeting: Pick<
+    Meeting,
+    'id' | 'status' | 'endedAt' | 'transcriptUnavailable' | 'transcriptRevision'
+  >,
   enabled = true
 ) {
   const client = useQueryClient()
-  const queryKey = meetingKeys.transcript(organizationId, meeting.id)
+  const queryKey = meetingKeys.transcript(organizationId, meeting.id, meeting.transcriptRevision)
   const readable = enabled && meeting.transcriptUnavailable === null
   const read = async (afterSeq: number | undefined, signal: AbortSignal) => {
     try {
@@ -205,7 +224,7 @@ export function useMeetingTranscript(
   })
 
   /** Its data is when all of the transcript was last read again. */
-  const newsKey = meetingKeys.transcriptNews(organizationId, meeting.id)
+  const newsKey = meetingKeys.transcriptNews(organizationId, meeting.id, meeting.transcriptRevision)
   useQuery({
     queryKey: newsKey,
     enabled:
@@ -238,20 +257,81 @@ function recheckAccess(client: QueryClient, organizationId: string, meetingId: s
   return client.invalidateQueries({ queryKey: meetingKeys.meeting(organizationId, meetingId) })
 }
 
-export function useRenameMeeting(organizationId: string, meetingId: string) {
+/**
+ * A change that answers with the meeting as it now is. The lists show its title, status and gist,
+ * so they are read again.
+ */
+function useMeetingMutation<Variables>(
+  organizationId: string,
+  meetingId: string,
+  change: (variables: Variables) => Promise<{ meeting: Meeting }>
+) {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (title: string) =>
-      requestJson(updateMeetingContract, {
-        params: { id: organizationId, meetingId },
-        body: { title },
-      }),
+    mutationFn: change,
     onSuccess: ({ meeting }) => {
       client.setQueryData(meetingKeys.meeting(organizationId, meetingId), meeting)
       void client.invalidateQueries({ queryKey: meetingKeys.lists(organizationId) })
     },
     onError: () => recheckAccess(client, organizationId, meetingId),
   })
+}
+
+export function useRenameMeeting(organizationId: string, meetingId: string) {
+  return useMeetingMutation(organizationId, meetingId, (title: string) =>
+    requestJson(updateMeetingContract, {
+      params: { id: organizationId, meetingId },
+      body: { title },
+    })
+  )
+}
+
+/** Names a voice on the other people's track, or with `name` null takes back the name given it. */
+export function useNameMeetingSpeaker(organizationId: string, meetingId: string) {
+  return useMeetingMutation(
+    organizationId,
+    meetingId,
+    (speaker: { label: string; name: string | null }) =>
+      requestJson(nameMeetingSpeakerContract, {
+        params: { id: organizationId, meetingId },
+        body: speaker,
+      })
+  )
+}
+
+/**
+ * Keeps what the owner just wrote in the copies of it shown elsewhere. The live editor is what saves
+ * it, moments later, so reading it again at once could bring back the text from before.
+ */
+export function useKeepMeetingEdit(organizationId: string, meetingId: string) {
+  const client = useQueryClient()
+  return (edit: Partial<Pick<Meeting, 'notes' | 'summary'>>) => {
+    client.setQueryData<Meeting>(
+      meetingKeys.meeting(organizationId, meetingId),
+      (meeting) => meeting && { ...meeting, ...edit }
+    )
+    const { summary } = edit
+    if (!summary) return
+    client.setQueriesData<MeetingList>(
+      { queryKey: meetingKeys.lists(organizationId) },
+      (list) =>
+        list && {
+          ...list,
+          pages: list.pages.map((page) => ({
+            ...page,
+            meetings: page.meetings.map((item) =>
+              item.id === meetingId ? { ...item, gist: summary.gist } : item
+            ),
+          })),
+        }
+    )
+  }
+}
+
+/** Reads a meeting again, after something said it may have changed. */
+export function useRefreshMeeting(organizationId: string, meetingId: string) {
+  const client = useQueryClient()
+  return () => void recheckAccess(client, organizationId, meetingId)
 }
 
 export function useDeleteMeeting(organizationId: string, meetingId: string) {
@@ -261,6 +341,17 @@ export function useDeleteMeeting(organizationId: string, meetingId: string) {
       requestJson(deleteMeetingContract, { params: { id: organizationId, meetingId } }),
     onSuccess: () => {
       client.removeQueries({ queryKey: meetingKeys.detail(organizationId, meetingId) })
+      client.setQueriesData<MeetingList>(
+        { queryKey: meetingKeys.lists(organizationId) },
+        (list) =>
+          list && {
+            ...list,
+            pages: list.pages.map((page) => ({
+              ...page,
+              meetings: page.meetings.filter((item) => item.id !== meetingId),
+            })),
+          }
+      )
       void client.invalidateQueries({ queryKey: meetingKeys.lists(organizationId) })
     },
     onError: () => recheckAccess(client, organizationId, meetingId),
@@ -276,17 +367,14 @@ export function useRestoreMeeting(organizationId: string) {
   })
 }
 
+/** Writes the summary again; `replaceEdits` writes over the one its owner edited. */
 export function useRetryMeetingSummary(organizationId: string, meetingId: string) {
-  const client = useQueryClient()
-  return useMutation({
-    mutationFn: () =>
-      requestJson(retryMeetingSummaryContract, { params: { id: organizationId, meetingId } }),
-    onSuccess: ({ meeting }) => {
-      client.setQueryData(meetingKeys.meeting(organizationId, meetingId), meeting)
-      void client.invalidateQueries({ queryKey: meetingKeys.lists(organizationId) })
-    },
-    onError: () => recheckAccess(client, organizationId, meetingId),
-  })
+  return useMeetingMutation(organizationId, meetingId, (replaceEdits: boolean) =>
+    requestJson(retryMeetingSummaryContract, {
+      params: { id: organizationId, meetingId },
+      body: { replaceEdits },
+    })
+  )
 }
 
 export function useMeetingShares(organizationId: string, meetingId: string, enabled: boolean) {
@@ -343,4 +431,39 @@ export function useResendMeetingShareEmail(organizationId: string, meetingId: st
       void client.invalidateQueries({ queryKey: meetingKeys.shares(organizationId, meetingId) })
     },
   })
+}
+
+/** The events on the owner's calendars around a meeting, and how each calendar answered. */
+export function useMeetingCalendarEvents(organizationId: string, meetingId: string) {
+  return useQuery({
+    queryKey: meetingKeys.calendarEvents(organizationId, meetingId),
+    queryFn: ({ signal }) =>
+      requestJson(listMeetingCalendarEventsContract, {
+        params: { id: organizationId, meetingId },
+        signal,
+      }),
+    staleTime: CALENDAR_EVENTS_STALE_TIME,
+    gcTime: CALENDAR_EVENTS_GC_TIME,
+    refetchOnWindowFocus: true,
+    retryOnMount: true,
+    retry,
+  })
+}
+
+export function useLinkCalendarEvent(organizationId: string, meetingId: string) {
+  return useMeetingMutation(
+    organizationId,
+    meetingId,
+    ({ provider, calendarId, eventId }: NearbyCalendarEvent) =>
+      requestJson(linkMeetingCalendarEventContract, {
+        params: { id: organizationId, meetingId },
+        body: { provider, calendarId, eventId },
+      })
+  )
+}
+
+export function useUnlinkCalendarEvent(organizationId: string, meetingId: string) {
+  return useMeetingMutation(organizationId, meetingId, () =>
+    requestJson(unlinkMeetingCalendarEventContract, { params: { id: organizationId, meetingId } })
+  )
 }

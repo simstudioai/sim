@@ -16,10 +16,15 @@ import { Lock } from '@sim/emcn/icons'
 import { useParams } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import {
+  PermissionAccessBoundary,
+  useWorkspaceAccessRequestFeatures,
+} from '@/components/access-requests/permission-access-boundary'
+import { RequestAccessModal } from '@/components/access-requests/request-access-action'
+import {
   blockTypeToIconMap,
   formatIntegrationType,
-  INTEGRATIONS,
   type Integration,
+  INTEGRATIONS,
   resolveCredentialDisplay,
 } from '@/lib/integrations'
 import { isIntegrationPermitted } from '@/lib/integrations/access'
@@ -41,11 +46,6 @@ import {
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import {
-  PermissionAccessBoundary,
-  useWorkspaceAccessRequestFeatures,
-} from '@/ee/access-requests/components/permission-access-boundary'
-import { RequestAccessModal } from '@/ee/access-requests/components/request-access-action'
 import { useWorkspaceCredentials, type WorkspaceCredential } from '@/hooks/queries/credentials'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
 import { useIntegrationAccess } from '@/hooks/use-integration-access'
@@ -172,7 +172,7 @@ function ConnectedItem({
             Reconnect needed
           </Badge>
         ) : expiryLabel ? (
-          <span className='whitespace-nowrap text-[var(--text-muted)] text-caption'>
+          <span className='text-caption whitespace-nowrap text-[var(--text-muted)]'>
             {expiryLabel}
           </span>
         ) : undefined
@@ -420,7 +420,7 @@ function IntegrationsContent() {
       )}
       <div
         ref={scrollContainerRef}
-        className='min-h-0 flex-1 overflow-y-auto px-6 [scrollbar-gutter:stable_both-edges]'
+        className='min-h-0 flex-1 [scrollbar-gutter:stable_both-edges] overflow-y-auto px-6'
       >
         <div className='mx-auto flex max-w-[48rem] flex-col gap-7 pb-3'>
           <ShowcaseWithExplore prompt='Explain the integrations in Sim and what I should connect.' />

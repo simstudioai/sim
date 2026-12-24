@@ -3,13 +3,13 @@ title: Google Calendar
 description: Search events and agendas using your Calendar account
 ---
 
-Search event text or request an agenda for a date range. Sim uses your Google Calendar account and preserves the details Google permits you to see. **Service account** mode adds calendar, user, and date-window restrictions; both modes require a personal connection.
+Search event text or request an agenda for a date range, with the details your Google Calendar account can see. **Service account** mode adds calendar, user, and date-window restrictions; both modes require a personal connection.
 
 ## Connect member accounts
 
-An admin adds **Google Calendar** in **Settings → Sources**, chooses **Member accounts**, and saves. Members connect Google Calendar in **Integrations**. Search for a known event and read the result.
+An admin adds **Google Calendar** in **Settings → Sources**, chooses **Member accounts**, and saves. Members connect Google Calendar in **Integrations**.
 
-Member mode has no organization calendar or date-window filters. A query can select a calendar or dates. Connecting does not ingest events or build permission records; availability follows Google's API responses.
+Member mode has no organization calendar or date-window filters; a query can select a calendar or dates.
 
 ## Set up a central service account
 
@@ -22,7 +22,7 @@ Member mode has no organization calendar or date-window filters. A query can sel
    https://www.googleapis.com/auth/admin.directory.user.readonly
    ```
 
-3. In **Settings → Sources → Google Calendar**, choose **Service account → Add connection**. Add or select the credential and set **Delegated administrator** to an active Workspace administrator with Directory user-read access.
+3. In **Settings → Sources → Google Calendar**, choose **Service account** and select **Add connection**. Add or select the credential, set **Delegated administrator** to an active Workspace administrator with Directory user-read access, then select **Connect service account**.
 4. Choose calendars, users, date range, and optional event-text and attendee settings. Save and select the connection as the service source.
 5. Each member connects Calendar personally in **Integrations**.
 
@@ -38,7 +38,7 @@ Search applies selected calendars and date bounds. Each event must also exist th
 
 Recurring events expand within the search window. All-day events use the calendar's timezone. **Include Attendees** controls attendee details; private event details remain limited by the member's access. Reads repeat these checks.
 
-Sim does not substitute the organizer's richer view or ingest event attachments, recordings, or transcripts. Member retrieval visits up to 20 calendars; provider paging and bounded traversal can limit coverage.
+Sim never uses the organizer's fuller view, and doesn't read event attachments, recordings, or transcripts. Member searches visit up to 20 calendars.
 
 ## Troubleshooting
 

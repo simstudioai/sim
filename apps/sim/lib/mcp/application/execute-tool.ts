@@ -1,9 +1,15 @@
+import { AuditAction, AuditResourceType } from '@sim/audit'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import type { ErrorObject } from 'ajv'
-import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
+import {
+  capabilityGovernedPrincipalSubject,
+  defineAuthorizedWorkspaceUseCase,
+  recordProjectedUseCaseAuditEntries,
+  type WorkspaceUseCaseAuditEntry,
+} from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { SIM_VIA_HEADER, serializeCallChain } from '@/lib/execution/call-chain'
+import { serializeCallChain, SIM_VIA_HEADER } from '@/lib/execution/call-chain'
 import {
   mcpServerExecutionDelegationPolicy,
   requireMcpCredentialUserId,
@@ -17,10 +23,12 @@ import { mcpServerOperations } from '@/lib/mcp/application/operations'
 import { mcpService } from '@/lib/mcp/service'
 import { compileMcpToolSchema } from '@/lib/mcp/tool-schema'
 import type { McpTool, McpToolCall, McpToolResult, McpToolSchema } from '@/lib/mcp/types'
+import { createMcpToolId } from '@/lib/mcp/utils'
 import {
   assertPermissionsAllowed,
   McpToolsNotAllowedError,
-} from '@/ee/access-control/utils/permission-check'
+} from '@/lib/permission-groups/permission-check'
+import { recordPermissionGroupRefusal } from '@/lib/tool-execution/refusal-audit'
 import type { ResolvedSecretTraceProvenanceV1 } from '@/executor/utils/resolved-secret-trace-registry'
 
 const logger = createLogger('McpToolExecution')
@@ -156,6 +164,42 @@ export function transformToolResult(result: McpToolResult): ExecuteMcpToolResult
   return { success: false, error: errorText || 'Tool execution failed' }
 }
 
+/** One call sent to an MCP server. */
+interface SentMcpToolCall {
+  /** What the call named: a shared server, or a managed connection to one. */
+  targetId: string
+  serverId: string
+  toolName: string
+  status: 'succeeded' | 'failed'
+}
+
+/**
+ * The entry for one sent call. Every call is recorded, since only the server says whether a tool
+ * reads or writes and Sim cannot check the claim.
+ */
+export function mcpToolAudit({
+  targetId,
+  serverId,
+  toolName,
+  status,
+}: SentMcpToolCall): WorkspaceUseCaseAuditEntry {
+  const outcome = status === 'failed' ? ' (failed)' : ''
+  const toolId = createMcpToolId(targetId, toolName)
+  return {
+    action: AuditAction.TOOL_EXECUTED,
+    resourceType: AuditResourceType.TOOL,
+    resourceId: toolId,
+    resourceName: toolName,
+    description: `Ran MCP tool ${toolName}${outcome}`,
+    metadata: { toolId, mcpServerId: serverId, status, effect: 'unknown' },
+    executionRollup: {
+      counterKeys: [],
+      identifierKeys: [],
+      describe: ({ entries }) => `Ran MCP tool ${toolName} ${entries} times${outcome}`,
+    },
+  }
+}
+
 export { McpToolsNotAllowedError }
 
 export const executeMcpToolUseCase = defineAuthorizedWorkspaceUseCase({
@@ -172,11 +216,26 @@ export const executeMcpToolUseCase = defineAuthorizedWorkspaceUseCase({
       )
     }
     const userId = requireMcpCredentialUserId(principal)
-    await assertPermissionsAllowed({
-      userId,
-      workspaceId: context.workspaceId,
-      toolKind: 'mcp',
-    })
+    /**
+     * Gated on whom the run's own gate decided about, or on the workspace's group alone for a run
+     * no person started; the credentials stay the actor's.
+     */
+    const { capabilityGovernedUserId, capabilityGovernedHoldsGrants } =
+      capabilityGovernedPrincipalSubject(principal)
+    try {
+      await assertPermissionsAllowed({
+        userId: capabilityGovernedUserId ?? undefined,
+        workspaceId: context.workspaceId,
+        toolKind: 'mcp',
+        grants: capabilityGovernedHoldsGrants,
+      })
+    } catch (error) {
+      recordPermissionGroupRefusal(error, {
+        toolId: createMcpToolId(context.server.id, input.toolName),
+        context: { callerPrincipal: principal, workspaceId: context.workspaceId },
+      })
+      throw error
+    }
     input.signal?.throwIfAborted()
 
     const allowed = await loadMcpOperationAccess(
@@ -187,7 +246,13 @@ export const executeMcpToolUseCase = defineAuthorizedWorkspaceUseCase({
       },
       'execute'
     )
-    requireMcpOperationAccess(allowed, input.toolName)
+    const call = {
+      principal,
+      workspaceId: context.workspaceId,
+      targetId: context.server.id,
+      name: input.toolName,
+    }
+    requireMcpOperationAccess(allowed, call)
     const tools = await mcpService.discoverServerTools(
       userId,
       context.server.id,
@@ -218,18 +283,40 @@ export const executeMcpToolUseCase = defineAuthorizedWorkspaceUseCase({
         { workspaceId: context.workspaceId, serverId: context.server.id },
         'execute'
       ),
-      input.toolName
+      call
     )
     if (input.checkOnly) return checkedMcpToolCall(tool)
-    const providerResult = await mcpService.executeTool(
-      userId,
-      context.server.id,
-      toolCall,
-      context.workspaceId,
-      extraHeaders,
-      input.onResolvedSecretTraceProvenance,
-      { signal: input.signal, timeoutMs: input.timeoutMs }
-    )
+    let status: 'succeeded' | 'failed' = 'failed'
+    let providerResult: McpToolResult
+    try {
+      providerResult = await mcpService.executeTool(
+        userId,
+        context.server.id,
+        toolCall,
+        context.workspaceId,
+        extraHeaders,
+        input.onResolvedSecretTraceProvenance,
+        { signal: input.signal, timeoutMs: input.timeoutMs }
+      )
+      if (!providerResult.isError) status = 'succeeded'
+    } finally {
+      // A direct caller's run of the tool is recorded by the tool execution use case.
+      if (principal.kind === 'delegated')
+        recordProjectedUseCaseAuditEntries(
+          mcpServerOperations.executeTool,
+          context.workspaceId,
+          principal,
+          undefined,
+          [
+            mcpToolAudit({
+              targetId: context.server.id,
+              serverId: context.server.id,
+              toolName: input.toolName,
+              status,
+            }),
+          ]
+        )
+    }
     input.signal?.throwIfAborted()
     const result = transformToolResult(providerResult)
     if (!result.success) return result

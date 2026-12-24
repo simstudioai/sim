@@ -47,7 +47,7 @@ export const deleteTool: ToolConfig<GoogleCalendarDeleteParams, GoogleCalendarDe
     sendUpdates: {
       type: 'string',
       required: false,
-      visibility: 'user-only',
+      visibility: 'user-or-llm',
       description: 'How to send updates to attendees: all, externalOnly, or none',
     },
   },

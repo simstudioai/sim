@@ -8,8 +8,8 @@ Google Drive Search finds files your account can access, including Google Docs, 
 ## Connect and search
 
 1. An admin adds **Google Drive** in **Settings → Sources** and chooses **Member accounts**, or configures the service source below.
-2. Each teammate selects **Integrations → Google Drive → ⋯ → Connect** and authorizes their account.
-3. Search a known file, read the result, and follow its source link.
+2. Each teammate selects **Integrations → Google Drive → Connect** and authorizes their account.
+3. Search a known file.
 
 Member mode has no organization folder, file-type, or user selection. Native Drive queries can narrow a search. For example, `name contains 'Roadmap' and 'person@example.com' in owners` finds candidate files by name and owner.
 
@@ -29,7 +29,7 @@ A file read also retrieves comments and replies through the reader's connection.
 
 Discussion reads cover up to three pages of 20 comments and their reply lists, capped at 120,000 characters and the provider response-size limit. Failures or reached limits add an incomplete-coverage notice without discarding readable file content. Follow returned document offsets for more windows; open Drive for remaining history.
 
-Comments enrich a file read rather than forming a global search index. First find the file by name, owner, folder, or content. A phrase appearing only in comments cannot reliably discover every matching file.
+Comments are read with a file but not searched: find the file by name, owner, folder, or content first.
 
 ## Set up a central service account
 
@@ -43,11 +43,11 @@ Comments enrich a file read rather than forming a global search index. First fin
    https://www.googleapis.com/auth/admin.directory.domain.readonly
    ```
 
-3. In **Settings → Sources → Google Drive**, choose **Service account → Add connection** and add or select the credential.
+3. In **Settings → Sources → Google Drive**, choose **Service account** and select **Add connection**. Add or select the credential, then select **Connect service account**.
 4. Set **Delegated administrator** to an active Workspace administrator with Directory access. Optionally choose **Users**, folders, and a file type. Save and select this service source.
 5. Each reader still connects Drive personally in **Integrations**.
 
-The live verifier checks active Directory users and delegated Drive metadata. It does not run group/domain permission indexing; keep the scopes declared by the shared credential configuration when using that credential.
+Delegation only confirms active Directory users and the Drive metadata they can see; Sim does not index group or domain permissions. Authorize every scope above anyway.
 
 The folder picker uses the source credential; the paired folder-ID field is also available. Selected folders and accessible descendants define the boundary. Empty folders remove that restriction, not provider access checks.
 
@@ -55,9 +55,9 @@ The folder picker uses the source credential; the paired folder-ID field is also
 
 Sim searches with your OAuth grant and verifies each candidate against current source visibility, folder ancestry, shared-drive identity, and file type. Your account must also read the file. Reads repeat the source checks.
 
-With an explicit **Users** list, source verification tries up to six selected users through delegation. Without a list, it checks the connected member's active identity in the same Workspace customer and delegates to that user. For an external reader who cannot be delegated, it can use the verified source administrator and report incomplete coverage. It does not enumerate every employee's private Drive.
+With an explicit **Users** list, Sim checks files against the first six listed users; files visible only to users after the sixth are left out and the search is marked incomplete. Keep the list to six users or fewer. Without a list, it checks the connected member's active identity in the same Workspace customer and delegates to that user. For an external reader who cannot be delegated, it can use the verified source administrator and report incomplete coverage. It does not enumerate every employee's private Drive.
 
-Personal files outside the configured boundary are excluded. Folder traversal, paging, and verification budgets are bounded. Google search freshness, export limits, and sharing settings still apply; link sharing alone does not authorize a result.
+Files outside the configured boundary are excluded. Large folder trees can exceed what one search checks; Sim then reports incomplete coverage, so narrow the folders or query. Link sharing alone does not authorize a result.
 
 ## One service account for Drive, Gmail, and Calendar
 

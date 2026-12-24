@@ -1,8 +1,8 @@
 import {
   type DelegatedPrincipal,
   type OrganizationDelegatedPrincipal,
-  type Principal,
   parsePrincipal,
+  type Principal,
   resolvePrincipalExecutionActorUserId,
   resolvePrincipalSubjectUserId,
 } from '@sim/auth/principal'
@@ -29,6 +29,7 @@ import { listMcpServersUseCase } from '@/lib/mcp/application/use-cases'
 import { parseMcpToolTarget } from '@/lib/mcp/utils'
 import { resolveInvocationWorkspace } from '@/lib/mothership/application/workspace-target'
 import { createCopilotChatPrincipal } from '@/lib/mothership/auth/application-delegation'
+import { WORKER_TURN_IS_ACTING } from '@/lib/mothership/auth/internal'
 import { defineAuthorizedChatUseCase } from '@/lib/mothership/chat/application/authorized-chat-use-case'
 import { resolveOwnedChatContext } from '@/lib/mothership/chat/application/context'
 import { buildIntegrationToolSchemas, type ToolSchema } from '@/lib/mothership/chat/payload'
@@ -37,11 +38,12 @@ import type {
   IntegrationCatalogResponse,
 } from '@/lib/mothership/generated/integration-catalog'
 import { buildMcpToolSchemas } from '@/lib/mothership/mcp-tools'
-import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import {
   assertPermissionsAllowed,
   McpToolsNotAllowedError,
-} from '@/ee/access-control/utils/permission-check'
+} from '@/lib/permission-groups/permission-check'
+import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 
 const logger = createLogger('IntegrationCatalog')
 
@@ -324,12 +326,17 @@ const catalogUseCase = defineAuthorizedChatUseCase({
   authorizationOptions: {
     delegation: { audience: INTEGRATION_CATALOG_AUDIENCE, isWithinScope: () => true },
   },
-  async execute({ input, context }) {
+  async execute({ principal, input, context }) {
     if (input.mcpExecution && context.organizationId)
       throw new OrchestrationError('forbidden', 'Executor catalogs require workspace agent scope')
     let workspaceId = context.workspaceId
     if (context.organizationId && input.workspaceId) {
-      workspaceId = (await resolveInvocationWorkspace(context, input.workspaceId)).workspaceId
+      workspaceId = (
+        await resolveInvocationWorkspace(
+          { ...context, userIsActing: principalHoldsGrants(principal, context.userId) },
+          input.workspaceId
+        )
+      ).workspaceId
     }
     const mcpOnly = input.toolId?.startsWith('mcp-') || input.service?.startsWith('mcp:')
     const [tools, connectedProviderIds]: [ToolSchema[], string[]] = await Promise.all([
@@ -340,6 +347,7 @@ const catalogUseCase = defineAuthorizedChatUseCase({
             {
               schemaSurface: 'copilot',
               organizationId: context.organizationId,
+              grants: principalHoldsGrants(principal, context.userId),
               ...(context.mode === 'assistant' ? { personalAccountsOnly: true } : {}),
             },
             workspaceId
@@ -367,7 +375,12 @@ const catalogUseCase = defineAuthorizedChatUseCase({
       return projectIntegrationCatalog(tools, input, { connectedProviderIds })
     }
     try {
-      await assertPermissionsAllowed({ userId: context.userId, workspaceId, toolKind: 'mcp' })
+      await assertPermissionsAllowed({
+        userId: context.userId,
+        workspaceId,
+        toolKind: 'mcp',
+        grants: principalHoldsGrants(principal, context.userId),
+      })
     } catch (error) {
       if (selectionScoped || targeted || !(error instanceof McpToolsNotAllowedError)) throw error
       return projectIntegrationCatalog(tools, input, { connectedProviderIds })
@@ -462,7 +475,11 @@ const catalogUseCase = defineAuthorizedChatUseCase({
  */
 async function listUsableMcpServerIds(userId: string, workspaceId: string): Promise<Set<string>> {
   const { servers } = await listMcpServersUseCase.execute({
-    principal: createCopilotChatPrincipal({ userId, workspaceId }, MCP_SERVER_DELEGATION_AUDIENCE),
+    /** Listing is not authorization: it lists what the user could hold, and execution decides. */
+    principal: createCopilotChatPrincipal(
+      { userId, userIsActing: WORKER_TURN_IS_ACTING, workspaceId },
+      MCP_SERVER_DELEGATION_AUDIENCE
+    ),
     input: { workspaceId },
   })
   return new Set(
@@ -502,7 +519,13 @@ async function listConnectedProviderIds(
   }
 }
 
-/** Restore only the canonical nonsecret origin, never a bearer token from request state. */
+/**
+ * Restore only the canonical nonsecret origin, never a bearer token from request state.
+ *
+ * Listing is not authorization: like a chat (`WORKER_TURN_IS_ACTING`), a Sim Chat block lists what
+ * its run's user could hold, and each call is decided by the run's own signed gate subject. The
+ * worker calls the catalog first, so a grant left out here would refuse the call before that.
+ */
 function catalogExecutorContext(
   input: IntegrationCatalogRequest,
   userId: string,
@@ -525,6 +548,8 @@ function catalogExecutorContext(
     executionId: origin.executionId,
     mcpBlockId,
     executorDelegationOrigin,
+    governedUserId: userId,
+    governedSubjectHoldsGrants: true,
   }
 }
 

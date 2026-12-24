@@ -11,8 +11,8 @@ import {
   ChipModalFooter,
   ChipModalHeader,
   OverflowText,
-  Tooltip,
   toast,
+  Tooltip,
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -112,7 +112,7 @@ export function useSponsorshipActions(
           onError: (error) => {
             logger.error('Failed to confirm sponsorship continuation', { error })
             toast.error("Couldn't continue on paid", {
-              description: getErrorMessage(error, 'Please try again in a moment.'),
+              description: getErrorMessage(error, 'Try again in a moment.'),
               action: { label: 'Try again', onClick: confirmSetup },
             })
           },
@@ -137,7 +137,7 @@ export function useSponsorshipActions(
             onError: (error) => {
               logger.error('Failed to withdraw sponsorship continuation', { error })
               toast.error("Couldn't stop paid continuation", {
-                description: getErrorMessage(error, 'Please try again in a moment.'),
+                description: getErrorMessage(error, 'Try again in a moment.'),
               })
             },
           }
@@ -207,10 +207,10 @@ export function SponsorshipEndingCallout({ actions }: SponsorshipEndingCalloutPr
     <div className='flex items-center gap-3 rounded-xl border border-[var(--border)] px-4 py-3'>
       <span className='mt-[7px] size-[7px] shrink-0 self-start rounded-full bg-[var(--badge-orange-text)]' />
       <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
-        <span className='text-[var(--text-primary)] text-sm'>
+        <span className='text-sm text-[var(--text-primary)]'>
           {days === 1 ? 'Sponsorship ends in 1 day' : `Sponsorship ends in ${days} days`}
         </span>
-        <span className='text-[var(--text-muted)] text-caption'>
+        <span className='text-caption text-[var(--text-muted)]'>
           {isOwner
             ? `On ${end}, the workspaces move to your personal account on Free. Workflows, files, history and members' access are kept.`
             : `On ${end}, the workspaces move to the owner's personal account. Ask the owner about continuing.`}
@@ -240,7 +240,7 @@ interface RowProps {
 function Row({ label, children }: RowProps) {
   return (
     <div className='flex items-center justify-between gap-3'>
-      <OverflowText label={label} className='text-[var(--text-body)] text-small' />
+      <OverflowText label={label} className='text-small text-[var(--text-body)]' />
       {children}
     </div>
   )
@@ -251,7 +251,7 @@ interface ValueProps {
 }
 
 function Value({ children }: ValueProps) {
-  return <span className='shrink-0 text-[var(--text-muted)] text-small'>{children}</span>
+  return <span className='shrink-0 text-small text-[var(--text-muted)]'>{children}</span>
 }
 
 interface EndRowProps {
@@ -331,10 +331,10 @@ export function SponsorshipSubscriptionRows({
       {isTeam && (
         <div className='flex items-center justify-between gap-3'>
           <div className='flex min-w-0 flex-col'>
-            <span className='text-[var(--text-body)] text-small'>Payment method</span>
+            <span className='text-small text-[var(--text-body)]'>Payment method</span>
             <OverflowText
               label={continuation?.cardLabel ?? 'No card on file'}
-              className='text-[var(--text-muted)] text-caption'
+              className='text-caption text-[var(--text-muted)]'
             />
           </div>
         </div>
@@ -391,7 +391,7 @@ function ContinueModal({ organizationId, sponsorship, open, onOpenChange }: Cont
         onError: (error) => {
           logger.error('Failed to start sponsorship card setup', { error })
           toast.error("Couldn't open card setup", {
-            description: getErrorMessage(error, 'Please try again in a moment.'),
+            description: getErrorMessage(error, 'Try again in a moment.'),
           })
         },
       }

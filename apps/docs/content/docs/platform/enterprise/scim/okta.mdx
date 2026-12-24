@@ -11,14 +11,14 @@ Connect an Okta SCIM 2.0 integration to create, update, and deactivate Sim organ
 
 ## Before you start
 
-- On Sim Cloud, use an Enterprise organization. Use an organization owner or admin account to configure provisioning.
+- On Sim Cloud, use an Enterprise organization. Use an organization owner or **Admin** account to configure provisioning.
 - [Verify each provisioned email domain](/platform/enterprise/verified-domains).
 - Use an Okta administrator with access to application provisioning.
 - Make the Sim deployment reachable by Okta over HTTPS. Self-hosted deployments must meet the [SCIM rollout requirements](/platform/enterprise/scim#deployment-and-upgrades).
 
-Start with a test account and a dedicated group. Provisioned members use a seat and receive workspace access through mappings or existing grants.
+Start with a test account and a dedicated group. Provisioned members take a seat.
 
-Keep an existing SAML or OIDC sign-in integration when adding provisioning. If provisioning uses a separate Okta app, assign the intended users to both apps and map the same account email. App assignment, pushed group membership, workspace access, and permission policy are separate controls; see [Plan membership and access](/platform/enterprise/scim#plan-membership-and-access).
+Keep your existing SAML or OIDC sign-in app. If provisioning uses a separate Okta app, assign the same users to both and use the same account email. See [Plan membership and access](/platform/enterprise/scim#plan-membership-and-access).
 
 ## Choose an integration
 
@@ -30,10 +30,10 @@ SCIM support depends on how the Okta app was created:
 | OIDC app created with **Classic experience** | Does not support adding SCIM; use a separate provisioning integration |
 | Custom SAML or SWA app created with **Classic experience** | Enable SCIM under **General → App Settings → Provisioning**, then configure its SCIM fields |
 
-See [Okta's custom-app SCIM instructions](https://help.okta.com/en-us/Content/Topics/apps/apps_app_integration_wizard_scim.htm). If the provisioning option is missing, confirm that the feature is enabled for your Okta organization.
+See [Okta's custom-app SCIM instructions](https://help.okta.com/en-us/Content/Topics/apps/apps_app_integration_wizard_scim.htm). If the provisioning option is missing, check that it is enabled for your Okta organization.
 
 <Callout type="warn">
-  [Okta limits SCIM Test Apps to development and testing](https://support.okta.com/help/s/article/What-are-SCIM-20-Test-Apps?language=en_US). Use a supported custom app for production; the Header Auth Test App walkthrough and screenshots below are for evaluation. This guide does not establish a published or certified Sim OIN integration.
+  [Okta limits SCIM Test Apps to development and testing](https://support.okta.com/help/s/article/What-are-SCIM-20-Test-Apps?language=en_US). Use a supported custom app for production; the Header Auth Test App walkthrough below is for evaluation. This guide does not establish a published or certified Sim Okta Integration Network (OIN) integration.
 </Callout>
 
 ### Connect a supported custom app
@@ -42,10 +42,10 @@ See [Okta's custom-app SCIM instructions](https://help.okta.com/en-us/Content/To
 2. In the supported Okta app, enable SCIM. For a Classic SAML or SWA app, open **General → App Settings → Edit**, set **Provisioning** to **SCIM**, and save.
 3. Open **Provisioning → Integration** and configure **SCIM connector base URL** with Sim's Base URL. Set **Unique identifier field for users** to `userName`.
 4. Enable the supported push actions needed for your deployment: **Push New Users**, **Push Profile Updates**, and **Push Groups** for group-based access.
-5. Select **HTTP Header** authentication. In the Classic custom app's **Authorization** field, enter `Bearer <your-sim-token>`. This is a Sim-issued token, not an Okta API token. Other creation experiences may label the credential field differently.
+5. Select **HTTP Header** authentication. In the Classic custom app's **Authorization** field, enter `Bearer <your-sim-token>` (the Sim token, not an Okta API token). Other app types may label this field differently.
 6. Test and save the connection. Under **Provisioning → To App**, enable user creation, attribute updates, and deactivation. Leave password synchronization disabled.
 
-Use an application username and primary email in a domain verified by Sim. If Okta usernames differ from email addresses, review the attribute mappings before assigning members. Then complete the lifecycle and group checks below.
+The application username and primary email must be in a domain verified in Sim; if Okta usernames differ from email addresses, fix the attribute mappings before assigning members. Then run the lifecycle and group checks below.
 
 ## Evaluate with the Header Auth Test App
 
@@ -76,19 +76,16 @@ Open **Provisioning → Integration → Configure API Integration** and select *
 | **Base URL** | Sim's HTTPS URL ending in `/api/scim/v2` |
 | **API Token** | `Bearer <your-sim-token>` — include the prefix and a space |
 
-Select **Test API Credentials**, then save. The Header Auth template sends **API Token** as the complete `Authorization` header. Entering the token alone produces **A bearer token is required**.
+Select **Test API Credentials**, then save. Entering the token without `Bearer ` fails with **A bearer token is required**.
 
 <Image src="/static/enterprise/okta/api-integration.png" alt="Header Auth Test App API integration showing a successful credential test, a redacted Base URL, and a masked token" width={1001} height={678} maxWidth="xl" className="mx-auto h-auto w-full" />
 
-A successful credential test confirms connectivity and authentication. Assign a test account to verify provisioning itself.
 </Step>
 
 <Step>
 ### Enable provisioning actions
 
-Under **Provisioning → To App → Edit**, enable **Create Users**, **Update User Attributes**, and **Deactivate Users**, then save. Leave **Sync Password** disabled; Sim does not synchronize passwords through SCIM.
-
-Use a verified-domain email for both the application username and primary email. Review mappings if Okta usernames differ from email addresses.
+Under **Provisioning → To App → Edit**, enable **Create Users**, **Update User Attributes**, and **Deactivate Users**, then save. Leave **Sync Password** disabled; Sim doesn't sync passwords.
 
 <Image src="/static/enterprise/okta/provisioning-actions.png" alt="Header Auth Test App actions with user creation, attribute updates, and deactivation enabled, and password synchronization disabled" width={1001} height={832} maxWidth="xl" className="mx-auto h-auto w-full" />
 </Step>
@@ -102,29 +99,27 @@ Use a verified-domain email for both the application username and primary email.
 4. Unassign the account and confirm Sim marks it deactivated.
 5. Reassign it and confirm the existing member becomes active again.
 
-Okta sends deactivation, not SCIM user `DELETE`. Sim suspends access while retaining organization membership, ownership, and the seat. Removing organization membership is a separate offboarding action. See [Sim deactivation behavior](/platform/enterprise/scim#what-it-does) and [Okta's offboarding order](https://help.okta.com/en-us/Content/Topics/users-groups-profiles/app-assignments-group-push.htm).
+Okta deactivates rather than sending SCIM `DELETE`, so Sim suspends access but keeps membership, ownership, and the seat. To free the seat, remove the member from the organization in Sim. See [what deactivation does](/platform/enterprise/scim#what-it-does) and [Okta's offboarding order](https://help.okta.com/en-us/Content/Topics/users-groups-profiles/app-assignments-group-push.htm).
 
 ## Push groups and verify access
 
 Use separate groups for app assignment and Group Push; Okta does not support using the same group for both. Assign accounts to the app first.
 
-For example, use `Sim users` to assign the app and `Finance` as the pushed group. Create a dedicated permission group in Sim with the restrictions and workspace scope Finance members need. A pushed directory group does not create that policy or its workspaces.
+For example, use `Sim users` to assign the app and `Finance` as the pushed group. Pushing a group doesn't create workspaces, so create the Finance workspace in Sim first.
 
 1. Under **Push Groups → Find groups by name**, select the group.
 2. Leave **Push group memberships immediately** enabled. For a new downstream group, save with **Create Group** selected.
-3. In Sim, open **Single sign-on → Provisioning → Group mappings**. Add a **Workspace** mapping at the intended level and a **Permission group** mapping to the policy created above. A permission-group mapping alone does not grant workspace access. You can also map the organization admin role when that is intended.
-4. To match policies automatically, enable **Provisioning rules → Manage rules → Match permission groups by name**. The pushed name must exactly match an existing non-default Sim permission group, including case. Select **Reconcile now** for groups already synced. Workspace access still needs its own mapping or existing grant.
-5. Confirm a test member gains workspace access and the expected policy restrictions. Remove it from the pushed group while keeping its app assignment, then verify both directory-grant withdrawal and the [fallback policy](/platform/enterprise/scim#how-access-is-withdrawn) on any workspace it can still access. Add it back and verify access returns without another account being created.
+3. In Sim, open **Single sign-on → Provisioning → Group mappings** and map the group to a **Workspace** at the level you want, or to the organization **Admin** role.
+4. To give the group's members more than their workspaces allow, add it to a grant under **Settings → Grants**.
+5. Confirm a test member gets workspace access. Remove it from the pushed group, keeping its app assignment, and confirm the access is withdrawn. Add it back and confirm access returns without a new account.
 
 <Image src="/static/enterprise/okta/group-push.png" alt="Header Auth Test App Group Push selecting an engineering group and Create Group for the downstream group" width={1001} height={927} maxWidth="xl" className="mx-auto h-auto w-full" />
 
-With **Lock managed membership** enabled, Sim blocks manual grants for provisioned members on workspaces their groups are mapped to. Read [How access is withdrawn](/platform/enterprise/scim#how-access-is-withdrawn) before mapping groups that overlap existing manual access.
+Read [How access is withdrawn](/platform/enterprise/scim#how-access-is-withdrawn) before mapping groups to workspaces people already have access to.
 
 ## Rotate a token
 
-Issue a replacement token in Sim while the current one remains active. Update the chosen integration's credential field. For the Header Auth template, replace **Provisioning → Integration → API Token** with `Bearer <new-token>`.
-
-Test credentials, save, and confirm a successful provisioning request before revoking the old token. Sim allows two active tokens for overlapping rotation.
+Sim allows two active tokens. Issue a new one, put it in the app's credential field (for the Header Auth template, **API Token** as `Bearer <new-token>`), test and save, and confirm a successful request before revoking the old token.
 
 ## Troubleshooting
 
@@ -133,13 +128,12 @@ Test credentials, save, and confirm a successful provisioning request before rev
 | Credential test fails | For Header Auth, include `Bearer `. Check the complete HTTPS URL, token expiry, provisioning switch, and network reachability. |
 | User creation fails | Verify the email domain, available seats, and whether the account belongs to another Sim organization. |
 | Member has no workspace access | Push the group and add a workspace mapping. App assignment creates organization membership. |
-| Member has access but the expected policy does not apply | Check **Group mappings** for unassigned members. Resolve overlapping membership or workspace scope under **Permission groups**, then select **Reconcile now**. For name matching, also check the exact group name. |
-| A removed mapping returns | Turn off name matching or use different names before removing a same-name mapping. See [mapping behavior](/platform/enterprise/scim#map-directory-groups). |
+| Member has access but the expected restrictions do not apply | Check which permission group lists the workspace under **Permission groups**; a workspace no group lists follows the default group. For extra access, check the member's grants under **Settings → Grants**. |
 | Name or membership updates do not arrive | Check app assignment, provisioning actions, attribute mappings, and Group Push status. |
 | A pushed group is missing members | Confirm those accounts are active and successfully assigned to the app. After activation, repush the group; see [Okta Group Push troubleshooting](https://help.okta.com/en-us/Content/Topics/users-groups-profiles/usgp-group-push-troubleshoot.htm). |
 | A deactivated member still uses a seat | Deactivation suspends access; remove organization membership to complete that offboarding step. |
 
-Use **View Logs** in the Okta app and **Provisioning → Activity** in Sim. Invalid or revoked tokens appear only in Okta because Sim cannot associate them with a connection.
+Check **View Logs** in Okta and **Provisioning → Activity** in Sim. Requests with an invalid or revoked token appear only in Okta.
 
 ## Related docs
 

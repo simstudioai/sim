@@ -15,6 +15,7 @@ import type {
 import {
   type ActiveKnowledgeConnectorReference,
   getActiveKnowledgeConnectorReference,
+  getRestorableKnowledgeConnectorReference,
 } from '@/lib/knowledge/connectors/service'
 import type { ActiveKnowledgeDocument } from '@/lib/knowledge/documents/service'
 import { getKnowledgeDocument, getKnowledgeDocumentById } from '@/lib/knowledge/documents/service'
@@ -80,8 +81,7 @@ function narrowKnowledgeAccessProvider(
 }
 
 export interface ActiveKnowledgeBaseContext
-  extends KnowledgeWorkspaceContext,
-    KnowledgeAccessBearingContext {
+  extends KnowledgeWorkspaceContext, KnowledgeAccessBearingContext {
   knowledgeBaseId: string
   knowledgeBase: ActiveKnowledgeBaseReference
 }
@@ -427,16 +427,43 @@ export async function resolveActiveKnowledgeTagContext(
   }
 }
 
-export async function resolveActiveKnowledgeConnectorContext(
-  input: {
-    connectorId: string
-    knowledgeBaseId?: string
-    assertedWorkspaceId?: string
-    assertedOrganizationId?: string
-  },
+interface KnowledgeConnectorContextInput {
+  connectorId: string
+  knowledgeBaseId?: string
+  assertedWorkspaceId?: string
+  assertedOrganizationId?: string
+}
+
+export function resolveActiveKnowledgeConnectorContext(
+  input: KnowledgeConnectorContextInput,
   principal: Principal
 ): Promise<ActiveKnowledgeConnectorContext> {
-  const connector = await getActiveKnowledgeConnectorReference(input.connectorId)
+  return resolveKnowledgeConnectorContext(input, principal, getActiveKnowledgeConnectorReference)
+}
+
+/**
+ * A connector disconnected under a restore window, which only the restore can address, or a live
+ * one, so that repeating a restore that already succeeded answers as it did the first time.
+ */
+export function resolveRestorableKnowledgeConnectorContext(
+  input: KnowledgeConnectorContextInput,
+  principal: Principal
+): Promise<ActiveKnowledgeConnectorContext> {
+  return resolveKnowledgeConnectorContext(
+    input,
+    principal,
+    async (connectorId) =>
+      (await getRestorableKnowledgeConnectorReference(connectorId)) ??
+      getActiveKnowledgeConnectorReference(connectorId)
+  )
+}
+
+async function resolveKnowledgeConnectorContext(
+  input: KnowledgeConnectorContextInput,
+  principal: Principal,
+  readReference: (connectorId: string) => Promise<ActiveKnowledgeConnectorReference | null>
+): Promise<ActiveKnowledgeConnectorContext> {
+  const connector = await readReference(input.connectorId)
   if (
     !connector ||
     (input.knowledgeBaseId && connector.knowledgeBaseId !== input.knowledgeBaseId)

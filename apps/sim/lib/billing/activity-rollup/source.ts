@@ -77,8 +77,10 @@ export function workflowRunsStartedIn(range: InstantRange, workspaceIds?: string
  * returns as `(range_start, range_end)` rows, which must not overlap. Each workspace is read on its
  * own through `workflow_execution_logs_workspace_activity_level_idx`, which holds every column
  * projected, so a live edge of a large organization's window is a set of index-only range scans
- * rather than a scan of every run in the span. Like the legacy reads, a workspace belongs to the
- * organization it belongs to now.
+ * rather than a scan of every run in the span. `OFFSET 0` keeps the planner from flattening the
+ * lateral read into a join: it guesses a range CTE holds a thousand rows, and flattened it scans
+ * each workspace's whole history and filters to the ranges afterwards. Like the legacy reads, a
+ * workspace belongs to the organization it belongs to now.
  */
 export function organizationWorkflowRuns(
   scope: { organizationId: string; workspaceId?: string },
@@ -90,6 +92,7 @@ export function organizationWorkflowRuns(
       SELECT ${workflowRunColumns} FROM ${workflowExecutionLogs} l
       WHERE l.workspace_id = w.id
         AND l.started_at >= rg.range_start AND l.started_at < rg.range_end
+      OFFSET 0
     ) l
     WHERE w.organization_id = ${scope.organizationId}
       ${scope.workspaceId ? sql`AND w.id = ${scope.workspaceId}` : sql``}`

@@ -44,17 +44,15 @@ export type JobType =
   | 'cleanup-stale-executions'
   | 'cleanup-tasks'
   | 'cleanup-file-versions'
+  | 'unused-document-review'
+  | 'cleanup-detached-connectors'
   | 'cleanup-dispatch'
   | 'run-data-drain'
   | 'knowledge-connector-directory-sync'
   | 'gitlab-group-discovery'
 
 type AsyncExecutionCorrelationSource =
-  | 'workflow'
-  | 'schedule'
-  | 'webhook'
-  | 'custom_block'
-  | 'workflow_group'
+  'workflow' | 'schedule' | 'webhook' | 'custom_block' | 'workflow_group'
 
 export interface AsyncExecutionCorrelation {
   executionId: string

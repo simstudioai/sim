@@ -312,7 +312,7 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
       if (!capabilities.add) return null
       return (
         <Chip variant='primary' onClick={() => openEditModal(provider.id)}>
-          Add Key
+          Add key
         </Chip>
       )
     }
@@ -321,7 +321,7 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
       const keyCount = getProviderKeys(provider.id).length
       return (
         <div className='flex items-center gap-2'>
-          <span className='text-[var(--text-muted)] text-caption'>
+          <span className='text-caption text-[var(--text-muted)]'>
             {keyCount} {keyCount === 1 ? 'key' : 'keys'}
           </span>
           <Chip onClick={() => setManagingProviderId(provider.id)}>
@@ -370,7 +370,7 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
           />
         )}
 
-        {description && <p className='text-[var(--text-secondary)] text-sm'>{description}</p>}
+        {description && <p className='text-sm text-[var(--text-secondary)]'>{description}</p>}
 
         {isLoading ? null : showNoResults ? (
           <SettingsEmptyState variant='inline'>
@@ -419,19 +419,19 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
         onOpenChange={(open) => {
           if (!open) closeEditModal()
         }}
-        srTitle='Add/Update API Key'
+        srTitle='Add or update API key'
       >
         <ChipModalHeader onClose={closeEditModal}>
           {editingMeta && (
             <>
               {isUpdatingExistingKey ? 'Update' : 'Add'} {editingMeta.name}{' '}
-              {editingEndpoint ? 'Endpoint' : 'API Key'}
+              {editingEndpoint ? 'endpoint' : 'API key'}
             </>
           )}
         </ChipModalHeader>
         <ChipModalBody>
           {resolvedKeyUsageDescription && (
-            <p className='px-2 text-[var(--text-secondary)] text-sm'>
+            <p className='px-2 text-sm text-[var(--text-secondary)]'>
               {resolvedKeyUsageDescription}
             </p>
           )}
@@ -451,7 +451,7 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
               required
             />
           )}
-          <ChipModalField type='custom' title='API Key' required={!editingEndpoint}>
+          <ChipModalField type='custom' title='API key' required={!editingEndpoint}>
             <input
               type='text'
               name='fakeusernameremembered'
@@ -467,7 +467,7 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
               readOnly
             />
             <ChipInput
-              aria-label='API Key'
+              aria-label='API key'
               type={showApiKey ? 'text' : 'password'}
               value={apiKeyInput}
               onChange={(e) => {
@@ -530,8 +530,8 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
         onOpenChange={(open) => {
           if (!open) setDeleteConfirm(null)
         }}
-        srTitle='Delete API Key'
-        title='Delete API Key'
+        srTitle='Delete API key'
+        title='Delete API key'
         text={[
           'Delete the ',
           { text: deleteMeta?.name ?? 'selected', bold: true },

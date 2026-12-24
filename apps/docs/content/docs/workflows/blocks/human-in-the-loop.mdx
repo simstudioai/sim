@@ -8,7 +8,7 @@ import { BlockPreview, WorkflowPreview, HITL_APPROVAL_WORKFLOW, HITL_MULTISTAGE_
 
 The **Human** block pauses a run until a person submits input. Use it for approvals, feedback, or correcting extracted data. The pause has no automatic response timeout; it remains pending until resumed or cancelled.
 
-A Human block can't run inside a workflow that another workflow calls yet; see [Workflow](/workflows/blocks/workflow#approvals-and-async-waits).
+A Human block can't run inside a workflow that another workflow calls; see [Workflow](/workflows/blocks/workflow#approvals-and-async-waits).
 
 <BlockPreview type="human_in_the_loop" />
 
@@ -72,9 +72,9 @@ Use the block's reference name, not a literal `<blockId>` placeholder, in workfl
 
 ## Use the approval portal
 
-Open the generated URL to review the display data, fill in the resume form, and submit it. Share that URL through the configured notification tool. Portal access remains subject to the workflow's authorization requirements.
+The portal at `<approval.url>` shows the display data and the resume form. Portal access is subject to the workflow's authorization requirements.
 
-HITL blocks are excluded from the selected-output picker because pause data is included automatically in the paused response.
+Human blocks are excluded from the selected-output picker because pause data is included automatically in the paused response.
 
 ## Resume with the v2 API
 
@@ -87,7 +87,7 @@ curl -X POST 'https://www.sim.ai/api/v2/workflows/WORKFLOW_ID/runs/RUN_ID/resume
   -d '{"contextId":"CONTEXT_ID","input":{"approved":true,"comments":"Ready to send"}}'
 ```
 
-Replace the IDs, host, and key. Do not send a raw approval boolean instead of the `input` object.
+Put the form values inside `input`; fields other than `contextId` and `input` are rejected.
 
 ### Synchronous resumption
 

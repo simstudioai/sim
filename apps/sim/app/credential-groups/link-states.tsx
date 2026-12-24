@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
 import { AuthButton as Chip, AuthLinkButton as ChipLink, cn } from '@sim/auth-ui'
+import type { EmailVerificationRoute } from '@/lib/auth/email-verification-route'
 import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
 import { buildVerifyEmailPath } from '@/app/(auth)/auth-redirect'
 import { AuthHeader, AuthShell as LogoShell, SupportFooter } from '@/app/(auth)/components'
-import type { EmailVerificationRoute } from '@/app/(auth)/components/oauth-provider-checker'
 import { SourceCompletion } from '@/app/desktop/connect/source-completion'
 import { SwitchAccount } from '@/app/desktop/connect/switch-account'
 
@@ -135,6 +135,7 @@ interface SwitchAccountStateProps {
   description: string
   /** Where to come back to after signing in as someone else. */
   callbackUrl: string
+  actionLabel?: string
   slackHref?: string
 }
 
@@ -143,6 +144,7 @@ function SwitchAccountState({
   title,
   description,
   callbackUrl,
+  actionLabel,
   slackHref,
 }: SwitchAccountStateProps) {
   return (
@@ -151,7 +153,7 @@ function SwitchAccountState({
       <div className='au:my-auto au:py-16 au:text-center'>
         <AuthHeader title={title} description={description} />
         <CredentialGroupLinkActions slackHref={slackHref} className='au:mt-6'>
-          <SwitchAccount returnTo={callbackUrl} />
+          <SwitchAccount returnTo={callbackUrl} label={actionLabel} />
         </CredentialGroupLinkActions>
       </div>
     </CredentialGroupPageShell>
@@ -273,8 +275,9 @@ export function VerifyEmail({ token, callbackUrl, verification, slackHref }: Ver
         <SwitchAccountState
           token={token}
           title='Verify your email'
-          description={`Sign in with ${verification.providers.join(' or ')} to confirm your email address.`}
+          description={`Sign in again with ${verification.providers} to confirm your email address.`}
           callbackUrl={callbackUrl}
+          actionLabel='Sign in again'
           slackHref={slackHref}
         />
       )

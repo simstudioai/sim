@@ -13,7 +13,6 @@ import {
 import type OpenAI from 'openai'
 import type { BillingAttributionSnapshot } from '@/lib/billing/core/attribution'
 import { formatCreditCost } from '@/lib/billing/credits/conversion'
-import { isHosted } from '@/lib/core/config/env-flags'
 import { isModelProviderHidden } from '@/lib/core/config/model-providers'
 import {
   normalizeRecord,
@@ -1209,73 +1208,6 @@ export function shouldBillModelUsage(model: string): boolean {
 export const PROVIDER_PLACEHOLDER_KEY = 'provider-uses-own-credentials'
 
 /**
- * Get an API key for a specific provider, handling rotation and fallbacks
- * For use server-side only
- */
-export function getApiKey(provider: string, model: string, userProvidedKey?: string): string {
-  const hasUserKey = !!userProvidedKey
-
-  if (provider === 'ollama') {
-    return 'empty'
-  }
-
-  if (provider === 'vllm') {
-    return userProvidedKey || 'empty'
-  }
-
-  if (provider === 'litellm') {
-    return userProvidedKey || 'empty'
-  }
-
-  /** Bedrock authenticates through its configured AWS credentials. */
-  if (provider === 'bedrock') {
-    return PROVIDER_PLACEHOLDER_KEY
-  }
-
-  const isOpenAIModel = provider === 'openai'
-  const isClaudeModel = provider === 'anthropic'
-  const isGeminiModel = provider === 'google'
-  const isZaiModel = provider === 'zai'
-  const isXaiModel = provider === 'xai'
-  const isKimiModel = provider === 'kimi'
-  const isTypeSafeModel = provider === 'typesafe'
-
-  if (
-    isHosted &&
-    (isOpenAIModel ||
-      isClaudeModel ||
-      isGeminiModel ||
-      isZaiModel ||
-      isXaiModel ||
-      isKimiModel ||
-      isTypeSafeModel)
-  ) {
-    const hostedModels = getHostedModels()
-    const isModelHosted = hostedModels.some((m) => m.toLowerCase() === model.toLowerCase())
-
-    if (isModelHosted) {
-      try {
-        const { getRotatingApiKey } = require('@/lib/core/config/api-keys')
-        const serverKey = getRotatingApiKey(isGeminiModel ? 'gemini' : provider)
-        return serverKey
-      } catch (_error) {
-        if (hasUserKey) {
-          return userProvidedKey!
-        }
-
-        throw new Error(`No API key available for ${provider} ${model}`)
-      }
-    }
-  }
-
-  if (!hasUserKey) {
-    throw new Error(`API key is required for ${provider} ${model}`)
-  }
-
-  return userProvidedKey!
-}
-
-/**
  * Prepares tool configuration for provider requests with consistent tool usage control behavior
  *
  * @param tools Array of tools in provider-specific format
@@ -1620,9 +1552,13 @@ export function toBareGeminiModelId(model: string): string {
     )
 }
 
+/** Gemini models released after Gemini 4 whose IDs carry no version number. */
+const UNVERSIONED_GEMINI_MODELS = /^gemini-helium(?:-|$)/
+
 /** Accepts bare Gemini IDs, google/ or vertex/ prefixes, and Google publisher resource names. */
 export function isGemini3OrLaterModel(model: string): boolean {
-  return Number(toBareGeminiModelId(model).match(/^gemini-(\d+)(?:[.-]|$)/)?.[1]) >= 3
+  const id = toBareGeminiModelId(model)
+  return UNVERSIONED_GEMINI_MODELS.test(id) || Number(id.match(/^gemini-(\d+)(?:[.-]|$)/)?.[1]) >= 3
 }
 
 /**

@@ -9,7 +9,7 @@ import {
   retryAdminMemberFollowUpJob,
   startAdminMemberOperation,
 } from '@/lib/admin/member-operation'
-import { type AdminUseCaseArgs, adminMutated, defineAdminUseCase } from '@/lib/admin/operation'
+import { adminMutated, type AdminUseCaseArgs, defineAdminUseCase } from '@/lib/admin/operation'
 
 interface OrganizationMemberInput {
   organizationId: string

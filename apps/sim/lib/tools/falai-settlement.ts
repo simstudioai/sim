@@ -6,7 +6,7 @@ import {
   refreshAttributionPeriod,
   toBillingContext,
 } from '@/lib/billing/core/attribution'
-import { type RecordUsageParams, recordUsage, stableEventKey } from '@/lib/billing/core/usage-log'
+import { recordUsage, type RecordUsageParams, stableEventKey } from '@/lib/billing/core/usage-log'
 import { resolveTriggerRegion } from '@/lib/core/async-jobs/region'
 import { env } from '@/lib/core/config/env'
 import { isBillingEnabled, isHosted, isTriggerDevEnabled } from '@/lib/core/config/env-flags'

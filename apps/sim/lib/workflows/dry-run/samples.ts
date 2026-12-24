@@ -6,6 +6,7 @@ import {
 } from '@/lib/mcp/output-schema'
 import { getEffectiveBlockOutputs } from '@/lib/workflows/blocks/outputs'
 import { generateMockPayloadFromOutputsDefinition } from '@/lib/workflows/triggers/mock-payload'
+import { isHiddenFromDisplay } from '@/blocks/types'
 import { isRunControlledOutputField } from '@/executor/utils/mock-output'
 import { dryRunId, dryRunNumber } from '@/tools/dry-run'
 import { getToolOutputsMetadata } from '@/tools/metadata-outputs'
@@ -163,8 +164,10 @@ function outputFromShape(shape: McpToolOutputShape): Record<string, unknown> | u
 /**
  * Placeholder output shaped like a tool's declared outputs, and the `discovered` outputs a call
  * learned beside them as JSON Schemas (an MCP tool's `outputSchema`, as `structuredContent`), its
- * strings and numbers placeholders; empty for a tool that declares none. `echoed`, the tool's
- * `dryRunOutput`, is laid over the sample by the declared schema (see `ToolConfig.dryRunOutput`).
+ * strings and numbers placeholders; empty for a tool that declares none. An output the tool never
+ * returns (`hiddenFromDisplay`) is left out, so a dry run resolves it empty as a real run does.
+ * `echoed`, the tool's `dryRunOutput`, is laid over the sample by the declared schema (see
+ * `ToolConfig.dryRunOutput`).
  */
 export function sampleToolOutput(
   toolId: string,
@@ -173,7 +176,9 @@ export function sampleToolOutput(
 ): Record<string, unknown> {
   const declared = getToolOutputsMetadata(toolId)
   if (!declared && !discovered) return {}
-  const outputs: Record<string, unknown> = { ...declared }
+  const outputs: Record<string, unknown> = Object.fromEntries(
+    Object.entries(declared ?? {}).filter(([, output]) => !isHiddenFromDisplay(output))
+  )
   for (const [field, schema] of Object.entries(discovered ?? {})) {
     const objectSchema = readMcpToolOutputSchema(schema)
     const output = objectSchema && outputFromShape(toMcpToolOutputShape(objectSchema))

@@ -24,39 +24,42 @@ describe('Agent evaluation configuration', () => {
       passed: { type: 'noul', instructions: 'Did it pass?' },
     }
 
-    it.each(['jev-1.13.0', 'jev-latest', 'jev-preview', '<start.model>', '{{MODEL_ID}}'])(
-      'exposes typed question fields for %s without an execution result',
-      (model) => {
-        const values = {
-          model: { value: model },
-          evaluationQuestions: { value: JSON.stringify(questions) },
-          responseFormat: {
-            value: { schema: { type: 'object', properties: { title: { type: 'string' } } } },
-          },
-        }
-        const tags = getBlockReferenceTags({
-          block: { id: 'agent-test', type: 'agent', name: 'Evaluate', subBlocks: values },
-        })
-        const fields = {
-          'answers.category.choice': 'string',
-          'answers.category.confidence': 'number',
-          'answers.category.probabilities': 'json',
-          'answers.category.type': 'string',
-          'answers.rating.score': 'number',
-          'answers.rating.confidence': 'number',
-          'answers.rating.legend': 'json',
-          'answers.passed.noul': 'number',
-        }
-        for (const [path, type] of Object.entries(fields)) {
-          expect(tags).toContain(`evaluate.${path}`)
-          expect(getEffectiveBlockOutputType('agent', path, values)).toBe(type)
-        }
-        expect(getEffectiveBlockOutputType('agent', 'answers', values)).toBe('json')
-        expect(getEffectiveBlockOutputType('agent', 'answers.category', values)).toBe('json')
-        expect(tags).not.toContain('evaluate.answers.passed.confidence')
-        expect(tags.includes('evaluate.title')).toBe(!model.startsWith('jev-'))
+    it.each([
+      'jev-latest',
+      'gemini-decision-2',
+      'gpt-6-luna-decisions',
+      '<start.model>',
+      '{{MODEL_ID}}',
+    ])('exposes typed question fields for %s without an execution result', (model) => {
+      const values = {
+        model: { value: model },
+        evaluationQuestions: { value: JSON.stringify(questions) },
+        responseFormat: {
+          value: { schema: { type: 'object', properties: { title: { type: 'string' } } } },
+        },
       }
-    )
+      const tags = getBlockReferenceTags({
+        block: { id: 'agent-test', type: 'agent', name: 'Evaluate', subBlocks: values },
+      })
+      const fields = {
+        'answers.category.choice': 'string',
+        'answers.category.confidence': 'number',
+        'answers.category.probabilities': 'json',
+        'answers.category.type': 'string',
+        'answers.rating.score': 'number',
+        'answers.rating.confidence': 'number',
+        'answers.rating.legend': 'json',
+        'answers.passed.noul': 'number',
+      }
+      for (const [path, type] of Object.entries(fields)) {
+        expect(tags).toContain(`evaluate.${path}`)
+        expect(getEffectiveBlockOutputType('agent', path, values)).toBe(type)
+      }
+      expect(getEffectiveBlockOutputType('agent', 'answers', values)).toBe('json')
+      expect(getEffectiveBlockOutputType('agent', 'answers.category', values)).toBe('json')
+      expect(tags).not.toContain('evaluate.answers.passed.confidence')
+      expect(tags.includes('evaluate.title')).toBe(/^[<{]/.test(model))
+    })
 
     it.each([undefined, '', '{', '<start.questions>', '{{QUESTIONS}}', [], null, { unknown: {} }])(
       'keeps the answers object selectable when questions cannot be inferred: %j',

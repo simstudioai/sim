@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import { account, session, user } from '@sim/db/schema'
+import { account, session, user, verification } from '@sim/db/schema'
 import { emailMailerMock } from '@sim/testing/mocks/email-mailer.mock'
 import { emailTemplatesMock } from '@sim/testing/mocks/email-templates.mock'
 import { posthogServerMock } from '@sim/testing/mocks/posthog-server.mock'
@@ -63,7 +63,7 @@ describe('login allowlist at a social sign-in in PostgreSQL', () => {
   })
 
   /** Starts the sign-in, then returns from GitHub to the callback as the browser would. */
-  async function signInWithGithub(email: string) {
+  async function signInWithGithub(email: string, browserCookie?: string) {
     githubEmail = email
     emails.push(email.toLowerCase())
     const started = await auth.handler(
@@ -78,10 +78,10 @@ describe('login allowlist at a social sign-in in PostgreSQL', () => {
     const callback = new URL('http://localhost:3000/api/auth/callback/github')
     callback.searchParams.set('code', 'authorization-code')
     callback.searchParams.set('state', new URL(url).searchParams.get('state') ?? '')
-    const cookie = started.headers
-      .getSetCookie()
-      .map((value) => value.split(';')[0])
-      .join('; ')
+    const cookie = [
+      ...started.headers.getSetCookie().map((value) => value.split(';')[0]),
+      ...(browserCookie ? [browserCookie] : []),
+    ].join('; ')
     const response = await auth.handler(new Request(callback, { headers: { cookie } }))
     expect(response.status).toBe(302)
     return {
@@ -89,12 +89,38 @@ describe('login allowlist at a social sign-in in PostgreSQL', () => {
       sessionCookie: response.headers
         .getSetCookie()
         .find((value) => /session_token=[^;]/.test(value)),
+      signUpCookie: response.headers
+        .getSetCookie()
+        .find((value) => value.startsWith('sim_sign_up=')),
     }
   }
 
   async function usersByEmail(email: string) {
     return db.select({ id: user.id }).from(user).where(eq(user.email, email))
   }
+
+  it('keeps the browser’s sign-in cookie as long as the server accepts the sign-in', async () => {
+    const started = await auth.handler(
+      new Request('http://localhost:3000/api/auth/sign-in/social', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin: 'http://localhost:3000' },
+        body: JSON.stringify({ provider: 'github', callbackURL: '/workspace' }),
+      })
+    )
+    const { url } = (await started.json()) as { url: string }
+    const state = new URL(url).searchParams.get('state') ?? ''
+    const [record] = await db
+      .select({ createdAt: verification.createdAt, expiresAt: verification.expiresAt })
+      .from(verification)
+      .where(eq(verification.identifier, state))
+    const cookie = started.headers.getSetCookie().find((value) => value.includes(state))
+    const cookieSeconds = Number(cookie?.match(/max-age=(\d+)/i)?.[1])
+    const recordSeconds =
+      (record.expiresAt.getTime() - (record.createdAt?.getTime() ?? Number.NaN)) / 1000
+
+    expect(recordSeconds).toBeGreaterThan(0)
+    expect(cookieSeconds).toBeGreaterThanOrEqual(Math.floor(recordSeconds))
+  })
 
   it('creates no account for an address outside the allowlist', async () => {
     const outsider = `outsider-${generateId()}@gmail.test`
@@ -147,5 +173,31 @@ describe('login allowlist at a social sign-in in PostgreSQL', () => {
     expect(redirect.pathname).toBe('/workspace')
     expect(sessionCookie).toBeDefined()
     expect(await usersByEmail(email.toLowerCase())).toHaveLength(1)
+  })
+
+  it('tells the browser the sign-up method once, when the account is created', async () => {
+    const email = `measured-${generateId()}@${ALLOWED_DOMAIN}`
+    const marker = `sim_sign_up=${Date.now() + 10 * 60_000}`
+
+    const signUp = await signInWithGithub(email, marker)
+    expect(signUp.sessionCookie).toBeDefined()
+    expect(signUp.signUpCookie).toMatch(/^sim_sign_up=github;/)
+    expect(signUp.signUpCookie).not.toMatch(/httponly/i)
+    const maxAge = Number(signUp.signUpCookie?.match(/max-age=(\d+)/i)?.[1])
+    expect(maxAge).toBeGreaterThan(0)
+    expect(maxAge).toBeLessThanOrEqual(10 * 60)
+
+    const returning = await signInWithGithub(email, marker)
+    expect(returning.sessionCookie).toBeDefined()
+    expect(returning.signUpCookie).toBeUndefined()
+  })
+
+  it('sets no sign-up cookie for a visitor who has not allowed measurement', async () => {
+    const { sessionCookie, signUpCookie } = await signInWithGithub(
+      `unmeasured-${generateId()}@${ALLOWED_DOMAIN}`
+    )
+
+    expect(sessionCookie).toBeDefined()
+    expect(signUpCookie).toBeUndefined()
   })
 })

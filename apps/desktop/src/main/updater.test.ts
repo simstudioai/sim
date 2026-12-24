@@ -2,6 +2,7 @@ import type { DesktopUpdateState } from '@sim/desktop-bridge'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('electron', () => import('@/test/electron-mock'))
+vi.mock('@/main/managed-preferences', () => ({ readManagedBoolean: vi.fn(() => null) }))
 
 let updaterChannel = ''
 const autoUpdaterMock = {
@@ -37,7 +38,9 @@ function downloadToken(call: number): CancellationTokenMock {
   return (autoUpdaterMock.downloadUpdate.mock.calls[call] as unknown[])[0] as CancellationTokenMock
 }
 
-import { app, dialog, shell, autoUpdater as squirrelUpdater } from 'electron'
+import { app, autoUpdater as squirrelUpdater, dialog, shell, systemPreferences } from 'electron'
+import { channelForOrigin, DEFAULT_ORIGIN } from '@/main/config'
+import { readManagedBoolean } from '@/main/managed-preferences'
 import {
   checkForUpdatesInteractive,
   feedUrlForOrigin,
@@ -48,6 +51,7 @@ import {
   resolveUpdateChannel,
   type UpdaterHandle,
 } from '@/main/updater'
+import { CHANNEL_IDENTITIES } from '@/shared/channel-identity'
 
 describe('resolveUpdateChannel', () => {
   it('maps stable versions to latest', () => {
@@ -274,10 +278,12 @@ describe('initUpdater state machine', () => {
   })
 
   it('keeps one restart confirmation in flight across repeated install requests', async () => {
-    let resolveConfirmation: (result: { response: number; checkboxChecked: boolean }) => void =
-      () => {
-        throw new Error('Restart confirmation did not initialize')
-      }
+    let resolveConfirmation: (result: {
+      response: number
+      checkboxChecked: boolean
+    }) => void = () => {
+      throw new Error('Restart confirmation did not initialize')
+    }
     vi.mocked(dialog.showMessageBox).mockImplementationOnce(
       () =>
         new Promise((resolve) => {
@@ -510,10 +516,12 @@ describe('initUpdater state machine', () => {
   })
 
   it('installs a replacement that finished staging while the restart prompt was open', async () => {
-    let resolveConfirmation: (result: { response: number; checkboxChecked: boolean }) => void =
-      () => {
-        throw new Error('Restart confirmation did not initialize')
-      }
+    let resolveConfirmation: (result: {
+      response: number
+      checkboxChecked: boolean
+    }) => void = () => {
+      throw new Error('Restart confirmation did not initialize')
+    }
     const { handle } = await createUpdater({
       withRunningWork: 'A window has unsaved changes.',
     })
@@ -1155,6 +1163,65 @@ describe('initUpdater manual mode (no Developer ID signature)', () => {
     handle.check()
     handle.install()
     expect(shell.openExternal).not.toHaveBeenCalled()
+  })
+
+  it('ignores a disableAutoUpdates the user wrote to their own defaults', async () => {
+    vi.mocked(systemPreferences.getUserDefault).mockImplementation(
+      (key: string) => key === 'disableAutoUpdates'
+    )
+    const fetchManifest = vi.fn(async () => manifest('9.9.9'))
+    try {
+      const { handle } = await createManualUpdater(fetchManifest)
+
+      handle.check()
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(fetchManifest).toHaveBeenCalled()
+      expect(handle.getState()).not.toMatchObject({ disabledByPolicy: true })
+    } finally {
+      vi.mocked(systemPreferences.getUserDefault).mockImplementation(() => false)
+    }
+  })
+
+  describe('when IT sets the disableAutoUpdates managed preference', () => {
+    beforeEach(() => {
+      const bundleId = CHANNEL_IDENTITIES[channelForOrigin(DEFAULT_ORIGIN)].appId
+      vi.mocked(readManagedBoolean).mockImplementation(
+        (domain: string, key: string) => domain === bundleId && key === 'disableAutoUpdates'
+      )
+      vi.mocked(dialog.showMessageBox).mockClear()
+    })
+
+    afterEach(() => {
+      vi.mocked(readManagedBoolean).mockImplementation(() => null)
+      ;(app as unknown as { isPackaged: boolean }).isPackaged = false
+    })
+
+    it('never checks for or offers an update', async () => {
+      const fetchManifest = vi.fn(async () => manifest('9.9.9'))
+      const { handle } = await createManualUpdater(fetchManifest)
+
+      handle.check()
+      await vi.advanceTimersByTimeAsync(60 * 60 * 1000)
+
+      expect(fetchManifest).not.toHaveBeenCalled()
+      expect(handle.getState()).toEqual({ status: 'idle', disabledByPolicy: true })
+    })
+
+    it('tells someone checking from the menu that their organization manages updates', async () => {
+      ;(app as unknown as { isPackaged: boolean }).isPackaged = true
+      const fetchManifest = vi.fn(async () => manifest('9.9.9'))
+      const { handle } = await createManualUpdater(fetchManifest)
+
+      checkForUpdatesInteractive({ getWindow: () => null, events, handle })
+      await vi.advanceTimersByTimeAsync(12_000)
+
+      expect(fetchManifest).not.toHaveBeenCalled()
+      expect(dialog.showMessageBox).toHaveBeenCalledTimes(1)
+      expect(dialog.showMessageBox).toHaveBeenCalledWith(
+        expect.objectContaining({ message: 'Your organization manages Sim updates' })
+      )
+    })
   })
 })
 

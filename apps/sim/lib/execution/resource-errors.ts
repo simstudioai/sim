@@ -3,10 +3,7 @@ import { formatLargeValueSize } from '@/lib/execution/payloads/large-value-ref'
 export const EXECUTION_RESOURCE_LIMIT_CODE = 'execution_resource_limit_exceeded' as const
 
 export type ExecutionResourceLimitResource =
-  | 'redis_key_bytes'
-  | 'execution_redis_bytes'
-  | 'user_redis_bytes'
-  | 'execution_payload_bytes'
+  'redis_key_bytes' | 'execution_redis_bytes' | 'user_redis_bytes' | 'execution_payload_bytes'
 
 export interface ExecutionResourceLimitDetails {
   resource: ExecutionResourceLimitResource

@@ -14,8 +14,15 @@ export const VERIFY_FROM_SIGNUP_ROUTE = '/verify?fromSignup=true'
  * The verify page for a signed-in person whose email is still unverified. Nothing sent them a code
  * on the way here, so the page sends one as it opens, then returns to `redirectAfter`.
  */
-export function buildVerifyEmailPath(redirectAfter: string): string {
-  return `/verify?${new URLSearchParams({ sendCode: 'true', redirectAfter })}`
+export function buildVerifyEmailPath(
+  redirectAfter: string,
+  { skippable = false }: { skippable?: boolean } = {}
+): string {
+  return `/verify?${new URLSearchParams({
+    sendCode: 'true',
+    redirectAfter,
+    ...(skippable ? { skippable: 'true' } : {}),
+  })}`
 }
 
 /**
@@ -31,9 +38,7 @@ export const DEFAULT_POST_AUTH_ROUTE = APP_ENTRY_PATH
  * - `entry`: the default destination, {@link DEFAULT_POST_AUTH_ROUTE}
  */
 export type PostSignupDestination =
-  | { kind: 'verify' }
-  | { kind: 'redirect'; url: string }
-  | { kind: 'entry' }
+  { kind: 'verify' } | { kind: 'redirect'; url: string } | { kind: 'entry' }
 
 interface PostSignupDestinationParams {
   /** The server-derived effective flag — verification enabled AND deliverable. */

@@ -23,6 +23,7 @@ import {
   getProviderFileAttachment,
   getProviderFromModel,
   INLINE_ATTACHMENT_MAX_BYTES,
+  isEvaluationModel,
   LARGE_FILE_PATH_THRESHOLD_BYTES,
   type ModelInput,
   type ProviderFileAttachmentStrategy,
@@ -136,6 +137,9 @@ export function shouldUseLargeFilePath(
   if (!Number.isFinite(file.size) || file.size <= 0) return strategy === 'files-api'
   return file.size > threshold
 }
+
+/** The text of a user message that exists only to carry files. */
+export const FILES_ONLY_MESSAGE = 'See the attached files.'
 
 const PDF_MIME_TYPE = 'application/pdf'
 
@@ -354,7 +358,8 @@ function getProviderAttachmentFilename(
 function sniffImageMimeType(base64: string): string {
   let bytes: Buffer
   try {
-    bytes = Buffer.from(base64, 'base64')
+    // The signatures sit in the first 12 bytes, which 16 base64 characters encode.
+    bytes = Buffer.from(base64.slice(0, 16), 'base64')
   } catch {
     return ''
   }
@@ -481,8 +486,9 @@ function listModelInputs(inputs: readonly ModelInput[]): string {
 /**
  * Why `model` cannot read one of `files`, naming the first such file, or `null` when it reads
  * them all. It checks the kinds the model reads (its `inputs` in `models.ts`) and the formats its
- * provider's adapter delivers, from each file's name and declared type alone, so it runs before
- * anything is downloaded. An image's format is left to its bytes, which
+ * provider's adapter delivers (a decision API takes PDFs as its only document), from each file's
+ * name and declared type alone, so it runs before anything is downloaded. An image's format is
+ * left to its bytes, which
  * {@link prepareProviderAttachments} reads after the download and which can correct a wrong
  * declared type.
  */
@@ -516,6 +522,9 @@ export function findUnreadableAttachment(
       !isMimeTypeSupportedByProvider(provider, mimeType, contentType, extension)
     ) {
       return `Model "${model}" can't read "${file.name}": its provider doesn't accept ${mimeType} files.`
+    }
+    if (contentType === 'document' && mimeType !== PDF_MIME_TYPE && isEvaluationModel(model)) {
+      return `Model "${model}" can't read "${file.name}": decision models read PDF documents only.`
     }
   }
   return null
@@ -893,6 +902,9 @@ export function buildBedrockMessageContent(
     }
   }
 
+  // Converse refuses a message that has a document and no text.
+  if (!content && parts.some((part) => part.document)) parts.unshift({ text: FILES_ONLY_MESSAGE })
+
   return parts
 }
 
@@ -939,8 +951,7 @@ export function formatMessagesForProvider(
     return retainConversationMessageSource(message, {
       ...rest,
       content: buildOpenAICompatibleChatContent(message.content, message.files, providerId) as
-        | string
-        | Array<Record<string, unknown>>,
+        string | Array<Record<string, unknown>>,
     })
   })
 }

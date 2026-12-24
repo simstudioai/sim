@@ -7,7 +7,7 @@ export interface MockUserAccessControlContext {
   permissionGroup: {
     id: string
     name: string
-    resolution: 'explicit-member' | 'all-members' | 'default'
+    resolution: 'workspace' | 'default'
   } | null
   config: Record<string, unknown> | null
 }
@@ -16,8 +16,10 @@ export interface MockUserAccessControlContext {
  * Controllable mock functions for `@/lib/permission-groups/resolve.server`.
  *
  * Defaults model "no permission group governs this user" (the unrestricted state):
- * every config/group lookup resolves `null`, `isOrganizationPermissionRegimeActive` resolves
- * `false`, `resolveVerifiedUserAccessControlContext` resolves an unentitled context with no group,
+ * every config/group lookup resolves `null` (per workspace for
+ * `resolveUserPermissionConfigsForWorkspaces`), `isOrganizationPermissionRegimeActive` resolves
+ * `false`, `resolvePersonalKeyAccess` grants with no config, `loadGroupAndGrants`
+ * resolves no group and no grants, `resolveVerifiedUserAccessControlContext` resolves an unentitled context with no group,
  * and `mergeEnvAllowlist` returns its input (the real behavior when no env allowlist is set).
  *
  * @example
@@ -45,6 +47,13 @@ export const permissionGroupsResolveMockFns = {
     })
   ),
   mockGetUserPermissionConfig: vi.fn(async (..._args: unknown[]): Promise<unknown> => null),
+  mockResolveUserPermissionConfigsForWorkspaces: vi.fn(
+    async (
+      _userId: string,
+      _organizationId: string,
+      workspaceIds: readonly string[]
+    ): Promise<Map<string, unknown>> => new Map(workspaceIds.map((id) => [id, null]))
+  ),
   mockGetUserPermissionConfigForOrganization: vi.fn(
     async (..._args: unknown[]): Promise<unknown> => null
   ),
@@ -53,6 +62,18 @@ export const permissionGroupsResolveMockFns = {
   ),
   mockGetEntitledOrganizationPermissionConfig: vi.fn(
     async (..._args: unknown[]): Promise<unknown> => null
+  ),
+  mockLoadGroupAndGrants: vi.fn(
+    async (..._args: unknown[]): Promise<[group: unknown, grantItems: unknown[]]> => [null, []]
+  ),
+  mockResolvePersonalKeyAccess: vi.fn(
+    async (
+      ..._args: unknown[]
+    ): Promise<{ config: unknown; searchApiGranted: boolean; generalScopesGranted: boolean }> => ({
+      config: null,
+      searchApiGranted: true,
+      generalScopesGranted: true,
+    })
   ),
 }
 
@@ -71,10 +92,14 @@ export const permissionGroupsResolveMock = {
   resolveVerifiedUserAccessControlContext:
     permissionGroupsResolveMockFns.mockResolveVerifiedUserAccessControlContext,
   getUserPermissionConfig: permissionGroupsResolveMockFns.mockGetUserPermissionConfig,
+  resolveUserPermissionConfigsForWorkspaces:
+    permissionGroupsResolveMockFns.mockResolveUserPermissionConfigsForWorkspaces,
   getUserPermissionConfigForOrganization:
     permissionGroupsResolveMockFns.mockGetUserPermissionConfigForOrganization,
   isOrganizationPermissionRegimeActive:
     permissionGroupsResolveMockFns.mockIsOrganizationPermissionRegimeActive,
   getEntitledOrganizationPermissionConfig:
     permissionGroupsResolveMockFns.mockGetEntitledOrganizationPermissionConfig,
+  loadGroupAndGrants: permissionGroupsResolveMockFns.mockLoadGroupAndGrants,
+  resolvePersonalKeyAccess: permissionGroupsResolveMockFns.mockResolvePersonalKeyAccess,
 }

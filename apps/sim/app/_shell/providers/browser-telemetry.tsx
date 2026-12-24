@@ -12,6 +12,8 @@ import {
   getBrowserTelemetryPreference,
   subscribeBrowserTelemetryPreference,
 } from '@/lib/telemetry/browser-preference'
+import { forgetPageStartConsent } from '@/lib/telemetry/page-start-consent'
+import { GENERAL_SETTINGS_STALE_TIME } from '@/hooks/queries/current-user-data'
 import { useGeneralSettings } from '@/hooks/queries/general-settings'
 
 interface BrowserTelemetryProps {
@@ -47,7 +49,16 @@ function TelemetryCapture({ enabled, consentRequired }: TelemetryCaptureProps) {
 }
 
 function AccountTelemetry({ consentRequired }: AccountTelemetryProps) {
-  const { data, isError } = useGeneralSettings()
+  // An open tab, even in the background, must notice an organization turning telemetry off without a reload.
+  const { data, isError } = useGeneralSettings({
+    refetchInterval: GENERAL_SETTINGS_STALE_TIME,
+    refetchIntervalInBackground: true,
+  })
+  // A failed settings load is not a grant: a later successful retry starts collection mid-page.
+  const accountRefuses = isError || data?.telemetryEnabled === false
+  useEffect(() => {
+    if (accountRefuses) forgetPageStartConsent()
+  }, [accountRefuses])
   return (
     <TelemetryCapture
       enabled={!isError && data?.telemetryEnabled === true}
@@ -65,6 +76,10 @@ export function BrowserTelemetry({ disabled, consentRequired }: BrowserTelemetry
     getStoredMeasurementPermission,
     getServerPreference
   )
+  const consentRefused = consentRequired && isResolved && (!measurement || !storedPermission)
+  useEffect(() => {
+    if (consentRefused) forgetPageStartConsent()
+  }, [consentRefused])
   if (
     disabled ||
     isPending ||

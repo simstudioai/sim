@@ -47,6 +47,15 @@ describe('backfill idempotency — encrypted round-trip', () => {
   })
 })
 
+describe('decryptApiKey', () => {
+  it('reads a key stored in plain text before API_ENCRYPTION_KEY was set', async () => {
+    setEnv({ API_ENCRYPTION_KEY: FIXED_ENCRYPTION_KEY })
+    await expect(decryptApiKey('sk-sim-legacy-plain')).resolves.toEqual({
+      decrypted: 'sk-sim-legacy-plain',
+    })
+  })
+})
+
 describe('encryptApiKey', () => {
   it('stores the key as-is when API_ENCRYPTION_KEY is only whitespace, as when it is unset', async () => {
     setEnv({ API_ENCRYPTION_KEY: '  ' })

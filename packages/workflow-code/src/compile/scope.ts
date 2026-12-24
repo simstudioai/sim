@@ -23,14 +23,14 @@ import {
   EDGE_METHODS,
   isSdkImportable,
   lookup,
-  type ResolvedBuilder,
   rangeOf,
   recordSpan,
   reportNotImported,
+  type ResolvedBuilder,
   type Scope,
   unsupported,
 } from './context'
-import { builderNamedLike, closest, HINTS, hintForNode, nodeLabel, suggestBuilder } from './hints'
+import { builderNamedLike, closest, hintForNode, HINTS, nodeLabel, suggestBuilder } from './hints'
 import { calleePath, SDK_VALUE_FUNCTIONS } from './values'
 
 type CallClass =

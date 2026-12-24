@@ -9,8 +9,8 @@ import {
   appendReadRenderParams,
   DEFAULT_READ_RANGE,
   MAY_BE_TRUNCATED_OUTPUT,
-  READ_RENDER_PARAMS,
   reachesDefaultReadEdge,
+  READ_RENDER_PARAMS,
 } from '@/tools/google_sheets/utils'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
@@ -133,7 +133,7 @@ export const readTool: ToolConfig<GoogleSheetsToolParams, GoogleSheetsReadRespon
 export const readV2Tool: ToolConfig<GoogleSheetsV2ToolParams, GoogleSheetsV2ReadResponse> = {
   id: 'google_sheets_read_v2',
   assistant: { version: 1 },
-  name: 'Read from Google Sheets V2',
+  name: 'Read from Google Sheets',
   description: 'Read data from a specific sheet in a Google Sheets spreadsheet',
   version: '2.0.0',
   effect: 'read',

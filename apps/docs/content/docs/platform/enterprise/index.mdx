@@ -3,11 +3,11 @@ title: Enterprise
 description: Configure organization access, provisioning, security, and operations
 ---
 
-Sim Enterprise adds controls for organization access, member provisioning, security, and operations. On Sim Cloud, these features require an Enterprise subscription. Organization owners and admins manage organization controls in **Settings → Organization**.
+Sim Enterprise adds controls for organization access, member provisioning, security, and operations. On Sim Cloud, they require an Enterprise subscription. Organization owners and **Admins** manage them in **Settings → Organization**.
 
 | Feature | Use it to |
 | --- | --- |
-| [Permission groups](/platform/enterprise/access-control) | Restrict features, models, blocks, and tools by workspace and member |
+| [Permission groups](/platform/enterprise/access-control) | Restrict features, models, blocks, and tools by workspace; give named people more with grants |
 | [Single sign-on](/platform/enterprise/sso) | Connect a SAML or OIDC identity provider |
 | [Verified domains](/platform/enterprise/verified-domains) | Prove domain ownership for sign-in and provisioning |
 | [Directory provisioning](/platform/enterprise/scim) | Sync members and group-based access from your directory |
@@ -28,6 +28,4 @@ On a self-hosted deployment with billing disabled, enable enterprise features th
 ENTERPRISE_ENABLED=true
 ```
 
-Individual feature flags override the master switch. Most enterprise settings also need an organization that owns the workspace. Choose one instance-wide organization or provision separate organizations through the Admin API.
-
-See [Self-hosted enterprise](/platform/enterprise/self-hosted) for flags, organization setup, background schedules, and Admin API examples. Once enabled, configure features through the same Settings UI as Sim Cloud.
+Individual feature flags override the master switch. Most enterprise settings also need the workspace to belong to an organization. See [Self-hosted enterprise](/platform/enterprise/self-hosted) for flags, organization setup, and background jobs.

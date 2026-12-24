@@ -16,6 +16,7 @@ import { MAX_BUFFERED_TRANSFER_BYTES } from '@/lib/uploads/shared/types'
 import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { docNotReadyResponse } from '@/lib/uploads/utils/servable-file-response'
+import type { FileReader } from '@/lib/workspace-files/file-reader'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import { parseAtlassianErrorMessage, toAdf } from '@/tools/jira/utils'
 
@@ -23,6 +24,8 @@ const logger = createLogger('JiraInternalOperation')
 
 export interface JiraOperationContext {
   userId: string
+  workspaceId: string | undefined
+  fileReader: FileReader
   requestId: string
   signal?: AbortSignal
 }
@@ -392,18 +395,14 @@ export async function executeJiraAddAttachment(
 
   for (const file of userFiles) {
     context.signal?.throwIfAborted()
-    const denied = await assertToolFileAccess(
-      file.key,
-      context.userId,
-      context.requestId,
-      routeLogger
-    )
+    const denied = await assertToolFileAccess(file.key, context, context.requestId, routeLogger)
     context.signal?.throwIfAborted()
     if (denied) await throwResponse(denied)
 
     let downloaded: Awaited<ReturnType<typeof downloadServableFileFromStorage>>
     try {
       downloaded = await downloadServableFileFromStorage(file, context.requestId, routeLogger, {
+        reader: context.fileReader,
         maxBytes: remainingBytes,
         signal: context.signal,
       })

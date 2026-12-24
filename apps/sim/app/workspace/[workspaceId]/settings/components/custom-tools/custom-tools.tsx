@@ -29,9 +29,7 @@ import { useCustomTools } from '@/hooks/queries/custom-tools'
  * boundary of its own.
  */
 const loadCustomToolDetail = () =>
-  import(
-    '@/app/workspace/[workspaceId]/settings/components/custom-tools/components/custom-tool-detail'
-  )
+  import('@/app/workspace/[workspaceId]/settings/components/custom-tools/components/custom-tool-detail')
 const CustomToolDetail = dynamic(() => loadCustomToolDetail().then((m) => m.CustomToolDetail), {
   loading: () => null,
 })
@@ -89,12 +87,11 @@ export function CustomTools() {
     : []
 
   /**
-   * Hold the first paint while a deep-linked id could still resolve — the tools
-   * query and the workspace permissions context both gate the detail, so a valid
+   * Hold the first paint while a deep-linked id could still resolve, so a valid
    * link never flashes the list before jumping to it. A dead id still falls back
    * to the list.
    */
-  if (selectedToolId !== null && (isLoading || workspacePermissions.isLoading)) return null
+  if (selectedToolId !== null && isLoading) return null
 
   if ((isCreating && canEdit) || selectedTool) {
     return (
@@ -133,10 +130,10 @@ export function CustomTools() {
               key={tool.id}
               icon={<Wrench className='text-[var(--text-icon)]' />}
               iconFilled
-              title={tool.title || 'Unnamed Tool'}
+              title={tool.title || 'Unnamed tool'}
               description={tool.schema?.function?.description || undefined}
               onClick={() => void setSelectedToolId(tool.id)}
-              clickLabel={`Open ${tool.title || 'Unnamed Tool'}`}
+              clickLabel={`Open ${tool.title || 'Unnamed tool'}`}
               navigable
             />
           ))}

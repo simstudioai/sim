@@ -17,7 +17,13 @@ const LIFECYCLE_COMMANDS = [
 export type LifecycleCommand = (typeof LIFECYCLE_COMMANDS)[number]
 
 /** Commands that ask before acting and accept `--yes` to confirm up front. */
-const CONFIRMING_COMMANDS: readonly LifecycleCommand[] = ['update', 'down', 'reset']
+const CONFIRMING_COMMANDS: readonly LifecycleCommand[] = [
+  'start',
+  'restart',
+  'update',
+  'down',
+  'reset',
+]
 
 /** The `add` operands, as usage and errors spell them. */
 export const SETUP_FEATURE_USAGE = SETUP_FEATURES.map((feature) =>

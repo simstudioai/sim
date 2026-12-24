@@ -1,7 +1,7 @@
 import { collectStream } from '@sim/testing/helpers/async'
 import { jsonResponse } from '@sim/testing/helpers/http'
-import { providersMock } from '@sim/testing/mocks/providers.mock'
 import { providersTraceEnrichmentMock } from '@sim/testing/mocks/providers-trace-enrichment.mock'
+import { providersMock } from '@sim/testing/mocks/providers.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StreamingExecution } from '@/executor/types'
 import { alibabaProvider } from '@/providers/alibaba'

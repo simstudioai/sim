@@ -3,7 +3,9 @@ import { OAUTH_PROVIDERS } from './oauth'
 import {
   canonicalizeServiceProviderId,
   credentialProviderMatchesService,
+  getMissingConnectionScopes,
   getMissingRequiredScopes,
+  getScopesForService,
   providerIdsForService,
 } from './utils'
 
@@ -71,6 +73,47 @@ describe('getMissingRequiredScopes', () => {
     ])
 
     expect(missing).toEqual(['https://www.googleapis.com/auth/gmail.readonly'])
+  })
+})
+
+describe('getMissingConnectionScopes', () => {
+  const gmailScopes = getScopesForService('gmail')
+  const outlookRequired =
+    'openid profile email Mail.ReadWrite Mail.ReadBasic Mail.Read Mail.Send Calendars.ReadWrite'
+
+  it.concurrent.each([
+    ['a space-separated full grant', 'google-email', gmailScopes.join(' ')],
+    ['a comma-joined full grant', 'google-email', gmailScopes.join(',')],
+    ['a grant without the optional or token-shaping scopes', 'outlook', outlookRequired],
+    [
+      'Graph scopes reported resource-qualified',
+      'outlook',
+      outlookRequired.replace('Mail.Send', 'https://graph.microsoft.com/Mail.Send'),
+    ],
+    [
+      'a Graph read scope its read-write grant includes',
+      'outlook',
+      outlookRequired.replace(' Mail.Read ', ' '),
+    ],
+    ['a grant the provider did not report', 'google-email', null],
+    ['a blank grant', 'google-email', ' , '],
+    ['Dataverse, whose scopes depend on its environment', 'microsoft-dataverse', 'openid'],
+    ['a provider Sim has no config for', 'not-a-provider', 'read'],
+  ])('reports nothing for %s', (_case, providerId, grantedScope) => {
+    expect(getMissingConnectionScopes(providerId, grantedScope)).toEqual([])
+  })
+
+  it.concurrent('reports the connect scopes a connection lacks', () => {
+    const granted = gmailScopes.filter((scope) => !scope.endsWith('gmail.labels'))
+    expect(getMissingConnectionScopes('google-email', granted.join(','))).toEqual([
+      'https://www.googleapis.com/auth/gmail.labels',
+    ])
+  })
+
+  it.concurrent('measures an alternate authorization server against its service', () => {
+    const missing = getMissingConnectionScopes('salesforce-sandbox', 'id')
+    expect(missing.length).toBeGreaterThan(0)
+    expect(missing).toEqual(getMissingConnectionScopes('salesforce', 'id'))
   })
 })
 

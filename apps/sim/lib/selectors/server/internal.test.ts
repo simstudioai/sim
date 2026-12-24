@@ -17,7 +17,10 @@ vi.mock('@/lib/embeddings/openrouter-model-catalog.server', () => ({
   fetchOpenRouterEmbeddingModelCatalog: mockFetchOpenRouterEmbeddingModelCatalog,
 }))
 
-import { SelectorOptionsUnavailableError } from '@/lib/selectors/server/errors'
+import {
+  SelectorContextUnavailableError,
+  SelectorOptionsUnavailableError,
+} from '@/lib/selectors/server/errors'
 import { internalSelectorAttachments } from '@/lib/selectors/server/internal'
 import { createSelectorProtectedValues } from '@/lib/selectors/server/protected-values'
 import type { ExecuteServerSelectorArgs } from '@/lib/selectors/server/types'
@@ -59,6 +62,17 @@ describe.each([
       principal: args.principal,
       input: { workspaceId: 'workspace-1' },
     })
+  })
+  it('never reads them for an API key', async () => {
+    const withApiKey: ExecuteServerSelectorArgs = {
+      ...workflowArgs(),
+      selectorKey: key,
+      principal: { kind: 'personal_api_key', userId: 'user-1', keyId: 'key-1', access: 'read' },
+    }
+    await expect(internalSelectorAttachments[key].execute(withApiKey)).rejects.toBeInstanceOf(
+      SelectorContextUnavailableError
+    )
+    expect(mockGetWorkspaceOrganizationAccounts).not.toHaveBeenCalled()
   })
   it('refuses providers when workspace access is not granted', async () => {
     mockGetWorkspaceOrganizationAccounts.mockResolvedValue({ allowed: false, [field]: [option] })

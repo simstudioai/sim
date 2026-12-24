@@ -3,8 +3,8 @@ import type {
   BrowserPageIssue,
   BrowserPageState,
   BrowserSitePermissionRequest,
-  BrowserTabState,
   BrowserTabsState,
+  BrowserTabState,
 } from '@sim/browser-protocol'
 import { create } from 'zustand'
 import { devtools } from 'zustand/middleware'
@@ -88,7 +88,12 @@ function pageIssueEqual(a: BrowserPageIssue | undefined, b: BrowserPageIssue | u
   if (a === b) return true
   if (!a || !b || a.kind !== b.kind || a.url !== b.url) return false
   if (a.kind === 'load-error') {
-    return b.kind === 'load-error' && a.code === b.code && a.description === b.description
+    return (
+      b.kind === 'load-error' &&
+      a.code === b.code &&
+      a.description === b.description &&
+      a.refusal === b.refusal
+    )
   }
   if (a.kind === 'crashed') return b.kind === 'crashed' && a.reason === b.reason
   return true
@@ -101,11 +106,11 @@ function mediaPermissionRequestEqual(
   if (a === b) return true
   return Boolean(
     a &&
-      b &&
-      a.requestId === b.requestId &&
-      a.origin === b.origin &&
-      a.devices.length === b.devices.length &&
-      a.devices.every((device, index) => device === b.devices[index])
+    b &&
+    a.requestId === b.requestId &&
+    a.origin === b.origin &&
+    a.devices.length === b.devices.length &&
+    a.devices.every((device, index) => device === b.devices[index])
   )
 }
 
@@ -122,7 +127,7 @@ function sitePermissionRequestEqual(
 ): boolean {
   return Boolean(
     a === b ||
-      (a && b && a.requestId === b.requestId && a.tabId === b.tabId && a.origin === b.origin)
+    (a && b && a.requestId === b.requestId && a.tabId === b.tabId && a.origin === b.origin)
   )
 }
 
@@ -140,6 +145,8 @@ function tabFieldsEqual(a: BrowserTabState, b: BrowserTabState): boolean {
     a.title === b.title &&
     a.loading === b.loading &&
     a.active === b.active &&
+    a.audible === b.audible &&
+    a.muted === b.muted &&
     pageIssueEqual(a.issue, b.issue)
   )
 }

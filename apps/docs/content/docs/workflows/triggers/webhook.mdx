@@ -17,7 +17,7 @@ The **Webhook trigger** starts a run from an accepted request to its generated U
 3. Deploy the workflow, then copy **Webhook URL**.
 4. Send a request and verify its run in [Logs](/logs-debugging).
 
-Normal deliveries require the deployed trigger. The URL does not execute an undeployed workflow; provider or explicitly enabled setup-verification responses are separate from execution.
+The URL runs only a deployed workflow.
 
 ## Configuration
 
@@ -47,7 +47,7 @@ POST starts runs by default. Enable **Accept Other HTTP Methods** to accept GET,
 
 ### Deduplication
 
-Send a stable `Idempotency-Key` for each event, or set **Deduplication Field (Optional)** to a scalar payload path such as `event.id`. Reuse that value for retries of the same event. Duplicate delivery identifiers are skipped within the deduplication window, currently seven days.
+Send a stable `Idempotency-Key` for each event, or set **Deduplication Field (Optional)** to a scalar payload path such as `event.id`. Reuse that value for retries of the same event. A delivery whose identifier Sim has seen in the last seven days is skipped.
 
 Without an identifier, repeated identical payloads can start separate runs. A field containing an object is not a scalar delivery identifier.
 
@@ -57,7 +57,7 @@ Without an identifier, repeated identical payloads can start separate runs. A fi
 
 This acknowledges delivery, not workflow completion. A downstream Response block does not change the acknowledgement. Use [workflow API execution](/workflows/deployment/api) when a caller needs the completed workflow result.
 
-Enable **Verify Test Events** only when the sender needs a setup-time validation response. It does not make an undeployed workflow runnable.
+Enable **Verify Test Events** only when the sender needs a setup-time validation response.
 
 ## Outputs
 
@@ -89,7 +89,7 @@ Confirm `<webhook.userId>` in the run output. Send the request again with the sa
 
 ## Behavior
 
-Accepted deliveries are rate-limited and can be deduplicated or refused before execution. Receipt does not guarantee the downstream run succeeds; inspect its log.
+Deliveries are rate-limited and can be deduplicated or refused before execution. A receipt does not mean the run succeeded; check its log.
 
 Push webhooks do not auto-disable after failed runs. Polling triggers such as RSS have separate failure counters and disabling behavior.
 

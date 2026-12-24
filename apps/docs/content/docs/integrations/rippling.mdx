@@ -10,7 +10,7 @@ import { ReferenceDetails } from "@/components/ui/reference-details"
 
 
 {/* MANUAL-CONTENT-START:intro */}
-Use [Rippling](https://www.rippling.com/) to read workforce data, manage organizational resources and custom objects, and configure custom apps and pages. Connect with a saved Rippling API token. Reporting actions start a report run and retrieve its result; Create Draft Hires submits employees to the onboarding flow. List Worker Changes polls hires, field changes, and offboardings saved since a time; it is in beta and needs Rippling's Worker Changes API entitlement and the `worker-changes.read` scope. The leave actions read leave requests, balances, and types with the matching `leave-*.read` scopes.
+Use [Rippling](https://www.rippling.com/) to read workforce data, manage organizational resources and custom objects, and configure custom apps and pages. Connect with a saved Rippling API token. Reporting actions start a report run and retrieve its result; Create Draft Hires submits employees to the onboarding flow. List Worker Changes returns hires, field changes, and offboardings recorded since a given time; it is in beta and needs Rippling's Worker Changes API entitlement and the `worker-changes.read` scope. The leave actions read leave requests, balances, and types with the matching `leave-*.read` scopes.
 {/* MANUAL-CONTENT-END */}
 
 ## Use the block [#usage-instructions]
@@ -39,21 +39,6 @@ List all workers with optional filtering and pagination
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `workers` | array | List of workers |
-|   ↳ `job_function_id` | string | Job function ID |
-|   ↳ `pay_schedule_id` | string | Pay schedule ID |
-|   ↳ `original_start_date` | string | Original start date |
-|   ↳ `work_schedule` | json | Work schedule |
-|   ↳ `compensation_grade` | json | Compensation grade |
-|   ↳ `user` | json | Expanded user \(expand=user\) |
-|   ↳ `manager` | json | Expanded manager \(expand=manager\) |
-|   ↳ `legal_entity` | json | Expanded legal entity \(expand=legal_entity\) |
-|   ↳ `employment_type` | json | Expanded employment type \(expand=employment_type\) |
-|   ↳ `compensation` | json | Expanded compensation \(expand=compensation\) |
-|   ↳ `department` | json | Expanded department \(expand=department\) |
-|   ↳ `teams` | json | Expanded teams, when requested via expand |
-|   ↳ `level` | json | Expanded level, when requested via expand |
-|   ↳ `job_function` | json | Expanded job function, when requested via expand |
-|   ↳ `business_partners` | json | Expanded business partners, when requested via expand |
 |   ↳ `id` | string | Worker ID |
 |   ↳ `created_at` | string | Record creation date |
 |   ↳ `updated_at` | string | Record update date |
@@ -86,6 +71,21 @@ List all workers with optional filtering and pagination
 |   ↳ `termination_details` | json | Termination details |
 |   ↳ `custom_fields` | json | Custom fields \(expandable\) |
 |   ↳ `country_fields` | json | Country-specific fields |
+|   ↳ `job_function_id` | string | Job function ID |
+|   ↳ `pay_schedule_id` | string | Pay schedule ID |
+|   ↳ `original_start_date` | string | Original start date |
+|   ↳ `work_schedule` | json | Work schedule |
+|   ↳ `compensation_grade` | json | Compensation grade |
+|   ↳ `user` | json | Expanded user \(expand=user\) |
+|   ↳ `manager` | json | Expanded manager \(expand=manager\) |
+|   ↳ `legal_entity` | json | Expanded legal entity \(expand=legal_entity\) |
+|   ↳ `employment_type` | json | Expanded employment type \(expand=employment_type\) |
+|   ↳ `compensation` | json | Expanded compensation \(expand=compensation\) |
+|   ↳ `department` | json | Expanded department \(expand=department\) |
+|   ↳ `teams` | json | Expanded teams, when requested via expand |
+|   ↳ `level` | json | Expanded level, when requested via expand |
+|   ↳ `job_function` | json | Expanded job function, when requested via expand |
+|   ↳ `business_partners` | json | Expanded business partners, when requested via expand |
 | `totalCount` | number | Number of items returned |
 | `nextLink` | string | Link to next page of results |
 | `nextCursor` | string | Cursor for the next page; pass it back as the cursor param \(null on the last page\) |
@@ -211,7 +211,7 @@ List worker change events (hires, field changes, scheduled changes, offboardings
 
 ### Rippling Get Worker Change
 
-Get one worker change event by its change event ID (not the worker ID). Beta: needs the Worker Changes API entitlement from Rippling and the worker-changes.read scope. Rippling documents expand (worker, changed_by) only for List Worker Changes, so it is unverified on this read.
+Get one worker change event by its change event ID (not the worker ID). Beta: needs the Worker Changes API entitlement from Rippling and the worker-changes.read scope. Rippling documents expand (worker, changed_by) only for List Worker Changes and may ignore it here.
 
 <ReferenceDetails>
 
@@ -1342,9 +1342,6 @@ List all business partners
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `businessPartners` | array | List of businessPartners |
-|   ↳ `business_partner_group` | json | Expanded business partner group \(expand=business_partner_group\) |
-|   ↳ `worker` | json | Expanded worker \(expand=worker\) |
-|   ↳ `client_group` | json | Expanded client group \(expand=client_group\) |
 |   ↳ `id` | string | Business partner ID |
 |   ↳ `created_at` | string | Record creation date |
 |   ↳ `updated_at` | string | Record update date |
@@ -1352,6 +1349,9 @@ List all business partners
 |   ↳ `worker_id` | string | Worker ID |
 |   ↳ `client_group_id` | string | Client group ID |
 |   ↳ `client_group_member_count` | number | Client group member count |
+|   ↳ `business_partner_group` | json | Expanded business partner group \(expand=business_partner_group\) |
+|   ↳ `worker` | json | Expanded worker \(expand=worker\) |
+|   ↳ `client_group` | json | Expanded client group \(expand=client_group\) |
 | `totalCount` | number | Number of items returned |
 | `nextLink` | string | Link to next page of results |
 | `nextCursor` | string | Cursor for the next page; pass it back as the cursor param \(null on the last page\) |
@@ -1456,13 +1456,13 @@ List all business partner groups
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `businessPartnerGroups` | array | List of businessPartnerGroups |
-|   ↳ `default_business_partner` | json | Expanded default business partner \(expand=default_business_partner\) |
 |   ↳ `id` | string | Business partner group ID |
 |   ↳ `created_at` | string | Record creation date |
 |   ↳ `updated_at` | string | Record update date |
 |   ↳ `name` | string | Group name |
 |   ↳ `domain` | string | Domain \(HR, IT, FINANCE, RECRUITING, OTHER\) |
 |   ↳ `default_business_partner_id` | string | Default business partner ID |
+|   ↳ `default_business_partner` | json | Expanded default business partner \(expand=default_business_partner\) |
 | `totalCount` | number | Number of items returned |
 | `nextLink` | string | Link to next page of results |
 | `nextCursor` | string | Cursor for the next page; pass it back as the cursor param \(null on the last page\) |

@@ -42,17 +42,11 @@ vi.mock('@/lib/mothership/tools/organization-secret-mount', () => ({
 }))
 vi.mock('@/tools', () => toolsMock)
 
-const modelSelectorEnabled = vi.hoisted(() => vi.fn())
-vi.mock('@/lib/mothership/feature-flags', () => ({
-  isMothershipModelSelectorEnabled: modelSelectorEnabled,
-}))
 const continuationAuth = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/mothership/application/authorize-chat-callback', () => ({
   authorizeCopilotChatCallback: continuationAuth,
   checkCopilotContinuationBilling: vi.fn().mockResolvedValue({ blocked: false }),
 }))
-
-afterAll(resetEnvironmentUtilsMock)
 
 const {
   mockForceFailHungToolCall,
@@ -74,7 +68,6 @@ const {
   mockEnv: {
     INTERNAL_API_SECRET: 'transport-test-secret-000000000000000000',
     COPILOT_API_KEY: undefined as string | undefined,
-    MOTHERSHIP_BENCHMARK_URL: 'https://benchmark.test',
   },
 }))
 
@@ -259,7 +252,10 @@ mockFilterModelSafeWorkspaceFileAttachments.mockImplementation(
   async (attachments: unknown[]) => attachments
 )
 
-afterAll(resetEnvFlagsMock)
+afterAll(() => {
+  resetEnvFlagsMock()
+  resetEnvironmentUtilsMock()
+})
 
 const SCHEMA_CONTROL_KEYS = [
   '$schema',
@@ -271,7 +267,6 @@ const SCHEMA_CONTROL_KEYS = [
 
 describe('runCopilotLifecycle', () => {
   beforeEach(() => {
-    modelSelectorEnabled.mockResolvedValue(false)
     mockExecuteAppTool.mockResolvedValue({ success: true, output: { result: 'ok' } })
     mockMaterializeOrganizationSecrets.mockResolvedValue({
       envVars: { GRAFANA_API_KEY: 'test-org-token' },
@@ -284,11 +279,7 @@ describe('runCopilotLifecycle', () => {
     mockPayerHasChatAccess.mockResolvedValue(true)
     continuationAuth.mockResolvedValue(undefined)
     mockEnv.COPILOT_API_KEY = undefined
-    setEnvFlags({
-      isHosted: false,
-      isCopilotToolPermissionsEnabled: false,
-      isMothershipBenchmarkEnabled: false,
-    })
+    setEnvFlags({ isHosted: false, isCopilotToolPermissionsEnabled: false })
     mockGetAutoAllowedTools.mockResolvedValue(new Set<string>())
     mockGetUserPermissionConfig.mockResolvedValue(null)
     mockPendingToolWaitBudgetMs.mockImplementation(() => 60_000)
@@ -906,60 +897,30 @@ describe('runCopilotLifecycle', () => {
     })
   })
 
-  it.each(['/api/mothership', '/api/copilot', '/api/mothership/execute'])(
-    'forces benchmark checkpoint transport over caller claims on %s',
-    async (workerRoute) => {
-      setEnvFlags({ isMothershipBenchmarkEnabled: true })
-      let captured = ''
-      mockRunStreamLoop.mockImplementationOnce(async (_url: string, request: RequestInit) => {
-        captured = String(request.body)
-      })
-      await runCopilotLifecycle(
-        { message: 'hello', simConnection: { mode: 'direct' } },
-        {
-          userId: 'user-1',
-          workspaceId: 'ws-1',
-          benchmark: 'distill',
-          workerRoute,
-        }
-      )
-      expect(JSON.parse(captured).simConnection).toEqual({
-        mode: 'checkpoint',
-        channelId: expect.stringMatching(/^[a-f0-9]{64}$/),
-      })
-      expect(captured).not.toContain(mockEnv.INTERNAL_API_SECRET)
+  it('attaches BYOK without letting a hosted model pick override it', async () => {
+    mockResolveEnterpriseByokKey.mockResolvedValueOnce('sk-ant-enterprise-test')
+    const payload = {
+      message: 'hi',
+      workspaceId: 'ws-ent',
+      messageId: 'stream-byok-attach',
+      modelSelection: { model: 'claude-opus-5-5', fastMode: false },
     }
-  )
+    let capturedRequestBody = ''
+    mockRunStreamLoop.mockImplementationOnce(async (_url: string, request: RequestInit) => {
+      capturedRequestBody = String(request.body)
+    })
 
-  it.each([false, true])(
-    'attaches BYOK without letting a hidden hosted default override it (advanced=%s)',
-    async (advanced) => {
-      modelSelectorEnabled.mockResolvedValue(advanced)
-      mockResolveEnterpriseByokKey.mockResolvedValueOnce('sk-ant-enterprise-test')
-      const payload = {
-        message: 'hi',
-        workspaceId: 'ws-ent',
-        messageId: 'stream-byok-attach',
-        modelSelection: { model: advanced ? 'claude-opus-5-5' : 'gpt-6-astra', fastMode: false },
-      }
-      let capturedRequestBody = ''
-      mockRunStreamLoop.mockImplementationOnce(async (_url: string, request: RequestInit) => {
-        capturedRequestBody = String(request.body)
-      })
+    await runCopilotLifecycle(payload, {
+      userId: 'user-1',
+      workspaceId: 'ws-ent',
+      executionContext: { userId: 'user-1', workflowId: '', workspaceId: 'ws-ent' },
+      resolvedSecretTraceRegistry: new ResolvedSecretTraceRegistry([]),
+    })
 
-      await runCopilotLifecycle(payload, {
-        userId: 'user-1',
-        workspaceId: 'ws-ent',
-        executionContext: { userId: 'user-1', workflowId: '', workspaceId: 'ws-ent' },
-        resolvedSecretTraceRegistry: new ResolvedSecretTraceRegistry([]),
-      })
-
-      const sent = JSON.parse(capturedRequestBody)
-      expect(sent.byokApiKey).toBe('sk-ant-enterprise-test')
-      if (advanced) expect(sent.modelSelection).toEqual(payload.modelSelection)
-      else expect(sent).not.toHaveProperty('modelSelection')
-    }
-  )
+    const sent = JSON.parse(capturedRequestBody)
+    expect(sent.byokApiKey).toBe('sk-ant-enterprise-test')
+    expect(sent).not.toHaveProperty('modelSelection')
+  })
 
   it('removes a previous key when fresh enterprise resolution returns none', async () => {
     mockResolveEnterpriseByokKey.mockResolvedValueOnce(null)

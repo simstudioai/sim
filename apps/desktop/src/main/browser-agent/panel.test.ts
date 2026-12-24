@@ -19,7 +19,6 @@ function freshPanel(): PanelModule {
   panelModule.initPanel({
     getMainWindow: () => null,
     activeTab: () => null,
-    backgroundColor: () => '#ffffff',
     restoreActiveScope: () => {},
     onViewDetached: () => {},
   })
@@ -33,11 +32,10 @@ const PANEL_RECT = { x: 400, y: 64, width: 600, height: 800 }
 function showPanel(panel: PanelModule, onGeometryChanged?: () => void) {
   const win = new BrowserWindow()
   const view = new WebContentsView()
-  const active = { id: 'tab-1', scopeId: 'chat-test', view }
+  const active = { id: 'tab-1', scopeId: 'chat-test', view, lastShownAt: 0 }
   panel.initPanel({
     getMainWindow: () => win,
     activeTab: () => active,
-    backgroundColor: () => '#0c0c0c',
     restoreActiveScope: () => {},
     onViewDetached: () => {},
     onGeometryChanged,

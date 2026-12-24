@@ -658,7 +658,7 @@ export function WorkflowBlockView({
           <div
             aria-hidden='true'
             data-workflow-action-bar-bridge=''
-            className='-top-[28px] pointer-events-auto absolute inset-x-0 z-10 h-[28px]'
+            className='pointer-events-auto absolute inset-x-0 -top-[28px] z-10 h-[28px]'
           />
           <div
             ref={actionMenuHostRef}
@@ -676,7 +676,7 @@ export function WorkflowBlockView({
         onClick={onSelect}
         onKeyDown={onSelect ? (event) => handleKeyboardActivation(event, onSelect) : undefined}
         className={cn(
-          'workflow-drag-handle relative z-[20] w-[250px] cursor-grab select-none rounded-2xl [&:active]:cursor-grabbing'
+          'workflow-drag-handle relative z-[20] w-[250px] cursor-grab rounded-2xl select-none [&:active]:cursor-grabbing'
         )}
         /* The card is sized by its own content, floored at the shortest
            silhouette the border can paint — below that the perimeter has no
@@ -730,7 +730,7 @@ export function WorkflowBlockView({
           />
         )}
         {isPending && (
-          <div className='-top-6 -translate-x-1/2 absolute left-1/2 z-10 rounded-t-md bg-amber-500 px-2 py-0.5 text-white text-xs'>
+          <div className='absolute -top-6 left-1/2 z-10 -translate-x-1/2 rounded-t-md bg-amber-500 px-2 py-0.5 text-xs text-white'>
             Next Step
           </div>
         )}
@@ -887,10 +887,10 @@ export function WorkflowBlockView({
                   {webhookProvider && webhookPath ? (
                     <>
                       <p className='text-sm'>{webhookProviderName} Webhook</p>
-                      <p className='mt-1 text-muted-foreground text-xs'>Path: {webhookPath}</p>
+                      <p className='mt-1 text-xs text-muted-foreground'>Path: {webhookPath}</p>
                     </>
                   ) : (
-                    <p className='text-muted-foreground text-sm'>
+                    <p className='text-sm text-muted-foreground'>
                       This workflow is triggered by a webhook.
                     </p>
                   )}
@@ -974,7 +974,7 @@ export function WorkflowBlockView({
                 onPointerDown={(event) => event.stopPropagation()}
                 onClick={(event) => event.stopPropagation()}
               >
-                <span className='text-[var(--text-secondary)] text-caption'>On error</span>
+                <span className='text-caption text-[var(--text-secondary)]'>On error</span>
                 <Switch
                   checked={errorOutputEnabled}
                   onCheckedChange={(next) => onToggleErrorOutput?.(next)}

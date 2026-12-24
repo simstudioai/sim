@@ -3,11 +3,7 @@ import { isEqual } from 'es-toolkit'
 import type { McpToolSchema, StoredMcpToolReference } from '@/lib/mcp/types'
 
 type McpToolIssueType =
-  | 'server_not_found'
-  | 'server_error'
-  | 'tool_not_found'
-  | 'schema_changed'
-  | 'url_changed'
+  'server_not_found' | 'server_error' | 'tool_not_found' | 'schema_changed' | 'url_changed'
 
 export interface McpToolIssue {
   type: McpToolIssueType

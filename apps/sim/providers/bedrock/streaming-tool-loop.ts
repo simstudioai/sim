@@ -1,4 +1,17 @@
-import { prepareConversationGeneration } from '@/providers/conversation-generation'
+import {
+  type BedrockRuntimeClient,
+  type ContentBlock,
+  type ConversationRole,
+  type ConverseCommandInput,
+  ConverseStreamCommand,
+  type Message as BedrockMessage,
+  type SystemContentBlock,
+  type TokenUsage,
+  type Tool,
+  type ToolConfiguration,
+  type ToolResultBlock,
+  type ToolUseBlock,
+} from '@aws-sdk/client-bedrock-runtime'
 /**
  * Live Bedrock ConverseStream tool loop.
  *
@@ -7,21 +20,6 @@ import { prepareConversationGeneration } from '@/providers/conversation-generati
  * deltas and a `turn_end` event classifies each turn, so the pump projects
  * only final-turn text to the answer channel. Abort → cancelled.
  */
-
-import {
-  type Message as BedrockMessage,
-  type BedrockRuntimeClient,
-  type ContentBlock,
-  type ConversationRole,
-  type ConverseCommandInput,
-  ConverseStreamCommand,
-  type SystemContentBlock,
-  type TokenUsage,
-  type Tool,
-  type ToolConfiguration,
-  type ToolResultBlock,
-  type ToolUseBlock,
-} from '@aws-sdk/client-bedrock-runtime'
 import type { Logger } from '@sim/logger'
 import { getErrorMessage, toError } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
@@ -34,12 +32,14 @@ import {
   toBedrockConversationUsage,
 } from '@/providers/bedrock/usage'
 import {
+  bedrockFailureLogLevel,
   checkForForcedToolUsage,
   generateToolUseId,
   getBedrockReasoningText,
   getBedrockStreamError,
   supportsToolResultStatus,
 } from '@/providers/bedrock/utils'
+import { prepareConversationGeneration } from '@/providers/conversation-generation'
 import {
   captureProviderConversationStep,
   recordProviderConversationToolError,
@@ -48,8 +48,8 @@ import { executeProviderTool } from '@/providers/runtime-context'
 import type { AgentStreamEvent, ToolCallEndStatus } from '@/providers/stream-events'
 import {
   isAbortError,
-  type StreamingToolLoopComplete,
   settleOpenTools,
+  type StreamingToolLoopComplete,
   terminateToolLoop,
 } from '@/providers/streaming-tool-loop-shared'
 import { enrichLastModelSegment } from '@/providers/trace-enrichment'
@@ -704,7 +704,7 @@ export function createBedrockStreamingToolLoopStream(
           consumerCancelled,
           error,
           onUnexpectedError: (cause, level) =>
-            logger[level]('Bedrock streaming tool loop failed', {
+            logger[bedrockFailureLogLevel(cause, level)]('Bedrock streaming tool loop failed', {
               error: toError(cause).message,
             }),
         })

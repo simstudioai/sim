@@ -232,7 +232,7 @@ export function SecretDetail({ workspaceId, credentialId }: SecretDetailProps) {
           subtitle={
             isPersonal
               ? valueField.isConflicted
-                ? 'Overridden by a workspace variable'
+                ? 'Overridden by a workspace secret'
                 : 'Personal secret'
               : 'Workspace secret'
           }
@@ -275,9 +275,9 @@ export function SecretDetail({ workspaceId, credentialId }: SecretDetailProps) {
             <div className='flex items-center justify-between'>
               <div className='flex flex-col gap-1'>
                 <Label htmlFor='secret-unredacted'>Show value in logs and Chat</Label>
-                <p className='text-[var(--text-muted)] text-caption'>
+                <p className='text-caption text-[var(--text-muted)]'>
                   {
-                    'The value is visible to anyone who can see this workspace’s runs — in logs, Chat, and the API, including shared log links.'
+                    'Anyone who can see this workspace’s runs can read the value in logs, Chat, the API, and shared log links.'
                   }
                 </p>
               </div>
@@ -304,6 +304,8 @@ export function SecretDetail({ workspaceId, credentialId }: SecretDetailProps) {
       {!isPersonal && (
         <AddPeopleModal
           credentialId={credential.id}
+          kind='secret'
+          name={credential.displayName}
           open={isShareModalOpen}
           onOpenChange={setIsShareModalOpen}
         />

@@ -78,8 +78,7 @@ export interface NetSuiteGetRecordFormParams extends NetSuiteAuthParams, NetSuit
 }
 
 export interface NetSuiteGetSelectOptionsParams
-  extends NetSuiteAuthParams,
-    NetSuitePaginationParams {
+  extends NetSuiteAuthParams, NetSuitePaginationParams {
   recordType: string
   fields: string
   recordId?: string

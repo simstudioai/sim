@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo } from 'react'
+import { type ReactNode, useMemo, useState } from 'react'
 import { Avatar, Chip, ChipLink, ChipSwitch, OverflowText, toast } from '@sim/emcn'
 import { Mic } from '@sim/emcn/icons'
 import Link from 'next/link'
@@ -8,13 +8,18 @@ import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import type { MeetingListItem } from '@/lib/api/contracts/meetings'
-import { isDesktopApp } from '@/lib/desktop'
-import { getMeetingRecorder } from '@/lib/desktop/meetings'
+import { explainNoRecorder, getMeetingRecorder } from '@/lib/desktop/meetings'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { MEETING_COLUMNS, MEETING_VIEWS } from '@/app/o/[organizationId]/meetings/columns'
+import { copyMeetingLink } from '@/app/o/[organizationId]/meetings/copy-meeting-link'
+import { DeleteMeetingModal } from '@/app/o/[organizationId]/meetings/delete-meeting-modal'
 import { formatMeetingDate, formatMeetingLength } from '@/app/o/[organizationId]/meetings/format'
+import { MeetingContextMenu } from '@/app/o/[organizationId]/meetings/meeting-context-menu'
 import { MeetingStatus } from '@/app/o/[organizationId]/meetings/meeting-status'
+import { MeetingsEmptyGraphic } from '@/app/o/[organizationId]/meetings/meetings-empty-graphic'
+import { NO_RECORDER } from '@/app/o/[organizationId]/meetings/recording'
 import { meetingsParsers, meetingsUrlKeys } from '@/app/o/[organizationId]/meetings/search-params'
+import { ShareMeetingModal } from '@/app/o/[organizationId]/meetings/share-meeting-modal'
 import { useRecordMeeting } from '@/app/o/[organizationId]/meetings/use-record-meeting'
 import { ResourceLoadError } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
 import {
@@ -22,11 +27,13 @@ import {
   type ResourceRow,
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import {
+  isRecording,
   isRefused,
   type MeetingView,
   useMeetings,
   useRestoreMeeting,
 } from '@/hooks/queries/meetings'
+import { useContextMenu } from '@/hooks/use-context-menu'
 
 interface RestoreMeetingProps {
   organizationId: string
@@ -57,30 +64,30 @@ interface MeetingsEmptyProps {
 }
 
 function MeetingsEmpty({ view, recordBlocked, onRecord }: MeetingsEmptyProps) {
-  if (view === 'deleted') return <EmptyState title='No deleted meetings' />
+  const graphic = <MeetingsEmptyGraphic />
+  if (view === 'deleted') return <EmptyState graphic={graphic} title='No deleted meetings' />
   if (view === 'shared')
-    return <EmptyState title='Meetings people share with you will appear here' />
-  return getMeetingRecorder() ? (
+    return <EmptyState graphic={graphic} title='Meetings people share with you will appear here' />
+  const noRecorder = getMeetingRecorder() ? null : explainNoRecorder()
+  let action: ReactNode
+  if (recordBlocked === undefined && !noRecorder)
+    action = (
+      <Chip variant='primary' onClick={onRecord}>
+        Record
+      </Chip>
+    )
+  else if (recordBlocked === undefined && noRecorder === 'browser')
+    action = (
+      <ChipLink variant='primary' href='/api/desktop/update/download' prefetch={false}>
+        Download Sim Desktop
+      </ChipLink>
+    )
+  return (
     <EmptyState
+      graphic={graphic}
       title='Your meetings will appear here'
-      description={recordBlocked}
-      action={
-        <Chip variant='primary' disabled={recordBlocked !== undefined} onClick={onRecord}>
-          Record
-        </Chip>
-      }
-    />
-  ) : (
-    <EmptyState
-      title='Your meetings will appear here'
-      description='Record your first meeting in Sim Desktop'
-      action={
-        isDesktopApp() ? undefined : (
-          <ChipLink variant='primary' href='/api/desktop/update/download' prefetch={false}>
-            Download Sim Desktop
-          </ChipLink>
-        )
-      }
+      description={recordBlocked ?? (noRecorder ? NO_RECORDER[noRecorder] : undefined)}
+      action={action}
     />
   )
 }
@@ -96,7 +103,25 @@ export function Meetings({ organizationId }: MeetingsProps) {
   const meetings = useMeetings(organizationId, view)
   const { action, modal, start } = useRecordMeeting(organizationId)
 
+  const contextMenu = useContextMenu()
+  const [menuMeetingId, setMenuMeetingId] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState<MeetingListItem | null>(null)
+  /** The meeting last shared here, kept mounted so an email that failed is offered again. */
+  const [shared, setShared] = useState<MeetingListItem | null>(null)
+  const [sharing, setSharing] = useState(false)
+
   const pages = isRefused(meetings.error) ? undefined : meetings.data?.pages
+  const meetingsById = useMemo(
+    () => new Map((pages ?? []).flatMap((page) => page.meetings).map((m) => [m.id, m])),
+    [pages]
+  )
+  const menuMeeting = menuMeetingId ? meetingsById.get(menuMeetingId) : undefined
+  // A meeting can leave the list while its menu is open; forgetting it keeps the menu from
+  // reappearing at the old position.
+  if (menuMeetingId && !menuMeeting) setMenuMeetingId(null)
+  const menuPath = menuMeeting && organizationRoutes(organizationId).meeting(menuMeeting.id)
+  const canManageMenuMeeting =
+    menuMeeting !== undefined && view === 'mine' && !isRecording(menuMeeting.status)
   const rows: ResourceRow[] = useMemo(() => {
     const { meeting: meetingHref } = organizationRoutes(organizationId)
     return (pages ?? []).flatMap((page) =>
@@ -104,8 +129,9 @@ export function Meetings({ organizationId }: MeetingsProps) {
         id: meeting.id,
         cells: {
           title: {
+            label: meeting.title,
             content: (
-              <span className='flex min-w-0 items-center gap-2 text-[var(--text-body)] text-sm'>
+              <span className='flex min-w-0 items-center gap-2 text-sm text-[var(--text-body)]'>
                 {view === 'deleted' ? (
                   <>
                     <OverflowText label={meeting.title} />
@@ -117,7 +143,7 @@ export function Meetings({ organizationId }: MeetingsProps) {
                       href={meetingHref(meeting.id)}
                       prefetch={false}
                       onClick={(event) => event.stopPropagation()}
-                      className='min-w-0 rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-[var(--brand-secondary)]'
+                      className='min-w-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-secondary)]'
                     >
                       <OverflowText label={meeting.title} focusTarget='nearest-interactive' />
                     </Link>
@@ -161,6 +187,15 @@ export function Meetings({ organizationId }: MeetingsProps) {
             ? undefined
             : (meetingId) => router.push(organizationRoutes(organizationId).meeting(meetingId))
         }
+        onRowContextMenu={
+          view === 'deleted'
+            ? undefined
+            : (event, meetingId) => {
+                if (!meetingsById.has(meetingId)) return
+                setMenuMeetingId(meetingId)
+                contextMenu.handleContextMenu(event)
+              }
+        }
         onLoadMore={() => void meetings.fetchNextPage()}
         hasMore={meetings.hasNextPage}
         isLoadingMore={meetings.isFetchingNextPage}
@@ -181,6 +216,40 @@ export function Meetings({ organizationId }: MeetingsProps) {
           )
         }
       />
+      {menuMeeting && menuPath && (
+        <MeetingContextMenu
+          isOpen={contextMenu.isOpen}
+          position={contextMenu.position}
+          onClose={contextMenu.closeMenu}
+          onOpen={() => router.push(menuPath)}
+          onCopyLink={() => void copyMeetingLink(organizationId, menuMeeting.id)}
+          onShare={
+            canManageMenuMeeting
+              ? () => {
+                  setShared(menuMeeting)
+                  setSharing(true)
+                }
+              : undefined
+          }
+          onDelete={canManageMenuMeeting ? () => setDeleting(menuMeeting) : undefined}
+        />
+      )}
+      {shared && (
+        <ShareMeetingModal
+          key={shared.id}
+          organizationId={organizationId}
+          meeting={shared}
+          open={sharing}
+          onClose={() => setSharing(false)}
+        />
+      )}
+      {deleting && (
+        <DeleteMeetingModal
+          organizationId={organizationId}
+          meeting={deleting}
+          onClose={() => setDeleting(null)}
+        />
+      )}
       {modal}
     </Resource>
   )

@@ -1233,6 +1233,18 @@
             }
           },
           {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "description": "Which connectors to list: connected ones (`live`), or deleted ones whose documents can still be restored (`restorable`).",
+            "schema": {
+              "default": "live",
+              "description": "Which connectors to list: connected ones (`live`), or deleted ones whose documents can still be restored (`restorable`).",
+              "type": "string",
+              "enum": ["live", "restorable"]
+            }
+          },
+          {
             "name": "sortBy",
             "in": "query",
             "required": false,
@@ -1321,6 +1333,7 @@
                           "lastSyncDocCount": 42,
                           "nextSyncAt": "2026-06-21T14:02:11.000Z",
                           "consecutiveFailures": 0,
+                          "restorableUntil": null,
                           "createdAt": "2026-06-01T09:14:00.000Z",
                           "updatedAt": "2026-06-20T14:02:11.000Z"
                         }
@@ -1447,6 +1460,7 @@
                         "lastSyncDocCount": 42,
                         "nextSyncAt": "2026-06-21T14:02:11.000Z",
                         "consecutiveFailures": 0,
+                        "restorableUntil": null,
                         "createdAt": "2026-06-01T09:14:00.000Z",
                         "updatedAt": "2026-06-20T14:02:11.000Z"
                       }
@@ -1580,6 +1594,7 @@
                         "lastSyncDocCount": 42,
                         "nextSyncAt": "2026-06-21T14:02:11.000Z",
                         "consecutiveFailures": 0,
+                        "restorableUntil": null,
                         "createdAt": "2026-06-01T09:14:00.000Z",
                         "updatedAt": "2026-06-20T14:02:11.000Z",
                         "syncLogs": []
@@ -1711,6 +1726,7 @@
                         "lastSyncDocCount": 42,
                         "nextSyncAt": "2026-06-21T14:02:11.000Z",
                         "consecutiveFailures": 0,
+                        "restorableUntil": null,
                         "createdAt": "2026-06-01T09:14:00.000Z",
                         "updatedAt": "2026-06-20T14:03:00.000Z"
                       }
@@ -1755,7 +1771,7 @@
       "delete": {
         "operationId": "deleteKnowledgeConnector",
         "summary": "Delete knowledge connector",
-        "description": "Delete a connector and optionally its synchronized documents. Documents are retained by default. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "description": "Delete a connector and optionally its synchronized documents. Documents are retained by default: when the organization's retention policy holds them, they are hidden until `restorableUntil` and can be brought back with the restore operation, and otherwise they remain as standalone documents. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
         "x-sim-operation": "knowledge.connectors.delete",
         "x-oauth-scope": "api:write",
         "tags": ["Knowledge Bases"],
@@ -1840,7 +1856,8 @@
                         "id": "kc-9f8e7d6c",
                         "deleted": true,
                         "documentsDeleted": 0,
-                        "documentsKept": 42
+                        "documentsKept": 42,
+                        "restorableUntil": "2026-07-20T14:03:00.000Z"
                       }
                     }
                   }
@@ -1859,6 +1876,132 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v2/knowledge/{knowledgeBaseId}/connectors/{connectorId}/restore": {
+      "post": {
+        "operationId": "restoreKnowledgeConnector",
+        "summary": "Restore knowledge connector",
+        "description": "Reconnect a connector deleted while the organization's retention policy held its documents. Its documents become readable again and it resumes syncing on the next scheduler pass. Restoring a connector that is already connected succeeds without changing it. Fails with 409 once `restorableUntil` has passed. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "x-sim-operation": "knowledge.connectors.restore",
+        "x-oauth-scope": "api:write",
+        "tags": ["Knowledge Bases"],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauthBearer": ["api:write"]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "connectorId",
+            "in": "path",
+            "required": true,
+            "description": "Connector selected for the operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Connector selected for the operation."
+            }
+          },
+          {
+            "name": "knowledgeBaseId",
+            "in": "path",
+            "required": true,
+            "description": "Knowledge base that owns the connector.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Knowledge base that owns the connector."
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Workspace scope.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreKnowledgeConnectorRequest"
+              },
+              "examples": {
+                "example1": {
+                  "summary": "Request example 1",
+                  "value": {
+                    "workspaceId": "a91c4b2e-6d3f-4e8a-b5c7-0d9e2f1a8c64"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The connector and its documents were restored.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2KnowledgeConnectorRestoreResponse"
+                },
+                "examples": {
+                  "example1": {
+                    "summary": "Response example 1",
+                    "value": {
+                      "data": {
+                        "id": "kc-9f8e7d6c",
+                        "restored": true,
+                        "status": "active"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
@@ -6110,6 +6253,7 @@
           "PRINCIPAL_KIND_NOT_PERMITTED",
           "ORGANIZATION_MEMBERSHIP_REQUIRED",
           "ORGANIZATION_ADMIN_REQUIRED",
+          "PLATFORM_SEAT_REQUIRED",
           "ENTERPRISE_PLAN_REQUIRED",
           "SSO_DISABLED",
           "SSO_DOMAIN_NOT_VERIFIED",
@@ -6131,7 +6275,9 @@
           "INTEGRATION_NOT_ALLOWED",
           "INSUFFICIENT_SCOPE",
           "READ_ONLY_API_KEY",
-          "SCIM_MANAGED_MEMBERSHIP"
+          "API_KEY_SCOPE_REQUIRED",
+          "SCIM_MANAGED_MEMBERSHIP",
+          "TRANSCRIPT_UNAVAILABLE"
         ],
         "title": "Forbidden detail code",
         "description": "Stable cause code for an actionable `403` response."
@@ -7128,6 +7274,19 @@
             "maximum": 9007199254740991,
             "description": "Number of consecutive synchronization failures."
           },
+          "restorableUntil": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a connector deleted while the organization's retention policy held its documents: when they are deleted unless it is restored first. Null for a connected connector."
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -7155,6 +7314,7 @@
           "lastSyncDocCount",
           "nextSyncAt",
           "consecutiveFailures",
+          "restorableUntil",
           "createdAt",
           "updatedAt"
         ],
@@ -7207,6 +7367,7 @@
                 "lastSyncDocCount": 42,
                 "nextSyncAt": "2026-06-21T14:02:11.000Z",
                 "consecutiveFailures": 0,
+                "restorableUntil": null,
                 "createdAt": "2026-06-01T09:14:00.000Z",
                 "updatedAt": "2026-06-20T14:02:11.000Z"
               }
@@ -7245,6 +7406,7 @@
               "lastSyncDocCount": 42,
               "nextSyncAt": "2026-06-21T14:02:11.000Z",
               "consecutiveFailures": 0,
+              "restorableUntil": null,
               "createdAt": "2026-06-01T09:14:00.000Z",
               "updatedAt": "2026-06-20T14:02:11.000Z"
             }
@@ -7526,6 +7688,19 @@
             "maximum": 9007199254740991,
             "description": "Number of consecutive synchronization failures."
           },
+          "restorableUntil": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a connector deleted while the organization's retention policy held its documents: when they are deleted unless it is restored first. Null for a connected connector."
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -7560,6 +7735,7 @@
           "lastSyncDocCount",
           "nextSyncAt",
           "consecutiveFailures",
+          "restorableUntil",
           "createdAt",
           "updatedAt",
           "syncLogs"
@@ -7598,6 +7774,7 @@
               "lastSyncDocCount": 42,
               "nextSyncAt": "2026-06-21T14:02:11.000Z",
               "consecutiveFailures": 0,
+              "restorableUntil": null,
               "createdAt": "2026-06-01T09:14:00.000Z",
               "updatedAt": "2026-06-20T14:02:11.000Z",
               "syncLogs": []
@@ -7635,6 +7812,7 @@
               "lastSyncDocCount": 42,
               "nextSyncAt": "2026-06-21T14:02:11.000Z",
               "consecutiveFailures": 0,
+              "restorableUntil": null,
               "createdAt": "2026-06-01T09:14:00.000Z",
               "updatedAt": "2026-06-20T14:03:00.000Z"
             }
@@ -7707,9 +7885,20 @@
             "minimum": 0,
             "maximum": 9007199254740991,
             "description": "Connector documents retained."
+          },
+          "restorableUntil": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the retained documents are deleted unless the connector is restored first. Null when the organization's retention policy does not hold them, so they remain as standalone documents."
           }
         },
-        "required": ["id", "deleted", "documentsDeleted", "documentsKept"],
+        "required": ["id", "deleted", "documentsDeleted", "documentsKept", "restorableUntil"],
         "additionalProperties": false,
         "title": "Knowledge connector deletion data",
         "description": "Connector deletion acknowledgement and affected document counts."
@@ -7732,8 +7921,75 @@
               "id": "kc-9f8e7d6c",
               "deleted": true,
               "documentsDeleted": 0,
-              "documentsKept": 42
+              "documentsKept": 42,
+              "restorableUntil": "2026-07-20T14:03:00.000Z"
             }
+          }
+        ]
+      },
+      "V2KnowledgeConnectorRestoreData": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Restored connector identifier."
+          },
+          "restored": {
+            "type": "boolean",
+            "const": true,
+            "description": "Always true: the connector is connected, whether this request or an earlier one restored it."
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Connector status after the restore; a restored connector is `active` until its next sync starts."
+          }
+        },
+        "required": ["id", "restored", "status"],
+        "additionalProperties": false,
+        "title": "Knowledge connector restore data",
+        "description": "Acknowledgement that a disconnected connector and its documents were restored."
+      },
+      "V2KnowledgeConnectorRestoreResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Response data.",
+            "$ref": "#/components/schemas/V2KnowledgeConnectorRestoreData"
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false,
+        "title": "Knowledge connector restore response",
+        "description": "Acknowledgement that the connector was restored.",
+        "examples": [
+          {
+            "data": {
+              "id": "kc-9f8e7d6c",
+              "restored": true,
+              "status": "active"
+            }
+          }
+        ]
+      },
+      "RestoreKnowledgeConnectorRequest": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "Workspace that owns the knowledge base."
+          }
+        },
+        "required": ["workspaceId"],
+        "additionalProperties": false,
+        "title": "Restore knowledge connector request",
+        "description": "Workspace scope.",
+        "examples": [
+          {
+            "workspaceId": "a91c4b2e-6d3f-4e8a-b5c7-0d9e2f1a8c64"
           }
         ]
       },
@@ -8443,6 +8699,19 @@
             "format": "date-time",
             "examples": ["2025-06-18T16:45:00Z"]
           },
+          "lastUsedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ISO 8601 timestamp when the document content was last returned to a person or an agent (a search hit, a chunk, or its original file), updated at most once a day; null if not since tracking began.",
+            "format": "date-time",
+            "examples": ["2025-07-02T09:15:00Z"]
+          },
           "tags": {
             "type": "object",
             "propertyNames": {
@@ -8486,6 +8755,7 @@
           "characterCount",
           "enabled",
           "createdAt",
+          "lastUsedAt",
           "tags"
         ],
         "additionalProperties": false,
@@ -8673,6 +8943,19 @@
             "description": "ISO 8601 timestamp when the document was uploaded, or null.",
             "format": "date-time",
             "examples": ["2025-06-18T16:45:00Z"]
+          },
+          "lastUsedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ISO 8601 timestamp when the document content was last returned to a person or an agent (a search hit, a chunk, or its original file), updated at most once a day; null if not since tracking began.",
+            "format": "date-time",
+            "examples": ["2025-07-02T09:15:00Z"]
           }
         },
         "required": [
@@ -8686,7 +8969,8 @@
           "tokenCount",
           "characterCount",
           "enabled",
-          "createdAt"
+          "createdAt",
+          "lastUsedAt"
         ],
         "additionalProperties": false,
         "title": "Knowledge document summary",
@@ -9066,6 +9350,19 @@
             "format": "date-time",
             "examples": ["2025-06-18T16:45:00Z"]
           },
+          "lastUsedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ISO 8601 timestamp when the document content was last returned to a person or an agent (a search hit, a chunk, or its original file), updated at most once a day; null if not since tracking began.",
+            "format": "date-time",
+            "examples": ["2025-07-02T09:15:00Z"]
+          },
           "tags": {
             "type": "object",
             "propertyNames": {
@@ -9179,6 +9476,7 @@
           "characterCount",
           "enabled",
           "createdAt",
+          "lastUsedAt",
           "tags",
           "processingError",
           "processingStartedAt",

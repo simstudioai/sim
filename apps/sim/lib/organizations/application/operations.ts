@@ -32,6 +32,24 @@ export const organizationOperations = {
     oauthScope: 'api:read',
   }),
   /**
+   * permission-group-exempt: the inactive workspace report is an administrator's organization setting, governed by role.
+   */
+  readInactiveWorkspaceReport: defineOrganizationOperation({
+    id: 'organizations.inactive_workspace_report.read',
+    minimumRole: 'admin',
+    capability: 'none',
+    principalKinds: ['session'],
+  }),
+  /**
+   * permission-group-exempt: the inactive workspace report is an administrator's organization setting, governed by role.
+   */
+  setInactiveWorkspaceReport: defineOrganizationOperation({
+    id: 'organizations.inactive_workspace_report.set',
+    minimumRole: 'admin',
+    capability: 'none',
+    principalKinds: ['session'],
+  }),
+  /**
    * permission-group-exempt: administrators create workspaces on the organization's behalf; `workspace.create` governs members creating their own.
    */
   createWorkspace: defineOrganizationOperation({
@@ -223,6 +241,24 @@ export const organizationSecurityOperations = {
   // permission-group-exempt: the sign-in policy requires a current administrator session and Enterprise entitlement.
   setTwoFactorPolicy: defineOrganizationOperation({
     id: 'organizations.two_factor_policy.set',
+    minimumRole: 'admin',
+    principalKinds: ['session'],
+    capability: 'none',
+  }),
+} as const
+
+/** The OAuth apps members connected to Sim Search, which an organization admin reviews and revokes. */
+export const organizationSearchAppOperations = {
+  // permission-group-exempt: reviewing members' connected apps is governed by the admin role.
+  list: defineOrganizationOperation({
+    id: 'organizations.search_apps.list',
+    minimumRole: 'admin',
+    principalKinds: ['session'],
+    capability: 'none',
+  }),
+  // permission-group-exempt: revoking members' app grants is governed by the admin role.
+  revoke: defineOrganizationOperation({
+    id: 'organizations.search_apps.revoke',
     minimumRole: 'admin',
     principalKinds: ['session'],
     capability: 'none',

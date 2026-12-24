@@ -1,19 +1,30 @@
-import { member, user, workspace } from '@sim/db/schema'
+import { invitation, member, scimConnection, scimUser, user, workspace } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
-import { and, eq, isNull } from 'drizzle-orm'
-import { acquireOrganizationUserMutationLocks } from '@/lib/billing/organizations/membership'
+import { and, eq, inArray, isNull } from 'drizzle-orm'
+import { cancelPendingAccessRequestsTx } from '@/lib/access-requests/filing'
+import {
+  acquireOrganizationUserMutationLocks,
+  admitMemberToSeatTx,
+  endOrganizationWorkspaceAccessTx,
+  type OrganizationLockMode,
+} from '@/lib/billing/organizations/membership'
+import { MEMBER_BILLING_RECONCILIATION_EVENT_TYPE } from '@/lib/billing/organizations/membership-reconciliation-event'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
-import { type StoppedRun, stopLiveRunsTx } from '@/lib/mothership/async-runs/repository'
+import { endRecordingOnLeaving } from '@/lib/meetings/recording'
+import { stopLiveRunsTx, type StoppedRun } from '@/lib/mothership/async-runs/repository'
 import { revokeUserSessionsTx } from '@/lib/organizations/members/revocation'
+import { assertRoleFitsSeatClass } from '@/lib/organizations/members/seat-class'
+import { SCIM_DEFERRED_PROJECTION_EVENT } from '@/lib/scim/projection/events'
 import { stopRunsWithoutWorkspaceAccessTx } from '@/lib/workspaces/access/workspace-access'
 
 const logger = createLogger('OrganizationMemberLifecycle')
 
 /**
  * Member lifecycle primitives shared by the settings UI and directory
- * provisioning: suspension, and role changes. Removal lives with the billing
+ * provisioning: suspension, role changes, and seat class changes. Removal lives with the billing
  * membership primitives; live-access revocation lives in `revocation.ts`.
  */
 
@@ -44,11 +55,22 @@ export interface SuspendMemberResult {
  */
 export async function suspendMemberTx(
   tx: DbTransaction,
-  params: { userId: string; organizationId: string; source: SuspensionSource }
+  params: {
+    userId: string
+    organizationId: string
+    source: SuspensionSource
+    /**
+     * `shared` is enough: suspension changes one person, its owner guard reads a role only the
+     * exclusive lock changes, and it is ordered against that person's run admissions by their
+     * user row. A caller already holding the lock shared must pass it, never upgrade.
+     */
+    organizationLock?: OrganizationLockMode
+  }
 ): Promise<SuspendMemberResult> {
   await acquireOrganizationUserMutationLocks(tx, {
     userId: params.userId,
     organizationIds: [params.organizationId],
+    organizationLock: params.organizationLock,
   })
 
   const [membership] = await tx
@@ -127,7 +149,7 @@ export async function changeMemberRoleTx(
   })
 
   const [current] = await tx
-    .select({ id: member.id, role: member.role })
+    .select({ id: member.id, role: member.role, seatClass: member.seatClass })
     .from(member)
     .where(and(eq(member.organizationId, params.organizationId), eq(member.userId, params.userId)))
     .limit(1)
@@ -137,6 +159,7 @@ export async function changeMemberRoleTx(
     throw new OrchestrationError('conflict', 'The organization owner’s role cannot be changed')
   }
   if (current.role === params.role) return { changed: false, role: current.role }
+  assertRoleFitsSeatClass(params.role, current.seatClass)
 
   await tx.update(member).set({ role: params.role }).where(eq(member.id, current.id))
   /** An organization admin holds derived access to every organization workspace; a demotion ends it. */
@@ -160,4 +183,130 @@ export async function changeMemberRoleTx(
     to: params.role,
   })
   return { changed: true, from: current.role, to: params.role, stoppedRuns }
+}
+
+export interface ChangeMemberSeatClassResult {
+  changed: boolean
+  /** Deliver these durable Stops only after the change commits. */
+  stoppedRuns: StoppedRun[]
+}
+
+/**
+ * Switches a member between a platform seat and Search-only. They stay a member throughout, with
+ * their sessions, Search connections, and directory record.
+ *
+ * To `platform` takes a seat as a join does, or is refused as one. To `search` ends their access to
+ * the organization's workspaces as leaving does, handing what they own there to the organization
+ * owner and retiring their member workspace, and deletes nothing: the workspace comes back with a
+ * platform seat. Either way their own plan is settled afterwards, since the organization covers
+ * platform members only.
+ *
+ * The caller holds the locks of `withInvitationSafeOrganizationAccessMutation` for `search`, which
+ * names `access`, and reconciles the organization's seats after commit.
+ */
+export async function changeMemberSeatClassTx(
+  tx: DbTransaction,
+  params: { organizationId: string; userId: string } & (
+    | { seatClass: 'platform' }
+    | { seatClass: 'search'; access: { workspaceIds: string[]; invitationIds: string[] } }
+  )
+): Promise<ChangeMemberSeatClassResult> {
+  const { organizationId, userId, seatClass } = params
+  await acquireOrganizationUserMutationLocks(tx, { userId, organizationIds: [organizationId] })
+  /** Held against writers of workspace access, which take this row before they grant any. */
+  const [current] = await tx
+    .select({ id: member.id, role: member.role, seatClass: member.seatClass })
+    .from(member)
+    .where(and(eq(member.organizationId, organizationId), eq(member.userId, userId)))
+    .for('update')
+    .limit(1)
+  if (!current) throw new OrchestrationError('not_found', 'Member not found')
+  assertRoleFitsSeatClass(current.role, seatClass)
+  if (current.seatClass === seatClass) {
+    return { changed: false, stoppedRuns: [] }
+  }
+
+  if (params.seatClass === 'platform') await admitMemberToSeatTx(tx, { userId, organizationId })
+  await tx.update(member).set({ seatClass }).where(eq(member.id, current.id))
+  const stoppedRuns =
+    params.seatClass === 'search'
+      ? await endPlatformAccessTx(tx, { organizationId, userId, ...params.access })
+      : []
+  if (params.seatClass === 'platform') await queueDirectoryAccessTx(tx, { organizationId, userId })
+  await enqueueOutboxEvent(tx, MEMBER_BILLING_RECONCILIATION_EVENT_TYPE, {
+    userId,
+    organizationId,
+  })
+  logger.info('Changed organization member seat class', {
+    organizationId,
+    userId,
+    from: current.seatClass,
+    to: seatClass,
+  })
+  return { changed: true, stoppedRuns }
+}
+
+/** Gives back what their directory groups map to, rather than leaving it for the next full pass. */
+async function queueDirectoryAccessTx(
+  tx: DbTransaction,
+  { organizationId, userId }: { organizationId: string; userId: string }
+): Promise<void> {
+  const provisioned = await tx
+    .select({ connectionId: scimUser.connectionId, scimUserId: scimUser.id })
+    .from(scimUser)
+    .innerJoin(scimConnection, eq(scimConnection.id, scimUser.connectionId))
+    .where(and(eq(scimConnection.organizationId, organizationId), eq(scimUser.userId, userId)))
+  for (const { connectionId, scimUserId } of provisioned) {
+    await enqueueOutboxEvent(tx, SCIM_DEFERRED_PROJECTION_EVENT, {
+      connectionId,
+      organizationId,
+      scimUserIds: [scimUserId],
+    })
+  }
+}
+
+/** What a new Search-only member loses: workspaces, what would add them to one, and Meetings. */
+async function endPlatformAccessTx(
+  tx: DbTransaction,
+  {
+    organizationId,
+    userId,
+    workspaceIds,
+    invitationIds,
+  }: { organizationId: string; userId: string; workspaceIds: string[]; invitationIds: string[] }
+): Promise<StoppedRun[]> {
+  const now = new Date()
+  await endRecordingOnLeaving(tx, { organizationId, userId }, now)
+  await endOrganizationWorkspaceAccessTx({
+    tx,
+    userId,
+    organizationId,
+    workspaceIds,
+    membership: 'stays',
+  })
+  /** After the handoff, as removal orders them: deleting a workspace locks it before these. */
+  if (invitationIds.length > 0) {
+    await tx
+      .update(invitation)
+      .set({ status: 'cancelled', updatedAt: now })
+      .where(
+        and(
+          inArray(invitation.id, invitationIds),
+          eq(invitation.organizationId, organizationId),
+          eq(invitation.status, 'pending')
+        )
+      )
+  }
+  if (workspaceIds.length > 0) {
+    await cancelPendingAccessRequestsTx(tx, {
+      organizationId,
+      workspaceIds,
+      requesterId: userId,
+      reason: 'They became a Search-only member.',
+    })
+  }
+  return [
+    ...(await stopLiveRunsTx(tx, { userId, organizationId })),
+    ...(await stopLiveRunsTx(tx, { userId, workspaceIds })),
+  ]
 }

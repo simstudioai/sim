@@ -2,7 +2,7 @@ import { join } from 'node:path'
 import type { BrowserWindow, IpcMainEvent, IpcMainInvokeEvent, WebContents } from 'electron'
 import { screen } from 'electron'
 import { createHostedPanel, type HostedPanelHost } from '@/main/hosted-panel'
-import type { MeetingTarget } from '@/main/meetings/client'
+import { meetingRoute, type MeetingTarget } from '@/main/meetings/client'
 import { isAppOrigin } from '@/main/navigation'
 
 const WIDTH = 400
@@ -10,6 +10,8 @@ const HEIGHT = 620
 const MIN_WIDTH = 340
 const MIN_HEIGHT = 400
 const MARGIN = 16
+/** How long a page being closed has to put away what it has not sent. */
+const CLOSE_TIMEOUT_MS = 2_000
 
 interface MeetingWindowDeps extends HostedPanelHost {
   origin: () => string
@@ -18,13 +20,20 @@ interface MeetingWindowDeps extends HostedPanelHost {
   openPage(route: string): void
   onAnswer(): void
   onShown(): void
-  /** Its page shrank it to the pill. */
-  onMinimized(): void
+  /** Its page, or a shortcut, hid it. */
+  onHidden(): void
+  /** It was closed other than by Sim exiting, as by its close button. */
+  onClosed(): void
 }
 
 /**
  * The floating window of a meeting being recorded: a page of Sim's that can also control the
  * recording, as `window.simMeetingWindow`. Closing or reloading it never touches the recording.
+ *
+ * Its page holds the person's notes, and what they typed may not have reached Sim yet. That never
+ * stops them from closing it: it is hidden instead, and goes on sending. Where the page itself has
+ * to go, it goes without asking, since it keeps unsent notes on this Mac and sends them when the
+ * meeting is next opened.
  */
 export class MeetingWindow {
   private win: BrowserWindow | null = null
@@ -49,7 +58,7 @@ export class MeetingWindow {
     }
     this.meeting = meeting
     const target = win ?? this.create()
-    void target.loadURL(`${this.deps.origin()}${this.route(meeting)}/live`).catch(() => {})
+    void target.loadURL(`${this.deps.origin()}${meetingRoute(meeting)}/live`).catch(() => {})
     if (win) win.show()
   }
 
@@ -61,14 +70,18 @@ export class MeetingWindow {
     const { win } = this
     this.win = null
     this.meeting = null
-    win?.destroy()
-  }
-
-  private route({ organizationId, id }: MeetingTarget): string {
-    return `/o/${encodeURIComponent(organizationId)}/meetings/${encodeURIComponent(id)}`
+    if (!win || win.isDestroyed()) return
+    win.hide()
+    // Closed rather than destroyed, so that its page is told and can keep what it has not sent.
+    const hung = setTimeout(() => {
+      if (!win.isDestroyed()) win.destroy()
+    }, CLOSE_TIMEOUT_MS)
+    win.once('closed', () => clearTimeout(hung))
+    win.close()
   }
 
   private create(): BrowserWindow {
+    let closing = false
     const win = createHostedPanel(this.deps, {
       bounds: this.bounds(),
       minWidth: MIN_WIDTH,
@@ -77,12 +90,30 @@ export class MeetingWindow {
       onReady: (panel) => panel.show(),
       onClosed: () => {
         if (this.win === win) this.win = null
+        if (!this.deps.windowPolicy.isExitCommitted()) this.deps.onClosed()
       },
       onLoadFailed: () => this.showPageInstead(win),
+      onUnsavedLeave: (panel, event) => {
+        const closedByPerson =
+          closing && this.win === panel && !this.deps.windowPolicy.isExitCommitted()
+        if (!closedByPerson) {
+          event.preventDefault()
+          return
+        }
+        closing = false
+        panel.hide()
+      },
     })
     this.win = win
     win.on('show', () => {
       if (this.visible) this.deps.onShown()
+    })
+    win.on('close', () => {
+      closing = true
+    })
+    // Closing can hide it first, as on Windows; that is `onClosed`'s to answer.
+    win.on('hide', () => {
+      if (!closing && this.win === win) this.deps.onHidden()
     })
     const { webContents } = win
     // A Sim without this page has the meeting's own, which does everything but float.
@@ -93,9 +124,10 @@ export class MeetingWindow {
       event.senderFrame === webContents.mainFrame &&
       isAppOrigin(event.senderFrame?.url ?? '', this.deps.origin())
     webContents.ipc.on('meeting-window:minimize', (event) => {
-      if (!mine(event)) return
-      win.hide()
-      this.deps.onMinimized()
+      if (mine(event)) win.hide()
+    })
+    webContents.ipc.on('meeting-window:open-page', (event) => {
+      if (mine(event)) this.showPageInstead(win)
     })
     webContents.ipc.handle('meeting-window:is-docked', (event) =>
       mine(event) ? this.deps.docked.get() : false
@@ -127,10 +159,11 @@ export class MeetingWindow {
     }
   }
 
+  /** Shows the meeting's page in Sim's main window, in place of this one. */
   private showPageInstead(win: BrowserWindow): void {
     const { meeting } = this
     if (this.win !== win || !meeting) return
     this.close()
-    this.deps.openPage(this.route(meeting))
+    this.deps.openPage(meetingRoute(meeting))
   }
 }

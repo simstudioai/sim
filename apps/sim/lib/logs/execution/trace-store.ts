@@ -14,6 +14,7 @@ import { FunctionalOutputsUnavailableError } from '@/lib/logs/execution/function
 import { getJsonByteSize } from '@/lib/logs/execution/json-byte-size'
 import { projectTraceSpansForSecrets } from '@/lib/logs/execution/trace-secret-projection'
 import { traceSpansHaveHandledErrors } from '@/lib/logs/execution/trace-spans/handled-errors'
+import { summarizeTraceSpansWithoutIo } from '@/lib/logs/execution/trace-spans/summarize'
 import type { TraceSpan } from '@/lib/logs/types'
 import {
   isResolvedSecretTraceProvenanceV1,
@@ -435,10 +436,25 @@ function projectLegacyExecutionDataForDisplay(
  */
 export async function materializeExecutionDataForDisplay(
   executionData: Record<string, unknown> | null | undefined,
-  context: TraceStoreReadContext
+  context: TraceStoreReadContext,
+  options: {
+    /**
+     * Drop each trace span's content before the display projection, for a view that shows only
+     * the span tree: the projection then never reads or redacts content it would discard.
+     */
+    omitTraceSpanContent?: boolean
+  } = {}
 ): Promise<Record<string, unknown>> {
   const materialized = await materializeExecutionData(executionData, context)
-  return projectExecutionDataForDisplay(materialized, context)
+  return projectExecutionDataForDisplay(
+    options.omitTraceSpanContent && Array.isArray(materialized.traceSpans)
+      ? {
+          ...materialized,
+          traceSpans: summarizeTraceSpansWithoutIo(materialized.traceSpans as TraceSpan[]),
+        }
+      : materialized,
+    context
+  )
 }
 
 /**

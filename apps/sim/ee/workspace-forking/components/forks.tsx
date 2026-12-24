@@ -30,12 +30,12 @@ import { ForkActivityPanel } from '@/ee/workspace-forking/components/fork-activi
 import { ForkSyncDefaultToggle } from '@/ee/workspace-forking/components/fork-sync-default-toggle/fork-sync-default-toggle'
 import { ForkSyncedWorkflows } from '@/ee/workspace-forking/components/fork-synced-workflows/fork-synced-workflows'
 import { ForkWorkspaceModal } from '@/ee/workspace-forking/components/fork-workspace-modal/fork-workspace-modal'
-import { useForkingAvailability } from '@/ee/workspace-forking/hooks/use-forking-available'
 import {
   useForkLineage,
   useRollbackFork,
   useUnlinkFork,
 } from '@/ee/workspace-forking/hooks/workspace-fork'
+import { useForkingAvailability } from '@/hooks/queries/fork-availability'
 import { useWorkspaceCreationPolicy, useWorkspacesQuery } from '@/hooks/queries/workspace'
 import { useSettingsNavigation } from '@/hooks/use-settings-navigation'
 import { useSettingsDirtyStore } from '@/stores/settings/dirty/store'
@@ -78,7 +78,7 @@ function ForkListRow({ name, actions }: ForkListRowProps) {
     <div className='flex items-center justify-between gap-3'>
       <FloatingOverflowText
         label={name}
-        className='block min-w-0 truncate text-[var(--text-body)] text-sm'
+        className='block min-w-0 truncate text-sm text-[var(--text-body)]'
       />
       <div className='flex shrink-0 items-center gap-1'>
         <RowActionsMenu label='Fork actions' actions={actions} />
@@ -108,7 +108,7 @@ function ForkActivityDetailView({
 }: ForkActivityDetailViewProps) {
   return (
     <SettingsPanel
-      back={{ text: 'Workspace Forks', icon: ArrowLeft, onSelect: onBack }}
+      back={{ text: 'Workspace forks', icon: ArrowLeft, onSelect: onBack }}
       title='Activity'
       actions={actions}
     >
@@ -134,7 +134,7 @@ export function Forks() {
   const router = useRouter()
   const workspaceId = params.workspaceId as string
 
-  const { canAdmin, isLoading: permissionsLoading } = useUserPermissionsContext()
+  const { canAdmin } = useUserPermissionsContext()
   const { billingEnabled } = useDeploymentShape()
   const { available: forkingAvailable, isLoading: availabilityLoading } =
     useForkingAvailability(workspaceId)
@@ -167,7 +167,6 @@ export function Forks() {
   const parent = lineage.data?.parent ?? null
   const forks = lineage.data?.children ?? []
   const undoableRun = lineage.data?.undoableRun ?? null
-  const gateLoading = availabilityLoading || permissionsLoading
 
   // Rollback undoes the last sync INTO this workspace, restoring each affected
   // workflow to its prior deployed version.
@@ -214,7 +213,7 @@ export function Forks() {
     }
   }
 
-  if (gateLoading) {
+  if (availabilityLoading) {
     return <SettingsPanel />
   }
 
@@ -280,7 +279,7 @@ export function Forks() {
                     variant: 'destructive',
                     onSelect: () => setConfirmRollbackOpen(true),
                     disabled: rollback.isPending,
-                    tooltip: `The last sync into this workspace (from ${undoableRun.otherName}) can be undone — it restores each workflow's prior deployed version.`,
+                    tooltip: `Undo the last sync from ${undoableRun.otherName}`,
                   },
                 ]
               : undefined
@@ -305,7 +304,7 @@ export function Forks() {
         >
           {lineage.isError ? (
             <div className='flex h-full flex-col items-center justify-center gap-2'>
-              <p className='text-[var(--text-muted)] text-sm leading-tight'>
+              <p className='text-sm leading-tight text-[var(--text-muted)]'>
                 {getErrorMessage(lineage.error, 'Failed to load forks')}
               </p>
             </div>
@@ -417,7 +416,7 @@ export function Forks() {
           pendingLabel: 'Disconnecting...',
         }}
       >
-        <div className='flex items-start gap-1.5 px-2 text-[var(--text-secondary)] text-caption'>
+        <div className='flex items-start gap-1.5 px-2 text-caption text-[var(--text-secondary)]'>
           <TriangleAlert className='mt-[1px] size-[14px] shrink-0' />
           <span>Their mappings and sync history will be deleted. This cannot be undone.</span>
         </div>
@@ -431,7 +430,7 @@ export function Forks() {
         text={[
           'This restores each affected workflow to its ',
           { text: 'prior deployed version', bold: true },
-          ' and removes workflows the sync created. Continue?',
+          ' and removes workflows the sync created.',
         ]}
         confirm={{
           label: 'Rollback',
@@ -440,7 +439,7 @@ export function Forks() {
           pendingLabel: 'Rolling back...',
         }}
       >
-        <div className='flex items-start gap-1.5 px-2 text-[var(--text-secondary)] text-caption'>
+        <div className='flex items-start gap-1.5 px-2 text-caption text-[var(--text-secondary)]'>
           <TriangleAlert className='mt-[1px] size-[14px] shrink-0' />
           <span>Copied resources are not removed.</span>
         </div>

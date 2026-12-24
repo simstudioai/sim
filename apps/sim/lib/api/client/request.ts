@@ -1,6 +1,6 @@
-import { ApiClientError } from '@/lib/api/client/errors'
 import { CLIENT_ID_HEADER, getClientId } from '@/lib/api/client-id'
 import { CLIENT_INFO_HEADER, getClientInfoHeader } from '@/lib/api/client-info'
+import { ApiClientError } from '@/lib/api/client/errors'
 import type {
   AnyApiRouteContract,
   ApiSchema,
@@ -163,9 +163,9 @@ function codeFromErrorBody(body: unknown): string | undefined {
 function isSchemaValidationError(error: unknown): boolean {
   return Boolean(
     error &&
-      typeof error === 'object' &&
-      'issues' in error &&
-      Array.isArray((error as { issues?: unknown }).issues)
+    typeof error === 'object' &&
+    'issues' in error &&
+    Array.isArray((error as { issues?: unknown }).issues)
   )
 }
 

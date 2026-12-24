@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { ChipConfirmModal, ChipCopyInput, Label, Switch, toast } from '@sim/emcn'
 import { isOrgAdminRole } from '@sim/platform-authz/predicates'
 import { getErrorMessage } from '@sim/utils/errors'
+import dynamic from 'next/dynamic'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import type { OrganizationTwoFactorPolicy } from '@/lib/api/contracts/organization'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
@@ -12,13 +13,21 @@ import {
   SettingsQueryErrorState,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
-import { SessionPolicySettings } from '@/ee/session-policy/components/session-policy-settings'
 import { useOrganizationSummary } from '@/hooks/queries/organization'
 import { useOrganizationNetwork } from '@/hooks/queries/organization-network'
 import {
   useOrganizationTwoFactorPolicy,
   useUpdateOrganizationTwoFactorPolicy,
 } from '@/hooks/queries/two-factor'
+
+/** Loaded only where session policies are offered. */
+const SessionPolicySettings = dynamic(
+  () =>
+    import('@/ee/session-policy/components/session-policy-settings').then(
+      (m) => m.SessionPolicySettings
+    ),
+  { loading: () => null }
+)
 
 interface OrganizationSecuritySettingsProps {
   organizationId: string
@@ -51,11 +60,11 @@ function membersPhrase(count: number): string {
 function describeTwoFactorPolicy(policy: OrganizationTwoFactorPolicy, canManage: boolean): string {
   if (!policy.isEntitled) {
     return policy.requireTwoFactor
-      ? 'Not enforced. This requires an Enterprise plan.'
-      : 'This requires an Enterprise plan.'
+      ? 'Not enforced. Requires an Enterprise plan.'
+      : 'Requires an Enterprise plan.'
   }
   if (canManage && !policy.requireTwoFactor && !policy.viewerHasTwoFactor) {
-    return 'Set up two-factor authentication on your own account in General settings before requiring it.'
+    return 'Set up two-factor authentication on your own account in General first.'
   }
   const missing = policy.membersWithoutTwoFactor
   if (missing === null) {
@@ -123,7 +132,7 @@ function OrganizationTwoFactorSection({ organizationId }: OrganizationSecuritySe
         <div className='flex items-center justify-between gap-3'>
           <div className='flex flex-col gap-1'>
             <Label htmlFor='require-two-factor'>Require two-factor authentication</Label>
-            <p className='text-[var(--text-muted)] text-caption'>
+            <p className='text-caption text-[var(--text-muted)]'>
               {describeTwoFactorPolicy(data, canManage)}
             </p>
           </div>
@@ -197,7 +206,7 @@ function OrganizationNetworkSection({ organizationId }: OrganizationSecuritySett
         />
       ) : data?.mode === 'gateway' && data.publicIps.length > 0 ? (
         <div className='flex flex-col gap-3'>
-          <p className='text-[var(--text-muted)] text-caption'>
+          <p className='text-caption text-[var(--text-muted)]'>
             Allowlist every address below for supported HTTPS connections.
           </p>
           <div className='flex flex-col gap-2'>
@@ -213,7 +222,7 @@ function OrganizationNetworkSection({ organizationId }: OrganizationSecuritySett
           </div>
         </div>
       ) : data ? (
-        <p role='status' className='text-[var(--text-muted)] text-sm'>
+        <p role='status' className='text-sm text-[var(--text-muted)]'>
           {data.mode === 'blocked'
             ? 'Supported HTTPS connections are paused.'
             : data.mode === 'gateway'

@@ -1,4 +1,4 @@
-import { member, session as sessionTable, user } from '@sim/db/schema'
+import { member, user } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import type { Session } from 'better-auth'
 import { APIError } from 'better-auth/api'
@@ -12,30 +12,16 @@ import { assertTwoFactorAllowsSession } from '@/lib/auth/two-factor/guard'
 
 const logger = createLogger('SessionHooks')
 
-/**
- * The least time between two slides of one session's expiry. Better Auth slides a session on any
- * read once its expiry is under `expiresIn - updateAge` away, and a session policy's clamp keeps it
- * there, so without this every read would rewrite the row and re-send the cookie. An hour keeps
- * idle timeouts accurate to the hour and leaves daily-slid 30-day sessions unchanged.
- */
-const SESSION_REFRESH_INTERVAL_MS = 60 * 60 * 1000
+/** Whose session each Better Auth request tried to create, keyed by the request's auth context. */
+const sessionSubjects = new WeakMap<object, string>()
 
 /**
- * Whether the session behind this token was created or slid within the refresh interval. It only
- * spares a slide, so when it cannot tell it answers no and the request goes on as it would have.
+ * The account a request's sign-in resolved to, known even when {@link prepareSessionForCreation}
+ * refused the session. A provider callback names no account of its own, so without this a refusal
+ * could not be attributed to anyone.
  */
-export async function wasSessionRefreshedRecently(token: string): Promise<boolean> {
-  try {
-    const [row] = await getAuthDatabase()
-      .select({ updatedAt: sessionTable.updatedAt })
-      .from(sessionTable)
-      .where(eq(sessionTable.token, token))
-      .limit(1)
-    return row !== undefined && Date.now() - row.updatedAt.getTime() < SESSION_REFRESH_INTERVAL_MS
-  } catch (error) {
-    logger.warn('Could not read when the session last slid', { error })
-    return false
-  }
+export function getSessionSubject(authContext: object): string | undefined {
+  return sessionSubjects.get(authContext)
 }
 
 /**
@@ -46,8 +32,9 @@ export async function wasSessionRefreshedRecently(token: string): Promise<boolea
  */
 export async function prepareSessionForCreation<T extends Session>(
   session: T,
-  context?: { path?: string } | null
+  context?: { path?: string; context?: object } | null
 ) {
+  if (context?.context) sessionSubjects.set(context.context, session.userId)
   const executor = getAuthDatabase()
   const accessControl = await getAccessControlConfig()
   const [sessionUser] = await executor

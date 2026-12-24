@@ -6,15 +6,8 @@ export type MappingTargetKind = ScimGroupMappingView['targetKind']
 export type WorkspacePermission = NonNullable<ScimGroupMappingView['permissionType']>
 
 export const TARGET_KIND_OPTIONS = [
-  { value: 'permission_group', label: 'Permission group' },
   { value: 'workspace', label: 'Workspace' },
   { value: 'org_role', label: 'Organization admin' },
-] as const
-
-export const PERMISSION_OPTIONS = [
-  { value: 'read', label: 'Read' },
-  { value: 'write', label: 'Write' },
-  { value: 'admin', label: 'Admin' },
 ] as const
 
 export const SETTING_TOGGLES = [
@@ -28,11 +21,6 @@ export const SETTING_TOGGLES = [
     label: 'Disable just-in-time provisioning',
     description:
       'Prevent SSO from adding new organization members. Existing members can still sign in.',
-  },
-  {
-    key: 'autoMapPermissionGroupsByName',
-    label: 'Match permission groups by name',
-    description: 'Map directory groups to existing permission groups with the same name.',
   },
 ] as const
 

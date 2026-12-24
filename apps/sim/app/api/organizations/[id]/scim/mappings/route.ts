@@ -35,4 +35,5 @@ export const POST = defineInternalJsonRoute({
   errorPolicy: internalOrchestrationErrorPolicy,
   mapInput: ({ params, body }) => ({ organizationId: params.id, ...body }),
   useCase: upsertScimGroupMapping,
+  present: ({ mapping, reconciledUsers }) => ({ mapping, reconciledUsers }),
 })

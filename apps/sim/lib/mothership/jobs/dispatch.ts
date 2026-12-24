@@ -56,6 +56,8 @@ function jobSecretAuthority(run: JobRun, userId: string): TurnSecretAuthority {
       mountedSecrets: run.secretScope === 'selected' ? run.mountedSecrets : [],
     },
     secretActorUserId: userId,
+    /** A scheduled Chat job is its owner's own request. */
+    userIsActing: true,
   }
 }
 

@@ -6,9 +6,9 @@ import {
   type GoogleCalendarEventRequestBody,
 } from '@/tools/google_calendar/types'
 import {
-  ATTACHMENTS_PARAM,
   applyEventOptions,
   applyEventType,
+  ATTACHMENTS_PARAM,
   buildEventCore,
   buildEventDetails,
   buildGoogleMeetConferenceData,
@@ -116,7 +116,7 @@ export const createTool: ToolConfig<GoogleCalendarCreateParams, GoogleCalendarCr
     sendUpdates: {
       type: 'string',
       required: false,
-      visibility: 'user-only',
+      visibility: 'user-or-llm',
       description: 'How to send updates to attendees: all, externalOnly, or none',
     },
     ...EVENT_OPTION_PARAMS,
@@ -211,6 +211,20 @@ export const createV2Tool: ToolConfig<GoogleCalendarCreateParams, GoogleCalendar
   description: 'Create a new event in Google Calendar.',
   version: '2.0.0',
   effect: 'write',
+  assistant: {
+    version: 1,
+    reviewFields: [
+      { name: 'calendarId', label: 'Calendar', target: true },
+      { name: 'summary', label: 'Title', editable: true },
+      { name: 'startDateTime', label: 'Starts', editable: true },
+      { name: 'endDateTime', label: 'Ends', editable: true },
+      { name: 'attendees', label: 'Guests', target: true },
+      { name: 'optionalAttendees', label: 'Optional guests', target: true },
+      { name: 'sendUpdates', label: 'Email guests' },
+      { name: 'location', label: 'Location', editable: true },
+      { name: 'description', label: 'Description', format: 'multiline', editable: true },
+    ],
+  },
   oauth: createTool.oauth,
   params: createTool.params,
   request: createTool.request,

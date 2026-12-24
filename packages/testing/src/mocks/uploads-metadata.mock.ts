@@ -16,8 +16,8 @@ export class MockActiveFileMetadataKeyConflictError extends Error {
  * Controllable mock functions for `@/lib/uploads/server/metadata`.
  *
  * Lookups default to "nothing stored": `getFileMetadataByKey`/`getFileMetadataById`
- * resolve `null`, `getFileMetadataByKeys` resolves `[]`. `resolveStoredFileContext`
- * defaults to `'workspace'`. Writes are bare `vi.fn()`s.
+ * resolve `null`, `getFileMetadataByKeys` resolves `[]`. `resolveStoredFileOwner`
+ * defaults to an unowned `workspace` object. Writes are bare `vi.fn()`s.
  *
  * @example
  * ```ts
@@ -30,7 +30,12 @@ export const uploadsMetadataMockFns = {
   mockInsertFileMetadata: vi.fn(),
   mockInsertImmutableFileMetadata: vi.fn(),
   mockGetFileMetadataByKey: vi.fn(async (..._args: unknown[]): Promise<unknown> => null),
-  mockResolveStoredFileContext: vi.fn(async (_key: string): Promise<string> => 'workspace'),
+  mockResolveStoredFileOwner: vi.fn(
+    async (_key: string): Promise<{ context: string; workspaceId: string | undefined }> => ({
+      context: 'workspace',
+      workspaceId: undefined,
+    })
+  ),
   mockGetFileMetadataByKeys: vi.fn(async (..._args: unknown[]): Promise<unknown[]> => []),
   mockGetFileMetadataById: vi.fn(async (..._args: unknown[]): Promise<unknown> => null),
   mockDeleteFileMetadata: vi.fn(),
@@ -51,7 +56,7 @@ export const uploadsMetadataMock = {
   insertFileMetadata: uploadsMetadataMockFns.mockInsertFileMetadata,
   insertImmutableFileMetadata: uploadsMetadataMockFns.mockInsertImmutableFileMetadata,
   getFileMetadataByKey: uploadsMetadataMockFns.mockGetFileMetadataByKey,
-  resolveStoredFileContext: uploadsMetadataMockFns.mockResolveStoredFileContext,
+  resolveStoredFileOwner: uploadsMetadataMockFns.mockResolveStoredFileOwner,
   getFileMetadataByKeys: uploadsMetadataMockFns.mockGetFileMetadataByKeys,
   getFileMetadataById: uploadsMetadataMockFns.mockGetFileMetadataById,
   deleteFileMetadata: uploadsMetadataMockFns.mockDeleteFileMetadata,

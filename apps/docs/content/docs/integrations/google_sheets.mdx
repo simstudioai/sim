@@ -37,7 +37,7 @@ Select a sheet to read, write, append, update, or clear cell values. Create spre
 
 ## Actions
 
-### Read from Google Sheets V2
+### Read from Google Sheets
 
 Read data from a specific sheet in a Google Sheets spreadsheet
 
@@ -62,6 +62,7 @@ Read data from a specific sheet in a Google Sheets spreadsheet
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `sheetName` | string | Name of the sheet that was read |
+| `mayBeTruncated` | boolean | Present only when no range was given: true when the data reaches row 1000 or column Z of the default A1:Z1000 range, so the sheet may hold more. Pass a cell range to read past it. |
 | `range` | string | The range of cells that was read |
 | `values` | array | The cell values as a 2D array |
 | `majorDimension` | string | Major dimension of the returned values \(ROWS or COLUMNS\) |
@@ -71,7 +72,7 @@ Read data from a specific sheet in a Google Sheets spreadsheet
 
 </ReferenceDetails>
 
-### Write to Google Sheets V2
+### Write to Google Sheets
 
 Write data to a specific sheet in a Google Sheets spreadsheet
 
@@ -98,13 +99,17 @@ Write data to a specific sheet in a Google Sheets spreadsheet
 | `updatedRows` | number | Number of rows updated |
 | `updatedColumns` | number | Number of columns updated |
 | `updatedCells` | number | Number of cells updated |
+| `updatedData` | json | Values of the updated cells after the write, present only when includeValuesInResponse is true |
+|   ↳ `range` | string | The A1 range of the returned values |
+|   ↳ `majorDimension` | string | Major dimension \(ROWS or COLUMNS\) |
+|   ↳ `values` | array | The cell values as a 2D array |
 | `metadata` | json | Spreadsheet metadata including ID and URL |
 |   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
 |   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
 
 </ReferenceDetails>
 
-### Update Google Sheets V2
+### Update Google Sheets
 
 Update data in a specific sheet in a Google Sheets spreadsheet
 
@@ -131,13 +136,17 @@ Update data in a specific sheet in a Google Sheets spreadsheet
 | `updatedRows` | number | Number of rows updated |
 | `updatedColumns` | number | Number of columns updated |
 | `updatedCells` | number | Number of cells updated |
+| `updatedData` | json | Values of the updated cells after the write, present only when includeValuesInResponse is true |
+|   ↳ `range` | string | The A1 range of the returned values |
+|   ↳ `majorDimension` | string | Major dimension \(ROWS or COLUMNS\) |
+|   ↳ `values` | array | The cell values as a 2D array |
 | `metadata` | json | Spreadsheet metadata including ID and URL |
 |   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
 |   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
 
 </ReferenceDetails>
 
-### Append to Google Sheets V2
+### Append to Google Sheets
 
 Append data to the end of a specific sheet in a Google Sheets spreadsheet
 
@@ -165,13 +174,17 @@ Append data to the end of a specific sheet in a Google Sheets spreadsheet
 | `updatedRows` | number | Number of rows updated |
 | `updatedColumns` | number | Number of columns updated |
 | `updatedCells` | number | Number of cells updated |
+| `updatedData` | json | Values of the updated cells after the write, present only when includeValuesInResponse is true |
+|   ↳ `range` | string | The A1 range of the returned values |
+|   ↳ `majorDimension` | string | Major dimension \(ROWS or COLUMNS\) |
+|   ↳ `values` | array | The cell values as a 2D array |
 | `metadata` | json | Spreadsheet metadata including ID and URL |
 |   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
 |   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
 
 </ReferenceDetails>
 
-### Clear Google Sheets Range V2
+### Clear Google Sheets Range
 
 Clear values from a specific range in a Google Sheets spreadsheet
 
@@ -197,7 +210,7 @@ Clear values from a specific range in a Google Sheets spreadsheet
 
 </ReferenceDetails>
 
-### Get Spreadsheet Info V2
+### Get Spreadsheet Info
 
 Get metadata about a Google Sheets spreadsheet including title and sheet list
 
@@ -229,7 +242,7 @@ Get metadata about a Google Sheets spreadsheet including title and sheet list
 
 </ReferenceDetails>
 
-### Create Spreadsheet V2
+### Create Spreadsheet
 
 Create a new Google Sheets spreadsheet
 
@@ -258,7 +271,7 @@ Create a new Google Sheets spreadsheet
 
 </ReferenceDetails>
 
-### Batch Read Google Sheets V2
+### Batch Read Google Sheets
 
 Read multiple ranges from a Google Sheets spreadsheet in a single request
 
@@ -289,7 +302,7 @@ Read multiple ranges from a Google Sheets spreadsheet in a single request
 
 </ReferenceDetails>
 
-### Batch Update Google Sheets V2
+### Batch Update Google Sheets
 
 Update multiple ranges in a Google Sheets spreadsheet in a single request
 
@@ -321,13 +334,17 @@ Update multiple ranges in a Google Sheets spreadsheet in a single request
 |   ↳ `updatedRows` | number | Number of rows updated in this range |
 |   ↳ `updatedColumns` | number | Number of columns updated in this range |
 |   ↳ `updatedCells` | number | Number of cells updated in this range |
+|   ↳ `updatedData` | json | Values of the updated cells after the write, present only when includeValuesInResponse is true |
+|     ↳ `range` | string | The A1 range of the returned values |
+|     ↳ `majorDimension` | string | Major dimension \(ROWS or COLUMNS\) |
+|     ↳ `values` | array | The cell values as a 2D array |
 | `metadata` | json | Spreadsheet metadata including ID and URL |
 |   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
 |   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
 
 </ReferenceDetails>
 
-### Batch Clear Google Sheets V2
+### Batch Clear Google Sheets
 
 Clear multiple ranges in a Google Sheets spreadsheet in a single request
 
@@ -352,7 +369,7 @@ Clear multiple ranges in a Google Sheets spreadsheet in a single request
 
 </ReferenceDetails>
 
-### Copy Sheet V2
+### Copy Sheet
 
 Copy a sheet from one spreadsheet to another
 
@@ -379,7 +396,7 @@ Copy a sheet from one spreadsheet to another
 
 </ReferenceDetails>
 
-### Delete Rows from Google Sheets V2
+### Delete Rows from Google Sheets
 
 Delete rows from a sheet in a Google Sheets spreadsheet
 
@@ -407,7 +424,7 @@ Delete rows from a sheet in a Google Sheets spreadsheet
 
 </ReferenceDetails>
 
-### Delete Sheet V2
+### Delete Sheet
 
 Delete a sheet/tab from a Google Sheets spreadsheet
 
@@ -432,7 +449,7 @@ Delete a sheet/tab from a Google Sheets spreadsheet
 
 </ReferenceDetails>
 
-### Delete Spreadsheet V2
+### Delete Spreadsheet
 
 Permanently delete a Google Sheets spreadsheet using the Google Drive API
 
@@ -453,7 +470,7 @@ Permanently delete a Google Sheets spreadsheet using the Google Drive API
 
 </ReferenceDetails>
 
-### Add Sheet V2
+### Add Sheet
 
 Add a new sheet (tab) to a Google Sheets spreadsheet
 
@@ -473,19 +490,19 @@ Add a new sheet (tab) to a Google Sheets spreadsheet
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `metadata` | json | Spreadsheet metadata including ID and URL |
-|   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
-|   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
 | `spreadsheetId` | string | Google Sheets spreadsheet ID |
 | `sheetId` | number | Numeric ID of the new sheet |
 | `title` | string | Name of the new sheet |
 | `index` | number | 0-based position of the new tab |
 | `rowCount` | number | Rows in the new sheet |
 | `columnCount` | number | Columns in the new sheet |
+| `metadata` | json | Spreadsheet metadata including ID and URL |
+|   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
+|   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
 
 </ReferenceDetails>
 
-### Update Sheet Properties V2
+### Update Sheet Properties
 
 Rename a sheet (tab), move it, freeze rows or columns, set its tab color, or hide it. Only the properties you set are changed.
 
@@ -508,16 +525,16 @@ Rename a sheet (tab), move it, freeze rows or columns, set its tab color, or hid
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `metadata` | json | Spreadsheet metadata including ID and URL |
-|   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
-|   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
 | `spreadsheetId` | string | Google Sheets spreadsheet ID |
 | `sheetId` | number | The numeric ID of the updated sheet |
 | `updatedFields` | array | The sheet properties that were changed \(e.g. title, tabColorStyle\) |
+| `metadata` | json | Spreadsheet metadata including ID and URL |
+|   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
+|   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
 
 </ReferenceDetails>
 
-### Insert Rows or Columns V2
+### Insert Rows or Columns
 
 Insert empty rows or columns into a sheet, shifting existing cells down or to the right
 
@@ -538,18 +555,18 @@ Insert empty rows or columns into a sheet, shifting existing cells down or to th
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `metadata` | json | Spreadsheet metadata including ID and URL |
-|   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
-|   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
 | `spreadsheetId` | string | Google Sheets spreadsheet ID |
 | `sheetId` | number | The numeric ID of the sheet |
 | `dimension` | string | ROWS or COLUMNS |
 | `startIndex` | number | Start index of the inserted range \(inclusive\) |
 | `endIndex` | number | End index of the inserted range \(exclusive\) |
+| `metadata` | json | Spreadsheet metadata including ID and URL |
+|   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
+|   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
 
 </ReferenceDetails>
 
-### Delete Columns V2
+### Delete Columns
 
 Delete columns from a sheet, shifting the columns to their right to the left
 
@@ -568,17 +585,17 @@ Delete columns from a sheet, shifting the columns to their right to the left
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `metadata` | json | Spreadsheet metadata including ID and URL |
-|   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
-|   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
 | `spreadsheetId` | string | Google Sheets spreadsheet ID |
 | `sheetId` | number | The numeric ID of the sheet |
 | `startIndex` | number | Start index of the deleted columns \(inclusive\) |
 | `endIndex` | number | End index of the deleted columns \(exclusive\) |
+| `metadata` | json | Spreadsheet metadata including ID and URL |
+|   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
+|   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
 
 </ReferenceDetails>
 
-### Find and Replace V2
+### Find and Replace
 
 Find and replace text across a spreadsheet, one sheet, or a range. Returns how many cells and occurrences changed.
 
@@ -602,19 +619,19 @@ Find and replace text across a spreadsheet, one sheet, or a range. Returns how m
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `metadata` | json | Spreadsheet metadata including ID and URL |
-|   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
-|   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
 | `spreadsheetId` | string | Google Sheets spreadsheet ID |
 | `occurrencesChanged` | number | Number of occurrences replaced |
 | `valuesChanged` | number | Number of non-formula cells changed |
 | `formulasChanged` | number | Number of formula cells changed |
 | `rowsChanged` | number | Number of rows changed |
 | `sheetsChanged` | number | Number of sheets changed |
+| `metadata` | json | Spreadsheet metadata including ID and URL |
+|   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
+|   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
 
 </ReferenceDetails>
 
-### Sort Range V2
+### Sort Range
 
 Sort the rows of a range by one column. Start the range below a header row so the header stays put.
 
@@ -634,17 +651,17 @@ Sort the rows of a range by one column. Start the range below a header row so th
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `metadata` | json | Spreadsheet metadata including ID and URL |
-|   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
-|   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
 | `spreadsheetId` | string | Google Sheets spreadsheet ID |
 | `sheetId` | number | The numeric ID of the sorted sheet |
 | `sortColumn` | string | Column the rows were sorted by |
 | `sortOrder` | string | ASCENDING or DESCENDING |
+| `metadata` | json | Spreadsheet metadata including ID and URL |
+|   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
+|   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
 
 </ReferenceDetails>
 
-### Format Cells V2
+### Format Cells
 
 Format a range of cells: bold, italic, font, text and background color, alignment, wrapping, and number format. Only the formatting you set is changed.
 
@@ -675,16 +692,16 @@ Format a range of cells: bold, italic, font, text and background color, alignmen
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `metadata` | json | Spreadsheet metadata including ID and URL |
-|   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
-|   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
 | `spreadsheetId` | string | Google Sheets spreadsheet ID |
 | `sheetId` | number | The numeric ID of the formatted sheet |
 | `updatedFields` | array | The cell format fields that were set |
+| `metadata` | json | Spreadsheet metadata including ID and URL |
+|   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
+|   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
 
 </ReferenceDetails>
 
-### Remove Duplicates V2
+### Remove Duplicates
 
 Remove duplicate rows from a range, keeping the first occurrence. Start the range below a header row so the header is never compared.
 
@@ -703,16 +720,16 @@ Remove duplicate rows from a range, keeping the first occurrence. Start the rang
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `metadata` | json | Spreadsheet metadata including ID and URL |
-|   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
-|   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
 | `spreadsheetId` | string | Google Sheets spreadsheet ID |
 | `sheetId` | number | The numeric ID of the sheet |
 | `duplicatesRemovedCount` | number | Number of duplicate rows removed |
+| `metadata` | json | Spreadsheet metadata including ID and URL |
+|   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
+|   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
 
 </ReferenceDetails>
 
-### Trim Whitespace V2
+### Trim Whitespace
 
 Trim leading and trailing whitespace in every cell of a range and collapse runs of inner whitespace to one space
 
@@ -730,16 +747,16 @@ Trim leading and trailing whitespace in every cell of a range and collapse runs 
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `metadata` | json | Spreadsheet metadata including ID and URL |
-|   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
-|   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
 | `spreadsheetId` | string | Google Sheets spreadsheet ID |
 | `sheetId` | number | The numeric ID of the sheet |
 | `cellsChangedCount` | number | Number of cells whose value changed |
+| `metadata` | json | Spreadsheet metadata including ID and URL |
+|   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
+|   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
 
 </ReferenceDetails>
 
-### Set Data Validation V2
+### Set Data Validation
 
 Add a dropdown list or checkboxes to a range of cells, or clear the validation from it
 
@@ -762,12 +779,12 @@ Add a dropdown list or checkboxes to a range of cells, or clear the validation f
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `metadata` | json | Spreadsheet metadata including ID and URL |
-|   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
-|   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
 | `spreadsheetId` | string | Google Sheets spreadsheet ID |
 | `sheetId` | number | The numeric ID of the sheet |
 | `validationType` | string | list, checkbox or clear |
+| `metadata` | json | Spreadsheet metadata including ID and URL |
+|   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
+|   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
 
 </ReferenceDetails>
 
@@ -787,15 +804,13 @@ Triggers when new rows are added to a Google Sheet
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Connect your Google account to access Google Sheets. |
-| `spreadsheetId` | file-selector | Yes | The spreadsheet to monitor for new rows. |
-| `manualSpreadsheetId` | string | Yes | The spreadsheet to monitor for new rows. |
-| `sheetName` | sheet-selector | Yes | The sheet tab to monitor for new rows. |
-| `manualSheetName` | string | Yes | The sheet tab to monitor for new rows. |
-| `valueRenderOption` | string | No | How values are rendered. Formatted returns display strings, Unformatted returns raw numbers/booleans, Formula returns the formula text. |
-| `dateTimeRenderOption` | string | No | How dates and times are rendered. Only applies when Value Render is not "Formatted Value". |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Credentials | Credential | Yes | Connect your Google account to access Google Sheets. |
+| Spreadsheet | Selector or manual entry | Yes | The spreadsheet to monitor for new rows. |
+| Sheet Tab | Selector or manual entry | Yes | The sheet tab to monitor for new rows. |
+| Value Render | Dropdown | No | How values are rendered. Formatted returns display strings, Unformatted returns raw numbers/booleans, Formula returns the formula text. |
+| Date/Time Render | Dropdown | No | How dates and times are rendered. Only applies when Value Render is not "Formatted Value". |
 
 #### Output
 

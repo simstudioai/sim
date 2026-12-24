@@ -27,8 +27,8 @@ import {
   extractIssues,
   SANDBOX_UPGRADE_DESCRIPTION,
   SANDBOX_UPGRADE_TITLE,
-  type SandboxDraft,
   sandboxDeleteConfirmText,
+  type SandboxDraft,
   toSubmittedLines,
 } from '@/app/workspace/[workspaceId]/settings/components/sandboxes/utils'
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
@@ -316,8 +316,8 @@ export function Sandboxes() {
           <ChipConfirmModal
             open={showDeleteConfirm}
             onOpenChange={setShowDeleteConfirm}
-            srTitle='Delete Sandbox'
-            title='Delete Sandbox'
+            srTitle='Delete sandbox'
+            title='Delete sandbox'
             text={sandboxDeleteConfirmText(selected.name)}
             confirm={{ label: 'Delete', onClick: () => void handleDelete(selected) }}
           />
@@ -350,7 +350,7 @@ export function Sandboxes() {
     >
       {filtered.length === 0 ? (
         <SettingsEmptyState variant={searchTerm ? 'inline' : 'fill'}>
-          {searchTerm ? 'No sandboxes match your search.' : 'No sandboxes yet'}
+          {searchTerm ? `No sandboxes found matching "${searchTerm}"` : 'No sandboxes yet'}
         </SettingsEmptyState>
       ) : (
         <div className={RESOURCE_LIST_STACK}>

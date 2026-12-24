@@ -136,9 +136,9 @@ export type DefinedField<T> = Exclude<keyof T, LockExtensionKey>
  * too few or one too many is a type error, so a field added to `T` fails to compile until its
  * validator learns it.
  */
-export function fieldNames<T>(
-  fields: { readonly [K in DefinedField<T>]-?: true }
-): readonly string[] {
+export function fieldNames<T>(fields: {
+  readonly [K in DefinedField<T>]-?: true
+}): readonly string[] {
   return Object.keys(fields)
 }
 

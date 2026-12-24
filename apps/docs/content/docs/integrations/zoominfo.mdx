@@ -10,18 +10,22 @@ import { ReferenceDetails } from "@/components/ui/reference-details"
 
 
 {/* MANUAL-CONTENT-START:intro */}
-Use [ZoomInfo](https://www.zoominfo.com/) to search company and contact data, enrich records, retrieve buyer intent signals, and search company news.
+Use [ZoomInfo](https://www.zoominfo.com/) to search company and contact data, enrich records, follow buying signals, and find similar accounts and people.
 
-**Search Contacts** returns people matching role and company filters, without email or phone data. Pass their IDs to **Enrich Contacts** for engagement details. **Enrich Companies** and **Enrich Contacts** accept up to 25 records per request. Company enrichment can resolve a name, domain, ticker, or ZoomInfo ID.
+**Search** operations work across all of ZoomInfo: companies, contacts, intent signals, news, and scoops. **Search Contacts** returns people without email or phone data. Pass their IDs to **Enrich Contacts** for engagement details. The most common filters have their own fields. Put any other filter ZoomInfo documents in **Additional Filters** as JSON.
 
-**Search Intent** returns companies researching selected topics, signal scores, and recommended contacts. **Search News** filters by category, source URL, or publication date.
+**Enrich** operations return detail about records you already know. Companies, contacts, and corporate hierarchies accept up to 25 records per request. Intent, news, org chart, scoops, technologies, and hashtags cover one company at a time.
 
-Connect ZoomInfo once as a ZoomInfo credential: create a client credentials app in the ZoomInfo Developer Portal, choose the integration user it acts as, and add its client ID and client secret. Sim checks the credential by requesting a token, without calling a data endpoint, and requests a new token before each one expires. Every call acts as the app's integration user with the scopes configured on the app, and data calls consume credits as usual. Workflows built with the earlier ZoomInfo block keep the client ID and secret they entered in the block.
+**Find Similar Companies**, **Find Similar Contacts**, and **Recommend Contacts** suggest who to approach next. **Get Company Insights** returns signals such as funding and leadership changes for up to 50 companies. **Get Account Summary** and **Ask Account Question** need ZoomInfo Copilot, and the company must be a target account.
+
+Many filters take ZoomInfo's own values. Use **Lookup Data** to list them, and **Lookup Search Fields** or **Lookup Enrich Fields** to see which fields an endpoint supports and which your account can use. **Get Usage** shows your remaining limits.
+
+Connect ZoomInfo once as a ZoomInfo credential: create a client credentials app in the ZoomInfo Developer Portal, choose the integration user it acts as, and add its client ID and client secret. Sim checks the credential when you save it without spending data credits, and renews access tokens automatically. Every call acts as the app's integration user with the scopes configured on the app, so give the app the scopes for the operations you use. Searches and lookups are free; enriching a new record uses credits. Workflows built with the earlier ZoomInfo block keep the client ID and secret they entered in the block.
 {/* MANUAL-CONTENT-END */}
 
 ## Use the block [#usage-instructions]
 
-Search companies and contacts, enrich company or contact records, retrieve intent signals, and search news through the ZoomInfo GTM API.
+Search companies, contacts, intent signals, news, and scoops, and enrich records with firmographics, org charts, technologies, and corporate hierarchies. Find similar companies and contacts, read account insights, and look up the values ZoomInfo filters accept.
 
 ## Actions
 
@@ -35,28 +39,49 @@ Search the ZoomInfo company database by name, industry, location, and size.
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `companyName` | string | No | Company name to search for |
-| `companyWebsite` | string | No | Company website \(comma-separated for multiple\) |
+| `companyName` | string | No | Company name |
+| `companyId` | string | No | ZoomInfo company ID \(comma-separated for multiple\) |
+| `companyWebsite` | string | No | Company website in http://www.example.com format \(comma-separated for multiple\) |
 | `companyTicker` | string | No | Stock ticker symbols — JSON array, comma-separated list, or single ticker. Sent to the API as an array. |
-| `industryCodes` | string | No | Industry codes — JSON array or comma-separated list. Sent to the API as a comma-separated string. |
-| `country` | string | No | Country name |
-| `state` | string | No | State or province |
-| `metroRegion` | string | No | US/Canada metro region |
+| `companyType` | string | No | Company types as a JSON array or comma-separated list: private, public, npo, education, government, other |
+| `industryCodes` | string | No | Industry codes — JSON array or comma-separated list. Sent to the API as a comma-separated string. Use Lookup Data for accepted values. |
+| `industryKeywords` | string | No | Industry keywords joined with AND or OR, e.g. "software AND security" |
+| `techAttributeTagList` | string | No | Technology product tags as a JSON array or comma-separated list. Use Lookup Data \(tech-products\) to find them. |
+| `country` | string | No | Country of the company address |
+| `state` | string | No | State or province of the company address |
+| `metroRegion` | string | No | US/Canada metro region \(comma-separated for multiple\) |
+| `zipCode` | string | No | Zip or postal code of the company address |
+| `zipCodeRadiusMiles` | number | No | Radius in miles around zipCode: 10, 25, 50, 100, or 250 |
 | `revenueMin` | number | No | Minimum annual revenue in thousands USD |
 | `revenueMax` | number | No | Maximum annual revenue in thousands USD |
 | `employeeRangeMin` | number | No | Minimum employee count |
 | `employeeRangeMax` | number | No | Maximum employee count |
 | `excludeDefunctCompanies` | boolean | No | Exclude inactive companies |
+| `additionalFilters` | json | No | JSON object with any other filter ZoomInfo documents for this endpoint, keyed by its API name, e.g. \{"continent":"Europe"\}. Use Lookup Search Fields to list them. A dedicated filter wins over the same key here. |
+| `sortBy` | string | No | Field to sort by: name, employeeCount, or revenue |
+| `sortOrder` | string | No | Sort order \(asc or desc\) |
 | `page` | number | No | Page number \(1-based\) |
 | `rpp` | number | No | Results per page \(1-100, default 25\) |
-| `sortBy` | string | No | Field to sort by |
-| `sortOrder` | string | No | Sort order \(asc or desc\) |
 
 #### Output
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `companies` | array | Matching companies |
+|   ↳ `id` | string | ZoomInfo ID of the record |
+|   ↳ `type` | string | ZoomInfo record type |
+|   ↳ `attributes` | object | Record fields |
+|     ↳ `name` | string | Company Name |
+|     ↳ `city` | string | City of the company's primary address |
+|     ↳ `state` | string | State or province of the company's primary address |
+|     ↳ `country` | string | Country of the company's primary address |
+|     ↳ `revenue` | string | Approximate yearly revenue for the company in 1000's |
+|     ↳ `employeeCount` | string | Approximate number of people employed by the company |
+|     ↳ `website` | string | Company website URL |
+|     ↳ `logo` | string | The URL which can be used to retrieve the logo for the company |
+|     ↳ `managementStatus` | object | Management status of the record |
+|       ↳ `underManagement` | boolean | Indicates whether record is under management within the contract period |
+|       ↳ `purchaseDate` | string | Indicates when record was purchased if it is under management |
 | `totalResults` | number | Total number of matching results across all pages |
 | `currentPage` | number | Current page number |
 | `totalPages` | number | Total number of pages available |
@@ -76,71 +101,80 @@ Search ZoomInfo for contacts (people) by name, job title, company, and other fil
 | `firstName` | string | No | First name |
 | `lastName` | string | No | Last name |
 | `fullName` | string | No | Full name |
-| `emailAddress` | string | No | Email address |
-| `jobTitle` | string | No | Job title |
-| `managementLevel` | string | No | Management level — JSON array or comma-separated list. Sent to the API as a comma-separated string. |
-| `department` | string | No | Department — JSON array or comma-separated list. Sent to the API as a comma-separated string. |
-| `companyId` | string | No | ZoomInfo company ID |
+| `personId` | string | No | ZoomInfo contact ID \(comma-separated for up to 500\) |
+| `emailAddress` | string | No | Email address \(comma-separated for multiple\) |
+| `jobTitle` | string | No | Job title; join several with OR |
+| `managementLevel` | string | No | Management level — JSON array or comma-separated list. Sent to the API as a comma-separated string. Values: Board Member, C Level Exec, VP Level Exec, Director, Manager, Non Manager |
+| `department` | string | No | Department — JSON array or comma-separated list. Sent to the API as a comma-separated string. Use Lookup Data for accepted values. |
+| `jobFunction` | string | No | Job function. Use Lookup Data for accepted values. |
+| `companyId` | string | No | ZoomInfo company ID \(comma-separated for multiple\) |
 | `companyName` | string | No | Company name |
+| `companyWebsite` | string | No | Company website in http://www.example.com format \(comma-separated for multiple\) |
+| `companyType` | string | No | Company types as a JSON array or comma-separated list: private, public, npo, education, government, other |
+| `industryCodes` | string | No | Industry codes — JSON array or comma-separated list. Sent to the API as a comma-separated string. Use Lookup Data for accepted values. |
+| `industryKeywords` | string | No | Industry keywords joined with AND or OR, e.g. "software AND security" |
+| `techAttributeTagList` | string | No | Technology product tags as a JSON array or comma-separated list. Use Lookup Data \(tech-products\) to find them. |
+| `country` | string | No | Country of the company address |
+| `state` | string | No | State or province of the company address |
+| `metroRegion` | string | No | US/Canada metro region \(comma-separated for multiple\) |
+| `zipCode` | string | No | Zip or postal code of the company address |
+| `zipCodeRadiusMiles` | number | No | Radius in miles around zipCode: 10, 25, 50, 100, or 250 |
+| `revenueMin` | number | No | Minimum annual revenue in thousands USD |
+| `revenueMax` | number | No | Maximum annual revenue in thousands USD |
+| `employeeRangeMin` | number | No | Minimum employee count |
+| `employeeRangeMax` | number | No | Maximum employee count |
 | `contactAccuracyScoreMin` | number | No | Minimum accuracy score \(70-99\) |
-| `requiredFields` | string | No | Fields that must exist in results — JSON array or comma-separated list. Sent to the API as a comma-separated string. |
+| `contactAccuracyScoreMax` | number | No | Maximum accuracy score \(70-99\) |
+| `lastUpdatedDateAfter` | string | No | Only contacts updated after this date \(YYYY-MM-DD\) |
+| `requiredFields` | string | No | Fields that must exist in results — JSON array or comma-separated list, e.g. \["email","phone"\] |
 | `excludePartialProfiles` | boolean | No | Exclude partial profiles |
+| `additionalFilters` | json | No | JSON object with any other filter ZoomInfo documents for this endpoint, keyed by its API name, e.g. \{"continent":"Europe"\}. Use Lookup Search Fields to list them. A dedicated filter wins over the same key here. |
+| `sortBy` | string | No | Field to sort by: contactAccuracyScore, lastName, companyName, hierarchy, sourceCount, lastMentioned, or relevance |
+| `sortOrder` | string | No | Sort order \(asc or desc\) |
 | `page` | number | No | Page number \(1-based\) |
 | `rpp` | number | No | Results per page \(1-100, default 25\) |
-| `sortBy` | string | No | Field to sort by |
-| `sortOrder` | string | No | Sort order \(asc or desc\) |
 
 #### Output
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `contacts` | array | Matching contacts \(without emails or phone numbers\) |
+|   ↳ `id` | string | ZoomInfo ID of the record |
+|   ↳ `type` | string | ZoomInfo record type |
+|   ↳ `attributes` | object | Record fields |
+|     ↳ `firstName` | string | Contact first name |
+|     ↳ `middleName` | string | Contact middle name |
+|     ↳ `lastName` | string | Contact last name |
+|     ↳ `fullName` | string | Contact full name |
+|     ↳ `validDate` | string | Date on which the contact record was last validated |
+|     ↳ `lastUpdatedDate` | string | Date on which the contact record was last updated |
+|     ↳ `jobTitle` | string | Contact job title at current place of employment |
+|     ↳ `contactAccuracyScore` | number | This score indicates the likelihood that a contact is reachable and still employed by the company listed |
+|     ↳ `managementLevel` | string | Comma-separated list of contact management levels |
+|     ↳ `school` | string | Get last Education information |
+|     ↳ `hasEmail` | boolean | Indicates whether ZoomInfo has an email address for the contact |
+|     ↳ `hasSupplementalEmail` | boolean | Indicates whether ZoomInfo has a supplemental email address for the contact |
+|     ↳ `hasDirectPhone` | boolean | Indicates whether ZoomInfo has a direct phone number for the contact |
+|     ↳ `hasMobilePhone` | boolean | Indicates whether ZoomInfo has a mobile phone number for the contact |
+|     ↳ `hasCompanyIndustry` | boolean | Indicates whether ZoomInfo has company industry for the contact |
+|     ↳ `hasCompanyPhone` | boolean | Indicates whether ZoomInfo has a company phone number for the contact |
+|     ↳ `hasCompanyStreet` | boolean | Indicates whether ZoomInfo has a street address for the contact |
+|     ↳ `hasCompanyState` | boolean | Indicates whether ZoomInfo has a state for the contact |
+|     ↳ `hasCompanyZipCode` | boolean | Indicates whether ZoomInfo has a zip code or postal code for the contact |
+|     ↳ `hasCompanyCountry` | boolean | Indicates whether ZoomInfo has a country for the contact |
+|     ↳ `hasCompanyRevenue` | boolean | Indicates whether ZoomInfo has company revenue data for the contact |
+|     ↳ `hasCompanyEmployeeCount` | boolean | Indicates whether ZoomInfo has company headcount data for the contact |
+|     ↳ `directPhoneDoNotCall` | boolean | Contact flagged with do not call for direct phone |
+|     ↳ `mobilePhoneDoNotCall` | boolean | Contact flagged with do not call for mobile phone |
+|     ↳ `managementStatus` | object | Management status of the record |
+|       ↳ `underManagement` | boolean | Indicates whether record is under management within the contract period |
+|       ↳ `purchaseDate` | string | Indicates when record was purchased if it is under management |
+|     ↳ `company` | object | Contact's company data for search request |
+|       ↳ `id` | number | Unique ZoomInfo identifier for a company |
+|       ↳ `name` | string | Company Name |
 | `totalResults` | number | Total number of matching results across all pages |
 | `currentPage` | number | Current page number |
 | `totalPages` | number | Total number of pages available |
-
-</ReferenceDetails>
-
-### ZoomInfo Enrich Companies
-
-Enrich up to 25 companies in one request with detailed firmographics, industry, financials, and more.
-
-<ReferenceDetails>
-
-#### Input
-
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `matchCompanyInput` | string | Yes | JSON array \(1-25 items\) of company matching criteria, e.g. \[\{"companyName":"Acme","companyWebsite":"acme.com"\}\] |
-| `outputFields` | string | No | JSON array or comma-separated list of fields to return \(e.g. \["id","name","website","revenue","employeeCount"\]\). Defaults to a standard firmographic set if omitted. |
-
-#### Output
-
-| Parameter | Type | Description |
-| --------- | ---- | ----------- |
-| `results` | array | Enrichment results, one per input with match status and attributes |
-
-</ReferenceDetails>
-
-### ZoomInfo Enrich Contacts
-
-Enrich up to 25 contacts in one request with verified emails, phone numbers, job details, and more.
-
-<ReferenceDetails>
-
-#### Input
-
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `matchPersonInput` | string | Yes | JSON array \(1-25 items\) of contact matching criteria, e.g. \[\{"firstName":"Jane","lastName":"Doe","companyName":"Acme"\}\] |
-| `outputFields` | string | No | JSON array or comma-separated list of fields to return \(e.g. \["id","firstName","email","phone","jobTitle"\]\). Defaults to a standard contact set if omitted. |
-| `requiredFields` | string | No | JSON array or comma-separated list of fields that must exist in results \(e.g. \["email"\]\) |
-
-#### Output
-
-| Parameter | Type | Description |
-| --------- | ---- | ----------- |
-| `results` | array | Enrichment results, one per input with match status and attributes |
 
 </ReferenceDetails>
 
@@ -154,7 +188,7 @@ Search for companies showing intent signals on specific topics.
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `topics` | string | Yes | Up to 50 intent topics as JSON array or comma-separated list \(e.g. \["CRM Software","Marketing Automation"\]\) |
+| `topics` | string | Yes | Up to 50 intent topics as JSON array or comma-separated list \(e.g. \["CRM Software","Marketing Automation"\]\). Use Lookup Data for accepted values. |
 | `signalStartDate` | string | No | Earliest signal date \(YYYY-MM-DD\) |
 | `signalEndDate` | string | No | Latest signal date \(YYYY-MM-DD\) |
 | `signalScoreMin` | number | No | Minimum signal score \(60-100\) |
@@ -162,9 +196,22 @@ Search for companies showing intent signals on specific topics.
 | `audienceStrengthMin` | string | No | Minimum audience strength \(A-E, A is largest\) |
 | `audienceStrengthMax` | string | No | Maximum audience strength \(A-E, A is largest\) |
 | `findRecommendedContacts` | boolean | No | Include recommended contacts \(default true\) |
-| `country` | string | No | Country filter |
-| `state` | string | No | State filter |
-| `industryCodes` | string | No | Industry codes — JSON array or comma-separated list. Sent to the API as a comma-separated string. |
+| `companyType` | string | No | Company types as a JSON array or comma-separated list: private, public, npo, education, government, other |
+| `industryCodes` | string | No | Industry codes — JSON array or comma-separated list. Sent to the API as a comma-separated string. Use Lookup Data for accepted values. |
+| `industryKeywords` | string | No | Industry keywords joined with AND or OR, e.g. "software AND security" |
+| `techAttributeTagList` | string | No | Technology product tags as a JSON array or comma-separated list. Use Lookup Data \(tech-products\) to find them. |
+| `country` | string | No | Country of the company address |
+| `state` | string | No | State or province of the company address |
+| `metroRegion` | string | No | US/Canada metro region \(comma-separated for multiple\) |
+| `zipCode` | string | No | Zip or postal code of the company address |
+| `zipCodeRadiusMiles` | number | No | Radius in miles around zipCode: 10, 25, 50, 100, or 250 |
+| `revenueMin` | number | No | Minimum annual revenue in thousands USD |
+| `revenueMax` | number | No | Maximum annual revenue in thousands USD |
+| `employeeRangeMin` | number | No | Minimum employee count |
+| `employeeRangeMax` | number | No | Maximum employee count |
+| `additionalFilters` | json | No | JSON object with any other filter ZoomInfo documents for this endpoint, keyed by its API name, e.g. \{"continent":"Europe"\}. Use Lookup Search Fields to list them. A dedicated filter wins over the same key here. |
+| `sortBy` | string | No | Field to sort by: signalDate, companyName, signalScore, category, topic, or audienceStrength |
+| `sortOrder` | string | No | Sort order \(asc or desc\) |
 | `page` | number | No | Page number \(1-based\) |
 | `rpp` | number | No | Results per page \(1-100, default 25\) |
 
@@ -173,6 +220,33 @@ Search for companies showing intent signals on specific topics.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `signals` | array | Intent signals with topic, score, audience strength, and company |
+|   ↳ `id` | string | ZoomInfo ID of the record |
+|   ↳ `type` | string | ZoomInfo record type |
+|   ↳ `attributes` | object | Record fields |
+|     ↳ `category` | string | Intent category |
+|     ↳ `topic` | string | Intent topic |
+|     ↳ `signalScore` | number | Signal score for the topic |
+|     ↳ `audienceStrength` | string | Audience strength for the topic |
+|     ↳ `signalDate` | string | Date the signal was identified |
+|     ↳ `company` | object | Company data for the intent topic |
+|       ↳ `id` | string | ZoomInfo unique identifier for the company |
+|       ↳ `name` | string | Company name |
+|       ↳ `website` | string | Company domain |
+|       ↳ `hasOtherTopicConsumption` | boolean | Indicates whether a company has other topics with increased consumption |
+|     ↳ `recommendedContacts` | array | Suggested contacts at the company that are related to the intent topic |
+|       ↳ `id` | string | Unique ZoomInfo identifier for the contact |
+|       ↳ `firstName` | string | Contact first name |
+|       ↳ `lastName` | string | Contact last name |
+|       ↳ `jobTitle` | string | Contact job title at current place of employment |
+|       ↳ `companyName` | string | Company name of the contact |
+|       ↳ `jobFunctions` | array | Contact's job functions. This is an array of job functions that the contact holds or has held |
+|         ↳ `name` | string | Name of the job function |
+|         ↳ `department` | string | Department associated with the job function |
+|     ↳ `spikesInDateRange` | number | The total number of intent signals detected during your specified timeframe |
+|     ↳ `topSignalLocations` | array | Up to top 3 signal locations identified for the Intent |
+|       ↳ `city` | string | City for the intent's signal location |
+|       ↳ `country` | string | Country for the intent's signal location |
+|       ↳ `state` | string | State for the intent's signal location |
 | `totalResults` | number | Total number of matching results across all pages |
 | `currentPage` | number | Current page number |
 | `totalPages` | number | Total number of pages available |
@@ -189,7 +263,7 @@ Search ZoomInfo news articles by category, URL, or date range.
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `categories` | string | No | News categories as JSON array or comma-separated list |
+| `categories` | string | No | News categories as JSON array or comma-separated list. Use Lookup Data for accepted values. |
 | `url` | string | No | News source URLs as JSON array or comma-separated list |
 | `pageDateMin` | string | No | Earliest publish date \(YYYY-MM-DD\) |
 | `pageDateMax` | string | No | Latest publish date \(YYYY-MM-DD\) |
@@ -201,9 +275,1050 @@ Search ZoomInfo news articles by category, URL, or date range.
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `articles` | array | News articles matching the filters |
+|   ↳ `id` | string | ZoomInfo ID of the record |
+|   ↳ `type` | string | ZoomInfo record type |
+|   ↳ `attributes` | object | Record fields |
+|     ↳ `domain` | string | Domain name of the news source |
+|     ↳ `title` | string | Title of the news article |
+|     ↳ `url` | string | Full URL of the article |
+|     ↳ `imageUrl` | string | URL of the article image |
+|     ↳ `pageDate` | string | Publish date of the article |
+|     ↳ `categories` | array | Categories assigned to the article |
+|     ↳ `description` | string | Summary or body of the article |
+|     ↳ `company` | array | Companies mentioned in the article |
+|       ↳ `id` | number | Unique ZoomInfo identifier for the company |
+|       ↳ `name` | string | Company name |
 | `totalResults` | number | Total number of matching results across all pages |
 | `currentPage` | number | Current page number |
 | `totalPages` | number | Total number of pages available |
+
+</ReferenceDetails>
+
+### ZoomInfo Search Scoops
+
+Search scoops (company events such as projects, hires, and partnerships) across all companies.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `scoopType` | string | No | Scoop type IDs as a JSON array or comma-separated list. Use Lookup Data \(scoop-types\) for accepted values. |
+| `scoopTopic` | string | No | Scoop topic IDs as a JSON array or comma-separated list. Use Lookup Data \(scoop-topics\) for accepted values. |
+| `scoopDescription` | string | No | Words to find in the scoop description, separated by spaces |
+| `department` | string | No | Scoop departments as a JSON array or comma-separated list. Use Lookup Data \(scoop-departments\) for accepted values. |
+| `publishedStartDate` | string | No | Earliest scoop publish date \(YYYY-MM-DD\) |
+| `publishedEndDate` | string | No | Latest scoop publish date \(YYYY-MM-DD\) |
+| `companyId` | string | No | ZoomInfo company ID \(comma-separated for multiple\) |
+| `companyName` | string | No | Company name |
+| `companyWebsite` | string | No | Company website in http://www.example.com format \(comma-separated for multiple\) |
+| `companyType` | string | No | Company types as a JSON array or comma-separated list: private, public, npo, education, government, other |
+| `industryCodes` | string | No | Industry codes — JSON array or comma-separated list. Sent to the API as a comma-separated string. Use Lookup Data for accepted values. |
+| `industryKeywords` | string | No | Industry keywords joined with AND or OR, e.g. "software AND security" |
+| `techAttributeTagList` | string | No | Technology product tags as a JSON array or comma-separated list. Use Lookup Data \(tech-products\) to find them. |
+| `country` | string | No | Country of the company address |
+| `state` | string | No | State or province of the company address |
+| `metroRegion` | string | No | US/Canada metro region \(comma-separated for multiple\) |
+| `zipCode` | string | No | Zip or postal code of the company address |
+| `zipCodeRadiusMiles` | number | No | Radius in miles around zipCode: 10, 25, 50, 100, or 250 |
+| `revenueMin` | number | No | Minimum annual revenue in thousands USD |
+| `revenueMax` | number | No | Maximum annual revenue in thousands USD |
+| `employeeRangeMin` | number | No | Minimum employee count |
+| `employeeRangeMax` | number | No | Maximum employee count |
+| `additionalFilters` | json | No | JSON object with any other filter ZoomInfo documents for this endpoint, keyed by its API name, e.g. \{"continent":"Europe"\}. Use Lookup Search Fields to list them. A dedicated filter wins over the same key here. |
+| `sortBy` | string | No | Field to sort by: scoopId, originalPublishedDate, description, link, or linkText |
+| `sortOrder` | string | No | Sort order \(asc or desc\) |
+| `page` | number | No | Page number \(1-based\) |
+| `rpp` | number | No | Results per page \(1-100, default 25\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `scoops` | array | Scoops matching the filters |
+|   ↳ `id` | string | ZoomInfo ID of the record |
+|   ↳ `type` | string | ZoomInfo record type |
+|   ↳ `attributes` | object | Record fields |
+|     ↳ `id` | string | ZoomInfo unique identifier for a scoop |
+|     ↳ `publishedDate` | string | Date when a scoop was published |
+|     ↳ `originalPublishedDate` | string | Date when a scoop was originally published |
+|     ↳ `linkText` | string | Link text for a scoop |
+|     ↳ `link` | string | URL for a scoop |
+|     ↳ `description` | string | Description associated with the scoop |
+|     ↳ `topics` | array | Scoop topics |
+|     ↳ `updateText` | string | Text related to an updated scoop |
+|     ↳ `types` | array | Types associated with a scoop |
+|     ↳ `company` | object | Company |
+|       ↳ `id` | string | Unique ZoomInfo identifier for a company |
+|       ↳ `name` | string | Company name |
+|     ↳ `contacts` | array | Contacts associated with a scoop |
+|       ↳ `id` | number | Unique ZoomInfo identifier for a person |
+|       ↳ `firstName` | string | Contact first name |
+|       ↳ `lastName` | string | Contact last name |
+|       ↳ `jobTitle` | string | Contact job title at current place of employment |
+|       ↳ `jobFunction` | array | Contact job function at their current place of employment |
+|         ↳ `name` | string | Name of the job function |
+|         ↳ `department` | string | Department associated with the job function |
+| `totalResults` | number | Total number of matching results across all pages |
+| `currentPage` | number | Current page number |
+| `totalPages` | number | Total number of pages available |
+
+</ReferenceDetails>
+
+### ZoomInfo Enrich Companies
+
+Enrich up to 25 companies in one request with detailed firmographics, industry, financials, and more.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `matchCompanyInput` | string | Yes | JSON array \(1-25 items\) of company matching criteria, e.g. \[\{"companyName":"Acme","companyWebsite":"http://www.acme.com"\}]. Accepts companyId, companyName, companyWebsite, companyTicker, companyPhone, companyFax, companyStreet, companyCity, companyState, companyZipCode, companyCountry, and ipAddress. |
+| `outputFields` | string | No | JSON array or comma-separated list of fields to return \(e.g. \["id","name","website","revenue","employeeCount"\]\). Defaults to a standard firmographic set if omitted. Use Lookup Enrich Fields to list them. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `results` | array | Enrichment results, one per input with match status and attributes |
+|   ↳ `id` | string | ZoomInfo ID of the record |
+|   ↳ `type` | string | ZoomInfo record type |
+|   ↳ `attributes` | object | Record fields |
+|     ↳ `socialMediaUrls` | array | Social media URLs for the company \(e.g., Facebook, Twitter, LinkedIn and so on\) |
+|       ↳ `type` | string | Type of social media account |
+|       ↳ `url` | string | URL for the social media account |
+|       ↳ `followerCount` | string | Number of followers for the social media account |
+|     ↳ `primaryIndustry` | array | Top-level industry for a company |
+|     ↳ `primaryIndustryCode` | array | Top-level industry for a company along with its code |
+|       ↳ `id` | string | Unique identifier for the industry code |
+|       ↳ `name` | string | Name of the industry code |
+|     ↳ `primarySubIndustryCode` | array | Top-level sub-industry for a company along with its code |
+|       ↳ `id` | string | Unique identifier for the sub-industry code |
+|       ↳ `name` | string | Name of the sub-industry code |
+|     ↳ `industries` | array | The industry grouping for the company |
+|     ↳ `industryCodes` | array | The industry grouping for the company along with its codes |
+|       ↳ `id` | string | Unique identifier for the industry code |
+|       ↳ `name` | string | Name of the industry code |
+|     ↳ `website` | string | Company website |
+|     ↳ `type` | string | Company type \(private, public, npo, education, government, other\) |
+|     ↳ `ticker` | string | Company public stock exchange ticker |
+|     ↳ `name` | string | Company name |
+|     ↳ `description` | string | Description associated with the company |
+|     ↳ `phone` | string | Company phone number |
+|     ↳ `fax` | string | Fax number of the company headquarters |
+|     ↳ `street` | string | Street portion of the company's primary address |
+|     ↳ `city` | string | City of the company's primary address |
+|     ↳ `state` | string | State or province of the company's primary address |
+|     ↳ `zipCode` | string | Zip code or postal code of the company's primary address |
+|     ↳ `country` | string | Country of the company's primary address |
+|     ↳ `continent` | string | Continent of the company's primary address |
+|     ↳ `logo` | string | The URL which can be used to retrieve the logo for the company |
+|     ↳ `alternateLogos` | array | List of alternate logos for the company |
+|     ↳ `employeeCount` | number | Employee count of the company |
+|     ↳ `sicCodes` | array | The Standard Industrial Classification is a system for classifying industries by a four-digit numerical code assigned by the U.S |
+|       ↳ `id` | string | Unique identifier for the SIC code |
+|       ↳ `name` | string | Name of the SIC code |
+|     ↳ `naicsCodes` | array | Four-digit numerical codes assigned by the U.S |
+|       ↳ `id` | string | Unique identifier for the NAICS code |
+|       ↳ `name` | string | Name of the NAICS code |
+|     ↳ `employeeRange` | string | Employee range at the company |
+|     ↳ `employeeGrowth` | object | Employee growth rate at the company |
+|       ↳ `oneYearGrowthRate` | string | One-year growth rate |
+|       ↳ `twoYearGrowthRate` | string | Two-year growth rate |
+|       ↳ `employeeGrowthDataPoints` | array | Quarter-by-quarter breakdown of total employee count |
+|         ↳ `label` | string | Label for the data point \(e.g., '21 - Q1'\) |
+|         ↳ `employeeCount` | number | Total employee count for the data point |
+|     ↳ `revenueRange` | string | Revenue range for a company |
+|     ↳ `domainList` | array | List of domains associated with a company |
+|     ↳ `revenue` | number | Approximate yearly revenue for the company in 1000's |
+|     ↳ `numberOfContactsInZoomInfo` | number | Number of ZoomInfo contacts associated with company |
+|     ↳ `companyStatus` | string | Company status |
+|     ↳ `companyStatusDate` | string | Date of last company status update |
+|     ↳ `competitors` | array | List of competitors |
+|       ↳ `id` | number | Unique ZoomInfo identifier for the competitor |
+|       ↳ `name` | string | Name of the competitor |
+|       ↳ `rank` | number | Ranking of the competitor |
+|       ↳ `website` | string | Website of the competitor |
+|       ↳ `employeeCount` | number | EmployeeCount of the competitor |
+|     ↳ `ultimateParentId` | number | Unique ZoomInfo identifier for ultimate parent company \(if exists\) |
+|     ↳ `ultimateParentName` | string | Company name for ultimate parent company \(if exists\) |
+|     ↳ `ultimateParentRevenue` | number | Approximate yearly revenue for the ultimate parent company |
+|     ↳ `ultimateParentEmployees` | number | Approximate number of people employed by the ultimate parent company |
+|     ↳ `subUnitType` | string | Company sub unit types \(e.g., division, subsidiary, etc.\) |
+|     ↳ `subUnitIndustries` | array | Company sub unit industries |
+|     ↳ `parentId` | number | Unique ZoomInfo identifier associated with the parent company |
+|     ↳ `parentName` | string | Company name associated with the parent company |
+|     ↳ `locationCount` | number | Number of office locations associated with a company |
+|     ↳ `locationMatch` | object | Location details that match address-related input parameters |
+|       ↳ `companyId` | number | Unique ZoomInfo identifier for the company |
+|       ↳ `address` | object | Address details for the company's location |
+|         ↳ `street` | string | Street portion of the company's location |
+|         ↳ `city` | string | City of the company's primary address |
+|         ↳ `state` | string | State or province of the company's address |
+|         ↳ `country` | string | Country of the company's primary address |
+|         ↳ `zipCode` | string | Zip code or postal code of the company's address |
+|       ↳ `addressStatus` | string | Address status for the location \(CURRENT, VALID, PAST\) |
+|     ↳ `metroArea` | string | Company metro area |
+|     ↳ `lastUpdatedDate` | string | Date on which the company record was last updated |
+|     ↳ `createdDate` | string | Date on which the company record was created |
+|     ↳ `certificationDate` | string | Date of certification |
+|     ↳ `certified` | boolean | Denotes if ZoomInfo's research and data team has confirmed activity within the past 12 months |
+|     ↳ `products` | array | List of products associated with a company |
+|     ↳ `companyFunding` | array | List of funding rounds including date, type , investors, and amount |
+|       ↳ `date` | string | Date of funding round |
+|       ↳ `type` | string | Type of funding round |
+|       ↳ `amount` | number | Amount of funding round |
+|       ↳ `investors` | array | Investors in funding round |
+|     ↳ `recentFundingAmount` | number | Most recent funding amount |
+|     ↳ `recentFundingDate` | string | Date of most recent funding |
+|     ↳ `totalFundingAmount` | number | Total funding to date |
+|     ↳ `foundedYear` | string | Year the company was founded |
+|     ↳ `businessModel` | array | Business model for a company |
+|     ↳ `isDefunct` | boolean | Indicates whether the company still exists |
+|     ↳ `departmentBudgets` | object | Estimated department budgets |
+|       ↳ `marketingBudget` | number | Marketing budget |
+|       ↳ `financialBudget` | number | Finance budget |
+|       ↳ `itBudget` | number | IT budget |
+|       ↳ `hrBudget` | number | HR budget |
+|     ↳ `employeeCountByDepartment` | object | Employee count by company department |
+|       ↳ `cSuite` | number | CSuite |
+|       ↳ `finance` | number | Finance |
+|       ↳ `humanResources` | number | HumanResources |
+|       ↳ `sales` | number | Sales |
+|       ↳ `operations` | number | Operations |
+|       ↳ `informationTechnology` | number | InformationTechnology |
+|       ↳ `engineeringAndTechnical` | number | EngineeringAndTechnical |
+|       ↳ `marketing` | number | Marketing |
+|       ↳ `legal` | number | Legal |
+|       ↳ `medicalAndHealth` | number | MedicalAndHealth |
+|     ↳ `engagements` | array | List of the company's engagements |
+|       ↳ `engagementDate` | string | Date of engagement |
+|       ↳ `engagementType` | string | Type of engagement |
+|   ↳ `meta` | object | Details about how the record was matched |
+|     ↳ `matchStatus` | string | The match status for the company enrich operation, indicating whether a match was found and the type of match |
+|     ↳ `input` | object | The input criteria that was used to perform the company enrich match |
+|       ↳ `companyId` | number | The unique ZoomInfo identifier for the associated company |
+|       ↳ `companyName` | string | The name of the associated company |
+|       ↳ `companyWebsite` | string | Company website URL in http://www.example.com format |
+|       ↳ `companyTicker` | string | Company stock ticker symbol |
+|       ↳ `companyPhone` | string | Phone number of the company headquarters |
+|       ↳ `companyFax` | string | Fax number of the company headquarters |
+|       ↳ `companyStreet` | string | Street portion of the company's primary address |
+|       ↳ `companyCity` | string | City portion of the company's primary address |
+|       ↳ `companyState` | string | Company state \(U.S.\) or province \(Canada\) |
+|       ↳ `companyZipCode` | string | Zip code or postal code of the company's primary address |
+|       ↳ `companyCountry` | string | Country of the company's primary address |
+|       ↳ `ipAddress` | string | IP address associated with the company |
+|     ↳ `warnings` | array | Details about any warnings encountered during the validation of the enrich request input criteria |
+|       ↳ `code` | string | Warning code |
+|       ↳ `message` | string | Warning message |
+|       ↳ `fields` | array | Fields associated with the warning |
+
+</ReferenceDetails>
+
+### ZoomInfo Enrich Contacts
+
+Enrich up to 25 contacts in one request with verified emails, phone numbers, job details, and more.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `matchPersonInput` | string | Yes | JSON array \(1-25 items\) of contact matching criteria, e.g. \[\{"firstName":"Jane","lastName":"Doe","companyName":"Acme"\}\]. Accepts personId, fullName, firstName, lastName, emailAddress, phone, jobTitle, hashedEmail, externalURL, companyId, companyName, lastUpdatedDateAfter, validDateAfter, and contactAccuracyScoreMin. |
+| `outputFields` | string | No | JSON array or comma-separated list of fields to return \(e.g. \["id","firstName","email","phone","jobTitle"\]\). Defaults to a standard contact set if omitted. Use Lookup Enrich Fields to list them. |
+| `requiredFields` | string | No | JSON array or comma-separated list of fields that must exist in results \(e.g. \["email"\]\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `results` | array | Enrichment results, one per input with match status and attributes |
+|   ↳ `id` | string | ZoomInfo ID of the record |
+|   ↳ `type` | string | ZoomInfo record type |
+|   ↳ `attributes` | object | Record fields |
+|     ↳ `firstName` | string | Contact first name |
+|     ↳ `middleName` | string | Contact middle name |
+|     ↳ `lastName` | string | Contact last name |
+|     ↳ `email` | string | Work email address for the contact in example@example.com format |
+|     ↳ `hasCanadianEmail` | boolean | Indicates whether the contact's email address is associated with a Canada domain |
+|     ↳ `supplementalEmail` | string | Supplemental email address for the contact in example@example.com format |
+|     ↳ `phone` | string | Contact direct phone number |
+|     ↳ `directPhoneDoNotCall` | boolean | Contact flagged with do not call for direct phone |
+|     ↳ `street` | string | Street portion of the contact's work address |
+|     ↳ `city` | string | City portion of the contact's work address |
+|     ↳ `region` | string | State or province of the contact's work address |
+|     ↳ `metroArea` | string | Metro area of the contact's work address |
+|     ↳ `zipCode` | string | Zip code or postal code of the contact's work address |
+|     ↳ `state` | string | State or province of the contact's work address |
+|     ↳ `country` | string | Country of the contact's work address |
+|     ↳ `continent` | string | Continent of the contact's work address |
+|     ↳ `personHasMoved` | string | Indicates ZoomInfo recognizes the contact does not match ZoomInfo's current company but does match known employment history |
+|     ↳ `withinEu` | boolean | Indicates whether the contact's work address is in Europe |
+|     ↳ `withinCalifornia` | boolean | Indicates whether the contact's work address is in California |
+|     ↳ `withinCanada` | boolean | Indicates whether the contact's work address is in Canada |
+|     ↳ `validDate` | string | Date on which the contact record was last validated |
+|     ↳ `lastUpdatedDate` | string | Date on which the contact record was last updated |
+|     ↳ `noticeProvidedDate` | string | Date on which the contact was notified of inclusion in ZoomInfo's database |
+|     ↳ `salutation` | string | Contact salutation |
+|     ↳ `suffix` | string | Contact suffix |
+|     ↳ `jobTitle` | string | Contact job title at current place of employment |
+|     ↳ `jobFunction` | object | Contact job function at current place of employment |
+|       ↳ `name` | string | Name of the job function |
+|       ↳ `department` | string | Department associated with the job function |
+|     ↳ `education` | array | Contact education details |
+|       ↳ `school` | string | School name |
+|       ↳ `educationDegree` | object | School type \(e.g., High School, College, University\) |
+|         ↳ `degree` | string | Degree type \(e.g., Bachelor of Science, Master of Arts, Doctor of Philosophy\) |
+|         ↳ `areaOfStudy` | string | Area of study for the degree \(e.g., Computer Science, Business Administration, Economics\) |
+|     ↳ `hashedEmails` | array | Contact MD5 encrypted email address\(es\) |
+|     ↳ `picture` | string | The URL which can be used to retrieve a photo for the contact |
+|     ↳ `techSkills` | array | List of technology skills identified for a contact |
+|       ↳ `id` | string | Unique identifier for the technology skill |
+|       ↳ `name` | string | Name of the technology skill |
+|     ↳ `mobilePhone` | string | Contact mobile phone |
+|     ↳ `mobilePhoneDoNotCall` | boolean | Contact flagged with do not call for mobile phone |
+|     ↳ `directPhoneAlt` | array | Alternative direct phone numbers with their sources, providing multiple direct phone options from different data sources |
+|       ↳ `value` | string | The phone number or email address value |
+|       ↳ `source` | string | The source identifier indicating which data source provided this value |
+|     ↳ `mobilePhoneAlt` | array | Alternative mobile phone numbers with their sources, providing multiple mobile phone options from different data sources |
+|       ↳ `value` | string | The phone number or email address value |
+|       ↳ `source` | string | The source identifier indicating which data source provided this value |
+|     ↳ `emailAlt` | array | Alternative email addresses with their sources, providing multiple email options from different data sources |
+|       ↳ `value` | string | The phone number or email address value |
+|       ↳ `source` | string | The source identifier indicating which data source provided this value |
+|     ↳ `externalUrls` | array | Social media URLs for the contact \(e.g., Facebook, Twitter, LinkedIn\) |
+|       ↳ `type` | string | Type of social media account \(e.g., Facebook, Twitter, LinkedIn\) |
+|       ↳ `url` | string | URL for the social media account |
+|     ↳ `contactAccuracyScore` | string | This score indicates the likelihood that a contact is reachable and still employed by the company listed |
+|     ↳ `isDefunct` | boolean | Indicates whether the company associated with the contact still exists |
+|     ↳ `employmentHistory` | array | Contact employment history |
+|       ↳ `jobTitle` | string | Contact title at current place of employment |
+|       ↳ `managementLevel` | array | Contact management level |
+|       ↳ `fromDate` | string | Start date for this employment |
+|       ↳ `toDate` | string | End date for this employment |
+|       ↳ `company` | object | Company for employment |
+|         ↳ `companyId` | number | Unique ZoomInfo identifier for a company |
+|         ↳ `companyName` | string | Company name |
+|         ↳ `companyPhone` | string | Company phone |
+|         ↳ `companyWebsite` | string | Company website URL in http://www.example.com format |
+|     ↳ `managementLevel` | array | List of contact management levels |
+|     ↳ `locationCompanyId` | number | Company Id of contact's company |
+|     ↳ `positionStartDate` | string | The date on which the contact began their current employment |
+|     ↳ `yearsOfExperience` | string | Years of overall experience |
+|     ↳ `engagements` | array | List of the contact's engagements |
+|       ↳ `engagementDate` | string | Date of engagement |
+|       ↳ `engagementType` | string | Type of engagement |
+|     ↳ `company` | object | Contact's company data |
+|       ↳ `socialMediaUrls` | array | Social media URLs for the company \(e.g., Facebook, Twitter, LinkedIn and so on\) |
+|         ↳ `type` | string | Type of social media account |
+|         ↳ `url` | string | URL for the social media account |
+|         ↳ `followerCount` | string | Number of followers for the social media account |
+|       ↳ `primaryIndustry` | array | Top-level industry for a company |
+|       ↳ `primaryIndustryCode` | array | Top-level industry for a company along with its code |
+|         ↳ `id` | string | Unique identifier for the industry code |
+|         ↳ `name` | string | Name of the industry code |
+|       ↳ `primarySubIndustryCode` | array | Top-level sub-industry for a company along with its code |
+|         ↳ `id` | string | Unique identifier for the sub-industry code |
+|         ↳ `name` | string | Name of the sub-industry code |
+|       ↳ `industries` | array | The industry grouping for the company |
+|       ↳ `industryCodes` | array | The industry grouping for the company along with its codes |
+|         ↳ `id` | string | Unique identifier for the industry code |
+|         ↳ `name` | string | Name of the industry code |
+|       ↳ `website` | string | Company website |
+|       ↳ `type` | string | Company type \(private, public, npo, education, government, other\) |
+|       ↳ `ticker` | string | Company public stock exchange ticker |
+|       ↳ `name` | string | Company name |
+|       ↳ `description` | string | Description associated with the company |
+|       ↳ `phone` | string | Company phone number |
+|       ↳ `fax` | string | Fax number of the company headquarters |
+|       ↳ `street` | string | Street portion of the company's primary address |
+|       ↳ `city` | string | City of the company's primary address |
+|       ↳ `state` | string | State or province of the company's primary address |
+|       ↳ `zipCode` | string | Zip code or postal code of the company's primary address |
+|       ↳ `country` | string | Country of the company's primary address |
+|       ↳ `continent` | string | Continent of the company's primary address |
+|       ↳ `logo` | string | The URL which can be used to retrieve the logo for the company |
+|       ↳ `alternateLogos` | array | List of alternate logos for the company |
+|       ↳ `employeeCount` | number | Employee count of the company |
+|       ↳ `sicCodes` | array | The Standard Industrial Classification is a system for classifying industries by a four-digit numerical code assigned by the U.S |
+|         ↳ `id` | string | Unique identifier for the SIC code |
+|         ↳ `name` | string | Name of the SIC code |
+|       ↳ `naicsCodes` | array | Four-digit numerical codes assigned by the U.S |
+|         ↳ `id` | string | Unique identifier for the NAICS code |
+|         ↳ `name` | string | Name of the NAICS code |
+|       ↳ `employeeRange` | string | Employee range at the company |
+|       ↳ `employeeGrowth` | object | Employee growth rate at the company |
+|         ↳ `oneYearGrowthRate` | string | One-year growth rate |
+|         ↳ `twoYearGrowthRate` | string | Two-year growth rate |
+|         ↳ `employeeGrowthDataPoints` | array | Quarter-by-quarter breakdown of total employee count |
+|           ↳ `label` | string | Label for the data point \(e.g., '21 - Q1'\) |
+|           ↳ `employeeCount` | number | Total employee count for the data point |
+|       ↳ `revenueRange` | string | Revenue range for a company |
+|       ↳ `id` | number | Unique ZoomInfo ID |
+|       ↳ `revenue` | string | Company revenue \(e.g., 400 Million\) |
+|       ↳ `revenueNumeric` | number | Company revenue as a number, e.g. 400000000 |
+|       ↳ `ranking` | array | Company ranking list \(e.g., Fortune 500 and so on\) |
+|       ↳ `division` | string | Contact primary division name at current place of employment |
+|   ↳ `meta` | object | Details about how the record was matched |
+|     ↳ `matchStatus` | string | The match status for the contact enrich operation, indicating whether a match was found and the type of match |
+|     ↳ `input` | object | The input criteria that was used to perform the contact enrich match |
+|       ↳ `personId` | number | The unique ZoomInfo identifier for the contact |
+|       ↳ `fullName` | string | The full name of the contact |
+|       ↳ `firstName` | string | The first name of the contact |
+|       ↳ `lastName` | string | The last name of the contact |
+|       ↳ `emailAddress` | string | The primary email address for the contact \(format: example@example.com\) |
+|       ↳ `phone` | string | The direct dial or mobile phone number for the contact |
+|       ↳ `jobTitle` | string | The professional job title of the contact at their current place of employment |
+|       ↳ `hashedEmail` | string | Hashed email address \(MD5, SHA1, SHA256, or SHA512\) used to match the contact without exposing the plain address |
+|       ↳ `externalURL` | string | Associated social media and professional network profile URLs for the contact \(e.g., LinkedIn, Twitter, Facebook\) |
+|       ↳ `lastUpdatedDateAfter` | string | The date after which the contact's profile was last updated \(uses YYYY-MM-DD format\) |
+|       ↳ `validDateAfter` | string | The date after which the contact's profile was last validated \(uses YYYY-MM-DD format\) |
+|       ↳ `contactAccuracyScoreMin` | string | Minimum accuracy score for enrich result |
+|       ↳ `companyId` | number | Unique ZoomInfo identifier for a company |
+|       ↳ `companyName` | string | Company name |
+|     ↳ `warnings` | array | Details about any warnings encountered during the validation of the enrich request input criteria |
+|       ↳ `code` | string | Warning code |
+|       ↳ `message` | string | Warning message |
+|       ↳ `fields` | array | Fields associated with the warning |
+
+</ReferenceDetails>
+
+### ZoomInfo Enrich Corporate Hierarchy
+
+Get the parent companies, subsidiaries, and locations of up to 25 companies.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `matchCompanyInput` | string | Yes | JSON array \(1-25 items\) of companies, each with companyId, companyName, or companyWebsite, e.g. \[\{"companyId":344589814\}\] |
+| `outputFields` | string | No | JSON array or comma-separated list of fields to return: companyId, familyTree, parentage. Defaults to all three. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `results` | array | Corporate hierarchies, one per input with match status |
+|   ↳ `id` | string | ZoomInfo ID of the record |
+|   ↳ `type` | string | ZoomInfo record type |
+|   ↳ `attributes` | object | Record fields |
+|     ↳ `companyId` | number | Unique ZoomInfo identifier for a company |
+|     ↳ `parentage` | array | Lists companies higher up in the corporate hierarchy for this company |
+|       ↳ `city` | string | City of the company's primary address |
+|       ↳ `state` | string | State or province of the company's primary address |
+|       ↳ `companyId` | string | Unique ZoomInfo identifier for a company |
+|       ↳ `companyName` | string | Company name |
+|       ↳ `subUnitType` | string | Company sub types \(e.g., division, subsidiary\) |
+|       ↳ `subUnitDesc` | string | Contains a description of the sub unit listed in the corporate hierarchy |
+|       ↳ `acquiredByDate` | string | Denotes the date when the parent company acquired the input company if available |
+|     ↳ `familyTree` | array | Lists companies and locations in the family tree for this company |
+|       ↳ `city` | string | City of the company's primary address |
+|       ↳ `state` | string | State or province of the company's primary address |
+|       ↳ `companyId` | number | Unique ZoomInfo identifier for a company |
+|       ↳ `name` | string | Company name |
+|       ↳ `familyNodes` | array | Denotes a branch or sub-branch of the family tree within the corporate hierarchy |
+|         ↳ `city` | string | City of the company's primary address |
+|         ↳ `state` | string | State or province of the company's primary address |
+|         ↳ `name` | string | Company name |
+|         ↳ `companyId` | number | Unique ZoomInfo identifier for a company |
+|         ↳ `subUnitTypeInfo` | object | Denotes the type of sub-unit represented by a family node within the corporate hierarchy |
+|           ↳ `typeId` | number | ID of the sub unit type |
+|           ↳ `typeDescription` | string | Description of the sub unit type |
+|         ↳ `familyNodes` | array | Denotes a branch or sub-branch of the family tree within the corporate hierarchy |
+|   ↳ `meta` | object | Details about how the record was matched |
+|     ↳ `matchStatus` | string | The match status for the corporate hierarchy enrich operation, indicating whether a match was found and the type of match |
+|     ↳ `input` | object | The input criteria that was used to perform the corporate hierarchy enrich match |
+|       ↳ `companyId` | number | Unique ZoomInfo identifier for a company |
+|       ↳ `companyName` | string | Company name |
+|       ↳ `companyWebsite` | string | Company website URL in http://www.example.com format |
+|     ↳ `warnings` | array | Details about any warnings encountered during the validation of the enrich request input criteria |
+|       ↳ `code` | string | Warning code |
+|       ↳ `message` | string | Warning message |
+|       ↳ `fields` | array | Fields associated with the warning |
+
+</ReferenceDetails>
+
+### ZoomInfo Enrich Intent
+
+Get intent signals for one company on specific topics.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `companyId` | string | No | ZoomInfo company ID. Provide companyId, companyName, or companyWebsite. |
+| `companyName` | string | No | Company name |
+| `companyWebsite` | string | No | Company website in http://www.example.com format |
+| `topics` | string | Yes | Up to 50 intent topics as JSON array or comma-separated list \(e.g. \["CRM Software","Marketing Automation"\]\). Use Lookup Data for accepted values. |
+| `signalStartDate` | string | No | Earliest signal date \(YYYY-MM-DD\) |
+| `signalEndDate` | string | No | Latest signal date \(YYYY-MM-DD\) |
+| `signalScoreMin` | number | No | Minimum signal score \(60-100\) |
+| `signalScoreMax` | number | No | Maximum signal score \(60-100\) |
+| `audienceStrengthMin` | string | No | Minimum audience strength \(A-E, A is largest\) |
+| `audienceStrengthMax` | string | No | Maximum audience strength \(A-E, A is largest\) |
+| `findRecommendedContacts` | boolean | No | Include recommended contacts \(default true\) |
+| `sortBy` | string | No | Field to sort by: audienceStrength, category, companyName, issueDate, signalDate, signalScore, signalStrength, surgeScore, or topic |
+| `sortOrder` | string | No | Sort order \(asc or desc\) |
+| `page` | number | No | Page number \(1-based\) |
+| `rpp` | number | No | Results per page \(1-100, default 25\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `signals` | array | Intent signals with topic, score, audience strength, and company |
+|   ↳ `id` | string | ZoomInfo ID of the record |
+|   ↳ `type` | string | ZoomInfo record type |
+|   ↳ `attributes` | object | Record fields |
+|     ↳ `category` | string | Intent category |
+|     ↳ `topic` | string | Intent topic |
+|     ↳ `signalScore` | number | Signal score for the topic |
+|     ↳ `audienceStrength` | string | Audience strength for the topic |
+|     ↳ `signalDate` | string | Date the signal was identified |
+|     ↳ `company` | object | Company data for the intent topic |
+|       ↳ `id` | string | ZoomInfo unique identifier for the company |
+|       ↳ `name` | string | Company name |
+|       ↳ `website` | string | Company domain |
+|       ↳ `hasOtherTopicConsumption` | boolean | Indicates whether a company has other topics with increased consumption |
+|     ↳ `recommendedContacts` | array | Suggested contacts at the company that are related to the intent topic |
+|       ↳ `id` | string | Unique ZoomInfo identifier for the contact |
+|       ↳ `firstName` | string | Contact first name |
+|       ↳ `lastName` | string | Contact last name |
+|       ↳ `jobTitle` | string | Contact job title at current place of employment |
+|       ↳ `companyName` | string | Company name of the contact |
+|       ↳ `jobFunctions` | array | Contact's job functions. This is an array of job functions that the contact holds or has held |
+|         ↳ `name` | string | Name of the job function |
+|         ↳ `department` | string | Department associated with the job function |
+|     ↳ `spikesInDateRange` | number | The total number of intent signals detected during your specified timeframe |
+|     ↳ `topSignalLocations` | array | Up to top 3 signal locations identified for the Intent |
+|       ↳ `city` | string | City for the intent's signal location |
+|       ↳ `country` | string | Country for the intent's signal location |
+|       ↳ `state` | string | State for the intent's signal location |
+| `totalResults` | number | Total number of matching results across all pages |
+| `currentPage` | number | Current page number |
+| `totalPages` | number | Total number of pages available |
+
+</ReferenceDetails>
+
+### ZoomInfo Enrich News
+
+Get news articles about one company.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `companyId` | string | Yes | ZoomInfo company ID |
+| `categories` | string | No | News categories as JSON array or comma-separated list. Use Lookup Data for accepted values. |
+| `url` | string | No | News source URLs as JSON array or comma-separated list |
+| `pageDateMin` | string | No | Earliest publish date \(YYYY-MM-DD\) |
+| `pageDateMax` | string | No | Latest publish date \(YYYY-MM-DD\) |
+| `page` | number | No | Page number \(1-based\) |
+| `rpp` | number | No | Results per page \(1-100, default 25\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `articles` | array | News articles matching the filters |
+|   ↳ `id` | string | ZoomInfo ID of the record |
+|   ↳ `type` | string | ZoomInfo record type |
+|   ↳ `attributes` | object | Record fields |
+|     ↳ `domain` | string | Domain name of the news source |
+|     ↳ `title` | string | Title of the news article |
+|     ↳ `url` | string | Full URL of the article |
+|     ↳ `imageUrl` | string | URL of the article image |
+|     ↳ `pageDate` | string | Publish date of the article |
+|     ↳ `categories` | array | Categories assigned to the article |
+|     ↳ `description` | string | Summary or body of the article |
+|     ↳ `company` | array | Companies mentioned in the article |
+|       ↳ `id` | number | Unique ZoomInfo identifier for the company |
+|       ↳ `name` | string | Company name |
+| `totalResults` | number | Total number of matching results across all pages |
+| `currentPage` | number | Current page number |
+| `totalPages` | number | Total number of pages available |
+
+</ReferenceDetails>
+
+### ZoomInfo Enrich Org Chart
+
+Get a company’s contacts in the given departments, arranged by seniority tier.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `companyId` | string | Yes | ZoomInfo company ID |
+| `department` | string | Yes | Department — JSON array or comma-separated list. Sent to the API as a comma-separated string. Use Lookup Data for accepted values. |
+| `contactAccuracyScoreMin` | number | No | Minimum accuracy score \(70-99\) |
+| `contactAccuracyScoreMax` | number | No | Maximum accuracy score \(70-99\) |
+| `sortBy` | string | No | Field to sort by: contactAccuracyScore or lastName |
+| `sortOrder` | string | No | Sort order \(asc or desc\) |
+| `page` | number | No | Page number \(1-based\) |
+| `rpp` | number | No | Results per page \(1-100, default 25\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `contacts` | array | Contacts in the requested departments, with their org chart tier |
+|   ↳ `id` | string | ZoomInfo ID of the record |
+|   ↳ `type` | string | ZoomInfo record type |
+|   ↳ `attributes` | object | Record fields |
+|     ↳ `firstName` | string | Contact first name |
+|     ↳ `middleName` | string | Contact middle name |
+|     ↳ `lastName` | string | Contact last name |
+|     ↳ `lastUpdatedDate` | string | Date on which the contact record was last updated |
+|     ↳ `title` | string | Contact job title at current place of employment |
+|     ↳ `hasEmail` | boolean | Indicates whether ZoomInfo has an email address for the contact |
+|     ↳ `hasDirectPhone` | boolean | Indicates whether ZoomInfo has a direct phone number for the contact |
+|     ↳ `department` | string | Contact department at current place of employment |
+|     ↳ `jobFunction` | string | Contact job function at current place of employment |
+|     ↳ `orgChartTier` | number | Integer representing hierarchy within a department, with 1 being the highest |
+|     ↳ `orgChartSubTier` | number | Secondary tier within orgChartTier |
+|     ↳ `contactAccuracyScore` | number | This score indicates the likelihood that a contact is reachable and still employed by the company listed |
+|     ↳ `companyId` | string | Unique ZoomInfo identifier for a company |
+|     ↳ `companyName` | string | Company name |
+| `totalResults` | number | Total number of matching results across all pages |
+| `currentPage` | number | Current page number |
+| `totalPages` | number | Total number of pages available |
+
+</ReferenceDetails>
+
+### ZoomInfo Enrich Scoops
+
+Get scoops about one company.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `companyId` | string | No | ZoomInfo company ID. Provide companyId, companyName, or companyWebsite. |
+| `companyName` | string | No | Company name |
+| `companyWebsite` | string | No | Company website in http://www.example.com format |
+| `scoopType` | string | No | Scoop type IDs as a JSON array or comma-separated list. Use Lookup Data \(scoop-types\) for accepted values. |
+| `scoopTopic` | string | No | Scoop topic IDs as a JSON array or comma-separated list. Use Lookup Data \(scoop-topics\) for accepted values. |
+| `scoopDescription` | string | No | Words to find in the scoop description, separated by spaces |
+| `department` | string | No | Scoop departments as a JSON array or comma-separated list. Use Lookup Data \(scoop-departments\) for accepted values. |
+| `publishedStartDate` | string | No | Earliest scoop publish date \(YYYY-MM-DD\) |
+| `publishedEndDate` | string | No | Latest scoop publish date \(YYYY-MM-DD\) |
+| `sortBy` | string | No | Field to sort by: scoopId, originalPublishedDate, description, link, or linkText |
+| `sortOrder` | string | No | Sort order \(asc or desc\) |
+| `page` | number | No | Page number \(1-based\) |
+| `rpp` | number | No | Results per page \(1-100, default 25\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `scoops` | array | Scoops matching the filters |
+|   ↳ `id` | string | ZoomInfo ID of the record |
+|   ↳ `type` | string | ZoomInfo record type |
+|   ↳ `attributes` | object | Record fields |
+|     ↳ `id` | string | ZoomInfo unique identifier for a scoop |
+|     ↳ `publishedDate` | string | Date when a scoop was published |
+|     ↳ `originalPublishedDate` | string | Date when a scoop was originally published |
+|     ↳ `linkText` | string | Link text for a scoop |
+|     ↳ `link` | string | URL for a scoop |
+|     ↳ `description` | string | Description associated with the scoop |
+|     ↳ `topics` | array | Scoop topics |
+|     ↳ `updateText` | string | Text related to an updated scoop |
+|     ↳ `types` | array | Types associated with a scoop |
+|     ↳ `company` | object | Company |
+|       ↳ `id` | string | Unique ZoomInfo identifier for a company |
+|       ↳ `name` | string | Company name |
+|     ↳ `contacts` | array | Contacts associated with a scoop |
+|       ↳ `id` | number | Unique ZoomInfo identifier for a person |
+|       ↳ `firstName` | string | Contact first name |
+|       ↳ `lastName` | string | Contact last name |
+|       ↳ `jobTitle` | string | Contact job title at current place of employment |
+|       ↳ `jobFunction` | array | Contact job function at their current place of employment |
+|         ↳ `name` | string | Name of the job function |
+|         ↳ `department` | string | Department associated with the job function |
+| `totalResults` | number | Total number of matching results across all pages |
+| `currentPage` | number | Current page number |
+| `totalPages` | number | Total number of pages available |
+
+</ReferenceDetails>
+
+### ZoomInfo Enrich Technologies
+
+List the technologies a company uses.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `companyId` | string | Yes | ZoomInfo company ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `technologies` | array | Technologies the company uses |
+|   ↳ `id` | string | ZoomInfo ID of the record |
+|   ↳ `type` | string | ZoomInfo record type |
+|   ↳ `attributes` | object | Record fields |
+|     ↳ `categoryParent` | string | Parent Category for the retrieved data |
+|     ↳ `category` | string | Category for the retrieved data |
+|     ↳ `vendor` | string | Vendor associated with the data being returned |
+|     ↳ `product` | string | Product associated with the data being returned |
+|     ↳ `attribute` | string | Attribute of the technology |
+|     ↳ `website` | string | Website associated with the data being returned |
+|     ↳ `logo` | string | The URL which can be used to retrieve the logo |
+|     ↳ `domain` | string | Domain associated with the data being returned |
+|     ↳ `createdDate` | string | Date when the data was created |
+|     ↳ `modifiedDate` | string | Date when the data was last modified |
+|     ↳ `description` | string | Description of the data being returned |
+| `totalResults` | number | Total number of matching results across all pages |
+
+</ReferenceDetails>
+
+### ZoomInfo Enrich Hashtags
+
+List the ZoomInfo hashtags that classify a company.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `companyId` | string | Yes | ZoomInfo company ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `hashtags` | array | Hashtags assigned to the company |
+|   ↳ `id` | string | ZoomInfo ID of the record |
+|   ↳ `type` | string | ZoomInfo record type |
+|   ↳ `attributes` | object | Record fields |
+|     ↳ `searchString` | string | Search string for a hashtag |
+|     ↳ `displayLabel` | string | Display label for a hashtag |
+|     ↳ `description` | string | Description of the data being returned |
+|     ↳ `group` | string | Group associated with the hashtag |
+|     ↳ `priority` | number | Priority of the hashtag |
+|     ↳ `parentCategory` | string | Parent Category for the retrieved data |
+|     ↳ `displayScore` | string | Display score for the hashtag |
+|     ↳ `hidden` | boolean | Indicates whether the hashtag is hidden |
+|     ↳ `categorizedFlag` | boolean | Indicates whether the hashtag is categorized |
+|     ↳ `label` | string | Label for the hashtag |
+| `totalResults` | number | Total number of matching results across all pages |
+
+</ReferenceDetails>
+
+### ZoomInfo Find Similar Companies
+
+Find companies that resemble a reference company.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `companyId` | string | No | ZoomInfo ID of the reference company. Provide companyId or companyName. |
+| `companyName` | string | No | Full name of the reference company, used when companyId is not set |
+| `sameIndustry` | boolean | No | Only companies in the same industry as the reference company |
+| `sameCountry` | boolean | No | Only companies in the same country as the reference company |
+| `sameRevenueRange` | boolean | No | Only companies in the same revenue range as the reference company |
+| `sameEmployeeRange` | boolean | No | Only companies in the same employee count range as the reference company |
+| `rpp` | number | No | Results per page \(1-100, default 25\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `companies` | array | Similar companies, most similar first |
+|   ↳ `id` | string | ZoomInfo ID of the record |
+|   ↳ `type` | string | ZoomInfo record type |
+|   ↳ `attributes` | object | Record fields |
+|     ↳ `companyName` | string | Name of the lookalike company |
+|     ↳ `score` | number | Similarity score between the input company and the lookalike company, ranging from 0 to 1 |
+|     ↳ `rank` | number | Rank of the lookalike company in the results, with 1 being the most similar |
+|     ↳ `industry` | string | Primary industry of the lookalike company |
+|     ↳ `revenueRange` | string | Revenue range of the lookalike company |
+|     ↳ `employeeRange` | string | Employee count range of the lookalike company |
+|     ↳ `country` | string | Country where the lookalike company is headquartered |
+
+</ReferenceDetails>
+
+### ZoomInfo Find Similar Contacts
+
+Find contacts that resemble a reference person.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `referencePersonId` | string | Yes | ZoomInfo contact ID of the reference person |
+| `targetCompanyId` | string | No | ZoomInfo ID of the company to search in |
+| `rpp` | number | No | Results per page \(1-100, default 25\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `contacts` | array | Similar contacts, most similar first |
+|   ↳ `id` | string | ZoomInfo ID of the record |
+|   ↳ `type` | string | ZoomInfo record type |
+|   ↳ `attributes` | object | Record fields |
+|     ↳ `rank` | number | Rank of the lookalike contact, with 1 being the most similar to the reference person |
+|     ↳ `score` | number | Similarity score between the reference person and the lookalike contact, ranging from 0 to 1 |
+|     ↳ `lookalikePersonBrief` | string | Brief description of the lookalike contact |
+|   ↳ `meta` | object | Details about how the record was matched |
+|     ↳ `referencePersonId` | number | Unique identifier for the reference person \(ZoomInfo Person ID\) that is used to search contact lookalikes |
+|     ↳ `referencePersonBrief` | string | Brief description of the reference person used to find lookalike contacts |
+
+</ReferenceDetails>
+
+### ZoomInfo Recommend Contacts
+
+Get recommended contacts at a company for a sales motion.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `companyId` | string | Yes | ZoomInfo ID of the company to find contacts in |
+| `useCaseType` | string | Yes | Sales motion: PROSPECTING, DEAL_ACCELERATION, or RENEWAL_AND_GROWTH |
+| `rpp` | number | No | Results per page \(1-100, default 25\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `contacts` | array | Recommended contacts, most relevant first |
+|   ↳ `id` | string | ZoomInfo ID of the record |
+|   ↳ `type` | string | ZoomInfo record type |
+|   ↳ `attributes` | object | Record fields |
+|     ↳ `rank` | number | Rank of the recommended contact \(1-based, lower is better\) |
+|     ↳ `score` | number | Similarity score between the reference person and the recommended contact |
+|     ↳ `reRankingScore` | number | Re-ranking score of the recommended contact, produced by a machine learning model applied after initial retrieval to refine relevancy using |
+|     ↳ `recommendedPersonBrief` | string | Brief description of the recommended contact's profile, used to explain why this person was recommended |
+|   ↳ `meta` | object | Details about how the record was matched |
+|     ↳ `sourceType` | string | Source interaction type used to generate this recommendation, such as copied, exported, viewed, or CRM closed-won contacts |
+|     ↳ `referencePersonId` | number | Unique identifier for a reference person \(ZoomInfo Person ID\) |
+|     ↳ `referencePersonBrief` | string | Brief description of the reference person's profile that was used to generate this recommendation |
+
+</ReferenceDetails>
+
+### ZoomInfo Get Company Insights
+
+Get sales insights for up to 50 companies, such as funding, leadership changes, and intent spikes.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `companyIds` | string | Yes | JSON array or comma-separated list of up to 50 ZoomInfo company IDs |
+| `signalTypes` | string | No | JSON array or comma-separated list of insight types, e.g. \["zi.funding","zi.cxochange"\]. Returns all types if omitted. Types: zi.funding, zi.cxochange, zi.scoop, zi.websights, zi.buyingcommitteechange, zi.account-level-intent.spike, zi.intent.competitor.spike, zi.mpocchange, zi.g2, zi.trustradius, zi.anomaloushiring, zi.formcomplete, zi.podcastmentions, zi.marketingcampaigns, zi.technology, zi.seniorjobpostings, zi.personwebsights, zi.personbasednews, zi.wondeal, zi.newcontactpreviouslyworkedforcustomer, zi.personchange, zi.upcomingmeeting, zi.lowactivecontacts, zi.nodecisionmaker, zi.nopostmeetingfollowup, zi.upcomingrenewal, zi.m&a, zi.productlaunch, zi.earnings, zi.partnership, zi.layoffs, zi.painpoint, zi.divestiture, zi.ipo, zi.award, zi.project |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `insights` | array | Insights grouped by company |
+|   ↳ `id` | string | ZoomInfo ID of the record |
+|   ↳ `type` | string | ZoomInfo record type |
+|   ↳ `attributes` | object | Record fields |
+|     ↳ `insights` | array | Insights for the company |
+|       ↳ `id` | number | Insight ID |
+|       ↳ `ziCompanyId` | number | ZoomInfo company ID |
+|       ↳ `signalId` | string | Signal ID |
+|       ↳ `signalType` | string | Signal type, such as zi.funding |
+|       ↳ `signalPayload` | object | Signal details; fields beyond these depend on the signal type |
+|         ↳ `displayText` | string | Text describing the signal |
+|         ↳ `date` | string | When the signal was detected |
+|       ↳ `insightDate` | string | Date of the insight |
+|       ↳ `expiresAt` | string | When the insight expires |
+|       ↳ `createdAt` | string | When the insight was created |
+
+</ReferenceDetails>
+
+### ZoomInfo Get Account Summary
+
+Get ZoomInfo’s AI summary of a target account. Needs ZoomInfo Copilot, and the company must be a target account.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `companyId` | string | Yes | ZoomInfo company ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `summary` | string | Account summary in Markdown |
+
+</ReferenceDetails>
+
+### ZoomInfo Ask Account Question
+
+Ask ZoomInfo’s AI a question about a target account. Needs ZoomInfo Copilot, and the company must be a target account.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `companyId` | string | Yes | ZoomInfo company ID |
+| `question` | string | Yes | Question to ask about the account |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `answer` | string | Answer to the question |
+
+</ReferenceDetails>
+
+### ZoomInfo Lookup Data
+
+List the values ZoomInfo accepts for a search filter, such as industries or intent topics.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `lookupField` | string | Yes | Lookup list to read: board-members, buying-groups, company-rankings, company-types, continents, countries, departments, employee-count, funding-round-types, hashtags, industries, intent-topics, job-functions, job-titles, management-levels, metro-regions, naics-codes, news-categories, revenue-ranges, scoop-departments, scoop-topics, scoop-types, sic-codes, states, sub-unit-types, tech-categories, tech-products, tech-skills, tech-vendors, years-of-experience |
+| `lookupCategory` | string | No | Category filter \(hashtags only\) |
+| `lookupParentCategory` | string | No | Parent category filter \(hashtags and tech lookups\) |
+| `lookupSubCategory` | string | No | Subcategory filter \(hashtags and tech lookups\) |
+| `lookupVendor` | string | No | Vendor filter \(hashtags and tech lookups\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `values` | array | Accepted values; use the ID or name in search filters |
+|   ↳ `id` | string | ZoomInfo ID of the record |
+|   ↳ `type` | string | ZoomInfo record type |
+|   ↳ `attributes` | object | Record fields |
+|     ↳ `name` | string | Display name of the value |
+|     ↳ `category` | string | Category \(intent topics\) |
+|     ↳ `department` | string | Department \(intent topics\) |
+|     ↳ `description` | string | Description \(intent topics\) |
+|     ↳ `jobFunction` | string | Job function \(intent topics\) |
+|     ↳ `order` | string | Ranking order \(job titles\) |
+|     ↳ `attribute` | string | Attribute \(tech products\) |
+|     ↳ `categories` | array | Category names \(tech categories\) |
+|     ↳ `accessLevel` | string | Access level \(buying groups\) |
+|     ↳ `isDefault` | boolean | Whether this is the default buying group \(buying groups\) |
+|     ↳ `personas` | array | Personas in the group \(buying groups\) |
+|       ↳ `departmentsAndJobFunctions` | array | Departments and job functions of the persona |
+|       ↳ `managementLevels` | array | Management levels of the persona |
+|       ↳ `titles` | json | Titles of the persona |
+
+</ReferenceDetails>
+
+### ZoomInfo Lookup Search Fields
+
+List the input or output fields of a ZoomInfo search endpoint.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `searchEntity` | string | Yes | Search endpoint: company, contact, scoop, news, or intent |
+| `fieldType` | string | Yes | Which fields to list: input or output |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `fields` | array | Fields the endpoint accepts or returns, and whether the account has access to them |
+|   ↳ `id` | string | ZoomInfo ID of the record |
+|   ↳ `type` | string | ZoomInfo record type |
+|   ↳ `attributes` | object | Record fields |
+|     ↳ `fieldType` | string | The type of the input lookup field e.g: Long or String |
+|     ↳ `fieldName` | string | The name of the lookup field |
+|     ↳ `description` | string | The description of the lookup field |
+|     ↳ `accessGranted` | boolean | The access level of the lookup field is currently limited to input fields and is not available for output fields |
+
+</ReferenceDetails>
+
+### ZoomInfo Lookup Enrich Fields
+
+List the input or output fields of a ZoomInfo enrich endpoint.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `enrichEntity` | string | Yes | Enrich endpoint: company, contact, scoop, news, intent, technology, hashtag, orgChart, or corporate-hierarchy |
+| `fieldType` | string | Yes | Which fields to list: input or output |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `fields` | array | Fields the endpoint accepts or returns, and whether the account has access to them |
+|   ↳ `id` | string | ZoomInfo ID of the record |
+|   ↳ `type` | string | ZoomInfo record type |
+|   ↳ `attributes` | object | Record fields |
+|     ↳ `fieldType` | string | The type of the input lookup field e.g: Long or String |
+|     ↳ `fieldName` | string | The name of the lookup field |
+|     ↳ `description` | string | The description of the lookup field |
+|     ↳ `accessGranted` | boolean | The access level of the lookup field is currently limited to input fields and is not available for output fields |
+
+</ReferenceDetails>
+
+### ZoomInfo Get Usage
+
+Get the API usage and limits of the connected ZoomInfo user.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `usage` | array | List of usage data |
+|   ↳ `limitType` | string | Type of limit. Options are request, record, uniqueID, webSightsApiRequest, and webSightsApiRecord |
+|   ↳ `description` | string | Description of the limit type |
+|   ↳ `totalLimit` | number | The number of this type of request you are subscribed for |
+|   ↳ `currentUsage` | number | The number of this type of request you have already used |
+|   ↳ `usageRemaining` | number | The remaining number of this type of request you can make before requiring additional purchase |
 
 </ReferenceDetails>
 
