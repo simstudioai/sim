@@ -7,7 +7,7 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useParams } from 'next/navigation'
 import { McpIcon } from '@/components/icons'
-import { ResourceLoadError } from '@/components/resource-states'
+import { QueryLoadError } from '@/components/resource-states'
 import {
   canMutateWorkspaceSettingsSection,
   workspaceRoleCapabilities,
@@ -15,7 +15,7 @@ import {
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
 import { toastError } from '@/lib/api/client/error-toast'
-import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import { getWorkflowStateContract } from '@/lib/api/contracts/workflows'
 import { getManagedMcpConnectorIcon } from '@/lib/credential-groups/managed-mcp-connector-icons'
@@ -194,12 +194,7 @@ export function MCP() {
   const isServerFormOpen = showAddModal || editingServerId !== null
 
   const serversQuery = useMcpServers(workspaceId)
-  const {
-    isLoading: serversLoading,
-    isFetching: serversFetching,
-    error: serversError,
-    refetch: refetchServers,
-  } = serversQuery
+  const { isLoading: serversLoading, error: serversError } = serversQuery
   const serversData = readableData(serversQuery)
   const servers = serversData ?? []
   const { data: mcpToolsData = [], toolsStateByServer } = useMcpToolsQuery(workspaceId)
@@ -403,7 +398,6 @@ export function MCP() {
   // Only a failure to load the server LIST replaces the list. A tool-discovery failure must
   // not blank the page — the servers still render, each row surfacing its own discovery
   // state via `toolsStateByServer`.
-  const listError = serversError
   const showNoResults = searchTerm.trim() && filteredServers.length === 0 && servers.length > 0
 
   // Delete lives in the detail header only; list rows open the detail.
@@ -462,21 +456,13 @@ export function MCP() {
             : []
         }
       >
-        {listError && (
-          <ResourceLoadError
-            message={getUserFacingErrorMessage(listError, "Couldn't load MCP servers")}
-            isRetrying={serversFetching}
-            onRetry={() => void refetchServers()}
-          />
+        {serversError && (
+          <QueryLoadError query={serversQuery} fallback="Couldn't load MCP servers" />
         )}
         {storedToolsQuery.error && (
-          <ResourceLoadError
-            message={getUserFacingErrorMessage(
-              storedToolsQuery.error,
-              "Couldn't load which workflows use these tools"
-            )}
-            isRetrying={storedToolsQuery.isFetching}
-            onRetry={() => void refetchStoredTools()}
+          <QueryLoadError
+            query={storedToolsQuery}
+            fallback="Couldn't load which workflows use these tools"
           />
         )}
         <SettingsSection label='Server'>
@@ -665,12 +651,8 @@ export function MCP() {
             : []
         }
       >
-        {listError && (
-          <ResourceLoadError
-            message={getUserFacingErrorMessage(listError, "Couldn't load MCP servers")}
-            isRetrying={serversFetching}
-            onRetry={() => void refetchServers()}
-          />
+        {serversError && (
+          <QueryLoadError query={serversQuery} fallback="Couldn't load MCP servers" />
         )}
         {!serversData || serversLoading ? null : showNoResults ? (
           <EmptyLine>No matching servers</EmptyLine>

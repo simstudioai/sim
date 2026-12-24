@@ -4,6 +4,7 @@ import { type ReactNode, useState } from 'react'
 import { Chip, ChipConfirmModal, ChipDropdown, Switch } from '@sim/emcn'
 import { CircleAlert, Trash } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
+import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { toastError } from '@/lib/api/client/error-toast'
 import { readableData } from '@/lib/api/client/errors'
@@ -16,7 +17,6 @@ import {
   IMPORT_INTERVALS,
 } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
 import {
-  LoadFailed,
   Notice,
   RefreshFailed,
 } from '@/app/o/[organizationId]/settings/components/glean-import/notice'
@@ -57,13 +57,7 @@ export function SetupView({ organizationId, tabs, onOpenOwnImport }: SetupViewPr
   return (
     <SettingsPanel>
       {tabs}
-      {query.isError ? (
-        <LoadFailed
-          message="Couldn't load the setup"
-          isRetrying={query.isFetching}
-          onRetry={() => void query.refetch()}
-        />
-      ) : null}
+      {query.isError ? <QueryLoadError query={query} fallback="Couldn't load the setup" /> : null}
     </SettingsPanel>
   )
 }

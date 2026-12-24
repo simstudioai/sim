@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Chip, ChipTabs, EmptyLine } from '@sim/emcn'
 import { CircleAlert, CirclePause, Plus, RefreshCw, Search, Upload } from '@sim/emcn/icons'
 import { useQueryState } from 'nuqs'
+import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { toastError } from '@/lib/api/client/error-toast'
@@ -28,7 +29,6 @@ import { ConnectView } from '@/app/o/[organizationId]/settings/components/glean-
 import { describeRunError } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
 import { DisconnectGlean } from '@/app/o/[organizationId]/settings/components/glean-import/disconnect-glean'
 import {
-  LoadFailed,
   Notice,
   RefreshFailed,
 } from '@/app/o/[organizationId]/settings/components/glean-import/notice'
@@ -108,13 +108,7 @@ function OwnImport({ organizationId, tabs }: OwnImportProps) {
   return (
     <SettingsPanel>
       {tabs}
-      {query.isError ? (
-        <LoadFailed
-          message="Couldn't load your import"
-          isRetrying={query.isFetching}
-          onRetry={() => void query.refetch()}
-        />
-      ) : null}
+      {query.isError ? <QueryLoadError query={query} fallback="Couldn't load your import" /> : null}
     </SettingsPanel>
   )
 }
@@ -331,11 +325,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
         !isConnectingWithheld &&
         canConnect &&
         !isReportMissing && (
-          <LoadFailed
-            message="Couldn't load your Glean connection"
-            isRetrying={accounts.isFetching}
-            onRetry={() => void accounts.refetch()}
-          />
+          <QueryLoadError query={accounts} fallback="Couldn't load your Glean connection" />
         )}
     </>
   )
@@ -438,7 +428,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
       return <ScanningView run={run} sections={sections} account={account} />
     if (!report) {
       return reportQuery.isError ? (
-        <LoadFailed
+        <ResourceLoadError
           message="Couldn't load your items"
           isRetrying={loads.some(({ isFetching }) => isFetching)}
           onRetry={() => {

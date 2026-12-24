@@ -1,5 +1,5 @@
 import type { ComponentType, ReactNode } from 'react'
-import { Banner } from '@sim/emcn'
+import { Banner, cn } from '@sim/emcn'
 import { ResourceLoadError } from '@/components/resource-states'
 
 interface NoticeProps {
@@ -16,7 +16,7 @@ export function Notice({ isError = false, icon: Icon, children, action }: Notice
     <Banner
       variant={isError ? 'destructive' : 'default'}
       role={isError ? 'alert' : 'status'}
-      className={isError ? 'rounded-lg px-3 text-[var(--badge-error-text)]' : 'rounded-lg px-3'}
+      className={cn('rounded-lg px-3', isError && 'text-[var(--badge-error-text)]')}
     >
       <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm'>
         <div className='flex min-w-0 flex-1 basis-60 items-start gap-2'>
@@ -46,7 +46,7 @@ export function RefreshFailed({ queries }: RefreshFailedProps) {
   const failed = queries.filter(({ isError }) => isError)
   if (!failed.some(({ data }) => data !== undefined)) return null
   return (
-    <LoadFailed
+    <ResourceLoadError
       message="Couldn't refresh this page, so it may be out of date"
       isRetrying={failed.some(({ isFetching }) => isFetching)}
       onRetry={() => {
@@ -54,15 +54,4 @@ export function RefreshFailed({ queries }: RefreshFailedProps) {
       }}
     />
   )
-}
-
-interface LoadFailedProps {
-  message: string
-  isRetrying: boolean
-  onRetry: () => void
-}
-
-/** In place of what could not be loaded, in plain words: a server's answer can be a bare status. */
-export function LoadFailed({ message, isRetrying, onRetry }: LoadFailedProps) {
-  return <ResourceLoadError message={message} isRetrying={isRetrying} onRetry={onRetry} />
 }
