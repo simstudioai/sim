@@ -50,6 +50,7 @@ export const jiraSource: SourceProvider = {
   documents: ['issue'],
   /** Issues are restricted one by one, so this is sooner than elsewhere. */
   rereadMs: 7 * 24 * 60 * 60_000,
+  relativeWindow: true,
   /** Searching for one issue by key that is deleted, or hidden from the caller, is refused with this. */
   goneMessage: /does not exist for field 'issuekey'|for field 'issuekey' is invalid/i,
 

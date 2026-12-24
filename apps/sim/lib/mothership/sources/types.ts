@@ -131,6 +131,11 @@ export interface SourceProvider {
     page: { since: Date; startedAt: Date; cursor?: string }
   ): Promise<{ nodes: SourceNode[]; cursor?: string }>
   /**
+   * Whether `discover` counts its window back from when each page is asked for, as Jira's relative
+   * dates do, so the window of a listing taken up again later has moved on.
+   */
+  relativeWindow?: true
+  /**
    * The longest a settled document goes without being read again; it is read at a random point
    * between half and all of it. It may have been restricted, moved or deleted in a way no listing
    * shows, or the memory may have lost its copy, and only a read puts either right.

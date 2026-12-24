@@ -45,7 +45,7 @@ const MIN_DISCOVERY_MS = HOUR_MS
 const DOCUMENTS_AT_ONCE = 5_000
 
 /**
- * A place whose provider failed its listing where it was taken up again lists from the start next
+ * A place whose provider refused its listing where it was taken up again lists from the start next
  * time: the provider may no longer take the page it saved, which can expire or be tied to its query.
  */
 export function startOver(row: SourceItemRow): ItemChanges {
@@ -161,9 +161,23 @@ async function discoverDocuments(
 ): Promise<{ next: Date; changes: ItemChanges }> {
   const now = Date.now()
   const progress = row.progress ?? {}
-  const startedAt = progress.run?.startedAt ?? new Date(now).toISOString()
+  /**
+   * A listing whose window moves with the clock, taken up again past the overlap with the last one,
+   * would miss what changed at its start, so it starts over, once. A first listing goes on: what it
+   * would miss is only the far end of its history.
+   */
+  const previous = progress.run
+  const isDrifted =
+    provider.relativeWindow === true &&
+    progress.since !== undefined &&
+    previous !== undefined &&
+    previous.restarted !== true &&
+    now - Date.parse(previous.startedAt) > OVERLAP_MS
+  const run = isDrifted ? undefined : previous
+  const restarted = isDrifted || previous?.restarted === true
+  const startedAt = run?.startedAt ?? new Date(now).toISOString()
   const since = listSince(progress.since, Date.parse(startedAt))
-  let cursor = progress.run?.cursor
+  let cursor = run?.cursor
   let changedAt = progress.changedAt ?? startedAt
   while (provider.discover) {
     const page = await provider.discover(session, row, {
@@ -181,7 +195,7 @@ async function discoverDocuments(
     cursor = page.cursor
     const isMine = await saveProgress(row, {
       ...progress,
-      run: { startedAt, cursor },
+      run: { startedAt, cursor, ...(restarted && { restarted }) },
       changedAt,
     })
     if (!isMine || Date.now() > stopAt) return { next: new Date(), changes: {} }

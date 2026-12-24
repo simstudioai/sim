@@ -196,7 +196,7 @@ async function refreshBatch(
         })
       /** Who can open a document is passed on even so, unless the memory is what failed. */
       const changes = !row.isDocument
-        ? refusal
+        ? refusal?.isRefusal
           ? startOver(row)
           : {}
         : error instanceof MemoryFailedError

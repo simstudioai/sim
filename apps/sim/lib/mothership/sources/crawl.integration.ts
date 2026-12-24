@@ -1644,6 +1644,83 @@ describe('refreshing documents', () => {
     expect(Object.keys(memory.readableBy(ada.token))).toEqual([issue.id])
   })
 
+  it('keeps the page a listing saved while its provider is only down', async () => {
+    const ada = await addLinear()
+    linear.addTeam({ id: 'eng', name: 'Engineering' })
+    await list(ada)
+    await refresh()
+    const run = { startedAt: new Date().toISOString(), cursor: 'next' }
+    await db
+      .update(assistantSourceItem)
+      .set({
+        refreshAt: new Date(0),
+        progress: sql`jsonb_set(${assistantSourceItem.progress} - 'nextAt', '{run}',
+          ${JSON.stringify(run)}::jsonb)`,
+      })
+      .where(eq(assistantSourceItem.externalId, 'eng'))
+    linear.refuse = ({ body }) =>
+      JSON.stringify(body.variables ?? {}).includes('"next"')
+        ? Response.json({ message: 'Unavailable' }, { status: 503 })
+        : undefined
+    await refreshDueItems(Date.now() + 60_000)
+    expect((await items(organizationId)).eng.progress?.run).toEqual(run)
+  })
+
+  it('starts a Jira listing over when it is taken up again later than its window allows', async () => {
+    const ada = await bind(await addPerson(organizationId), 'jira')
+    const now = Date.now()
+    /** Changed after the last listing began, but before this one stopped part way. */
+    const updated = now - 55 * 60_000
+    const shown = (key: string) => ({
+      id: key,
+      key,
+      fields: {
+        summary: key,
+        description: text('Every quarter'),
+        updated: new Date(updated).toISOString().replace('Z', '+0000'),
+        project: { id: '10', key: 'OPS', name: 'Operations' },
+        status: { name: 'Done' },
+      },
+    })
+    providers.on('api.atlassian.com', ({ url }) => {
+      if (url.pathname.endsWith('accessible-resources'))
+        return [
+          {
+            id: '11111111-1111-4111-8111-111111111111',
+            url: 'https://acme.atlassian.net',
+            scopes: ['read:jira-work'],
+          },
+        ]
+      if (url.pathname.endsWith('/project/search'))
+        return { values: [{ id: '10', key: 'OPS', name: 'Operations' }], isLast: true }
+      if (url.pathname.endsWith('/comment'))
+        return { total: 0, startAt: 0, maxResults: 50, comments: [] }
+      const jql = url.searchParams.get('jql') ?? ''
+      const key = jql.match(/issuekey = "([^"]+)"/)?.[1]
+      if (key) return { isLast: true, issues: [shown(key)] }
+      /** As Jira does, minutes ago are counted from when the page is asked for. */
+      const minutes = Number(jql.match(/updated >= "-(\d+)m"/)?.[1] ?? 0)
+      return {
+        isLast: true,
+        issues: updated >= Date.now() - minutes * 60_000 ? [shown('OPS-7')] : [],
+      }
+    })
+    await list(ada)
+    /** The last listing began an hour ago; this one began half an hour ago, and stopped part way. */
+    await db
+      .update(assistantSourceItem)
+      .set({
+        refreshAt: new Date(0),
+        progress: {
+          since: new Date(now - 60 * 60_000).toISOString(),
+          run: { startedAt: new Date(now - 30 * 60_000).toISOString(), cursor: 'page-2' },
+        },
+      })
+      .where(eq(assistantSourceItem.externalId, '10'))
+    await refresh()
+    expect(Object.keys(memory.readableBy(ada.token))).toEqual(['OPS-7'])
+  })
+
   it('asks Jira the same query for every page of a listing, however long it runs', async () => {
     const ada = await bind(await addPerson(organizationId), 'jira')
     /** As Jira does, a page token is good only for the query it was given with. */
