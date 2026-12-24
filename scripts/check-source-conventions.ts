@@ -129,7 +129,7 @@
  *   nothing-picked line reads `No {noun} selected`) or reads `No … found` (`No matching {noun}`);
  *   and `will be` in a `ChipConfirmModal`'s `text` (a confirm body is present tense). Product copy
  *   (UI modules outside the email templates) also never ends in `!`, says `successfully`, opens
- *   `Are you sure`, reads `Go back`, labels a command `See …` (a copy prop, or the text of a chip, button, link or menu row; it is `View …`), or titles a
+ *   `Are you sure`, reads `Go back` or `Create new …`/`Add new …` (a create command is `New …`), labels a command `See …` (a copy prop, or the text of a chip, button, link or menu row; it is `View …`), or titles a
  *   confirm `Delete selected` (it names the item or the count), in a copy prop, JSX text or a
  *   toast title.
  * - `clipboard-direct`: an `apps/sim` module (outside `scripts/`) writes with
@@ -282,7 +282,7 @@ const HOW_TO_FIX: Record<Rule, string> = {
   'clipboard-direct':
     'Write through `writeTextToClipboard` (or `useCopyToClipboard`) from `@sim/emcn`, which handles the deferred-content Safari path and the HTTP fallback; for a copy with a toast, `copyWithToast` in `…/components/row-actions` (.claude/rules/sim-ui-copy.md "Toast").',
   'ui-copy':
-    "Reword per .claude/rules/sim-ui-copy.md: an error toast's title and every failure read `Couldn't <verb> <noun>` (never `Failed to` / `Could not`); a success reads `<Noun> <past participle>` (never `successfully`, never `!`); a confirm states the consequence (never `Are you sure`) and its title names the item (`deleteTitle`), never `Delete selected`; a way back is `Back` and a look is `View …`, never `Go back` / `See …`; a search placeholder is `Search {noun}…`, a picker's is `Select {noun}` (no article, never `Choose`), and no placeholder says `Enter X`; a title is a statement, not a question; a done label is `Copied`; a toast title has no trailing period; a nothing-picked line reads `No {noun} selected` and a no-match line `No matching {noun}`; a confirm body is present tense (`is deleted`, never `will be deleted`).",
+    "Reword per .claude/rules/sim-ui-copy.md: an error toast's title and every failure read `Couldn't <verb> <noun>` (never `Failed to` / `Could not`); a success reads `<Noun> <past participle>` (never `successfully`, never `!`); a confirm states the consequence (never `Are you sure`) and its title names the item (`deleteTitle`), never `Delete selected`; a way back is `Back`, a look is `View …` and a create command `New …`, never `Go back` / `See …` / `Create new …`; a search placeholder is `Search {noun}…`, a picker's is `Select {noun}` (no article, never `Choose`), and no placeholder says `Enter X`; a title is a statement, not a question; a done label is `Copied`; a toast title has no trailing period; a nothing-picked line reads `No {noun} selected` and a no-match line `No matching {noun}`; a confirm body is present tense (`is deleted`, never `will be deleted`).",
   'hover-reveal':
     'Reveal on the row\'s hover with plain `group-hover/x:` (and `group-focus-within/x:`); `hover-hover:group-hover…` also needs the hidden element itself hovered, so it never shows (.claude/rules/sim-styling.md "States").',
   'hover-scale':
@@ -1692,6 +1692,7 @@ function findUiCopy(file: string, program: Node, uiModule: boolean): Violation[]
     if (/\bsuccessfully\b/i.test(text)) flag(node, `'${text}' → <Noun> <past participle>`)
     if (/^Are you sure\b/.test(text)) flag(node, `'${text}' → state the consequence`)
     if (/^Go back$/.test(text)) flag(node, `'${text}' → Back`)
+    if (/^(?:Create|Add) new\b/.test(text)) flag(node, `'${text}' → New {noun}`)
   }
   walk(program, (node) => {
     if (isToastCall(node)) {
@@ -2331,7 +2332,7 @@ export function findViolations(file: string, source: string): Violation[] {
   const wantsCopy =
     (inSim && !test && !isApi && /\btoast(?:Error)?\b/.test(source)) ||
     (uiModule &&
-      /Failed to |Could not |placeholder|Copied!|title|Select (?:an?|the) |No .+ found|will be|![\s'"`<]|[Ss]uccessfully|Are you sure|\bSee [a-z]|Go back/.test(
+      /Failed to |Could not |placeholder|Copied!|title|Select (?:an?|the) |No .+ found|will be|![\s'"`<]|[Ss]uccessfully|Are you sure|\bSee [a-z]|Go back|(?:Create|Add) new/.test(
         source
       ))
   const wantsClassTokens =
