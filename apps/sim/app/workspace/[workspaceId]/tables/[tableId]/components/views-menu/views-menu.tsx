@@ -221,8 +221,8 @@ interface ViewRowProps {
 }
 
 /**
- * One row: a full-width select target, with the view's `⋯` at its end. The default view's pin
- * holds that slot at rest and gives way to the `⋯` on hover or focus.
+ * One row: a full-width select target, with the view's `⋯` at its end for an editor. The default
+ * view's pin holds that slot at rest and gives way to the `⋯` on hover or focus.
  */
 function ViewRow({ label, isActive, isDefault = false, onSelect, actions }: ViewRowProps) {
   const pin = isDefault ? (
@@ -236,10 +236,16 @@ function ViewRow({ label, isActive, isDefault = false, onSelect, actions }: View
         </span>
         <OverflowText label={label} className='flex-1 text-left' />
       </PopoverItem>
-      {(actions || pin) && (
+      {actions ? (
         <RowActions indicator={pin} className='pointer-events-auto absolute right-1'>
-          {actions && <RowActionsMenu label={`Actions for ${label}`} actions={actions} />}
+          <RowActionsMenu label={`Actions for ${label}`} actions={actions} />
         </RowActions>
+      ) : (
+        pin && (
+          <span className='pointer-events-none absolute right-1 flex size-6 items-center justify-center'>
+            {pin}
+          </span>
+        )
       )}
     </div>
   )
