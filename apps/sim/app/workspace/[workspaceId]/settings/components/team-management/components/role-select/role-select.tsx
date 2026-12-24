@@ -43,8 +43,9 @@ export function RoleSelect({
           className='w-24'
         />
       ) : (
-        // Ends where a dropdown would, so a list of read-only roles leaves no empty lane after them.
-        <span className='flex w-24 justify-end'>
+        // Starts where a dropdown's label would, one left-aligned role column: a pending invite's
+        // Resend invite then sits beside its role instead of a dropdown's width away.
+        <span className='flex w-24 justify-start'>
           <Badge>{label}</Badge>
         </span>
       )}

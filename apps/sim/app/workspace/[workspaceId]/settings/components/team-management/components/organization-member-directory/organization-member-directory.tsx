@@ -48,6 +48,8 @@ interface OrganizationMemberDirectoryProps {
    * not own the box.
    */
   query: string
+  /** The list's title, only where the page has another section to tell it from. */
+  title?: string
 }
 
 /**
@@ -64,6 +66,7 @@ export function OrganizationMemberDirectory({
   pagination,
   currentUserId,
   query,
+  title,
 }: OrganizationMemberDirectoryProps) {
   const invitationActions = useOrganizationInvitationActions(organizationId)
 
@@ -135,7 +138,7 @@ export function OrganizationMemberDirectory({
       {members.length + invitations.length === 0 && isActiveSearch ? (
         <EmptyLine>No matching members</EmptyLine>
       ) : (
-        <SettingsList title='People' empty='No members yet'>
+        <SettingsList title={title} empty='No members yet'>
           {members.map(renderMemberRow)}
           {invitations.map(renderInviteRow)}
         </SettingsList>
