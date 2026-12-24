@@ -15,6 +15,7 @@ import {
   getActiveWorkflowSearchHighlight,
   getWorkflowSearchLabelHighlight,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
+import { useCardRowEditing } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-card-row-editing'
 import { useSubBlockInput } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-input'
 import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
@@ -278,6 +279,7 @@ export function Table({
   const { workspaceId } = useWorkflowScope()
   const [storeValue, setStoreValue] = useSubBlockValue<WorkflowTableRow[]>(blockId, subBlockId)
   const accessiblePrefixes = useAccessibleReferencePrefixes(blockId)
+  const rowEditing = useCardRowEditing(isPreview, isPreview || disabled)
 
   // Use the extended hook for field-level management
   const inputController = useSubBlockInput({
@@ -413,15 +415,19 @@ export function Table({
     </thead>
   )
 
+  /** Shown on row hover or keyboard focus inside the row, and always on touch. */
   const renderDeleteButton = (rowIndex: number) =>
     rows.length > 1 &&
-    !isPreview &&
-    !disabled && (
+    !rowEditing.hidden && (
       <td className='w-0 p-0'>
         <Button
           aria-label='Delete row'
-          variant='ghost'
-          className='absolute top-1/2 right-[8px] -translate-y-1/2 opacity-0 transition-opacity group-hover:opacity-100'
+          variant='quiet'
+          size='icon-sm'
+          destructiveHover
+          disabled={Boolean(rowEditing.blockedReason)}
+          disabledReason={rowEditing.blockedReason}
+          className='absolute top-1/2 right-2 -translate-y-1/2 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100'
           onClick={() => handleDeleteRow(rowIndex)}
         >
           <Trash className='size-3.5' />
