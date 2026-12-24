@@ -1434,6 +1434,7 @@ export function Table({
             icon: Download,
             onSelect: () => void handleExportCsv(),
             disabled: rowCount === 0 || rowsBlocked,
+            disabledReason: rowCount === 0 ? 'No rows to export' : undefined,
           }}
           mobileIconOnly
         />

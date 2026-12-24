@@ -1,6 +1,7 @@
 'use client'
 
 import { PositionedMenu, Upload } from '@sim/emcn'
+import type { TableLocks } from '@/lib/table/types'
 import type { MoveOptionNode } from '@/app/workspace/[workspaceId]/components/folders'
 import {
   copyIdAction,
@@ -11,6 +12,7 @@ import {
   pinAction,
   renameAction,
 } from '@/app/workspace/[workspaceId]/components/row-actions'
+import { LOCK_TOOLTIPS } from '@/app/workspace/[workspaceId]/tables/[tableId]/lock-copy'
 
 interface TableContextMenuProps {
   isOpen: boolean
@@ -30,6 +32,10 @@ interface TableContextMenuProps {
   moveOptions?: MoveOptionNode[]
   /** Set while the connection pauses editing: the edit commands stay, disabled with this reason. */
   editPausedReason?: string
+  /** The right-clicked table's locks: a locked command stays, disabled with the lock's reason. */
+  locks?: TableLocks
+  /** The right-clicked table's rows: Export waits for one. */
+  rowCount?: number
   selectedCount: number
 }
 
@@ -48,10 +54,16 @@ export function TableContextMenu({
   onMove,
   moveOptions,
   editPausedReason,
+  locks,
+  rowCount,
   selectedCount,
 }: TableContextMenuProps) {
   const single = selectedCount <= 1
   const paused = { disabled: Boolean(editPausedReason), disabledReason: editPausedReason }
+  const blockedBy = (locked: boolean | undefined, reason: string) => {
+    const disabledReason = editPausedReason ?? (single && locked ? reason : undefined)
+    return { disabled: Boolean(disabledReason), disabledReason }
+  }
   return (
     <PositionedMenu
       open={isOpen}
@@ -67,12 +79,22 @@ export function TableContextMenu({
             label: 'Import CSV',
             icon: Upload,
             onSelect: onImportCsv,
-            ...paused,
+            ...blockedBy(locks?.insertLocked, LOCK_TOOLTIPS.insert),
           },
-        single && onExportCsv && exportAction(onExportCsv, { label: 'Export CSV' }),
+        single &&
+          onExportCsv &&
+          exportAction(onExportCsv, {
+            label: 'Export CSV',
+            disabled: rowCount === 0,
+            disabledReason: rowCount === 0 ? 'No rows to export' : undefined,
+          }),
         single && onRename && renameAction(onRename, paused),
         moveToAction(moveOptions, onMove, { count: selectedCount, ...paused }),
-        onDelete && deleteAction(onDelete, { count: selectedCount, ...paused }),
+        onDelete &&
+          deleteAction(onDelete, {
+            count: selectedCount,
+            ...blockedBy(locks?.deleteLocked, LOCK_TOOLTIPS.delete),
+          }),
       ]}
     />
   )
