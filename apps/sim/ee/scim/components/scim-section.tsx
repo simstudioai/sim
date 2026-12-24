@@ -5,6 +5,7 @@ import { Badge, Chip, ChipCopyInput, ChipDropdown, EmptyLine, Switch, toast } fr
 import { formatRelativeTime } from '@sim/utils/formatting'
 import { SEAT_CLASS_OPTIONS } from '@/components/permissions'
 import { QueryLoadError } from '@/components/resource-states'
+import { SettingsSection } from '@/components/settings/settings-section'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import { toastError } from '@/lib/api/client/error-toast'
 import { readableData } from '@/lib/api/client/errors'
@@ -20,7 +21,6 @@ import {
   SettingsField,
   SettingsRow,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { GroupMappings } from '@/ee/scim/components/group-mappings'
 import {
   CREDENTIAL_EXPIRY_OPTIONS,

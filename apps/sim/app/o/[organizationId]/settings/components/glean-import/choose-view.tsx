@@ -1,6 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
+import { SettingsSection } from '@/components/settings/settings-section'
 import type { GleanImport, GleanImportReport } from '@/lib/api/contracts/glean-import'
 import {
   ContentList,
@@ -12,7 +13,6 @@ import {
   blockedReason,
   sectionsOf,
 } from '@/app/o/[organizationId]/settings/components/glean-import/screen'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 
 /**
  * What the first import would bring over: the items ticked in the types that can import, and

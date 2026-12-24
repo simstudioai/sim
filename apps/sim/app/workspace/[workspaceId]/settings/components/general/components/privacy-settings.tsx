@@ -1,6 +1,7 @@
 'use client'
 
 import { Switch } from '@sim/emcn'
+import { SettingsSection } from '@/components/settings/settings-section'
 import { toastError } from '@/lib/api/client/error-toast'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import {
@@ -9,7 +10,6 @@ import {
 } from '@/lib/telemetry/browser-preference'
 import { CookiePreferences } from '@/app/workspace/[workspaceId]/settings/components/general/components/cookie-preferences'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useGeneralSettings, useUpdateGeneralSetting } from '@/hooks/queries/general-settings'
 
 /**

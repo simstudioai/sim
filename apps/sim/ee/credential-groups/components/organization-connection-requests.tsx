@@ -15,6 +15,7 @@ import {
   toast,
 } from '@sim/emcn'
 import { QueryLoadError } from '@/components/resource-states'
+import { SettingsSection } from '@/components/settings/settings-section'
 import { toastError } from '@/lib/api/client/error-toast'
 import { isApiClientError, readableData } from '@/lib/api/client/errors'
 import type { OrganizationConnectionRequestPolicyState } from '@/lib/api/contracts/organization-accounts'
@@ -27,7 +28,6 @@ import {
   storedConnectionRequestPolicySchema,
 } from '@/lib/credential-groups/connection-request-policy'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   useOrganizationConnectionRequestPolicy,
   useUpdateOrganizationConnectionRequestPolicy,

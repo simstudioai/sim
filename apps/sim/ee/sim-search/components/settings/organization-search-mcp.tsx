@@ -2,8 +2,8 @@
 
 import { EmptyLine } from '@sim/emcn'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsSection } from '@/components/settings/settings-section'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { OrganizationSearchApps } from '@/ee/sim-search/components/settings/organization-search-apps'
 import { SearchMcpConnection } from '@/ee/sim-search/components/settings/search-mcp-connection'
 import { getSearchMcpUrl } from '@/ee/sim-search/lib/mcp/urls'

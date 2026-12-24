@@ -11,12 +11,9 @@ vi.mock('@sim/emcn', () => ({
   EmptyLine: () => <p data-testid='empty-line' />,
   sectionItemsClass: () => '',
 }))
-vi.mock(
-  '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section',
-  () => ({
-    SettingsSectionHeader: () => null,
-  })
-)
+vi.mock('@/components/settings/settings-section', () => ({
+  SettingsSectionHeader: () => null,
+}))
 
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list/settings-list'
 

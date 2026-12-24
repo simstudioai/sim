@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+import { SettingsSection } from '@/components/settings/settings-section'
 
 interface DetailSectionProps {
   title: ReactNode

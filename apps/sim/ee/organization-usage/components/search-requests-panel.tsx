@@ -13,9 +13,9 @@ import {
   TableRow,
 } from '@sim/emcn'
 import { QueryLoadError } from '@/components/resource-states'
+import { SettingsSection } from '@/components/settings/settings-section'
 import { readableData } from '@/lib/api/client/errors'
 import type { SearchRequestGrouping } from '@/lib/billing/search-requests/types'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useUsageWindow } from '@/ee/organization-usage/hooks/use-usage-window'
 import { useOrganizationSearchRequests } from '@/hooks/queries/organization-usage'
 

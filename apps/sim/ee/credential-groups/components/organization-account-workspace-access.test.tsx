@@ -101,26 +101,23 @@ vi.mock('@/app/workspace/[workspaceId]/settings/components/settings-list', () =>
 vi.mock('@/components/resource-states', () => ({
   QueryLoadError: ({ query }: { query: { error: Error } }) => <div>{query.error.message}</div>,
 }))
-vi.mock(
-  '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section',
-  () => ({
-    SettingsSection: ({
-      label,
-      action,
-      children,
-    }: {
-      label: string
-      action: ReactNode
-      children: ReactNode
-    }) => (
-      <section>
-        <h2>{label}</h2>
-        {action}
-        {children}
-      </section>
-    ),
-  })
-)
+vi.mock('@/components/settings/settings-section', () => ({
+  SettingsSection: ({
+    label,
+    action,
+    children,
+  }: {
+    label: string
+    action: ReactNode
+    children: ReactNode
+  }) => (
+    <section>
+      <h2>{label}</h2>
+      {action}
+      {children}
+    </section>
+  ),
+}))
 vi.mock('@/ee/credential-groups/components/organization-workspace-grant-modal', () => ({
   OrganizationWorkspaceGrantModal: (
     props: ComponentProps<typeof OrganizationWorkspaceGrantModal>

@@ -12,9 +12,9 @@ import {
   formatChartLatency,
 } from '@sim/emcn'
 import { ResourceLoadError } from '@/components/resource-states'
+import { SettingsSection } from '@/components/settings/settings-section'
 import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import type { OrganizationActivitySummary } from '@/lib/api/contracts/organization-activity'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   USAGE_CHAT_COLOR,
   USAGE_OTHER_COLOR,

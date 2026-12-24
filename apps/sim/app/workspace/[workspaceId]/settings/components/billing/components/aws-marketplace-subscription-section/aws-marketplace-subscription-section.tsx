@@ -3,9 +3,9 @@
 import { Badge } from '@sim/emcn'
 import { formatDate } from '@sim/utils/formatting'
 import { QueryLoadError } from '@/components/resource-states'
+import { SettingsSection } from '@/components/settings/settings-section'
 import { readableData } from '@/lib/api/client/errors'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useAwsMarketplaceLicenses } from '@/hooks/queries/aws-marketplace'
 
 const STATUS_BADGES = {

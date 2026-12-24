@@ -16,6 +16,7 @@ import { ArrowDown, ArrowUp, Ban, Circle, Key, LogIn, ShieldCheck, Upload } from
 import { useQueryStates } from 'nuqs'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsSection } from '@/components/settings/settings-section'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import { toastError } from '@/lib/api/client/error-toast'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
@@ -34,7 +35,6 @@ import { MemberRow } from '@/app/workspace/[workspaceId]/settings/components/mem
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   type AdminUser,
   useAdminUsers,

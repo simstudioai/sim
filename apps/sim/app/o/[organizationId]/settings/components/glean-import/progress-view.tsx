@@ -1,13 +1,13 @@
 import type { ReactNode } from 'react'
 import { cn, Spinner } from '@sim/emcn'
 import { CircleCheck } from '@sim/emcn/icons'
+import { SettingsSection } from '@/components/settings/settings-section'
 import type { GleanImportReport, GleanImportRun } from '@/lib/api/contracts/glean-import'
 import { countLabel } from '@/lib/core/utils/count-label'
 import {
   type ImportedSection,
   SECTION_COPY,
 } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 
 interface ProgressRow {
   label: string

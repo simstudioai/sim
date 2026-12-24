@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
+import { SettingsSection } from '@/components/settings/settings-section'
 import {
   type ImportedSection,
   SECTION_COPY,
 } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 
 interface ConnectViewProps {
   sections: ImportedSection[]

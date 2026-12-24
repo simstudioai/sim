@@ -5,6 +5,7 @@ import { ChipTabs, toast } from '@sim/emcn'
 import { ArrowUpRight, Credit, Download, List, SlidersHorizontal } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsSection } from '@/components/settings/settings-section'
 import {
   MAX_CUSTOM_RANGE_DAYS,
   type UsageBreakdownDimension,
@@ -15,7 +16,6 @@ import {
   ManageCreditsModal,
   type ManageCreditsTarget,
 } from '@/app/workspace/[workspaceId]/settings/components/manage-credits-modal'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { serializeAuditLogFilters } from '@/ee/audit-logs/search-params'
 import { ActivityPanel } from '@/ee/organization-usage/components/activity-panel'
 import { OrganizationActivityOverview } from '@/ee/organization-usage/components/activity-summary'

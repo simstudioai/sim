@@ -28,6 +28,7 @@ import { EndDateField } from '@/components/access-grants/end-date-field'
 import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsSection } from '@/components/settings/settings-section'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import {
   ACCESS_GRANT_NAME_MAX_LENGTH,
@@ -44,7 +45,6 @@ import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/compo
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { WorkspaceSelect } from '@/ee/access-control/components/workspace-select'
 import { useAccessItemCatalog } from '@/ee/access-control/hooks/access-catalog'

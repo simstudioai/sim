@@ -8,6 +8,7 @@ import { countPasteRows } from '@sim/utils/paste'
 import { useRouter } from 'next/navigation'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsSection } from '@/components/settings/settings-section'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import { toastError } from '@/lib/api/client/error-toast'
 import { setRecordValue } from '@/lib/core/utils/records'
@@ -27,7 +28,6 @@ import {
   LOCKED_SECRET_FIELD,
   SecretValueField,
 } from '@/app/workspace/[workspaceId]/settings/components/secrets/components/secret-value-field'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { isValidEnvVarName } from '@/executor/constants'
 

@@ -5,6 +5,7 @@ import { ChipConfirmModal, ChipTabs, toast } from '@sim/emcn'
 import { useQueryStates } from 'nuqs'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsSection } from '@/components/settings/settings-section'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
 import { readableData } from '@/lib/api/client/errors'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
@@ -12,7 +13,6 @@ import {
   ssoSettingsParsers,
   ssoSettingsUrlKeys,
 } from '@/app/o/[organizationId]/settings/components/sso/search-params'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { SettingsUpgradeNotice } from '@/app/workspace/[workspaceId]/settings/components/settings-upgrade-notice'
 import { ScimSection } from '@/ee/scim/components/scim-section'
 import { RequireSsoSection } from '@/ee/sso/components/require-sso-section'

@@ -2,13 +2,13 @@
 
 import { useMemo, useState } from 'react'
 import { ChipCombobox, type ComboboxOption } from '@sim/emcn'
+import { SettingsSection } from '@/components/settings/settings-section'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
 import {
   createModelAccessGate,
   resolveAgentDefaultModel,
 } from '@/lib/permission-groups/model-access'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useProviderModelLists } from '@/hooks/queries/providers'
 import {
   DYNAMIC_MODEL_PROVIDERS,

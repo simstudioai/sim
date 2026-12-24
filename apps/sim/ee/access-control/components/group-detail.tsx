@@ -15,6 +15,7 @@ import { useQueryState } from 'nuqs'
 import { QueryLoadError } from '@/components/resource-states'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsSection } from '@/components/settings/settings-section'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import {
   type AccessRequestTarget,
@@ -44,7 +45,6 @@ import {
   groupTabUrlKeys,
 } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { AgentDefault } from '@/ee/access-control/components/agent-default'
 import { OAuthAppAllowlist } from '@/ee/access-control/components/oauth-app-allowlist'
 import {

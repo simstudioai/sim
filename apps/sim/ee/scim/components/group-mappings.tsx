@@ -12,6 +12,7 @@ import {
 } from '@sim/emcn'
 import { PERMISSION_OPTIONS } from '@/components/permissions'
 import { QueryLoadError } from '@/components/resource-states'
+import { SettingsSection } from '@/components/settings/settings-section'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import { toastError } from '@/lib/api/client/error-toast'
 import { readableData } from '@/lib/api/client/errors'
@@ -22,7 +23,6 @@ import type {
 import type { PermissionGroupWorkspaceRef } from '@/lib/api/contracts/permission-groups'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { WorkspacePicker } from '@/ee/access-control/components/workspace-select'
 import {
   type MappingTargetKind,

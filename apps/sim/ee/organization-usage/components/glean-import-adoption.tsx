@@ -26,6 +26,7 @@ import {
 } from '@sim/emcn'
 import { formatDay } from '@sim/utils/formatting'
 import { QueryLoadError } from '@/components/resource-states'
+import { SettingsSection } from '@/components/settings/settings-section'
 import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import type { GleanImportAdoptionMember } from '@/lib/api/contracts/glean-import'
 import { countLabel } from '@/lib/core/utils/count-label'
@@ -33,7 +34,6 @@ import { organizationRoutes } from '@/lib/navigation/paths'
 import { useOptionalOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useUsageWindow } from '@/ee/organization-usage/hooks/use-usage-window'
 import {
   useGleanImportAdoption,

@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react'
 import { Badge, ChipLink } from '@sim/emcn'
+import { SettingsSection } from '@/components/settings/settings-section'
 import type { OrganizationBillingSummary } from '@/lib/api/contracts/organization'
 import { checkEnterprisePlan } from '@/lib/billing/subscriptions/utils'
 import { SegmentedMeter } from '@/app/workspace/[workspaceId]/settings/components/segmented-meter'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 
 interface SeatUsage {
   billingHref?: string

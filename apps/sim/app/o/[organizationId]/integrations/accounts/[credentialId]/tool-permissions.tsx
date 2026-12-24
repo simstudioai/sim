@@ -4,6 +4,7 @@ import { ChipDropdown, ChipSwitch, EmptyLine, Info, SearchField } from '@sim/emc
 import { useQueryStates } from 'nuqs'
 import { DetailsPage } from '@/components/details-header/details-header'
 import { QueryLoadError } from '@/components/resource-states'
+import { SettingsSection } from '@/components/settings/settings-section'
 import { LoadingStatus } from '@/components/ui'
 import { toastError } from '@/lib/api/client/error-toast'
 import { readableData } from '@/lib/api/client/errors'
@@ -14,7 +15,6 @@ import type {
 import { resolveCredentialDisplay } from '@/lib/integrations/credential-display'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { integrationViewParsers } from '@/app/o/[organizationId]/integrations/search-params'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { BrandIcon } from '@/blocks/brand-icon'
 import {
   useAssistantToolPermissions,

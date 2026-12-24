@@ -3,11 +3,11 @@
 import { useState } from 'react'
 import { ChipConfirmModal, Switch, toast } from '@sim/emcn'
 import { QueryLoadError } from '@/components/resource-states'
+import { SettingsSection } from '@/components/settings/settings-section'
 import { toastError } from '@/lib/api/client/error-toast'
 import { readableData } from '@/lib/api/client/errors'
 import type { OrganizationSsoPolicy } from '@/lib/api/contracts/organization'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useOrganizationSsoPolicy, useUpdateOrganizationSsoPolicy } from '@/ee/sso/hooks/sso-policy'
 
 const REQUIRE_SSO_FIELD_ID = 'require-sso'
