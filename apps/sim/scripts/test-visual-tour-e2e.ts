@@ -2743,6 +2743,12 @@ function buildSteps(editorWorkflowId: string | undefined) {
     },
     {
       area: 'org',
+      page: 'people-import',
+      path: `${org}/people?panel=import`,
+      ready: shows('Import people data'),
+    },
+    {
+      area: 'org',
       page: 'person',
       path: `${org}/people/${teammateMemberIds[0]}`,
       ready: shows('Jordan Lee'),
@@ -4285,6 +4291,7 @@ function buildStressQueues(
     held('settings', 'teammates', `${ws}/settings/teammates`, READS.teammates),
     held('settings', 'apikeys', `${ws}/settings/apikeys`, READS.apiKeys),
     held('org', 'people', `${org}/people`, READS.peopleGraph),
+    held('org', 'person', `${org}/people/${teammateMemberIds[0]}`, READS.person),
     held('org', 'meetings', `${org}/meetings`, READS.meetings),
     held('orgsettings', 'members', `${org}/settings/members`, READS.members),
   ]

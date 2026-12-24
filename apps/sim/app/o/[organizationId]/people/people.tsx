@@ -53,7 +53,6 @@ export function People({ organizationId }: PeopleProps) {
   const router = useRouter()
   const routes = organizationRoutes(organizationId)
   const [{ focus, search, panel }, setView] = useQueryStates(peopleParsers, peopleUrlKeys)
-  const [importOpen, setImportOpen] = useState(false)
   const graph = usePeopleGraph(organizationId)
   const data = readableData(graph)
   // Someone with no name goes by their address, in the chart, its search and the card alike.
@@ -124,7 +123,12 @@ export function People({ organizationId }: PeopleProps) {
           icon: RefreshCw,
           onSelect: () => void setView({ panel: 'sync' }, { history: 'push' }),
         },
-        { id: 'import', label: 'Import', icon: Upload, onSelect: () => setImportOpen(true) },
+        {
+          id: 'import',
+          label: 'Import',
+          icon: Upload,
+          onSelect: () => void setView({ panel: 'import' }, { history: 'push' }),
+        },
       ]
     : []
 
@@ -232,8 +236,11 @@ export function People({ organizationId }: PeopleProps) {
       ) : (
         !graph.error && <LoadingStatus>Loading people…</LoadingStatus>
       )}
-      {importOpen && !panel && viewer.isAdmin && (
-        <PeopleImportModal organizationId={organizationId} onClose={() => setImportOpen(false)} />
+      {panel === 'import' && viewer.isAdmin && (
+        <PeopleImportModal
+          organizationId={organizationId}
+          onClose={() => void setView({ panel: null })}
+        />
       )}
       {panel === 'sync' && viewer.isAdmin && (
         <Suspense fallback={null}>
