@@ -18,7 +18,11 @@ export default function OrganizationNotFound() {
       title='Page not found'
       description="This page doesn't exist or has been moved"
     >
-      {canGoBack && <Chip onClick={() => window.history.back()}>Back</Chip>}
+      {canGoBack && (
+        <Chip size='md' onClick={() => window.history.back()}>
+          Back
+        </Chip>
+      )}
       <ChipLink href={homeHref} variant='primary'>
         Return home
       </ChipLink>

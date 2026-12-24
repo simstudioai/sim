@@ -128,7 +128,6 @@ function SpeakerNameOptions({ meeting, label, name, saving, onSave }: SpeakerNam
           ref={inputRef}
           value={draft}
           maxLength={MEETING_SPEAKER_NAME_MAX_LENGTH}
-          placeholder='Type a name'
           aria-label={`Name ${label}`}
           className={MENU_STYLES.searchInput}
           onChange={(event) => setDraft(event.target.value)}

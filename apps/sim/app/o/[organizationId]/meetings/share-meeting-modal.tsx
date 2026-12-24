@@ -219,7 +219,6 @@ export function ShareMeetingModal({
             }}
             overlayContent={selectedNames || undefined}
             overlayLabel={selectedNames || undefined}
-            placeholder='Add people in your organization'
             searchPlaceholder='Search people…'
             searchMode='server'
             searchMaxLength={200}
