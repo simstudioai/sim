@@ -3,7 +3,6 @@
 import { type ComponentType, useCallback, useMemo, useRef, useState } from 'react'
 import {
   Badge,
-  ChipConfirmModal,
   ChipCopyInput,
   ChipInput,
   ChipModalField,
@@ -20,11 +19,11 @@ import { createLogger } from '@sim/logger'
 import { formatDateTime } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
 import { DetailsPage } from '@/components/details-header/details-header'
-import { ResourceLoadError } from '@/components/resource-states'
+import { QueryLoadError } from '@/components/resource-states'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { toastError } from '@/lib/api/client/error-toast'
-import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import type { CredentialWorkflowUsage } from '@/lib/api/contracts/credentials'
 import { writeOAuthReturnContext } from '@/lib/credentials/client-state'
 import { resolveCredentialDisplay } from '@/lib/integrations/credential-display'
@@ -41,7 +40,9 @@ import {
   ConnectServiceAccountModal,
   type ServiceAccountProviderId,
 } from '@/app/workspace/[workspaceId]/integrations/components/connect-service-account-modal'
+import { DisconnectConfirmModal } from '@/app/workspace/[workspaceId]/integrations/components/disconnect-confirm-modal'
 import { useSavedTokenExpiryLabel } from '@/app/workspace/[workspaceId]/integrations/hooks/use-saved-token-expiry-label'
+import { SettingsField } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { BrandIcon } from '@/blocks/brand-icon'
 import {
   useCreateCredentialDraft,
@@ -84,7 +85,7 @@ function WorkflowUsageList({ usage }: WorkflowUsageListProps) {
     <ul
       ref={scrollRef}
       {...scrollFadeAttributes(scrollEdges)}
-      className={cn('flex max-h-[200px] flex-col gap-1 overflow-y-auto', scrollFadeClass)}
+      className={cn('flex max-h-50 flex-col gap-1 overflow-y-auto', scrollFadeClass)}
     >
       {workflows.map((workflow) => (
         <li key={workflow.workflowId} className='flex min-w-0 items-center gap-2'>
@@ -120,12 +121,7 @@ export function ConnectedCredentialDetail({
     workspaceId,
     enabled: Boolean(workspaceId),
   })
-  const {
-    isPending: credentialsLoading,
-    error: credentialsError,
-    isFetching: isCredentialsFetching,
-    refetch: refetchCredentials,
-  } = credentialsQuery
+  const credentialsLoading = credentialsQuery.isPending
   const credentials = readableData(credentialsQuery) ?? []
 
   const { data: oauthConnections = [] } = useOAuthConnections()
@@ -173,10 +169,20 @@ export function ConnectedCredentialDetail({
   const [isShareModalOpen, setIsShareModalOpen] = useState(false)
   const [reconnectOpen, setReconnectOpen] = useState(false)
 
+  const display = useMemo(
+    () => (credential ? resolveCredentialDisplay(credential) : null),
+    [credential]
+  )
+  const serviceConfig = display?.service ?? null
+  /** Back returns to the credential's integration, where it is listed, when the catalog has one. */
+  const backHref = display?.integration
+    ? `${integrationsHref}/${display.integration.slug}`
+    : integrationsHref
+
   const form = useCredentialDetailForm({
     credential,
     isAdmin,
-    backHref: integrationsHref,
+    backHref,
     workspaceId,
   })
 
@@ -191,12 +197,6 @@ export function ConnectedCredentialDetail({
     },
     [oauthServiceNameByProviderId]
   )
-
-  const display = useMemo(
-    () => (credential ? resolveCredentialDisplay(credential) : null),
-    [credential]
-  )
-  const serviceConfig = display?.service ?? null
 
   const handleReconnectOAuth = async () => {
     if (!credential || credential.type !== 'oauth' || !credential.providerId || !workspaceId) return
@@ -256,7 +256,7 @@ export function ConnectedCredentialDetail({
   const handleConfirmDelete = async () => {
     if (!credential) return
     await deleteCredential.mutateAsync(credential.id)
-    router.push(integrationsHref)
+    router.push(backHref)
   }
 
   const reconnectable =
@@ -290,6 +290,7 @@ export function ConnectedCredentialDetail({
             id: 'delete',
             label: 'Disconnect',
             icon: Unlink,
+            variant: 'destructive',
             onSelect: () => setShowDeleteConfirmDialog(true),
             disabled: deleteCredential.isPending,
           },
@@ -301,18 +302,14 @@ export function ConnectedCredentialDetail({
           }),
         ]
       : undefined
-  const header = { backHref: integrationsHref, onBack: form.handleBackClick }
+  const header = { backHref, onBack: form.handleBackClick }
 
   if (credentialsLoading && !credential) {
     return <DetailsPage {...header} />
   }
 
-  const loadError = credentialsError && (
-    <ResourceLoadError
-      message={getUserFacingErrorMessage(credentialsError, "Couldn't load credential")}
-      isRetrying={isCredentialsFetching}
-      onRetry={() => void refetchCredentials()}
-    />
+  const loadError = credentialsQuery.error && (
+    <QueryLoadError query={credentialsQuery} fallback="Couldn't load credential" />
   )
 
   if (!credential && loadError) {
@@ -327,7 +324,7 @@ export function ConnectedCredentialDetail({
     )
   }
 
-  const headingTitle =
+  const serviceName =
     display?.detailTitle || resolveProviderLabel(credential.providerId) || 'Unknown service'
 
   return (
@@ -335,22 +332,13 @@ export function ConnectedCredentialDetail({
       <DetailsPage
         {...header}
         subject={{
-          title: headingTitle,
+          title: credential.displayName,
           leading: display?.icon ? <BrandIcon icon={display.icon} /> : undefined,
-          detail: display?.detailSubtitle,
+          detail: credential.needsReconnect ? `${serviceName} · Reconnect needed` : serviceName,
           actions,
         }}
       >
         {loadError}
-
-        {credential.needsReconnect && (
-          <DetailSection title='Status'>
-            <span className='text-sm text-[var(--text-muted)]'>
-              This connection stopped working. Agents and workflows that use it will fail until it
-              is reconnected.
-            </span>
-          </DetailSection>
-        )}
 
         {!credential.needsReconnect && credential.missingScopes?.length ? (
           <DetailSection title='Permissions'>
@@ -361,32 +349,46 @@ export function ConnectedCredentialDetail({
           </DetailSection>
         ) : null}
 
-        <DetailSection title='Credential ID'>
-          <ChipCopyInput id='credential-id' value={credential.id} copyLabel='Copy credential ID' />
-        </DetailSection>
-
-        <DetailSection title='Display name'>
-          <ChipInput
-            id='credential-display-name'
-            value={form.displayNameDraft}
-            onChange={(event) => form.setDisplayNameDraft(event.target.value)}
-            autoComplete='off'
-            data-lpignore='true'
-            disabled={!isAdmin}
-          />
-        </DetailSection>
-
-        <DetailSection title='Description'>
-          <ChipTextarea
-            id='credential-description'
-            rows={4}
-            value={form.descriptionDraft}
-            onChange={(event) => form.setDescriptionDraft(event.target.value)}
-            maxLength={500}
-            autoComplete='off'
-            data-lpignore='true'
-            disabled={!isAdmin}
-          />
+        <DetailSection title='Details'>
+          <SettingsField label='Credential ID' htmlFor='credential-id'>
+            <ChipCopyInput
+              id='credential-id'
+              value={credential.id}
+              copyLabel='Copy credential ID'
+            />
+          </SettingsField>
+          <SettingsField label='Display name' htmlFor='credential-display-name'>
+            <ChipInput
+              id='credential-display-name'
+              value={form.displayNameDraft}
+              onChange={(event) => form.setDisplayNameDraft(event.target.value)}
+              autoComplete='off'
+              data-lpignore='true'
+              readOnly={!isAdmin}
+            />
+          </SettingsField>
+          <SettingsField label='Description' htmlFor='credential-description'>
+            <ChipTextarea
+              id='credential-description'
+              rows={4}
+              value={form.descriptionDraft}
+              onChange={(event) => form.setDescriptionDraft(event.target.value)}
+              maxLength={500}
+              autoComplete='off'
+              data-lpignore='true'
+              viewOnly={!isAdmin}
+            />
+          </SettingsField>
+          {credential.type === 'personal_token' && credential.instanceUrl && (
+            <SettingsField label='GitLab instance'>
+              <ChipCopyInput value={credential.instanceUrl} copyLabel='Copy GitLab instance' />
+            </SettingsField>
+          )}
+          {credential.expiresAt && (
+            <SettingsField label='Token expiry'>
+              {`${formatDateTime(new Date(credential.expiresAt), 'UTC')} · ${expiryLabel}`}
+            </SettingsField>
+          )}
         </DetailSection>
 
         {credential.type !== 'personal_token' && (
@@ -394,38 +396,22 @@ export function ConnectedCredentialDetail({
             credentialId={credential.id}
             credentialName={credential.displayName}
             isAdmin={isAdmin}
-            leaveHref={integrationsHref}
+            leaveHref={backHref}
           />
-        )}
-        {credential.type === 'personal_token' && credential.instanceUrl && (
-          <DetailSection title='GitLab instance'>
-            <ChipCopyInput value={credential.instanceUrl} copyLabel='Copy GitLab instance' />
-          </DetailSection>
-        )}
-        {credential.expiresAt && (
-          <DetailSection title='Token expiry'>
-            <span className='text-sm text-[var(--text-muted)]'>
-              {formatDateTime(new Date(credential.expiresAt), 'UTC')} · {expiryLabel}
-            </span>
-          </DetailSection>
         )}
       </DetailsPage>
 
-      <ChipConfirmModal
+      <DisconnectConfirmModal
         open={showDeleteConfirmDialog}
         onOpenChange={setShowDeleteConfirmDialog}
-        title='Disconnect integration'
+        name={credential.displayName}
         text={[
           usage && { text: `${describeWorkflowUsage(usage.total)} ` },
           'This cannot be undone',
         ]}
-        confirm={{
-          label: 'Disconnect',
-          onClick: handleConfirmDelete,
-          pendingLabel: 'Disconnecting…',
-          disabled: checkingUsage,
-          disabledReason: 'Checking which deployed workflows use this account',
-        }}
+        onConfirm={handleConfirmDelete}
+        disabled={checkingUsage}
+        disabledReason='Checking which deployed workflows use this account'
       >
         {checkingUsage && (
           <p className='px-2 text-sm text-[var(--text-muted)]'>Checking deployed workflows…</p>
@@ -440,7 +426,7 @@ export function ConnectedCredentialDetail({
             <WorkflowUsageList usage={usage} />
           </ChipModalField>
         )}
-      </ChipConfirmModal>
+      </DisconnectConfirmModal>
 
       {credential.type !== 'personal_token' && (
         <AddPeopleModal
