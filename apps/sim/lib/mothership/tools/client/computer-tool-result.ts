@@ -12,6 +12,25 @@ const encoder = new TextEncoder()
 /** Change-only observations in a row before a full tree again, so a condensed context recovers. */
 const MAX_CHAINED_CHANGES = 4
 
+/** Unchanged on-screen fields and controls a change list repeats, so the next step stays in view. */
+const MAX_RESTATED_CONTROLS = 40
+
+const CONTROL_ROLES = new Set([
+  'AXButton',
+  'AXCheckBox',
+  'AXRadioButton',
+  'AXPopUpButton',
+  'AXComboBox',
+  'AXSlider',
+  'AXLink',
+  'AXTextField',
+  'AXTextArea',
+  'AXTab',
+  'AXMenuItem',
+  'AXIncrementor',
+  'AXSwitch',
+])
+
 /** What the model has been shown of a snapshot: its rows, folding in any change lists before it. */
 interface KnownTree {
   snapshotId: string
@@ -255,25 +274,55 @@ function snapshotForModel(result: ComputerUseSnapshot, envelopeBytes = 0, base?:
       changesSinceFull,
     },
   })
+  const onScreen = (node: SnapshotNode) =>
+    Boolean(
+      selectedWindow &&
+      node.windowId === selectedWindow.windowId &&
+      node.x !== undefined &&
+      node.y !== undefined &&
+      node.width !== undefined &&
+      node.height !== undefined &&
+      node.x + node.width > selectedWindow.x &&
+      node.x < selectedWindow.x + selectedWindow.width &&
+      node.y + node.height > selectedWindow.y &&
+      node.y < selectedWindow.y + selectedWindow.height
+    )
   const changes = base && changesSince(base, result, shown, rows)
   if (changes) {
+    /**
+     * Unchanged fields and controls on screen are listed again, so what the model can act on next
+     * stays in view instead of only in an earlier observation.
+     */
+    const changedIds = new Set(changes.ids)
+    const ids = [
+      ...changes.ids,
+      ...shown
+        .filter(
+          (node) =>
+            !changedIds.has(node.elementId) &&
+            (node.editable || CONTROL_ROLES.has(node.role)) &&
+            onScreen(node)
+        )
+        .slice(0, MAX_RESTATED_CONTROLS)
+        .map((node) => node.elementId),
+    ]
     /** Rows the model holds after this list; a parent it has never been sent is left out of a row. */
     const sent = new Set([...base.rows.keys()].filter((id) => rows.has(id)))
-    for (const id of changes.ids) sent.add(id)
+    for (const id of ids) sent.add(id)
     /** A row sent without its parent link is sent again once that parent is first listed. */
-    const newlySent = new Set(changes.ids.filter((id) => !base.rows.has(id)))
-    const changedIds = new Set(changes.ids)
+    const newlySent = new Set(ids.filter((id) => !base.rows.has(id)))
+    const listedIds = new Set(ids)
     const relinked = [...sent].filter((id) => {
       const parent = shownParent.get(id)
-      return !changedIds.has(id) && parent !== undefined && newlySent.has(parent)
+      return !listedIds.has(id) && parent !== undefined && newlySent.has(parent)
     })
-    const listed = [...changes.ids, ...relinked].flatMap((id) => {
+    const listed = [...ids, ...relinked].flatMap((id) => {
       const node = byId.get(id)
       return node ? [[id, nodeRow(node, shownParent.get(id), state.windowId, sent)] as const] : []
     })
     const changed = {
       ...model,
-      treeFormat: `${model.treeFormat} Only rows added or changed since snapshot ${base.snapshotId} are listed: every other row of that snapshot is unchanged and keeps its elementId, and removedElementIds are no longer shown. Use get_app_state for the whole tree.`,
+      treeFormat: `${model.treeFormat} Only rows added or changed since snapshot ${base.snapshotId}, and the fields and controls on screen, are listed: every other row of that snapshot is unchanged and keeps its elementId, and removedElementIds are no longer shown. Use get_app_state for the whole tree.`,
       changedSince: base.snapshotId,
       accessibilityTree: listed.map(([, row]) => row).join('\n'),
       removedElementIds: changes.removed,
@@ -287,21 +336,8 @@ function snapshotForModel(result: ComputerUseSnapshot, envelopeBytes = 0, base?:
     }
   }
   const priority = (node: SnapshotNode) => {
-    const visible =
-      selectedWindow &&
-      node.windowId === selectedWindow.windowId &&
-      node.x !== undefined &&
-      node.y !== undefined &&
-      node.width !== undefined &&
-      node.height !== undefined &&
-      node.x + node.width > selectedWindow.x &&
-      node.x < selectedWindow.x + selectedWindow.width &&
-      node.y + node.height > selectedWindow.y &&
-      node.y < selectedWindow.y + selectedWindow.height
-    const control =
-      /^(AXButton|AXCheckBox|AXRadioButton|AXPopUpButton|AXComboBox|AXSlider|AXLink|AXTextField|AXTextArea|AXTab|AXMenuItem|AXIncrementor|AXSwitch)$/.test(
-        node.role
-      )
+    const visible = onScreen(node)
+    const control = CONTROL_ROLES.has(node.role)
     const primaryAction = node.actions.some(
       (action) => action === 'AXPress' || action === 'AXConfirm' || action === 'AXPick'
     )

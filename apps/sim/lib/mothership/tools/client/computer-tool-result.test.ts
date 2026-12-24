@@ -382,6 +382,49 @@ describe('change-only observations after an action', () => {
     expect(field(result, 'truncated')).toBe(true)
   })
 
+  it('keeps unchanged on-screen fields and controls in a change list, but not off-screen ones', () => {
+    const form = (snapshotId: string, title: string): ComputerUseSnapshot => {
+      const state = buttons(snapshotId, labels)
+      state.nodes.push(
+        { elementId: 'title', role: 'AXStaticText', label: title, actions: [] },
+        {
+          elementId: 'date',
+          role: 'AXTextField',
+          label: 'Add Date',
+          actions: [],
+          editable: true,
+          windowId: '1',
+          x: 10,
+          y: 10,
+          width: 80,
+          height: 20,
+        },
+        {
+          elementId: 'far',
+          role: 'AXButton',
+          label: 'Hidden',
+          actions: ['AXPress'],
+          windowId: '1',
+          x: 900,
+          y: 900,
+          width: 20,
+          height: 20,
+        }
+      )
+      return state
+    }
+    computerToolResultForModel(form('g1', 'Draft'))
+    const result = computerToolResultForModel(click(form('g2', 'Final')), {
+      ...stable,
+      baseSnapshotId: 'g1',
+    })
+    expect(field(result, 'changedSince')).toBe('g1')
+    expect(tree(result)).toContain('label="Final"')
+    expect(tree(result)).toContain('date AXTextField label="Add Date"')
+    expect(tree(result)).not.toContain('label="Hidden"')
+    expect(tree(result)).not.toContain('label="One"')
+  })
+
   it('folds earlier change lists into what the next action is compared against', () => {
     computerToolResultForModel(buttons('d1', labels))
     const renamed = [...labels.slice(0, 5), 'Renamed']
