@@ -159,7 +159,7 @@ export const SkillsMenuDropdown = React.memo(
       setActiveIndex(0)
     }, [slashQuery])
 
-    useCursorRowInView(contentRef, activeIndex, filteredItems.length)
+    useCursorRowInView(contentRef, activeIndex, filteredItems)
 
     const handleOpenChange = (isOpen: boolean) => {
       setOpen(isOpen)

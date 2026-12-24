@@ -23,6 +23,7 @@ import { BookOpen, CircleStop } from '@sim/emcn/icons'
 import { isPlainRecord } from '@sim/utils/object'
 import { useAssistantActionLayout } from '@/components/assistant-actions'
 import { WorkingIndicator } from '@/components/chat/working-indicator'
+import { countLabel } from '@/lib/core/utils/count-label'
 import type { ToolActivity } from '@/lib/mothership/generated/protocol'
 import { PrepareFileEdit, Read as ReadTool } from '@/lib/mothership/generated/tool-catalog-v1'
 import type { TaskBlockInfo } from '@/lib/mothership/request/types'
@@ -79,7 +80,7 @@ interface MessageSourcesProps {
 /** The reply's cited documents behind one chip in its action row, on every chat surface. */
 function MessageSources({ sources, onViewAll }: MessageSourcesProps) {
   const [open, setOpen] = useState(false)
-  const label = `${sources.length} ${sources.length === 1 ? 'source' : 'sources'}`
+  const label = countLabel(sources.length, 'source')
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <Tooltip.Root>

@@ -40,14 +40,14 @@ export function restoreComposerCaret(
 export function useCursorRowInView(
   contentRef: React.RefObject<HTMLElement | null>,
   activeIndex: number,
-  count: number
+  items: readonly unknown[] | undefined
 ) {
   useEffect(() => {
-    if (count === 0) return
+    if (!items?.length) return
     contentRef.current
       ?.querySelector<HTMLElement>(`[data-filtered-idx="${activeIndex}"]`)
       ?.scrollIntoView({ block: 'nearest' })
-  }, [contentRef, activeIndex, count])
+  }, [contentRef, activeIndex, items])
 }
 
 interface CursorRowProps {
