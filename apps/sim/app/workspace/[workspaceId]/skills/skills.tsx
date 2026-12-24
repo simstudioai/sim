@@ -9,7 +9,6 @@ import { AgentSkillsIcon } from '@/components/icons'
 import { QueryLoadError, ResourceNoResults } from '@/components/resource-states'
 import { readableData } from '@/lib/api/client/errors'
 import { IntegrationTabsHeader } from '@/app/workspace/[workspaceId]/components/integration-tabs-header'
-import { ResourceOptions } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { IntegrationSection } from '@/app/workspace/[workspaceId]/integrations/components/integration-section'
 import { useWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
@@ -23,8 +22,6 @@ import { useSkills } from '@/hooks/queries/skills'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
 import { useUserPermissions } from '@/hooks/use-user-permissions'
 
-const SKILLS_LABEL = 'Skills'
-
 export function Skills() {
   const params = useParams()
   const router = useRouter()
@@ -32,7 +29,6 @@ export function Skills() {
   const skillsHref = `/workspace/${workspaceId}/skills`
 
   const skillsQuery = useSkills(workspaceId)
-  const { error, isFetching, refetch } = skillsQuery
   const data = readableData(skillsQuery)
   const skills = data ?? []
   // The host context, not the socket-aware permissions provider: skills save over HTTP, so the role
@@ -78,61 +74,52 @@ export function Skills() {
   const showNoResults = searchTerm.trim() && filteredSkills.length === 0
 
   return (
-    <div className='flex h-full flex-col bg-[var(--bg)]'>
+    <Resource>
       <IntegrationTabsHeader active='skills' workspaceId={workspaceId} />
-      <Resource.Body className='gap-6 pt-4'>
-        <div className='sticky top-0 z-10 bg-[var(--bg)]'>
-          <ResourceOptions
-            inset={false}
-            search={{ value: searchTerm, onChange: setSearchTerm, placeholder: 'Search skills…' }}
-            actions={
-              hasEditRole
-                ? [
-                    {
-                      id: 'add',
-                      label: 'New skill',
-                      icon: Plus,
-                      onSelect: () => router.push(`${skillsHref}/new`),
-                      disabled: !data,
-                    },
-                  ]
-                : []
-            }
-          />
-        </div>
-        <div className='flex flex-col gap-8'>
-          {error && (
-            <QueryLoadError
-              query={{ error, isFetching, refetch }}
-              fallback="Couldn't load skills"
-            />
-          )}
-          {!data ? null : filteredSkills.length > 0 ? (
-            <IntegrationSection label={SKILLS_LABEL}>
-              {filteredSkills.map((s) => (
-                <ActivityRow
-                  key={s.id}
-                  leading={<AgentSkillsIcon />}
-                  title={s.name}
-                  detail={s.description || undefined}
-                  href={`${skillsHref}/${s.id}`}
-                />
-              ))}
-            </IntegrationSection>
-          ) : showNoResults ? (
-            <EmptyLine>
-              <ResourceNoResults
-                noun='skills'
-                search={searchTerm}
-                filterCount={0}
-                onClear={() => void setSearchTermParam('')}
+      <Resource.Options
+        search={{ value: searchTerm, onChange: setSearchTerm, placeholder: 'Search skills…' }}
+        actions={
+          hasEditRole
+            ? [
+                {
+                  id: 'add',
+                  label: 'New skill',
+                  icon: Plus,
+                  onSelect: () => router.push(`${skillsHref}/new`),
+                },
+              ]
+            : []
+        }
+      />
+      <Resource.Body className='gap-8'>
+        {skillsQuery.error && (
+          <QueryLoadError query={skillsQuery} fallback="Couldn't load skills" />
+        )}
+        {!data ? null : filteredSkills.length > 0 ? (
+          <IntegrationSection>
+            {filteredSkills.map((s) => (
+              <ActivityRow
+                key={s.id}
+                leading={<AgentSkillsIcon />}
+                title={s.name}
+                detail={s.description || undefined}
+                href={`${skillsHref}/${s.id}`}
               />
-            </EmptyLine>
-          ) : skills.length === 0 ? (
-            <EmptyLine>No skills yet</EmptyLine>
-          ) : null}
-        </div>
+            ))}
+          </IntegrationSection>
+        ) : showNoResults ? (
+          <EmptyLine>
+            <ResourceNoResults
+              noun='skills'
+              search={searchTerm}
+              filterCount={0}
+              onClear={() => void setSearchTermParam('')}
+            />
+          </EmptyLine>
+        ) : skills.length === 0 ? (
+          <EmptyLine>No skills yet</EmptyLine>
+        ) : null}
       </Resource.Body>
-    </div>
+    </Resource>
   )
 }

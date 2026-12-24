@@ -26,37 +26,44 @@ interface IntegrationCategoryFilterOptions {
 
 /**
  * The category filter as `Resource.Options` takes it: a Category section in the one Filter menu,
- * and its chip after the search while a category is picked.
+ * and its chip after the search while a category is picked. With no category beside All there is
+ * nothing to filter by, so no Filter shows.
  */
 export function integrationCategoryFilter({
   categories,
   value,
   onChange,
 }: IntegrationCategoryFilterOptions): {
-  filter: { content: ReactNode; active: boolean }
+  filter: { content: ReactNode; active: boolean } | undefined
   filterTags: FilterTag[]
 } {
   const label = (category: string) =>
     category === ALL_CATEGORY ? category : formatIntegrationType(category)
   const active = value !== ALL_CATEGORY
   return {
-    filter: {
-      active,
-      content: (
-        <ResourceFilterPanel>
-          <ResourceFilterSection label='Category'>
-            <ChipDropdown
-              aria-label='Category'
-              options={categories.map((category) => ({ value: category, label: label(category) }))}
-              value={value}
-              onChange={onChange}
-              align='start'
-              fullWidth
-            />
-          </ResourceFilterSection>
-        </ResourceFilterPanel>
-      ),
-    },
+    filter:
+      categories.length > 1
+        ? {
+            active,
+            content: (
+              <ResourceFilterPanel>
+                <ResourceFilterSection label='Category'>
+                  <ChipDropdown
+                    aria-label='Category'
+                    options={categories.map((category) => ({
+                      value: category,
+                      label: label(category),
+                    }))}
+                    value={value}
+                    onChange={onChange}
+                    align='start'
+                    fullWidth
+                  />
+                </ResourceFilterSection>
+              </ResourceFilterPanel>
+            ),
+          }
+        : undefined,
     filterTags: active
       ? [{ label: `Category: ${label(value)}`, onRemove: () => onChange(ALL_CATEGORY) }]
       : [],

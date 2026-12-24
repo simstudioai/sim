@@ -9,8 +9,8 @@ import {
   useWorkspaceAccessRequestFeatures,
 } from '@/components/access-requests/permission-access-boundary'
 import { RequestAccessModal } from '@/components/access-requests/request-access-action'
-import { ResourceLoadError, ResourceNoResults } from '@/components/resource-states'
-import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { QueryLoadError, ResourceNoResults } from '@/components/resource-states'
+import { readableData } from '@/lib/api/client/errors'
 import {
   blockTypeToIconMap,
   type Integration,
@@ -19,7 +19,6 @@ import {
 } from '@/lib/integrations'
 import { isIntegrationPermitted } from '@/lib/integrations/access'
 import { IntegrationTabsHeader } from '@/app/workspace/[workspaceId]/components/integration-tabs-header'
-import { ResourceOptions } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import {
   integrationCategoryFilter,
@@ -168,12 +167,7 @@ function IntegrationsContent() {
     workspaceId,
     enabled: Boolean(workspaceId),
   })
-  const {
-    isPending: credentialsLoading,
-    error: credentialsError,
-    isFetching: isCredentialsFetching,
-    refetch: refetchCredentials,
-  } = credentialsQuery
+  const credentialsLoading = credentialsQuery.isPending
   const credentials = readableData(credentialsQuery) ?? []
 
   useScrollRestoration(scrollContainerRef, { ready: !credentialsLoading })
@@ -270,14 +264,12 @@ function IntegrationsContent() {
         item.searchText.toLowerCase().includes(normalizedSearch))
   )
 
-  const showNoResults =
-    isAccessReady &&
-    Boolean(normalizedSearch || !isAllCategorySelected) &&
-    visibleIntegrations.length === 0 &&
-    visibleConnectedItems.length === 0
+  const isEmpty =
+    isAccessReady && visibleIntegrations.length === 0 && visibleConnectedItems.length === 0
+  const showNoResults = isEmpty && Boolean(normalizedSearch || !isAllCategorySelected)
 
   return (
-    <div className='flex h-full flex-col bg-[var(--bg)]'>
+    <Resource>
       <IntegrationTabsHeader active='integrations' workspaceId={workspaceId} />
       {requestedIntegration && accessRequestsEnabled && (
         <RequestAccessModal
@@ -288,94 +280,86 @@ function IntegrationsContent() {
           onClose={() => setRequestedIntegration(null)}
         />
       )}
-      <Resource.Body ref={scrollContainerRef} className='gap-6 pt-4'>
-        <div className='sticky top-0 z-10 bg-[var(--bg)]'>
-          <ResourceOptions
-            inset={false}
-            search={{
-              value: urlSearchTerm,
-              onChange: setSearchTerm,
-              placeholder: 'Search integrations…',
+      <Resource.Options
+        search={{
+          value: urlSearchTerm,
+          onChange: setSearchTerm,
+          placeholder: 'Search integrations…',
+        }}
+        filter={categoryFilter.filter}
+        filterTags={categoryFilter.filterTags}
+      />
+      <Resource.Body ref={scrollContainerRef} className='gap-8'>
+        {credentialsQuery.error && (
+          <QueryLoadError query={credentialsQuery} fallback="Couldn't load connected accounts" />
+        )}
+        {availabilityError && (
+          <QueryLoadError
+            query={{
+              error: availabilityError,
+              isFetching: isAvailabilityFetching,
+              refetch: refetchAvailability,
             }}
-            filter={categoryFilter.filter}
-            filterTags={categoryFilter.filterTags}
+            fallback="Couldn't load integrations"
           />
-        </div>
-        <div className='flex flex-col gap-8'>
-          {visibleConnectedItems.length > 0 && (
-            <IntegrationSection label='Connected'>
-              {visibleConnectedItems.map((item) => (
-                <ConnectedItem
-                  key={item.credential.id}
-                  href={`/workspace/${workspaceId}/integrations/connected/${item.credential.id}`}
-                  name={item.name}
-                  description={item.description}
-                  icon={item.icon}
-                  expiresAt={item.credential.expiresAt}
-                  needsReconnect={item.credential.needsReconnect}
-                />
-              ))}
-            </IntegrationSection>
-          )}
+        )}
 
-          {credentialsError && (
-            <ResourceLoadError
-              message={getUserFacingErrorMessage(
-                credentialsError,
-                "Couldn't load connected accounts"
-              )}
-              isRetrying={isCredentialsFetching}
-              onRetry={() => void refetchCredentials()}
-            />
-          )}
-
-          {availabilityError && (
-            <ResourceLoadError
-              message={getUserFacingErrorMessage(availabilityError, "Couldn't load integrations")}
-              isRetrying={isAvailabilityFetching}
-              onRetry={() => void refetchAvailability()}
-            />
-          )}
-
-          {visibleIntegrations.length > 0 && (
-            <IntegrationSection label='Available'>
-              {visibleIntegrations.map((integration) => {
-                const Icon = blockTypeToIconMap[integration.type]
-                if (!Icon) return null
-                const access = getAccess(integration.type)
-                return (
-                  <IntegrationItem
-                    key={integration.type}
-                    slug={integration.slug}
-                    workspaceId={workspaceId}
-                    name={integration.name}
-                    description={integration.description}
-                    icon={Icon}
-                    unavailable={access === 'unconfigured'}
-                    restricted={access === 'requestable'}
-                    onRequestAccess={
-                      access === 'requestable' && accessRequestsEnabled
-                        ? () => setRequestedIntegration(integration)
-                        : undefined
-                    }
-                  />
-                )
-              })}
-            </IntegrationSection>
-          )}
-
-          {showNoResults && (
-            <EmptyLine>
-              <ResourceNoResults
-                noun='integrations'
-                search={urlSearchTerm}
-                filterCount={isAllCategorySelected ? 0 : 1}
-                onClear={() => void setIntegrationFilters({ search: '', category: ALL_CATEGORY })}
+        {visibleConnectedItems.length > 0 && (
+          <IntegrationSection label='Connected'>
+            {visibleConnectedItems.map((item) => (
+              <ConnectedItem
+                key={item.credential.id}
+                href={`/workspace/${workspaceId}/integrations/connected/${item.credential.id}`}
+                name={item.name}
+                description={item.description}
+                icon={item.icon}
+                expiresAt={item.credential.expiresAt}
+                needsReconnect={item.credential.needsReconnect}
               />
-            </EmptyLine>
-          )}
-        </div>
+            ))}
+          </IntegrationSection>
+        )}
+
+        {visibleIntegrations.length > 0 && (
+          <IntegrationSection label='Available'>
+            {visibleIntegrations.map((integration) => {
+              const Icon = blockTypeToIconMap[integration.type]
+              if (!Icon) return null
+              const access = getAccess(integration.type)
+              return (
+                <IntegrationItem
+                  key={integration.type}
+                  slug={integration.slug}
+                  workspaceId={workspaceId}
+                  name={integration.name}
+                  description={integration.description}
+                  icon={Icon}
+                  unavailable={access === 'unconfigured'}
+                  restricted={access === 'requestable'}
+                  onRequestAccess={
+                    access === 'requestable' && accessRequestsEnabled
+                      ? () => setRequestedIntegration(integration)
+                      : undefined
+                  }
+                />
+              )
+            })}
+          </IntegrationSection>
+        )}
+
+        {showNoResults ? (
+          <EmptyLine>
+            <ResourceNoResults
+              noun='integrations'
+              search={urlSearchTerm}
+              filterCount={isAllCategorySelected ? 0 : 1}
+              onClear={() => void setIntegrationFilters({ search: '', category: ALL_CATEGORY })}
+            />
+          </EmptyLine>
+        ) : (
+          isEmpty && <EmptyLine>No integrations available</EmptyLine>
+        )}
       </Resource.Body>
-    </div>
+    </Resource>
   )
 }
