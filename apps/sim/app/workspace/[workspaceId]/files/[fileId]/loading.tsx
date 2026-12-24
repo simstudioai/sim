@@ -1,21 +1,13 @@
 'use client'
 
-import { Download, File as FileIcon } from '@sim/emcn/icons'
+import { File as FileIcon } from '@sim/emcn/icons'
 import { noop } from '@sim/utils/helpers'
-import { SettingsActionChip } from '@/components/settings/settings-header'
 import { FOLDERED_RESOURCE_HEADERS } from '@/app/workspace/[workspaceId]/components/folders/foldered-resources'
 import { ResourceChromeFallback } from '@/app/workspace/[workspaceId]/components/resource/components/resource-chrome-fallback'
 import type { BreadcrumbItem } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
+import { PENDING_DOWNLOAD_CHIP } from '@/app/workspace/[workspaceId]/files/components/pending-download-chip/pending-download-chip'
 
 const FILES_HEADER = FOLDERED_RESOURCE_HEADERS.file
-
-/** The same disabled Download chip `files.tsx` paints while the file record loads. */
-const PENDING_DOWNLOAD_CHIP = (
-  <SettingsActionChip
-    action={{ label: 'Download', icon: Download, onSelect: noop, disabled: true }}
-    mobileIconOnly
-  />
-)
 
 /**
  * Transcribes the trail the loaded page shows while its record resolves (`loadingBreadcrumbs` in
