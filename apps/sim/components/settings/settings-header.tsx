@@ -49,7 +49,6 @@ const COLLAPSED_DESKTOP_TOP_LEVEL_INSET =
  * paints a fill; a destructive action (`variant: 'destructive'` or `id: 'delete'`) turns red on hover.
  */
 export type SettingsAction = Pick<MenuAction, 'label' | 'disabled' | 'disabledReason'> & {
-  textTone?: 'error'
   variant?: 'primary' | 'destructive'
   onSelect: () => void
   /** Runs on hover or focus, to start loading what `onSelect` opens before the press. */
@@ -149,7 +148,6 @@ function computeSignature(config: SettingsHeaderConfig | null): string {
       // `id` participates in ordering, so a config that changes only the id
       // must still re-render — the sort key cannot be wider than the signature.
       action.id ?? '',
-      action.textTone ?? '',
       action.variant ?? '',
       action.disabled ?? false,
       action.icon ? 1 : 0,
@@ -236,7 +234,7 @@ export function SettingsActionChip({
       onFocus={onPrefetch}
       disabled={action.disabled}
       disabledReason={action.disabledReason}
-      destructiveHover={isDestructiveAction(action) || action.textTone === 'error'}
+      destructiveHover={isDestructiveAction(action)}
     >
       {action.label}
     </Chip>
