@@ -1,13 +1,15 @@
 'use client'
 
-import type { ComponentType, ReactNode } from 'react'
-import { cn, OverflowText } from '@sim/emcn'
+import type { ComponentType } from 'react'
+import { OverflowText } from '@sim/emcn'
 import { ArrowUpRight, Database, File } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
+import { formatDate } from '@sim/utils/formatting'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { DiffView } from '@/components/diff/diff-view'
 import { PatchView } from '@/components/diff/patch-view'
+import { EmbedNotice } from '@/components/ui/embed-notice'
 import { type DiffSource, parseUnifiedDiff, sameSource, type UnifiedDiff } from '@/lib/diff/unified'
 import { workspaceResourcePath } from '@/lib/resources'
 import { useDocumentQuery } from '@/hooks/queries/kb/knowledge'
@@ -19,10 +21,6 @@ interface DiffEmbedProps {
   /** True while an agent is still writing the document, so the fence may be incomplete. */
   isStreaming: boolean
   wrapLines?: boolean
-}
-interface NoticeProps {
-  children: ReactNode
-  tone?: 'muted' | 'error'
 }
 /** A diff source resolved to what its card header shows. */
 interface ResolvedSource {
@@ -57,22 +55,8 @@ interface ChangeCountsProps {
   diff: UnifiedDiff
 }
 
-const NOTICE_CLASS = 'min-h-14 rounded-lg bg-[var(--surface-tint)] p-4 pr-35 text-caption sm:pr-30'
-
-function Notice({ children, tone = 'muted' }: NoticeProps) {
-  return (
-    <div
-      role={tone === 'error' ? 'alert' : 'status'}
-      className={cn(
-        NOTICE_CLASS,
-        'whitespace-pre-wrap',
-        tone === 'error' ? 'text-[var(--text-error)]' : 'text-[var(--text-muted)]'
-      )}
-    >
-      {children}
-    </div>
-  )
-}
+/** Clears the card's top-right toolbar, as its headers do. */
+const NOTICE_TOOLBAR_CLEARANCE = 'pr-35 sm:pr-30'
 
 function ChangeCounts({ diff }: ChangeCountsProps) {
   let added = 0
@@ -100,15 +84,6 @@ function ChangeCounts({ diff }: ChangeCountsProps) {
   )
 }
 
-function formatDate(value: string | Date | null | undefined): string | null {
-  if (!value) return null
-  return new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  }).format(new Date(value))
-}
-
 /**
  * Resolves a `sim:` source for its card header. Every query is disabled unless the source is of
  * its kind, so one hook serves both kinds and either side of a comparison.
@@ -124,19 +99,22 @@ function useDiffSource(
   const fileRecord = useWorkspaceFileRecord(workspaceId ?? '', fileId)
   const documentRecord = useDocumentQuery(knowledgeBaseId, documentId)
   if (!workspaceId || !source) return null
-  if (source.kind === 'file')
+  if (source.kind === 'file') {
+    const updatedAt = fileRecord.data?.updatedAt
     return {
       title: fileRecord.data?.name ?? 'File',
       kindLabel: 'Workspace file',
       icon: File,
-      updated: formatDate(fileRecord.data?.updatedAt),
+      updated: updatedAt ? formatDate(new Date(updatedAt)) : null,
       href: workspaceResourcePath(workspaceId, 'file', source.fileId),
     }
+  }
+  const uploadedAt = documentRecord.data?.uploadedAt
   return {
     title: documentRecord.data?.filename ?? 'Document',
     kindLabel: 'Knowledge base',
     icon: Database,
-    updated: formatDate(documentRecord.data?.uploadedAt),
+    updated: uploadedAt ? formatDate(new Date(uploadedAt)) : null,
     href: `${workspaceResourcePath(workspaceId, 'knowledge', source.knowledgeBaseId)}/${encodeURIComponent(source.documentId)}`,
   }
 }
@@ -232,8 +210,18 @@ export function DiffEmbed({ source, isStreaming, wrapLines = true }: DiffEmbedPr
   )
   const oldSide = useDiffSource(workspaceId, diff?.oldSource ?? null)
   const newSide = useDiffSource(workspaceId, comparison ? (diff?.newSource ?? null) : null)
-  if (isStreaming) return <Notice>The diff loads when Sim finishes writing</Notice>
-  if (!diff) return <Notice tone='error'>{parsed.error}</Notice>
+  if (isStreaming)
+    return (
+      <EmbedNotice className={NOTICE_TOOLBAR_CLEARANCE}>
+        The diff loads when Sim finishes writing
+      </EmbedNotice>
+    )
+  if (!diff)
+    return (
+      <EmbedNotice tone='error' className={NOTICE_TOOLBAR_CLEARANCE}>
+        {parsed.error}
+      </EmbedNotice>
+    )
 
   if (comparison)
     return (
