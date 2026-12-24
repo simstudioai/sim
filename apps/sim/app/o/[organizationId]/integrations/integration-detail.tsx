@@ -1,12 +1,12 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
-import { activityListClass, ActivityRow, EmptyLine, toast } from '@sim/emcn'
+import { ActivityRow, EmptyLine, toast } from '@sim/emcn'
 import { Plus, RefreshCw, Unlink } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { DetailsPage } from '@/components/details-header/details-header'
+import { EmptyState } from '@/components/empty-state/empty-state'
 import type { SettingsAction } from '@/components/settings/settings-header'
-import { SettingsSection } from '@/components/settings/settings-section'
 import { toastError } from '@/lib/api/client/error-toast'
 import type { MemberIntegration } from '@/lib/credential-groups/member-integrations'
 import {
@@ -14,9 +14,10 @@ import {
   findCredentialGroupProviderFromProviderId,
 } from '@/lib/credential-groups/providers'
 import { liveSearchSavedMemberProvider } from '@/lib/knowledge/live/source-catalog'
-import { AccountToolPermissionsContent } from '@/app/o/[organizationId]/integrations/accounts/[credentialId]/tool-permissions'
+import { AccountToolPermissions } from '@/app/o/[organizationId]/integrations/tool-permissions'
 import { ConnectOAuthModal } from '@/app/workspace/[workspaceId]/components/connect-oauth-modal'
 import { DisconnectConfirmModal } from '@/app/workspace/[workspaceId]/integrations/components/disconnect-confirm-modal'
+import { IntegrationSection } from '@/app/workspace/[workspaceId]/integrations/components/integration-section'
 import { SavedSearchCredentialModal } from '@/app/workspace/[workspaceId]/integrations/components/saved-search-credential-modal'
 import { BrandIcon } from '@/blocks/brand-icon'
 import {
@@ -211,40 +212,38 @@ export function IntegrationDetail({
       {integration.managed ? (
         <EmptyLine>Organization managed</EmptyLine>
       ) : accountId && !selected ? (
-        <EmptyLine>This account is no longer connected</EmptyLine>
+        <EmptyState inset='none' title='Account not found' />
       ) : selected ? (
         sitesOf(selected).length > 0 && (
-          <SettingsSection label='Sites'>
-            <ul className='flex flex-col gap-1'>
-              {sitesOf(selected).map((site) => (
-                <li key={site.url} className='text-sm break-all text-[var(--text-primary)]'>
-                  {site.name} <span className='text-[var(--text-muted)]'>{siteHost(site.url)}</span>
-                </li>
-              ))}
-            </ul>
-          </SettingsSection>
+          <IntegrationSection label='Sites'>
+            {sitesOf(selected).map((site) => (
+              <ActivityRow
+                key={site.url}
+                readOnly
+                title={site.name}
+                detail={siteHost(site.url)}
+              />
+            ))}
+          </IntegrationSection>
         )
+      ) : empty ? (
+        <EmptyLine>{unavailableReason ?? 'No account connected'}</EmptyLine>
       ) : (
-        <SettingsSection label='Accounts'>
-          {empty ? (
-            <EmptyLine>{unavailableReason ?? 'No account connected'}</EmptyLine>
-          ) : (
-            <ul className={activityListClass}>
-              {integration.accounts.map((account) => (
-                <ActivityRow
-                  key={account.credentialId}
-                  title={account.displayName}
-                  detail={accountSummary(account)}
-                  href={accountHref(account.credentialId)}
-                  aria-label={`Open ${account.displayName} account`}
-                />
-              ))}
-            </ul>
-          )}
-        </SettingsSection>
+        <IntegrationSection label='Connected'>
+          {integration.accounts.map((account) => (
+            <ActivityRow
+              key={account.credentialId}
+              leading={<BrandIcon icon={integration.icon} />}
+              title={account.displayName}
+              detail={accountSummary(account)}
+              href={accountHref(account.credentialId)}
+              aria-label={`Open ${account.displayName} account`}
+            />
+          ))}
+        </IntegrationSection>
       )}
       {selected && integration.permissionAccountIds.includes(selected.credentialId) && (
-        <AccountToolPermissionsContent
+        <AccountToolPermissions
           key={selected.credentialId}
           organizationId={organizationId}
           credentialId={selected.credentialId}

@@ -39,7 +39,6 @@ export const ROUTE_FAMILIES = [
   '/o/[organizationId]/chat/[chatId]',
   '/o/[organizationId]/home',
   '/o/[organizationId]/integrations',
-  '/o/[organizationId]/integrations/accounts/[credentialId]',
   '/o/[organizationId]/integrations/secrets',
   '/o/[organizationId]/links',
   '/o/[organizationId]/meetings',
