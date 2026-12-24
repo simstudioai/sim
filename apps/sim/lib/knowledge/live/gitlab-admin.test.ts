@@ -1191,6 +1191,30 @@ describe('administrator-managed GitLab group search with CSV permissions', () =>
       expect(ids(next)).toEqual(ids(first))
       expect(next.message).toContain('Some scopes require project-by-project search')
     })
+    it('counts the query GitLab was sent, not the question around it', async () => {
+      await gitlab()
+      const sent = (question: string) =>
+        createAdminGitLabSession({
+          owner: { organizationId: `org-${testIndex}` },
+          userId: 'reader',
+          source: { ...source, config: groupConfig },
+          token: 'admin-token',
+          client,
+          signal: AbortSignal.timeout(5000),
+        }).then((session) =>
+          session.search({
+            query: question,
+            limit: 10,
+            scopes: [],
+            native: { provider: 'gitlab', query: 'atlas' },
+          })
+        )
+      await sent('first question')
+      await sent('second question')
+      searched.length = 0
+      await search()
+      expect(groupWikiSearches()).toBe(1)
+    })
     it('asks the group again when only one question was refused, since that query may be at fault', async () => {
       await gitlab()
       await search()

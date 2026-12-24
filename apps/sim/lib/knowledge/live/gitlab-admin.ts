@@ -24,7 +24,7 @@ import {
   readConnectorPermissionGrants,
   readConnectorPermissionMetadata,
 } from '@/lib/knowledge/connectors/permission-store'
-import { dateSortDirection, hasDateBounds } from '@/lib/knowledge/live/dates'
+import { dateSortDirection, hasDateBounds, nativeText } from '@/lib/knowledge/live/dates'
 import {
   GITLAB_AUTHORED_KINDS,
   GITLAB_OPT_IN_KINDS,
@@ -1777,7 +1777,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     // refusal confirms the backend's. Person searches are left out: their commit search is refused
     // for the filter, not the backend.
     if (answered.size && !person) {
-      const query = sha256Hex(search.query)
+      const query = sha256Hex(nativeText(search))
       for (const kind of refused) {
         const seen = REFUSED_GROUP_SEARCH.get(refusedKey(kind))
         if (seen === undefined) REFUSED_GROUP_SEARCH.set(refusedKey(kind), { query })
