@@ -1,16 +1,6 @@
 'use client'
 
-import {
-  Chip,
-  cn,
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-  toast,
-} from '@sim/emcn'
-import { MoreHorizontal } from '@sim/emcn/icons'
+import { cn, RowActionsMenu, toast } from '@sim/emcn'
 import { isOrganizationSettingsSectionAvailable } from '@/components/settings/navigation'
 import {
   type AccountWidget,
@@ -108,25 +98,17 @@ interface CustomizeHomeMenuProps {
 export function CustomizeHomeMenu({ choices }: CustomizeHomeMenuProps) {
   if (choices.available.length === 0) return null
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Chip leftIcon={MoreHorizontal} iconOnly aria-label='Customize Home' />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align='end' width='menu'>
-        <DropdownMenuLabel>Customize Home</DropdownMenuLabel>
-        {choices.available.map((widget) => (
-          <DropdownMenuCheckboxItem
-            key={widget}
-            checked={!choices.isHidden(widget)}
-            onCheckedChange={(checked) =>
-              checked ? choices.setHidden(widget, false) : choices.hide(widget)
-            }
-          >
-            {WIDGET_LABELS[widget]}
-          </DropdownMenuCheckboxItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <RowActionsMenu
+      label='Customize Home'
+      actions={choices.available.map((widget, index) => ({
+        id: widget,
+        label: WIDGET_LABELS[widget],
+        headingBefore: index === 0 ? 'Customize Home' : undefined,
+        checked: !choices.isHidden(widget),
+        onSelect: () =>
+          choices.isHidden(widget) ? choices.setHidden(widget, false) : choices.hide(widget),
+      }))}
+    />
   )
 }
 
