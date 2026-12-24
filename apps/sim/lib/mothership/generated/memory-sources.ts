@@ -13,7 +13,7 @@ const itemId = z.string().min(1).max(200);
  * Integrations whose items are never kept, only their places: what is in them is read live. A
  * `save`, `remove` or `retag` from one is `refused`.
  */
-export const TOPOLOGY_ONLY_PROVIDERS = ["slack", "google-drive"] as const;
+export const TOPOLOGY_ONLY_PROVIDERS = ["slack", "google-drive", "jira"] as const;
 const provider = z.string().regex(/^[a-z0-9][a-z0-9_-]{0,39}$/);
 const tenant = z.string().min(1).max(200);
 const externalId = z.string().min(1).max(500);
@@ -33,8 +33,8 @@ const observedAt = z.iso.datetime().max(40);
 const place = z.strictObject({ type, externalId });
 /**
  * A document over 100,000 characters is sent in parts: the first under the document's own
- * `externalId`, part n under `<externalId>#n` with `partOf` set to the document's. An item that
- * names the document covers every part of it.
+ * `externalId`, part n under `<externalId>#n`, saved and removed with `partOf` set to the
+ * document's. An item that names the document covers every part of it.
  */
 const partOf = externalId.optional();
 
@@ -52,16 +52,15 @@ export const SourceItem = z.discriminatedUnion("action", [
     observedAt,
     /** When the run began, the same on each of its pages. */
     runStartedAt: observedAt,
-    /** The run has listed everything under `parent`, or without one, in the whole tenant: what the
-     * account was seen to see there before the run began, and not in this run, goes. */
+    /** The run has listed everything the account can see in the tenant: what it was seen to see
+     * there before the run began, and not in this run, goes. */
     complete: z.boolean().optional(),
-    parent: place.optional(),
     nodes: z
       .array(
         z.strictObject({
           type,
           externalId,
-          /** Left out, the listing's `parent`. */
+          /** Left out, the place is at the top of its tenant. */
           parent: place.optional(),
           name: z.string().min(1).max(1000),
           /** A place's own details. Only `description`, `topic` and `purpose` are kept; the rest
@@ -103,14 +102,13 @@ export const SourceItem = z.discriminatedUnion("action", [
     partOf,
     observedAt,
   }),
-  /** Who can open the document changed, and its content did not. */
+  /** Who can open the document, every part of it, changed, and its content did not. */
   z.strictObject({
     itemId,
     action: z.literal("retag"),
     provider,
     tenant,
     externalId,
-    partOf,
     access,
     observedAt,
   }),
@@ -159,7 +157,6 @@ export const SourceBatchResult = z.object({
          * holds, so they don't answer this. */
         "off",
       ]),
-      revision: z.number().int().positive().optional(),
     }),
   ),
 });

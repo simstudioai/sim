@@ -161,30 +161,12 @@ async function discoverDocuments(
 ): Promise<{ next: Date; changes: ItemChanges }> {
   const now = Date.now()
   const progress = row.progress ?? {}
-  /**
-   * A listing whose window moves with the clock, taken up again past the overlap with the last one,
-   * would miss what changed at its start, so it starts over, once. A first listing goes on: what it
-   * would miss is only the far end of its history.
-   */
-  const previous = progress.run
-  const isDrifted =
-    provider.relativeWindow === true &&
-    progress.since !== undefined &&
-    previous !== undefined &&
-    previous.restarted !== true &&
-    now - Date.parse(previous.startedAt) > OVERLAP_MS
-  const run = isDrifted ? undefined : previous
-  const restarted = isDrifted || previous?.restarted === true
-  const startedAt = run?.startedAt ?? new Date(now).toISOString()
+  const startedAt = progress.run?.startedAt ?? new Date(now).toISOString()
   const since = listSince(progress.since, Date.parse(startedAt))
-  let cursor = run?.cursor
+  let cursor = progress.run?.cursor
   let changedAt = progress.changedAt ?? startedAt
   while (provider.discover) {
-    const page = await provider.discover(session, row, {
-      since,
-      startedAt: new Date(startedAt),
-      cursor,
-    })
+    const page = await provider.discover(session, row, { since, cursor })
     const { changed } = await recordNodes(
       db,
       { organizationId: row.organizationId, provider },
@@ -195,7 +177,7 @@ async function discoverDocuments(
     cursor = page.cursor
     const isMine = await saveProgress(row, {
       ...progress,
-      run: { startedAt, cursor, ...(restarted && { restarted }) },
+      run: { startedAt, cursor },
       changedAt,
     })
     if (!isMine || Date.now() > stopAt) return { next: new Date(), changes: {} }

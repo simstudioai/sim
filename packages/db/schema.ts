@@ -12044,11 +12044,8 @@ export interface AssistantSourceProgress {
   /** A place: when a listing last found something changed, and when the next one starts. */
   changedAt?: string
   nextAt?: string
-  /**
-   * A place: the listing in progress, with when it began, its next page, and whether it was started
-   * over for being taken up too late.
-   */
-  run?: { startedAt: string; cursor?: string; restarted?: boolean }
+  /** A place: the listing in progress, with when it began and its next page. */
+  run?: { startedAt: string; cursor?: string }
   /** A document: when it is read again though nothing says it changed. */
   rereadAt?: string
 }

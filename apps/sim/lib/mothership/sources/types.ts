@@ -121,20 +121,14 @@ export interface SourceProvider {
   /** The kinds of document it has, where it keeps them. */
   documents?: readonly string[]
   /**
-   * Lists a place's documents changed since a time, a page at a time from the listing's start. A
-   * provider has this when everyone who can see a place can open what is in it, so its documents
-   * carry the place's access and not their own.
+   * Lists a place's documents changed since a time. A provider has this when everyone who can see a
+   * place can open what is in it, so its documents carry the place's access and not their own.
    */
   discover?(
     session: SourceSession,
     place: SourceRef & { tenant: string },
-    page: { since: Date; startedAt: Date; cursor?: string }
+    page: { since: Date; cursor?: string }
   ): Promise<{ nodes: SourceNode[]; cursor?: string }>
-  /**
-   * Whether `discover` counts its window back from when each page is asked for, as Jira's relative
-   * dates do, so the window of a listing taken up again later has moved on.
-   */
-  relativeWindow?: true
   /**
    * The longest a settled document goes without being read again; it is read at a random point
    * between half and all of it. It may have been restricted, moved or deleted in a way no listing

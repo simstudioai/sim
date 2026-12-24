@@ -6,7 +6,6 @@ import type { SourceProviderKey } from '@/lib/mothership/sources/types'
  */
 export const SOURCE_READ_TOOLS: Readonly<Record<string, SourceProviderKey>> = {
   confluence_retrieve: 'confluence',
-  jira_retrieve: 'jira',
   linear_get_issue: 'linear',
   github_get_issue: 'github',
   github_get_issue_v2: 'github',

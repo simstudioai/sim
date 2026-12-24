@@ -1394,116 +1394,6 @@ describe('refreshing documents', () => {
     expect(memory.documents.size).toBe(0)
   })
 
-  it('leaves out Jira projects, issues and comments that only some may see', async () => {
-    const ada = await bind(await addPerson(organizationId), 'jira')
-    const issues: Array<{ key: string; summary: string; level?: string }> = [
-      { key: 'OPS-1', summary: 'Rotate keys' },
-      { key: 'OPS-2', summary: 'Salary review', level: 'Managers' },
-    ]
-    providers.on('api.atlassian.com', ({ url }) => {
-      if (url.pathname.endsWith('accessible-resources'))
-        return [
-          {
-            id: '11111111-1111-4111-8111-111111111111',
-            url: 'https://acme.atlassian.net',
-            scopes: ['read:jira-work'],
-          },
-        ]
-      /** Ada administers HR without browsing it, which Jira's default listing does not tell apart. */
-      if (url.pathname.endsWith('/project/search'))
-        return {
-          values: [
-            { id: '10', key: 'OPS', name: 'Operations' },
-            ...(url.searchParams.get('action') === 'browse'
-              ? []
-              : [{ id: '20', key: 'HR', name: 'People' }]),
-          ],
-          isLast: true,
-        }
-      if (url.pathname.endsWith('/comment'))
-        return {
-          total: 2,
-          startAt: 0,
-          maxResults: 50,
-          comments: [
-            {
-              id: '1',
-              body: text('Done in March'),
-              author: { displayName: 'Ada' },
-            },
-            {
-              id: '2',
-              body: text('Budget is tight'),
-              author: { displayName: 'Grace' },
-              visibility: { type: 'role', value: 'Administrators' },
-            },
-          ],
-        }
-      const jql = url.searchParams.get('jql') ?? ''
-      if (/project = 20\b/.test(jql)) return { isLast: true, issues: [] }
-      const key = jql.match(/issuekey = "([^"]+)"/)?.[1]
-      /** As Jira answers for an issue that is deleted, or that the caller cannot see. */
-      if (key && !issues.some((issue) => issue.key === key))
-        return Response.json(
-          {
-            errorMessages: [`An issue with key '${key}' does not exist for field 'issuekey'.`],
-            warningMessages: [],
-          },
-          { status: 400 }
-        )
-      return {
-        isLast: true,
-        issues: issues
-          .filter((issue) => !/level is EMPTY/i.test(jql) || !issue.level)
-          .filter((issue) => !key || issue.key === key)
-          .map((issue) => ({
-            id: issue.key,
-            key: issue.key,
-            fields: {
-              summary: issue.summary,
-              description: text('Every quarter'),
-              updated: '2026-01-02T03:04:05.000+0000',
-              project: { id: '10', key: 'OPS', name: 'Operations' },
-              status: { name: 'Done' },
-            },
-          })),
-      }
-    })
-    await list(ada)
-    await refresh()
-    expect(memory.placesOf(ada.token)).toEqual(['Operations'])
-    const documents = memory.readableBy(ada.token)
-    expect(Object.keys(documents)).toEqual(['OPS-1'])
-    expect(documents['OPS-1']).toContain('Every quarter')
-    expect(documents['OPS-1']).toContain('Ada: Done in March')
-    expect(JSON.stringify(memory.requests)).not.toMatch(/Salary|Budget/)
-    expect(memory.saved('OPS-1')?.sourceUrl).toBe('https://acme.atlassian.net/browse/OPS-1')
-
-    /** Restricted later, it goes, though the project's listing has no more to say about it. */
-    issues[0].level = 'Managers'
-    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 15 * DAY_MS })
-    try {
-      await refresh()
-    } finally {
-      vi.useRealTimers()
-    }
-    expect(memory.documents.size).toBe(0)
-
-    /** Deleted later, it goes too. */
-    issues.push({ key: 'OPS-3', summary: 'Renew certificates' })
-    await passInterval()
-    await refresh()
-    expect(Object.keys(memory.readableBy(ada.token))).toEqual(['OPS-3'])
-    issues.pop()
-    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 15 * DAY_MS })
-    try {
-      await refresh()
-    } finally {
-      vi.useRealTimers()
-    }
-    expect(memory.documents.size).toBe(0)
-  })
-
   it('takes GitHub issues and pull requests, and Linear issues, with what was said about them', async () => {
     const person = await addPerson(organizationId)
     const [github, linear] = [await bind(person, 'github'), await bind(person, 'linear')]
@@ -1666,116 +1556,6 @@ describe('refreshing documents', () => {
     expect((await items(organizationId)).eng.progress?.run).toEqual(run)
   })
 
-  it('starts a Jira listing over when it is taken up again later than its window allows', async () => {
-    const ada = await bind(await addPerson(organizationId), 'jira')
-    const now = Date.now()
-    /** Changed after the last listing began, but before this one stopped part way. */
-    const updated = now - 55 * 60_000
-    const shown = (key: string) => ({
-      id: key,
-      key,
-      fields: {
-        summary: key,
-        description: text('Every quarter'),
-        updated: new Date(updated).toISOString().replace('Z', '+0000'),
-        project: { id: '10', key: 'OPS', name: 'Operations' },
-        status: { name: 'Done' },
-      },
-    })
-    providers.on('api.atlassian.com', ({ url }) => {
-      if (url.pathname.endsWith('accessible-resources'))
-        return [
-          {
-            id: '11111111-1111-4111-8111-111111111111',
-            url: 'https://acme.atlassian.net',
-            scopes: ['read:jira-work'],
-          },
-        ]
-      if (url.pathname.endsWith('/project/search'))
-        return { values: [{ id: '10', key: 'OPS', name: 'Operations' }], isLast: true }
-      if (url.pathname.endsWith('/comment'))
-        return { total: 0, startAt: 0, maxResults: 50, comments: [] }
-      const jql = url.searchParams.get('jql') ?? ''
-      const key = jql.match(/issuekey = "([^"]+)"/)?.[1]
-      if (key) return { isLast: true, issues: [shown(key)] }
-      /** As Jira does, minutes ago are counted from when the page is asked for. */
-      const minutes = Number(jql.match(/updated >= "-(\d+)m"/)?.[1] ?? 0)
-      return {
-        isLast: true,
-        issues: updated >= Date.now() - minutes * 60_000 ? [shown('OPS-7')] : [],
-      }
-    })
-    await list(ada)
-    /** The last listing began an hour ago; this one began half an hour ago, and stopped part way. */
-    await db
-      .update(assistantSourceItem)
-      .set({
-        refreshAt: new Date(0),
-        progress: {
-          since: new Date(now - 60 * 60_000).toISOString(),
-          run: { startedAt: new Date(now - 30 * 60_000).toISOString(), cursor: 'page-2' },
-        },
-      })
-      .where(eq(assistantSourceItem.externalId, '10'))
-    await refresh()
-    expect(Object.keys(memory.readableBy(ada.token))).toEqual(['OPS-7'])
-  })
-
-  it('asks Jira the same query for every page of a listing, however long it runs', async () => {
-    const ada = await bind(await addPerson(organizationId), 'jira')
-    /** As Jira does, a page token is good only for the query it was given with. */
-    const tokens = new Map<string, string>()
-    const issue = (key: string) => ({
-      id: key,
-      key,
-      fields: {
-        summary: key,
-        description: text('Every quarter'),
-        updated: '2026-01-02T03:04:05.000+0000',
-        project: { id: '10', key: 'OPS', name: 'Operations' },
-        status: { name: 'Done' },
-      },
-    })
-    providers.on('api.atlassian.com', ({ url }) => {
-      if (url.pathname.endsWith('accessible-resources'))
-        return [
-          {
-            id: '11111111-1111-4111-8111-111111111111',
-            url: 'https://acme.atlassian.net',
-            scopes: ['read:jira-work'],
-          },
-        ]
-      if (url.pathname.endsWith('/project/search'))
-        return { values: [{ id: '10', key: 'OPS', name: 'Operations' }], isLast: true }
-      if (url.pathname.endsWith('/comment'))
-        return { total: 0, startAt: 0, maxResults: 50, comments: [] }
-      const jql = url.searchParams.get('jql') ?? ''
-      const key = jql.match(/issuekey = "([^"]+)"/)?.[1]
-      if (key) return { isLast: true, issues: [issue(key)] }
-      const token = url.searchParams.get('nextPageToken')
-      if (!token) {
-        tokens.set('page-2', jql)
-        /** The next page is asked for a few minutes later. */
-        vi.setSystemTime(Date.now() + 3 * 60_000)
-        return { issues: [issue('OPS-1')], nextPageToken: 'page-2' }
-      }
-      if (tokens.get(token) !== jql)
-        return Response.json(
-          { errorMessages: ['The provided next page token is invalid or expired.'] },
-          { status: 400 }
-        )
-      return { isLast: true, issues: [issue('OPS-2')] }
-    })
-    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() })
-    try {
-      await list(ada)
-      await refreshDueItems(Date.now() + 30 * 60_000)
-    } finally {
-      vi.useRealTimers()
-    }
-    expect(Object.keys(memory.readableBy(ada.token)).sort()).toEqual(['OPS-1', 'OPS-2'])
-  })
-
   it('gives an issue that moved to another team the access of that team', async () => {
     const [ada, bob] = [
       await bind(await addPerson(organizationId), 'linear'),
@@ -1836,12 +1616,6 @@ describe('refreshing documents', () => {
     expect(memory.readableBy(bob.token)).toEqual({})
     expect(Object.keys(memory.readableBy(ada.token))).toEqual([issue.id])
   })
-
-  const text = (value: string) => ({
-    type: 'doc',
-    version: 1,
-    content: [{ type: 'paragraph', content: [{ type: 'text', text: value }] }],
-  })
 })
 
 describe('a source that keeps only its places', () => {
@@ -1880,6 +1654,42 @@ describe('a source that keeps only its places', () => {
       providers.count('conversations.history') + providers.count('conversations.replies')
     ).toBe(0)
     expect(JSON.stringify(memory.requests)).not.toMatch(/Lunch\?|Between us/)
+  })
+
+  it('lists the Jira projects each person can browse, and never reads an issue', async () => {
+    const ada = await bind(await addPerson(organizationId), 'jira')
+    providers.on('api.atlassian.com', ({ url }) => {
+      if (url.pathname.endsWith('accessible-resources'))
+        return [
+          {
+            id: '11111111-1111-4111-8111-111111111111',
+            url: 'https://acme.atlassian.net',
+            scopes: ['read:jira-work'],
+          },
+        ]
+      /** Ada administers HR without browsing it, which Jira's default listing does not tell apart. */
+      if (url.pathname.endsWith('/project/search'))
+        return {
+          values: [
+            { id: '10', key: 'OPS', name: 'Operations' },
+            ...(url.searchParams.get('action') === 'browse'
+              ? []
+              : [{ id: '20', key: 'HR', name: 'People' }]),
+          ],
+          isLast: true,
+        }
+      return Response.json({ errorMessages: ['Not expected'] }, { status: 500 })
+    })
+    await list(ada)
+    await passInterval()
+    await refresh()
+    expect(memory.placesOf(ada.token)).toEqual(['Operations'])
+    expect(memory.documents.size).toBe(0)
+    expect(
+      providers.calls.filter(
+        ({ url }) => !/accessible-resources|project\/search/.test(url.pathname)
+      )
+    ).toEqual([])
   })
 
   it('lists the shared drives and folders each person can see in Drive, and never reads a file', async () => {
@@ -2102,68 +1912,24 @@ describe('delivering to the memory service', () => {
   }
 
   it('stops asking once one connection is told to wait, where everyone shares that allowance', async () => {
-    const people = await Promise.all(
-      [1, 2, 3, 4, 5].map(async () => bind(await addPerson(organizationId), 'jira'))
-    )
-    let isBusy = false
-    const asksForOne = ({ url }: { url: URL }) => /issuekey/.test(url.searchParams.get('jql') ?? '')
-    providers.on('api.atlassian.com', (request) => {
-      const { url } = request
-      if (url.pathname.endsWith('accessible-resources'))
-        return [
-          {
-            id: '11111111-1111-4111-8111-111111111111',
-            url: 'https://acme.atlassian.net',
-            scopes: ['read:jira-work'],
-          },
-        ]
-      if (url.pathname.endsWith('/project/search'))
-        return {
-          values: [{ id: '10', key: 'OPS', name: 'Operations' }],
-          isLast: true,
-          total: 1,
-        }
-      if (url.pathname.endsWith('/comment'))
-        return { total: 0, startAt: 0, maxResults: 50, comments: [] }
-      if (isBusy && asksForOne(request))
-        return Response.json(
-          { errorMessages: ['Rate limit exceeded'] },
-          { status: 429, headers: { 'Retry-After': '60' } }
-        )
-      return {
-        isLast: true,
-        issues: [
-          {
-            id: 'OPS-1',
-            key: 'OPS-1',
-            fields: {
-              summary: 'Rotate keys',
-              description: {
-                type: 'doc',
-                version: 1,
-                content: [
-                  {
-                    type: 'paragraph',
-                    content: [{ type: 'text', text: 'Every quarter' }],
-                  },
-                ],
-              },
-              updated: '2026-01-02T03:04:05.000+0000',
-              project: { id: '10', key: 'OPS', name: 'Operations' },
-              status: { name: 'Done' },
-            },
-          },
-        ],
-      }
+    const people = await Promise.all([1, 2, 3, 4, 5].map(() => addConfluence()))
+    const page = confluence.add({
+      id: 'x',
+      readers: people.map(({ credentialId }) => credentialId),
     })
     await list(...people)
     await refresh()
-    expect(Object.keys(memory.readableBy(people[0].token))).toEqual(['OPS-1'])
-    await db
-      .update(assistantSourceItem)
-      .set({ version: 'changed', refreshAt: new Date(0) })
-      .where(eq(assistantSourceItem.isDocument, true))
-    isBusy = true
+    expect(Object.keys(memory.readableBy(people[0].token))).toEqual(['x'])
+    confluence.change(page, 'Changed')
+    await list(...people)
+    const asksForOne = ({ url }: { url: URL }) => url.pathname.endsWith('/pages/x')
+    confluence.refuse = (request) =>
+      asksForOne(request)
+        ? Response.json(
+            { message: 'Rate limit exceeded' },
+            { status: 429, headers: { 'Retry-After': '60' } }
+          )
+        : undefined
     const before = providers.calls.filter(asksForOne).length
     await refresh()
     expect(providers.calls.filter(asksForOne).length - before).toBe(1)
