@@ -2,6 +2,7 @@
 
 import { useMemo } from 'react'
 import { PlayOutline, ShieldCheck } from '@sim/emcn/icons'
+import { formatCount } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { QueryLoadError, ResourceNoResults } from '@/components/resource-states'
@@ -99,7 +100,7 @@ export function Tests({ workspaceId }: TestsProps) {
         cells: {
           name: { icon: <ShieldCheck className='size-3.5' />, label: test.title },
           status: { content: <TestStatusText status={test.status} /> },
-          cases: { label: String(test.caseCount) },
+          cases: { label: formatCount(test.caseCount) },
           owner: ownerCell(test.createdByUserId, membersById),
           lastRun: timeCell(lastRunAt(test)),
           updated: timeCell(test.updatedAt),
