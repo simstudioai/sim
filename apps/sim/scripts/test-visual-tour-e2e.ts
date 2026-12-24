@@ -3108,6 +3108,29 @@ function buildSteps(editorWorkflowId: string | undefined) {
       ready: shows('Launch review'),
     },
     {
+      area: 'workspace',
+      page: 'table-views',
+      state: 'data',
+      path: `${ws}/tables/${tableIds[0]}`,
+      ready: shows('Acme Corporation'),
+      act: async (page) => {
+        await page.getByRole('button', { name: 'Views', exact: true }).click()
+        await expect(page.getByRole('dialog').filter({ hasText: 'Views' })).toBeVisible()
+      },
+    },
+    {
+      area: 'workspace',
+      page: 'tests-row-menu',
+      state: 'data',
+      path: `${ws}/tests`,
+      ready: shows(WORKFLOW_TEST_TITLE),
+      act: async (page) => {
+        await page.getByRole('button', { name: `Actions for ${WORKFLOW_TEST_TITLE}` }).click()
+        const menu = page.getByRole('menu').filter({ visible: true }).first()
+        await expect(menu.getByRole('menuitem', { name: 'Copy ID' })).toBeVisible()
+      },
+    },
+    {
       area: 'org',
       page: 'meeting-actions',
       state: 'data',
