@@ -817,7 +817,7 @@ export default function ResumeExecutionPage({
                 {detailLoadNotice}
                 <SettingsSection
                   label={getBlockName(selectedDetail.pausePoint)}
-                  action={
+                  actions={
                     <span className='flex items-center gap-2'>
                       <StatusBadge status={selectedStatus} />
                       {queuePosition && queuePosition > 0 && <Badge>Queue #{queuePosition}</Badge>}

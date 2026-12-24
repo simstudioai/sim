@@ -634,7 +634,7 @@ function PolicyDetail({
 
           <SettingsSection
             label='PII redaction'
-            action={
+            actions={
               showPiiGrid ? (
                 <Chip
                   onClick={() =>

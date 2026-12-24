@@ -400,7 +400,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
         </EmptyLine>
       )
       return account ? (
-        <SettingsSection label='Your import' action={account}>
+        <SettingsSection label='Your import' actions={account}>
           {off}
         </SettingsSection>
       ) : (

@@ -126,7 +126,7 @@ function ToolPermissionGroup({
   return (
     <SettingsSection
       label={label}
-      action={
+      actions={
         <ChipDropdown
           options={options}
           value={groupValue}

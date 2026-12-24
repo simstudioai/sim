@@ -46,7 +46,7 @@ export function ChooseView({ organizationId, state, report, asOf, account }: Cho
   return (
     <>
       <DestinationCard state={state} report={report} stage='before' />
-      <SettingsSection label='Choose what to import' action={account}>
+      <SettingsSection label='Choose what to import' actions={account}>
         <ContentList organizationId={organizationId} state={state} report={report} asOf={asOf} />
       </SettingsSection>
       <KeepImporting organizationId={organizationId} state={state} report={report} />

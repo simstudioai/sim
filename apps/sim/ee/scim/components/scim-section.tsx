@@ -60,7 +60,7 @@ function ActivityList({ organizationId, active, actions }: ActivityListProps) {
   if (isLoading) return null
 
   return (
-    <SettingsSection label='Recent requests' action={actions}>
+    <SettingsSection label='Recent requests' actions={actions}>
       {error && (
         <QueryLoadError
           query={{ error, isFetching, refetch }}

@@ -607,7 +607,7 @@ function GrantForm({
 
         <SettingsSection
           label='People'
-          action={
+          actions={
             grant?.personalUserId ? undefined : (
               <Chip
                 leftIcon={Plus}

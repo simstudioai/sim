@@ -42,8 +42,8 @@ interface SettingsSectionProps {
   label: ReactNode
   /** Optional node rendered immediately to the right of the label (e.g. a field error). */
   headerAccessory?: ReactNode
-  /** Optional control pinned to the far right of the header row (e.g. a Select All chip). */
-  action?: ReactNode
+  /** Controls pinned to the far right of the header row (e.g. a Select All chip). */
+  actions?: ReactNode
   children: ReactNode
 }
 
@@ -55,7 +55,7 @@ interface SettingsSectionProps {
 export function SettingsSection({
   label,
   headerAccessory,
-  action,
+  actions,
   children,
 }: SettingsSectionProps) {
   const headingId = useId()
@@ -73,7 +73,7 @@ export function SettingsSection({
             </span>
           )
         }
-        actions={action}
+        actions={actions}
       />
       <div className={SETTINGS_ROWS_BODY_CLASS}>{children}</div>
     </section>

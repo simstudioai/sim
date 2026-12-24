@@ -753,7 +753,7 @@ export function GroupDetail({
             {filteredCoreBlocks.length > 0 && (
               <SettingsSection
                 label='Core blocks'
-                action={
+                actions={
                   <PermissionBulkSelect
                     targets={filteredCoreBlocks.map((block) => ({
                       kind: 'integration',
@@ -773,7 +773,7 @@ export function GroupDetail({
             {filteredToolBlocks.length > 0 && (
               <SettingsSection
                 label='Integrations and triggers'
-                action={
+                actions={
                   <PermissionBulkSelect
                     targets={filteredToolBlocks.map((block) => ({
                       kind: 'integration',

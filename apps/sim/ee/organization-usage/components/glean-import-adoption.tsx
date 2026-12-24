@@ -92,7 +92,7 @@ export function GleanImportAdoption({ organizationId }: GleanImportAdoptionProps
   return (
     <SettingsSection
       label='Glean import'
-      action={
+      actions={
         <div className='flex flex-wrap items-center justify-end gap-1'>
           <ChipLink href={organizationRoutes(organizationId).gleanImportSetup}>
             Import settings

@@ -228,7 +228,7 @@ export function CustomToolDetail({
         <SettingsSection
           label='Schema'
           headerAccessory={schemaError ? <FieldErrorText>{schemaError}</FieldErrorText> : undefined}
-          action={
+          actions={
             controlsDisabled ? undefined : (
               <GeneratePrompt
                 isLoading={schemaGeneration.isLoading}
@@ -256,7 +256,7 @@ export function CustomToolDetail({
         <SettingsSection
           label='Code'
           headerAccessory={codeError ? <FieldErrorText>{codeError}</FieldErrorText> : undefined}
-          action={
+          actions={
             controlsDisabled ? undefined : (
               <GeneratePrompt
                 isLoading={codeGeneration.isLoading}
