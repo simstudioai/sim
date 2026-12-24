@@ -24,21 +24,12 @@ interface SkillRowProps {
   added: boolean
   pending: boolean
   disabled: boolean
-  disabledReason?: string
   /** Readers can't create skills, so they see only the Added state. */
   canAdd: boolean
   onAdd: () => void
 }
 
-function SkillRow({
-  skill,
-  added,
-  pending,
-  disabled,
-  disabledReason,
-  canAdd,
-  onAdd,
-}: SkillRowProps) {
+function SkillRow({ skill, added, pending, disabled, canAdd, onAdd }: SkillRowProps) {
   return (
     <ActivityRow
       readOnly
@@ -55,7 +46,6 @@ function SkillRow({
             leftIcon={Plus}
             onClick={onAdd}
             disabled={disabled}
-            disabledReason={disabledReason}
             aria-label={`${pending ? 'Adding' : 'Add'} ${skill.name}`}
           >
             {pending ? 'Adding…' : 'Add'}
@@ -78,7 +68,8 @@ export function IntegrationSkillsSection({
   integrationType,
 }: IntegrationSkillsSectionProps) {
   const posthog = usePostHog()
-  const { hasEditRole, editPausedReason } = useUserPermissionsContext()
+  // Skills save over HTTP, so a paused workflow connection doesn't hold Add: the role alone hides it.
+  const { hasEditRole } = useUserPermissionsContext()
   const { data: existingSkills = [], isPending, isPlaceholderData } = useSkills(workspaceId)
   const createSkill = useCreateSkill()
   const skillsReady = !isPending && !isPlaceholderData
@@ -130,8 +121,7 @@ export function IntegrationSkillsSection({
           skill={skill}
           added={skillsReady && existingNames.has(skill.name)}
           pending={pendingNames.has(skill.name)}
-          disabled={pendingNames.has(skill.name) || !skillsReady || Boolean(editPausedReason)}
-          disabledReason={editPausedReason}
+          disabled={pendingNames.has(skill.name) || !skillsReady}
           canAdd={hasEditRole}
           onAdd={() => handleAdd(skill, index)}
         />

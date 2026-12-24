@@ -13,7 +13,6 @@ import {
 interface SkillImportButtonProps {
   onImport: (data: ParsedSkill) => void
   disabled?: boolean
-  disabledReason?: string
 }
 
 /**
@@ -21,11 +20,7 @@ interface SkillImportButtonProps {
  * the OS file picker directly — no field on the page — and reports failures as
  * a toast, since the action bar has no room for an inline error.
  */
-export function SkillImportButton({
-  onImport,
-  disabled = false,
-  disabledReason,
-}: SkillImportButtonProps) {
+export function SkillImportButton({ onImport, disabled = false }: SkillImportButtonProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [importing, setImporting] = useState(false)
 
@@ -48,7 +43,6 @@ export function SkillImportButton({
         leftIcon={Upload}
         onClick={() => inputRef.current?.click()}
         disabled={disabled || importing}
-        disabledReason={disabledReason}
       >
         {importing ? <Spinner /> : 'Import'}
       </Chip>

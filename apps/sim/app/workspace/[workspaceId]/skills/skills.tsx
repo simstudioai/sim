@@ -35,7 +35,8 @@ export function Skills() {
   const { error, isFetching, refetch } = skillsQuery
   const data = readableData(skillsQuery)
   const skills = data ?? []
-  const { hasEditRole, editPausedReason } = useUserPermissionsContext()
+  // Skills save over HTTP, so a paused workflow connection doesn't hold their commands: the role alone hides them.
+  const { hasEditRole } = useUserPermissionsContext()
 
   const [searchTerm, setSearchTermParam] = useQueryState(skillSearchParam.key, {
     ...skillSearchParam.parser,
@@ -91,8 +92,7 @@ export function Skills() {
                       label: 'New skill',
                       icon: Plus,
                       onSelect: () => router.push(`${skillsHref}/new`),
-                      disabled: !data || Boolean(editPausedReason),
-                      disabledReason: editPausedReason,
+                      disabled: !data,
                     },
                   ]
                 : []

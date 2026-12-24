@@ -16,7 +16,6 @@ import { useUnsavedChangesGuard } from '@/app/workspace/[workspaceId]/components
 import { ErrorShell } from '@/app/workspace/[workspaceId]/components/error'
 import { deleteAction, shareAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { UnsavedChangesModal } from '@/app/workspace/[workspaceId]/components/unsaved-changes-modal'
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import { SkillEditorsCard } from '@/app/workspace/[workspaceId]/skills/[skillId]/components/skill-editors-card'
 import {
   type SkillFieldErrors,
@@ -70,7 +69,6 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
     enabled: !!skill && !isBuiltin,
   })
   const canEdit = !isBuiltin && !!skill?.canEdit
-  const { editPausedReason } = useUserPermissionsContext()
 
   const [nameDraft, setNameDraft] = useState('')
   const [descriptionDraft, setDescriptionDraft] = useState('')
@@ -174,21 +172,15 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
     if (skill) seedDrafts(skill)
   }
 
-  const paused = { disabled: Boolean(editPausedReason), disabledReason: editPausedReason }
   const actions = canEdit
     ? [
-        shareAction(() => setShareOpen(true), paused),
-        deleteAction(() => setShowDeleteConfirm(true), {
-          disabled: deleteSkill.isPending || paused.disabled,
-          disabledReason: editPausedReason,
-        }),
+        shareAction(() => setShareOpen(true)),
+        deleteAction(() => setShowDeleteConfirm(true), { disabled: deleteSkill.isPending }),
         ...saveDiscardActions({
           dirty: isDirty,
           saving: updateSkill.isPending,
           onSave: handleSave,
           onDiscard: handleDiscard,
-          saveDisabled: paused.disabled,
-          saveTooltip: editPausedReason,
         }),
       ]
     : undefined
@@ -215,12 +207,12 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
 
   if (!skill) return <ErrorShell title='Skill not found' />
 
-  const readOnly = isBuiltin || !canEdit || paused.disabled
+  const readOnly = !canEdit
   const lockReason = isBuiltin
     ? 'Built-in skills are read-only'
     : !canEdit
       ? 'Only skill editors can edit this skill'
-      : (editPausedReason ?? null)
+      : null
 
   return (
     <>
