@@ -587,17 +587,23 @@ function createWebView(
   }
 
   // A press that moves past a few pixels pans (two fingers pinch); one that doesn't stays a click.
+  // A touch picks when it lifts rather than through the click a browser may or may not send after
+  // it: the stage cancels that click, so a pan never picks and a tap picks exactly once.
   const pointers = new Map<number, { x: number; y: number }>()
   let dragging = false
   let pressedAt = { x: 0, y: 0 }
+  let pressed: EventTarget | null = null
   const down = (event: PointerEvent) => {
     if (event.button !== 0) return
     land()
-    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
-    if (pointers.size === 1) {
+    // A primary press starts a gesture afresh, dropping any pointer whose lift never arrived.
+    if (event.isPrimary) {
+      pointers.clear()
       pressedAt = { x: event.clientX, y: event.clientY }
+      pressed = event.target
       dragging = false
-    }
+    } else dragging = true
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
   }
   const move = (event: PointerEvent) => {
     const previous = pointers.get(event.pointerId)
@@ -617,8 +623,18 @@ function createWebView(
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
   }
   const up = (event: PointerEvent) => {
+    const tap =
+      event.type === 'pointerup' &&
+      event.pointerType === 'touch' &&
+      !dragging &&
+      pointers.has(event.pointerId)
     pointers.delete(event.pointerId)
     if (host.hasPointerCapture(event.pointerId)) host.releasePointerCapture(event.pointerId)
+    const person = tap && pressed instanceof Element ? pressed.closest('button') : null
+    if (person && host.contains(person)) person.click()
+  }
+  const cancelTouchClick = (event: TouchEvent) => {
+    if (event.cancelable) event.preventDefault()
   }
   /** Frames the camera's aim again after the chart or the room around it changed. */
   function reframe() {
@@ -642,6 +658,7 @@ function createWebView(
   host.addEventListener('pointermove', move)
   host.addEventListener('pointerup', up)
   host.addEventListener('pointercancel', up)
+  host.addEventListener('touchend', cancelTouchClick, { passive: false })
 
   return {
     /**
@@ -738,6 +755,7 @@ function createWebView(
       host.removeEventListener('pointermove', move)
       host.removeEventListener('pointerup', up)
       host.removeEventListener('pointercancel', up)
+      host.removeEventListener('touchend', cancelTouchClick)
     },
   }
 }
