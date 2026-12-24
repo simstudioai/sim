@@ -83,7 +83,13 @@ type MenuActionTarget =
       children?: never
     }
   | ({ icon: MenuIcon } & (
-      | { onSelect: () => void; checked?: never; href?: never; children?: never }
+      | {
+          /** Takes the menu's select event: `preventDefault()` keeps the menu open. */
+          onSelect: (event: Event) => void
+          checked?: never
+          href?: never
+          children?: never
+        }
       /** Navigates: a path in place, an absolute URL in a new tab. */
       | { href: string; onSelect?: never; checked?: never; children?: never }
       | {
