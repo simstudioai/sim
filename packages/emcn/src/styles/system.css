@@ -54,7 +54,7 @@
   --padding-control-sm-block: calc((var(--size-control-sm) - var(--leading-sm)) / 2); /* one small line centered in a small control */
 
   /* Layout — fixed measures of whole surfaces. */
-  --size-dialog: 35rem; /* every dialog's width */
+  --size-dialog: 35rem; /* every dialog's width, and the height of one with tabs */
   --size-widget: 16.125rem; /* every Home widget's one height: the activity chart's; lists scroll inside it */
   --size-page: 81rem; /* a reading page's widest text column */
   --size-menu: 15rem; /* every menu's one width (L203), and every page search's */

@@ -1,10 +1,11 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import { type ReactNode, useCallback } from 'react'
 import { Tabs as BaseTabs } from '@base-ui/react/tabs'
 import { Button } from '#emcn/components/button/button'
 import { ButtonSlot } from '#emcn/components/button/trigger-slot'
 import { ScrollArea } from '#emcn/components/scroll-area/scroll-area'
+import { useScrollEdges } from '#emcn/components/scroll-area/use-scroll-edges'
 import listStyles from '#emcn/components/tabs/tab-list.shared.module.css'
 import styles from '#emcn/components/tabs/tabs.module.css'
 
@@ -62,9 +63,15 @@ export function TabRow({ label, children, actions }: TabRowProps) {
 
 /**
  * Tabs over panels on one page (L365, L431): default buttons with native tab keyboard navigation, and
- * optional actions beside them. The panel starts `--gap-section` below the tabs (L437).
+ * optional actions beside them. The panel starts `--gap-section` below the tabs (L437), and in a
+ * dialog it scrolls beneath them.
  */
 export function Tabs({ label, items, current, onSelect, actions }: TabsProps) {
+  const panelEdges = useScrollEdges<HTMLDivElement>()
+  const panelRef = useCallback(
+    (panel: HTMLDivElement | null) => (panel?.closest('dialog') ? panelEdges(panel) : undefined),
+    [panelEdges]
+  )
   return (
     <BaseTabs.Root
       className={styles.contentRoot}
@@ -83,7 +90,7 @@ export function Tabs({ label, items, current, onSelect, actions }: TabsProps) {
         </BaseTabs.List>
       </TabRow>
       {items.map((item) => (
-        <BaseTabs.Panel key={item.id} value={item.id} className={styles.contentPane}>
+        <BaseTabs.Panel key={item.id} ref={panelRef} value={item.id} className={styles.contentPane}>
           {item.content}
         </BaseTabs.Panel>
       ))}

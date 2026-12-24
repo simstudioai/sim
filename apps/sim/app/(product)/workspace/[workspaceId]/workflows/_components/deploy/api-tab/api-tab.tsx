@@ -1,13 +1,10 @@
 'use client'
 
 import { useState } from 'react'
-import { CopyButton } from '@sim/emcn/button/copy-button'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { FieldFrame, TextAreaField } from '@sim/emcn/field'
 import { CopyField } from '@sim/emcn/field/value-fields'
 import { ToggleGroup } from '@sim/emcn/toggle-group'
-import { CodeField } from '@/app/(product)/_components/workspace/code-field/code-field'
-import { highlightSyntax } from '@/app/(product)/_components/workspace/code-field/highlight'
 import {
   AGENT_STREAM_PROTOCOL_HEADER_LABEL,
   AGENT_STREAM_PROTOCOL_V1,
@@ -91,13 +88,7 @@ export function ApiTab({
         />
       </FieldFrame>
       <CopyField label='Endpoint (POST)' value={endpoint} />
-      <TextAreaField
-        label='Headers'
-        placeholder='Headers'
-        value={headers}
-        viewOnly
-        defaultSize='regular'
-      />
+      <TextAreaField label='Headers' placeholder='Headers' value={headers} viewOnly />
       {responseMode === 'stream' && (
         <OutputPicker
           workflowId={workflowId}
@@ -107,17 +98,7 @@ export function ApiTab({
           valueMode='label'
         />
       )}
-      <FieldFrame label='Body'>
-        <CodeField
-          value={body}
-          onValueChange={() => {}}
-          highlight={(code) => highlightSyntax(code, 'json')}
-          label='Request body'
-          readOnly
-          lineNumbers={false}
-          actions={<CopyButton label='Copy body' text={body} />}
-        />
-      </FieldFrame>
+      <TextAreaField label='Body' placeholder='Body' value={body} viewOnly />
       {responseMode === 'async' && (
         <>
           <CopyField label='Status endpoint (GET)' value={statusEndpoint} />

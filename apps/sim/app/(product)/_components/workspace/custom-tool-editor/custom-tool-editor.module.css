@@ -11,7 +11,6 @@
   flex-direction: column;
   gap: var(--gap-icon);
   min-inline-size: 0;
-  padding-block-start: var(--gap-icon);
 }
 
 .editor {
@@ -22,6 +21,17 @@
 
 .editor[data-with-parameters] {
   grid-template-rows: minmax(calc(var(--leading-base) * 19), auto);
+}
+
+/* In a dialog the editor fills the tab, and the tab scrolls once the code outgrows it. */
+dialog .panel {
+  min-block-size: 100%;
+}
+
+dialog .panel > .editor {
+  flex: 1 0 auto;
+  grid-template-rows: minmax(max-content, 1fr);
+  min-block-size: calc(var(--leading-base) * 17);
 }
 
 .parameters {

@@ -10,10 +10,6 @@
   color: var(--color-text);
 }
 
-.envFrame:not([data-disabled]):hover {
-  border-color: var(--color-subtle);
-}
-
 .envFrame[data-invalid] {
   border-color: var(--color-destructive);
 }
@@ -28,7 +24,7 @@
   grid-column: 1;
   min-inline-size: 0;
   block-size: calc(var(--size-control) - 2 * var(--stroke-border));
-  padding-inline: var(--gap-icon);
+  padding-inline: var(--padding-control);
 }
 
 .envInput {
@@ -72,10 +68,7 @@
 .headers {
   display: flex;
   flex-direction: column;
-  max-block-size: calc(7 * var(--leading-base));
   gap: var(--gap-icon);
-  overflow-y: auto;
-  overscroll-behavior: contain;
 }
 
 .headerRow {

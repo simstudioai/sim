@@ -5,7 +5,6 @@ import { Dialog } from '@sim/emcn/dialog'
 import { FieldFrame, fieldDescription, TextAreaField, TextField } from '@sim/emcn/field'
 import { AutofillDecoys } from '@sim/emcn/field/autofill-decoys'
 import { SecretField } from '@sim/emcn/field/value-fields'
-import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { InlineNotice } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import { EnvVarInput } from '@/app/(product)/_components/mcp-server-form/env-var-input'
@@ -113,7 +112,6 @@ export function McpServerFormModal({
     ? 'Unable to load the MCP domain policy. Try again before saving this server.'
     : undefined
   const urlId = useId()
-  const headersEdges = useScrollEdges<HTMLDivElement>()
 
   const [formData, setFormData] = useState<McpServerFormData>(DEFAULT_FORM_DATA)
   const [originalData, setOriginalData] = useState<McpServerFormData>(DEFAULT_FORM_DATA)
@@ -345,7 +343,7 @@ export function McpServerFormModal({
             />
           </FieldFrame>
           <FieldFrame label='Headers'>
-            <div ref={headersEdges} className={styles.headers}>
+            <div className={styles.headers}>
               {(formData.headers || []).map((header, index) => (
                 // Rows are positional: an emptied row collapses and the next takes its place.
                 <div key={index} className={styles.headerRow}>

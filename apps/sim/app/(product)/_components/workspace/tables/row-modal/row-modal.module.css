@@ -3,5 +3,5 @@
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   align-items: start;
-  gap: var(--ui-row-gap);
+  gap: var(--gap-form);
 }

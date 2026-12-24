@@ -7,6 +7,17 @@
 .contentPane {
   min-inline-size: 0;
 }
+/* A tabbed dialog keeps one height, so its panel scrolls under the tabs, out to the dialog's edges. */
+dialog .contentRoot {
+  flex: 1;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-block-size: 0;
+}
+dialog .contentPane {
+  margin: calc(-1 * var(--stroke-border)) calc(-1 * var(--padding-dialog));
+  padding: var(--stroke-border) var(--padding-dialog);
+  overflow-y: auto;
+}
 /* The tab buttons' labels sit on the text edge; their surfaces reach past it, as rows' do. */
 .contentHeader {
   margin-inline: calc(-1 * var(--padding-control));

@@ -255,7 +255,6 @@ function BackupCodes({ codes }: { codes: readonly string[] }) {
       label='Backup codes'
       placeholder='Backup codes'
       viewOnly
-      defaultSize='expanded'
       value={codes.join('\n')}
       hint={BACKUP_CODES_HINT}
     />

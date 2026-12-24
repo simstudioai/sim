@@ -35,16 +35,6 @@
   background: var(--color-scrim);
 }
 
-/* A tabbed dialog keeps its top edge, so a taller or shorter tab never moves the tabs under the pointer. */
-.modal:has(.modalBody [role="tablist"]) {
-  max-height: calc(100dvh - var(--padding-page-block) - var(--padding-dialog));
-  margin-block: var(--padding-page-block) auto;
-}
-
-.modal:has(.modalBody [role="tablist"]) .modalLayout {
-  max-height: calc(100dvh - var(--padding-page-block) - var(--padding-dialog));
-}
-
 .modalLayout {
   max-height: calc(100dvh - 2 * var(--padding-dialog));
   padding: var(--padding-dialog);
@@ -99,6 +89,22 @@
 }
 .modalContent:not(:has(> .modalBody:not([hidden], :empty))) {
   display: none;
+}
+
+/* A tabbed dialog keeps one height, so it stays centered and a taller or shorter tab never moves the
+ * tabs under the pointer. They hold still with the title, and the panel scrolls (tabs.module.css). */
+.modalLayout:has(.modalBody [role="tablist"]) {
+  block-size: var(--size-dialog);
+}
+.modalContent:has(> .modalBody [role="tablist"]) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  overflow: hidden;
+}
+.modalContent > .modalBody:has([role="tablist"]) {
+  flex: 1;
+  min-block-size: 0;
 }
 
 .modalBody {
