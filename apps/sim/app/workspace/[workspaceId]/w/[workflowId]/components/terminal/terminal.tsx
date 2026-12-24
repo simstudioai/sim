@@ -534,9 +534,6 @@ const TerminalLogsPane = memo(function TerminalLogsPane({
   )
 })
 
-/**
- * Terminal component with resizable height that persists across page refreshes.
- */
 /** The terminal's top-edge resize handle, apart so a height change re-renders only the handle. */
 function TerminalHeightResizer() {
   const { handlePointerDown, handleStep, height, minHeight, maxHeight } = useTerminalResize()
@@ -554,6 +551,9 @@ function TerminalHeightResizer() {
   )
 }
 
+/**
+ * Terminal component with resizable height that persists across page refreshes.
+ */
 export const Terminal = memo(function Terminal() {
   const isMobile = useIsMobile()
   const terminalRef = useRef<HTMLElement>(null)

@@ -199,6 +199,11 @@ interface StartInputFormatField {
   collapsed?: boolean
 }
 
+interface ChatProps {
+  /** False on a locked workflow, where the Start block can't take the chat inputs. */
+  canEditWorkflow: boolean
+}
+
 /**
  * Floating chat modal component
  *
@@ -211,11 +216,6 @@ interface StartInputFormatField {
  * The modal is constrained by sidebar, panel, and terminal dimensions and persists
  * position across sessions using the floating chat store.
  */
-interface ChatProps {
-  /** False on a locked workflow, where the Start block can't take the chat inputs. */
-  canEditWorkflow: boolean
-}
-
 export function Chat({ canEditWorkflow }: ChatProps) {
   const isMobile = useIsMobile()
   const activeWorkflowId = useWorkflowRegistry((s) => s.activeWorkflowId)
