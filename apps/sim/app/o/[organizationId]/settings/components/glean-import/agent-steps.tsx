@@ -1,15 +1,24 @@
 'use client'
 
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { Chip, ChipLink, cn, Expandable, ExpandableContent, OverflowText } from '@sim/emcn'
-import { ChevronDown } from '@sim/emcn/icons'
+import {
+  activityListClass,
+  ActivityRow,
+  Chip,
+  cn,
+  Expandable,
+  ExpandableContent,
+  type MenuAction,
+  RowActionsMenu,
+} from '@sim/emcn'
+import { ArrowUpRight, ChevronDown } from '@sim/emcn/icons'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsSection } from '@/components/settings/settings-section'
 import type { GleanImportItem, GleanImportReport } from '@/lib/api/contracts/glean-import'
 import { GLEAN_AGENT_STEPS, type GleanAgentStep } from '@/lib/glean/import/ledger'
 import { workspaceResourcePath } from '@/lib/resources'
 import { describeAgentStep } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
-import { GleanSourceLink } from '@/app/o/[organizationId]/settings/components/glean-import/glean-source-link'
+import { gleanSourceAction } from '@/app/o/[organizationId]/settings/components/glean-import/glean-source-action'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import { useGleanImportItems, useUpdateGleanImportItem } from '@/hooks/queries/glean-import'
 
@@ -44,51 +53,53 @@ function StepItem({ organizationId, step, item, workspaceId, onPress, onDone }: 
     ...(item.simObject ? [{ id: item.simObject.id, label: 'Open file' }] : []),
     ...(copyId ? [{ id: copyId, label: 'Open newer copy' }] : []),
   ]
+  const source = gleanSourceAction(item)
+  const opens: MenuAction[] = [
+    ...(workspaceId
+      ? files.map(({ id, label }) => ({
+          label,
+          icon: ArrowUpRight,
+          href: workspaceResourcePath(workspaceId, 'file', id),
+        }))
+      : []),
+    ...(source ? [source] : []),
+  ]
   /** Both lists are shown as one, so what is not the person's own says so. Glean may not name who made it. */
   const whose =
     item.section === 'shared_agent' &&
     (item.previewNotes.find((note) => note.startsWith('Created by ')) ?? 'Shared with you')
   return (
-    <li className='flex items-center justify-between gap-x-4 gap-y-1 py-1.5 text-sm max-sm:flex-col max-sm:items-stretch'>
-      <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
-        <OverflowText label={title} className='text-[var(--text-primary)]' />
-        {whose && <OverflowText label={whose} className='text-caption text-[var(--text-muted)]' />}
-      </div>
-      <div className='flex shrink-0 flex-wrap items-center gap-1 max-sm:-ml-2'>
-        {workspaceId &&
-          files.map(({ id, label }) => (
-            <ChipLink
-              key={id}
-              href={workspaceResourcePath(workspaceId, 'file', id)}
-              aria-label={`${label}: ${title}`}
-            >
-              {label}
-            </ChipLink>
-          ))}
-        <GleanSourceLink item={item} />
-        <Chip
-          ref={buttonRef}
-          variant='border-shadow'
-          data-finish-step
-          aria-label={`Done: ${title}`}
-          disabled={finish.isPending || isFinished}
-          onClick={(event) => {
-            if (!item.version) return
-            const wasLast = onPress(event.currentTarget)
-            wentToRef.current = wasLast ? document.activeElement : null
-            // Not `mutate`: this is gone by the end, and its callbacks with it. The hook says what failed.
-            finish
-              .mutateAsync({ itemId: item.id, completedStep: step, version: item.version })
-              .then(
-                () => onDone(title),
-                () => {}
-              )
-          }}
-        >
-          Done
-        </Chip>
-      </div>
-    </li>
+    <ActivityRow
+      readOnly
+      title={title}
+      detail={whose || undefined}
+      actions={
+        <>
+          <Chip
+            ref={buttonRef}
+            variant='border-shadow'
+            data-finish-step
+            aria-label={`Done for ${title}`}
+            disabled={finish.isPending || isFinished}
+            onClick={(event) => {
+              if (!item.version) return
+              const wasLast = onPress(event.currentTarget)
+              wentToRef.current = wasLast ? document.activeElement : null
+              // Not `mutate`: this is gone by the end, and its callbacks with it. The hook says what failed.
+              finish
+                .mutateAsync({ itemId: item.id, completedStep: step, version: item.version })
+                .then(
+                  () => onDone(title),
+                  () => {}
+                )
+            }}
+          >
+            Done
+          </Chip>
+          {opens.length > 0 && <RowActionsMenu label={`Actions for ${title}`} actions={opens} />}
+        </>
+      }
+    />
   )
 }
 
@@ -136,7 +147,7 @@ function StepList({ how, asOf, onLast, ...itemProps }: StepListProps) {
     <div className='flex flex-col gap-2 pt-3'>
       <p className='text-caption text-pretty text-[var(--text-muted)]'>{how}</p>
       {lists.every(({ list }) => list.isPending) ? null : (
-        <ul ref={listRef} className='flex flex-col'>
+        <ul ref={listRef} className={activityListClass}>
           {lists.map(({ name, list }) => (
             <Fragment key={name}>
               {list.data?.pages.flatMap((page) =>

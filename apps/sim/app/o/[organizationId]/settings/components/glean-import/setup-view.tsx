@@ -1,8 +1,8 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
-import { Chip, ChipConfirmModal, ChipDropdown, Switch } from '@sim/emcn'
-import { CircleAlert, Trash } from '@sim/emcn/icons'
+import { Banner, Chip, ChipConfirmModal, ChipDropdown, Switch } from '@sim/emcn'
+import { Trash } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
@@ -17,11 +17,8 @@ import {
   describeInterval,
   IMPORT_INTERVALS,
 } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
-import {
-  Notice,
-  RefreshFailed,
-} from '@/app/o/[organizationId]/settings/components/glean-import/notice'
 import { OrganizationContent } from '@/app/o/[organizationId]/settings/components/glean-import/organization-content'
+import { RefreshFailed } from '@/app/o/[organizationId]/settings/components/glean-import/refresh-failed'
 import { RegistrationModal } from '@/app/o/[organizationId]/settings/components/glean-import/registration-modal'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import {
@@ -55,8 +52,7 @@ export function SetupView({ organizationId, tabs, onOpenOwnImport }: SetupViewPr
     )
   }
   return (
-    <SettingsPanel>
-      {tabs}
+    <SettingsPanel tabs={tabs}>
       {query.isError ? <QueryLoadError query={query} fallback="Couldn't load the setup" /> : null}
     </SettingsPanel>
   )
@@ -109,8 +105,7 @@ function LoadedSetup({
 
   return (
     <>
-      <SettingsPanel>
-        {tabs}
+      <SettingsPanel tabs={tabs}>
         <RefreshFailed queries={[query, organizationImport]} />
         <SettingsSection label='Glean'>
           <SettingsRow
@@ -169,11 +164,10 @@ function LoadedSetup({
           </SettingsRow>
         </SettingsSection>
         {enabled && !personalWorkspacesEnabled && (
-          <Notice icon={CircleAlert}>
-            Personal workspaces are turned off for your organization, so documents, project files,
-            agents, chats and projects only come over for members who already have one. Contact
-            support to turn them on. Everything else comes over for everyone.
-          </Notice>
+          <Banner
+            role='status'
+            text='Personal workspaces are turned off for your organization, so documents, project files, agents, chats and projects only come over for members who already have one. Contact support to turn them on. Everything else comes over for everyone.'
+          />
         )}
         {/* Otherwise the notice above already says that the page did not load. */}
         {!(query.isError && organizationImport.isLoadingError) && (

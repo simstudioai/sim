@@ -34,7 +34,6 @@ export function LinkResultsModal({ organizationId, runId, onClose }: LinkResults
         <div className='flex flex-col gap-3 px-2'>
           {results.data ? (
             <LinkTable
-              endLabel='Result'
               rows={[...results.data]
                 .sort(byOutcome)
                 .map(({ id, name, url, outcome, detail, notes, owner }) => ({

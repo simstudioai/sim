@@ -1,8 +1,8 @@
 'use client'
 
 import { type ReactNode, useEffect, useRef, useState } from 'react'
-import { Chip, ChipTabs, EmptyLine } from '@sim/emcn'
-import { CircleAlert, CirclePause, Plus, RefreshCw, Search, Upload } from '@sim/emcn/icons'
+import { Banner, ChipTabs, EmptyLine } from '@sim/emcn'
+import { Plus, RefreshCw, Search, Upload } from '@sim/emcn/icons'
 import { useQueryState } from 'nuqs'
 import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
 import type { SettingsAction } from '@/components/settings/settings-header'
@@ -30,13 +30,10 @@ import { ConnectView } from '@/app/o/[organizationId]/settings/components/glean-
 import { describeRunError } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
 import { DisconnectGlean } from '@/app/o/[organizationId]/settings/components/glean-import/disconnect-glean'
 import {
-  Notice,
-  RefreshFailed,
-} from '@/app/o/[organizationId]/settings/components/glean-import/notice'
-import {
   ImportingView,
   ScanningView,
 } from '@/app/o/[organizationId]/settings/components/glean-import/progress-view'
+import { RefreshFailed } from '@/app/o/[organizationId]/settings/components/glean-import/refresh-failed'
 import { ReportView } from '@/app/o/[organizationId]/settings/components/glean-import/report-view'
 import {
   gleanImportScreen,
@@ -106,8 +103,7 @@ function OwnImport({ organizationId, tabs }: OwnImportProps) {
     )
   }
   return (
-    <SettingsPanel>
-      {tabs}
+    <SettingsPanel tabs={tabs}>
       {query.isError ? <QueryLoadError query={query} fallback="Couldn't load your import" /> : null}
     </SettingsPanel>
   )
@@ -260,65 +256,58 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
   const runError = describeRunError(run)
   const isRefused = isSignInRefused(state) && run?.id !== signedInAfter
   const reconnects = isRefused || state.connection === 'needs_reauth'
+  /** On the report, only another run finds out whether this is the right person now. */
+  const canRetryRun = canStart && (run?.error !== 'different_glean_person' || screen === 'report')
   const notices = (
     <>
       {!isReportMissing && <RefreshFailed queries={loads} />}
       {!state.enabled && screen !== 'off' && (
-        <Notice icon={CirclePause}>
-          {isGoing
-            ? 'Importing from Glean is turned off for your organization. Yours carries on from here if an admin turns it back on.'
-            : 'Importing from Glean is turned off for your organization, so nothing new comes over. What you imported stays in Sim.'}
-        </Notice>
+        <Banner
+          role='status'
+          text={
+            isGoing
+              ? 'Importing from Glean is turned off for your organization. Yours carries on from here if an admin turns it back on.'
+              : 'Importing from Glean is turned off for your organization, so nothing new comes over. What you imported stays in Sim.'
+          }
+        />
       )}
       {canConnect && screen !== 'connect' && (isRefused || state.connection !== 'connected') && (
-        <Notice
-          icon={CircleAlert}
-          action={
-            <Chip variant='border-shadow' onClick={openConnect} disabled={!server}>
-              {reconnects ? 'Reconnect Glean' : 'Connect Glean'}
-            </Chip>
+        <Banner
+          role='status'
+          text={
+            isRefused
+              ? "Glean didn't accept your sign-in last time, so nothing new came over. Reconnect Glean if you haven't since."
+              : reconnects
+                ? 'Your Glean sign-in ended, so nothing new is coming over.'
+                : 'Glean is disconnected, so nothing new is coming over.'
           }
-        >
-          {isRefused
-            ? "Glean didn't accept your sign-in last time, so nothing new came over. Reconnect Glean if you haven't since."
-            : reconnects
-              ? 'Your Glean sign-in ended, so nothing new is coming over.'
-              : 'Glean is disconnected, so nothing new is coming over.'}
-        </Notice>
+          actionLabel={reconnects ? 'Reconnect Glean' : 'Connect Glean'}
+          onAction={openConnect}
+          actionDisabled={!server}
+        />
       )}
       {runError && state.enabled && (
-        <Notice
-          isError
-          icon={CircleAlert}
-          action={
-            canStart &&
-            /** On the report, only another run finds out whether this is the right person now. */
-            (run?.error !== 'different_glean_person' || screen === 'report') && (
-              <Chip
-                variant='border-shadow'
-                leftIcon={RefreshCw}
-                onClick={() =>
-                  run?.trigger === 'preview' ? lookThrough() : startRun({ action: 'import' })
-                }
-              >
-                Try again
-              </Chip>
-            )
+        <Banner
+          variant='destructive'
+          role='alert'
+          text={runError}
+          actionLabel={canRetryRun ? 'Try again' : undefined}
+          onAction={() =>
+            run?.trigger === 'preview' ? lookThrough() : startRun({ action: 'import' })
           }
-        >
-          {runError}
-        </Notice>
+        />
       )}
       {screen === 'report' && state.enabled && state.connection === 'not_registered' && (
-        <Notice icon={CircleAlert}>
-          Glean isn't set up for your organization right now, so nothing new is coming over.
-        </Notice>
+        <Banner
+          role='status'
+          text="Glean isn't set up for your organization right now, so nothing new is coming over."
+        />
       )}
       {isConnectingWithheld && canConnect && (
-        <Notice icon={CircleAlert}>
-          Your organization doesn't let you connect accounts, so you can't connect or disconnect
-          Glean. An admin can change this in Permission groups.
-        </Notice>
+        <Banner
+          role='status'
+          text="Your organization doesn't let you connect accounts, so you can't connect or disconnect Glean. An admin can change this in Permission groups."
+        />
       )}
       {accounts.isError &&
         !accounts.data &&
@@ -466,8 +455,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
 
   return (
     <>
-      <SettingsPanel actions={actions}>
-        {tabs}
+      <SettingsPanel actions={actions} tabs={tabs}>
         {notices}
         {body()}
       </SettingsPanel>
