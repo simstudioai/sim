@@ -184,31 +184,57 @@ describe('Assistant retrieval tools', () => {
 
   it.each([
     {
-      name: 'a link no connected account reaches at info',
+      name: 'a read of a link no connected account reaches at info',
+      tool: readDocumentServerTool,
       input: { documentId: 'doc' },
       failure: new OrchestrationError('not_found', 'unreachable'),
       level: 'info',
     },
-    { name: 'invalid tool arguments at info', input: {}, failure: undefined, level: 'info' },
     {
-      name: 'a fault of Sim’s own at error',
+      name: 'a read with invalid tool arguments at info',
+      tool: readDocumentServerTool,
+      input: {},
+      failure: undefined,
+      level: 'info',
+    },
+    {
+      name: 'a read failing on Sim’s own fault at error',
+      tool: readDocumentServerTool,
       input: { documentId: 'doc' },
       failure: new OrchestrationError('internal', 'broken'),
       level: 'error',
     },
     {
-      name: 'stored data Sim cannot parse at error',
+      name: 'a read failing on stored data Sim cannot parse at error',
+      tool: readDocumentServerTool,
       input: { documentId: 'doc' },
       failure: new z.ZodError([]),
       level: 'error',
     },
-  ] as const)('logs a failed read of $name', async ({ input, failure, level }) => {
+    {
+      name: 'a search the asker is not permitted at info',
+      tool: searchWorkspaceServerTool,
+      input: { query: 'orion' },
+      failure: new OrchestrationError('forbidden', 'not allowed'),
+      level: 'info',
+    },
+    {
+      name: 'a search failing on Sim’s own fault at error',
+      tool: searchWorkspaceServerTool,
+      input: { query: 'orion' },
+      failure: new Error('broken'),
+      level: 'error',
+    },
+  ] as const)('logs $name', async ({ tool, input, failure, level }) => {
     const logger = getMockLogger('WorkspaceSearchTool')
-    if (failure) mocks.read.mockRejectedValueOnce(failure)
-    expect(await readDocumentServerTool.execute(input, context)).toMatchObject({ success: false })
-    expect(logger[level]).toHaveBeenCalledWith('Document read failed', expect.anything())
+    if (failure)
+      mocks[tool === readDocumentServerTool ? 'read' : 'search'].mockRejectedValueOnce(failure)
+    expect(await tool.execute(input, context)).toMatchObject({ success: false })
+    const message =
+      tool === readDocumentServerTool ? 'Document read failed' : 'Workspace search failed'
+    expect(logger[level]).toHaveBeenCalledWith(message, expect.anything())
     expect(logger[level === 'info' ? 'error' : 'info']).not.toHaveBeenCalledWith(
-      'Document read failed',
+      message,
       expect.anything()
     )
   })

@@ -31,6 +31,26 @@ const CITATION_INSTRUCTION =
   'Cite the evidence you use as <source>{"id":"<citationId>"}</source>. Use only IDs returned by these tools with a non-null citationUrl.' +
   ' When referring to a Slack conversation, link the returned sourceContainerName to its sourceContainerUrl when available.'
 
+/** Parses the tool's arguments as the asker's; stored data failing to parse further down stays Sim's. */
+function parseToolInput<T extends z.ZodType>(schema: T, raw: unknown): z.output<T> {
+  const parsed = schema.safeParse(raw)
+  if (!parsed.success) throw markFailureKind(parsed.error, 'user')
+  return parsed.data
+}
+
+/**
+ * Attributes a refusal the asker can fix (a link, account, permission or argument Search cannot
+ * use) to them, so it logs at info. A {@link LiveReadError}, deadline or anything else stays
+ * unattributed: those also cover Sim's own admission, budget and unexplained errors.
+ */
+function attributeKnowledgeFailure(error: unknown): unknown {
+  return error instanceof OrchestrationError &&
+    error.code !== 'internal' &&
+    error.code !== 'unavailable'
+    ? markFailureKind(error, 'user')
+    : error
+}
+
 export const searchWorkspaceServerTool: BaseServerTool = {
   name: 'search_workspace',
   inputSchema: searchWorkspaceInputSchema,
@@ -45,8 +65,10 @@ export const searchWorkspaceServerTool: BaseServerTool = {
       async () => {
         try {
           const scope = requireCopilotKnowledgeScope(context)
-          const { query, topK, nativeQueries, involving, ...requestedFilters } =
-            searchWorkspaceInputSchema.parse(raw)
+          const { query, topK, nativeQueries, involving, ...requestedFilters } = parseToolInput(
+            searchWorkspaceInputSchema,
+            raw
+          )
           const registry = context?.resolvedSecretTraceRegistry
           if (!registry) throw new Error('Knowledge result provenance is unavailable')
           const projected = projectResolvedSecretModelContent(query, registry)
@@ -111,7 +133,9 @@ export const searchWorkspaceServerTool: BaseServerTool = {
             },
           }
         } catch (error) {
-          logger.error('Workspace search failed', { error })
+          logFailureOnce(logger, 'Workspace search failed', attributeKnowledgeFailure(error), {
+            metadata: { error },
+          })
           return {
             success: false,
             retryable: error instanceof SearchDeadlineError,
@@ -131,19 +155,6 @@ export const searchWorkspaceServerTool: BaseServerTool = {
   },
 }
 
-/**
- * Attributes a read refused for a link, account, permission or argument the asker can fix to
- * them, so it logs at info. A {@link LiveReadError} stays unattributed: it also covers Sim's own
- * outbound admission and errors no provider status explains.
- */
-function attributeReadFailure(error: unknown): unknown {
-  return error instanceof OrchestrationError &&
-    error.code !== 'internal' &&
-    error.code !== 'unavailable'
-    ? markFailureKind(error, 'user')
-    : error
-}
-
 export const readDocumentServerTool: BaseServerTool = {
   name: 'read_document',
   inputSchema: readDocumentInputSchema,
@@ -158,10 +169,7 @@ export const readDocumentServerTool: BaseServerTool = {
       async () => {
         try {
           const scope = requireCopilotKnowledgeScope(context)
-          const parsed = readDocumentInputSchema.safeParse(raw)
-          /** Only the tool's own arguments are the asker's; a stored policy failing to parse is Sim's. */
-          if (!parsed.success) throw markFailureKind(parsed.error, 'user')
-          const input = parsed.data
+          const input = parseToolInput(readDocumentInputSchema, raw)
           const registry = context?.resolvedSecretTraceRegistry
           if (!registry) throw new Error('Knowledge result provenance is unavailable')
           /** A pasted link names no document ID until it resolves, so only the selected scope filters it. */
@@ -194,7 +202,7 @@ export const readDocumentServerTool: BaseServerTool = {
             },
           }
         } catch (error) {
-          logFailureOnce(logger, 'Document read failed', attributeReadFailure(error), {
+          logFailureOnce(logger, 'Document read failed', attributeKnowledgeFailure(error), {
             metadata: { error },
           })
           if (error instanceof LiveReadError)
