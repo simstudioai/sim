@@ -111,7 +111,7 @@ function SeatUsageRows({
       />
       <p className='text-caption text-[var(--text-muted)]'>
         {isOverLimit
-          ? 'You have more members than seats. Contact support to add seats.'
+          ? 'You have more members than seats. Contact support to add seats'
           : 'Contact support to change your seat count'}
       </p>
     </div>

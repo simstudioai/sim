@@ -2,25 +2,18 @@
 
 import { useMemo, useState } from 'react'
 import {
-  Avatar,
-  Badge,
   Banner,
-  chipActiveSurfaceClass,
+  ChipCombobox,
   ChipConfirmModal,
-  chipHoverSurfaceClass,
   ChipModalDescription,
-  cn,
-  EmptyLine,
-  focusRingClass,
-  MenuLoadingRow,
-  OverflowText,
-  SearchField,
+  ChipModalError,
+  ChipModalField,
+  type ComboboxOption,
 } from '@sim/emcn'
 import { QueryLoadError } from '@/components/resource-states'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
-import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import {
   type RosterMember,
   useOrganizationMemberUsageLimit,
@@ -60,6 +53,7 @@ export function TransferOwnershipDialog({
   onOpenBillingPortal,
 }: TransferOwnershipDialogProps) {
   const [search, setSearch] = useState('')
+  const [pickerOpen, setPickerOpen] = useState(false)
   /** Kept whole, so the pick and its credit-limit notice survive a search that hides it. */
   const [selectedMember, setSelectedMember] = useState<RosterMember | null>(null)
   const selectedUserId = selectedMember?.userId ?? null
@@ -67,13 +61,13 @@ export function TransferOwnershipDialog({
   /** Whether anyone could take over at all, read without the search so it does not flicker. */
   const everyone = useOrganizationRoster(organizationId, '', { enabled: open })
   const searchTerm = useSearchFilterValue(search, SEARCH_DEBOUNCE_MS).trim()
-  const searched = useOrganizationRoster(organizationId, searchTerm, { enabled: open })
-  const isSearching =
-    search.trim() !== searchTerm || searched.isPlaceholderData || searched.isPending
+  const searched = useOrganizationRoster(organizationId, searchTerm, {
+    enabled: open && pickerOpen,
+  })
+  const waiting = search.trim() !== searchTerm || searched.isPlaceholderData
   const everyoneBlocked = isBlockingQueryError(everyone)
   const everyoneData = everyoneBlocked ? undefined : everyone.data
-  const searchedBlocked = isBlockingQueryError(searched)
-  const members = (searchedBlocked ? undefined : searched.data)?.members ?? []
+  const members = (waiting || searched.isRefetchError ? undefined : searched.data)?.members ?? []
   const isLoadingMembers = everyone.isPending
 
   const ownLimit = useOrganizationMemberUsageLimit(
@@ -105,6 +99,17 @@ export function TransferOwnershipDialog({
     [members, currentUserId]
   )
 
+  const options: ComboboxOption[] = candidates.map((member) => ({
+    value: member.userId,
+    label: [member.name, member.email].filter(Boolean).join(' · '),
+  }))
+  if (selectedMember && !candidates.some((member) => member.userId === selectedMember.userId))
+    options.unshift({
+      value: selectedMember.userId,
+      label: [selectedMember.name, selectedMember.email].filter(Boolean).join(' · '),
+      hidden: true,
+    })
+
   const hasCandidates =
     (everyoneData !== undefined && everyone.hasNextPage) ||
     (everyoneData?.members ?? []).some((member) => isCandidate(member, currentUserId))
@@ -112,6 +117,7 @@ export function TransferOwnershipDialog({
   const handleClose = (next: boolean) => {
     if (!next) {
       setSearch('')
+      setPickerOpen(false)
       setSelectedMember(null)
     }
     onOpenChange(next)
@@ -180,62 +186,36 @@ export function TransferOwnershipDialog({
               />
             )}
 
-            {portalError && (
-              <p className='px-2 text-caption text-[var(--text-error)]'>{portalError}</p>
-            )}
-
-            <SearchField value={search} onChange={setSearch} placeholder='Search members…' />
-
-            <div className='flex max-h-80 flex-col gap-0.5 overflow-y-auto'>
-              {searched.error && (searchedBlocked || !searched.isFetchNextPageError) && (
-                <QueryLoadError query={searched} fallback="Couldn't load members" />
+            <ChipModalField type='custom' title='New owner' required submitOnEnter={false}>
+              {(aria) => (
+                <ChipCombobox
+                  {...aria}
+                  options={options}
+                  value={selectedUserId ?? ''}
+                  onChange={(value) => {
+                    const match = candidates.find((member) => member.userId === value)
+                    if (match) setSelectedMember(match)
+                  }}
+                  placeholder='Select member'
+                  aria-label='New owner'
+                  searchable
+                  searchMode='server'
+                  searchMaxLength={200}
+                  onSearchChange={setSearch}
+                  onOpenChange={setPickerOpen}
+                  searchPlaceholder='Search members…'
+                  isLoading={waiting || (searched.isFetching && !searched.isFetchingNextPage)}
+                  hasMore={searched.hasNextPage && !waiting}
+                  isLoadingMore={searched.isFetchingNextPage}
+                  onLoadMore={() => void searched.fetchNextPage()}
+                  error={searched.error?.message}
+                  emptyMessage={searchTerm ? 'No matching members' : 'No members'}
+                  dropdownWidth='trigger'
+                  align='start'
+                  className='w-full'
+                />
               )}
-              {searchedBlocked ? null : candidates.length === 0 && !searched.hasNextPage ? (
-                isSearching ? (
-                  <MenuLoadingRow />
-                ) : (
-                  <EmptyLine>No matching members</EmptyLine>
-                )
-              ) : (
-                <ul className='flex flex-col gap-0.5'>
-                  {candidates.map((m) => {
-                    const isSelected = selectedUserId === m.userId
-                    return (
-                      <li key={m.userId}>
-                        <button
-                          type='button'
-                          aria-pressed={isSelected}
-                          onClick={() => setSelectedMember(m)}
-                          className={cn(
-                            'flex w-full items-center gap-2 rounded-lg p-2 text-left transition-colors',
-                            focusRingClass,
-                            isSelected ? chipActiveSurfaceClass : chipHoverSurfaceClass
-                          )}
-                        >
-                          <Avatar size='xs' name={m.name} src={m.image} aria-hidden />
-                          <div className='min-w-0 flex-1'>
-                            <div className='flex items-center gap-2'>
-                              <OverflowText
-                                label={m.name}
-                                className='text-sm text-[var(--text-primary)]'
-                              />
-                              {m.role === 'admin' && <Badge>Admin</Badge>}
-                            </div>
-                            <OverflowText
-                              label={m.email}
-                              className='block text-caption leading-4.5 text-[var(--text-muted)]'
-                            />
-                          </div>
-                        </button>
-                      </li>
-                    )
-                  })}
-                </ul>
-              )}
-              {!searchedBlocked && (
-                <SettingsListPagination {...searched} fallback="Couldn't load more members" />
-              )}
-            </div>
+            </ChipModalField>
 
             {selectedMember && (removedCreditLimit !== null || selectedLimit.isError) && (
               <ChipModalDescription>
@@ -245,6 +225,8 @@ export function TransferOwnershipDialog({
                 is removed, because scheduled and automated runs count toward the owner
               </ChipModalDescription>
             )}
+
+            <ChipModalError>{portalError}</ChipModalError>
           </div>
         )}
       </div>
