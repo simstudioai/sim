@@ -235,12 +235,13 @@ export function canUseCredential(access: CredentialActorContext): boolean {
 }
 
 /**
- * Whether Chat may use a credential for this user. An OAuth credential is someone's own login,
- * and Chat can reach everything it reaches, so Chat uses one only for its members: the derived
- * admin role a workspace admin holds lets them manage it, or add themselves, but not have Chat
- * act through it. Every other type follows {@link canUseCredential}.
+ * Whether a user may use a credential directly: a tool or model call outside a workflow (from Chat
+ * or the tool API), and Chat browsing a service's options, listing or connecting it. An OAuth
+ * credential is someone's own login, so direct use needs membership: the derived admin role a
+ * workspace admin holds lets them manage it or add themselves, but not act through it. Every other
+ * type follows {@link canUseCredential}.
  */
-export function canChatUseCredential(access: CredentialActorContext): boolean {
+export function canUseCredentialDirectly(access: CredentialActorContext): boolean {
   if (access.credential?.type !== 'oauth') return canUseCredential(access)
   return access.hasWorkspaceAccess && Boolean(access.member)
 }

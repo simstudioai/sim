@@ -3,8 +3,8 @@ import { account, credential, workflow as workflowTable } from '@sim/db/schema'
 import { and, asc, eq } from 'drizzle-orm'
 import { type AuthResult, AuthType } from '@/lib/auth/hybrid'
 import {
-  canChatUseCredential,
   canUseCredential,
+  canUseCredentialDirectly,
   type CredentialActorContext,
   getCredentialActorContext,
   resolveCredentialTokenIdentity,
@@ -28,19 +28,19 @@ const NO_CREDENTIAL_ACCESS =
   'You do not have access to this credential. Ask the credential admin to add you as a member.'
 const NO_WORKSPACE_ACCESS = 'You do not have access to this workspace.'
 /** Only a workspace admin reaches it (everyone else fails the use rule first), so they can act on it. */
-export const CHAT_CREDENTIAL_NOT_SHARED =
-  "Chat can only use connections you're a member of. Add yourself as a member of this connection, or ask its owner to add you."
+export const NOT_A_CONNECTION_MEMBER =
+  'You need to be a member of this connection to use it here. Add yourself as a member, or ask its owner to add you.'
 
 /**
- * Maps the canonical use rules (`canUseCredential`, and `canChatUseCredential` for Chat) onto
- * the actionable message each denial deserves, so every surface authorizing a credential applies
- * one predicate and only the wording is local to this module.
+ * Maps the canonical use rules (`canUseCredential`, and `canUseCredentialDirectly` for direct
+ * use) onto the actionable message each denial deserves, so every surface authorizing a
+ * credential applies one predicate and only the wording is local to this module.
  */
-function credentialAccessError(access: CredentialActorContext, viaChat?: boolean): string | null {
+function credentialAccessError(access: CredentialActorContext, direct?: boolean): string | null {
   if (!access.credential) return 'Credential not found'
   if (!access.hasWorkspaceAccess) return NO_WORKSPACE_ACCESS
   if (!canUseCredential(access)) return NO_CREDENTIAL_ACCESS
-  if (viaChat && !canChatUseCredential(access)) return CHAT_CREDENTIAL_NOT_SHARED
+  if (direct && !canUseCredentialDirectly(access)) return NOT_A_CONNECTION_MEMBER
   return null
 }
 
@@ -64,11 +64,11 @@ export async function authorizeCredentialUseForAuth(
     workflowId?: string
     workspaceId?: string
     callerUserId?: string
-    /** Chat is using it (`canChatUseCredential`). */
-    viaChat?: boolean
+    /** Used directly, outside a workflow (`canUseCredentialDirectly`). */
+    direct?: boolean
   }
 ): Promise<CredentialAccessResult> {
-  const { credentialId, workflowId, workspaceId, callerUserId, viaChat } = params
+  const { credentialId, workflowId, workspaceId, callerUserId, direct } = params
 
   if (!auth.success || !auth.userId) {
     return { ok: false, error: auth.error || 'Authentication required' }
@@ -119,7 +119,7 @@ export async function authorizeCredentialUseForAuth(
       return { ok: false, error: 'Credential is not accessible from this workflow workspace' }
     }
 
-    const accessError = credentialAccessError(platformAccess, viaChat)
+    const accessError = credentialAccessError(platformAccess, direct)
     if (accessError) return { ok: false, error: accessError }
 
     if (platformCredential.type === 'managed_oauth') {
@@ -187,7 +187,7 @@ export async function authorizeCredentialUseForAuth(
     if (!workspaceCredential.workspaceId) continue
     const accessError = credentialAccessError(
       await getCredentialActorContext(workspaceCredential.id, actingUserId),
-      viaChat
+      direct
     )
     if (accessError) {
       firstRejection ??= accessError
