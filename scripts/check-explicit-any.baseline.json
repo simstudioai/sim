@@ -204,7 +204,6 @@
     "apps/sim/lib/logs/execution/pii-large-values.test.ts": 2,
     "apps/sim/lib/logs/execution/pii-redaction.test.ts": 12,
     "apps/sim/lib/logs/execution/trace-store.test.ts": 2,
-    "apps/sim/lib/logs/search-suggestions.ts": 1,
     "apps/sim/lib/logs/types.ts": 1,
     "apps/sim/lib/mcp/client.ts": 1,
     "apps/sim/lib/messaging/email/mailer.test.ts": 3,

@@ -637,7 +637,7 @@
     "apps/sim/app/workspace/[workspaceId]/knowledge/page.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/logs/components/log-details/components/trace-view/trace-view.tsx": 4,
     "apps/sim/app/workspace/[workspaceId]/logs/components/log-details/log-details.tsx": 1,
-    "apps/sim/app/workspace/[workspaceId]/logs/logs.tsx": 3,
+    "apps/sim/app/workspace/[workspaceId]/logs/logs.tsx": 2,
     "apps/sim/app/workspace/[workspaceId]/page.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/providers/block-visibility-loader.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/providers/custom-blocks-loader.tsx": 1,
@@ -700,9 +700,7 @@
     "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/menus/link-hover-card.tsx": 1
   },
   "icon-only-label": {},
-  "toast-error-helper": {
-    "apps/sim/hooks/queries/tables.ts": 2
-  },
+  "toast-error-helper": {},
   "ui-copy": {
     "apps/sim/app/workspace/[workspaceId]/knowledge/components/create-base-modal/create-base-modal.tsx": 1
   },
