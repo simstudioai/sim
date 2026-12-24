@@ -305,9 +305,15 @@ export function useWand({
     ]
   )
 
+  /** Stops a generation in flight, e.g. when the surface that started it closes. */
+  const cancelGeneration = useCallback(() => {
+    abortControllerRef.current?.abort()
+  }, [])
+
   return {
     isLoading,
     isStreaming,
     generateStream,
+    cancelGeneration,
   }
 }
