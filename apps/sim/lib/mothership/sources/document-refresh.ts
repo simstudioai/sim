@@ -11,7 +11,6 @@ import {
   accessOf,
   addressOf,
   afterAnswer,
-  alone,
   type Batch,
   borrow,
   DAY_MS,
@@ -101,25 +100,28 @@ export async function passOnAccess(
   }
   await finishItems(settled, rereadOf, CLEARED)
   await together(batch, lost, (rows) => removeDocuments(batch, rows))
-  for (const row of leftOver)
-    await alone(batch, row, async () =>
-      finishAnswered([row], await takeOutLeftParts(batch, row), leftPartsTaken)
-    )
-  for (const row of retagged)
-    await alone(batch, row, async () => {
-      const observers = observersOf(batch, row)
-      const outcomes = await retag(batch, [row], observers)
+  await together(batch, leftOver, async (rows) =>
+    finishAnswered(rows, await takeOutLeftParts(batch, rows), leftPartsTaken)
+  )
+  /** In one request, each with the access of its own readers, and settled by its own answer. */
+  await together(batch, retagged, async (rows) => {
+    const outcomes = await retag(batch, rows, (row) => observersOf(batch, row))
+    for (const row of rows)
       await finishAnswered([row], outcomes, {
         next: rereadOf,
-        changes: { deliveredAccess: accessHash(observers), ...CLEARED },
+        changes: { deliveredAccess: accessHash(observersOf(batch, row)), ...CLEARED },
       })
-    })
+  })
   return unread
 }
 
-/** Takes away what a refused save left. */
-const takeOutLeftParts = (batch: Batch, row: SourceItemRow) =>
-  deliver(row.organizationId, [removalOf(row, batch.observedAt)], batch)
+/** Takes away what refused saves left. */
+const takeOutLeftParts = (batch: Batch, rows: SourceItemRow[]) =>
+  deliver(
+    rows[0].organizationId,
+    rows.map((row) => removalOf(row, batch.observedAt)),
+    batch
+  )
 
 /**
  * Keeps what the memory holds of a document right while it cannot be read: who may open it is
@@ -127,11 +129,11 @@ const takeOutLeftParts = (batch: Batch, row: SourceItemRow) =>
  */
 export async function passOnAccessAlone(batch: Batch, row: SourceItemRow): Promise<ItemChanges> {
   if (row.partsLeft)
-    return afterAnswer((await takeOutLeftParts(batch, row)).get(row.id), leftPartsTaken).changes
+    return afterAnswer((await takeOutLeftParts(batch, [row])).get(row.id), leftPartsTaken).changes
   const observers = observersOf(batch, row)
   if (!row.deliveredParts || !observers.length || row.deliveredAccess === accessHash(observers))
     return {}
-  const outcomes = await retag(batch, [row], observers)
+  const outcomes = await retag(batch, [row], () => observers)
   return afterAnswer(outcomes.get(row.id), {
     next: null,
     changes: { deliveredAccess: accessHash(observers) },

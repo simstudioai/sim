@@ -54,7 +54,7 @@ const POSTPONED_AT_ONCE = 5_000
 const EXPEDITED_MS = 24 * 60 * 60_000
 /** Ahead of everything else that is due, since someone may still read what they no longer can open. */
 const FIRST_IN_LINE = new Date(0)
-/** People join a place together, so its documents are given their new access once for all of them. */
+/** People join a place or a page together, so it is given their new access once for all of them. */
 const JOIN_DELAY_MS = 10 * 60_000
 
 const item = assistantSourceItem
@@ -310,7 +310,7 @@ export async function observeItems(
     if (added.length)
       await tx
         .update(item)
-        .set(requestBy(new Date(Date.now() + (inheritsAccess(provider) ? JOIN_DELAY_MS : 0))))
+        .set(requestBy(new Date(Date.now() + JOIN_DELAY_MS)))
         .where(
           and(
             inArray(item.id, added),

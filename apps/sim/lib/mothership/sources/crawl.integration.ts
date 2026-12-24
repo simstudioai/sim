@@ -1288,6 +1288,47 @@ describe('refreshing documents', () => {
     expect(memory.readableBy(ada.token)[other.id]).toContain('Version 2')
   })
 
+  it('gives several pages their new readers in one request, each its own', async () => {
+    const [ada, bob, cy] = [await addConfluence(), await addConfluence(), await addConfluence()]
+    const pages = Array.from({ length: 8 }, (_, n) =>
+      confluence.add({ id: `p${n}`, readers: [ada.credentialId] })
+    )
+    await list(ada, bob, cy)
+    await refresh()
+    for (const [n, page] of pages.entries())
+      page.readers.push(n % 2 ? bob.credentialId : cy.credentialId)
+    await list(bob, cy)
+    memory.requests = []
+    await refresh()
+    const retags = memory.requests.filter(({ items }) =>
+      items.some(({ action }) => action === 'retag')
+    )
+    expect(retags).toHaveLength(1)
+    expect(retags[0].items).toHaveLength(8)
+    expect(Object.keys(memory.readableBy(bob.token))).toEqual(['p1', 'p3', 'p5', 'p7'])
+    expect(Object.keys(memory.readableBy(cy.token))).toEqual(['p0', 'p2', 'p4', 'p6'])
+  })
+
+  it('gives a Confluence page the readers who joined it close together in one change', async () => {
+    const [ada, bob, cy] = [await addConfluence(), await addConfluence(), await addConfluence()]
+    const page = confluence.add({ id: 'plans', readers: [ada.credentialId] })
+    await list(ada, bob, cy)
+    await refresh()
+    memory.requests = []
+    page.readers.push(bob.credentialId)
+    await list(bob)
+    await refreshDueItems(Date.now() + 60_000)
+    page.readers.push(cy.credentialId)
+    await list(cy)
+    await refresh()
+    const retags = memory.requests.flatMap(({ items }) =>
+      items.filter(({ action }) => action === 'retag')
+    )
+    expect(retags).toHaveLength(1)
+    for (const { token } of [bob, cy])
+      expect(Object.keys(memory.readableBy(token))).toEqual(['plans'])
+  })
+
   it("gives the rest of a team's issues their new access while the memory fails one of them", async () => {
     const [ada, bob] = [await addLinear(), await addLinear()]
     const deals = linear.addTeam({

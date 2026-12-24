@@ -231,24 +231,24 @@ export const GONE = {
 } as const
 
 /**
- * Gives documents new access. One the memory will not retag must not keep its wider access, so it
- * goes and answers as missing, to be saved again.
+ * Gives documents new access, each the access of those `observersFor` says can open it. One the
+ * memory will not retag must not keep its wider access, so it goes and answers as missing, to be
+ * saved again.
  */
 export async function retag(
   batch: Batch,
   rows: SourceItemRow[],
-  observers: readonly SourceObserver[]
+  observersFor: (row: SourceItemRow) => readonly SourceObserver[]
 ): Promise<Map<string, SourceOutcome>> {
   const { organizationId } = rows[0]
   const { observedAt } = batch
-  const access = accessOf(observers)
   const outcomes = await deliver(
     organizationId,
     rows.map((row) => ({
       itemId: row.id,
       action: 'retag',
       ...addressOf(row),
-      access,
+      access: accessOf(observersFor(row)),
       observedAt,
     })),
     batch

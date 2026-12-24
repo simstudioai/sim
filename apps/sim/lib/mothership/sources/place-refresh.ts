@@ -120,7 +120,8 @@ async function retagPlace(
         batch,
         stale,
         async (rows) => {
-          for (const [id, outcome] of await retag(batch, rows, observers)) outcomes.set(id, outcome)
+          for (const [id, outcome] of await retag(batch, rows, () => observers))
+            outcomes.set(id, outcome)
         },
         (row, error) => {
           logger.warn('A document could not be given its place access', {
