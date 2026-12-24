@@ -50,13 +50,13 @@ export function UsageLimitField({
   const [draft, setDraft] = useState<string | null>(null)
   // A limit the viewer can edit stays a bare number to type over; a read-only one reads like the
   // other credit amounts on the page.
-  const value =
-    draft ??
-    (currentLimit >= ON_DEMAND_UNLIMITED
+  const savedValue =
+    currentLimit >= ON_DEMAND_UNLIMITED
       ? ''
       : canEdit
         ? String(dollarsToCredits(currentLimit))
-        : (formatCreditCost(currentLimit) ?? ''))
+        : (formatCreditCost(currentLimit) ?? '')
+  const value = draft ?? savedValue
   const pending = userUpdate.isPending || orgUpdate.isPending
 
   useSettingsUnsavedGuard({
@@ -144,7 +144,8 @@ export function UsageLimitField({
             aria-label='Credit limit'
             inputMode='numeric'
             value={value}
-            onChange={(e) => setDraft(e.target.value)}
+            // Typing back to the saved value drops the draft, so a later save elsewhere shows through.
+            onChange={(e) => setDraft(e.target.value === savedValue ? null : e.target.value)}
             onBlur={commit}
             onKeyDown={handleKeyDown}
             placeholder={
