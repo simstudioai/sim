@@ -18,7 +18,6 @@ import { useRouter } from 'next/navigation'
 import {
   SETTINGS_PLANE_CHROME,
   type SettingsNavigationItem,
-  type SettingsSection,
   type StandaloneSettingsPlane,
 } from '@/components/settings/navigation'
 import { SettingsIntentLink } from '@/components/settings/settings-intent-link'
@@ -52,7 +51,7 @@ export interface SettingsSidebarItem<
   href?: string
 }
 
-interface SettingsSidebarProps<SectionKey extends SettingsSection> {
+interface SettingsSidebarProps<SectionKey extends string> {
   activeSection: string
   plane: StandaloneSettingsPlane | 'workspace'
   groups: readonly SettingsNavigationGroup[]
@@ -64,7 +63,7 @@ interface SettingsSidebarProps<SectionKey extends SettingsSection> {
   backHref?: string
 }
 
-export function SettingsSidebar<SectionKey extends SettingsSection>({
+export function SettingsSidebar<SectionKey extends string>({
   activeSection,
   plane,
   groups,
