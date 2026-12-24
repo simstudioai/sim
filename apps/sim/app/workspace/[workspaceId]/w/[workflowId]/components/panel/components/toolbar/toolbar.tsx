@@ -22,11 +22,12 @@ import {
   Info,
   OverflowText,
 } from '@sim/emcn'
-import { ChevronDown, Lock, Search } from '@sim/emcn/icons'
+import { Lock, Search } from '@sim/emcn/icons'
 import { RequestAccessModal } from '@/components/access-requests/request-access-action'
 import { captureEvent } from '@/lib/posthog/client'
 import { getTriggersForSidebar, hasTriggerCapability } from '@/lib/workflows/triggers/utils'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
+import { DisclosureToggle } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/disclosure-toggle'
 import {
   type DragItemInfo,
   ToolbarItemContextMenu,
@@ -324,21 +325,13 @@ const ToolbarSection = memo(function ToolbarSection({
   return (
     <section>
       <div className='sticky top-0 z-10 flex w-full shrink-0 items-center gap-2 bg-[var(--bg)] px-4 pt-3 pb-2'>
-        <button
-          type='button'
-          onClick={toggle}
-          aria-expanded={expanded}
+        <DisclosureToggle
+          label={label}
+          expanded={expanded}
+          onToggle={toggle}
           disabled={searching}
-          className='flex flex-1 items-center gap-2 text-left'
-        >
-          <span className='text-control text-[var(--text-muted)]'>{label}</span>
-          <ChevronDown
-            className={cn(
-              'size-3.5 text-[var(--text-icon)] transition-transform duration-150',
-              !expanded && '-rotate-90'
-            )}
-          />
-        </button>
+          className='flex-1'
+        />
       </div>
       <Expandable expanded={expanded}>
         <ExpandableContent className={animate ? undefined : 'animate-none!'}>

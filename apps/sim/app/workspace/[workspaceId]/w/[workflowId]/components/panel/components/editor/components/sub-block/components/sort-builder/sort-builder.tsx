@@ -1,12 +1,13 @@
 'use client'
 
 import { useCallback, useMemo } from 'react'
-import { Button, type ComboboxOption } from '@sim/emcn'
+import { Button, type ComboboxOption, EmptyLine } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { generateId } from '@sim/utils/id'
 import { useTableColumns } from '@/lib/table/hooks'
 import { SORT_DIRECTION_OPTIONS, type SortRule } from '@/lib/table/query-builder/constants'
 import { useCanonicalSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-canonical-sub-block-value'
+import { useCardRowEditing } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-card-row-editing'
 import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
 import { SortRuleRow } from './components/sort-rule-row'
 
@@ -54,6 +55,7 @@ export function SortBuilder({
   const value = isPreview ? previewValue : storeValue
   const rules: SortRule[] = Array.isArray(value) ? value : []
   const isReadOnly = isPreview || disabled
+  const rowEditing = useCardRowEditing(isPreview, isReadOnly)
 
   const addRule = useCallback(() => {
     if (isReadOnly) return
@@ -85,16 +87,23 @@ export function SortBuilder({
   )
 
   if (rules.length === 0) {
-    if (isReadOnly) return null
     return (
-      <Button
-        variant='ghost'
-        onClick={addRule}
-        className='h-7 w-full justify-start gap-1.5 border border-dashed border-[var(--border)] text-control text-[var(--text-muted)]'
-      >
-        <Plus className='size-3.5' />
-        Add sort
-      </Button>
+      <EmptyLine>
+        No sort rules
+        {!rowEditing.hidden && (
+          <Button
+            variant='quiet'
+            size='sm'
+            onClick={addRule}
+            disabled={Boolean(rowEditing.blockedReason)}
+            disabledReason={rowEditing.blockedReason}
+            className='ml-auto'
+          >
+            <Plus className='size-3.5' />
+            Add sort
+          </Button>
+        )}
+      </EmptyLine>
     )
   }
 
