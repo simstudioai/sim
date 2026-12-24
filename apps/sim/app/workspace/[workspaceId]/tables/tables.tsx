@@ -82,6 +82,7 @@ import {
   DeleteTableModal,
   ImportCsvDialog,
   ImportProgressMenu,
+  tableDeletionText,
   TablesListContextMenu,
 } from '@/app/workspace/[workspaceId]/tables/components'
 import { TableContextMenu } from '@/app/workspace/[workspaceId]/tables/components/table-context-menu'
@@ -601,6 +602,11 @@ function TablesContent() {
     return selectionLabel(count, firstName)
   }, [selectedTableIds, selectedFolderIds, tables, folderById])
 
+  const selectedTableRowCount = useMemo(() => {
+    const selected = new Set(selectedTableIds)
+    return tables.reduce((sum, table) => (selected.has(table.id) ? sum + table.rowCount : sum), 0)
+  }, [selectedTableIds, tables])
+
   const openFolderActions: SettingsAction[] | undefined = useMemo(() => {
     if (!currentFolderId || !hasEditRole) return undefined
     const folder = folderById.get(currentFolderId)
@@ -1098,9 +1104,7 @@ function TablesContent() {
       await deleteTable.mutateAsync(activeTable.id)
       setIsDeleteDialogOpen(false)
       setActiveTable(null)
-    } catch (err) {
-      logger.error('Failed to delete table:', err)
-    }
+    } catch {}
   }
 
   const handleTogglePin = useCallback(() => {
@@ -1552,14 +1556,14 @@ function TablesContent() {
         open={isBulkDeleteDialogOpen}
         onOpenChange={setIsBulkDeleteDialogOpen}
         title='Delete selected'
-        text={[
-          { text: bulkDeleteLabel, bold: true },
+        text={
           selectedFolderIds.length > 0
-            ? ' and everything inside the selected folders are deleted. You can restore them from Recently deleted in Settings'
-            : selectedTableIds.length === 1
-              ? ' and all its rows are deleted. You can restore it from Recently deleted in Settings'
-              : ' and all their rows are deleted. You can restore them from Recently deleted in Settings',
-        ]}
+            ? [
+                { text: bulkDeleteLabel, bold: true },
+                ' and everything inside the selected folders are deleted. You can restore them from Recently deleted in Settings',
+              ]
+            : tableDeletionText(bulkDeleteLabel, selectedTableRowCount, selectedTableIds.length)
+        }
         confirm={{
           label: 'Delete',
           onClick: confirmBulkDelete,

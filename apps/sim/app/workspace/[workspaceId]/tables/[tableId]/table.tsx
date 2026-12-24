@@ -1962,6 +1962,7 @@ export function Table({
           confirm={{
             label: 'Delete',
             onClick: handleDeleteTable,
+            pending: deleteTableMutation.isPending,
             pendingLabel: 'Deleting…',
           }}
         />
