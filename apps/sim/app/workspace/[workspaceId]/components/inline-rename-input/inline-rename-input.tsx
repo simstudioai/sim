@@ -21,8 +21,8 @@ interface InlineRenameInputProps {
 
 /**
  * Inline rename field used by every resource rename surface (tables, files,
- * knowledge), triggered from a context menu. Matches the sidebar workflow rename
- * (`useItemRename`) input verbatim: same focus-reset className and attribute set
+ * knowledge), triggered from a context menu. Matches the sidebar's rename field
+ * (`SidebarRenameRow`): same focus-reset className and attribute set
  * (`maxLength`, autocomplete/correct/capitalize off, spellCheck off), focus +
  * select on mount, commit on blur, Enter to submit, Escape to cancel, disabled
  * while saving. The only intentional delta is the table-cell `size={...}`

@@ -15,7 +15,6 @@ import { DeleteModal } from '@/app/workspace/[workspaceId]/w/components/sidebar/
 import { Avatars } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/workflow-list/components/workflow-item/avatars/avatars'
 import {
   useItemDrag,
-  useItemRename,
   useSidebarListContext,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/hooks'
 import {
@@ -40,6 +39,7 @@ import {
 import { getWorkflows } from '@/hooks/queries/utils/workflow-cache'
 import { useUpdateWorkflow } from '@/hooks/queries/workflows'
 import { useContextMenu } from '@/hooks/use-context-menu'
+import { useInlineRename } from '@/hooks/use-inline-rename'
 import { useFolderStore } from '@/stores/folders/store'
 import type { WorkflowMetadata } from '@/stores/workflows/registry/types'
 
@@ -306,26 +306,23 @@ export const WorkflowItem = memo(function WorkflowItem({
   )
 
   const {
-    isEditing,
+    editingId,
     editValue,
-    isRenaming,
+    isSaving: isRenaming,
     inputRef,
     setEditValue,
-    handleStartEdit,
+    startRename,
+    submitRename,
     handleKeyDown,
-    handleInputBlur,
-  } = useItemRename({
-    initialName: workflow.name,
-    onSave: async (newName) => {
-      await updateWorkflowMutation.mutateAsync({
-        workspaceId,
-        workflowId: workflow.id,
-        metadata: { name: newName },
-      })
-    },
-    itemType: 'workflow',
-    itemId: workflow.id,
+  } = useInlineRename({
+    onSave: (workflowId, name) =>
+      updateWorkflowMutation.mutateAsync({ workspaceId, workflowId, metadata: { name } }),
   })
+  const isEditing = editingId !== null
+  const handleStartEdit = useCallback(
+    () => startRename(workflow.id, workflow.name),
+    [startRename, workflow.id, workflow.name]
+  )
 
   isEditingRef.current = isEditing
 
@@ -457,7 +454,7 @@ export const WorkflowItem = memo(function WorkflowItem({
                 value={editValue}
                 onChange={(e) => setEditValue(e.target.value)}
                 onKeyDown={handleKeyDown}
-                onBlur={handleInputBlur}
+                onBlur={() => void submitRename()}
                 className={INLINE_RENAME_INPUT_CLASS}
                 maxLength={100}
                 disabled={isRenaming}

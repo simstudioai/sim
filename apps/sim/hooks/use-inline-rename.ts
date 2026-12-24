@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react'
 import { createLogger } from '@sim/logger'
 
 const logger = createLogger('useInlineRename')
@@ -13,16 +13,15 @@ interface UseInlineRenameProps {
 }
 
 /**
- * Multiplexed (id-keyed) inline rename, used across resource rows (tables, files,
- * knowledge) via {@link ResourceCell.editing}. This is the across-rows variant of
- * the sidebar's single-item `useItemRename`; it mirrors that hook's save flow:
- * `submitRename` is async and flips an `isSaving` flag during `await onSave`
- * (the analogue of `useItemRename`'s `isRenaming`), while the `doneRef` guard keeps
- * a blur racing an Enter/Escape commit a harmless no-op.
+ * The one inline rename: resource rows (tables, files, knowledge, meetings) via
+ * {@link ResourceCell.editing}, and the sidebar's workflows, folders, chats and workspaces.
+ * Id-keyed, so one hook serves a whole list; a single item passes its own id.
  *
- * TODO: the resource rename still intermittently unfocuses; the deeper re-render
- * cause (parent remounting the editing cell) is tracked separately. This hook is
- * aligned to the proven sidebar pattern as the first step.
+ * `submitRename` flips `isSaving` while `onSave` runs; a `doneRef` guard keeps a blur racing an
+ * Enter/Escape commit a harmless no-op. A failed save keeps the field open on the original name.
+ * A field that does not focus itself (the sidebar's `SidebarRenameRow`) takes `inputRef`, which is
+ * focused and selected when a rename starts, and `handleKeyDown` for Enter and Escape;
+ * `InlineRenameInput` handles both itself.
  */
 export function useInlineRename({ onSave }: UseInlineRenameProps) {
   const onSaveRef = useRef(onSave)
@@ -37,6 +36,13 @@ export function useInlineRename({ onSave }: UseInlineRenameProps) {
   const editValueRef = useRef(editValue)
   editValueRef.current = editValue
   const [isSaving, setIsSaving] = useState(false)
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (!editingId) return
+    inputRef.current?.focus()
+    inputRef.current?.select()
+  }, [editingId])
 
   const startRename = useCallback((id: string, currentName: string) => {
     doneRef.current = false
@@ -77,9 +83,9 @@ export function useInlineRename({ onSave }: UseInlineRenameProps) {
     } catch (error) {
       logger.error('Failed to rename item', { error, id, newName: trimmed })
       /**
-       * Mirror `useItemRename`'s failure path: stay in edit mode with the
-       * original name restored (no silent data loss, no unhandled rejection)
-       * and re-arm `doneRef` so the revived session can submit or cancel again.
+       * Stay in edit mode with the original name restored (no silent data loss, no
+       * unhandled rejection) and re-arm `doneRef` so the revived session can submit or
+       * cancel again.
        */
       if (editingIdRef.current === id) {
         setEditValue(originalNameRef.current)
@@ -97,13 +103,28 @@ export function useInlineRename({ onSave }: UseInlineRenameProps) {
     setEditingId(null)
   }, [])
 
+  const handleKeyDown = useCallback(
+    (event: KeyboardEvent<HTMLInputElement>) => {
+      if (event.key === 'Enter') {
+        event.preventDefault()
+        void submitRename()
+      } else if (event.key === 'Escape') {
+        event.preventDefault()
+        cancelRename()
+      }
+    },
+    [submitRename, cancelRename]
+  )
+
   return {
     editingId,
     editValue,
     isSaving,
+    inputRef,
     setEditValue,
     startRename,
     submitRename,
     cancelRename,
+    handleKeyDown,
   }
 }

@@ -27,7 +27,6 @@ import { DeleteModal } from '@/app/workspace/[workspaceId]/w/components/sidebar/
 import {
   useFolderExpand,
   useItemDrag,
-  useItemRename,
   useSidebarListContext,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/hooks'
 import { SIDEBAR_SCROLL_EVENT } from '@/app/workspace/[workspaceId]/w/components/sidebar/sidebar'
@@ -54,6 +53,7 @@ import {
 import { getWorkflows } from '@/hooks/queries/utils/workflow-cache'
 import { useCreateWorkflow } from '@/hooks/queries/workflows'
 import { useContextMenu } from '@/hooks/use-context-menu'
+import { useInlineRename } from '@/hooks/use-inline-rename'
 import { useFolderStore } from '@/stores/folders/store'
 import type { FolderTreeNode } from '@/stores/folders/types'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
@@ -358,26 +358,22 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
   )
 
   const {
-    isEditing,
+    editingId,
     editValue,
-    isRenaming,
+    isSaving: isRenaming,
     inputRef,
     setEditValue,
-    handleStartEdit,
+    startRename,
+    submitRename,
     handleKeyDown: handleRenameKeyDown,
-    handleInputBlur,
-  } = useItemRename({
-    initialName: folder.name,
-    onSave: async (newName) => {
-      await updateFolderMutation.mutateAsync({
-        workspaceId,
-        id: folder.id,
-        updates: { name: newName },
-      })
-    },
-    itemType: 'folder',
-    itemId: folder.id,
+  } = useInlineRename({
+    onSave: (id, name) => updateFolderMutation.mutateAsync({ workspaceId, id, updates: { name } }),
   })
+  const isEditing = editingId !== null
+  const handleStartEdit = useCallback(
+    () => startRename(folder.id, folder.name),
+    [startRename, folder.id, folder.name]
+  )
 
   isEditingRef.current = isEditing
 
@@ -416,11 +412,7 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
   )
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (isEditing) {
-      handleRenameKeyDown(e)
-    } else if (e.target === e.currentTarget) {
-      handleExpandKeyDown(e)
-    }
+    if (!isEditing && e.target === e.currentTarget) handleExpandKeyDown(e)
   }
 
   const handleMorePointerDown = useCallback(() => {
@@ -564,7 +556,7 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
             value={editValue}
             onChange={(e) => setEditValue(e.target.value)}
             onKeyDown={handleRenameKeyDown}
-            onBlur={handleInputBlur}
+            onBlur={() => void submitRename()}
             className={cn(INLINE_RENAME_INPUT_CLASS, 'flex-1')}
             maxLength={50}
             disabled={isRenaming}

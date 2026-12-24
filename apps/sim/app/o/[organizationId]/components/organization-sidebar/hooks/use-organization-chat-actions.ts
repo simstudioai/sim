@@ -5,7 +5,6 @@ import { organizationRoutes } from '@/lib/navigation/paths'
 import type { OrganizationChat } from '@/app/o/[organizationId]/components/organization-sidebar/hooks/use-organization-chats'
 import { serializeOrganizationHome } from '@/app/o/[organizationId]/home/search-params'
 import { useChatSelection } from '@/app/workspace/[workspaceId]/w/components/sidebar/hooks/use-chat-selection'
-import { useFlyoutInlineRename } from '@/app/workspace/[workspaceId]/w/components/sidebar/hooks/use-flyout-inline-rename'
 import { useHoverMenu } from '@/app/workspace/[workspaceId]/w/components/sidebar/hooks/use-hover-menu'
 import {
   MothershipChatDeleteError,
@@ -17,6 +16,7 @@ import {
   useSetMothershipChatPinned,
 } from '@/hooks/queries/mothership-chats'
 import { useContextMenu } from '@/hooks/use-context-menu'
+import { useInlineRename } from '@/hooks/use-inline-rename'
 import { useFolderStore } from '@/stores/folders/store'
 
 interface UseOrganizationChatActionsProps {
@@ -52,8 +52,7 @@ export function useOrganizationChatActions({
     menuSelection?.chatIds.length === 1
       ? chats.find((chat) => chat.id === menuSelection.chatId)
       : undefined
-  const rename = useFlyoutInlineRename({
-    itemType: 'chat',
+  const rename = useInlineRename({
     onSave: async (chatId, title) => {
       try {
         await renameChat({ chatId, title })
@@ -176,7 +175,7 @@ export function useOrganizationChatActions({
   ])
 
   const startRename = useCallback(() => {
-    if (chatId && chatName !== undefined) rename.startRename({ id: chatId, name: chatName })
+    if (chatId && chatName !== undefined) rename.startRename(chatId, chatName)
   }, [chatId, chatName, rename.startRename])
 
   const togglePin = useCallback(() => {

@@ -128,7 +128,7 @@ export function ChatsSection({
   const debouncedQuery = useDebounce(query, SEARCH_DEBOUNCE_MS)
   const isSearching = isSearchOpen && query.length > 0
   const saveRename = () => {
-    void rename.saveRename()
+    void rename.submitRename()
   }
   const closeSearch = () => {
     setIsSearchOpen(false)
@@ -194,10 +194,10 @@ export function ChatsSection({
                     onSelectChat={actions.handleChatClick}
                     isMenuOpen={menuOpenChatId === chat.id}
                     isEditing={rename.editingId === chat.id}
-                    editValue={rename.value}
+                    editValue={rename.editValue}
                     inputRef={rename.inputRef}
                     isRenaming={rename.isSaving}
-                    onEditValueChange={rename.setValue}
+                    onEditValueChange={rename.setEditValue}
                     onEditKeyDown={rename.handleKeyDown}
                     onEditBlur={saveRename}
                     onContextMenu={actions.onContextMenu}
@@ -266,8 +266,8 @@ export function ChatsSection({
                       key={chat.id}
                       ref={rename.inputRef}
                       aria-label={`Rename chat ${chat.name}`}
-                      value={rename.value}
-                      onChange={(event) => rename.setValue(event.target.value)}
+                      value={rename.editValue}
+                      onChange={(event) => rename.setEditValue(event.target.value)}
                       onKeyDown={rename.handleKeyDown}
                       onBlur={saveRename}
                       disabled={rename.isSaving}
