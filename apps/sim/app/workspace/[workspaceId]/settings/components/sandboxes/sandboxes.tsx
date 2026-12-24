@@ -30,6 +30,7 @@ import {
   emptyDraft,
   extractIssues,
   SANDBOX_UPGRADE_TITLE,
+  sandboxContentsSummary,
   sandboxDeleteConfirmText,
   type SandboxDraft,
   toSubmittedLines,
@@ -356,7 +357,12 @@ export function Sandboxes() {
               key={sandbox.id}
               leading={<CodeIcon />}
               title={sandbox.name}
-              detail={`${sandbox.language === 'python' ? 'Python' : 'JavaScript'} · ${sandbox.dependencies.length} ${sandbox.dependencies.length === 1 ? 'dependency' : 'dependencies'} · ${sandbox.systemPackages.length} ${sandbox.systemPackages.length === 1 ? 'system package' : 'system packages'} · ${sandbox.cliTools.length} ${sandbox.cliTools.length === 1 ? 'managed CLI' : 'managed CLIs'}`}
+              detail={[
+                sandbox.language === 'python' ? 'Python' : 'JavaScript',
+                sandboxContentsSummary(sandbox),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
               onOpen={() => subview.open(sandbox.id)}
             />
           ))}

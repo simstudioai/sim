@@ -320,9 +320,7 @@ export function BYOKKeyManager({
           )
         })
       ) : (
-        <SettingsList title='Providers' empty='No providers'>
-          {filteredProviders.map(renderRow)}
-        </SettingsList>
+        <SettingsList empty='No providers'>{filteredProviders.map(renderRow)}</SettingsList>
       )}
 
       <BYOKProviderKeysModal

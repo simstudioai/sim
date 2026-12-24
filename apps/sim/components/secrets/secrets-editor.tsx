@@ -66,7 +66,7 @@ function SecretRowMenu({ name, onCopyName, onViewDetails, onDelete }: SecretRowM
     ...(onDelete ? [deleteAction(onDelete)] : []),
   ]
   return (
-    <div className='flex justify-center'>
+    <div className='flex justify-end'>
       <RowActionsMenu label={`Actions for ${name || 'secret'}`} actions={actions} />
     </div>
   )

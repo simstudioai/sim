@@ -165,7 +165,7 @@ export function SimLinks({ organizationId }: SimLinksProps) {
                 },
               ]
             : []),
-          ...(loadBlocked ? [] : [{ ...NEW_SIM_LINK_ACTION, id: 'create', onSelect: startCreate }]),
+          ...(data ? [{ ...NEW_SIM_LINK_ACTION, id: 'create', onSelect: startCreate }] : []),
         ]}
       />
       {links.error && (loadBlocked || !links.isFetchNextPageError) && (

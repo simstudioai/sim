@@ -26,8 +26,23 @@ export function sandboxDeleteConfirmText(name: string) {
       text: 'Function blocks that use it fail until you pick another sandbox or clear the selection.',
       error: true,
     },
-    ' This cannot be undone.',
+    ' This cannot be undone',
   ]
+}
+
+/** What a sandbox installs, naming only the kinds it has: `2 dependencies · 1 managed CLI`. */
+export function sandboxContentsSummary(
+  sandbox: Pick<Sandbox, 'dependencies' | 'systemPackages' | 'cliTools'>
+) {
+  const parts: Array<[number, string, string]> = [
+    [sandbox.dependencies.length, 'dependency', 'dependencies'],
+    [sandbox.systemPackages.length, 'system package', 'system packages'],
+    [sandbox.cliTools.length, 'managed CLI', 'managed CLIs'],
+  ]
+  return parts
+    .filter(([count]) => count > 0)
+    .map(([count, one, many]) => `${count} ${count === 1 ? one : many}`)
+    .join(' · ')
 }
 
 /** Ordered to match the Function block's own `language` dropdown. */

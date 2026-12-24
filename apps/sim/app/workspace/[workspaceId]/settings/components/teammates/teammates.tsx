@@ -238,7 +238,7 @@ export function Teammates() {
         {permissionsLoading || !permissions ? null : showNoResults && searchTerm.trim() ? (
           <EmptyLine>No matching teammates</EmptyLine>
         ) : (
-          <SettingsList title='People' empty='No teammates yet'>
+          <SettingsList empty='No teammates yet'>
             {filteredTeammates.map((teammate) => {
               const lockReason = teammate.isPending
                 ? null

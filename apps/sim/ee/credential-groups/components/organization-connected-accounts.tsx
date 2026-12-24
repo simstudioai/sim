@@ -6,6 +6,7 @@ import { useQueryStates } from 'nuqs'
 import { ResourceLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { OrganizationAccountPeople } from '@/ee/credential-groups/components/organization-account-people'
 import { OrganizationAccountProviders } from '@/ee/credential-groups/components/organization-account-providers'
 import { OrganizationAccountWorkspaceAccess } from '@/ee/credential-groups/components/organization-account-workspace-access'
@@ -53,13 +54,14 @@ export function OrganizationConnectedAccounts({
           {
             label: 'Set up',
             icon: Plus,
+            variant: 'primary',
             disabled: ensure.isPending,
             onSelect: () => ensure.mutate({ organizationId }),
           },
         ]}
       >
         {errorState}
-        <EmptyLine>No credential group yet</EmptyLine>
+        <SettingsList empty='No credential groups yet' />
       </SettingsPanel>
     )
   return (

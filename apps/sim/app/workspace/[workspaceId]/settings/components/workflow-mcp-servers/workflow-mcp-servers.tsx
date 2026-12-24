@@ -1041,7 +1041,7 @@ export function WorkflowMcpServers() {
         {!serversData || isLoading ? null : showNoResults ? (
           <EmptyLine>No matching servers</EmptyLine>
         ) : (
-          <SettingsList title='Servers' empty='No published servers yet'>
+          <SettingsList empty='No published servers yet'>
             {filteredServers.map((server) => {
               const count = server.toolCount || 0
               return (

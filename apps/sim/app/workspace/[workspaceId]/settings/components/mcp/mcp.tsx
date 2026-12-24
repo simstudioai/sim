@@ -675,7 +675,7 @@ export function MCP() {
         {!serversData || serversLoading ? null : showNoResults ? (
           <EmptyLine>No matching servers</EmptyLine>
         ) : (
-          <SettingsList title='Servers' empty='No MCP servers yet'>
+          <SettingsList empty='No MCP servers yet'>
             {filteredServers.map((server) => {
               if (!server?.id) return null
               const tools = toolsByServer[server.id] || []

@@ -522,7 +522,7 @@ export function DocumentTagsModal({
         <ChipModalHeader onClose={() => handleClose(false)}>Document tags</ChipModalHeader>
 
         <ChipModalBody>
-          <ChipModalField type='custom' title='Tags' submitOnEnter={false}>
+          <div className='px-2'>
             <ul className={activityListClass}>
               {documentTags.map((tag, index) =>
                 editingTagIndex === index ? (
@@ -574,7 +574,7 @@ export function DocumentTagsModal({
                 Add tag
               </Chip>
             )}
-          </ChipModalField>
+          </div>
         </ChipModalBody>
 
         <ChipModalFooter

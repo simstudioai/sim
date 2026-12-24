@@ -7,6 +7,7 @@ import { ManagedCliSelect } from '@/app/workspace/[workspaceId]/settings/compone
 import {
   DEPENDENCY_PLACEHOLDERS,
   LANGUAGE_OPTIONS,
+  sandboxContentsSummary,
   type SandboxDraft,
   SYSTEM_PACKAGE_PLACEHOLDER,
 } from '@/app/workspace/[workspaceId]/settings/components/sandboxes/utils'
@@ -183,11 +184,8 @@ export function SandboxStatus({
     )
   }
 
-  const dependencyCount = sandbox.dependencies.length
-  const systemPackageCount = sandbox.systemPackages.length
-  const cliToolCount = sandbox.cliTools.length
-
-  if (dependencyCount === 0 && systemPackageCount === 0 && cliToolCount === 0) {
+  const summary = sandboxContentsSummary(sandbox)
+  if (!summary) {
     return (
       <p className='text-caption text-[var(--text-muted)]'>
         No dependencies, system packages, or managed CLI tools yet
@@ -199,10 +197,7 @@ export function SandboxStatus({
 
   return (
     <>
-      <SettingsRow
-        label={STATUS_LABEL[status]}
-        description={`${dependencyCount} ${dependencyCount === 1 ? 'dependency' : 'dependencies'} · ${systemPackageCount} ${systemPackageCount === 1 ? 'system package' : 'system packages'} · ${cliToolCount} ${cliToolCount === 1 ? 'managed CLI' : 'managed CLIs'}`}
-      >
+      <SettingsRow label={STATUS_LABEL[status]} description={summary}>
         {status === 'failed' && onRetry && (
           <Tooltip.Root>
             <Tooltip.Trigger asChild tabIndex={retryDisabled ? 0 : undefined}>
