@@ -2853,12 +2853,17 @@ function buildSteps(editorWorkflowId: string | undefined) {
       area: 'state',
       page: 'org-home-recents-hover',
       path: `${org}/home`,
-      ready: shows('Launch plan'),
+      setup: connectedMailAndCalendar,
+      ready: async (page) => {
+        await shows('Launch plan')(page)
+        await shows('Weekly support summary')(page)
+        await shows('Customer call: Contoso')(page)
+      },
       act: async (page) => {
         await page.getByRole('link', { name: 'Launch plan', exact: true }).hover()
         await expect(
           page.getByRole('button', { name: 'Remove Launch plan from Recents', exact: true })
-        ).toBeVisible()
+        ).toHaveCSS('opacity', '1')
       },
     },
     {
