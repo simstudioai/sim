@@ -6,10 +6,10 @@ import {
   Chip,
   ChipCombobox,
   ChipInput,
+  ChipTextarea,
   cn,
   type ComboboxOption,
   Label,
-  Textarea,
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { LoadingStatus } from '@/components/ui/loading-status'
@@ -551,13 +551,13 @@ export function McpDeploy({
 
       <div>
         <Label className='mb-2 block pl-0.5 text-control font-medium'>Description</Label>
-        <Textarea
+        <ChipTextarea
+          rows={4}
           placeholder={
             workflowDescriptionFallback
               ? `Defaults to the workflow description: ${workflowDescriptionFallback}`
               : undefined
           }
-          className='min-h-[100px] resize-none'
           value={toolDescription}
           onChange={(e) => setToolDescription(e.target.value)}
         />
