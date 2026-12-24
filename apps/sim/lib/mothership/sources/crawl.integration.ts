@@ -81,7 +81,7 @@ import type { SourceItem } from '@/lib/mothership/generated/memory-sources'
 import { listDueAccounts } from '@/lib/mothership/sources/access-sync'
 import { sweepAccounts, withdrawAccount } from '@/lib/mothership/sources/accounts'
 import { FakeConfluence } from '@/lib/mothership/sources/confluence.test-helpers'
-import { inRequests } from '@/lib/mothership/sources/delivery'
+import { enqueueSourceDelivery, inRequests } from '@/lib/mothership/sources/delivery'
 import { FakeDrive } from '@/lib/mothership/sources/drive.test-helpers'
 import {
   addOrganization,
@@ -243,9 +243,10 @@ describe('an account that cannot be listed in time', () => {
       .where(eq(assistantSourceAccount.id, ada.accountId))
     expect(row).toMatchObject({ status: 'paused', confirmedAt: null })
     expect(memory.placesOf(ada.token)).toEqual([])
-    memory.freshUntil = null
+    expect(memory.freshUntil(ada.token)).toBeNull()
+    memory.vouches.clear()
     await list(grace)
-    expect(memory.freshUntil).not.toBeNull()
+    expect(memory.freshUntil(grace.token)).not.toBeNull()
     /** What it still has on record is no access to what is written from now on. */
     linear.addIssue({
       team: 'eng',
@@ -301,9 +302,10 @@ describe('an account that cannot be listed in time', () => {
       .from(assistantSourceAccount)
       .where(eq(assistantSourceAccount.id, ada.accountId))
     expect(row).toMatchObject({ status: 'paused', confirmedAt: null })
-    memory.freshUntil = null
+    expect(memory.freshUntil(ada.token)).toBeNull()
+    memory.vouches.clear()
     await list(grace)
-    expect(memory.freshUntil).not.toBeNull()
+    expect(memory.freshUntil(grace.token)).not.toBeNull()
   })
 
   it('is listed in full on its other sites while one of them refuses it', async () => {
@@ -688,18 +690,72 @@ describe('a listing that finds less than before', () => {
     await list(ada)
     expect(await seen()).toBe(1)
   })
+})
 
-  it('keeps the assistant relying on sources only as long as the stalest account was confirmed', async () => {
+describe('vouching for an account', () => {
+  /** A day after the account's latest listing that took away all it found gone began. */
+  const vouchable = async ({ accountId }: Bound) => {
+    const [row] = await db
+      .select({ confirmedAt: assistantSourceAccount.confirmedAt })
+      .from(assistantSourceAccount)
+      .where(eq(assistantSourceAccount.id, accountId))
+    return row.confirmedAt && new Date(row.confirmedAt.getTime() + DAY_MS).toISOString()
+  }
+
+  it('vouches for each account by its own listing, for a day from when that listing began', async () => {
     const [ada, grace] = [await addSlack(), await addSlack()]
     slack.add({ id: 'C1', name: 'general' })
-    await list(ada, grace)
-    const confirmedAt = new Date(Date.now() - 20 * HOUR_MS)
+    await list(ada)
+    const adaVouch = memory.freshUntil(ada.token)
+    expect(adaVouch).toBe(await vouchable(ada))
+    /** Ada's evidence is older than Grace's will be. */
     await db
       .update(assistantSourceAccount)
-      .set({ confirmedAt })
-      .where(eq(assistantSourceAccount.id, grace.accountId))
+      .set({ confirmedAt: new Date(Date.now() - 20 * HOUR_MS) })
+      .where(eq(assistantSourceAccount.id, ada.accountId))
+    await list(grace)
+    expect(memory.freshUntil(grace.token)).toBe(await vouchable(grace))
+    /** Nor was Ada's vouch renewed or shortened by Grace's listing. */
+    expect(memory.freshUntil(ada.token)).toBe(adaVouch)
+    const vouched = memory.requests.flatMap(({ items }) =>
+      items.flatMap((item) => (item.action === 'fresh' ? item.account : []))
+    )
+    expect(vouched).toEqual([ada.token, grace.token])
+  })
+
+  it('goes on vouching for the rest of the organization while one account is stale', async () => {
+    const [ada, grace, linus] = [await addSlack(), await addSlack(), await addSlack()]
+    slack.add({ id: 'C1', name: 'general' })
+    await list(ada, grace)
+    /** Ada's listings fell behind until her evidence ran out, and the memory's vouch lapsed. */
+    await db
+      .update(assistantSourceAccount)
+      .set({ confirmedAt: new Date(Date.now() - 25 * HOUR_MS) })
+      .where(eq(assistantSourceAccount.id, ada.accountId))
+    memory.vouches.clear()
+    /** Linus's account is told of, as one newly bound is, and has never been listed. */
+    await enqueueSourceDelivery(db, { kind: 'places', accountId: linus.accountId, runId: 'bound' })
+    await list(grace)
+    expect(memory.freshUntil(grace.token)).toBe(await vouchable(grace))
+    expect(memory.freshUntil(ada.token)).toBeNull()
+    expect(memory.accounts.has(`${organizationId}|${linus.token}`)).toBe(true)
+    expect(memory.freshUntil(linus.token)).toBeNull()
+  })
+
+  it('vouches again for an account listed after its forget, which took back the last vouch', async () => {
+    const ada = await addSlack()
+    slack.add({ id: 'C1', name: 'general' })
     await list(ada)
-    expect(memory.freshUntil).toBe(new Date(confirmedAt.getTime() + DAY_MS).toISOString())
+    const [row] = await db
+      .select()
+      .from(assistantSourceAccount)
+      .where(eq(assistantSourceAccount.id, ada.accountId))
+    await db.transaction((tx) => withdrawAccount(tx, row, 'paused'))
+    await deliverEvents()
+    expect(memory.freshUntil(ada.token)).toBeNull()
+    await list(ada)
+    expect(memory.freshUntil(ada.token)).toBe(await vouchable(ada))
+    expect(memory.placesOf(ada.token)).toEqual(['#general'])
   })
 })
 

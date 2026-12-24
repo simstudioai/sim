@@ -9,7 +9,7 @@ import { describeError } from '@sim/utils/errors'
 import { interruptibleSleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { randomInt } from '@sim/utils/random'
-import { and, asc, count, eq, gt, inArray, isNull, lt, lte, ne, or, sql } from 'drizzle-orm'
+import { and, asc, count, eq, gt, inArray, isNull, lt, lte, min, ne, or, sql } from 'drizzle-orm'
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
 import {
   accountStanding,
@@ -61,7 +61,7 @@ const MAX_SYNC_INTERVAL_MS = EVIDENCE_LIFETIME_MS / 2
 
 /**
  * When an account is listed next. One that held what it did not find renewed none of its evidence,
- * so it is listed again while that evidence still counts, and the organization keeps its trust.
+ * so it is listed again while that evidence still counts, and what it reaches stays shown.
  */
 function nextAfter(confirmedAt: Date | null, isRenewed: boolean): Date {
   const next = nextSync()
@@ -116,6 +116,44 @@ export async function listDueAccounts(limit: number, perTenant: number) {
     .limit(limit)
 }
 
+/** Within this much of its evidence running out, an account counts as close to it. */
+const CLOSE_TO_LAPSING_MS = 6 * HOUR_MS
+
+/**
+ * Logs how close the accounts are to their evidence running out, past which what only they reach is
+ * shown to nobody: how many still count, how many of those run out within
+ * {@link CLOSE_TO_LAPSING_MS}, how many ran out, how many wait for their first listing, and the least
+ * time any that counts has left. One listed as often as it should be never comes close.
+ */
+export async function reportFreshness(): Promise<void> {
+  const now = Date.now()
+  const lapsedBy = new Date(now - EVIDENCE_LIFETIME_MS)
+  const isFresh = gt(account.confirmedAt, lapsedBy)
+  const isClose = lte(account.confirmedAt, new Date(lapsedBy.getTime() + CLOSE_TO_LAPSING_MS))
+  const [[counts], [stalest]] = await Promise.all([
+    db
+      .select({
+        fresh: count(sql`CASE WHEN ${isFresh} THEN 1 END`),
+        close: count(sql`CASE WHEN ${isFresh} AND ${isClose} THEN 1 END`),
+        lapsed: count(sql`CASE WHEN ${lte(account.confirmedAt, lapsedBy)} THEN 1 END`),
+        unconfirmed: count(sql`CASE WHEN ${isNull(account.confirmedAt)} THEN 1 END`),
+      })
+      .from(account)
+      .where(eq(account.status, 'active')),
+    db
+      .select({ confirmedAt: min(account.confirmedAt) })
+      .from(account)
+      .where(and(eq(account.status, 'active'), isFresh)),
+  ])
+  const leastMs = stalest?.confirmedAt
+    ? stalest.confirmedAt.getTime() + EVIDENCE_LIFETIME_MS - now
+    : null
+  logger.info('Account freshness', {
+    ...counts,
+    leastHoursLeft: leastMs === null ? null : Math.round(leastMs / (HOUR_MS / 10)) / 10,
+  })
+}
+
 async function claimAccount(accountId: string): Promise<SourceAccountRow | undefined> {
   const now = new Date()
   const [claimed] = await db
@@ -145,7 +183,7 @@ async function release(
 
 /**
  * Lets an account go before its listing is done. Evidence it will not renew in time no longer
- * counts, and giving it up here lets the rest of the organization's go on being relied on.
+ * counts, so what was found with it is taken back rather than kept where nothing vouches for it.
  */
 async function leaveUnfinished(
   row: SourceAccountRow,
@@ -235,8 +273,8 @@ export async function syncAccountAccess(accountId: string, signal?: AbortSignal)
 /**
  * Holds off, until the provider may be asked again, the organization's other accounts at the same
  * provider and tenant, those no worker has now. One whose evidence would run out first stays due,
- * to be paused by its own try rather than leave the organization without trust. A connection that
- * names no tenant, as an Atlassian one, holds off all of the organization's at the provider.
+ * to be paused by its own try rather than wait with nothing to vouch for it. A connection that names
+ * no tenant, as an Atlassian one, holds off all of the organization's at the provider.
  */
 async function holdOffSharing(row: SourceAccountRow, until: Date): Promise<void> {
   const [kind, providerId, tenant] = row.accountToken.split(':')

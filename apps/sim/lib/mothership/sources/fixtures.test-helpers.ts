@@ -59,6 +59,8 @@ export class FakeMemory {
   accounts = new Map<string, string>()
   /** When each account was last forgotten: nothing observed before then names it again. */
   forgotten = new Map<string, string>()
+  /** Until when each account was vouched for, by organization and token. A forget takes it back. */
+  vouches = new Map<string, string>()
   /** Answers a request holding an item this picks with that status instead. */
   reject?: (item: SourceItem) => number | undefined
   /** Answers the items this picks as refused, taking nothing. */
@@ -70,7 +72,6 @@ export class FakeMemory {
   requests: SourceBatchInput[] = []
   /** Why requests broke the contract. A suite expects none. */
   invalid: string[] = []
-  freshUntil: string | null = null
   isOff = false
   status = 200
   private server?: Server
@@ -118,6 +119,7 @@ export class FakeMemory {
     this.places.clear()
     this.accounts.clear()
     this.forgotten.clear()
+    this.vouches.clear()
     this.reject = undefined
     this.refuse = undefined
     this.omit = undefined
@@ -125,7 +127,6 @@ export class FakeMemory {
     this.organizationId = undefined
     this.requests = []
     this.invalid = []
-    this.freshUntil = null
     this.isOff = false
     this.status = 200
   }
@@ -146,17 +147,23 @@ export class FakeMemory {
       this.invalid.push(`A ${item.action} for ${item.provider}, which keeps only places`)
       return 'refused'
     }
+    const accountKey = (account: string) => `${organizationId}|${account}`
+    /** As the memory does: a later time wins, so one delivered late never shortens it. */
     if (item.action === 'fresh') {
-      this.freshUntil = item.until
+      if ((this.vouches.get(accountKey(item.account)) ?? '') < item.until)
+        this.vouches.set(accountKey(item.account), item.until)
       return 'applied'
     }
     const key = (id: string) => `${organizationId}|${item.provider}|${item.tenant}|${id}`
-    const accountKey = (account: string) => `${organizationId}|${account}`
     switch (item.action) {
       case 'forget': {
         const forgottenAt = this.forgotten.get(accountKey(item.account)) ?? ''
         if (forgottenAt < item.observedAt)
           this.forgotten.set(accountKey(item.account), item.observedAt)
+        /** As the memory does: one not listed since it was forgotten loses its vouch. */
+        const lastForgotten = this.forgotten.get(accountKey(item.account)) ?? ''
+        if ((this.accounts.get(accountKey(item.account)) ?? '') <= lastForgotten)
+          this.vouches.delete(accountKey(item.account))
         /** As the memory does: only what was read until the withdrawal goes, however late it comes. */
         for (const [id, place] of this.places) {
           const seen = place.accounts.get(item.account)
@@ -259,6 +266,17 @@ export class FakeMemory {
         ])
         .sort()
     )
+  }
+
+  /**
+   * Until when what the account reaches is shown, as the memory decides: never while it has not
+   * been vouched for, nor while it is forgotten and not listed since.
+   */
+  freshUntil(token: string): string | null {
+    const key = `${this.organizationId}|${token}`
+    const forgottenAt = this.forgotten.get(key)
+    if (forgottenAt !== undefined && (this.accounts.get(key) ?? '') <= forgottenAt) return null
+    return this.vouches.get(key) ?? null
   }
 
   placesOf(token: string): string[] {

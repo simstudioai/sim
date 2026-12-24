@@ -2,7 +2,11 @@ import { createLogger } from '@sim/logger'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { getErrorMessage } from '@sim/utils/errors'
 import { dispatchBackgroundTask } from '@/lib/core/async-jobs/background-task'
-import { listDueAccounts, syncAccountAccess } from '@/lib/mothership/sources/access-sync'
+import {
+  listDueAccounts,
+  reportFreshness,
+  syncAccountAccess,
+} from '@/lib/mothership/sources/access-sync'
 import { bindEligibleAccounts, sweepAccounts } from '@/lib/mothership/sources/accounts'
 import { refreshDueItems } from '@/lib/mothership/sources/item-refresh'
 import { hasDueSource } from '@/lib/mothership/sources/items'
@@ -98,10 +102,10 @@ export async function dispatchAccessSync(accountId: string): Promise<void> {
 }
 
 /**
- * Withdraws accounts that are no longer connected, binds the crawler to new ones nobody opted out,
- * then lists those that are due. Withdrawing goes first, so what was found with a disconnected
- * account stops being readable even while listings cannot be started. Newly bound accounts start
- * within the same caps as every other listing.
+ * Reports how close accounts are to lapsing, withdraws accounts that are no longer connected, binds
+ * the crawler to new ones nobody opted out, then lists those that are due. Withdrawing goes before
+ * listing, so what was found with a disconnected account stops being readable even while listings
+ * cannot be started. Newly bound accounts start within the same caps as every other listing.
  */
 export async function sweepAccessSyncs(): Promise<{
   withdrawn: number
@@ -109,6 +113,11 @@ export async function sweepAccessSyncs(): Promise<{
   started: number
 }> {
   const startedAt = Date.now()
+  await reportFreshness().catch((error: unknown) =>
+    logger.warn('Could not tell how close accounts are to lapsing', {
+      error: getErrorMessage(error),
+    })
+  )
   const withdrawn = await sweepAccounts(startedAt + CLEARING_MS)
   /** Listings still start when no account can be bound this time. */
   const bound = await bindEligibleAccounts(startedAt + BINDING_UNTIL_MS).catch((error: unknown) => {

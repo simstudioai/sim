@@ -112,10 +112,15 @@ export const SourceItem = z.discriminatedUnion("action", [
     access,
     observedAt,
   }),
-  /** Every account in the organization was confirmed recently enough to be relied on until then. */
+  /**
+   * The account's access was confirmed recently enough to be relied on until then, at most a day
+   * ahead. What is reached through an account that isn't (never vouched for, or past it) is shown to
+   * no one, so one stale account hides only its own. A later `until` wins.
+   */
   z.strictObject({
     itemId,
     action: z.literal("fresh"),
+    account,
     until: z.iso.datetime().max(40),
   }),
   /** The account opted out, was disconnected, or its owner left: all it saw goes, and it no longer

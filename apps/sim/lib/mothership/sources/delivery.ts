@@ -10,7 +10,7 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { toRecord } from '@sim/utils/object'
 import { compareStrings, stripTrailingSlashes, truncateAtCodePoint } from '@sim/utils/string'
-import { and, asc, eq, gt, inArray, min, sql } from 'drizzle-orm'
+import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import {
   deferOutboxHandler,
@@ -134,7 +134,7 @@ const deliverySchema = z.discriminatedUnion('kind', [
     runStartedAt: observedAt.optional(),
     /** The listing's removals are done, so a place not sent is one the account no longer has. */
     complete: z.boolean().optional(),
-    /** A listing that took away all it found gone, which is what the assistant's trust rests on. */
+    /** A listing that took away all it found gone, which is what vouching for the account rests on. */
     settled: z.boolean().optional(),
     /** Where an earlier run of this delivery stopped: the tenant, the last place sent, the next page. */
     resume: z
@@ -321,7 +321,7 @@ async function deliverPlaces(
       after = places[places.length - 1].id
     }
   }
-  if (settled) await renewFreshness(organizationId, signal)
+  if (settled && runStartedAt) await vouchFor(account, runStartedAt, signal)
 }
 
 const encodedSize = (value: unknown) => Buffer.byteLength(JSON.stringify(value), 'utf8')
@@ -390,26 +390,37 @@ const nodeOf = (place: Place) => ({
 })
 
 /**
- * The assistant relies on an organization's sources for as long as its stalest evidence lasts, so
- * it stops by itself when listings do.
+ * Tells the assistant it may rely on what the account was listed to have for as long as that
+ * listing's evidence lasts, so the account stops counting by itself when its listings do, and holds
+ * back no other. A `fresh` carries no time to be put in order by, so it goes only while this listing
+ * is still the account's latest confirmation: withdrawn since, the account's forget takes back what
+ * it vouched for, and only a listing after that may vouch for it again.
  */
-async function renewFreshness(organizationId: string, signal: AbortSignal): Promise<void> {
-  const [stalest] = await db
-    .select({ confirmedAt: min(assistantSourceAccount.confirmedAt) })
-    .from(assistantSourceAccount)
-    .where(eq(assistantSourceAccount.organizationId, organizationId))
-  if (!stalest?.confirmedAt) return
-  const until = new Date(stalest.confirmedAt.getTime() + EVIDENCE_LIFETIME_MS)
+async function vouchFor(
+  {
+    id,
+    organizationId,
+    accountToken,
+  }: Pick<typeof assistantSourceAccount.$inferSelect, 'id' | 'organizationId' | 'accountToken'>,
+  confirmedAt: string,
+  signal: AbortSignal
+): Promise<void> {
+  const until = new Date(Date.parse(confirmedAt) + EVIDENCE_LIFETIME_MS)
   if (until.getTime() <= Date.now()) return
+  const [current] = await db
+    .select({ id: assistantSourceAccount.id })
+    .from(assistantSourceAccount)
+    .where(
+      and(
+        eq(assistantSourceAccount.id, id),
+        eq(assistantSourceAccount.status, 'active'),
+        eq(assistantSourceAccount.confirmedAt, new Date(confirmedAt))
+      )
+    )
+  if (!current) return
   await deliverSourceItems(
     organizationId,
-    [
-      {
-        itemId: 'fresh',
-        action: 'fresh',
-        until: until.toISOString(),
-      },
-    ],
+    [{ itemId: 'fresh', action: 'fresh', account: accountToken, until: until.toISOString() }],
     signal
   )
 }
