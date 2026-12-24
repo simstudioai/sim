@@ -82,6 +82,7 @@ async function render(blockId: string | null = savedBlock.id) {
               onBack={() => {
                 departures++
               }}
+              onCreated={() => {}}
             />
           </SettingsHeaderShell>
         </SettingsHeaderProvider>
@@ -141,6 +142,7 @@ function clickButton(text: string) {
 
 beforeEach(() => {
   vi.spyOn(toast, 'success').mockReturnValue('toast-a')
+  vi.spyOn(toast, 'error').mockReturnValue('toast-b')
   vi.useFakeTimers()
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.stubGlobal(
@@ -322,7 +324,7 @@ describe('custom block unsaved changes', () => {
     expectNavigation(true)
   })
 
-  it('saves a text edit without deleting an icon added by a background refresh', async () => {
+  it('saves a text edit without deleting an icon added by a background refresh, staying on the block', async () => {
     let submitted: UpdateCustomBlockBody | undefined
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
       if (init?.method === 'PATCH' && typeof init.body === 'string') {
@@ -346,7 +348,8 @@ describe('custom block unsaved changes', () => {
       exposedOutputs: [{ blockId: 'result', path: 'response', name: 'response' }],
       traceChildRuns: false,
     })
-    expect(departures).toBe(1)
+    expect(departures).toBe(0)
+    expectNavigation(true)
   })
 
   it('keeps the submitted custom-block snapshot stable while saving', async () => {
@@ -370,7 +373,8 @@ describe('custom block unsaved changes', () => {
       await flushMicrotasks(10)
       await vi.runOnlyPendingTimersAsync()
     })
-    expect(departures).toBe(1)
+    expect(departures).toBe(0)
+    expectNavigation(true)
   })
 
   it('retains unsaved edits and navigation protection when saving fails', async () => {

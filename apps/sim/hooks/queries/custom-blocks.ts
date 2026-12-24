@@ -81,9 +81,7 @@ export function usePublishCustomBlock() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (body: PublishCustomBlockBody) => requestJson(publishCustomBlockContract, { body }),
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: customBlockKeys.lists() })
-    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: customBlockKeys.lists() }),
   })
 }
 
@@ -92,9 +90,7 @@ export function useUpdateCustomBlock() {
   return useMutation({
     mutationFn: ({ id, ...body }: UpdateCustomBlockBody & { id: string }) =>
       requestJson(updateCustomBlockContract, { params: { id }, body }),
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: customBlockKeys.lists() })
-    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: customBlockKeys.lists() }),
   })
 }
 
