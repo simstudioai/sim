@@ -10,6 +10,7 @@ boundary as JSON-ready dicts (`Span`), so the web process never loads Presidio.
 """
 
 import time
+from itertools import accumulate
 from typing import Any
 
 import regex as regex_module
@@ -527,22 +528,29 @@ def anonymize_with_items(
     spans: list[Span],
     operators: dict[str, dict[str, Any]] | None,
 ) -> dict[str, Any]:
-    """/anonymize: mask one text from caller-supplied spans, with what was replaced."""
-    result = anonymizer.anonymize(
-        text=text,
-        analyzer_results=_recognizer_results(spans),
-        operators=build_operators(operators),
-    )
+    """/anonymize: mask one text from caller-supplied spans, a piece at a time (see
+    piecewise.split), with what was replaced at its place in the masked text."""
+    built = build_operators(operators)
+    results = [
+        anonymizer.anonymize(
+            text=piece, analyzer_results=_recognizer_results(piece_spans), operators=built
+        )
+        for piece, piece_spans in piecewise.split(text, spans)
+    ]
+    offsets = accumulate((len(result.text) for result in results), initial=0)
+    placed = list(zip(results, offsets))
     return {
-        "text": result.text,
+        "text": "".join(result.text for result in results),
+        # The anonymizer lists what it replaced from the end of its text back.
         "items": [
             {
                 "operator": item.operator,
                 "entity_type": item.entity_type,
-                "start": item.start,
-                "end": item.end,
+                "start": item.start + offset,
+                "end": item.end + offset,
                 "text": item.text,
             }
+            for result, offset in reversed(placed)
             for item in result.items
         ],
     }
