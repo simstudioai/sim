@@ -82,6 +82,11 @@ export interface NativeDocument {
    * never projected into a search or read result.
    */
   contributors?: readonly LiveContributor[] | undefined
+  /**
+   * The provider's metadata says it will refuse this account an export or download of the item.
+   * Server-only: never projected into a search or read result.
+   */
+  downloadBlocked?: true
 }
 
 /** What a person did on an item, as its source records it. */
