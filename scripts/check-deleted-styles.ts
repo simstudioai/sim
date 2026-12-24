@@ -29,8 +29,9 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const ROOT = path.resolve(import.meta.dir, '..')
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const SOURCE_FILE = /\.(?:[cm]?[jt]sx?|css)$/
 const EXCLUDED_PREFIXES = ['apps/docs/']
 
@@ -233,7 +234,7 @@ function declaredTokens(source: string): Set<string> {
   return new Set(Array.from(source.matchAll(/(?<![\w-])--([\w-]+)\s*:/g), (match) => match[1]))
 }
 
-function auditFile(file: string, source: string): Finding[] {
+export function auditFile(file: string, source: string): Finding[] {
   const findings: Finding[] = []
   const declared = declaredTokens(source)
   const inCanvas = CANVAS_PATHS.some((prefix) => file.startsWith(prefix))
