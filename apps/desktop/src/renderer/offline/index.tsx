@@ -9,6 +9,7 @@ import {
 import { observeDesktopTitleBar, type SimDesktopApi } from '@sim/desktop-bridge'
 import { createRoot } from 'react-dom/client'
 import '@/renderer/auth.css'
+import { initializeShellPage } from '@/renderer/shell'
 
 const ERROR_COPY = {
   offline: {
@@ -115,6 +116,7 @@ function OfflinePage({ isSimCloud }: OfflinePageProps) {
 const container = document.getElementById('root')
 if (!container) throw new Error('Offline page root is missing')
 {
+  void initializeShellPage()
   observeDesktopTitleBar(document.documentElement, bridge)
   const root = createRoot(container)
   root.render(<OfflinePage isSimCloud={false} />)

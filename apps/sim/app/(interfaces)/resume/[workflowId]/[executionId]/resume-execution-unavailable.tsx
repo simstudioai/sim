@@ -6,7 +6,7 @@ export function ResumeExecutionUnavailable() {
     <AuthShell>
       <AuthStatusContent title='Execution not found' description='It may have already completed.'>
         <AuthLinkButton variant='primary' href='/'>
-          Return home
+          Back to Sim
         </AuthLinkButton>
       </AuthStatusContent>
     </AuthShell>

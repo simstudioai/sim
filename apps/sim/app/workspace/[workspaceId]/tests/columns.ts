@@ -5,7 +5,7 @@ export const TEST_COLUMNS = [
   { id: 'name', header: 'Name' },
   { id: 'status', header: 'Status' },
   { id: 'cases', header: 'Cases', align: 'end', dropOrder: 3 },
-  { id: 'owner', header: 'Created by', dropOrder: 1 },
+  { id: 'owner', header: 'Owner', dropOrder: 1 },
   { id: 'lastRun', header: 'Last run', dropOrder: 4 },
   { id: 'updated', header: 'Last updated', dropOrder: 2 },
 ] as const satisfies readonly ResourceColumn[]

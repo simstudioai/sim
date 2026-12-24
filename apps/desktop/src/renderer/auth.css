@@ -2,8 +2,24 @@ html,
 body {
   margin: 0;
   padding: 0;
-  background: white;
+  background: #fff;
   color-scheme: light;
+}
+
+/* Matches the Auth canvas in each theme: the system's before the page script resolves Sim's
+   theme (so a dark user never sees a white flash), then the `dark`/`light` class it sets. */
+@media (prefers-color-scheme: dark) {
+  html:not(.light),
+  html:not(.light) body {
+    background: #141414;
+    color-scheme: dark;
+  }
+}
+
+html.dark,
+html.dark body {
+  background: #141414;
+  color-scheme: dark;
 }
 
 html {

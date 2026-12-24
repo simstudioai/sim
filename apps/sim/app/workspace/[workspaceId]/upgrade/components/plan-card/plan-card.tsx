@@ -71,7 +71,7 @@ export function UpgradePlanCard({
   return (
     <article
       className={cn(
-        'flex h-full flex-col gap-4 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-4',
+        'flex h-full flex-col gap-4 rounded-card border border-[var(--border)] bg-[var(--surface-2)] p-4',
         className
       )}
     >
@@ -83,7 +83,7 @@ export function UpgradePlanCard({
 
         <div className='flex flex-col'>
           <div className='flex items-center gap-2'>
-            <span className='text-lg text-[var(--text-primary)] tabular-nums'>{price}</span>
+            <span className='text-md text-[var(--text-primary)] tabular-nums'>{price}</span>
             {discountLabel && <Badge variant='mono'>{discountLabel}</Badge>}
           </div>
           <p className='text-sm text-[var(--text-muted)]'>{priceSubtext ?? '\u00A0'}</p>

@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 }
 
 /**
- * Return home is a document navigation: `/` is served outside the app router, by the proxy or the
+ * Back to Sim is a document navigation: `/` is served outside the app router, by the proxy or the
  * public website. Back shows only when there is a page on this site to go back to.
  */
 export default function NotFound() {
@@ -21,7 +21,7 @@ export default function NotFound() {
       >
         <NotFoundBack />
         <AuthLinkButton variant='primary' href='/'>
-          Return home
+          Back to Sim
         </AuthLinkButton>
       </AuthStatusContent>
     </AuthShell>
