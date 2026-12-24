@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { AuthButton as Chip, AuthLinkButton as ChipLink, cn } from '@sim/auth-ui'
+import { AuthButton, AuthLinkButton, cn } from '@sim/auth-ui'
 import type { EmailVerificationRoute } from '@/lib/auth/email-verification-route'
 import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
 import { buildVerifyEmailPath } from '@/app/(auth)/auth-redirect'
@@ -55,9 +55,12 @@ export function CredentialGroupLinkActions({
     >
       <div className='au:flex au:gap-2'>
         {slackHref && (
-          <ChipLink href={slackHref} variant={slackPrimary || connected ? 'primary' : undefined}>
+          <AuthLinkButton
+            href={slackHref}
+            variant={slackPrimary || connected ? 'primary' : undefined}
+          >
             Return to Slack
-          </ChipLink>
+          </AuthLinkButton>
         )}
         {children}
       </div>
@@ -117,11 +120,11 @@ export function UnavailableInvitation({
           className='au:mt-6'
         >
           {action ? (
-            <ChipLink href={action.href} variant='primary'>
+            <AuthLinkButton href={action.href} variant='primary'>
               {action.label}
-            </ChipLink>
+            </AuthLinkButton>
           ) : (
-            !slackHref && <ChipLink href={APP_ENTRY_PATH}>Open Sim</ChipLink>
+            !slackHref && <AuthLinkButton href={APP_ENTRY_PATH}>Open Sim</AuthLinkButton>
           )}
         </CredentialGroupLinkActions>
       </div>
@@ -360,9 +363,9 @@ export function ConnectConfirm({
       />
       <form action={action} method='post' className='au:mt-[var(--auth-group-gap)]'>
         <CredentialGroupLinkActions slackHref={slackHref}>
-          <Chip type='submit' variant='primary'>
+          <AuthButton type='submit' variant='primary'>
             {verb} {integration}
-          </Chip>
+          </AuthButton>
         </CredentialGroupLinkActions>
       </form>
     </CredentialGroupPageShell>
@@ -391,9 +394,9 @@ export function ChooseConnectOption({
       />
       <div className='au:mt-[var(--auth-group-gap)] au:flex au:flex-col au:gap-2'>
         {options.map((option) => (
-          <ChipLink key={option.id} href={option.href}>
+          <AuthLinkButton key={option.id} href={option.href}>
             {option.label}
-          </ChipLink>
+          </AuthLinkButton>
         ))}
       </div>
       {slackHref && (

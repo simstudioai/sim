@@ -1,6 +1,7 @@
 'use client'
 
 import { memo, useId, useMemo, useState } from 'react'
+import { formatCount } from '@sim/utils/formatting'
 import { cn } from '../../lib/cn'
 import { EmptyLine } from '../empty-line/empty-line'
 import { ChartDataTable } from './data-table'
@@ -90,7 +91,7 @@ function formatBarValue(
   if (suffix === 'latency') return formatChartLatency(value)
   if (suffix.includes('ms')) return `${Math.round(value)}ms`
   if (suffix === 'credits' && !exact) return formatChartCompactNumber(value)
-  return `${Math.round(value).toLocaleString()}${suffix === 'credits' ? '' : (unit ?? '')}`
+  return `${formatCount(Math.round(value))}${suffix === 'credits' ? '' : (unit ?? '')}`
 }
 
 /** Discrete time buckets using the shared chart geometry and tooltip; one layer or a stack. */

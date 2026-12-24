@@ -1,4 +1,4 @@
-import { AuthLinkButton as ChipLink } from '@sim/auth-ui'
+import { AuthLinkButton } from '@sim/auth-ui'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { isHosted } from '@/lib/core/config/env-flags'
@@ -31,10 +31,10 @@ export default async function SlackInstallPage({ params }: SlackInstallPageProps
           in Slack in their Sim organization.
         </p>
         <div className='au:flex au:gap-2'>
-          <ChipLink variant='primary' href={slackUrl.href}>
+          <AuthLinkButton variant='primary' href={slackUrl.href}>
             Open Slack
-          </ChipLink>
-          <ChipLink href={APP_ENTRY_PATH}>Open Sim</ChipLink>
+          </AuthLinkButton>
+          <AuthLinkButton href={APP_ENTRY_PATH}>Open Sim</AuthLinkButton>
         </div>
       </div>
     </AuthShell>

@@ -1,4 +1,4 @@
-import { AuthLinkButton as ChipLink } from '@sim/auth-ui'
+import { AuthLinkButton } from '@sim/auth-ui'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { getSession } from '@/lib/auth'
@@ -37,15 +37,17 @@ export default async function SlackSearchOnboardingPage({
             question in the same Slack thread.
           </p>
           <div className='au:flex au:gap-2'>
-            <ChipLink
+            <AuthLinkButton
               variant='primary'
               href={buildAuthCrossLink('/signup', { callbackUrl, isInviteFlow: false })}
             >
               Create account
-            </ChipLink>
-            <ChipLink href={buildAuthCrossLink('/login', { callbackUrl, isInviteFlow: false })}>
+            </AuthLinkButton>
+            <AuthLinkButton
+              href={buildAuthCrossLink('/login', { callbackUrl, isInviteFlow: false })}
+            >
               Sign in
-            </ChipLink>
+            </AuthLinkButton>
           </div>
           <p className='au:text-[var(--auth-secondary)] au:text-body'>
             Your organization's invitation and SSO requirements still apply.

@@ -1,11 +1,5 @@
 import { useState } from 'react'
-import {
-  AuthButton as Chip,
-  AuthRoot,
-  AuthShellView,
-  AuthStatusContent as StatusPageContent,
-  AuthTextLink,
-} from '@sim/auth-ui'
+import { AuthButton, AuthRoot, AuthShellView, AuthStatusContent, AuthTextLink } from '@sim/auth-ui'
 import { observeDesktopTitleBar, type SimDesktopApi } from '@sim/desktop-bridge'
 import { createRoot } from 'react-dom/client'
 import '@/renderer/auth.css'
@@ -82,7 +76,7 @@ function OfflinePage({ isSimCloud }: OfflinePageProps) {
           </AuthTextLink>
         }
       >
-        <StatusPageContent
+        <AuthStatusContent
           titleId='title'
           title={copy.title}
           description={copy.message}
@@ -96,18 +90,18 @@ function OfflinePage({ isSimCloud }: OfflinePageProps) {
             </p>
           }
         >
-          <Chip fullWidth id='retry' variant='primary' onClick={() => bridge?.offlineRetry()}>
+          <AuthButton fullWidth id='retry' variant='primary' onClick={() => bridge?.offlineRetry()}>
             Retry
-          </Chip>
+          </AuthButton>
           {isSimCloud ? (
-            <Chip fullWidth id='status' onClick={checkStatus}>
+            <AuthButton fullWidth id='status' onClick={checkStatus}>
               Check status
-            </Chip>
+            </AuthButton>
           ) : null}
-          <Chip fullWidth variant='ghost' id='server' onClick={() => bridge?.server?.open()}>
+          <AuthButton fullWidth variant='ghost' id='server' onClick={() => bridge?.server?.open()}>
             Change server
-          </Chip>
-        </StatusPageContent>
+          </AuthButton>
+        </AuthStatusContent>
       </AuthShellView>
     </AuthRoot>
   )

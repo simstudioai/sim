@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { AuthButton as Chip } from '@sim/auth-ui'
+import { AuthButton } from '@sim/auth-ui'
 import { getErrorMessage } from '@sim/utils/errors'
 import { startDesktopSourceBrowser } from '@/lib/desktop/source-browser'
 import { DesktopHandoffShell } from '@/app/desktop/components/desktop-handoff-shell'
@@ -29,7 +29,7 @@ export function SourceConnectLauncher({ requestId, state, port }: SourceConnectL
       description={error ?? "Continue here. You'll return to the Sim desktop app when you're done."}
     >
       {error && (
-        <Chip
+        <AuthButton
           onClick={() =>
             window.location.replace(
               `${buildConnectCompletePath(state, port)}&error=connection_failed`
@@ -37,7 +37,7 @@ export function SourceConnectLauncher({ requestId, state, port }: SourceConnectL
           }
         >
           Back to Sim
-        </Chip>
+        </AuthButton>
       )}
     </DesktopHandoffShell>
   )

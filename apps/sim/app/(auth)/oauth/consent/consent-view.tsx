@@ -1,6 +1,6 @@
 'use client'
 
-import { AuthAccountMenu, AuthButton as Chip, AuthIcon } from '@sim/auth-ui'
+import { AuthAccountMenu, AuthButton, AuthIcon } from '@sim/auth-ui'
 import { getErrorMessage } from '@sim/utils/errors'
 import {
   OAUTH_SCOPE_DESCRIPTIONS,
@@ -175,7 +175,7 @@ export function OAuthConsentView({
           >
             Allow
           </AuthSubmitButton>
-          <Chip
+          <AuthButton
             type='button'
             variant='border'
             fullWidth
@@ -184,7 +184,7 @@ export function OAuthConsentView({
             onClick={() => decide(false)}
           >
             {consent.isPending && consent.variables === false ? 'Declining…' : 'Deny'}
-          </Chip>
+          </AuthButton>
         </div>
         {(consent.isError || switchAccount.isError) && (
           <div role='alert'>

@@ -69,25 +69,6 @@ export function sanitizePathSegment(name: string): string {
   return name.replace(/[^\p{L}\p{N}\-_]/gu, '-').replace(/-+/g, '-')
 }
 
-/**
- * Downloads a file to the user's device.
- */
-export function downloadFile(
-  content: Blob | string,
-  filename: string,
-  mimeType = 'application/json'
-): void {
-  const blob = content instanceof Blob ? content : new Blob([content], { type: mimeType })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  document.body.appendChild(a)
-  a.click()
-  document.body.removeChild(a)
-  URL.revokeObjectURL(url)
-}
-
 /** An item a bulk action could not finish, and why. */
 export interface FailedItem {
   name: string

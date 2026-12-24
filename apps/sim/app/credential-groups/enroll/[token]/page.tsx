@@ -1,10 +1,5 @@
 import { Suspense } from 'react'
-import {
-  AuthButton as Chip,
-  AuthLinkButton as ChipLink,
-  AuthResourceRow,
-  AuthSection as SettingsSection,
-} from '@sim/auth-ui'
+import { AuthButton, AuthLinkButton, AuthResourceRow, AuthSection } from '@sim/auth-ui'
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
@@ -124,7 +119,7 @@ function EnrollmentLinkProblem({
               description='Links last an hour. Start again to continue.'
             />
             <CredentialGroupLinkActions slackHref={slackHref} className='au:mt-6'>
-              <ChipLink
+              <AuthLinkButton
                 href={buildCredentialGroupConnectPath({
                   ...outcome.connect,
                   returnTo,
@@ -132,7 +127,7 @@ function EnrollmentLinkProblem({
                 variant='primary'
               >
                 Start again
-              </ChipLink>
+              </AuthLinkButton>
             </CredentialGroupLinkActions>
           </div>
         </PageShell>
@@ -178,7 +173,7 @@ function UnavailableSearchConnection({
         align='end'
         className='au:mt-[var(--auth-group-gap)]'
       >
-        {!slackHref && <ChipLink href={returnHref}>{returnLabel}</ChipLink>}
+        {!slackHref && <AuthLinkButton href={returnHref}>{returnLabel}</AuthLinkButton>}
       </CredentialGroupLinkActions>
     </PageShell>
   )
@@ -404,7 +399,7 @@ export default async function CredentialGroupEnrollmentPage({
       />
 
       <div className='au:mt-[var(--auth-group-gap)]'>
-        <SettingsSection title='Accounts'>
+        <AuthSection title='Accounts'>
           <div className='au:space-y-2'>
             {visibleOptions.map((option) => {
               const ProviderIcon = getCredentialGroupProviderService(option.provider).icon
@@ -468,7 +463,7 @@ export default async function CredentialGroupEnrollmentPage({
                 )
               })}
           </div>
-        </SettingsSection>
+        </AuthSection>
         {focused ? (
           <CredentialGroupLinkActions
             slackHref={slackHref}
@@ -477,9 +472,9 @@ export default async function CredentialGroupEnrollmentPage({
             className='au:mt-[var(--auth-group-gap)]'
           >
             {!slackHref && focusedOrigin !== 'connect' && (
-              <ChipLink href={returnHref} variant={focusedConnected ? 'primary' : undefined}>
+              <AuthLinkButton href={returnHref} variant={focusedConnected ? 'primary' : undefined}>
                 {returnLabel}
-              </ChipLink>
+              </AuthLinkButton>
             )}
           </CredentialGroupLinkActions>
         ) : (
@@ -489,9 +484,13 @@ export default async function CredentialGroupEnrollmentPage({
             className='au:mt-[var(--auth-group-gap)]'
           >
             <CredentialGroupLinkActions slackHref={slackHref} align='end'>
-              <Chip type='submit' variant='primary' disabled={enrollment.status === 'completed'}>
+              <AuthButton
+                type='submit'
+                variant='primary'
+                disabled={enrollment.status === 'completed'}
+              >
                 {enrollment.status === 'completed' ? 'Submitted' : 'Submit'}
-              </Chip>
+              </AuthButton>
             </CredentialGroupLinkActions>
           </form>
         )}

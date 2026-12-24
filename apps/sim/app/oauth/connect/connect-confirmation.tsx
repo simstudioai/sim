@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { AuthButton as Chip, AuthIdentity } from '@sim/auth-ui'
+import { AuthButton, AuthIdentity } from '@sim/auth-ui'
 import { isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import { startCredentialConnectionContract } from '@/lib/api/contracts/credentials'
@@ -66,14 +66,14 @@ export function ConnectConfirmation({
           : `Continue to ${serviceName} to approve access for this workspace connection.`
       }
     >
-      <Chip
+      <AuthButton
         fullWidth
         variant='primary'
         loading={status === 'working'}
         onClick={() => void connect()}
       >
         {status === 'error' ? 'Try again' : 'Continue'}
-      </Chip>
+      </AuthButton>
     </DesktopHandoffShell>
   )
 }

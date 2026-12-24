@@ -7,6 +7,7 @@ import {
   getChildFolders,
   getFolderById,
 } from '@/lib/folders/tree'
+import { saveBlob } from '@/lib/uploads/client/download'
 import { loadImportExport } from '@/lib/workflows/operations/load-import-export'
 import { toastFailedItems } from '@/app/workspace/[workspaceId]/w/hooks/toast-failed-items'
 import { useFolderMap } from '@/hooks/queries/folders'
@@ -53,7 +54,7 @@ export function useExportFolder({ workspaceId, folderId, onSuccess }: UseExportF
 
     setIsExporting(true)
     try {
-      const { downloadFile, exportFolderToZip, fetchWorkflowsForExport, sanitizePathSegment } =
+      const { exportFolderToZip, fetchWorkflowsForExport, sanitizePathSegment } =
         await loadImportExport()
       const folder = getFolderById(folders, folderId)
 
@@ -100,7 +101,7 @@ export function useExportFolder({ workspaceId, folderId, onSuccess }: UseExportF
       toastFailedItems('export', failed, workflowsToExport.length)
       if (failed.length === workflowsToExport.length) return
 
-      downloadFile(zipBlob, `${sanitizePathSegment(folder.name)}-export.zip`, 'application/zip')
+      saveBlob(zipBlob, `${sanitizePathSegment(folder.name)}-export.zip`)
 
       const { clearSelection } = useFolderStore.getState()
       clearSelection()
