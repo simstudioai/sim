@@ -134,12 +134,12 @@ function warnRichMarkdownPasteLimit(reason?: 'paste' | 'formatting') {
 }
 
 /**
- * The editor's reading column — the centered, padded surface both the live editor and the read-only
- * {@link ReadOnlyPlaceholder} render into, so the two are geometrically identical and the placeholder →
- * live swap never reflows. Shared as one constant to keep them in lockstep.
+ * The editor's surface on the page's text edge, as wide as every other file kind — the surface both
+ * the live editor and the read-only {@link ReadOnlyPlaceholder} render into, so the two are
+ * geometrically identical and the placeholder → live swap never reflows.
  */
 const EDITOR_SURFACE_CLASS = cn(
-  'mx-auto flex w-full max-w-reading flex-1 flex-col px-8 py-6 selection:bg-[var(--selection-bg)] selection:text-[var(--text-primary)]'
+  'flex w-full flex-1 flex-col px-4 py-6 selection:bg-[var(--selection-bg)] selection:text-[var(--text-primary)] md:px-page-inline'
 )
 
 /** ProseMirror block positions do not correspond to markdown source line numbers. */
