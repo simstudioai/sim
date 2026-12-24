@@ -58,8 +58,14 @@ const GEOMETRY: PeopleChartGeometry = {
  * three times the 16px text overflow band: at 16px a name cut by the edge still reads as a hard
  * cut, since the chart's names and lines are larger than a clipped label's last letters.
  */
-const CHART_FADE_CLASS =
-  '[mask-composite:intersect] [mask-image:linear-gradient(to_right,transparent,black_48px,black_calc(100%_-_48px),transparent),linear-gradient(to_bottom,transparent,black_48px,black_calc(100%_-_48px),transparent)]'
+const CHART_FADE_X_CLASS =
+  '[mask-image:linear-gradient(to_right,transparent,black_48px,black_calc(100%_-_48px),transparent)]'
+/**
+ * The top and bottom fade, on an element inside the side fade's: two nested single-layer masks
+ * multiply, so the corners fade too, with no reliance on `mask-composite`.
+ */
+const CHART_FADE_Y_CLASS =
+  '[mask-image:linear-gradient(to_bottom,transparent,black_48px,black_calc(100%_-_48px),transparent)]'
 const MAX_ZOOM = 1.5
 /** The farthest out the camera goes, for an organization of thousands. */
 const MIN_ZOOM = 0.04
@@ -475,6 +481,27 @@ function createWebView(
         zoom
       )
     }
+    // Someone in the "No manager" list is shown beside everyone else at the top, when they all fit
+    // legibly, so no other team's lead opens cut off by the edge.
+    if (layout.listed[index] && tree.parent[index] === -1 && layout.unmanaged) {
+      let minX = Number.POSITIVE_INFINITY
+      let maxX = Number.NEGATIVE_INFINITY
+      let minY = layout.unmanaged.y
+      let maxY = y[index]
+      for (let node = 0; node < x.length; node++) {
+        if (tree.parent[node] !== -1 || Number.isNaN(x[node])) continue
+        const row = layout.listed[node] === 1
+        minX = Math.min(minX, x[node] - (row ? MARK / 2 : WIDTH_SM / 2))
+        maxX = Math.max(maxX, x[node] + (row ? GEOMETRY.rowReach : WIDTH_SM / 2))
+        minY = Math.min(minY, y[node] - MARK / 2)
+        maxY = Math.max(maxY, y[node] + MARK / 2 + (row ? 0 : GAP_ITEM + NAME_LEADING))
+      }
+      const rootsWidth = maxX - minX + 2 * MARGIN
+      const rootsHeight = maxY - minY + 2 * MARGIN
+      const ceiling = keepZoom ? Math.max(camera.zoom, PEOPLE_ZOOM) : 1
+      const zoom = Math.min(ceiling, width / rootsWidth, height / rootsHeight)
+      if (zoom >= LEGIBLE_ZOOM) return at((minX + maxX) / 2, (minY + maxY) / 2, zoom)
+    }
     if (layout.listed[index]) {
       const zoom = Math.min(MAX_ZOOM, keepZoom ? Math.max(camera.zoom, PEOPLE_ZOOM) : 1)
       // A row is centred on its line, or, in an area narrower than the row, starts near the edge.
@@ -838,7 +865,7 @@ const PersonNode = memo(function PersonNode({
         focusRingOutsetClass,
         row
           ? cn('-mt-3 -ml-3 w-max flex-row gap-2 text-start', focused ? 'max-w-84' : 'max-w-53')
-          : cn('flex-col items-center gap-0.5 text-center', focused ? '-mt-4 w-45' : '-mt-3 w-26'),
+          : cn('flex-col items-center text-center', focused ? '-mt-4 w-45' : '-mt-3 w-26'),
         focused && 'z-10'
       )}
       aria-current={focused || undefined}
@@ -863,7 +890,11 @@ const PersonNode = memo(function PersonNode({
           // A name with no room beside its neighbours shows only while its person is
           // pointed at or focused, and takes no pointer until then.
           'pointer-events-auto flex max-w-full min-w-0 [[data-quiet]:not(:hover):not(:focus-visible)>&]:opacity-0 [[data-quiet]:not(:hover)>&]:pointer-events-none',
-          row ? 'flex-row items-baseline gap-2' : 'flex-col items-center gap-0.5'
+          // A lead's label is one solid block from its avatar down, so the line to its team starts
+          // under the text rather than running through it.
+          row
+            ? 'flex-row items-baseline gap-2'
+            : 'flex-col items-center gap-0.5 rounded-md bg-[var(--bg)] pt-0.5'
         )}
       >
         <span
@@ -1011,12 +1042,12 @@ export function PeopleWeb({
   }
 
   return (
-    <section aria-label='Org chart' className='flex min-h-0 flex-1'>
+    <section aria-label='Org chart' className={cn('flex min-h-0 flex-1', CHART_FADE_X_CLASS)}>
       <div
         ref={viewport}
         className={cn(
           'relative min-w-0 flex-1 cursor-grab touch-none overflow-hidden select-none active:cursor-grabbing',
-          CHART_FADE_CLASS
+          CHART_FADE_Y_CLASS
         )}
       >
         <canvas ref={canvas} className='absolute inset-0 size-full' />
