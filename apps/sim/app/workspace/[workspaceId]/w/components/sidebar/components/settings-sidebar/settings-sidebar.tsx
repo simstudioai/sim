@@ -1,32 +1,21 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  Badge,
-  Chip,
-  chipContentIconClass,
-  chipVariants,
-  cn,
-  OverflowText,
-  scrollFadeAttributes,
-  scrollFadeClass,
-  Section,
-  useScrollEdges,
-} from '@sim/emcn'
-import { Building, ChevronLeft, Lock } from '@sim/emcn/icons'
-import { useParams, usePathname, useRouter } from 'next/navigation'
+import { useMemo } from 'react'
+import { Badge, chipContentIconClass, cn } from '@sim/emcn'
+import { Building, Lock } from '@sim/emcn/icons'
+import { useParams, usePathname } from 'next/navigation'
 import { useWorkspaceAccessRequestFeatures } from '@/components/access-requests/permission-access-boundary'
 import {
-  type DesktopSettingsSurface,
   getOrganizationSettingsHref,
   getSettingsPermissionConfigKey,
   isSelfHostedOverrideEnabled,
   ORGANIZATION_PLANE_UNIFIED_SECTIONS,
 } from '@/components/settings/navigation'
-import { SettingsIntentLink } from '@/components/settings/settings-intent-link'
 import { useSettingsNavigationState } from '@/components/settings/settings-navigation-provider'
-import { usePendingSettingsSelection } from '@/components/settings/use-pending-settings-selection'
-import { useScrollActiveIntoView } from '@/components/settings/use-scroll-active-into-view'
+import {
+  SettingsSidebar as SharedSettingsSidebar,
+  type SettingsSidebarItem,
+} from '@/components/settings/settings-sidebar'
 import { useSession } from '@/lib/auth/client'
 import { getSubscriptionAccessState } from '@/lib/billing/client'
 import { canViewWorkspaceBillingSettings } from '@/lib/billing/workspace-permissions'
@@ -41,49 +30,29 @@ import {
   sectionConfig,
   type SettingsSection,
 } from '@/app/workspace/[workspaceId]/settings/navigation'
-import { SidebarTooltip } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-tooltip'
-import {
-  SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
-  SIDEBAR_DIVIDER_PAD_BELOW_CLASS,
-  SIDEBAR_ITEM_GAP_CLASS,
-  SIDEBAR_RAIL_CHIP_CLASS,
-  SIDEBAR_SECTION_GAP_CLASS,
-} from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
 import { useForkingAvailable } from '@/hooks/queries/fork-availability'
 import { useInboxConfig } from '@/hooks/queries/inbox'
 import { useUserPermissionConfig } from '@/hooks/queries/permission-groups'
+import { useHydrated } from '@/hooks/use-hydrated'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { useSettingsNavigation } from '@/hooks/use-settings-navigation'
-import { useSidebarSectionCollapse } from '@/hooks/use-sidebar-section-collapse'
-import { useSettingsDirtyStore } from '@/stores/settings/dirty/store'
 
 interface SettingsSidebarProps {
   isCollapsed?: boolean
   showCollapsedTooltips?: boolean
 }
 
+/** The workspace plane's settings sidebar: which sections this viewer sees, drawn by the shared one. */
 export function SettingsSidebar({
   isCollapsed = false,
   showCollapsedTooltips = false,
 }: SettingsSidebarProps) {
-  const scrollContainerRef = useRef<HTMLDivElement>(null)
-  const scrollContentRef = useRef<HTMLDivElement>(null)
-
   const params = useParams()
   const workspaceId = params.workspaceId as string
   const pathname = usePathname()
-  const router = useRouter()
-
-  const requestLeave = useSettingsDirtyStore((s) => s.requestLeave)
-
-  const scrollEdges = useScrollEdges(scrollContainerRef, {
-    contentRef: scrollContentRef,
-    enabled: !isCollapsed,
-  })
-  const [desktopSurfaces, setDesktopSurfaces] = useState<Record<DesktopSettingsSurface, boolean>>({
-    settings: false,
-    browser: false,
-  })
+  const hydrated = useHydrated()
+  const { signalIntent } = useSettingsNavigationState()
+  const { getSettingsHref } = useSettingsNavigation()
 
   const { data: session } = useSession()
   const hostContext = useWorkspaceHostContext()
@@ -132,8 +101,10 @@ export function SettingsSidebar({
         return Boolean(hostContext.hostOrganizationId)
       }
 
-      if (item.requiresDesktopSurface && !desktopSurfaces[item.requiresDesktopSurface]) {
-        return false
+      if (item.requiresDesktopSurface) {
+        const available =
+          item.requiresDesktopSurface === 'browser' ? hasBrowserAgent() : hasDesktopSettings()
+        if (!hydrated || !available) return false
       }
 
       if (item.hideWhenBillingDisabled && !billingEnabled) {
@@ -233,7 +204,7 @@ export function SettingsSidebar({
     isSuperUser,
     forkingAvailable,
     canAdminWorkspace,
-    desktopSurfaces,
+    hydrated,
   ])
 
   const segments = pathname?.split('/') ?? []
@@ -241,191 +212,63 @@ export function SettingsSidebar({
   const routeSegment = settingsIndex !== -1 ? segments[settingsIndex + 1] : undefined
   const routeSection: SettingsSection =
     (routeSegment && resolveSettingsSection(routeSegment)?.id) || 'general'
-  const { activeSection, navigateToSection } = usePendingSettingsSelection(routeSection)
-  const { signalIntent } = useSettingsNavigationState()
-  const activeGroupKey = navigationItems.find((item) => item.id === activeSection)?.section
-  const activeGroupTitle = sectionConfig.find(({ key }) => key === activeGroupKey)?.title
-  const sectionCollapse = useSidebarSectionCollapse(
-    isCollapsed,
-    'settings',
-    activeGroupTitle ? { id: activeSection, title: activeGroupTitle } : null
-  )
 
-  const { popSettingsReturnUrl, getSettingsHref } = useSettingsNavigation()
-
-  const handleBack = useCallback(() => {
-    requestLeave(() => {
-      router.push(popSettingsReturnUrl(`/workspace/${workspaceId}`))
+  const items: SettingsSidebarItem<SettingsSection>[] = navigationItems
+    .sort((left, right) => left.order - right.order)
+    .map((item) => {
+      const accessFeature = getSettingsPermissionConfigKey(item.id)
+      const permissionRestricted = accessFeature ? permissionConfig[accessFeature] : false
+      const isLocked =
+        !isSelfHostedOverrideEnabled(item.selfHostedOverride, deployment) &&
+        item.requiresMax &&
+        (item.id === 'inbox' ? !inboxEntitled : !subscriptionAccess.hasUsableMaxAccess)
+      return {
+        id: item.id,
+        label: item.label,
+        icon: item.icon,
+        group: item.section,
+        ariaLabel: permissionRestricted ? `${item.label}: access required` : undefined,
+        trailing: (
+          <>
+            {permissionRestricted && (
+              <Lock
+                className={cn('sidebar-collapse-hide ml-auto', chipContentIconClass)}
+                aria-hidden
+              />
+            )}
+            {isLocked && (
+              <Badge variant='mono' className='sidebar-collapse-hide ml-auto shrink-0'>
+                Max
+              </Badge>
+            )}
+          </>
+        ),
+      }
     })
-  }, [requestLeave, router, popSettingsReturnUrl, workspaceId])
-
-  useScrollActiveIntoView(scrollContainerRef, activeSection)
-
-  useEffect(() => {
-    setDesktopSurfaces({
-      settings: hasDesktopSettings(),
-      browser: hasBrowserAgent(),
+  if (organizationSettingsId) {
+    items.push({
+      id: 'organization',
+      label: 'Organization settings',
+      icon: Building,
+      group: 'workspace',
+      href: getOrganizationSettingsHref(organizationSettingsId, 'members'),
     })
-  }, [])
+  }
 
   return (
-    <>
-      <div
-        className={cn(
-          SIDEBAR_SECTION_GAP_CLASS,
-          SIDEBAR_ITEM_GAP_CLASS,
-          SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
-          'flex shrink-0 flex-col px-2'
-        )}
-      >
-        <SidebarTooltip label='Back' enabled={showCollapsedTooltips}>
-          <Chip
-            fullWidth
-            leftIcon={ChevronLeft}
-            onClick={handleBack}
-            className={SIDEBAR_RAIL_CHIP_CLASS}
-          >
-            <span className='sidebar-collapse-hide'>Back</span>
-          </Chip>
-        </SidebarTooltip>
-      </div>
-
-      <div
-        ref={isCollapsed ? undefined : scrollContainerRef}
-        className={cn(
-          SIDEBAR_DIVIDER_PAD_BELOW_CLASS,
-          SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
-          scrollFadeClass,
-          'flex flex-1 scroll-py-4 flex-col overflow-x-hidden overflow-y-auto'
-        )}
-        {...scrollFadeAttributes(scrollEdges)}
-      >
-        {/* The extra bottom padding outlasts the 16px edge fade, so the last item clears the footer. */}
-        <div ref={scrollContentRef} className='flex flex-col pb-2'>
-          {sectionConfig
-            .map(({ key, title }) => ({
-              key,
-              title,
-              items: navigationItems
-                .filter((item) => item.section === key)
-                .sort((left, right) => left.order - right.order),
-            }))
-            .filter(
-              ({ key, items }) =>
-                items.length > 0 || (key === 'organization' && organizationSettingsId)
-            )
-            .map(({ key, title, items: sectionItems }, index) => (
-              <Section
-                key={key}
-                label={title}
-                labelClassName='sidebar-collapse-hide'
-                empty={null}
-                collapse={sectionCollapse(title)}
-                className={cn(index > 0 && SIDEBAR_SECTION_GAP_CLASS, 'shrink-0')}
-              >
-                <div className={cn(SIDEBAR_ITEM_GAP_CLASS, 'flex flex-col px-2')}>
-                  {key === 'organization' && organizationSettingsId && (
-                    <SidebarTooltip label='Organization' enabled={showCollapsedTooltips}>
-                      <SettingsIntentLink
-                        data-settings-navigation='managed'
-                        href={getOrganizationSettingsHref(organizationSettingsId, 'members')}
-                        className={cn(chipVariants({ fullWidth: true }), SIDEBAR_RAIL_CHIP_CLASS)}
-                        onNavigate={(event) => {
-                          const { isDirty, navigationBlocked } = useSettingsDirtyStore.getState()
-                          if (!isDirty && !navigationBlocked) return
-                          event.preventDefault()
-                          requestLeave(() =>
-                            router.push(
-                              getOrganizationSettingsHref(organizationSettingsId, 'members')
-                            )
-                          )
-                        }}
-                      >
-                        <Building className={chipContentIconClass} />
-                        <OverflowText label='Organization' className='sidebar-collapse-hide' />
-                      </SettingsIntentLink>
-                    </SidebarTooltip>
-                  )}
-                  {sectionItems.map((item) => {
-                    const Icon = item.icon
-                    const active = activeSection === item.id
-                    const accessFeature = getSettingsPermissionConfigKey(item.id)
-                    const permissionRestricted = accessFeature
-                      ? permissionConfig[accessFeature]
-                      : false
-                    const section = item.id as SettingsSection
-                    const href = getSettingsHref({ section })
-                    const selfHostedUnlocked = isSelfHostedOverrideEnabled(
-                      item.selfHostedOverride,
-                      deployment
-                    )
-                    const isLocked =
-                      !selfHostedUnlocked &&
-                      item.requiresMax &&
-                      (item.id === 'inbox'
-                        ? !inboxEntitled
-                        : !subscriptionAccess.hasUsableMaxAccess)
-                    const content = (
-                      <>
-                        <Icon className={chipContentIconClass} />
-                        <OverflowText
-                          label={item.label}
-                          className='sidebar-collapse-hide'
-                          tooltipEnabled={!showCollapsedTooltips}
-                        />
-                        {permissionRestricted && (
-                          <Lock
-                            className={cn('sidebar-collapse-hide ml-auto', chipContentIconClass)}
-                            aria-hidden
-                          />
-                        )}
-                        {isLocked && (
-                          <Badge variant='mono' className='sidebar-collapse-hide ml-auto shrink-0'>
-                            Max
-                          </Badge>
-                        )}
-                      </>
-                    )
-
-                    return (
-                      <SidebarTooltip
-                        key={item.id}
-                        label={item.label}
-                        enabled={showCollapsedTooltips}
-                      >
-                        <SettingsIntentLink
-                          data-settings-navigation='managed'
-                          href={href}
-                          replace
-                          scroll={false}
-                          aria-current={active ? 'page' : undefined}
-                          aria-label={
-                            permissionRestricted ? `${item.label}: access required` : undefined
-                          }
-                          className={cn(
-                            chipVariants({ active, fullWidth: true }),
-                            SIDEBAR_RAIL_CHIP_CLASS
-                          )}
-                          onIntent={() => !permissionRestricted && signalIntent(section)}
-                          onNavigate={(event) => {
-                            if (active) {
-                              event.preventDefault()
-                              return
-                            }
-                            event.preventDefault()
-                            requestLeave(() => navigateToSection(section, href))
-                          }}
-                        >
-                          {content}
-                        </SettingsIntentLink>
-                      </SidebarTooltip>
-                    )
-                  })}
-                </div>
-              </Section>
-            ))}
-        </div>
-      </div>
-    </>
+    <SharedSettingsSidebar
+      plane='workspace'
+      activeSection={routeSection}
+      groups={sectionConfig}
+      items={items}
+      hrefForSection={(section) => getSettingsHref({ section })}
+      onSectionIntent={(section) => {
+        const accessFeature = getSettingsPermissionConfigKey(section)
+        if (!accessFeature || !permissionConfig[accessFeature]) signalIntent(section)
+      }}
+      backHref={`/workspace/${workspaceId}`}
+      isCollapsed={isCollapsed}
+      showCollapsedTooltips={showCollapsedTooltips}
+    />
   )
 }

@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef } from 'react'
+import { type ReactNode, useRef } from 'react'
 import {
   Chip,
   chipContentIconClass,
@@ -42,13 +42,23 @@ interface SettingsNavigationGroup {
   title: string
 }
 
+export interface SettingsSidebarItem<
+  SectionKey extends string,
+> extends SettingsNavigationItem<SectionKey> {
+  /** After the label: a plan badge or an access lock. */
+  trailing?: ReactNode
+  ariaLabel?: string
+  /** A row that leaves this settings plane: a plain link, never the selected row. */
+  href?: string
+}
+
 interface SettingsSidebarProps<SectionKey extends SettingsSection> {
   activeSection: string
-  plane: StandaloneSettingsPlane
+  plane: StandaloneSettingsPlane | 'workspace'
   groups: readonly SettingsNavigationGroup[]
   hrefForSection: (section: SectionKey) => string
   onSectionIntent?: (section: SectionKey) => void
-  items: readonly SettingsNavigationItem<SectionKey>[]
+  items: readonly SettingsSidebarItem<SectionKey>[]
   isCollapsed?: boolean
   showCollapsedTooltips?: boolean
   backHref?: string
@@ -86,18 +96,21 @@ export function SettingsSidebar<SectionKey extends SettingsSection>({
 
   useScrollActiveIntoView(scrollContainerRef, selectedSection)
 
+  /** Inside the app sidebar, under its top row; the standalone shell has no row above. */
+  const inAppSidebar = plane === 'workspace' || plane === 'organization'
+
   return (
     <>
       <div
         className={cn(
-          plane === 'organization' && SIDEBAR_SECTION_GAP_CLASS,
+          inAppSidebar && SIDEBAR_SECTION_GAP_CLASS,
           SIDEBAR_ITEM_GAP_CLASS,
           SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
           'flex shrink-0 flex-col px-2'
         )}
       >
         {/* Both stay buttons, not Links: leaving settings must run the unsaved-changes guard. */}
-        {SETTINGS_PLANE_CHROME[plane].showWordmark ? (
+        {plane !== 'workspace' && SETTINGS_PLANE_CHROME[plane].showWordmark ? (
           <button
             type='button'
             aria-label='Sim home'
@@ -126,7 +139,8 @@ export function SettingsSidebar<SectionKey extends SettingsSection>({
           SIDEBAR_DIVIDER_PAD_BELOW_CLASS,
           SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
           scrollFadeClass,
-          'flex flex-1 scroll-py-4 flex-col overflow-x-hidden overflow-y-auto'
+          // The fade starts below the top padding, so rows scrolled under Back never show a sliver.
+          'flex flex-1 scroll-py-4 flex-col overflow-x-hidden overflow-y-auto [--scroll-fade-inset:0.625rem]'
         )}
         {...scrollFadeAttributes(scrollEdges)}
       >
@@ -150,8 +164,8 @@ export function SettingsSidebar<SectionKey extends SettingsSection>({
                 <div className={cn(SIDEBAR_ITEM_GAP_CLASS, 'flex flex-col px-2')}>
                   {group.items.map((item) => {
                     const Icon = item.icon
-                    const active = selectedSection === item.id
-                    const href = hrefForSection(item.id)
+                    const active = !item.href && selectedSection === item.id
+                    const href = item.href ?? hrefForSection(item.id)
                     return (
                       <SidebarTooltip
                         key={item.id}
@@ -161,24 +175,29 @@ export function SettingsSidebar<SectionKey extends SettingsSection>({
                         <SettingsIntentLink
                           data-settings-navigation='managed'
                           href={href}
-                          replace
-                          scroll={false}
+                          replace={!item.href}
+                          scroll={item.href ? undefined : false}
                           aria-current={active ? 'page' : undefined}
+                          aria-label={item.ariaLabel}
                           onIntent={() => {
-                            if (!active) onSectionIntent?.(item.id)
+                            if (!active && !item.href) onSectionIntent?.(item.id)
                           }}
                           className={cn(
                             chipVariants({ active, fullWidth: true }),
                             SIDEBAR_RAIL_CHIP_CLASS
                           )}
                           onNavigate={(event) => {
-                            if (active) {
+                            const { isDirty, navigationBlocked } = useSettingsDirtyStore.getState()
+                            const clean = !isDirty && !navigationBlocked
+                            if (item.href) {
+                              if (clean) return
                               event.preventDefault()
+                              requestLeave(() => router.push(href))
                               return
                             }
                             event.preventDefault()
-                            const { isDirty, navigationBlocked } = useSettingsDirtyStore.getState()
-                            if (!isDirty && !navigationBlocked) {
+                            if (active) return
+                            if (clean) {
                               navigateToSection(item.id, href)
                               return
                             }
@@ -191,6 +210,7 @@ export function SettingsSidebar<SectionKey extends SettingsSection>({
                             className='sidebar-collapse-hide'
                             tooltipEnabled={!showCollapsedTooltips}
                           />
+                          {item.trailing}
                         </SettingsIntentLink>
                       </SidebarTooltip>
                     )
