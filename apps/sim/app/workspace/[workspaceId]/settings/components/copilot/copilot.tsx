@@ -52,7 +52,7 @@ export function Copilot() {
       return created.key.apiKey
     } catch (createError) {
       logger.error('Failed to generate copilot API key', { error: createError })
-      throw new Error("Couldn't create Chat key. Check your connection and try again.")
+      throw new Error("Couldn't create Chat key. Check your connection and try again")
     }
   }
 

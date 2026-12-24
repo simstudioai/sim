@@ -123,8 +123,8 @@ export function CreateApiKeyModal({
       logger.error('API key creation failed:', { error })
       throw new Error(
         isApiClientError(error) && (error.status === 403 || error.status === 409)
-          ? getErrorMessage(error, "Couldn't create API key. Try again.")
-          : "Couldn't create API key. Check your connection and try again."
+          ? getErrorMessage(error, "Couldn't create API key. Try again")
+          : "Couldn't create API key. Check your connection and try again"
       )
     }
   }

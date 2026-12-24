@@ -103,8 +103,7 @@ export function ManageCreditsModal({
       { orgId: organizationId, userId, creditLimit },
       {
         onSuccess: () => onOpenChange(false),
-        onError: (err) =>
-          setError(getErrorMessage(err, "Couldn't update credit limit. Try again.")),
+        onError: (err) => setError(getErrorMessage(err, "Couldn't update credit limit. Try again")),
       }
     )
   }
@@ -113,8 +112,8 @@ export function ManageCreditsModal({
     if (!isValid) {
       setError(
         defaultLimit === null
-          ? 'Enter a whole number of credits, or leave blank for no limit.'
-          : 'Enter a whole number of credits, or leave blank to use the organization default.'
+          ? 'Enter a whole number of credits, or leave blank for no limit'
+          : 'Enter a whole number of credits, or leave blank to use the organization default'
       )
       return
     }

@@ -695,7 +695,7 @@ export function useForkSync(params: {
   // names ITS obstacle (an unmapped credential/secret is a required-mapping failure, not a
   // cleared-ref blocker; see `pendingRequiredKinds`).
   const syncDisabledReason = dataError
-    ? "Couldn't load sync details. Reload the page."
+    ? "Couldn't load sync details. Reload the page"
     : syncBlocked
       ? 'Resolve every blocking reference first: map it, copy it, or fix it in the source'
       : !requiredComplete
@@ -1073,7 +1073,7 @@ export function useForkSync(params: {
     isError: mapping.isError,
     errorMessage: mapping.isError ? getErrorMessage(mapping.error, "Couldn't load mapping") : null,
     diffErrorMessage: diff.isError
-      ? getErrorMessage(diff.error, "Couldn't load sync details. Reload the page.")
+      ? getErrorMessage(diff.error, "Couldn't load sync details. Reload the page")
       : null,
     hasDiff: Boolean(diff.data),
     comparisonReady,

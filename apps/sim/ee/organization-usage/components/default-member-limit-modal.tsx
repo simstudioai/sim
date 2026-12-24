@@ -131,7 +131,7 @@ function DefaultMemberLimitForm({
 
   const handleSave = () => {
     if (!isValid) {
-      setError('Enter a whole number of credits, or leave blank for no default.')
+      setError('Enter a whole number of credits, or leave blank for no default')
       return
     }
     setError(null)
@@ -140,7 +140,7 @@ function DefaultMemberLimitForm({
       {
         onSuccess: onClose,
         onError: (err) =>
-          setError(getErrorMessage(err, "Couldn't update default limit. Try again.")),
+          setError(getErrorMessage(err, "Couldn't update default limit. Try again")),
       }
     )
   }

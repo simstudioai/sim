@@ -690,7 +690,7 @@ test('Full file access is opt-in, survives restart, turns off cleanly, and fails
         await session.fullAccess.click()
         await expect(
           session.window.getByText(
-            "Couldn't save file access settings. Your previous setting may return after restarting Sim.",
+            "Couldn't save file access settings. Your previous setting may return after restarting Sim",
             { exact: true }
           )
         ).toBeVisible()

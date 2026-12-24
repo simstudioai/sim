@@ -299,7 +299,7 @@ export function AccessControl({ isOrganizationAdmin, organizationId }: AccessCon
             label: 'Create',
             pendingLabel: 'Creating…',
             onClick: createGroup,
-            errorFallback: "Couldn't create permission group. Try again.",
+            errorFallback: "Couldn't create permission group. Try again",
             disabled: !newGroupName.trim(),
           }}
         />

@@ -54,7 +54,7 @@ export function InboxEnableToggle() {
   }
 
   const error = toggleInbox.error
-    ? getUserFacingErrorMessage(toggleInbox.error, "Couldn't update Sim Mailer. Try again.")
+    ? getUserFacingErrorMessage(toggleInbox.error, "Couldn't update Sim Mailer. Try again")
     : null
 
   return (

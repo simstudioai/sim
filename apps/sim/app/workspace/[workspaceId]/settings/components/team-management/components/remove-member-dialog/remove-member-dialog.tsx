@@ -47,7 +47,7 @@ export function RemoveMemberDialog({
       ? 'Remove external member'
       : 'Remove member'
 
-  const errorMessage = error ? getErrorMessage(error) || "Couldn't remove member. Try again." : null
+  const errorMessage = error ? getErrorMessage(error) || "Couldn't remove member. Try again" : null
 
   const credentialWarning = credentialImpactFailed
     ? `Couldn't check which credentials this affects. Credentials tied to ${isSelfRemoval ? 'you' : 'them'} may stop working.`

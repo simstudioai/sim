@@ -566,7 +566,7 @@ export function McpServerFormModal({
 
       onOpenChange(false)
     } catch (error) {
-      setSubmitError(getErrorMessage(error, "Couldn't save server. Try again."))
+      setSubmitError(getErrorMessage(error, "Couldn't save server. Try again"))
       logger.error('Failed to save MCP server:', error)
     } finally {
       setIsSubmitting(false)
@@ -618,7 +618,7 @@ export function McpServerFormModal({
 
       onOpenChange(false)
     } catch (error) {
-      setSubmitError(getErrorMessage(error, "Couldn't save server. Try again."))
+      setSubmitError(getErrorMessage(error, "Couldn't save server. Try again"))
       logger.error('Failed to save MCP server from JSON:', error)
     } finally {
       setIsSubmitting(false)

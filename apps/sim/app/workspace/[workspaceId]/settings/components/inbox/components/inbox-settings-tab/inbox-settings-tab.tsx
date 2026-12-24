@@ -84,7 +84,7 @@ export function InboxSettingsTab() {
       setIsEditAddressOpen(false)
       setNewUsername('')
     } catch (error) {
-      setEditAddressError(getUserFacingErrorMessage(error, "Couldn't change address. Try again."))
+      setEditAddressError(getUserFacingErrorMessage(error, "Couldn't change address. Try again"))
     }
   }, [workspaceId, newUsername, updateAddress.mutateAsync])
 
@@ -101,7 +101,7 @@ export function InboxSettingsTab() {
       setNewSenderEmail('')
       setNewSenderLabel('')
     } catch (error) {
-      setAddSenderError(getUserFacingErrorMessage(error, "Couldn't add sender. Try again."))
+      setAddSenderError(getUserFacingErrorMessage(error, "Couldn't add sender. Try again"))
     }
   }, [workspaceId, newSenderEmail, newSenderLabel, addSender.mutateAsync])
 
@@ -242,7 +242,7 @@ export function InboxSettingsTab() {
           <p role='alert' className='text-caption text-[var(--text-error)]'>
             {getUserFacingErrorMessage(
               updateSecretPolicy.error,
-              "Couldn't update secret access. Try again."
+              "Couldn't update secret access. Try again"
             )}
           </p>
         )}

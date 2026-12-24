@@ -111,7 +111,7 @@ export function useProfilePictureUpload({
         setPreviewUrl(serverUrl)
         onUploadRef.current?.(serverUrl)
       } catch (error) {
-        const errorMessage = getErrorMessage(error, "Couldn't upload profile picture. Try again.")
+        const errorMessage = getErrorMessage(error, "Couldn't upload profile picture. Try again")
         onErrorRef.current?.(errorMessage)
         URL.revokeObjectURL(newPreviewUrl)
         previewRef.current = null

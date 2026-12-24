@@ -83,7 +83,7 @@ export function LiveSearchPolicyModal({
         }
       )
     } catch (error) {
-      setError(getErrorMessage(error, 'Choose a service account connection and try again.'))
+      setError(getErrorMessage(error, 'Choose a service account connection and try again'))
     }
   }
   return (

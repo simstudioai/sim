@@ -146,8 +146,8 @@ export function General() {
         .catch(() => {
           setUploadError(
             url
-              ? "Couldn't update profile picture. Try again."
-              : "Couldn't remove profile picture. Try again."
+              ? "Couldn't update profile picture. Try again"
+              : "Couldn't remove profile picture. Try again"
           )
         })
     },
@@ -543,7 +543,7 @@ export function General() {
           {resetPassword.error &&
             getUserFacingErrorMessage(
               resetPassword.error,
-              "Couldn't send the reset email. Try again."
+              "Couldn't send the reset email. Try again"
             )}
         </ChipModalError>
       </ChipConfirmModal>
