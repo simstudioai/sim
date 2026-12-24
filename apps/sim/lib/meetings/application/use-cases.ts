@@ -231,6 +231,7 @@ export const listMeetings = defineAuthorizedOrganizationUseCase({
   }: OrganizationUseCaseContext<
     OrganizationInput & {
       view: repository.MeetingView
+      search?: string
       sortOrder?: ListSortOrder
       limit?: number
       cursorKeys?: CursorKey[]

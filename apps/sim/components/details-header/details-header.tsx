@@ -14,16 +14,15 @@ interface DetailsSubject {
   leading?: ReactNode
   /** The muted data line under the title: date, length, owner, description. */
   detail?: ReactNode
-  /**
-   * What a command list cannot express, first on the row: the subject's `⋯` (`RowActionsMenu`),
-   * a link elsewhere (`ChipLink`), or a picker (`ChipDropdown`).
-   */
+  /** What a command list cannot express, first on the row: a link elsewhere (`ChipLink`) or a picker (`ChipDropdown`). */
   controls?: ReactNode
   /**
    * The subject's commands as quiet chips, in the one header order (`orderHeaderActions`): the
    * main command (Save) after the others, a destructive one (Delete, Disconnect) last.
    */
   actions?: SettingsAction[]
+  /** The subject's `⋯` (`RowActionsMenu`) with its rarer commands, last on the row as on a list row. */
+  overflow?: ReactNode
 }
 
 interface DetailsHeaderProps {
@@ -43,7 +42,9 @@ interface DetailsHeaderProps {
  * connected account) wears it.
  */
 export function DetailsHeader({ backHref, onBack, subject, tabs }: DetailsHeaderProps) {
-  const hasActions = subject && (subject.controls != null || (subject.actions?.length ?? 0) > 0)
+  const hasActions =
+    subject &&
+    (subject.controls != null || subject.overflow != null || (subject.actions?.length ?? 0) > 0)
   return (
     <div className='flex shrink-0 flex-col pb-2'>
       <div className={PAGE_HEADER_BAR}>
@@ -65,6 +66,7 @@ export function DetailsHeader({ backHref, onBack, subject, tabs }: DetailsHeader
                 <>
                   {subject.controls}
                   {subject.actions && <SettingsActionChips actions={subject.actions} />}
+                  {subject.overflow}
                 </>
               ) : undefined
             }

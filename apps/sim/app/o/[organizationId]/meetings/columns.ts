@@ -31,3 +31,5 @@ export const MEETING_VIEWS = [
   { value: 'shared', label: 'Shared with me' },
   { value: 'deleted', label: 'Recently deleted' },
 ] as const
+
+export const MEETINGS_SEARCH_PLACEHOLDER = 'Search meetings…'
