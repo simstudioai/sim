@@ -172,6 +172,7 @@ export const BLOCK_SECRET_FIELDS: Readonly<Record<string, BlockSecretFields>> = 
   exa: { secretIds: ['apiKey'], toolInputIds: [], fallbackListIds: [] },
   extend: { secretIds: ['apiKey'], toolInputIds: [], fallbackListIds: [] },
   extend_v2: { secretIds: ['apiKey'], toolInputIds: [], fallbackListIds: [] },
+  famulor: { secretIds: ['webhookSecret'], toolInputIds: [], fallbackListIds: [] },
   fathom: { secretIds: ['apiKey'], toolInputIds: [], fallbackListIds: [] },
   fathom_v2: { secretIds: ['apiKey'], toolInputIds: [], fallbackListIds: [] },
   file_v5: { secretIds: ['sharePassword'], toolInputIds: [], fallbackListIds: [] },

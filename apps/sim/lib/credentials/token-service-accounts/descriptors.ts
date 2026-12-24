@@ -246,6 +246,7 @@ export const LEMLIST_SERVICE_ACCOUNT_PROVIDER_ID = 'lemlist-service-account' as 
 export const MONACO_SERVICE_ACCOUNT_PROVIDER_ID = 'monaco-service-account' as const
 export const GRANOLA_SERVICE_ACCOUNT_PROVIDER_ID = 'granola-service-account' as const
 export const GRAIN_SERVICE_ACCOUNT_PROVIDER_ID = 'grain-service-account' as const
+export const FAMULOR_SERVICE_ACCOUNT_PROVIDER_ID = 'famulor-service-account' as const
 export const FATHOM_SERVICE_ACCOUNT_PROVIDER_ID = 'fathom-service-account' as const
 export const CHECKR_SERVICE_ACCOUNT_PROVIDER_ID = 'checkr-service-account' as const
 export const CALENDLY_SERVICE_ACCOUNT_PROVIDER_ID = 'calendly-service-account' as const
@@ -388,6 +389,7 @@ export type TokenServiceAccountProviderId =
   | typeof MONACO_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof GRANOLA_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof GRAIN_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof FAMULOR_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof FATHOM_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof CHECKR_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof CALENDLY_SERVICE_ACCOUNT_PROVIDER_ID
@@ -1888,6 +1890,35 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
       'Use a secret API key from your Checkr production account (Account Settings > Developer Settings). Staging keys do not work, since Sim calls api.checkr.com.',
     invalidCredentialsHelp:
       'Checkr rejected this key. Check that it is a production secret key, not a publishable or staging key.',
+  },
+  [FAMULOR_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: FAMULOR_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Famulor',
+    tokenNoun: 'API key',
+    connectNoun: 'API key',
+    fields: [
+      {
+        id: 'apiToken',
+        label: 'API key',
+        placeholder: 'fam_...',
+        secret: true,
+        hintPattern: /^fam_/,
+        hintMessage: 'Famulor API keys start with fam_.',
+      },
+      {
+        id: 'domain',
+        label: 'API base URL',
+        placeholder: 'Defaults to https://app.famulor.io/api/v1',
+        secret: false,
+        url: true,
+        optional: true,
+      },
+    ],
+    docsUrl: 'https://docs.sim.ai/integrations/famulor',
+    helpText:
+      'Create an API key in Famulor under Settings > API Keys (it starts with fam_). Leave the API base URL empty for the hosted platform, or enter your white-label domain.',
+    invalidCredentialsHelp:
+      'Famulor rejected this key. Check that it starts with fam_, has not been revoked, and that the API base URL is https://app.famulor.io/api/v1 or your white-label domain.',
   },
   [FATHOM_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: FATHOM_SERVICE_ACCOUNT_PROVIDER_ID,

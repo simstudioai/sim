@@ -26,6 +26,7 @@ export const TRIGGER_PROVIDERS: readonly string[] = [
   'freshservice',
   'fireflies',
   'fivetran',
+  'famulor',
   'fathom',
   'gmail',
   'google-calendar',

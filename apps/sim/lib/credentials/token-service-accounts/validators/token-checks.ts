@@ -32,6 +32,7 @@ import { checkrHeaders } from '@/tools/checkr/utils'
 import { convexApiUrl, convexAuthHeaders } from '@/tools/convex/utils'
 import { buildDynatraceUrl, dynatraceHeaders } from '@/tools/dynatrace/utils'
 import { normalizeEmailBisonBaseUrl } from '@/tools/emailbison/utils'
+import { famulorHeaders, famulorUrl, normalizeFamulorBaseUrl } from '@/tools/famulor/utils'
 import { isFreshserviceAccessError } from '@/tools/freshservice/errors'
 import {
   freshserviceHeaders,
@@ -1427,6 +1428,22 @@ export const validateMem0ServiceAccount = tokenCheckValidator({
     url: 'https://api.mem0.ai/v1/ping/',
     headers: { Authorization: `Token ${apiToken}`, Accept: 'application/json' },
   }),
+})
+
+/**
+ * Famulor's assistant list answers 200 with a `data` array for a valid `fam_` API key and 401
+ * for a missing or invalid key. The base URL defaults to the hosted platform and may be a
+ * white-label domain.
+ */
+export const validateFamulorServiceAccount = tokenCheckValidator({
+  serviceLabel: 'Famulor',
+  domain: ({ domain }) => normalizeFamulorBaseUrl(domain),
+  egress: 'configuredEndpoint',
+  request: ({ apiToken, domain }) => ({
+    url: famulorUrl({ domain }, '/assistants', { limit: 1 }),
+    headers: famulorHeaders(apiToken),
+  }),
+  acceptsBody: (body) => Array.isArray(toRecord(body).data),
 })
 
 /**
