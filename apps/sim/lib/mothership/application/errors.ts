@@ -42,9 +42,10 @@ function flattenErrorChain(error: unknown): Error {
   if (parts.length === 1 && !primary.message.includes('\nparams:')) return primary
   // A driver appends the query's bound values (customer data) to its message: keep them off the span.
   const flattened = new Error(parts.map(redactBoundParameters).join(' ← '))
+  flattened.name = primary.name
   // The stack opens with the unredacted message; keep only what follows it, the frames.
   const header = `${primary.name}: ${primary.message}`
   if (primary.stack?.startsWith(header))
-    flattened.stack = `Error: ${flattened.message}${primary.stack.slice(header.length)}`
+    flattened.stack = `${flattened.name}: ${flattened.message}${primary.stack.slice(header.length)}`
   return flattened
 }
