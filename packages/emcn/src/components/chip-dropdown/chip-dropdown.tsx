@@ -27,6 +27,10 @@ import {
   DropdownMenuTrigger,
 } from '../dropdown-menu/dropdown-menu'
 import { DropdownMenuStatus } from '../dropdown-menu/menu-status'
+import {
+  MobileTouchTarget,
+  mobileTouchTargetClass,
+} from '../mobile-touch-target/mobile-touch-target'
 import { InsideModalContext } from '../modal/modal'
 import { OverflowText, overflowTextClipClass } from '../overflow-text/overflow-text'
 
@@ -138,6 +142,8 @@ interface ChipDropdownBaseProps<T extends string> extends Omit<
   leftIcon?: ChipIcon
   /** Forwarded class for the trigger button. */
   className?: string
+  /** Keeps the 30px trigger on mobile while reserving a 44px touch target, as `Chip`'s does. */
+  mobileCompact?: boolean
   /**
    * Accessible name for the trigger. Use when the visible label sits outside
    * the component (a field label above it) rather than in the selected value.
@@ -266,6 +272,7 @@ function ChipDropdown<T extends string = string>(props: ChipDropdownProps<T>) {
     shape,
     active,
     fullWidth,
+    mobileCompact = false,
     'aria-label': ariaLabel,
     'aria-labelledby': ariaLabelledBy,
     'aria-required': ariaRequired,
@@ -429,36 +436,39 @@ function ChipDropdown<T extends string = string>(props: ChipDropdownProps<T>) {
         onOpenChange?.(next)
       }}
     >
-      <DropdownMenuTrigger asChild disabled={disabled}>
-        <button
-          ref={ref}
-          id={id}
-          type='button'
-          disabled={disabled}
-          aria-label={
-            ariaLabel ?? (iconOnly && typeof displayLabel === 'string' ? displayLabel : undefined)
-          }
-          aria-labelledby={ariaLabelledBy}
-          aria-describedby={describedBy || undefined}
-          className={cn(
-            chipVariants({
-              variant: isGhost ? 'default' : variant,
-              shape: iconOnly ? 'round' : shape,
-              active,
-              fullWidth,
-            }),
-            hasTriggerBorder && TRIGGER_BORDER_CLASS,
-            !fullWidth && !iconOnly && 'max-w-60',
-            className
-          )}
-        >
-          {LeftIcon ? <LeftIcon className={iconClass} /> : null}
-          {!iconOnly && renderLabel(displayLabel)}
-          <span aria-hidden className={chevronSlotClass}>
-            <ChevronDown className='size-4' />
-          </span>
-        </button>
-      </DropdownMenuTrigger>
+      <MobileTouchTarget enabled={mobileCompact} fullWidth={Boolean(fullWidth)}>
+        <DropdownMenuTrigger asChild disabled={disabled}>
+          <button
+            ref={ref}
+            id={id}
+            type='button'
+            disabled={disabled}
+            aria-label={
+              ariaLabel ?? (iconOnly && typeof displayLabel === 'string' ? displayLabel : undefined)
+            }
+            aria-labelledby={ariaLabelledBy}
+            aria-describedby={describedBy || undefined}
+            className={cn(
+              chipVariants({
+                variant: isGhost ? 'default' : variant,
+                shape: iconOnly ? 'round' : shape,
+                active,
+                fullWidth,
+              }),
+              hasTriggerBorder && TRIGGER_BORDER_CLASS,
+              !fullWidth && !iconOnly && 'max-w-60',
+              mobileCompact && mobileTouchTargetClass,
+              className
+            )}
+          >
+            {LeftIcon ? <LeftIcon className={iconClass} /> : null}
+            {!iconOnly && renderLabel(displayLabel)}
+            <span aria-hidden className={chevronSlotClass}>
+              <ChevronDown className='size-4' />
+            </span>
+          </button>
+        </DropdownMenuTrigger>
+      </MobileTouchTarget>
       {fieldState && (
         <span id={fieldStateId} className='sr-only'>
           {fieldState}
