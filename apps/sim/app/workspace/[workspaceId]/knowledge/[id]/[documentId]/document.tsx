@@ -568,7 +568,6 @@ export function Document({
     (last: BreadcrumbItem, onDocumentClick?: () => void): BreadcrumbItem[] =>
       folderBreadcrumbItems({
         rootLabel: FOLDERED_RESOURCE_HEADERS.knowledge_base.rootLabel,
-        rootIcon: FOLDERED_RESOURCE_HEADERS.knowledge_base.rootIcon,
         breadcrumbs: folderChain,
         onNavigate: handleNavToFolder,
         trailing: [
@@ -1215,7 +1214,7 @@ export function Document({
     return (
       <>
         <Resource>
-          <Resource.Header icon={FileText} breadcrumbs={newChunkBreadcrumbs} />
+          <Resource.Header breadcrumbs={newChunkBreadcrumbs} />
           <Resource.Options trailing={chunkStatusSlot} actions={createActions} />
           {loadErrors}
           <ChunkEditor
@@ -1246,7 +1245,7 @@ export function Document({
     if (!selectedChunk || !documentData) {
       return (
         <Resource>
-          <Resource.Header icon={FileText} breadcrumbs={loadingBreadcrumbs} />
+          <Resource.Header breadcrumbs={loadingBreadcrumbs} />
           <Resource.Options inert aside={chunkNavigation} />
           {loadErrors}
           {isChunkViewBlocked ? null : <LoadingStatus>Loading chunk…</LoadingStatus>}
@@ -1257,7 +1256,7 @@ export function Document({
     return (
       <>
         <Resource>
-          <Resource.Header icon={FileText} breadcrumbs={editChunkBreadcrumbs} />
+          <Resource.Header breadcrumbs={editChunkBreadcrumbs} />
           <Resource.Options
             aside={chunkNavigation}
             trailing={chunkStatusSlot}
@@ -1307,7 +1306,7 @@ export function Document({
   return (
     <>
       <Resource onContextMenu={handleEmptyContextMenu}>
-        <Resource.Header icon={FileText} breadcrumbs={breadcrumbs} trailActions={trailActions} />
+        <Resource.Header breadcrumbs={breadcrumbs} trailActions={trailActions} />
         <Resource.Options
           inert={!documentData}
           search={searchConfig}

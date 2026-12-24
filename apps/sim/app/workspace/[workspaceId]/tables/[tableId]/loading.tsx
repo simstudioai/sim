@@ -1,14 +1,10 @@
 'use client'
 
-import { Table as TableIcon } from '@sim/emcn/icons'
 import { noop } from '@sim/utils/helpers'
 import { ResourceChromeFallback } from '@/app/workspace/[workspaceId]/components/resource/components/resource-chrome-fallback'
 import type { BreadcrumbItem } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
 
-const BREADCRUMBS: BreadcrumbItem[] = [
-  { label: 'Tables', icon: TableIcon, onClick: noop },
-  { label: '…' },
-]
+const BREADCRUMBS: BreadcrumbItem[] = [{ label: 'Tables', onClick: noop }, { label: '…' }]
 
 export default function TableLoading() {
   // The table editor has no static actions at load (import/run controls
@@ -16,7 +12,6 @@ export default function TableLoading() {
   // body fills in once the editor mounts, so no table chrome is rendered here.
   return (
     <ResourceChromeFallback
-      icon={TableIcon}
       breadcrumbs={BREADCRUMBS}
       hasSort
       hasFilter

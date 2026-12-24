@@ -1,6 +1,5 @@
 'use client'
 
-import { Link } from '@sim/emcn/icons'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import {
   INSTALL_EXTENSION_ACTION,
@@ -15,7 +14,6 @@ export default function SimLinksLoading() {
   return (
     <div inert aria-busy className='contents'>
       <ResourceChromeFallback
-        icon={Link}
         title='Links'
         columns={SIM_LINK_COLUMNS}
         actions={hosted ? [INSTALL_EXTENSION_ACTION, NEW_SIM_LINK_ACTION] : [NEW_SIM_LINK_ACTION]}

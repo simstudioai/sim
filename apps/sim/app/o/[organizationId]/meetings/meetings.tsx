@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from 'react'
 import { Avatar, Chip, ChipTabs, cn, focusRingOutsetClass, OverflowText } from '@sim/emcn'
-import { Mic } from '@sim/emcn/icons'
 import { formatDay } from '@sim/utils/formatting'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -204,7 +203,6 @@ export function Meetings({ organizationId }: MeetingsProps) {
   return (
     <Resource>
       <Resource.Header
-        icon={Mic}
         title='Meetings'
         tabs={
           <ChipTabs

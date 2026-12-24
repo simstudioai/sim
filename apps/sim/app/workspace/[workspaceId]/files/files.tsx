@@ -1302,7 +1302,6 @@ function FilesContent() {
 
     return folderBreadcrumbItems({
       rootLabel: FILES_HEADER.rootLabel,
-      rootIcon: FILES_HEADER.rootIcon,
       breadcrumbs: breadcrumbFolderChain(selectedFile.folderId, folderById),
       onNavigate: (folderId) =>
         handleNavigateFromFileDetail(folderedResourceListHref('file', workspaceId, folderId)),
@@ -1846,7 +1845,6 @@ function FilesContent() {
     (): BreadcrumbItem[] =>
       folderBreadcrumbItems({
         rootLabel: FILES_HEADER.rootLabel,
-        rootIcon: FILES_HEADER.rootIcon,
         breadcrumbs: listFolderChain,
         onNavigate: (folderId) =>
           handleNavigateFromFileDetail(folderedResourceListHref('file', workspaceId, folderId)),
@@ -1861,7 +1859,6 @@ function FilesContent() {
     (): BreadcrumbItem[] =>
       folderBreadcrumbItems({
         rootLabel: FILES_HEADER.rootLabel,
-        rootIcon: FILES_HEADER.rootIcon,
         breadcrumbs: listFolderChain,
         onNavigate: navigateToFolder,
         pending: currentFolderId != null && !foldersSettled,
@@ -2125,7 +2122,7 @@ function FilesContent() {
   if (fileIdFromRoute && !selectedFile && selectedFileRecord.isPending) {
     return (
       <Resource>
-        <Resource.Header icon={FILES_HEADER.rootIcon} breadcrumbs={loadingBreadcrumbs} />
+        <Resource.Header breadcrumbs={loadingBreadcrumbs} />
         <Resource.Options inert trailing={PENDING_DOWNLOAD_CHIP} />
         <LoadingStatus>Loading file…</LoadingStatus>
       </Resource>
@@ -2139,7 +2136,7 @@ function FilesContent() {
   if (routedFile === 'failed') {
     return (
       <Resource>
-        <Resource.Header icon={FILES_HEADER.rootIcon} breadcrumbs={loadingBreadcrumbs} />
+        <Resource.Header breadcrumbs={loadingBreadcrumbs} />
         <Resource.Options inert trailing={PENDING_DOWNLOAD_CHIP} />
         {fileLoadError}
       </Resource>
@@ -2156,7 +2153,6 @@ function FilesContent() {
           <FileControlsProvider>
             <Resource>
               <Resource.Header
-                icon={FILES_HEADER.rootIcon}
                 breadcrumbs={fileDetailBreadcrumbs}
                 trailActions={fileTrailActions}
               />
@@ -2248,7 +2244,6 @@ function FilesContent() {
     >
       <Resource onContextMenu={handleContentContextMenu}>
         <Resource.Header
-          icon={FILES_HEADER.rootIcon}
           title={FILES_HEADER.rootLabel}
           breadcrumbs={listBreadcrumbs}
           trailActions={listFolderActions}

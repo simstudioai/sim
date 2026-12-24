@@ -1,6 +1,6 @@
 'use client'
 
-import { Database, Plus, Upload } from '@sim/emcn/icons'
+import { Plus, Upload } from '@sim/emcn/icons'
 import { noop } from '@sim/utils/helpers'
 import { FOLDERED_RESOURCE_HEADERS } from '@/app/workspace/[workspaceId]/components/folders/foldered-resources'
 import {
@@ -18,14 +18,13 @@ const ACTIONS: ChromeActionSpec[] = [
 ]
 
 const BREADCRUMBS: BreadcrumbItem[] = [
-  { label: KNOWLEDGE_HEADER.rootLabel, icon: KNOWLEDGE_HEADER.rootIcon, onClick: noop },
+  { label: KNOWLEDGE_HEADER.rootLabel, onClick: noop },
   { label: '…' },
 ]
 
 export default function KnowledgeBaseLoading() {
   return (
     <ResourceChromeFallback
-      icon={Database}
       breadcrumbs={BREADCRUMBS}
       columns={DOCUMENT_COLUMNS}
       actions={ACTIONS}

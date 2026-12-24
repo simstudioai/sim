@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { ChipSwitch } from '@sim/emcn'
-import { PlayOutline, ShieldCheck } from '@sim/emcn/icons'
+import { PlayOutline } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
 import { EmptyState } from '@/components/empty-state/empty-state'
@@ -56,7 +56,6 @@ export function TestDetail({ workspaceId, name }: TestTarget) {
         breadcrumbs={[
           {
             label: 'Tests',
-            icon: ShieldCheck,
             onClick: () => router.push(`/workspace/${workspaceId}/tests`),
           },
           { label: query.data?.test.title ?? name },

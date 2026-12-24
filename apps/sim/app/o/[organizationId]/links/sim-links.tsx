@@ -2,7 +2,6 @@
 
 import { type MouseEvent, useCallback, useMemo, useState } from 'react'
 import { Avatar, ChipConfirmModal } from '@sim/emcn'
-import { Link } from '@sim/emcn/icons'
 import { useQueryStates } from 'nuqs'
 import { QueryLoadError, ResourceNoResults } from '@/components/resource-states'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
@@ -152,7 +151,7 @@ export function SimLinks({ organizationId }: SimLinksProps) {
 
   return (
     <Resource>
-      <Resource.Header icon={Link} title='Links' />
+      <Resource.Header title='Links' />
       <Resource.Options
         search={searchConfig}
         sort={sortConfig}

@@ -1,6 +1,6 @@
 'use client'
 
-import { ChipDropdown, Library } from '@sim/emcn'
+import { ChipDropdown } from '@sim/emcn'
 import { noop } from '@sim/utils/helpers'
 import { ResourceChromeFallback } from '@/app/workspace/[workspaceId]/components/resource/components/resource-chrome-fallback'
 import { LOG_COLUMNS } from '@/app/workspace/[workspaceId]/logs/constants'
@@ -45,7 +45,6 @@ const scopeControls = (
 export default function LogsLoading() {
   return (
     <ResourceChromeFallback
-      icon={Library}
       title='Logs'
       columns={LOG_COLUMNS}
       searchPlaceholder='Search logs…'

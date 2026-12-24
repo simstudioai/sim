@@ -662,7 +662,6 @@ function TablesContent() {
       folderBreadcrumbItems({
         breadcrumbs: folderChain,
         rootLabel: ROOT_LABEL,
-        rootIcon: FOLDERED_RESOURCE_HEADERS.table.rootIcon,
         onNavigate: openFolder,
         pending: currentFolderId != null && !foldersSettled,
         currentFolderEditing,
@@ -1374,7 +1373,6 @@ function TablesContent() {
     <>
       <Resource onContextMenu={handleContentContextMenu}>
         <Resource.Header
-          icon={FOLDERED_RESOURCE_HEADERS.table.rootIcon}
           title={ROOT_LABEL}
           breadcrumbs={breadcrumbs}
           trailActions={openFolderActions}
