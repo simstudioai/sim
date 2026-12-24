@@ -4,8 +4,8 @@ import type { ContractJsonResponse } from '@/lib/api/contracts'
 import {
   listSearchHistoryContract,
   recordSearchHistoryContract,
-  type ViewedSearchSource,
   removeSearchHistorySourcesContract,
+  type ViewedSearchSource,
 } from '@/lib/api/contracts/knowledge/search-history'
 import {
   SEARCH_HISTORY_STALE_TIME,
