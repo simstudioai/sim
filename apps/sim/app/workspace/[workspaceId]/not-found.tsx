@@ -15,9 +15,13 @@ export default function WorkspaceNotFound() {
     <ErrorShell
       headingLevel='h1'
       title='Page not found'
-      description="It may be in a workspace you can't access; ask an admin for access"
+      description="This page doesn't exist or has been moved"
     >
-      {canGoBack && <Chip onClick={() => window.history.back()}>Back</Chip>}
+      {canGoBack && (
+        <Chip size='md' onClick={() => window.history.back()}>
+          Back
+        </Chip>
+      )}
       <ChipLink href={homeHref} variant='primary'>
         Return home
       </ChipLink>

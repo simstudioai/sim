@@ -15,7 +15,10 @@ export const metadata: Metadata = {
 export default function NotFound() {
   return (
     <AuthShell>
-      <AuthStatusContent title='Page not found' description="It doesn't exist or has been moved">
+      <AuthStatusContent
+        title='Page not found'
+        description="This page doesn't exist or has been moved."
+      >
         <NotFoundBack />
         <AuthLinkButton variant='primary' href='/'>
           Return home

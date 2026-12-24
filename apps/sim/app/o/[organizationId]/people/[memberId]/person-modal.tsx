@@ -101,7 +101,6 @@ export function PersonModal({ organizationId, person, onClose }: PersonModalProp
               <ChipDatePicker
                 value={draft.startDate ?? undefined}
                 onChange={(value) => change('startDate', value)}
-                placeholder='Not recorded'
                 disabled={update.isPending}
                 fullWidth
               />

@@ -142,7 +142,7 @@ export function OrganizationSearchResults({
     'pages',
     [
       ...pages,
-      { id: HELP_ID, label: 'Help', icon: HelpCircle },
+      { id: HELP_ID, label: 'Contact support', icon: HelpCircle },
       { id: SETTINGS_ID, label: 'Settings', icon: Settings, href: routes.settings },
     ],
     (item) => item.label,

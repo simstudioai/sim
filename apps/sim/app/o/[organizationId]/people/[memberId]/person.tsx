@@ -7,6 +7,7 @@ import { useQueryStates } from 'nuqs'
 import { DetailsPage } from '@/components/details-header/details-header'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import { QueryLoadError } from '@/components/resource-states'
+import { LoadingStatus } from '@/components/ui'
 import { isApiClientError, readableData } from '@/lib/api/client/errors'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { PersonModal } from '@/app/o/[organizationId]/people/[memberId]/person-modal'
@@ -77,7 +78,11 @@ export function Person({ organizationId, memberId }: PersonProps) {
         <QueryLoadError query={query} fallback="Couldn't load this person" />
       )}
       {!data ? (
-        (notFound || refused) && <EmptyState inset='none' title='This profile is unavailable' />
+        notFound || refused ? (
+          <EmptyState inset='none' title='This profile is unavailable' />
+        ) : (
+          !query.error && <LoadingStatus>Loading person…</LoadingStatus>
+        )
       ) : (
         <>
           <PersonDetails person={data.person} managerHref={profileHref} />

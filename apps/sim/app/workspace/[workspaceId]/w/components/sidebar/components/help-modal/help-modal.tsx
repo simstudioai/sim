@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
+  Button,
   ChipModal,
   ChipModalBody,
   ChipModalField,
@@ -310,7 +311,7 @@ export function HelpModal({ open, onOpenChange, workflowId, workspaceId }: HelpM
               <div className='grid grid-cols-2 gap-3'>
                 {images.map((image, index) => (
                   <div
-                    className='group relative overflow-hidden rounded-md border border-[var(--border)]'
+                    className='overflow-hidden rounded-md border border-[var(--border)]'
                     key={image.preview}
                   >
                     <div className='relative flex max-h-[120px] min-h-[80px] w-full items-center justify-center'>
@@ -322,16 +323,19 @@ export function HelpModal({ open, onOpenChange, workflowId, workspaceId }: HelpM
                         sizes='(max-width: 768px) 100vw, 50vw'
                         className='object-contain'
                       />
-                      <button
-                        aria-label='Remove image'
+                    </div>
+                    <div className='flex items-center gap-1 py-1 pr-1 pl-1.5'>
+                      <span className='min-w-0 flex-1 truncate text-caption'>{image.name}</span>
+                      <Button
                         type='button'
-                        className='absolute inset-0 flex items-center justify-center bg-[var(--bg)]/70 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100'
+                        variant='quiet'
+                        size='icon-sm'
+                        aria-label={`Remove ${image.name}`}
                         onClick={() => removeImage(index)}
                       >
-                        <X className='size-4 text-[var(--text-icon)]' />
-                      </button>
+                        <X className='size-4' />
+                      </Button>
                     </div>
-                    <div className='truncate p-1.5 text-caption'>{image.name}</div>
                   </div>
                 ))}
               </div>

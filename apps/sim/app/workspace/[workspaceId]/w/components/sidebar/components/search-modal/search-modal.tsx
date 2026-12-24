@@ -285,7 +285,7 @@ function SearchModalContent({
           href: `/workspace/${workspaceId}/settings/secrets`,
           hidden: permissionConfig.hideSecretsTab,
         },
-        { id: 'help', name: 'Help', icon: HelpCircle, onClick: openHelpModal },
+        { id: 'help', name: 'Contact support', icon: HelpCircle, onClick: openHelpModal },
         { id: 'settings', name: 'Settings', icon: Settings, onClick: navigateToSettings },
       ].filter((page) => !page.hidden),
     ],

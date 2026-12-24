@@ -4,6 +4,7 @@ import type { Ref } from 'react'
 import { ActivityRow, Avatar, Chip, ChipLink, OverflowText, Section } from '@sim/emcn'
 import { ArrowUpRight, X } from '@sim/emcn/icons'
 import { QueryLoadError } from '@/components/resource-states'
+import { LoadingStatus } from '@/components/ui'
 import { readableData } from '@/lib/api/client/errors'
 import type { PeopleGraph } from '@/lib/api/contracts/people'
 import { PersonDetails } from '@/app/o/[organizationId]/people/person-details'
@@ -92,7 +93,9 @@ function CardBody({ organizationId, memberId, pickHref }: CardBodyProps) {
   return (
     <div className='flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pb-4'>
       {query.error && <QueryLoadError query={query} fallback="Couldn't load their details" />}
-      {data && (
+      {!data ? (
+        !query.error && <LoadingStatus>Loading person…</LoadingStatus>
+      ) : (
         <>
           <PersonDetails person={data.person} managerHref={pickHref} />
           <Section label='Direct reports' size='sm' bleed empty='No direct reports'>
