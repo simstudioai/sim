@@ -10,6 +10,7 @@ describe('getSafeErrorDiagnostics', () => {
       errno: `api_key: "${secret}"`,
       syscall: `Bearer ${secret}`,
       sessionId: secret,
+      status: 503,
     })
 
     const diagnostics = getSafeErrorDiagnostics(error)
@@ -19,6 +20,7 @@ describe('getSafeErrorDiagnostics', () => {
       code: expect.any(String),
       errno: expect.any(String),
       syscall: expect.any(String),
+      status: '503',
     })
     expect(diagnostics).not.toHaveProperty('message')
     expect(diagnostics).not.toHaveProperty('causeChain')
@@ -31,5 +33,24 @@ describe('getSafeErrorDiagnostics', () => {
     expect(diagnostics.errno).toContain('[REDACTED]')
     expect(diagnostics.syscall).toContain('[REDACTED]')
     expect(diagnostics.code).toHaveLength(100)
+  })
+
+  it('keeps numeric codes and statuses, which describeError drops', () => {
+    // An MCP SDK error carries its JSON-RPC code as a number; a transport error its HTTP status.
+    const rpc = Object.assign(new Error('Invalid params: secret text'), {
+      name: 'McpError',
+      code: -32602,
+    })
+    expect(getSafeErrorDiagnostics(rpc)).toMatchObject({ name: 'McpError', code: '-32602' })
+    const http = new Error('Request failed', {
+      cause: Object.assign(new Error('Unauthorized'), { status: 401 }),
+    })
+    expect(getSafeErrorDiagnostics(http).status).toBe('401')
+    expect(getSafeErrorDiagnostics(Object.assign(new Error('x'), { statusCode: 502 })).status).toBe(
+      '502'
+    )
+    expect(
+      getSafeErrorDiagnostics(Object.assign(new Error('x'), { code: Number.NaN })).code
+    ).toBeUndefined()
   })
 })

@@ -1154,7 +1154,7 @@ async function executeToolAndReportInner(
         ...outcomeLog,
         runtimeSucceeded: result.success,
         ...(result.effect ? { effectPhase: result.effect.phase } : {}),
-        paramBytes: measureToolParams(toolCall.params),
+        ...measureToolParams(toolCall.params),
       })
     }
 
@@ -1271,7 +1271,7 @@ async function executeToolAndReportInner(
       toolName: toolCall.name,
       error: getSafeErrorDiagnostics(error),
       durationMs: Date.now() - executionStartedAt,
-      paramBytes: measureToolParams(toolCall.params),
+      ...measureToolParams(toolCall.params),
     })
 
     markToolResultSeen(context, toolCall.id)

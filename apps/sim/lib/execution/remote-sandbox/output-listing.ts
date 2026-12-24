@@ -30,9 +30,10 @@ const OUTPUT_LISTING_MAX_BYTES = 64 * 1024
  * Python run by the session launcher, which defines `locked` and `save` for its state file.
  *
  * Both filesystem steps run in a child that has dropped to the command's user (`enter`), never as
- * root, so they see exactly what the provider's file API would: `make_output_directory` gives the
- * directory and any missing parents that user as owner, and the walk can read nothing that user
- * cannot, even if earlier code in the workbench swapped a parent for a symlink.
+ * root: `make_output_directory` gives the directory and any missing parents that user as owner, and
+ * the walk can read nothing that user cannot, even if earlier code in the workbench swapped a parent
+ * for a symlink. That is stricter than the provider's file API, which lists as root: wherever the
+ * walk cannot report the whole tree, the harvest falls back to that API, as before.
  *
  * The walk mirrors the provider listing: regular files and directories only, never following a
  * symlink (each directory is opened with `O_NOFOLLOW` relative to its parent), down to
