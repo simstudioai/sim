@@ -18,7 +18,7 @@ import {
   workflowSourceSchema,
 } from '@/lib/api/contracts/workflow-source'
 
-/** `GET /api/v2/workflows/{workflowId}/source`: the internal Code tab read, for API callers. */
+/** `GET /api/v2/workflows/{workflowId}/source`: a workflow's draft printed as source. */
 export const v2GetWorkflowSourceContract = defineRouteContract({
   method: 'GET',
   path: '/api/v2/workflows/[workflowId]/source',

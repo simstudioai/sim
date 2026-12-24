@@ -41,7 +41,7 @@ Make the first change through the loop in [Edit a workflow](/workflows/code/edit
 
 ## Keep editing in the workflow builder
 
-The builder stays fully editable. Its **Code** tab shows the same workflow as read-only source. The files and the builder never overwrite each other silently:
+The builder stays fully editable. The files and the builder never overwrite each other silently:
 
 - A builder edit since the `get` is **drift**: `status` exits `12`. When the directory holds no unapplied edits, its `Next:` line is a `get` into the same directory, which brings the files up to date. Commit them.
 - When the files and the builder changed the same workflow, it is a **conflict**: an apply is refused with exit `5` and writes nothing; see [Exit 5](/workflows/code/troubleshooting#exit-5). There is no automatic merge.

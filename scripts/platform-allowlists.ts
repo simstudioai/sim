@@ -780,8 +780,6 @@ const seamHelpers: ReasonedAllowlist = {
       'lib/workflows/operations/load-import-export',
       'lib/workflows/schedules/disable-reasons',
       'providers/pi-successor',
-      'stores/operation-queue/store',
-      'stores/operation-queue/types',
       'stores/workflows/registry/clipboard',
       'components/workspace-providers/socket-provider',
       'blocks',
@@ -942,7 +940,7 @@ const seamHelpers: ReasonedAllowlist = {
       'stores/terminal',
     ]
   ),
-  ...granted("The deploy surfaces' logic, for the deploy views and the Code tab's draft refresh.", [
+  ...granted("The deploy surfaces' logic, for the deploy views.", [
     'components/workflow-editor/components/panel/components/deploy/components/deploy-modal/components/chat/hooks/use-identifier-validation',
     'components/workflow-editor/components/panel/components/deploy/components/deploy-modal/components/chat/utils',
     'components/workflow-editor/components/panel/components/deploy/components/deploy-modal/components/general/compare-pair',

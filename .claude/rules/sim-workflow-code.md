@@ -1,5 +1,5 @@
 ---
-description: Workflows and workspaces as code (workflow source, workspace source, the workflow SDK, the Code tab)
+description: Workflows and workspaces as code (workflow source, workspace source, the workflow SDK)
 paths:
   - "packages/workflow-code/**"
   - "packages/workspace-code/**"
@@ -17,9 +17,6 @@ paths:
   - "apps/sim/lib/workflows/api/source-*"
   - "apps/sim/lib/workspace-source/**"
   - "apps/sim/blocks/sdk-names/**"
-  - "apps/sim/app/(product)/workspace/**/workflows/_components/code-*/**"
-  - "apps/sim/app/(product)/_lib/data/workflows/*code*"
-  - "apps/sim/app/api/workflows/*/source/**"
   - "apps/sim/app/api/v2/**/source/**"
   - "apps/sim/lib/api/contracts/workflow-source.ts"
   - "apps/sim/lib/api/contracts/v2/*source*"
@@ -47,7 +44,6 @@ workspace directory).
 | `apps/sim/lib/workflows/application/*source*` | Workflow source use cases: read, apply, create, catalog, resources; `source-pipeline/` holds the one plan → preview/commit flow an apply and a create share |
 | `apps/sim/lib/workspace-source/` | Workspace source use cases (`application/`), one adapter per kind (`application/kinds/<kind>/`), route policies (`api/`) |
 | `apps/sim/blocks/sdk-names/<type>.json` | Frozen SDK builder names, one file per block type |
-| `apps/sim/app/(product)/workspace/[workspaceId]/workflows/_components/code-tab/` | The read-only Code tab (`code-viewer/` renders the source; `app/(product)/_lib/data/workflows/` reads it) |
 
 Public docs live in `apps/docs/content/docs/workflows/code/`. The exit-code, diagnostic-code, limit
 and per-kind layout tables of `exit-codes.mdx`, `diagnostics.mdx`, `limits.mdx` and `directory.mdx` sit between
@@ -70,7 +66,7 @@ server unchanged.
 Both words name the same feature, split by role; follow the split rather than rename:
 
 - **code** names the feature and its engines: the packages (`workflow-code`, `workspace-code`), the
-  server glue folder `lib/workflows/code/`, the Code tab.
+  server glue folder `lib/workflows/code/`.
 - **source** names the artifact and the operations on it: the files themselves, the use cases
   (`readWorkflowSource`, `applyWorkspaceSource`), the routes (`/source`), the CLI
   (`sim workflows source get`), `lib/workspace-source/`.
@@ -218,8 +214,8 @@ Behaviour is proven by properties over the real registry, not restated unit test
   `ROUNDTRIP_CORPUS_FULL=1` type-checks every printed case against the generated SDK.
 - Apply behaviour is proven against Postgres: `apps/sim/lib/workflows/application/*.integration.ts`
   and `apps/sim/lib/workspace-source/application/*.integration.ts`.
-- The Code tab and the CLI have HTTP e2e scripts (`apps/sim/scripts/test-workflow-code-ui-e2e.ts`,
-  `test-workflow-source-e2e.ts`, `test-workspace-source-e2e.ts`).
+- The CLI has HTTP e2e scripts (`apps/sim/scripts/test-workflow-source-e2e.ts`,
+  `test-workspace-source-e2e.ts`).
 - Generated artifacts and their checks: `generate:sdk-names` (`check:sdk-names`,
   `check:sdk-names-frozen`), `generate:workflow-sdk-embedded-text`
   (`check:workflow-sdk-embedded-text`), `generate:sdk-fixture-catalog`

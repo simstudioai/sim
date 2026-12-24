@@ -31,7 +31,6 @@ import {
   useDeleteWorkflowMutation,
   useDeploymentShape,
   useDuplicateWorkflowMutation,
-  useExportWorkflows,
   useFolderMap,
   useSession,
   useUpdateWorkflow,
@@ -43,7 +42,6 @@ import {
   useWorkspaceHostContextQuery,
   useWorkspaceUsageGate,
 } from '@/app/(product)/_lib/data/workflows'
-import { useDownloadWorkflowCode } from '@/app/(product)/_lib/data/workflows/code'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
 import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 import { DeployButton } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/deploy-button/deploy-button'
@@ -235,9 +233,9 @@ function useWorkflowLoaded(workflowId: string) {
 }
 
 /**
- * The editor's control bar (docs/platform-brief.md L407): auto layout, Export and Download
- * as code, then Deploy and Run (Mod+Enter) or Stop, gated by the workspace's usage limit as in
- * legacy. Variables is a tab of the panel beside the canvas.
+ * The editor's control bar (docs/platform-brief.md L407): auto layout, then Deploy and Run
+ * (Mod+Enter) or Stop, gated by the workspace's usage limit as in legacy. Variables is a tab of the
+ * panel beside the canvas, and a workflow is exported from its row in Workflows.
  */
 export function WorkflowControls({ workspaceId, workflowId }: WorkflowHeaderProps) {
   const router = useRouter()
@@ -260,8 +258,6 @@ export function WorkflowControls({ workspaceId, workflowId }: WorkflowHeaderProp
   const canMutateWorkflow = userPermissions.canEdit && !workflowLocked
   const activeWorkflowId = useWorkflowRegistry((state) => state.activeWorkflowId)
   const loaded = useWorkflowLoaded(workflowId)
-  const { isDownloading, downloadWorkflowCode } = useDownloadWorkflowCode()
-  const { isExporting, exportWorkflows } = useExportWorkflows(workspaceId)
   const { handleRunWorkflow, handleCancelExecution, isExecuting } = useWorkflowExecution()
   const canRun = loaded && canRunInEditor(userPermissions)
   const runDisabled = !canRun || (!isExecuting && isUsageGateLoading)
@@ -323,22 +319,6 @@ export function WorkflowControls({ workspaceId, workflowId }: WorkflowHeaderProp
         disabled={autoLayout.disabled}
         disabledReason={autoLayout.disabledReason}
         onClick={() => void autoLayout.run()}
-      />
-      {userPermissions.canEdit && (
-        <RecordButton
-          label='Export'
-          icon='I049'
-          disabled={isExporting}
-          onClick={() => void exportWorkflows([workflowId], [])}
-        />
-      )}
-      <RecordButton
-        label='Download as code'
-        icon='code'
-        disabled={isDownloading}
-        onClick={() => {
-          if (workflow) void downloadWorkflowCode({ id: workflowId, name: workflow.name })
-        }}
       />
       <DeployButton workspaceId={workspaceId} workflowId={workflowId} />
       <Button

@@ -91,7 +91,7 @@ export function sourceCreateAudit(
 
 /**
  * After a source write to a stored workflow: records a committed write and notifies. Source meta
- * alone changes what an open Code tab prints, so it notifies too.
+ * alone changes what the workflow prints as, so it notifies too.
  */
 export async function afterSourceApply(
   principal: Principal,

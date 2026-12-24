@@ -7,7 +7,7 @@ import type { FileOperationOwner } from '@/lib/mothership/generated/file-owner'
  * Available panel tabs
  */
 
-type PanelTab = 'editor' | 'toolbar' | 'code'
+type PanelTab = 'editor' | 'toolbar'
 
 /**
  * Panel state interface

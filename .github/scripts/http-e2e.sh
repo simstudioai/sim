@@ -3,7 +3,7 @@
 # CI groups, which reuse the production build from `e2e-build`.
 # The job extracts it into apps/sim/.next before running these suites.
 #
-# Usage: http-e2e.sh <scim|cli|stop-after|desktop-inbox|assistant-actions|organization-search|search-permissions|org-redesign|browser-extension|browser-extension-native|browser-extension-navigation|browser-extension-composer|browser-extension-capture|browser-extension-access|project-files|markdown-viewer|markdown-viewer-chromium|markdown-viewer-webkit|workflow-code-ui|mobile|public-routes|platform-live|platform-live-self-hosted>   (run from apps/sim)
+# Usage: http-e2e.sh <scim|cli|stop-after|desktop-inbox|assistant-actions|organization-search|search-permissions|org-redesign|browser-extension|browser-extension-native|browser-extension-navigation|browser-extension-composer|browser-extension-capture|browser-extension-access|project-files|markdown-viewer|markdown-viewer-chromium|markdown-viewer-webkit|mobile|public-routes|platform-live|platform-live-self-hosted>   (run from apps/sim)
 #
 # The job provides DATABASE_URL, BETTER_AUTH_SECRET, ENCRYPTION_KEY and a Redis on 127.0.0.1:6379
 # (Redis is required, so every app and realtime server gets REDIS_URL); each group sets the rest of
@@ -21,13 +21,13 @@
 # telemetry flush runs detached and still writes .next/dev).
 set -euo pipefail
 
-group=${1:?usage: http-e2e.sh <scim|cli|stop-after|desktop-inbox|assistant-actions|organization-search|search-permissions|org-redesign|browser-extension|browser-extension-native|browser-extension-navigation|browser-extension-composer|browser-extension-capture|browser-extension-access|project-files|markdown-viewer|markdown-viewer-chromium|markdown-viewer-webkit|workflow-code-ui|mobile|public-routes|platform-live|platform-live-self-hosted>}
+group=${1:?usage: http-e2e.sh <scim|cli|stop-after|desktop-inbox|assistant-actions|organization-search|search-permissions|org-redesign|browser-extension|browser-extension-native|browser-extension-navigation|browser-extension-composer|browser-extension-capture|browser-extension-access|project-files|markdown-viewer|markdown-viewer-chromium|markdown-viewer-webkit|mobile|public-routes|platform-live|platform-live-self-hosted>}
 
 # The Playwright browsers each group drives, as install-playwright.sh arguments (mobile chooses its
 # own below). `http-e2e.sh <group> --install-browsers` installs just these and exits, so CI can
 # install them while it waits for the production build rather than after it.
 case "$group" in
-  assistant-actions|organization-search|org-redesign|workflow-code-ui) group_browsers=(--only-shell chromium) ;;
+  assistant-actions|organization-search|org-redesign) group_browsers=(--only-shell chromium) ;;
   browser-extension|browser-extension-*) group_browsers=(--no-shell chromium) ;;
   markdown-viewer) group_browsers=(--only-shell chromium webkit) ;;
   markdown-viewer-chromium) group_browsers=(--only-shell chromium) ;;
@@ -286,7 +286,6 @@ case "$group" in
       bun run test:workflow-version-compare:e2e
     WORKFLOW_SOURCE_E2E_BASE_URL="$local_app_url" \
     WORKFLOW_SOURCE_E2E_DATABASE_URL="$DATABASE_URL" \
-    WORKFLOW_SOURCE_E2E_AUTH_SECRET="$BETTER_AUTH_SECRET" \
     WORKFLOW_SOURCE_E2E_REPORT_PATH="$report_dir/workflow-source-e2e-report.json" \
       bun run test:workflow-source:e2e
     WORKFLOW_SOURCE_APPLY_E2E_BASE_URL="$local_app_url" \
@@ -510,24 +509,6 @@ JS
     MARKDOWN_VIEWER_E2E_AUTH_SECRET="$BETTER_AUTH_SECRET" \
     MARKDOWN_VIEWER_E2E_REPORT_PATH="$report_dir/$group-ui-report.json" \
       bun run test:markdown-viewer:e2e
-    ;;
-
-  # The Code tab with realtime, so canvas edits persist.
-  workflow-code-ui)
-    app_server=start
-    export NEXT_PUBLIC_FORCE_HOSTED=false
-    export NEXT_PUBLIC_CHAT_DISABLED=true
-    export INTERNAL_API_SECRET=workflow-code-ui-http-ci-local-secret-at-least-32-characters
-    export NEXT_PUBLIC_SOCKET_URL=http://127.0.0.1:3029 SOCKET_SERVER_URL=http://127.0.0.1:3029
-    start_browser_install workflow-code-ui "${group_browsers[@]}"
-    start_app workflow-code-ui 3028 'workflow Code tab' record-http-status
-    start_realtime workflow-code-ui 3029
-    wait_for_browsers
-    WORKFLOW_CODE_UI_E2E_BASE_URL="$NEXT_PUBLIC_APP_URL" \
-    WORKFLOW_CODE_UI_E2E_DATABASE_URL="$DATABASE_URL" \
-    WORKFLOW_CODE_UI_E2E_AUTH_SECRET="$BETTER_AUTH_SECRET" \
-    WORKFLOW_CODE_UI_E2E_REPORT_PATH="$report_dir/workflow-code-ui-report.json" \
-      bun run test:workflow-code-ui:e2e
     ;;
 
   # MOBILE_E2E_BROWSER (chromium or webkit) narrows the job to one browser; unset runs both.

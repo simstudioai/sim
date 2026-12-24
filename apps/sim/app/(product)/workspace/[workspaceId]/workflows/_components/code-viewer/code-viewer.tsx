@@ -218,9 +218,9 @@ interface CodeViewerProps {
 }
 
 /**
- * Read-only code, for the terminal's output and the panel's Code tab: numbered, syntax-highlighted
- * lines in a virtualized viewport, with wrapping, search marks that count across lines, and JSON
- * folding, as the legacy viewer behaved.
+ * Read-only code, for the terminal's output: numbered, syntax-highlighted lines in a virtualized
+ * viewport, with wrapping, search marks that count across lines, and JSON folding, as the legacy
+ * viewer behaved.
  */
 export function CodeViewer({
   code,

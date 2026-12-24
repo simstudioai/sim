@@ -85,7 +85,6 @@ import {
   useWorkspaceWorkflowsRoom,
   type WorkflowMetadata,
 } from '@/app/(product)/_lib/data/workflows'
-import { useDownloadWorkflowCode } from '@/app/(product)/_lib/data/workflows/code'
 import { platformHref } from '@/app/(product)/_lib/navigation'
 import { copyIdAction, openInNewTabAction, pinAction } from '@/app/(product)/_lib/shared/row-links'
 import { formatRelativeTime } from '@/app/(product)/_lib/shared/time'
@@ -219,7 +218,6 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
   const ops = useWorkflowListOperations(workspaceId)
   const { canDeleteWorkflows } = useCanDelete({ workspaceId })
   const { isExporting: exporting, exportWorkflows } = useExportWorkflows(workspaceId)
-  const downloadCode = useDownloadWorkflowCode()
 
   const [filters, setFilters] = useQueryStates(listParsers, URL_KEYS)
   const { sort, dir, onSort } = useUrlSort(sortParams, URL_KEYS)
@@ -596,13 +594,6 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
         icon: 'I049',
         disabled: !canEdit || exporting,
         onSelect: () => void exportWorkflows([workflow.id], []),
-      },
-      {
-        id: 'download-code',
-        label: 'Download as code',
-        icon: 'code',
-        disabled: downloadCode.isDownloading,
-        onSelect: () => void downloadCode.downloadWorkflowCode(workflow),
       },
       {
         id: 'duplicate',

@@ -2,28 +2,25 @@ import { type Principal, requirePrincipalSubjectUserId } from '@sim/auth/princip
 import { WORKSPACE_SOURCE_REQUEST_MAX_BYTES } from '@sim/workspace-code/limits'
 import type { NextRequest, NextResponse } from 'next/server'
 import { booleanQueryFlagSchema } from '@/lib/api/contracts/primitives'
-import { internalErrorResponse } from '@/lib/api/server/routes'
-import type { BodyReservation, JsonErrorResponseDescriptor } from '@/lib/api/server/routes/types'
+import type { BodyReservation } from '@/lib/api/server/routes/types'
 import type { ApplicationOperation, AuthorizingUseCase } from '@/lib/core/application'
 import { v2Error } from '@/app/api/v2/lib/response'
 
 /**
  * Source requests of one lane this server process runs at once. Plans have a lane of their own,
- * so a read-role caller asking for a status never takes a slot an apply needs, and the editor's
- * Code tab reads in its own, so API and CLI gets and the editor never starve each other. A table
- * plan inside one slot may run a few workflow reads at once (`kinds/table`), so the bound is per
- * request, not per workflow load.
+ * so a read-role caller asking for a status never takes a slot an apply needs. A table plan inside
+ * one slot may run a few workflow reads at once (`kinds/table`), so the bound is per request, not
+ * per workflow load.
  */
 const SOURCE_LANES = {
   read: { max: 4, noun: 'gets' },
-  editor: { max: 4, noun: 'Code tab reads' },
   plan: { max: 4, noun: 'plans' },
   apply: { max: 4, noun: 'applies' },
 } as const
 
 type SourceLane = keyof typeof SOURCE_LANES
 
-const runningSourceRequests: Record<SourceLane, number> = { read: 0, editor: 0, plan: 0, apply: 0 }
+const runningSourceRequests: Record<SourceLane, number> = { read: 0, plan: 0, apply: 0 }
 
 /** The wait a request refused for want of a slot is told to take. */
 const SOURCE_BUSY_HEADERS = { 'Retry-After': '5' }
@@ -37,7 +34,7 @@ class SourceSlotBusyError extends Error {
 }
 
 /** Bytes of workspace source bodies each lane holds at once, reserved before they are read. */
-const heldSourceBodyBytes: Record<SourceLane, number> = { read: 0, editor: 0, plan: 0, apply: 0 }
+const heldSourceBodyBytes: Record<SourceLane, number> = { read: 0, plan: 0, apply: 0 }
 
 /**
  * Bytes of a lane's bodies each caller holds, by {@link bodyHolderOf}. A caller may hold one body
@@ -46,7 +43,6 @@ const heldSourceBodyBytes: Record<SourceLane, number> = { read: 0, editor: 0, pl
  */
 const heldSourceBodyBytesByHolder: Record<SourceLane, Map<string, number>> = {
   read: new Map(),
-  editor: new Map(),
   plan: new Map(),
   apply: new Map(),
 }
@@ -177,10 +173,4 @@ export function applyOrDryRunLane(input: { dryRun?: boolean }): SourceLane {
 export function renderSourceSlotBusy(error: unknown): NextResponse | null {
   if (!(error instanceof SourceSlotBusyError)) return null
   return v2Error('RATE_LIMITED', error.message, { headers: SOURCE_BUSY_HEADERS })
-}
-
-/** {@link renderSourceSlotBusy} for an internal route. */
-export function projectInternalSourceSlotBusy(error: unknown): JsonErrorResponseDescriptor | null {
-  if (!(error instanceof SourceSlotBusyError)) return null
-  return internalErrorResponse(429, { error: error.message }, SOURCE_BUSY_HEADERS)
 }

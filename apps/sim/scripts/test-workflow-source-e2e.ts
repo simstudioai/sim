@@ -4,12 +4,11 @@ import { assertDisposableTestDatabaseUrl } from '@sim/db/testing/test-infrastruc
 import { createLogger } from '@sim/logger'
 import { sha256Hex } from '@sim/security/hash'
 import { getErrorMessage } from '@sim/utils/errors'
-import { generateId, generateShortId } from '@sim/utils/id'
+import { generateId } from '@sim/utils/id'
 import { isRecordLike } from '@sim/utils/object'
 import { truncate } from '@sim/utils/string'
 import { type BlockCatalog, canonicalHash, canonicalize, compileWorkflow } from '@sim/workflow-code'
 import type { WorkflowState } from '@sim/workflow-types/workflow'
-import { makeSignature } from 'better-auth/crypto'
 import postgres from 'postgres'
 import { v2GetSourceCatalogContract } from '@/lib/api/contracts/v2/source-catalog'
 import { v2GetWorkflowSourceContract } from '@/lib/api/contracts/v2/workflow-source'
@@ -18,7 +17,7 @@ import {
   v2CreateWorkflowContract,
   v2GetWorkflowStateContract,
 } from '@/lib/api/contracts/v2/workflows'
-import { getWorkflowSourceContract, type WorkflowSource } from '@/lib/api/contracts/workflow-source'
+import type { WorkflowSource } from '@/lib/api/contracts/workflow-source'
 import { readResponseTextWithLimit } from '@/lib/core/utils/stream-limits'
 
 /**
@@ -26,12 +25,10 @@ import { readResponseTextWithLimit } from '@/lib/core/utils/stream-limits'
  * app and a disposable database. It creates a workflow through the v2 create and operations routes,
  * then proves that the printed source compiles with zero errors to the canonical model of the
  * stored state, that the fingerprint follows semantic edits and ignores position-only ones, that a
- * workspace API key reads it, that a key for another workspace is answered 404, and that the canvas
- * route returns the same source under a session.
+ * workspace API key reads it, and that a key for another workspace is answered 404.
  *
  *   WORKFLOW_SOURCE_E2E_BASE_URL=http://127.0.0.1:3000 \
  *   WORKFLOW_SOURCE_E2E_DATABASE_URL=postgres://…/sim_test \
- *   WORKFLOW_SOURCE_E2E_AUTH_SECRET=… \
  *   WORKFLOW_SOURCE_E2E_REPORT_PATH=/tmp/workflow-source-report.json \
  *   bun run test:workflow-source:e2e
  */
@@ -51,13 +48,11 @@ const baseUrl = new URL(requiredEnvironment('WORKFLOW_SOURCE_E2E_BASE_URL'))
 const databaseUrl = assertDisposableTestDatabaseUrl(
   requiredEnvironment('WORKFLOW_SOURCE_E2E_DATABASE_URL')
 )
-const authSecret = requiredEnvironment('WORKFLOW_SOURCE_E2E_AUTH_SECRET')
 const reportPath = requiredEnvironment('WORKFLOW_SOURCE_E2E_REPORT_PATH')
 assert(new Set(['localhost', '127.0.0.1', '[::1]']).has(baseUrl.hostname), 'Use a loopback app')
 assert.equal(baseUrl.protocol, 'http:', 'Use a local HTTP app')
 assert(!baseUrl.username && !baseUrl.password, 'App URL cannot contain credentials')
 assert.equal(baseUrl.pathname, '/', 'App URL must be an origin')
-assert(authSecret.length >= 32, 'Use a local Better Auth secret of at least 32 characters')
 
 const sql = postgres(databaseUrl.toString(), { max: 2 })
 const ownerId = generateId()
@@ -68,16 +63,14 @@ const workspaceKey = `sk-sim-fixture-${generateId()}`
 const foreignKey = `sk-sim-fixture-${generateId()}`
 /** Graph writes deny workspace keys, so the fixture workflow is built with a personal key. */
 const personalKey = `sk-sim-fixture-${generateId()}`
-const sessionToken = generateShortId()
 const checks: { name: string; status: 'passed' | 'failed'; durationMs: number; error?: string }[] =
   []
 const requests: { method: string; path: string; status: number; durationMs: number }[] = []
-let cookie = ''
 let workflowId = ''
 
 function failureMessage(error: unknown): string {
   let message = getErrorMessage(error)
-  for (const secret of [workspaceKey, foreignKey, personalKey, sessionToken, authSecret]) {
+  for (const secret of [workspaceKey, foreignKey, personalKey]) {
     message = message.replaceAll(secret, '[redacted]')
   }
   return truncate(message, 2000)
@@ -102,7 +95,6 @@ async function check(name: string, run: () => Promise<void>) {
 
 interface RequestAuth {
   key?: string
-  session?: string
 }
 
 async function call(
@@ -115,7 +107,6 @@ async function call(
   const url = new URL(path, baseUrl)
   const headers = new Headers({ accept: 'application/json', 'x-forwarded-for': '127.0.0.1' })
   if (auth.key) headers.set('x-api-key', auth.key)
-  if (auth.session) headers.set('cookie', `better-auth.session_token=${auth.session}`)
   if (body !== undefined) headers.set('content-type', 'application/json')
   const started = performance.now()
   // boundary-raw-fetch: protocol E2E exercises a separately running local app over real HTTP
@@ -204,10 +195,6 @@ async function seed() {
     }
     await tx`insert into permissions (id, user_id, entity_type, entity_id, permission_type)
       values (${generateId()}, ${ownerId}, 'workspace', ${workspaceId}, 'admin')`
-    // `expires_at` is a UTC timestamp without a zone: `now()` alone is the server's local time.
-    await tx`insert into session (id, token, user_id, expires_at, created_at, updated_at)
-      values (${generateId()}, ${sessionToken}, ${ownerId},
-        (now() at time zone 'utc') + interval '1 hour', now(), now())`
     for (const [id, key] of [
       [workspaceId, workspaceKey],
       [foreignWorkspaceId, foreignKey],
@@ -218,7 +205,6 @@ async function seed() {
     await tx`insert into api_key (id, user_id, name, key, key_hash, type)
       values (${generateId()}, ${ownerId}, 'Workflow source fixture', ${personalKey}, ${sha256Hex(personalKey)}, 'personal')`
   })
-  cookie = encodeURIComponent(`${sessionToken}.${await makeSignature(sessionToken, authSecret)}`)
 }
 
 /** Compiles printed files against the source catalog; any error diagnostic fails. */
@@ -332,15 +318,6 @@ try {
     assert.notEqual(source.base.fingerprint, baseline.base.fingerprint)
     assert.notEqual(source.canonicalHash, baseline.canonicalHash)
     assert.equal(canonicalHash(compileSource(source, await readCatalog())), source.canonicalHash)
-  })
-
-  await check('the canvas route returns the same source under a session', async () => {
-    const internal = getWorkflowSourceContract.response.schema.parse(
-      await call('GET', `/api/workflows/${workflowId}/source`, { session: cookie }, 200)
-    ).data
-    const external = await readSource()
-    assert.deepEqual(internal.files, external.files)
-    assert.equal(internal.base.fingerprint, external.base.fingerprint)
   })
 
   await check('a key for another workspace is answered 404, and no key 401', async () => {

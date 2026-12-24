@@ -28,7 +28,6 @@ query ($base: String!, $head: String!) {
       "ci:e2e-mobile"
       "ci:e2e-public-routes"
       "ci:e2e-markdown-viewer"
-      "ci:e2e-workflow-code-ui"
     ]
   ) {
     items {

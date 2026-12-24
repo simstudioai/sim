@@ -8,8 +8,7 @@ import { MAX_WORKFLOW_BLOCKS, MAX_WORKFLOW_EDGES } from '@sim/workflow-types/wor
  *
  * One byte cap covers every file together and none caps a single file: function code moves
  * between the entry (inline) and code files (files mode), so a per-file cap would refuse one
- * printing of a workflow and accept the other. The Code tab reads inline, so its one file may use
- * the whole budget.
+ * printing of a workflow and accept the other.
  *
  * Files mode never needs more files than blocks: the printer writes at most one code file per
  * block, so `maxFiles` (the entry plus one per block) always holds a workflow within `maxBlocks`,

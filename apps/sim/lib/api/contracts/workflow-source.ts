@@ -8,14 +8,12 @@ import type {
 import { DIAGNOSTIC_CODES } from '@sim/workflow-code/diagnostics/codes'
 import { SOURCE_LIMITS } from '@sim/workflow-code/limits'
 import { z } from 'zod'
-import { defineRouteContract } from '@/lib/api/contracts/types'
-import { workflowIdParamsSchema } from '@/lib/api/contracts/workflows'
 
 /**
  * Workflow source: a stored draft printed as TypeScript against the workflow SDK, with its
  * identity lock. The shapes mirror `@sim/workflow-code`'s
  * `WorkflowLockV1` and `SourceBase`, which own them (each shape is checked against its type, see
- * {@link ShapeOf}); the internal route (the canvas Code tab) and the v2 route share these schemas.
+ * {@link ShapeOf}).
  */
 
 export const workflowSourceQuerySchema = z
@@ -196,11 +194,3 @@ export const workflowSourceSchema = z
   .describe('A workflow draft as TypeScript source.')
 
 export type WorkflowSource = z.output<typeof workflowSourceSchema>
-
-export const getWorkflowSourceContract = defineRouteContract({
-  method: 'GET',
-  path: '/api/workflows/[id]/source',
-  params: workflowIdParamsSchema,
-  query: workflowSourceQuerySchema,
-  response: { mode: 'json', schema: z.object({ data: workflowSourceSchema }) },
-})

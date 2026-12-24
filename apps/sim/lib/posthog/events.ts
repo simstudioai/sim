@@ -882,12 +882,6 @@ export interface PostHogEventMap {
     to_entity: 'user' | 'organization'
   }
 
-  /** The Code tab opened in the workflow panel. */
-  code_tab_opened: {
-    workflow_id: string
-    workspace_id: string
-  }
-
   /**
    * A workflow source write settled: an apply to an existing workflow, or a create. `ok: false`
    * is a refusal (`error_kind` `stale`, `rejected` or `locked`); a refused create has an empty
