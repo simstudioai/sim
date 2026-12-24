@@ -10,6 +10,7 @@ import {
   focusRingClass,
   focusRingOutsetClass,
   Label,
+  OverflowText,
   PanelResizer,
   Spinner,
   Tooltip,
@@ -467,8 +468,7 @@ export function Editor() {
               />
             ) : (
               <h2
-                className='min-w-0 flex-1 cursor-pointer [overflow:clip] pr-2 text-sm text-ellipsis whitespace-nowrap text-[var(--text-primary)] select-none [overflow-clip-margin:3px]'
-                title={title}
+                className='min-w-0 flex-1 cursor-pointer pr-2 text-sm text-[var(--text-primary)] select-none'
                 onDoubleClick={handleStartRename}
                 onMouseDown={(e) => {
                   if (e.detail === 2) {
@@ -476,9 +476,13 @@ export function Editor() {
                   }
                 }}
               >
-                {blockNameSearchHighlight
-                  ? formatDisplayText(title, { workflowSearchHighlight: blockNameSearchHighlight })
-                  : title}
+                <OverflowText label={title}>
+                  {blockNameSearchHighlight
+                    ? formatDisplayText(title, {
+                        workflowSearchHighlight: blockNameSearchHighlight,
+                      })
+                    : title}
+                </OverflowText>
               </h2>
             )}
           </div>

@@ -102,7 +102,7 @@ export const DocxPreview = memo(function DocxPreview({
   const error = resolvePreviewError(preview.error, renderError)
 
   return (
-    <div className='flex h-full min-h-0 w-full flex-col overflow-hidden bg-[var(--surface-1)]'>
+    <div className='flex size-full min-h-0 flex-col overflow-hidden bg-[var(--surface-1)]'>
       {shown && error === null && (
         <PreviewToolbar onFind={enableFind ? find.open : undefined} {...toolbar} />
       )}

@@ -334,7 +334,7 @@ export function McpDynamicArgs({
                 )
               }
               disabled={disabled}
-              className='[&_[class*=SliderTrack]]:h-1 [&_[role=slider]]:h-4 [&_[role=slider]]:w-4'
+              className='[&_[class*=SliderTrack]]:h-1 [&_[role=slider]]:size-4'
             />
             <div
               className='absolute text-sm text-[var(--text-muted)]'

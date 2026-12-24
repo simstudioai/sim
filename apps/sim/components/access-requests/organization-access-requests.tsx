@@ -1,7 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { ActivityRow, Badge, ChipDropdown, EmptyLine, Switch, toast } from '@sim/emcn'
+import { ActivityRow, Badge, ChipDropdown, EmptyLine, Switch } from '@sim/emcn'
 import { formatDate } from '@sim/utils/formatting'
 import { useQueryStates } from 'nuqs'
 import { AccessRequestReview } from '@/components/access-requests/access-request-review'
@@ -14,7 +14,8 @@ import { QueryLoadError } from '@/components/resource-states'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { ACCESS_REQUEST_MAX_SEARCH_LENGTH } from '@/lib/access-requests/constants'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
@@ -111,10 +112,7 @@ export function OrganizationAccessRequests({
                   checked={settings.data.allowRequests}
                   onCheckedChange={(checked) =>
                     updateSettings.mutate(checked, {
-                      onError: (error) =>
-                        toast.error("Couldn't update request settings", {
-                          description: getUserFacingErrorMessage(error, '') || undefined,
-                        }),
+                      onError: (error) => toastError("Couldn't update request settings", error),
                     })
                   }
                   disabled={updateSettings.isPending}
