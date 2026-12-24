@@ -89,7 +89,7 @@ const WorkflowOutputSection = memo(
   (prev, next) => prev.output === next.output
 )
 
-export type LogDetailsTab = 'overview' | 'trace'
+type LogDetailsTab = 'overview' | 'trace'
 
 const LOG_DETAILS_TABS: { value: LogDetailsTab; label: string }[] = [
   { value: 'overview', label: 'Overview' },
