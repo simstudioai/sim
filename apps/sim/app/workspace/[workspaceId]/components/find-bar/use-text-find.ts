@@ -185,6 +185,10 @@ export function useTextFind({
     restoreFocusRef.current = null
     if (target?.isConnected) target.focus({ preventScroll: true })
   }, [])
+  // A panel that collapses turns its find off, and an open bar goes with it.
+  useEffect(() => {
+    if (!enabled && isOpen) close()
+  }, [enabled, isOpen, close])
   const submit = useCallback(() => setTerm(query.trim()), [query])
   const next = useCallback(() => stepRef.current?.(1), [])
   const prev = useCallback(() => stepRef.current?.(-1), [])

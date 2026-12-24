@@ -157,6 +157,8 @@ export interface CodeEditorHandle {
   focus(): void
   /** Opens the editor's own search, as its shortcut does, whether or not the editor has focus. */
   openFind(): void
+  /** Closes the editor's search, if it's open, as its close button does. */
+  closeFind(): void
 }
 
 interface CodeEditorProps {
@@ -405,6 +407,11 @@ export function CodeEditor({
       },
       focus: () => editorRef.current?.focus({ preventScroll: true }),
       openFind: () => pressFindShortcut(scrollerRef.current),
+      closeFind: () =>
+        scrollerRef.current
+          ?.querySelector(DIFFS_TAG_NAME)
+          ?.shadowRoot?.querySelector<HTMLButtonElement>('[data-search-close]')
+          ?.click(),
     }),
     [editorText]
   )

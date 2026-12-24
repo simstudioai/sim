@@ -187,6 +187,11 @@ export function useMarkdownFind({
     })
   }, [])
 
+  // A panel that collapses turns its find off, and an open bar goes with it.
+  useEffect(() => {
+    if (!enabled && isOpen) close()
+  }, [enabled, isOpen, close])
+
   const show = useCallback(() => setIsOpen(true), [])
   useFindShortcut({ enabled, inputRef, surfaceRef, onOpen: show })
   const open = useCallback(() => {
