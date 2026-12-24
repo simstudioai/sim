@@ -1,6 +1,6 @@
 'use client'
 
-import { type RefObject, useCallback } from 'react'
+import { type RefObject, useCallback, useEffect } from 'react'
 import { Chip } from '@sim/emcn'
 import { Search } from '@sim/emcn/icons'
 import type { CodeEditorHandle } from '@/components/code-editor/code-editor'
@@ -42,7 +42,8 @@ export function useDocumentFind(
 /**
  * A code or text file's find: its editor's own search, which reaches every line of a virtualized
  * document and is styled as the shared find bar. Cmd/Ctrl+F opens it from anywhere on the page,
- * not only while the editor has focus. Returns what the Find button calls.
+ * not only while the editor has focus, and closes when find is turned off, as a collapsing panel
+ * does. Returns what the Find button calls.
  */
 export function useCodeFind(
   enabled: boolean,
@@ -51,6 +52,9 @@ export function useCodeFind(
 ): () => void {
   const open = useCallback(() => editorRef.current?.openFind(), [editorRef])
   useFindShortcut({ enabled, surfaceRef, onOpen: open })
+  useEffect(() => {
+    if (!enabled) editorRef.current?.closeFind()
+  }, [enabled, editorRef])
   return open
 }
 
