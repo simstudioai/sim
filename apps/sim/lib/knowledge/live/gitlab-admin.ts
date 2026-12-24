@@ -964,6 +964,16 @@ function combinedRevision(members: readonly GroupMember[]): number {
  */
 const MOVED_GROUPS = new LRUCache<string, true>({ max: 10_000, ttl: 10 * 60 * 1000 })
 
+/**
+ * Collections whose group search a GitLab backend refused in the last hour, keyed
+ * `${backend}:${kind}`. Group search of wikis, commits and code needs advanced search, so without
+ * it every search would spend a refused request against the token's search rate limit before
+ * searching the collection project by project; a remembered collection starts there instead. Once
+ * an instance turns advanced search on, its group searches of these collections resume within the
+ * hour, as with the fork option in `gitlab.ts`.
+ */
+const REFUSED_GROUP_SEARCH = new LRUCache<string, true>({ max: 1000, ttl: 60 * 60 * 1000 })
+
 /** A project of a group source's imported catalog, with the source it belongs to. */
 type GroupProject = GitLabGroupScope['projects'][number] & { member: GroupMember }
 
@@ -1556,6 +1566,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
         ((hasDateBounds(search.filters) || dateSortDirection(search.filters)) &&
           !(combined && (kind === 'issues' || kind === 'merge_requests')))
       )
+    const refusedKey = (kind: GitLabSearchKind) => `${searchScope.backend}:${kind}`
     let cursor: z.output<typeof groupCursorSchema>
     if (raw) {
       try {
@@ -1602,7 +1613,10 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
         nextKind: 0,
         capped: false,
         positions: kinds.map((kind) => ({
-          mode: fallback(kind) ? 'project' : 'group',
+          mode:
+            fallback(kind) || (!person && REFUSED_GROUP_SEARCH.has(refusedKey(kind)))
+              ? 'project'
+              : 'group',
           projectIndex: 0,
           cursor: undefined,
         })),
@@ -1614,6 +1628,8 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     let searched = false
     /** Collections a group search answered, rather than refused or failed. */
     const answered = new Set<GitLabSearchKind>()
+    /** Collections whose group search GitLab refused on this page. */
+    const refused = new Set<GitLabSearchKind>()
     let firstError: unknown
     let stopped: unknown
     const documents: NativeDocument[] = []
@@ -1694,6 +1710,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
           position.mode === 'group' &&
           (error.httpStatus === 400 || error.httpStatus === 422)
         ) {
+          refused.add(kind)
           position.mode = 'project'
           position.cursor = undefined
           position.skip = undefined
@@ -1744,6 +1761,10 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
       failures.push(...errors.map(failureMessage))
       documents.push(...interleaveByRank(pages))
     }
+    // A collection answered on the same page shows the refusal was the backend's, not the query's.
+    // Person searches are left out: their commit search is refused for the filter, not the backend.
+    if (answered.size && !person)
+      for (const kind of refused) REFUSED_GROUP_SEARCH.set(refusedKey(kind), true)
     // A rate limit or deadline with nothing found is the page's answer; otherwise it is partial.
     if (stopped !== undefined && !documents.length) throw stopped
     // Refused collections had their project searches first; only then is a failure the page's answer.
