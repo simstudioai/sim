@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import {
-  AuthButton as Chip,
+  AuthButton,
   AuthFormMessage,
   AuthGithubIcon,
   AuthGoogleIcon,
@@ -84,7 +84,7 @@ export function SocialLoginButtons({
       <AuthProviderGroup>
         {PROVIDERS.filter(({ provider }) => available[provider]).map(
           ({ provider, label, icon }) => (
-            <Chip
+            <AuthButton
               key={provider}
               variant='provider'
               fullWidth
@@ -93,7 +93,7 @@ export function SocialLoginButtons({
               onClick={() => signIn(provider, label)}
             >
               {loadingProvider === provider ? 'Connecting…' : label}
-            </Chip>
+            </AuthButton>
           )
         )}
         {ssoEnabled && (

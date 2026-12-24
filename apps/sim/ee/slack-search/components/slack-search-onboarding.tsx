@@ -1,6 +1,6 @@
 'use client'
 
-import { AuthButton as Chip, AuthLinkButton as ChipLink } from '@sim/auth-ui'
+import { AuthButton, AuthLinkButton } from '@sim/auth-ui'
 import { redirect } from 'next/navigation'
 import { buildAuthCrossLink } from '@/app/(auth)/auth-redirect'
 import { useSlackSearchOnboarding } from '@/ee/slack-search/hooks/slack-search-onboarding'
@@ -31,9 +31,9 @@ export function SlackSearchOnboarding({ token, userId }: SlackSearchOnboardingPr
   const switchAccount = useOAuthSwitchAccount()
   const callbackUrl = slackSearchOnboardingPath(token)
   const refresh = (
-    <Chip disabled={status.isFetching} onClick={() => void status.refetch()}>
+    <AuthButton disabled={status.isFetching} onClick={() => void status.refetch()}>
       {status.isFetching ? 'Checking…' : 'Check again'}
-    </Chip>
+    </AuthButton>
   )
   if (status.isPending)
     return <p className='au:text-[var(--auth-secondary)] au:text-body'>Checking your connection…</p>
@@ -54,7 +54,7 @@ export function SlackSearchOnboarding({ token, userId }: SlackSearchOnboardingPr
           {ACCOUNT_STATUS_COPY[data.status]}
         </p>
         <div className='au:flex au:flex-wrap au:gap-2'>
-          <Chip
+          <AuthButton
             disabled={switchAccount.isPending}
             onClick={() =>
               switchAccount.mutate(undefined, {
@@ -66,11 +66,11 @@ export function SlackSearchOnboarding({ token, userId }: SlackSearchOnboardingPr
             }
           >
             Sign in again
-          </Chip>
+          </AuthButton>
           {data.status === 'membership_required' && (
-            <ChipLink href={`/sso?${new URLSearchParams({ callbackUrl })}`}>
+            <AuthLinkButton href={`/sso?${new URLSearchParams({ callbackUrl })}`}>
               Sign in with SSO
-            </ChipLink>
+            </AuthLinkButton>
           )}
           {refresh}
         </div>

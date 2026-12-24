@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AuthButton as Chip } from '@sim/auth-ui'
+import { AuthButton } from '@sim/auth-ui'
 import { getErrorMessage } from '@sim/utils/errors'
 import { client } from '@/lib/auth/client'
 import { getPerRequestOAuthLinkScopes } from '@/lib/oauth/utils'
@@ -58,9 +58,9 @@ export function ConnectLauncher({ providerId, completeUrl }: ConnectLauncherProp
   if (error) {
     return (
       <DesktopHandoffShell title="Couldn't connect" description={error}>
-        <Chip variant='primary' onClick={() => void start()}>
+        <AuthButton variant='primary' onClick={() => void start()}>
           Try again
-        </Chip>
+        </AuthButton>
       </DesktopHandoffShell>
     )
   }

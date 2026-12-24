@@ -1,7 +1,7 @@
 'use client'
 
 import { Suspense } from 'react'
-import { AuthButton as Chip, AuthHeader, AuthLinkButton } from '@sim/auth-ui'
+import { AuthButton, AuthHeader, AuthLinkButton } from '@sim/auth-ui'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useSearchParams } from 'next/navigation'
 import type { UnsubscribeType } from '@/lib/api/contracts/user'
@@ -116,7 +116,7 @@ function UnsubscribeContent() {
           </span>
         </div>
 
-        <Chip
+        <AuthButton
           fullWidth
           onClick={() => handleUnsubscribe('marketing')}
           disabled={
@@ -129,9 +129,9 @@ function UnsubscribeContent() {
           {data?.currentPreferences.unsubscribeMarketing
             ? 'Unsubscribed from marketing'
             : 'Unsubscribe from marketing emails'}
-        </Chip>
+        </AuthButton>
 
-        <Chip
+        <AuthButton
           fullWidth
           onClick={() => handleUnsubscribe('updates')}
           disabled={
@@ -144,9 +144,9 @@ function UnsubscribeContent() {
           {data?.currentPreferences.unsubscribeUpdates
             ? 'Unsubscribed from updates'
             : 'Unsubscribe from product updates'}
-        </Chip>
+        </AuthButton>
 
-        <Chip
+        <AuthButton
           fullWidth
           onClick={() => handleUnsubscribe('notifications')}
           disabled={
@@ -159,7 +159,7 @@ function UnsubscribeContent() {
           {data?.currentPreferences.unsubscribeNotifications
             ? 'Unsubscribed from notifications'
             : 'Unsubscribe from notifications'}
-        </Chip>
+        </AuthButton>
       </div>
 
       <div className='au:mt-[var(--auth-group-gap)]'>

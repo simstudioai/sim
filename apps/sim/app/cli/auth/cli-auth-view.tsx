@@ -1,12 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import {
-  AuthLabel as Label,
-  AuthReadonlyInput,
-  AuthSelect,
-  type AuthSelectOption,
-} from '@sim/auth-ui'
+import { AuthLabel, AuthReadonlyInput, AuthSelect, type AuthSelectOption } from '@sim/auth-ui'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
@@ -115,12 +110,12 @@ export function CliAuthView() {
         <AuthReadonlyInput value={request.pairing} />
         {isPlatform && (
           <div className='au:flex au:flex-col au:gap-2'>
-            <Label
+            <AuthLabel
               htmlFor='terminal-workspace'
               className='au:text-[var(--auth-secondary)] au:text-control'
             >
               Default workspace
-            </Label>
+            </AuthLabel>
             <AuthSelect
               id='terminal-workspace'
               aria-label='Default workspace'

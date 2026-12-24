@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { AuthButton as Chip, AuthSelect as ChipCombobox } from '@sim/auth-ui'
+import { AuthButton, AuthSelect } from '@sim/auth-ui'
 import { getErrorMessage } from '@sim/utils/errors'
 import type {
   GitHubSearchSetupScope,
@@ -67,7 +67,7 @@ export function GitHubSetup({ scope }: GitHubSetupProps) {
     <>
       <AuthHeader title='Choose GitHub account' />
       <div className='au:mt-6 au:flex au:flex-col au:gap-3'>
-        <ChipCombobox
+        <AuthSelect
           aria-label='GitHub account'
           options={result.installations.map((installation) => ({
             value: installation.installationId,
@@ -77,9 +77,9 @@ export function GitHubSetup({ scope }: GitHubSetupProps) {
           disabled={isPending}
           onChange={(installationId) => void choose({ kind: 'select', installationId })}
         />
-        <Chip disabled={isPending} onClick={() => void choose({ kind: 'install' })}>
+        <AuthButton disabled={isPending} onClick={() => void choose({ kind: 'install' })}>
           Connect another organization
-        </Chip>
+        </AuthButton>
         {error && (
           <p role='alert' className='au:text-[var(--auth-error)] au:text-body'>
             {error}

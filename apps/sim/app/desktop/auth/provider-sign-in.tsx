@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { AuthButton as Chip, AuthLinkButton } from '@sim/auth-ui'
+import { AuthButton, AuthLinkButton } from '@sim/auth-ui'
 import { getErrorMessage } from '@sim/utils/errors'
 import { type SocialSignInProvider, startSocialSignIn } from '@/lib/auth/social-sign-in'
 import { SignUpMarker } from '@/app/_shell/consent/sign-up-marker'
@@ -55,9 +55,9 @@ export function ProviderSignIn({ provider, callbackURL }: ProviderSignInProps) {
       title='Sign in to Sim Desktop'
       description={errorMessage ?? `Continue with ${label} to sign in the Sim desktop app.`}
     >
-      <Chip fullWidth variant='primary' disabled={working} onClick={() => void signIn()}>
+      <AuthButton fullWidth variant='primary' disabled={working} onClick={() => void signIn()}>
         {working ? 'Connecting…' : `Continue with ${label}`}
-      </Chip>
+      </AuthButton>
       <AuthLinkButton fullWidth href={`/login?callbackUrl=${encodeURIComponent(callbackURL)}`}>
         Use another sign-in method
       </AuthLinkButton>
