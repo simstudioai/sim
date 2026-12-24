@@ -88,8 +88,29 @@
  * - `overlay-z-index`: a class string with `fixed` stacks with a raw `z-N`; a fixed layer competes
  *   with menus, dialogs and toasts, so it takes a `--z-*` layer token. In-flow `z-10` stacking
  *   inside a component is left alone.
- * - `native-title` (`sim-styling.md` "Never"): a `title=` on a DOM element. `iframe`, `abbr`,
- *   `link`, `style` and `meta` are exempt: there the attribute is the name or the content.
+ * - `native-title` (`sim-styling.md` "Never"): a `title=` on a DOM element, or on a `Chip`,
+ *   `ChipLink`, `Button` or `Link`, which hand it to theirs. `iframe`, `abbr`, `link`, `style`
+ *   and `meta` are exempt: there the attribute is the name or the content.
+ * - `hover-reveal` (`sim-styling.md` "States"): `hover-hover:group-hover…:` asks for the
+ *   element itself to be hovered too, so a control hidden until its row is hovered never shows.
+ *   The reveal is plain `group-hover/x:`.
+ * - `hover-scale` (`sim-styling.md` "Tailwind" 4): a hover variant (`hover:`, `hover-hover:`,
+ *   `group-hover…:`) that scales or blurs. Hover feedback is a tint, not motion; `active:scale-`
+ *   press feedback is not counted.
+ * - `arbitrary-radius-shadow` (`sim-styling.md` "Never"): a `rounded-[…]`
+ *   or `shadow-[…]` whose value is a literal, not one `var(--…)` or `inherit`. Radii and shadows
+ *   are tokens (`rounded-lg`, `rounded-card`, `shadow-kbd`).
+ * - `checkbox-row` (`sim-styling.md` "The sanctioned forms"): a `<label>` that wraps a `Checkbox`. The labelled
+ *   checkbox row is emcn's `CheckboxRow`, which owns the hit area, hover tint and spacing.
+ * - `menu-width` (`sim-styling.md` "Never"): a `DropdownMenuContent` whose `className` sets
+ *   `w-[…]` or `min-w-[…]`. A wide menu is `width='menu'`; the default fits its rows.
+ * - `info-hint` (`sim-ui-copy.md` "Tooltip"): an info icon (`CircleInfo`) inside a tooltip
+ *   trigger. Help beside a label is emcn's `<Info>`, or the field's `hint`.
+ * - `locale-format` (`sim-ui-copy.md` "Wording"): `.toLocaleString(`, `.toLocaleDateString(`,
+ *   `.toLocaleTimeString(`, `new Intl.DateTimeFormat(` or a `date-fns` import in a UI module. Dates,
+ *   times and counts go through the shared formatters (`formatDate`, `formatDay`,
+ *   `formatRelativeTime`, `formatCount` in `@sim/utils/formatting`; `lib/core/utils/date-display`)
+ *   so every surface reads the same.
  * - `icon-only-label` (`sim-ui-copy.md` "Tooltip"): a `Button size='icon' | 'icon-sm'` or a
  *   `Chip`/`ChipLink` with `iconOnly` and no `aria-label`/`aria-labelledby`. An element with a
  *   spread may receive its label through it and is not counted.
@@ -103,7 +124,10 @@
  *   `placeholder`, `aria-label`, as a JSX attribute or object key) or JSX text that opens
  *   `Failed to` / `Could not` / `Unable to`, a placeholder that opens `Enter `, `Select a `,
  *   `Select an `, `Select the ` or `Choose ` (a picker reads `Select {noun}`), or opens `Search` without being
- *   `Search {noun}…`, a `title` that ends in `?`, and `Copied!`.
+ *   `Search {noun}…`, a `title` that ends in `?`, and `Copied!`. Also in UI modules: a toast title
+ *   (`toast…(`, `toastError(`) that ends in `.`; JSX text that opens `Select a/an/the ` (a
+ *   nothing-picked line reads `No {noun} selected`) or reads `No … found` (`No matching {noun}`);
+ *   and `will be` in a `ChipConfirmModal`'s `text` (a confirm body is present tense).
  * - `clipboard-direct`: an `apps/sim` module (outside `scripts/`) writes with
  *   `navigator.clipboard.writeText`/`write` instead of emcn's `writeTextToClipboard` /
  *   `useCopyToClipboard`, which own the Safari deferred-content path and the fallback. Reading
@@ -149,6 +173,13 @@ const RULES = [
   'toast-error-helper',
   'ui-copy',
   'clipboard-direct',
+  'hover-reveal',
+  'hover-scale',
+  'arbitrary-radius-shadow',
+  'checkbox-row',
+  'menu-width',
+  'info-hint',
+  'locale-format',
 ] as const
 
 export type Rule = (typeof RULES)[number]
@@ -212,7 +243,21 @@ const HOW_TO_FIX: Record<Rule, string> = {
   'clipboard-direct':
     'Write through `writeTextToClipboard` (or `useCopyToClipboard`) from `@sim/emcn`, which handles the deferred-content Safari path and the HTTP fallback; for a copy with a toast, `copyWithToast` in `…/components/row-actions` (.claude/rules/sim-ui-copy.md "Toast").',
   'ui-copy':
-    "Reword per .claude/rules/sim-ui-copy.md: an error toast's title and every failure read `Couldn't <verb> <noun>` (never `Failed to` / `Could not`); a search placeholder is `Search {noun}…`, a picker's is `Select {noun}` (no article, never `Choose`), and no placeholder says `Enter X`; a title is a statement, not a question; a done label is `Copied`.",
+    "Reword per .claude/rules/sim-ui-copy.md: an error toast's title and every failure read `Couldn't <verb> <noun>` (never `Failed to` / `Could not`); a search placeholder is `Search {noun}…`, a picker's is `Select {noun}` (no article, never `Choose`), and no placeholder says `Enter X`; a title is a statement, not a question; a done label is `Copied`; a toast title has no trailing period; a nothing-picked line reads `No {noun} selected` and a no-match line `No matching {noun}`; a confirm body is present tense (`is deleted`, never `will be deleted`).",
+  'hover-reveal':
+    'Reveal on the row\'s hover with plain `group-hover/x:` (and `group-focus-within/x:`); `hover-hover:group-hover…` also needs the hidden element itself hovered, so it never shows (.claude/rules/sim-styling.md "States").',
+  'hover-scale':
+    'Hover feedback is the `--surface-hover` tint with `transition-colors`; drop the hover scale or blur (.claude/rules/sim-styling.md "Tailwind" 4).',
+  'arbitrary-radius-shadow':
+    'Use a radius or shadow token (`rounded-md`, `rounded-lg`, `rounded-xl`, `rounded-card`, `rounded-2xl`; `shadow-subtle`, `shadow-medium`, `shadow-overlay`, `shadow-kbd`, …), or `rounded-[inherit]` / one `var(--…)` (.claude/rules/sim-styling.md "Type, spacing, radii, shadows").',
+  'checkbox-row':
+    'Render the labelled checkbox as emcn `CheckboxRow` (`id`, the label as children, `trailing`), which owns the hit area, hover tint and spacing (.claude/rules/sim-styling.md "The sanctioned forms").',
+  'menu-width':
+    'Size the menu with `width=\'menu\'` (or leave the default, which fits its rows); never an arbitrary `w-[…]`/`min-w-[…]` on `DropdownMenuContent` (.claude/rules/sim-styling.md "Never").',
+  'info-hint':
+    'Help beside a label is emcn `<Info>{text}</Info>` (or the field\'s `hint`), never a hand-built `Tooltip` around a `CircleInfo` icon (.claude/rules/sim-ui-copy.md "Tooltip").',
+  'locale-format':
+    'Format through the shared helpers: `formatDate`, `formatDay`, `formatRelativeTime`, `formatDateTime`, `formatCount`, `formatDuration` (`@sim/utils/formatting`) or `@/lib/core/utils/date-display`, never `toLocale*String`, `Intl.DateTimeFormat` or `date-fns` in a component (.claude/rules/sim-ui-copy.md "Wording").',
 }
 
 const HTTP_VERBS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'])
@@ -1212,6 +1257,8 @@ const SIZE_VALUE = /^(?:\d+(?:\.\d+)?|\d+\/\d+|full|auto|px|fit|min|max|\[[^\]]+
 const RAW_Z_INDEX = /^-?z-(?:\d+|\[\d+\])$/
 /** DOM elements whose `title` attribute is their accessible name or their content, not a tooltip. */
 const TITLED_ELEMENTS = new Set(['iframe', 'abbr', 'link', 'style', 'meta'])
+/** Components that pass `title` straight to their DOM element, where it is a native tooltip. */
+const TITLE_FORWARDING_COMPONENTS = new Set(['Chip', 'ChipLink', 'Button', 'Link'])
 /** Copy-bearing props whose text is read as a label, heading or notice. */
 const COPY_PROPS = new Set([
   'title',
@@ -1324,8 +1371,10 @@ function findNativeTitles(file: string, program: Node): Violation[] {
   walk(program, (node) => {
     if (node.type !== 'JSXOpeningElement') return
     const name = node.name as Node
-    if (name.type !== 'JSXIdentifier' || !/^[a-z]/.test(name.name as string)) return
-    if (TITLED_ELEMENTS.has(name.name as string)) return
+    if (name.type !== 'JSXIdentifier') return
+    const element = name.name as string
+    if (!/^[a-z]/.test(element) && !TITLE_FORWARDING_COMPONENTS.has(element)) return
+    if (TITLED_ELEMENTS.has(element)) return
     for (const attribute of node.attributes as Node[]) {
       if (jsxAttributeName(attribute) !== 'title') continue
       violations.push({
@@ -1464,6 +1513,61 @@ function titleStarts(node: Node | undefined): string[] {
 }
 
 const OMNIBOX_PLACEHOLDER = 'Search or enter a URL'
+const TOAST_METHODS = new Set(['success', 'error', 'info', 'warning', 'message', 'loading'])
+
+/** `toast(…)`, `toast.success(…)` and the other `toast.<kind>(…)`, or `toastError(…)`. */
+function isToastCall(node: Node): boolean {
+  if (node.type !== 'CallExpression') return false
+  const callee = node.callee as Node
+  if (callee.type === 'Identifier') return callee.name === 'toast' || callee.name === 'toastError'
+  return (
+    callee.type === 'MemberExpression' &&
+    !callee.computed &&
+    (callee.object as Node).type === 'Identifier' &&
+    (callee.object as Node).name === 'toast' &&
+    TOAST_METHODS.has((callee.property as Node).name as string)
+  )
+}
+
+/** The fixed text a toast's title ends with, per branch: `'Saved.'`, `` `${n} rows copied.` ``. */
+function titleEnds(node: Node | undefined): string[] {
+  const current = unwrap(node)
+  if (!current) return []
+  if (current.type === 'ConditionalExpression') {
+    return [...titleEnds(current.consequent as Node), ...titleEnds(current.alternate as Node)]
+  }
+  if (current.type === 'StringLiteral') return [current.value as string]
+  if (current.type === 'TemplateLiteral') {
+    const quasis = current.quasis as Node[]
+    const tail = (quasis[quasis.length - 1].value as { cooked: string }).cooked
+    return tail ? [tail] : []
+  }
+  return []
+}
+
+/** A JSX element's tag as written: `label`, `Checkbox`, `Tooltip.Trigger`. */
+function jsxElementName(element: Node): string | undefined {
+  const name = (element.openingElement as Node | undefined)?.name as Node | undefined
+  if (!name) return undefined
+  if (name.type === 'JSXIdentifier') return name.name as string
+  if (name.type === 'JSXMemberExpression') {
+    const object = name.object as Node
+    const property = name.property as Node
+    if (object.type === 'JSXIdentifier') return `${object.name}.${property.name}`
+  }
+  return undefined
+}
+
+/** Whether a JSX subtree renders an element whose tag `matches`, the root itself excluded. */
+function containsElement(root: Node, matches: (name: string) => boolean): boolean {
+  let found = false
+  walk(root.children, (node) => {
+    if (found || node.type !== 'JSXElement') return
+    const name = jsxElementName(node)
+    if (name && matches(name)) found = true
+  })
+  return found
+}
 
 function findUiCopy(file: string, program: Node, uiModule: boolean): Violation[] {
   const violations: Violation[] = []
@@ -1487,6 +1591,11 @@ function findUiCopy(file: string, program: Node, uiModule: boolean): Violation[]
     if (prop === 'title' && text.trimEnd().endsWith('?')) flag(node, `title '${text}'`)
   }
   walk(program, (node) => {
+    if (isToastCall(node)) {
+      for (const end of titleEnds((node.arguments as Node[])[0])) {
+        if (end.endsWith('.')) flag(node, `toast '${end}' → no trailing period`)
+      }
+    }
     if (isErrorToastCall(node)) {
       for (const start of titleStarts((node.arguments as Node[])[0])) {
         if (!start.startsWith("Couldn't ")) flag(node, `error toast '${start}' → Couldn't …`)
@@ -1494,6 +1603,21 @@ function findUiCopy(file: string, program: Node, uiModule: boolean): Violation[]
       return
     }
     if (!uiModule) return
+    if (node.type === 'JSXElement' && jsxElementName(node) === 'ChipConfirmModal') {
+      const text = ((node.openingElement as Node).attributes as Node[]).find(
+        (attribute) => jsxAttributeName(attribute) === 'text'
+      )
+      walk(text, (part) => {
+        const literal =
+          part.type === 'StringLiteral'
+            ? (part.value as string)
+            : part.type === 'TemplateElement'
+              ? (part.value as { cooked: string }).cooked
+              : undefined
+        if (literal && /\bwill be\b/.test(literal))
+          flag(part, `confirm '${literal}' → present tense`)
+      })
+    }
     if (node.type === 'JSXAttribute') {
       const prop = jsxAttributeName(node)
       const text = jsxAttributeText(node)
@@ -1506,6 +1630,8 @@ function findUiCopy(file: string, program: Node, uiModule: boolean): Violation[]
       const text = (node.value as string).trim()
       if (FAILURE_WORDING.test(text)) flag(node, `'${text}' → Couldn't …`)
       if (/\bCopied!/.test(text)) flag(node, `'${text}' → Copied`)
+      if (/^Select (?:an?|the) /.test(text)) flag(node, `'${text}' → No {noun} selected`)
+      if (/^No .+ found\b/.test(text)) flag(node, `'${text}' → No matching {noun}`)
     } else if (node.type === 'StringLiteral' && /^Copied!$/.test(node.value as string)) {
       flag(node, "'Copied!' → Copied")
     }
@@ -1533,6 +1659,102 @@ function findDirectClipboardWrites(file: string, program: Node): Violation[] {
         line: lineOf(node),
         detail: `clipboard.${method}`,
       })
+    }
+  })
+  return violations
+}
+
+const HOVER_VARIANT = /(?:^|:)(?:hover|hover-hover|group-hover(?:\/[\w-]+)?):/
+const HOVER_MOTION = /^-?(?:scale(?:-[xy])?|blur)-/
+const ARBITRARY_RADIUS_SHADOW =
+  /^(?:rounded(?:-(?:[trblse]|tl|tr|br|bl|ss|se|es|ee))?|shadow)-\[(.+)\]$/
+const MENU_WIDTH = /^(?:min-)?w-\[/
+const TOOLTIP_TRIGGERS = new Set(['Tooltip.Trigger', 'TooltipTrigger'])
+const INFO_ICONS = new Set(['CircleInfo', 'InfoIcon'])
+const LOCALE_METHODS = new Set(['toLocaleString', 'toLocaleDateString', 'toLocaleTimeString'])
+
+/** Class-string tokens of a UI module: `hover-reveal`, `hover-scale`, `arbitrary-radius-shadow`. */
+function findClassTokenRules(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  for (const { text, line } of stringChunks(program)) {
+    for (const { token, line: tokenLine } of classTokens(text, line)) {
+      if (token.includes('hover-hover:group-hover')) {
+        violations.push({ rule: 'hover-reveal', file, line: tokenLine, detail: token })
+      }
+      const utility = utilityOf(token)
+      if (HOVER_VARIANT.test(variantsOf(token)) && HOVER_MOTION.test(utility)) {
+        violations.push({ rule: 'hover-scale', file, line: tokenLine, detail: token })
+      }
+      const value = ARBITRARY_RADIUS_SHADOW.exec(utility)?.[1]
+      if (value && value !== 'inherit' && !/^var\(--[\w-]+\)$/.test(value)) {
+        violations.push({ rule: 'arbitrary-radius-shadow', file, line: tokenLine, detail: token })
+      }
+    }
+  }
+  return violations
+}
+
+/** `checkbox-row`, `menu-width` and `info-hint`: hand-built versions of an emcn part. */
+function findHandBuiltParts(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (node.type !== 'JSXElement') return
+    const name = jsxElementName(node)
+    if (name === 'label' && containsElement(node, (child) => child === 'Checkbox')) {
+      violations.push({ rule: 'checkbox-row', file, line: lineOf(node), detail: '<label>' })
+    } else if (name && TOOLTIP_TRIGGERS.has(name)) {
+      if (containsElement(node, (child) => INFO_ICONS.has(child))) {
+        violations.push({ rule: 'info-hint', file, line: lineOf(node), detail: `<${name}>` })
+      }
+    } else if (name === 'DropdownMenuContent') {
+      const className = ((node.openingElement as Node).attributes as Node[]).find(
+        (attribute) => jsxAttributeName(attribute) === 'className'
+      )
+      if (!className) return
+      for (const { text, line } of stringChunks(className)) {
+        for (const { token, line: tokenLine } of classTokens(text, line)) {
+          if (MENU_WIDTH.test(utilityOf(token))) {
+            violations.push({ rule: 'menu-width', file, line: tokenLine, detail: token })
+          }
+        }
+      }
+    }
+  })
+  return violations
+}
+
+/** `x.toLocaleString(…)`, `new Intl.DateTimeFormat(…)` and `date-fns` imports in a UI module. */
+function findLocaleFormatting(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (node.type === 'ImportDeclaration') {
+      const source = stringValue(node.source) ?? ''
+      if (/^date-fns(?:\/|$)/.test(source)) {
+        violations.push({ rule: 'locale-format', file, line: lineOf(node), detail: source })
+      }
+    } else if (node.type === 'CallExpression' || node.type === 'OptionalCallExpression') {
+      const callee = unwrap(node.callee as Node)
+      if (!callee || !isMemberExpression(callee) || callee.computed) return
+      const method = (callee.property as Node).name as string
+      if (LOCALE_METHODS.has(method)) {
+        violations.push({ rule: 'locale-format', file, line: lineOf(node), detail: method })
+      }
+    } else if (node.type === 'NewExpression') {
+      const callee = unwrap(node.callee as Node)
+      if (
+        callee?.type === 'MemberExpression' &&
+        !callee.computed &&
+        (callee.object as Node).type === 'Identifier' &&
+        (callee.object as Node).name === 'Intl' &&
+        (callee.property as Node).name === 'DateTimeFormat'
+      ) {
+        violations.push({
+          rule: 'locale-format',
+          file,
+          line: lineOf(node),
+          detail: 'Intl.DateTimeFormat',
+        })
+      }
     }
   })
   return violations
@@ -1591,8 +1813,19 @@ export function findViolations(file: string, source: string): Violation[] {
     !file.startsWith('apps/sim/scripts/') &&
     source.includes('navigator.clipboard')
   const wantsCopy =
-    (inSim && !test && !isApi && /\btoast(?:Error|\.error)\b/.test(source)) ||
-    (uiModule && /Failed to |Could not |placeholder|Copied!|title/.test(source))
+    (inSim && !test && !isApi && /\btoast(?:Error)?\b/.test(source)) ||
+    (uiModule &&
+      /Failed to |Could not |placeholder|Copied!|title|Select (?:an?|the) |No .+ found|will be/.test(
+        source
+      ))
+  const wantsClassTokens =
+    uiModule && /hover-hover:group-hover|hover:|rounded-(?:[a-z]+-)?\[|shadow-\[/.test(source)
+  const wantsParts =
+    uiModule &&
+    file.endsWith('.tsx') &&
+    /<label\b|Tooltip\.Trigger|TooltipTrigger|<DropdownMenuContent/.test(source)
+  const wantsLocale =
+    uiModule && /toLocale(?:Date|Time)?String|Intl\.DateTimeFormat|['"]date-fns/.test(source)
   if (!(
     wantsRelative ||
     wantsTextSize ||
@@ -1614,7 +1847,10 @@ export function findViolations(file: string, source: string): Violation[] {
     wantsIconLabel ||
     wantsToastHelper ||
     wantsCopy ||
-    wantsClipboard
+    wantsClipboard ||
+    wantsClassTokens ||
+    wantsParts ||
+    wantsLocale
   )) {
     return []
   }
@@ -1642,6 +1878,9 @@ export function findViolations(file: string, source: string): Violation[] {
     ...(wantsToastHelper ? findHandRolledErrorToasts(file, program) : []),
     ...(wantsCopy ? findUiCopy(file, program, uiModule) : []),
     ...(wantsClipboard ? findDirectClipboardWrites(file, program) : []),
+    ...(wantsClassTokens ? findClassTokenRules(file, program) : []),
+    ...(wantsParts ? findHandBuiltParts(file, program) : []),
+    ...(wantsLocale ? findLocaleFormatting(file, program) : []),
   ]
 }
 

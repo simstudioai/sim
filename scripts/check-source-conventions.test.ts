@@ -800,6 +800,21 @@ describe('native-title', () => {
     expect(hits('packages/emcn/src/components/x/x.tsx', source, 'native-title')).toHaveLength(2)
   })
 
+  it('flags title= on the components that hand it to their DOM element', () => {
+    const source = [
+      "const a = <Chip title='Close'>x</Chip>",
+      'const b = <ChipLink href={url} title={url}>{host}</ChipLink>',
+      "const c = <Button aria-label='Close' title='Close' />",
+      "const d = <Link href='/x' title='Open'>x</Link>",
+    ].join('\n')
+    expect(hits('apps/sim/components/ui/row.tsx', source, 'native-title')).toEqual([
+      '<Chip>',
+      '<ChipLink>',
+      '<Button>',
+      '<Link>',
+    ])
+  })
+
   it('leaves component props and elements whose title is their name alone', () => {
     const source = [
       "const a = <ChipModalHeader title='Delete key' />",
@@ -912,6 +927,200 @@ describe('ui-copy', () => {
   })
 })
 
+describe('ui-copy toasts, empty lines and confirm bodies', () => {
+  const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/files/files.tsx'
+
+  it('flags a toast title with a trailing period, a Select-a line, No X found, and will be', () => {
+    const source = [
+      "toast.success('Key created.')",
+      'toast.info(`${count} rows copied.`)',
+      "toastError(ok ? 'Couldn\\'t save' : 'Couldn\\'t save.', error)",
+      'const a = <p>Select a block to edit</p>',
+      'const b = <EmptyLine>No workflows found</EmptyLine>',
+      "const c = <ChipConfirmModal text={['It ', { text: 'will be', bold: true }, ' removed']} />",
+      'const d = <ChipConfirmModal text={`${name} will be deleted`} />',
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'ui-copy')).toEqual([1, 2, 3, 4, 5, 6, 7])
+  })
+
+  it('leaves the documented forms and other props alone', () => {
+    const source = [
+      "toast.success('Key created')",
+      "toast.info('Saving…')",
+      'toastError("Couldn\'t save key", error)',
+      'const a = <EmptyLine>No block selected</EmptyLine>',
+      'const b = <EmptyLine>No matching workflows</EmptyLine>',
+      "const c = <ChipConfirmModal text='It is removed from every workflow' />",
+      "const d = <Banner description='Members will be asked to set it up' />",
+      "const e = <FieldError message='Select a workflow' />",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'ui-copy')).toEqual([])
+  })
+})
+
+describe('hover-reveal', () => {
+  const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/home/recents.tsx'
+
+  it('flags a reveal that also needs the hidden element hovered', () => {
+    const source = "const a = 'opacity-0 hover-hover:group-hover/recent:opacity-100'"
+    expect(hits(COMPONENT, source, 'hover-reveal')).toEqual([
+      'hover-hover:group-hover/recent:opacity-100',
+    ])
+  })
+
+  it('leaves plain group-hover and an element hover inside a group state alone', () => {
+    const source = [
+      "const a = 'opacity-0 group-hover/recent:opacity-100 hover-hover:bg-[var(--surface-hover)]'",
+      "const b = 'hover-hover:group-data-[node-selected]:bg-[var(--surface-2)]'",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'hover-reveal')).toEqual([])
+  })
+})
+
+describe('hover-scale', () => {
+  const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/home/card.tsx'
+
+  it('flags scale and blur under every hover variant', () => {
+    const source =
+      "const a = 'hover:scale-105 group-hover:scale-110 group-hover/card:blur-sm hover-hover:-scale-x-100'"
+    expect(hits(COMPONENT, source, 'hover-scale')).toEqual([
+      'hover:scale-105',
+      'group-hover:scale-110',
+      'group-hover/card:blur-sm',
+      'hover-hover:-scale-x-100',
+    ])
+  })
+
+  it('leaves press feedback, unhovered scale and non-UI modules alone', () => {
+    const source = "const a = 'active:scale-[0.96] scale-100 hover:bg-[var(--surface-hover)]'"
+    expect(hits(COMPONENT, source, 'hover-scale')).toEqual([])
+    expect(hits('apps/sim/lib/x/y.ts', "const a = 'hover:scale-105'", 'hover-scale')).toEqual([])
+  })
+})
+
+describe('arbitrary-radius-shadow', () => {
+  const COMPONENT = 'apps/sim/components/ui/panel.tsx'
+
+  it('flags literal radii and shadows, per side and behind variants', () => {
+    const source =
+      "const a = 'rounded-[5px] rounded-t-[13px] md:rounded-tl-[2px] shadow-[0_2px_0_0_var(--border)]'"
+    expect(hits(COMPONENT, source, 'arbitrary-radius-shadow')).toEqual([
+      'rounded-[5px]',
+      'rounded-t-[13px]',
+      'md:rounded-tl-[2px]',
+      'shadow-[0_2px_0_0_var(--border)]',
+    ])
+  })
+
+  it('leaves tokens, one variable and inherit alone', () => {
+    const source =
+      "const a = 'rounded-lg rounded-card shadow-medium rounded-[var(--auth-control-radius)] rounded-[inherit] shadow-[var(--shadow-kbd)]'"
+    expect(hits(COMPONENT, source, 'arbitrary-radius-shadow')).toEqual([])
+  })
+})
+
+describe('checkbox-row', () => {
+  const COMPONENT = 'apps/sim/components/ui/tags.tsx'
+
+  it('flags a label that wraps a Checkbox, however deep', () => {
+    const source = [
+      "const a = <label htmlFor='x'><Checkbox id='x' />Tag</label>",
+      "const b = <label><span><Checkbox id='y' /></span>Tag</label>",
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'checkbox-row')).toEqual([1, 2])
+  })
+
+  it('leaves CheckboxRow, a sibling Label and emcn alone', () => {
+    const source = [
+      "const a = <CheckboxRow id='x' checked>Tag</CheckboxRow>",
+      "const b = <div><Checkbox id='x' /><Label htmlFor='x'>Tag</Label></div>",
+      "const c = <label htmlFor='x'>Tag</label>",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'checkbox-row')).toEqual([])
+    const emcn = "const a = <label htmlFor='x'><Checkbox id='x' />Tag</label>"
+    expect(
+      hits('packages/emcn/src/components/checkbox-row/checkbox-row.tsx', emcn, 'checkbox-row')
+    ).toEqual([])
+  })
+})
+
+describe('menu-width', () => {
+  const COMPONENT = 'apps/sim/components/ui/menu.tsx'
+
+  it('flags an arbitrary width or min-width on DropdownMenuContent', () => {
+    const source = [
+      "const a = <DropdownMenuContent className='w-[240px]' />",
+      "const b = <DropdownMenuContent className={cn('min-w-[12rem]', wide && 'p-1')} />",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'menu-width')).toEqual(['w-[240px]', 'min-w-[12rem]'])
+  })
+
+  it('leaves width=menu, a max width and other elements alone', () => {
+    const source = [
+      "const a = <DropdownMenuContent width='menu' className='max-w-[calc(100vw-24px)]' />",
+      "const b = <PopoverContent className='w-[240px]' />",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'menu-width')).toEqual([])
+  })
+})
+
+describe('info-hint', () => {
+  const COMPONENT = 'apps/sim/components/ui/field.tsx'
+
+  it('flags an info icon inside a tooltip trigger', () => {
+    const source = [
+      'const a = <Tooltip.Trigger asChild><CircleInfo className="size-3.5" /></Tooltip.Trigger>',
+      'const b = <TooltipTrigger><span><InfoIcon /></span></TooltipTrigger>',
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'info-hint')).toEqual([1, 2])
+  })
+
+  it('leaves the shared Info and other trigger content alone', () => {
+    const source = [
+      "const a = <Info label='Scopes'>Events that start a workflow</Info>",
+      "const b = <Tooltip.Trigger asChild><Button aria-label='Copy' /></Tooltip.Trigger>",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'info-hint')).toEqual([])
+  })
+})
+
+describe('locale-format', () => {
+  const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/logs/row.tsx'
+
+  it('flags locale calls, Intl.DateTimeFormat and date-fns in a UI module', () => {
+    const source = [
+      "import { format } from 'date-fns'",
+      'const a = count.toLocaleString()',
+      "const b = new Date(at).toLocaleDateString('en-US')",
+      'const c = date?.toLocaleTimeString()',
+      "const d = new Intl.DateTimeFormat('en-US', { month: 'short' })",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'locale-format')).toEqual([
+      'date-fns',
+      'toLocaleString',
+      'toLocaleDateString',
+      'toLocaleTimeString',
+      'Intl.DateTimeFormat',
+    ])
+  })
+
+  it('leaves the shared formatters, number formats and non-UI modules alone', () => {
+    const source = [
+      "import { formatCount, formatDate } from '@sim/utils/formatting'",
+      'const a = formatCount(count)',
+      "const b = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'locale-format')).toEqual([])
+    expect(
+      hits(
+        'packages/utils/src/formatting.ts',
+        "const a = n.toLocaleString('en-US')",
+        'locale-format'
+      )
+    ).toEqual([])
+  })
+})
+
 describe('clipboard-direct', () => {
   it('flags navigator.clipboard writes in apps/sim', () => {
     const source = [
@@ -961,6 +1170,13 @@ describe('baseline ratchet', () => {
     'toast-error-helper': {},
     'ui-copy': {},
     'clipboard-direct': {},
+    'hover-reveal': {},
+    'hover-scale': {},
+    'arbitrary-radius-shadow': {},
+    'checkbox-row': {},
+    'menu-width': {},
+    'info-hint': {},
+    'locale-format': {},
   }
   const counts = (partial: Partial<CurrentCounts>): CurrentCounts => ({ ...EMPTY, ...partial })
   const BASELINE: Baseline = { ...EMPTY, 'relative-import': { 'a.ts': 2, 'b.ts': 1 } }
@@ -1062,7 +1278,7 @@ describe('baseline ratchet', () => {
   it('rejects an --init-rule that names no rule', () => {
     expect(nextBaseline(BASELINE, EMPTY, ['no-such-rule'])).toEqual({
       errors: [
-        '--init-rule no-such-rule: not a rule in this script (relative-import, text-size-literal, static-inline-style, api-db-import, bare-route-handler, log-message-tag, lru-cache-ceiling, v2-raw-response, non-barrel-reexport, route-audit, workspace-query-fanout, inline-props, ascii-ellipsis, raw-colour, size-shorthand, overlay-z-index, native-title, icon-only-label, toast-error-helper, ui-copy, clipboard-direct)',
+        '--init-rule no-such-rule: not a rule in this script (relative-import, text-size-literal, static-inline-style, api-db-import, bare-route-handler, log-message-tag, lru-cache-ceiling, v2-raw-response, non-barrel-reexport, route-audit, workspace-query-fanout, inline-props, ascii-ellipsis, raw-colour, size-shorthand, overlay-z-index, native-title, icon-only-label, toast-error-helper, ui-copy, clipboard-direct, hover-reveal, hover-scale, arbitrary-radius-shadow, checkbox-row, menu-width, info-hint, locale-format)',
       ],
     })
   })
