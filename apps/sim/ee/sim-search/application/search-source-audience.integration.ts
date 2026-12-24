@@ -32,9 +32,12 @@ import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
+const flags = vi.hoisted(() => ({ accessControl: true }))
 vi.mock('@/lib/core/config/env-flags', async (original) => ({
   ...(await original<typeof import('@/lib/core/config/env-flags')>()),
-  isAccessControlEnabled: true,
+  get isAccessControlEnabled() {
+    return flags.accessControl
+  },
 }))
 vi.hoisted(() => {
   Object.assign(process.env, {
@@ -503,6 +506,30 @@ describe('Search source audience', () => {
           },
         })
       ).rejects.toMatchObject({ code: 'validation' })
+    })
+  })
+
+  describe('when permission groups are not active', () => {
+    beforeEach(() => {
+      flags.accessControl = false
+    })
+    afterEach(() => {
+      flags.accessControl = true
+    })
+
+    it('lets a source be opened to everyone, clearing a limit saved earlier', async () => {
+      flags.accessControl = true
+      await setAudience('jira', 'granted')
+      flags.accessControl = false
+
+      await setAudience('jira', 'everyone')
+      expect(await defaultList()).toBeNull()
+    })
+
+    it('refuses to limit a source, which nothing would enforce', async () => {
+      await expect(setAudience('jira', 'granted')).rejects.toMatchObject({
+        detailCode: 'ENTERPRISE_PLAN_REQUIRED',
+      })
     })
   })
 

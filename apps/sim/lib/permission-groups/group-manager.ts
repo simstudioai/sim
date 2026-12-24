@@ -14,6 +14,7 @@ import {
   type PermissionGroupConfigKey,
   sameSetting,
 } from '@/lib/permission-groups/fields'
+import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
 import { resolveAvailableAgentDefaultModel } from '@/lib/permission-groups/model-access.server'
 import {
   lockPermissionGroupRegime,
@@ -347,7 +348,9 @@ export async function setDefaultGroupSearchSource(
   source: LiveSearchProviderId,
   audience: SearchSourceAudience
 ) {
-  await lockPermissionGroupRegime(tx, organizationId)
+  /** Only a limit needs permission groups to be active: opening a source gives what already holds without them. */
+  if (audience === 'granted') await lockPermissionGroupRegime(tx, organizationId)
+  else await acquirePermissionGroupOrgLock(tx, organizationId, { lockTimeoutAlreadyBounded: true })
   const group = await resolveDefaultGroup(organizationId, tx)
   if (!group) {
     if (audience === 'everyone') return null
