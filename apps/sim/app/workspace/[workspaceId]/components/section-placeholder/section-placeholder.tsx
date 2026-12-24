@@ -12,7 +12,7 @@ interface SectionFailureProps {
 }
 
 /** A sidebar section's failed read: the reason, then a Try again chip. */
-export function SectionFailure({ reason, onRetry, retrying = false }: SectionFailureProps) {
+function SectionFailure({ reason, onRetry, retrying = false }: SectionFailureProps) {
   return (
     <div className='flex h-7.5 items-center justify-between gap-2 pl-2 text-sm text-[var(--text-muted)]'>
       <span role='alert' className='min-w-0 truncate'>

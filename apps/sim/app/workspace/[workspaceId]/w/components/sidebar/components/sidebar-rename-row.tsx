@@ -11,8 +11,7 @@ interface SidebarRenameRowProps extends Omit<
 }
 
 /**
- * A text field drawn as the existing sidebar row instead of a form field: inline renaming, and the
- * chat search box.
+ * A text field drawn as the existing sidebar row instead of a form field, for inline renaming.
  */
 export function SidebarRenameRow({
   leadingAdornment,
