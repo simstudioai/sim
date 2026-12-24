@@ -276,7 +276,7 @@ function IntegrationBlockDetailContent({ integration, workspaceId }: Integration
         icon: Plus,
         onSelect: () => handleSelectConnectOption(singleConnectOption.value),
       }
-    : oauthService && !connectOptions.length
+    : oauthService && !connectOptions.length && !permissionConfigLoading
       ? {
           id: 'connect',
           label: 'Connect',
