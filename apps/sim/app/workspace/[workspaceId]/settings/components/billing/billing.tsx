@@ -16,7 +16,9 @@ import { isOrgAdminRole } from '@sim/platform-authz/predicates'
 import { formatDate } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
 import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
+import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { toastError } from '@/lib/api/client/error-toast'
 import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
@@ -63,8 +65,6 @@ import {
 import { UsageLimitField } from '@/app/workspace/[workspaceId]/settings/components/billing/components/usage-limit-field/usage-limit-field'
 import { getSubscriptionPermissions } from '@/app/workspace/[workspaceId]/settings/components/billing/subscription-permissions'
 import { SeatsSection } from '@/app/workspace/[workspaceId]/settings/components/seats-section'
-import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { useAwsMarketplaceBilling } from '@/hooks/queries/aws-marketplace'
 import {
   useBillingUsageNotifications,

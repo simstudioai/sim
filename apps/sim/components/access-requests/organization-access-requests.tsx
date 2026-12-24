@@ -12,16 +12,16 @@ import {
 import { ACCESS_REQUEST_STATUS_LABELS } from '@/components/access-requests/status'
 import { QueryLoadError } from '@/components/resource-states'
 import type { SettingsAction } from '@/components/settings/settings-header'
+import { SettingsList } from '@/components/settings/settings-list'
+import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
 import { ACCESS_REQUEST_MAX_SEARCH_LENGTH } from '@/lib/access-requests/constants'
 import { toastError } from '@/lib/api/client/error-toast'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
-import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
-import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import {
   useAccessRequestSettings,
   useOrganizationAccessRequestPages,

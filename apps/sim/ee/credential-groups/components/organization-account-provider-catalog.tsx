@@ -10,6 +10,8 @@ import {
   SearchField,
 } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
+import { SettingsList } from '@/components/settings/settings-list'
+import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import type { OrganizationAccountsSettings } from '@/lib/api/contracts/organization-accounts'
 import { getManagedMcpConnectorIcon } from '@/lib/credential-groups/managed-mcp-connector-icons'
 import {
@@ -23,8 +25,6 @@ import {
   type CredentialGroupProvider,
   getCredentialGroupProviderService,
 } from '@/lib/credential-groups/providers'
-import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
-import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 
 export type OrganizationAccountProviderChoice =
   | { kind: 'oauth'; provider: CredentialGroupProvider }

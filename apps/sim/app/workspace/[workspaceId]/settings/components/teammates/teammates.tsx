@@ -13,7 +13,9 @@ import {
 } from '@/components/permissions'
 import { QueryLoadError } from '@/components/resource-states'
 import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
+import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import type { RowAction } from '@/components/settings/settings-row-actions'
 import { readableData } from '@/lib/api/client/errors'
 import type { WorkspacePermission } from '@/lib/api/contracts/workspaces'
 import { buildUpgradeHref } from '@/lib/billing/upgrade-reasons'
@@ -25,8 +27,6 @@ import {
   deleteAction,
 } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { MemberRow } from '@/app/workspace/[workspaceId]/settings/components/member-row'
-import type { RowAction } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
-import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import {
   useWorkspaceInvitationActions,
   WORKSPACE_ROLE_OPTIONS,

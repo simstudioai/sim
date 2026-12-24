@@ -6,7 +6,9 @@ import { Plus, Settings, ShieldCheck, Users } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { useQueryState } from 'nuqs'
 import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
+import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { type RowAction, SettingsRowActions } from '@/components/settings/settings-row-actions'
 import { toastError } from '@/lib/api/client/error-toast'
 import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type { SearchIntegrationApproval } from '@/lib/api/contracts/knowledge/search-integrations'
@@ -36,11 +38,6 @@ import {
 import { connectedAccountsParam } from '@/app/o/[organizationId]/settings/components/integrations/search-params'
 import { OrganizationSlackAccountSetup } from '@/app/o/[organizationId]/settings/components/integrations/slack-account-setup'
 import { deleteAction, openLinkAction } from '@/app/workspace/[workspaceId]/components/row-actions'
-import {
-  type RowAction,
-  SettingsRowActions,
-} from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
-import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { BrandIcon } from '@/blocks/brand-icon'
 import { LiveSearchPolicyModal } from '@/ee/sim-search/components/integrations/live-search-policy-modal'

@@ -1,9 +1,9 @@
 'use client'
 
 import { ChipLink } from '@sim/emcn'
+import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { formatCreditsLabel } from '@/lib/billing/credits/conversion'
-import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { useUsageSummary } from '@/hooks/queries/usage-logs'
 
 /** Period the compact Billing glance summarizes; the full page offers finer control. */

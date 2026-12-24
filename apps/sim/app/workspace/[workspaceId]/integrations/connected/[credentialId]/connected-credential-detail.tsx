@@ -21,6 +21,7 @@ import { DetailsPage } from '@/components/details-header/details-header'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import { QueryLoadError } from '@/components/resource-states'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
+import { SettingsField } from '@/components/settings/settings-field'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { toastError } from '@/lib/api/client/error-toast'
@@ -42,7 +43,6 @@ import {
 } from '@/app/workspace/[workspaceId]/integrations/components/connect-service-account-modal'
 import { DisconnectConfirmModal } from '@/app/workspace/[workspaceId]/integrations/components/disconnect-confirm-modal'
 import { useSavedTokenExpiryLabel } from '@/app/workspace/[workspaceId]/integrations/hooks/use-saved-token-expiry-label'
-import { SettingsField } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { BrandIcon } from '@/blocks/brand-icon'
 import {
   useCreateCredentialDraft,

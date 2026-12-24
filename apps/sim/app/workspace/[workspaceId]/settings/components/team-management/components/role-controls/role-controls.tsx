@@ -14,6 +14,7 @@ import {
   workspaceMemberRemovalLockReason,
   workspaceRoleLockReason,
 } from '@/components/permissions'
+import type { RowAction } from '@/components/settings/settings-row-actions'
 import { toastError } from '@/lib/api/client/error-toast'
 import type {
   RosterMember,
@@ -22,7 +23,6 @@ import type {
 } from '@/lib/api/contracts/organization'
 import type { PermissionType } from '@/lib/workspaces/permissions/utils'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
-import type { RowAction } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { RoleSelect } from '@/app/workspace/[workspaceId]/settings/components/team-management/components/role-select/role-select'
 import {
   useCancelWorkspaceInvitation,

@@ -14,8 +14,10 @@ import { useRouter } from 'next/navigation'
 import { useQueryState } from 'nuqs'
 import { QueryLoadError } from '@/components/resource-states'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
+import { SettingsField } from '@/components/settings/settings-field'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { leaveToSettingsPage } from '@/components/settings/use-settings-browser-navigation'
 import { isApiClientError, readableData } from '@/lib/api/client/errors'
@@ -27,10 +29,6 @@ import {
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { SecretValueField } from '@/app/workspace/[workspaceId]/settings/components/secrets/components/secret-value-field'
 import { useSecretValue } from '@/app/workspace/[workspaceId]/settings/components/secrets/hooks/use-secret-value'
-import {
-  SettingsField,
-  SettingsRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { SecretReferencesPanel } from '@/app/workspace/[workspaceId]/settings/secrets/[credentialId]/components/secret-references-panel'
 import { SecretUsagePanel } from '@/app/workspace/[workspaceId]/settings/secrets/[credentialId]/components/secret-usage-panel'
 import {

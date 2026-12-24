@@ -2,9 +2,9 @@
 
 import { skillEditorLockReason } from '@/components/permissions'
 import { QueryLoadError } from '@/components/resource-states'
+import { SettingsList } from '@/components/settings/settings-list'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { MemberRow } from '@/app/workspace/[workspaceId]/settings/components/member-row'
-import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import type { SkillEditorsController } from '@/app/workspace/[workspaceId]/skills/components/skill-members'
 
 interface SkillEditorsCardProps {

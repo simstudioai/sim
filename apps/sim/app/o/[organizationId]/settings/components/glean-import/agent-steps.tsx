@@ -13,13 +13,13 @@ import {
 } from '@sim/emcn'
 import { ArrowUpRight, ChevronDown } from '@sim/emcn/icons'
 import { QueryLoadError } from '@/components/resource-states'
+import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
 import { SettingsSection } from '@/components/settings/settings-section'
 import type { GleanImportItem, GleanImportReport } from '@/lib/api/contracts/glean-import'
 import { GLEAN_AGENT_STEPS, type GleanAgentStep } from '@/lib/glean/import/ledger'
 import { workspaceResourcePath } from '@/lib/resources'
 import { describeAgentStep } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
 import { gleanSourceAction } from '@/app/o/[organizationId]/settings/components/glean-import/glean-source-action'
-import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import { useGleanImportItems, useUpdateGleanImportItem } from '@/hooks/queries/glean-import'
 
 interface StepItemProps {

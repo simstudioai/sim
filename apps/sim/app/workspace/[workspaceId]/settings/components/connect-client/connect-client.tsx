@@ -11,7 +11,7 @@ import {
   useCopyToClipboard,
 } from '@sim/emcn'
 import { Check, Duplicate } from '@sim/emcn/icons'
-import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
+import { SettingsRow } from '@/components/settings/settings-row'
 
 interface ConnectClientOption<T extends string> {
   value: T

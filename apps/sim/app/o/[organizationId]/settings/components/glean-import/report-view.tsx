@@ -4,6 +4,9 @@ import type { ReactNode } from 'react'
 import { ActivityRow, Badge, Chip, Spinner } from '@sim/emcn'
 import { RefreshCw } from '@sim/emcn/icons'
 import { QueryLoadError } from '@/components/resource-states'
+import { SettingsList } from '@/components/settings/settings-list'
+import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
+import { type RowAction, SettingsRowActions } from '@/components/settings/settings-row-actions'
 import { SettingsSection } from '@/components/settings/settings-section'
 import type { GleanImport, GleanImportReport } from '@/lib/api/contracts/glean-import'
 import { formatMoment } from '@/lib/core/utils/date-display'
@@ -26,12 +29,6 @@ import {
   blockedReason,
   sectionsOf,
 } from '@/app/o/[organizationId]/settings/components/glean-import/screen'
-import {
-  type RowAction,
-  SettingsRowActions,
-} from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
-import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
-import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import { isRunGoing, useGleanImportItems } from '@/hooks/queries/glean-import'
 
 const PROBLEMS = [

@@ -14,11 +14,11 @@ import {
 } from '@sim/emcn'
 import { CircleCheck, Database, Plus } from '@sim/emcn/icons'
 import { QueryLoadError } from '@/components/resource-states'
+import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import { toastError } from '@/lib/api/client/error-toast'
 import { readableData } from '@/lib/api/client/errors'
-import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
-import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import {
   useCreateMemorySpace,
   useMemorySpaces,

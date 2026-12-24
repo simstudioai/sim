@@ -15,7 +15,10 @@ import {
 import { ArrowDown, ArrowUp, Ban, Circle, Key, LogIn, ShieldCheck, Upload } from '@sim/emcn/icons'
 import { useQueryStates } from 'nuqs'
 import { QueryLoadError } from '@/components/resource-states'
+import { SettingsList } from '@/components/settings/settings-list'
+import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import { toastError } from '@/lib/api/client/error-toast'
@@ -32,9 +35,6 @@ import {
 } from '@/app/workspace/[workspaceId]/settings/components/admin/search-params'
 import { useRecentImpersonations } from '@/app/workspace/[workspaceId]/settings/components/admin/use-recent-impersonations'
 import { MemberRow } from '@/app/workspace/[workspaceId]/settings/components/member-row'
-import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
-import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import {
   type AdminUser,
   useAdminUsers,

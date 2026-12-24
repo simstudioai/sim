@@ -4,12 +4,12 @@ import { useState } from 'react'
 import { ActivityRow, ChipConfirmModal, ChipModalField, ChipSwitch } from '@sim/emcn'
 import { Lock } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
+import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import type { GenericSecretSource } from '@/lib/api/contracts/organization-secrets'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import type { SecretSourceMode } from '@/lib/organization-secrets/validation'
 import { SourceSetupModal } from '@/app/o/[organizationId]/settings/components/integrations/source-setup-modal'
 import { deleteAction, openLinkAction } from '@/app/workspace/[workspaceId]/components/row-actions'
-import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { BrandIcon } from '@/blocks/brand-icon'
 import {
   useConfigureOrganizationSecretSource,

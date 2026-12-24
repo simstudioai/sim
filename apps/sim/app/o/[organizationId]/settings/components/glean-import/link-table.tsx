@@ -2,8 +2,8 @@
 
 import { type ReactNode, useState } from 'react'
 import { ActivityRow, CheckboxRow, OverflowText, SearchField } from '@sim/emcn'
-import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
-import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
+import { SettingsList } from '@/components/settings/settings-list'
+import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
 
 /** A company can have thousands, and a window that draws them all is slow to type in. */
 const SHOWN_AT_ONCE = 200

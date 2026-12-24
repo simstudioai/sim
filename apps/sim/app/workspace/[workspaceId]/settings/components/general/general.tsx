@@ -27,6 +27,7 @@ import { useRouter } from 'next/navigation'
 import { ResourceLoadError } from '@/components/resource-states'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
 import { toastError } from '@/lib/api/client/error-toast'
@@ -43,7 +44,6 @@ import {
   getTimezonePickerPresentation,
   timezonePreferenceFromPickerValue,
 } from '@/app/workspace/[workspaceId]/settings/components/general/timezone-picker'
-import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { useProfilePictureUpload } from '@/app/workspace/[workspaceId]/settings/hooks/use-profile-picture-upload'
 import { useGeneralSettings, useUpdateGeneralSetting } from '@/hooks/queries/general-settings'
 import {

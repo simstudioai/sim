@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from 'react'
 import { Chip, ChipDropdown, ChipInput, ChipTextarea } from '@sim/emcn'
+import { SettingsField } from '@/components/settings/settings-field'
+import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
 import type { SandboxDependencyIssue } from '@/lib/api/contracts/sandboxes'
 import { ManagedCliSelect } from '@/app/workspace/[workspaceId]/settings/components/sandboxes/components/managed-cli-select'
@@ -12,10 +14,6 @@ import {
   type SandboxDraft,
   SYSTEM_PACKAGE_PLACEHOLDER,
 } from '@/app/workspace/[workspaceId]/settings/components/sandboxes/utils'
-import {
-  SettingsField,
-  SettingsRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import type { Sandbox } from '@/hooks/queries/sandboxes'
 
 interface SandboxEditorProps {

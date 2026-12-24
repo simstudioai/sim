@@ -36,17 +36,14 @@ import { NebiusIcon } from '@/components/icons/nebius'
 import { QwenIcon } from '@/components/icons/qwen'
 import { ThinkingMachinesIcon } from '@/components/icons/thinking-machines'
 import { ResourceLoadError } from '@/components/resource-states'
+import { SettingsList } from '@/components/settings/settings-list'
+import { type RowAction, SettingsRowActions } from '@/components/settings/settings-row-actions'
 import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import type {
   OrganizationUsageBreakdown,
   OrganizationUsageBreakdownRow,
   UsageBreakdownDimension,
 } from '@/lib/api/contracts/organization-usage'
-import {
-  type RowAction,
-  SettingsRowActions,
-} from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
-import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { USAGE_TAB_EMPTY_COPY } from '@/ee/organization-usage/constants'
 
 /**

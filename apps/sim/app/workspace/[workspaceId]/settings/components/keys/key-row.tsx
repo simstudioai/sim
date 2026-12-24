@@ -1,12 +1,12 @@
 'use client'
 
 import { ActivityRow, Badge } from '@sim/emcn'
+import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import {
   formatKeyCaption,
   type KeyDates,
 } from '@/app/workspace/[workspaceId]/settings/components/keys/utils'
-import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 
 interface KeyRowProps extends KeyDates {
   name: string

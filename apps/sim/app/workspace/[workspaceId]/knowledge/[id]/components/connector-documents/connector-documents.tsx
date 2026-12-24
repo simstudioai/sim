@@ -3,13 +3,13 @@
 import { ActivityRow, EmptyLine, SearchField } from '@sim/emcn'
 import { Ban, RefreshCw, Undo } from '@sim/emcn/icons'
 import { QueryLoadError } from '@/components/resource-states'
+import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
+import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { ConnectorDocumentFilter } from '@/lib/api/contracts/knowledge/connectors'
 import { getDocumentIndexingStatus } from '@/lib/knowledge/documents/types'
 import { openLinkAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { ConnectorDocumentStatusFilter } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connector-documents/connector-document-status-filter'
-import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
-import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import {
   useConnectorDocuments,
   useExcludeConnectorDocument,

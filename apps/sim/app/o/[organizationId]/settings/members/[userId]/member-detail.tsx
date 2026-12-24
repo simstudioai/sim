@@ -24,7 +24,10 @@ import {
   isOrganizationSettingsSectionAvailable,
 } from '@/components/settings/navigation'
 import type { SettingsAction, SettingsBackAction } from '@/components/settings/settings-header'
+import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsRow } from '@/components/settings/settings-row'
+import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { leaveToSettingsPage } from '@/components/settings/use-settings-browser-navigation'
 import { toastError } from '@/lib/api/client/error-toast'
@@ -37,9 +40,6 @@ import { AddToWorkspaceModal } from '@/app/o/[organizationId]/settings/members/[
 import { deleteAction, openLinkAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useFeatureFlag } from '@/app/workspace/[workspaceId]/providers/feature-flags-provider'
 import { ManageCreditsModal } from '@/app/workspace/[workspaceId]/settings/components/manage-credits-modal'
-import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
-import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import {
   MemberRemovalDialog,
   OrganizationRoleControl,

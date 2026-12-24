@@ -20,7 +20,9 @@ import { generateId } from '@sim/utils/id'
 import { CustomPatternsEditor } from '@/components/pii/custom-patterns-editor'
 import { QueryLoadError } from '@/components/resource-states'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
+import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
@@ -44,8 +46,6 @@ import {
   type PiiStages,
 } from '@/lib/guardrails/pii-entities'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
-import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsUpgradeNotice } from '@/app/workspace/[workspaceId]/settings/components/settings-upgrade-notice'
 import {
   MAX_RETENTION_DAYS,

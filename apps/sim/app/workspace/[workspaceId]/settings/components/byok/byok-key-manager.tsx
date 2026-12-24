@@ -17,10 +17,10 @@ import {
 } from '@sim/emcn'
 import { Eye, EyeOff, Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
+import { SettingsList } from '@/components/settings/settings-list'
+import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { BYOKProviderKeysModal } from '@/app/workspace/[workspaceId]/settings/components/byok/byok-provider-keys-modal'
-import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
-import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 
 const logger = createLogger('BYOKKeyManager')
 

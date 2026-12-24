@@ -1,6 +1,7 @@
 'use client'
 
 import { ActivityRow, ChipDropdown } from '@sim/emcn'
+import { SettingsList } from '@/components/settings/settings-list'
 import { toastError } from '@/lib/api/client/error-toast'
 import type { SearchIntegrationStatus } from '@/lib/api/contracts/knowledge/search-integrations'
 import type { OrganizationAccountsSettings } from '@/lib/api/contracts/organization-accounts'
@@ -12,7 +13,6 @@ import {
 } from '@/lib/credential-groups/providers'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { serializeIntegrationView } from '@/app/o/[organizationId]/integrations/search-params'
-import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { BrandIcon } from '@/blocks/brand-icon'
 import { useEnsureOrganizationAccounts } from '@/hooks/queries/organization-accounts'
 

@@ -6,7 +6,10 @@ import { formatDate } from '@sim/utils/formatting'
 import Link from 'next/link'
 import { useQueryStates } from 'nuqs'
 import { QueryLoadError } from '@/components/resource-states'
+import { SettingsList } from '@/components/settings/settings-list'
+import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
 import {
@@ -27,9 +30,6 @@ import {
   organizationWorkspacesUrlKeys,
 } from '@/app/o/[organizationId]/settings/workspaces/search-params'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
-import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
-import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
-import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import {
   useArchiveOrganizationWorkspace,
   useOrganizationWorkspaceDirectory,

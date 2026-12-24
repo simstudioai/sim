@@ -5,8 +5,10 @@ import { Badge, ChipConfirmModal, EmptyLine, Switch, toast } from '@sim/emcn'
 import { Play, Zap } from '@sim/emcn/icons'
 import { formatDateTime } from '@sim/utils/formatting'
 import { QueryLoadError } from '@/components/resource-states'
+import { SettingsField } from '@/components/settings/settings-field'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { toastError } from '@/lib/api/client/error-toast'
 import { readableData } from '@/lib/api/client/errors'
@@ -14,10 +16,6 @@ import type { DataDrain } from '@/lib/api/contracts/data-drains'
 import { formatFileSize } from '@/lib/uploads/utils/file'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { ActivityLog } from '@/app/workspace/[workspaceId]/settings/components/activity-log'
-import {
-  SettingsField,
-  SettingsRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import {
   useDataDrainRuns,
   useDeleteDataDrain,

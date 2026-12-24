@@ -3,10 +3,10 @@
 import { useState } from 'react'
 import { useConsentManager } from '@c15t/nextjs/headless'
 import { SIM_SITE_URL } from '@sim/utils/site'
+import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { toastError } from '@/lib/api/client/error-toast'
 import { CONSENT_LINK_CLASS, ConsentPreferences } from '@/app/_shell/consent/consent-preferences'
-import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 
 /** The cookies section, backed by the root hosted consent store. */
 export function CookiePreferences() {

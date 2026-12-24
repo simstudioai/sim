@@ -6,7 +6,9 @@ import { formatDateTime } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { QueryLoadError } from '@/components/resource-states'
+import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { leaveToSettingsPage } from '@/components/settings/use-settings-browser-navigation'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
@@ -19,8 +21,6 @@ import {
   creditUsageUrlKeys,
 } from '@/app/workspace/[workspaceId]/settings/billing/credit-usage/search-params'
 import { ActivityLog } from '@/app/workspace/[workspaceId]/settings/components/activity-log'
-import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import { useUsageLogs } from '@/hooks/queries/usage-logs'
 
 const PERIOD_OPTIONS: ComboboxOption[] = [

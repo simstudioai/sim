@@ -36,7 +36,7 @@ vi.mock('@/app/workspace/[workspaceId]/settings/components/use-settings-search',
 vi.mock('@/components/settings/settings-panel', () => ({
   SettingsPanel: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
 }))
-vi.mock('@/app/workspace/[workspaceId]/settings/components/settings-list', () => ({
+vi.mock('@/components/settings/settings-list', () => ({
   SettingsList: ({ children }: { children?: ReactNode }) => <ul>{children}</ul>,
 }))
 vi.mock('@/components/resource-states', () => ({

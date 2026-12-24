@@ -81,7 +81,7 @@ vi.mock('@/components/settings/settings-panel', () => ({
   ),
 }))
 vi.mock('@/hooks/queries/organization-accounts', () => organizationAccountsQueriesMock)
-vi.mock('@/app/workspace/[workspaceId]/settings/components/settings-list', () => ({
+vi.mock('@/components/settings/settings-list', () => ({
   SettingsList: ({
     title,
     actions,

@@ -4,13 +4,13 @@ import { ActivityRow, EmptyLine } from '@sim/emcn'
 import { Wrench } from '@sim/emcn/icons'
 import { McpIcon } from '@/components/icons'
 import { QueryLoadError } from '@/components/resource-states'
+import { SettingsList } from '@/components/settings/settings-list'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { SecretReferenceResourcePayload } from '@/lib/api/contracts'
 import {
   customToolIdParam,
   mcpServerIdParam,
 } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
-import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { focusBlockParam } from '@/app/workspace/[workspaceId]/w/[workflowId]/search-params'
 import { getBlockDisplay } from '@/blocks/display'
 import { useSecretReferences } from '@/hooks/queries/credentials'

@@ -19,7 +19,9 @@ import {
 import { X } from '@sim/emcn/icons'
 import { compareStrings } from '@sim/utils/string'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
+import { SettingsField } from '@/components/settings/settings-field'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import { toastError } from '@/lib/api/client/error-toast'
@@ -32,10 +34,6 @@ import type { CustomBlockInputPlaceholder } from '@/lib/workflows/custom-blocks/
 import { extractInputFieldsFromBlocks } from '@/lib/workflows/input-format'
 import { DropZone } from '@/app/workspace/[workspaceId]/components/drop-zone'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
-import {
-  SettingsField,
-  SettingsRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { useProfilePictureUpload } from '@/app/workspace/[workspaceId]/settings/hooks/use-profile-picture-upload'
 import {
   type CustomBlockInput,

@@ -4,6 +4,7 @@ import { Badge, cn, EmptyLine } from '@sim/emcn'
 import { formatDateTime } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
 import { QueryLoadError } from '@/components/resource-states'
+import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { leaveToSettingsPage } from '@/components/settings/use-settings-browser-navigation'
@@ -16,7 +17,6 @@ import {
   toBillingUsageLogSource,
 } from '@/lib/billing/usage-sources'
 import { ActivityLog } from '@/app/workspace/[workspaceId]/settings/components/activity-log'
-import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import { useUsageWindow } from '@/ee/organization-usage/hooks/use-usage-window'
 import { useOrganizationUsageEvents } from '@/hooks/queries/organization-usage'
 

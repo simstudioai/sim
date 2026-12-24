@@ -7,7 +7,7 @@ import {
   type RowAction,
   RowPrimaryAction,
   SettingsRowActions,
-} from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
+} from '@/components/settings/settings-row-actions'
 
 const ROLE_SLOT_CLASS = 'flex w-24 shrink-0 items-center justify-end'
 
