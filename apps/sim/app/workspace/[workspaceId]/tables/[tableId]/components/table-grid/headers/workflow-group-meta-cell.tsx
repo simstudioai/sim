@@ -6,26 +6,22 @@ import {
   cn,
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
+  type MenuAction,
+  MenuActionItems,
   PositionedMenu,
   Tooltip,
 } from '@sim/emcn'
 import {
-  ArrowDown,
   ArrowLeft,
   ArrowRight,
-  ArrowUp,
   Eye,
   EyeOff,
   Pencil,
   Pin,
   PinOff,
   PlayOutline,
+  RefreshCw,
   Trash,
   Workflow,
   X,
@@ -33,7 +29,6 @@ import {
 import { formatCount } from '@sim/utils/formatting'
 import type { RunLimit, RunMode } from '@/lib/api/contracts/tables'
 import type { SortDirection, WorkflowGroupType } from '@/lib/table'
-import { LockedMenuRow } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/locked-menu-row'
 import { HeaderLabel } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/table-grid/headers/header-label'
 import { prefetchWorkflowSidebarBody } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/workflow-sidebar'
 import { getEnrichment } from '@/enrichments/registry'
@@ -62,6 +57,49 @@ function runMenuLabels(hasActiveFilter: boolean) {
     incomplete: `Run empty ${rows}`,
     limited: (max: number) => `Run ${formatCount(max)} empty ${rows}`,
   }
+}
+
+interface RunMenuHandlers {
+  selectedCount: number
+  onRunSelected?: () => void
+  onRunIncomplete: () => void
+  onRunLimited?: (max: number) => void
+  onRunAll: () => void
+}
+
+/** The group's run rows, shared by the column menu's Run submenu and the header's run button. */
+function runMenuActions(
+  hasActiveFilter: boolean,
+  { selectedCount, onRunSelected, onRunIncomplete, onRunLimited, onRunAll }: RunMenuHandlers
+): MenuAction[] {
+  const labels = runMenuLabels(hasActiveFilter)
+  return [
+    ...(onRunSelected && selectedCount > 0
+      ? [
+          {
+            id: 'run-selected',
+            label: `Run ${formatCount(selectedCount)} selected ${selectedCount === 1 ? 'row' : 'rows'}`,
+            icon: PlayOutline,
+            onSelect: onRunSelected,
+          },
+        ]
+      : []),
+    {
+      id: 'run-incomplete',
+      label: labels.incomplete,
+      icon: PlayOutline,
+      onSelect: onRunIncomplete,
+    },
+    ...(onRunLimited
+      ? LIMITED_RUN_PRESETS.map((max) => ({
+          id: `run-limited-${max}`,
+          label: labels.limited(max),
+          icon: PlayOutline,
+          onSelect: () => onRunLimited(max),
+        }))
+      : []),
+    { id: 'run-all', label: labels.all, icon: RefreshCw, onSelect: onRunAll },
+  ]
 }
 
 interface ColumnOptionsMenuProps {
@@ -160,8 +198,11 @@ export function ColumnOptionsMenu({
   const destructiveReason =
     deleteLabel === 'Hide column' ? editPausedReason : (schemaLockedReason ?? deleteLockedReason)
   const showRunActions = Boolean(onRunColumnAll && onRunColumnIncomplete)
-  const showRunSelected = Boolean(onRunColumnSelected) && selectedRowCount > 0
-  const runLabels = runMenuLabels(hasActiveFilter)
+  const locked = (reason: string | undefined) => ({
+    disabled: Boolean(reason),
+    disabledReason: reason,
+  })
+  const hides = deleteLabel === 'Hide column'
   return (
     <PositionedMenu
       open={open}
@@ -169,123 +210,84 @@ export function ColumnOptionsMenu({
       onClose={() => onOpenChange(false)}
       modal
       className='md:max-h-none'
-    >
-      {showRunActions && (
-        <DropdownMenuSub>
-          <LockedMenuRow reason={editPausedReason}>
-            <DropdownMenuSubTrigger disabled={Boolean(editPausedReason)}>
-              <PlayOutline />
-              Run
-            </DropdownMenuSubTrigger>
-          </LockedMenuRow>
-          <DropdownMenuSubContent>
-            {showRunSelected && (
-              <DropdownMenuItem onSelect={() => onRunColumnSelected?.()}>
-                {`Run ${formatCount(selectedRowCount)} selected ${selectedRowCount === 1 ? 'row' : 'rows'}`}
-              </DropdownMenuItem>
-            )}
-            <DropdownMenuItem onSelect={() => onRunColumnIncomplete?.()}>
-              {runLabels.incomplete}
-            </DropdownMenuItem>
-            {onRunColumnLimited &&
-              LIMITED_RUN_PRESETS.map((max) => (
-                <DropdownMenuItem key={max} onSelect={() => onRunColumnLimited(max)}>
-                  {runLabels.limited(max)}
-                </DropdownMenuItem>
-              ))}
-            <DropdownMenuItem onSelect={() => onRunColumnAll?.()}>{runLabels.all}</DropdownMenuItem>
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
-      )}
-      {/* Sort leads the column-scoped block: the options bar reads Filter ·
-            Sort · Columns, and this menu carries no Filter item, so Sort is the
-            first of that set to appear — a column-scoped Filter item added later
-            belongs ABOVE it. Direction words, not "A to Z": the same items sort
-            dates and numbers, and the options-bar Sort menu already speaks
-            ascending/descending. */}
-      {onSortColumn && (
-        <>
-          {sortDirection && onClearSort && (
-            <DropdownMenuItem onSelect={onClearSort}>
-              <X />
-              Clear sort
-            </DropdownMenuItem>
-          )}
-          <DropdownMenuItem
-            active={sortDirection === 'asc'}
-            onSelect={() => onSortColumn(column.key, 'asc')}
-          >
-            <ArrowUp />
-            Sort ascending
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            active={sortDirection === 'desc'}
-            onSelect={() => onSortColumn(column.key, 'desc')}
-          >
-            <ArrowDown />
-            Sort descending
-          </DropdownMenuItem>
-        </>
-      )}
-      {onViewWorkflow && (
-        <DropdownMenuItem onSelect={() => onViewWorkflow()}>
-          <Eye />
-          View workflow
-        </DropdownMenuItem>
-      )}
-      <LockedMenuRow reason={schemaLockedReason}>
-        <DropdownMenuItem
-          disabled={Boolean(schemaLockedReason)}
-          onSelect={() => onOpenConfig(column.key)}
-        >
-          <Pencil />
-          Edit column
-        </DropdownMenuItem>
-      </LockedMenuRow>
-      {onPinToggle && (
-        <LockedMenuRow reason={editPausedReason}>
-          <DropdownMenuItem
-            disabled={Boolean(editPausedReason)}
-            onSelect={() => onPinToggle(column.key)}
-          >
-            {isPinned ? <PinOff /> : <Pin />}
-            {isPinned ? 'Unpin column' : 'Pin column'}
-          </DropdownMenuItem>
-        </LockedMenuRow>
-      )}
-      {/* Stops acting on this column and starts creating siblings — `Edit column`
-            above always renders (disabled or not), so the rule is always backed. */}
-      <DropdownMenuSeparator />
-      <LockedMenuRow reason={schemaLockedReason}>
-        <DropdownMenuItem
-          disabled={Boolean(schemaLockedReason)}
-          onSelect={() => onInsertLeft(column.key)}
-        >
-          <ArrowLeft />
-          Insert column left
-        </DropdownMenuItem>
-      </LockedMenuRow>
-      <LockedMenuRow reason={schemaLockedReason}>
-        <DropdownMenuItem
-          disabled={Boolean(schemaLockedReason)}
-          onSelect={() => onInsertRight(column.key)}
-        >
-          <ArrowRight />
-          Insert column right
-        </DropdownMenuItem>
-      </LockedMenuRow>
-      <DropdownMenuSeparator />
-      <LockedMenuRow reason={destructiveReason}>
-        <DropdownMenuItem
-          variant={deleteLabel === 'Hide column' ? undefined : 'destructive'}
-          disabled={Boolean(destructiveReason)}
-          onSelect={() => (onDeleteGroup ? onDeleteGroup() : onDeleteColumn(column.key))}
-        >
-          {deleteLabel === 'Hide column' ? <EyeOff /> : <Trash />}
-          {deleteLabel ?? 'Delete column'}
-        </DropdownMenuItem>
-      </LockedMenuRow>
-    </PositionedMenu>
+      actions={() => [
+        showRunActions && {
+          id: 'run',
+          label: 'Run',
+          icon: PlayOutline,
+          ...locked(editPausedReason),
+          children: runMenuActions(hasActiveFilter, {
+            selectedCount: selectedRowCount,
+            onRunSelected: onRunColumnSelected,
+            onRunIncomplete: () => onRunColumnIncomplete?.(),
+            onRunLimited: onRunColumnLimited,
+            onRunAll: () => onRunColumnAll?.(),
+          }),
+        },
+        // Sort leads the column-scoped rows (this menu has no Filter), in direction words: the
+        // same rows sort dates and numbers.
+        onSortColumn &&
+          sortDirection &&
+          onClearSort && { id: 'clear-sort', label: 'Clear sort', icon: X, onSelect: onClearSort },
+        onSortColumn && {
+          id: 'sort-asc',
+          label: 'Sort ascending',
+          checked: sortDirection === 'asc',
+          onSelect: () => onSortColumn(column.key, 'asc'),
+        },
+        onSortColumn && {
+          id: 'sort-desc',
+          label: 'Sort descending',
+          checked: sortDirection === 'desc',
+          onSelect: () => onSortColumn(column.key, 'desc'),
+        },
+        onViewWorkflow && {
+          id: 'view-workflow',
+          label: 'View workflow',
+          icon: Eye,
+          onSelect: () => onViewWorkflow(),
+        },
+        {
+          id: 'edit-column',
+          label: 'Edit column',
+          icon: Pencil,
+          onSelect: () => onOpenConfig(column.key),
+          ...locked(schemaLockedReason),
+        },
+        onPinToggle && {
+          id: 'pin',
+          label: isPinned ? 'Unpin column' : 'Pin column',
+          icon: isPinned ? PinOff : Pin,
+          onSelect: () => onPinToggle(column.key),
+          ...locked(editPausedReason),
+        },
+        // A rule where the rows stop acting on this column and start creating siblings.
+        {
+          id: 'insert-left',
+          label: 'Insert column left',
+          icon: ArrowLeft,
+          onSelect: () => onInsertLeft(column.key),
+          separatorBefore: true,
+          ...locked(schemaLockedReason),
+        },
+        {
+          id: 'insert-right',
+          label: 'Insert column right',
+          icon: ArrowRight,
+          onSelect: () => onInsertRight(column.key),
+          ...locked(schemaLockedReason),
+        },
+        {
+          id: 'delete',
+          label: deleteLabel ?? 'Delete column',
+          icon: hides ? EyeOff : Trash,
+          onSelect: () => (onDeleteGroup ? onDeleteGroup() : onDeleteColumn(column.key)),
+          destructive: !hides,
+          separatorBefore: hides,
+          ...locked(destructiveReason),
+        },
+      ]}
+    />
   )
 }
 
@@ -403,7 +405,6 @@ export function WorkflowGroupMetaCell({
   const didDragRef = useRef(false)
 
   const selectedCount = selectedRowIds?.length ?? 0
-  const runLabels = runMenuLabels(hasActiveFilter)
 
   function handleRunAll() {
     if (groupId) onRunColumn?.(groupId, 'all')
@@ -535,16 +536,21 @@ export function WorkflowGroupMetaCell({
         <HeaderLabel label={name} className='text-caption text-[var(--text-muted)]' />
         {onRunColumn &&
           (editPausedReason ? (
-            <LockedMenuRow reason={editPausedReason}>
-              <button
-                type='button'
-                disabled
-                className='flex size-4 shrink-0 cursor-not-allowed items-center justify-center rounded-sm text-[var(--text-muted)] opacity-40'
-                aria-label='Run group'
-              >
-                <PlayOutline className='size-2.5' />
-              </button>
-            </LockedMenuRow>
+            <Tooltip.Root>
+              <Tooltip.Trigger asChild>
+                <span className='flex'>
+                  <button
+                    type='button'
+                    disabled
+                    className='flex size-4 shrink-0 cursor-not-allowed items-center justify-center rounded-sm text-[var(--text-muted)] opacity-40'
+                    aria-label={`Run group — ${editPausedReason}`}
+                  >
+                    <PlayOutline className='size-2.5' />
+                  </button>
+                </span>
+              </Tooltip.Trigger>
+              <Tooltip.Content>{editPausedReason}</Tooltip.Content>
+            </Tooltip.Root>
           ) : (
             <DropdownMenu open={runMenuOpen} onOpenChange={setRunMenuOpen}>
               <Tooltip.Root>
@@ -569,20 +575,17 @@ export function WorkflowGroupMetaCell({
                 width='menu'
                 onCloseAutoFocus={(e) => e.preventDefault()}
               >
-                {selectedCount > 0 && (
-                  <DropdownMenuItem onSelect={handleRunSelected}>
-                    {`Run ${formatCount(selectedCount)} selected ${selectedCount === 1 ? 'row' : 'rows'}`}
-                  </DropdownMenuItem>
-                )}
-                <DropdownMenuItem onSelect={handleRunIncomplete}>
-                  {runLabels.incomplete}
-                </DropdownMenuItem>
-                {LIMITED_RUN_PRESETS.map((max) => (
-                  <DropdownMenuItem key={max} onSelect={() => handleRunLimited(max)}>
-                    {runLabels.limited(max)}
-                  </DropdownMenuItem>
-                ))}
-                <DropdownMenuItem onSelect={handleRunAll}>{runLabels.all}</DropdownMenuItem>
+                <MenuActionItems
+                  actions={() =>
+                    runMenuActions(hasActiveFilter, {
+                      selectedCount,
+                      onRunSelected: handleRunSelected,
+                      onRunIncomplete: handleRunIncomplete,
+                      onRunLimited: handleRunLimited,
+                      onRunAll: handleRunAll,
+                    })
+                  }
+                />
               </DropdownMenuContent>
             </DropdownMenu>
           ))}
