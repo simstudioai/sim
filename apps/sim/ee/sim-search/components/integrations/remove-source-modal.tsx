@@ -13,7 +13,7 @@ import {
   useUpdateSearchIntegration,
 } from '@/ee/sim-search/hooks/search-integrations'
 
-/** Google Drive also searches Docs, Sheets and Slides accounts, so all of them are named. */
+/** Google Drive also searches Docs and Sheets accounts, so each one people can connect is named. */
 function accountNames(type: LiveSearchProviderId, name: string): string {
   const names = new Set(
     LIVE_SEARCH_PROVIDER_CATALOG[type].credentialProviderIds.map(
@@ -37,6 +37,7 @@ export function RemoveSourceModal({ organizationId, type, onClose }: RemoveSourc
   const [disconnectAccounts, setDisconnectAccounts] = useState(false)
   const disconnectId = useId()
   const name = LIVE_SEARCH_SOURCE_TYPES.find(([source]) => source === type)?.[1].name ?? type
+  const connected = accountNames(type, name)
   const people = accounts.data?.people ?? 0
   const offersDisconnect = people > 0 && accounts.data?.canDisconnect === true
 
@@ -49,7 +50,7 @@ export function RemoveSourceModal({ organizationId, type, onClose }: RemoveSourc
       title={`Remove ${name} source?`}
       text={
         people > 0
-          ? `${people === 1 ? '1 person has' : `${people.toLocaleString()} people have`} connected ${accountNames(type, name)}. They won't be able to search it.`
+          ? `${people === 1 ? '1 person has' : `${people.toLocaleString()} people have`} connected ${connected}. They won't be able to search ${connected === name ? 'it' : name}.`
           : 'Members will no longer be able to search this source.'
       }
       confirm={{

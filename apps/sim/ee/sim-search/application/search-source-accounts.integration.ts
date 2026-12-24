@@ -253,7 +253,7 @@ describe('Search source accounts', () => {
       .toEqual([{ metadata: expect.objectContaining({ credentialIds: [jama] }) }])
   })
 
-  it('includes Docs, Sheets and Slides accounts, which Search uses for Google Drive', async () => {
+  it('includes Docs and Sheets accounts, which Search uses for Google Drive', async () => {
     const drive = [driveCredentialId, docsCredentialId, sheetsCredentialId]
     expect(await people('google_drive')).toBe(1)
     await remove('google_drive', true)
