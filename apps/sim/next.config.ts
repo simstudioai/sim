@@ -454,6 +454,13 @@ const nextConfig: NextConfig = {
       permanent: true,
     })
 
+    /** An account's tool permissions moved into its app on Connect; old links land on Connect. */
+    redirects.push({
+      source: '/o/:organizationId/integrations/accounts/:credentialId',
+      destination: '/o/:organizationId/integrations',
+      permanent: true,
+    })
+
     /**
      * Model pages moved to the docs at the same paths, generated from the
      * catalog by `scripts/generate-model-docs.ts`. Pages that changed on the
