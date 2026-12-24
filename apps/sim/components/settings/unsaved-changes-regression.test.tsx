@@ -435,7 +435,7 @@ it('protects a language-only new sandbox draft and clears protection on revert',
   expectLeave(true)
 })
 
-it('protects a usage-limit edit before its debounce and permits equivalent numeric values', async () => {
+it('protects an uncommitted usage-limit edit and permits equivalent numeric values', async () => {
   await render(<UsageLimitField currentLimit={5} minimumLimit={5} canEdit context='user' />)
   expectLeave(true)
   edit('input[inputmode="numeric"]', '1000.0')
@@ -486,7 +486,7 @@ it('retains an authored usage limit after its optimistic update rolls back', asy
   expectLeave(true)
   edit('input[inputmode="numeric"]', '2000')
   await act(async () => {
-    await vi.advanceTimersByTimeAsync(1001)
+    input('input[inputmode="numeric"]').dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
     await flushMicrotasks()
     await vi.advanceTimersByTimeAsync(1)
   })

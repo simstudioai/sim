@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { type KeyboardEvent, useState } from 'react'
 import { ChipInput, toast } from '@sim/emcn'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
@@ -14,10 +14,6 @@ import {
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { useUpdateOrganizationUsageLimit } from '@/hooks/queries/organization'
 import { useUpdateUsageLimit } from '@/hooks/queries/subscription'
-import { useDebounce } from '@/hooks/use-debounce'
-
-/** Delay before a usage-limit edit is auto-saved once the user stops typing. */
-const AUTOSAVE_DELAY_MS = 1000
 
 interface UsageLimitFieldProps {
   /** Current usage limit for the billing period, in dollars. */
@@ -33,9 +29,9 @@ interface UsageLimitFieldProps {
 }
 
 /**
- * Editable usage-limit field. Seeds from the resolved limit and
- * auto-saves a debounced, validated value to either the user or the
- * organization — matching the Subscription tab's edit logic. When the viewer
+ * Editable usage-limit field. Seeds from the resolved limit and saves a
+ * validated value to either the user or the organization on blur or Enter
+ * (Escape reverts) — matching the Subscription tab's edit logic. When the viewer
  * cannot edit (e.g. a non-admin team member) the resolved value is shown
  * read-only.
  */
@@ -52,7 +48,6 @@ export function UsageLimitField({
   const saveOrgLimit = orgUpdate.mutate
 
   const [draft, setDraft] = useState<string | null>(null)
-  const debouncedDraft = useDebounce(draft, AUTOSAVE_DELAY_MS)
   // A limit the viewer can edit stays a bare number to type over; a read-only one reads like the
   // other credit amounts on the page.
   const value =
@@ -62,15 +57,7 @@ export function UsageLimitField({
       : canEdit
         ? String(dollarsToCredits(currentLimit))
         : (formatCreditCost(currentLimit) ?? ''))
-  const currentLimitRef = useRef(currentLimit)
-  const draftRef = useRef(draft)
-  const pendingRef = useRef(false)
   const pending = userUpdate.isPending || orgUpdate.isPending
-  useEffect(() => {
-    currentLimitRef.current = currentLimit
-    draftRef.current = draft
-    pendingRef.current = pending
-  }, [currentLimit, draft, pending])
 
   useSettingsUnsavedGuard({
     isDirty:
@@ -83,28 +70,19 @@ export function UsageLimitField({
     onDiscard: () => setDraft(null),
   })
 
-  useEffect(() => {
-    if (
-      !canEdit ||
-      debouncedDraft === null ||
-      draftRef.current !== debouncedDraft ||
-      pendingRef.current
-    )
-      return
-    const currentLimit = currentLimitRef.current
-    if (currentLimit == null) return
-    if (debouncedDraft.trim() === '') {
-      if (currentLimit >= ON_DEMAND_UNLIMITED)
-        setDraft((current) => (current === debouncedDraft ? null : current))
+  const commit = () => {
+    if (!canEdit || draft === null || pending) return
+    if (draft.trim() === '') {
+      if (currentLimit >= ON_DEMAND_UNLIMITED) setDraft(null)
       return
     }
-    const parsedCredits = Number.parseFloat(debouncedDraft)
+    const parsedCredits = Number.parseFloat(draft)
     if (Number.isNaN(parsedCredits)) {
       toast.error("Couldn't update usage limit", { description: 'Enter a number' })
       return
     }
     if (parsedCredits === dollarsToCredits(currentLimit)) {
-      setDraft((current) => (current === debouncedDraft ? null : current))
+      setDraft(null)
       return
     }
     const minimumCredits = dollarsToCredits(minimumLimit)
@@ -117,11 +95,11 @@ export function UsageLimitField({
 
     // Store dollars; the input is credits. Convert once at the boundary.
     const limitDollars = creditsToDollars(parsedCredits)
+    const committed = draft
     const onError = (error: unknown) => {
       toastError("Couldn't update usage limit", error)
     }
-
-    const onSuccess = () => setDraft((current) => (current === debouncedDraft ? null : current))
+    const onSuccess = () => setDraft((current) => (current === committed ? null : current))
 
     if (context === 'organization') {
       if (!organizationId) {
@@ -135,7 +113,17 @@ export function UsageLimitField({
     }
 
     saveUserLimit({ limit: limitDollars }, { onError, onSuccess })
-  }, [debouncedDraft, minimumLimit, canEdit, context, organizationId, saveOrgLimit, saveUserLimit])
+  }
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      commit()
+    } else if (event.key === 'Escape') {
+      event.preventDefault()
+      setDraft(null)
+    }
+  }
 
   return (
     <SettingsSection label='Usage limit'>
@@ -157,6 +145,8 @@ export function UsageLimitField({
             inputMode='numeric'
             value={value}
             onChange={(e) => setDraft(e.target.value)}
+            onBlur={commit}
+            onKeyDown={handleKeyDown}
             placeholder={
               currentLimit == null
                 ? undefined

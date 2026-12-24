@@ -535,12 +535,13 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
           }
           description={priceText}
         >
-          {!subscription.isEnterprise &&
+          {canExplorePlans &&
+            !subscription.isEnterprise &&
             marketplaceBilling.isResolved &&
             !billedThroughMarketplace &&
             (sponsored ? (
               <SponsoredExplorePlansChip label={explorePlansLabel} />
-            ) : canExplorePlans && upgradeHref ? (
+            ) : upgradeHref ? (
               <ChipLink
                 variant='border-shadow'
                 href={upgradeHref}
@@ -549,11 +550,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
               >
                 {explorePlansLabel}
               </ChipLink>
-            ) : (
-              <Chip variant='border-shadow' disabled>
-                {explorePlansLabel}
-              </Chip>
-            ))}
+            ) : null)}
         </SettingsRow>
       </SettingsSection>
 
@@ -607,10 +604,10 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
               disabled={updateGeneralSetting.isPending}
               onCheckedChange={(value: boolean) => {
                 if (value !== billingUsageNotificationsEnabled) {
-                  updateGeneralSetting.mutate({
-                    key: 'billingUsageNotificationsEnabled',
-                    value,
-                  })
+                  updateGeneralSetting.mutate(
+                    { key: 'billingUsageNotificationsEnabled', value },
+                    { onError: (error) => toastError("Couldn't save usage alerts", error) }
+                  )
                 }
               }}
             />
