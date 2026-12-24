@@ -467,7 +467,7 @@ export function Variables({ canEdit, pausedReason }: VariablesProps) {
               }}
               aria-label='Add variable'
             >
-              <Plus className='size-4' />
+              <Plus className='size-3.5' />
             </Button>
           )}
           <Button
@@ -477,7 +477,7 @@ export function Variables({ canEdit, pausedReason }: VariablesProps) {
             onClick={handleClose}
             aria-label='Close variables panel'
           >
-            <X className='size-4' />
+            <X className='size-3.5' />
           </Button>
         </div>
       </div>

@@ -6,16 +6,13 @@ import {
   Chip,
   cn,
   ComposerSubmitButton,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
   EmptyLine,
   Input,
+  RowActionsMenu,
   Tooltip,
   Trash,
 } from '@sim/emcn'
-import { CircleAlert, Download, MoreVertical, Paperclip, X } from '@sim/emcn/icons'
+import { CircleAlert, Download, Paperclip, X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { useShallow } from 'zustand/react/shallow'
@@ -947,40 +944,28 @@ export function Chat({ canEditWorkflow }: ChatProps) {
         </div>
 
         <div className='flex shrink-0 items-center gap-2'>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                aria-label='Chat actions'
-                variant='ghost'
-                iconPadding='md'
-                className='-m-1.5 max-md:m-0 max-md:size-11'
-                onClick={(e) => e.stopPropagation()}
-              >
-                <MoreVertical className='size-4' />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent side='bottom' align='end' sideOffset={8} width='menu'>
-              <DropdownMenuItem
-                onSelect={() => {
+          <RowActionsMenu
+            label='Chat actions'
+            actions={() => [
+              {
+                label: 'Export',
+                icon: Download,
+                disabled: workflowMessages.length === 0,
+                onSelect: () => {
                   if (activeWorkflowId) exportChatCSV(activeWorkflowId)
-                }}
-                disabled={workflowMessages.length === 0}
-              >
-                <Download />
-                Export
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                variant='destructive'
-                onSelect={() => {
+                },
+              },
+              {
+                label: 'Clear',
+                icon: Trash,
+                destructive: true,
+                disabled: workflowMessages.length === 0,
+                onSelect: () => {
                   if (activeWorkflowId) clearChat(activeWorkflowId)
-                }}
-                disabled={workflowMessages.length === 0}
-              >
-                <Trash />
-                Clear
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+                },
+              },
+            ]}
+          />
 
           {/* Close button */}
           <Button
@@ -990,7 +975,7 @@ export function Chat({ canEditWorkflow }: ChatProps) {
             className='-m-1.5 max-md:m-0 max-md:size-11'
             onClick={handleClose}
           >
-            <X className='size-4' />
+            <X className='size-3.5' />
           </Button>
         </div>
       </div>
@@ -1067,7 +1052,7 @@ export function Chat({ canEditWorkflow }: ChatProps) {
                 }}
                 onKeyDown={handleKeyPress}
                 placeholder={isDragOver ? 'Drop files here…' : 'Type a message…'}
-                className='w-full border-0 bg-transparent pr-[66px] pl-1 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 max-md:min-w-0 max-md:flex-1 max-md:pr-1'
+                className='w-full border-0 bg-transparent pr-16 pl-1 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 max-md:min-w-0 max-md:flex-1 max-md:pr-1'
                 disabled={!activeWorkflowId}
               />
 
