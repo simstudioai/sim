@@ -16,9 +16,9 @@ export interface ToggleButtonProps {
 export const ToggleButton = memo(function ToggleButton({ isExpanded, onClick }: ToggleButtonProps) {
   return (
     <Button
-      variant='ghost'
-      iconPadding='md'
-      className='-m-1.5 max-md:size-11'
+      variant='quiet'
+      size='icon-sm'
+      mobileCompact
       onClick={onClick}
       aria-label='Toggle terminal'
       aria-expanded={isExpanded}

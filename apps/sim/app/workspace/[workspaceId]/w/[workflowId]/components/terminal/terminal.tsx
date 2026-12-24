@@ -2,15 +2,7 @@
 
 import type React from 'react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  ChevronDown,
-  cn,
-  disclosureChevronClass,
-  EmptyLine,
-  PanelResizer,
-  toast,
-  useCopyToClipboard,
-} from '@sim/emcn'
+import { ChevronDown, cn, disclosureChevronClass, EmptyLine, PanelResizer } from '@sim/emcn'
 import { formatDuration } from '@sim/utils/formatting'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useRegisterGlobalCommands } from '@/app/workspace/[workspaceId]/providers/global-commands-provider'
@@ -598,7 +590,6 @@ export const Terminal = memo(function Terminal() {
   const selectedEntry = useConsoleEntry(selectedEntryId)
   const [expandedNodes, setExpandedNodes] = useState<Set<string>>(() => new Set())
   const [isToggling, setIsToggling] = useState(false)
-  const { copied: showCopySuccess, copy } = useCopyToClipboard()
   const [showInput, setShowInput] = useState(false)
   const [autoSelectEnabled, setAutoSelectEnabled] = useState(true)
   const [isMobileExpanded, setIsMobileExpanded] = useState(false)
@@ -835,15 +826,11 @@ export const Terminal = memo(function Terminal() {
     }
   }, [])
 
-  const handleCopy = useCallback(() => {
-    if (!selectedEntry) return
-    const textToCopy = shouldShowCodeDisplay
-      ? selectedEntry.input.code
-      : safeConsoleStringify(outputData)
-    void copy(textToCopy).then((copied) => {
-      if (!copied) toast.error("Couldn't copy output")
-    })
-  }, [selectedEntry, outputData, shouldShowCodeDisplay, copy])
+  /** What Copy takes from the open entry: its code when that's what shows, else the output. */
+  const getCopyText = useCallback(() => {
+    if (!selectedEntry) return null
+    return shouldShowCodeDisplay ? selectedEntry.input.code : safeConsoleStringify(outputData)
+  }, [selectedEntry, outputData, shouldShowCodeDisplay])
 
   const clearCurrentWorkflowConsole = useCallback(() => {
     if (activeWorkflowId) {
@@ -1182,8 +1169,7 @@ export const Terminal = memo(function Terminal() {
             showInput={showInput}
             setShowInput={setShowInput}
             hasInputData={hasInputData}
-            showCopySuccess={showCopySuccess}
-            handleCopy={handleCopy}
+            getCopyText={getCopyText}
             actions={terminalActions}
             shouldShowCodeDisplay={shouldShowCodeDisplay}
             outputData={outputData}

@@ -1,8 +1,8 @@
 'use client'
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Button, cn, Code, PanelResizer } from '@sim/emcn'
-import { Check, ChevronLeft, Duplicate, Search, X } from '@sim/emcn/icons'
+import { Button, ChipSwitch, cn, Code, CopyButton, PanelResizer } from '@sim/emcn'
+import { ChevronLeft, Search, X } from '@sim/emcn/icons'
 import { AgentStreamThinkingChrome } from '@/components/agent-stream/agent-stream-chrome'
 import { FindBar } from '@/app/workspace/[workspaceId]/components/find-bar'
 import { copyWithToast } from '@/app/workspace/[workspaceId]/components/row-actions'
@@ -91,8 +91,8 @@ export interface OutputPanelProps {
   showInput: boolean
   setShowInput: (show: boolean) => void
   hasInputData: boolean
-  showCopySuccess: boolean
-  handleCopy: () => void
+  /** The text Copy and the menu's Copy all take, read at click time. */
+  getCopyText: () => string | null
   /** The terminal's Clear button and `⋯` menu, shared with the log list header. */
   actions: React.ReactNode
   shouldShowCodeDisplay: boolean
@@ -112,8 +112,7 @@ export const OutputPanel = React.memo(function OutputPanel({
   showInput,
   setShowInput,
   hasInputData,
-  showCopySuccess,
-  handleCopy,
+  getCopyText,
   actions,
   shouldShowCodeDisplay,
   outputData,
@@ -167,13 +166,10 @@ export const OutputPanel = React.memo(function OutputPanel({
     if (storedSelectionText) void copyWithToast(storedSelectionText, 'selection')
   }, [storedSelectionText])
 
-  const handleCopyClick = useCallback(
-    (e: React.MouseEvent) => {
-      e.stopPropagation()
-      handleCopy()
-    },
-    [handleCopy]
-  )
+  const handleCopyAll = useCallback(() => {
+    const text = getCopyText()
+    if (text) void copyWithToast(text, 'output')
+  }, [getCopyText])
 
   const handleSearchClick = useCallback(
     (e: React.MouseEvent) => {
@@ -191,24 +187,10 @@ export const OutputPanel = React.memo(function OutputPanel({
     [closeOutputSearch]
   )
 
-  const handleOutputButtonClick = useCallback(
-    (e: React.MouseEvent) => {
-      e.stopPropagation()
-      if (!isExpanded) {
-        expandToLastHeight()
-      }
-      if (showInput) setShowInput(false)
-    },
-    [isExpanded, expandToLastHeight, showInput, setShowInput]
-  )
-
-  const handleInputButtonClick = useCallback(
-    (e: React.MouseEvent) => {
-      e.stopPropagation()
-      if (!isExpanded) {
-        expandToLastHeight()
-      }
-      setShowInput(true)
+  const handleViewChange = useCallback(
+    (view: 'output' | 'input') => {
+      if (!isExpanded) expandToLastHeight()
+      setShowInput(view === 'input')
     },
     [isExpanded, expandToLastHeight, setShowInput]
   )
@@ -283,67 +265,40 @@ export const OutputPanel = React.memo(function OutputPanel({
             >
               <ChevronLeft className='size-3.5' />
             </Button>
-            <Button
-              variant='ghost'
-              className={cn(
-                'text-control',
-                !showInput ? 'text-[var(--text-primary)]!' : 'text-[var(--text-icon)]!'
-              )}
-              onClick={handleOutputButtonClick}
-              aria-label='Show output'
-            >
-              Output
-            </Button>
-            {hasInputData && (
-              <Button
-                variant='ghost'
-                className={cn(
-                  'text-control',
-                  showInput ? 'text-[var(--text-primary)]!' : 'text-[var(--text-icon)]!'
-                )}
-                onClick={handleInputButtonClick}
-                aria-label='Show input'
-              >
-                Input
-              </Button>
-            )}
+            <div role='presentation' onClick={(event) => event.stopPropagation()}>
+              <ChipSwitch
+                aria-label='Entry view'
+                options={[
+                  { value: 'output', label: 'Output' },
+                  { value: 'input', label: 'Input', disabled: !hasInputData },
+                ]}
+                value={showInput ? 'input' : 'output'}
+                onChange={handleViewChange}
+              />
+            </div>
           </div>
           <div className='flex shrink-0 items-center gap-2'>
             {isOutputSearchActive ? (
               <Button
-                variant='ghost'
+                variant='quiet'
+                size='icon-sm'
                 onClick={handleCloseSearchClick}
                 aria-label='Close search'
-                iconPadding='md'
-                className='-m-1.5'
               >
                 <X className='size-3.5' />
               </Button>
             ) : (
               <Button
-                variant='ghost'
+                variant='quiet'
+                size='icon-sm'
                 onClick={handleSearchClick}
                 aria-label='Search in output'
-                iconPadding='md'
-                className='-m-1.5'
               >
                 <Search className='size-3.5' />
               </Button>
             )}
 
-            <Button
-              variant='ghost'
-              onClick={handleCopyClick}
-              aria-label={showCopySuccess ? 'Copied' : 'Copy output'}
-              iconPadding='md'
-              className='-m-1.5'
-            >
-              {showCopySuccess ? (
-                <Check className='size-3.5' />
-              ) : (
-                <Duplicate className='size-3.5' />
-              )}
-            </Button>
+            <CopyButton value={getCopyText} label='Copy output' />
             {actions}
             <ToggleButton isExpanded={isExpanded} onClick={handleToggleButtonClick} />
           </div>
@@ -429,7 +384,7 @@ export const OutputPanel = React.memo(function OutputPanel({
         menuRef={outputMenuRef}
         onClose={closeOutputMenu}
         onCopySelection={handleCopySelection}
-        onCopyAll={handleCopy}
+        onCopyAll={handleCopyAll}
         onSearch={activateOutputSearch}
         hasSelection={hasSelection}
       />
