@@ -45,10 +45,8 @@ export const DeleteKnowledgeBaseModal = memo(function DeleteKnowledgeBaseModal({
       title='Delete knowledge base'
       defaultAction='dismiss'
       text={[
-        ...(knowledgeBaseName
-          ? ['Every document in ', { text: knowledgeBaseName, bold: true }]
-          : ['Every document']),
-        ' is deleted. You can restore it from Recently deleted in Settings',
+        { text: knowledgeBaseName ?? 'This knowledge base', bold: Boolean(knowledgeBaseName) },
+        ' and its documents are deleted. You can restore it from Recently deleted in Settings',
       ]}
       confirm={{
         label: 'Delete',

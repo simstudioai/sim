@@ -293,7 +293,7 @@ export function KnowledgeBase({
 
   const { mutate: updateDocumentMutation, mutateAsync: updateDocumentAsync } = useUpdateDocument()
   const { mutateAsync: deleteDocument } = useDeleteDocument()
-  const { mutate: deleteKnowledgeBaseMutation, isPending: isDeleting } = useDeleteKnowledgeBase()
+  const { mutateAsync: deleteKnowledgeBase, isPending: isDeleting } = useDeleteKnowledgeBase()
   const { mutateAsync: updateKnowledgeBaseMutation } = useUpdateKnowledgeBase()
 
   const kbRename = useInlineRename({
@@ -689,21 +689,16 @@ export function KnowledgeBase({
     router.push(`/workspace/${workspaceId}/knowledge/${id}/${docId}?${urlParams.toString()}`)
   }
 
-  /**
-   * Handles deleting the entire knowledge base
-   */
-  const handleDeleteKnowledgeBase = () => {
+  /** Returns the delete's promise, so the dialog shows a failure inline; then opens the base's folder. */
+  const handleDeleteKnowledgeBase = async () => {
     if (!knowledgeBase || !canDeleteBase) return
-
-    deleteKnowledgeBaseMutation(
-      { knowledgeBaseId: id },
-      {
-        onSuccess: () => {
-          router.push(`/workspace/${workspaceId}/knowledge`)
-        },
-      }
+    await deleteKnowledgeBase({ knowledgeBaseId: id })
+    router.push(
+      folderedResourceListHref('knowledge_base', workspaceId, knowledgeBase.folderId ?? null)
     )
   }
+
+  const documentPendingDelete = documents.find((doc) => doc.id === documentToDelete)
 
   const handleAddDocuments = () => {
     setShowAddDocumentsModal(true)
@@ -1378,9 +1373,9 @@ export function KnowledgeBase({
           setShowDeleteDocumentModal(open)
           if (!open) setDocumentToDelete(null)
         }}
-        title='Delete document'
+        title={`Delete ${documentPendingDelete?.filename ?? 'document'}`}
         text={
-          documents.find((doc) => doc.id === documentToDelete)?.connectorId
+          documentPendingDelete?.connectorId
             ? 'It is excluded from search and future syncs. To only hide it from search, disable it instead'
             : 'This cannot be undone'
         }
@@ -1396,7 +1391,7 @@ export function KnowledgeBase({
         onOpenChange={setShowBulkDeleteModal}
         title={
           selectedDocumentCount === 1
-            ? 'Delete document'
+            ? `Delete ${selectedDocumentsList[0]?.filename ?? 'document'}`
             : `Delete ${selectedDocumentCount} documents`
         }
         text={

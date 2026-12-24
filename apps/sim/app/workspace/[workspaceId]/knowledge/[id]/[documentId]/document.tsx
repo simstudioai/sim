@@ -1375,7 +1375,7 @@ export function Document({
       <ChipConfirmModal
         open={showDeleteDocumentDialog}
         onOpenChange={setShowDeleteDocumentDialog}
-        title='Delete document'
+        title={`Delete ${documentData?.filename ?? 'document'}`}
         text={[
           {
             text: documentData?.connectorId
