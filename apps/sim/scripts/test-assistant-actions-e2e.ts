@@ -575,7 +575,10 @@ try {
       .first()
       .click()
     await expect(page.getByRole('button', { name: 'Connect', exact: true })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Reconnect', exact: true })).toBeVisible()
+    // No Salesforce OAuth client is configured here, so the account can't be reconnected and
+    // Reconnect stays hidden rather than disabled.
+    await expect(page.getByRole('button', { name: 'Reconnect', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Disconnect', exact: true })).toBeVisible()
     await capture('integration-account-actions')
     await page.getByRole('button', { name: 'Disconnect', exact: true }).click()
     await expect(page.getByRole('dialog', { name: /^Disconnect / })).toBeVisible()
@@ -693,7 +696,9 @@ try {
       await firstAccount.click()
       await expect(policy.getByRole('radio', { name: 'Ask', exact: true })).toBeChecked()
       await page.goto(selectedUrl)
-      await expect(page.getByRole('button', { name: 'Reconnect', exact: true })).toBeVisible()
+      // Without a Jira OAuth client the account can't be reconnected, so only Disconnect shows.
+      await expect(page.getByRole('button', { name: 'Disconnect', exact: true })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Reconnect', exact: true })).toHaveCount(0)
       await expect(policy.getByRole('radio', { name: 'Block', exact: true })).toBeChecked()
       await capture('integration-selected-account-actions')
       await page.getByRole('button', { name: 'Disconnect', exact: true }).click()

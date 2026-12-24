@@ -612,7 +612,6 @@ try {
         assert(streamId)
         assert.equal(body.organizationId, organizationId)
         assert.equal(body.mode, 'assistant')
-        createdChatIds.push(chatId)
         const responseText = `Deterministic assistant response ${number}.`
         const requestId = generateId()
         await sql`insert into copilot_chats (id, user_id, organization_id, type, title, config)
@@ -650,6 +649,8 @@ try {
           },
           body: `${events.map((event) => `data: ${JSON.stringify(createEvent(event))}\n\n`).join('')}data: [DONE]\n\n`,
         })
+        // Counted once answered, so a check waiting on it never leaves a response mid-flight.
+        createdChatIds.push(chatId)
       })
       try {
         await page.goto(`${baseUrl.origin}${root}/home?q=Launch&source=slack&updated=7d`)

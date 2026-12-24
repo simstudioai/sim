@@ -1090,11 +1090,15 @@ async function tabTo(page: Page, target: Locator) {
   throw new Error('Keyboard focus never reached the target')
 }
 
-/** Opens a settings list's record by its row, and waits for the detail view's Back. */
+/** Opens a settings list's record by its row, and waits for the detail view's Back (not the sidebar's). */
 function openSettingsRecord(name: string) {
   return async (page: Page) => {
     await page.getByText(name, { exact: true }).first().click()
-    await expect(page.getByRole('button', { name: 'Back', exact: true })).toBeVisible()
+    await expect(
+      page
+        .getByRole('button', { name: 'Back', exact: true })
+        .and(page.locator(`:not(:is(${SIDEBAR}) *)`))
+    ).toBeVisible()
   }
 }
 
@@ -2506,7 +2510,10 @@ function workflowEditorSteps(editorWorkflowId: string | undefined): {
         await expect(page.getByRole('button', { name: 'Close variables panel' })).toBeVisible()
       }),
       step('workflow-editor-deploy', async (page) => {
-        await panel(page).getByRole('button', { name: 'Deploy', exact: true }).click()
+        // The first theme's pass deploys the workflow, so the next one finds the chip reading Live.
+        await panel(page)
+          .getByRole('button', { name: /^(Deploy|Update|Live)$/ })
+          .click()
         await expect(page.getByRole('dialog').filter({ visible: true }).first()).toBeVisible()
       }),
       // Late: a run writes a log the other lanes' Logs captures could pick up.
@@ -3149,7 +3156,9 @@ function buildSteps(editorWorkflowId: string | undefined) {
               area: 'workspace',
               page: 'file-text',
               path: `${ws}/files/${textFileId}`,
-              ready: shows('Wednesday: 50%'),
+              // The code view draws in a shadow root, which `shows` (body.innerText) can't read.
+              ready: (page: Page) =>
+                expect(page.getByText('Wednesday: 50%').first()).toBeVisible({ timeout: 60_000 }),
             },
           ]
         : []),
@@ -3766,7 +3775,11 @@ function buildStressQueues(
       area: 'org',
       page: 'people-search',
       path: `${org}/people?search=Teammate`,
-      ready: shows('Teammate 006'),
+      // A phone frames only the best match, so the ready check is the match count, not a name.
+      ready: (page: Page) =>
+        expect(page.getByRole('status').filter({ hasText: /^\d[\d,]* people$/ })).toBeAttached({
+          timeout: 60_000,
+        }),
     },
     // The member list pages, so the seeded crowd's addresses mark it loaded, not one name.
     {
