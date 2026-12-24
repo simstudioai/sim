@@ -379,9 +379,18 @@ export default function Logs() {
       dispatch({ type: 'TOGGLE_LOG', logId: resolvedId })
       setPendingExecutionId(null)
     } else if (deepLinkQuery.isError) {
+      // A link to a run that is gone, or not this workspace's, says so and leaves the list as is.
       setPendingExecutionId(null)
+      toastError("Couldn't open that run", deepLinkQuery.error)
+      void setExecutionId(null, executionIdWriteOptions)
     }
-  }, [pendingExecutionId, deepLinkQuery.data, deepLinkQuery.isError])
+  }, [
+    pendingExecutionId,
+    deepLinkQuery.data,
+    deepLinkQuery.isError,
+    deepLinkQuery.error,
+    setExecutionId,
+  ])
 
   /**
    * The single write path for user-driven `executionId` changes. Cancels any
@@ -1039,7 +1048,6 @@ function LogsScopeControls() {
     startDate,
     endDate,
     setDateRange,
-    clearDateRange,
   } = useLogFilters()
 
   const { data: allWorkflowList = [], isSuccess: workflowsLoaded } = useWorkflows(workspaceId)
@@ -1070,10 +1078,7 @@ function LogsScopeControls() {
         startDate={startDate}
         endDate={endDate}
         showTime
-        onPresetChange={(val) => {
-          clearDateRange()
-          setTimeRange(val as typeof timeRange)
-        }}
+        onPresetChange={(val) => setTimeRange(val as typeof timeRange)}
         onRangeChange={setDateRange}
       />
       <ChipDropdown
