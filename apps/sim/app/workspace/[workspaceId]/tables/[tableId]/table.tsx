@@ -1583,7 +1583,8 @@ export function Table({
           <RunStatusControl
             running={selection.totalRunning}
             queueing={!selection.hasRunningCell}
-            onStopAll={onStopAll}
+            onStopAll={hasEditRole ? onStopAll : undefined}
+            stopPausedReason={editPausedReason}
             isStopping={cancelRunsMutation.isPending}
           />
         )}
