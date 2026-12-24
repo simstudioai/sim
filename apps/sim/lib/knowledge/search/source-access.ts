@@ -4,10 +4,6 @@ import {
   listOrganizationSearchApprovals,
   requireOrganizationSearchApproval,
 } from '@/lib/knowledge/search/integration-policy'
-import {
-  LIVE_SEARCH_PROVIDER_IDS,
-  type LiveSearchProviderId,
-} from '@/lib/knowledge/search/live-provider-catalog'
 import { CAPABILITY_RULES, refuseCapability } from '@/lib/permission-groups/capabilities'
 import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
@@ -77,15 +73,6 @@ export async function listUsableSearchSources(
   return new Map(
     [...access].map(([source, { approved, withheld }]) => [source, approved && !withheld])
   )
-}
-
-/** The sources permission groups keep from this person, for filtering stored Search documents. */
-export async function listWithheldSearchSources(
-  organizationId: string,
-  viewer: SearchViewer
-): Promise<LiveSearchProviderId[]> {
-  const isWithheld = await loadSourcePolicy(organizationId, viewer)
-  return LIVE_SEARCH_PROVIDER_IDS.filter(isWithheld)
 }
 
 /** Throws unless the organization approved the source and this person can use it. */

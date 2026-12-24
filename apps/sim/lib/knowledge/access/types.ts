@@ -45,8 +45,6 @@ export interface UserAccessScope {
   githubInstallationGrants?: readonly GitHubInstallationReadGrant[]
   /** Current reader access to the immutable Confluence site behind a central crawl. */
   confluenceSiteGrants?: readonly ConfluenceSiteReadGrant[]
-  /** Sim Search sources that permission groups keep from this person in the owning organization. */
-  withheldSearchSources?: readonly string[]
 }
 
 export interface ConfluenceSiteReadGrant {

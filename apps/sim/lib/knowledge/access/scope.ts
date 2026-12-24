@@ -12,11 +12,10 @@ import {
   knowledgeExternalGroupMember,
   member,
   user,
-  workspace,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { and, eq, exists, gte, inArray, isNull, or, sql } from 'drizzle-orm'
+import { and, eq, gte, inArray, isNull, or, sql } from 'drizzle-orm'
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
@@ -66,11 +65,6 @@ import {
   WORKSPACE_ACCESS_TOKENS,
   type WorkspaceAccessScope,
 } from '@/lib/knowledge/access/types'
-import {
-  listWithheldSearchSources,
-  type SearchViewer,
-  searchViewer,
-} from '@/lib/knowledge/search/source-access'
 import { checkWorkspaceAccess } from '@/lib/workspaces/permissions/utils'
 
 const logger = createLogger('KnowledgeAccessScope')
@@ -368,61 +362,18 @@ async function resolveKnowledgeIdentity(
       throw new OrchestrationError('forbidden', 'Organization search requires a user subject')
     return { access: WORKSPACE_ACCESS_SCOPE, githubReaders: [], confluenceReaders: [] }
   }
-  return resolveUserKnowledgeIdentity(searchViewer(principal), context)
+  return resolveUserKnowledgeIdentity(subject.userId, context)
 }
 
-/**
- * Only documents in a Search index follow the organization's source limits, so a workspace without
- * one, which is nearly every workspace, costs one indexed read.
- */
-async function loadWithheldSearchSources(
-  viewer: SearchViewer,
-  scope: ResourceScope,
-  access: ReturnType<typeof loadUserAccess>
-) {
-  if (scope.kind === 'organization') return listWithheldSearchSources(scope.organizationId, viewer)
-  /** Someone who left the workspace reads nothing there, so nothing is looked up for them. */
-  if ((await access).tokens.length === 0) return undefined
-  const [owner] = await db
-    .select({ organizationId: workspace.organizationId })
-    .from(workspace)
-    .where(
-      and(
-        eq(workspace.id, scope.workspaceId),
-        exists(
-          db
-            .select({ one: sql`1` })
-            .from(knowledgeBase)
-            .where(
-              and(
-                eq(knowledgeBase.workspaceId, workspace.id),
-                eq(knowledgeBase.isSearchIndex, true),
-                isNull(knowledgeBase.deletedAt)
-              )
-            )
-        )
-      )
-    )
-    .limit(1)
-  return owner?.organizationId ? listWithheldSearchSources(owner.organizationId, viewer) : undefined
-}
-
-async function resolveUserKnowledgeIdentity(
-  viewer: SearchViewer,
-  context: KnowledgeAccessScopeContext
-) {
-  const { userId } = viewer
-  const scope = resourceScopeFromOwner(context)
-  const loading = loadUserAccess(userId, context)
-  const [{ tokens, githubReaders = [], confluenceReaders = [] }, withheldSearchSources] =
-    await Promise.all([loading, loadWithheldSearchSources(viewer, scope, loading)])
+async function resolveUserKnowledgeIdentity(userId: string, context: KnowledgeAccessScopeContext) {
+  resourceScopeFromOwner(context)
+  const {
+    tokens,
+    githubReaders = [],
+    confluenceReaders = [],
+  } = await loadUserAccess(userId, context)
   return {
-    access: {
-      kind: 'user' as const,
-      userId,
-      tokens,
-      ...(withheldSearchSources?.length && { withheldSearchSources }),
-    },
+    access: { kind: 'user' as const, userId, tokens },
     githubReaders,
     confluenceReaders,
   }
@@ -441,10 +392,7 @@ export function createUserKnowledgeAccessProvider(
   userId: string,
   context: KnowledgeAccessScopeContext
 ): KnowledgeAccessProvider {
-  return createAccessProvider(
-    () => resolveUserKnowledgeIdentity({ userId, grants: true }, context),
-    context
-  )
+  return createAccessProvider(() => resolveUserKnowledgeIdentity(userId, context), context)
 }
 
 function createAccessProvider(

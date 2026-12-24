@@ -64,7 +64,9 @@ export function useUpdateSearchIntegration() {
     /** A save is refused when another admin changed the source first, so show what it is now. */
     onError: (_error, { organizationId, audience }) => {
       void queryClient.invalidateQueries({ queryKey: searchIntegrationKeys.list(organizationId) })
-      if (audience) void queryClient.invalidateQueries({ queryKey: permissionGroupKeys.all })
+      if (!audience) return
+      invalidateAccessViews(queryClient)
+      void queryClient.invalidateQueries({ queryKey: permissionGroupKeys.all })
     },
     onSuccess: async (_data, { organizationId, audience, disconnectAccounts }) => {
       /** First, so the awaited refetch of the source list below replaces the one this starts. */

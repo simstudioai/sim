@@ -1,6 +1,6 @@
 /**
- * Who can use a Search source, against real Postgres: the default group, everywhere grants, the
- * combined approval, and documents left in the organization's Search index (SIM-1508).
+ * Who can use a Search source, against real Postgres: the default group, everywhere grants and the
+ * combined approval (SIM-1508).
  */
 import type { SessionPrincipal } from '@sim/auth/principal'
 import { db } from '@sim/db'
@@ -10,7 +10,6 @@ import {
   accessGrantMember,
   auditLog,
   credential,
-  document,
   knowledgeBase,
   knowledgeConnector,
   member,
@@ -66,8 +65,6 @@ import {
 } from '@/lib/assistant-actions/tool-permissions.test-helpers'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { startOrganizationAccountConnection } from '@/lib/credential-groups/application/organization-accounts'
-import { knowledgeAccessCondition } from '@/lib/knowledge/access/predicate'
-import { createKnowledgeAccessProvider } from '@/lib/knowledge/access/scope'
 import {
   listLiveAccounts,
   loadUsableSearchSources,
@@ -437,7 +434,7 @@ describe('Search source audience', () => {
       name: 'Workspace group',
       createdBy: adminId,
       isDefault: false,
-      config: {},
+      config: { allowedOAuthApps: ['claude'] },
     })
     await db
       .insert(permissionGroupWorkspace)
@@ -454,12 +451,23 @@ describe('Search source audience', () => {
     expect(withheld).toMatchObject({ source: 'group', groupName: 'Everyone' })
     expect(withheld?.value).not.toContain('jira')
     expect(await readSetting('hideTablesTab')).toMatchObject({ groupName: 'Workspace group' })
-    const holders = await listAccessItemHolders.execute({
-      principal: admin,
-      input: { organizationId, item: 'search_source:jira', workspaceId },
+    /** The workspace's own group limits OAuth apps there too, so its list is reported. */
+    expect(await readSetting('allowedOAuthApps')).toMatchObject({
+      groupName: 'Workspace group',
+      value: ['claude'],
     })
-    expect(holders.groups).toMatchObject([
+    const holdersOf = async (item: string) =>
+      (
+        await listAccessItemHolders.execute({
+          principal: admin,
+          input: { organizationId, item, workspaceId },
+        })
+      ).groups
+    expect(await holdersOf('search_source:jira')).toMatchObject([
       { permissionGroupId: defaultGroupId, state: 'requestable' },
+    ])
+    expect(await holdersOf('oauth_app:cursor')).toMatchObject([
+      { permissionGroupId: groupId, state: 'requestable' },
     ])
 
     const { id: grantId } = await grant()
@@ -607,65 +615,4 @@ describe('Search source audience', () => {
       expect(await connected()).toEqual([...gmailIds].sort())
     })
   })
-
-  it.each([
-    ['the organization', { organizationId }],
-    ['a workspace', { workspaceId }],
-  ])(
-    'hides documents left in the Search index of %s from a person the source is withheld from',
-    async (_, owner) => {
-      const [baseId, connectorId, documentId] = [generateId(), generateId(), generateId()]
-      await db.insert(knowledgeBase).values({
-        id: baseId,
-        userId: adminId,
-        ...owner,
-        name: 'Leftover index',
-        isSearchIndex: true,
-      })
-      await db.insert(knowledgeConnector).values({
-        id: connectorId,
-        knowledgeBaseId: baseId,
-        connectorType: 'jira',
-        sourceConfig: {},
-        accessMode: 'admin',
-      })
-      await db.insert(document).values({
-        id: documentId,
-        knowledgeBaseId: baseId,
-        connectorId,
-        filename: 'leftover.txt',
-        fileUrl: 'https://example.test/leftover',
-        fileSize: 1,
-        mimeType: 'text/plain',
-        acl: ['pub'],
-        aclVerifiedAt: new Date(),
-      })
-      await db.insert(permissions).values({
-        id: generateId(),
-        userId: memberId,
-        entityType: 'workspace',
-        entityId: workspaceId,
-        permissionType: 'read',
-      })
-      const readable = async () => {
-        const access = await createKnowledgeAccessProvider(memberSession, owner).get()
-        return db
-          .select({ id: document.id })
-          .from(document)
-          .where(and(eq(document.id, documentId), knowledgeAccessCondition(access)))
-      }
-      try {
-        expect(await readable()).toHaveLength(1)
-        await setAudience('jira', 'granted')
-        expect(await readable()).toEqual([])
-        await grant()
-        expect(await readable()).toHaveLength(1)
-      } finally {
-        await db.delete(knowledgeBase).where(eq(knowledgeBase.id, baseId))
-        await db
-          .delete(permissions)
-          .where(and(eq(permissions.userId, memberId), eq(permissions.entityId, workspaceId)))
-      }
-    }
-  )
 })

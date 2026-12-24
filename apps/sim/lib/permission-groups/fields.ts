@@ -641,14 +641,14 @@ export type PermissionGroupFields = typeof PERMISSION_GROUP_FIELDS
 export type PermissionGroupConfigKey = keyof PermissionGroupFields
 
 const ORGANIZATION_LEVEL_KEYS: ReadonlySet<PermissionGroupConfigKey> = new Set([
-  'allowedOAuthApps',
   'allowSearchApi',
   'allowedSearchSources',
 ])
 
 /**
  * Whether only the default group and grants that apply everywhere decide `key`, inside a workspace
- * too. Features declare it as their `scope`; no other kind of field has one.
+ * too. Features declare it as their `scope`; no other kind of field has one. OAuth apps are not one:
+ * a workspace's own group limits them there as well.
  */
 export function isOrganizationLevelKey(key: PermissionGroupConfigKey): boolean {
   const field = PERMISSION_GROUP_FIELDS[key]
