@@ -311,11 +311,8 @@ export function SecretDetail({ workspaceId, credentialId }: SecretDetailProps) {
       <ChipConfirmModal
         open={showDeleteConfirm}
         onOpenChange={setShowDeleteConfirm}
-        title='Delete secret'
-        text={[
-          { text: credential.envKey || credential.displayName, bold: true },
-          ' stops resolving in every workflow that uses it. This cannot be undone',
-        ]}
+        title={`Delete ${credential.envKey || credential.displayName}`}
+        text='It stops resolving in every workflow that uses it. This cannot be undone'
         confirm={{
           label: 'Delete',
           onClick: handleConfirmDelete,

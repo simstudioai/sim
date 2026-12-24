@@ -850,17 +850,14 @@ export function GroupDetail({
       <ChipConfirmModal
         open={showDeleteConfirm}
         onOpenChange={() => setShowDeleteConfirm(false)}
-        title='Delete permission group'
-        text={[
-          {
-            text: viewingGroup.isDefault
-              ? 'Every workspace no other group lists has no restrictions.'
-              : hasDefaultGroup
-                ? 'Its workspaces fall back to the organization default group.'
-                : 'Its workspaces have no restrictions.',
-          },
-          ' This cannot be undone',
-        ]}
+        title={`Delete ${viewingGroup.name}`}
+        text={`${
+          viewingGroup.isDefault
+            ? 'Every workspace no other group lists has no restrictions'
+            : hasDefaultGroup
+              ? 'Its workspaces fall back to the organization default group'
+              : 'Its workspaces have no restrictions'
+        }. This cannot be undone`}
         confirm={{
           label: 'Delete',
           onClick: confirmDelete,

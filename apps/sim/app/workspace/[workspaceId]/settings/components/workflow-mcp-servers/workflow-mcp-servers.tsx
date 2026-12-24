@@ -975,11 +975,8 @@ export function WorkflowMcpServers() {
     <ChipConfirmModal
       open={!!serverToDelete}
       onOpenChange={(open) => !open && setServerToDelete(null)}
-      title='Delete MCP server'
-      text={[
-        { text: serverToDelete?.name ?? 'This server', bold: true },
-        ' stops serving its tools to every connected client. This cannot be undone',
-      ]}
+      title={`Delete ${serverToDelete?.name ?? 'MCP server'}`}
+      text='It stops serving its tools to every connected client. This cannot be undone'
       confirm={{ label: 'Delete', onClick: handleDeleteServer }}
     />
   ) : null

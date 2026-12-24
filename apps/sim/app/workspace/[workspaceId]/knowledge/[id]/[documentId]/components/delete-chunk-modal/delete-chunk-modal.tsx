@@ -27,7 +27,7 @@ export function DeleteChunkModal({
     <ChipConfirmModal
       open={isOpen}
       onOpenChange={(open) => !open && onClose()}
-      title='Delete chunk'
+      title={`Delete chunk #${chunk.chunkIndex}`}
       text='This cannot be undone'
       confirm={{
         label: 'Delete',

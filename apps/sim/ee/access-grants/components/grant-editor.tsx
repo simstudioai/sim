@@ -765,13 +765,8 @@ function GrantForm({
       <ChipConfirmModal
         open={confirmDelete}
         onOpenChange={() => setConfirmDelete(false)}
-        title='Delete grant'
-        text={[
-          'Everyone on ',
-          { text: grant?.name ?? 'this grant', bold: true },
-          ' loses what it gives.',
-          ' This cannot be undone',
-        ]}
+        title={`Delete ${grant?.name ?? 'grant'}`}
+        text='Everyone on it loses what it gives. This cannot be undone'
         confirm={{
           label: 'Delete',
           onClick: handleDelete,

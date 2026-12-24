@@ -203,8 +203,8 @@ export function DataDrainDetail({ organizationId, drain, onBack }: DataDrainDeta
       <ChipConfirmModal
         open={showDeleteConfirm}
         onOpenChange={setShowDeleteConfirm}
-        title='Delete drain'
-        text={['This permanently deletes ', { text: drain.name, bold: true }]}
+        title={`Delete ${drain.name}`}
+        text='This cannot be undone'
         confirm={{ label: 'Delete', pendingLabel: 'Deleting…', onClick: handleConfirmDelete }}
       />
     </>

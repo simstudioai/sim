@@ -70,7 +70,7 @@ import type {
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { resourceListState } from '@/app/workspace/[workspaceId]/components/resource/resource-list-state'
-import { selectionLabel } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
+import { deleteTitle } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
 import { useResourceRowSelection } from '@/app/workspace/[workspaceId]/components/resource/use-resource-row-selection'
 import { copyRecordId } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useRegisterGlobalCommands } from '@/app/workspace/[workspaceId]/providers/global-commands-provider'
@@ -590,14 +590,20 @@ function TablesContent() {
     [selectedRowIds]
   )
 
-  const bulkDeleteLabel = useMemo(() => {
-    const count = selectedTableIds.length + selectedFolderIds.length
+  const bulkDeleteCount = selectedTableIds.length + selectedFolderIds.length
+  const bulkDeleteTitle = useMemo(() => {
     const firstName =
       selectedTableIds.length > 0
         ? tables.find((table) => table.id === selectedTableIds[0])?.name
         : folderById.get(selectedFolderIds[0])?.name
-    return selectionLabel(count, firstName)
-  }, [selectedTableIds, selectedFolderIds, tables, folderById])
+    const nouns =
+      selectedFolderIds.length === 0
+        ? 'tables'
+        : selectedTableIds.length === 0
+          ? 'folders'
+          : 'items'
+    return deleteTitle(bulkDeleteCount, firstName ?? 'item', nouns)
+  }, [bulkDeleteCount, selectedTableIds, selectedFolderIds, tables, folderById])
 
   const selectedTableRowCount = useMemo(() => {
     const selected = new Set(selectedTableIds)
@@ -1537,11 +1543,8 @@ function TablesContent() {
           setIsDeleteFolderDialogOpen(open)
           if (!open) setActiveFolder(null)
         }}
-        title='Delete folder'
-        text={[
-          { text: activeFolder?.name ?? 'This folder', bold: true },
-          ' and everything inside it are deleted. You can restore them from Recently deleted in Settings',
-        ]}
+        title={`Delete ${activeFolder?.name ?? 'folder'}`}
+        text='Everything inside it is deleted too. You can restore them from Recently deleted in Settings'
         confirm={{
           label: 'Delete',
           onClick: handleDeleteFolder,
@@ -1552,14 +1555,11 @@ function TablesContent() {
       <ChipConfirmModal
         open={isBulkDeleteDialogOpen}
         onOpenChange={setIsBulkDeleteDialogOpen}
-        title='Delete selected'
+        title={bulkDeleteTitle}
         text={
           selectedFolderIds.length > 0
-            ? [
-                { text: bulkDeleteLabel, bold: true },
-                ' and everything inside the selected folders are deleted. You can restore them from Recently deleted in Settings',
-              ]
-            : tableDeletionText(bulkDeleteLabel, selectedTableRowCount, selectedTableIds.length)
+            ? `Everything inside the selected ${selectedFolderIds.length === 1 ? 'folder is' : 'folders are'} deleted too. You can restore ${bulkDeleteCount === 1 ? 'it' : 'them'} from Recently deleted in Settings`
+            : tableDeletionText(selectedTableRowCount, selectedTableIds.length)
         }
         confirm={{
           label: 'Delete',

@@ -138,7 +138,7 @@ export function BYOKKeyManager({
   capabilities = DEFAULT_CAPABILITIES,
   sections,
   keyUsageDescription,
-  lastKeyDeleteMessage = "This workspace goes back to using Sim's keys.",
+  lastKeyDeleteMessage = "This workspace goes back to using Sim's keys",
   searchTerm,
   keysByProvider,
   maxKeysForProvider,
@@ -444,15 +444,12 @@ export function BYOKKeyManager({
         onOpenChange={(open) => {
           if (!open) setDeleteConfirm(null)
         }}
-        title='Delete API key'
-        text={[
-          { text: deleteConfirm?.label ?? '', bold: true },
-          ' is deleted. ',
+        title={`Delete ${deleteConfirm?.label || 'API key'}`}
+        text={`${
           isDeletingLastKey
             ? lastKeyDeleteMessage
-            : `Requests continue using the remaining ${deleteMeta?.name ?? 'provider'} keys.`,
-          ' This cannot be undone',
-        ]}
+            : `Requests continue using the remaining ${deleteMeta?.name ?? 'provider'} keys`
+        }. This cannot be undone`}
         confirm={{
           label: 'Delete',
           onClick: handleDelete,

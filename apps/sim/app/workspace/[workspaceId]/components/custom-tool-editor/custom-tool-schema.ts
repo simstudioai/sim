@@ -43,7 +43,7 @@ export const FUNCTION_NAME_LOCKED =
 /** Delete-confirmation copy, shared by both editing surfaces. */
 export const CUSTOM_TOOL_DELETE_CONFIRM_TEXT = [
   {
-    text: 'This permanently deletes the tool. Workflows that use it will no longer be able to run it.',
+    text: 'Workflows that use it can no longer run it. This cannot be undone',
     error: true,
   },
 ] as const

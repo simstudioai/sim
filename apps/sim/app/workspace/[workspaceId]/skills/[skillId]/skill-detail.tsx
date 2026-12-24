@@ -187,7 +187,7 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
       <ChipConfirmModal
         open={showDeleteConfirm}
         onOpenChange={setShowDeleteConfirm}
-        title='Delete skill'
+        title={`Delete ${skill?.name ?? 'skill'}`}
         text='This cannot be undone'
         confirm={{
           label: 'Delete',

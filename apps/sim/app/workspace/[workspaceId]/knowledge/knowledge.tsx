@@ -63,7 +63,7 @@ import type {
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { resourceListState } from '@/app/workspace/[workspaceId]/components/resource/resource-list-state'
-import { selectionLabel } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
+import { deleteTitle } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
 import { useResourceRowSelection } from '@/app/workspace/[workspaceId]/components/resource/use-resource-row-selection'
 import { copyRecordId } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { BaseTagsModal } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/base-tags-modal'
@@ -793,7 +793,15 @@ function KnowledgeContent() {
     selectedKnowledgeBaseIds.length > 0
       ? knowledgeBases.find((kb) => kb.id === selectedKnowledgeBaseIds[0])?.name
       : folders.find((folder) => folder.id === selectedFolderIds[0])?.name
-  const bulkDeleteLabel = selectionLabel(bulkDeleteCount, bulkDeleteFirstName)
+  const bulkDeleteTitle = deleteTitle(
+    bulkDeleteCount,
+    bulkDeleteFirstName ?? 'item',
+    selectedFolderIds.length === 0
+      ? 'knowledge bases'
+      : selectedKnowledgeBaseIds.length === 0
+        ? 'folders'
+        : 'items'
+  )
 
   const handleRowClick = useCallback(
     (rowId: string) => {
@@ -1591,11 +1599,8 @@ function KnowledgeContent() {
         onOpenChange={(open) => {
           if (!open) setFolderPendingDelete(null)
         }}
-        title='Delete folder'
-        text={[
-          { text: folderPendingDelete?.name ?? 'This folder', bold: true },
-          ' and everything inside it are deleted. You can restore them from Recently deleted in Settings',
-        ]}
+        title={`Delete ${folderPendingDelete?.name ?? 'folder'}`}
+        text='Everything inside it is deleted too. You can restore them from Recently deleted in Settings'
         confirm={{
           label: 'Delete',
           onClick: handleConfirmFolderDelete,
@@ -1606,15 +1611,12 @@ function KnowledgeContent() {
       <ChipConfirmModal
         open={isBulkDeleteModalOpen}
         onOpenChange={setIsBulkDeleteModalOpen}
-        title='Delete selected'
-        text={[
-          { text: bulkDeleteLabel, bold: true },
+        title={bulkDeleteTitle}
+        text={
           selectedFolderIds.length > 0
-            ? ' and everything inside the selected folders are deleted. You can restore them from Recently deleted in Settings'
-            : bulkDeleteCount === 1
-              ? ' is deleted. You can restore it from Recently deleted in Settings'
-              : ' are deleted. You can restore them from Recently deleted in Settings',
-        ]}
+            ? `Everything inside the selected ${selectedFolderIds.length === 1 ? 'folder is' : 'folders are'} deleted too. You can restore ${bulkDeleteCount === 1 ? 'it' : 'them'} from Recently deleted in Settings`
+            : `You can restore ${bulkDeleteCount === 1 ? 'it' : 'them'} from Recently deleted in Settings`
+        }
         confirm={{
           label: 'Delete',
           onClick: confirmBulkDelete,

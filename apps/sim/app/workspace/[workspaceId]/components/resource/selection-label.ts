@@ -1,3 +1,13 @@
+import { formatCount } from '@sim/utils/formatting'
+
+/**
+ * The one delete-dialog title: `Delete {name}` for one item, `Delete N {nouns}` for several. The
+ * name lives only in the title; the dialog's body states the consequence.
+ */
+export function deleteTitle(count: number, name: string, nouns: string): string {
+  return count === 1 ? `Delete ${name}` : `Delete ${formatCount(count)} ${nouns}`
+}
+
 /**
  * Names a multi-row selection for a confirmation prompt: one row reads as itself, several read
  * as a count. Shared so the wording stays identical across every resource list — the phrasing

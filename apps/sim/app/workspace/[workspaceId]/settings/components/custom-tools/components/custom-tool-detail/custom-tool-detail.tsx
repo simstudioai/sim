@@ -287,7 +287,7 @@ export function CustomToolDetail({
       <ChipConfirmModal
         open={showDeleteConfirm}
         onOpenChange={setShowDeleteConfirm}
-        title='Delete custom tool'
+        title={`Delete ${tool?.title ?? 'custom tool'}`}
         text={CUSTOM_TOOL_DELETE_CONFIRM_TEXT}
         confirm={{
           label: 'Delete',

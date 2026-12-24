@@ -322,13 +322,10 @@ export function RetiredWorkspaceReport({
         onOpenChange={(open) => {
           if (!open) setAction(null)
         }}
-        title='Delete workspace'
+        title={`Delete ${actionable?.name ?? 'workspace'}`}
         text={
           actionable
-            ? [
-                { text: actionable.name, bold: true },
-                ` and its workflows, files and history are deleted${actionable.deletesAt ? ` now instead of on ${formatDate(new Date(actionable.deletesAt))}` : ''}`,
-              ]
+            ? `Its workflows, files and history are deleted${actionable.deletesAt ? ` now instead of on ${formatDate(new Date(actionable.deletesAt))}` : ''}`
             : undefined
         }
         confirm={{

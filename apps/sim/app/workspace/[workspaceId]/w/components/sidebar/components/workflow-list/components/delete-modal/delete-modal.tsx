@@ -1,7 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { ChipConfirmModal, type ChipConfirmTextSegment, ChipModalField } from '@sim/emcn'
+import { ChipConfirmModal, ChipModalField } from '@sim/emcn'
+import { deleteTitle } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
 
 interface DeleteModalProps {
   /**
@@ -34,6 +35,14 @@ interface DeleteModalProps {
 
 /** Item types that land in Recently Deleted and can be restored from Settings. */
 const RESTORABLE_TYPES = new Set<string>(['workflow', 'folder', 'mixed', 'task'])
+
+const ITEM_NOUNS: Record<DeleteModalProps['itemType'], { one: string; many: string }> = {
+  workflow: { one: 'workflow', many: 'workflows' },
+  folder: { one: 'folder', many: 'folders' },
+  task: { one: 'chat', many: 'chats' },
+  workspace: { one: 'workspace', many: 'workspaces' },
+  mixed: { one: 'item', many: 'items' },
+}
 
 /**
  * Reusable delete confirmation modal for workflow, folder, and workspace items.
@@ -74,49 +83,29 @@ export function DeleteModal({
       ? 'confirm'
       : 'dismiss'
 
-  let title = ''
-  if (itemType === 'workflow') {
-    title = isMultiple ? 'Delete workflows' : 'Delete workflow'
-  } else if (itemType === 'folder') {
-    title = isMultiple ? 'Delete folders' : 'Delete folder'
-  } else if (itemType === 'task') {
-    title = isMultiple ? 'Delete chats' : 'Delete chat'
-  } else if (itemType === 'mixed') {
-    title = 'Delete selected'
-  } else {
-    title = 'Delete workspace'
-  }
+  const title = deleteTitle(
+    Math.max(displayNames.length, 1),
+    displayNames[0] ?? ITEM_NOUNS[itemType].one,
+    ITEM_NOUNS[itemType].many
+  )
 
-  const names = displayNames.length > 0 ? { text: displayNames.join(', '), bold: true } : null
-
-  /** Only the consequence: the title already asks the question. */
-  const buildConsequence = (): ChipConfirmTextSegment[] => {
+  /** Only the consequence: the title already names what is deleted. */
+  const buildConsequence = (): string | null => {
     if (itemType === 'workflow') {
-      if (!names) return ['Its API, chat, schedules, and triggers stop working']
       return isMultiple
-        ? ['The APIs, chats, schedules, and triggers of ', names, ' stop working']
-        : [names, "'s API, chat, schedules, and triggers stop working"]
+        ? 'Their APIs, chats, schedules, and triggers stop working'
+        : 'Its API, chat, schedules, and triggers stop working'
     }
     if (itemType === 'folder') {
-      return names
-        ? ['Everything inside ', names, ' is deleted too']
-        : ['Everything inside is deleted too']
+      return isMultiple
+        ? 'Everything inside them is deleted too'
+        : 'Everything inside it is deleted too'
     }
-    if (itemType === 'mixed') {
-      return names
-        ? [names, ' are deleted, along with everything inside the selected folders']
-        : ['Everything inside the selected folders is deleted too']
-    }
-    if (itemType === 'task') {
-      if (isMultiple) {
-        return [{ text: `${displayNames.length} chats`, bold: true }, ' are deleted']
-      }
-      return names ? [names, ' is deleted'] : []
-    }
+    if (itemType === 'mixed') return 'Everything inside the selected folders is deleted too'
     if (itemType === 'workspace') {
-      return ['All its workflows, tables, files, logs, and knowledge bases are permanently deleted']
+      return 'All its workflows, tables, files, logs, and knowledge bases are permanently deleted'
     }
-    return []
+    return null
   }
 
   const consequence = buildConsequence()
@@ -133,8 +122,7 @@ export function DeleteModal({
       title={title}
       defaultAction={defaultAction}
       text={[
-        ...consequence,
-        ...(consequence.length > 0 ? ['. '] : []),
+        consequence && `${consequence}. `,
         RESTORABLE_TYPES.has(itemType)
           ? `You can restore ${isMultiple || itemType === 'mixed' ? 'them' : 'it'} from Recently deleted in Settings${itemType === 'workflow' ? ', then redeploy' : ''}`
           : 'This cannot be undone',
