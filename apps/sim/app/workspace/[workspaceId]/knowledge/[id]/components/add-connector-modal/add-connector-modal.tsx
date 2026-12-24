@@ -3,7 +3,7 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import {
   ActivityRow,
-  Checkbox,
+  CheckboxRow,
   Chip,
   ChipCombobox,
   ChipDropdown,
@@ -1026,34 +1026,30 @@ export function AddConnectorModal({
                   )}
                   {Boolean(connectorConfig.tagDefinitions?.length) && (
                     <ChipModalField type='custom' title='Metadata tags'>
-                      <div className='flex flex-col gap-2'>
+                      <div className='flex flex-col'>
                         {connectorConfig.tagDefinitions?.map((tagDef) => (
-                          <label
+                          <CheckboxRow
                             key={tagDef.id}
-                            htmlFor={`${metadataId}-${tagDef.id}`}
-                            className='flex cursor-pointer items-center gap-2 text-sm'
+                            id={`${metadataId}-${tagDef.id}`}
+                            disabled={isCreating}
+                            checked={!disabledTagIds.has(tagDef.id)}
+                            onCheckedChange={(checked) => {
+                              setDisabledTagIds((prev) => {
+                                const next = new Set(prev)
+                                if (checked) {
+                                  next.delete(tagDef.id)
+                                } else {
+                                  next.add(tagDef.id)
+                                }
+                                return next
+                              })
+                            }}
                           >
-                            <Checkbox
-                              id={`${metadataId}-${tagDef.id}`}
-                              disabled={isCreating}
-                              checked={!disabledTagIds.has(tagDef.id)}
-                              onCheckedChange={(checked) => {
-                                setDisabledTagIds((prev) => {
-                                  const next = new Set(prev)
-                                  if (checked) {
-                                    next.delete(tagDef.id)
-                                  } else {
-                                    next.add(tagDef.id)
-                                  }
-                                  return next
-                                })
-                              }}
-                            />
                             <OverflowText
                               label={tagDef.displayName}
-                              className='flex-1 text-[var(--text-primary)]'
+                              className='flex-1 text-sm text-[var(--text-primary)]'
                             />
-                          </label>
+                          </CheckboxRow>
                         ))}
                       </div>
                     </ChipModalField>

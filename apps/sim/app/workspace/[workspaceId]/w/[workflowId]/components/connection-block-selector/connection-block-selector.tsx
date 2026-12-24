@@ -443,7 +443,6 @@ export function ConnectionBlockSelector({ id, data }: NodeProps<ConnectionBlockS
           variant='ghost'
           onClick={data.onClose}
           aria-label='Close block selector'
-          title='Close'
           className="nodrag nopan h-[24px]! w-[40px]! shrink-0 rounded-md border-none bg-[color-mix(in_srgb,var(--surface-2)_18%,transparent)]! p-0 text-[color-mix(in_srgb,var(--text-inverse)_72%,transparent)]! transition-[background-color,color,opacity,transform] duration-150 [clip-path:path('M16.25_0A8_8_0_0_1_22.4_2.88L36.59_19.9A2.5_2.5_0_0_1_34.66_24L4_24A4_4_0_0_1_0_20L0_4A4_4_0_0_1_4_0Z')] active:scale-[0.96] hover-hover:bg-[var(--surface-2)]! hover-hover:text-[var(--text-primary)]! [&_svg]:-translate-x-[6px] [&_svg]:translate-y-px"
         >
           <X className='size-3.5' />

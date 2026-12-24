@@ -1,6 +1,5 @@
 import { useCallback } from 'react'
-import { Checkbox, Label, Tooltip } from '@sim/emcn'
-import { CircleInfo } from '@sim/emcn/icons'
+import { Checkbox, Info, Label } from '@sim/emcn'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
 import { getWorkflowSearchLabelHighlight } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
 import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
@@ -98,16 +97,7 @@ export function CheckboxList({
             >
               {formatDisplayText(option.label, { workflowSearchHighlight })}
             </Label>
-            {option.description && (
-              <Tooltip.Root>
-                <Tooltip.Trigger asChild>
-                  <CircleInfo className='size-3.5 cursor-default text-[var(--text-muted)]' />
-                </Tooltip.Trigger>
-                <Tooltip.Content side='top' align='start'>
-                  <p>{option.description}</p>
-                </Tooltip.Content>
-              </Tooltip.Root>
-            )}
+            {option.description && <Info label={option.label}>{option.description}</Info>}
           </div>
         )
       })}

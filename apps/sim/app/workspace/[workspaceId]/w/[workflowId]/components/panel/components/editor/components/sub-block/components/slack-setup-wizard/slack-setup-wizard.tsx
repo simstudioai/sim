@@ -1,8 +1,8 @@
 'use client'
 
 import { type ReactNode, useCallback, useMemo, useState } from 'react'
-import { Checkbox, Chip, ChipModalField, cn, Label, Spinner, Tooltip, Wizard } from '@sim/emcn'
-import { Check, ChevronRight, CircleInfo } from '@sim/emcn/icons'
+import { Checkbox, Chip, ChipModalField, cn, Info, Label, Spinner, Wizard } from '@sim/emcn'
+import { Check, ChevronRight } from '@sim/emcn/icons'
 import { useShallow } from 'zustand/react/shallow'
 import { SlackAppManifest } from '@/components/integrations/slack-app-manifest'
 import { buildSlackAppCreationUrl, getSlackAppNameError } from '@/lib/integrations/slack-manifest'
@@ -460,14 +460,7 @@ function CapabilityRow({ blockId, capability, checked, disabled }: CapabilityRow
       >
         {capability.label}
       </Label>
-      <Tooltip.Root>
-        <Tooltip.Trigger asChild>
-          <CircleInfo className='size-3.5 cursor-default text-[var(--text-muted)]' />
-        </Tooltip.Trigger>
-        <Tooltip.Content side='top' align='start'>
-          <p>{capability.description}</p>
-        </Tooltip.Content>
-      </Tooltip.Root>
+      <Info label={capability.label}>{capability.description}</Info>
     </div>
   )
 }

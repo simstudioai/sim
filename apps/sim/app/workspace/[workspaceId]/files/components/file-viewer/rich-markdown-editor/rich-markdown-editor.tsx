@@ -1461,9 +1461,7 @@ export function LoadedRichMarkdownEditor({
             input.value = ''
             if (images.length === 0) return
             if (range === null) {
-              toast.info(
-                'The insertion location changed. Choose a new location and select the image again.'
-              )
+              toast.info('The insertion point moved; select the image again')
               return
             }
             void insertImagesRef.current(images, range)
