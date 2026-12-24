@@ -7,12 +7,18 @@ import { formatDay } from '@sim/utils/formatting'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
-import { QueryLoadError } from '@/components/resource-states'
+import { QueryLoadError, ResourceNoResults } from '@/components/resource-states'
 import { toastError } from '@/lib/api/client/error-toast'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { MeetingListItem } from '@/lib/api/contracts/meetings'
+import { MEETING_SEARCH_MAX_LENGTH } from '@/lib/meetings/constants'
 import { organizationRoutes } from '@/lib/navigation/paths'
-import { MEETING_COLUMNS, MEETING_VIEWS } from '@/app/o/[organizationId]/meetings/columns'
+import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
+import {
+  MEETING_COLUMNS,
+  MEETING_VIEWS,
+  MEETINGS_SEARCH_PLACEHOLDER,
+} from '@/app/o/[organizationId]/meetings/columns'
 import { copyMeetingLink } from '@/app/o/[organizationId]/meetings/copy-meeting-link'
 import { DeleteMeetingModal } from '@/app/o/[organizationId]/meetings/delete-meeting-modal'
 import { formatMeetingLength } from '@/app/o/[organizationId]/meetings/format'
@@ -33,7 +39,9 @@ import {
   useRestoreMeeting,
 } from '@/hooks/queries/meetings'
 import { useContextMenu } from '@/hooks/use-context-menu'
+import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
 import { useInlineRename } from '@/hooks/use-inline-rename'
+import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 
 interface RestoreMeetingProps {
   organizationId: string
@@ -73,8 +81,12 @@ interface MeetingsProps {
 /** The meetings a person recorded, those shared with them, and those they deleted. */
 export function Meetings({ organizationId }: MeetingsProps) {
   const router = useRouter()
-  const [{ view }, setView] = useQueryStates(meetingsParsers, meetingsUrlKeys)
-  const meetings = useMeetings(organizationId, view)
+  const [{ view, search }, setView] = useQueryStates(meetingsParsers, meetingsUrlKeys)
+  const setSearch = useDebouncedSearchSetter((value, options) =>
+    setView({ search: value }, { ...options, history: 'replace' })
+  )
+  const query = useSearchFilterValue(search, SEARCH_DEBOUNCE_MS).trim()
+  const meetings = useMeetings(organizationId, view, query)
   const { action, modal } = useRecordMeeting(organizationId)
 
   const contextMenu = useContextMenu()
@@ -202,7 +214,16 @@ export function Meetings({ organizationId }: MeetingsProps) {
           />
         }
       />
-      <Resource.Options actions={[action]} />
+      <Resource.Options
+        search={{
+          value: search,
+          maxLength: MEETING_SEARCH_MAX_LENGTH,
+          onChange: setSearch,
+          onClearAll: () => setSearch(''),
+          placeholder: MEETINGS_SEARCH_PLACEHOLDER,
+        }}
+        actions={[action]}
+      />
       {meetings.error && (loadBlocked || !meetings.isFetchNextPageError) && (
         <QueryLoadError query={meetings} fallback="Couldn't load meetings" />
       )}
@@ -230,7 +251,18 @@ export function Meetings({ organizationId }: MeetingsProps) {
         isLoadingMore={meetings.isFetchingNextPage}
         isFetching={meetings.isFetching}
         loadMoreFailed={meetings.isFetchNextPageError}
-        emptyState={meetings.isPending || meetings.error ? undefined : EMPTY_LINE[view]}
+        emptyState={
+          meetings.isPending || meetings.error ? undefined : query ? (
+            <ResourceNoResults
+              noun='meetings'
+              search={query}
+              filterCount={0}
+              onClear={() => setSearch('')}
+            />
+          ) : (
+            EMPTY_LINE[view]
+          )
+        }
       />
       {menuMeeting && menuPath && (
         <MeetingContextMenu

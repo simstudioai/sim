@@ -187,7 +187,23 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
               {description}
             </span>
           ),
-          controls: meeting.isOwner && (
+          actions: [
+            ...(recorder && isBeingRecorded
+              ? [
+                  {
+                    id: 'open-recording',
+                    label: 'Open recording',
+                    icon: Mic,
+                    onSelect: () => void recorder.openWindow(),
+                  },
+                ]
+              : []),
+            ...(resume
+              ? [{ id: 'resume', label: 'Resume', icon: Mic, onSelect: () => void resume() }]
+              : []),
+            ...(meeting.isOwner && stopped ? [shareAction(() => setSharing(true))] : []),
+          ],
+          overflow: meeting.isOwner ? (
             <RowActionsMenu
               label='Meeting actions'
               // Rename starts once the menu has handed focus back, so the field keeps it.
@@ -215,23 +231,7 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
                 stopped && deleteAction(() => setDeleting(true)),
               ]}
             />
-          ),
-          actions: [
-            ...(recorder && isBeingRecorded
-              ? [
-                  {
-                    id: 'open-recording',
-                    label: 'Open recording',
-                    icon: Mic,
-                    onSelect: () => void recorder.openWindow(),
-                  },
-                ]
-              : []),
-            ...(resume
-              ? [{ id: 'resume', label: 'Resume', icon: Mic, onSelect: () => void resume() }]
-              : []),
-            ...(meeting.isOwner && stopped ? [shareAction(() => setSharing(true))] : []),
-          ],
+          ) : undefined,
         }}
         tabs={
           hasViews && (

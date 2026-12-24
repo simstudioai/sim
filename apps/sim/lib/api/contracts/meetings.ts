@@ -13,6 +13,7 @@ import {
   MEETING_AUDIO_MAX_BYTES,
   MEETING_AUDIO_TIMELINE_MAX,
   MEETING_MAX_DURATION_MS,
+  MEETING_SEARCH_MAX_LENGTH,
   MEETING_SEGMENT_BATCH_MAX,
   MEETING_SEGMENT_TEXT_MAX_LENGTH,
   MEETING_SEQ_MAX,
@@ -338,6 +339,8 @@ export const listMeetingsContract = defineRouteContract({
   params,
   query: z.object({
     view: z.enum(['mine', 'shared', 'deleted']).default('mine'),
+    /** Matches meetings whose title or summary holds this text. */
+    search: z.string().trim().max(MEETING_SEARCH_MAX_LENGTH).optional(),
     cursor: z.string().min(1).max(1024).optional(),
   }),
   response: {
