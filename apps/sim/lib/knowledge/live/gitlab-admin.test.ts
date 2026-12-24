@@ -2066,6 +2066,32 @@ describe('GitLab group sources searched together', () => {
       await expect(current.read({ ...code, container: '43' })).rejects.toThrow('refresh')
       expect(await current.verify({ ...code, container: '42' })).toBe(true)
     })
+    it('adds no row beyond a share from a group GitLab has moved, so it waits for the next page', async () => {
+      const resolveGroup = client.json.getMockImplementation()
+      client.json.mockImplementation(async (path: string, options?: unknown) =>
+        path === '/api/v4/groups/8'
+          ? { id: 8, full_path: 'archive/ops' }
+          : resolveGroup?.(path, options)
+      )
+      searchIssues({
+        documents: results('42', '43', '43', '42').documents.map((document, row) => ({
+          ...document,
+          id: String(row + 1),
+        })),
+      })
+      const current = await combined()
+
+      const first = await current.search(issues)
+      const second = await current.search({
+        ...issues,
+        native: { provider: 'gitlab', query: 'atlas', cursor: first.nextCursor },
+      })
+
+      expect([first, second].map((page) => page.documents.map(({ id }) => id))).toEqual([
+        ['1'],
+        ['4'],
+      ])
+    })
     it('drops an issue whose project has moved out of its group since the import', async () => {
       const moved = results('43').documents.map((document) => ({
         ...document,
@@ -2226,6 +2252,37 @@ describe('GitLab group sources searched together', () => {
         ])
         expect(await current.read(code)).toMatchObject({ accountId: 'gitlab-source:source-b' })
       })
+      it('places a row beyond a share under the first group granting it, as a row within one is', async () => {
+        groups['source-b']?.projects.push({ id: 46, path: 'team/sub/repo-46' })
+        granted['source-b']?.push('project:46')
+        searchIssues({
+          documents: [46, 46, 45].map((container, row) => ({
+            id: String(row + 1),
+            container: String(container),
+            kind: 'issues',
+            url: `https://gitlab.example.com/${projectPath(container)}/-/issues/${row + 1}`,
+          })),
+        })
+        const current = await combined()
+
+        const first = await current.search(issues)
+        const second = await current.search({
+          ...issues,
+          native: { provider: 'gitlab', query: 'atlas', cursor: first.nextCursor },
+        })
+
+        expect(
+          [first, second].map((page) =>
+            page.documents.map(({ container, accountId }) => [container, accountId])
+          )
+        ).toEqual([
+          [
+            ['46', 'gitlab-source:source-b'],
+            ['46', 'gitlab-source:source-b'],
+          ],
+          [['45', 'gitlab-source:source-a']],
+        ])
+      })
       it('is opened through the second when the first no longer opens it', async () => {
         mocks.grant.mockImplementation(async (connectorId: string) => connectorId === 'source-b')
         mocks.search.mockImplementation(async (_client, input) =>
@@ -2311,7 +2368,10 @@ describe('GitLab group sources searched together', () => {
         ],
         '2': [[43, 9]],
       }
+      /** A collection scope whose instance search GitLab refuses with a 400. */
+      let refusedScope: string | undefined
       beforeEach(async () => {
+        refusedScope = undefined
         const { searchGitLab } = await vi.importActual<
           typeof import('@/lib/knowledge/live/gitlab')
         >('@/lib/knowledge/live/gitlab')
@@ -2320,6 +2380,8 @@ describe('GitLab group sources searched together', () => {
         client.json.mockImplementation(
           async (path: string, options?: { query?: Record<string, string> }) => {
             if (path !== '/api/v4/search') return resolveRest?.(path, options)
+            if (options?.query?.scope === refusedScope)
+              throw new NativeSearchError('unavailable', 'Refused', undefined, 400)
             if (options?.query?.scope !== 'issues') return []
             return (issuePages[options.query.page ?? ''] ?? []).map(([project, iid]) => ({
               iid,
@@ -2341,7 +2403,7 @@ describe('GitLab group sources searched together', () => {
       it('fills the page from one larger request per collection, never a second page', async () => {
         const page = await (await combined()).search(issues)
 
-        expect(ids(page)).toEqual(['42#6', '43#7'])
+        expect(ids(page)).toEqual(['42#6', '43#7', '42#8'])
         expect(issueSearches()).toEqual([expect.objectContaining({ per_page: '20', page: '1' })])
       })
       it('asks for no more rows than the response size allows, however large the page', async () => {
@@ -2386,9 +2448,8 @@ describe('GitLab group sources searched together', () => {
           cursor = page.nextCursor
         } while (cursor && pages.length < 5)
 
-        expect(pages).toEqual([['42#6', '43#7'], ['42#8'], ['43#9']])
+        expect(pages).toEqual([['42#6', '43#7', '42#8'], ['43#9']])
         expect(issueSearches().map(({ page, per_page }) => [page, per_page])).toEqual([
-          ['1', '20'],
           ['1', '20'],
           ['2', '20'],
         ])
@@ -2413,6 +2474,137 @@ describe('GitLab group sources searched together', () => {
             native: { provider: 'gitlab', query: 'atlas', cursor: forged },
           })
         ).rejects.toThrow('Restart the search')
+      })
+      describe('with more rows the viewer may see than one collection’s share', () => {
+        /** GitLab's first page: every fourth row in a project no group grants; its second page holds three more. */
+        const firstPage = Array.from({ length: 20 }, (_, row): [number, number] => [
+          row % 4 === 3 ? 99 : row % 2 ? 43 : 42,
+          300 + row,
+        ])
+        const secondPage: Array<[number, number]> = [
+          [43, 330],
+          [99, 331],
+          [42, 332],
+        ]
+        /** Every row the viewer may see, in GitLab's order. */
+        const visible = [...firstPage, ...secondPage]
+          .filter(([project]) => project !== 99)
+          .map(([project, iid]) => `${project}#${iid}`)
+        beforeEach(() => {
+          const saved = { ...issuePages }
+          issuePages['1'] = firstPage
+          issuePages['2'] = secondPage
+          onTestFinished(() => {
+            Object.assign(issuePages, saved)
+          })
+        })
+        const searchScopes = () =>
+          client.json.mock.calls.flatMap(([path, options]) =>
+            path === '/api/v4/search' ? [options?.query?.scope] : []
+          )
+        const next = (current: Awaited<ReturnType<typeof combined>>, cursor?: string) =>
+          current.search({ ...issues, native: { provider: 'gitlab', query: 'atlas', cursor } })
+
+        it('fills the slots of a collection GitLab refuses from rows another already fetched and checked', async () => {
+          refusedScope = 'merge_requests'
+
+          const page = await (await combined()).search(issues)
+
+          expect(ids(page)).toEqual(visible.slice(0, 10))
+          const scopes = searchScopes()
+          expect(new Set(scopes).size).toBe(scopes.length)
+          expect(scopes).toContain('merge_requests')
+        })
+        it('walks every row the viewer may see exactly once, with no more than one search per collection a round', async () => {
+          const current = await combined()
+          const pages: string[][] = []
+          let cursor: string | undefined
+          do {
+            const page = await next(current, cursor)
+            pages.push(ids(page))
+            cursor = page.nextCursor
+          } while (cursor && pages.length < 10)
+
+          expect(pages.flat()).toEqual(visible)
+          expect(pages.map((page) => page.length)).toEqual([10, 5, 2])
+          expect(issueSearches().map(({ page, per_page }) => [page, per_page])).toEqual([
+            ['1', '20'],
+            ['1', '20'],
+            ['2', '20'],
+          ])
+        })
+        it('continues a cursor that kept only its share of GitLab’s page, filling from where it stopped', async () => {
+          const current = await combined()
+          const first = await current.search(issues)
+          const cursor = JSON.parse(
+            Buffer.from(String(first.nextCursor).slice('g1.'.length), 'base64url').toString()
+          )
+          // Where a page that kept only its share of the issues, from one row on, left each collection.
+          cursor.positions = cursor.kinds.map((kind: string) =>
+            kind === 'issues' ? { mode: 'group', projectIndex: 0, skip: 1 } : null
+          )
+          const earlier = `g1.${Buffer.from(JSON.stringify(cursor)).toString('base64url')}`
+
+          const page = await next(current, earlier)
+
+          expect(ids(page)).toEqual(visible.slice(1, 11))
+        })
+        it('leaves a row whose group the page did not check, and those after it, to the next page', async () => {
+          issuePages['1'] = [
+            [42, 1],
+            [42, 2],
+            [42, 3],
+            [43, 4],
+            [42, 5],
+          ]
+          const current = await combined()
+
+          const first = await next(current)
+          const groupChecks = requested().filter((path) => path.startsWith('/api/v4/groups/'))
+          const second = await next(current, first.nextCursor)
+
+          expect([ids(first), ids(second)]).toEqual([
+            ['42#1', '42#2', '42#3'],
+            ['43#4', '42#5'],
+          ])
+          expect(groupChecks).toEqual(['/api/v4/groups/7'])
+          expect(second.nextCursor).toBeUndefined()
+        })
+        it('advances each of two collections past only the rows of its own the page took', async () => {
+          issuePages['1'] = Array.from({ length: 8 }, (_, row): [number, number] => [42, 400 + row])
+          const resolveRest = client.json.getMockImplementation()
+          client.json.mockImplementation(
+            async (path: string, options?: { query?: Record<string, string> }) =>
+              path === '/api/v4/search' && options?.query?.scope === 'merge_requests'
+                ? Array.from({ length: 8 }, (_, row) => ({
+                    iid: 500 + row,
+                    project_id: 42,
+                    title: 'Atlas',
+                    web_url: `https://gitlab.example.com/team/repo-42/-/merge_requests/${500 + row}`,
+                  }))
+                : resolveRest?.(path, options)
+          )
+          const current = await combined()
+          const pages: string[][] = []
+          let cursor: string | undefined
+          do {
+            const page = await current.search({
+              ...issues,
+              limit: 9,
+              native: { provider: 'gitlab', query: 'atlas', cursor },
+            })
+            pages.push(page.documents.map(({ kind, id }) => `${kind}:${id}`))
+            cursor = page.nextCursor
+          } while (cursor && pages.length < 10)
+
+          expect(pages[0]).toHaveLength(9)
+          expect(pages.flat().sort()).toEqual(
+            [
+              ...Array.from({ length: 8 }, (_, row) => `issues:${400 + row}`),
+              ...Array.from({ length: 8 }, (_, row) => `merge_requests:${500 + row}`),
+            ].sort()
+          )
+        })
       })
     })
     describe('code from projects that must be opened to check', () => {
@@ -2505,6 +2697,40 @@ describe('GitLab group sources searched together', () => {
         )
         expect(page.documents).toHaveLength(5)
         expect(page.partial).toBe(true)
+      })
+      it('adds code beyond its share only from a project the page already opened', async () => {
+        mocks.search.mockImplementation(async (_client, input) =>
+          (input as { native: { kind: string } }).native.kind === 'code'
+            ? {
+                documents: [
+                  [42, 'a'],
+                  [42, 'b'],
+                  [42, 'c'],
+                  [43, 'd'],
+                  [42, 'e'],
+                ].map(([project, file]) => ({
+                  id: `src/${file}.ts`,
+                  container: String(project),
+                  kind: 'code',
+                  revision: 'main',
+                })),
+              }
+            : { documents: [] }
+        )
+        const current = await combined()
+
+        const first = await current.search(issues)
+        const opened = requested().filter((path) => /^\/api\/v4\/projects\/\d+$/.test(path))
+        const second = await current.search({
+          ...issues,
+          native: { provider: 'gitlab', query: 'atlas', cursor: first.nextCursor },
+        })
+
+        expect([first, second].map((page) => page.documents.map(({ id }) => id))).toEqual([
+          ['src/a.ts', 'src/b.ts', 'src/c.ts'],
+          ['src/d.ts', 'src/e.ts'],
+        ])
+        expect(opened).toEqual(['/api/v4/projects/42'])
       })
       it('opens a project that failed once again for a later read', async () => {
         failProject(43, new NativeSearchError('unavailable', 'Server error', undefined, 500))
