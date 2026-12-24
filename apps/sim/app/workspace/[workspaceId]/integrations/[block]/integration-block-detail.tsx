@@ -1,18 +1,17 @@
 'use client'
 
-import { type ReactNode, useEffect, useRef, useState } from 'react'
-import { ActivityRow, Badge, ChipDropdown } from '@sim/emcn'
+import { useEffect, useRef, useState } from 'react'
+import { ActivityRow, ChipDropdown, EmptyLine } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { stripVersionSuffix } from '@sim/utils/string'
 import { useRouter } from 'next/navigation'
 import { useQueryState } from 'nuqs'
 import { useWorkspaceAccessRequestFeatures } from '@/components/access-requests/permission-access-boundary'
 import { RequestAccessAction } from '@/components/access-requests/request-access-action'
-import { DetailsHeader, DetailsPage } from '@/components/details-header/details-header'
-import { EmptyState } from '@/components/empty-state/empty-state'
-import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
+import { DetailsPage } from '@/components/details-header/details-header'
+import { QueryLoadError } from '@/components/resource-states'
 import type { SettingsAction } from '@/components/settings/settings-header'
-import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import {
   blockTypeToIconMap,
@@ -66,10 +65,13 @@ export function IntegrationBlockDetail({ integration, workspaceId }: Integration
     return (
       <>
         <IntegrationBlockDetailFallback workspaceId={workspaceId} />
-        <ResourceLoadError
-          message={getUserFacingErrorMessage(availabilityError, "Couldn't check access")}
-          isRetrying={isAvailabilityFetching}
-          onRetry={() => void refetchAvailability()}
+        <QueryLoadError
+          query={{
+            error: availabilityError,
+            isFetching: isAvailabilityFetching,
+            refetch: refetchAvailability,
+          }}
+          fallback="Couldn't check access"
         />
       </>
     )
@@ -95,52 +97,34 @@ export function IntegrationBlockDetail({ integration, workspaceId }: Integration
 
   const requestable = access === 'requestable' && accessRequestsData?.enabled === true
 
+  const Icon = blockTypeToIconMap[integration.type]
   return (
     <>
       {accessRequestsError}
-      <IntegrationAccessNotice
-        workspaceId={workspaceId}
-        title='Access required'
-        description={
-          requestable
-            ? 'Ask an admin for access'
-            : access === 'requestable' && accessRequestsData?.enabled === false
-              ? 'Access requests are paused for your organization'
-              : 'Your organization restricts this integration'
-        }
-        action={
-          requestable ? (
+      <DetailsPage
+        backHref={`/workspace/${workspaceId}/integrations`}
+        subject={{
+          title: integration.name,
+          detail: integration.description,
+          leading: Icon ? <BrandIcon icon={Icon} /> : undefined,
+          controls: requestable ? (
             <RequestAccessAction
               scope={{ kind: 'workspace', workspaceId }}
               target={{ kind: 'integration', id: integration.type }}
               label={integration.name}
-              variant='primary'
             />
-          ) : undefined
-        }
-      />
+          ) : undefined,
+        }}
+      >
+        <EmptyLine>
+          {requestable
+            ? 'Access required. Ask an admin for access'
+            : access === 'requestable' && accessRequestsData?.enabled === false
+              ? 'Access requests are paused for your organization'
+              : 'Your organization restricts this integration'}
+        </EmptyLine>
+      </DetailsPage>
     </>
-  )
-}
-
-interface IntegrationAccessNoticeProps {
-  workspaceId: string
-  title: string
-  description: string
-  action?: ReactNode
-}
-
-function IntegrationAccessNotice({
-  workspaceId,
-  title,
-  description,
-  action,
-}: IntegrationAccessNoticeProps) {
-  return (
-    <div className='flex h-full flex-col bg-[var(--bg)]'>
-      <DetailsHeader backHref={`/workspace/${workspaceId}/integrations`} />
-      <EmptyState title={title} description={description} action={action} />
-    </div>
   )
 }
 
@@ -283,19 +267,29 @@ function IntegrationBlockDetailContent({ integration, workspaceId }: Integration
     router.push(`/workspace/${workspaceId}/home`)
   }
 
+  /** One way to connect is the action itself, named Connect for OAuth; none leaves it disabled with why. */
   const connectAction: SettingsAction | undefined = singleConnectOption
     ? {
         id: 'connect',
         label:
-          singleConnectOption.value === CONNECT_MODE.oauth
-            ? 'Add to Sim'
-            : singleConnectOption.label,
+          singleConnectOption.value === CONNECT_MODE.oauth ? 'Connect' : singleConnectOption.label,
         icon: Plus,
         onSelect: () => handleSelectConnectOption(singleConnectOption.value),
       }
-    : !oauthService && chatEnabled
-      ? { id: 'connect', label: 'Add to Sim', icon: Plus, onSelect: handleAddInChat }
-      : undefined
+    : oauthService && !connectOptions.length
+      ? {
+          id: 'connect',
+          label: 'Connect',
+          icon: Plus,
+          disabled: true,
+          disabledReason: canConnectPersonal
+            ? 'Unavailable in this deployment'
+            : "Your organization doesn't allow personal accounts",
+          onSelect: () => {},
+        }
+      : !oauthService && chatEnabled
+        ? { id: 'connect', label: 'Add to Sim', icon: Plus, onSelect: handleAddInChat }
+        : undefined
 
   return (
     <DetailsPage
@@ -309,14 +303,12 @@ function IntegrationBlockDetailContent({ integration, workspaceId }: Integration
           connectOptions.length > 1 ? (
             <ChipDropdown
               leftIcon={Plus}
-              placeholder='Add to Sim'
+              placeholder='Connect'
               showSelectedCheck={false}
               options={connectOptions}
               onChange={handleSelectConnectOption}
               matchTriggerWidth={false}
             />
-          ) : oauthService && !singleConnectOption ? (
-            <Badge>Unavailable</Badge>
           ) : undefined,
         actions: connectAction && [connectAction],
       }}

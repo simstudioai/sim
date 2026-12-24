@@ -570,11 +570,15 @@ try {
       timeout: 180_000,
     })
     await page.getByRole('link', { name: /^Salesforce\b/ }).click()
-    await expect(page.getByRole('button', { name: 'Add account', exact: true })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: /^Reconnect / })).toBeVisible()
+    await page
+      .getByRole('link', { name: /^Open .+ account$/ })
+      .first()
+      .click()
+    await expect(page.getByRole('button', { name: 'Connect', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Reconnect', exact: true })).toBeVisible()
     await capture('integration-account-actions')
-    await page.getByRole('button', { name: /^Disconnect / }).click()
-    await expect(page.getByRole('dialog', { name: 'Disconnect Salesforce' })).toBeVisible()
+    await page.getByRole('button', { name: 'Disconnect', exact: true }).click()
+    await expect(page.getByRole('dialog', { name: /^Disconnect / })).toBeVisible()
     await capture('integration-disconnect-confirmation')
     await page.getByRole('button', { name: 'Cancel', exact: true }).click()
     const policy = page.getByRole('radiogroup', { name: 'Create Task in Salesforce permission' })
@@ -594,6 +598,10 @@ try {
       assert.equal(data.tools.length > 0, account.supported, account.name)
       await page
         .getByRole('link', { name: new RegExp(`^${escapeRegExp(account.name)}\\b`) })
+        .click()
+      await page
+        .getByRole('link', { name: /^Open .+ account$/ })
+        .first()
         .click()
       const permissions = page.getByRole('textbox', { name: 'Search tools', exact: true })
       if (account.supported) {
@@ -626,7 +634,7 @@ try {
       await expect(firstAccount).toBeVisible()
       await expect(secondAccount).toBeVisible()
       await expect(page.getByRole('textbox', { name: 'Search tools', exact: true })).toHaveCount(0)
-      const addAccount = page.getByRole('button', { name: 'Add account', exact: true })
+      const addAccount = page.getByRole('button', { name: 'Connect', exact: true })
       await expect(addAccount).toBeVisible()
       await capture('integration-multiple-accounts')
       await expect(page.getByRole('button', { name: /^Disconnect / })).toHaveCount(0)
@@ -635,8 +643,11 @@ try {
         ['launch-team@acme.example', 'taylor@acme.example'],
       ]) {
         await page.getByRole('link', { name: `Open ${email} account`, exact: true }).click()
-        await page.getByRole('button', { name: `Disconnect ${email}`, exact: true }).click()
-        const rowConfirmation = page.getByRole('dialog', { name: 'Disconnect Jira', exact: true })
+        await page.getByRole('button', { name: 'Disconnect', exact: true }).click()
+        const rowConfirmation = page.getByRole('dialog', {
+          name: `Disconnect ${email}`,
+          exact: true,
+        })
         await expect(rowConfirmation).toContainText(email)
         await expect(rowConfirmation).not.toContainText(other)
         await rowConfirmation.getByRole('button', { name: 'Cancel', exact: true }).click()
@@ -655,7 +666,7 @@ try {
       const selectedUrl = page.url()
       const policy = page.getByRole('radiogroup', { name: 'Jira Write permission' })
       await expect(policy.getByRole('radio', { name: 'Ask', exact: true })).toBeChecked()
-      await expect(page.getByRole('button', { name: 'Add account', exact: true })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Connect', exact: true })).toHaveCount(0)
       await capture('integration-selected-account')
       await policy.getByRole('radio', { name: 'Block', exact: true }).click()
       await expect(policy.getByRole('radio', { name: 'Block', exact: true })).toBeChecked()
@@ -682,15 +693,14 @@ try {
       await firstAccount.click()
       await expect(policy.getByRole('radio', { name: 'Ask', exact: true })).toBeChecked()
       await page.goto(selectedUrl)
-      await expect(
-        page.getByRole('button', { name: 'Reconnect launch-team@acme.example', exact: true })
-      ).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Reconnect', exact: true })).toBeVisible()
       await expect(policy.getByRole('radio', { name: 'Block', exact: true })).toBeChecked()
       await capture('integration-selected-account-actions')
-      await page
-        .getByRole('button', { name: 'Disconnect launch-team@acme.example', exact: true })
-        .click()
-      const confirmation = page.getByRole('dialog', { name: 'Disconnect Jira', exact: true })
+      await page.getByRole('button', { name: 'Disconnect', exact: true }).click()
+      const confirmation = page.getByRole('dialog', {
+        name: 'Disconnect launch-team@acme.example',
+        exact: true,
+      })
       await expect(confirmation).toContainText('launch-team@acme.example')
       await expect(confirmation).not.toContainText('taylor@acme.example')
       await capture('integration-selected-account-disconnect')
@@ -703,10 +713,9 @@ try {
       await confirmation.getByRole('button', { name: 'Disconnect', exact: true }).click()
       assert.equal((await disconnected).status(), 200)
       await expect(confirmation).toBeHidden()
-      await expect(
-        page.getByText('This account is no longer connected', { exact: true })
-      ).toBeVisible()
-      await expect(page.getByRole('textbox', { name: 'Search tools', exact: true })).toHaveCount(0)
+      await expect(page).toHaveURL((url) => url.searchParams.get('account') === null)
+      await expect(secondAccount).toHaveCount(0)
+      await expect(firstAccount).toBeVisible()
       const states =
         await sql`select id, managed_oauth_status from credential where id in (${credentialId}, ${secondCredentialId})`
       assert.equal(
@@ -717,8 +726,9 @@ try {
         states.find((account) => account.id === secondCredentialId)?.managed_oauth_status,
         'revoked'
       )
-      await page.goto(accountsUrl)
+      await firstAccount.click()
       await expect(policy.getByRole('radio', { name: 'Ask', exact: true })).toBeChecked()
+      await page.goto(accountsUrl)
       await expect(addAccount).toBeVisible()
     }
   )
@@ -741,7 +751,7 @@ try {
       await page.getByRole('link', { name: /^Coda\b/ }).click()
       await expect(page).toHaveURL((url) => url.searchParams.get('integration') === 'source:coda')
       const detailUrl = page.url()
-      const connect = page.getByRole('button', { name: 'Connect Coda', exact: true })
+      const connect = page.getByRole('button', { name: 'Connect', exact: true })
       await expect(connect).toBeEnabled()
       await expect(page.getByText('No account connected', { exact: true })).toBeVisible()
       await expect(page.getByText('meetings@acme.example', { exact: true })).toHaveCount(0)
@@ -796,9 +806,7 @@ try {
         await expect(
           page.getByText('Connections unavailable', { exact: true }).filter({ visible: true })
         ).toBeVisible()
-        await expect(
-          page.getByRole('button', { name: 'Connect Salesforce', exact: true })
-        ).toBeDisabled()
+        await expect(page.getByRole('button', { name: 'Connect', exact: true })).toBeDisabled()
         await capture('integration-disabled-app-empty')
       } finally {
         await sql`update credential set managed_oauth_status = 'active' where id = ${nativeCredentialId}`

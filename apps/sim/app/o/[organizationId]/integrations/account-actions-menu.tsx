@@ -1,10 +1,11 @@
 'use client'
 
 import { useState } from 'react'
-import { ChipConfirmModal, RowActionsMenu } from '@sim/emcn'
+import { RowActionsMenu } from '@sim/emcn'
 import { Plus, RefreshCw, Unlink, Wrench } from '@sim/emcn/icons'
 import type { ViewerSearchSourceAccount } from '@/lib/api/contracts/knowledge/connectors'
 import { organizationRoutes } from '@/lib/navigation/paths'
+import { DisconnectConfirmModal } from '@/app/workspace/[workspaceId]/integrations/components/disconnect-confirm-modal'
 import { useDisconnectPersonalOrganizationAccount } from '@/hooks/queries/organization-accounts'
 
 interface AccountActionsMenuProps {
@@ -78,19 +79,15 @@ export function AccountActionsMenu({
           })),
         ]}
       />
-      <ChipConfirmModal
+      <DisconnectConfirmModal
         open={Boolean(selected)}
         onOpenChange={(open) => {
           if (!open) setSelectedId(null)
         }}
-        title={`Disconnect ${integrationName}`}
-        text={`Workflows using ${selected?.displayName ?? integrationName} lose access. You can reconnect later`}
-        confirm={{
-          label: 'Disconnect',
-          pendingLabel: 'Disconnecting…',
-          onClick: () =>
-            selected &&
-            disconnect.mutateAsync({ credentialId: selected.credentialId, organizationId }),
+        name={selected?.displayName ?? integrationName}
+        onConfirm={async () => {
+          if (selected)
+            await disconnect.mutateAsync({ credentialId: selected.credentialId, organizationId })
         }}
       />
     </>
