@@ -11,6 +11,8 @@ import {
   getActiveOrganizationId,
 } from '@/lib/auth/session-response'
 import { sessionKeys, useSessionQuery } from '@/hooks/queries/session'
+import { organizationKeys } from '@/hooks/queries/utils/organization-keys'
+import { subscriptionKeys } from '@/hooks/queries/utils/subscription-keys'
 import { usePostHog } from '@/hooks/use-posthog'
 
 export type SessionHookResult = {
@@ -71,8 +73,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
       // Refresh the plan surfaces even if the cookie-bypass read above failed: they
       // query server truth (not the session cookie cache), so they still reconcile.
-      queryClient.invalidateQueries({ queryKey: ['organizations'] })
-      queryClient.invalidateQueries({ queryKey: ['subscription'] })
+      queryClient.invalidateQueries({ queryKey: organizationKeys.all })
+      queryClient.invalidateQueries({ queryKey: subscriptionKeys.all })
 
       const activeOrganizationId = getActiveOrganizationId(session)
       if (!session || activeOrganizationId) {

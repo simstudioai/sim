@@ -1,6 +1,6 @@
 'use client'
 
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import {
@@ -12,6 +12,9 @@ import {
   type StartGitHubSearchSetupBody,
   startGitHubSearchSetupContract,
 } from '@/lib/api/contracts/knowledge/github-setup'
+import { connectDesktopSource } from '@/lib/desktop/source-connect'
+import { fetchOAuthCredentials, oauthCredentialKeys } from '@/hooks/queries/oauth/credentials'
+import { organizationAccountsKeys } from '@/hooks/queries/utils/organization-accounts-keys'
 
 export function isGitHubSetupTerminalError(error: unknown): boolean {
   return (
@@ -74,5 +77,42 @@ export function useSelectGitHubSearchSetup() {
   return useMutation({
     mutationFn: (body: SelectGitHubSearchSetupBody) =>
       requestJson(selectGitHubSearchSetupContract, { body }),
+  })
+}
+
+/**
+ * Connects GitHub through the desktop app's own sign-in window, then confirms the organization
+ * can see the credential it made before handing back its id.
+ */
+export function useConnectDesktopGitHubSetup() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: async ({
+      body,
+      signal,
+    }: {
+      body: StartGitHubSearchSetupBody
+      signal: AbortSignal
+    }) => {
+      const result = await connectDesktopSource({ kind: 'github-setup', body }, signal)
+      const credentials = await fetchOAuthCredentials(
+        { providerId: 'github-repositories', organizationId: body.organizationId },
+        signal
+      )
+      signal.throwIfAborted()
+      if (
+        !result.credentialId ||
+        !credentials.some((credential) => credential.id === result.credentialId)
+      )
+        throw new Error('GitHub is not available for this source. Try connecting again.')
+      await Promise.all([
+        client.invalidateQueries({ queryKey: oauthCredentialKeys.lists() }),
+        client.invalidateQueries({
+          queryKey: organizationAccountsKeys.detail(body.organizationId),
+        }),
+      ])
+      signal.throwIfAborted()
+      return result.credentialId
+    },
   })
 }
