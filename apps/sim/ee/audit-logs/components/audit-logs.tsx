@@ -23,6 +23,7 @@ import { SettingsSection } from '@/components/settings/settings-section'
 import { toastError } from '@/lib/api/client/error-toast'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { AuditLogPage } from '@/lib/api/contracts/audit-logs'
+import { saveBlob } from '@/lib/uploads/client/download'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import type { EnterpriseAuditLogEntry } from '@/app/api/v1/audit-logs/format'
 import { DateRangeFilter } from '@/app/workspace/[workspaceId]/components/date-range-filter'
@@ -428,15 +429,7 @@ export function AuditLogs({ organizationId }: AuditLogsProps) {
         })
       }
 
-      const blob = await response.blob()
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = `audit-logs-${new Date().toISOString().slice(0, 10)}.csv`
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      URL.revokeObjectURL(url)
+      saveBlob(await response.blob(), `audit-logs-${new Date().toISOString().slice(0, 10)}.csv`)
     } catch (error) {
       toastError("Couldn't export audit logs", error)
     } finally {

@@ -12,6 +12,7 @@ import {
   type UsageBreakdownDimension,
 } from '@/lib/api/contracts/organization-usage'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
+import { saveBlob } from '@/lib/uploads/client/download'
 import { DateRangeFilter } from '@/app/workspace/[workspaceId]/components/date-range-filter'
 import {
   ManageCreditsModal,
@@ -196,15 +197,10 @@ export function UsageMonitoring({
         })
       }
 
-      const blob = await response.blob()
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = `organization-${isAdoption ? 'adoption' : 'usage'}-${new Date().toISOString().slice(0, 10)}.csv`
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      URL.revokeObjectURL(url)
+      saveBlob(
+        await response.blob(),
+        `organization-${isAdoption ? 'adoption' : 'usage'}-${new Date().toISOString().slice(0, 10)}.csv`
+      )
     } catch {
       toast.error("Couldn't export usage")
     } finally {
