@@ -3,6 +3,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { generateRandomHex } from '@sim/utils/random'
 import { create } from 'zustand'
 import { devtools } from 'zustand/middleware'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { getQueryClient } from '@/app/_shell/providers/get-query-client'
 import type { WorkflowDeploymentInfo } from '@/hooks/queries/deployments'
 import { deploymentKeys } from '@/hooks/queries/deployments'
@@ -236,7 +237,7 @@ export const useWorkflowRegistry = create<WorkflowRegistry>()(
               workspaceId: state.hydration.workspaceId,
               workflowId,
               requestId: null,
-              error: message,
+              error: getUserFacingErrorMessage(error, "Couldn't load workflow"),
             },
           }))
           throw error
