@@ -1065,6 +1065,7 @@ try {
         await expect(page.getByRole('button', { name: '2 sources', exact: true })).toBeVisible()
         await capture('assistant-cited-answer')
         await page.getByRole('button', { name: '2 sources', exact: true }).click()
+        await page.getByRole('button', { name: 'View all sources', exact: true }).click()
         const sourcesPanel = page.getByLabel('Cited sources', { exact: true })
         await expect(sourcesPanel).toBeVisible()
         await expect(sourcesPanel.getByText('Launch brief', { exact: true })).toBeVisible()
