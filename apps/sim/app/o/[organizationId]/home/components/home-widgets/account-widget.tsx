@@ -6,10 +6,13 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
+  MenuActionItems,
+  OverflowText,
   RowActionsTrigger,
 } from '@sim/emcn'
-import { ChevronDown } from '@sim/emcn/icons'
+import { ChevronDown, EyeOff, Plus, RefreshCw } from '@sim/emcn/icons'
 import { ResourceLoadError } from '@/components/resource-states'
 import { toastError } from '@/lib/api/client/error-toast'
 import type { HomeWidgetAccount } from '@/lib/api/contracts/organization-home'
@@ -142,22 +145,53 @@ const ACCOUNT_NOTES: Partial<Record<HomeWidgetAccount['state'], string>> = {
   not_read: `isn't shown: Home reads up to ${HOME_WIDGET_ACCOUNT_LIMIT} accounts`,
 }
 
+interface ReconnectChipProps {
+  account: HomeWidgetAccount
+  /** Names the account when the widget offers more than one Reconnect. */
+  named: boolean
+}
+
+/** The visible Reconnect for an account whose access lapsed. */
+function ReconnectChip({ account, named }: ReconnectChipProps) {
+  const reconnect = useReconnectPersonalOrganizationAccount()
+  return (
+    <Chip
+      leftIcon={RefreshCw}
+      disabled={reconnect.isPending}
+      onClick={() =>
+        reconnect.mutate(account.credentialId, {
+          onError: (error) => toastError(`Couldn't reconnect ${account.displayName}`, error),
+        })
+      }
+    >
+      {named ? `Reconnect ${account.displayName}` : 'Reconnect'}
+    </Chip>
+  )
+}
+
 interface AccountNotesProps {
   accounts: readonly HomeWidgetAccount[]
 }
 
-/** One muted line for each account that added nothing to a read that otherwise worked. */
+/**
+ * One muted line for each account that added nothing to a read that otherwise worked, with
+ * Reconnect beside an account whose access lapsed.
+ */
 function AccountNotes({ accounts }: AccountNotesProps) {
   const notes = accounts.flatMap((account) => {
     const note = ACCOUNT_NOTES[account.state]
-    return note ? [{ id: account.credentialId, text: `${account.displayName} ${note}` }] : []
+    return note ? [{ account, text: `${account.displayName} ${note}` }] : []
   })
   if (notes.length === 0) return null
   return (
-    <ul className='m-0 flex flex-col p-0 px-2'>
-      {notes.map((note) => (
-        <li key={note.id} className='list-none truncate text-caption text-[var(--text-muted)]'>
-          {note.text}
+    <ul className='m-0 flex flex-col p-0 pl-2'>
+      {notes.map(({ account, text }) => (
+        <li
+          key={account.credentialId}
+          className='flex min-h-[30px] list-none items-center justify-between gap-2'
+        >
+          <OverflowText label={text} className='text-caption text-[var(--text-muted)]' />
+          {account.state === 'needs_reauth' && <ReconnectChip account={account} named={false} />}
         </li>
       ))}
     </ul>
@@ -202,7 +236,7 @@ function ConnectAction({ targets }: ConnectActionProps) {
   if (targets.length === 1)
     return (
       <>
-        <Chip disabled={connect.isPending} onClick={() => run(targets[0])}>
+        <Chip leftIcon={Plus} disabled={connect.isPending} onClick={() => run(targets[0])}>
           Connect {targets[0].name}
         </Chip>
         {review}
@@ -212,7 +246,7 @@ function ConnectAction({ targets }: ConnectActionProps) {
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Chip rightIcon={ChevronDown} disabled={connect.isPending}>
+          <Chip leftIcon={Plus} rightIcon={ChevronDown} disabled={connect.isPending}>
             Connect
           </Chip>
         </DropdownMenuTrigger>
@@ -257,6 +291,8 @@ interface AccountWidgetFrameProps {
   onMenuOpenChange?: (open: boolean) => void
   /** The one muted line when a read worked but found nothing. */
   emptyLabel: string
+  /** Hides this widget from Home, the first item in its `⋯`. */
+  onHide: () => void
   /** The content once a read worked; null or empty shows `emptyLabel`. */
   children: ReactNode
 }
@@ -264,9 +300,10 @@ interface AccountWidgetFrameProps {
 /**
  * The frame both account widgets share: the provider's mark before the title, then one muted line
  * for every state but the content (connect, not allowed, reconnect), with the action that state
- * calls for in the header rather than in the line. A failed read, or an account whose provider
- * could not be reached, is the shared load error with its own Try again. Until the first read
- * settles only the header shows.
+ * calls for (Connect, Reconnect) in the header rather than in the line. The header's `⋯` always
+ * offers Hide, then the widget's own items once a read worked. A failed read, or an account whose
+ * provider could not be reached, is the shared load error with its own Try again. Until the first
+ * read settles only the header shows.
  */
 export function AccountWidgetFrame({
   label,
@@ -277,9 +314,9 @@ export function AccountWidgetFrame({
   menuItems,
   onMenuOpenChange,
   emptyLabel,
+  onHide,
   children,
 }: AccountWidgetFrameProps) {
-  const reconnect = useReconnectPersonalOrganizationAccount()
   const state: AccountsState | 'pending' = !connection.connected
     ? 'empty'
     : read.isPending
@@ -288,43 +325,35 @@ export function AccountWidgetFrame({
         ? accountsState(read.accounts)
         : 'unavailable'
   const accounts = read.accounts ?? []
-  const reconnectItems = accounts
-    .filter((account) => account.state === 'needs_reauth')
-    .map((account) => (
-      <DropdownMenuItem
-        key={account.credentialId}
-        disabled={reconnect.isPending}
-        onSelect={() =>
-          reconnect.mutate(account.credentialId, {
-            onError: (error) => toastError(`Couldn't reconnect ${account.displayName}`, error),
-          })
-        }
-      >
-        Reconnect {account.displayName}
-      </DropdownMenuItem>
-    ))
   const ready = state === 'ready'
-  const menu =
-    (ready && menuItems) || reconnectItems.length > 0 ? (
-      <DropdownMenu onOpenChange={onMenuOpenChange}>
-        <DropdownMenuTrigger asChild>
-          <RowActionsTrigger aria-label={`Actions for ${label}`} />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align='end' width='menu' className='max-h-80 overflow-y-auto'>
-          {reconnectItems}
-          {ready && menuItems}
-        </DropdownMenuContent>
-      </DropdownMenu>
-    ) : null
-  const action =
-    state === 'empty' ? (
-      <ConnectAction targets={connection.targets} />
-    ) : state === 'unavailable' ? null : (
-      <>
-        {ready && toolbar}
-        {menu}
-      </>
-    )
+  const lapsed =
+    state === 'needs_reauth' ? accounts.filter((account) => account.state === 'needs_reauth') : []
+  const menu = (
+    <DropdownMenu onOpenChange={ready ? onMenuOpenChange : undefined}>
+      <DropdownMenuTrigger asChild>
+        <RowActionsTrigger aria-label={`Actions for ${label}`} />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align='end' width='menu' className='max-h-80 overflow-y-auto'>
+        <MenuActionItems actions={[{ label: `Hide ${noun}`, icon: EyeOff, onSelect: onHide }]} />
+        {ready && menuItems && (
+          <>
+            <DropdownMenuSeparator />
+            {menuItems}
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+  const action = (
+    <div className='flex items-center gap-1'>
+      {state === 'empty' && <ConnectAction targets={connection.targets} />}
+      {lapsed.map((account) => (
+        <ReconnectChip key={account.credentialId} account={account} named={lapsed.length > 1} />
+      ))}
+      {ready && toolbar}
+      {menu}
+    </div>
+  )
   const line = {
     pending: null,
     empty: `Connect ${appNames(connection.targets) || `your ${noun}`} to see your ${noun} here`,
@@ -343,7 +372,7 @@ export function AccountWidgetFrame({
         label={
           <span className='flex min-w-0 items-center gap-2'>
             {Mark && <Mark className='size-4 shrink-0' />}
-            <span className='truncate'>{label}</span>
+            <OverflowText label={label} />
           </span>
         }
         action={action}

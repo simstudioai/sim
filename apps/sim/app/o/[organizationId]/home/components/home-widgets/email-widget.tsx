@@ -45,13 +45,14 @@ interface EmailWidgetProps {
   organizationId: string
   userId: string
   connection: AccountWidgetConnection
+  onHide: () => void
 }
 
 /**
  * Email: the latest mail across the email accounts the viewer connected, read as them. Senders and
  * subjects only, never excerpts; the list scrolls past a handful of rows.
  */
-export function EmailWidget({ organizationId, userId, connection }: EmailWidgetProps) {
+export function EmailWidget({ organizationId, userId, connection, onHide }: EmailWidgetProps) {
   const email = useOrganizationHomeEmail(
     { organizationId, userId },
     { enabled: connection.connected }
@@ -65,6 +66,7 @@ export function EmailWidget({ organizationId, userId, connection }: EmailWidgetP
       label='Email'
       noun='email'
       connection={connection}
+      onHide={onHide}
       read={{
         isPending: email.isPending,
         isError: email.isError,

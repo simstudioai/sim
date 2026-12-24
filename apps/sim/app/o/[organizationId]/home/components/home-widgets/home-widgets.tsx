@@ -44,6 +44,8 @@ export interface HomeWidgetChoices {
   available: readonly OrganizationHomeWidget[]
   isHidden: (widget: OrganizationHomeWidget) => boolean
   setHidden: (widget: OrganizationHomeWidget, hidden: boolean) => void
+  /** Hides a widget with a toast that offers Undo. */
+  hide: (widget: OrganizationHomeWidget) => void
   /** What the viewer connected, or may connect, for each account widget they can see. */
   connections: Partial<Record<AccountWidget, AccountWidgetConnection>>
 }
@@ -88,6 +90,13 @@ export function useHomeWidgetChoices(onHome: boolean): HomeWidgetChoices {
     connections,
     isHidden: (widget) => hidden.includes(widget),
     setHidden: (widget, hide) => setWidgetHidden(key, widget, hide),
+    hide: (widget) => {
+      setWidgetHidden(key, widget, true)
+      toast({
+        message: `${WIDGET_LABELS[widget]} hidden`,
+        action: { label: 'Undo', onClick: () => setWidgetHidden(key, widget, false) },
+      })
+    },
   }
 }
 
@@ -98,14 +107,6 @@ interface CustomizeHomeMenuProps {
 /** The "…" beside the greeting that shows or hides each widget, with Undo after hiding one. */
 export function CustomizeHomeMenu({ choices }: CustomizeHomeMenuProps) {
   if (choices.available.length === 0) return null
-  const setVisible = (widget: OrganizationHomeWidget, visible: boolean) => {
-    choices.setHidden(widget, !visible)
-    if (!visible)
-      toast({
-        message: `${WIDGET_LABELS[widget]} hidden`,
-        action: { label: 'Undo', onClick: () => choices.setHidden(widget, false) },
-      })
-  }
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -117,7 +118,9 @@ export function CustomizeHomeMenu({ choices }: CustomizeHomeMenuProps) {
           <DropdownMenuCheckboxItem
             key={widget}
             checked={!choices.isHidden(widget)}
-            onCheckedChange={(checked) => setVisible(widget, checked)}
+            onCheckedChange={(checked) =>
+              checked ? choices.setHidden(widget, false) : choices.hide(widget)
+            }
           >
             {WIDGET_LABELS[widget]}
           </DropdownMenuCheckboxItem>
@@ -157,6 +160,7 @@ export function HomeWidgets({ choices }: HomeWidgetsProps) {
               organizationId={organization.id}
               userId={viewer.userId}
               connection={email}
+              onHide={() => choices.hide('Email')}
             />
           )}
         </div>
@@ -167,6 +171,7 @@ export function HomeWidgets({ choices }: HomeWidgetsProps) {
             organizationId={organization.id}
             userId={viewer.userId}
             connection={calendar}
+            onHide={() => choices.hide('Calendar')}
           />
         </div>
       )}

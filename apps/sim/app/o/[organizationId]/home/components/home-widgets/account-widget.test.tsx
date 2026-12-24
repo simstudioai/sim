@@ -41,6 +41,7 @@ it('offers Try again when the read succeeds but every provider was unreachable',
           refetch,
         }}
         emptyLabel='No mail in your inbox'
+        onHide={vi.fn()}
       >
         {null}
       </AccountWidgetFrame>
