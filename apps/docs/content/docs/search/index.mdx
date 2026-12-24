@@ -45,6 +45,17 @@ When enabled by your organization, [Sim Search in Slack](/search/slack#use-sim-s
 
 Adding a member source lets members connect that integration. Authorization fails until the provider app or deployment setup is complete; when self-hosting, see [Turn on Sim Search](/platform/self-hosting/integrations-oauth#sim-search). Members connect as described in [Connect your account](/search/connect-your-account).
 
+## Try a source with a few people first
+
+With [permission groups](/platform/enterprise/access-control#sim-search-sources), an **Admin** can add a source for a group of testers before opening it to everyone. This needs a default permission group.
+
+1. In **Settings → Grants**, create a [grant](/platform/enterprise/access-control#grants). Under **Items**, select **Add** and choose the source under **Platform → Sim Search**. Under **Where**, choose **Everywhere**. Add the testers under **People**, or choose a directory group. You can create the grant before you add the source, and set an end date for the test.
+2. In **Settings → Sources**, add the source and choose **Only people with a grant**.
+3. Ask the testers to connect their accounts in **Integrations** and try a few searches.
+4. To open the source to the whole organization, open its menu in **Settings → Sources**, select **Change who can use it**, and choose **Everyone**.
+
+Admins need the grant too if they want to search the source during the test.
+
 ## Choose a connection mode
 
 | Mode | Admin setup | Search boundary |
