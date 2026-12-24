@@ -106,7 +106,7 @@ function CardBody({ organizationId, memberId, pickHref }: CardBodyProps) {
       {data && (
         <>
           <PersonDetails person={data.person} managerHref={pickHref} />
-          <Section label='Direct reports' size='sm' empty='No direct reports'>
+          <Section label='Direct reports' size='sm' bleed empty='No direct reports'>
             {data.reports.map((report) => (
               <ActivityRow
                 key={report.memberId}
