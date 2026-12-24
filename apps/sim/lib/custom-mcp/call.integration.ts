@@ -504,6 +504,20 @@ describe('calls to a custom source', () => {
     expect((await run(writeTool.name, { tools }).outcome).status).toBe('needs_approval')
   })
 
+  it('asks again when a write tool changes a field named __proto__', async () => {
+    const withField = (type: string): ManagedMcpToolSnapshot => ({
+      ...writeTool,
+      inputSchema: JSON.parse(`{"type":"object","properties":{"__proto__":{"type":"${type}"}}}`),
+    })
+    await sortTool(withField('string'), 'write', 'allow', 3)
+    expect((await run(writeTool.name, { tools: [withField('string')] }).outcome).status).toBe(
+      'completed'
+    )
+    expect((await run(writeTool.name, { tools: [withField('object')] }).outcome).status).toBe(
+      'needs_approval'
+    )
+  })
+
   it('honours an approval while nothing has changed', async () => {
     const approved = await askForApproval(writeTool.name)
     expect(await run(writeTool.name, { approved }).outcome).toEqual({
@@ -607,6 +621,24 @@ describe('settings for a custom source', () => {
     await saveSetting({ kind: 'group', effect: 'write', policy: 'block' })
     await sortTool(writeTool, 'write', 'allow', 4)
     expect(await policyOf(writeTool)).toBe('block')
+  })
+
+  it('accepts a choice after the server lists the same tools in another order', async () => {
+    const { revision, toolsVersion } = await readSettings()
+    await db
+      .update(credential)
+      .set({ mcpTools: [writeTool, readTool] })
+      .where(eq(credential.id, credentialId))
+    await updateOrganizationToolPermissions.execute({
+      principal,
+      input: {
+        ...input,
+        revision,
+        toolsVersion,
+        change: { kind: 'group', effect: 'write', policy: 'allow' },
+      },
+    })
+    expect(await policyOf(writeTool)).toBe('allow')
   })
 
   it('refuses a choice made on tools that changed after they were shown', async () => {

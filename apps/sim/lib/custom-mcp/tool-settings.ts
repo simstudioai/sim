@@ -1,5 +1,6 @@
 import type { ManagedMcpToolSnapshot } from '@sim/db/schema'
 import { sha256Hex } from '@sim/security/hash'
+import { compareStrings } from '@sim/utils/string'
 import { ASSISTANT_TOOL_DESCRIPTION_MAX_CHARS } from '@/lib/assistant-actions/limits'
 import type {
   AssistantToolPermissionChange,
@@ -57,11 +58,13 @@ export async function loadCustomMcpToolSettings(
     tools,
     toolsVersion: sha256Hex(
       JSON.stringify(
-        tools.map(({ toolId, decision, current }) => [
-          toolId,
-          decision.revision,
-          customMcpDefinitionHash(current),
-        ])
+        [...tools]
+          .sort((left, right) => compareStrings(left.toolId, right.toolId))
+          .map(({ toolId, decision, current }) => [
+            toolId,
+            decision.revision,
+            customMcpDefinitionHash(current),
+          ])
       )
     ),
     canAutoApprove: !capabilityDeniedBy('copilot.tool_auto_approval', config),
