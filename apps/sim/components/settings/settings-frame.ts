@@ -47,11 +47,12 @@ const CARD =
   'in-data-[settings-frame]:rounded-card in-data-[settings-frame]:border in-data-[settings-frame]:border-[var(--border)] in-data-[settings-frame]:bg-[var(--surface-2)]'
 
 /**
- * The body of a section of settings rows. Flat: 8px in, level with the header text. In the frame:
+ * The body of a section of settings rows. Flat: 8px in, level with the header text, rows 20px
+ * apart (the field rhythm of every details page and dialog). In the frame:
  * the card, its rows 20px in from the sides, 16px from the top and bottom, 24px apart. A card
  * holding an `ActivityLog`, whose rows carry their own 8px, pads 8px vertically like a list.
  */
-export const SETTINGS_ROWS_BODY_CLASS = `flex min-w-0 flex-col px-2 ${CARD} in-data-[settings-frame]:gap-6 in-data-[settings-frame]:px-5 in-data-[settings-frame]:py-4 in-data-[settings-frame]:has-[[data-activity-log]]:py-2`
+export const SETTINGS_ROWS_BODY_CLASS = `flex min-w-0 flex-col gap-5 px-2 ${CARD} in-data-[settings-frame]:gap-6 in-data-[settings-frame]:px-5 in-data-[settings-frame]:py-4 in-data-[settings-frame]:has-[[data-activity-log]]:py-2`
 
 /**
  * The body of a list of `ActivityRow`s, which carry their own 8px. Flat: the rows bleed to the
