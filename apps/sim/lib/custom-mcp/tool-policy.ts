@@ -1,5 +1,5 @@
-import { createHash } from 'node:crypto'
 import type { ManagedMcpToolSnapshot, organizationMcpTool } from '@sim/db/schema'
+import { sha256Hex } from '@sim/security/hash'
 import { sortObjectKeysDeep } from '@sim/utils/object'
 import type { AssistantToolPermissions, AssistantToolPolicy } from '@/lib/assistant-actions/types'
 
@@ -20,17 +20,15 @@ export function customMcpToolKey(sourceId: string, toolName: string) {
 
 /** Covers what decides how a tool is called and what it returns, independent of object key order. */
 export function customMcpDefinitionHash(tool: ManagedMcpToolSnapshot) {
-  return createHash('sha256')
-    .update(
-      JSON.stringify(
-        sortObjectKeysDeep({
-          description: tool.description ?? null,
-          inputSchema: tool.inputSchema,
-          outputSchema: tool.outputSchema ?? null,
-        })
-      )
+  return sha256Hex(
+    JSON.stringify(
+      sortObjectKeysDeep({
+        description: tool.description ?? null,
+        inputSchema: tool.inputSchema,
+        outputSchema: tool.outputSchema ?? null,
+      })
     )
-    .digest('hex')
+  )
 }
 
 export function sortedCustomMcpTool(
@@ -41,7 +39,7 @@ export function sortedCustomMcpTool(
   return { name, effect, defaultPolicy, revision, definitionHash, declaredReadOnly }
 }
 
-/** A read tool the server has since said can write needs a new decision before it runs again. */
+/** A read tool stays off while the server says it can write, unless it said so when it was sorted. */
 export function needsNewDecision(tool: SortedCustomMcpTool, current: ManagedMcpToolSnapshot) {
   return (
     tool.effect === 'read' && current.declaredReadOnly === false && tool.declaredReadOnly !== false

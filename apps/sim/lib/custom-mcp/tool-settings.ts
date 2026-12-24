@@ -1,4 +1,5 @@
 import type { ManagedMcpToolSnapshot } from '@sim/db/schema'
+import { sha256Hex } from '@sim/security/hash'
 import { ASSISTANT_TOOL_DESCRIPTION_MAX_CHARS } from '@/lib/assistant-actions/limits'
 import type {
   AssistantToolPermissionChange,
@@ -53,6 +54,15 @@ export async function loadCustomMcpToolSettings(
       active: loaded.sourceOn && loaded.connected,
     },
     tools,
+    toolsVersion: sha256Hex(
+      JSON.stringify(
+        tools.map(({ toolId, decision, current }) => [
+          toolId,
+          decision.revision,
+          customMcpDefinitionHash(current),
+        ])
+      )
+    ),
     canAutoApprove: !capabilityDeniedBy('copilot.tool_auto_approval', config),
   }
 }
@@ -94,7 +104,10 @@ export function changeCustomMcpToolSettings(
   const overrides = { ...permissions.overrides }
   if (change.kind === 'group') {
     for (const tool of tools)
-      if (tool.decision.effect === change.effect && tool.decision.defaultPolicy !== 'block')
+      if (
+        tool.decision.effect === change.effect &&
+        (tool.decision.defaultPolicy !== 'block' || change.policy === 'block')
+      )
         overrides[tool.toolId] = savedSetting(tool, change.policy)
     return overrides
   }

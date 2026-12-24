@@ -8,6 +8,11 @@ import {
 
 const policySchema = z.enum(['allow', 'ask', 'block'])
 const toolIdSchema = z.string().min(1).max(256)
+/** Custom sources only: identifies the tools as shown, so a choice cannot land on changed ones. */
+const toolsVersionSchema = z
+  .string()
+  .regex(/^[a-f0-9]{64}$/)
+  .optional()
 const permissionParamsSchema = z.object({
   id: organizationIdSchema,
   credentialId: z.string().min(1).max(128),
@@ -33,6 +38,7 @@ export const readAssistantToolPermissionsContract = defineRouteContract({
       readPolicy: policySchema,
       writePolicy: policySchema,
       canAutoApprove: z.boolean(),
+      toolsVersion: toolsVersionSchema,
       tools: z
         .array(
           z.object({
@@ -53,6 +59,7 @@ export const readAssistantToolPermissionsContract = defineRouteContract({
 const updatePermissionBodySchema = z
   .object({
     revision: z.number().int().nonnegative().max(2_147_483_646),
+    toolsVersion: toolsVersionSchema,
     change: z.discriminatedUnion('kind', [
       z
         .object({

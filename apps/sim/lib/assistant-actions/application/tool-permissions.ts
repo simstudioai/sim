@@ -93,6 +93,7 @@ export const readOrganizationToolPermissions = defineAuthorizedOrganizationUseCa
         readPolicy: permissions.readPolicy,
         writePolicy: permissions.writePolicy,
         canAutoApprove: custom.canAutoApprove,
+        toolsVersion: custom.toolsVersion,
         tools: presentCustomMcpTools(custom.tools, permissions),
       }
     }
@@ -135,7 +136,11 @@ export const updateOrganizationToolPermissions = defineAuthorizedOrganizationUse
     input,
     context,
   }: OrganizationUseCaseContext<
-    AccountInput & { revision: number; change: AssistantToolPermissionChange }
+    AccountInput & {
+      revision: number
+      toolsVersion?: string
+      change: AssistantToolPermissionChange
+    }
   >) {
     const scope = {
       organizationId: context.organizationId,
@@ -161,7 +166,10 @@ export const updateOrganizationToolPermissions = defineAuthorizedOrganizationUse
         : { kind: 'built_in' as const, ...(await loadAssistantAccountPolicyContext(scope, tx)) }
       const { account, canAutoApprove } = settings
       const permissions = await loadAssistantToolPermissions(scope, tx)
-      if (permissions.revision !== input.revision)
+      if (
+        permissions.revision !== input.revision ||
+        (custom && custom.toolsVersion !== input.toolsVersion)
+      )
         throw new OrchestrationError('conflict', 'Tool permissions changed. Refresh and try again.')
       const { change } = input
       if (change.policy === 'allow' && !account.active)

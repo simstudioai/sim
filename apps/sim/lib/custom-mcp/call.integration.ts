@@ -27,11 +27,21 @@ import {
   updateOrganizationToolPermissions,
 } from '@/lib/assistant-actions/application/tool-permissions'
 import type { AssistantToolPermissionChange } from '@/lib/assistant-actions/types'
+import {
+  listPersonalOrganizationAccounts,
+  reconnectPersonalOrganizationAccount,
+} from '@/lib/credential-groups/application/personal-organization-accounts'
 import { getCredentialGroupMcpOAuthContextForEnrollment } from '@/lib/credential-groups/enrollments'
 import { getCredentialGroup } from '@/lib/credential-groups/service'
 import { loadScopedManagedMcpRuntimeCredential } from '@/lib/credentials/managed-mcp'
 import { type CustomMcpCallBinding, runCustomMcpCall } from '@/lib/custom-mcp/call'
 import { customMcpDefinitionHash, customMcpToolKey } from '@/lib/custom-mcp/tool-policy'
+
+const { isAvailable } = vi.hoisted(() => ({ isAvailable: vi.fn(async () => true) }))
+/** The plan check reads billing, which a self-hosted test database does not have. */
+vi.mock('@/lib/credential-groups/scoped-availability', () => ({
+  isScopedCredentialGroupsAvailable: isAvailable,
+}))
 
 const organizationId = generateId()
 const otherOrganizationId = generateId()
@@ -103,6 +113,7 @@ function run(
     surface?: 'search' | 'assistant' | 'unattended'
     approved?: CustomMcpCallBinding
     userId?: string
+    args?: Record<string, unknown>
     send?: () => Promise<string>
   } = {}
 ) {
@@ -114,6 +125,7 @@ function run(
       userId: options.userId ?? ownerId,
       credentialId,
       toolName,
+      args: options.args ?? { id: 'one' },
       surface: options.surface ?? 'assistant',
     },
     approved: options.approved,
@@ -132,10 +144,10 @@ async function askForApproval(toolName: string) {
 const input = { organizationId, credentialId }
 const readSettings = () => readOrganizationToolPermissions.execute({ principal, input })
 async function saveSetting(change: AssistantToolPermissionChange) {
-  const { revision } = await readSettings()
+  const { revision, toolsVersion } = await readSettings()
   return updateOrganizationToolPermissions.execute({
     principal,
-    input: { ...input, revision, change },
+    input: { ...input, revision, toolsVersion, change },
   })
 }
 const setTool = (tool: ManagedMcpToolSnapshot, policy: 'allow' | 'ask' | 'block') =>
@@ -210,6 +222,7 @@ beforeAll(async () => {
 })
 
 beforeEach(async () => {
+  isAvailable.mockResolvedValue(true)
   await db.delete(credential).where(eq(credential.id, credentialId))
   await db.delete(organizationMcpTool).where(eq(organizationMcpTool.sourceId, sourceId))
   await db
@@ -299,6 +312,14 @@ describe('built-in paths beside a custom server', () => {
     expect(group?.mcpServers.map((entry) => entry.id)).toEqual([builtInServerId])
   })
 
+  it('does not offer to reconnect a custom account', async () => {
+    const { accounts } = await listPersonalOrganizationAccounts.execute({ principal, input: {} })
+    expect(accounts).toMatchObject([{ credentialId, canReconnect: false }])
+    await expect(
+      reconnectPersonalOrganizationAccount.execute({ principal, input: { credentialId } })
+    ).rejects.toMatchObject({ code: 'validation' })
+  })
+
   it('does not connect or load a custom account', async () => {
     const identity = {
       organizationId,
@@ -346,6 +367,12 @@ describe('calls to a custom source', () => {
       () => db.update(mcpServers).set({ enabled: false }).where(eq(mcpServers.id, serverId)),
       () => run(readTool.name),
       'This source is not available.',
+    ],
+    [
+      'the organization no longer has connected accounts',
+      async () => isAvailable.mockResolvedValue(false),
+      () => run(readTool.name),
+      'Organization connected accounts are unavailable.',
     ],
     [
       'the connection expired',
@@ -475,6 +502,33 @@ describe('calls to a custom source', () => {
     expect(send).not.toHaveBeenCalled()
   })
 
+  it('refuses an approval for different arguments', async () => {
+    const approved = await askForApproval(writeTool.name)
+    const { outcome, send } = run(writeTool.name, { approved, args: { id: 'two' } })
+    await expect(outcome).rejects.toMatchObject({ code: 'conflict' })
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it.each<[string, () => Promise<unknown>, string]>([
+    ['the admin changes the tool', () => sortTool(readTool, 'read', 'allow', 3), 'forbidden'],
+    [
+      'access cannot be rechecked',
+      async () => isAvailable.mockRejectedValue(new Error('database unavailable')),
+      'internal',
+    ],
+  ])('says the call ran and withholds the result when %s meanwhile', async (_, change, code) => {
+    const { outcome } = run(readTool.name, {
+      send: async () => {
+        await change()
+        return 'secret'
+      },
+    })
+    await expect(outcome).rejects.toMatchObject({
+      code,
+      message: expect.stringContaining('The call ran'),
+    })
+  })
+
   it('withholds the result when access ends during the call', async () => {
     const { outcome, send } = run(readTool.name, {
       send: async () => {
@@ -515,6 +569,33 @@ describe('settings for a custom source', () => {
         db.insert(organizationMcpTool).values({ sourceId, name: 'x'.repeat(129) })
       )
     ).toBe('23514')
+  })
+
+  it('keeps a group block on a tool the admin was blocking and later allows', async () => {
+    await sortTool(writeTool, 'write', 'block', 3)
+    await saveSetting({ kind: 'group', effect: 'write', policy: 'block' })
+    await sortTool(writeTool, 'write', 'allow', 4)
+    expect(await policyOf(writeTool)).toBe('block')
+  })
+
+  it('refuses a choice made on tools that changed after they were shown', async () => {
+    const { revision, toolsVersion } = await readSettings()
+    await db
+      .update(credential)
+      .set({ mcpTools: [readTool, changedWriteTool] })
+      .where(eq(credential.id, credentialId))
+    await expect(
+      updateOrganizationToolPermissions.execute({
+        principal,
+        input: {
+          ...input,
+          revision,
+          toolsVersion,
+          change: { kind: 'group', effect: 'write', policy: 'allow' },
+        },
+      })
+    ).rejects.toMatchObject({ code: 'conflict' })
+    expect(await policyOf(writeTool)).toBe('ask')
   })
 
   it('limits a group change to the tools already reviewed', async () => {

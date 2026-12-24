@@ -1,8 +1,11 @@
 import { isDeepStrictEqual } from 'node:util'
 import type { ManagedMcpToolSnapshot } from '@sim/db/schema'
+import { sha256Hex } from '@sim/security/hash'
+import { sortObjectKeysDeep } from '@sim/utils/object'
 import { loadAssistantToolPermissions } from '@/lib/assistant-actions/tool-permissions'
 import type { AssistantToolPermissionScope } from '@/lib/assistant-actions/types'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scoped-availability'
 import { loadCustomMcpAccount, loadSortedCustomMcpTools } from '@/lib/custom-mcp/account'
 import {
   customMcpDefinitionHash,
@@ -14,6 +17,7 @@ import { isOrganizationCapabilityWithheld } from '@/lib/permission-groups/capabi
 
 interface CustomMcpCall extends AssistantToolPermissionScope {
   toolName: string
+  args: Record<string, unknown>
   /** `unattended` is a run with nobody there to answer an approval. */
   surface: 'search' | 'assistant' | 'unattended'
 }
@@ -28,12 +32,20 @@ export interface CustomMcpCallBinding {
   effect: 'read' | 'write'
   toolRevision: number
   definitionHash: string
+  argumentsHash: string
 }
 
 const refuse = (message: string) => new OrchestrationError('forbidden', message)
 
 async function requireUsableAccount(call: CustomMcpCall) {
-  const account = await loadCustomMcpAccount(call)
+  const [account, available] = await Promise.all([
+    loadCustomMcpAccount(call),
+    isScopedCredentialGroupsAvailable({
+      kind: 'organization',
+      organizationId: call.organizationId,
+    }),
+  ])
+  if (!available) throw refuse('Organization connected accounts are unavailable.')
   if (!account) throw new OrchestrationError('not_found', 'Connected account not found')
   if (!account.sourceOn) throw refuse('This source is not available.')
   if (!account.connected) throw refuse('Reconnect your account to use this source.')
@@ -73,6 +85,7 @@ async function checkCustomMcpCall(call: CustomMcpCall, tools: readonly ManagedMc
     effect: tool.effect,
     toolRevision: tool.revision,
     definitionHash: customMcpDefinitionHash(current),
+    argumentsHash: sha256Hex(JSON.stringify(sortObjectKeysDeep(call.args))),
   }
   if (call.surface === 'search') {
     if (tool.effect !== 'read' || !account.hasSearchSetup)
@@ -87,8 +100,9 @@ async function checkCustomMcpCall(call: CustomMcpCall, tools: readonly ManagedMc
 
 /**
  * Every call to a custom source runs through here: the server is not contacted until the account is
- * usable, and the call is checked before it is sent and again before its result is returned. `approved` is the binding from an earlier `needs_approval` answer, and is
- * refused if the tool, the connection or the admin's decision has changed since.
+ * usable, and the call is checked before it is sent and again before its result is returned.
+ * `approved` is the binding from an earlier `needs_approval` answer, and is refused if the
+ * arguments, the tool, the connection or the admin's decision has changed since.
  */
 export async function runCustomMcpCall<Result>({
   call,
@@ -100,7 +114,8 @@ export async function runCustomMcpCall<Result>({
   approved?: CustomMcpCallBinding
   /** The tools the server lists for this account now, never a saved snapshot. */
   listTools: () => Promise<ManagedMcpToolSnapshot[]>
-  send: () => Promise<Result>
+  /** Sends exactly the arguments that were checked. */
+  send: (args: Record<string, unknown>) => Promise<Result>
 }): Promise<
   | { status: 'completed'; result: Result }
   | { status: 'needs_approval'; binding: CustomMcpCallBinding }
@@ -112,17 +127,16 @@ export async function runCustomMcpCall<Result>({
     throw new OrchestrationError('conflict', 'This changed after you approved it. Review it again.')
   if (policy === 'ask' && !approved) return { status: 'needs_approval', binding }
 
-  const result = await send()
-  let withheldBecause: unknown
-  const after = await checkCustomMcpCall(call, tools).catch((error: unknown) => {
-    if (!(error instanceof OrchestrationError)) throw error
-    withheldBecause = error
-  })
-  if (!after || !isDeepStrictEqual(after.binding, binding))
-    throw new OrchestrationError(
-      'forbidden',
-      'The call ran, but your access changed before it finished, so its result is withheld.',
-      { cause: withheldBecause }
+  const result = await send(call.args)
+  const withhold = (code: 'forbidden' | 'internal', cause?: unknown) =>
+    new OrchestrationError(
+      code,
+      'The call ran, but your access could not be confirmed afterwards, so its result is withheld.',
+      { cause }
     )
+  const after = await checkCustomMcpCall(call, tools).catch((error: unknown) => {
+    throw withhold(error instanceof OrchestrationError ? 'forbidden' : 'internal', error)
+  })
+  if (!isDeepStrictEqual(after.binding, binding)) throw withhold('forbidden')
   return { status: 'completed', result }
 }

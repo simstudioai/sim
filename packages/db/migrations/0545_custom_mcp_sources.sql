@@ -1,9 +1,36 @@
--- Every statement is replay-safe and commits on its own, so no two locks on mcp_servers are held
+-- Every statement is replay-safe and, from COMMIT on, commits on its own, so no two locks on mcp_servers are held
 -- together. The deployed app needs neither new table and never writes a `custom` connector.
+-- An interrupted concurrent build leaves an invalid index that IF NOT EXISTS would skip. Rename only
+-- that one, so it can be dropped concurrently and built again.
+DO $$
+DECLARE target text; recovery_name text;
+BEGIN
+  FOREACH target IN ARRAY ARRAY['mcp_servers_credential_group_built_in_connector_unique', 'mcp_servers_id_organization_connector_unique'] LOOP
+    recovery_name := left(target, 56) || '_failed';
+    IF EXISTS (SELECT 1 FROM pg_index WHERE indexrelid = to_regclass(recovery_name)
+      AND (indisvalid OR indrelid <> 'mcp_servers'::regclass)) THEN
+      RAISE EXCEPTION 'Refusing to drop unexpected recovery index %', recovery_name;
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_index WHERE indexrelid = to_regclass(target)
+      AND indrelid = 'mcp_servers'::regclass AND NOT indisvalid) THEN
+      EXECUTE format('ALTER INDEX %I RENAME TO %I', target, recovery_name);
+    END IF;
+  END LOOP;
+END $$;--> statement-breakpoint
 COMMIT;--> statement-breakpoint
 SET lock_timeout = 0;--> statement-breakpoint
+DROP INDEX CONCURRENTLY IF EXISTS "mcp_servers_credential_group_built_in_connector_unique_failed";--> statement-breakpoint
+DROP INDEX CONCURRENTLY IF EXISTS "mcp_servers_id_organization_connector_unique_failed";--> statement-breakpoint
 CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS "mcp_servers_credential_group_built_in_connector_unique" ON "mcp_servers" USING btree ("credential_group_id","managed_connector_id") WHERE "mcp_servers"."credential_group_id" IS NOT NULL AND "mcp_servers"."managed_connector_id" IS NOT NULL AND "mcp_servers"."managed_connector_id" <> 'custom' AND "mcp_servers"."deleted_at" IS NULL;--> statement-breakpoint
 CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS "mcp_servers_id_organization_connector_unique" ON "mcp_servers" USING btree ("id","organization_id","managed_connector_id");--> statement-breakpoint
+DO $$ BEGIN
+  IF (SELECT count(*) FROM pg_index WHERE indisvalid AND indisready AND indexrelid IN (
+    to_regclass('mcp_servers_credential_group_built_in_connector_unique'),
+    to_regclass('mcp_servers_id_organization_connector_unique')
+  )) <> 2 THEN
+    RAISE EXCEPTION 'The new mcp_servers indexes are not valid, so the old one is kept';
+  END IF;
+END $$;--> statement-breakpoint
 -- The built-in index above already enforces one live server per built-in connector.
 DROP INDEX CONCURRENTLY IF EXISTS "mcp_servers_credential_group_managed_connector_unique";--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "organization_mcp_source" (
