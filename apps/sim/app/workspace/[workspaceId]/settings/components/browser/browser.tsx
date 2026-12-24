@@ -219,7 +219,7 @@ export function Browser() {
 
         <SettingsSection
           label='Browsing data'
-          action={
+          actions={
             <Chip
               destructiveHover
               leftIcon={Trash}

@@ -14,7 +14,7 @@ interface ConnectViewProps {
 /** The first thing a person sees: what comes over. Connecting or starting is the header's action. */
 export function ConnectView({ sections, account }: ConnectViewProps) {
   return (
-    <SettingsSection label='What comes over' action={account}>
+    <SettingsSection label='What comes over' actions={account}>
       <dl className='flex flex-col gap-4'>
         {sections.map((section) => (
           <div key={section} className='grid gap-x-6 gap-y-0.5 text-sm sm:grid-cols-[220px_1fr]'>

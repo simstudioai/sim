@@ -200,7 +200,7 @@ export function MemberAccess({
               )}
           <SettingsSection
             label='Effective settings'
-            action={
+            actions={
               <SearchField
                 placeholder='Search settings…'
                 value={search}

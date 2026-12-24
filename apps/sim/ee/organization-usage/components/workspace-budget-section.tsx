@@ -85,7 +85,7 @@ export function BudgetSection({
   onRetry,
 }: BudgetSectionProps) {
   return (
-    <SettingsSection label={label} action={action}>
+    <SettingsSection label={label} actions={action}>
       <BudgetBody budget={budget} error={error} isRetrying={isRetrying} onRetry={onRetry} />
     </SettingsSection>
   )

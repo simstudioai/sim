@@ -104,7 +104,7 @@ Type follows `sim-styling.md` → "Type, spacing, radii, shadows"; on a settings
 
 ## Shared primitives
 
-- **`SettingsSection`** (`@/components/settings/settings-section`): `label`, with `headerAccessory` beside it and one `action` on the header's right, over the card.
+- **`SettingsSection`** (`@/components/settings/settings-section`): `label`, with `headerAccessory` beside it and `actions` on the header's right (the same name as `SettingsList`), over the card.
 - **`SettingsField`** (`@/components/settings/settings-field`): a stacked field, the label over its control or read-only value with a `hint` or `error` under it. Pair `htmlFor` with the control's `id`; `breakAll` for a long URL or key. Never hand-roll a label over a field.
 - **Role**: `RoleSelect`, per `sim-styling.md` → The sanctioned forms (Role).
 - **`ChipTabs`** switch a page's views (SSO, Recently deleted, Requests): pass them as `SettingsPanel`'s `tabs`, which renders them under the title and above the search.

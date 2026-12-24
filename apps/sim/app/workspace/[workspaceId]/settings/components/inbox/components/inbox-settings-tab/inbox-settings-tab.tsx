@@ -104,7 +104,7 @@ export function InboxSettingsTab() {
       {config?.address && (
         <SettingsSection
           label="Sim's email"
-          action={
+          actions={
             <Chip
               onClick={() => {
                 setNewUsername('')

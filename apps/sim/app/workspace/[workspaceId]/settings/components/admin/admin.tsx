@@ -399,7 +399,7 @@ export function Admin() {
       {settings?.superUserModeEnabled && (
         <SettingsSection
           label='Import workflow'
-          action={
+          actions={
             <Chip
               leftIcon={Upload}
               onClick={handleImport}

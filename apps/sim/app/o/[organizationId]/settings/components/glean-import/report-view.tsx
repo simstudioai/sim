@@ -234,7 +234,7 @@ export function ReportView({
       <DestinationCard state={state} report={report} stage='after' />
       <SettingsSection
         label='Contents'
-        action={
+        actions={
           <span
             className='flex items-center gap-2 text-caption text-[var(--text-muted)]'
             role='status'

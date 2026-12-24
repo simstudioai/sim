@@ -58,7 +58,7 @@ export function ScanningView({ run, sections, account }: ScanningViewProps) {
     run.sections.find((row) => row.section === section)?.found ?? 0
   const isPaused = run.status === 'paused'
   return (
-    <SettingsSection label='Looking through your Glean' action={account}>
+    <SettingsSection label='Looking through your Glean' actions={account}>
       <p
         className='flex items-start gap-2 text-sm text-pretty text-[var(--text-primary)]'
         role='status'
@@ -103,7 +103,7 @@ export function ImportingView({ run, sections, report, account }: ImportingViewP
   const current = rows.find((row) => row.done < row.total)
 
   return (
-    <SettingsSection label='Importing from Glean' action={account}>
+    <SettingsSection label='Importing from Glean' actions={account}>
       <div className='flex flex-col gap-3'>
         <p className='text-sm text-pretty text-[var(--text-primary)]'>
           {done.toLocaleString()} of {countLabel(total, 'item')}. You can leave this page.

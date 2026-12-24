@@ -104,16 +104,16 @@ vi.mock('@/components/resource-states', () => ({
 vi.mock('@/components/settings/settings-section', () => ({
   SettingsSection: ({
     label,
-    action,
+    actions,
     children,
   }: {
     label: string
-    action: ReactNode
+    actions: ReactNode
     children: ReactNode
   }) => (
     <section>
       <h2>{label}</h2>
-      {action}
+      {actions}
       {children}
     </section>
   ),
