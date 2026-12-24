@@ -472,6 +472,11 @@ describe('sanitizeForLogging', () => {
     expect(result).toContain('[REDACTED]')
     expect(result).not.toContain('abc123xyz456')
   })
+
+  it.concurrent('redacts a key that straddles the length limit', () => {
+    const result = sanitizeForLogging(`${'a'.repeat(80)} sk-${'A'.repeat(40)}`)
+    expect(result).not.toContain('sk-A')
+  })
 })
 
 describe('sanitizeEventData', () => {
