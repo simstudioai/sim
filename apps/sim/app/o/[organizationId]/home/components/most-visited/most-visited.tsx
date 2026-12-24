@@ -77,10 +77,10 @@ export function DesktopRecentlyVisited() {
       label='Recently visited'
       target='_blank'
       onOpen={handleExternalLinkClick}
-      sites={(data ?? []).map(({ hostname }) => ({
-        url: `https://${hostname}/`,
-        name: linkSiteName(`https://${hostname}/`),
-      }))}
+      sites={(data ?? []).map(({ hostname, insecure }) => {
+        const url = `${insecure ? 'http' : 'https'}://${hostname}/`
+        return { url, name: linkSiteName(url) }
+      })}
     />
   )
 }

@@ -621,11 +621,12 @@ export interface BrowserKnownSessionsState {
 }
 
 /**
- * Recently visited websites, newest first: hostname and visit time only. Paths,
- * titles, and session evidence never cross the desktop bridge.
+ * Recently visited websites, newest first: hostname, visit time, and whether the last visit was
+ * over plain HTTP (`insecure`, absent from older shells). Paths, titles, and session evidence
+ * never cross the desktop bridge.
  */
 export interface BrowserRecentSitesState {
-  sites: Array<{ hostname: string; lastVisitedAt: string }>
+  sites: Array<{ hostname: string; lastVisitedAt: string; insecure?: boolean }>
 }
 
 /** Longest query sent to search; Google ignores anything past its own limit anyway. */

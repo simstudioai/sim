@@ -68,6 +68,8 @@ export interface BrowserKnownSiteSetting {
   hostname: string
   lastVisitedAt: string
   signInCompletedAt?: string
+  /** The last visit was over plain HTTP, so Home reopens the site on `http:`. */
+  insecure?: true
 }
 
 export interface DesktopSettings {
