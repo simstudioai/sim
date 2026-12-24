@@ -10,6 +10,8 @@ interface ToolbarItemContextMenuProps {
   onClose: () => void
   /** Adds the item to the canvas; left out for someone who can't edit the workflow. */
   onAddToCanvas?: () => void
+  /** Why Add to canvas is paused (offline); the row stays, disabled. */
+  addPausedReason?: string
   /** Opens the item's docs; left out when it has none. */
   onViewDocumentation?: () => void
 }
@@ -23,6 +25,7 @@ export function ToolbarItemContextMenu({
   menuRef,
   onClose,
   onAddToCanvas,
+  addPausedReason,
   onViewDocumentation,
 }: ToolbarItemContextMenuProps) {
   const run = (action: () => void) => () => {
@@ -37,7 +40,13 @@ export function ToolbarItemContextMenu({
       onClose={onClose}
       ref={menuRef}
       actions={() => [
-        onAddToCanvas && { label: 'Add to canvas', icon: Plus, onSelect: run(onAddToCanvas) },
+        onAddToCanvas && {
+          label: 'Add to canvas',
+          icon: Plus,
+          disabled: Boolean(addPausedReason),
+          disabledReason: addPausedReason,
+          onSelect: run(onAddToCanvas),
+        },
         onViewDocumentation && {
           label: 'Open docs',
           icon: ArrowUpRight,

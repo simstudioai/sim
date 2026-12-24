@@ -367,6 +367,8 @@ interface ToolbarProps {
   isActive?: boolean
   /** Whether the viewer can add blocks; without it the items are only listed (no drag, click or Add to canvas). */
   canAddBlocks: boolean
+  /** Why adding is paused (offline): items don't drag or add, and Add to canvas shows disabled. */
+  addPausedReason?: string
 }
 
 /**
@@ -390,7 +392,7 @@ interface ToolbarRef {
  */
 export const Toolbar = memo(
   forwardRef<ToolbarRef, ToolbarProps>(function Toolbar(
-    { isActive = true, canAddBlocks }: ToolbarProps,
+    { isActive = true, canAddBlocks, addPausedReason }: ToolbarProps,
     ref
   ) {
     const rootRef = useRef<HTMLDivElement>(null)
@@ -489,8 +491,9 @@ export const Toolbar = memo(
     const isContextMenuOpen = activeItemInfo !== null
 
     const { handleDragStart, handleItemClick } = useToolbarItemInteractions()
-    const addDragStart = canAddBlocks ? handleDragStart : undefined
-    const addItemClick = canAddBlocks ? handleItemClick : undefined
+    const canAddNow = canAddBlocks && !addPausedReason
+    const addDragStart = canAddNow ? handleDragStart : undefined
+    const addItemClick = canAddNow ? handleItemClick : undefined
 
     const { workspaceId, workflowId: currentWorkflowId } = useWorkflowScope()
     const { data: customBlocksData } = useCustomBlocks(workspaceId)
@@ -1000,6 +1003,7 @@ export const Toolbar = memo(
           menuRef={contextMenuRef}
           onClose={closeContextMenu}
           onAddToCanvas={canAddBlocks ? handleContextMenuAddToCanvas : undefined}
+          addPausedReason={addPausedReason}
           onViewDocumentation={activeItemInfo?.docsLink ? handleViewDocumentation : undefined}
         />
       </div>

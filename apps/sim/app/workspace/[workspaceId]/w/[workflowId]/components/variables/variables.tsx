@@ -87,7 +87,8 @@ interface VariableHeaderProps {
   isCollapsed: boolean
   onToggleCollapse: () => void
   onRemove: () => void
-  readOnly: boolean
+  canEdit: boolean
+  pausedReason?: string
 }
 
 function VariableHeader({
@@ -96,7 +97,8 @@ function VariableHeader({
   isCollapsed,
   onToggleCollapse,
   onRemove,
-  readOnly,
+  canEdit,
+  pausedReason,
 }: VariableHeaderProps) {
   return (
     <CollapsibleCardHeader
@@ -104,18 +106,20 @@ function VariableHeader({
       aria-controls={`variable-content-${variable.id}`}
       onToggle={onToggleCollapse}
       actions={
-        readOnly ? undefined : (
+        canEdit ? (
           <Button
             variant='ghost'
             size='icon-sm'
             onClick={onRemove}
+            disabled={Boolean(pausedReason)}
+            disabledReason={pausedReason}
             destructiveHover
             className='max-md:pointer-coarse:size-11'
             aria-label={`Delete ${variable.name || `variable ${index + 1}`}`}
           >
             <Trash className='size-3.5' />
           </Button>
-        )
+        ) : undefined
       }
     >
       <span className='block truncate text-sm text-[var(--text-muted)]'>
@@ -193,6 +197,13 @@ function VariableValueInput({ variable, onUpdate, readOnly }: VariableValueInput
   )
 }
 
+interface VariablesProps {
+  /** Editors on an unlocked workflow see the add and delete commands. */
+  canEdit: boolean
+  /** Why editing is paused (offline); the commands stay visible but disabled. */
+  pausedReason?: string
+}
+
 /**
  * Floating Variables modal component
  *
@@ -201,11 +212,8 @@ function VariableValueInput({ variable, onUpdate, readOnly }: VariableValueInput
  * - Persists position and size
  * - Uses emcn Input/Code/Combobox components for a consistent UI
  */
-interface VariablesProps {
-  readOnly?: boolean
-}
-
-export function Variables({ readOnly = false }: VariablesProps) {
+export function Variables({ canEdit, pausedReason }: VariablesProps) {
+  const readOnly = !canEdit || Boolean(pausedReason)
   const activeWorkflowId = useWorkflowRegistry((s) => s.activeWorkflowId)
 
   const { isOpen, position, width, height, setIsOpen, setPosition, setDimensions } =
@@ -446,11 +454,13 @@ export function Variables({ readOnly = false }: VariablesProps) {
           <span className='shrink-0 text-sm text-[var(--text-primary)]'>Variables</span>
         </div>
         <div className='flex items-center gap-2'>
-          {!readOnly && (
+          {canEdit && (
             <Button
               variant='ghost'
               iconPadding='md'
               className='-m-1.5 max-md:pointer-coarse:m-0 max-md:pointer-coarse:size-11'
+              disabled={Boolean(pausedReason)}
+              disabledReason={pausedReason}
               onClick={(e) => {
                 e.stopPropagation()
                 handleAddVariable()
@@ -491,7 +501,8 @@ export function Variables({ readOnly = false }: VariablesProps) {
                     isCollapsed={collapsedById[variable.id] ?? false}
                     onToggleCollapse={() => toggleCollapsed(variable.id)}
                     onRemove={() => handleRemoveVariable(variable.id)}
-                    readOnly={readOnly}
+                    canEdit={canEdit}
+                    pausedReason={pausedReason}
                   />
 
                   {!(collapsedById[variable.id] ?? false) && (
