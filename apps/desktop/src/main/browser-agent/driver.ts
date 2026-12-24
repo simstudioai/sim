@@ -771,10 +771,17 @@ function instrumentTab(contents: WebContents): void {
     )
   }
   contents.on('audio-state-changed', inScope(pushTabsState))
+  // A load error clears when the next document starts, not when the spinner does: a navigation
+  // started while the error page is still loading never starts the spinner again.
+  contents.on(
+    'did-start-navigation',
+    inScope((_event: unknown, _url: string, isInPlace: boolean, isMainFrame: boolean) => {
+      if (isMainFrame && !isInPlace) session.notePageLoadStarted(contents)
+    })
+  )
   contents.on(
     'did-start-loading',
     inScope(() => {
-      session.notePageLoadStarted(contents)
       pushPageState(contents)
       pushTabsState()
     })
