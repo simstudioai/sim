@@ -43,7 +43,8 @@ export function RoleSelect({
           className='w-24'
         />
       ) : (
-        <span className='flex w-24'>
+        // Ends where a dropdown would, so a list of read-only roles leaves no empty lane after them.
+        <span className='flex w-24 justify-end'>
           <Badge>{label}</Badge>
         </span>
       )}

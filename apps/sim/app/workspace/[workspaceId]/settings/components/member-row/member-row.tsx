@@ -29,14 +29,12 @@ interface MemberRowProps {
    * The muted status, such as `Joined Mar 3` or `Invite pending`, after the email on the second
    * line, so the role and actions keep the row to one line in the 700px column.
    */
-  status?: ReactNode
+  status?: string | null
   /**
    * The role control or read-only role, in a fixed 96px slot after the status so roles line up
    * down the list. Pass `null` to hold the slot empty on a row without one.
    */
   role?: ReactNode
-  /** Replaces the email under the name, such as a person's connected accounts. */
-  detail?: ReactNode
   /**
    * The `primary` one shows as a bordered button (before the role, when there is one) and the rest
    * go in a ⋯ (see `SettingsRowActions`).
@@ -73,7 +71,6 @@ export function MemberRow({
   badges,
   status,
   role,
-  detail,
   actions,
   href,
   reserveActionsLane,
@@ -95,7 +92,7 @@ export function MemberRow({
         {href && reserveActionsLane && <span className={ACTIONS_LANE_CLASS} aria-hidden />}
       </>
     ) : undefined
-  const subtitle = detail ?? (displayName === email ? undefined : email)
+  const subtitle = displayName === email ? undefined : email
   const shared = {
     leading: <Avatar size='sm' name={displayName} src={image ?? null} aria-hidden />,
     title: nameHref ? (
@@ -109,20 +106,8 @@ export function MemberRow({
     ) : (
       displayName
     ),
-    detail:
-      status == null ? (
-        subtitle
-      ) : subtitle == null ? (
-        status
-      ) : (
-        <span className='flex min-w-0 items-center gap-1'>
-          <span className='max-w-full min-w-0 shrink-0 truncate'>{subtitle}</span>
-          <span className='min-w-0 truncate'>
-            {'\u00b7 '}
-            {status}
-          </span>
-        </span>
-      ),
+    // One string, so a clipped line fades at its end with the whole of it in the tooltip.
+    detail: status == null ? subtitle : subtitle == null ? status : `${subtitle} \u00b7 ${status}`,
     textMetadata: metadata,
   }
 

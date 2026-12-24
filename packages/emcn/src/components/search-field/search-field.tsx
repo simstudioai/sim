@@ -6,7 +6,7 @@ import { cn } from '../../lib/cn'
 import { ChipInput, type ChipInputProps } from '../chip-input/chip-input'
 
 const SEARCH_FIELD_WIDTH_CLASS = {
-  menu: 'w-60 max-w-full',
+  menu: 'w-full md:w-60 md:max-w-full',
   fill: 'w-full',
 } as const
 
@@ -19,8 +19,8 @@ interface SearchFieldProps extends Omit<
   /** `Search {noun}…`; also the field's accessible name, without the ellipsis. */
   placeholder: string
   /**
-   * `menu` is the toolbar width (15rem, the menu width); `fill` takes the row
-   * or panel, as in a dialog or side panel.
+   * `menu` is the toolbar width (15rem, the menu width), the whole row on a phone; `fill` takes
+   * the row or panel, as in a dialog or side panel.
    * @default 'fill'
    */
   width?: keyof typeof SEARCH_FIELD_WIDTH_CLASS
