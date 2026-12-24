@@ -760,6 +760,7 @@ function instrumentTab(contents: WebContents): void {
     'did-navigate-in-page',
     'page-title-updated',
     'did-finish-load',
+    'did-start-loading',
     'did-stop-loading',
   ] as const) {
     contents.on(
@@ -775,16 +776,11 @@ function instrumentTab(contents: WebContents): void {
   // started while the error page is still loading never starts the spinner again.
   contents.on(
     'did-start-navigation',
-    inScope((_event: unknown, _url: string, isInPlace: boolean, isMainFrame: boolean) => {
-      if (isMainFrame && !isInPlace) session.notePageLoadStarted(contents)
-    })
-  )
-  contents.on(
-    'did-start-loading',
-    inScope(() => {
-      pushPageState(contents)
-      pushTabsState()
-    })
+    inScope(
+      ({ isMainFrame, isSameDocument }: Electron.WebContentsDidStartNavigationEventParams) => {
+        if (isMainFrame && !isSameDocument) session.notePageLoadStarted(contents)
+      }
+    )
   )
   driverCallbacks?.onSessionStatus(true, scopeId)
 }
