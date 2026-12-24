@@ -68,7 +68,9 @@ import { requestOnOwnConnection } from '@/scripts/e2e-api-request'
  * account settings, the Desktop and Browser settings in a lane that opens every page as Sim
  * Desktop does, and the workflow editor's states (a block in the Editor tab, the block and canvas
  * menus, Variables, the test chat, the deploy dialog, the terminal after a run, and the canvas and
- * its panel on a phone). Captures are named `<area>-<page>-<state>-<theme>-<width>`.
+ * its panel on a phone). It adds, as optional captures, the log details panel and its trace, the
+ * sidebar's menus and collapsed rail, more dialogs, the auth pages past sign-in, and the deployed
+ * chat and invite on a phone. Captures are named `<area>-<page>-<state>-<theme>-<width>`.
  *
  * VISUAL_TOUR_E2E_BUDGET_MS (default 9 minutes, 10 for the stress tour) bounds the tour; pages past
  * it are skipped, which fails the run for a required page.
@@ -167,6 +169,8 @@ const SKILL_NAME = 'triage-ticket'
 const SLACK_CONNECTION_NAME = 'Northwind Slack'
 /** The viewer's own Google Drive account on Organization › Connect. */
 const ORGANIZATION_DRIVE_ACCOUNT = 'avery.chen@northwind-drive.test'
+/** The connected-accounts group's public link id, whose Connect page the owner has already used. */
+const credentialGroupPublicId = generateId()
 const CUSTOM_BLOCK_NAME = 'Enrich account'
 const publicChatIdentifier = `visual-tour-${generateId()}`
 const publicChatWelcome = 'Hi, I can answer questions about Northwind orders.'
@@ -176,6 +180,8 @@ let textFileId: string | undefined
 const textFileName = 'rollout-notes.txt'
 const meetingId = generateId()
 const pausedExecutionId = generateId()
+/** The newest seeded run, whose log carries {@link tracedSpans} for the details panel's Trace tab. */
+const tracedExecutionId = generateId()
 const invitationId = generateId()
 /** The other organization whose invitation the owner opens. */
 const invitingOrganizationId = generateId()
@@ -444,6 +450,8 @@ interface Lane {
   forcedColors?: 'active' | 'none'
   /** Opens every page as Sim Desktop does, with {@link installDesktopBridge}. */
   desktop?: boolean
+  /** Signs in with the sidebar collapsed to its rail. */
+  sidebarCollapsed?: boolean
 }
 
 class SkipError extends Error {}
@@ -749,7 +757,7 @@ function shows(text: string) {
   }
 }
 
-function sessionCookie(value: string) {
+function sessionCookie(value: string, sidebarCollapsed = false) {
   return [
     {
       name: 'better-auth.session_token',
@@ -763,7 +771,7 @@ function sessionCookie(value: string) {
     },
     {
       name: 'sidebar_collapsed',
-      value: '0',
+      value: sidebarCollapsed ? '1' : '0',
       domain: baseUrl.hostname,
       path: '/',
       expires: -1,
@@ -792,7 +800,7 @@ async function newContext(lane: Lane) {
     reducedMotion: 'reduce',
     forcedColors: lane.forcedColors,
     storageState: {
-      cookies: cookie ? sessionCookie(cookie) : [],
+      cookies: cookie ? sessionCookie(cookie, lane.sidebarCollapsed) : [],
       origins: [{ origin: baseUrl.origin, localStorage: [{ name: 'sim-theme', value: 'system' }] }],
     },
   })
@@ -1362,11 +1370,12 @@ async function seedDatabase(): Promise<string> {
         ['completed', 'info', 'webhook'],
       ] as const
     ).entries()) {
+      const traced = index === 0
       await tx`insert into workflow_execution_logs
         (id, workflow_id, workspace_id, execution_id, state_snapshot_id, level, status, trigger, started_at, ended_at, total_duration_ms, execution_data)
-        values (${generateId()}, ${workflowIds[index % 2]}, ${workspaceId}, ${generateId()}, ${snapshotId}, ${level}, ${status}, ${trigger},
+        values (${generateId()}, ${workflowIds[index % 2]}, ${workspaceId}, ${traced ? tracedExecutionId : generateId()}, ${snapshotId}, ${level}, ${status}, ${trigger},
           now() - ${`${index + 1} hours`}::interval, now() - ${`${index + 1} hours`}::interval + interval '2 seconds', 2000,
-          ${tx.json({ finalOutput: { result: 'Visual tour run' }, workflowInput: {}, traceSpans: [] })})`
+          ${tx.json({ finalOutput: { result: 'Visual tour run' }, workflowInput: {}, traceSpans: traced ? tracedSpans() : [] })})`
     }
     for (const [index, name] of ['Customer accounts', LONG_NAME].entries()) {
       await tx`insert into user_table_definitions (id, workspace_id, name, schema, created_by)
@@ -1427,6 +1436,30 @@ async function seedDatabase(): Promise<string> {
     else await seedPublicPages(tx, ownerEmail)
   })
   return signedCookie(sessionToken)
+}
+
+/** A two-second run of the trace view's seeded workflow: its root span over two blocks. */
+function tracedSpans() {
+  const start = Date.now() - 60 * 60_000
+  const at = (offsetMs: number) => new Date(start + offsetMs).toISOString()
+  const span = (id: string, name: string, type: string, from: number, to: number) => ({
+    id,
+    name,
+    type,
+    duration: to - from,
+    startTime: at(from),
+    endTime: at(to),
+    status: 'success',
+  })
+  return [
+    {
+      ...span('run', 'Workflow execution', 'workflow', 0, 2000),
+      children: [
+        span('score', 'Score ticket', 'agent', 0, 1400),
+        span('route', 'Route to queue', 'function', 1400, 2000),
+      ],
+    },
+  ]
 }
 
 /**
@@ -1552,7 +1585,7 @@ async function seedOrganizationDriveAccount(tx: postgres.TransactionSql) {
     status: 'active',
   }
   await tx`insert into credential_group (id, organization_id, public_id, name, options, created_by)
-    values (${groupId}, ${organizationId}, ${generateId()}, 'Connected accounts',
+    values (${groupId}, ${organizationId}, ${credentialGroupPublicId}, 'Connected accounts',
       ${tx.json([option])}, ${ownerId})`
   await tx`insert into resource_policy (id, organization_id, resource_type, resource_id, document)
     values (${generateId()}, ${organizationId}, 'credential_group', ${groupId},
@@ -3285,6 +3318,217 @@ function buildSteps(editorWorkflowId: string | undefined) {
     { area: 'account', page: 'admin', state: 'data', path: '/account/settings/admin', bare: true },
   ]
 
+  const sidebarButton = (page: Page, name: string | RegExp) =>
+    page.locator(SIDEBAR).getByRole('button', { name, exact: typeof name === 'string' })
+  const menuOpen = (page: Page) =>
+    expect(page.getByRole('menu').filter({ visible: true }).first()).toBeVisible()
+  const logDetails = (page: Page) => page.locator('[aria-label="Log details sidebar"]')
+  const logDetailsOpen = async (page: Page) => {
+    await expect(logDetails(page)).toBeVisible({ timeout: 60_000 })
+    await expect(logDetails(page)).toContainText('Customer onboarding')
+  }
+
+  /**
+   * Panels, menus and dialogs the page captures leave closed, and the pages only a link opens.
+   * Optional until a CI run has captured each: a miss is reported, not a failed run.
+   */
+  const coverage: Step[] = (
+    [
+      {
+        area: 'workspace',
+        page: 'log-details',
+        state: 'data',
+        path: `${ws}/logs?executionId=${tracedExecutionId}`,
+        ready: logDetailsOpen,
+      },
+      {
+        area: 'workspace',
+        page: 'log-details-trace',
+        state: 'data',
+        path: `${ws}/logs?executionId=${tracedExecutionId}&tab=trace`,
+        ready: async (page) => {
+          await logDetailsOpen(page)
+          await expect(
+            logDetails(page).getByRole('treeitem').filter({ hasText: 'Route to queue' })
+          ).toBeVisible({ timeout: 60_000 })
+        },
+      },
+      {
+        area: 'state',
+        page: 'menu-workspace-switcher',
+        path: `${ws}/home`,
+        ready: composerReady,
+        act: async (page) => {
+          await sidebarButton(page, 'Switch workspace').click()
+          await menuOpen(page)
+        },
+      },
+      {
+        area: 'state',
+        page: 'menu-account',
+        path: `${ws}/home`,
+        ready: composerReady,
+        act: async (page) => {
+          await sidebarButton(page, 'Avery Chen').click()
+          await menuOpen(page)
+        },
+      },
+      {
+        area: 'state',
+        page: 'menu-help',
+        path: `${ws}/home`,
+        ready: composerReady,
+        act: async (page) => {
+          await sidebarButton(page, /^Help/).click()
+          await menuOpen(page)
+        },
+      },
+      {
+        area: 'state',
+        page: 'dialog-create-workspace',
+        path: `${ws}/home`,
+        ready: composerReady,
+        act: async (page) => {
+          await sidebarButton(page, 'Switch workspace').click()
+          await chooseMenuItem(page, 'New workspace')
+          await expect(page.getByRole('dialog', { name: 'Create workspace' })).toBeVisible()
+        },
+      },
+      {
+        area: 'state',
+        page: 'dialog-upload-documents',
+        path: `${ws}/knowledge/${knowledgeBaseId}`,
+        ready: shows('No documents yet'),
+        act: async (page) => {
+          await page.getByRole('button', { name: 'Upload documents', exact: true }).click()
+          await expect(page.getByRole('dialog', { name: 'Upload documents' })).toBeVisible()
+        },
+      },
+      {
+        area: 'state',
+        page: 'dialog-add-mcp-server',
+        path: `${ws}/settings/mcp`,
+        ready: shows(MCP_SERVER.name),
+        act: async (page) => {
+          await page.getByRole('button', { name: 'Add server', exact: true }).click()
+          await expect(page.getByRole('dialog', { name: 'Add MCP server' })).toBeVisible()
+        },
+      },
+      // Slack's one way to connect in CI is a custom bot: OAuth needs a client the job lacks.
+      {
+        area: 'state',
+        page: 'dialog-connect-integration',
+        path: `${ws}/integrations/slack`,
+        ready: shows(SLACK_CONNECTION_NAME),
+        act: async (page) => {
+          await page.getByRole('button', { name: 'Set up a custom bot', exact: true }).click()
+          await expect(page.getByRole('dialog').filter({ visible: true }).first()).toBeVisible()
+        },
+      },
+      {
+        area: 'settings',
+        page: 'secret-detail',
+        state: 'data',
+        path: `${ws}/settings/secrets`,
+        ready: shows('OPENAI_API_KEY'),
+        act: async (page) => {
+          await page
+            .getByRole('button', { name: 'Actions for OPENAI_API_KEY', exact: true })
+            .click()
+          await chooseMenuItem(page, 'View details')
+          await expect(page).toHaveURL(new RegExp(`${ws}/settings/secrets/[^/?]+`))
+          await shows('OPENAI_API_KEY')(page)
+        },
+      },
+      {
+        area: 'orgsettings',
+        page: 'usage-events',
+        state: 'data',
+        path: `${org}/settings/usage/events`,
+      },
+      // The owner connected Drive through this link, so it says so and writes nothing.
+      {
+        area: 'public',
+        page: 'credential-group-connect',
+        path: `/credential-groups/${credentialGroupPublicId}/connect?provider=google-drive`,
+        bare: true,
+        ready: shows('Google Drive already connected'),
+      },
+    ] satisfies Step[]
+  ).map((step) => ({ ...step, optional: true }))
+
+  /** The sidebar collapsed to its rail, and a rail chip's flyout, in a lane signed in collapsed. */
+  const collapsed: Step[] = inState('collapsed', [
+    { area: 'workspace', page: 'home', path: `${ws}/home`, ready: composerReady },
+    { area: 'org', page: 'home', path: `${org}/home`, ready: composerReady },
+    {
+      area: 'workspace',
+      page: 'tables-rail-flyout',
+      path: `${ws}/tables`,
+      ready: shows('Customer accounts'),
+      act: async (page) => {
+        await page.locator(`aside[aria-label="Workspace sidebar"] a[href="${ws}/tables"]`).hover()
+        await expect(
+          page.getByRole('menu').filter({ visible: true, hasText: 'Customer accounts' })
+        ).toBeVisible()
+      },
+    },
+  ]).map((step) => ({ ...step, optional: true }))
+
+  /**
+   * The auth pages past sign-in and sign-up, signed out. The two-factor code step sets the
+   * pending-challenge cookie, so it runs last in its lane.
+   */
+  const auth: Step[] = (
+    [
+      {
+        area: 'auth',
+        page: 'reset-password',
+        path: `/reset-password?token=${generateShortId()}`,
+        ready: shows('Reset your password'),
+      },
+      {
+        area: 'auth',
+        page: 'reset-password-invalid',
+        path: '/reset-password',
+        ready: shows('This reset link is invalid. Request a new one.'),
+      },
+      {
+        area: 'auth',
+        page: 'sign-in-wrong-password',
+        path: '/login',
+        act: async (page) => {
+          await page.locator('#email').fill(`nobody@${fixtureDomain}`)
+          await page.locator('#password').fill('Not-the-password-1')
+          await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+          await expect(page.getByText('Invalid email or password.')).toBeVisible()
+        },
+      },
+      {
+        area: 'auth',
+        page: 'two-factor-expired',
+        path: '/two-factor',
+        ready: shows('Sign in again'),
+      },
+      {
+        area: 'auth',
+        page: 'two-factor',
+        path: '/two-factor',
+        // The page checks only that the cookie is there; nothing reads its value.
+        setup: (page) =>
+          page.context().addCookies([
+            {
+              name: 'better-auth.two_factor',
+              value: 'visual-tour',
+              domain: baseUrl.hostname,
+              path: '/',
+            },
+          ]),
+        ready: shows('Two-factor authentication'),
+      },
+    ] satisfies Step[]
+  ).map((step) => ({ ...step, signedOut: true, optional: true }))
+
   const errors: Step[] = [
     { area: 'error', page: 'workspace-404', path: `${ws}/visual-tour-missing`, notFound: true },
     { area: 'error', page: 'root-404', path: '/visual-tour-missing', notFound: true },
@@ -3424,7 +3668,14 @@ function buildSteps(editorWorkflowId: string | undefined) {
   return {
     pages: [...inState('data', [...workspace, ...organization]), ...states, ...errors],
     settings: inState('data', [...settings, ...organizationSettings]),
-    records,
+    records: [...records, ...coverage],
+    collapsed,
+    auth,
+    /** The deployed chat and the invite on a phone: the first signed out, the second signed in. */
+    phone: {
+      signedOut: signedOut.filter((step) => step.area === 'public' && step.page === 'chat'),
+      signedIn: standalone.filter((step) => step.page === 'invite'),
+    },
     empty: emptySteps(),
     mobile,
     signedOut,
@@ -4633,6 +4884,10 @@ async function runPagesTour(
       (async () => {
         await runSteps({ theme, width: 1440, cookie: emptyOwnerCookie }, steps.empty)
         await runSteps({ theme, width: 1440, cookie }, [...steps.records, ...steps.standalone])
+        await runSteps({ theme, width: 1440, cookie, sidebarCollapsed: true }, steps.collapsed)
+        await runSteps({ theme, width: 1440, cookie: null }, steps.auth)
+        await runSteps({ theme, width: 390, cookie: null }, steps.phone.signedOut)
+        await runSteps({ theme, width: 390, cookie }, steps.phone.signedIn)
       })(),
     ])
   )
