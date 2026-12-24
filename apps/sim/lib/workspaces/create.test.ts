@@ -43,6 +43,7 @@ const {
 } = workspacesPolicyMockFns
 
 const params = {
+  grants: true,
   userId: 'creator-1',
   observedOrganizationId: 'org-1',
   name: 'Test Workspace',
