@@ -651,7 +651,6 @@
     "apps/sim/app/workspace/[workspaceId]/settings/layout.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/settings/secrets/[credentialId]/page.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/skills/[skillId]/page.tsx": 1,
-    "apps/sim/app/workspace/[workspaceId]/skills/components/skill-fields/skill-fields.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/skills/new/page.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/skills/page.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/tables/[tableId]/components/row-modal/row-modal.tsx": 1,
