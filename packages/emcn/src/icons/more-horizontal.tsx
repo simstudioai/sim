@@ -3,11 +3,6 @@ import type { SVGProps } from 'react'
 /**
  * MoreHorizontal icon component (three horizontal dots)
  *
- * The exact transpose of {@link MoreVertical} about (10.25, 9.75) — same radius,
- * same stroke, same 6-unit spacing. The two are the same glyph rotated 90deg and
- * appear in the same overflow-menu role, so they must match by construction
- * rather than by coincidence.
- *
  * @param props - SVG properties including className, fill, etc.
  */
 export function MoreHorizontal(props: SVGProps<SVGSVGElement>) {

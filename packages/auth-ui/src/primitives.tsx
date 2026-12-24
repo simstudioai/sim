@@ -97,7 +97,7 @@ interface AuthLoaderProps extends HTMLAttributes<HTMLSpanElement> {
   animate?: boolean
 }
 /** Decorative spinner with utility-overridable sizing; the loading region owns announcements. */
-export function AuthLoader({ className, animate = true, ...props }: AuthLoaderProps) {
+function AuthLoader({ className, animate = true, ...props }: AuthLoaderProps) {
   return (
     <span
       {...props}
