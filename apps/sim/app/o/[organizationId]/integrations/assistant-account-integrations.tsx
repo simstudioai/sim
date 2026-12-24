@@ -5,20 +5,16 @@ import { toastError } from '@/lib/api/client/error-toast'
 import type { SearchIntegrationStatus } from '@/lib/api/contracts/knowledge/search-integrations'
 import type { OrganizationAccountsSettings } from '@/lib/api/contracts/organization-accounts'
 import { assistantSearchSourceForProvider } from '@/lib/assistant-actions/providers'
-import { CREDENTIAL_GROUP_ACCOUNTS_PER_PROVIDER_LIMIT } from '@/lib/credential-groups/limits'
 import { assistantAccountOptions } from '@/lib/credential-groups/member-integrations'
 import {
   getCredentialGroupProviderId,
   getCredentialGroupProviderService,
 } from '@/lib/credential-groups/providers'
-import { AccountActionsMenu } from '@/app/o/[organizationId]/integrations/account-actions-menu'
+import { organizationRoutes } from '@/lib/navigation/paths'
+import { serializeIntegrationView } from '@/app/o/[organizationId]/integrations/search-params'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { BrandIcon } from '@/blocks/brand-icon'
-import {
-  useConnectOrganizationAccount,
-  useEnsureOrganizationAccounts,
-  useReconnectPersonalOrganizationAccount,
-} from '@/hooks/queries/organization-accounts'
+import { useEnsureOrganizationAccounts } from '@/hooks/queries/organization-accounts'
 
 interface AssistantAccountIntegrationsProps {
   organizationId: string
@@ -28,7 +24,10 @@ interface AssistantAccountIntegrationsProps {
   admin?: boolean
 }
 
-/** Apps without a Search connector use the same personal enrollment and approval controls. */
+/**
+ * Assistant apps (no Search connector) for the Search sources page: an admin adds one, and each row
+ * opens the app on Connect, where the viewer connects, reconnects or disconnects their own account.
+ */
 export function AssistantAccountIntegrations({
   organizationId,
   search,
@@ -36,8 +35,6 @@ export function AssistantAccountIntegrations({
   policies,
   admin = false,
 }: AssistantAccountIntegrationsProps) {
-  const connect = useConnectOrganizationAccount()
-  const reconnect = useReconnectPersonalOrganizationAccount()
   const ensure = useEnsureOrganizationAccounts()
   const onError = (error: Error) => toastError("Couldn't connect account", error)
   const group = data.credentialGroup
@@ -102,7 +99,6 @@ export function AssistantAccountIntegrations({
           (!source || (policy?.approved === true && policy.available !== false))
         return (
           <ActivityRow
-            readOnly
             key={option.id}
             leading={<BrandIcon icon={service.icon} />}
             title={service.name}
@@ -115,33 +111,9 @@ export function AssistantAccountIntegrations({
                     ? 'No account connected'
                     : 'Connections unavailable'
             }
-            actions={
-              <AccountActionsMenu
-                organizationId={organizationId}
-                integrationName={service.name}
-                accounts={accounts}
-                onConnect={
-                  accounts.length < CREDENTIAL_GROUP_ACCOUNTS_PER_PROVIDER_LIMIT
-                    ? () => connect.mutate({ organizationId, optionId: option.id }, { onError })
-                    : undefined
-                }
-                onReconnect={(credentialId) => reconnect.mutate(credentialId, { onError })}
-                connectionPending={connect.isPending || reconnect.isPending}
-                connecting={
-                  connect.isPending &&
-                  connect.variables !== undefined &&
-                  'optionId' in connect.variables &&
-                  connect.variables.optionId === option.id
-                }
-                connectionReady={ready}
-                reconnectAccountIds={ready ? accounts.map((account) => account.credentialId) : []}
-                permissionAccountIds={
-                  data.assistantProviders.includes(option.provider)
-                    ? accounts.map((account) => account.credentialId)
-                    : []
-                }
-              />
-            }
+            href={serializeIntegrationView(organizationRoutes(organizationId).integrations, {
+              integration: `app:${option.provider}`,
+            })}
           />
         )
       })}

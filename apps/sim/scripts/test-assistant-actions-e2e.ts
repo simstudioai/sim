@@ -764,9 +764,7 @@ try {
       const forgedUrl = new URL(detailUrl)
       forgedUrl.searchParams.set('account', firefliesCredentialId)
       await page.goto(forgedUrl.toString())
-      await expect(
-        page.getByText('This account is no longer connected', { exact: true })
-      ).toBeVisible()
+      await expect(page.getByText('Account not found', { exact: true })).toBeVisible()
       await expect(page.getByRole('button', { name: /^Disconnect / })).toHaveCount(0)
       await expect(page.getByRole('textbox', { name: 'Search tools', exact: true })).toHaveCount(0)
       await sql`update organization_search_integration set approved = false where organization_id = ${organizationId} and connector_type = 'coda'`
@@ -973,8 +971,9 @@ try {
       await page.setViewportSize({ width: 1440, height: 1000 })
     }
   )
-  await check('Personal permissions persist through the real settings route', async () => {
-    await page.goto(`${baseUrl.origin}${root}/integrations/accounts/${credentialId}`, {
+  await check('Personal permissions persist through the account view', async () => {
+    const accountView = new URLSearchParams({ integration: 'source:jira', account: credentialId })
+    await page.goto(`${baseUrl.origin}${root}/integrations?${accountView}`, {
       waitUntil: 'domcontentloaded',
       timeout: 180_000,
     })

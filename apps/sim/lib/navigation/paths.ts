@@ -47,8 +47,6 @@ export function organizationRoutes(organizationId: string) {
     searchChats: `${root}/search/chat`,
     searchChat: (chatId: string) => `${root}/search/chat/${chatId}`,
     integrations: `${root}/integrations`,
-    accountToolPermissions: (credentialId: string) =>
-      `${root}/integrations/accounts/${encodeURIComponent(credentialId)}`,
     memberSecrets: `${root}/integrations/secrets`,
     simLinks: `${root}/links`,
     meetings: `${root}/meetings`,
