@@ -15,8 +15,6 @@ import {
   type ChipDropdownOption,
   cn,
   type ComboboxOption,
-  MENU_STYLES,
-  OverflowText,
   toast,
 } from '@sim/emcn'
 import { Workflow } from '@sim/emcn/icons'
@@ -32,13 +30,6 @@ import type { WorkflowLogRow, WorkflowLogSummary } from '@/lib/api/contracts/log
 import { dollarsToCredits } from '@/lib/billing/credits/conversion'
 import { hasActiveFilters } from '@/lib/logs/filters'
 import { getTriggerOptions } from '@/lib/logs/get-trigger-options'
-import { type ParsedFilter, parseQuery } from '@/lib/logs/query-parser'
-import {
-  type FolderData,
-  SearchSuggestions,
-  type TriggerData,
-  type WorkflowData,
-} from '@/lib/logs/search-suggestions'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { DateRangeFilter } from '@/app/workspace/[workspaceId]/components/date-range-filter'
 import {
@@ -60,7 +51,6 @@ import { copyWithToast } from '@/app/workspace/[workspaceId]/components/row-acti
 import { getLogsRefreshAction } from '@/app/workspace/[workspaceId]/logs/components/log-refresh-action'
 import { LOG_COLUMNS } from '@/app/workspace/[workspaceId]/logs/constants'
 import { useLogFilters } from '@/app/workspace/[workspaceId]/logs/hooks/use-log-filters'
-import { useSearchState } from '@/app/workspace/[workspaceId]/logs/hooks/use-search-state'
 import {
   executionIdParam,
   executionIdWriteOptions,
@@ -69,7 +59,6 @@ import {
   logFilterUrlKeys,
   logSortParams,
 } from '@/app/workspace/[workspaceId]/logs/search-params'
-import type { Suggestion } from '@/app/workspace/[workspaceId]/logs/types'
 import { useRegisterGlobalCommands } from '@/app/workspace/[workspaceId]/providers/global-commands-provider'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { useFolderMap, useFolders } from '@/hooks/queries/folders'
@@ -83,7 +72,7 @@ import {
   useNewLogCount,
   useRetryExecution,
 } from '@/hooks/queries/logs'
-import { useWorkflowMap, useWorkflows } from '@/hooks/queries/workflows'
+import { useWorkflows } from '@/hooks/queries/workflows'
 import { useContextMenu } from '@/hooks/use-context-menu'
 import { useDebounce } from '@/hooks/use-debounce'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
@@ -697,7 +686,6 @@ export default function Logs() {
     </>
   )
 
-  const { data: allWorkflows = {} } = useWorkflowMap(workspaceId)
   const { data: folders = {} } = useFolderMap(workspaceId)
 
   /**
@@ -736,176 +724,6 @@ export default function Logs() {
     <QueryLoadError query={logsQuery} fallback="Couldn't load logs" />
   )
 
-  const workflowsData = useMemo<WorkflowData[]>(
-    () =>
-      Object.values(allWorkflows).map((w) => ({
-        id: w.id,
-        name: w.name,
-        description: w.description,
-      })),
-    [allWorkflows]
-  )
-  const foldersData = useMemo<FolderData[]>(
-    () => Object.values(folders).map((f) => ({ id: f.id, name: f.name })),
-    [folders]
-  )
-  const triggersData = useMemo<TriggerData[]>(
-    () => getTriggerOptions().map((t) => ({ value: t.value, label: t.label, color: t.color })),
-    []
-  )
-  const suggestionEngine = useMemo(
-    () => new SearchSuggestions(workflowsData, foldersData, triggersData, canViewCost),
-    [workflowsData, foldersData, triggersData, canViewCost]
-  )
-
-  const handleFiltersChange = useCallback(
-    (filters: ParsedFilter[], textSearch: string) => {
-      const filterStrings = filters.map(
-        (f) => `${f.field}:${f.operator !== '=' ? f.operator : ''}${f.originalValue}`
-      )
-      const fullQuery = [...filterStrings, textSearch].filter(Boolean).join(' ')
-      setUrlSearchQuery(fullQuery)
-    },
-    [setUrlSearchQuery]
-  )
-
-  const getSuggestions = useCallback(
-    (input: string) => suggestionEngine.getSuggestions(input),
-    [suggestionEngine]
-  )
-
-  const {
-    appliedFilters,
-    currentInput,
-    textSearch,
-    isOpen: isSuggestionsOpen,
-    suggestions,
-    sections,
-    highlightedIndex,
-    highlightedBadgeIndex,
-    inputRef: searchInputRef,
-    dropdownRef: searchDropdownRef,
-    handleInputChange: handleSearchInputChange,
-    handleSuggestionSelect,
-    handleKeyDown: handleSearchKeyDown,
-    handleFocus: handleSearchFocus,
-    handleBlur: handleSearchBlur,
-    removeBadge,
-    clearAll: clearSearch,
-    setHighlightedIndex,
-    initializeFromQuery,
-  } = useSearchState({
-    onFiltersChange: handleFiltersChange,
-    getSuggestions,
-  })
-
-  const lastExternalSearchValue = useRef<string | undefined>(undefined)
-  useEffect(() => {
-    if (urlSearchQuery === lastExternalSearchValue.current) return
-    const isMount = lastExternalSearchValue.current === undefined
-    lastExternalSearchValue.current = urlSearchQuery
-    // On mount with no initial query, skip the no-op parse
-    if (isMount && !urlSearchQuery) return
-    const parsed = parseQuery(urlSearchQuery)
-    initializeFromQuery(parsed.textSearch, parsed.filters)
-  }, [urlSearchQuery, initializeFromQuery])
-
-  useEffect(() => {
-    if (!isSuggestionsOpen || highlightedIndex < 0) return
-    const container = searchDropdownRef.current
-    const el = container?.querySelector(`[data-index="${highlightedIndex}"]`)
-    if (container && el) {
-      el.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-    }
-  }, [isSuggestionsOpen, highlightedIndex])
-
-  const suggestionsDropdown = useMemo(() => {
-    if (!isSuggestionsOpen || suggestions.length === 0) return undefined
-    const suggestionType =
-      sections.length > 0 ? 'multi-section' : (suggestions[0]?.category ?? null)
-
-    return (
-      <div className={cn('max-h-96 overflow-y-auto', MENU_STYLES.padding)}>
-        {sections.length > 0 ? (
-          <div>
-            {suggestions[0]?.category === 'show-all' && (
-              <SuggestionButton
-                suggestion={suggestions[0]}
-                index={0}
-                highlighted={highlightedIndex === 0}
-                onHover={setHighlightedIndex}
-                onSelect={handleSuggestionSelect}
-              />
-            )}
-            {sections.map((section) => (
-              <div key={section.title}>
-                <div className={MENU_STYLES.heading}>{section.title}</div>
-                {section.suggestions.map((suggestion) => {
-                  if (suggestion.category === 'show-all') return null
-                  const index = suggestions.indexOf(suggestion)
-                  return (
-                    <SuggestionButton
-                      key={suggestion.id}
-                      suggestion={suggestion}
-                      index={index}
-                      highlighted={index === highlightedIndex}
-                      onHover={setHighlightedIndex}
-                      onSelect={handleSuggestionSelect}
-                      showCategory
-                    />
-                  )
-                })}
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div>
-            {suggestionType === 'filters' && (
-              <div className={MENU_STYLES.heading}>Suggested filters</div>
-            )}
-            {suggestions.map((suggestion, index) => (
-              <SuggestionButton
-                key={suggestion.id}
-                suggestion={suggestion}
-                index={index}
-                highlighted={index === highlightedIndex}
-                onHover={setHighlightedIndex}
-                onSelect={handleSuggestionSelect}
-              />
-            ))}
-          </div>
-        )}
-      </div>
-    )
-  }, [
-    isSuggestionsOpen,
-    suggestions,
-    sections,
-    highlightedIndex,
-    setHighlightedIndex,
-    handleSuggestionSelect,
-  ])
-
-  const searchTags = useMemo(
-    () => [
-      ...appliedFilters.map((f, i) => ({
-        label: f.field,
-        value: `${f.operator !== '=' ? f.operator : ''}${f.originalValue}`,
-        onRemove: () => removeBadge(i),
-      })),
-      ...(textSearch
-        ? [
-            {
-              label: 'search',
-              value: textSearch,
-              onRemove: () => handleFiltersChange(appliedFilters, ''),
-            },
-          ]
-        : []),
-    ],
-    [appliedFilters, textSearch, removeBadge, handleFiltersChange]
-  )
-
   const sortConfig = useMemo<SortConfig>(
     () => ({
       options: [
@@ -923,32 +741,11 @@ export default function Logs() {
 
   const searchConfig = useMemo<SearchConfig>(
     () => ({
-      value: currentInput,
-      onChange: handleSearchInputChange,
+      value: urlSearchQuery,
+      onChange: setUrlSearchQuery,
       placeholder: 'Search logs…',
-      inputRef: searchInputRef,
-      onKeyDown: handleSearchKeyDown,
-      onFocus: handleSearchFocus,
-      onBlur: handleSearchBlur,
-      tags: searchTags.length > 0 ? searchTags : undefined,
-      highlightedTagIndex: highlightedBadgeIndex,
-      onClearAll: clearSearch,
-      dropdown: suggestionsDropdown,
-      dropdownRef: searchDropdownRef,
     }),
-    [
-      currentInput,
-      handleSearchInputChange,
-      searchInputRef,
-      handleSearchKeyDown,
-      handleSearchFocus,
-      handleSearchBlur,
-      searchTags,
-      highlightedBadgeIndex,
-      clearSearch,
-      suggestionsDropdown,
-      searchDropdownRef,
-    ]
+    [urlSearchQuery, setUrlSearchQuery]
   )
 
   const refreshAction = getLogsRefreshAction({
@@ -1222,52 +1019,5 @@ function LogsFilterPanel({ searchQuery, onSearchQueryChange }: LogsFilterPanelPr
         </Chip>
       )}
     </ResourceFilterPanel>
-  )
-}
-
-function SuggestionButton({
-  suggestion,
-  index,
-  highlighted,
-  onHover,
-  onSelect,
-  showCategory,
-}: {
-  suggestion: Suggestion
-  index: number
-  highlighted: boolean
-  onHover: (i: number) => void
-  onSelect: (s: Suggestion) => void
-  showCategory?: boolean
-}) {
-  return (
-    <button
-      type='button'
-      data-index={index}
-      className={cn(
-        MENU_STYLES.rowLayout,
-        MENU_STYLES.sizes.md.className,
-        'w-full justify-between text-left text-[var(--text-primary)] outline-none',
-        highlighted &&
-          'bg-[var(--surface-hover)] forced-colors:outline-2 forced-colors:-outline-offset-2 forced-colors:outline-[Highlight] forced-colors:outline-solid'
-      )}
-      onMouseEnter={() => onHover(index)}
-      onMouseDown={(e) => {
-        e.preventDefault()
-        onSelect(suggestion)
-      }}
-    >
-      <OverflowText label={suggestion.label} className='flex-1' />
-      {showCategory && suggestion.value !== suggestion.label && (
-        <div className='shrink-0 font-mono text-caption text-[var(--text-muted)]'>
-          {suggestion.category === 'workflow' || suggestion.category === 'folder'
-            ? `${suggestion.category}:`
-            : ''}
-        </div>
-      )}
-      {!showCategory && suggestion.description && (
-        <div className='shrink-0 text-caption text-[var(--text-muted)]'>{suggestion.value}</div>
-      )}
-    </button>
   )
 }

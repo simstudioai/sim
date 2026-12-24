@@ -64,26 +64,13 @@ export interface SortConfig {
 export type FilterTag =
   { label: string; onRemove: () => void } | { label: string; onOpen: () => void }
 
-interface SearchTag {
-  label: string
-  value: string
-  onRemove: () => void
-}
-
 export interface SearchConfig {
   value: string
   maxLength?: number
   onChange: (value: string) => void
   placeholder?: string
-  inputRef?: React.RefObject<HTMLInputElement | null>
   onKeyDown?: (e: React.KeyboardEvent<HTMLInputElement>) => void
-  onFocus?: () => void
-  onBlur?: () => void
-  tags?: SearchTag[]
-  highlightedTagIndex?: number | null
   onClearAll?: () => void
-  dropdown?: ReactNode
-  dropdownRef?: React.RefObject<HTMLDivElement | null>
 }
 
 /**
@@ -343,40 +330,22 @@ const SearchSection = memo(function SearchSection({ search }: SearchSectionProps
   return (
     <div
       className={cn(
-        'relative flex min-w-0 flex-1 max-md:pointer-coarse:min-h-11',
+        'flex min-w-0 flex-1 max-md:pointer-coarse:min-h-11',
         chipGeometryClass,
         chipFieldSurfaceClass
       )}
     >
       {SEARCH_ICON}
-      <div className='flex min-w-0 flex-1 [scrollbar-width:none] items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden'>
-        {search.tags?.map((tag, i) => (
-          <Chip
-            key={`${tag.label}-${tag.value}`}
-            rightIcon={X}
-            onClick={tag.onRemove}
-            active={search.highlightedTagIndex === i}
-            className='h-6 max-w-[280px] shrink-0'
-          >
-            <FloatingOverflowText label={`${tag.label}: ${tag.value}`} className='block'>
-              {tag.label}: {tag.value}
-            </FloatingOverflowText>
-          </Chip>
-        ))}
-        <input
-          ref={search.inputRef}
-          type='text'
-          value={search.value}
-          maxLength={search.maxLength}
-          onChange={(e) => search.onChange(e.target.value)}
-          onKeyDown={search.onKeyDown}
-          onFocus={search.onFocus}
-          onBlur={search.onBlur}
-          placeholder={search.tags?.length ? '' : (search.placeholder ?? 'Search…')}
-          className={cn(chipFieldTextClass, 'min-w-[80px] flex-1 bg-transparent')}
-        />
-      </div>
-      {search.tags?.length || search.value ? (
+      <input
+        type='text'
+        value={search.value}
+        maxLength={search.maxLength}
+        onChange={(e) => search.onChange(e.target.value)}
+        onKeyDown={search.onKeyDown}
+        placeholder={search.placeholder ?? 'Search…'}
+        className={cn(chipFieldTextClass, 'min-w-[80px] flex-1 bg-transparent')}
+      />
+      {search.value ? (
         <button
           type='button'
           aria-label='Clear search'
@@ -386,17 +355,6 @@ const SearchSection = memo(function SearchSection({ search }: SearchSectionProps
           <X className='size-3.5' />
         </button>
       ) : null}
-      {search.dropdown && (
-        <div
-          ref={search.dropdownRef}
-          className={cn(
-            'absolute top-full left-0 z-[var(--z-dropdown)] mt-1.5 w-full',
-            MENU_STYLES.surface
-          )}
-        >
-          {search.dropdown}
-        </div>
-      )}
     </div>
   )
 })
