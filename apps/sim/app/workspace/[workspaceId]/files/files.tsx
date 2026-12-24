@@ -765,10 +765,7 @@ function FilesContent() {
               size: {
                 label: totalSize > 0 ? formatFileSize(totalSize) : null,
               },
-              type: {
-                icon: FOLDER_ICON,
-                label: FOLDER_TYPE_LABEL,
-              },
+              type: { label: FOLDER_TYPE_LABEL },
               created: timeCell(folder.createdAt),
               owner: ownerCell(folder.userId, membersById),
               updated: timeCell(folder.updatedAt),
@@ -801,10 +798,7 @@ function FilesContent() {
             size: {
               label: formatFileSize(file.size),
             },
-            type: {
-              icon: <Icon className='size-3.5' />,
-              label: typeLabelOf(file),
-            },
+            type: { label: typeLabelOf(file) },
             created: timeCell(file.uploadedAt),
             owner: ownerCell(file.uploadedBy, membersById),
             updated: timeCell(file.updatedAt),
