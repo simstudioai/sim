@@ -805,6 +805,8 @@ const MAX_GRAPH_DEPTH = 64
 /** A graph node's text is cut to this length, and a longer image link is dropped, so a full graph stays small. */
 const GRAPH_TEXT_MAX_LENGTH = 120
 const GRAPH_IMAGE_MAX_LENGTH = 1024
+/** The longest valid email address (RFC 5321), so a malformed stored address can't bloat the graph. */
+const GRAPH_EMAIL_MAX_LENGTH = 320
 
 type PeopleGraphPerson = PeopleGraph['people'][number]
 
@@ -838,7 +840,7 @@ export async function getPeopleGraph(
     ),
     ${profileRelations(sql`ranked`)}
     SELECT p.id AS "memberId", p.manager_id AS "managerId", left(p.name, ${GRAPH_TEXT_MAX_LENGTH}) AS name,
-      p.email, left(p.title, ${GRAPH_TEXT_MAX_LENGTH}) AS title,
+      left(p.email, ${GRAPH_EMAIL_MAX_LENGTH}) AS email, left(p.title, ${GRAPH_TEXT_MAX_LENGTH}) AS title,
       left(p.department, ${GRAPH_TEXT_MAX_LENGTH}) AS department,
       left(p.location, ${GRAPH_TEXT_MAX_LENGTH}) AS location,
       CASE WHEN length(p.image) <= ${GRAPH_IMAGE_MAX_LENGTH} THEN p.image END AS image,
