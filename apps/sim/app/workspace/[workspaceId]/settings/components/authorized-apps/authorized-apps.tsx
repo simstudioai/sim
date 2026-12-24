@@ -7,12 +7,14 @@ import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
 import { summarizeOAuthAccess } from '@/lib/auth/oauth-provider'
+import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state/constants'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { useAuthorizedApps, useRevokeAuthorizedApp } from '@/hooks/queries/oauth-provider'
+import { useDebounce } from '@/hooks/use-debounce'
 
 interface AuthorizedAppsProps {
   onBack: () => void
@@ -25,7 +27,8 @@ interface AuthorizedAppsProps {
  */
 export function AuthorizedApps({ onBack }: AuthorizedAppsProps) {
   const [searchTerm, setSearchTerm] = useSettingsSearch()
-  const apps = useAuthorizedApps(searchTerm.trim())
+  const search = useDebounce(searchTerm, SEARCH_DEBOUNCE_MS).trim()
+  const apps = useAuthorizedApps(search)
   const revoke = useRevokeAuthorizedApp()
   const [pendingRevokeClientId, setPendingRevokeClientId] = useState<string | null>(null)
 
@@ -59,7 +62,7 @@ export function AuthorizedApps({ onBack }: AuthorizedAppsProps) {
         {apps.error && (loadBlocked || !apps.isFetchNextPageError) && (
           <QueryLoadError query={apps} fallback="Couldn't load authorized apps" />
         )}
-        {loadBlocked || apps.isPending ? null : list.length === 0 && searchTerm.trim() ? (
+        {loadBlocked || apps.isPending ? null : list.length === 0 && search ? (
           <EmptyLine>No matching apps</EmptyLine>
         ) : (
           <>

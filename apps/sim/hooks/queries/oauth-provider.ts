@@ -1,4 +1,10 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import {
   type AuthorizedAppsPage,
@@ -34,6 +40,7 @@ export function useAuthorizedApps(search = '', { enabled = true }: UseAuthorized
     initialPageParam: null as string | null,
     getNextPageParam: (page: AuthorizedAppsPage) => page.nextCursor ?? undefined,
     staleTime: AUTHORIZED_APPS_STALE_TIME,
+    placeholderData: keepPreviousData,
   })
 }
 
