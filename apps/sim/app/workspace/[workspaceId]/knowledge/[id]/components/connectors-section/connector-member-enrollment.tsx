@@ -34,24 +34,24 @@ export function ConnectorMemberEnrollment({
 
   return (
     <ActivityRow
-        readOnly
-        flush
-        title={title}
-        actions={
-          action ? (
-            <Chip
-              disabled={enrollment.isPending}
-              onClick={() =>
-                enrollment.mutate(
-                  { knowledgeBaseId, connectorId, directOAuth: isSearchIndex },
-                  { onError: (error) => toastError("Couldn't connect your account", error) }
-                )
-              }
-            >
-              {action}
-            </Chip>
-          ) : undefined
-        }
-      />
+      readOnly
+      flush
+      title={title}
+      actions={
+        action ? (
+          <Chip
+            disabled={enrollment.isPending}
+            onClick={() =>
+              enrollment.mutate(
+                { knowledgeBaseId, connectorId, directOAuth: isSearchIndex },
+                { onError: (error) => toastError("Couldn't connect your account", error) }
+              )
+            }
+          >
+            {action}
+          </Chip>
+        ) : undefined
+      }
+    />
   )
 }

@@ -62,123 +62,122 @@ export function ConnectorDocuments({
 
   return (
     <div className='flex flex-col gap-4'>
-        {showToolbar && (
-          <div className='flex items-center gap-2'>
-            {searchControl && (
-              <SearchField
-                placeholder='Search documents…'
-                value={searchControl.value}
-                onChange={searchControl.onChange}
-                className='min-w-0 flex-1'
-              />
-            )}
-            <ConnectorDocumentStatusFilter
-              filter={filter}
-              onFilterChange={onFilterChange}
-              counts={counts}
-              isLoading={isLoading}
+      {showToolbar && (
+        <div className='flex items-center gap-2'>
+          {searchControl && (
+            <SearchField
+              placeholder='Search documents…'
+              value={searchControl.value}
+              onChange={searchControl.onChange}
+              className='min-w-0 flex-1'
             />
-          </div>
-        )}
-        <div className='flex flex-col gap-0.5'>
-          {query.isError && (blocked || !query.isFetchNextPageError) && (
-            <QueryLoadError query={query} fallback="Couldn't load documents" />
           )}
-          {blocked || isLoading ? null : visibleDocumentCount === 0 ? (
-            <EmptyLine>
-              {search?.trim()
-                ? 'No matching documents'
-                : filter === 'excluded'
-                  ? 'No excluded documents'
-                  : filter === 'failed'
-                    ? 'No failed documents'
-                    : filter === 'skipped'
-                      ? 'No skipped documents'
-                      : 'No documents yet'}
-            </EmptyLine>
-          ) : (
-            documents.map((doc) => (
-              <ActivityRow
-                readOnly
-                flush
-                key={doc.id}
-                title={doc.filename}
-                detail={
-                  getDocumentIndexingStatus(doc) === 'failed'
-                    ? 'Indexing failed'
-                    : getDocumentIndexingStatus(doc) === 'skipped'
-                      ? doc.processingError
-                        ? `Skipped · ${doc.processingError}`
-                        : 'Skipped'
-                      : doc.processingStatus === 'pending'
-                        ? 'Waiting to index'
-                        : doc.processingStatus === 'processing'
-                          ? 'Indexing'
-                          : undefined
-                }
-                actions={
-                  <SettingsRowActions
-                    subject={doc.filename}
-                    actions={[
-                      ...(getDocumentIndexingStatus(doc) === 'failed' && !doc.userExcluded
-                        ? [
-                            {
-                              label: 'Retry indexing',
-                              icon: RefreshCw,
-                              primary: true,
-                              disabled: isRecoveryPending,
-                              onSelect: () =>
-                                retryMutation.mutate(
-                                  {
-                                    knowledgeBaseId,
-                                    documentId: doc.id,
-                                    updates: { retryProcessing: true },
-                                  },
-                                  {
-                                    onError: (error) =>
-                                      toastError("Couldn't retry indexing", error),
-                                  }
-                                ),
-                            },
-                          ]
-                        : []),
-                      ...(doc.sourceUrl ? [openLinkAction(doc.sourceUrl, 'Open source')] : []),
-                      {
-                        label: doc.userExcluded ? 'Restore' : 'Exclude',
-                        icon: doc.userExcluded ? Undo : Ban,
-                        primary: doc.userExcluded,
-                        disabled: isRecoveryPending,
-                        onSelect: () => {
-                          const mutation = doc.userExcluded ? restoreMutation : excludeMutation
-                          mutation.mutate(
-                            { knowledgeBaseId, connectorId, documentIds: [doc.id] },
-                            {
-                              onError: (error) =>
-                                toastError(
-                                  doc.userExcluded
-                                    ? "Couldn't restore the document"
-                                    : "Couldn't exclude the document",
-                                  error
-                                ),
-                            }
-                          )
-                        },
-                      },
-                    ]}
-                  />
-                }
-              />
-            ))
-          )}
-          <SettingsListPagination
-            hasNextPage={!isLoading && hasMoreVisibleDocuments}
-            isFetchingNextPage={isFetchingNextPage}
-            isFetchNextPageError={query.isFetchNextPageError}
-            error={query.error}
-            fetchNextPage={fetchNextPage}
-            fallback="Couldn't load more documents"
+          <ConnectorDocumentStatusFilter
+            filter={filter}
+            onFilterChange={onFilterChange}
+            counts={counts}
+            isLoading={isLoading}
           />
         </div>
+      )}
+      <div className='flex flex-col gap-0.5'>
+        {query.isError && (blocked || !query.isFetchNextPageError) && (
+          <QueryLoadError query={query} fallback="Couldn't load documents" />
+        )}
+        {blocked || isLoading ? null : visibleDocumentCount === 0 ? (
+          <EmptyLine>
+            {search?.trim()
+              ? 'No matching documents'
+              : filter === 'excluded'
+                ? 'No excluded documents'
+                : filter === 'failed'
+                  ? 'No failed documents'
+                  : filter === 'skipped'
+                    ? 'No skipped documents'
+                    : 'No documents yet'}
+          </EmptyLine>
+        ) : (
+          documents.map((doc) => (
+            <ActivityRow
+              readOnly
+              flush
+              key={doc.id}
+              title={doc.filename}
+              detail={
+                getDocumentIndexingStatus(doc) === 'failed'
+                  ? 'Indexing failed'
+                  : getDocumentIndexingStatus(doc) === 'skipped'
+                    ? doc.processingError
+                      ? `Skipped · ${doc.processingError}`
+                      : 'Skipped'
+                    : doc.processingStatus === 'pending'
+                      ? 'Waiting to index'
+                      : doc.processingStatus === 'processing'
+                        ? 'Indexing'
+                        : undefined
+              }
+              actions={
+                <SettingsRowActions
+                  subject={doc.filename}
+                  actions={[
+                    ...(getDocumentIndexingStatus(doc) === 'failed' && !doc.userExcluded
+                      ? [
+                          {
+                            label: 'Retry indexing',
+                            icon: RefreshCw,
+                            primary: true,
+                            disabled: isRecoveryPending,
+                            onSelect: () =>
+                              retryMutation.mutate(
+                                {
+                                  knowledgeBaseId,
+                                  documentId: doc.id,
+                                  updates: { retryProcessing: true },
+                                },
+                                {
+                                  onError: (error) => toastError("Couldn't retry indexing", error),
+                                }
+                              ),
+                          },
+                        ]
+                      : []),
+                    ...(doc.sourceUrl ? [openLinkAction(doc.sourceUrl, 'Open source')] : []),
+                    {
+                      label: doc.userExcluded ? 'Restore' : 'Exclude',
+                      icon: doc.userExcluded ? Undo : Ban,
+                      primary: doc.userExcluded,
+                      disabled: isRecoveryPending,
+                      onSelect: () => {
+                        const mutation = doc.userExcluded ? restoreMutation : excludeMutation
+                        mutation.mutate(
+                          { knowledgeBaseId, connectorId, documentIds: [doc.id] },
+                          {
+                            onError: (error) =>
+                              toastError(
+                                doc.userExcluded
+                                  ? "Couldn't restore the document"
+                                  : "Couldn't exclude the document",
+                                error
+                              ),
+                          }
+                        )
+                      },
+                    },
+                  ]}
+                />
+              }
+            />
+          ))
+        )}
+        <SettingsListPagination
+          hasNextPage={!isLoading && hasMoreVisibleDocuments}
+          isFetchingNextPage={isFetchingNextPage}
+          isFetchNextPageError={query.isFetchNextPageError}
+          error={query.error}
+          fetchNextPage={fetchNextPage}
+          fallback="Couldn't load more documents"
+        />
       </div>
+    </div>
   )
 }

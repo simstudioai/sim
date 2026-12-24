@@ -138,35 +138,35 @@ function ReviewRow({ workspaceId, document, dateLabel, answers }: ReviewRowProps
 
   return (
     <ActivityRow
-        readOnly
-        flush
-        title={document.filename}
-        detail={when ? `${document.knowledgeBaseName} · ${when}` : document.knowledgeBaseName}
-        actions={
-          <SettingsRowActions
-            subject={document.filename}
-            actions={answers.map((kind) => ({
-              label:
-                answer.isPending && answer.variables?.answer === kind
-                  ? ANSWER_LABELS[kind].pending
-                  : ANSWER_LABELS[kind].idle,
-              icon: ANSWER_LABELS[kind].icon,
-              primary: kind !== 'remove',
-              destructive: kind === 'remove',
-              disabled: answer.isPending,
-              onSelect: () =>
-                answer.mutate(
-                  {
-                    workspaceId,
-                    knowledgeBaseId: document.knowledgeBaseId,
-                    answer: kind,
-                    documentIds: [document.id],
-                  },
-                  { onError: (error) => toastError("Couldn't save your answer", error) }
-                ),
-            }))}
-          />
-        }
-      />
+      readOnly
+      flush
+      title={document.filename}
+      detail={when ? `${document.knowledgeBaseName} · ${when}` : document.knowledgeBaseName}
+      actions={
+        <SettingsRowActions
+          subject={document.filename}
+          actions={answers.map((kind) => ({
+            label:
+              answer.isPending && answer.variables?.answer === kind
+                ? ANSWER_LABELS[kind].pending
+                : ANSWER_LABELS[kind].idle,
+            icon: ANSWER_LABELS[kind].icon,
+            primary: kind !== 'remove',
+            destructive: kind === 'remove',
+            disabled: answer.isPending,
+            onSelect: () =>
+              answer.mutate(
+                {
+                  workspaceId,
+                  knowledgeBaseId: document.knowledgeBaseId,
+                  answer: kind,
+                  documentIds: [document.id],
+                },
+                { onError: (error) => toastError("Couldn't save your answer", error) }
+              ),
+          }))}
+        />
+      }
+    />
   )
 }

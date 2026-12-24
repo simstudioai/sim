@@ -1,7 +1,8 @@
 'use client'
 
 import { createContext, type ReactNode, useContext } from 'react'
-import { cn, focusRingOutsetClass, Spinner } from '@sim/emcn'
+import { Spinner } from '@sim/emcn'
+import { QueryLoadError } from '@/components/resource-states'
 import { SettingsGuardedLink } from '@/components/settings/settings-guarded-link'
 import { ApiClientError } from '@/lib/api/client/errors'
 import { useSession } from '@/lib/auth/client'
@@ -67,16 +68,7 @@ export function OrganizationSecretInputHost({
   if (sourceQuery.isError)
     return renderContent(
       null,
-      <p role='status'>
-        Couldn't load Generic secrets.{' '}
-        <button
-          type='button'
-          className={cn('rounded-sm underline', focusRingOutsetClass)}
-          onClick={() => void sourceQuery.refetch()}
-        >
-          Try again
-        </button>
-      </p>
+      <QueryLoadError inline query={sourceQuery} fallback="Couldn't load Generic secrets" />
     )
 
   const source = sourceQuery.data?.source

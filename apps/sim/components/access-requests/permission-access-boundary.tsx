@@ -5,6 +5,7 @@ import { Chip } from '@sim/emcn'
 import { useParams, useRouter } from 'next/navigation'
 import { RequestAccessAction } from '@/components/access-requests/request-access-action'
 import { EmptyState } from '@/components/empty-state/empty-state'
+import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui/loading-status'
 import { isApiClientError } from '@/lib/api/client/errors'
 import {
@@ -83,11 +84,10 @@ export function PermissionAccessBoundary({
     !isApiClientError(policy.error) || (policy.error.status >= 500 && policy.error.status < 600)
   if (policy.isError && (!policy.data || !transientPolicyError)) {
     return (
-      <EmptyState
-        title="Couldn't check access"
-        description={policy.error.message}
-        action={withNavigationAction(<Chip onClick={() => void policy.refetch()}>Try again</Chip>)}
-      />
+      <>
+        <QueryLoadError query={policy} fallback="Couldn't check access" />
+        {navigationAction}
+      </>
     )
   }
   if (!blocked) {
@@ -105,13 +105,10 @@ export function PermissionAccessBoundary({
   }
   if (discovery.isError) {
     return (
-      <EmptyState
-        title="Couldn't check access"
-        description={discovery.error.message}
-        action={withNavigationAction(
-          <Chip onClick={() => void discovery.refetch()}>Try again</Chip>
-        )}
-      />
+      <>
+        <QueryLoadError query={discovery} fallback="Couldn't check access" />
+        {navigationAction}
+      </>
     )
   }
   if (entry?.state === 'allowed') {

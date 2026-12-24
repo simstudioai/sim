@@ -1,8 +1,10 @@
 'use client'
 
 import { ChipLink } from '@sim/emcn'
+import { QueryLoadError } from '@/components/resource-states'
 import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
+import { readableData } from '@/lib/api/client/errors'
 import { formatCreditsLabel } from '@/lib/billing/credits/conversion'
 import { useUsageSummary } from '@/hooks/queries/usage-logs'
 
@@ -21,14 +23,16 @@ interface CreditUsageSectionProps {
 export function CreditUsageSection({
   href = '/account/settings/billing/credit-usage',
 }: CreditUsageSectionProps) {
-  const { data: totalCredits, isPending, isError } = useUsageSummary(SUMMARY_PERIOD)
+  const summary = useUsageSummary(SUMMARY_PERIOD)
+  const totalCredits = readableData(summary)
 
   return (
     <SettingsSection label='Credit usage'>
+      {summary.isError && <QueryLoadError query={summary} fallback="Couldn't load credit usage" />}
       <SettingsRow label='Last 30 days'>
-        {!isPending && !isError && (
+        {totalCredits !== undefined && (
           <span className='text-sm text-[var(--text-primary)]'>
-            {formatCreditsLabel(totalCredits ?? 0)}
+            {formatCreditsLabel(totalCredits)}
           </span>
         )}
         <ChipLink variant='border-shadow' href={href}>
