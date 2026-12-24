@@ -157,6 +157,11 @@ const DELETED_ORGANIZATION_CHAT_TITLE = 'Vendor shortlist'
 const PUBLISHED_MCP_SERVER_NAME = 'Support tools'
 const SANDBOX_NAME = 'data-science'
 const FORK_NAME = 'Northwind operations staging'
+/** The workspace's own skill, listed beside the built-in ones every workspace has. */
+const SKILL_NAME = 'triage-ticket'
+/** The workspace's Slack connection, listed under Integrations → Connected. */
+const SLACK_CONNECTION_NAME = 'Northwind Slack'
+const CUSTOM_BLOCK_NAME = 'Enrich account'
 const publicChatIdentifier = `visual-tour-${generateId()}`
 const publicChatWelcome = 'Hi, I can answer questions about Northwind orders.'
 const fileShareToken = generateShortId()
@@ -1490,11 +1495,11 @@ async function seedRecords(tx: postgres.TransactionSql) {
 }
 
 /**
- * A row on each settings list the rest of the fixture leaves empty: one of every kind of deleted
- * item and a deleted organization chat, a connected MCP server and one awaiting authorization, a
- * published MCP server with two workflows, two sandboxes and a fork. Sandboxes build nothing under
- * CI's runtime strategy, and {@link routeMcpDiscovery} answers for the connected server, so nothing
- * here leaves the app.
+ * A row on each list the rest of the fixture leaves empty: one of every kind of deleted item and a
+ * deleted organization chat, a connected MCP server and one awaiting authorization, a published MCP
+ * server with two workflows, two sandboxes, a fork, a skill, a Slack connection and a custom block.
+ * Sandboxes build nothing under CI's runtime strategy, {@link routeMcpDiscovery} answers for the
+ * connected server, and the Slack token is never used, so nothing here leaves the app.
  */
 async function seedSettingsLists(tx: postgres.TransactionSql) {
   const deletedAt = new Date(Date.now() - 2 * 86_400_000)
@@ -1547,6 +1552,26 @@ async function seedSettingsLists(tx: postgres.TransactionSql) {
       created_by: ownerId,
     }))
   )}`
+
+  await tx`insert into skill (id, workspace_id, user_id, name, description, content)
+    values (${generateId()}, ${workspaceId}, ${ownerId}, ${SKILL_NAME},
+      'Sorts a support ticket by urgency and routes it to the right queue',
+      '# Triage a ticket\n\nRead the ticket, rate its urgency, and route it.')`
+
+  const slackAccountId = generateId()
+  const slackCredentialId = generateId()
+  await tx`insert into account (id, account_id, provider_id, user_id, access_token, created_at, updated_at)
+    values (${slackAccountId}, ${generateId()}, 'slack', ${ownerId}, 'visual-tour-not-a-token', now(), now())`
+  await tx`insert into credential (id, workspace_id, type, display_name, provider_id, account_id, created_by)
+    values (${slackCredentialId}, ${workspaceId}, 'oauth', ${SLACK_CONNECTION_NAME}, 'slack',
+      ${slackAccountId}, ${ownerId})`
+  await tx`insert into credential_member (id, credential_id, user_id, role, status, joined_at)
+    values (${generateId()}, ${slackCredentialId}, ${ownerId}, 'admin', 'active', now())`
+
+  await tx`insert into custom_block (id, organization_id, workflow_id, type, name, description, created_by)
+    values (${generateId()}, ${organizationId}, ${workflowIds[0]},
+      ${`custom_block_${generateShortId(10).toLowerCase()}`},
+      ${CUSTOM_BLOCK_NAME}, 'Looks up a customer and adds their plan and owner', ${ownerId})`
 
   const forkId = generateId()
   await tx`insert into workspace (id, project_id, name, owner_id, billed_account_user_id, organization_id,
@@ -2231,7 +2256,7 @@ const SETTINGS_CONTENT: Record<string, string> = {
   secrets: 'OPENAI_API_KEY',
   apikeys: workspaceKeyName,
   'custom-tools': 'Look up customer',
-  'custom-blocks': 'No custom blocks yet',
+  'custom-blocks': CUSTOM_BLOCK_NAME,
   members: 'Jordan Lee',
   [`members/${teammateIds[0]}`]: 'Jordan Lee',
   [`workspaces/${workspaceId}`]: 'Jordan Lee',
@@ -2252,17 +2277,24 @@ const ORGANIZATION_SETTINGS_CONTENT: Record<string, string> = {
   'recently-deleted': DELETED_ORGANIZATION_CHAT_TITLE,
 }
 
+/**
+ * Captures named for the page a section shows where its path says otherwise: an organization has
+ * no General page, and its settings open on the person's own Preferences.
+ */
+const ORGANIZATION_SETTINGS_PAGES: Record<string, string> = { general: 'preferences' }
+
 function settingsStep(
   area: string,
   path: string,
   prefix: string,
-  contentBySection = SETTINGS_CONTENT
+  contentBySection = SETTINGS_CONTENT,
+  pageBySection: Record<string, string> = {}
 ): Step {
   const section = path.slice(prefix.length)
   const content = contentBySection[section]
   return {
     area,
-    page: slug(path, prefix),
+    page: pageBySection[section] ?? slug(path, prefix),
     path,
     optional: true,
     unavailableReason: UNAVAILABLE_SECTIONS[section],
@@ -2406,8 +2438,13 @@ function buildSteps(editorWorkflowId: string | undefined) {
       ready: shows(MARKDOWN_SAMPLE_END),
       act: (page) => assertProseGap(page, MARKDOWN_SAMPLE_PARAGRAPHS, 12),
     },
-    { area: 'workspace', page: 'integrations', path: `${ws}/integrations` },
-    { area: 'workspace', page: 'skills', path: `${ws}/skills` },
+    {
+      area: 'workspace',
+      page: 'integrations',
+      path: `${ws}/integrations`,
+      ready: shows(SLACK_CONNECTION_NAME),
+    },
+    { area: 'workspace', page: 'skills', path: `${ws}/skills`, ready: shows(SKILL_NAME) },
   ]
 
   const settings: Step[] = [
@@ -2477,7 +2514,13 @@ function buildSteps(editorWorkflowId: string | undefined) {
   ]
     .filter((path, index, all) => all.indexOf(path) === index)
     .map((path) =>
-      settingsStep('orgsettings', path, `${org}/settings/`, ORGANIZATION_SETTINGS_CONTENT)
+      settingsStep(
+        'orgsettings',
+        path,
+        `${org}/settings/`,
+        ORGANIZATION_SETTINGS_CONTENT,
+        ORGANIZATION_SETTINGS_PAGES
+      )
     )
 
   const states: Step[] = [
@@ -2660,6 +2703,13 @@ function buildSteps(editorWorkflowId: string | undefined) {
         await page.keyboard.press('Enter')
         await expect(page).toHaveURL(new RegExp(`${ws}/logs`))
         await expect(palette).toBeHidden()
+        // Back on the canvas with the palette open again, for the capture.
+        await page.goBack()
+        await page
+          .locator('.react-flow__pane')
+          .click({ position: { x: 24, y: 24 }, timeout: 60_000 })
+        await openCommandPalette(page)
+        await expect(palette).toBeVisible()
       },
     },
     {
@@ -2857,6 +2907,8 @@ function buildSteps(editorWorkflowId: string | undefined) {
       act: async (page) => {
         await page.getByRole('button', { name: 'Transcript', exact: true }).click()
         await expect(page.getByText('Support needs the refund policy by Friday.')).toBeVisible()
+        // The notes editor loads on demand; its placeholder shows once it has.
+        await expect(page.locator('[data-placeholder^="Write notes"]')).toBeVisible()
       },
     },
   ]
@@ -3150,7 +3202,8 @@ function buildStressQueues(
     { area: 'workspace', page: 'tables', path: `${ws}/tables` },
     { area: 'workspace', page: 'knowledge', path: `${ws}/knowledge` },
     { area: 'workspace', page: 'files', path: `${ws}/files` },
-    { area: 'workspace', page: 'chats', path: `${ws}/home`, ready: homeReady },
+    // There is no chats page: the 150 chats show in Home's Recents.
+    { area: 'workspace', page: 'home', path: `${ws}/home`, ready: homeReady },
     {
       area: 'settings',
       page: 'teammates',
@@ -3266,11 +3319,15 @@ function buildStressQueues(
     { area: 'settings', page: 'general', path: `${soloWs}/settings/general` },
     { area: 'settings', page: 'teammates', path: `${soloWs}/settings/teammates` },
     { area: 'settings', page: 'apikeys', path: `${soloWs}/settings/apikeys` },
+    // Someone outside any organization has no Organization page: its link lands on Preferences.
     {
       area: 'settings',
-      page: 'organization',
+      page: 'organization-redirect',
       path: `${soloWs}/settings/organization`,
       landAnywhere: true,
+      ready: async (page) => {
+        await expect(page).toHaveURL(new RegExp(`${soloWs}/settings/general([?#]|$)`))
+      },
     },
   ])
 
@@ -3427,15 +3484,22 @@ function buildStressQueues(
       page: 'toast-stack',
       path: `${ws}/tables`,
       ready: rowsReady,
-      setup: failing(/^\/api\/folders$/, 'POST'),
-      expectedServerErrors: /\/api\/folders$/,
+      setup: async (page) => {
+        await failing(/^\/api\/folders$/, 'POST')(page)
+        await failing(/^\/api\/table$/, 'POST')(page)
+      },
+      expectedServerErrors: /\/api\/(folders|table)$/,
       act: async (page) => {
+        // A repeated failure keeps one toast; a different one stacks beside it.
         const toasts = page.getByRole('list', { name: 'Notifications' }).getByRole('listitem')
         for (let attempt = 1; attempt <= 3; attempt++) {
           await page.getByRole('button', { name: 'New folder', exact: true }).click()
           await expect(toasts).toHaveCount(1)
         }
-        await expect(toasts).toHaveText(/Couldn't create folder/)
+        await page.getByRole('button', { name: 'New table', exact: true }).click()
+        await expect(toasts).toHaveCount(2)
+        await expect(toasts.filter({ hasText: "Couldn't create folder" })).toHaveCount(1)
+        await expect(toasts.filter({ hasText: "Couldn't create table" })).toHaveCount(1)
       },
     },
     {
