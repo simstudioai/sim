@@ -21,33 +21,23 @@ import {
   Tooltip,
   useScrollEdges,
 } from '@sim/emcn'
-import {
-  ArrowLeft,
-  MoreHorizontal,
-  PanelLeft,
-  Pin,
-  Plus,
-  UserPlus,
-  Workspaces,
-} from '@sim/emcn/icons'
+import { ArrowLeft, MoreHorizontal, Pin, Plus, UserPlus, Workspaces } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { useQueryClient } from '@tanstack/react-query'
 import { IdentityTile } from '@/components/identity-tile/identity-tile'
 import { SettingsGuardedLink } from '@/components/settings/settings-guarded-link'
 import { WorkspaceContextMenu } from '@/components/workspaces/workspace-context-menu'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
-import { formatShortcut } from '@/lib/core/utils/platform'
 import { WORKSPACE_SEARCH_THRESHOLD } from '@/lib/workspaces/constants'
 import { getWorkspaceInitial } from '@/lib/workspaces/initials'
 import { InviteModal } from '@/app/workspace/[workspaceId]/components/invite-modal'
 import { useWorkspacePermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
+import { SidebarExpandChip } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-expand-chip'
 import { SidebarRenameRow } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-rename-row'
-import { SidebarTooltip } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-tooltip'
 import { DeleteModal } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/workflow-list/components/delete-modal/delete-modal'
 import { CreateWorkspaceModal } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/workspace-header/components/create-workspace-modal/create-workspace-modal'
 import { ViewInvitationsMenuItem } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/workspace-header/components/pending-invitations/view-invitations-menu-item'
 import { ViewInvitationsModal } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/workspace-header/components/pending-invitations/view-invitations-modal'
-import { SIDEBAR_RAIL_CHIP_CLASS } from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
 import { invitationKeys } from '@/hooks/queries/invitations'
 import {
   type WorkspaceCreationPolicy,
@@ -444,32 +434,18 @@ function WorkspaceHeaderImpl({
   return (
     <div className='min-w-0 flex-1'>
       {isCollapsed ? (
-        <SidebarTooltip label='Expand sidebar' enabled shortcut={formatShortcut('B')}>
-          <Chip
-            aria-label='Expand sidebar'
-            onClick={onExpandSidebar}
-            fullWidth
-            className={SIDEBAR_RAIL_CHIP_CLASS}
-            leftAdornment={
-              <div className='relative flex size-4 shrink-0 items-center justify-center'>
-                {activeWorkspace ? (
-                  <>
-                    <IdentityTile
-                      initial={workspaceInitial}
-                      logoUrl={activeWorkspaceFull?.logoUrl}
-                      alt={activeWorkspaceFull?.name || 'Workspace logo'}
-                      className='group-hover:invisible'
-                    />
-                    <PanelLeft
-                      aria-hidden
-                      className='pointer-events-none invisible absolute inset-0 m-auto size-4 rotate-180 text-[var(--text-icon)] group-hover:visible'
-                    />
-                  </>
-                ) : null}
-              </div>
-            }
-          />
-        </SidebarTooltip>
+        <SidebarExpandChip
+          identity={
+            activeWorkspace
+              ? {
+                  initial: workspaceInitial,
+                  logoUrl: activeWorkspaceFull?.logoUrl,
+                  alt: activeWorkspaceFull?.name || 'Workspace logo',
+                }
+              : null
+          }
+          onExpand={onExpandSidebar}
+        />
       ) : isWorkspaceReady ? (
         <DropdownMenu
           open={isWorkspaceMenuOpen}
