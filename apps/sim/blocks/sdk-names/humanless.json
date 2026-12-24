@@ -1,0 +1,12 @@
+{
+  "namespace": "humanless",
+  "methods": {
+    "create_inbox": "createInbox",
+    "get_inbox": "getInboxStatus"
+  },
+  "paramAliases": {
+    "action": {
+      "oauthCredential": "credential"
+    }
+  }
+}

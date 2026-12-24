@@ -195,6 +195,7 @@ import {
   HuggingFaceV2Block,
 } from '@/blocks/blocks/huggingface'
 import { HumanInTheLoopBlock, HumanInTheLoopV2Block } from '@/blocks/blocks/human_in_the_loop'
+import { HumanlessBlock, HumanlessBlockMeta } from '@/blocks/blocks/humanless'
 import { HunterBlock, HunterBlockMeta } from '@/blocks/blocks/hunter'
 import { IAMBlock, IAMBlockMeta, IAMV2Block } from '@/blocks/blocks/iam'
 import { IcypeasBlock, IcypeasBlockMeta } from '@/blocks/blocks/icypeas'
@@ -712,6 +713,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   huggingface_v2: HuggingFaceV2Block,
   human_in_the_loop: HumanInTheLoopBlock,
   human_in_the_loop_v2: HumanInTheLoopV2Block,
+  humanless: HumanlessBlock,
   hunter: HunterBlock,
   iam: IAMBlock,
   iam_v2: IAMV2Block,
@@ -1168,6 +1170,7 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   higgsfield: HiggsfieldBlockMeta,
   hubspot: HubSpotBlockMeta,
   huggingface: HuggingFaceBlockMeta,
+  humanless: HumanlessBlockMeta,
   hunter: HunterBlockMeta,
   iam: IAMBlockMeta,
   icypeas: IcypeasBlockMeta,

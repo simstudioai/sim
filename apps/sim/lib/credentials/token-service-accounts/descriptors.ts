@@ -306,6 +306,7 @@ export const APOLLO_SERVICE_ACCOUNT_PROVIDER_ID = 'apollo-service-account' as co
 export const APIFY_SERVICE_ACCOUNT_PROVIDER_ID = 'apify-service-account' as const
 export const AHREFS_SERVICE_ACCOUNT_PROVIDER_ID = 'ahrefs-service-account' as const
 export const AGENTPHONE_SERVICE_ACCOUNT_PROVIDER_ID = 'agentphone-service-account' as const
+export const HUMANLESS_SERVICE_ACCOUNT_PROVIDER_ID = 'humanless-service-account' as const
 export const AGENTMAIL_SERVICE_ACCOUNT_PROVIDER_ID = 'agentmail-service-account' as const
 export const AFFINITY_SERVICE_ACCOUNT_PROVIDER_ID = 'affinity-service-account' as const
 export const TAVILY_SERVICE_ACCOUNT_PROVIDER_ID = 'tavily-service-account' as const
@@ -450,6 +451,7 @@ export type TokenServiceAccountProviderId =
   | typeof APIFY_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof AHREFS_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof AGENTPHONE_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof HUMANLESS_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof AGENTMAIL_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof AFFINITY_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof TAVILY_SERVICE_ACCOUNT_PROVIDER_ID
@@ -1003,6 +1005,21 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
       },
     ],
     docsUrl: 'https://docs.sim.ai/integrations/agentphone',
+  },
+  [HUMANLESS_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: HUMANLESS_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Humanless',
+    tokenNoun: 'API key',
+    connectNoun: 'API key',
+    fields: [
+      {
+        id: 'apiToken',
+        label: 'API key',
+        placeholder: 'Paste your Humanless API key',
+        secret: true,
+      },
+    ],
+    docsUrl: 'https://docs.sim.ai/integrations/humanless',
   },
   [AHREFS_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: AHREFS_SERVICE_ACCOUNT_PROVIDER_ID,
