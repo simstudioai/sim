@@ -558,7 +558,7 @@
       }
     },
     "app/workspace/[workspaceId]/upgrade/page.tsx": {
-      "modules": 202,
+      "modules": 228,
       "gateways": {
         "apps/sim/app/workspace/[workspaceId]/upgrade/upgrade.tsx": 194,
         "apps/sim/app/workspace/[workspaceId]/upgrade/hooks/index.ts": 127,

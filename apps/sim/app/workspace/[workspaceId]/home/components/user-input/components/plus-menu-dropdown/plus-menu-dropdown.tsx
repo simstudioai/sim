@@ -337,7 +337,7 @@ export const PlusMenuDropdown = React.memo(
       [doOpen, doClose]
     )
 
-    useCursorRowInView(contentRef, activeIndex, filteredItems)
+    useCursorRowInView(contentRef, activeIndex, filteredItems ?? undefined)
 
     const getVisibleMenuItems = (): HTMLElement[] =>
       Array.from(
