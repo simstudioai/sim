@@ -88,6 +88,15 @@ export function useWorkflowState(workflowId: string | undefined) {
 }
 
 /**
+ * The workflow lists of a few other workspaces, one read each: the owners of resources a chat
+ * opened from outside the current workspace. For every workspace in an organization, read the
+ * organization-scoped list instead.
+ */
+export function useOwnerWorkflowLists(owners: readonly string[]) {
+  return useQueries({ queries: owners.map((owner) => getWorkflowListQueryOptions(owner)) })
+}
+
+/**
  * Batched workflow-state fetch for callers that need state for several
  * workflows at once (e.g. a table with multiple workflow groups). One
  * subscription per unique workflow id — duplicates in `workflowIds` are

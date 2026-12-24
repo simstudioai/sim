@@ -21,7 +21,6 @@ import {
 } from '@sim/emcn'
 import { Columns3, Eye, Pencil } from '@sim/emcn/icons'
 import type { TerminalTabState } from '@sim/terminal-protocol'
-import { useQueries } from '@tanstack/react-query'
 import { requestBrowserOmniboxFocus } from '@/lib/browser-agent/omnibox-focus'
 import { browserTabTitle } from '@/lib/browser-agent/tab-label'
 import {
@@ -51,8 +50,7 @@ import type {
 import { useFolders } from '@/hooks/queries/folders'
 import { useKnowledgeBasesQuery } from '@/hooks/queries/kb/knowledge'
 import { useTablesList } from '@/hooks/queries/tables'
-import { getWorkflowListQueryOptions } from '@/hooks/queries/utils/workflow-list-query'
-import { useWorkflows } from '@/hooks/queries/workflows'
+import { useOwnerWorkflowLists, useWorkflows } from '@/hooks/queries/workflows'
 import { useWorkspaceFileLookups } from '@/hooks/queries/workspace-files'
 import { useSettledTerminalCommands } from '@/hooks/use-settled-terminal-commands'
 import { useBrowserSessionStore } from '@/stores/browser-session/store'
@@ -177,9 +175,7 @@ function useResourceNameLookup(
         .map((resource) => resource.workspaceId!)
     ),
   ]
-  const ownedWorkflows = useQueries({
-    queries: owners.map((owner) => getWorkflowListQueryOptions(owner)),
-  })
+  const ownedWorkflows = useOwnerWorkflowLists(owners)
   const { data: workflows } = useWorkflows(workspaceId ?? '', {
     enabled: enabled && Boolean(workspaceId),
   })

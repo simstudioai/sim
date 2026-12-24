@@ -39,6 +39,19 @@
  *                             request; a surface that needs it says why in an annotation.
  *                             `refetchOnWindowFocus: true` is not flagged: it still respects
  *                             `staleTime`.
+ *   8. query-hook-location  — `useQuery`, `useQueries`, `useInfiniteQuery`, `useSuspenseQuery`,
+ *                             `useSuspenseQueries`, `useSuspenseInfiniteQuery` or `useMutation`
+ *                             imported from `@tanstack/react-query` outside the query-hook layers
+ *                             (`hooks/queries/**`, `ee/<feature>/hooks/**`) and `apps/sim/scripts/`.
+ *                             A query written in a component has no key factory, shared stale time
+ *                             or invalidation the rest of the app can reach, so the next surface
+ *                             reading the same data writes it again. `useQueryClient`, types and
+ *                             helpers (`skipToken`, `keepPreviousData`) are fine anywhere.
+ *   9. loading-error-flag   — `isLoadingError` outside `lib/api/client/`. It is false once a
+ *                             refetch fails over cached data, so a refused read (401/403/404) keeps
+ *                             showing what the viewer may no longer see; read
+ *                             `readableData(query)` or `isBlockingQueryError(query)` from
+ *                             `@/lib/api/client/errors` instead.
  *
  * Zero tolerance across apps/sim/**: any violation fails.
  *
@@ -72,6 +85,8 @@ type Category =
   | 'key-fetch-arg-drift'
   | 'unbounded-status-poll'
   | 'eager-refetch'
+  | 'query-hook-location'
+  | 'loading-error-flag'
 
 interface Violation {
   file: string
@@ -103,6 +118,12 @@ const SUGGESTION: Record<Category, string> = {
   'eager-refetch':
     'drop it and let staleTime decide; a surface that must refetch on every mount or focus needs ' +
     '`// rq-lint-allow: <reason>` above the line',
+  'query-hook-location':
+    'move the query or mutation into a hook in hooks/queries/<entity>.ts (or ee/<feature>/hooks/), ' +
+    'beside its key factory, and call that hook here (.claude/rules/sim-queries.md)',
+  'loading-error-flag':
+    'read the data through readableData(query), or branch on isBlockingQueryError(query), from ' +
+    '@/lib/api/client/errors: isLoadingError misses a refused refetch over cached data',
 }
 
 async function walk(dir: string, out: string[] = []): Promise<string[]> {
@@ -309,6 +330,28 @@ function pollsInFlightWorkUnbounded(fn: string): boolean {
   return false
 }
 
+/**
+ * A cheap superset of every pattern below, so most files skip the scan. It names the package
+ * itself, not only the hooks: a file that only invalidates through `useQueryClient` still writes
+ * query keys. `useQueries` is listed before `useQuery`: the alternation is ordered, and the
+ * trailing `\b` after `useQuery` would reject it on the `s`.
+ */
+const SCAN_GATE =
+  /\buse(Queries|Query|InfiniteQuery|SuspenseQuery|Mutation)\b|[kK]eys\s*[:=]|\brefetch(Interval|OnMount|OnWindowFocus)\b|\bisLoadingError\b|@tanstack\/react-query/
+/** The hooks that own a cache entry or a mutation; only the query-hook layers call them. */
+const QUERY_LAYER_HOOKS = new Set([
+  'useQuery',
+  'useQueries',
+  'useInfiniteQuery',
+  'useSuspenseQuery',
+  'useSuspenseQueries',
+  'useSuspenseInfiniteQuery',
+  'useMutation',
+])
+const REACT_QUERY_IMPORT =
+  /\bimport\s+(type\s+)?\{([^}]*)\}\s*from\s*['"]@tanstack\/react-query['"]/g
+/** Where `isLoadingError` may still be read: the helpers that replace it. */
+const QUERY_ERROR_HELPERS = 'apps/sim/lib/api/client/'
 const KEYS_FACTORY = /\b(?:export\s+)?const\s+\w*[kK]eys\s*[:=][^=]*?=?\s*\{/g
 
 /**
@@ -430,6 +473,7 @@ function findKeyFetchArgDrift(obj: string): string[] {
 }
 
 export function scanFile(rel: string, content: string): Violation[] {
+  if (!SCAN_GATE.test(content)) return []
   const lines = content.split('\n')
   const violations: Violation[] = []
   const add = (index: number, category: Category, snippet: string) => {
@@ -549,6 +593,37 @@ export function scanFile(rel: string, content: string): Violation[] {
     }
   }
 
+  // 8: query and mutation hooks are called only from the query-hook layers
+  if (!QUERY_HOOKS_PATH.test(rel) && !rel.startsWith('apps/sim/scripts/')) {
+    for (const match of content.matchAll(REACT_QUERY_IMPORT)) {
+      if (match[1]) continue
+      for (const specifier of match[2].split(',')) {
+        // `type useQuery` keeps its prefix, so it never names a hook.
+        const imported = specifier.trim().split(/\s+as\s+/)[0]
+        if (QUERY_LAYER_HOOKS.has(imported)) {
+          add(match.index, 'query-hook-location', `${imported} imported outside the query layer`)
+        }
+      }
+    }
+  }
+
+  // 9: a failed read is judged by the shared helpers, not isLoadingError
+  if (!rel.startsWith(QUERY_ERROR_HELPERS)) {
+    for (let i = 0; i < lines.length; i++) {
+      const text = lines[i].trim()
+      if (text.startsWith('//') || text.startsWith('*') || text.startsWith('/*')) continue
+      if (/\bisLoadingError\b/.test(lines[i]) && !hasAllow(lines, i + 1)) {
+        violations.push({
+          file: rel,
+          line: i + 1,
+          category: 'loading-error-flag',
+          message: SUGGESTION['loading-error-flag'],
+          snippet: text,
+        })
+      }
+    }
+  }
+
   // 4: key factory must have an `all` root (query-hook layers only)
   if (QUERY_HOOKS_PATH.test(rel)) {
     KEYS_FACTORY.lastIndex = 0
@@ -572,14 +647,6 @@ async function main() {
   for (const file of files) {
     const rel = path.relative(ROOT, file)
     const content = await readFile(file, 'utf8')
-    /* `useQueries` must be listed before `useQuery`: the alternation is ordered, and a trailing
-       `\b` after `useQuery` would reject it outright on the `s`. */
-    if (
-      !/\buse(Queries|Query|InfiniteQuery|SuspenseQuery|Mutation)\b|[kK]eys\s*[:=]|\brefetch(Interval|OnMount|OnWindowFocus)\b/.test(
-        content
-      )
-    )
-      continue
     all.push(...scanFile(rel, content))
   }
 
