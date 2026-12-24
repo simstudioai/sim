@@ -13,7 +13,7 @@ import {
 } from '@sim/emcn'
 import { formatCount } from '@sim/utils/formatting'
 import dynamic from 'next/dynamic'
-import { UnsavedChangesModal } from '@/app/workspace/[workspaceId]/components/unsaved-changes-modal'
+import { UnsavedChangesModal } from '@/components/unsaved-changes-modal/unsaved-changes-modal'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import {
   useGenerateVersionDescription,

@@ -31,6 +31,7 @@ import { getDocumentIcon } from '@/components/icons/document-icons'
 import { QueryLoadError, ResourceLoadError, ResourceNoResults } from '@/components/resource-states'
 import { type SettingsAction, SettingsActionChip } from '@/components/settings/settings-header'
 import { LoadingStatus } from '@/components/ui/loading-status'
+import { UnsavedChangesModal } from '@/components/unsaved-changes-modal/unsaved-changes-modal'
 import { toastError } from '@/lib/api/client/error-toast'
 import {
   getUserFacingErrorMessage,
@@ -103,7 +104,6 @@ import { resourceListState } from '@/app/workspace/[workspaceId]/components/reso
 import { selectionLabel } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
 import { useResourceRowSelection } from '@/app/workspace/[workspaceId]/components/resource/use-resource-row-selection'
 import { copyRecordId, copyWithToast } from '@/app/workspace/[workspaceId]/components/row-actions'
-import { UnsavedChangesModal } from '@/app/workspace/[workspaceId]/components/unsaved-changes-modal'
 import { DeleteConfirmModal } from '@/app/workspace/[workspaceId]/files/components/delete-confirm-modal'
 import { FileRowContextMenu } from '@/app/workspace/[workspaceId]/files/components/file-row-context-menu'
 import {

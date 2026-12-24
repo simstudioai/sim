@@ -8,9 +8,9 @@ import { useRouter } from 'next/navigation'
 import { DetailsPage } from '@/components/details-header/details-header'
 import { AgentSkillsIcon } from '@/components/icons'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
+import { UnsavedChangesModal } from '@/components/unsaved-changes-modal/unsaved-changes-modal'
 import { toastError } from '@/lib/api/client/error-toast'
 import { useUnsavedChangesGuard } from '@/app/workspace/[workspaceId]/components/credential-detail/hooks/use-unsaved-changes-guard'
-import { UnsavedChangesModal } from '@/app/workspace/[workspaceId]/components/unsaved-changes-modal'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import {
   type SkillFieldErrors,

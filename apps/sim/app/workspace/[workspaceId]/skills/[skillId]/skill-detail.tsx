@@ -10,12 +10,12 @@ import { AgentSkillsIcon } from '@/components/icons'
 import { AddPeopleModal } from '@/components/permissions'
 import { ResourceLoadError } from '@/components/resource-states'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
+import { UnsavedChangesModal } from '@/components/unsaved-changes-modal/unsaved-changes-modal'
 import { toastError } from '@/lib/api/client/error-toast'
 import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import { useUnsavedChangesGuard } from '@/app/workspace/[workspaceId]/components/credential-detail'
 import { ErrorShell } from '@/app/workspace/[workspaceId]/components/error'
 import { deleteAction, shareAction } from '@/app/workspace/[workspaceId]/components/row-actions'
-import { UnsavedChangesModal } from '@/app/workspace/[workspaceId]/components/unsaved-changes-modal'
 import { SkillEditorsCard } from '@/app/workspace/[workspaceId]/skills/[skillId]/components/skill-editors-card'
 import {
   type SkillFieldErrors,
