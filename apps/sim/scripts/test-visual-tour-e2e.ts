@@ -314,6 +314,9 @@ const emptyTableId = generateId()
 /** A Files folder holding one file, and one holding none. */
 const filesFolderId = generateId()
 const emptyFolderId = generateId()
+/** The seeded skill and Slack connection, for their details pages. */
+const skillId = generateId()
+const slackCredentialId = generateId()
 const taggedDocumentId = generateId()
 const emptyDocumentId = generateId()
 /** The stress fixture's record pages with hundreds of rows, documents and chunks. */
@@ -1556,12 +1559,11 @@ async function seedSettingsLists(tx: postgres.TransactionSql) {
   )}`
 
   await tx`insert into skill (id, workspace_id, user_id, name, description, content)
-    values (${generateId()}, ${workspaceId}, ${ownerId}, ${SKILL_NAME},
+    values (${skillId}, ${workspaceId}, ${ownerId}, ${SKILL_NAME},
       'Sorts a support ticket by urgency and routes it to the right queue',
       '# Triage a ticket\n\nRead the ticket, rate its urgency, and route it.')`
 
   const slackAccountId = generateId()
-  const slackCredentialId = generateId()
   await tx`insert into account (id, account_id, provider_id, user_id, access_token, created_at, updated_at)
     values (${slackAccountId}, ${generateId()}, 'slack', ${ownerId}, 'visual-tour-not-a-token', now(), now())`
   await tx`insert into credential (id, workspace_id, type, display_name, provider_id, account_id, created_by)
@@ -2873,6 +2875,27 @@ function buildSteps(editorWorkflowId: string | undefined) {
       page: 'integration',
       state: 'data',
       path: `${ws}/integrations/slack`,
+    },
+    {
+      area: 'workspace',
+      page: 'connected-account',
+      state: 'data',
+      path: `${ws}/integrations/connected/${slackCredentialId}`,
+      ready: shows(SLACK_CONNECTION_NAME),
+    },
+    {
+      area: 'workspace',
+      page: 'skill',
+      state: 'data',
+      path: `${ws}/skills/${skillId}`,
+      ready: shows(SKILL_NAME),
+    },
+    {
+      area: 'workspace',
+      page: 'skill',
+      state: 'empty',
+      path: `${ws}/skills/${generateId()}`,
+      ready: shows('Skill not found'),
     },
     {
       area: 'org',
