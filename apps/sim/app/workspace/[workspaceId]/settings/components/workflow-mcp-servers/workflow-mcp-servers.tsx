@@ -783,7 +783,7 @@ function ServerDetailView({
                 options={workflowOptions}
                 value={selectedWorkflowId || undefined}
                 onChange={(value: string) => setSelectedWorkflowId(value)}
-                placeholder='Select a workflow'
+                placeholder='Select workflow'
                 searchable
                 searchPlaceholder='Search workflows…'
                 disabled={addToolMutation.isPending}

@@ -318,7 +318,7 @@ export function AuthSelect({
   value,
   onChange,
   disabled,
-  placeholder = 'Select an option',
+  placeholder = 'Select option',
   displayLabel,
   searchable,
   searchPlaceholder = 'Search…',

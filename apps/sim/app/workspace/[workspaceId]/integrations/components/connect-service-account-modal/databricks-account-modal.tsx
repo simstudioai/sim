@@ -155,7 +155,7 @@ function DatabricksAccountForm({
             clearError()
           }}
           options={authOptions}
-          placeholder='Choose how Sim signs in to Databricks'
+          placeholder='Select sign-in method'
           required
           hint={AUTH_TYPE_HINTS[authType]}
         />

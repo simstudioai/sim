@@ -731,7 +731,7 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
       {
         id: 'dataCenter',
         label: 'Site',
-        placeholder: 'Select a site',
+        placeholder: 'Select site',
         secret: false,
         options: DATADOG_SITES.map((site) => ({ value: site, label: DATADOG_SITE_LABELS[site] })),
         hint: 'The site in the address you sign in to Datadog with',
@@ -761,7 +761,7 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
       {
         id: 'dataCenter',
         label: 'Cloud',
-        placeholder: 'Select a cloud',
+        placeholder: 'Select cloud',
         secret: false,
         // The Falcon console names each cloud by its id in upper case (US-1, US-GOV-1).
         options: CROWDSTRIKE_CLOUDS.map((cloud) => ({ value: cloud, label: cloud.toUpperCase() })),
@@ -800,7 +800,7 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
       {
         id: 'dataCenter',
         label: 'Environment',
-        placeholder: 'Select an environment',
+        placeholder: 'Select environment',
         secret: false,
         options: (Object.keys(DOCUSIGN_ENVIRONMENTS) as DocuSignEnvironment[]).map((id) => ({
           value: id,
@@ -863,7 +863,7 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
       {
         id: 'authMethod',
         label: 'Authentication method',
-        placeholder: 'Select a method',
+        placeholder: 'Select method',
         secret: false,
         optional: true,
         options: [
@@ -941,7 +941,7 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
       {
         id: 'dataCenter',
         label: 'Platform',
-        placeholder: 'Select a platform',
+        placeholder: 'Select platform',
         secret: false,
         // Admins recognize a platform by its host, so each option names the gateway it calls.
         options: QUALYS_PLATFORMS.map((platform) => ({
@@ -953,7 +953,7 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
       {
         id: 'authMethod',
         label: 'Sign-in method',
-        placeholder: 'Select a method',
+        placeholder: 'Select method',
         secret: false,
         optional: true,
         options: [
@@ -1123,7 +1123,7 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
       {
         id: 'dataCenter',
         label: 'Deployment',
-        placeholder: 'Select a deployment',
+        placeholder: 'Select deployment',
         secret: false,
         optional: true,
         options: [
@@ -1221,7 +1221,7 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
       {
         id: 'authMethod',
         label: 'Authentication method',
-        placeholder: 'Select a method',
+        placeholder: 'Select method',
         secret: false,
         optional: true,
         options: SALESFORCE_AUTH_METHOD_OPTIONS,
@@ -1310,7 +1310,7 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
         label: 'Data center',
         // Deliberately region-neutral: on a reconnect an unset value keeps the
         // credential's stored region, so naming a region here would be wrong.
-        placeholder: 'Select a data center',
+        placeholder: 'Select data center',
         secret: false,
         optional: true,
         options: ZOHO_DESK_DATA_CENTER_OPTIONS,
@@ -1439,7 +1439,7 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
       {
         id: 'authMethod',
         label: 'Authentication method',
-        placeholder: 'Select a method',
+        placeholder: 'Select method',
         secret: false,
         optional: true,
         options: [

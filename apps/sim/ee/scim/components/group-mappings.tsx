@@ -112,7 +112,7 @@ function AddMapping({ organizationId, groupId }: AddMappingProps) {
             disabled={upsertMapping.isPending}
             aria-label='Workspace'
             organizationId={organizationId}
-            placeholder='Choose a workspace'
+            placeholder='Select workspace'
             selected={workspace}
             onChange={setWorkspace}
           />

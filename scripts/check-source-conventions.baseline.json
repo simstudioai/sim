@@ -426,7 +426,6 @@
     "apps/sim/app/workspace/[workspaceId]/settings/components/byok/byok-key-manager.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/settings/components/mcp/components/mcp-server-form-modal/mcp-server-form-modal.tsx": 3,
     "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/command-list/command-list.tsx": 1,
-    "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/diff-controls/diff-controls.tsx": 3,
     "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/document-tag-entry/document-tag-entry.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/env-var-dropdown/env-var-dropdown.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/file-upload/file-upload.tsx": 1,
@@ -706,20 +705,14 @@
     "apps/sim/hooks/queries/tables.ts": 2
   },
   "ui-copy": {
-    "apps/sim/app/(auth)/oauth/consent/consent-view.tsx": 2,
     "apps/sim/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/browser-session.tsx": 1,
-    "apps/sim/app/workspace/[workspaceId]/knowledge/components/create-base-modal/create-base-modal.tsx": 1,
-    "apps/sim/components/secrets/secrets-editor.tsx": 1
+    "apps/sim/app/workspace/[workspaceId]/knowledge/components/create-base-modal/create-base-modal.tsx": 1
   },
   "clipboard-direct": {
     "apps/sim/app/(auth)/two-factor/setup-details.tsx": 1,
-    "apps/sim/app/workspace/[workspaceId]/components/message-actions/message-actions.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/terminal-session/terminal-session.tsx": 1,
-    "apps/sim/app/workspace/[workspaceId]/settings/components/teammates/teammates.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/tables/[tableId]/components/table-grid/table-grid.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/terminal/components/output-panel/output-panel.tsx": 1,
-    "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/terminal/terminal.tsx": 1,
-    "apps/sim/app/workspace/[workspaceId]/w/components/preview/components/preview-editor/preview-editor.tsx": 1,
-    "apps/sim/components/secrets/secrets-editor.tsx": 1
+    "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/terminal/terminal.tsx": 1
   }
 }

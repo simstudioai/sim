@@ -311,7 +311,7 @@ export function SelectorCombobox({
                   setSearchTerm(newValue)
                 }
               }}
-              placeholder={placeholder || subBlock.placeholder || 'Select an option'}
+              placeholder={placeholder || subBlock.placeholder || 'Select option'}
               disabled={disabled || readOnly}
               editable={allowSearch}
               filterOptions={allowSearch}

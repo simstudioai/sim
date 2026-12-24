@@ -1935,7 +1935,7 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
             {
               id: 'environment',
               label: 'Environment',
-              placeholder: 'Select an Intuit environment',
+              placeholder: 'Select Intuit environment',
               secret: false,
               options: [
                 { value: 'sandbox', label: 'Sandbox' },

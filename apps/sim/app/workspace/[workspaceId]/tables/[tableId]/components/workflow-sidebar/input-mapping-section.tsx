@@ -62,7 +62,7 @@ export function InputMappingSection({
                 maxHeight={240}
                 disabled={columns.length === 0}
                 emptyMessage='No columns'
-                placeholder='Select a column'
+                placeholder='Select column'
                 options={columns}
                 value={value[field.name] ?? ''}
                 onChange={(columnName: string) => onChange({ ...value, [field.name]: columnName })}

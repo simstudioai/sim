@@ -435,7 +435,7 @@ export function VariablesInput({
                         options={availableVars.map((v) => ({ label: v.name, value: v.id }))}
                         value={assignment.variableId || ''}
                         onChange={(value) => handleVariableSelect(assignment.id, value)}
-                        placeholder='Select a variable'
+                        placeholder='Select variable'
                         disabled={isReadOnly}
                         overlayContent={
                           variableLabelHighlight ? (

@@ -181,7 +181,7 @@ function AwsAccountForm({
             clearError()
           }}
           options={authOptions}
-          placeholder='Choose how Sim signs in to AWS'
+          placeholder='Select sign-in method'
           required
           hint={AUTH_TYPE_HINTS[authType]}
         />

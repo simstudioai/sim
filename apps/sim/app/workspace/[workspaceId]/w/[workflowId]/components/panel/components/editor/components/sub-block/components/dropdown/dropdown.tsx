@@ -112,7 +112,7 @@ export const Dropdown = memo(function Dropdown({
   isPreview = false,
   previewValue,
   disabled,
-  placeholder = 'Select an option',
+  placeholder = 'Select option',
   multiSelect = false,
   selectorKey,
   selectorExcludeSelf,

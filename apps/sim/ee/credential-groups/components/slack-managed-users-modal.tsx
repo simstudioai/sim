@@ -555,7 +555,7 @@ export function SlackManagedUsersModal({
                   label: bot.displayName,
                   icon: SlackIcon,
                 }))}
-                placeholder='Select a Slack app'
+                placeholder='Select Slack app'
                 disabled={pending}
                 required
               />

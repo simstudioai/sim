@@ -875,7 +875,7 @@ describe('ui-copy', () => {
     expect(lines('apps/sim/hooks/queries/things.ts', source, 'ui-copy')).toEqual([1, 2, 3, 4])
   })
 
-  it('flags failure wording, Enter and bare Search placeholders, question titles and Copied!', () => {
+  it('flags failure wording, Enter, article and Choose placeholders, bare Search placeholders, question titles and Copied!', () => {
     const source = [
       "const a = <QueryLoadError fallback='Failed to load keys' />",
       "const b = { label: 'Could not connect' }",
@@ -885,8 +885,11 @@ describe('ui-copy', () => {
       "const f = { placeholder: 'Search tables' }",
       "const g = <ChipConfirmModal title='Delete this key?' />",
       'const h = <span>Copied!</span>',
+      "const i = <ChipCombobox placeholder='Select a workflow' />",
+      "const j = { placeholder: 'Select an option' }",
+      "const k = <ChipDropdown placeholder='Choose a region' />",
     ].join('\n')
-    expect(lines(COMPONENT, source, 'ui-copy')).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
+    expect(lines(COMPONENT, source, 'ui-copy')).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
   })
 
   it('leaves the documented forms, log and error text, and non-UI modules alone', () => {
@@ -896,6 +899,8 @@ describe('ui-copy', () => {
       'toast.error(failure)',
       "const a = <SearchField placeholder='Search tables…' />",
       "const b = <ChipInput placeholder='you@company.com' />",
+      "const d = <ChipCombobox placeholder='Select workflow' />",
+      "const e = <ChipDropdown placeholder='Select Slack app' />",
       "logger.error('Failed to load keys', { error })",
       "throw new Error('Could not parse')",
       "const c = <ChipModalHeader title='Delete key' />",

@@ -37,7 +37,7 @@ export function MemberPicker({ organizationId, selected, onChange }: MemberPicke
       options={options}
       value={selected?.userId ?? ''}
       onChange={onChange}
-      placeholder='Select a member'
+      placeholder='Select member'
       searchable
       searchMode='server'
       onSearchChange={setSearch}

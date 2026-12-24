@@ -73,7 +73,7 @@ export function GitHubSetup({ scope }: GitHubSetupProps) {
             value: installation.installationId,
             label: installation.accountLogin,
           }))}
-          placeholder={isPending ? 'Connecting GitHub…' : 'Select an account'}
+          placeholder={isPending ? 'Connecting GitHub…' : 'Select account'}
           disabled={isPending}
           onChange={(installationId) => void choose({ kind: 'select', installationId })}
         />
