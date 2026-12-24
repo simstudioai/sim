@@ -46,7 +46,7 @@ const COLLAPSED_DESKTOP_TOP_LEVEL_INSET =
  * renders as a {@link SettingsActionChip}, so consumers describe intent through these fields and
  * the action row looks identical everywhere. Every action is the same quiet chip: `variant` only
  * ranks it in {@link orderHeaderActions} (`primary` before Delete, `destructive` last) and never
- * paints a fill; `destructive` turns red on hover.
+ * paints a fill; a destructive action (`variant: 'destructive'` or `id: 'delete'`) turns red on hover.
  */
 export type SettingsAction = Pick<MenuAction, 'label' | 'disabled' | 'disabledReason'> & {
   textTone?: 'error'
@@ -236,7 +236,7 @@ export function SettingsActionChip({
       onFocus={onPrefetch}
       disabled={action.disabled}
       disabledReason={action.disabledReason}
-      destructiveHover={action.variant === 'destructive' || action.textTone === 'error'}
+      destructiveHover={isDestructiveAction(action) || action.textTone === 'error'}
     >
       {action.label}
     </Chip>
@@ -276,11 +276,16 @@ export function SettingsActionChips({ actions }: { actions: SettingsAction[] }) 
  * `actions[index]` on a live ref to dodge stale closures, so a reordered render
  * must not renumber them.
  */
+/** A removing verb: `variant: 'destructive'`, or one built by `deleteAction` (`id: 'delete'`). */
+function isDestructiveAction(action: SettingsAction): boolean {
+  return action.id === 'delete' || action.variant === 'destructive'
+}
+
 export function orderHeaderActions(
   actions: SettingsAction[] | undefined
 ): { action: SettingsAction; index: number }[] {
   const rank = (action: SettingsAction) => {
-    if (action.id === 'delete' || action.variant === 'destructive') return 3
+    if (isDestructiveAction(action)) return 3
     if (action.variant === 'primary') return 2
     if (action.id === 'discard') return 1
     return 0
