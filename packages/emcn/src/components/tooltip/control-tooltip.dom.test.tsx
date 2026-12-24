@@ -46,4 +46,27 @@ describe('control tooltip', () => {
     })
     expect(bubbleText()).toBeUndefined()
   })
+
+  it('holds back a control that appears under the pointer that just pressed elsewhere', () => {
+    const button = container.querySelector('button') as HTMLButtonElement
+    act(() => {
+      document.body.dispatchEvent(
+        new MouseEvent('pointerdown', { bubbles: true, clientX: 50, clientY: 50 })
+      )
+    })
+    act(() => {
+      button.dispatchEvent(
+        new MouseEvent('pointerover', { bubbles: true, clientX: 50, clientY: 50 })
+      )
+    })
+    expect(bubbleText()).toBeUndefined()
+
+    act(() => {
+      button.dispatchEvent(new MouseEvent('pointerout', { bubbles: true }))
+      button.dispatchEvent(
+        new MouseEvent('pointerover', { bubbles: true, clientX: 10, clientY: 10 })
+      )
+    })
+    expect(bubbleText()).toBe('Archive')
+  })
 })
