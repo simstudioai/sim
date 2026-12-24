@@ -1,6 +1,7 @@
 import type {
   CurrentUserSettingsApi,
   MothershipEnvironment,
+  ResponseLength,
   UserProfileApiUser,
 } from '@/lib/api/contracts/user'
 
@@ -47,6 +48,8 @@ export interface GeneralSettings {
   copilotAutoAllowedTools: string[]
   /** Saved IANA timezone, or `null` when unset (the app falls back to the browser zone). */
   timezone: string | null
+  /** How long Sim's Assistant answers run. */
+  responseLength: ResponseLength
 }
 
 export function mapGeneralSettingsResponse(data: CurrentUserSettingsApi): GeneralSettings {
@@ -64,5 +67,6 @@ export function mapGeneralSettingsResponse(data: CurrentUserSettingsApi): Genera
     autoFocusOnClick: data.autoFocusOnClick,
     copilotAutoAllowedTools: data.copilotAutoAllowedTools ?? [],
     timezone: data.timezone ?? null,
+    responseLength: data.responseLength,
   }
 }

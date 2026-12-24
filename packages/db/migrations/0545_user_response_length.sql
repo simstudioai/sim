@@ -1,0 +1,1 @@
+ALTER TABLE "settings" ADD COLUMN "response_length" text DEFAULT 'default' NOT NULL;

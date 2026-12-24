@@ -129,6 +129,11 @@ export const ianaTimezoneSchema = z.string().refine(
   { message: 'Must be a valid IANA timezone (e.g. America/New_York)' }
 )
 
+/** How long Sim's Assistant answers run. `default` leaves the length to Sim. */
+const responseLengthSchema = z.enum(['default', 'concise'])
+
+export type ResponseLength = z.output<typeof responseLengthSchema>
+
 const userSettingsSchema = z.object({
   theme: z.enum(['system', 'light', 'dark']).default('system'),
   autoConnect: z.boolean().default(true),
@@ -146,6 +151,7 @@ const userSettingsSchema = z.object({
   copilotAutoAllowedTools: z.array(z.string()).default([]),
   /** IANA timezone for scheduling; `null` means the client falls back to the browser-detected zone. */
   timezone: z.string().nullable().default(null),
+  responseLength: responseLengthSchema.default('default'),
   lastActiveWorkspaceId: z.string().nullable().optional(),
 })
 
@@ -174,6 +180,7 @@ export const updateUserSettingsBodySchema = z.object({
   copilotAutoAllowedTools: z.array(z.string()).optional(),
   /** IANA timezone; explicit `null` resets to the browser-detected zone. */
   timezone: ianaTimezoneSchema.nullable().optional(),
+  responseLength: responseLengthSchema.optional(),
   /** Mirrors `userSettingsSchema.lastActiveWorkspaceId` so explicit `null` is accepted to clear the active workspace. */
   lastActiveWorkspaceId: z.string().nullable().optional(),
 })

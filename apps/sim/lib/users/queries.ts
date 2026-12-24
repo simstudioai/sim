@@ -25,6 +25,7 @@ export const defaultUserSettings: UserSettingsApi = {
   autoFocusOnClick: true,
   copilotAutoAllowedTools: [],
   timezone: null,
+  responseLength: 'default',
   lastActiveWorkspaceId: null,
 }
 
@@ -52,6 +53,7 @@ export async function getUserSettings(userId: string | null): Promise<UserSettin
       autoFocusOnClick: settings.autoFocusOnClick,
       copilotAutoAllowedTools: settings.copilotAutoAllowedTools,
       timezone: settings.timezone,
+      responseLength: settings.responseLength,
       lastActiveWorkspaceId: settings.lastActiveWorkspaceId,
     })
     .from(settings)
@@ -79,7 +81,27 @@ export async function getUserSettings(userId: string | null): Promise<UserSettin
     autoFocusOnClick: userSettings.autoFocusOnClick ?? true,
     copilotAutoAllowedTools: normalizeStringArray(userSettings.copilotAutoAllowedTools),
     timezone: userSettings.timezone ?? null,
+    responseLength: userSettings.responseLength as UserSettingsApi['responseLength'],
     lastActiveWorkspaceId: userSettings.lastActiveWorkspaceId ?? null,
+  }
+}
+
+/**
+ * Loads the name and answer length Sim's Assistant uses for the person asking, or `null` when the
+ * user no longer exists. A person with no saved settings gets the default length.
+ */
+export async function getAssistantPerson(userId: string) {
+  const [person] = await db
+    .select({ name: user.name, responseLength: settings.responseLength })
+    .from(user)
+    .leftJoin(settings, eq(settings.userId, user.id))
+    .where(eq(user.id, userId))
+    .limit(1)
+
+  if (!person) return null
+  return {
+    name: person.name,
+    responseLength: person.responseLength ?? defaultUserSettings.responseLength,
   }
 }
 
