@@ -18,6 +18,7 @@ import { isRecordLike } from '@sim/utils/object'
 import { useQueryStates } from 'nuqs'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { toastError } from '@/lib/api/client/error-toast'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { AuditLogPage } from '@/lib/api/contracts/audit-logs'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
@@ -454,6 +455,8 @@ export function AuditLogs({ organizationId }: AuditLogsProps) {
       link.click()
       link.remove()
       URL.revokeObjectURL(url)
+    } catch (error) {
+      toastError("Couldn't export audit logs", error)
     } finally {
       setIsExporting(false)
     }
