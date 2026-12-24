@@ -21,11 +21,11 @@ import {
   UploadPreviewButton,
 } from '@sim/emcn'
 import { ChevronDown, X } from '@sim/emcn/icons'
-import { getErrorMessage } from '@sim/utils/errors'
 import { compareStrings } from '@sim/utils/string'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
+import { toastError } from '@/lib/api/client/error-toast'
 import {
   type FlattenOutputsBlockInput,
   type FlattenOutputsEdgeInput,
@@ -82,6 +82,8 @@ interface CustomBlockDetailProps {
   blockId: string | null
   workspaceId: string
   onBack: () => void
+  /** Opens the block just created in place of the create view. */
+  onCreated: (blockId: string) => void
 }
 
 interface CustomBlockFormValues {
@@ -98,7 +100,12 @@ interface CustomBlockDraft {
   values: CustomBlockFormValues
 }
 
-export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockDetailProps) {
+export function CustomBlockDetail({
+  blockId,
+  workspaceId,
+  onBack,
+  onCreated,
+}: CustomBlockDetailProps) {
   const isCreate = blockId === null
 
   const { data: blocks = [] } = useCustomBlocks(workspaceId)
@@ -155,7 +162,6 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
   const [draft, setDraft] = useState<CustomBlockDraft | null>(null)
   const values = draft?.values ?? savedValues
   const { name, description, inputs, outputs, traceChildRuns } = values
-  const [error, setError] = useState<string | null>(null)
   const [showDelete, setShowDelete] = useState(false)
 
   // Type-to-confirm buffer for the delete modal — reset whenever the modal opens.
@@ -174,7 +180,7 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
   const iconUpload = useProfilePictureUpload({
     currentImage: values.iconUrl,
     onUpload: (iconUrl) => updateForm((current) => ({ ...current, iconUrl })),
-    onError: (e) => setError(e),
+    onError: (message) => toast.error("Couldn't upload icon", { description: message }),
     context: 'workspace-logos',
     workspaceId,
   })
@@ -352,27 +358,25 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
     }
     setDraft(null)
     iconUpload.reset()
-    setError(null)
   }
 
   async function handleSave() {
-    setError(null)
     const exposedOutputs = visibleOutputs.map((o) => ({ ...o, name: o.name.trim() }))
-    if (exposedOutputs.length === 0) {
-      setError('Pick at least one output to expose')
-      return
-    }
-    if (exposedOutputs.some((o) => !o.name)) {
-      setError('Every exposed output needs a name')
-      return
-    }
-    if (new Set(exposedOutputs.map((o) => o.name)).size !== exposedOutputs.length) {
-      setError('Output names must be unique')
-      return
-    }
     const reserved = exposedOutputs.find((o) => isReservedOutputName(o.name))
-    if (reserved) {
-      setError(`"${reserved.name}" is a reserved output name (success, error, cost)`)
+    const invalidReason =
+      exposedOutputs.length === 0
+        ? 'Pick at least one output to expose'
+        : exposedOutputs.some((o) => !o.name)
+          ? 'Every exposed output needs a name'
+          : new Set(exposedOutputs.map((o) => o.name)).size !== exposedOutputs.length
+            ? 'Output names must be unique'
+            : reserved
+              ? `"${reserved.name}" is a reserved output name (success, error, cost)`
+              : null
+    if (invalidReason) {
+      toast.error(isCreate ? "Couldn't create block" : "Couldn't save block", {
+        description: invalidReason,
+      })
       return
     }
     const inputPlaceholders = normalizeInputOverrides(visibleInputs)
@@ -390,9 +394,11 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
           traceChildRuns,
           ...(iconChanged ? { iconUrl: iconUrl || null } : {}),
         })
-        toast.success('Block updated')
+        // Saving an edit keeps you on the block, like the other settings detail views; the
+        // mutation settles after the list refetch, so the saved values are already current.
+        setDraft(null)
       } else {
-        await publish.mutateAsync({
+        const { customBlock } = await publish.mutateAsync({
           workspaceId: selectedWorkspaceId,
           workflowId,
           name: name.trim(),
@@ -402,11 +408,10 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
           traceChildRuns,
           ...(iconUrl ? { iconUrl } : {}),
         })
-        toast.success('Block created')
+        onCreated(customBlock.id)
       }
-      onBack()
     } catch (e) {
-      setError(getErrorMessage(e, "Couldn't save block. Try again."))
+      toastError(isCreate ? "Couldn't create block" : "Couldn't save block", e)
     }
   }
 
@@ -430,6 +435,7 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
                 onSave: handleSave,
                 onDiscard: handleDiscard,
                 saveDisabled,
+                creating: isCreate,
               })
             : []),
           ...(existing && canManageBlock
@@ -447,12 +453,6 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
             : []),
         ]}
       >
-        {error && (
-          <p role='alert' className='text-sm text-[var(--text-error)]'>
-            {error}
-          </p>
-        )}
-
         <SettingsSection label='Source'>
           {isCreate && (
             <>

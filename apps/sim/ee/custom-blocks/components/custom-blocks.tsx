@@ -112,6 +112,7 @@ export function CustomBlocks() {
         blockId={isCreating ? null : (selectedBlock?.id ?? null)}
         workspaceId={workspaceId}
         onBack={subview.close}
+        onCreated={subview.showCreated}
       />
     )
   }
