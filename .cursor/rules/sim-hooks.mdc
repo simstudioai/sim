@@ -46,6 +46,7 @@ export function useFeature({ id, onSelect }: UseFeatureProps) {
 1. One responsibility per hook, with a props interface.
 2. Refs for stable callback dependencies; wrap returned functions in `useCallback`.
 3. Only UI/orchestration state; server data comes from React Query.
+4. One hook per job: an inline rename, in a resource list, a record header or a sidebar row or flyout, uses `useInlineRename` (`hooks/use-inline-rename.ts`), never a hook of its own.
 
 ## State shape
 
