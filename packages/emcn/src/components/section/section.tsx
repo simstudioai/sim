@@ -117,16 +117,15 @@ export function Section({
 
   if (collapse) {
     const open = collapse.open ?? ownOpen
-    const title =
-      typeof label === 'string' ? (
-        <OverflowText
-          label={label}
-          focusTarget='nearest-interactive'
-          className={cn('min-w-0', labelClassName)}
-        />
-      ) : (
-        <span className={cn('min-w-0 truncate', labelClassName)}>{label}</span>
-      )
+    const title = (
+      <OverflowText
+        label={typeof label === 'string' ? label : ''}
+        focusTarget='nearest-interactive'
+        className={labelClassName}
+      >
+        {typeof label === 'string' ? undefined : label}
+      </OverflowText>
+    )
     const setOpen = (next: boolean) => {
       if (collapse.open === undefined) setOwnOpen(next)
       collapse.onOpenChange?.(next)
@@ -194,12 +193,14 @@ export function Section({
         <h2
           id={headingId}
           className={cn(
-            'm-0 min-w-0 flex-1 truncate',
+            'm-0 min-w-0 flex-1',
             size === 'sm' ? 'text-inherit' : 'font-medium text-[var(--text-primary)]',
             labelClassName
           )}
         >
-          {label}
+          <OverflowText label={typeof label === 'string' ? label : ''}>
+            {typeof label === 'string' ? undefined : label}
+          </OverflowText>
         </h2>
         {actions != null && (
           <div className={cn('flex items-center', size === 'sm' ? 'gap-0.5' : 'gap-2')}>

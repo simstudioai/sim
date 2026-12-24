@@ -140,15 +140,13 @@ export function ActivityRow({
             resource ? 'gap-0.5' : 'gap-1'
           )}
         >
-          {typeof title === 'string' ? (
-            <OverflowText
-              label={title}
-              className={titleClass}
-              focusTarget={interactive ? 'nearest-interactive' : undefined}
-            />
-          ) : (
-            <span className={cn('min-w-0 truncate', titleClass)}>{title}</span>
-          )}
+          <OverflowText
+            label={typeof title === 'string' ? title : ''}
+            className={titleClass}
+            focusTarget={interactive ? 'nearest-interactive' : undefined}
+          >
+            {typeof title === 'string' ? undefined : title}
+          </OverflowText>
           {detail != null &&
             (typeof detail === 'string' ? (
               <span id={detailId} className='grid min-w-0'>
