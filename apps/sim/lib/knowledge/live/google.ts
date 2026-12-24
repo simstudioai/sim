@@ -8,6 +8,7 @@ import { readDiscussionSection } from '@/lib/knowledge/live/discussion'
 import { driveDownloadExtension, readDriveFileContent } from '@/lib/knowledge/live/drive-content'
 import {
   array,
+  googleDownloadRefusal,
   NATIVE_DOCUMENT_BODY_TIMEOUT_MS,
   NativeSearchError,
   object,
@@ -34,7 +35,7 @@ import { nativeDateBounds } from '@/lib/knowledge/search/date-bounds'
 import { withoutStopwords } from '@/lib/knowledge/search/text-match'
 
 const DRIVE_FIELDS =
-  'id,name,mimeType,webViewLink,description,modifiedTime,owners(displayName,emailAddress,me)'
+  'id,name,mimeType,webViewLink,description,modifiedTime,owners(displayName,emailAddress,me),capabilities(canDownload)'
 /** The last editor, which only an expert search asks for. */
 const DRIVE_CONTRIBUTOR_FIELDS = ',lastModifyingUser(displayName,emailAddress)'
 const GOOGLE_NATIVE_MIME = 'application/vnd.google-apps.'
@@ -86,6 +87,7 @@ function driveDocument(row: Record<string, unknown>): NativeDocument {
       .map((owner) => string(owner.displayName) || string(owner.emailAddress))
       .join(', '),
     contributors: driveContributors(row),
+    ...(object(row.capabilities).canDownload === false ? { downloadBlocked: true as const } : {}),
   }
 }
 
@@ -244,7 +246,7 @@ export async function previewDrive(
   client: NativeClient,
   document: NativeDocument
 ): Promise<string | undefined> {
-  if (!PREVIEW_EXPORT_KINDS.has(document.kind ?? '')) return undefined
+  if (!PREVIEW_EXPORT_KINDS.has(document.kind ?? '') || document.downloadBlocked) return undefined
   return client.text(`/drive/v3/files/${segment(document.id)}/export`, { mimeType: 'text/plain' })
 }
 
@@ -253,24 +255,31 @@ export async function readDrive(
   id: string,
   signal?: AbortSignal
 ): Promise<NativeDocument> {
-  const row = object(
-    await client.json(`/drive/v3/files/${segment(id)}`, {
-      query: {
-        fields: `${DRIVE_FIELDS},size,capabilities(canDownload)`,
-        supportsAllDrives: 'true',
-      },
-    })
-  )
-  const document = driveDocument(row)
-  const download =
-    document.kind === 'application/pdf' ||
-    document.kind === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-      ? driveDownloadExtension(id, row, signal)
-      : undefined
   const stopDiscussion = new AbortController()
-  /** Never rejects: a failed comment read becomes a coverage warning, not a failed read. */
-  const discussionRead = readDriveDiscussion(withRequestSignal(client, stopDiscussion.signal), id)
+  /**
+   * Starts with the file's metadata rather than after it. Never rejects: a failed comment read
+   * becomes a coverage warning, and a failed file read stops it and reports only its own error.
+   */
+  const discussionRead = readDriveDiscussion(
+    withRequestSignal(
+      client,
+      signal ? AbortSignal.any([stopDiscussion.signal, signal]) : stopDiscussion.signal
+    ),
+    id
+  )
+  let document: NativeDocument
   try {
+    const row = object(
+      await client.json(`/drive/v3/files/${segment(id)}`, {
+        query: { fields: `${DRIVE_FIELDS},size`, supportsAllDrives: 'true' },
+      })
+    )
+    document = driveDocument(row)
+    const download =
+      document.kind === 'application/pdf' ||
+      document.kind === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        ? driveDownloadExtension(id, row, signal)
+        : undefined
     document.content = await readDriveBody(client, id, document, download, signal)
   } catch (error) {
     stopDiscussion.abort()
@@ -300,6 +309,7 @@ async function readDriveBody(
     document.kind === 'application/vnd.google-apps.document' ||
     document.kind === 'application/vnd.google-apps.presentation'
   ) {
+    if (document.downloadBlocked) throw googleDownloadRefusal()
     return client.text(
       `/drive/v3/files/${segment(id)}/export`,
       { mimeType: 'text/plain' },
@@ -333,6 +343,7 @@ async function readDriveBody(
     return readDriveFileContent(client, id, download, signal)
   }
   if (document.kind?.startsWith('text/') || document.kind === 'application/json') {
+    if (document.downloadBlocked) throw googleDownloadRefusal()
     return client.text(`/drive/v3/files/${segment(id)}`, {
       alt: 'media',
       supportsAllDrives: 'true',
@@ -378,13 +389,16 @@ function* driveDiscussionEntries(comments: Record<string, unknown>[]): Generator
   }
 }
 
+/** The most comments Drive returns in one page; it coerces larger values to this. */
+const DRIVE_COMMENTS_PAGE_SIZE = 100
+
 function readDriveDiscussion(client: NativeClient, id: string) {
   return readDiscussionSection('Drive comments and replies', async (cursor) => {
     const data = object(
       await client.json(`/drive/v3/files/${segment(id)}/comments`, {
         query: {
           fields: `nextPageToken,comments(${DRIVE_COMMENT_FIELDS})`,
-          pageSize: '20',
+          pageSize: String(DRIVE_COMMENTS_PAGE_SIZE),
           includeDeleted: 'false',
           ...(cursor ? { pageToken: cursor } : {}),
         },

@@ -268,11 +268,50 @@ describe('Drive discussion reads', () => {
     }
     const read = readDrive(api, 'doc')
     await flushMacrotask()
-    expect(paths).toEqual(['/drive/v3/files/doc', '/drive/v3/files/doc/comments'])
+    expect(paths).toEqual(['/drive/v3/files/doc/comments', '/drive/v3/files/doc'])
     exported.resolve('Original document text')
     const { content } = await read
     expect(content).toContain('Original document text')
     expect(content).toContain('Early comment')
+  })
+
+  it('requests comments before the file metadata arrives, a page of 100 at a time', async () => {
+    const metadata = createDeferred<unknown>()
+    const commentQueries: unknown[] = []
+    const api: NativeClient = {
+      bytes,
+      text,
+      json(path, options) {
+        if (!path.endsWith('/comments')) return metadata.promise
+        commentQueries.push(options?.query)
+        return Promise.resolve({ comments: [{ id: 'c1', content: 'Early comment' }] })
+      },
+    }
+    const read = readDrive(api, 'doc')
+    await flushMacrotask()
+    expect(commentQueries).toEqual([expect.objectContaining({ pageSize: '100' })])
+    metadata.resolve(DRIVE_FILE)
+    expect((await read).content).toContain('Early comment')
+  })
+
+  it('reports only the file metadata error and stops the comments when that read fails', async () => {
+    const metadataError = new NativeSearchError('reconnect', 'The provider denied access.')
+    const metadata = createDeferred<unknown>()
+    let commentsSignal: AbortSignal | undefined
+    const api: NativeClient = {
+      bytes,
+      text,
+      json(path, options) {
+        if (!path.endsWith('/comments')) return metadata.promise
+        commentsSignal = options?.signal
+        return Promise.reject(new NativeSearchError('rate_limited', 'Provider rate limit reached'))
+      },
+    }
+    const read = readDrive(api, 'doc')
+    await flushMacrotask()
+    metadata.reject(metadataError)
+    await expect(read).rejects.toBe(metadataError)
+    expect(commentsSignal?.aborted).toBe(true)
   })
 
   it('stops reading comments once the document content fails', async () => {
@@ -292,13 +331,16 @@ describe('Drive discussion reads', () => {
     expect(commentsSignal?.aborted).toBe(true)
   })
 
-  it('requests no comments for a file Drive will not let this read download', async () => {
-    const paths: string[] = []
+  it('stops the comments for a file Drive will not let this read download', async () => {
+    let commentsSignal: AbortSignal | undefined
     const api: NativeClient = {
       text,
       bytes,
-      async json(path) {
-        paths.push(path)
+      async json(path, options) {
+        if (path.endsWith('/comments')) {
+          commentsSignal = options?.signal
+          return { comments: [] }
+        }
         return {
           id: 'doc',
           name: 'Contract.pdf',
@@ -308,7 +350,7 @@ describe('Drive discussion reads', () => {
       },
     }
     await expect(readDrive(api, 'doc')).rejects.toThrow(/does not allow downloading/)
-    expect(paths).toEqual(['/drive/v3/files/doc'])
+    expect(commentsSignal?.aborted).toBe(true)
   })
 
   it('reports comments unavailable while preserving readable document content', async () => {

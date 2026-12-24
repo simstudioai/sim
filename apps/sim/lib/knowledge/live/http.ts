@@ -78,6 +78,20 @@ export class NativeRefusal extends NativeSearchError {
   }
 }
 
+/**
+ * Google's refusal to export or download a file whose owner, shared drive or data-loss policy
+ * disabled downloading for this user, with the provider's HTTP status when Google itself refused.
+ */
+export function googleDownloadRefusal(httpStatus?: number): NativeSearchError {
+  return new NativeSearchError(
+    'unavailable',
+    'The file owner has disabled downloading for viewers. Open the source.',
+    undefined,
+    httpStatus,
+    'provider_policy'
+  )
+}
+
 /** Provider requests one native search may make, including discovery and verification. */
 export const NATIVE_SEARCH_REQUEST_BUDGET = 30
 /**
@@ -237,14 +251,7 @@ export function createNativeClient(input: {
               'provider_rate_limited'
             )
           }
-          if (downloadRestricted)
-            throw new NativeSearchError(
-              'unavailable',
-              'The file owner has disabled downloading for viewers. Open the source.',
-              undefined,
-              response.status,
-              'provider_policy'
-            )
+          if (downloadRestricted) throw googleDownloadRefusal(response.status)
           if (response.status === 401 || response.status === 403)
             throw new NativeSearchError(
               'reconnect',
