@@ -1216,14 +1216,21 @@ describe('administrator-managed GitLab group search with CSV permissions', () =>
       await search()
       expect(groupWikiSearches()).toBe(1)
     })
-    it('asks the group again when the refused questions used search syntax, which GitLab may refuse itself', async () => {
-      await gitlab()
-      await search(undefined, '"atlas runbook"')
-      await search(undefined, 'atlas | orbit*')
-      searched.length = 0
-      await search()
-      expect(groupWikiSearches()).toBe(1)
-    })
+    it.each([
+      ['syntax characters', '"atlas runbook"', 'atlas | orbit*'],
+      ['word operators', 'rotate OR billing', 'atlas AND orbit'],
+      ['excluded terms', 'rotate billing -credentials', 'atlas -orbit'],
+    ])(
+      'asks the group again when the refused questions used %s, which GitLab may refuse itself',
+      async (_case, first, second) => {
+        await gitlab()
+        await search(undefined, first)
+        await search(undefined, second)
+        searched.length = 0
+        await search()
+        expect(groupWikiSearches()).toBe(1)
+      }
+    )
     it('asks the group again when only one question was refused, since that query may be at fault', async () => {
       await gitlab()
       await search()
