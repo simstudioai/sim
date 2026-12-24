@@ -15,7 +15,7 @@ import {
   useReactFlow,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { cn, Spinner, toast, useToast } from '@sim/emcn'
+import { cn, toast, useToast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { omit } from '@sim/utils/object'
@@ -43,6 +43,7 @@ import {
 } from '@sim/workflow-types/workflow'
 import { useShallow } from 'zustand/react/shallow'
 import { ResourceLoadError } from '@/components/resource-states'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import { useSession } from '@/lib/auth/client'
 import { consumeOAuthReturnContext, writeOAuthReturnContext } from '@/lib/credentials/client-state'
 import type { OAuthConnectEventDetail } from '@/lib/mothership/tools/client/base-tool'
@@ -5057,7 +5058,7 @@ const WorkflowContent = React.memo(
                       }}
                     />
                   ) : (
-                    <Spinner />
+                    <LoadingStatus>Loading workflow…</LoadingStatus>
                   )}
                 </div>
               )}
