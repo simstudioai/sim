@@ -1,7 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import {
   Badge,
-  Button,
   calculateGutterWidth,
   cn,
   Code,
@@ -15,9 +14,8 @@ import {
   getCodeEditorProps,
   Input,
   Label,
-  Tooltip,
 } from '@sim/emcn'
-import { ArrowLeftRight, Plus, Trash } from '@sim/emcn/icons'
+import { Plus, Trash } from '@sim/emcn/icons'
 import { highlight, languages } from '@sim/emcn/prism'
 import Editor from 'react-simple-code-editor'
 import {
@@ -26,11 +24,13 @@ import {
   parseInputFormatFiles,
 } from '@/lib/workflows/input-format'
 import type { InputFormatFieldState } from '@/lib/workflows/input-format-schema'
+import { CardRowActions } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/card-row-actions'
 import {
   FileUpload,
   type FileValueUpdate,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/file-upload/file-upload'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
+import { ModeToggle } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/mode-toggle'
 import {
   controlValueToFiles,
   defaultFileFieldMode,
@@ -42,7 +42,6 @@ import { getActiveWorkflowSearchHighlight } from '@/app/workspace/[workspaceId]/
 import { useCardRowEditing } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-card-row-editing'
 import { useSubBlockInput } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-input'
 import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
-import { SUB_BLOCK_ICON_BUTTON_CLASS } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/utils'
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
 import { useAccessibleReferencePrefixes } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-accessible-reference-prefixes'
 import { useSubBlockStore } from '@/stores/workflows/subblock/store'
@@ -166,32 +165,17 @@ function FieldFormat({
     if (!canUseUploader) return null
     const label = mode === 'upload' ? 'Switch to JSON' : 'Switch to file uploader'
     return (
-      <Tooltip.Root>
-        <Tooltip.Trigger asChild>
-          <button
-            type='button'
-            className={SUB_BLOCK_ICON_BUTTON_CLASS}
-            onClick={() =>
-              setFileFieldModes((prev) => ({
-                ...prev,
-                [field.id]: mode === 'upload' ? 'json' : 'upload',
-              }))
-            }
-            disabled={isReadOnly}
-            aria-label={label}
-          >
-            <ArrowLeftRight
-              className={cn(
-                'size-3.5',
-                mode === 'json' ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'
-              )}
-            />
-          </button>
-        </Tooltip.Trigger>
-        <Tooltip.Content side='top'>
-          <p>{label}</p>
-        </Tooltip.Content>
-      </Tooltip.Root>
+      <ModeToggle
+        active={mode === 'json'}
+        label={label}
+        onToggle={() =>
+          setFileFieldModes((prev) => ({
+            ...prev,
+            [field.id]: mode === 'upload' ? 'json' : 'upload',
+          }))
+        }
+        disabled={isReadOnly}
+      />
     )
   }
 
@@ -428,28 +412,18 @@ function FieldFormat({
       onToggle={() => toggleCollapse(field.id)}
       actions={
         rowEditing.hidden ? undefined : (
-          <>
-            <Button
-              variant='ghost'
-              disabled={Boolean(rowEditing.blockedReason)}
-              disabledReason={rowEditing.blockedReason}
-              onClick={addField}
-              className='h-auto p-0'
-            >
-              <Plus className='size-3.5' />
-              <span className='sr-only'>Add {title.toLowerCase()}</span>
-            </Button>
-            <Button
-              variant='ghost'
-              disabled={Boolean(rowEditing.blockedReason)}
-              disabledReason={rowEditing.blockedReason}
-              onClick={() => removeField(field.id)}
-              className='h-auto p-0 text-[var(--text-error)] hover-hover:text-[var(--text-error)] hover-hover:opacity-90'
-            >
-              <Trash className='size-3.5' />
-              <span className='sr-only'>Delete field</span>
-            </Button>
-          </>
+          <CardRowActions
+            blockedReason={rowEditing.blockedReason}
+            actions={[
+              { label: `Add ${title.toLowerCase()}`, icon: Plus, onClick: addField },
+              {
+                label: 'Delete field',
+                icon: Trash,
+                onClick: () => removeField(field.id),
+                destructive: true,
+              },
+            ]}
+          />
         )
       }
     >

@@ -45,8 +45,6 @@ import {
   restoreCursorAfterInsertion,
   restoreHighlightPlaceholders,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/utils'
-import { WandButton } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/wand-prompt-bar/wand-button'
-import { WandPromptBar } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/wand-prompt-bar/wand-prompt-bar'
 import { useAccessibleReferencePrefixes } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-accessible-reference-prefixes'
 import { useWand } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-wand'
 import type { GenerationType } from '@/blocks/types'
@@ -229,7 +227,6 @@ interface CodeProps {
   /** Whether to conceal the value except while the editor is focused */
   password?: boolean
   language?: 'javascript' | 'json' | 'python' | 'shell'
-  generationType?: GenerationType
   value?: string
   isPreview?: boolean
   previewValue?: string | null
@@ -249,8 +246,6 @@ interface CodeProps {
   }
   /** Ref to expose wand control handlers to parent */
   wandControlRef?: React.MutableRefObject<WandControlHandlers | null>
-  /** Whether to hide the internal wand button (controlled by parent) */
-  hideInternalWand?: boolean
 }
 
 export const Code = memo(function Code({
@@ -259,7 +254,6 @@ export const Code = memo(function Code({
   placeholder = 'Write JavaScript…',
   password = false,
   language = 'javascript',
-  generationType = 'javascript-function-body',
   value: propValue,
   isPreview = false,
   previewValue,
@@ -270,7 +264,6 @@ export const Code = memo(function Code({
   onValidationChange,
   wandConfig,
   wandControlRef,
-  hideInternalWand = false,
 }: CodeProps) {
   const activeSearchTarget = useActiveSearchTarget()
   const { workspaceId } = useWorkflowScope()
@@ -330,18 +323,6 @@ export const Code = memo(function Code({
     return calculateGutterWidth(lineCount)
   }, [code])
 
-  const aiPromptPlaceholder = useMemo(() => {
-    switch (generationType) {
-      case 'json-schema':
-        return 'Describe the JSON schema to generate…'
-      case 'json-object':
-      case 'table-schema':
-        return 'Describe the JSON object to generate…'
-      default:
-        return 'Describe the JavaScript code to generate…'
-    }
-  }, [generationType])
-
   const dynamicPlaceholder = useMemo(() => {
     if (languageValue === CodeLanguage.Python) {
       return 'Write Python…'
@@ -357,14 +338,12 @@ export const Code = memo(function Code({
       return {
         ...wandConfig,
         prompt: PYTHON_AI_PROMPT,
-        placeholder: 'Describe the Python script you want to create…',
       }
     }
     if (languageValue === CodeLanguage.Shell) {
       return {
         ...wandConfig,
         prompt: SHELL_AI_PROMPT,
-        placeholder: 'Describe the shell commands you want to run…',
       }
     }
     return wandConfig
@@ -389,15 +368,8 @@ export const Code = memo(function Code({
     onGeneratedContent: (content: string) => handleGeneratedContentRef.current?.(content),
   })
 
-  const isAiLoading = wandHook?.isLoading || false
-  const isAiStreaming = wandHook?.isStreaming || false
-  const generateCodeStream = wandHook?.generateStream || (() => {})
-  const isPromptVisible = wandHook?.isPromptVisible || false
-  const showPromptInline = wandHook?.showPromptInline || (() => {})
-  const hidePromptInline = wandHook?.hidePromptInline || (() => {})
-  const promptInputValue = wandHook?.promptInputValue || ''
-  const updatePromptValue = wandHook?.updatePromptValue || (() => {})
-  const cancelGeneration = wandHook?.cancelGeneration || (() => {})
+  const isAiStreaming = wandHook.isStreaming
+  const generateCodeStream = wandHook.generateStream
 
   const { recordChange, recordReplace, flushPending, startSession, undo, redo } = useCodeUndoRedo({
     blockId,
@@ -710,10 +682,9 @@ export const Code = memo(function Code({
       onWandTrigger: (prompt: string) => {
         generateCodeStream({ prompt })
       },
-      isWandActive: isPromptVisible,
       isWandStreaming: isAiStreaming,
     }),
-    [generateCodeStream, isPromptVisible, isAiStreaming]
+    [generateCodeStream, isAiStreaming]
   )
 
   const shouldHighlightEnvVar = useMemo(
@@ -866,34 +837,7 @@ export const Code = memo(function Code({
   return (
     <>
       {showCopyButton && code && <CopyButton value={code} label='Copy code' />}
-      {!hideInternalWand && (
-        <WandPromptBar
-          isVisible={isPromptVisible}
-          isLoading={isAiLoading}
-          isStreaming={isAiStreaming}
-          promptValue={promptInputValue}
-          onSubmit={(prompt: string) => generateCodeStream({ prompt })}
-          onCancel={isAiStreaming ? cancelGeneration : hidePromptInline}
-          onChange={updatePromptValue}
-          placeholder={dynamicWandConfig?.placeholder || aiPromptPlaceholder}
-        />
-      )}
-
       <CodeEditor.Container onDragOver={(e) => e.preventDefault()} onDrop={handleDrop}>
-        <div className='absolute top-2 right-3 z-10 flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100'>
-          {wandConfig?.enabled &&
-            !isAiStreaming &&
-            !isPreview &&
-            !readOnly &&
-            !hideInternalWand && (
-              <WandButton
-                onClick={isPromptVisible ? hidePromptInline : showPromptInline}
-                disabled={isAiLoading || isAiStreaming}
-                aria-label='Generate code with AI'
-              />
-            )}
-        </div>
-
         <CodeEditor.Gutter width={gutterWidthPx}>{renderLineNumbers()}</CodeEditor.Gutter>
 
         <CodeEditor.Content paddingLeft={`${gutterWidthPx}px`} editorRef={editorRef}>

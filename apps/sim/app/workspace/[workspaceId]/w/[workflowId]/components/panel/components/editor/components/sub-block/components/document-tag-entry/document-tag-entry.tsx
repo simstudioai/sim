@@ -3,7 +3,6 @@
 import { useMemo, useRef } from 'react'
 import {
   Badge,
-  Button,
   cn,
   CollapsibleCardBody,
   CollapsibleCardHeader,
@@ -18,6 +17,7 @@ import {
 import { Plus } from '@sim/emcn/icons'
 import { generateId } from '@sim/utils/id'
 import { FIELD_TYPE_LABELS, getPlaceholderForFieldType } from '@/lib/knowledge/constants'
+import { CardRowActions } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/card-row-actions'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
 import { TagDropdown } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/tag-dropdown/tag-dropdown'
 import { getActiveWorkflowSearchHighlight } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
@@ -239,30 +239,24 @@ export function DocumentTagEntry({
       onToggle={() => toggleCollapse(tag.id)}
       actions={
         rowEditing.hidden ? undefined : (
-          <>
-            <Button
-              variant='ghost'
-              onClick={addTag}
-              disabled={Boolean(rowEditing.blockedReason) || !canAddMoreTags}
-              disabledReason={
-                rowEditing.blockedReason ?? (canAddMoreTags ? undefined : 'No more tags to add')
-              }
-              className='h-auto p-0'
-            >
-              <Plus className='size-3.5' />
-              <span className='sr-only'>Add tag</span>
-            </Button>
-            <Button
-              variant='ghost'
-              disabled={Boolean(rowEditing.blockedReason)}
-              disabledReason={rowEditing.blockedReason}
-              onClick={() => removeTag(tag.id)}
-              className='h-auto p-0 text-[var(--text-error)] hover-hover:text-[var(--text-error)]'
-            >
-              <Trash className='size-3.5' />
-              <span className='sr-only'>Delete tag</span>
-            </Button>
-          </>
+          <CardRowActions
+            blockedReason={rowEditing.blockedReason}
+            actions={[
+              {
+                label: 'Add tag',
+                icon: Plus,
+                onClick: addTag,
+                disabled: !canAddMoreTags,
+                disabledReason: 'No more tags to add',
+              },
+              {
+                label: 'Delete tag',
+                icon: Trash,
+                onClick: () => removeTag(tag.id),
+                destructive: true,
+              },
+            ]}
+          />
         )
       }
     >

@@ -1,10 +1,11 @@
 import { type JSX, memo, type MouseEvent, useCallback, useMemo, useRef, useState } from 'react'
-import { Button, cn, CopyButton, Input, Label, Tooltip } from '@sim/emcn'
-import { ArrowLeftRight, ArrowUp, ArrowUpRight, TriangleAlert } from '@sim/emcn/icons'
+import { Button, CopyButton, Label, Tooltip } from '@sim/emcn'
+import { ArrowUpRight, TriangleAlert } from '@sim/emcn/icons'
 import { isEqual } from 'es-toolkit'
 import type { FilterRule, SortRule } from '@/lib/table/query-builder/constants'
 import type { FallbackModelEntry } from '@/lib/workflows/blocks/fallback-models'
 import { buildSubBlockValues } from '@/lib/workflows/subblocks/visibility'
+import { GeneratePrompt } from '@/app/workspace/[workspaceId]/components/generate-prompt'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import {
   CheckboxList,
@@ -28,6 +29,7 @@ import {
   McpToolSelector,
   MessagesInput,
   ModelFallbackList,
+  ModeToggle,
   ResponseFormat,
   ScheduleInfo,
   SelectorInput,
@@ -50,7 +52,6 @@ import {
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components'
 import { MODAL_REGISTRY } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/modal-registry'
 import { useDependsOnGate } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-depends-on-gate'
-import { SUB_BLOCK_ICON_BUTTON_CLASS } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/utils'
 import type { SubBlockConfig } from '@/blocks/types'
 import { useWebhookManagement } from '@/hooks/use-webhook-management'
 
@@ -80,7 +81,6 @@ const FOLDER_OVERRIDES: SelectorOverrides = {
  */
 export interface WandControlHandlers {
   onWandTrigger: (prompt: string) => void
-  isWandActive: boolean
   isWandStreaming: boolean
 }
 
@@ -228,18 +228,11 @@ const renderLabel = (
   isValidJson: boolean,
   requiredValues?: Record<string, any>,
   wandState?: {
-    isSearchActive: boolean
-    searchQuery: string
     isWandEnabled: boolean
     isPreview: boolean
     isStreaming: boolean
     disabled: boolean
-    onSearchClick: () => void
-    onSearchBlur: () => void
-    onSearchChange: (value: string) => void
-    onSearchSubmit: () => void
-    onSearchCancel: () => void
-    searchInputRef: React.RefObject<HTMLInputElement | null>
+    onSubmit: (prompt: string) => void
   },
   canonicalToggle?: {
     mode: 'basic' | 'advanced'
@@ -288,7 +281,7 @@ const renderLabel = (
             </Tooltip.Root>
           )}
       </Label>
-      <div className='flex min-w-0 flex-1 items-center justify-end gap-1.5'>
+      <div className='flex min-w-0 flex-1 items-center justify-end gap-1'>
         {showCopy && (
           <CopyButton
             value={copyValue}
@@ -297,117 +290,34 @@ const renderLabel = (
             className='-my-1'
           />
         )}
-        {showWand && (
-          <>
-            {!wandState.isSearchActive ? (
-              <Button
-                variant='active'
-                className='-my-1 h-5 py-0 text-caption'
-                onClick={wandState.onSearchClick}
-              >
-                Generate
-              </Button>
-            ) : (
-              <div className='-my-1 flex max-w-[280px] min-w-[120px] flex-1 items-center gap-1'>
-                <Input
-                  ref={wandState.searchInputRef}
-                  value={wandState.isStreaming ? 'Generating…' : wandState.searchQuery}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                    wandState.onSearchChange(e.target.value)
-                  }
-                  onBlur={(e: React.FocusEvent<HTMLInputElement>) => {
-                    // Only close if clicking outside the input container (not on the submit button)
-                    const relatedTarget = e.relatedTarget as HTMLElement | null
-                    if (relatedTarget?.closest('button')) return
-                    wandState.onSearchBlur()
-                  }}
-                  onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => {
-                    if (
-                      e.key === 'Enter' &&
-                      wandState.searchQuery.trim() &&
-                      !wandState.isStreaming
-                    ) {
-                      wandState.onSearchSubmit()
-                    } else if (e.key === 'Escape') {
-                      wandState.onSearchCancel()
-                    }
-                  }}
-                  disabled={wandState.isStreaming}
-                  className={cn(
-                    'h-5 min-w-[80px] flex-1 text-caption',
-                    wandState.isStreaming && 'text-[var(--text-muted)]'
-                  )}
-                  placeholder='Generate with AI…'
-                />
-                <Button
-                  aria-label='Generate'
-                  variant='primary'
-                  disabled={!wandState.searchQuery.trim() || wandState.isStreaming}
-                  onMouseDown={(e: React.MouseEvent) => {
-                    e.preventDefault()
-                    e.stopPropagation()
-                  }}
-                  onClick={(e: React.MouseEvent) => {
-                    e.stopPropagation()
-                    wandState.onSearchSubmit()
-                  }}
-                  className='size-[20px] shrink-0 p-0'
-                >
-                  <ArrowUp className='size-[12px]' />
-                </Button>
-              </div>
-            )}
-          </>
+        {showWand && wandState && (
+          <GeneratePrompt
+            isLoading={false}
+            isStreaming={wandState.isStreaming}
+            onSubmit={wandState.onSubmit}
+            className='-my-1'
+          />
         )}
-        {showExternalLink && (
-          <Tooltip.Root>
-            <Tooltip.Trigger asChild>
-              <button
-                type='button'
-                className={SUB_BLOCK_ICON_BUTTON_CLASS}
-                onClick={externalLink?.onClick}
-                aria-label={externalLink?.tooltip}
-              >
-                <ArrowUpRight className='size-3.5 text-[var(--text-muted)]' />
-              </button>
-            </Tooltip.Trigger>
-            <Tooltip.Content side='top'>
-              <p>{externalLink?.tooltip}</p>
-            </Tooltip.Content>
-          </Tooltip.Root>
+        {showExternalLink && externalLink && (
+          <Button
+            variant='quiet'
+            size='icon-sm'
+            aria-label={externalLink.tooltip}
+            onClick={externalLink.onClick}
+            className='-my-1'
+          >
+            <ArrowUpRight className='size-3.5' />
+          </Button>
         )}
-        {showCanonicalToggle && (
-          <Tooltip.Root>
-            <Tooltip.Trigger asChild>
-              <button
-                type='button'
-                className={SUB_BLOCK_ICON_BUTTON_CLASS}
-                onClick={canonicalToggle?.onToggle}
-                disabled={canonicalToggleDisabledResolved}
-                aria-label={
-                  canonicalToggle?.mode === 'advanced'
-                    ? 'Switch to selector'
-                    : 'Switch to manual ID'
-                }
-              >
-                <ArrowLeftRight
-                  className={cn(
-                    'size-3.5',
-                    canonicalToggle?.mode === 'advanced'
-                      ? 'text-[var(--text-primary)]'
-                      : 'text-[var(--text-muted)]'
-                  )}
-                />
-              </button>
-            </Tooltip.Trigger>
-            <Tooltip.Content side='top'>
-              <p>
-                {canonicalToggle?.mode === 'advanced'
-                  ? 'Switch to selector'
-                  : 'Switch to manual ID'}
-              </p>
-            </Tooltip.Content>
-          </Tooltip.Root>
+        {showCanonicalToggle && canonicalToggle && (
+          <ModeToggle
+            active={canonicalToggle.mode === 'advanced'}
+            label={
+              canonicalToggle.mode === 'advanced' ? 'Switch to selector' : 'Switch to manual ID'
+            }
+            onToggle={() => canonicalToggle.onToggle?.()}
+            disabled={canonicalToggleDisabledResolved}
+          />
         )}
       </div>
     </div>
@@ -484,9 +394,6 @@ function SubBlockComponent({
   const { workspaceId } = useWorkflowScope()
 
   const [isValidJson, setIsValidJson] = useState(true)
-  const [isSearchActive, setIsSearchActive] = useState(false)
-  const [searchQuery, setSearchQuery] = useState('')
-  const searchInputRef = useRef<HTMLInputElement>(null)
   const wandControlRef = useRef<WandControlHandlers | null>(null)
 
   const webhookManagement = useWebhookManagement({
@@ -555,57 +462,6 @@ function SubBlockComponent({
     handleNavigateToKnowledgeBase,
   ])
 
-  /**
-   * Handles wand icon click to activate inline prompt mode.
-   * Focuses the input after a brief delay to ensure DOM is ready.
-   */
-  const handleSearchClick = (): void => {
-    setIsSearchActive(true)
-    setTimeout(() => {
-      searchInputRef.current?.focus()
-    }, 0)
-  }
-
-  /**
-   * Handles search input blur event.
-   * Deactivates the search mode if the query is empty and not currently streaming.
-   */
-  const handleSearchBlur = (): void => {
-    if (!searchQuery.trim() && !wandControlRef.current?.isWandStreaming) {
-      setIsSearchActive(false)
-    }
-  }
-
-  /**
-   * Handles search query change.
-   *
-   * @param value - The new search query value
-   */
-  const handleSearchChange = (value: string): void => {
-    setSearchQuery(value)
-  }
-
-  /**
-   * Handles search submit to trigger AI generation.
-   * Clears the query and deactivates search mode after submission.
-   */
-  const handleSearchSubmit = (): void => {
-    if (searchQuery.trim() && wandControlRef.current) {
-      wandControlRef.current.onWandTrigger(searchQuery)
-      setSearchQuery('')
-      setIsSearchActive(false)
-    }
-  }
-
-  /**
-   * Handles search cancel to exit AI prompt mode.
-   * Clears the query and deactivates search mode.
-   */
-  const handleSearchCancel = (): void => {
-    setSearchQuery('')
-    setIsSearchActive(false)
-  }
-
   const previewValue = getPreviewValue(config, isPreview, subBlockValues) as
     string | string[] | null | undefined
 
@@ -645,7 +501,6 @@ function SubBlockComponent({
             previewValue={previewValue as string | null | undefined}
             disabled={isDisabled}
             wandControlRef={wandControlRef}
-            hideInternalWand={true}
           />
         )
 
@@ -662,7 +517,6 @@ function SubBlockComponent({
             previewValue={previewValue as any}
             disabled={isDisabled}
             wandControlRef={wandControlRef}
-            hideInternalWand={true}
           />
         )
 
@@ -758,7 +612,6 @@ function SubBlockComponent({
             placeholder={config.placeholder}
             password={config.password}
             language={config.language}
-            generationType={config.generationType}
             value={textDefault(config, subBlockValues)}
             isPreview={isPreview}
             previewValue={previewValue as string | null | undefined}
@@ -777,7 +630,6 @@ function SubBlockComponent({
               }
             }
             wandControlRef={wandControlRef}
-            hideInternalWand={true}
           />
         )
 
@@ -1245,18 +1097,11 @@ function SubBlockComponent({
         isValidJson,
         requiredValues,
         {
-          isSearchActive,
-          searchQuery,
           isWandEnabled,
           isPreview,
           isStreaming: wandControlRef.current?.isWandStreaming ?? false,
           disabled: isDisabled,
-          onSearchClick: handleSearchClick,
-          onSearchBlur: handleSearchBlur,
-          onSearchChange: handleSearchChange,
-          onSearchSubmit: handleSearchSubmit,
-          onSearchCancel: handleSearchCancel,
-          searchInputRef,
+          onSubmit: (prompt) => wandControlRef.current?.onWandTrigger(prompt),
         },
         canonicalToggle,
         Boolean(canonicalToggle?.disabled || disabled || isPreview),

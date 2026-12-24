@@ -1,9 +1,8 @@
-import { cn, Combobox, Label, Tooltip } from '@sim/emcn'
-import { ArrowLeftRight } from '@sim/emcn/icons'
+import { Combobox, Label } from '@sim/emcn'
 import type { CanonicalMode } from '@sim/workflow-code/catalog/canonical-index'
 import type { StoredTool } from '@/lib/workflows/tool-input/types'
+import { ModeToggle } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/mode-toggle'
 import { ShortInput } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/short-input'
-import { SUB_BLOCK_ICON_BUTTON_CLASS } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/utils'
 import type { SubBlockConfig } from '@/blocks/types'
 
 type UsageControlValue = NonNullable<StoredTool['usageControl']>
@@ -64,27 +63,12 @@ export function ToolUsageControl({
       <div className='flex items-center justify-between gap-1.5 pl-0.5'>
         <Label className='flex items-baseline gap-1.5 whitespace-nowrap'>Permission mode</Label>
         <div className='flex min-w-0 flex-1 items-center justify-end gap-1.5'>
-          <Tooltip.Root>
-            <Tooltip.Trigger asChild>
-              <button
-                type='button'
-                className={SUB_BLOCK_ICON_BUTTON_CLASS}
-                onClick={onModeToggle}
-                disabled={disabled}
-                aria-label={toggleLabel}
-              >
-                <ArrowLeftRight
-                  className={cn(
-                    'size-3.5',
-                    mode === 'advanced' ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'
-                  )}
-                />
-              </button>
-            </Tooltip.Trigger>
-            <Tooltip.Content side='top'>
-              <p>{toggleLabel}</p>
-            </Tooltip.Content>
-          </Tooltip.Root>
+          <ModeToggle
+            active={mode === 'advanced'}
+            label={toggleLabel}
+            onToggle={onModeToggle}
+            disabled={disabled}
+          />
         </div>
       </div>
       {mode === 'advanced' ? (

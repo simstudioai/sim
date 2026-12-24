@@ -19,11 +19,11 @@ import {
   extractSchemaParameters,
   FieldErrorText,
   FUNCTION_NAME_LOCKED,
-  GeneratePromptControl,
   useCodeGeneration,
   useSchemaGeneration,
   validateCustomToolSchema,
 } from '@/app/workspace/[workspaceId]/components/custom-tool-editor'
+import { GeneratePrompt } from '@/app/workspace/[workspaceId]/components/generate-prompt'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import {
   useCreateCustomTool,
@@ -341,7 +341,7 @@ export function CustomToolModal({
               control drives both wands, and a half-typed Schema prompt must not
               carry over and generate Code instead.
             */}
-            <GeneratePromptControl
+            <GeneratePrompt
               key={activeSection}
               isLoading={activeGeneration.isLoading}
               isStreaming={activeGeneration.isStreaming}

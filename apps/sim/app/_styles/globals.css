@@ -270,16 +270,6 @@
   }
 }
 
-@keyframes placeholder-pulse {
-  0%,
-  100% {
-    opacity: 0.5;
-  }
-  50% {
-    opacity: 0.8;
-  }
-}
-
 @keyframes ring-pulse {
   0%,
   100% {
@@ -1237,10 +1227,6 @@ input[type="search"]::-ms-clear {
     background: transparent;
   }
 
-  .loading-placeholder::placeholder {
-    animation: placeholder-pulse 1.5s ease-in-out infinite;
-  }
-
   /**
    * Until the first tab click, the blocking script in layout.tsx sets `data-panel-active-tab`
    * from the persisted panel state, so the panel shows that tab's content and paints its
@@ -1321,54 +1307,6 @@ input[type="search"]::-ms-clear {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-}
-
-/* WandPromptBar status indicator */
-@keyframes smoke-pulse {
-  0%,
-  100% {
-    transform: scale(0.8);
-    opacity: 0.4;
-  }
-  50% {
-    transform: scale(1.1);
-    opacity: 0.8;
-  }
-}
-
-.status-indicator {
-  position: relative;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  overflow: hidden;
-  background-color: color-mix(in srgb, var(--text-muted) 50%, transparent);
-  transition: background-color 0.3s ease;
-}
-
-.status-indicator.streaming {
-  background-color: transparent;
-}
-
-.status-indicator.streaming::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: radial-gradient(
-    circle,
-    color-mix(in srgb, var(--text-primary) 90%, transparent) 0%,
-    color-mix(in srgb, var(--text-primary) 40%, transparent) 60%,
-    transparent 80%
-  );
-  animation: smoke-pulse 1.8s ease-in-out infinite;
-  opacity: 0.9;
-}
-
-.dark .status-indicator.streaming::before {
-  background: var(--text-muted);
-  opacity: 0.9;
-  animation: smoke-pulse 1.8s ease-in-out infinite;
 }
 
 /* React Flow v12 no longer emits data-parent-node-id; the app stamps

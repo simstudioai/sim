@@ -1,11 +1,4 @@
-import { cn, focusRingOutsetClass } from '@sim/emcn'
 import { toArray } from '@sim/utils/object'
-
-/** A sub-block label's bare 14px icon button (a mode switch, an external link). */
-export const SUB_BLOCK_ICON_BUTTON_CLASS = cn(
-  'flex size-3.5 shrink-0 items-center justify-center rounded-sm bg-transparent p-0 disabled:cursor-not-allowed disabled:opacity-40',
-  focusRingOutsetClass
-)
 
 /** The editor's collapsible section bar (Connections), shared by the live and preview editors. */
 export const EDITOR_SECTION_HEADER_CLASS =

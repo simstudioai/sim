@@ -1,7 +1,6 @@
 import { useRef } from 'react'
 import {
   Badge,
-  Button,
   cn,
   CollapsibleCardBody,
   CollapsibleCardHeader,
@@ -14,6 +13,7 @@ import {
 } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import type { FilterRule } from '@/lib/table/query-builder/constants'
+import { CardRowActions } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/card-row-actions'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
 import { TagDropdown } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/tag-dropdown/tag-dropdown'
 import {
@@ -113,28 +113,18 @@ export function FilterRuleRow({
       onToggle={() => onToggleCollapse(rule.id)}
       actions={
         rowEditing.hidden ? undefined : (
-          <>
-            <Button
-              variant='ghost'
-              disabled={Boolean(rowEditing.blockedReason)}
-              disabledReason={rowEditing.blockedReason}
-              onClick={onAdd}
-              className='h-auto p-0'
-            >
-              <Plus className='size-3.5' />
-              <span className='sr-only'>Add condition</span>
-            </Button>
-            <Button
-              variant='ghost'
-              disabled={Boolean(rowEditing.blockedReason)}
-              disabledReason={rowEditing.blockedReason}
-              onClick={() => onRemove(rule.id)}
-              className='h-auto p-0 text-[var(--text-error)] hover-hover:text-[var(--text-error)]'
-            >
-              <Trash className='size-3.5' />
-              <span className='sr-only'>Delete condition</span>
-            </Button>
-          </>
+          <CardRowActions
+            blockedReason={rowEditing.blockedReason}
+            actions={[
+              { label: 'Add condition', icon: Plus, onClick: onAdd },
+              {
+                label: 'Delete condition',
+                icon: Trash,
+                onClick: () => onRemove(rule.id),
+                destructive: true,
+              },
+            ]}
+          />
         )
       }
     >

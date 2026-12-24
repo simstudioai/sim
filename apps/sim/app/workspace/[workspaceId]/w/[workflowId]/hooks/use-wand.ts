@@ -1,7 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { filterUndefined } from '@sim/utils/object'
 import { useQueryClient } from '@tanstack/react-query'
 import { requestRaw } from '@/lib/api/client'
@@ -134,9 +133,6 @@ export function useWand({
   const { navigateToSettings } = useSettingsNavigation()
   const workflowId = useWorkflowRegistry((state) => state.hydration.workflowId)
   const [isLoading, setIsLoading] = useState(false)
-  const [isPromptVisible, setIsPromptVisible] = useState(false)
-  const [promptInputValue, setPromptInputValue] = useState('')
-  const [error, setError] = useState<string | null>(null)
   const [isStreaming, setIsStreaming] = useState(false)
 
   const [conversationHistory, setConversationHistory] = useState<ChatMessage[]>([])
@@ -172,47 +168,12 @@ export function useWand({
 
   const abortControllerRef = useRef<AbortController | null>(null)
 
-  const showPromptInline = useCallback(() => {
-    setIsPromptVisible(true)
-    setError(null)
-  }, [])
-
-  const hidePromptInline = useCallback(() => {
-    setIsPromptVisible(false)
-    setPromptInputValue('')
-    setError(null)
-  }, [])
-
-  const updatePromptValue = useCallback((value: string) => {
-    setPromptInputValue(value)
-  }, [])
-
-  const cancelGeneration = useCallback(() => {
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort()
-      abortControllerRef.current = null
-    }
-    setIsStreaming(false)
-    setIsLoading(false)
-    setError(null)
-  }, [])
-
   const generateStream = useCallback(
     async ({ prompt }: { prompt: string }) => {
-      if (!prompt) {
-        setError('Prompt cannot be empty')
-        return
-      }
-
-      if (!wandConfig?.enabled) {
-        setError('Wand is not enabled')
-        return
-      }
+      if (!prompt || !wandConfig?.enabled) return
 
       setIsLoading(true)
       setIsStreaming(true)
-      setError(null)
-      setPromptInputValue('')
 
       /** The context this request belongs to; a reset while it streams retires it. */
       const startedHistoryEpoch = historyEpochRef.current
@@ -320,9 +281,7 @@ export function useWand({
             }),
           })
         } else {
-          const message = getErrorMessage(error, '') || 'Generation failed'
           logger.error('Wand generation failed', { error })
-          setError(message)
           toastError("Couldn't generate", error)
         }
       } finally {
@@ -349,14 +308,6 @@ export function useWand({
   return {
     isLoading,
     isStreaming,
-    isPromptVisible,
-    promptInputValue,
-    error,
-    conversationHistory,
     generateStream,
-    showPromptInline,
-    hidePromptInline,
-    updatePromptValue,
-    cancelGeneration,
   }
 }

@@ -1,6 +1,5 @@
 import {
   Badge,
-  Button,
   CollapsibleCardBody,
   CollapsibleCardHeader,
   CollapsibleCardRoot,
@@ -11,6 +10,7 @@ import {
 } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import type { SortRule } from '@/lib/table/query-builder/constants'
+import { CardRowActions } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/card-row-actions'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
 import { getWorkflowSearchLabelHighlight } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
 import { useCardRowEditing } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-card-row-editing'
@@ -73,28 +73,18 @@ export function SortRuleRow({
       onToggle={() => onToggleCollapse(rule.id)}
       actions={
         rowEditing.hidden ? undefined : (
-          <>
-            <Button
-              variant='ghost'
-              disabled={Boolean(rowEditing.blockedReason)}
-              disabledReason={rowEditing.blockedReason}
-              onClick={onAdd}
-              className='h-auto p-0'
-            >
-              <Plus className='size-3.5' />
-              <span className='sr-only'>Add sort</span>
-            </Button>
-            <Button
-              variant='ghost'
-              disabled={Boolean(rowEditing.blockedReason)}
-              disabledReason={rowEditing.blockedReason}
-              onClick={() => onRemove(rule.id)}
-              className='h-auto p-0 text-[var(--text-error)] hover-hover:text-[var(--text-error)]'
-            >
-              <Trash className='size-3.5' />
-              <span className='sr-only'>Delete sort</span>
-            </Button>
-          </>
+          <CardRowActions
+            blockedReason={rowEditing.blockedReason}
+            actions={[
+              { label: 'Add sort', icon: Plus, onClick: onAdd },
+              {
+                label: 'Delete sort',
+                icon: Trash,
+                onClick: () => onRemove(rule.id),
+                destructive: true,
+              },
+            ]}
+          />
         )
       }
     >

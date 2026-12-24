@@ -22,8 +22,6 @@ import { useSubBlockInput } from '@/app/workspace/[workspaceId]/w/[workflowId]/c
 import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
 import type { WandControlHandlers } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/sub-block'
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
-import { WandButton } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/wand-prompt-bar/wand-button'
-import { WandPromptBar } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/wand-prompt-bar/wand-prompt-bar'
 import { useAccessibleReferencePrefixes } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-accessible-reference-prefixes'
 import { useWand } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-wand'
 import type { SubBlockConfig } from '@/blocks/types'
@@ -73,8 +71,6 @@ interface LongInputProps {
   disabled?: boolean
   /** Ref to expose wand control handlers to parent */
   wandControlRef?: React.MutableRefObject<WandControlHandlers | null>
-  /** Whether to hide the internal wand button (controlled by parent) */
-  hideInternalWand?: boolean
   workflowSearchValuePath?: Array<string | number>
 }
 
@@ -102,7 +98,6 @@ export function LongInput({
   onChange,
   disabled,
   wandControlRef,
-  hideInternalWand = false,
   workflowSearchValuePath = [],
 }: LongInputProps) {
   const activeSearchTarget = useActiveSearchTarget()
@@ -143,8 +138,6 @@ export function LongInput({
   }
 
   // Check if wand is actually enabled
-  const isWandEnabled = config.wandConfig?.enabled ?? false
-
   // Use the new input controller hook for shared behavior
   const ctrl = useSubBlockInput({
     blockId,
@@ -304,135 +297,99 @@ export function LongInput({
       onWandTrigger: (prompt: string) => {
         wandHook.generateStream({ prompt })
       },
-      isWandActive: wandHook.isPromptVisible,
       isWandStreaming: wandHook.isStreaming,
     }),
     [wandHook]
   )
 
   return (
-    <>
-      {/* Wand Prompt Bar - positioned above the textarea */}
-      {isWandEnabled && !hideInternalWand && (
-        <WandPromptBar
-          isVisible={wandHook.isPromptVisible}
-          isLoading={wandHook.isLoading}
-          isStreaming={wandHook.isStreaming}
-          promptValue={wandHook.promptInputValue}
-          onSubmit={(prompt: string) => wandHook.generateStream({ prompt })}
-          onCancel={wandHook.isStreaming ? wandHook.cancelGeneration : wandHook.hidePromptInline}
-          onChange={wandHook.updatePromptValue}
-          placeholder={config.wandConfig?.placeholder || 'Describe what you want to generate…'}
-        />
-      )}
-
-      <SubBlockInputController
-        blockId={blockId}
-        subBlockId={subBlockId}
-        config={config}
-        value={propValue}
-        onChange={onChange}
-        isPreview={isPreview}
-        disabled={disabled}
-        isStreaming={wandHook.isStreaming}
-        previewValue={previewValue}
-        shouldForceTagDropdown={shouldForceTagDropdown}
-      >
-        {({ ref, onChange: handleChange, onKeyDown, onDrop, onDragOver, onFocus }) => {
-          const setRefs = (el: HTMLTextAreaElement | null) => {
-            textareaRef.current = el
-            ;(ref as React.MutableRefObject<HTMLTextAreaElement | null>).current = el
-          }
-          return (
+    <SubBlockInputController
+      blockId={blockId}
+      subBlockId={subBlockId}
+      config={config}
+      value={propValue}
+      onChange={onChange}
+      isPreview={isPreview}
+      disabled={disabled}
+      isStreaming={wandHook.isStreaming}
+      previewValue={previewValue}
+      shouldForceTagDropdown={shouldForceTagDropdown}
+    >
+      {({ ref, onChange: handleChange, onKeyDown, onDrop, onDragOver, onFocus }) => {
+        const setRefs = (el: HTMLTextAreaElement | null) => {
+          textareaRef.current = el
+          ;(ref as React.MutableRefObject<HTMLTextAreaElement | null>).current = el
+        }
+        return (
+          <div ref={containerRef} className='relative w-full' style={{ height: `${height}px` }}>
+            <Textarea
+              ref={setRefs}
+              className={cn(
+                'allow-scroll box-border min-h-full w-full resize-none [letter-spacing:inherit] text-transparent caret-[var(--text-primary)] placeholder:text-[var(--text-muted)]',
+                wandHook.isStreaming && 'pointer-events-none cursor-not-allowed opacity-40'
+              )}
+              rows={rows ?? DEFAULT_ROWS}
+              placeholder={placeholder ?? ''}
+              value={displayValue}
+              onChange={handleChange as (e: React.ChangeEvent<HTMLTextAreaElement>) => void}
+              onDrop={onDrop as (e: React.DragEvent<HTMLTextAreaElement>) => void}
+              onDragOver={onDragOver as (e: React.DragEvent<HTMLTextAreaElement>) => void}
+              onScroll={handleScroll}
+              onKeyDown={onKeyDown as (e: React.KeyboardEvent<HTMLTextAreaElement>) => void}
+              onFocus={(e) => {
+                setIsFocused(true)
+                onFocus(e)
+              }}
+              onBlur={handleBlur}
+              disabled={isPreview || disabled}
+              style={{
+                fontFamily: 'inherit',
+                lineHeight: 'inherit',
+                height: `${height}px`,
+                wordBreak: 'break-word',
+                whiteSpace: 'pre-wrap',
+              }}
+            />
             <div
-              ref={containerRef}
-              className='group relative w-full'
-              style={{ height: `${height}px` }}
+              ref={overlayRef}
+              className={cn(
+                'absolute inset-0 box-border overflow-auto border border-transparent bg-transparent px-2 py-2 font-sans text-sm break-words whitespace-pre-wrap',
+                (isPreview || disabled) && 'opacity-40',
+                !(isPreview || disabled) && 'pointer-events-none'
+              )}
+              style={{
+                fontFamily: 'inherit',
+                lineHeight: 'inherit',
+                width: '100%',
+                height: `${height}px`,
+              }}
             >
-              <Textarea
-                ref={setRefs}
-                className={cn(
-                  'allow-scroll box-border min-h-full w-full resize-none [letter-spacing:inherit] text-transparent caret-[var(--text-primary)] placeholder:text-[var(--text-muted)]',
-                  wandHook.isStreaming && 'pointer-events-none cursor-not-allowed opacity-40'
-                )}
-                rows={rows ?? DEFAULT_ROWS}
-                placeholder={placeholder ?? ''}
-                value={displayValue}
-                onChange={handleChange as (e: React.ChangeEvent<HTMLTextAreaElement>) => void}
-                onDrop={onDrop as (e: React.DragEvent<HTMLTextAreaElement>) => void}
-                onDragOver={onDragOver as (e: React.DragEvent<HTMLTextAreaElement>) => void}
-                onScroll={handleScroll}
-                onKeyDown={onKeyDown as (e: React.KeyboardEvent<HTMLTextAreaElement>) => void}
-                onFocus={(e) => {
-                  setIsFocused(true)
-                  onFocus(e)
-                }}
-                onBlur={handleBlur}
-                disabled={isPreview || disabled}
-                style={{
-                  fontFamily: 'inherit',
-                  lineHeight: 'inherit',
-                  height: `${height}px`,
-                  wordBreak: 'break-word',
-                  whiteSpace: 'pre-wrap',
-                }}
-              />
+              {shouldMask
+                ? displayValue
+                : formatDisplayText(value, {
+                    accessiblePrefixes,
+                    highlightAll: !accessiblePrefixes,
+                    workflowSearchHighlight,
+                  })}
+            </div>
+
+            {/* Custom resize handle */}
+            {!wandHook.isStreaming && (
               <div
-                ref={overlayRef}
-                className={cn(
-                  'absolute inset-0 box-border overflow-auto border border-transparent bg-transparent px-2 py-2 font-sans text-sm break-words whitespace-pre-wrap',
-                  (isPreview || disabled) && 'opacity-40',
-                  !(isPreview || disabled) && 'pointer-events-none'
-                )}
-                style={{
-                  fontFamily: 'inherit',
-                  lineHeight: 'inherit',
-                  width: '100%',
-                  height: `${height}px`,
+                role='separator'
+                aria-orientation='horizontal'
+                className='absolute right-1 bottom-1 flex size-4 cursor-ns-resize items-center justify-center rounded-sm border border-[var(--border)] bg-[var(--surface-5)]'
+                onMouseDown={startResize}
+                onDragStart={(e) => {
+                  e.preventDefault()
                 }}
               >
-                {shouldMask
-                  ? displayValue
-                  : formatDisplayText(value, {
-                      accessiblePrefixes,
-                      highlightAll: !accessiblePrefixes,
-                      workflowSearchHighlight,
-                    })}
+                <ChevronsUpDown className='size-3 text-[var(--text-muted)]' />
               </div>
-
-              {/* Wand Button - only show if not hidden by parent */}
-              {isWandEnabled && !isPreview && !wandHook.isStreaming && !hideInternalWand && (
-                <div className='absolute top-2 right-3 z-10 flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100'>
-                  <WandButton
-                    onClick={
-                      wandHook.isPromptVisible
-                        ? wandHook.hidePromptInline
-                        : wandHook.showPromptInline
-                    }
-                    disabled={wandHook.isLoading || wandHook.isStreaming || disabled}
-                    aria-label='Generate content with AI'
-                  />
-                </div>
-              )}
-
-              {/* Custom resize handle */}
-              {!wandHook.isStreaming && (
-                <div
-                  role='separator'
-                  aria-orientation='horizontal'
-                  className='absolute right-1 bottom-1 flex size-4 cursor-ns-resize items-center justify-center rounded-sm border border-[var(--border)] bg-[var(--surface-5)]'
-                  onMouseDown={startResize}
-                  onDragStart={(e) => {
-                    e.preventDefault()
-                  }}
-                >
-                  <ChevronsUpDown className='size-3 text-[var(--text-muted)]' />
-                </div>
-              )}
-            </div>
-          )
-        }}
-      </SubBlockInputController>
-    </>
+            )}
+          </div>
+        )
+      }}
+    </SubBlockInputController>
   )
 }
