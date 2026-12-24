@@ -5,6 +5,7 @@ import {
   Badge,
   ChipModal,
   ChipModalBody,
+  ChipModalDescription,
   ChipModalError,
   ChipModalField,
   ChipModalFooter,
@@ -478,7 +479,7 @@ export function ConnectOAuthModal(props: ConnectOAuthModalProps) {
       handleClose()
     } catch (err: unknown) {
       if (returnContextWritten) clearOAuthReturnContext()
-      const message = getErrorMessage(err, "Couldn't connect. Try again.")
+      const message = getErrorMessage(err, "Couldn't connect. Try again")
       setSubmitError(message)
       logger.error('Failed to connect OAuth service', err)
     }
@@ -525,6 +526,12 @@ export function ConnectOAuthModal(props: ConnectOAuthModalProps) {
         {title}
       </ChipModalHeader>
       <ChipModalBody>
+        {!isConnect && (
+          <ChipModalDescription>
+            {`You continue to ${providerName} to sign in and approve access`}
+          </ChipModalDescription>
+        )}
+
         {authServerOptions.length > 0 && (
           <ChipModalField
             type='dropdown'

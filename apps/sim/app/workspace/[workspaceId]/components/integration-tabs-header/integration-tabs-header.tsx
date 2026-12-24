@@ -9,10 +9,8 @@ interface IntegrationTabsHeaderProps {
 }
 
 /**
- * The page header shared by workspace integrations and skills: the resource page header, titled
- * Integrations whichever view is open (as the sidebar row names it), with the two views as tabs
- * under the title, where every page keeps its view tabs. The tabs are links, since each view is its own route. A view's own actions (skills' New skill) end
- * its control bar.
+ * The header shared by workspace Integrations and Skills: titled Integrations whichever view is
+ * open (as the sidebar names it), with the two views as link tabs, since each is its own route.
  */
 export function IntegrationTabsHeader({ active, workspaceId }: IntegrationTabsHeaderProps) {
   return (

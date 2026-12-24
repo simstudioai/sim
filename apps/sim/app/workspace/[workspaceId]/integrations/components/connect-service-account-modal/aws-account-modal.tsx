@@ -263,7 +263,7 @@ function AwsAccountForm({
                 {...aria}
                 readOnly
                 value={trustPolicy}
-                className='min-h-[220px] font-mono text-caption'
+                className='min-h-55 font-mono text-caption'
                 spellCheck={false}
               />
             )}

@@ -99,7 +99,7 @@ export function AccountToolPermissionsContent({
       {!data ? (
         !query.error && standalone && <LoadingStatus>Loading tool permissions…</LoadingStatus>
       ) : (
-        <div className='flex flex-col gap-7'>
+        <div className='flex flex-col gap-8'>
           {(!data.canAutoApprove || !data.account.active) && (
             <div className='flex flex-col gap-3'>
               {!data.canAutoApprove && (
@@ -166,7 +166,7 @@ function ToolPermissionGroup({
   }))
   return (
     <SettingsSection
-      label={`${label} (${tools.length})`}
+      label={label}
       action={
         <ChipDropdown
           options={options}

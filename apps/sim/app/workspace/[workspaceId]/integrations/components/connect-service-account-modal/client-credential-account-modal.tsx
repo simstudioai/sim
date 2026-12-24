@@ -45,7 +45,7 @@ interface ClientCredentialErrorCopy {
   link?: { href: string; label: string }
 }
 
-const FALLBACK_ERROR_MESSAGE = "Couldn't save credential. Try again."
+const FALLBACK_ERROR_MESSAGE = "Couldn't save credential. Try again"
 
 /**
  * Maps server `error.code` values from client-credential verification (a real
