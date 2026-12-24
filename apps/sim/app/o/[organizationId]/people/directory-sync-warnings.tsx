@@ -34,7 +34,7 @@ function exportOnlyText({ resolved, changed }: PeopleSyncStatus['issueCounts']) 
     resolved > 0 && `${countLabel(resolved, 'shared email')} resolved automatically`,
     changed > 0 && `${countLabel(changed, 'account')} published with a field or manager left out`,
   ].filter((part): part is string => Boolean(part))
-  return parts.length ? `The CSV export also lists ${listFormat.format(parts)}.` : null
+  return parts.length ? `The CSV export also lists ${listFormat.format(parts)}` : null
 }
 
 interface WarningSectionProps {

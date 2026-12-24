@@ -446,7 +446,7 @@ async function run() {
             .getByRole('button', { name: 'Preview import' })
             .click()
           const modal = page.getByRole('dialog', { name: 'Review import' })
-          await expect(modal.getByText(/1 profile will be updated/)).toBeVisible()
+          await expect(modal.getByText(/1 profile to update/)).toBeVisible()
           await mkdir(screenshotDir, { recursive: true })
           await page.screenshot({ path: join(screenshotDir, 'provisioned-import.png') })
           await modal.getByRole('button', { name: 'Import', exact: true }).click()

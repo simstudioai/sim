@@ -206,7 +206,7 @@ function SourceImportModal({
     } catch (cause) {
       if (source !== 'file' && apply && isApiClientError(cause) && cause.status === 409)
         setPreview(null)
-      setError(getErrorMessage(cause, "Couldn't import people data. Try again."))
+      setError(getErrorMessage(cause, "Couldn't import people data"))
     } finally {
       busy.current = false
       setReading(false)
@@ -244,7 +244,7 @@ function SourceImportModal({
                   <p className='text-[var(--text-primary)]'>
                     {done
                       ? 'No profiles to update'
-                      : `${countLabel(preview.updated, 'profile')} will be updated.`}
+                      : `${countLabel(preview.updated, 'profile')} to update`}
                   </p>
                   <p className='text-[var(--text-muted)]'>
                     {[

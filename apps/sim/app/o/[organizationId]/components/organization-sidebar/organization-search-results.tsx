@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useDeferredValue, useEffect, useRef, useState } from 'react'
-import { Chip, chipIconSlotClass, Spinner } from '@sim/emcn'
+import { Chip, chipIconSlotClass, OverflowText, Spinner } from '@sim/emcn'
 import { HelpCircle, Link, RefreshCw, Settings, Sparkles } from '@sim/emcn/icons'
 import { Command } from 'cmdk'
 import { useRouter } from 'next/navigation'
@@ -157,9 +157,9 @@ export function OrganizationSearchResults({
   const pendingLabel = failed
     ? undefined
     : waiting
-      ? 'Searching chats'
+      ? 'Searching chats…'
       : isLoading
-        ? 'Searching'
+        ? 'Searching…'
         : undefined
 
   const searchRows: SearchRow[] = groupResultsByDocument(simSearch.data?.results ?? []).map(
@@ -174,7 +174,7 @@ export function OrganizationSearchResults({
   const searchEmpty = !submitted
     ? undefined
     : searching
-      ? 'Searching'
+      ? 'Searching…'
       : simSearch.isError
         ? "Couldn't search"
         : noSources
@@ -299,9 +299,11 @@ export function OrganizationSearchResults({
                       <span className={chipIconSlotClass}>
                         <SourceIcon source={row.source} />
                       </span>
-                      <span className='min-w-0 flex-1 truncate text-[var(--text-primary)]'>
-                        {row.title}
-                      </span>
+                      <OverflowText
+                        label={row.title}
+                        className='min-w-0 flex-1 text-[var(--text-primary)]'
+                        focusTarget='nearest-interactive'
+                      />
                     </Command.Item>
                   ))}
                 </Command.Group>
@@ -325,7 +327,7 @@ export function OrganizationSearchResults({
           showMoreRow) && (
           <div role='status' className='px-3 py-2 text-sm text-[var(--text-muted)]'>
             <Spinner />
-            <span className='sr-only'>Searching chats</span>
+            <span className='sr-only'>Searching chats…</span>
           </div>
         )
       )}

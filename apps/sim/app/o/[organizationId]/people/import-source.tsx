@@ -30,7 +30,7 @@ export function ImportSourcePicker({ canProvision, onChoose }: ImportSourcePicke
   return (
     <>
       <ChipModalDescription>
-        This one-time import updates members' job titles, departments, and reporting lines.
+        This one-time import updates members' job titles, departments, and reporting lines
       </ChipModalDescription>
       <ChipModalField type='custom' title='Source'>
         {() => (
@@ -140,10 +140,10 @@ export function ProvisioningSource({
           : connection.isError
             ? "Couldn't load provisioning connection"
             : !active
-              ? 'Enable SCIM provisioning and assign accounts in your provider to import their profiles.'
+              ? 'Enable SCIM provisioning and assign accounts in your provider to import their profiles'
               : directory.userCount === 0
-                ? 'Assign accounts to Sim in your identity provider, then refresh.'
-                : `Your connection has ${directory.userCount} provisioned ${directory.userCount === 1 ? 'account' : 'accounts'}.`}
+                ? 'Assign accounts to Sim in your identity provider, then refresh'
+                : `Your connection has ${directory.userCount} provisioned ${directory.userCount === 1 ? 'account' : 'accounts'}`}
       </ChipModalDescription>
       <div className='flex flex-wrap gap-1 px-2'>
         {canOpenSettings && !connection.isLoading && !connection.error && (
