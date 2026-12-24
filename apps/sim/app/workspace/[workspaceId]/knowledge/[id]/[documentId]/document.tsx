@@ -11,6 +11,7 @@ import { useQueryStates } from 'nuqs'
 import { ResourceLoadError, ResourceNoResults } from '@/components/resource-states'
 import { type SettingsAction, SettingsActionChip } from '@/components/settings/settings-header'
 import { LoadingStatus } from '@/components/ui/loading-status'
+import { UnsavedChangesModal } from '@/components/unsaved-changes-modal/unsaved-changes-modal'
 import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import { getDocumentIndexingStatus } from '@/lib/knowledge/documents/types'
 import type { ChunkData } from '@/lib/knowledge/types'
@@ -44,7 +45,6 @@ import {
 import { resourceListState } from '@/app/workspace/[workspaceId]/components/resource/resource-list-state'
 import { copyWithToast } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { SearchHighlight } from '@/app/workspace/[workspaceId]/components/search-highlight/search-highlight'
-import { UnsavedChangesModal } from '@/app/workspace/[workspaceId]/components/unsaved-changes-modal'
 import {
   ChunkContextMenu,
   DeleteChunkModal,
