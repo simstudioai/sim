@@ -513,7 +513,7 @@ export function SlackManagedUsersModal({
                       label: app.teamName,
                       icon: SlackIcon,
                     }))}
-                    placeholder='Select the Slack workspace'
+                    placeholder='Select Slack workspace'
                     required
                   />
                 ) : (

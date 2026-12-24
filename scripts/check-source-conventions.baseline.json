@@ -56,7 +56,7 @@
     "apps/sim/app/workspace/[workspaceId]/home/hooks/stream/handle-tool-event.test.ts": 4,
     "apps/sim/app/workspace/[workspaceId]/home/hooks/stream/stream-context.test.ts": 2,
     "apps/sim/app/workspace/[workspaceId]/home/hooks/use-chat.ts": 5,
-    "apps/sim/app/workspace/[workspaceId]/home/page.tsx": 2,
+    "apps/sim/app/workspace/[workspaceId]/home/page.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/logs/logs.tsx": 2,
     "apps/sim/app/workspace/[workspaceId]/logs/utils.test.ts": 1,
     "apps/sim/app/workspace/[workspaceId]/settings/[section]/page.tsx": 2,
@@ -710,9 +710,6 @@
   },
   "clipboard-direct": {
     "apps/sim/app/(auth)/two-factor/setup-details.tsx": 1,
-    "apps/sim/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/terminal-session/terminal-session.tsx": 1,
-    "apps/sim/app/workspace/[workspaceId]/tables/[tableId]/components/table-grid/table-grid.tsx": 1,
-    "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/terminal/components/output-panel/output-panel.tsx": 1,
-    "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/terminal/terminal.tsx": 1
+    "apps/sim/app/workspace/[workspaceId]/tables/[tableId]/components/table-grid/table-grid.tsx": 1
   }
 }
