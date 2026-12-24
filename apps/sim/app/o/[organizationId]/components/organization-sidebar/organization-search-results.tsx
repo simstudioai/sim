@@ -1,16 +1,18 @@
 'use client'
 
-import { useCallback, useDeferredValue, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useDeferredValue, useEffect, useRef, useState } from 'react'
 import { Chip, chipIconSlotClass, OverflowText, Spinner } from '@sim/emcn'
 import { HelpCircle, Link, RefreshCw, Settings, Sparkles } from '@sim/emcn/icons'
 import { Command } from 'cmdk'
 import { useRouter } from 'next/navigation'
-import { CHAT_SEARCH_QUERY_MAX_LENGTH } from '@/lib/api/contracts/mothership-chats'
+import {
+  CHAT_SEARCH_QUERY_MAX_LENGTH,
+  type ChatSearchMatch,
+} from '@/lib/api/contracts/mothership-chats'
 import { MothershipHandoffStorage } from '@/lib/core/utils/browser-storage'
 import { sendMothershipMessage } from '@/lib/mothership/events'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
-import { ChatSearchSnippet } from '@/app/o/[organizationId]/components/organization-sidebar/components/chats-section/chat-search-results'
 import {
   organizationChatHref,
   useOrganizationChats,
@@ -50,6 +52,31 @@ const SEARCH_RESULT_LIMIT = 20
 const RESULT_PREFIX = 'result-'
 const SETTINGS_ID = 'settings'
 const HELP_ID = 'help'
+
+interface SnippetProps {
+  snippet: NonNullable<ChatSearchMatch['snippet']>
+}
+
+/** The snippet as text, its matched words drawn in the body color against muted surroundings. */
+function ChatSearchSnippet({ snippet }: SnippetProps) {
+  const parts: ReactNode[] = []
+  let at = 0
+  for (const [start, end] of snippet.highlights) {
+    if (end <= at) continue
+    const from = Math.max(start, at)
+    if (from > at) parts.push(snippet.text.slice(at, from))
+    parts.push(
+      <mark key={from} className='bg-transparent text-[var(--text-primary)]'>
+        {snippet.text.slice(from, end)}
+      </mark>
+    )
+    at = end
+  }
+  if (at < snippet.text.length) parts.push(snippet.text.slice(at))
+  return (
+    <div className='line-clamp-2 text-caption break-words text-[var(--text-muted)]'>{parts}</div>
+  )
+}
 
 interface SearchRow {
   id: string

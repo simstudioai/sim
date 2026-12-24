@@ -1,9 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
 import {
-  Button,
-  chipContentIconClass,
   chipVariants,
   cn,
   OverflowText,
@@ -11,13 +8,7 @@ import {
   rowActionsGroupClass,
   Section,
 } from '@sim/emcn'
-import { MoreHorizontal, Search, Task, X } from '@sim/emcn/icons'
-import { CHAT_SEARCH_QUERY_MAX_LENGTH } from '@/lib/api/contracts/mothership-chats'
-import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
-import {
-  CHAT_SEARCH_RESULT_SELECTOR,
-  ChatSearchResults,
-} from '@/app/o/[organizationId]/components/organization-sidebar/components/chats-section/chat-search-results'
+import { MoreHorizontal, Task } from '@sim/emcn/icons'
 import type { OrganizationChat } from '@/app/o/[organizationId]/components/organization-sidebar/hooks'
 import { useOrganizationChatActions } from '@/app/o/[organizationId]/components/organization-sidebar/hooks/use-organization-chat-actions'
 import { chatStatusIndicator } from '@/app/workspace/[workspaceId]/components/chat-status-indicator'
@@ -35,7 +26,6 @@ import {
   SIDEBAR_ITEM_GAP_CLASS,
   SIDEBAR_SECTION_GAP_CLASS,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
-import { useDebounce } from '@/hooks/use-debounce'
 import { useSidebarSectionCollapse } from '@/hooks/use-sidebar-section-collapse'
 
 interface ChatRowProps {
@@ -115,33 +105,12 @@ export function ChatsSection({
   isCollapsed,
   pathname,
 }: ChatsSectionProps) {
-  const searchToggleRef = useRef<HTMLButtonElement>(null)
-  const searchInputRef = useRef<HTMLInputElement>(null)
-  const resultsRef = useRef<HTMLDivElement>(null)
   const actions = useOrganizationChatActions({ organizationId, chats })
   const { menu, hover, rename, selectedChat, selectedChats, menuOpenChatId } = actions
-  /** Not URL state: opening a result navigates, which would drop the param and close the search. */
-  const [isSearchOpen, setIsSearchOpen] = useState(false)
   const collapse = useSidebarSectionCollapse(isCollapsed)('Chats')
-  const [searchQuery, setSearchQuery] = useState('')
-  const query = searchQuery.trim()
-  const debouncedQuery = useDebounce(query, SEARCH_DEBOUNCE_MS)
-  const isSearching = isSearchOpen && query.length > 0
   const saveRename = () => {
     void rename.submitRename()
   }
-  const closeSearch = () => {
-    setIsSearchOpen(false)
-    setSearchQuery('')
-  }
-  const dismissSearch = () => {
-    closeSearch()
-    searchToggleRef.current?.focus()
-  }
-  const focusFirstResult = () => {
-    resultsRef.current?.querySelector<HTMLElement>(CHAT_SEARCH_RESULT_SELECTOR)?.focus()
-  }
-
   return (
     <>
       <Section
@@ -150,29 +119,6 @@ export function ChatsSection({
         empty={null}
         collapse={collapse}
         className={cn(SIDEBAR_SECTION_GAP_CLASS, 'chats-section shrink-0')}
-        actions={
-          isCollapsed ? undefined : (
-            <Button
-              ref={searchToggleRef}
-              aria-label='Search chats'
-              aria-pressed={isSearchOpen && collapse.open}
-              variant='quiet'
-              size='icon-sm'
-              onMouseDown={(event) => {
-                if (isSearchOpen) event.preventDefault()
-              }}
-              onClick={() => {
-                if (isSearchOpen && collapse.open) closeSearch()
-                else {
-                  collapse.onOpenChange(true)
-                  setIsSearchOpen(true)
-                }
-              }}
-            >
-              <Search className='size-4' />
-            </Button>
-          )
-        }
       >
         {isCollapsed ? (
           <div className='px-2'>
@@ -210,52 +156,7 @@ export function ChatsSection({
           </div>
         ) : (
           <div className={cn(SIDEBAR_ITEM_GAP_CLASS, 'flex flex-col px-2')}>
-            {isSearchOpen && (
-              <SidebarRenameRow
-                ref={searchInputRef}
-                autoFocus
-                maxLength={CHAT_SEARCH_QUERY_MAX_LENGTH}
-                placeholder='Search chats…'
-                aria-label='Search chats'
-                leadingAdornment={<Search className={chipContentIconClass} />}
-                trailingAdornment={
-                  <SidebarRowAction
-                    aria-label='Close search'
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={dismissSearch}
-                  >
-                    <X className='size-4 text-[var(--text-icon)]' />
-                  </SidebarRowAction>
-                }
-                value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
-                onBlur={() => {
-                  if (!query) closeSearch()
-                }}
-                onKeyDown={(event) => {
-                  if (event.nativeEvent.isComposing) return
-                  if (event.key === 'Escape') {
-                    event.preventDefault()
-                    dismissSearch()
-                  } else if (event.key === 'ArrowDown' || event.key === 'Enter') {
-                    event.preventDefault()
-                    focusFirstResult()
-                  }
-                }}
-              />
-            )}
-            {isSearching && (
-              <div ref={resultsRef}>
-                <ChatSearchResults
-                  organizationId={organizationId}
-                  /* Blank while typing, so Enter never lands on a match for an earlier query. */
-                  query={query === debouncedQuery ? query : ''}
-                  pathname={pathname}
-                  onFocusInput={() => searchInputRef.current?.focus()}
-                />
-              </div>
-            )}
-            {!isSearching && !isLoading && (
+            {!isLoading && (
               <>
                 {chats.length === 0 && (
                   <SectionPlaceholder noun='chats' failed={isFailed} onRetry={onRetry} />

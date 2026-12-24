@@ -478,50 +478,32 @@ try {
       'Summarize launch readiness'
     )
   })
-  await check(
-    'Past chats are found by what was said, from the sidebar and the palette',
-    async () => {
-      const chatPath = `${root}/search/chat/${assistantId}`
-      await page.goto(`${baseUrl.origin}${root}/home`)
-      const sidebar = page.getByRole('complementary', { name: 'Organization sidebar' })
-      await sidebar.getByRole('button', { name: 'Search chats', exact: true }).click()
-      const input = sidebar.getByRole('textbox', { name: 'Search chats' })
-      const searchRequests = '**/chats/search?*'
-      await page.route(searchRequests, (route) =>
-        route.fulfill({ status: 400, json: { error: 'Unavailable' } })
-      )
-      await input.fill('approval')
-      const failure = sidebar.getByRole('alert').filter({ hasText: "Couldn't search chats" })
-      await expect(failure).toBeVisible()
-      const retry = failure.locator('..').getByRole('button', { name: 'Try again', exact: true })
-      await expect(retry).toBeVisible()
-      await page.unroute(searchRequests)
-      await retry.click()
-      const match = sidebar.getByRole('link', { name: /Launch readiness.*ready for approval/ })
-      await expect(match).toBeVisible()
-      await expect(match.getByText('approval', { exact: true })).toBeInViewport({ ratio: 1 })
-      await capture('chat-search-sidebar')
-      await input.fill('approv oval')
-      await expect(match.locator('mark')).toHaveText(['approv', 'al'])
-      await input.press('Enter')
-      await expect(match).toBeFocused()
-      await match.press('Enter')
-      await expect(page).toHaveURL((url) => url.pathname === chatPath)
-
-      await page.goto(`${baseUrl.origin}${root}/home`)
-      await sidebar.getByRole('button', { name: 'Search', exact: true }).click()
-      const palette = page.getByPlaceholder('Search anything…')
-      await palette.fill('approval')
-      await expect(page.getByRole('option', { name: /Launch readiness/ })).toHaveAttribute(
-        'aria-selected',
-        'true'
-      )
-      await capture('chat-search-palette')
-      await palette.press('Enter')
-      await expect(page).toHaveURL((url) => url.pathname === chatPath)
-      await expect(palette).toHaveCount(0)
-    }
-  )
+  await check('Past chats are found by what was said, from the palette', async () => {
+    const chatPath = `${root}/search/chat/${assistantId}`
+    await page.goto(`${baseUrl.origin}${root}/home`)
+    const sidebar = page.getByRole('complementary', { name: 'Organization sidebar' })
+    // Chats has no search of its own: the palette searches what was said.
+    await expect(sidebar.getByRole('button', { name: 'Search chats', exact: true })).toHaveCount(0)
+    const searchRequests = '**/chats/search?*'
+    await page.route(searchRequests, (route) =>
+      route.fulfill({ status: 400, json: { error: 'Unavailable' } })
+    )
+    await sidebar.getByRole('button', { name: 'Search', exact: true }).click()
+    const palette = page.getByPlaceholder('Search anything…')
+    await palette.fill('approval')
+    await expect(page.getByText("Couldn't load some results", { exact: true })).toBeVisible()
+    await page.unroute(searchRequests)
+    await page.getByRole('option', { name: 'Retry', exact: true }).click()
+    const match = page.getByRole('option', { name: /Launch readiness/ })
+    await expect(match).toHaveAttribute('aria-selected', 'true')
+    await expect(match.getByText('approval', { exact: true })).toBeVisible()
+    await capture('chat-search-palette')
+    await palette.fill('approv oval')
+    await expect(match.locator('mark')).toHaveText(['approv', 'al'])
+    await palette.press('Enter')
+    await expect(page).toHaveURL((url) => url.pathname === chatPath)
+    await expect(palette).toHaveCount(0)
+  })
   await check('Changing Search views preserves the conversation, filters, and draft', async () => {
     const path = `${root}/search/chat/${assistantId}`
     await page.goto(`${baseUrl.origin}${path}?q=Launch&source=slack&updated=7d`)

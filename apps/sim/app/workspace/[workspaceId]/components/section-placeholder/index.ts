@@ -1,1 +1,1 @@
-export { SectionFailure, SectionPlaceholder } from './section-placeholder'
+export { SectionPlaceholder } from './section-placeholder'
