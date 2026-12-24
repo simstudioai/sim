@@ -40,6 +40,7 @@ return (
 - `back?: { onSelect }`: the top bar's `Back` on a detail sub-view. It always reads `Back`.
 - `title?` / `meta?`: accepted only with `back`. `title` is the record's name; `meta` is a data line only (an email, a provider, an owner and date), never prose or a repeat of the body. A top-level page's title comes from navigation and never changes after first paint.
 - `search?: { value, onChange, placeholder?, disabled?, trailing? }`: the page search. Pass `setSearchTerm` straight to `onChange`; a filter or sort for that line goes in `trailing`.
+- `tabs?`: the page's view `ChipTabs`, rendered under the title and above the search.
 - `docsLink?`: the header's `Docs` chip, only on SSO and its tabs, Search MCP, and an integration's provider and source details.
 - `scrollContainerRef?`: the scroll region, for programmatic scrolling.
 
@@ -62,7 +63,7 @@ Paper's settings design (Platform: Core "Settings / Preferences", "Settings Sect
 - **One card per section**: never a border, tinted box or second card inside a card, and never a `SettingsList` inside a `SettingsSection` (make them siblings).
 - **No bleed offsets** (`-mx-2`, `px-2`, `pl-2`) in a card. A list of rows inside a card beside other content is a `<ul className={activityListClass}>` (emcn), the one sanctioned bleed.
 - **Flat outside the frame**: the card is CSS keyed on the frame attribute, so a portalled dialog or menu, a side panel, or a non-settings page renders `SettingsSection`/`SettingsList` flat. The classes live only in `settings-frame.ts`.
-- **Page-level content** sits on the column, outside any card: the search, `ChipTabs` (the body's first child), a page-wide `EmptyLine`, and `SettingsListPagination` under its list's card.
+- **Page-level content** sits on the column, outside any card: `ChipTabs` (the panel's `tabs`, under the title), the search, a page-wide `EmptyLine`, and `SettingsListPagination` under its list's card.
 
 Type follows `sim-styling.md` → "Type, spacing, radii, shadows"; on a settings page a `SettingsRow` description is 13px `text-control` muted, and the 16px section title belongs to the frame. Body chips rest quiet: `primary` only for a dialog footer's main action or a form's own submit.
 
@@ -100,7 +101,7 @@ Type follows `sim-styling.md` → "Type, spacing, radii, shadows"; on a settings
 - **`SettingsSection`** (`…/components/settings-section/settings-section`, no barrel): `label`, with `headerAccessory` beside it and one `action` on the header's right, over the card.
 - **`SettingsField`** (`…/components/settings-field`): a stacked field, the label over its control or read-only value with a `hint` or `error` under it. Pair `htmlFor` with the control's `id`; `breakAll` for a long URL or key. Never hand-roll a label over a field.
 - **Role**: `RoleSelect`, per `sim-styling.md` → The sanctioned forms (Role).
-- **`ChipTabs`** switch a page's views (SSO, Recently deleted, Requests), as the body's first child.
+- **`ChipTabs`** switch a page's views (SSO, Recently deleted, Requests): pass them as `SettingsPanel`'s `tabs`, which renders them under the title and above the search.
 - **Loading**: until its first read settles, a page body, section or list renders nothing, its title included. No skeletons, no `Loading…` lines (a whole-page gate such as the access check uses `LoadingStatus`).
 - **Header while loading or failed**: the page search stays. A create action (`New …`, `Add …`, `Invite`) appears only once the read behind its list has landed, and stays hidden after that read fails; never show it disabled for loading. Any other action that needs the failed read stays, disabled with a `disabledReason` (`Members haven't loaded`). A command the viewer's role can never use (Save, Revoke, Cancel, Manage, View usage) is left out, never shown disabled; `disabledReason` is for state (loading, nothing left to add, locked, offline), not role (`sim-styling.md` → Row actions → Read-only). A page whose read decides whether it is gated at all (custom blocks, sandboxes) keeps a bare header until it lands.
 - **Empty**: a list's `empty` line; a page-wide one is emcn `EmptyLine`.

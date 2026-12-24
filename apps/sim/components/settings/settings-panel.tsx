@@ -8,7 +8,7 @@ import {
   type SettingsBackAction,
   type SettingsHeaderSearch,
   useSettingsHeader,
-  useSettingsSearchTrailingSlot,
+  useSettingsHeaderSlots,
 } from '@/components/settings/settings-header'
 
 interface SettingsSectionContextValue {
@@ -44,6 +44,8 @@ interface SettingsPanelBaseProps {
   children?: ReactNode
   actions?: SettingsAction[]
   search?: SettingsHeaderSearch
+  /** The page's view tabs (`ChipTabs`), under the title and above the search. */
+  tabs?: ReactNode
   docsLink?: string
   scrollContainerRef?: Ref<HTMLDivElement>
 }
@@ -68,6 +70,7 @@ export function SettingsPanel({
   actions,
   back,
   search,
+  tabs,
   title,
   meta,
   docsLink,
@@ -88,13 +91,14 @@ export function SettingsPanel({
     scrollContainerRef,
   })
 
-  const searchTrailingSlot = useSettingsSearchTrailingSlot()
+  const slots = useSettingsHeaderSlots()
 
   return (
     <>
-      {search?.trailing && searchTrailingSlot
-        ? createPortal(search.trailing, searchTrailingSlot)
+      {search?.trailing && slots?.searchTrailing
+        ? createPortal(search.trailing, slots.searchTrailing)
         : null}
+      {tabs && (slots?.tabs ? createPortal(tabs, slots.tabs) : tabs)}
       {children}
     </>
   )

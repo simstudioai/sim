@@ -176,16 +176,17 @@ export function DeletedItemsList({
           />
         ),
       }}
+      tabs={
+        tabs && (
+          <ChipTabs
+            aria-label='Deleted item types'
+            options={TABS}
+            value={tabs.value}
+            onChange={tabs.onChange}
+          />
+        )
+      }
     >
-      {tabs && (
-        <ChipTabs
-          aria-label='Deleted item types'
-          options={TABS}
-          value={tabs.value}
-          onChange={tabs.onChange}
-        />
-      )}
-
       {loadError ? (
         <ResourceLoadError
           message={getUserFacingErrorMessage(loadError, `Couldn't load deleted ${noun}`)}
