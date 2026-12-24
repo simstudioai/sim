@@ -114,6 +114,7 @@ interface CalendarWidgetProps {
   organizationId: string
   userId: string
   connection: AccountWidgetConnection
+  onHide: () => void
 }
 
 /**
@@ -121,7 +122,12 @@ interface CalendarWidgetProps {
  * them, paged a day at a time in a 200px schedule. The calendar shown for each account is a choice
  * kept in this browser; the list to choose from is read only once the widget's `⋯` opens.
  */
-export function CalendarWidget({ organizationId, userId, connection }: CalendarWidgetProps) {
+export function CalendarWidget({
+  organizationId,
+  userId,
+  connection,
+  onHide,
+}: CalendarWidgetProps) {
   const [timeZone] = useState(getBrowserTimezone)
   const [menuOpen, setMenuOpen] = useState(false)
   const today = zonedWallClock(new Date(), timeZone).slice(0, 10)
@@ -180,6 +186,7 @@ export function CalendarWidget({ organizationId, userId, connection }: CalendarW
       label='Calendar'
       noun='calendar'
       connection={connection}
+      onHide={onHide}
       read={{
         isPending: calendar.isPending,
         isError: calendar.isError,
