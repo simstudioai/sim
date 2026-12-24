@@ -783,11 +783,6 @@ export function useDeleteTable(workspaceId: string) {
 }
 
 /**
- * Create a row in a table.
- * Populates the cache on success so the new row is immediately available
- * without waiting for the background refetch triggered by invalidation.
- */
-/**
  * Toasts a failed row write. A plan row-limit failure (the best-effort cap in
  * `assertRowCapacity`) gets an "Upgrade" action routing to the explore-plans page;
  * other errors are a plain auto-dismissing toast. Validation errors are surfaced
@@ -795,14 +790,12 @@ export function useDeleteTable(workspaceId: string) {
  */
 function notifyRowWriteError(error: Error, title: string, onUpgrade: () => void): void {
   if (isValidationError(error)) return
-  if (error.message.toLowerCase().includes('row limit')) {
-    toast.error(title, {
-      description: error.message,
-      action: { label: 'Upgrade', onClick: onUpgrade },
-    })
-    return
-  }
-  toastError(title, error, { duration: 5000 })
+  const rowLimit = error.message.toLowerCase().includes('row limit')
+  toastError(
+    title,
+    error,
+    rowLimit ? { action: { label: 'Upgrade', onClick: onUpgrade } } : { duration: 5000 }
+  )
 }
 
 /**
@@ -824,11 +817,16 @@ function handleTableLockRejection(
   void queryClient.invalidateQueries({ queryKey: tableKeys.lists() })
   // `silent` only drops the toast; the refetches above are what un-stale the grid.
   if (!options?.silent) {
-    toast.error("Couldn't save changes", { description: error.message, duration: 5000 })
+    toastError("Couldn't save changes", error, { duration: 5000 })
   }
   return true
 }
 
+/**
+ * Create a row in a table.
+ * Populates the cache on success so the new row is immediately available
+ * without waiting for the background refetch triggered by invalidation.
+ */
 export function useCreateTableRow({
   workspaceId,
   tableId,
