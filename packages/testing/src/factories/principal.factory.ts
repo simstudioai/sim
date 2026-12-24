@@ -1,4 +1,5 @@
 import type {
+  OAuthAccessTokenPrincipal,
   PersonalApiKeyPrincipal,
   SessionPrincipal,
   SubjectDelegatedPrincipal,
@@ -29,6 +30,24 @@ export function createSessionPrincipal(
   overrides: Partial<SessionPrincipal> = {}
 ): SessionPrincipal {
   return { kind: 'session', userId: 'user-1', sessionId: 'session-1', ...overrides }
+}
+
+/**
+ * An OAuth-access-token principal: an outside client acting for a person. Defaults: `user-1` /
+ * `client-1` / `token-1`, read and write API scopes, and {@link TEST_PRINCIPAL_EXPIRES_AT}.
+ */
+export function createOAuthAccessTokenPrincipal(
+  overrides: Partial<OAuthAccessTokenPrincipal> = {}
+): OAuthAccessTokenPrincipal {
+  return {
+    kind: 'oauth_access_token',
+    userId: 'user-1',
+    clientId: 'client-1',
+    tokenId: 'token-1',
+    scopes: ['api:read', 'api:write'],
+    expiresAt: TEST_PRINCIPAL_EXPIRES_AT,
+    ...overrides,
+  }
 }
 
 /**

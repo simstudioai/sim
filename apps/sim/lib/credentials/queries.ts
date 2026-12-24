@@ -124,22 +124,22 @@ export function credentialMembershipJoin(userId: string) {
   )
 }
 
-/** Shared types other than OAuth: what Chat may use through a workspace admin's derived role. */
-const CHAT_ADMIN_USABLE_TYPES = SHARED_CREDENTIAL_TYPES.filter((type) => type !== 'oauth')
+/** Shared types other than OAuth: what direct use allows through a workspace admin's derived role. */
+const DIRECT_ADMIN_USABLE_TYPES = SHARED_CREDENTIAL_TYPES.filter((type) => type !== 'oauth')
 
 /**
  * Which credentials a user may see, over a query left-joined with
  * {@link credentialMembershipJoin}: an explicit membership, the caller's own personal env
  * credentials and personal tokens, and for a workspace admin every shared-type credential.
- * For Chat, an admin's OAuth credentials are only those they are a member of
- * (`canChatUseCredential`).
+ * With `direct`, an admin's OAuth credentials are only those they are a member of
+ * (`canUseCredentialDirectly`).
  */
 export function credentialAccessClause(
   userId: string,
   canAdmin: boolean,
-  options?: { viaChat?: boolean }
+  options?: { direct?: boolean }
 ) {
-  const adminTypes = options?.viaChat ? CHAT_ADMIN_USABLE_TYPES : SHARED_CREDENTIAL_TYPES
+  const adminTypes = options?.direct ? DIRECT_ADMIN_USABLE_TYPES : SHARED_CREDENTIAL_TYPES
   return or(
     isNotNull(credentialMember.id),
     canAdmin ? inArray(credential.type, adminTypes) : undefined,
@@ -182,8 +182,6 @@ export async function listVisibleWorkspaceCredentials(params: {
    * `credential_member` grant), and never widens what a caller can see.
    */
   ownedEnvSecretsOnly?: boolean
-  /** Lists what Chat may use (`canChatUseCredential`). */
-  viaChat?: boolean
 }): Promise<WorkspaceCredentialPage> {
   const {
     workspaceId,
@@ -216,9 +214,7 @@ export async function listVisibleWorkspaceCredentials(params: {
   const keys = CREDENTIAL_SORTS[sortBy]
   const after = resumeKeyset(keys, params.cursorKeys, sortOrder)
 
-  const accessClause = credentialAccessClause(userId, workspaceAccess.canAdmin, {
-    viaChat: params.viaChat,
-  })
+  const accessClause = credentialAccessClause(userId, workspaceAccess.canAdmin)
 
   const query = db
     .select({

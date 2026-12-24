@@ -1,6 +1,6 @@
 import { type Principal, requirePrincipalSubjectUserId } from '@sim/auth/principal'
 import type { CursorKey, ListSortOrder } from '@/lib/api/list-query'
-import { defineAuthorizedWorkspaceUseCase, isCopilotPrincipal } from '@/lib/core/application'
+import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
 import { NoWorkspaceAccessError } from '@/lib/core/application/workspace-authorization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { credentialDelegationPolicy } from '@/lib/credentials/application/authorization'
@@ -37,10 +37,9 @@ type VisibleCredentialsQuery = Omit<ListWorkspaceCredentialsInput, 'workspaceId'
 
 /**
  * One page of the workspace credentials `principal` may see: a workspace API key the shared
- * connections, a person what their workspace access and credential memberships show, and Chat
- * acting for a person only the OAuth connections they are a member of. Every use
- * case that acts on a credential the caller picked from the listing re-checks it here, so the
- * two never disagree.
+ * connections, and a person what their workspace access and credential memberships show: what
+ * they can manage and bind into workflows. Using an OAuth connection directly also needs
+ * membership (`canUseCredentialDirectly`), which that use checks and explains when it refuses.
  */
 export async function listCredentialsVisibleTo(
   principal: Principal,
@@ -84,7 +83,6 @@ export async function listCredentialsVisibleTo(
     workspaceId,
     userId: requirePrincipalSubjectUserId(principal),
     workspaceAccess,
-    viaChat: isCopilotPrincipal(principal),
     types,
     providerId: query.providerId,
     ...(query.ids ? { ids: query.ids } : {}),

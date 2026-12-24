@@ -157,6 +157,11 @@ class ContentDeliveryUndeclaredError extends Error {
   }
 }
 
+/** Whether this runs inside a workflow execution ({@link runWorkflowOutsideContentDelivery}). */
+export function isInWorkflowRun(): boolean {
+  return workflowRuns.getStore() !== undefined
+}
+
 /**
  * Chat's own workspace, organization, and resource delegations, outside a workflow run (see
  * {@link runWorkflowOutsideContentDelivery}).
@@ -167,7 +172,7 @@ export function isCopilotPrincipal(principal: Principal): boolean {
       principal.kind === 'organization_delegated' ||
       principal.kind === 'resource_delegated') &&
     principal.serviceId === 'copilot' &&
-    workflowRuns.getStore() === undefined
+    !isInWorkflowRun()
   )
 }
 

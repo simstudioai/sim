@@ -1,7 +1,9 @@
+import { isUserCredentialPrincipal, type Principal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { account, credential, credentialMember, credentialTypeEnum, member } from '@sim/db/schema'
 import { permissionSatisfies } from '@sim/platform-authz/workspace'
 import { and, eq, inArray } from 'drizzle-orm'
+import { isCopilotPrincipal, isInWorkflowRun } from '@/lib/core/application/content-delivery'
 import {
   type ResourceScope,
   resourceScopeFromOwner,
@@ -235,14 +237,25 @@ export function canUseCredential(access: CredentialActorContext): boolean {
 }
 
 /**
- * Whether Chat may use a credential for this user. An OAuth credential is someone's own login,
- * and Chat can reach everything it reaches, so Chat uses one only for its members: the derived
- * admin role a workspace admin holds lets them manage it, or add themselves, but not have Chat
- * act through it. Every other type follows {@link canUseCredential}.
+ * Whether a user may use a credential directly, outside a workflow: a tool call, browsing a
+ * service's options, or connecting a knowledge base. An OAuth credential is someone's own login,
+ * so direct use needs membership: the derived admin role a workspace admin holds lets them manage
+ * it, or add themselves, but not act through it. Every other type follows {@link canUseCredential}.
  */
-export function canChatUseCredential(access: CredentialActorContext): boolean {
+export function canUseCredentialDirectly(access: CredentialActorContext): boolean {
   if (access.credential?.type !== 'oauth') return canUseCredential(access)
   return access.hasWorkspaceAccess && Boolean(access.member)
+}
+
+/**
+ * Callers that only ever use credentials directly ({@link canUseCredentialDirectly}): Chat and
+ * the CLI, outside AI clients, and personal API keys, outside a workflow run. A person in Sim's
+ * own app keeps the admin rule to set up workflows and knowledge bases.
+ */
+export function usesCredentialsDirectly(principal: Principal): boolean {
+  return (
+    isCopilotPrincipal(principal) || (isUserCredentialPrincipal(principal) && !isInWorkflowRun())
+  )
 }
 
 /**

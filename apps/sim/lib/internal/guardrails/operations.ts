@@ -120,7 +120,7 @@ async function authorizeVertexCredential(
     credentialId: input.vertexCredential,
     workflowId: input.workflowId,
     callerUserId: context.actorUserId,
-    viaChat: context.executionContext.copilotToolExecution === true,
+    direct: context.executionContext.copilotToolExecution === true,
   })
   if (!access.ok) {
     logger.warn('Vertex credential access denied', {
