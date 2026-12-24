@@ -7,5 +7,5 @@ export const LOG_COLUMNS: readonly ResourceColumn[] = [
   { id: 'trigger', header: 'Trigger', dropOrder: 1 },
   { id: 'duration', header: 'Duration', align: 'end', dropOrder: 3 },
   { id: 'cost', header: 'Cost', align: 'end', dropOrder: 2 },
-  { id: 'date', header: 'Started', widthMultiplier: 1.5, align: 'end', dropOrder: 4 },
+  { id: 'date', header: 'Started', align: 'end', dropOrder: 4 },
 ]

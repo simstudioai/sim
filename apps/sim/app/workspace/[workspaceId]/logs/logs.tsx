@@ -32,7 +32,6 @@ import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import type { WorkflowLogRow, WorkflowLogSummary } from '@/lib/api/contracts/logs'
 import { dollarsToCredits } from '@/lib/billing/credits/conversion'
 import { getContextMenuPosition } from '@/lib/core/utils/context-menu'
-import { formatDayTime } from '@/lib/core/utils/date-display'
 import { hasActiveFilters } from '@/lib/logs/filters'
 import { getTriggerOptions } from '@/lib/logs/get-trigger-options'
 import { type ParsedFilter, parseQuery } from '@/lib/logs/query-parser'
@@ -49,6 +48,7 @@ import type {
   SearchConfig,
   SortConfig,
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
+import { timeCell } from '@/app/workspace/[workspaceId]/components/resource/components/time-cell'
 import type { ResourceRow } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import {
   Resource,
@@ -655,7 +655,7 @@ export default function Logs() {
             workflow: {
               label: workflowName,
             },
-            date: { label: formatDayTime(log.createdAt) },
+            date: timeCell(log.createdAt),
             status: { content: <RunStatusText status={displayStatus} /> },
             cost: { label: costText },
             trigger: { content: <TriggerLabel trigger={log.trigger || 'manual'} /> },
