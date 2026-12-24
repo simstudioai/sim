@@ -11,6 +11,7 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { loadCustomMcpAccount, loadSortedCustomMcpTools } from '@/lib/custom-mcp/account'
 import {
   customMcpDefinitionHash,
+  customMcpSourceKey,
   customMcpToolKey,
   needsNewDecision,
   resolveCustomMcpToolPolicy,
@@ -49,7 +50,7 @@ export async function loadCustomMcpToolSettings(
     account: {
       credentialId: loaded.credentialId,
       displayName: loaded.displayName,
-      providerId: `custom_mcp:${loaded.sourceId}`,
+      providerId: customMcpSourceKey(loaded.sourceId),
       status: loaded.status,
       active: loaded.sourceOn && loaded.connected,
     },

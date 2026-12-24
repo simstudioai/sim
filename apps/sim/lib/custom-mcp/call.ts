@@ -111,6 +111,7 @@ export async function runCustomMcpCall<Result>({
   send,
 }: {
   call: CustomMcpCall
+  /** Read from the server's own record of a person's approval, never taken from a client. */
   approved?: CustomMcpCallBinding
   /** The tools the server lists for this account now, never a saved snapshot. */
   listTools: () => Promise<ManagedMcpToolSnapshot[]>
@@ -137,6 +138,7 @@ export async function runCustomMcpCall<Result>({
   const after = await checkCustomMcpCall(call, tools).catch((error: unknown) => {
     throw withhold(error instanceof OrchestrationError ? 'forbidden' : 'internal', error)
   })
-  if (!isDeepStrictEqual(after.binding, binding)) throw withhold('forbidden')
+  if (!isDeepStrictEqual(after.binding, binding) || (after.policy === 'ask' && !approved))
+    throw withhold('forbidden')
   return { status: 'completed', result }
 }

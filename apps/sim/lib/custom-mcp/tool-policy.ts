@@ -13,9 +13,14 @@ export interface SortedCustomMcpTool {
   declaredReadOnly: boolean | null
 }
 
+/** Names the source wherever a built-in source is named by its connector type. */
+export function customMcpSourceKey(sourceId: string) {
+  return `custom_mcp:${sourceId}`
+}
+
 /** The key a person's setting for the tool is saved under, beside built-in tool ids. */
 export function customMcpToolKey(sourceId: string, toolName: string) {
-  return `custom_mcp:${sourceId}:${toolName}`
+  return `${customMcpSourceKey(sourceId)}:${toolName}`
 }
 
 /** Covers what decides how a tool is called and what it returns, independent of object key order. */

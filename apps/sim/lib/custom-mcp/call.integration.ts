@@ -15,6 +15,7 @@ import {
   organization,
   organizationMcpSource,
   organizationMcpTool,
+  organizationSearchIntegration,
   user,
 } from '@sim/db/schema'
 import { getPostgresErrorCode } from '@sim/utils/errors'
@@ -103,6 +104,19 @@ async function sortTool(
     .onConflictDoUpdate({
       target: [organizationMcpTool.sourceId, organizationMcpTool.name],
       set: decision,
+    })
+}
+
+async function setApproved(approved: boolean) {
+  await db
+    .insert(organizationSearchIntegration)
+    .values({ organizationId, connectorType: `custom_mcp:${sourceId}`, approved })
+    .onConflictDoUpdate({
+      target: [
+        organizationSearchIntegration.organizationId,
+        organizationSearchIntegration.connectorType,
+      ],
+      set: { approved },
     })
 }
 
@@ -223,6 +237,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   isAvailable.mockResolvedValue(true)
+  await setApproved(true)
   await db.delete(credential).where(eq(credential.id, credentialId))
   await db.delete(organizationMcpTool).where(eq(organizationMcpTool.sourceId, sourceId))
   await db
@@ -363,7 +378,22 @@ describe('calls to a custom source', () => {
       'This source is not available.',
     ],
     [
-      'the source is off',
+      'an admin turned the source off',
+      () => setApproved(false),
+      () => run(readTool.name),
+      'This source is not available.',
+    ],
+    [
+      'the source was never turned on',
+      () =>
+        db
+          .delete(organizationSearchIntegration)
+          .where(eq(organizationSearchIntegration.organizationId, organizationId)),
+      () => run(readTool.name),
+      'This source is not available.',
+    ],
+    [
+      'the server is disabled',
       () => db.update(mcpServers).set({ enabled: false }).where(eq(mcpServers.id, serverId)),
       () => run(readTool.name),
       'This source is not available.',
@@ -511,6 +541,7 @@ describe('calls to a custom source', () => {
 
   it.each<[string, () => Promise<unknown>, string]>([
     ['the admin changes the tool', () => sortTool(readTool, 'read', 'allow', 3), 'forbidden'],
+    ['the person sets the tool to Ask', () => setTool(readTool, 'ask'), 'forbidden'],
     [
       'access cannot be rechecked',
       async () => isAvailable.mockRejectedValue(new Error('database unavailable')),

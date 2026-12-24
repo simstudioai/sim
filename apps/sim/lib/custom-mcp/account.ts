@@ -7,13 +7,18 @@ import {
   member,
   organizationMcpSource,
   organizationMcpTool,
+  organizationSearchIntegration,
   user,
 } from '@sim/db/schema'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import type { AssistantToolPermissionScope } from '@/lib/assistant-actions/types'
 import { sameResourceScopeCondition } from '@/lib/core/resource-scope.server'
 import { CUSTOM_MCP_CONNECTOR_ID } from '@/lib/credential-groups/managed-mcp-connectors'
-import { type SortedCustomMcpTool, sortedCustomMcpTool } from '@/lib/custom-mcp/tool-policy'
+import {
+  customMcpSourceKey,
+  type SortedCustomMcpTool,
+  sortedCustomMcpTool,
+} from '@/lib/custom-mcp/tool-policy'
 import type { DbOrTx } from '@/lib/db/types'
 
 /**
@@ -43,6 +48,7 @@ export async function loadCustomMcpAccount(
       sourceId: organizationMcpSource.id,
       setupCompletedAt: organizationMcpSource.setupCompletedAt,
       searchSetup: organizationMcpSource.searchSetup,
+      approved: organizationSearchIntegration.approved,
     })
     .from(credential)
     .innerJoin(
@@ -57,6 +63,16 @@ export async function loadCustomMcpAccount(
     )
     .innerJoin(mcpServers, eq(mcpServers.id, credential.mcpServerId))
     .innerJoin(organizationMcpSource, eq(organizationMcpSource.mcpServerId, mcpServers.id))
+    .leftJoin(
+      organizationSearchIntegration,
+      and(
+        eq(organizationSearchIntegration.organizationId, organizationMcpSource.organizationId),
+        eq(
+          organizationSearchIntegration.connectorType,
+          sql`${customMcpSourceKey('')} || ${organizationMcpSource.id}`
+        )
+      )
+    )
     .where(
       and(
         eq(credential.id, scope.credentialId),
@@ -82,7 +98,12 @@ export async function loadCustomMcpAccount(
     grantedAt: row.grantedAt,
     snapshot: row.snapshot ?? [],
     hasSearchSetup: row.searchSetup !== null,
-    sourceOn: row.serverEnabled && !row.serverDeletedAt && row.setupCompletedAt !== null,
+    /** Admins switch a source with its approval row; a source with no row was never turned on. */
+    sourceOn:
+      row.approved === true &&
+      row.setupCompletedAt !== null &&
+      row.serverEnabled &&
+      !row.serverDeletedAt,
     connected:
       row.status === 'active' &&
       !row.revokedAt &&
