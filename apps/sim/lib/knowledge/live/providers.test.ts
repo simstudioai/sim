@@ -3,7 +3,7 @@ import { createDeferred } from '@sim/testing/helpers/deferred'
 import { describe, expect, it, vi } from 'vitest'
 import { readGitHub, searchGitHub } from '@/lib/knowledge/live/github'
 import { searchCalendar, searchDrive, searchGmail } from '@/lib/knowledge/live/google'
-import { NATIVE_SEARCH_REQUEST_BUDGET } from '@/lib/knowledge/live/http'
+import { NATIVE_SEARCH_REQUEST_BUDGET, withJsonMemo } from '@/lib/knowledge/live/http'
 import { defaultLiveSearchPolicy } from '@/lib/knowledge/live/policy-schema'
 import { filtersByPerson } from '@/lib/knowledge/live/providers'
 import { searchSlack } from '@/lib/knowledge/live/slack'
@@ -299,6 +299,15 @@ describe('native search endpoints', () => {
     events.resolve({ items: [] })
     await expect(search).resolves.toMatchObject({ documents: [], partial: false })
   })
+  it('lists the calendars once for concurrent queries of one search', async () => {
+    const api = client()
+    api.json.mockImplementation(async (path) =>
+      path.endsWith('/calendarList') ? { items: [{ id: 'cal@example.com' }] } : { items: [] }
+    )
+    const shared = withJsonMemo(api)
+    await Promise.all([searchCalendar(shared, input), searchCalendar(shared, input)])
+    expect(api.json.mock.calls.filter(([path]) => path.endsWith('/calendarList'))).toHaveLength(1)
+  })
   it('reads the account address for `me` while the calendar list is still loading', async () => {
     const api = client()
     const me = 'member@example.com'
@@ -471,6 +480,24 @@ describe('Slack RTS pages', () => {
     expect(api.json).toHaveBeenCalledTimes(2)
     expect(result.documents).toHaveLength(25)
     expect(result.nextCursor).toBeUndefined()
+  })
+
+  it('reads past a page that repeats earlier results to fill the limit with distinct ones', async () => {
+    const api = client()
+    api.json
+      .mockResolvedValueOnce(slackPage(1, 20, 'page-2'))
+      .mockResolvedValueOnce(slackPage(11, 20, 'page-3'))
+      .mockResolvedValueOnce(slackPage(31, 20))
+    const result = await searchSlack(api, {
+      ...input,
+      limit: 40,
+      scopes,
+      filters: { source: 'slack' },
+    })
+    expect(api.json).toHaveBeenCalledTimes(3)
+    const urls = result.documents.map(({ url }) => url)
+    expect(new Set(urls).size).toBe(urls.length)
+    expect(urls.length).toBeGreaterThanOrEqual(40)
   })
 
   it('reads one page for a search across every source, whatever its limit', async () => {

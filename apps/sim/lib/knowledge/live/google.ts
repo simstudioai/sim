@@ -961,7 +961,10 @@ export async function searchCalendar(
   const calendars = input.native?.project
     ? { items: [{ id: input.native.project }] }
     : object(
-        await client.json('/calendar/v3/users/me/calendarList', { query: { maxResults: '20' } })
+        await client.json('/calendar/v3/users/me/calendarList', {
+          query: { maxResults: '20' },
+          memo: true,
+        })
       )
   const rows = array(calendars.items)
     .filter(
