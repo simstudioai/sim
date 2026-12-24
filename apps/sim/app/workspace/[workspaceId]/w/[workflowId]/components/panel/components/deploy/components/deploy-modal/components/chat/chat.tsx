@@ -5,6 +5,7 @@ import {
   ChipConfirmModal,
   ChipEmailsInput,
   ChipInput,
+  ChipModalError,
   ChipSwitch,
   cn,
   Input,
@@ -14,7 +15,7 @@ import {
   Textarea,
   Tooltip,
 } from '@sim/emcn'
-import { Check, TriangleAlert } from '@sim/emcn/icons'
+import { Check } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { GeneratedPasswordInput } from '@/components/ui'
@@ -332,12 +333,7 @@ export function ChatDeploy({
         onSubmit={handleSubmit}
         className='-mx-1 space-y-4 px-1'
       >
-        {errors.general && (
-          <div className='flex items-center gap-2 rounded-md bg-error-tint p-2 text-sm text-[var(--text-error)]'>
-            <TriangleAlert className='size-4 shrink-0' />
-            <span>{errors.general}</span>
-          </div>
-        )}
+        <ChipModalError className='mt-0 px-0.5'>{errors.general}</ChipModalError>
 
         <div className='space-y-3'>
           <IdentifierInput
