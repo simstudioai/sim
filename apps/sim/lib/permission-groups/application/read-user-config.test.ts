@@ -60,15 +60,16 @@ beforeEach(() => {
   mocks.config.mockResolvedValue(null)
   mocks.regime.mockResolvedValue(true)
   mocks.admin.mockResolvedValue(false)
-  mocks.group.mockResolvedValue([
-    {
+  mocks.group.mockResolvedValue({
+    group: {
       permissionGroupId: 'group',
       groupName: 'Readers',
       config: DEFAULT_PERMISSION_GROUP_CONFIG,
     },
-    [],
-    false,
-  ])
+    grantItems: [],
+    exempt: false,
+    lifted: null,
+  })
 })
 
 describe('effective caller permission configuration', () => {

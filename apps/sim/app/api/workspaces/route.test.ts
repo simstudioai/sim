@@ -71,6 +71,7 @@ describe('POST /api/workspaces capability refusal', () => {
   beforeEach(() => {
     mockGetSession.mockResolvedValue({
       user: { id: 'user-1', name: 'A', email: 'a@example.com' },
+      session: { id: 'session-1' },
     })
   })
 
@@ -124,6 +125,7 @@ describe('GET /api/workspaces blocked viewer forwarding', () => {
   beforeEach(() => {
     mockGetSession.mockResolvedValue({
       user: { id: 'user-1', name: 'A', email: 'a@example.com' },
+      session: { id: 'session-1' },
     })
     vi.mocked(listWorkspacesForViewer).mockResolvedValue(
       blockedList as unknown as Awaited<ReturnType<typeof listWorkspacesForViewer>>

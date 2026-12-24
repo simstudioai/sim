@@ -310,6 +310,8 @@ export async function checkAccess(
       {
         grants: principal.kind === 'user' && principal.grants,
         organizationId: access.workspace?.organizationId ?? null,
+        // Pages read tables as they load, so only a change is an attempt to use them.
+        ...(level === 'read' ? {} : { attempt: 'tables.change' }),
       }
     ))
   ) {

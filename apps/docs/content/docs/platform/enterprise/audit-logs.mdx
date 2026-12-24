@@ -100,6 +100,12 @@ When Sim refuses a signed-in person, an API key, or a connected app an operation
 
 A known API key that is refused records `api_key.rejected`. Failed checks on deployed chats, shared files, incoming webhooks, and SCIM tokens record [their own events](/platform/enterprise/audit-events#refused-access). Those entries have no actor, because whoever sent the request was not verified.
 
+### Admin exemptions
+
+Permission groups [do not restrict organization owners and Admins](/platform/enterprise/access-control#owners-and-admins). When one of them does something a group would have blocked, Sim records `access.exemption_used`. The entry names the person, the group (`resourceId` and `resourceName`), and the restriction (`metadata.restriction`), such as `invitations.send`, `tool:slack_message`, `search_api`, or `model:` followed by the model. It also names the operation, tool, or workflow run it happened in.
+
+Opening a page, previewing a file, or listing workspaces that a group would have hidden records nothing, and neither does an action no group blocks. Connecting an OAuth app is recorded, and so is each request the app makes, but not the token refreshes in between.
+
 ### Tool runs
 
 `tool.executed` records integration and MCP tools. What is recorded depends on how the tool was run:
@@ -127,7 +133,7 @@ Repeats of the same event in quick succession can share one entry. A merged entr
 | The same tool run repeatedly by a workflow run | One `tool.executed` entry per tool and result. |
 | One person's edits to a workflow on the canvas | One `workflow.updated` entry for about five minutes of edits, with counts of what changed. Moving blocks around the canvas is not recorded. |
 | One person's edits to a workflow variable on the canvas | One `workflow.variables_updated` entry per variable for about five minutes of edits. |
-| The same refusal, repeated | The first is recorded at once. Later ones are counted in one entry about every five minutes, with up to 10 of the resources in `metadata.resourceIds`. A server that restarts loses the count it had not yet written. |
+| The same refusal or admin exemption, repeated | The first is recorded at once. Later ones are counted in one entry about every five minutes, with up to 10 of the resources in `metadata.resourceIds`. Past 20 different ones from one person in one place, the rest share an entry that does not list them one by one. A server that restarts loses the count it had not yet written. |
 
 The actor of an entry made by a workflow names the workflow (`metadata.actor.workflowId`) and the run (`metadata.actor.executionId`).
 

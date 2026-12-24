@@ -1,4 +1,4 @@
-export { recordAccessDenied } from './access-denied'
+export { recordAccessDenied, recordExemptedAccess } from './access-denied'
 export type { AuditChange } from './changes'
 export { auditChanges } from './changes'
 export type { AuditActor, AuditLogParams } from './log'

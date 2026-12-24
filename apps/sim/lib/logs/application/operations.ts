@@ -44,6 +44,7 @@ export const logOperations = {
    */
   export: defineWorkspaceOperation({
     id: 'logs.export',
+    pageRead: false,
     minimumRole: 'read',
     workspaceApiKey: 'deny',
     capability: 'logs.export',

@@ -82,12 +82,11 @@ export async function readEffectiveAccess(
   workspaceId: string | null,
   executor: DbOrTx = db
 ): Promise<EffectiveAccess> {
-  const [group, items, exempt] = await loadGroupAndGrants(
-    userId,
-    organizationId,
-    workspaceId,
-    executor
-  )
+  const {
+    group,
+    grantItems: items,
+    exempt,
+  } = await loadGroupAndGrants(userId, organizationId, workspaceId, executor)
   const applied = applyAccessGrants(group?.config ?? null, items)
   const config = mergeEnvAllowlist(applied.config)
   /** The deployment's `ALLOWED_INTEGRATIONS` still applies after a grant, as at the gates. */

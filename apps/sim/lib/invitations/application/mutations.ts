@@ -1,5 +1,6 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import { recordProjectedUseCaseAuditEntries } from '@/lib/core/application/authorized-workspace-use-case'
+import { withExemptionAudit } from '@/lib/core/application/exemption-audit'
 import type { OperationUseCase } from '@/lib/core/application/operation'
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
 import {
@@ -17,50 +18,52 @@ export const resendInvitation: OperationUseCase<
 > = {
   operation: invitationOperations.resend,
   async execute({ principal, input, request }) {
-    const { invitation, actorUserId } = await authorizeInvitationMutation(
-      principal,
-      input,
-      'resend'
-    )
-    return runWithOutboundOrganization(invitation.organizationId, async () => {
-      const result = await resendInvitationRecord({
-        invitation,
-        actorUserId,
-        actorHoldsGrants: principalHoldsGrants(principal, actorUserId),
-        assertedOrganizationId: input.assertedOrganizationId,
-      })
-      recordProjectedUseCaseAuditEntries(
-        invitationOperations.resend,
-        invitation.kind === 'organization' ? null : (invitation.grants[0]?.workspaceId ?? null),
+    return withExemptionAudit({ principal, operation: invitationOperations.resend }, async () => {
+      const { invitation, actorUserId } = await authorizeInvitationMutation(
         principal,
-        request,
-        [
-          {
-            action:
-              invitation.kind === 'workspace'
-                ? AuditAction.INVITATION_RESENT
-                : AuditAction.ORG_INVITATION_RESENT,
-            resourceType:
-              invitation.kind === 'workspace'
-                ? AuditResourceType.WORKSPACE
-                : AuditResourceType.ORGANIZATION,
-            resourceId:
-              invitation.kind === 'workspace'
-                ? (invitation.grants[0]?.workspaceId ?? invitation.id)
-                : (invitation.organizationId ?? invitation.id),
-            description: `Resent ${invitation.kind} invitation to ${invitation.email}`,
-            metadata: {
-              invitationId: invitation.id,
-              targetEmail: invitation.email,
-              targetRole: invitation.role,
-              kind: invitation.kind,
-              membershipIntent: invitation.membershipIntent,
-            },
-          },
-        ],
-        invitation.organizationId ?? undefined
+        input,
+        'resend'
       )
-      return result
+      return runWithOutboundOrganization(invitation.organizationId, async () => {
+        const result = await resendInvitationRecord({
+          invitation,
+          actorUserId,
+          actorHoldsGrants: principalHoldsGrants(principal, actorUserId),
+          assertedOrganizationId: input.assertedOrganizationId,
+        })
+        recordProjectedUseCaseAuditEntries(
+          invitationOperations.resend,
+          invitation.kind === 'organization' ? null : (invitation.grants[0]?.workspaceId ?? null),
+          principal,
+          request,
+          [
+            {
+              action:
+                invitation.kind === 'workspace'
+                  ? AuditAction.INVITATION_RESENT
+                  : AuditAction.ORG_INVITATION_RESENT,
+              resourceType:
+                invitation.kind === 'workspace'
+                  ? AuditResourceType.WORKSPACE
+                  : AuditResourceType.ORGANIZATION,
+              resourceId:
+                invitation.kind === 'workspace'
+                  ? (invitation.grants[0]?.workspaceId ?? invitation.id)
+                  : (invitation.organizationId ?? invitation.id),
+              description: `Resent ${invitation.kind} invitation to ${invitation.email}`,
+              metadata: {
+                invitationId: invitation.id,
+                targetEmail: invitation.email,
+                targetRole: invitation.role,
+                kind: invitation.kind,
+                membershipIntent: invitation.membershipIntent,
+              },
+            },
+          ],
+          invitation.organizationId ?? undefined
+        )
+        return result
+      })
     })
   },
 }

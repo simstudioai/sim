@@ -81,6 +81,7 @@ export const fileOperations = {
   }),
   download: defineWorkspaceOperation({
     id: 'files.download',
+    pageRead: false,
     oauthScope: 'api:read',
     minimumRole: 'read',
     workspaceApiKey: 'allow',
@@ -208,6 +209,7 @@ export const fileOperations = {
   }),
   downloadVersion: defineWorkspaceOperation({
     id: 'files.versions.download',
+    pageRead: false,
     oauthScope: 'api:read',
     minimumRole: 'read',
     workspaceApiKey: 'allow',

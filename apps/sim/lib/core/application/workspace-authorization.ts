@@ -27,17 +27,17 @@ import type {
 } from '@/lib/core/application/workspace-operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
-import { refuseCapability } from '@/lib/permission-groups/capabilities'
 import {
   assertWorkspaceCapability,
-  capabilityDeniedBy,
+  isCapabilityRefused,
+  requireCapabilityAllowed,
 } from '@/lib/permission-groups/capability-assertions'
-import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
-import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
+import { resolvePermissionGroupAccess } from '@/lib/permission-groups/config-scope.server'
+import type { PermissionAccess } from '@/lib/permission-groups/exemption-use.server'
 import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { assertOAuthClientAllowed } from '@/lib/permission-groups/oauth-client-access'
 import {
-  getEntitledOrganizationPermissionConfig,
+  getEntitledOrganizationPermissionAccess,
   isOrganizationPermissionRegimeActive,
 } from '@/lib/permission-groups/resolve.server'
 import { isWorkspaceRetired, WORKSPACE_RETIRED_MESSAGE } from '@/lib/workspaces/retirement/state'
@@ -369,11 +369,11 @@ export async function requireUserCredentialCapabilities(
     return
   }
   /** Started now, so it reads while the workspace checks below run; awaited after them. */
-  const accountConfig =
+  const accountAccess =
     context.workspaceOrganizationId === null
       ? null
-      : loadOwningOrganizationConfig(principal, context.workspaceOrganizationId, executor)
-  accountConfig?.catch(() => {})
+      : loadOwningOrganizationAccess(principal, context.workspaceOrganizationId, executor)
+  accountAccess?.catch(() => {})
   /** permission-group-enforced: oauth_apps.use — applies to every OAuth principal after the role check. */
   if (context.workspaceOrganizationId !== null) {
     await assertWorkspaceCapability(
@@ -386,9 +386,8 @@ export async function requireUserCredentialCapabilities(
   }
   await requireCliAccessAllowed(principal.clientId, principal.userId, context, executor)
   await requireOAuthClientAllowed(principal, context, executor)
-  const owningConfig = await accountConfig
-  if (owningConfig !== undefined && owningConfig !== null)
-    await requireOwningOrganizationAllowsApp(principal, owningConfig, executor)
+  const owningAccess = await accountAccess
+  if (owningAccess) await requireOwningOrganizationAllowsApp(principal, owningAccess, executor)
 }
 
 /**
@@ -422,15 +421,15 @@ export async function userCredentialRefusalError(
  * permission groups don't govern the organization, whose ungoverned config allows every app.
  * The regime is checked first, so an ungoverned organization costs one read per request.
  */
-async function loadOwningOrganizationConfig(
+async function loadOwningOrganizationAccess(
   principal: OAuthAccessTokenPrincipal,
   organizationId: string,
   executor?: DbOrTx
-): Promise<PermissionGroupConfig | null | undefined> {
+): Promise<PermissionAccess | undefined> {
   if (!(await isOrganizationPermissionRegimeActive(organizationId, executor))) return undefined
   if (!(await readOrganizationRole(principal.userId, organizationId, { executor })))
     return undefined
-  return getEntitledOrganizationPermissionConfig(organizationId, principal.userId, executor ?? db)
+  return getEntitledOrganizationPermissionAccess(organizationId, principal.userId, executor ?? db)
 }
 
 /**
@@ -445,13 +444,12 @@ async function loadOwningOrganizationConfig(
  */
 async function requireOwningOrganizationAllowsApp(
   principal: OAuthAccessTokenPrincipal,
-  config: PermissionGroupConfig | null,
+  access: PermissionAccess,
   executor?: DbOrTx
 ): Promise<void> {
-  if (capabilityDeniedBy('oauth_apps.use', config)) refuseCapability('oauth_apps.use')
-  if (principal.clientId === SIM_CLI_CLIENT_ID && capabilityDeniedBy('cli.use', config))
-    refuseCapability('cli.use')
-  await assertOAuthClientAllowed(config, principal.clientId, executor)
+  requireCapabilityAllowed('oauth_apps.use', access)
+  if (principal.clientId === SIM_CLI_CLIENT_ID) requireCapabilityAllowed('cli.use', access)
+  await assertOAuthClientAllowed(access, principal.clientId, executor)
 }
 
 /** permission-group-enforced: oauth_apps.client — every request rechecks the app, so removing it ends existing grants. */
@@ -461,14 +459,14 @@ async function requireOAuthClientAllowed(
   executor?: DbOrTx
 ): Promise<void> {
   if (context.workspaceOrganizationId === null) return
-  const config = await resolvePermissionGroupConfig(
+  const access = await resolvePermissionGroupAccess(
     principal.userId,
     context.workspaceId,
     context.workspaceOrganizationId,
     { grants: true },
     executor
   )
-  await assertOAuthClientAllowed(config, principal.clientId, executor)
+  await assertOAuthClientAllowed(access, principal.clientId, executor)
 }
 
 async function requirePersonalApiKeysAllowed(
@@ -478,14 +476,14 @@ async function requirePersonalApiKeysAllowed(
 ): Promise<void> {
   if (context.workspaceOrganizationId === null) return
 
-  const config = await resolvePermissionGroupConfig(
+  const access = await resolvePermissionGroupAccess(
     userId,
     context.workspaceId,
     context.workspaceOrganizationId,
     { grants: true },
     executor
   )
-  if (capabilityDeniedBy('personal_api_key.use', config)) throw new PersonalApiKeysDisabledError()
+  if (isCapabilityRefused('personal_api_key.use', access)) throw new PersonalApiKeysDisabledError()
 }
 
 /**

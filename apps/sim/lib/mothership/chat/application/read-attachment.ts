@@ -13,6 +13,7 @@ import { WORKSPACE_FILES_DELEGATION_AUDIENCE } from '@/lib/workspace-files/appli
 export const readChatAttachment = defineAuthorizedChatUseCase({
   operation: defineWorkspaceOperation({
     id: 'mothership.chats.read_attachment',
+    pageRead: true,
     minimumRole: 'read',
     workspaceApiKey: 'deny',
     capability: 'copilot.use',
@@ -22,6 +23,7 @@ export const readChatAttachment = defineAuthorizedChatUseCase({
   }),
   organizationOperation: defineOrganizationOperation({
     id: 'mothership.chats.read_attachment',
+    pageRead: true,
     contentDelivery: 'sourced',
     minimumRole: 'member',
     capability: 'copilot.use',

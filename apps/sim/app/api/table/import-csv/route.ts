@@ -94,6 +94,7 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
       governedUserId &&
       (await isWorkspaceCapabilityWithheld(governedUserId, workspaceId, 'tables.create', {
         grants: true,
+        attempt: 'tables.import',
       }))
     ) {
       return capabilityRefusalResponse('tables.create')

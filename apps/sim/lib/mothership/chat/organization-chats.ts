@@ -31,18 +31,21 @@ import { canCreateOrganizationWorkspace } from '@/lib/workspaces/policy'
 const organizationChatOperations = {
   subscribe: defineOrganizationOperation({
     id: 'organization.chats.subscribe',
+    pageRead: true,
     minimumRole: 'member',
     principalKinds: ['session'],
     capability: 'copilot.use',
   }),
   read: defineOrganizationOperation({
     id: 'organization.chats.read',
+    pageRead: true,
     minimumRole: 'member',
     principalKinds: ['session'],
     capability: 'copilot.use',
   }),
   list: defineOrganizationOperation({
     id: 'organization.chats.list',
+    pageRead: true,
     contentDelivery: 'none',
     minimumRole: 'member',
     principalKinds: ['session', 'organization_delegated'],

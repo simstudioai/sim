@@ -30,14 +30,14 @@ export const readUserPermissionConfig = defineAuthorizedWorkspaceUseCase({
           isOrganizationPermissionRegimeActive(organizationId),
         ])
       : [false, false]
-    const [resolved, grantItems] =
+    const { group: resolved, grantItems } =
       organizationId && entitled
         ? await loadGroupAndGrants(
             principalHoldsGrants(principal, userId) ? userId : null,
             organizationId,
             context.workspaceId
           )
-        : [null, []]
+        : { group: null, grantItems: [] }
     const config = applyAccessGrants(resolved?.config ?? null, grantItems).config
 
     const [managesPersonalApiKeys, invitationApproval] = await Promise.all([

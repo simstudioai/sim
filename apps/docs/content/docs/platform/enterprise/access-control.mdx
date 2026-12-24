@@ -139,6 +139,7 @@ No permission group restricts an organization owner or **Admin** in their own or
 
 - Only the organization role counts. A workspace **Admin** who is an organization **Member** or an external member follows the workspace's group.
 - Workflow runs started by a schedule, webhook, workspace API key, or public chat follow the group, even when they run under an owner's or Admin's name. A workflow that works when an Admin runs it can still fail on a schedule.
+- When an owner or Admin runs a workflow, steps and agent tools the group blocks for members do run, whoever built it. Don't rely on a group as a workflow's only safeguard: add a condition or an approval step.
 - `ALLOWED_INTEGRATIONS` and other instance-wide settings still apply to them.
 
 ## Grants

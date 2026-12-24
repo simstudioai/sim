@@ -3,17 +3,13 @@ import {
   getUserOrganization,
 } from '@/lib/billing/organizations/membership'
 import type { DbTransaction } from '@/lib/db/types'
-import {
-  capabilityDeniedBy,
-  type StaticPermissionGroupCapability,
-} from '@/lib/permission-groups/capabilities'
-import {
-  isOrganizationCapabilityWithheld,
-  isWorkspaceCapabilityWithheld,
-} from '@/lib/permission-groups/capability-assertions'
+import type { StaticPermissionGroupCapability } from '@/lib/permission-groups/capabilities'
+import { isCapabilityRefused } from '@/lib/permission-groups/capability-assertions'
+import { resolvePermissionGroupAccess } from '@/lib/permission-groups/config-scope.server'
+import { withNamedAttempt } from '@/lib/permission-groups/exemption-audit'
 import { acquirePermissionGroupOrgReadLock } from '@/lib/permission-groups/locks'
-import { isOAuthClientDenied } from '@/lib/permission-groups/oauth-client-access'
-import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
+import { isOAuthClientRefused } from '@/lib/permission-groups/oauth-client-access'
+import { getUserPermissionAccessForOrganization } from '@/lib/permission-groups/resolve.server'
 
 /**
  * Whether the group governing `userId` withholds `capability`, for an action
@@ -26,6 +22,10 @@ import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/
  * as the unguarded one. Not for creating a personal API key, which also decides
  * Search API: use `personalKeyScopesRefusal`.
  *
+ * A person exempt from their group is let through, and the operation in progress is told of it. A
+ * gate outside any operation names its `attempt`, which is then recorded. A caller that only
+ * reports the answer asks inside `withoutExemptionListener`.
+ *
  * It restates no capability of its own — each caller names the one it
  * enforces, and carries the `permission-group-enforced:` annotation for it.
  *
@@ -37,20 +37,22 @@ import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/
 export async function isCapabilityWithheldForUser(
   userId: string,
   capability: StaticPermissionGroupCapability,
-  options: { grants: boolean; workspaceId?: string }
+  options: { grants: boolean; workspaceId?: string; attempt?: string }
 ): Promise<boolean> {
-  if (options.workspaceId)
-    return isWorkspaceCapabilityWithheld(userId, options.workspaceId, capability, {
+  if (options.workspaceId) {
+    const access = await resolvePermissionGroupAccess(userId, options.workspaceId, undefined, {
       grants: options.grants,
     })
+    return withNamedAttempt(options.attempt, () => isCapabilityRefused(capability, access))
+  }
 
   const membership = await getUserOrganization(userId)
   if (!membership?.organizationId) return false
-  return isOrganizationCapabilityWithheld(
+  const access = await getUserPermissionAccessForOrganization(
     membership.organizationId,
-    options.grants ? userId : null,
-    capability
+    options.grants ? userId : null
   )
+  return withNamedAttempt(options.attempt, () => isCapabilityRefused(capability, access))
 }
 
 /**
@@ -69,17 +71,19 @@ export async function isCapabilityWithheldForUserInTx(
   tx: DbTransaction,
   userId: string,
   capability: StaticPermissionGroupCapability,
-  options: { grants: boolean }
+  options: { grants: boolean; attempt?: string }
 ): Promise<boolean> {
   const organizationId = (await getUserOrganization(userId, tx))?.organizationId
   if (!organizationId) return false
   await acquireOrganizationMutationLock(tx, organizationId, 'shared')
   if ((await getUserOrganization(userId, tx))?.organizationId !== organizationId) return true
   await acquirePermissionGroupOrgReadLock(tx, organizationId)
-  return capabilityDeniedBy(
-    capability,
-    await getUserPermissionConfigForOrganization(organizationId, options.grants ? userId : null, tx)
+  const access = await getUserPermissionAccessForOrganization(
+    organizationId,
+    options.grants ? userId : null,
+    tx
   )
+  return withNamedAttempt(options.attempt, () => isCapabilityRefused(capability, access))
 }
 
 /**
@@ -90,12 +94,11 @@ export async function isCapabilityWithheldForUserInTx(
  */
 export async function isOAuthClientWithheldForUser(
   userId: string,
-  clientId: string
+  clientId: string,
+  options: { attempt?: string } = {}
 ): Promise<boolean> {
   const membership = await getUserOrganization(userId)
   if (!membership?.organizationId) return false
-  return isOAuthClientDenied(
-    await getUserPermissionConfigForOrganization(membership.organizationId, userId),
-    clientId
-  )
+  const access = await getUserPermissionAccessForOrganization(membership.organizationId, userId)
+  return withNamedAttempt(options.attempt, () => isOAuthClientRefused(access, clientId))
 }

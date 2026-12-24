@@ -1085,7 +1085,11 @@ async function handleExecutePost(
     ) {
       return NextResponse.json({ error: WORKSPACE_KEY_SCOPE_DENIED }, { status: 403 })
     }
-    const credentialRefusal = await userCredentialRefusal(auth, workflowWorkspaceId)
+    const credentialRefusal = await userCredentialRefusal(
+      auth,
+      workflowWorkspaceId,
+      'workflows.execute'
+    )
     if (credentialRefusal) {
       return NextResponse.json(
         { error: credentialRefusal.message, details: credentialRefusal.details },

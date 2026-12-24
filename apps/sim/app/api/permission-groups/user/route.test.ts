@@ -25,7 +25,12 @@ vi.mock('@/lib/workspaces/permissions/utils', () => permissionsMock)
 vi.mock('@/lib/billing/core/subscription', () => billingSubscriptionMock)
 vi.mock('@/lib/permission-groups/resolve.server', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/permission-groups/resolve.server')>()),
-  loadGroupAndGrants: async () => [await mocks.group(), [], false],
+  loadGroupAndGrants: async () => ({
+    group: await mocks.group(),
+    grantItems: [],
+    exempt: false,
+    lifted: null,
+  }),
 }))
 
 import { readUserPermissionConfig } from '@/lib/permission-groups/application/read-user-config'

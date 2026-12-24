@@ -14,6 +14,7 @@ const policy = {
 export const memorySpaceOperations = {
   list: defineOrganizationOperation({
     id: 'mothership.memory.spaces.list',
+    pageRead: true,
     ...policy,
     capability: 'copilot.use',
   }),

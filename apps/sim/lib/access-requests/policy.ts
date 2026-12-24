@@ -59,8 +59,12 @@ export async function loadAccessRequestPolicy(
     entitled ? loadGroupAndGrants(userId, organizationId, context.workspaceId, executor) : null,
     isHosted ? loadMemberLimit(executor, organizationId, userId) : null,
   ])
-  const [group, grantItems] = governing ?? [null, []]
-  return { entitled, group, grantItems, limit }
+  return {
+    entitled,
+    group: governing?.group ?? null,
+    grantItems: governing?.grantItems ?? [],
+    limit,
+  }
 }
 
 /**

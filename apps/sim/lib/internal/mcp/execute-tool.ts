@@ -43,6 +43,7 @@ import {
   createCopilotApplicationPrincipal,
   requireTrustedCopilotExecutionContext,
 } from '@/lib/mothership/auth/application-delegation'
+import { withoutExemptionListener } from '@/lib/permission-groups/exemption-use.server'
 import {
   ResolvedSecretTraceProvenanceAccumulator,
   type ResolvedSecretTraceRegistry,
@@ -183,6 +184,9 @@ export const executeMcpTool: InternalToolOperationHandler = async (request) => {
       signal: request.signal,
       checkOnly: request.context.checkOnly,
     }
+    /** The gate on a tool named by its own id told of any exemption; one named in a call has no such gate. */
+    const execute = <T>(run: () => T): T =>
+      request.toolId === 'mcp_run_operation' ? run() : withoutExemptionListener(run)
     let result: ExecuteMcpToolResult
     if (target.kind === 'shared_server') {
       const input: ExecuteMcpToolInput = {
@@ -192,13 +196,13 @@ export const executeMcpTool: InternalToolOperationHandler = async (request) => {
           ? (value) => provenance?.record(value)
           : undefined,
       }
-      result = await executeMcpToolUseCase.execute({ principal, input })
+      result = await execute(() => executeMcpToolUseCase.execute({ principal, input }))
     } else {
       const input = {
         ...commonInput,
         credentialId: target.credentialId,
       }
-      result = await executeManagedMcpToolUseCase.execute({ principal, input })
+      result = await execute(() => executeManagedMcpToolUseCase.execute({ principal, input }))
     }
     request.signal?.throwIfAborted()
     /** A checked call's output is what the check learned, for the executor's placeholder. */

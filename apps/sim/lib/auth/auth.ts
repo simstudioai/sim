@@ -1152,7 +1152,14 @@ export const auth = betterAuth({
           const session = await getSessionFromCtx(ctx)
           const userId = session?.user?.id
           if (userId) {
-            if (await isCapabilityWithheldForUser(userId, 'oauth_apps.use', { grants: true })) {
+            // Opening the consent screen connects nothing yet, so only consenting is recorded.
+            const attempt = ctx.path === '/oauth2/consent' ? 'oauth_apps.connect' : undefined
+            if (
+              await isCapabilityWithheldForUser(userId, 'oauth_apps.use', {
+                grants: true,
+                attempt,
+              })
+            ) {
               throw new APIError('FORBIDDEN', {
                 message: capabilityRefusal('oauth_apps.use'),
                 error: 'access_denied',
@@ -1163,7 +1170,13 @@ export const auth = betterAuth({
               ctx.path === '/oauth2/authorize'
                 ? ctx.query?.client_id === SIM_CLI_CLIENT_ID
                 : consentRequestNamesClient(ctx.body?.oauth_query, SIM_CLI_CLIENT_ID)
-            if (isCli && (await isCapabilityWithheldForUser(userId, 'cli.use', { grants: true }))) {
+            if (
+              isCli &&
+              (await isCapabilityWithheldForUser(userId, 'cli.use', {
+                grants: true,
+                attempt,
+              }))
+            ) {
               throw new APIError('FORBIDDEN', {
                 message: capabilityRefusal('cli.use'),
                 error: 'access_denied',
@@ -1175,7 +1188,11 @@ export const auth = betterAuth({
                 ? [ctx.query?.client_id].filter((id): id is string => typeof id === 'string')
                 : consentRequestClientIds(ctx.body?.oauth_query)
             for (const clientId of clientIds) {
-              if (await isOAuthClientWithheldForUser(userId, clientId)) {
+              if (
+                await isOAuthClientWithheldForUser(userId, clientId, {
+                  attempt,
+                })
+              ) {
                 throw new APIError('FORBIDDEN', {
                   message: capabilityRefusal('oauth_apps.client'),
                   error: 'access_denied',

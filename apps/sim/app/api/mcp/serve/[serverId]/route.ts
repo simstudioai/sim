@@ -98,6 +98,7 @@ import {
 import { withWorkflowMcpAuthChallenge } from '@/lib/mcp/oauth-metadata'
 import { buildWorkflowMcpServerUrl } from '@/lib/mcp/urls'
 import { getMeaningfulWorkflowDescription } from '@/lib/mcp/workflow-tool-schema'
+import { withNamedAttempt } from '@/lib/permission-groups/exemption-audit'
 import {
   PublicApiNotAllowedError,
   validatePublicApiAllowed,
@@ -685,11 +686,13 @@ async function authorizeMcpServeRequest(
    */
   const isUserCredential = isUserCredentialPrincipal(principal)
   if (isUserCredential) {
-    const refusal = await userCredentialRefusalError(principal, {
-      workspaceId: server.workspaceId,
-      workspaceOrganizationId: server.workspaceOrganizationId,
-      allowPersonalApiKeys: server.workspaceAllowsPersonalApiKeys,
-    })
+    const refusal = await withNamedAttempt('mcp_servers.call', () =>
+      userCredentialRefusalError(principal, {
+        workspaceId: server.workspaceId,
+        workspaceOrganizationId: server.workspaceOrganizationId,
+        allowPersonalApiKeys: server.workspaceAllowsPersonalApiKeys,
+      })
+    )
     if (refusal) {
       recordServeRefusal(server, principal, refusal)
       return { response: NextResponse.json({ error: refusal.message }, { status: 403 }) }

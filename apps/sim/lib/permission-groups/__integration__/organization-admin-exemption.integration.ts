@@ -3,6 +3,7 @@
 import type { SessionPrincipal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import {
+  auditLog,
   invitation,
   invitationWorkspaceGrant,
   member,
@@ -16,21 +17,38 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
-import { createDelegatedPrincipal } from '@sim/testing/factories/principal.factory'
+import {
+  createDelegatedPrincipal,
+  createPersonalApiKeyPrincipal,
+} from '@sim/testing/factories/principal.factory'
 import { envFlagsMock, envFlagsMockFns } from '@sim/testing/mocks/env-flags.mock'
+import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
-import { eq, inArray } from 'drizzle-orm'
+import { toRecord } from '@sim/utils/object'
+import { and, eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/core/config/env-flags', () => ({ ...envFlagsMock, isAccessControlEnabled: true }))
 
 import { readEffectiveAccess } from '@/lib/access-grants/effective-access'
+import { personalKeyScopesRefusal } from '@/lib/api-key/application/personal-key-scopes'
+import { isPageRead } from '@/lib/core/application/audited-caller'
+import { withExemptionAudit } from '@/lib/core/application/exemption-audit'
+import { requireOrganizationSubjectMembership } from '@/lib/core/application/organization-authorization'
 import { withWorkspaceInvocationScope } from '@/lib/core/application/workspace-invocation-scope'
 import { resendWorkspaceInvitation } from '@/lib/invitations/application/manage-invitation'
 import { sendInvitationBatch } from '@/lib/invitations/application/send-invitation-batch'
+import { logOperations } from '@/lib/logs/application/operations'
 import { createScopedCliTransport } from '@/lib/mothership/agent-cli/scoped-transport'
 import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 import { readUserPermissionConfig } from '@/lib/permission-groups/application/read-user-config'
+import {
+  isCapabilityRefused,
+  isWorkspaceCapabilityWithheld,
+} from '@/lib/permission-groups/capability-assertions'
+import { resolvePermissionGroupAccess } from '@/lib/permission-groups/config-scope.server'
+import { recordExemptionUse } from '@/lib/permission-groups/exemption-audit'
+import { withExemptionListener } from '@/lib/permission-groups/exemption-use.server'
 import {
   getEntitledOrganizationPermissionConfig,
   getUserPermissionConfig,
@@ -39,13 +57,20 @@ import {
   resolveUserPermissionConfigsForWorkspaces,
   resolveVerifiedUserAccessControlContext,
 } from '@/lib/permission-groups/resolve.server'
+import { workflowOperations } from '@/lib/workflows/application/operations'
 import { updateWorkflowPublicApi } from '@/lib/workflows/application/update-workflow-deployment-settings'
+import { findWithheldBlockType } from '@/lib/workflows/persistence/block-access-guard'
+import { organizationWorkspaceOperations } from '@/lib/workspaces/application/organization-operations'
 import { createWorkspace } from '@/lib/workspaces/create'
+import { listWorkspacesForViewer } from '@/lib/workspaces/list'
 import {
   getWorkspaceCreationPolicy,
   WorkspaceCreationCapabilityWithheldError,
 } from '@/lib/workspaces/policy'
 import '@/app/api/v2/workspaces/[workspaceId]/invitations/route'
+import { DAGExecutor } from '@/executor/execution/executor'
+import type { SerializedWorkflow } from '@/serializer/types'
+import { executeTool } from '@/tools'
 
 const ORIGIN = 'http://localhost:3000'
 const organizationId = generateId()
@@ -57,7 +82,10 @@ const adminId = generateId()
 const workspaceAdminId = generateId()
 /** Administers the workspace, and is an admin of a different organization. */
 const foreignAdminId = generateId()
-const userIds = [ownerId, adminId, workspaceAdminId, foreignAdminId]
+/** Acts in one test only, so its audit entries are that test's alone. */
+const soloAdminIds = [generateId(), generateId(), generateId()] as const
+const userIds = [ownerId, adminId, workspaceAdminId, foreignAdminId, ...soloAdminIds]
+const workspaceGroupId = generateId()
 const fixtureDomain = `${generateId()}.exemption.test`
 
 const DEFAULT_RESTRICTIONS = {
@@ -72,6 +100,7 @@ const WORKSPACE_RESTRICTIONS = {
   hideSecretsTab: true,
   allowedModelProviders: ['openai'],
   deniedTools: ['slack_message'],
+  allowedIntegrations: ['slack_v2'],
 }
 
 /** Every way a person's config is resolved, for the workspace and for the organization. */
@@ -115,6 +144,64 @@ function inviteFromChat(userId: string, email: string) {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ emails: [email], permission: 'write', membership: 'member' }),
     })
+  )
+}
+
+/** What `actorId` used their exemption for, by the restriction, as the audit log lists it. */
+async function exemptionEntries(actorId: string, restriction: string) {
+  const rows = await allExemptionEntries(actorId)
+  return rows.filter(({ metadata }) => toRecord(metadata).restriction === restriction)
+}
+
+function allExemptionEntries(actorId: string) {
+  return db
+    .select()
+    .from(auditLog)
+    .where(and(eq(auditLog.actorId, actorId), eq(auditLog.action, 'access.exemption_used')))
+}
+
+/** Start, then an API block whose input cannot resolve, so the run stops before any request. */
+const RUN_FIXTURE: SerializedWorkflow = {
+  version: '1',
+  blocks: [
+    {
+      id: 'start',
+      position: { x: 0, y: 0 },
+      config: { tool: 'start_trigger', params: {} },
+      inputs: {},
+      outputs: {},
+      metadata: { id: 'start_trigger', name: 'Start', category: 'triggers' },
+      enabled: true,
+    },
+    {
+      id: 'api',
+      position: { x: 0, y: 0 },
+      config: { tool: 'http_request', params: { url: '<start.nope>', method: 'GET' } },
+      inputs: {},
+      outputs: {},
+      metadata: { id: 'api', name: 'Call' },
+      enabled: true,
+    },
+  ],
+  connections: [{ source: 'start', target: 'api' }],
+  loops: {},
+  parallels: {},
+}
+
+/** Runs the fixture as `userId`, and says why it stopped. */
+async function runAs(userId: string, workflowId: string): Promise<string> {
+  const executor = new DAGExecutor({
+    workflow: RUN_FIXTURE,
+    contextExtensions: {
+      workspaceId,
+      executionId: generateId(),
+      userId,
+      principal: session(userId),
+    },
+  })
+  return executor.execute(workflowId).then(
+    () => 'finished',
+    (error: unknown) => getErrorMessage(error)
   )
 }
 
@@ -168,14 +255,17 @@ describe('organization admins under a group that restricts members', () => {
         updatedAt: now,
       }))
     )
-    await db.insert(member).values(
-      [
-        { userId: ownerId, organizationId, role: 'owner' },
-        { userId: adminId, organizationId, role: 'admin' },
-        { userId: workspaceAdminId, organizationId, role: 'member' },
-        { userId: foreignAdminId, organizationId: otherOrganizationId, role: 'owner' },
-      ].map((row) => ({ ...row, id: generateId(), createdAt: now }))
-    )
+    await db
+      .insert(member)
+      .values(
+        [
+          { userId: ownerId, organizationId, role: 'owner' },
+          { userId: adminId, organizationId, role: 'admin' },
+          ...soloAdminIds.map((userId) => ({ userId, organizationId, role: 'admin' })),
+          { userId: workspaceAdminId, organizationId, role: 'member' },
+          { userId: foreignAdminId, organizationId: otherOrganizationId, role: 'owner' },
+        ].map((row) => ({ ...row, id: generateId(), createdAt: now }))
+      )
     await insertWorkspaceFixture(db, {
       id: workspaceId,
       name: 'Exemption fixture',
@@ -193,7 +283,6 @@ describe('organization admins under a group that restricts members', () => {
         permissionType: 'admin' as const,
       }))
     )
-    const workspaceGroupId = generateId()
     await db.insert(permissionGroup).values([
       {
         id: generateId(),
@@ -238,7 +327,7 @@ describe('organization admins under a group that restricts members', () => {
       workspaceConfigs: [null, null, null],
       organizationConfigs: [null, null],
     })
-    expect(await resolvePersonalKeyAccess(userId, organizationId)).toEqual({
+    expect(await resolvePersonalKeyAccess(userId, organizationId)).toMatchObject({
       config: null,
       searchApiGranted: true,
       generalScopesGranted: true,
@@ -380,6 +469,185 @@ describe('organization admins under a group that restricts members', () => {
       "Sending invitations is not available under your organization's permission group"
     )
     expect(await db.select().from(invitation).where(eq(invitation.email, email))).toEqual([])
+  })
+
+  it('records the group an admin was let past', async () => {
+    const [actorId] = soloAdminIds
+    await sendInvitationBatch.execute({
+      principal: session(actorId),
+      input: { workspaceIds: [workspaceId], emails: [invitee()], permission: 'read' },
+    })
+    await vi.waitFor(async () =>
+      expect(await allExemptionEntries(actorId)).toMatchObject([
+        {
+          workspaceId,
+          resourceType: 'permission_group',
+          resourceId: workspaceGroupId,
+          resourceName: 'Workspace',
+          metadata: {
+            restriction: 'invitations.send',
+            operation: sendInvitationBatch.operation.id,
+            actor: { kind: 'session' },
+          },
+        },
+      ])
+    )
+    expect(await exemptionEntries(workspaceAdminId, 'invitations.send')).toEqual([])
+  })
+
+  it('tells an attempt of a restriction once, also from the parts it authorizes separately', async () => {
+    const told: string[] = []
+    const access = await resolvePermissionGroupAccess(adminId, workspaceId, organizationId, {
+      grants: true,
+    })
+    const tell = (name: string, run: () => void) =>
+      withExemptionListener(({ restriction }) => told.push(`${name} ${restriction}`), run, name)
+    const check = () => isCapabilityRefused('invitations.send', access)
+    tell('create', () => {
+      tell('create', check)
+      check()
+      tell('invite', check)
+    })
+    expect(told).toEqual(['create invitations.send', 'invite invitations.send'])
+  })
+
+  it('records what an admin does through a gate outside any operation, when it names one', async () => {
+    const [, actorId] = soloAdminIds
+    const manage = (userId: string, attempt?: string) =>
+      isWorkspaceCapabilityWithheld(userId, workspaceId, 'secrets.manage', {
+        grants: true,
+        attempt,
+      })
+    expect(await manage(workspaceAdminId, 'fixture.save')).toBe(true)
+    expect(await manage(actorId)).toBe(false)
+    expect(await manage(actorId, 'fixture.save')).toBe(false)
+
+    const createKey = (userId: string) =>
+      personalKeyScopesRefusal(userId, ['api:write'], 'fixture.create_key')
+    expect(await createKey(workspaceAdminId)).toContain('API keys')
+    expect(await createKey(actorId)).toBeNull()
+
+    const searchWithKey = (userId: string) =>
+      requireOrganizationSubjectMembership(
+        userId,
+        organizationId,
+        'member',
+        'none',
+        true,
+        createPersonalApiKeyPrincipal({ userId }),
+        { searchApi: true }
+      )
+    await expect(searchWithKey(workspaceAdminId)).rejects.toMatchObject({
+      name: 'SearchApiNotGrantedError',
+    })
+    await withExemptionListener(
+      (use) => recordExemptionUse(use, { attempt: { operation: 'fixture.search' } }),
+      () => searchWithKey(actorId)
+    )
+
+    await vi.waitFor(async () => {
+      const used = (await allExemptionEntries(actorId)).map(({ metadata }) => {
+        const { operation, restriction } = toRecord(metadata)
+        return `${operation} ${restriction}`
+      })
+      expect(used.sort()).toEqual([
+        'fixture.create_key api_keys.manage',
+        'fixture.save secrets.manage',
+        'fixture.search search_api',
+      ])
+    })
+    expect(await allExemptionEntries(workspaceAdminId)).toEqual([])
+  })
+
+  it('records every blocked integration in a workflow an admin saves', async () => {
+    const [, , actorId] = soloAdminIds
+    const blocks = [{ type: 'api' }, { type: 'slack_v2' }, { type: 'function' }]
+    const save = (userId: string) =>
+      withExemptionAudit({ principal: session(userId), operation: workflowOperations.create }, () =>
+        findWithheldBlockType({ userId, grants: true, workspaceId, blocks })
+      )
+    expect(await save(workspaceAdminId)).toBe('api')
+    expect(await save(actorId)).toBeNull()
+    await vi.waitFor(async () => {
+      const used = (await allExemptionEntries(actorId)).map(
+        ({ metadata }) => toRecord(metadata).restriction
+      )
+      expect(used.sort()).toEqual(['integration:api', 'integration:function'])
+    })
+  })
+
+  it('treats a download as an attempt, and the list it is picked from as a page load', () => {
+    expect(isPageRead(session(adminId), logOperations.export)).toBe(false)
+    expect(isPageRead(session(adminId), logOperations.list)).toBe(true)
+  })
+
+  it('records nothing for an exemption that only decided what a page shows', async () => {
+    await withExemptionAudit(
+      {
+        principal: createPersonalApiKeyPrincipal({ userId: adminId }),
+        operation: organizationWorkspaceOperations.list,
+      },
+      () => listWorkspacesForViewer({ userId: adminId, activeOrganizationId: organizationId })
+    )
+    await withExemptionAudit(
+      { principal: session(adminId), operation: organizationWorkspaceOperations.list },
+      () => getWorkspaceCreationPolicy({ userId: adminId })
+    )
+    expect(await exemptionEntries(adminId, 'workspace.create')).toEqual([])
+
+    await withExemptionAudit(
+      { principal: session(adminId), operation: organizationWorkspaceOperations.create },
+      () => getWorkspaceCreationPolicy({ userId: adminId })
+    )
+    await vi.waitFor(async () =>
+      expect(await exemptionEntries(adminId, 'workspace.create')).toMatchObject([
+        { workspaceId: null, resourceName: 'Everyone', metadata: { organizationId } },
+      ])
+    )
+  })
+
+  it('records the integration an admin run uses, and refuses the same run by a member', async () => {
+    const workflowId = generateId()
+    expect(await runAs(workspaceAdminId, workflowId)).toContain('Integration "api" is not allowed')
+    expect(await runAs(adminId, workflowId)).toContain('"nope" doesn\'t exist')
+    await vi.waitFor(async () =>
+      expect(await exemptionEntries(adminId, 'integration:api')).toMatchObject([
+        { workspaceId, resourceId: workspaceGroupId, metadata: { workflowId } },
+      ])
+    )
+    expect(await exemptionEntries(workspaceAdminId, 'integration:api')).toEqual([])
+  })
+
+  it('records the denied tool an admin has Chat call', async () => {
+    const chatId = generateId()
+    const callFromChat = (userId: string) =>
+      executeTool(
+        'slack_message',
+        {
+          text: 'Exemption fixture',
+          _context: { userId, workspaceId, copilotToolExecution: true },
+        },
+        {
+          operationContext: {
+            workflowId: '',
+            userId,
+            governedUserId: userId,
+            governedSubjectHoldsGrants: true,
+            workspaceId,
+            chatId,
+            toolCallId: generateId(),
+            copilotToolExecution: true,
+          },
+        }
+      )
+    const refusal = 'Tool "slack_message" is not allowed'
+    expect((await callFromChat(workspaceAdminId)).error).toContain(refusal)
+    expect((await callFromChat(adminId)).error).not.toContain(refusal)
+    await vi.waitFor(async () =>
+      expect(await exemptionEntries(adminId, 'tool:slack_message')).toMatchObject([
+        { workspaceId, metadata: { toolId: 'slack_message', chatId } },
+      ])
+    )
   })
 
   it('creates an organization workspace for an admin and refuses a member', async () => {

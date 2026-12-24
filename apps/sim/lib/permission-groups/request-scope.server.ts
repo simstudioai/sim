@@ -1,4 +1,4 @@
-import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
+import type { PermissionAccess } from '@/lib/permission-groups/exemption-use.server'
 
 /**
  * A resolution key, `userId:workspaceId:grants|group`. `organizationId` is deliberately not
@@ -15,10 +15,7 @@ export type PermissionGroupScopeKey = `${string}:${string}:${'grants' | 'group'}
  * Holds the promise rather than the resolved value so N concurrent
  * authorizations share one query instead of racing to start several.
  */
-export type PermissionGroupConfigStore = Map<
-  PermissionGroupScopeKey,
-  Promise<PermissionGroupConfig | null>
->
+export type PermissionGroupConfigStore = Map<PermissionGroupScopeKey, Promise<PermissionAccess>>
 
 interface Storage<T> {
   getStore(): T | undefined
@@ -27,21 +24,19 @@ interface Storage<T> {
 
 /**
  * AsyncLocalStorage is only available in Node.js. Parts of this graph reach the
- * Edge runtime, so fall back to a no-op that simply runs the callback — the
- * resolver then degrades to its React `cache()` memo, which is slower but never
- * wrong.
+ * Edge runtime, so fall back to a no-op that simply runs the callback. For the
+ * memo below, the resolver then degrades to its React `cache()` memo, which is
+ * slower but never wrong.
  */
-let storage: Storage<PermissionGroupConfigStore>
-
-if (typeof globalThis.process !== 'undefined' && globalThis.process.versions?.node) {
-  const { AsyncLocalStorage } = require('node:async_hooks') as typeof import('node:async_hooks')
-  storage = new AsyncLocalStorage<PermissionGroupConfigStore>()
-} else {
-  storage = {
-    getStore: () => undefined,
-    run: <R>(_store: PermissionGroupConfigStore, fn: () => R) => fn(),
+export function createScopeStorage<T>(): Storage<T> {
+  if (typeof globalThis.process !== 'undefined' && globalThis.process.versions?.node) {
+    const { AsyncLocalStorage } = require('node:async_hooks') as typeof import('node:async_hooks')
+    return new AsyncLocalStorage<T>()
   }
+  return { getStore: () => undefined, run: (_store, fn) => fn() }
 }
+
+const storage = createScopeStorage<PermissionGroupConfigStore>()
 
 /**
  * Establishes one permission-group memo for everything a request or job does.

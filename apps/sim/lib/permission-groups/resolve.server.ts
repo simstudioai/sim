@@ -35,6 +35,7 @@ import {
 } from '@/lib/permission-groups/access-grants.server'
 import { accessItemKey } from '@/lib/permission-groups/access-items'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capabilities'
+import type { PermissionAccess } from '@/lib/permission-groups/exemption-use.server'
 import {
   DEFAULT_PERMISSION_GROUP_CONFIG,
   parsePermissionGroupConfig,
@@ -117,19 +118,22 @@ async function loadPersonalAccess(
 /**
  * The group governing `userId` at a place, and their grant items there, read together: in a
  * workspace, the group {@link resolveWorkspaceGroup} picks; outside one, the default group; and
- * none for someone exempt ({@link isExemptFromPermissionGroups}), which the last element says, since
- * being exempt also gives what no group withholds but only one gives (Search API). `null` is an act with no person
- * behind it, which the group governs alone. The caller has established that permission groups
- * govern the organization.
+ * none for someone exempt ({@link isExemptFromPermissionGroups}). `exempt` says so, since being
+ * exempt also gives what no group withholds but only one gives (Search API), and `lifted` is the
+ * group that would govern them. `null` is an act with no person behind it, which the group governs
+ * alone. The caller has established that permission groups govern the organization.
  */
 export async function loadGroupAndGrants(
   userId: string | null,
   organizationId: string,
   workspaceId: string | null,
   executor: DbOrTx = db
-): Promise<
-  [group: ResolvedPermissionGroup | null, grantItems: HeldAccessGrantItem[], exempt: boolean]
-> {
+): Promise<{
+  group: ResolvedPermissionGroup | null
+  grantItems: HeldAccessGrantItem[]
+  exempt: boolean
+  lifted: ResolvedPermissionGroup | null
+}> {
   const [group, { exempt, grantItems }] = await Promise.all([
     workspaceId
       ? resolveWorkspaceGroup(organizationId, workspaceId, executor)
@@ -141,7 +145,9 @@ export async function loadGroupAndGrants(
       executor
     ),
   ])
-  return [exempt ? null : group, grantItems, exempt]
+  return exempt
+    ? { group: null, grantItems, exempt, lifted: group }
+    : { group, grantItems, exempt, lifted: null }
 }
 
 /**
@@ -155,6 +161,28 @@ function effectiveConfig(
   grantItems: readonly ApplicableAccessGrantItem[]
 ): PermissionGroupConfig | null {
   return mergeEnvAllowlist(applyAccessGrants(groupConfig, grantItems).config)
+}
+
+/** {@link PermissionAccess} at a place, from what {@link loadGroupAndGrants} read there. */
+function permissionAccess(
+  { group, grantItems, lifted }: Awaited<ReturnType<typeof loadGroupAndGrants>>,
+  place: { userId: string | null; organizationId: string; workspaceId: string | null }
+): PermissionAccess {
+  const { userId, organizationId, workspaceId } = place
+  return {
+    config: effectiveConfig(group?.config ?? null, grantItems),
+    lifted:
+      lifted && userId !== null
+        ? {
+            id: lifted.permissionGroupId,
+            name: lifted.groupName,
+            organizationId,
+            workspaceId,
+            userId,
+            config: effectiveConfig(lifted.config, grantItems),
+          }
+        : null,
+  }
 }
 
 /**
@@ -179,7 +207,7 @@ export interface ResolvedPermissionGroup {
   config: PermissionGroupConfig
 }
 
-export interface UserAccessControlContext {
+export interface UserAccessControlContext extends PermissionAccess {
   organizationId: string | null
   entitled: boolean
   permissionGroup: {
@@ -187,7 +215,6 @@ export interface UserAccessControlContext {
     name: string
     resolution: ResolvedPermissionGroup['resolution']
   } | null
-  config: PermissionGroupConfig | null
 }
 
 function inactiveUserAccessControlContext(organizationId: string | null): UserAccessControlContext {
@@ -196,6 +223,7 @@ function inactiveUserAccessControlContext(organizationId: string | null): UserAc
     entitled: false,
     permissionGroup: null,
     config: mergeEnvAllowlist(null),
+    lifted: null,
   }
 }
 
@@ -390,7 +418,7 @@ async function resolveUserAccessControlContextForOrganization(
     return inactiveUserAccessControlContext(organizationId)
   }
 
-  const [resolved, grantItems] = await loadGroupAndGrants(
+  const resolved = await loadGroupAndGrants(
     options.grants ? userId : null,
     organizationId,
     workspaceId,
@@ -400,14 +428,12 @@ async function resolveUserAccessControlContextForOrganization(
   return {
     organizationId,
     entitled: true,
-    permissionGroup: resolved
-      ? {
-          id: resolved.permissionGroupId,
-          name: resolved.groupName,
-          resolution: resolved.resolution,
-        }
-      : null,
-    config: effectiveConfig(resolved?.config ?? null, grantItems),
+    permissionGroup: resolved.group && {
+      id: resolved.group.permissionGroupId,
+      name: resolved.group.groupName,
+      resolution: resolved.group.resolution,
+    },
+    ...permissionAccess(resolved, { userId, organizationId, workspaceId }),
   }
 }
 
@@ -453,22 +479,31 @@ export async function getUserPermissionConfig(
   options: PermissionResolutionOptions,
   executor?: DbOrTx
 ): Promise<PermissionGroupConfig | null> {
+  return (await getUserPermissionAccess(userId, workspaceId, options, executor)).config
+}
+
+/** {@link getUserPermissionConfig} with the group the person's exemption lifted. */
+export async function getUserPermissionAccess(
+  userId: string | null,
+  workspaceId: string,
+  options: PermissionResolutionOptions,
+  executor?: DbOrTx
+): Promise<PermissionAccess> {
   if (!isHosted && !isAccessControlEnabled) {
-    return mergeEnvAllowlist(null)
+    return { config: mergeEnvAllowlist(null), lifted: null }
   }
 
   const workspace = await getWorkspaceWithOwner(workspaceId, {
     includeArchived: true,
     ...(executor ? { executor } : {}),
   })
-  const context = await resolveUserAccessControlContextForOrganization(
+  return resolveUserAccessControlContextForOrganization(
     userId,
     workspaceId,
     workspace?.organizationId ?? null,
     options,
     executor
   )
-  return context.config
 }
 
 /**
@@ -487,10 +522,19 @@ export async function getUserPermissionConfigForOrganization(
   userId: string | null,
   executor?: DbOrTx
 ): Promise<PermissionGroupConfig | null> {
+  return (await getUserPermissionAccessForOrganization(organizationId, userId, executor)).config
+}
+
+/** {@link getUserPermissionConfigForOrganization} with the group the person's exemption lifted. */
+export async function getUserPermissionAccessForOrganization(
+  organizationId: string,
+  userId: string | null,
+  executor?: DbOrTx
+): Promise<PermissionAccess> {
   if (!(await isOrganizationPermissionRegimeActive(organizationId, executor))) {
-    return mergeEnvAllowlist(null)
+    return { config: mergeEnvAllowlist(null), lifted: null }
   }
-  return getEntitledOrganizationPermissionConfig(organizationId, userId, executor ?? db)
+  return getEntitledOrganizationPermissionAccess(organizationId, userId, executor ?? db)
 }
 
 /**
@@ -542,22 +586,25 @@ export async function resolvePersonalKeyAccess(
   userId: string,
   organizationId: string,
   executor?: DbOrTx
-): Promise<{
-  config: PermissionGroupConfig | null
-  searchApiGranted: boolean
-  generalScopesGranted: boolean
-}> {
-  if (!(await isOrganizationPermissionRegimeActive(organizationId, executor))) {
-    return { config: mergeEnvAllowlist(null), searchApiGranted: true, generalScopesGranted: true }
+): Promise<
+  PermissionAccess & {
+    searchApiGranted: boolean
+    generalScopesGranted: boolean
   }
-  const [defaultGroup, { exempt, grantItems }] = await Promise.all([
-    resolveDefaultGroup(organizationId, executor ?? db),
-    loadPersonalAccess(userId, organizationId, { kind: 'account' }, executor ?? db),
-  ])
-  const groupConfig = exempt ? null : (defaultGroup?.config ?? null)
-  const accountConfig = applyAccessGrants(groupConfig, grantItems).config
+> {
+  if (!(await isOrganizationPermissionRegimeActive(organizationId, executor))) {
+    return {
+      config: mergeEnvAllowlist(null),
+      lifted: null,
+      searchApiGranted: true,
+      generalScopesGranted: true,
+    }
+  }
+  const resolved = await loadGroupAndGrants(userId, organizationId, null, executor)
+  const { group, grantItems, exempt } = resolved
+  const accountConfig = applyAccessGrants(group?.config ?? null, grantItems).config
   return {
-    config: mergeEnvAllowlist(accountConfig),
+    ...permissionAccess(resolved, { userId, organizationId, workspaceId: null }),
     searchApiGranted:
       exempt ||
       (accountConfig
@@ -567,20 +614,29 @@ export async function resolvePersonalKeyAccess(
   }
 }
 
+/** {@link getEntitledOrganizationPermissionAccess} for a caller that only reads the config. */
+export async function getEntitledOrganizationPermissionConfig(
+  organizationId: string,
+  userId: string | null,
+  executor: DbOrTx
+): Promise<PermissionGroupConfig | null> {
+  return (await getEntitledOrganizationPermissionAccess(organizationId, userId, executor)).config
+}
+
 /**
- * The organization-level permission config for an organization already known to
- * be governed — the second half of {@link getUserPermissionConfigForOrganization},
+ * The organization-level permission access for an organization already known to
+ * be governed — the second half of {@link getUserPermissionAccessForOrganization},
  * callable on a transaction executor.
  *
  * Callers MUST have established {@link isOrganizationPermissionRegimeActive}
  * first; this function does not re-check entitlement, and reading it as though
  * it did would apply an unentitled organization's stale default group.
  */
-export async function getEntitledOrganizationPermissionConfig(
+export async function getEntitledOrganizationPermissionAccess(
   organizationId: string,
   userId: string | null,
   executor: DbOrTx
-): Promise<PermissionGroupConfig | null> {
-  const [resolved, grantItems] = await loadGroupAndGrants(userId, organizationId, null, executor)
-  return effectiveConfig(resolved?.config ?? null, grantItems)
+): Promise<PermissionAccess> {
+  const resolved = await loadGroupAndGrants(userId, organizationId, null, executor)
+  return permissionAccess(resolved, { userId, organizationId, workspaceId: null })
 }

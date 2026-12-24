@@ -16,6 +16,7 @@ import { enforceIpRateLimit } from '@/lib/core/rate-limiter'
 import type { TokenBucketConfig } from '@/lib/core/rate-limiter/storage'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { CopilotApiKeyError, generateCopilotApiKey } from '@/lib/mothership/server/api-keys'
+import { withoutExemptionListener } from '@/lib/permission-groups/exemption-use.server'
 
 const logger = createLogger('CliAuthPollAPI')
 
@@ -156,7 +157,8 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
    */
   let refusal: Awaited<ReturnType<typeof cliHandoffRefusal>>
   try {
-    refusal = await cliHandoffRefusal(result)
+    // The approval already recorded what an admin exemption let this sign-in past.
+    refusal = await withoutExemptionListener(() => cliHandoffRefusal(result))
   } catch (error) {
     logger.error('Failed to recheck a CLI approval before minting', {
       error,

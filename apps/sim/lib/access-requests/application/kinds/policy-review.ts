@@ -103,13 +103,13 @@ async function isAvailableToRequester(
   row: StoredAccessRequest,
   items: readonly ExpandedAccessGrantItem[]
 ): Promise<boolean> {
-  const [group, held] = await loadGroupAndGrants(
+  const { group, grantItems } = await loadGroupAndGrants(
     row.requesterId,
     row.organizationId,
     row.workspaceId,
     executor
   )
-  const config = applyAccessGrants(group?.config ?? null, held).config
+  const config = applyAccessGrants(group?.config ?? null, grantItems).config
   if (!config) return true
   return items.every((entry) => {
     const item = parseAccessItemKey(entry.key)

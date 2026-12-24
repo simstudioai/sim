@@ -7,9 +7,11 @@ import {
   recordProjectedUseCaseAuditEntries,
   type WorkspaceUseCaseAuditEntry,
 } from '@/lib/core/application/authorized-workspace-use-case'
+import { withExemptionAudit } from '@/lib/core/application/exemption-audit'
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
 import type { OrchestrationRequestContext } from '@/lib/core/orchestration/types'
 import type { DbTransaction } from '@/lib/db/types'
+import { withoutExemptionListener } from '@/lib/permission-groups/exemption-use.server'
 import {
   createProjectFileAuthorizer,
   type ProjectFileAuthorizationContext,
@@ -64,91 +66,99 @@ export function defineAuthorizedProjectFileUseCase<
         definition.operation,
         args.input
       )
-      await db.transaction(authorize)
+      await withoutExemptionListener(() => db.transaction(authorize))
     },
     async execute(args) {
-      let prepared: P | undefined
-      let preparationContext: ProjectFileAuthorizationContext | undefined
-      const prepare = definition.prepare
-      if (prepare) {
-        const preflight = await createProjectFileAuthorizer(
-          args.principal,
-          definition.operation,
-          args.input
-        )
-        const context = await db.transaction(preflight)
-        preparationContext = context
-        prepared = await runWithOutboundOrganization(context.organizationId, () =>
-          prepare({ ...args, context })
-        )
-      } else if (definition.prepareFromSnapshot) {
-        prepared = await definition.prepareFromSnapshot(args)
-      }
-      let committed: { context: ProjectFileAuthorizationContext; result: R }
-      let callbackCompleted = false
-      try {
-        const authorize = await createProjectFileAuthorizer(
-          args.principal,
-          definition.operation,
-          args.input
-        )
-        committed = await db.transaction(
-          async (tx) => {
-            const context = await authorize(tx)
-            const result = await runWithOutboundOrganization(context.organizationId, () =>
-              definition.execute({ ...args, context, tx, prepared })
+      return withExemptionAudit(
+        { principal: args.principal, operation: definition.operation },
+        async () => {
+          let prepared: P | undefined
+          let preparationContext: ProjectFileAuthorizationContext | undefined
+          const prepare = definition.prepare
+          if (prepare) {
+            const preflight = await createProjectFileAuthorizer(
+              args.principal,
+              definition.operation,
+              args.input
             )
-            callbackCompleted = true
-            return { context, result }
-          },
-          definition.isolationLevel ? { isolationLevel: definition.isolationLevel } : undefined
-        )
-      } catch (error) {
-        if (callbackCompleted && !isPostgresCommitRejection(error)) {
-          logger.error('Project file commit outcome is uncertain; retaining prepared resources', {
-            operation: definition.operation.id,
-            projectId: args.input.projectId,
-            fileId: args.input.fileId,
-            error: describeError(error),
-          })
-        } else if (prepared !== undefined && preparationContext) {
-          try {
-            await definition.onCommitFailure?.({
-              ...args,
-              context: preparationContext,
-              prepared,
-              error,
-            })
-          } catch (cleanupError) {
-            logger.error('Project file failure cleanup could not complete', {
-              operation: definition.operation.id,
-              owner: preparationContext.owner,
-              fileId: args.input.fileId,
-              error: describeError(cleanupError),
-            })
+            const context = await db.transaction(preflight)
+            preparationContext = context
+            prepared = await runWithOutboundOrganization(context.organizationId, () =>
+              prepare({ ...args, context })
+            )
+          } else if (definition.prepareFromSnapshot) {
+            prepared = await definition.prepareFromSnapshot(args)
           }
+          let committed: { context: ProjectFileAuthorizationContext; result: R }
+          let callbackCompleted = false
+          try {
+            const authorize = await createProjectFileAuthorizer(
+              args.principal,
+              definition.operation,
+              args.input
+            )
+            committed = await db.transaction(
+              async (tx) => {
+                const context = await authorize(tx)
+                const result = await runWithOutboundOrganization(context.organizationId, () =>
+                  definition.execute({ ...args, context, tx, prepared })
+                )
+                callbackCompleted = true
+                return { context, result }
+              },
+              definition.isolationLevel ? { isolationLevel: definition.isolationLevel } : undefined
+            )
+          } catch (error) {
+            if (callbackCompleted && !isPostgresCommitRejection(error)) {
+              logger.error(
+                'Project file commit outcome is uncertain; retaining prepared resources',
+                {
+                  operation: definition.operation.id,
+                  projectId: args.input.projectId,
+                  fileId: args.input.fileId,
+                  error: describeError(error),
+                }
+              )
+            } else if (prepared !== undefined && preparationContext) {
+              try {
+                await definition.onCommitFailure?.({
+                  ...args,
+                  context: preparationContext,
+                  prepared,
+                  error,
+                })
+              } catch (cleanupError) {
+                logger.error('Project file failure cleanup could not complete', {
+                  operation: definition.operation.id,
+                  owner: preparationContext.owner,
+                  fileId: args.input.fileId,
+                  error: describeError(cleanupError),
+                })
+              }
+            }
+            throw error
+          }
+          const { context, result } = committed
+          const resultContext = { ...args, context, result }
+          const invalidates = definition.invalidatesFileList
+          if (typeof invalidates === 'function' ? invalidates(resultContext) : invalidates) {
+            await notifyFileListChanged(context.owner)
+          }
+          const audit = definition.projectAudit?.(resultContext)
+          if (audit !== undefined) {
+            recordProjectedUseCaseAuditEntries(
+              definition.operation,
+              null,
+              args.principal,
+              args.request,
+              Array.isArray(audit) ? audit : [audit],
+              context.organizationId ?? undefined
+            )
+          }
+          await definition.afterSuccess?.(resultContext)
+          return result
         }
-        throw error
-      }
-      const { context, result } = committed
-      const resultContext = { ...args, context, result }
-      const invalidates = definition.invalidatesFileList
-      if (typeof invalidates === 'function' ? invalidates(resultContext) : invalidates) {
-        await notifyFileListChanged(context.owner)
-      }
-      const audit = definition.projectAudit?.(resultContext)
-      if (audit !== undefined) {
-        recordProjectedUseCaseAuditEntries(
-          definition.operation,
-          null,
-          args.principal,
-          args.request,
-          Array.isArray(audit) ? audit : [audit],
-          context.organizationId ?? undefined
-        )
-      }
-      await definition.afterSuccess?.(resultContext)
-      return result
+      )
     },
   }
 }

@@ -50,6 +50,12 @@ export interface ApplicationOperation<Id extends string = string> {
   /** Required by definitions that admit OAuth; independent of the user's membership role. */
   readonly oauthScope?: OAuthApiScope
   /**
+   * Whether pages make this read as they load, so the audit log leaves out what a permission group
+   * decides about it. Said only where its scope (`api:read`) or role (`read`) says otherwise:
+   * `true` for a load they miss, `false` for a download or export someone asks for.
+   */
+  readonly pageRead?: boolean
+  /**
    * The scopes that admit a personal API key, any one of which suffices. Absent, the operation is part
    * of the General API. Separate from `oauthScope`, whose `api:read` implies `search:read`.
    */

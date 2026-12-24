@@ -177,6 +177,7 @@ describe('access control context resolution', () => {
       entitled: true,
       permissionGroup: { id: 'group-workspace', name: 'Engineering', resolution: 'workspace' },
       config: expect.objectContaining({ disableMcpTools: true }),
+      lifted: null,
     })
   })
 })

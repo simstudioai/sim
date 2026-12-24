@@ -1,10 +1,17 @@
 import { db } from '@sim/db'
 import { oauthClient } from '@sim/db/schema'
+import { createLogger } from '@sim/logger'
 import { eq } from 'drizzle-orm'
 import type { DbOrTx } from '@/lib/db/types'
 import { getMcpOauthRedirectUrl } from '@/lib/mcp/oauth/redirect-url'
 import { CAPABILITY_RULES, refuseCapability } from '@/lib/permission-groups/capabilities'
+import {
+  noteExemptionUse,
+  type PermissionAccess,
+} from '@/lib/permission-groups/exemption-use.server'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
+
+const logger = createLogger('OAuthClientAccess')
 
 const RULE = CAPABILITY_RULES['oauth_apps.client']
 
@@ -73,11 +80,34 @@ export function oauthClientDeniedBy(
   )
 }
 
-/** Throws the `oauth_apps.client` refusal when {@link isOAuthClientDenied}. */
+/**
+ * {@link isOAuthClientDenied} for a check that refuses: when only the person's exemption lets the
+ * app through, that use is noted. Noting it needs a read of its own, which the caller neither waits
+ * for nor fails with.
+ */
+export async function isOAuthClientRefused(
+  { config, lifted }: PermissionAccess,
+  clientId: string,
+  executor?: DbOrTx
+): Promise<boolean> {
+  if (await isOAuthClientDenied(config, clientId, executor)) return true
+  if (lifted) {
+    void isOAuthClientDenied(lifted.config, clientId).then(
+      (isDenied) => {
+        if (isDenied) noteExemptionUse({ group: lifted, restriction: 'oauth_apps.client' })
+      },
+      (error) =>
+        logger.error('Failed to read the app an exemption let through', { error, clientId })
+    )
+  }
+  return false
+}
+
+/** Throws the `oauth_apps.client` refusal when {@link isOAuthClientRefused}. */
 export async function assertOAuthClientAllowed(
-  config: PermissionGroupConfig | null,
+  access: PermissionAccess,
   clientId: string,
   executor?: DbOrTx
 ): Promise<void> {
-  if (await isOAuthClientDenied(config, clientId, executor)) refuseCapability('oauth_apps.client')
+  if (await isOAuthClientRefused(access, clientId, executor)) refuseCapability('oauth_apps.client')
 }

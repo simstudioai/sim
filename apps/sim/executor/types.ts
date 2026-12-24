@@ -1,7 +1,7 @@
 import type { WorkflowExecutionAuthority, WorkflowExecutionPrincipal } from '@sim/auth/principal'
 import type { BillingAttributionSnapshot } from '@/lib/billing/core/attribution'
 import type { TraceSpan } from '@/lib/logs/types'
-import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
+import type { PermissionAccess } from '@/lib/permission-groups/exemption-use.server'
 import type { BlockOutput } from '@/blocks/types'
 import type {
   ChildWorkflowContext,
@@ -525,10 +525,10 @@ export interface ExecutionContext {
   piiBlockOutputRedaction?: PiiBlockOutputRedaction
 
   /**
-   * Per-run memo of permission config loads, keyed by subject and workspace. A Map so the per-block
+   * Per-run memo of permission access loads, keyed by subject and workspace. A Map so the per-block
    * shallow copies of this context share it; never inherited by a child workflow's context.
    */
-  permissionConfigCache?: Map<string, Promise<PermissionGroupConfig | null>>
+  permissionConfigCache?: Map<string, Promise<PermissionAccess>>
 
   /**
    * Resolved display names for the resources an agent tool is bound to, keyed `${kind}:${id}`,

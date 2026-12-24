@@ -60,7 +60,8 @@ export const GET = withRouteHandler(
 
         const workflowWorkspaceId = accessCheck.workflow?.workspaceId
         const credentialRefusal =
-          workflowWorkspaceId && (await userCredentialRefusal(authResult, workflowWorkspaceId))
+          workflowWorkspaceId &&
+          (await userCredentialRefusal(authResult, workflowWorkspaceId, 'jobs.read'))
         if (credentialRefusal) {
           return createCodedErrorResponse(
             credentialRefusal.message,

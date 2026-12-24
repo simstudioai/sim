@@ -205,11 +205,12 @@ async function preview() {
 beforeEach(() => {
   vi.resetAllMocks()
   resetDbChainMock()
-  permissionGroupsResolveMockFns.mockLoadGroupAndGrants.mockImplementation(async () => [
-    await mocks.group(),
-    [],
-    false,
-  ])
+  permissionGroupsResolveMockFns.mockLoadGroupAndGrants.mockImplementation(async () => ({
+    group: await mocks.group(),
+    grantItems: [],
+    exempt: false,
+    lifted: null,
+  }))
   mocks.authorize.mockResolvedValue({
     actor: { kind: 'user', userId: 'admin' },
     actorMembershipId: 'admin-membership',

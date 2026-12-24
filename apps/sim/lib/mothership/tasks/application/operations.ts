@@ -19,6 +19,7 @@ export const taskOperations = {
   }),
   readWorkflowStatus: defineWorkspaceOperation({
     id: 'mothership.tasks.workflow_status',
+    pageRead: true,
     ...taskPrincipalPolicy,
     capability: 'copilot.use',
     contentDelivery: 'none',

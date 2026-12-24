@@ -1,4 +1,5 @@
 import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
+import type { Principal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { workflow, type WorkspaceMode } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
@@ -12,10 +13,12 @@ import { parseRequest } from '@/lib/api/server'
 import { getSession } from '@/lib/auth'
 import { getActiveOrganizationId } from '@/lib/auth/session-response'
 import { getUserOrganization } from '@/lib/billing/organizations/membership'
+import { withExemptionAudit } from '@/lib/core/application/exemption-audit'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { resolveRolledOutOrganizationId } from '@/lib/navigation/resolve-app-entry'
 import { capabilityRefusalResponse } from '@/lib/permission-groups/capability-response'
 import { captureServerEvent } from '@/lib/posthog/server'
+import { organizationWorkspaceOperations } from '@/lib/workspaces/application/organization-operations'
 import { createWorkspace, defaultWorkspaceName } from '@/lib/workspaces/create'
 import { listWorkspacesForViewer } from '@/lib/workspaces/list'
 import { ensureViewerMemberWorkspace } from '@/lib/workspaces/member-workspaces/provision'
@@ -162,10 +165,15 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
     if (!parsed.success) return parsed.response
     const { name, skipDefaultWorkflow } = parsed.data.body
     const activeOrganizationId = getActiveOrganizationId(session)
-    const creationPolicy = await getWorkspaceCreationPolicy({
+    const principal: Principal = {
+      kind: 'session',
       userId: session.user.id,
-      activeOrganizationId,
-    })
+      sessionId: session.session.id,
+    }
+    const creationPolicy = await withExemptionAudit(
+      { principal, operation: organizationWorkspaceOperations.create },
+      () => getWorkspaceCreationPolicy({ userId: session.user.id, activeOrganizationId })
+    )
 
     if (!creationPolicy.canCreate) {
       /**

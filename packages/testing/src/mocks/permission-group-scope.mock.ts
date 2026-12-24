@@ -25,8 +25,15 @@ import { vi } from 'vitest'
  * })
  * ```
  */
+const mockResolvePermissionGroupConfig = vi.fn()
+
 export const permissionGroupScopeMockFns = {
-  mockResolvePermissionGroupConfig: vi.fn(),
+  mockResolvePermissionGroupConfig,
+  /** Follows `mockResolvePermissionGroupConfig` for a person no exemption covers. */
+  mockResolvePermissionGroupAccess: vi.fn(async (...args: unknown[]) => ({
+    config: await mockResolvePermissionGroupConfig(...args),
+    lifted: null as unknown,
+  })),
 }
 
 /**
@@ -44,6 +51,7 @@ export const permissionGroupScopeMockFns = {
  */
 export const permissionGroupScopeMock = {
   resolvePermissionGroupConfig: permissionGroupScopeMockFns.mockResolvePermissionGroupConfig,
+  resolvePermissionGroupAccess: permissionGroupScopeMockFns.mockResolvePermissionGroupAccess,
 }
 
 /** Restores the ungoverned default — no group governs the user. */

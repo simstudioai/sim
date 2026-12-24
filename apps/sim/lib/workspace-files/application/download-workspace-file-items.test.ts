@@ -134,6 +134,7 @@ describe('downloadWorkspaceFileItems', () => {
       entitled: false,
       permissionGroup: null,
       config: null,
+      lifted: null,
     })
     mockProvenance.mockImplementation(
       async (_workspaceId: string, identities: readonly { fileId: string }[]) =>
@@ -354,6 +355,7 @@ describe('downloadWorkspaceFileItems', () => {
           ...DEFAULT_PERMISSION_GROUP_CONFIG,
           disableBulkFileDownload: true,
         },
+        lifted: null,
       })
       mockListFolders.mockResolvedValue([{ id: 'folder-1', parentId: null, name: 'Reports' }])
       mockListFiles.mockImplementation(async () => {

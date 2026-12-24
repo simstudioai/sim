@@ -90,6 +90,7 @@ export const POST = withRouteHandler(
       if (
         await isWorkspaceCapabilityWithheld(userId, workspaceId, 'api_keys.manage', {
           grants: true,
+          attempt: 'workspace_api_keys.create',
         })
       ) {
         return NextResponse.json({ error: capabilityRefusal('api_keys.manage') }, { status: 403 })

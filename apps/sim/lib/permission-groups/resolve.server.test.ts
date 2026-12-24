@@ -96,6 +96,7 @@ describe('permission-group resolution under a failed entitlement read', () => {
       entitled: false,
       permissionGroup: null,
       config: null,
+      lifted: null,
     })
     await expect(getUserPermissionConfigForOrganization(ORGANIZATION_ID, null)).resolves.toBeNull()
   })
@@ -187,7 +188,7 @@ describe('who may create a personal key for the General API', () => {
   it('allows an organization admin both, whatever the default group withholds', async () => {
     permissionsMockFns.mockIsOrganizationAdminOrOwner.mockResolvedValueOnce(true)
     queueTableRows(permissionGroup, [{ id: 'default', name: 'Default', config: withheld }])
-    await expect(resolvePersonalKeyAccess(USER_ID, ORGANIZATION_ID)).resolves.toEqual({
+    await expect(resolvePersonalKeyAccess(USER_ID, ORGANIZATION_ID)).resolves.toMatchObject({
       config: null,
       generalScopesGranted: true,
       searchApiGranted: true,
