@@ -4098,13 +4098,42 @@ function buildStressQueues(
     },
     {
       area: 'state',
-      page: 'dialog-rename-knowledge-base',
+      page: 'rename-knowledge-base-inline',
       path: `${ws}/knowledge`,
-      ready: rowsReady,
+      ready: shows('Support playbook'),
       act: async (page) => {
-        await rightClickFirstRow(page)
+        await page
+          .getByRole('row')
+          .filter({ hasText: 'Support playbook' })
+          .click({ button: 'right' })
         await chooseMenuItem(page, 'Rename')
-        await expect(page.getByRole('dialog', { name: 'Rename knowledge base' })).toBeVisible()
+        const field = page.locator('input[maxlength="100"]')
+        await expect(field).toBeVisible()
+        await expect(field).toBeFocused()
+      },
+    },
+    {
+      area: 'state',
+      page: 'dialog-edit-knowledge-base-description',
+      path: `${ws}/knowledge/${taggedKnowledgeBaseId}`,
+      ready: shows('refund-policy.md'),
+      act: async (page) => {
+        await page.getByRole('button', { name: 'Edit description', exact: true }).click()
+        await expect(page.getByRole('dialog', { name: 'Edit description' })).toBeVisible()
+      },
+    },
+    {
+      area: 'state',
+      page: 'rename-document-inline',
+      path: `${ws}/knowledge/${taggedKnowledgeBaseId}`,
+      ready: shows('refund-policy.md'),
+      act: async (page) => {
+        await page
+          .getByRole('row')
+          .filter({ hasText: 'refund-policy.md' })
+          .click({ button: 'right' })
+        await chooseMenuItem(page, 'Rename')
+        await expect(page.locator('input[maxlength="100"]')).toBeFocused()
       },
     },
     {

@@ -70,7 +70,6 @@ import { BaseTagsModal } from '@/app/workspace/[workspaceId]/knowledge/[id]/comp
 import {
   CreateBaseModal,
   DeleteKnowledgeBaseModal,
-  EditKnowledgeBaseModal,
   KnowledgeBaseContextMenu,
   KnowledgeListContextMenu,
 } from '@/app/workspace/[workspaceId]/knowledge/components'
@@ -360,7 +359,6 @@ function KnowledgeContent() {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
 
   const [activeKnowledgeBase, setActiveKnowledgeBase] = useState<KnowledgeBaseData | null>(null)
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false)
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
   const [isBulkDeleteModalOpen, setIsBulkDeleteModalOpen] = useState(false)
   const [isTagsModalOpen, setIsTagsModalOpen] = useState(false)
@@ -497,17 +495,6 @@ function KnowledgeContent() {
   const handleOpenCreateModal = useCallback(() => {
     setIsCreateModalOpen(true)
   }, [])
-
-  const handleUpdateKnowledgeBase = useCallback(
-    async (id: string, name: string, description: string) => {
-      await updateKnowledgeBaseMutation({
-        knowledgeBaseId: id,
-        updates: { name, description },
-      })
-      logger.info(`Knowledge base updated: ${id}`)
-    },
-    [updateKnowledgeBaseMutation]
-  )
 
   const handleDeleteKnowledgeBase = useCallback(
     async (id: string) => {
@@ -757,7 +744,6 @@ function KnowledgeContent() {
    */
   const isAnyDialogOpen = () =>
     isCreateModalOpen ||
-    isEditModalOpen ||
     isDeleteModalOpen ||
     isBulkDeleteModalOpen ||
     isTagsModalOpen ||
@@ -886,7 +872,8 @@ function KnowledgeContent() {
   }, [])
 
   const handleRename = useCallback(() => {
-    setIsEditModalOpen(true)
+    const kb = activeKnowledgeBaseRef.current
+    if (kb) listRenameRef.current.startRename(kb.id, kb.name)
   }, [])
 
   const handleDelete = useCallback(() => {
@@ -1634,18 +1621,6 @@ function KnowledgeContent() {
           pendingLabel: 'Deleting…',
         }}
       />
-
-      {activeKnowledgeBase && (
-        <EditKnowledgeBaseModal
-          open={isEditModalOpen}
-          onOpenChange={setIsEditModalOpen}
-          knowledgeBaseId={activeKnowledgeBase.id}
-          initialName={activeKnowledgeBase.name}
-          initialDescription={activeKnowledgeBase.description || ''}
-          chunkingConfig={activeKnowledgeBase.chunkingConfig}
-          onSave={handleUpdateKnowledgeBase}
-        />
-      )}
 
       {activeKnowledgeBase && (
         <DeleteKnowledgeBaseModal
