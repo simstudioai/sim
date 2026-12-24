@@ -414,7 +414,7 @@ export function Admin() {
           }
         >
           <SettingsRow
-            label='Source workflow'
+            label='Source workflow ID'
             htmlFor='import-source-workflow'
             description='Copy this workflow and its chats'
           >
@@ -426,11 +426,10 @@ export function Admin() {
                 setWorkflowId(event.target.value)
                 importWorkflow.reset()
               }}
-              placeholder='Source workflow ID'
               disabled={importWorkflow.isPending || isImpersonating}
             />
           </SettingsRow>
-          <SettingsRow label='Target workspace' htmlFor='import-target-workspace'>
+          <SettingsRow label='Target workspace ID' htmlFor='import-target-workspace'>
             <ChipInput
               id='import-target-workspace'
               className='w-60'
@@ -439,7 +438,6 @@ export function Admin() {
                 setTargetWorkspaceId(event.target.value)
                 importWorkflow.reset()
               }}
-              placeholder='Target workspace ID'
               disabled={importWorkflow.isPending || isImpersonating}
             />
           </SettingsRow>
@@ -479,7 +477,6 @@ export function Admin() {
           title='Reason'
           value={banReason}
           onChange={setBanReason}
-          placeholder='Optional'
           disabled={banUser.isPending}
         />
       </ChipConfirmModal>

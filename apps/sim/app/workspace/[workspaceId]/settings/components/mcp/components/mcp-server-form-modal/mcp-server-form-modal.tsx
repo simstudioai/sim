@@ -123,6 +123,7 @@ function getTestButtonLabel(
 
 interface FormattedInputProps {
   ref?: React.RefObject<HTMLInputElement | null>
+  'aria-label'?: string
   placeholder: string
   value: string
   scrollLeft: number
@@ -139,6 +140,7 @@ interface FormattedInputProps {
 
 function FormattedInput({
   ref,
+  'aria-label': ariaLabel,
   placeholder,
   value,
   scrollLeft,
@@ -163,6 +165,7 @@ function FormattedInput({
     >
       <ChipInput
         ref={ref}
+        aria-label={ariaLabel}
         placeholder={placeholder}
         value={value}
         disabled={disabled}
@@ -249,7 +252,8 @@ function HeaderRow({
   return (
     <div className='relative grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-x-3'>
       <FormattedInput
-        placeholder='Name'
+        aria-label='Header name'
+        placeholder='Authorization'
         value={header.key || ''}
         scrollLeft={headerScrollLeft[`key-${index}`] || 0}
         showEnvVars={isKeyActive}
@@ -261,7 +265,8 @@ function HeaderRow({
       />
 
       <FormattedInput
-        placeholder='Value'
+        aria-label='Header value'
+        placeholder='Bearer {{API_KEY}}'
         value={header.value || ''}
         scrollLeft={headerScrollLeft[`value-${index}`] || 0}
         showEnvVars={isValueActive}

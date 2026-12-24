@@ -11,7 +11,7 @@ export function getServerToolsLabel(
   authType?: McpServer['authType']
 ): string {
   if (connectionStatus === 'error') {
-    return lastError?.trim() || 'Unable to connect'
+    return lastError?.trim() || "Couldn't connect"
   }
 
   if (connectionStatus === 'disconnected') {

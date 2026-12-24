@@ -372,7 +372,7 @@ function writeLoadedRowsWithChip(opts: {
     rows.map((row) => opts.buildCells(row).join('\t')).join('\n')
   )
   attachSelectionContextToClipboard(opts.clipboardData, context, opts.workspaceId)
-  toast.success(`Copied ${rows.length} ${rows.length === 1 ? 'row' : 'rows'}`)
+  toast.success(`${rows.length} ${rows.length === 1 ? 'row' : 'rows'} copied`)
   return true
 }
 

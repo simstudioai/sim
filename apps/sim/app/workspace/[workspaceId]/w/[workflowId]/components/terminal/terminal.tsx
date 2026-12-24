@@ -2,7 +2,15 @@
 
 import type React from 'react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, cn, disclosureChevronClass, EmptyLine, PanelResizer } from '@sim/emcn'
+import {
+  ChevronDown,
+  cn,
+  disclosureChevronClass,
+  EmptyLine,
+  PanelResizer,
+  toast,
+  useCopyToClipboard,
+} from '@sim/emcn'
 import { formatDuration } from '@sim/utils/formatting'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useRegisterGlobalCommands } from '@/app/workspace/[workspaceId]/providers/global-commands-provider'
@@ -590,7 +598,7 @@ export const Terminal = memo(function Terminal() {
   const selectedEntry = useConsoleEntry(selectedEntryId)
   const [expandedNodes, setExpandedNodes] = useState<Set<string>>(() => new Set())
   const [isToggling, setIsToggling] = useState(false)
-  const [showCopySuccess, setShowCopySuccess] = useState(false)
+  const { copied: showCopySuccess, copy } = useCopyToClipboard()
   const [showInput, setShowInput] = useState(false)
   const [autoSelectEnabled, setAutoSelectEnabled] = useState(true)
   const [isMobileExpanded, setIsMobileExpanded] = useState(false)
@@ -832,9 +840,10 @@ export const Terminal = memo(function Terminal() {
     const textToCopy = shouldShowCodeDisplay
       ? selectedEntry.input.code
       : safeConsoleStringify(outputData)
-    navigator.clipboard.writeText(textToCopy)
-    setShowCopySuccess(true)
-  }, [selectedEntry, outputData, shouldShowCodeDisplay])
+    void copy(textToCopy).then((copied) => {
+      if (!copied) toast.error("Couldn't copy output")
+    })
+  }, [selectedEntry, outputData, shouldShowCodeDisplay, copy])
 
   const clearCurrentWorkflowConsole = useCallback(() => {
     if (activeWorkflowId) {
@@ -903,15 +912,6 @@ export const Terminal = memo(function Terminal() {
       }
     }
   }, [selectedEntry, showInput])
-
-  useEffect(() => {
-    if (showCopySuccess) {
-      const timer = setTimeout(() => {
-        setShowCopySuccess(false)
-      }, 2000)
-      return () => clearTimeout(timer)
-    }
-  }, [showCopySuccess])
 
   useEffect(() => {
     if (executionGroups.length === 0 || navigableEntries.length === 0) {

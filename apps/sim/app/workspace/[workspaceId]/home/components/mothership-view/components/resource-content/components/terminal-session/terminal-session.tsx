@@ -36,6 +36,7 @@ import {
   resizeTerminal,
   writeToTerminal,
 } from '@/lib/terminal/transport'
+import { copyWithToast } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { TerminalContextMenu } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/terminal-session/terminal-context-menu'
 import { useTerminalCloseConfirmation } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/terminal-session/use-terminal-close-confirmation'
 import { useCopilotTerminalStore } from '@/stores/copilot-terminal/store'
@@ -524,7 +525,7 @@ const TerminalView = memo(function TerminalView({
   )
 
   const copySelection = useCallback(() => {
-    if (selectionSnapshot) void navigator.clipboard.writeText(selectionSnapshot.text)
+    if (selectionSnapshot) void copyWithToast(selectionSnapshot.text, 'selection')
   }, [selectionSnapshot])
 
   const addSelectionToChat = useCallback(() => {

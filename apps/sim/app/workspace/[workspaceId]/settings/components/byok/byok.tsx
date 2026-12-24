@@ -170,7 +170,6 @@ const PROVIDERS: (BYOKManagerProvider & { id: BYOKProviderId })[] = [
     id: 'nebius',
     name: 'Nebius',
     icon: NebiusIcon,
-    placeholder: 'Nebius Token Factory API key',
   },
   {
     id: 'ollama-cloud',
@@ -198,7 +197,6 @@ const PROVIDERS: (BYOKManagerProvider & { id: BYOKProviderId })[] = [
     id: 'thinkingmachines',
     name: 'Thinking Machines',
     icon: ThinkingMachinesIcon,
-    placeholder: 'Thinking Machines Tinker API key',
   },
   {
     id: 'minimax',
@@ -209,7 +207,7 @@ const PROVIDERS: (BYOKManagerProvider & { id: BYOKProviderId })[] = [
     id: 'alibaba',
     name: 'Alibaba Cloud',
     icon: QwenIcon,
-    placeholder: 'Model Studio (Singapore) API key',
+    description: 'Model Studio, Singapore region',
   },
   {
     id: 'falai',
