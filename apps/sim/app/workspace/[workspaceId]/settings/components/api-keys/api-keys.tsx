@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import { isGeneralApiScope, type PersonalApiKeyScope } from '@sim/db/personal-api-key-scopes'
 import { ChipLink, EmptyLine } from '@sim/emcn'
-import { ArrowUpRight, Plus } from '@sim/emcn/icons'
+import { Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { useParams } from 'next/navigation'
 import { QueryLoadError } from '@/components/resource-states'
@@ -193,12 +193,7 @@ export function ApiKeys({ scope }: ApiKeysProps) {
                 personalKeysRefused ? "This workspace doesn't accept personal API keys" : undefined
               }
             >
-              <ChipLink
-                variant='border-shadow'
-                href={personalKeysHref}
-                prefetch={false}
-                leftIcon={ArrowUpRight}
-              >
+              <ChipLink variant='border-shadow' href={personalKeysHref} prefetch={false}>
                 Manage
               </ChipLink>
             </SettingsRow>

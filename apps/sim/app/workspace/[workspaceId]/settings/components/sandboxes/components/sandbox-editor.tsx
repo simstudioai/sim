@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { Chip, ChipDropdown, ChipInput, ChipTextarea, cn, Tooltip } from '@sim/emcn'
+import { Chip, ChipDropdown, ChipInput, ChipTextarea } from '@sim/emcn'
 import { SettingsSection } from '@/components/settings/settings-section'
 import type { SandboxDependencyIssue } from '@/lib/api/contracts/sandboxes'
 import { ManagedCliSelect } from '@/app/workspace/[workspaceId]/settings/components/sandboxes/components/managed-cli-select'
@@ -199,26 +199,14 @@ export function SandboxStatus({
     <>
       <SettingsRow label={STATUS_LABEL[status]} description={summary}>
         {status === 'failed' && onRetry && (
-          <Tooltip.Root>
-            <Tooltip.Trigger asChild tabIndex={retryDisabled ? 0 : undefined}>
-              <span className='inline-flex'>
-                <Chip
-                  variant='border-shadow'
-                  disabled={retrying || retryDisabled}
-                  onClick={onRetry}
-                  className={cn(retryDisabled && 'pointer-events-none')}
-                  aria-label={
-                    retryDisabled ? 'Try again — save or discard changes first' : undefined
-                  }
-                >
-                  {retrying ? 'Retrying…' : 'Try again'}
-                </Chip>
-              </span>
-            </Tooltip.Trigger>
-            {retryDisabled && (
-              <Tooltip.Content>Save or discard changes before retrying</Tooltip.Content>
-            )}
-          </Tooltip.Root>
+          <Chip
+            variant='border-shadow'
+            disabled={retrying || retryDisabled}
+            disabledReason={retryDisabled ? 'Save or discard changes before retrying' : undefined}
+            onClick={onRetry}
+          >
+            {retrying ? 'Retrying…' : 'Try again'}
+          </Chip>
         )}
       </SettingsRow>
 

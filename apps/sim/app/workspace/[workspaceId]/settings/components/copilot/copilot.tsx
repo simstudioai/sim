@@ -112,7 +112,7 @@ export function Copilot() {
         expiryOptions={null}
         validate={(name) =>
           (data ?? []).some((key) => key.name?.toLowerCase() === name.toLowerCase())
-            ? `A Chat key named "${name}" already exists.`
+            ? `A Chat key named "${name}" already exists`
             : null
         }
         onCreate={handleCreateKey}
