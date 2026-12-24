@@ -809,7 +809,7 @@ export default function ResumeExecutionPage({
                 <LoadingStatus>Loading details…</LoadingStatus>
               </div>
             ) : !selectedContextId ? (
-              <p className='text-sm text-[var(--text-muted)]'>Select a pause point</p>
+              <p className='text-sm text-[var(--text-muted)]'>No pause point selected</p>
             ) : !selectedDetail ? (
               detailLoadNotice
             ) : (

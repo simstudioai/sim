@@ -56,12 +56,7 @@ export function PageContext({ snapshot, onRemove, label }: PageContextProps) {
         <ChipModalHeader onClose={() => setOpen(false)}>{title}</ChipModalHeader>
         <ChipModalBody>
           <div className='flex flex-wrap items-center justify-between gap-2'>
-            <ChipLink
-              href={snapshot.url}
-              target='_blank'
-              rel='noopener noreferrer'
-              title={snapshot.url}
-            >
+            <ChipLink href={snapshot.url} target='_blank' rel='noopener noreferrer'>
               {hostname}
             </ChipLink>
             <time

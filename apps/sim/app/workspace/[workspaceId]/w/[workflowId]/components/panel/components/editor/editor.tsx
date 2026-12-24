@@ -535,7 +535,7 @@ export function Editor() {
         </div>
 
         {!currentBlockId || !currentBlock ? (
-          <p className='px-2.5 pt-3 text-sm text-[var(--text-muted)]'>Select a block to edit</p>
+          <p className='px-2.5 pt-3 text-sm text-[var(--text-muted)]'>No block selected</p>
         ) : isSubflow ? (
           <SubflowEditor
             currentBlock={currentBlock}
