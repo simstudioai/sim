@@ -7,7 +7,7 @@ globs: ["apps/sim/hooks/queries/**/*.ts","apps/sim/ee/*/hooks/**/*.ts"]
 
 # React Query Patterns
 
-React Query hooks live in `hooks/queries/`, or in an enterprise feature's `ee/<feature>/hooks/`. Shareable client view-state goes in the URL instead (`.claude/rules/sim-url-state.md`). Hooks import named type aliases from `@/lib/api/contracts/**` and call `requestJson`; the raw-`fetch` exceptions are in `.claude/rules/sim-api-contracts.md`.
+React Query hooks live in `hooks/queries/`, or in an enterprise feature's `ee/<feature>/hooks/`; a component or another hook calls them and never imports `useQuery`, `useQueries`, `useInfiniteQuery`, `useSuspenseQuery` or `useMutation` itself (`check:react-query` `query-hook-location`; `useQueryClient` is fine anywhere). Shareable client view-state goes in the URL instead (`.claude/rules/sim-url-state.md`). Hooks import named type aliases from `@/lib/api/contracts/**` and call `requestJson`; the raw-`fetch` exceptions are in `.claude/rules/sim-api-contracts.md`.
 
 ## Query Key Factory
 
