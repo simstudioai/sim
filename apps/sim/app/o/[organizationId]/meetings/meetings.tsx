@@ -142,9 +142,10 @@ export function Meetings({ organizationId }: MeetingsProps) {
                 </Link>
               ),
           },
+          // A ready meeting has nothing to wait for, so its cell stays blank rather than a dash.
           status:
             meeting.status === 'ready'
-              ? {}
+              ? { content: <span className='sr-only'>Ready</span> }
               : {
                   content: (
                     <span className='text-control'>
