@@ -5,7 +5,7 @@ import { BROWSER_DATA_KINDS, type BrowserDataKind } from '@sim/browser-protocol'
 import type { BrowserCredentialMetadata, DesktopPreferences } from '@sim/desktop-bridge'
 import { Chip, ChipConfirmModal, OverflowText, Switch, toast } from '@sim/emcn'
 import { FolderOpen, KeySquare, Trash } from '@sim/emcn/icons'
-import { useParams, useRouter, useSearchParams } from 'next/navigation'
+import { useParams, useRouter } from 'next/navigation'
 import { useQueryState } from 'nuqs'
 import { ResourceLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
@@ -62,7 +62,6 @@ const DATA_ROWS: DataRow[] = [
 export function Browser() {
   const params = useParams()
   const router = useRouter()
-  const searchParams = useSearchParams()
   const workspaceId = params.workspaceId as string
   const [preferences, setPreferences] = useState<DesktopPreferences | null>(null)
   const [credentials, setCredentials] = useState<BrowserCredentialMetadata[]>([])
@@ -76,9 +75,14 @@ export function Browser() {
   const openImport = importParam === '1'
   const showPasswords =
     passwordsSubview.id === PASSWORDS_VIEW || openImport || passwordParam !== null
-  const [confirming, setConfirming] = useState<DataRow | 'all' | null>(
-    searchParams.get('browserClear') === '1' ? 'all' : null
-  )
+  /** `?browserClear=1` (from the Clear browsing data command) opens Clear all; closing drops it. */
+  const [clearParam, setClearParam] = useQueryState('browserClear')
+  const [confirmingRow, setConfirmingRow] = useState<DataRow | 'all' | null>(null)
+  const confirming = confirmingRow ?? (clearParam === '1' ? 'all' : null)
+  const setConfirming = (next: DataRow | 'all' | null) => {
+    setConfirmingRow(next)
+    if (next === null) void setClearParam(null, { history: 'replace' })
+  }
   const [clearPending, setClearPending] = useState(false)
 
   // A cancelled chooser resolves without preferences, which the hook skips.
@@ -121,7 +125,7 @@ export function Browser() {
       setPreferences
     )
 
-  const clear = useCallback(async (kinds: readonly BrowserDataKind[]) => {
+  const clear = async (kinds: readonly BrowserDataKind[]) => {
     const desktop = getDesktopBridge()
     if (!desktop) return
     setClearPending(true)
@@ -133,7 +137,7 @@ export function Browser() {
     } finally {
       setClearPending(false)
     }
-  }, [])
+  }
 
   if (!preferences) {
     return (
