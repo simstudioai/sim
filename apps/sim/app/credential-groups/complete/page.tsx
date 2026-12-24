@@ -33,7 +33,7 @@ export default async function CredentialGroupCompletePage({
   // nowhere to retry, Open Sim is offered unless Slack is where the person came from.
   const appLink = integrationsHref ? (
     <ChipLink href={integrationsHref} variant={error ? 'primary' : undefined}>
-      {error ? 'Try again' : 'Return to Integrations'}
+      {error ? 'Try again' : 'Back to integrations'}
     </ChipLink>
   ) : error && !slackHref ? (
     <ChipLink href={APP_ENTRY_PATH}>Open Sim</ChipLink>
