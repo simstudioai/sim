@@ -12,15 +12,16 @@ import postgres from 'postgres'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DbOrTx } from '@/lib/db/types'
 
-const { select, transaction, catalogReads } = vi.hoisted(() => ({
+const { select, selectDistinct, transaction, catalogReads } = vi.hoisted(() => ({
   select: vi.fn(),
+  selectDistinct: vi.fn(),
   transaction: vi.fn(),
   catalogReads: vi.fn(),
 }))
 vi.mock('@/lib/core/config/env-flags', async () => (await import('@sim/testing')).envFlagsMock)
 vi.mock('@sim/db', async () => ({
   ...(await import('@sim/db/schema')),
-  db: { select, transaction },
+  db: { select, selectDistinct, transaction },
   dbReplica: { select },
 }))
 vi.mock('@/lib/access-requests/catalog', async (original) => {
@@ -148,6 +149,9 @@ beforeAll(async () => {
     CREATE TABLE access_grant_directory_group (LIKE public.access_grant_directory_group INCLUDING ALL);
     CREATE TABLE scim_user (LIKE public.scim_user INCLUDING ALL);
     CREATE TABLE scim_group_member (LIKE public.scim_group_member INCLUDING ALL);
+    CREATE TABLE organization_search_integration (LIKE public.organization_search_integration INCLUDING ALL);
+    CREATE TABLE knowledge_base (LIKE public.knowledge_base INCLUDING ALL);
+    CREATE TABLE knowledge_connector (LIKE public.knowledge_connector INCLUDING ALL);
     CREATE TABLE organization_member_usage_limit (
       id text PRIMARY KEY, organization_id text, user_id text, usage_limit numeric,
       set_by text, created_at timestamp DEFAULT now(), updated_at timestamp DEFAULT now(),
@@ -187,6 +191,7 @@ beforeAll(async () => {
     );
   `)
   select.mockImplementation((fields) => database.select(fields))
+  selectDistinct.mockImplementation((fields) => database.selectDistinct(fields))
   transaction.mockImplementation((callback) => database.transaction(callback))
 
   // Every transition records its organization webhook event through the provisioned

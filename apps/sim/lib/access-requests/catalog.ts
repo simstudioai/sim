@@ -13,6 +13,7 @@ import {
   isSandboxesEnabled,
   isSsoEnabled,
 } from '@/lib/core/config/env-flags'
+import { LIVE_SEARCH_PROVIDER_IDS } from '@/lib/knowledge/search/live-provider-catalog'
 import { listUnavailableFeatures } from '@/lib/permission-groups/feature-availability'
 import { PLATFORM_FEATURES } from '@/lib/permission-groups/features'
 import { FILE_SHARE_AUTH_TYPES } from '@/lib/permission-groups/fields'
@@ -63,6 +64,9 @@ export function listAccessRequestTargets(catalog: AccessRequestCatalog): AccessR
       kind: 'knowledge_connector',
       id,
     })),
+    ...LIVE_SEARCH_PROVIDER_IDS.filter(
+      (id) => catalog.searchSources.has(id) && !catalog.inactiveSearchSources.has(id)
+    ).map((id): AccessRequestTarget => ({ kind: 'search_source', id })),
     ...FILE_SHARE_AUTH_TYPES.map((id): AccessRequestTarget => ({ kind: 'file_share_auth', id })),
     ...FILE_SHARE_AUTH_TYPES.map((id): AccessRequestTarget => ({ kind: 'chat_deploy_auth', id })),
     { kind: 'usage_limit', id: 'member' },

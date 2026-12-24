@@ -16550,6 +16550,7 @@
                 "model",
                 "tool",
                 "knowledge_connector",
+                "search_source",
                 "file_share_auth",
                 "chat_deploy_auth",
                 "usage_limit",
@@ -17256,6 +17257,7 @@
                 "model",
                 "tool",
                 "knowledge_connector",
+                "search_source",
                 "file_share_auth",
                 "chat_deploy_auth",
                 "usage_limit",
@@ -37790,6 +37792,45 @@
                 "properties": {
                   "kind": {
                     "type": "string",
+                    "const": "search_source",
+                    "description": "Kind of access being requested."
+                  },
+                  "id": {
+                    "type": "string",
+                    "enum": [
+                      "google_drive",
+                      "gmail",
+                      "google_meet",
+                      "zoom",
+                      "google_calendar",
+                      "slack",
+                      "jira",
+                      "confluence",
+                      "github",
+                      "jama",
+                      "flow",
+                      "gitlab",
+                      "linear",
+                      "airtable",
+                      "lucid",
+                      "hex",
+                      "hubspot",
+                      "fireflies",
+                      "granola",
+                      "notion",
+                      "coda"
+                    ],
+                    "description": "Sim Search source to request."
+                  }
+                },
+                "required": ["kind", "id"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
                     "const": "file_share_auth",
                     "description": "Kind of access being requested."
                   },
@@ -38124,6 +38165,45 @@
                     "minLength": 1,
                     "maxLength": 512,
                     "description": "Identifier returned by access discovery."
+                  }
+                },
+                "required": ["kind", "id"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "search_source",
+                    "description": "Kind of access being requested."
+                  },
+                  "id": {
+                    "type": "string",
+                    "enum": [
+                      "google_drive",
+                      "gmail",
+                      "google_meet",
+                      "zoom",
+                      "google_calendar",
+                      "slack",
+                      "jira",
+                      "confluence",
+                      "github",
+                      "jama",
+                      "flow",
+                      "gitlab",
+                      "linear",
+                      "airtable",
+                      "lucid",
+                      "hex",
+                      "hubspot",
+                      "fireflies",
+                      "granola",
+                      "notion",
+                      "coda"
+                    ],
+                    "description": "Sim Search source to request."
                   }
                 },
                 "required": ["kind", "id"],
@@ -38688,6 +38768,45 @@
                 "properties": {
                   "kind": {
                     "type": "string",
+                    "const": "search_source",
+                    "description": "Kind of access being requested."
+                  },
+                  "id": {
+                    "type": "string",
+                    "enum": [
+                      "google_drive",
+                      "gmail",
+                      "google_meet",
+                      "zoom",
+                      "google_calendar",
+                      "slack",
+                      "jira",
+                      "confluence",
+                      "github",
+                      "jama",
+                      "flow",
+                      "gitlab",
+                      "linear",
+                      "airtable",
+                      "lucid",
+                      "hex",
+                      "hubspot",
+                      "fireflies",
+                      "granola",
+                      "notion",
+                      "coda"
+                    ],
+                    "description": "Sim Search source to request."
+                  }
+                },
+                "required": ["kind", "id"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
                     "const": "file_share_auth",
                     "description": "Kind of access being requested."
                   },
@@ -39171,6 +39290,45 @@
                 "properties": {
                   "kind": {
                     "type": "string",
+                    "const": "search_source",
+                    "description": "Kind of access being requested."
+                  },
+                  "id": {
+                    "type": "string",
+                    "enum": [
+                      "google_drive",
+                      "gmail",
+                      "google_meet",
+                      "zoom",
+                      "google_calendar",
+                      "slack",
+                      "jira",
+                      "confluence",
+                      "github",
+                      "jama",
+                      "flow",
+                      "gitlab",
+                      "linear",
+                      "airtable",
+                      "lucid",
+                      "hex",
+                      "hubspot",
+                      "fireflies",
+                      "granola",
+                      "notion",
+                      "coda"
+                    ],
+                    "description": "Sim Search source to request."
+                  }
+                },
+                "required": ["kind", "id"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
                     "const": "file_share_auth",
                     "description": "Kind of access being requested."
                   },
@@ -39598,6 +39756,45 @@
                         "minLength": 1,
                         "maxLength": 512,
                         "description": "Identifier returned by access discovery."
+                      }
+                    },
+                    "required": ["kind", "id"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "search_source",
+                        "description": "Kind of access being requested."
+                      },
+                      "id": {
+                        "type": "string",
+                        "enum": [
+                          "google_drive",
+                          "gmail",
+                          "google_meet",
+                          "zoom",
+                          "google_calendar",
+                          "slack",
+                          "jira",
+                          "confluence",
+                          "github",
+                          "jama",
+                          "flow",
+                          "gitlab",
+                          "linear",
+                          "airtable",
+                          "lucid",
+                          "hex",
+                          "hubspot",
+                          "fireflies",
+                          "granola",
+                          "notion",
+                          "coda"
+                        ],
+                        "description": "Sim Search source to request."
                       }
                     },
                     "required": ["kind", "id"],
@@ -40439,6 +40636,45 @@
                     "properties": {
                       "kind": {
                         "type": "string",
+                        "const": "search_source",
+                        "description": "Kind of access being requested."
+                      },
+                      "id": {
+                        "type": "string",
+                        "enum": [
+                          "google_drive",
+                          "gmail",
+                          "google_meet",
+                          "zoom",
+                          "google_calendar",
+                          "slack",
+                          "jira",
+                          "confluence",
+                          "github",
+                          "jama",
+                          "flow",
+                          "gitlab",
+                          "linear",
+                          "airtable",
+                          "lucid",
+                          "hex",
+                          "hubspot",
+                          "fireflies",
+                          "granola",
+                          "notion",
+                          "coda"
+                        ],
+                        "description": "Sim Search source to request."
+                      }
+                    },
+                    "required": ["kind", "id"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
                         "const": "file_share_auth",
                         "description": "Kind of access being requested."
                       },
@@ -41133,6 +41369,45 @@
                         "minLength": 1,
                         "maxLength": 512,
                         "description": "Identifier returned by access discovery."
+                      }
+                    },
+                    "required": ["kind", "id"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "search_source",
+                        "description": "Kind of access being requested."
+                      },
+                      "id": {
+                        "type": "string",
+                        "enum": [
+                          "google_drive",
+                          "gmail",
+                          "google_meet",
+                          "zoom",
+                          "google_calendar",
+                          "slack",
+                          "jira",
+                          "confluence",
+                          "github",
+                          "jama",
+                          "flow",
+                          "gitlab",
+                          "linear",
+                          "airtable",
+                          "lucid",
+                          "hex",
+                          "hubspot",
+                          "fireflies",
+                          "granola",
+                          "notion",
+                          "coda"
+                        ],
+                        "description": "Sim Search source to request."
                       }
                     },
                     "required": ["kind", "id"],
@@ -41889,6 +42164,45 @@
                         "minLength": 1,
                         "maxLength": 512,
                         "description": "Identifier returned by access discovery."
+                      }
+                    },
+                    "required": ["kind", "id"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "search_source",
+                        "description": "Kind of access being requested."
+                      },
+                      "id": {
+                        "type": "string",
+                        "enum": [
+                          "google_drive",
+                          "gmail",
+                          "google_meet",
+                          "zoom",
+                          "google_calendar",
+                          "slack",
+                          "jira",
+                          "confluence",
+                          "github",
+                          "jama",
+                          "flow",
+                          "gitlab",
+                          "linear",
+                          "airtable",
+                          "lucid",
+                          "hex",
+                          "hubspot",
+                          "fireflies",
+                          "granola",
+                          "notion",
+                          "coda"
+                        ],
+                        "description": "Sim Search source to request."
                       }
                     },
                     "required": ["kind", "id"],

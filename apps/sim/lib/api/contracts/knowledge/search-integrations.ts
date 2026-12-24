@@ -13,8 +13,8 @@ export type SearchIntegrationApproval = z.output<typeof searchIntegrationApprova
 
 export const searchIntegrationStatusSchema = searchIntegrationApprovalSchema.extend({
   /**
-   * Set for an administrator the source is on for but who cannot use it without a grant. Anyone
-   * else sees such a source as not approved.
+   * Set when the source is on for the organization but the viewer needs a grant to use it. Only an
+   * administrator, who can still set it up, also sees it as approved.
    */
   withheld: z.boolean().optional(),
   available: z.boolean().optional(),

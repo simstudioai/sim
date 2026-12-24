@@ -14,6 +14,7 @@ import {
   knowledgeConnector,
   member,
   organizationSearchIntegration,
+  permissionAccessRequest,
   permissionGroup,
   permissionGroupWorkspace,
   permissions,
@@ -52,6 +53,14 @@ import {
   listAccessItemHolders,
   readMemberEffectiveAccess,
 } from '@/lib/access-grants/application/use-cases'
+import {
+  createAccessRequest,
+  discoverAccessRequests,
+} from '@/lib/access-requests/application/requests'
+import {
+  previewAccessRequest,
+  resolveAccessRequest,
+} from '@/lib/access-requests/application/review'
 import { requireAssistantToolAccess } from '@/lib/assistant-actions/catalog'
 import {
   credentialId,
@@ -93,6 +102,12 @@ const setAudience = (connectorType: string, audience: 'everyone' | 'granted') =>
   approveSearchIntegration.execute({
     principal: admin,
     input: { organizationId, connectorType, approved: true, audience },
+  })
+
+const removeJira = () =>
+  approveSearchIntegration.execute({
+    principal: admin,
+    input: { organizationId, connectorType: 'jira', approved: false },
   })
 
 const grant = (input: { workspaceIds?: string[]; items?: string[] } = {}) =>
@@ -261,13 +276,106 @@ describe('Search source audience', () => {
     }
   })
 
-  it('tells an admin the source is on but withheld, and a member only that it is off', async () => {
+  it('tells a member a source they lack is limited, and a removed one only that it is off', async () => {
     await setAudience('jira', 'granted')
 
     expect(await statusFor(admin)).toMatchObject({ approved: true, withheld: true })
-    const seenByMember = await statusFor(memberSession)
-    expect(seenByMember?.approved).toBe(false)
-    expect(seenByMember?.withheld).toBeFalsy()
+    expect(await statusFor(memberSession)).toMatchObject({ approved: false, withheld: true })
+
+    await removeJira()
+    const removed = await statusFor(memberSession)
+    expect(removed?.approved).toBe(false)
+    expect(removed?.withheld).toBeUndefined()
+  })
+
+  describe('requesting access', () => {
+    const scope = { kind: 'organization', organizationId } as const
+    const target = { kind: 'search_source', id: 'jira' } as const
+
+    const discover = async () =>
+      (
+        await discoverAccessRequests.execute({
+          principal: memberSession,
+          input: {
+            ...scope,
+            targetKind: 'search_source',
+            targetKey: 'search_source:jira',
+            limit: 1,
+            offset: 0,
+          },
+        })
+      ).entries
+    const request = async () =>
+      (
+        await createAccessRequest.execute({
+          principal: memberSession,
+          input: { scope, target, reason: 'Searching tickets' },
+        })
+      ).request
+    const preview = (requestId: string, outcome: 'grant' | 'policy') =>
+      previewAccessRequest.execute({
+        principal: admin,
+        input: { organizationId, requestId, outcome },
+      })
+    const approve = async (requestId: string, outcome: 'grant' | 'policy') => {
+      const { fingerprint } = await preview(requestId, outcome)
+      return resolveAccessRequest.execute({
+        principal: admin,
+        input: {
+          organizationId,
+          requestId,
+          decision: { action: 'apply', expectedFingerprint: fingerprint, outcome },
+        },
+      })
+    }
+
+    afterEach(() =>
+      db
+        .delete(permissionAccessRequest)
+        .where(eq(permissionAccessRequest.organizationId, organizationId))
+    )
+
+    it('gives only the requester the source when an admin approves it for them', async () => {
+      await setAudience('jira', 'granted')
+      expect(await discover()).toMatchObject([
+        { target, state: 'requestable', pendingRequestId: null },
+      ])
+      const { id } = await request()
+      expect(await discover()).toMatchObject([{ state: 'requestable', pendingRequestId: id }])
+      expect(await connectedSources()).not.toContain('jira')
+
+      await approve(id, 'grant')
+
+      expect(await connectedSources()).toContain('jira')
+      expect(await discover()).toMatchObject([{ state: 'allowed' }])
+      expect(await defaultList()).not.toContain('jira')
+      expect(await statusFor(admin)).toMatchObject({ withheld: true })
+    })
+
+    it('opens the source to everyone when an admin approves it for the group', async () => {
+      await setAudience('jira', 'granted')
+      const { id } = await request()
+      expect(await preview(id, 'policy')).toMatchObject({
+        canApply: true,
+        changes: [{ configKey: 'allowedSearchSources', label: 'Allowed Sim Search sources' }],
+      })
+
+      await approve(id, 'policy')
+
+      expect((await statusFor(admin))?.withheld).toBeUndefined()
+      expect(await connectedSources()).toContain('jira')
+    })
+
+    it('takes no request for a source the organization removed, nor approves an open one', async () => {
+      await setAudience('jira', 'granted')
+      const { id } = await request()
+
+      await removeJira()
+
+      expect(await discover()).toEqual([])
+      await expect(request()).rejects.toMatchObject({ code: 'validation' })
+      expect(await preview(id, 'grant')).toMatchObject({ canApply: false })
+    })
   })
 
   it('gives the source to a grant holder until the grant ends, not to a run standing in for them', async () => {
@@ -313,10 +421,7 @@ describe('Search source audience', () => {
   it('lets the organization switch override a grant', async () => {
     await setAudience('jira', 'granted')
     await grant()
-    await approveSearchIntegration.execute({
-      principal: admin,
-      input: { organizationId, connectorType: 'jira', approved: false },
-    })
+    await removeJira()
     expect(await connectedSources()).not.toContain('jira')
   })
 

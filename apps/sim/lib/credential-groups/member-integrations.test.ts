@@ -134,3 +134,28 @@ describe('a source the organization turned off', () => {
     })
   })
 })
+
+describe('a source limited to people with a grant', () => {
+  const connected = [mcpAccount(1, 'notion-server')]
+  const limited = (isApproved: boolean) => [
+    { ...approved('notion', isApproved), withheld: true } as SearchIntegrationStatus,
+  ]
+
+  it.each([
+    ['member', false],
+    ['admin', true],
+  ])('offers a connected %s without one a request, not another account', (_role, isApproved) => {
+    expect(entryFor('notion', [], connected, limited(isApproved))).toMatchObject({
+      ready: false,
+      reconnectAccountIds: [],
+      requestableSource: 'notion',
+    })
+  })
+
+  it('offers no request for a source that is off or that the member can use', () => {
+    expect(
+      entryFor('notion', [], connected, [approved('notion', false)])?.requestableSource
+    ).toBeUndefined()
+    expect(entryFor('notion', [], connected)?.requestableSource).toBeUndefined()
+  })
+})

@@ -135,7 +135,7 @@ export const listSearchIntegrations = defineAuthorizedKnowledgeUseCase({
       return {
         connectorType,
         approved: isAdmin ? approved : approved && !withheld,
-        ...(isAdmin && approved && withheld ? { withheld } : {}),
+        ...(approved && withheld ? { withheld } : {}),
         ...(policies
           ? {
               policy: livePolicyFor(policies, connectorType),

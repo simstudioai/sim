@@ -17,6 +17,12 @@ import {
   liveSearchMemberAccountProvider,
   liveSearchSavedMemberProvider,
 } from '@/lib/knowledge/live/source-catalog'
+import {
+  isLiveSearchProviderId,
+  type LiveSearchProviderId,
+} from '@/lib/knowledge/search/live-provider-catalog'
+
+const SEARCH_ACCESS_NEEDED = "You don't have access in Sim Search"
 
 const SEARCH_ACCOUNT_PROVIDERS = new Set([
   'slack',
@@ -63,6 +69,8 @@ export interface MemberIntegration {
     | { savedProviderId: 'jama-service-account' | 'flow-service-account' }
   ready: boolean
   managed?: boolean
+  /** The Search source this is for, when it is on but the viewer needs a grant to use it. */
+  requestableSource?: LiveSearchProviderId
   description?: string
 }
 
@@ -76,6 +84,14 @@ export function isSearchIntegrationUsable(
   integration: SearchIntegrationStatus | undefined
 ): boolean {
   return integration?.approved === true && !integration.withheld && integration.available !== false
+}
+
+function requestableSourceOf(
+  source: string | undefined,
+  integration: SearchIntegrationStatus | undefined
+): LiveSearchProviderId | undefined {
+  if (integration?.available === false) return undefined
+  return source && integration?.withheld && isLiveSearchProviderId(source) ? source : undefined
 }
 
 /** One member inventory, preserving native grant and managed MCP server identities. */
@@ -113,6 +129,7 @@ export function memberIntegrationEntries(
         icon: meta.icon,
         accounts: savedAccounts,
         ready,
+        requestableSource: requestableSourceOf(provider, approval),
         permissionAccountIds: [],
         reconnectAccountIds: ready ? savedAccounts.map((account) => account.credentialId) : [],
         connectionTarget:
@@ -126,7 +143,7 @@ export function memberIntegrationEntries(
             : ready
               ? 'Search with your own account'
               : approval?.withheld
-                ? 'Only people with a grant can use this'
+                ? SEARCH_ACCESS_NEEDED
                 : 'Disabled by your organization',
       })
       continue
@@ -186,7 +203,7 @@ export function memberIntegrationEntries(
           : approval?.available === false
             ? 'Currently unavailable'
             : approval?.withheld
-              ? 'Only people with a grant can use this'
+              ? SEARCH_ACCESS_NEEDED
               : !approval?.approved
                 ? 'Disabled by your organization'
                 : group && group.status !== 'active'
@@ -204,6 +221,7 @@ export function memberIntegrationEntries(
       accounts,
       ready,
       managed: provider === 'gitlab',
+      requestableSource: requestableSourceOf(provider, approval),
       description,
       permissionAccountIds: accounts
         .filter((account) => permissionIds.has(account.credentialId))
@@ -260,7 +278,10 @@ export function memberIntegrationEntries(
           ? undefined
           : readyOptions.length
             ? undefined
-            : 'Connections unavailable',
+            : policy?.withheld
+              ? SEARCH_ACCESS_NEEDED
+              : 'Connections unavailable',
+      requestableSource: requestableSourceOf(source, policy),
       connectionTarget: target ? { optionId: target.id } : undefined,
       permissionAccountIds: accounts
         .filter((account) => permissionIds.has(account.credentialId))

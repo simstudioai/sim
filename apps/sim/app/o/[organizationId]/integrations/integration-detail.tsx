@@ -10,6 +10,7 @@ import {
 import { liveSearchSavedMemberProvider } from '@/lib/knowledge/live/source-catalog'
 import { AccountConnectionActions } from '@/app/o/[organizationId]/integrations/account-connection-actions'
 import { AccountToolPermissionsContent } from '@/app/o/[organizationId]/integrations/accounts/[credentialId]/tool-permissions'
+import { SearchSourceAccess } from '@/app/o/[organizationId]/integrations/search-source-access'
 import {
   CredentialDetailHeading,
   CredentialDetailLayout,
@@ -94,7 +95,11 @@ export function IntegrationDetail({
   } | null>(null)
   const empty = !integration.accounts.length
   const unavailableReason =
-    empty && !accountId && !integration.managed && !integration.ready
+    empty &&
+    !accountId &&
+    !integration.managed &&
+    !integration.ready &&
+    !integration.requestableSource
       ? integration.description
       : undefined
   const connectionPending = connect.isPending || reconnect.isPending
@@ -147,16 +152,25 @@ export function IntegrationDetail({
       {children}
       <CredentialDetailHeading
         title={integration.name}
-        subtitle={unavailableReason ? undefined : integration.description}
+        subtitle={
+          unavailableReason || integration.requestableSource ? undefined : integration.description
+        }
         leading={<IntegrationTile blockType={integration.provider} icon={integration.icon} />}
       />
+      {integration.requestableSource && (
+        <SearchSourceAccess
+          organizationId={organizationId}
+          source={integration.requestableSource}
+          connected={!empty}
+        />
+      )}
       {integration.managed ? (
         <SettingsEmptyState variant='inline'>Organization managed</SettingsEmptyState>
       ) : (
         <SettingsSection
           label={accountId ? 'Account' : 'Accounts'}
           action={
-            target && !empty && !accountId ? (
+            target && !empty && !accountId && !integration.requestableSource ? (
               <Chip disabled={!canConnect} onClick={handleConnect}>
                 Add account
               </Chip>

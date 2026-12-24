@@ -6,6 +6,7 @@ import {
 } from '@/lib/access-requests/targets'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
 import { asModelVendorId } from '@/lib/permission-groups/model-vendors'
+import { withSearchSourceAllowed } from '@/lib/permission-groups/search-sources'
 import { withAllowlistRows } from '@/ee/access-control/utils/integration-allowlist-rows'
 
 /** Changes only the selected row; parent changes preserve every child's saved choice. */
@@ -65,6 +66,13 @@ export function withPermissionGroupAccessState(
         config.allowedKnowledgeConnectors,
         [...catalog.knowledgeConnectors.keys()],
         target.id
+      )
+      break
+    case 'search_source':
+      next.allowedSearchSources = withSearchSourceAllowed(
+        config.allowedSearchSources,
+        target.id,
+        allowed
       )
       break
     case 'file_share_auth':

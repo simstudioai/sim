@@ -2227,6 +2227,31 @@ type CancelOrganizationAccessRequestResponseRef0 = {
         id: string
       }
     | {
+        kind: 'search_source'
+        id:
+          | 'google_drive'
+          | 'gmail'
+          | 'google_meet'
+          | 'zoom'
+          | 'google_calendar'
+          | 'slack'
+          | 'jira'
+          | 'confluence'
+          | 'github'
+          | 'jama'
+          | 'flow'
+          | 'gitlab'
+          | 'linear'
+          | 'airtable'
+          | 'lucid'
+          | 'hex'
+          | 'hubspot'
+          | 'fireflies'
+          | 'granola'
+          | 'notion'
+          | 'coda'
+      }
+    | {
         kind: 'file_share_auth'
         id: 'public' | 'password' | 'email' | 'sso'
       }
@@ -2626,6 +2651,31 @@ type CancelWorkspaceAccessRequestResponseRef0 = {
     | {
         kind: 'knowledge_connector'
         id: string
+      }
+    | {
+        kind: 'search_source'
+        id:
+          | 'google_drive'
+          | 'gmail'
+          | 'google_meet'
+          | 'zoom'
+          | 'google_calendar'
+          | 'slack'
+          | 'jira'
+          | 'confluence'
+          | 'github'
+          | 'jama'
+          | 'flow'
+          | 'gitlab'
+          | 'linear'
+          | 'airtable'
+          | 'lucid'
+          | 'hex'
+          | 'hubspot'
+          | 'fireflies'
+          | 'granola'
+          | 'notion'
+          | 'coda'
       }
     | {
         kind: 'file_share_auth'
@@ -4147,6 +4197,31 @@ export type CreateOrganizationAccessRequestBody = {
         id: string
       }
     | {
+        kind: 'search_source'
+        id:
+          | 'google_drive'
+          | 'gmail'
+          | 'google_meet'
+          | 'zoom'
+          | 'google_calendar'
+          | 'slack'
+          | 'jira'
+          | 'confluence'
+          | 'github'
+          | 'jama'
+          | 'flow'
+          | 'gitlab'
+          | 'linear'
+          | 'airtable'
+          | 'lucid'
+          | 'hex'
+          | 'hubspot'
+          | 'fireflies'
+          | 'granola'
+          | 'notion'
+          | 'coda'
+      }
+    | {
         kind: 'file_share_auth'
         id: 'public' | 'password' | 'email' | 'sso'
       }
@@ -4238,6 +4313,31 @@ type CreateOrganizationAccessRequestResponseRef0 = {
     | {
         kind: 'knowledge_connector'
         id: string
+      }
+    | {
+        kind: 'search_source'
+        id:
+          | 'google_drive'
+          | 'gmail'
+          | 'google_meet'
+          | 'zoom'
+          | 'google_calendar'
+          | 'slack'
+          | 'jira'
+          | 'confluence'
+          | 'github'
+          | 'jama'
+          | 'flow'
+          | 'gitlab'
+          | 'linear'
+          | 'airtable'
+          | 'lucid'
+          | 'hex'
+          | 'hubspot'
+          | 'fireflies'
+          | 'granola'
+          | 'notion'
+          | 'coda'
       }
     | {
         kind: 'file_share_auth'
@@ -6096,6 +6196,31 @@ export type CreateWorkspaceAccessRequestBody = {
         id: string
       }
     | {
+        kind: 'search_source'
+        id:
+          | 'google_drive'
+          | 'gmail'
+          | 'google_meet'
+          | 'zoom'
+          | 'google_calendar'
+          | 'slack'
+          | 'jira'
+          | 'confluence'
+          | 'github'
+          | 'jama'
+          | 'flow'
+          | 'gitlab'
+          | 'linear'
+          | 'airtable'
+          | 'lucid'
+          | 'hex'
+          | 'hubspot'
+          | 'fireflies'
+          | 'granola'
+          | 'notion'
+          | 'coda'
+      }
+    | {
         kind: 'file_share_auth'
         id: 'public' | 'password' | 'email' | 'sso'
       }
@@ -6187,6 +6312,31 @@ type CreateWorkspaceAccessRequestResponseRef0 = {
     | {
         kind: 'knowledge_connector'
         id: string
+      }
+    | {
+        kind: 'search_source'
+        id:
+          | 'google_drive'
+          | 'gmail'
+          | 'google_meet'
+          | 'zoom'
+          | 'google_calendar'
+          | 'slack'
+          | 'jira'
+          | 'confluence'
+          | 'github'
+          | 'jama'
+          | 'flow'
+          | 'gitlab'
+          | 'linear'
+          | 'airtable'
+          | 'lucid'
+          | 'hex'
+          | 'hubspot'
+          | 'fireflies'
+          | 'granola'
+          | 'notion'
+          | 'coda'
       }
     | {
         kind: 'file_share_auth'
@@ -7215,6 +7365,7 @@ export type DiscoverOrganizationAccessRequestsQuery = {
     | 'model'
     | 'tool'
     | 'knowledge_connector'
+    | 'search_source'
     | 'file_share_auth'
     | 'chat_deploy_auth'
     | 'usage_limit'
@@ -7292,6 +7443,31 @@ type DiscoverOrganizationAccessRequestsResponseRef0 = {
         id: string
       }
     | {
+        kind: 'search_source'
+        id:
+          | 'google_drive'
+          | 'gmail'
+          | 'google_meet'
+          | 'zoom'
+          | 'google_calendar'
+          | 'slack'
+          | 'jira'
+          | 'confluence'
+          | 'github'
+          | 'jama'
+          | 'flow'
+          | 'gitlab'
+          | 'linear'
+          | 'airtable'
+          | 'lucid'
+          | 'hex'
+          | 'hubspot'
+          | 'fireflies'
+          | 'granola'
+          | 'notion'
+          | 'coda'
+      }
+    | {
         kind: 'file_share_auth'
         id: 'public' | 'password' | 'email' | 'sso'
       }
@@ -7333,6 +7509,7 @@ export type DiscoverWorkspaceAccessRequestsQuery = {
     | 'model'
     | 'tool'
     | 'knowledge_connector'
+    | 'search_source'
     | 'file_share_auth'
     | 'chat_deploy_auth'
     | 'usage_limit'
@@ -7408,6 +7585,31 @@ type DiscoverWorkspaceAccessRequestsResponseRef0 = {
     | {
         kind: 'knowledge_connector'
         id: string
+      }
+    | {
+        kind: 'search_source'
+        id:
+          | 'google_drive'
+          | 'gmail'
+          | 'google_meet'
+          | 'zoom'
+          | 'google_calendar'
+          | 'slack'
+          | 'jira'
+          | 'confluence'
+          | 'github'
+          | 'jama'
+          | 'flow'
+          | 'gitlab'
+          | 'linear'
+          | 'airtable'
+          | 'lucid'
+          | 'hex'
+          | 'hubspot'
+          | 'fireflies'
+          | 'granola'
+          | 'notion'
+          | 'coda'
       }
     | {
         kind: 'file_share_auth'
@@ -13780,6 +13982,31 @@ type ListMyOrganizationAccessRequestsResponseRef0 = {
         id: string
       }
     | {
+        kind: 'search_source'
+        id:
+          | 'google_drive'
+          | 'gmail'
+          | 'google_meet'
+          | 'zoom'
+          | 'google_calendar'
+          | 'slack'
+          | 'jira'
+          | 'confluence'
+          | 'github'
+          | 'jama'
+          | 'flow'
+          | 'gitlab'
+          | 'linear'
+          | 'airtable'
+          | 'lucid'
+          | 'hex'
+          | 'hubspot'
+          | 'fireflies'
+          | 'granola'
+          | 'notion'
+          | 'coda'
+      }
+    | {
         kind: 'file_share_auth'
         id: 'public' | 'password' | 'email' | 'sso'
       }
@@ -13914,6 +14141,31 @@ type ListMyWorkspaceAccessRequestsResponseRef0 = {
     | {
         kind: 'knowledge_connector'
         id: string
+      }
+    | {
+        kind: 'search_source'
+        id:
+          | 'google_drive'
+          | 'gmail'
+          | 'google_meet'
+          | 'zoom'
+          | 'google_calendar'
+          | 'slack'
+          | 'jira'
+          | 'confluence'
+          | 'github'
+          | 'jama'
+          | 'flow'
+          | 'gitlab'
+          | 'linear'
+          | 'airtable'
+          | 'lucid'
+          | 'hex'
+          | 'hubspot'
+          | 'fireflies'
+          | 'granola'
+          | 'notion'
+          | 'coda'
       }
     | {
         kind: 'file_share_auth'
@@ -14051,6 +14303,31 @@ type ListOrganizationAccessRequestsResponseRef0 = {
     | {
         kind: 'knowledge_connector'
         id: string
+      }
+    | {
+        kind: 'search_source'
+        id:
+          | 'google_drive'
+          | 'gmail'
+          | 'google_meet'
+          | 'zoom'
+          | 'google_calendar'
+          | 'slack'
+          | 'jira'
+          | 'confluence'
+          | 'github'
+          | 'jama'
+          | 'flow'
+          | 'gitlab'
+          | 'linear'
+          | 'airtable'
+          | 'lucid'
+          | 'hex'
+          | 'hubspot'
+          | 'fireflies'
+          | 'granola'
+          | 'notion'
+          | 'coda'
       }
     | {
         kind: 'file_share_auth'
@@ -17160,6 +17437,31 @@ type PreviewOrganizationAccessRequestResponseRef0 = {
           id: string
         }
       | {
+          kind: 'search_source'
+          id:
+            | 'google_drive'
+            | 'gmail'
+            | 'google_meet'
+            | 'zoom'
+            | 'google_calendar'
+            | 'slack'
+            | 'jira'
+            | 'confluence'
+            | 'github'
+            | 'jama'
+            | 'flow'
+            | 'gitlab'
+            | 'linear'
+            | 'airtable'
+            | 'lucid'
+            | 'hex'
+            | 'hubspot'
+            | 'fireflies'
+            | 'granola'
+            | 'notion'
+            | 'coda'
+        }
+      | {
           kind: 'file_share_auth'
           id: 'public' | 'password' | 'email' | 'sso'
         }
@@ -17368,6 +17670,31 @@ type PreviewOrganizationAccessRequestResponseRef1 = {
           id: string
         }
       | {
+          kind: 'search_source'
+          id:
+            | 'google_drive'
+            | 'gmail'
+            | 'google_meet'
+            | 'zoom'
+            | 'google_calendar'
+            | 'slack'
+            | 'jira'
+            | 'confluence'
+            | 'github'
+            | 'jama'
+            | 'flow'
+            | 'gitlab'
+            | 'linear'
+            | 'airtable'
+            | 'lucid'
+            | 'hex'
+            | 'hubspot'
+            | 'fireflies'
+            | 'granola'
+            | 'notion'
+            | 'coda'
+        }
+      | {
           kind: 'file_share_auth'
           id: 'public' | 'password' | 'email' | 'sso'
         }
@@ -17554,6 +17881,31 @@ type PreviewOrganizationAccessRequestResponseRef2 = {
       | {
           kind: 'knowledge_connector'
           id: string
+        }
+      | {
+          kind: 'search_source'
+          id:
+            | 'google_drive'
+            | 'gmail'
+            | 'google_meet'
+            | 'zoom'
+            | 'google_calendar'
+            | 'slack'
+            | 'jira'
+            | 'confluence'
+            | 'github'
+            | 'jama'
+            | 'flow'
+            | 'gitlab'
+            | 'linear'
+            | 'airtable'
+            | 'lucid'
+            | 'hex'
+            | 'hubspot'
+            | 'fireflies'
+            | 'granola'
+            | 'notion'
+            | 'coda'
         }
       | {
           kind: 'file_share_auth'
@@ -17751,6 +18103,31 @@ type PreviewOrganizationAccessRequestResponseRef3 = {
       | {
           kind: 'knowledge_connector'
           id: string
+        }
+      | {
+          kind: 'search_source'
+          id:
+            | 'google_drive'
+            | 'gmail'
+            | 'google_meet'
+            | 'zoom'
+            | 'google_calendar'
+            | 'slack'
+            | 'jira'
+            | 'confluence'
+            | 'github'
+            | 'jama'
+            | 'flow'
+            | 'gitlab'
+            | 'linear'
+            | 'airtable'
+            | 'lucid'
+            | 'hex'
+            | 'hubspot'
+            | 'fireflies'
+            | 'granola'
+            | 'notion'
+            | 'coda'
         }
       | {
           kind: 'file_share_auth'
@@ -19711,6 +20088,31 @@ type ResolveOrganizationAccessRequestResponseRef0 = {
     | {
         kind: 'knowledge_connector'
         id: string
+      }
+    | {
+        kind: 'search_source'
+        id:
+          | 'google_drive'
+          | 'gmail'
+          | 'google_meet'
+          | 'zoom'
+          | 'google_calendar'
+          | 'slack'
+          | 'jira'
+          | 'confluence'
+          | 'github'
+          | 'jama'
+          | 'flow'
+          | 'gitlab'
+          | 'linear'
+          | 'airtable'
+          | 'lucid'
+          | 'hex'
+          | 'hubspot'
+          | 'fireflies'
+          | 'granola'
+          | 'notion'
+          | 'coda'
       }
     | {
         kind: 'file_share_auth'
@@ -26203,6 +26605,7 @@ export const V2_OPERATIONS = {
           'model',
           'tool',
           'knowledge_connector',
+          'search_source',
           'file_share_auth',
           'chat_deploy_auth',
           'usage_limit',
@@ -26269,6 +26672,7 @@ export const V2_OPERATIONS = {
           'model',
           'tool',
           'knowledge_connector',
+          'search_source',
           'file_share_auth',
           'chat_deploy_auth',
           'usage_limit',

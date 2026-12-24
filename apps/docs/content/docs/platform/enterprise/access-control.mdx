@@ -126,7 +126,7 @@ Turn it on in the default group for everyone, or give it to specific people with
 In the default group, **Sim Search sources** sets who can use each source an **Admin** has added in **Settings → Sources**. Everyone can use a checked source. Any other source needs a [grant](#grants) that applies everywhere. You can also set this per source with **Change who can use it** in **Settings → Sources**.
 
 - The limit covers Search, the Assistant, and Search MCP, in workspaces too. It includes owners and **Admins** when they search.
-- Members can't request a source. Add them to a grant instead.
+- Members can request a source they need from **Integrations**, if they've connected it, or from **Settings → Requests → Browse access**. They can't request one that isn't added in **Settings → Sources**. See [Access requests](#access-requests).
 - Once you limit any source, sources Sim adds later also need a grant until you check them.
 - Someone who loses access keeps their connected account, but Search and the Assistant stop using it. Workflows and Chat can still use it. To disconnect the accounts of people without a grant, limit the source with **Change who can use it** and select **Also disconnect their accounts**.
 - Limiting Google Calendar also stops Sim Meetings from using the calendar of anyone without access.
@@ -161,7 +161,7 @@ To see why a member has a setting, use **Check access** in **Settings → Grants
 
 Members can request items marked **Can request** from a locked feature or from **Settings → Requests → Browse access**. When approving, choose **Approve as**:
 
-- **Grant to this person** (default) gives only the requester access, with an optional end date. A request made outside a workspace is granted everywhere.
+- **Grant to this person** (default) gives only the requester access, with an optional end date. A request made outside a workspace, including any for a Sim Search source, is granted everywhere.
 - **Allow for everyone under** *group* changes the group, so everyone it governs gets access.
 
 An organization **Admin** can pause requests in **Settings → Requests → Review requests**. Making an item **Unavailable** also blocks approval of pending requests for it.
