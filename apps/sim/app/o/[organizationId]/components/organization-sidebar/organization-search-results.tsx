@@ -9,6 +9,7 @@ import {
   CHAT_SEARCH_QUERY_MAX_LENGTH,
   type ChatSearchMatch,
 } from '@/lib/api/contracts/mothership-chats'
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import { MothershipHandoffStorage } from '@/lib/core/utils/browser-storage'
 import { sendMothershipMessage } from '@/lib/mothership/events'
 import { organizationRoutes } from '@/lib/navigation/paths'
@@ -144,9 +145,9 @@ export function OrganizationSearchResults({
     SEARCH_RESULT_LIMIT
   )
   const waiting = canSearchChats && (query ? search.isPending : loadingChats)
-  const searchFailed = canSearchChats && (query ? search.isLoadingError : chatsFailed)
+  const searchFailed = canSearchChats && (query ? isBlockingQueryError(search) : chatsFailed)
   const failed = isFailed || searchFailed
-  const results = search.data?.pages.flatMap((page) => page.chats) ?? []
+  const results = readableData(search)?.pages.flatMap((page) => page.chats) ?? []
   /** Stays after the last page: the palette jumps to its top when the selected row unmounts. */
   const showMoreRow = search.hasNextPage || (search.data?.pages.length ?? 0) > 1
   const matches = !canSearchChats

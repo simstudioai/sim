@@ -38,6 +38,7 @@ import {
 import { VariableIcon } from '@/components/icons'
 import { getMyAccessRequestHref } from '@/lib/access-requests/navigation'
 import { toastError } from '@/lib/api/client/error-toast'
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import { createWorkflowCopilotChatContract } from '@/lib/api/contracts/copilot'
 import { getWorkflowSourceContract } from '@/lib/api/contracts/workflow-source'
@@ -337,13 +338,13 @@ export const Panel = memo(function Panel() {
   const copilotDraftWorkflowId = activeWorkflowId ?? scopedWorkflowId ?? undefined
   const copilotDraftScopeKey = copilotDraftKey(workspaceId, copilotDraftWorkflowId, copilotChatId)
 
-  const {
-    data: copilotChatsRead,
-    isLoading: isCopilotChatListLoading,
-    isLoadingError: isCopilotChatListFailed,
-    refetch: refetchCopilotChatList,
-  } = useCopilotChats(isCopilotTabAvailable ? (activeWorkflowId ?? undefined) : undefined)
-  const copilotChatList = copilotChatsRead ?? EMPTY_COPILOT_CHATS
+  const copilotChatsQuery = useCopilotChats(
+    isCopilotTabAvailable ? (activeWorkflowId ?? undefined) : undefined
+  )
+  const copilotChatList = readableData(copilotChatsQuery) ?? EMPTY_COPILOT_CHATS
+  const isCopilotChatListLoading = copilotChatsQuery.isLoading
+  const isCopilotChatListFailed = isBlockingQueryError(copilotChatsQuery)
+  const refetchCopilotChatList = copilotChatsQuery.refetch
   const [isCopilotHistoryOpen, setIsCopilotHistoryOpen] = useState(false)
 
   const copilotChatTitle = useMemo(

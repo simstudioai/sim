@@ -18,7 +18,7 @@ import { generateId, generateShortId } from '@sim/utils/id'
 import { backoffWithJitter } from '@sim/utils/retry'
 import { useQueryClient } from '@tanstack/react-query'
 import { usePathname, useRouter } from 'next/navigation'
-import { isApiClientError } from '@/lib/api/client/errors'
+import { isApiClientError, isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge/search'
 import {
@@ -1477,13 +1477,12 @@ export function useChat(
     [flushPendingResources, queryClient, workspaceId, organizationId, scopeKey]
   )
 
-  const {
-    data: chatHistory,
-    isPending: isChatHistoryPending,
-    isLoadingError: isChatHistoryLoadError,
-    isFetching: isChatHistoryFetching,
-    refetch: refetchChatHistory,
-  } = useMothershipChatHistory(resolvedChatId)
+  const chatHistoryQuery = useMothershipChatHistory(resolvedChatId)
+  const chatHistory = readableData(chatHistoryQuery)
+  const isChatHistoryPending = chatHistoryQuery.isPending
+  const isChatHistoryLoadError = isBlockingQueryError(chatHistoryQuery)
+  const isChatHistoryFetching = chatHistoryQuery.isFetching
+  const refetchChatHistory = chatHistoryQuery.refetch
   useMothershipChatOlderMessages(resolvedChatId, chatHistory)
   const requestModeRef = useRef<ChatRequestMode>(
     options?.requestMode ?? (organizationId ? 'assistant' : 'agent')

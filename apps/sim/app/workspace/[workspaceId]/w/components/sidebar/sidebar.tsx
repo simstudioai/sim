@@ -43,6 +43,7 @@ import { createLogger } from '@sim/logger'
 import { useParams, usePathname, useRouter } from 'next/navigation'
 import { useWorkspaceAccessRequestFeatures } from '@/components/access-requests/permission-access-boundary'
 import { toastError } from '@/lib/api/client/error-toast'
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import type { DesktopChatActivity } from '@/lib/api/contracts/desktop-executor'
 import { useSession } from '@/lib/auth/client'
 import { focusVisibleBrowserOmnibox } from '@/lib/browser-agent/renderer-shortcuts'
@@ -861,14 +862,13 @@ export const Sidebar = memo(function Sidebar({
       ? organizationRoutes(hostContext.hostOrganizationId).settingsSection('workspaces')
       : null
 
-  const {
-    data: fetchedChats = EMPTY_CHATS,
-    isLoading: chatsLoading,
-    isLoadingError: chatsFailed,
-    refetch: refetchChats,
-  } = useMothershipChats(workspaceId, {
+  const chatsQuery = useMothershipChats(workspaceId, {
     enabled: chatEnabled && !permissionConfig.hideCopilot,
   })
+  const fetchedChats = readableData(chatsQuery) ?? EMPTY_CHATS
+  const chatsLoading = chatsQuery.isLoading
+  const chatsFailed = isBlockingQueryError(chatsQuery)
+  const refetchChats = chatsQuery.refetch
 
   const desktopActivityWatched = watchesDesktopActivity(desktopExecutorRegistered)
   useMothershipChatEvents(

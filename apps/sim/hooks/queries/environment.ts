@@ -9,6 +9,7 @@ import {
 import type { ContractBodyInput } from '@/lib/api/contracts/types'
 import type { WorkspaceEnvironmentData } from '@/lib/environment/api'
 import { fetchPersonalEnvironment, fetchWorkspaceEnvironment } from '@/lib/environment/api'
+import { workspaceCredentialKeys } from '@/hooks/queries/utils/credential-keys'
 import { invalidateSelectorQueries } from '@/hooks/queries/utils/selector-keys'
 
 const logger = createLogger('EnvironmentQueries')
@@ -93,6 +94,7 @@ export function useSavePersonalEnvironment() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: environmentKeys.personal() }),
         queryClient.invalidateQueries({ queryKey: environmentKeys.workspaces() }),
+        queryClient.invalidateQueries({ queryKey: workspaceCredentialKeys.lists() }),
         invalidateSelectorQueries(queryClient),
       ])
     },
@@ -123,6 +125,7 @@ export function useUpsertWorkspaceEnvironment() {
         queryClient.invalidateQueries({
           queryKey: environmentKeys.workspace(variables.workspaceId),
         }),
+        queryClient.invalidateQueries({ queryKey: workspaceCredentialKeys.lists() }),
         invalidateSelectorQueries(queryClient),
       ]),
   })
@@ -152,6 +155,7 @@ export function useRemoveWorkspaceEnvironment() {
         queryClient.invalidateQueries({
           queryKey: environmentKeys.workspace(variables.workspaceId),
         }),
+        queryClient.invalidateQueries({ queryKey: workspaceCredentialKeys.lists() }),
         invalidateSelectorQueries(queryClient),
       ]),
   })
