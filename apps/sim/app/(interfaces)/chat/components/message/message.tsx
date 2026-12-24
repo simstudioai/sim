@@ -110,10 +110,14 @@ export const ClientChatMessage = memo(function ClientChatMessage({
   const hasContent = hasMessageContent(message)
 
   if (!isMessageVisible(message)) return null
+  const canCopySent = hasContent && !isJsonObject
 
   const content =
     message.type === 'user' ? (
-      <div className='group/user flex flex-col items-end gap-2 pb-6' data-message-id={message.id}>
+      <div
+        className={cn('group/user flex flex-col items-end gap-2', canCopySent ? 'pb-0' : 'pb-6')}
+        data-message-id={message.id}
+      >
         {message.attachments && (
           <ChatMessageAttachments
             attachments={toMessageAttachments(message.attachments)}
@@ -132,7 +136,8 @@ export const ClientChatMessage = memo(function ClientChatMessage({
             </div>
           </div>
         )}
-        {hasContent && !isJsonObject && (
+        {/* Copy sits in the turn gap: the 8px gap and its 16px lane are the space a reply leaves. */}
+        {canCopySent && (
           <div className='flex h-4 items-center opacity-0 transition-opacity group-hover/user:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100'>
             <CopyButton
               value={message.content as string}
