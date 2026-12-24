@@ -18,7 +18,6 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
   DropdownMenuSub,
@@ -65,7 +64,6 @@ interface MenuActionBase {
   disabledReason?: string
   /** A rule above this row, marking a change in what the rows act on. */
   separatorBefore?: boolean
-  headingBefore?: string
   /** The keyboard shortcut hint drawn at the row's end, e.g. `formatShortcut('C')`. */
   shortcut?: string
 }
@@ -236,7 +234,6 @@ export function MenuActionItems({ actions }: { actions: MenuActions }) {
         (action.separatorBefore || (action.destructive && !rows[index - 1].destructive)) && (
           <DropdownMenuSeparator />
         )}
-      {action.headingBefore && <DropdownMenuLabel>{action.headingBefore}</DropdownMenuLabel>}
       <MenuActionRow action={action} />
     </Fragment>
   ))

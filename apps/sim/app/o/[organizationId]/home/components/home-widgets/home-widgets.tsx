@@ -100,10 +100,9 @@ export function CustomizeHomeMenu({ choices }: CustomizeHomeMenuProps) {
   return (
     <RowActionsMenu
       label='Customize Home'
-      actions={choices.available.map((widget, index) => ({
+      actions={choices.available.map((widget) => ({
         id: widget,
         label: WIDGET_LABELS[widget],
-        headingBefore: index === 0 ? 'Customize Home' : undefined,
         checked: !choices.isHidden(widget),
         onSelect: () =>
           choices.isHidden(widget) ? choices.setHidden(widget, false) : choices.hide(widget),
