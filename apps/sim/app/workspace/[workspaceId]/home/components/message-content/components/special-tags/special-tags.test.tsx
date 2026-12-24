@@ -62,7 +62,7 @@ vi.mock('@/hooks/use-settings-navigation', () => ({
   useSettingsNavigation: () => ({ getSettingsHref: () => '/unexpected-workspace-settings' }),
 }))
 
-vi.mock('@/app/workspace/[workspaceId]/providers/workspace-permissions-provider', () => ({
+vi.mock('@/app/workspace/[workspaceId]/providers/workspace-permissions-context', () => ({
   useUserPermissionsContext: mockUseUserPermissionsContext,
 }))
 

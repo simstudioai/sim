@@ -3,7 +3,7 @@
 import { cn, focusRingOutsetClass } from '@sim/emcn'
 import { Ban, Circle } from '@sim/emcn/icons'
 import { ResourceSelectionActions } from '@/app/workspace/[workspaceId]/components/resource/components/selection-actions'
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 
 interface KnowledgeSelectionActionsProps {
   selectedCount: number

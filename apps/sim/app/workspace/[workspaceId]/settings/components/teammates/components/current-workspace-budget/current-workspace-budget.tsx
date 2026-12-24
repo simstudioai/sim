@@ -3,7 +3,7 @@
 import dynamic from 'next/dynamic'
 import { CreditLimitRequestAction } from '@/components/access-requests/credit-limit-request-action'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { useWorkspaceBudget } from '@/hooks/queries/workspace-budgets'
 
 /** Loaded only for a workspace that has a budget, which only an Enterprise organization sets. */

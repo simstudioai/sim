@@ -99,7 +99,7 @@ vi.mock('@/app/workspace/[workspaceId]/providers/workspace-host-provider', () =>
   useWorkspaceHostContext: () => mocks.hostContext.current,
 }))
 
-vi.mock('@/app/workspace/[workspaceId]/providers/workspace-permissions-provider', () => ({
+vi.mock('@/app/workspace/[workspaceId]/providers/workspace-permissions-context', () => ({
   useUserPermissionsContext: () => ({}),
 }))
 

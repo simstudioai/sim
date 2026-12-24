@@ -19,7 +19,7 @@ import { toastError } from '@/lib/api/client/error-toast'
 import { readableData } from '@/lib/api/client/errors'
 import type { SandboxDependencyIssue } from '@/lib/api/contracts/sandboxes'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import {
   SandboxEditor,
   SandboxStatus,

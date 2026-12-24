@@ -35,7 +35,7 @@ vi.mock('@/hooks/use-permission-config', () => ({
 vi.mock('next/navigation', () => nextNavigationMock)
 vi.mock('@/lib/desktop', () => libDesktopMock)
 vi.mock('@/lib/auth/client', () => authClientMock)
-vi.mock('@/app/workspace/[workspaceId]/providers/workspace-permissions-provider', () => ({
+vi.mock('@/app/workspace/[workspaceId]/providers/workspace-permissions-context', () => ({
   useUserPermissionsContext: () => ({ canEdit: mocks.canEdit }),
 }))
 vi.mock('@/hooks/queries/personal-credentials', () => ({

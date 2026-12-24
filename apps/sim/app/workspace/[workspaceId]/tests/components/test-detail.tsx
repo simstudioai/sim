@@ -21,7 +21,7 @@ import {
   type PreviewMode,
   previewModeOptions,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer'
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { TestDashboard } from '@/app/workspace/[workspaceId]/tests/components/test-dashboard'
 import {
   useRefreshWorkflowTest,

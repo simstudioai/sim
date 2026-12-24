@@ -23,7 +23,7 @@ vi.mock(
   'next/navigation',
   async () => (await import('@sim/testing/mocks/next-navigation.mock')).nextNavigationMock
 )
-vi.mock('@/app/workspace/[workspaceId]/providers/workspace-permissions-provider', () => ({
+vi.mock('@/app/workspace/[workspaceId]/providers/workspace-permissions-context', () => ({
   useUserPermissionsContext: () => ({ userPermissions: 'admin' }),
 }))
 

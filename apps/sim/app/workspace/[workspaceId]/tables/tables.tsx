@@ -77,7 +77,7 @@ import { selectionLabel } from '@/app/workspace/[workspaceId]/components/resourc
 import { useResourceRowSelection } from '@/app/workspace/[workspaceId]/components/resource/use-resource-row-selection'
 import { copyRecordId } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useRegisterGlobalCommands } from '@/app/workspace/[workspaceId]/providers/global-commands-provider'
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import {
   DeleteTableModal,
   ImportCsvDialog,

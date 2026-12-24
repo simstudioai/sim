@@ -71,7 +71,7 @@ import { type BYOKProviderId, maxByokKeysForProvider } from '@/lib/api/contracts
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { SITE_URL } from '@/lib/core/utils/urls'
 import { useWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import {
   byokScopeParam,
   byokScopeUrlKeys,

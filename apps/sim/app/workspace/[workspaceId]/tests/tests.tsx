@@ -20,7 +20,7 @@ import {
   Resource,
   type ResourceRow,
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { TEST_COLUMNS, TESTS_SEARCH_PLACEHOLDER } from '@/app/workspace/[workspaceId]/tests/columns'
 import { TestStatusText } from '@/app/workspace/[workspaceId]/tests/components/test-status-text'
 import {
