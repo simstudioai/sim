@@ -5,6 +5,7 @@ import {
   Badge,
   Button,
   calculateGutterWidth,
+  cn,
   Code,
   CollapsibleCardBody,
   CollapsibleCardHeader,
@@ -22,6 +23,7 @@ import Editor from 'react-simple-code-editor'
 import { useShallow } from 'zustand/react/shallow'
 import { validateName } from '@/lib/core/utils/validation'
 import {
+  FLOATING_PANEL_CLASS,
   useFloatBoundarySync,
   useFloatDrag,
   useFloatLayout,
@@ -426,7 +428,10 @@ export function Variables({ canEdit, pausedReason }: VariablesProps) {
       ref={preventZoomRef}
       role='dialog'
       aria-label='Variables'
-      className='fixed z-30 flex flex-col overflow-hidden rounded-xl border border-[var(--border-control)] bg-[var(--surface-1)] px-2.5 pt-0.5 pb-2 max-md:absolute max-md:inset-0! max-md:size-auto! max-md:cursor-default! max-md:rounded-none max-md:border-0 max-md:pb-[max(8px,env(safe-area-inset-bottom))]'
+      className={cn(
+        FLOATING_PANEL_CLASS,
+        'max-md:absolute max-md:inset-0! max-md:size-auto! max-md:cursor-default! max-md:rounded-none max-md:border-0 max-md:pb-[max(8px,env(safe-area-inset-bottom))]'
+      )}
       style={{
         left: `${actualPosition.x}px`,
         top: `${actualPosition.y}px`,

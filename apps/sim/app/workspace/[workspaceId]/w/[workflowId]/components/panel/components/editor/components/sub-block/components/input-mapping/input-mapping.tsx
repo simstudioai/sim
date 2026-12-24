@@ -247,22 +247,17 @@ function InputMappingField({
             className={cn(
               'allow-scroll w-full overflow-auto [letter-spacing:inherit] text-transparent caret-[var(--text-primary)]'
             )}
-            style={{ overflowX: 'auto' }}
           />
           <div
             ref={(el) => {
               if (el) overlayRefs.set(fieldId, el)
             }}
             className={cn(
-              'absolute inset-0 flex items-center overflow-x-auto bg-transparent px-2 py-1.5 font-sans text-sm',
+              'absolute inset-0 flex scrollbar-none items-center overflow-x-auto bg-transparent px-2 py-1.5 font-sans text-sm',
               !disabled && 'pointer-events-none'
             )}
-            style={{ overflowX: 'auto' }}
           >
-            <div
-              className='w-full whitespace-pre'
-              style={{ scrollbarWidth: 'none', minWidth: 'fit-content' }}
-            >
+            <div className='w-full min-w-fit whitespace-pre'>
               {formatDisplayText(
                 value,
                 accessiblePrefixes

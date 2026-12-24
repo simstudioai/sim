@@ -218,7 +218,7 @@ function PlainLink({ children, href }: PlainLinkProps) {
           {children}
         </a>
       </Tooltip.Trigger>
-      <Tooltip.Content side='top' className='max-w-sm'>
+      <Tooltip.Content className='max-w-sm'>
         <span className='truncate'>{href}</span>
       </Tooltip.Content>
     </Tooltip.Root>

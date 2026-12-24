@@ -1175,9 +1175,7 @@ export function KnowledgeBase({
                         <DocumentStatusText doc={doc} />
                       </div>
                     </Tooltip.Trigger>
-                    <Tooltip.Content side='top' className='max-w-xs'>
-                      {doc.processingError}
-                    </Tooltip.Content>
+                    <Tooltip.Content className='max-w-xs'>{doc.processingError}</Tooltip.Content>
                   </Tooltip.Root>
                 ),
               }

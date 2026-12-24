@@ -140,7 +140,7 @@ function SubflowStateIndicator({ label, Icon }: SubflowStateIndicatorProps) {
           <Icon className='size-3 shrink-0' />
         </Badge>
       </Tooltip.Trigger>
-      <Tooltip.Content side='top'>
+      <Tooltip.Content>
         <span className='text-sm'>{label}</span>
       </Tooltip.Content>
     </Tooltip.Root>

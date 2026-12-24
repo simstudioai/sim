@@ -10,6 +10,7 @@ import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
+import { AutofillDecoy } from '@/components/ui'
 import { toastError } from '@/lib/api/client/error-toast'
 import { setRecordValue } from '@/lib/core/utils/records'
 import {
@@ -957,32 +958,7 @@ export function SecretsEditor({
 
   return (
     <>
-      <div className='hidden' aria-hidden='true'>
-        <input
-          type='text'
-          name='fakeusernameremembered'
-          autoComplete='username'
-          tabIndex={-1}
-          readOnly
-          aria-hidden='true'
-        />
-        <input
-          type='password'
-          name='fakepasswordremembered'
-          autoComplete='current-password'
-          tabIndex={-1}
-          readOnly
-          aria-hidden='true'
-        />
-        <input
-          type='email'
-          name='fakeemailremembered'
-          autoComplete='email'
-          tabIndex={-1}
-          readOnly
-          aria-hidden='true'
-        />
-      </div>
+      <AutofillDecoy />
 
       <SettingsPanel
         {...(back

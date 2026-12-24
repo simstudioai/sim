@@ -12,13 +12,8 @@ import type { LogLevel, TimeRange, TriggerType } from '@/stores/logs/filters/typ
 const DEFAULT_TIME_RANGE: TimeRange = 'All time'
 
 /**
- * The logs filter state, sourced entirely from typed URL query params via nuqs.
- *
- * This replaces the former hand-rolled `useFilterStore` URL sync (`syncWithURL`
- * / `initializeFromURL` / `popstate`). The URL is now the single source of
- * truth — initialization, serialization, and back/forward navigation are all
- * handled by nuqs. The action surface mirrors the previous store so consumers
- * migrate with minimal churn.
+ * The logs filter state, held in typed URL query params (nuqs): the URL is the single
+ * source of truth, so a reload, a shared link and back/forward all restore it.
  */
 export interface UseLogFilters {
   timeRange: TimeRange

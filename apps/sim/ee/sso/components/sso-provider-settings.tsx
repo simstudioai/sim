@@ -23,6 +23,7 @@ import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
+import { AutofillDecoy } from '@/components/ui'
 import { toastError } from '@/lib/api/client/error-toast'
 import type { SsoProviderView, SsoRegistrationBody } from '@/lib/api/contracts/auth'
 import { SSO_TRUSTED_PROVIDERS } from '@/lib/auth/sso/constants'
@@ -591,34 +592,7 @@ export function SsoProviderSettings({
 
   return (
     <form onSubmit={handleSubmit} autoComplete='off' className='flex flex-col gap-6'>
-      <input
-        type='text'
-        name='fakeusernameremembered'
-        autoComplete='username'
-        aria-hidden='true'
-        className='pointer-events-none absolute -left-[9999px] opacity-0'
-        tabIndex={-1}
-        readOnly
-      />
-      <input
-        type='password'
-        name='fakepasswordremembered'
-        autoComplete='current-password'
-        aria-hidden='true'
-        className='pointer-events-none absolute -left-[9999px] opacity-0'
-        tabIndex={-1}
-        readOnly
-      />
-      <input
-        type='email'
-        name='fakeemailremembered'
-        autoComplete='email'
-        aria-hidden='true'
-        className='pointer-events-none absolute -left-[9999px] opacity-0'
-        tabIndex={-1}
-        readOnly
-      />
-      <input type='text' name='hidden' className='hidden' autoComplete='off' />
+      <AutofillDecoy />
 
       {active &&
         (onBack ? (

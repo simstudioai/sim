@@ -134,7 +134,7 @@ export function useExtensionComposer(scopeKey: string) {
               {referenceEnabled ? 'Current page' : undefined}
             </Chip>
           </Tooltip.Trigger>
-          <Tooltip.Content side='top'>
+          <Tooltip.Content>
             {referenceEnabled
               ? 'Includes the active page when you send. Click to attach it now.'
               : 'Attach current page'}

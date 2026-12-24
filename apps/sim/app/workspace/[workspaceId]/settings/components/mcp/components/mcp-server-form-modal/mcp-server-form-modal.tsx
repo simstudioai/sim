@@ -15,6 +15,7 @@ import {
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { AutofillDecoy } from '@/components/ui'
 import type { McpAuthType, McpTransport } from '@/lib/mcp/types'
 import {
   checkEnvVarTrigger,
@@ -196,7 +197,7 @@ function FormattedInput({
           onClose={envVarProps.onClose}
           className='w-full'
           maxHeight='200px'
-          style={{ top: '100%', left: 0, zIndex: 99999 }}
+          style={{ top: '100%', left: 0 }}
         />
       )}
     </div>
@@ -693,24 +694,7 @@ export function McpServerFormModal({
           />
         ) : (
           <>
-            <input
-              type='text'
-              name='fakeusernameremembered'
-              autoComplete='username'
-              aria-hidden='true'
-              style={{ position: 'absolute', left: '-9999px', opacity: 0, pointerEvents: 'none' }}
-              tabIndex={-1}
-              readOnly
-            />
-            <input
-              type='password'
-              name='fakepasswordremembered'
-              autoComplete='current-password'
-              aria-hidden='true'
-              style={{ position: 'absolute', left: '-9999px', opacity: 0, pointerEvents: 'none' }}
-              tabIndex={-1}
-              readOnly
-            />
+            <AutofillDecoy />
             <ChipModalField
               type='input'
               title='Server name'

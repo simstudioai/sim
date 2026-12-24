@@ -230,12 +230,7 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
                   : 'w-[66px] [[data-sim-desktop-title-bar=inset]_&]:w-8'
               )}
             >
-              <SidebarTooltip
-                label='Search'
-                enabled={!isCollapsed}
-                side='bottom'
-                shortcut={formatShortcut('K')}
-              >
+              <SidebarTooltip label='Search' enabled={!isCollapsed} shortcut={formatShortcut('K')}>
                 <Chip
                   leftIcon={Search}
                   aria-label='Search'
@@ -247,7 +242,6 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
               <SidebarTooltip
                 label='Collapse sidebar'
                 enabled={!isCollapsed}
-                side='bottom'
                 shortcut={formatShortcut('B')}
               >
                 <Chip

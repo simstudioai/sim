@@ -1,4 +1,10 @@
-export { useFloatBoundarySync, useFloatDrag, useFloatLayout, useFloatResize } from './float'
+export {
+  FLOATING_PANEL_CLASS,
+  useFloatBoundarySync,
+  useFloatDrag,
+  useFloatLayout,
+  useFloatResize,
+} from './float'
 export { useAutoLayout } from './use-auto-layout'
 export { useBlockVisual } from './use-block-visual'
 export { useCanvasContextMenu } from './use-canvas-context-menu'

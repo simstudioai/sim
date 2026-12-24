@@ -52,7 +52,7 @@ import * as React from 'react'
 import * as PopoverPrimitive from '@radix-ui/react-popover'
 import { MENU_STYLES } from '#menu-styles'
 import { OverlayPresence } from '../../hooks/use-overlay-presence'
-import { Check, ChevronRight } from '../../icons'
+import { ChevronRight } from '../../icons'
 import { cn } from '../../lib/cn'
 import { chipActiveSurfaceClass, chipHoverSurfaceClass } from '../chip/chrome'
 import { InsideModalContext } from '../modal/modal'
@@ -570,24 +570,13 @@ interface PopoverItemProps extends React.HTMLAttributes<HTMLDivElement> {
   rootOnly?: boolean
   /** Whether this item is disabled */
   disabled?: boolean
-  /**
-   * Show a checkmark to indicate selection/checked state.
-   * Unlike `active`, this only shows the checkmark without background highlight,
-   * following the pattern where hover provides interaction feedback
-   * and checkmarks indicate current value. Passing it (even `false`) makes the
-   * item a `menuitemcheckbox` whose `aria-checked` follows it.
-   */
-  showCheck?: boolean
 }
 
 /**
  * Individual popover item with hover and active states.
  */
 const PopoverItem = React.forwardRef<HTMLDivElement, PopoverItemProps>(
-  (
-    { className, active, rootOnly, disabled, showCheck, children, onClick, onMouseEnter, ...props },
-    ref
-  ) => {
+  ({ className, active, rootOnly, disabled, children, onClick, onMouseEnter, ...props }, ref) => {
     const context = React.useContext(PopoverContext)
     const size = context?.size || 'md'
     const colorScheme = context?.colorScheme || 'default'
@@ -654,8 +643,7 @@ const PopoverItem = React.forwardRef<HTMLDivElement, PopoverItemProps>(
           disabled && 'pointer-events-none cursor-not-allowed opacity-40',
           className
         )}
-        role={showCheck === undefined ? 'menuitem' : 'menuitemcheckbox'}
-        aria-checked={showCheck}
+        role='menuitem'
         aria-disabled={disabled}
         onClick={handleClick}
         onKeyDown={(e) => {
@@ -665,7 +653,6 @@ const PopoverItem = React.forwardRef<HTMLDivElement, PopoverItemProps>(
         {...props}
       >
         {children}
-        {showCheck && <Check className={cn('ml-auto', STYLES.size[size].icon)} />}
       </div>
     )
   }

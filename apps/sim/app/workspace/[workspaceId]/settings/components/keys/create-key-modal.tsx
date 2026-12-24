@@ -10,6 +10,7 @@ import {
   ChipModalHeader,
 } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
+import { AutofillDecoy } from '@/components/ui'
 import { KeyRevealModal } from '@/app/workspace/[workspaceId]/settings/components/keys/key-reveal-modal'
 import {
   DEFAULT_EXPIRY,
@@ -140,15 +141,7 @@ export function CreateKeyModal({
               align='start'
             />
           )}
-          <input
-            type='text'
-            name='fakeusernameremembered'
-            autoComplete='username'
-            aria-hidden='true'
-            className='pointer-events-none absolute -left-[9999px] opacity-0'
-            tabIndex={-1}
-            readOnly
-          />
+          <AutofillDecoy />
           <ChipModalError>{error}</ChipModalError>
         </ChipModalBody>
         <ChipModalFooter

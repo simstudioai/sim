@@ -25,6 +25,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { useParams } from 'next/navigation'
 import { type FieldErrors, useForm } from 'react-hook-form'
 import { z } from 'zod'
+import { AutofillDecoy } from '@/components/ui'
 import { MAX_CHUNKING_SEPARATOR_LENGTH, MAX_CHUNKING_SEPARATORS } from '@/lib/chunkers/constants'
 import type { StrategyOptions } from '@/lib/chunkers/types'
 import { KNOWLEDGE_BASE_DESCRIPTION_MAX_LENGTH } from '@/lib/knowledge/constants'
@@ -363,15 +364,7 @@ export const CreateBaseModal = memo(function CreateBaseModal({
       <form onSubmit={handleSubmit(onSubmit, onInvalid)} className='flex min-h-0 flex-1 flex-col'>
         <button type='submit' hidden disabled={isSubmitting || !nameValue?.trim()} />
         <ChipModalBody>
-          <input
-            type='text'
-            name='fakeusernameremembered'
-            autoComplete='username'
-            aria-hidden='true'
-            className='pointer-events-none absolute -left-[9999px] opacity-0'
-            tabIndex={-1}
-            readOnly
-          />
+          <AutofillDecoy />
 
           <ChipModalField type='custom' title='Name' required>
             {(aria) => (

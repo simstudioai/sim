@@ -828,7 +828,7 @@ function PreviewEditorContent({
                               leftIcon={ArrowUpRight}
                             />
                           </Tooltip.Trigger>
-                          <Tooltip.Content side='top'>Open in new tab</Tooltip.Content>
+                          <Tooltip.Content>Open in new tab</Tooltip.Content>
                         </Tooltip.Root>
                       </>
                     ) : (

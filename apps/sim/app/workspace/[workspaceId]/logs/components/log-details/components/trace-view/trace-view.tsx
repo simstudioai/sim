@@ -343,7 +343,7 @@ const TraceTreeRow = memo(function TraceTreeRow({
               {getDisplayName(span)}
             </span>
           </Tooltip.Trigger>
-          <Tooltip.Content side='right' className='max-w-[320px]'>
+          <Tooltip.Content className='max-w-[320px]'>
             <div className='flex flex-col gap-0.5'>
               <span>{getDisplayName(span)}</span>
               <span className='text-caption opacity-70'>

@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import { Combobox, EmptyLine, FieldDivider, Label, Slider, Switch } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
-import { LoadingStatus } from '@/components/ui'
+import { AutofillDecoy, LoadingStatus } from '@/components/ui'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
 import { LongInput } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/long-input/long-input'
@@ -498,34 +498,7 @@ export function McpDynamicArgs({
 
   return (
     <div className='relative'>
-      {/* Hidden dummy inputs to prevent browser password manager autofill */}
-      <input
-        type='text'
-        name='fakeusernameremembered'
-        autoComplete='username'
-        aria-hidden='true'
-        style={{ position: 'absolute', left: '-9999px', opacity: 0, pointerEvents: 'none' }}
-        tabIndex={-1}
-        readOnly
-      />
-      <input
-        type='password'
-        name='fakepasswordremembered'
-        autoComplete='current-password'
-        aria-hidden='true'
-        style={{ position: 'absolute', left: '-9999px', opacity: 0, pointerEvents: 'none' }}
-        tabIndex={-1}
-        readOnly
-      />
-      <input
-        type='email'
-        name='fakeemailremembered'
-        autoComplete='email'
-        aria-hidden='true'
-        style={{ position: 'absolute', left: '-9999px', opacity: 0, pointerEvents: 'none' }}
-        tabIndex={-1}
-        readOnly
-      />
+      <AutofillDecoy />
       <div>
         {toolSchema.properties &&
           Object.entries(toolSchema.properties).map(([paramName, paramSchema], index, entries) => {

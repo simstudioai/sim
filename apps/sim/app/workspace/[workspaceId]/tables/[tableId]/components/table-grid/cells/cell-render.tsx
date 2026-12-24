@@ -299,7 +299,7 @@ export function CellRender({ kind, isEditing }: CellRenderProps): React.ReactEle
                 <RunStatusText status='error' />
               </span>
             </Tooltip.Trigger>
-            <Tooltip.Content side='top'>{kind.message}</Tooltip.Content>
+            <Tooltip.Content>{kind.message}</Tooltip.Content>
           </Tooltip.Root>
         </Wrap>
       )
@@ -496,7 +496,7 @@ function StatusTooltip({ tip, children }: StatusTooltipProps) {
       <Tooltip.Trigger asChild>
         <span>{children}</span>
       </Tooltip.Trigger>
-      <Tooltip.Content side='top'>{tip}</Tooltip.Content>
+      <Tooltip.Content>{tip}</Tooltip.Content>
     </Tooltip.Root>
   )
 }

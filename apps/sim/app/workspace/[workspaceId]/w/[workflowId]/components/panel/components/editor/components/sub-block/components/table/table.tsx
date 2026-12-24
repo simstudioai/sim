@@ -217,7 +217,7 @@ function TableCell({
             else overlayRefs.delete(cellKey)
           }}
           data-overlay={cellKey}
-          className='scrollbar-hide pointer-events-none absolute top-0 right-[10px] bottom-0 left-[10px] overflow-x-auto overflow-y-hidden bg-transparent'
+          className='pointer-events-none absolute top-0 right-[10px] bottom-0 left-[10px] scrollbar-none overflow-x-auto overflow-y-hidden bg-transparent'
         >
           <div className='py-2 text-sm leading-5.25 whitespace-pre text-[var(--text-primary)]'>
             {shouldMask

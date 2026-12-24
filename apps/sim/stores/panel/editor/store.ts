@@ -119,12 +119,6 @@ export const usePanelEditorStore = create<PanelEditorState>()(
           Math.min(EDITOR_CONNECTIONS_HEIGHT.MAX, height)
         )
         set({ connectionsHeight: clampedHeight })
-        if (typeof window !== 'undefined') {
-          document.documentElement.style.setProperty(
-            '--editor-connections-height',
-            `${clampedHeight}px`
-          )
-        }
       },
       toggleConnectionsCollapsed: () => {
         const currentState = get()
@@ -134,12 +128,6 @@ export const usePanelEditorStore = create<PanelEditorState>()(
           : EDITOR_CONNECTIONS_HEIGHT.MIN
 
         set({ connectionsHeight: newHeight })
-        if (typeof window !== 'undefined') {
-          document.documentElement.style.setProperty(
-            '--editor-connections-height',
-            `${newHeight}px`
-          )
-        }
       },
     }),
     {
@@ -148,14 +136,6 @@ export const usePanelEditorStore = create<PanelEditorState>()(
         currentBlockId: state.currentBlockId,
         connectionsHeight: state.connectionsHeight,
       }),
-      onRehydrateStorage: () => (state) => {
-        if (state && typeof window !== 'undefined') {
-          document.documentElement.style.setProperty(
-            '--editor-connections-height',
-            `${state.connectionsHeight || EDITOR_CONNECTIONS_HEIGHT.DEFAULT}px`
-          )
-        }
-      },
     }
   )
 )

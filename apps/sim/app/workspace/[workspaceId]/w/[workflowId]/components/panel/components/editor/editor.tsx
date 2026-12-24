@@ -497,7 +497,7 @@ export function Editor() {
                       <Lock className='size-3.5 text-[var(--text-muted)]' />
                     </div>
                   </Tooltip.Trigger>
-                  <Tooltip.Content side='top'>
+                  <Tooltip.Content>
                     <p>{isAncestorLocked ? 'Container is locked' : 'Block is locked'}</p>
                   </Tooltip.Content>
                 </Tooltip.Root>

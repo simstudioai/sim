@@ -275,7 +275,7 @@ const renderLabel = (
                   <TriangleAlert className='size-3.5 shrink-0 cursor-pointer text-[var(--text-error)]' />
                 </span>
               </Tooltip.Trigger>
-              <Tooltip.Content side='top'>
+              <Tooltip.Content>
                 <p>Invalid JSON</p>
               </Tooltip.Content>
             </Tooltip.Root>

@@ -859,19 +859,6 @@ interface ContentProps extends React.HTMLAttributes<HTMLDivElement> {
    * preview) so the gap stays proportionate.
    */
   offset?: number
-  /**
-   * Legacy positioning props from the previous Radix tooltip. Accepted for drop-in compatibility
-   * but ignored — the tooltip now follows the cursor.
-   */
-  side?: 'top' | 'right' | 'bottom' | 'left'
-  sideOffset?: number
-  align?: 'start' | 'center' | 'end'
-  alignOffset?: number
-  avoidCollisions?: boolean
-  collisionPadding?: number | Partial<Record<'top' | 'right' | 'bottom' | 'left', number>>
-  sticky?: 'partial' | 'always'
-  hideWhenDetached?: boolean
-  asChild?: boolean
 }
 
 /**

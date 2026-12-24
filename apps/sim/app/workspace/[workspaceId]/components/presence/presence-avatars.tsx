@@ -45,7 +45,7 @@ function UserAvatar({ user, index }: UserAvatarProps) {
     return (
       <Tooltip.Root>
         <Tooltip.Trigger asChild>{avatarElement}</Tooltip.Trigger>
-        <Tooltip.Content side='bottom'>
+        <Tooltip.Content>
           <span>{user.userName}</span>
         </Tooltip.Content>
       </Tooltip.Root>
@@ -100,7 +100,7 @@ export function PresenceAvatars({
               </AvatarFallback>
             </Avatar>
           </Tooltip.Trigger>
-          <Tooltip.Content side='bottom'>
+          <Tooltip.Content>
             {overflowCount} more user{overflowCount > 1 ? 's' : ''}
           </Tooltip.Content>
         </Tooltip.Root>

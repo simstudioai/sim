@@ -319,24 +319,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                   // Fallback handled by CSS defaults
                 }
 
-                // Editor connections height
-                try {
-                  var editorStored = localStorage.getItem('panel-editor-state');
-                  if (editorStored) {
-                    var editorParsed = JSON.parse(editorStored);
-                    var editorState = editorParsed && editorParsed.state;
-                    var connectionsHeight = editorState && editorState.connectionsHeight;
-                    if (connectionsHeight !== undefined && connectionsHeight >= 30 && connectionsHeight <= 300) {
-                      document.documentElement.style.setProperty(
-                        '--editor-connections-height',
-                        connectionsHeight + 'px'
-                      );
-                    }
-                  }
-                } catch (e) {
-                  // Fallback handled by CSS defaults
-                }
-
                 // Terminal height
                 try {
                   var terminalStored = localStorage.getItem('terminal-state');

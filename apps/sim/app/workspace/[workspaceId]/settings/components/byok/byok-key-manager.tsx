@@ -19,6 +19,7 @@ import { Eye, EyeOff, Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsRowActions } from '@/components/settings/settings-row-actions'
+import { AutofillDecoy } from '@/components/ui'
 import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { BYOKProviderKeysModal } from '@/app/workspace/[workspaceId]/settings/components/byok/byok-provider-keys-modal'
 
@@ -373,20 +374,7 @@ export function BYOKKeyManager({
             />
           )}
           <ChipModalField type='custom' title='API key' required={!editingEndpoint}>
-            <input
-              type='text'
-              name='fakeusernameremembered'
-              autoComplete='username'
-              aria-hidden='true'
-              style={{
-                position: 'absolute',
-                left: '-9999px',
-                opacity: 0,
-                pointerEvents: 'none',
-              }}
-              tabIndex={-1}
-              readOnly
-            />
+            <AutofillDecoy />
             <ChipInput
               aria-label='API key'
               type={showApiKey ? 'text' : 'password'}
