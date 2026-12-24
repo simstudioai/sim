@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import { credential, credentialGroupEnrollment, mcpServers } from '@sim/db/schema'
+import { credential, credentialGroup, mcpServers } from '@sim/db/schema'
 import { and, asc, eq, inArray, isNull, or, type SQL, sql } from 'drizzle-orm'
 import type { DbTransaction } from '@/lib/db/types'
 import {
@@ -45,8 +45,8 @@ function connectedAccounts(organizationId: string, source: LiveSearchProviderId)
   )
 }
 
-/** An enrollment is one person, whether or not they have a Sim account yet. */
-const accountPerson = sql<string>`coalesce(${credentialGroupEnrollment.id}, ${credential.createdBy})`
+/** One person per enrollment; a saved credential has none and belongs to whoever saved it. */
+const accountPerson = sql<string>`coalesce(${credential.credentialGroupEnrollmentId}, ${credential.createdBy})`
 
 /** How many people have an account connected for a source. */
 export async function countSourceAccountPeople(
@@ -56,10 +56,6 @@ export async function countSourceAccountPeople(
   const [row] = await db
     .select({ people: sql<number>`count(distinct ${accountPerson})`.mapWith(Number) })
     .from(credential)
-    .leftJoin(
-      credentialGroupEnrollment,
-      eq(credentialGroupEnrollment.id, credential.credentialGroupEnrollmentId)
-    )
     .leftJoin(mcpServers, eq(mcpServers.id, credential.mcpServerId))
     .where(connectedAccounts(organizationId, source))
   return row.people
@@ -67,7 +63,10 @@ export async function countSourceAccountPeople(
 
 export interface DisconnectedSourceAccounts {
   people: number
-  credentialIds: string[]
+  /** Accounts revoked and kept, which their owners can reconnect. */
+  revokedIds: string[]
+  /** Saved credentials deleted. */
+  deletedIds: string[]
   /** Accounts whose pooled MCP connections the caller closes once the transaction commits. */
   mcpCredentialIds: string[]
 }
@@ -75,20 +74,23 @@ export interface DisconnectedSourceAccounts {
 /**
  * Disconnects every account connected for a source, as each owner's own Disconnect would: a saved
  * credential is deleted and any other is revoked. People may connect again afterwards, so their
- * open invitation links are left alone.
+ * open invitation links are left alone. The account group is locked before its accounts, as
+ * connecting one does, so an account being connected right now is included.
  */
 export async function disconnectSourceAccounts(
   tx: DbTransaction,
   organizationId: string,
   source: LiveSearchProviderId
 ): Promise<DisconnectedSourceAccounts> {
+  await tx
+    .select({ id: credentialGroup.id })
+    .from(credentialGroup)
+    .where(eq(credentialGroup.organizationId, organizationId))
+    .orderBy(asc(credentialGroup.id))
+    .for('update')
   const accounts = await tx
     .select({ id: credential.id, type: credential.type, person: accountPerson })
     .from(credential)
-    .leftJoin(
-      credentialGroupEnrollment,
-      eq(credentialGroupEnrollment.id, credential.credentialGroupEnrollmentId)
-    )
     .leftJoin(mcpServers, eq(mcpServers.id, credential.mcpServerId))
     .where(connectedAccounts(organizationId, source))
     .orderBy(asc(credential.id))
@@ -105,7 +107,8 @@ export async function disconnectSourceAccounts(
   if (saved.length) await tx.delete(credential).where(inArray(credential.id, saved))
   return {
     people: new Set(accounts.map((row) => row.person)).size,
-    credentialIds: accounts.map((row) => row.id),
+    revokedIds: managed,
+    deletedIds: saved,
     mcpCredentialIds: accounts.filter((row) => row.type === 'managed_mcp').map((row) => row.id),
   }
 }

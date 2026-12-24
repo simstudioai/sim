@@ -4,11 +4,25 @@
  */
 import type { SessionPrincipal } from '@sim/auth/principal'
 import { db } from '@sim/db'
-import { auditLog, credential, mcpServers, member, user } from '@sim/db/schema'
+import {
+  auditLog,
+  credential,
+  credentialGroup,
+  mcpServers,
+  member,
+  permissionGroup,
+  user,
+} from '@sim/db/schema'
+import { createDeferred } from '@sim/testing'
+import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { and, eq, inArray } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
+vi.mock('@/lib/core/config/env-flags', async (original) => ({
+  ...(await original<typeof import('@/lib/core/config/env-flags')>()),
+  isAccessControlEnabled: true,
+}))
 vi.hoisted(() => {
   Object.assign(process.env, {
     JIRA_CLIENT_ID: 'source-accounts-fixture-client',
@@ -24,6 +38,8 @@ vi.hoisted(() => {
 
 import {
   credentialId,
+  docsCredentialId,
+  driveCredentialId,
   enrollmentId,
   groupId,
   jiraCredentialId,
@@ -34,6 +50,7 @@ import {
   principal as memberSession,
   registerToolPermissionsFixture,
   secondCredentialId,
+  sheetsCredentialId,
 } from '@/lib/assistant-actions/tool-permissions.test-helpers'
 import { createManagedMcpConnector } from '@/lib/credential-groups/managed-mcp-service'
 import {
@@ -108,8 +125,18 @@ describe('Search source accounts', () => {
     await db
       .update(credential)
       .set({ managedOauthStatus: 'active', revokedAt: null })
-      .where(inArray(credential.id, [...gmailIds, jiraCredentialId]))
-    await db.delete(credential).where(eq(credential.type, 'service_account'))
+      .where(
+        and(eq(credential.organizationId, organizationId), eq(credential.type, 'managed_oauth'))
+      )
+    await db
+      .delete(credential)
+      .where(
+        and(
+          eq(credential.type, 'service_account'),
+          inArray(credential.organizationId, [organizationId, otherOrganizationId])
+        )
+      )
+    await db.delete(permissionGroup).where(eq(permissionGroup.organizationId, organizationId))
     await db.delete(auditLog).where(eq(auditLog.actorId, adminId))
   })
 
@@ -216,6 +243,68 @@ describe('Search source accounts', () => {
     expect(await exists(jama)).toBe(false)
     expect(await exists(elsewhere)).toBe(true)
     expect(await exists(shared)).toBe(true)
+    await expect
+      .poll(() =>
+        db
+          .select({ metadata: auditLog.metadata })
+          .from(auditLog)
+          .where(and(eq(auditLog.actorId, adminId), eq(auditLog.action, 'credential.deleted')))
+      )
+      .toEqual([{ metadata: expect.objectContaining({ credentialIds: [jama] }) }])
+  })
+
+  it('includes Docs, Sheets and Slides accounts, which Search uses for Google Drive', async () => {
+    const drive = [driveCredentialId, docsCredentialId, sheetsCredentialId]
+    expect(await people('google_drive')).toBe(1)
+    await remove('google_drive', true)
+    expect(await statuses(drive)).toEqual(Object.fromEntries(drive.map((id) => [id, 'revoked'])))
+  })
+
+  it('disconnects an account that is being connected while the source is removed', async () => {
+    await db
+      .update(credential)
+      .set({ managedOauthStatus: 'revoked', revokedAt: new Date() })
+      .where(eq(credential.id, otherCredentialId))
+    const locked = createDeferred<void>()
+    const finish = createDeferred<void>()
+    const connecting = db.transaction(async (tx) => {
+      await tx
+        .select({ id: credentialGroup.id })
+        .from(credentialGroup)
+        .where(eq(credentialGroup.id, groupId))
+        .for('update')
+      await tx
+        .update(credential)
+        .set({ managedOauthStatus: 'active', revokedAt: null })
+        .where(eq(credential.id, otherCredentialId))
+      locked.resolve()
+      await finish.promise
+    })
+    await locked.promise
+    const removing = remove('gmail', true)
+    await sleep(300)
+    finish.resolve()
+    await Promise.all([connecting, removing])
+    expect(await statuses([otherCredentialId])).toEqual({ [otherCredentialId]: 'revoked' })
+  })
+
+  it('refuses an admin whose permissions withhold managing integrations', async () => {
+    await db.insert(permissionGroup).values({
+      id: generateId(),
+      organizationId,
+      name: 'Everyone',
+      createdBy: adminId,
+      isDefault: true,
+      config: { hideIntegrationsTab: true },
+    })
+    await expect(
+      readSearchIntegrationAccounts.execute({
+        principal: admin,
+        input: { organizationId, connectorType: 'gmail' },
+      })
+    ).resolves.toEqual({ people: 2, canDisconnect: false })
+    await expect(remove('gmail', true)).rejects.toMatchObject({ code: 'forbidden' })
+    expect(await people('gmail')).toBe(2)
   })
 
   it('refuses members, and refuses to disconnect accounts for a source that stays on', async () => {

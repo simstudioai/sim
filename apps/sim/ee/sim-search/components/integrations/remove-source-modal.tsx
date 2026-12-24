@@ -2,15 +2,32 @@
 
 import { useId, useState } from 'react'
 import { Checkbox, ChipConfirmModal, ChipModalError } from '@sim/emcn'
-import { connectorDisplayName } from '@/lib/knowledge/connectors/search-connectors'
+import { LIVE_SEARCH_SOURCE_TYPES } from '@/lib/knowledge/live/source-catalog'
+import {
+  LIVE_SEARCH_PROVIDER_CATALOG,
+  type LiveSearchProviderId,
+} from '@/lib/knowledge/search/live-provider-catalog'
+import { getServiceConfigByProviderId } from '@/lib/oauth/utils'
 import {
   useSearchIntegrationAccounts,
   useUpdateSearchIntegration,
 } from '@/ee/sim-search/hooks/search-integrations'
 
+/** Google Drive also searches Docs, Sheets and Slides accounts, so all of them are named. */
+function accountNames(type: LiveSearchProviderId, name: string): string {
+  const names = new Set(
+    LIVE_SEARCH_PROVIDER_CATALOG[type].credentialProviderIds.map(
+      (id) => getServiceConfigByProviderId(id)?.name ?? name
+    )
+  )
+  return names.size > 1
+    ? new Intl.ListFormat('en', { type: 'disjunction' }).format([...names])
+    : name
+}
+
 interface RemoveSourceModalProps {
   organizationId: string
-  type: string
+  type: LiveSearchProviderId
   onClose: () => void
 }
 
@@ -19,8 +36,9 @@ export function RemoveSourceModal({ organizationId, type, onClose }: RemoveSourc
   const remove = useUpdateSearchIntegration()
   const [disconnectAccounts, setDisconnectAccounts] = useState(false)
   const disconnectId = useId()
-  const name = connectorDisplayName(type)
+  const name = LIVE_SEARCH_SOURCE_TYPES.find(([source]) => source === type)?.[1].name ?? type
   const people = accounts.data?.people ?? 0
+  const offersDisconnect = people > 0 && accounts.data?.canDisconnect === true
 
   return (
     <ChipConfirmModal
@@ -31,7 +49,7 @@ export function RemoveSourceModal({ organizationId, type, onClose }: RemoveSourc
       title={`Remove ${name} source?`}
       text={
         people > 0
-          ? `${people === 1 ? '1 person has' : `${people.toLocaleString()} people have`} connected ${name}. They won't be able to search it.`
+          ? `${people === 1 ? '1 person has' : `${people.toLocaleString()} people have`} connected ${accountNames(type, name)}. They won't be able to search it.`
           : 'Members will no longer be able to search this source.'
       }
       confirm={{
@@ -45,13 +63,13 @@ export function RemoveSourceModal({ organizationId, type, onClose }: RemoveSourc
               organizationId,
               connectorType: type,
               approved: false,
-              ...(disconnectAccounts && { disconnectAccounts }),
+              ...(offersDisconnect && disconnectAccounts && { disconnectAccounts }),
             },
             { onSuccess: onClose }
           ),
       }}
     >
-      {people > 0 && (
+      {offersDisconnect && (
         <div className='flex items-start gap-2 px-2 text-sm text-[var(--text-body)]'>
           <Checkbox
             id={disconnectId}
@@ -68,7 +86,7 @@ export function RemoveSourceModal({ organizationId, type, onClose }: RemoveSourc
       )}
       <ChipModalError>
         {remove.error?.message ??
-          (accounts.isError
+          (accounts.isLoadingError
             ? 'Could not check who has connected this source. Connected accounts will stay connected.'
             : undefined)}
       </ChipModalError>

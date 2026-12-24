@@ -36,7 +36,13 @@ export const readSearchIntegrationAccountsContract = defineRouteContract({
   }),
   response: {
     mode: 'json',
-    schema: successResponseSchema(z.object({ people: z.number().int().nonnegative() })),
+    schema: successResponseSchema(
+      z.object({
+        people: z.number().int().nonnegative(),
+        /** Whether this administrator may disconnect other people's accounts. */
+        canDisconnect: z.boolean(),
+      })
+    ),
   },
 })
 

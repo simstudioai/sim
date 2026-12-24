@@ -76,12 +76,20 @@ export const readSearchIntegrationAccounts = defineAuthorizedKnowledgeUseCase({
   operation: knowledgeOperations.readSearchIntegrationAccounts,
   resolveContext: ({ input }: { input: SearchIntegrationInput & { connectorType: string } }) =>
     resolveKnowledgeOwnerContext({ organizationId: input.organizationId }),
-  async execute({ input, context }) {
+  async execute({ input, context, principal }) {
     if (!context.organizationId)
       throw new OrchestrationError('validation', 'Organization is required')
     if (!isLiveSearchProviderId(input.connectorType))
       throw new OrchestrationError('validation', 'This integration is not supported by Sim Search')
-    return { people: await countSourceAccountPeople(context.organizationId, input.connectorType) }
+    const [people, withheld] = await Promise.all([
+      countSourceAccountPeople(context.organizationId, input.connectorType),
+      isOrganizationCapabilityWithheld(
+        context.organizationId,
+        resolvePrincipalSubjectUserId(principal) ?? null,
+        'integrations.manage'
+      ),
+    ])
+    return { people, canDisconnect: !withheld }
   },
 })
 
@@ -247,8 +255,8 @@ export const approveSearchIntegration = defineAuthorizedKnowledgeUseCase({
         : liveSearchMemberAccountProvider(input.connectorType)
       : null
     const mcpProvider = input.approved ? liveSearchMcpConnector(input.connectorType) : null
-    if (memberProvider || mcpProvider) {
-      /** permission-group-enforced: integrations.manage — adding sign-in is part of this explicit source action. */
+    if (memberProvider || mcpProvider || input.disconnectAccounts) {
+      /** permission-group-enforced: integrations.manage: adding sign-in or disconnecting accounts is part of this explicit source action. */
       if (
         await isOrganizationCapabilityWithheld(
           context.organizationId,
@@ -257,6 +265,8 @@ export const approveSearchIntegration = defineAuthorizedKnowledgeUseCase({
         )
       )
         refuseCapability('integrations.manage')
+    }
+    if (memberProvider || mcpProvider) {
       if (
         !(await isScopedCredentialGroupsAvailable({
           kind: 'organization',
@@ -399,21 +409,28 @@ export const approveSearchIntegration = defineAuthorizedKnowledgeUseCase({
             : []),
         ]
       : []),
-    ...(result.disconnected?.people
-      ? [
-          {
-            action: AuditAction.CREDENTIAL_UPDATED,
-            resourceType: AuditResourceType.ORGANIZATION,
-            resourceId: context.organizationId,
-            description: `Disconnected every ${result.connectorType} account members connected`,
-            metadata: {
-              connectorType: result.connectorType,
-              people: result.disconnected.people,
-              credentialIds: result.disconnected.credentialIds,
+    ...(
+      [
+        [AuditAction.CREDENTIAL_UPDATED, result.disconnected?.revokedIds ?? []],
+        [AuditAction.CREDENTIAL_DELETED, result.disconnected?.deletedIds ?? []],
+      ] as const
+    ).flatMap(([action, credentialIds]) =>
+      credentialIds.length
+        ? [
+            {
+              action,
+              resourceType: AuditResourceType.ORGANIZATION,
+              resourceId: context.organizationId,
+              description: `Disconnected every ${result.connectorType} account members connected`,
+              metadata: {
+                connectorType: result.connectorType,
+                people: result.disconnected?.people,
+                credentialIds,
+              },
             },
-          },
-        ]
-      : []),
+          ]
+        : []
+    ),
   ],
   afterSuccess: async ({ result }) => {
     await Promise.all(

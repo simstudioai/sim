@@ -20,6 +20,7 @@ import {
   liveSearchMcpConnector,
   liveSearchMemberAccountProvider,
 } from '@/lib/knowledge/live/source-catalog'
+import type { LiveSearchProviderId } from '@/lib/knowledge/search/live-provider-catalog'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { AssistantAccountIntegrations } from '@/app/o/[organizationId]/integrations/assistant-account-integrations'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
@@ -63,7 +64,7 @@ export function LiveSearchSettings() {
   const router = useRouter()
   const [search, setSearch] = useSettingsSearch()
   const [editing, setEditing] = useState<SearchIntegrationApproval | null>(null)
-  const [removing, setRemoving] = useState<string | null>(null)
+  const [removing, setRemoving] = useState<LiveSearchProviderId | null>(null)
   const [adding, setAdding] = useState(false)
   const [addingSecrets, setAddingSecrets] = useState(false)
   const [, setConnectedAccounts] = useQueryState(
