@@ -705,7 +705,6 @@
     "apps/sim/hooks/queries/tables.ts": 2
   },
   "ui-copy": {
-    "apps/sim/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/browser-session.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/knowledge/components/create-base-modal/create-base-modal.tsx": 1
   },
   "clipboard-direct": {

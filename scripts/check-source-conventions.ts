@@ -1463,6 +1463,8 @@ function titleStarts(node: Node | undefined): string[] {
   return []
 }
 
+const OMNIBOX_PLACEHOLDER = 'Search or enter a URL'
+
 function findUiCopy(file: string, program: Node, uiModule: boolean): Violation[] {
   const violations: Violation[] = []
   const flag = (node: Node, detail: string) =>
@@ -1473,7 +1475,13 @@ function findUiCopy(file: string, program: Node, uiModule: boolean): Violation[]
     if (prop === 'placeholder' && /^(?:Select (?:an?|the) |Choose )/.test(text)) {
       flag(node, `placeholder '${text}' → Select {noun}`)
     }
-    if (prop === 'placeholder' && /^Search\b/.test(text) && !/^Search \S.*…$/.test(text)) {
+    // An address bar is an omnibox, so it says it takes both: `Search or enter a URL` (sim-ui-copy.md).
+    if (
+      prop === 'placeholder' &&
+      /^Search\b/.test(text) &&
+      !/^Search \S.*…$/.test(text) &&
+      text !== OMNIBOX_PLACEHOLDER
+    ) {
       flag(node, `placeholder '${text}' → Search {noun}…`)
     }
     if (prop === 'title' && text.trimEnd().endsWith('?')) flag(node, `title '${text}'`)
