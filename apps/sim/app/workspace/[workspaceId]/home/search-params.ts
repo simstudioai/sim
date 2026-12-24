@@ -29,9 +29,9 @@ export const resourceUrlKeys = {
 
 /** The recency windows a search can be narrowed to; `custom` reads its bounds from `from` and `to`. */
 export const UPDATED_WINDOWS = [
-  { id: 'any', label: 'Any time', days: null },
-  { id: '7d', label: 'Past week', days: 7 },
-  { id: '30d', label: 'Past month', days: 30 },
+  { id: 'any', label: 'All time', days: null },
+  { id: '7d', label: 'Past 7 days', days: 7 },
+  { id: '30d', label: 'Past 30 days', days: 30 },
   { id: 'custom', label: 'Custom range', days: null },
 ] as const
 const UPDATED_WINDOW_IDS = UPDATED_WINDOWS.map((window) => window.id)

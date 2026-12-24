@@ -1,6 +1,7 @@
-import { ChipDatePicker, ChipDropdown } from '@sim/emcn'
+import { ChipDropdown } from '@sim/emcn'
 import { useQueryStates } from 'nuqs'
 import { connectorDisplayName } from '@/lib/knowledge/connectors/search-connectors'
+import { DateRangeFilter } from '@/app/workspace/[workspaceId]/components/date-range-filter'
 import {
   resourceUrlKeys,
   searchFilterParsers,
@@ -22,7 +23,6 @@ export function SearchFilters({ sourceTypes }: SearchFiltersProps) {
     >
       <ChipDropdown
         variant='ghost'
-        shape='round'
         aria-label={`Filter by source: ${filters.source ? (filters.source === 'upload' ? 'Uploads' : connectorDisplayName(filters.source)) : 'All sources'}`}
         matchTriggerWidth={false}
         value={filters.source ?? ''}
@@ -35,36 +35,21 @@ export function SearchFilters({ sourceTypes }: SearchFiltersProps) {
         ]}
         onChange={(source) => void setFilters({ source: source || null })}
       />
-      <ChipDropdown
+      <DateRangeFilter
         variant='ghost'
-        shape='round'
-        aria-label={`Filter by date: ${UPDATED_WINDOWS.find((window) => window.id === filters.updated)?.label ?? 'Any time'}`}
-        matchTriggerWidth={false}
-        value={filters.updated}
         options={UPDATED_WINDOWS.map((window) => ({ value: window.id, label: window.label }))}
-        onChange={(value) => {
+        customValue='custom'
+        value={filters.updated}
+        startDate={filters.from?.toISOString().slice(0, 10)}
+        endDate={filters.to?.toISOString().slice(0, 10)}
+        onPresetChange={(value) => {
           const window = UPDATED_WINDOWS.find((entry) => entry.id === value)
-          if (window)
-            void setFilters(
-              window.id === 'custom'
-                ? { updated: window.id }
-                : { updated: window.id, from: null, to: null }
-            )
+          if (window) void setFilters({ updated: window.id, from: null, to: null })
         }}
+        onRangeChange={(start, end) =>
+          void setFilters({ updated: 'custom', from: new Date(start), to: new Date(end) })
+        }
       />
-      {filters.updated === 'custom' && (
-        <ChipDatePicker
-          mode='range'
-          variant='ghost'
-          placeholder='Updated between'
-          startDate={filters.from?.toISOString().slice(0, 10)}
-          endDate={filters.to?.toISOString().slice(0, 10)}
-          onRangeChange={(start, end) =>
-            void setFilters({ from: new Date(start), to: new Date(end) })
-          }
-          onClear={() => void setFilters({ updated: 'any', from: null, to: null })}
-        />
-      )}
     </div>
   )
 }
