@@ -1,17 +1,17 @@
 .entries {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-field-stack);
+  gap: var(--gap-form);
   min-inline-size: 0;
 }
 
 .note {
   display: flex;
   flex-direction: column;
-  gap: var(--ui-stack-gap);
-  color: var(--ui-secondary);
+  gap: var(--gap-item);
+  color: var(--color-text-muted);
 }
 
 .noteTitle {
-  color: var(--ui-ink);
+  color: var(--color-text);
 }

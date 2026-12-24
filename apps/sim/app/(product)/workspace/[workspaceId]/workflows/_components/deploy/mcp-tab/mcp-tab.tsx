@@ -1,6 +1,5 @@
 'use client'
 
-import { Button } from '@sim/emcn/button'
 import { Combobox } from '@sim/emcn/combobox'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { TextAreaField, TextField } from '@sim/emcn/field'
@@ -14,7 +13,6 @@ interface McpTabProps {
   isLoadingDeployedState: boolean
   hasDeployedState: boolean
   tool: McpToolForm
-  onCreateServer: () => void
 }
 
 /** The MCP tab: the deployed workflow as a tool on the workspace's MCP servers. */
@@ -23,15 +21,8 @@ export function McpTab({
   isLoadingDeployedState,
   hasDeployedState,
   tool,
-  onCreateServer,
 }: McpTabProps) {
-  if (!isDeployed)
-    return (
-      <EmptyState
-        title='Not deployed'
-        description='Deploy your workflow to add it as an MCP tool'
-      />
-    )
+  if (!isDeployed) return <EmptyState title='Deploy this workflow to add it as an MCP tool' />
   if (tool.loadError)
     return (
       <FailureNotice
@@ -41,31 +32,17 @@ export function McpTab({
       />
     )
   if (tool.isLoading || (isLoadingDeployedState && !hasDeployedState)) return null
-  if (tool.servers.length === 0)
-    return (
-      <EmptyState
-        title='No MCP servers'
-        description='Create an MCP server to expose your workflows as tools.'
-        action={
-          <Button variant='outline' size='sm' onClick={onCreateServer}>
-            Create MCP server
-          </Button>
-        }
-      />
-    )
+  if (tool.servers.length === 0) return <EmptyState title='No MCP servers yet' />
 
   const nameReady = Boolean(tool.toolName.trim()) && !tool.toolNameError
   return (
     <>
       <TextField
         label='Tool name'
-        placeholder='e.g., book_flight'
+        placeholder='book_flight'
         value={tool.toolName}
         onChange={tool.setToolName}
         error={tool.toolNameError ?? undefined}
-        hint={
-          tool.toolNameError ? undefined : 'Use lowercase letters, numbers, and underscores only'
-        }
         autoComplete='off'
       />
       <TextAreaField
@@ -83,7 +60,6 @@ export function McpTab({
         value={(name) => tool.parameterDescriptions[name] ?? tool.startDescriptions[name] ?? ''}
         placeholder={(name) => tool.startDescriptions[name] || `Describe ${name}`}
         onChange={tool.setParameterDescription}
-        hint='Descriptions default to your Start block inputs; edit to override for this tool.'
       />
       <Combobox
         multiple
@@ -91,15 +67,15 @@ export function McpTab({
         options={tool.servers.map((server) => ({ value: server.id, label: server.name }))}
         value={tool.selectedServerIds}
         onValueChange={tool.setSelectedServerIds}
-        placeholder='Select servers'
+        placeholder='Select servers to add this tool to'
         searchLabel='Search servers'
         disabled={!nameReady || tool.isPending || tool.submitting}
-        hint={
-          !tool.toolName.trim()
-            ? 'Enter a tool name to select servers'
+        disabledReason={
+          nameReady
+            ? undefined
             : tool.toolNameError
               ? 'Fix the tool name to select servers'
-              : (tool.saveDisabledReason ?? undefined)
+              : 'Enter a tool name to select servers'
         }
       />
       {tool.saveErrors.length > 0 && (

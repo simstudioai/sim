@@ -122,7 +122,7 @@ export function McpOperationPolicyEditor({
       />
       {policy.mode !== 'all' && (
         <div className={styles.field}>
-          <label htmlFor={inputId} className={styles.label} data-type='T059'>
+          <label htmlFor={inputId} className={styles.label} data-type='T043'>
             Tool IDs
           </label>
           <div

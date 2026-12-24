@@ -199,7 +199,7 @@ export function VariablesInput({
   if (isPreview && assignments.length === 0) {
     return (
       <div className={styles.note}>
-        <span className={styles.noteTitle} data-type='T060'>
+        <span className={styles.noteTitle} data-type='T043'>
           No variables set
         </span>
       </div>

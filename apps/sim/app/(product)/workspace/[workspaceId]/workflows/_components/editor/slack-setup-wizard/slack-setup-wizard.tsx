@@ -164,7 +164,7 @@ function WizardModal({
                     role='group'
                     aria-labelledby={`${groupId}-${group}`}
                   >
-                    <span id={`${groupId}-${group}`} className={styles.groupLabel} data-type='T059'>
+                    <span id={`${groupId}-${group}`} className={styles.groupLabel} data-type='T043'>
                       {GROUP_LABELS[group]}
                     </span>
                     <div className={styles.capabilities}>

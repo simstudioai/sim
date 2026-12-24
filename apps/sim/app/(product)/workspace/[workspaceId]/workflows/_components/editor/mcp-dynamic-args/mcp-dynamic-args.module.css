@@ -2,14 +2,14 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-field-stack);
+  gap: var(--gap-form);
   min-inline-size: 0;
 }
 
 .param {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-field-label-gap);
+  gap: var(--gap-icon);
   min-inline-size: 0;
 }
 
@@ -17,10 +17,10 @@
   display: inline-flex;
   align-items: baseline;
   min-inline-size: 0;
-  color: var(--ui-ink);
+  color: var(--color-text);
   white-space: nowrap;
 }
 
 .note {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }

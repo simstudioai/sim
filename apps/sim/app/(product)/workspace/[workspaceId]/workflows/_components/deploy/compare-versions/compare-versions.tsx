@@ -128,7 +128,7 @@ export function CompareVersions({ workflowId, versions, initial, onClose }: Comp
       <FailureNotificationsProvider sink={null}>
         <div className={styles.layout}>
           <header className={styles.header}>
-            <h2 id={titleId} data-type='T083'>
+            <h2 id={titleId} className={styles.title}>
               Compare versions
             </h2>
             <Button label='Close' iconLeft='I105' onClick={onClose} />
@@ -139,6 +139,7 @@ export function CompareVersions({ workflowId, versions, initial, onClose }: Comp
               options={options}
               value={sideToValue(base)}
               onValueChange={(value) => setBase(valueToSide(value))}
+              triggerSize='default'
             />
             <span className={styles.arrow}>
               <Icon name='arrow-right' />
@@ -148,6 +149,7 @@ export function CompareVersions({ workflowId, versions, initial, onClose }: Comp
               options={options}
               value={sideToValue(target)}
               onValueChange={(value) => setTarget(valueToSide(value))}
+              triggerSize='default'
             />
             {summary && <DiffCounts summary={summary} />}
           </div>

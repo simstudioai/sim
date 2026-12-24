@@ -537,12 +537,12 @@ export const SailPointBlock: BlockConfig = {
       condition: {
         field: 'operation',
         value: SEARCH_OPERATIONS,
-        and: { field: 'aggregationType', value: 'DSL' },
+        and: { field: 'aggregationType', value: 'SAILPOINT', not: true },
       },
       required: {
         field: 'operation',
         value: 'sailpoint_search_aggregate',
-        and: { field: 'aggregationType', value: 'DSL' },
+        and: { field: 'aggregationType', value: 'SAILPOINT', not: true },
       },
       mode: 'basic',
     },

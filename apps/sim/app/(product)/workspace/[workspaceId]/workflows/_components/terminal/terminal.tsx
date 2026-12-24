@@ -502,7 +502,7 @@ export function Terminal() {
       <div className={styles.body}>
         <div className={styles.logs} data-covered={(isMobile && hasSelection) || undefined}>
           <div className={styles.header} onClick={toggleFromHeader(toggleExpanded)}>
-            <span className={styles.title} data-type='T060'>
+            <span className={styles.title} data-type='T043'>
               Logs
             </span>
             {!selectedEntry && (

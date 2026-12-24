@@ -124,6 +124,8 @@ interface ComboBoxProps {
   /** Static options, a function of the block's values, or absent when `selectorKey` supplies them. */
   options?: ComboBoxOptionsSource
   defaultValue?: string
+  /** Stores the default in an empty field. Without it the default only shows as the placeholder. */
+  savesDefault: boolean
   placeholder?: string
   isPreview?: boolean
   previewValue?: unknown
@@ -149,14 +151,15 @@ function ChoiceMark({ icon: ChoiceIcon }: { icon: ComponentType<{ className?: st
  * An editable choice: type any value (a `<block.output>` reference or a `{{SECRET}}` among it, with
  * their pickers) or pick from the options, which filter as you type. A typed value matching an
  * option stores that option's id. Options can come from a registered selector, searched and paged
- * on the provider; models the viewer's permission group denies are left out, and the field fills
- * itself with a default (the model field prefers the platform default).
+ * on the provider; models the viewer's permission group denies are left out, and the field stores or
+ * shows a default (the model field prefers the platform default).
  */
 export const ComboBox = memo(function ComboBox({
   blockId,
   subBlockId,
   options,
   defaultValue,
+  savesDefault,
   placeholder = 'Type or select an option…',
   isPreview = false,
   previewValue,
@@ -267,12 +270,17 @@ export const ComboBox = memo(function ComboBox({
   const deploymentDefaultModel = modelDefaults?.[DEFAULT_BLOCK_MODEL] ?? DEFAULT_BLOCK_MODEL
 
   // A model field declaring a built-in default runs the deployment's for it instead.
+  const declaredDefault =
+    subBlockId === 'model' && defaultValue !== undefined
+      ? (modelDefaults?.[defaultValue] ?? defaultValue)
+      : defaultValue
+  const unsavedDefault =
+    savesDefault || declaredDefault === undefined
+      ? undefined
+      : choices.find((choice) => choice.value === declaredDefault)?.label
+
   const defaultOptionValue = useMemo(() => {
     const values = evaluatedOptions.map(optionValue)
-    const declaredDefault =
-      subBlockId === 'model' && defaultValue !== undefined
-        ? (modelDefaults?.[defaultValue] ?? defaultValue)
-        : defaultValue
     // The deployment maps this default to no model it can run, so the field starts empty.
     if (subBlockId === 'model' && declaredDefault === '') return undefined
     if (declaredDefault !== undefined && values.includes(declaredDefault)) return declaredDefault
@@ -282,14 +290,7 @@ export const ComboBox = memo(function ComboBox({
     if (config.emptyIsValid) return undefined
     const first = evaluatedOptions.find((option) => typeof option === 'string' || !option.hidden)
     return first === undefined ? undefined : optionValue(first)
-  }, [
-    defaultValue,
-    deploymentDefaultModel,
-    modelDefaults,
-    evaluatedOptions,
-    subBlockId,
-    config.emptyIsValid,
-  ])
+  }, [declaredDefault, deploymentDefaultModel, evaluatedOptions, subBlockId, config.emptyIsValid])
 
   const displayValue = useMemo(() => {
     const raw = value?.toString() ?? ''
@@ -309,7 +310,7 @@ export const ComboBox = memo(function ComboBox({
   const userClearedDefaultRef = useRef<string | null>(null)
 
   useEffect(() => {
-    if (isPermissionLoading || defaultOptionValue === undefined) return
+    if (isPermissionLoading || !savesDefault || defaultOptionValue === undefined) return
     const clearedByDependency =
       config.restoreDefaultWhenCleared &&
       value === '' &&
@@ -321,6 +322,7 @@ export const ComboBox = memo(function ComboBox({
     defaultOptionValue,
     setStoreValue,
     isPermissionLoading,
+    savesDefault,
     config.restoreDefaultWhenCleared,
   ])
 
@@ -530,7 +532,7 @@ export const ComboBox = memo(function ComboBox({
                   aria-label={config.title || placeholder || subBlockId}
                   aria-expanded={listOpen}
                   aria-autocomplete='list'
-                  placeholder={placeholder}
+                  placeholder={unsavedDefault ?? placeholder}
                   type='text'
                   value={inputValue}
                   onChange={handleChange}

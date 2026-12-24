@@ -737,6 +737,6 @@ export function flattenVisibleExecutionRows(
  * Terminal height configuration constants
  */
 export const TERMINAL_CONFIG = {
-  NEAR_MIN_THRESHOLD: 40,
+  NEAR_MIN_THRESHOLD: 48,
   BLOCK_COLUMN_WIDTH_PX: TERMINAL_BLOCK_COLUMN_WIDTH,
 } as const

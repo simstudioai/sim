@@ -1,16 +1,16 @@
 .subBlock {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-field-label-gap);
+  gap: var(--gap-icon);
   min-inline-size: 0;
 }
 
 .invalid {
   display: inline-flex;
   align-self: center;
-  color: var(--control-danger);
+  color: var(--color-destructive);
 }
 
 .unknown {
-  color: var(--control-danger);
+  color: var(--color-destructive);
 }

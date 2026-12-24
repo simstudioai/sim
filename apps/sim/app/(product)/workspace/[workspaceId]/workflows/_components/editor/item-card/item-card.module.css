@@ -2,10 +2,10 @@
   display: flex;
   flex-direction: column;
   min-inline-size: 0;
-  border: var(--spacing-stroke-default) solid var(--ui-border);
+  border: var(--stroke-border) solid var(--color-subtle);
   border-radius: var(--radius-control);
-  background: var(--ui-reading);
-  color: var(--ui-ink);
+  background: var(--color-background);
+  color: var(--color-text);
 }
 
 .card[data-draggable] {
@@ -17,15 +17,15 @@
 }
 
 .card[data-drop-target] {
-  border-block-start-color: var(--ui-strong);
+  border-block-start-color: var(--color-text);
 }
 
 .header {
   display: flex;
   align-items: center;
-  gap: var(--ui-action-gap);
-  min-block-size: var(--spacing-app-chip);
-  padding-inline: var(--spacing-8) var(--spacing-4);
+  gap: var(--gap-item);
+  min-block-size: var(--size-control);
+  padding-inline: var(--padding-control) var(--gap-item);
   min-inline-size: 0;
 }
 
@@ -37,12 +37,12 @@
   display: flex;
   flex: 0 1 auto;
   align-items: center;
-  gap: var(--ui-row-gap);
+  gap: var(--gap-icon);
   min-inline-size: 0;
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--ui-ink);
+  color: var(--color-text);
   text-align: start;
 }
 
@@ -57,7 +57,7 @@ button.identity {
 .glyph {
   display: inline-flex;
   flex: none;
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 
 .name {
@@ -77,22 +77,22 @@ button.identity {
   display: flex;
   flex: none;
   align-items: center;
-  gap: var(--ui-action-gap);
+  gap: var(--gap-item);
 }
 
 .body {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-field-stack);
-  padding: var(--spacing-12) var(--spacing-8);
-  border-block-start: var(--spacing-stroke-default) solid var(--ui-divider);
+  gap: var(--gap-form);
+  padding: var(--padding-control) var(--padding-control);
+  border-block-start: var(--stroke-border) solid var(--color-subtle);
   cursor: auto;
 }
 
 .list {
   display: flex;
   flex-direction: column;
-  gap: var(--ui-list-gap);
+  gap: var(--gap-item);
   margin: 0;
   padding: 0;
   list-style: none;

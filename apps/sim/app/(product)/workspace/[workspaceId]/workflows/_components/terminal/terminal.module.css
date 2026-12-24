@@ -5,24 +5,24 @@
   display: flex;
   flex: none;
   flex-direction: column;
-  min-block-size: var(--spacing-40);
+  min-block-size: calc(var(--size-control) + 2 * var(--padding-control));
   overflow: hidden;
-  border-block-start: var(--spacing-stroke-hairline) solid var(--ui-border);
-  background: var(--ui-canvas);
+  border-block-start: var(--stroke-border) solid var(--color-subtle);
+  background: var(--color-background);
   outline: none;
 }
 
 .terminal[data-toggling],
 .terminal[data-mobile] {
-  transition: block-size var(--ui-motion-position);
+  transition: block-size var(--duration-fast) var(--ease-standard);
 }
 
 .terminal[data-mobile] {
-  block-size: var(--spacing-40);
+  block-size: calc(var(--size-control) + 2 * var(--padding-control));
 }
 
 .terminal[data-mobile][data-expanded] {
-  block-size: min(40dvh, var(--spacing-320));
+  block-size: min(40dvh, var(--size-popover));
 }
 
 .body {
@@ -48,15 +48,15 @@
   flex: none;
   align-items: center;
   justify-content: space-between;
-  gap: var(--ui-row-gap);
-  min-block-size: var(--spacing-40);
-  padding-inline: var(--spacing-8);
+  gap: var(--gap-icon);
+  min-block-size: calc(var(--size-control) + 2 * var(--padding-control));
+  padding-inline: var(--padding-control);
   cursor: pointer;
 }
 
 .title {
-  padding-inline: var(--ui-row-inset);
-  color: var(--ui-secondary);
+  padding-inline: var(--padding-control);
+  color: var(--color-text-muted);
   user-select: none;
 }
 
@@ -64,9 +64,9 @@
   display: flex;
   flex: none;
   align-items: center;
-  gap: var(--ui-action-gap);
+  gap: var(--gap-item);
 }
 /* Lands the empty state's text on the panel title's text edge: the header's inset, then the title's. */
 .emptyFrame {
-  padding-inline: calc(var(--spacing-8) + var(--ui-row-inset));
+  padding-inline: calc(var(--padding-control) + var(--padding-control));
 }

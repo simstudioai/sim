@@ -1,15 +1,15 @@
 .body {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-24);
+  gap: var(--gap-section);
 }
 
 .group {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-12);
+  gap: var(--gap-form);
 }
 
 .groupTitle {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }

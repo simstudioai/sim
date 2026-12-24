@@ -326,7 +326,8 @@ export function CodeViewer({
   const items = virtualizer.getVirtualItems()
   const before = items[0]?.start ?? 0
   const after = Math.max(0, virtualizer.getTotalSize() - (items.at(-1)?.end ?? 0))
-  const digits = Math.min(String(lines.length).length, 6)
+  // Every number is padded to the last one's length, so in the mono face the code keeps one edge.
+  const digits = String(lines.length).length
 
   return (
     <div ref={setRefs} className={styles.viewer} data-wrap={wrapText || undefined}>
@@ -344,8 +345,8 @@ export function CodeViewer({
             data-index={item.index}
             className={styles.row}
           >
-            <span className={styles.gutter} data-digits={digits} data-type='T009'>
-              {line.lineNumber}
+            <span className={styles.gutter} data-type='T009'>
+              {String(line.lineNumber).padStart(digits)}
             </span>
             {showFolds && (
               <span className={styles.fold}>

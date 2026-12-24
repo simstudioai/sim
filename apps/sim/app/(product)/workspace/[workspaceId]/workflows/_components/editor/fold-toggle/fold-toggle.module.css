@@ -1,23 +1,20 @@
-/* The row reaches one hit inset past the title's edge, so the title stays on the entry's edge. */
 .toggle {
   display: flex;
   flex: 1;
   align-items: center;
-  gap: var(--spacing-4);
+  gap: var(--gap-icon);
   min-inline-size: 0;
-  min-block-size: var(--spacing-24);
-  margin-inline-start: calc(-1 * var(--spacing-4));
-  padding-inline: var(--spacing-4);
+  min-block-size: var(--size-control-sm);
+  padding: 0;
   border: 0;
-  border-radius: var(--ui-control-radius);
   background: transparent;
-  color: var(--ui-ink);
+  color: var(--color-text);
   text-align: start;
   cursor: pointer;
 }
 
-.toggle:enabled:is(:hover, :focus-visible) {
-  background: var(--ui-hover);
+.toggle:enabled:is(:hover, :focus-visible) .chevron {
+  color: var(--color-text);
 }
 
 .toggle:disabled {
@@ -27,5 +24,5 @@
 .chevron {
   display: inline-flex;
   flex: none;
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }

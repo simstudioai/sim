@@ -47,8 +47,6 @@ interface ChatTabProps {
 /** The Chat tab: where the chat lives, what it answers with and who may open it. */
 export function ChatTab({ workflowId, chat, canRevealPassword }: ChatTabProps) {
   const { form, update, errors, identifier, submitting } = chat
-  const url = buildChatDeploymentUrl(form.identifier || 'my-chat')
-  const displayUrl = url.replace(/^https?:\/\//, '')
   return (
     <>
       {errors.general && <InlineNotice intent='danger' message={errors.general} />}
@@ -59,8 +57,6 @@ export function ChatTab({ workflowId, chat, canRevealPassword }: ChatTabProps) {
         isChecking={identifier.isChecking}
         isAvailable={identifier.isValid}
         error={errors.identifier ?? identifier.error ?? undefined}
-        hint={chat.chatExists && form.identifier ? `Live at ${displayUrl}` : displayUrl}
-        liveUrl={chat.chatExists && form.identifier ? url : undefined}
         disabled={submitting}
       />
       <TextField
@@ -121,7 +117,7 @@ export function ChatTab({ workflowId, chat, canRevealPassword }: ChatTabProps) {
       {(form.authType === 'email' || form.authType === 'sso') && (
         <RecipientField
           label={form.authType === 'email' ? 'Allowed emails' : 'Allowed SSO emails'}
-          placeholder='Enter emails or domains'
+          placeholder='name@example.com or @example.com'
           recipients={form.emails.map((address) => ({
             address,
             invalid: !isAllowedEntry(address),
@@ -134,7 +130,6 @@ export function ChatTab({ workflowId, chat, canRevealPassword }: ChatTabProps) {
           }
           validate={isAllowedEntry}
           error={errors.emails}
-          hint='An email address, or a domain such as @example.com.'
           disabled={submitting}
         />
       )}
@@ -152,16 +147,15 @@ export function ChatTab({ workflowId, chat, canRevealPassword }: ChatTabProps) {
 interface IdentifierFieldProps {
   value: string
   onChange: (value: string) => void
+  /** The saved path. The chat already answers there, so the field opens it. */
   originalIdentifier?: string
   isChecking: boolean
   isAvailable: boolean
   error?: string
-  hint: string
-  liveUrl?: string
   disabled: boolean
 }
 
-/** The chat's path, checked for availability as it is typed, with the address it will answer on. */
+/** The chat's path under the address its label names, checked for availability as it is typed. */
 function IdentifierField({
   value,
   onChange,
@@ -169,17 +163,17 @@ function IdentifierField({
   isChecking,
   isAvailable,
   error,
-  hint,
-  liveUrl,
   disabled,
 }: IdentifierFieldProps) {
   const id = useId()
-  const available = isAvailable && Boolean(value) && value !== originalIdentifier
+  const label = `URL (${buildChatDeploymentUrl('').replace(/^https?:\/\//, '')}…)`
+  const isLive = Boolean(value) && value === originalIdentifier
+  const available = isAvailable && Boolean(value) && !isLive
   return (
-    <FieldFrame id={id} label='URL' error={error} hint={hint}>
+    <FieldFrame id={id} label={label} error={error}>
       <Input
         id={id}
-        label='URL'
+        label={label}
         placeholder='my-chat'
         value={value}
         onChange={onChange}
@@ -188,7 +182,7 @@ function IdentifierField({
         spellCheck={false}
         disabled={disabled}
         invalid={Boolean(error)}
-        describedBy={fieldDescription(id, error, hint)}
+        describedBy={fieldDescription(id, error)}
         trailing={
           isChecking ? (
             <span className={styles.status}>
@@ -199,12 +193,14 @@ function IdentifierField({
             <span className={styles.available}>
               <Icon name='I072' label='URL is available' />
             </span>
-          ) : liveUrl ? (
+          ) : isLive ? (
             <Button
               label='Open chat'
               iconLeft='I030'
               size='sm'
-              onClick={() => window.open(liveUrl, '_blank', 'noopener,noreferrer')}
+              onClick={() =>
+                window.open(buildChatDeploymentUrl(value), '_blank', 'noopener,noreferrer')
+              }
             />
           ) : undefined
         }
@@ -240,7 +236,6 @@ function PasswordField({
   const [current, setCurrent] = useState<string | null>(null)
   const shown = current ?? value
   const fetchesCurrent = canReveal && Boolean(chatId) && keepsCurrent
-  const hint = keepsCurrent ? 'Leave empty to keep the current password' : undefined
   const fieldError =
     error ?? (canReveal && reveal.isError ? 'Failed to load the current password' : undefined)
 
@@ -268,20 +263,20 @@ function PasswordField({
   }
 
   return (
-    <FieldFrame id={id} label='Password' error={fieldError} hint={hint}>
+    <FieldFrame id={id} label='Password' error={fieldError}>
       <Input
         id={id}
         label='Password'
         type={revealed ? 'text' : 'password'}
         value={shown}
         onChange={change}
-        placeholder={keepsCurrent ? '••••••••' : 'Enter password'}
+        placeholder={keepsCurrent ? 'Leave empty to keep the current password' : 'Enter password'}
         required={!keepsCurrent}
         autoComplete='new-password'
         spellCheck={false}
         disabled={disabled}
         invalid={Boolean(fieldError)}
-        describedBy={fieldDescription(id, fieldError, hint)}
+        describedBy={fieldDescription(id, fieldError)}
         trailing={
           <>
             <Button

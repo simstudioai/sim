@@ -2,19 +2,19 @@
 .dialog {
   position: fixed;
   inset: 0;
-  inline-size: calc(100% - var(--spacing-32));
+  inline-size: calc(100% - 2 * var(--padding-dialog));
   max-inline-size: none;
-  block-size: calc(100dvh - var(--spacing-32) * 2);
+  block-size: calc(100dvh - 2 * var(--padding-dialog));
   max-block-size: none;
   margin: auto;
   padding: 0;
   overflow: hidden;
   border: 0;
   border-radius: var(--radius-dialog);
-  color: var(--ui-ink);
+  color: var(--color-text);
 }
 .dialog::backdrop {
-  background: var(--ui-scrim);
+  background: var(--color-scrim);
 }
 .layout {
   display: flex;
@@ -27,38 +27,44 @@
   flex: none;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--spacing-16);
-  padding: var(--ui-dialog-inset) var(--ui-dialog-inset) 0;
+  gap: var(--gap-icon);
+  padding: var(--padding-dialog) var(--padding-dialog) 0;
 }
+.title {
+  margin: 0;
+  font: var(--font-weight-medium) var(--text-lg) / var(--leading-lg) var(--font-sans);
+  letter-spacing: var(--tracking-tight);
+}
+/* The pickers' labels sit on the dialog's text edge and their surfaces reach past it. */
 .toolbar {
   display: flex;
   flex: none;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--ui-action-gap);
-  padding: var(--spacing-8) var(--ui-dialog-inset);
-  border-block-end: var(--spacing-stroke-hairline) solid var(--ui-border);
+  gap: var(--gap-item);
+  padding: var(--padding-control);
+  border-block-end: var(--stroke-border) solid var(--color-subtle);
 }
 .arrow {
   display: inline-flex;
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 .counts {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--spacing-12);
-  margin-inline-start: auto;
-  color: var(--ui-secondary);
+  gap: var(--gap-form);
+  margin-inline: auto var(--padding-control);
+  color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
 }
 .counts [data-kind="added"] {
-  color: var(--status-success);
+  color: var(--color-success);
 }
 .counts [data-kind="changed"] {
-  color: var(--status-warning);
+  color: var(--color-warning);
 }
 .counts [data-kind="removed"] {
-  color: var(--control-danger);
+  color: var(--color-destructive);
 }
 .body {
   display: flex;
@@ -67,7 +73,7 @@
 }
 .failure {
   margin: auto;
-  padding: var(--ui-dialog-inset);
+  padding: var(--padding-dialog);
 }
 .split {
   display: flex;
@@ -82,26 +88,26 @@
 }
 .list {
   flex: none;
-  inline-size: min(calc(var(--spacing-320) + var(--spacing-128)), 45%);
+  inline-size: min(var(--width-xl), 45%);
   overflow-y: auto;
   overscroll-behavior: contain;
-  border-inline-start: var(--spacing-stroke-hairline) solid var(--ui-border);
-  background: var(--ui-canvas);
+  border-inline-start: var(--stroke-border) solid var(--color-subtle);
+  background: var(--color-background);
 }
 .identical {
   display: flex;
   align-items: center;
   justify-content: center;
   block-size: 100%;
-  padding: var(--spacing-24);
-  color: var(--ui-secondary);
+  padding: var(--padding-dialog);
+  color: var(--color-text-muted);
   text-align: center;
 }
 .changeList {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-16);
-  padding: var(--ui-dialog-inset);
+  gap: var(--gap-section);
+  padding: var(--padding-dialog);
 }
 .section,
 .sectionBody,
@@ -111,43 +117,43 @@
   min-inline-size: 0;
 }
 .section {
-  gap: var(--spacing-8);
+  gap: var(--gap-icon);
 }
 .sectionTitle {
   margin: 0;
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 .sectionBody {
-  gap: var(--spacing-8);
+  gap: var(--gap-icon);
 }
 .namedRows {
-  gap: var(--ui-stack-gap);
+  gap: var(--gap-item);
 }
 .card {
   min-inline-size: 0;
-  border: var(--spacing-stroke-default) solid var(--ui-border);
+  border: var(--stroke-border) solid var(--color-subtle);
   border-radius: var(--radius-control);
-  background: var(--ui-reading);
+  background: var(--color-background);
 }
 .card[data-selected] {
-  border-color: var(--ui-strong);
+  border-color: var(--color-text);
 }
 .cardHeader {
   display: flex;
   align-items: center;
-  gap: var(--ui-row-gap);
+  gap: var(--gap-icon);
   inline-size: 100%;
-  min-block-size: var(--spacing-40);
-  padding: var(--spacing-8) var(--spacing-12);
+  min-block-size: var(--size-control-lg);
+  padding: var(--padding-control);
   border: 0;
   border-radius: var(--radius-control);
   background: none;
-  color: var(--ui-ink);
+  color: var(--color-text);
   text-align: start;
   cursor: pointer;
 }
 .cardHeader:hover {
-  background: var(--ui-hover);
+  background: var(--color-subtle);
 }
 .cardTitle {
   display: flex;
@@ -157,35 +163,35 @@
 .chevron {
   display: inline-flex;
   flex: none;
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 .cardBody {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-16);
-  padding: var(--spacing-4) var(--spacing-12) var(--spacing-12);
+  gap: var(--gap-section);
+  padding: var(--gap-item) var(--padding-control) var(--padding-control);
 }
 .moves {
   display: flex;
   flex-direction: column;
-  gap: var(--ui-stack-gap);
+  gap: var(--gap-item);
 }
 .fieldChange {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-field-label-gap);
+  gap: var(--gap-icon);
   min-inline-size: 0;
 }
 .fieldLabel {
-  color: var(--ui-ink);
+  color: var(--color-text);
 }
 .muted {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 .namedRow {
   display: flex;
   align-items: center;
-  gap: var(--spacing-8);
+  gap: var(--gap-icon);
   min-inline-size: 0;
 }
 .namedText {
@@ -193,54 +199,54 @@
   min-inline-size: 0;
 }
 .namedRow[data-kind="removed"] .namedText {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 .sign {
   flex: none;
-  inline-size: var(--spacing-12);
+  inline-size: var(--size-icon-sm);
   font-family: var(--font-mono);
   text-align: center;
   user-select: none;
 }
 :is(.namedRow, .line, tr)[data-kind="added"] .sign,
 tr[data-kind="added"] .signCell {
-  color: var(--status-success);
+  color: var(--color-success);
 }
 :is(.namedRow, .line, tr)[data-kind="removed"] .sign,
 tr[data-kind="removed"] .signCell {
-  color: var(--control-danger);
+  color: var(--color-destructive);
 }
 .namedRow[data-kind="changed"] .sign {
-  color: var(--status-warning);
+  color: var(--color-warning);
 }
 .code {
   display: flex;
   flex-direction: column;
   min-inline-size: 0;
-  padding-block: var(--spacing-4);
+  padding-block: var(--gap-item);
   overflow: hidden;
-  border: var(--spacing-stroke-default) solid var(--ui-border);
+  border: var(--stroke-border) solid var(--color-subtle);
   border-radius: var(--radius-control);
-  background: var(--ui-canvas);
+  background: var(--color-background);
 }
 .foldAll {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--spacing-8);
-  padding-inline: var(--spacing-8);
-  color: var(--ui-secondary);
+  gap: var(--gap-icon);
+  padding-inline: var(--padding-control);
+  color: var(--color-text-muted);
 }
 .line {
   display: flex;
-  gap: var(--spacing-8);
-  padding-inline: var(--spacing-8);
+  gap: var(--gap-icon);
+  padding-inline: var(--padding-control);
 }
 .line[data-kind="context"] {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 .line[data-kind="added"] {
-  background: var(--status-success-soft);
+  background: var(--color-success-soft);
 }
 .line[data-kind="removed"] {
   background: var(--control-danger-soft);
@@ -252,59 +258,59 @@ tr[data-kind="removed"] .signCell {
   overflow-wrap: anywhere;
 }
 .line[data-kind="added"] [data-changed] {
-  border-radius: var(--radius-2);
-  background: var(--status-success-soft);
+  border-radius: var(--radius-control-sm);
+  background: var(--color-success-soft);
   text-decoration: underline;
 }
 .line[data-kind="removed"] [data-changed] {
-  border-radius: var(--radius-2);
+  border-radius: var(--radius-control-sm);
   background: var(--control-danger-soft);
   text-decoration: underline;
 }
 .fold {
   display: flex;
   align-items: center;
-  gap: var(--spacing-8);
-  min-block-size: var(--spacing-24);
-  padding-inline: var(--spacing-8);
+  gap: var(--gap-icon);
+  min-block-size: var(--size-control-sm);
+  padding-inline: var(--padding-control);
   border: 0;
   background: none;
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
   text-align: start;
   cursor: pointer;
 }
 .fold:hover {
-  background: var(--ui-hover);
-  color: var(--ui-ink);
+  background: var(--color-subtle);
+  color: var(--color-text);
 }
 .oversized {
-  padding: var(--spacing-4) var(--spacing-8);
-  color: var(--ui-secondary);
+  padding: var(--gap-item) var(--padding-control);
+  color: var(--color-text-muted);
 }
 .inlineDiff {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .inlineDiff [data-kind="added"] {
-  border-radius: var(--radius-2);
-  background: var(--status-success-soft);
+  border-radius: var(--radius-control-sm);
+  background: var(--color-success-soft);
 }
 .inlineDiff [data-kind="removed"] {
-  border-radius: var(--radius-2);
+  border-radius: var(--radius-control-sm);
   background: var(--control-danger-soft);
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 .pair {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--spacing-8);
+  gap: var(--gap-icon);
   min-inline-size: 0;
 }
 .valueChip {
   display: inline-flex;
   align-items: flex-start;
-  gap: var(--spacing-6);
+  gap: var(--gap-icon);
   min-inline-size: 0;
 }
 .chipSign {
@@ -312,23 +318,23 @@ tr[data-kind="removed"] .signCell {
   font-family: var(--font-mono);
 }
 .valueChip[data-kind="added"] .chipSign {
-  color: var(--status-success);
+  color: var(--color-success);
 }
 .valueChip[data-kind="removed"] .chipSign {
-  color: var(--control-danger);
+  color: var(--color-destructive);
 }
 .chip {
   min-inline-size: 0;
-  padding-inline: var(--spacing-6);
-  border-radius: var(--ui-control-radius);
-  background: var(--ui-hover);
+  padding-inline: var(--padding-control);
+  border-radius: var(--radius-control);
+  background: var(--color-subtle);
   overflow-wrap: anywhere;
 }
 .structured {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--spacing-8);
+  gap: var(--gap-icon);
   min-inline-size: 0;
 }
 .table {
@@ -337,43 +343,43 @@ tr[data-kind="removed"] .signCell {
   border-collapse: collapse;
 }
 .table th {
-  padding: var(--spacing-4) var(--spacing-8);
-  color: var(--ui-secondary);
+  padding: var(--gap-item) var(--padding-control);
+  color: var(--color-text-muted);
   text-align: start;
 }
 .table td {
-  padding: var(--spacing-4) var(--spacing-8);
+  padding: var(--gap-item) var(--padding-control);
   vertical-align: top;
-  border-block-start: var(--spacing-stroke-hairline) solid var(--ui-divider);
+  border-block-start: var(--stroke-border) solid var(--color-subtle);
 }
 .table tr[data-kind="added"] {
-  background: var(--status-success-soft);
+  background: var(--color-success-soft);
 }
 .table tr[data-kind="removed"] {
   background: var(--control-danger-soft);
 }
 .signCell {
-  inline-size: var(--spacing-32);
+  inline-size: calc(var(--size-icon-sm) + 2 * var(--padding-control));
   font-family: var(--font-mono);
 }
 .readableList {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-8);
+  gap: var(--gap-icon);
   margin: 0;
-  padding-inline-start: var(--spacing-16);
+  padding-inline-start: var(--padding-dialog);
 }
 .readableFields {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-8);
+  gap: var(--gap-icon);
   margin: 0;
 }
 .readableField {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
-  align-items: start;
-  gap: var(--spacing-8);
+  align-items: baseline;
+  gap: var(--gap-icon);
 }
 .readableField dt {
   overflow-wrap: anywhere;

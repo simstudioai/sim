@@ -105,7 +105,6 @@ export function ModelFallbackList({
       action={
         readOnly ? undefined : (
           <Button
-            size='sm'
             iconLeft='I074'
             disabled={rows.length >= MAX_FALLBACK_MODELS}
             disabledReason={`Up to ${MAX_FALLBACK_MODELS} fallback models`}

@@ -1,6 +1,0 @@
-.fields {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ui-section-gap);
-  min-inline-size: 0;
-}

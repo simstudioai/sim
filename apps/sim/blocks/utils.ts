@@ -1091,7 +1091,6 @@ export const TABLE_OUTPUT_COLUMNS_SUBBLOCK: SubBlockConfig = {
   selectorKey: 'table.outputColumns',
   multiSelect: true,
   searchable: true,
-  preserveLabelCase: true,
   placeholder: 'All columns',
   description: 'Only include these columns in each returned row. Leave empty for all columns.',
   dependsOn: { any: ['tableSelector', 'manualTableId'] },

@@ -1261,7 +1261,7 @@ export const ClickUpBlock: BlockConfig = {
       condition: {
         field: 'operation',
         value: ['get_time_entries'],
-        and: { field: 'timeLocationType', value: 'none', not: true },
+        and: { field: 'timeLocationType', value: ['task', 'list', 'folder', 'space'] },
       },
     },
     {

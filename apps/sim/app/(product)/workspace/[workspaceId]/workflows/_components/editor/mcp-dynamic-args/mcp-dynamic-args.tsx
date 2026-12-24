@@ -382,7 +382,7 @@ export function McpDynamicArgs({
     const jsonText = toDisplayText(isPreview ? previewValue : toolArgs)
     return (
       <div className={styles.param}>
-        <span className={styles.label} data-type='T059'>
+        <span className={styles.label} data-type='T043'>
           JSON arguments
         </span>
         <LongInput
@@ -438,7 +438,7 @@ export function McpDynamicArgs({
       {properties.map(([paramName, paramSchema]) => (
         <div key={paramName} className={styles.param}>
           {getInputType(paramSchema) !== 'switch' && (
-            <span className={styles.label} data-type='T059'>
+            <span className={styles.label} data-type='T043'>
               {formatParameterLabel(paramName)}
               {required.has(paramName) && <span aria-label='required'> *</span>}
             </span>

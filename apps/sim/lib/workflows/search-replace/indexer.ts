@@ -41,7 +41,7 @@ import {
   buildSubBlockValues,
   isSubBlockFeatureEnabled,
   isSubBlockHidden,
-  isSubBlockVisibleForMode,
+  isSubBlockShownInEditor,
   isSubBlockVisibleForTriggerMode,
   normalizeDependencyValue,
   parseDependsOn,
@@ -1189,9 +1189,8 @@ function isSearchSubBlockVisibleForMode({
     return false
   }
 
-  return isSubBlockVisibleForMode(
+  return isSubBlockShownInEditor(
     subBlockConfig as SubBlockConfig,
-    Boolean(block.advancedMode),
     canonicalIndex,
     subBlockValues,
     canonicalModes

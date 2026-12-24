@@ -7,5 +7,5 @@
 }
 
 .picker[data-search-match] {
-  box-shadow: 0 0 0 var(--spacing-stroke-focus) var(--status-warning);
+  box-shadow: 0 0 0 var(--stroke-focus) var(--color-warning);
 }

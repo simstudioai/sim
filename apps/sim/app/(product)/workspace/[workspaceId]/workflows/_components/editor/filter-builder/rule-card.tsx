@@ -38,7 +38,7 @@ export function RuleCard({
   const bodyId = useId()
   const heading = (
     <>
-      <span className={styles.title} data-type='T059'>
+      <span className={styles.title} data-type='T043'>
         {title}
       </span>
       {detail && (

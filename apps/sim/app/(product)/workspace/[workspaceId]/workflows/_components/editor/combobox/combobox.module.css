@@ -10,18 +10,14 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   min-inline-size: 0;
-  border: var(--spacing-stroke-default) solid var(--ui-border);
+  border: var(--stroke-border) solid var(--color-subtle);
   border-radius: var(--radius-control);
-  background: var(--ui-reading);
-  color: var(--ui-ink);
+  background: var(--color-background);
+  color: var(--color-text);
 }
 
 .frame[data-leading] {
   grid-template-columns: auto minmax(0, 1fr) auto;
-}
-
-.frame:not([data-disabled]):hover {
-  border-color: var(--control-hover-border);
 }
 
 .frame[data-disabled] {
@@ -37,15 +33,15 @@
   grid-row: 1;
   display: flex;
   align-items: center;
-  padding-inline-start: var(--spacing-8);
+  padding-inline-start: var(--padding-control);
 }
 
 .input,
 .overlay {
   grid-row: 1;
   min-inline-size: 0;
-  block-size: calc(var(--spacing-app-chip) - 2 * var(--spacing-stroke-default));
-  padding-inline: var(--spacing-8);
+  block-size: calc(var(--size-control) - 2 * var(--stroke-border));
+  padding-inline: var(--padding-control);
 }
 
 .input {
@@ -55,7 +51,7 @@
   border: 0;
   background: transparent;
   color: transparent;
-  caret-color: var(--ui-ink);
+  caret-color: var(--color-text);
   outline: none;
   scrollbar-width: none;
 }
@@ -73,7 +69,7 @@
 .frame[data-leading] .input,
 .frame[data-leading] .overlay {
   grid-column: 2;
-  padding-inline-start: var(--spacing-field-label-gap);
+  padding-inline-start: var(--gap-icon);
 }
 
 .input::-webkit-scrollbar,
@@ -82,7 +78,7 @@
 }
 
 .input::placeholder {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
   opacity: 1;
 }
 
@@ -103,12 +99,8 @@
   grid-column: -2;
   display: flex;
   align-items: center;
-  margin-inline-end: calc(
-    (var(--spacing-app-chip) - var(--spacing-24)) /
-    2 -
-    var(--spacing-stroke-default)
-  );
-  color: var(--ui-secondary);
+  margin-inline-end: calc(var(--inset-control-nested) - var(--stroke-border));
+  color: var(--color-text-muted);
 }
 
 .mark {
@@ -116,8 +108,8 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  inline-size: var(--ui-icon-size);
-  block-size: var(--ui-icon-size);
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
 }
 
 .mark > svg {
@@ -127,10 +119,10 @@
 
 .check {
   display: inline-flex;
-  color: var(--ui-ink);
+  color: var(--color-text);
 }
 
 .detail {
-  margin-inline-start: var(--spacing-8);
-  color: var(--ui-secondary);
+  margin-inline-start: var(--gap-icon);
+  color: var(--color-text-muted);
 }

@@ -1254,21 +1254,6 @@ export function useCollaborativeWorkflow() {
     [undoRedo, addToQueue, activeWorkflowId, session?.user?.id]
   )
 
-  const collaborativeToggleBlockAdvancedMode = useCallback(
-    (id: string) => {
-      const block = useWorkflowStore.getState().blocks[id]
-      if (!block) return
-      const newAdvancedMode = !block.advancedMode
-      executeQueuedOperation(
-        BLOCK_OPERATIONS.UPDATE_ADVANCED_MODE,
-        OPERATION_TARGETS.BLOCK,
-        { id, advancedMode: newAdvancedMode },
-        () => useWorkflowStore.getState().setBlockAdvancedMode(id, newAdvancedMode)
-      )
-    },
-    [executeQueuedOperation]
-  )
-
   const collaborativeSetBlockErrorEnabled = useCallback(
     (id: string, errorEnabled: boolean) => {
       executeQueuedOperation(
@@ -2208,7 +2193,6 @@ export function useCollaborativeWorkflow() {
     collaborativeUpdateBlockName,
     collaborativeBatchToggleBlockEnabled,
     collaborativeBatchUpdateParent,
-    collaborativeToggleBlockAdvancedMode,
     collaborativeSetBlockErrorEnabled,
     collaborativeSetBlockRetry,
     collaborativeSetBlockCanonicalMode,

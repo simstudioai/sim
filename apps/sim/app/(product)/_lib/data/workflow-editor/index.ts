@@ -1,6 +1,5 @@
 export {
   buildCanonicalIndex,
-  evaluateSubBlockCondition,
   isCanonicalPair,
   resolveCanonicalMode,
 } from '@sim/workflow-code/catalog/canonical-index'
@@ -26,7 +25,6 @@ export { WORKFLOW_SEARCH_SUBFLOW_FIELD_IDS } from '@/lib/workflows/search-replac
 export {
   buildSubBlockValues,
   getCanonicalSubBlocksForSurface,
-  hasAdvancedValues,
   isStandaloneAdvancedMode,
 } from '@/lib/workflows/subblocks/visibility'
 export { useWorkflowPreviewState } from '@/app/(product)/_lib/data/workflow-editor/preview-state'
@@ -40,7 +38,6 @@ export {
 } from '@/app/(product)/_lib/data/workflow-editor/use-canonical-sub-block-value'
 export { DependencyBlockTypeProvider } from '@/app/(product)/_lib/data/workflow-editor/use-dependency-block-type'
 export { useDependsOnGate } from '@/app/(product)/_lib/data/workflow-editor/use-depends-on-gate'
-export { useEditorBlockProperties } from '@/app/(product)/_lib/data/workflow-editor/use-editor-block-properties'
 export { useEditorSubblockLayout } from '@/app/(product)/_lib/data/workflow-editor/use-editor-subblock-layout'
 export { useFetchedOptions } from '@/app/(product)/_lib/data/workflow-editor/use-fetched-options'
 export { useMcpBlockConfig } from '@/app/(product)/_lib/data/workflow-editor/use-mcp-block-config'

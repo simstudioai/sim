@@ -96,19 +96,19 @@ export function FieldChangeRow({
 
   return (
     <div className={styles.fieldChange}>
-      <span className={styles.fieldLabel} data-type='T059'>
+      <span className={styles.fieldLabel} data-type='T043'>
         {label}
       </span>
       {before && after && (
         <StructuredValueDiff before={before} after={after} config={config} label={label} />
       )}
       {kind === 'secret' && (
-        <span className={styles.muted} data-type='T060'>
+        <span className={styles.muted} data-type='T043'>
           {isBlankValue(oldValue) ? 'Set' : isBlankValue(newValue) ? 'Cleared' : 'Value changed'}
         </span>
       )}
       {sameDisplayValue && (
-        <span className={styles.muted} data-type='T060'>
+        <span className={styles.muted} data-type='T043'>
           Value changed
         </span>
       )}

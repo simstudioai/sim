@@ -268,20 +268,13 @@ export function VariablesPanel() {
 
   return (
     <section className={styles.panel} aria-label='Variables'>
-      <header className={styles.header}>
-        <h2 className={styles.title} data-type='T059'>
-          Variables
-        </h2>
-        <Button
-          label='Add variable'
-          iconLeft='I074'
-          size='sm'
-          disabled={readOnly || !activeWorkflowId}
-          onClick={addVariable}
-        />
-      </header>
+      <div className={styles.actions}>
+        <Button iconLeft='I074' disabled={readOnly || !activeWorkflowId} onClick={addVariable}>
+          Add variable
+        </Button>
+      </div>
       {workflowVariables.length === 0 ? (
-        <div className={styles.emptyFrame}>
+        <div className={styles.empty}>
           <EmptyState title='No variables yet' />
         </div>
       ) : (

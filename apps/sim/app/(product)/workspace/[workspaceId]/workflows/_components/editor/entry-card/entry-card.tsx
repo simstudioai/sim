@@ -38,7 +38,7 @@ export function EntryCard({
     <div role='group' aria-label={label} className={styles.entry}>
       <div className={styles.header}>
         <FoldToggle open={!collapsed} controls={bodyId} onToggle={onToggle}>
-          <span className={styles.title} data-type='T060'>
+          <span className={styles.title} data-type='T043'>
             {title}
           </span>
           {typeTag && (

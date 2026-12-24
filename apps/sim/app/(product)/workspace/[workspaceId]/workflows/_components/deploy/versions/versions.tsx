@@ -37,9 +37,9 @@ function versionState(version: DeploymentVersion) {
 
 const COLUMNS = [
   { key: 'version', label: 'Version', kind: 'text', primary: true },
-  { key: 'status', label: 'Status', kind: 'status', width: 'compact' },
+  { key: 'status', label: 'Status', kind: 'status' },
   { key: 'deployedBy', label: 'Deployed by', kind: 'text', dropOrder: 1 },
-  { key: 'deployed', label: 'Deployed', kind: 'text' },
+  { key: 'deployed', label: 'Deployed', kind: 'text', width: 'compact' },
 ] as const
 
 interface RenameState {
@@ -184,7 +184,9 @@ export function Versions({
   return (
     <>
       {renameError && <InlineNotice intent='danger' message={renameError} />}
-      <DataTable title='Versions' titleHidden columns={COLUMNS} rows={rows} />
+      <div className={styles.table}>
+        <DataTable title='Versions' titleHidden columns={COLUMNS} rows={rows} />
+      </div>
     </>
   )
 }

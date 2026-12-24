@@ -6,22 +6,21 @@
   min-inline-size: 0;
 }
 
+/* The block's name on the panel's text edge; its buttons reach `--padding-control` past the other. */
 .header {
   display: flex;
   flex: none;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--ui-row-gap);
-  min-block-size: var(--spacing-40);
-  padding-inline: var(--spacing-12) var(--spacing-8);
-  border-block-end: var(--spacing-stroke-default) solid var(--ui-divider);
+  gap: var(--gap-icon);
+  block-size: var(--size-control);
+  padding-inline: var(--padding-dialog) var(--padding-control);
 }
 
 .identity {
   display: flex;
   flex: 1;
   align-items: center;
-  gap: var(--ui-row-gap);
+  gap: var(--gap-icon);
   min-inline-size: 0;
 }
 
@@ -29,7 +28,7 @@
   display: flex;
   flex: 1;
   min-inline-size: 0;
-  color: var(--ui-ink);
+  color: var(--color-text);
   cursor: pointer;
   user-select: none;
 }
@@ -40,7 +39,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--ui-ink);
+  color: var(--color-text);
   outline: none;
 }
 
@@ -48,42 +47,42 @@
   display: flex;
   flex: none;
   align-items: center;
-  gap: var(--ui-action-gap);
+  gap: var(--gap-item);
 }
 
 .lock {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  inline-size: var(--spacing-24);
-  block-size: var(--spacing-24);
-  color: var(--ui-secondary);
+  inline-size: var(--size-control);
+  block-size: var(--size-control);
+  color: var(--color-text-muted);
 }
 
 .body {
   flex: 1;
   min-block-size: 0;
-  padding: var(--spacing-12);
+  padding: var(--gap-form) var(--padding-dialog) var(--padding-dialog);
   overflow-x: hidden;
   overflow-y: auto;
   overflow-anchor: none;
 }
 
-.fields,
-.additional {
+.fields {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-field-stack);
-}
-
-.additional {
-  padding-block-start: var(--spacing-field-stack);
+  gap: var(--gap-form);
 }
 
 .field[data-tight] {
-  margin-block-start: calc(var(--spacing-8) - var(--spacing-field-stack));
+  margin-block-start: calc(var(--gap-icon) - var(--gap-form));
 }
-/* Lands the empty state's text on the header's 12px text edge. */
-.emptyFrame {
-  padding-inline: var(--spacing-12);
+
+/* One line on the panel's text edge, level with the first control of the other tabs. */
+.empty {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-block-size: var(--size-control);
+  padding-inline: var(--padding-dialog);
 }

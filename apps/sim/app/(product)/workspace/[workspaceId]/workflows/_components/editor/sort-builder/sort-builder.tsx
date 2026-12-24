@@ -77,7 +77,7 @@ export function SortBuilder({
     return (
       <RuleList
         action={
-          <Button size='sm' iconLeft='I074' onClick={addRule}>
+          <Button iconLeft='I074' onClick={addRule}>
             Add sort
           </Button>
         }

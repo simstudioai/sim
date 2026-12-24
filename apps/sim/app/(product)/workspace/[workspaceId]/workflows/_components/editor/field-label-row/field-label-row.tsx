@@ -13,18 +13,19 @@ interface FieldLabelRowProps {
 }
 
 /**
- * A field's caption with compact actions at its end, such as Generate or a selector swap. The row
- * holds a 24px action on the caption's 18px line, so a row with actions sits where a bare caption does.
+ * A field's caption with compact actions at its end, such as a selector swap. A small action
+ * centers on the caption's line without growing it, so a row with actions sits where a bare
+ * caption does.
  */
 export function FieldLabelRow({ label, htmlFor, actions }: FieldLabelRowProps) {
   return (
     <div className={styles.row}>
       {htmlFor ? (
-        <label className={styles.label} htmlFor={htmlFor} data-type='T059'>
+        <label className={styles.label} htmlFor={htmlFor} data-type='T043'>
           {label}
         </label>
       ) : (
-        <span className={styles.label} data-type='T059'>
+        <span className={styles.label} data-type='T043'>
           {label}
         </span>
       )}

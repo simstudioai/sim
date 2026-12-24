@@ -47,13 +47,7 @@ export function ApiTab({
   )
 
   if (isLoading) return null
-  if (!isDeployed)
-    return (
-      <EmptyState
-        title='Not deployed'
-        description='Deploy your workflow to call it through the API.'
-      />
-    )
+  if (!isDeployed) return <EmptyState title='Deploy this workflow to call its API' />
 
   const responseMode: ResponseMode = isPublicApi && mode === 'async' ? 'sync' : mode
   const endpoint = `${getBaseUrl()}/api/v2/workflows/${workflowId}/execute`
@@ -96,7 +90,7 @@ export function ApiTab({
           holdOnReselect
         />
       </FieldFrame>
-      <CopyField label='Endpoint' value={endpoint} hint='POST' />
+      <CopyField label='Endpoint (POST)' value={endpoint} />
       <TextAreaField
         label='Headers'
         placeholder='Headers'
@@ -126,12 +120,8 @@ export function ApiTab({
       </FieldFrame>
       {responseMode === 'async' && (
         <>
-          <CopyField
-            label='Status endpoint'
-            value={statusEndpoint}
-            hint='GET, with the run ID the execution returns'
-          />
-          <CopyField label='Usage limits' value={usageEndpoint} hint='GET' />
+          <CopyField label='Status endpoint (GET)' value={statusEndpoint} />
+          <CopyField label='Usage limits (GET)' value={usageEndpoint} />
         </>
       )}
     </>

@@ -119,7 +119,7 @@ export function ChangeList({
 
   if (!summary.hasChanges)
     return (
-      <p className={styles.identical} data-type='T060'>
+      <p className={styles.identical} data-type='T043'>
         These versions are identical
       </p>
     )
@@ -255,12 +255,14 @@ const BlockCard = memo(function BlockCard({
         }}
       >
         <BlockTile blockType={entry.type} size='sm' as='span' />
-        <span className={styles.cardTitle} data-type={selected ? 'T059' : 'T060'}>
+        <span className={styles.cardTitle} data-type='T043'>
           <OverflowText text={humanizeBlockName(entry.name)}>
             {humanizeBlockName(entry.name)}
           </OverflowText>
         </span>
-        <StatusText label={status.label} intent={status.intent} />
+        <span data-type='T052'>
+          <StatusText label={status.label} intent={status.intent} />
+        </span>
         {hasBody && (
           <span className={styles.chevron}>
             <Icon name={open ? 'I051' : 'I032'} />
@@ -270,7 +272,7 @@ const BlockCard = memo(function BlockCard({
       {open && (
         <div className={styles.cardBody}>
           {entry.moved && (
-            <div className={styles.moves} data-type='T060'>
+            <div className={styles.moves} data-type='T043'>
               {entry.moved.into && (
                 <span>
                   Moved into <strong>{humanizeBlockName(entry.moved.into)}</strong>
@@ -297,7 +299,7 @@ const BlockCard = memo(function BlockCard({
           ))}
           {(entry.membership || entry.children.length > 0) && (
             <div className={styles.fieldChange}>
-              <span className={styles.fieldLabel} data-type='T059'>
+              <span className={styles.fieldLabel} data-type='T043'>
                 Blocks inside
               </span>
               <div className={styles.sectionBody}>
@@ -340,7 +342,7 @@ const BlockCard = memo(function BlockCard({
 /** A signed one-line entry: a connection, a variable, or a block entering or leaving a container. */
 function NamedRow({ kind, name }: { kind: SignKind; name: string }) {
   return (
-    <div className={styles.namedRow} data-kind={kind} data-type='T060'>
+    <div className={styles.namedRow} data-kind={kind} data-type='T043'>
       <span className={styles.sign} aria-hidden='true'>
         {DIFF_SIGN[kind]}
       </span>

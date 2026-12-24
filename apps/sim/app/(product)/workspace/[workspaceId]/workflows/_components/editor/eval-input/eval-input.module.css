@@ -1,19 +1,19 @@
 .metrics {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-field-stack);
+  gap: var(--gap-form);
   min-inline-size: 0;
 }
 
 .metric {
   display: flex;
   flex-direction: column;
-  gap: var(--ui-content-gap);
+  gap: var(--gap-form);
   min-inline-size: 0;
 }
 
 .range {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--spacing-8);
+  gap: var(--gap-icon);
 }

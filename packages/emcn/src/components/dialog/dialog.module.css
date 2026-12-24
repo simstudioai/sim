@@ -124,8 +124,9 @@
   flex: 1;
 }
 
+/* A quiet button, so its label sits on the dialog's text edge and its surface reaches past it. */
 .footerStart {
-  margin-inline-end: auto;
+  margin-inline: calc(-1 * var(--padding-control)) auto;
 }
 
 .footerEnd {

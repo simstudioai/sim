@@ -68,7 +68,7 @@ export function AgentThinking({ thinking, isStreaming }: AgentThinkingProps) {
           ref={bodyEdges}
           className={styles.body}
           data-streaming={isStreaming || undefined}
-          data-type='T048'
+          data-type='T043'
           onScroll={(event) => {
             const element = event.currentTarget
             const fromBottom = element.scrollHeight - element.scrollTop - element.clientHeight

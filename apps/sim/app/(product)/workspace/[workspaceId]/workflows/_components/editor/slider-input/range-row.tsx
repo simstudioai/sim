@@ -46,7 +46,7 @@ export function RangeRow({
           onValueChange(integer ? Math.round(next) : next)
         }}
       />
-      <output className={styles.value} data-type='T060' aria-hidden='true'>
+      <output className={styles.value} data-type='T043' aria-hidden='true'>
         {integer ? Math.round(value).toString() : value.toFixed(1)}
       </output>
     </div>

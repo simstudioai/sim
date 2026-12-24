@@ -1,34 +1,30 @@
 .branches {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-field-stack);
+  gap: var(--gap-form);
   min-inline-size: 0;
 }
 
 .branch {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-field-label-gap);
+  gap: var(--gap-icon);
   min-inline-size: 0;
 }
 
 .route {
   position: relative;
   min-inline-size: 0;
-  min-block-size: calc(var(--spacing-20) * 5);
-  border: var(--spacing-stroke-default) solid var(--ui-border);
+  min-block-size: calc(5 * var(--leading-base) + 2 * var(--padding-control));
+  border: var(--stroke-border) solid var(--color-subtle);
   border-radius: var(--radius-control);
-  background: var(--ui-reading);
-  color: var(--ui-ink);
-}
-
-.route:not([data-disabled]):hover {
-  border-color: var(--control-hover-border);
+  background: var(--color-background);
+  color: var(--color-text);
 }
 
 .routeMirror,
 .routeTextarea {
-  padding: var(--spacing-8);
+  padding: var(--padding-control);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -50,13 +46,13 @@
   border: 0;
   background: transparent;
   color: transparent;
-  caret-color: var(--ui-ink);
+  caret-color: var(--color-text);
   outline: none;
   resize: none;
 }
 
 .routeTextarea::placeholder {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
   opacity: 1;
 }
 

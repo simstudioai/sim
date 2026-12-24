@@ -31,7 +31,7 @@ export function WorkflowBlockPreview({ workspaceId, workflowId }: WorkflowBlockP
     )
   return (
     <div className={styles.preview}>
-      <span className={styles.label} data-type='T059'>
+      <span className={styles.label} data-type='T043'>
         Workflow preview
       </span>
       <div className={styles.frame}>

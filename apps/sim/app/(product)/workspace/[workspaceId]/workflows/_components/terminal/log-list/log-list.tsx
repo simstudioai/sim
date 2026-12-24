@@ -154,7 +154,7 @@ const LogRow = memo(function LogRow({
             />
           </span>
         )}
-        <span className={styles.label} data-error={status.error || undefined} data-type='T060'>
+        <span className={styles.label} data-error={status.error || undefined} data-type='T043'>
           <OverflowText text={label}>{label}</OverflowText>
         </span>
         {hasChildren && (

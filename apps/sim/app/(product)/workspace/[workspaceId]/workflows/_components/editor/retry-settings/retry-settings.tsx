@@ -78,7 +78,7 @@ function RetryNumberField({
 }
 
 /**
- * Per-block retry among the additional fields. Turning it off writes `enabled: false` and keeps
+ * A block's retry policy, after its fields. Turning it off writes `enabled: false` and keeps
  * the numbers, so turning it back on restores them.
  */
 export function RetrySettings({ blockId, retry, disabled, onChange }: RetrySettingsProps) {

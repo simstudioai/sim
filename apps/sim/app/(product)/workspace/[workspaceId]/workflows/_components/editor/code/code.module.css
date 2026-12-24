@@ -1,6 +1,6 @@
 .code {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-field-label-gap);
+  gap: var(--gap-icon);
   min-inline-size: 0;
 }

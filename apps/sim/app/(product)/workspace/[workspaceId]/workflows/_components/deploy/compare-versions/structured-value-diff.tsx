@@ -83,13 +83,13 @@ export function StructuredValueDiff({ before, after, config, label }: Structured
   return (
     <div className={styles.structured}>
       {representationChanged && (
-        <span className={styles.muted} data-type='T060'>
+        <span className={styles.muted} data-type='T043'>
           {before.encoding === 'json-text' && after.encoding === 'json-text'
             ? 'Formatting changed'
             : 'Value type changed'}
         </span>
       )}
-      <table className={styles.table} aria-label={`${label} changes`} data-type='T060'>
+      <table className={styles.table} aria-label={`${label} changes`} data-type='T043'>
         {tabular && (
           <thead>
             <tr>

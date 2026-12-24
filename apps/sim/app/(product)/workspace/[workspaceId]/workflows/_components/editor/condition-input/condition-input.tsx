@@ -291,7 +291,9 @@ export function ConditionInput({
       {blocks.map((block, index) => {
         const isElse = !isRouterMode && isElseConditionTitle(block.title)
         const isNextElse = !isRouterMode && isElseConditionTitle(blocks[index + 1]?.title)
-        const title = isRouterMode ? `Route ${index + 1}` : block.title
+        const title = isRouterMode
+          ? `Route ${index + 1}`
+          : `${block.title.charAt(0).toUpperCase()}${block.title.slice(1)}`
         const textareaRef = refFor(block.id)
         const search = getActiveWorkflowSearchHighlight({
           activeSearchTarget,

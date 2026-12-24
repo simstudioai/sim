@@ -11,16 +11,16 @@ The **Loop** container runs its blocks one iteration after another. Use [Paralle
 
 <WorkflowPreview workflow={LOOP_WORKFLOW} height={340} />
 
-Name the container **Process Reviews**, select **For Each**, and set **Collection Items** to your reviews array. Inside, the Agent reads `<loop.currentItem>`. After it finishes, the summary reads `<processreviews.results>`.
+Name the container **Process Reviews**, select **For Each**, and set **Items** to your reviews array. Inside, the Agent reads `<loop.currentItem>`. After it finishes, the summary reads `<processreviews.results>`.
 
 ## Loop types and settings
 
 | Type | Setting | Behavior |
 | --- | --- | --- |
-| **For Loop** | **Loop Iterations** | Run a fixed count. |
-| **For Each** | **Collection Items** | Run once per item in an array or object. |
-| **While Loop** | **While Condition** | Check before each iteration; the body can run zero times. |
-| **Do While Loop** | **While Condition** | Run once, then check whether to repeat. Without a condition, saved fixed-count configuration is used. |
+| **For Loop** | **Iterations** | Run a fixed count. |
+| **For Each** | **Items** | Run once per item in an array or object. |
+| **While Loop** | **While condition** | Check before each iteration; the body can run zero times. |
+| **Do While Loop** | **While condition** | Run once, then check whether to repeat. Without a condition, saved fixed-count configuration is used. |
 
 While conditions are boolean expressions. Calculate updates with Function and assign them with Variables when maintaining a counter:
 

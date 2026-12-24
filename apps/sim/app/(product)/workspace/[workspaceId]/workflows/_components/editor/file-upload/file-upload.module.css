@@ -1,24 +1,24 @@
 .fileUpload {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-8);
+  gap: var(--gap-icon);
   min-inline-size: 0;
 }
 
 .note {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 
 .files {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-8);
+  gap: var(--gap-icon);
   min-inline-size: 0;
 }
 
 .fileSize {
   flex: none;
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 
 .fileStatus {
@@ -26,45 +26,45 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  inline-size: var(--spacing-24);
-  block-size: var(--spacing-24);
-  color: var(--ui-secondary);
+  inline-size: var(--size-control-sm);
+  block-size: var(--size-control-sm);
+  color: var(--color-text-muted);
 }
 
 .progressBlock {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-4);
+  gap: var(--gap-item);
 }
 
 .progress {
   display: block;
   inline-size: 100%;
-  block-size: var(--spacing-4);
+  block-size: var(--size-dot);
   overflow: hidden;
   appearance: none;
   border: 0;
   border-radius: var(--radius-full);
-  background: var(--ui-hover);
-  color: var(--ui-ink);
+  background: var(--color-subtle);
+  color: var(--color-text);
 }
 
 .progress::-webkit-progress-bar {
   border-radius: var(--radius-full);
-  background: var(--ui-hover);
+  background: var(--color-subtle);
 }
 
 .progress::-webkit-progress-value {
   border-radius: var(--radius-full);
-  background: var(--ui-ink);
+  background: var(--color-text);
 }
 
 .progress::-moz-progress-bar {
   border-radius: var(--radius-full);
-  background: var(--ui-ink);
+  background: var(--color-text);
 }
 
 .progressStatus {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
   text-align: center;
 }

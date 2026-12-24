@@ -4,8 +4,8 @@
   min-inline-size: 0;
   overflow: auto;
   overscroll-behavior: none;
-  padding-block: var(--spacing-4);
-  color: var(--ui-ink);
+  padding-block: var(--gap-item);
+  color: var(--color-text);
 }
 
 .viewer[data-wrap] {
@@ -24,31 +24,14 @@
   inline-size: 100%;
 }
 
+/* The numbers start on the output panel's text edge, under its tabs' labels. */
 .gutter {
   flex: none;
-  inline-size: var(--spacing-20);
-  margin-inline-start: var(--spacing-8);
-  padding-inline-end: var(--spacing-2);
-  color: var(--ui-secondary);
-  font-variant-numeric: tabular-nums;
-  text-align: end;
+  margin-inline-start: var(--padding-dialog);
+  padding-inline-end: var(--gap-item);
+  color: var(--color-text-muted);
+  white-space: pre;
   user-select: none;
-}
-
-.gutter[data-digits="3"] {
-  inline-size: var(--spacing-30);
-}
-
-.gutter[data-digits="4"] {
-  inline-size: calc(var(--spacing-36) + var(--spacing-2));
-}
-
-.gutter[data-digits="5"] {
-  inline-size: calc(var(--spacing-44) + var(--spacing-2));
-}
-
-.gutter[data-digits="6"] {
-  inline-size: calc(var(--spacing-52) + var(--spacing-2));
 }
 
 /* The fold control's lane, centring its 16px EMCN action on the 20px line. */
@@ -57,15 +40,15 @@
   flex: none;
   align-items: center;
   justify-content: flex-end;
-  inline-size: var(--spacing-16);
-  block-size: var(--spacing-20);
-  margin-inline-start: var(--spacing-4);
+  inline-size: var(--size-icon);
+  block-size: var(--leading-base);
+  margin-inline-start: var(--gap-item);
 }
 
 .code {
   flex: 1;
   margin: 0;
-  padding-inline: var(--spacing-8);
+  padding-inline: var(--padding-control) var(--padding-dialog);
   font-variant-ligatures: none;
   white-space: pre;
 }
@@ -81,7 +64,7 @@
 .code [data-token~="prolog"],
 .code [data-token~="doctype"],
 .code [data-token~="cdata"] {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 
 .code [data-token~="punctuation"],
@@ -89,7 +72,7 @@
 .code [data-token~="entity"],
 .code [data-token~="url"],
 .code [data-token~="symbol"] {
-  color: var(--ui-ink);
+  color: var(--color-text);
 }
 
 .code [data-token~="property"],
@@ -98,14 +81,14 @@
 .code [data-token~="atrule"],
 .code [data-token~="attr-value"],
 .code [data-token~="keyword"] {
-  color: var(--status-info);
+  color: var(--color-accent);
 }
 
 .code [data-token~="tag"],
 .code [data-token~="boolean"],
 .code [data-token~="number"],
 .code [data-token~="constant"] {
-  color: var(--status-success);
+  color: var(--color-success);
 }
 
 .code [data-token~="string"],
@@ -114,22 +97,22 @@
 .code [data-token~="inserted"],
 .code [data-token~="function"],
 .code [data-token~="class-name"] {
-  color: var(--status-warning);
+  color: var(--color-warning);
 }
 
 .code [data-token~="regex"],
 .code [data-token~="important"],
 .code [data-token~="deleted"] {
-  color: var(--control-danger);
+  color: var(--color-destructive);
 }
 
 .code mark[data-search-match] {
-  border-radius: var(--radius-2);
-  background: var(--status-warning-soft);
+  border-radius: var(--radius-control-sm);
+  background: var(--color-warning-soft);
   color: inherit;
 }
 
 .code mark[data-current] {
-  background: var(--status-warning);
-  color: var(--control-on-solid);
+  background: var(--color-warning);
+  color: var(--color-background);
 }

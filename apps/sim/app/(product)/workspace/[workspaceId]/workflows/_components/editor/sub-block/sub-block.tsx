@@ -6,6 +6,7 @@ import { workspacePath } from '@/lib/navigation/paths'
 import {
   buildSubBlockValues,
   isFieldRequired,
+  isStandaloneAdvancedMode,
   type SubBlockConfig,
   useDependsOnGate,
   useWebhookManagement,
@@ -147,8 +148,7 @@ function stopCanvasDrag(event: MouseEvent<HTMLDivElement>) {
 
 /**
  * One configurable field of a block: its label row (required mark, JSON validity, webhook copy,
- * AI generate, linked resource, basic/advanced swap) above the input its `type` names, gated by
- * `dependsOn`.
+ * linked resource, basic/advanced swap) above the input its `type` names, gated by `dependsOn`.
  */
 function SubBlockComponent({
   blockId,
@@ -180,6 +180,9 @@ function SubBlockComponent({
         ? buildSubBlockValues(subBlockValues)
         : undefined
   const contextValues = dependencyContext ?? (isPreview ? subBlockValues : undefined)
+  // Only half of a pair has a toggle, so an advanced field without one stands alone. The block never
+  // asks for it, so looking at it stores nothing.
+  const savesDefault = Boolean(canonicalToggle) || !isStandaloneAdvancedMode(config.mode)
 
   const { finalDisabled: isDisabled } = useDependsOnGate(blockId, config, {
     disabled,
@@ -245,6 +248,7 @@ function SubBlockComponent({
             config={config}
             options={config.options}
             defaultValue={textDefault(config)}
+            savesDefault={savesDefault}
             placeholder={config.placeholder}
             isPreview={isPreview}
             previewValue={previewValue}
@@ -254,7 +258,6 @@ function SubBlockComponent({
             selectorExcludeSelf={config.selectorExcludeSelf}
             dependsOn={config.dependsOn}
             searchable={config.searchable}
-            preserveLabelCase={config.preserveLabelCase}
           />
         )
       case 'table-selector':
@@ -274,6 +277,7 @@ function SubBlockComponent({
             subBlockId={config.id}
             options={config.options}
             defaultValue={textDefault(config)}
+            savesDefault={savesDefault}
             placeholder={config.placeholder}
             isPreview={isPreview}
             previewValue={previewValue}
@@ -697,7 +701,7 @@ function SubBlockComponent({
       case 'modal':
         if (config.modalId !== 'slack-setup-wizard')
           return (
-            <p className={styles.unknown} data-type='T060'>
+            <p className={styles.unknown} data-type='T043'>
               Unknown modal: {String(config.modalId)}
             </p>
           )
@@ -735,7 +739,7 @@ function SubBlockComponent({
         )
       default:
         return (
-          <p className={styles.unknown} data-type='T060'>
+          <p className={styles.unknown} data-type='T043'>
             Unknown input type: {config.type}
           </p>
         )

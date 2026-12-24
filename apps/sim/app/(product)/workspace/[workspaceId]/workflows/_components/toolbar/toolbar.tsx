@@ -11,13 +11,13 @@ import {
   useRef,
   useState,
 } from 'react'
-import { Button } from '@sim/emcn/button'
 import { ControlRow } from '@sim/emcn/button/control-row'
-import { Collapsible } from '@sim/emcn/collapsible'
+import { EmptyState } from '@sim/emcn/empty-state'
 import { Icon } from '@sim/emcn/icon'
 import { ContextMenu, type MenuAction } from '@sim/emcn/menu'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { SearchField } from '@sim/emcn/search-field'
+import { Section } from '@sim/emcn/section'
 import { useRouter } from 'next/navigation'
 import { RequestAccessModal } from '@/app/(product)/_components/request-access-modal/request-access-modal'
 import { BlockTile } from '@/app/(product)/_components/workspace/workflows/canvas/block-tile/block-tile'
@@ -46,6 +46,8 @@ import { compareText } from '@/app/(product)/_lib/shared/time'
 import type { DragItemInfo } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/toolbar/drag-preview'
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/toolbar/toolbar.module.css'
 import { useToolbarItemInteractions } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/toolbar/use-toolbar-item-interactions'
+
+const NO_MATCH = 'No matching blocks'
 
 interface BlockItem {
   name: string
@@ -308,19 +310,8 @@ function getTools(overlayVersion: number): BlockItem[] {
   return ensureBlockCaches().tools
 }
 
-interface SectionInfoProps {
-  /** What the section holds, shown on hover and focus and read as the button's name. */
-  description: string
-}
-
-/** The section's explanation behind an info glyph, as the legacy section headers carried it. */
-function SectionInfo({ description }: SectionInfoProps) {
-  return <Button size='sm' iconLeft='I047' label={description} />
-}
-
 interface ToolbarSectionProps {
   label: string
-  tooltip?: string
   sectionKey: ToolbarSectionKey
   items: BlockItem[]
   isTrigger: boolean
@@ -335,7 +326,6 @@ interface ToolbarSectionProps {
 
 const ToolbarSection = memo(function ToolbarSection({
   label,
-  tooltip,
   sectionKey,
   items,
   isTrigger,
@@ -352,29 +342,20 @@ const ToolbarSection = memo(function ToolbarSection({
   if (items.length === 0) return null
 
   return (
-    <Collapsible
-      label={label}
-      open={expanded}
-      onOpenChange={toggle}
-      actions={tooltip ? <SectionInfo description={tooltip} /> : undefined}
-    >
-      {expanded && (
-        <div className={styles.items}>
-          {items.map((item, index) => (
-            <ToolbarItem
-              key={item.type}
-              item={item}
-              isTrigger={isTrigger}
-              onDragStart={onDragStart}
-              onClick={onItemClick}
-              onAddToCanvas={onAddToCanvas}
-              onViewDocumentation={onViewDocumentation}
-              itemRef={getItemRef(index)}
-            />
-          ))}
-        </div>
-      )}
-    </Collapsible>
+    <Section label={label} collapse={{ open: expanded, onOpenChange: toggle }} empty={NO_MATCH}>
+      {items.map((item, index) => (
+        <ToolbarItem
+          key={item.type}
+          item={item}
+          isTrigger={isTrigger}
+          onDragStart={onDragStart}
+          onClick={onItemClick}
+          onAddToCanvas={onAddToCanvas}
+          onViewDocumentation={onViewDocumentation}
+          itemRef={getItemRef(index)}
+        />
+      ))}
+    </Section>
   )
 })
 
@@ -394,9 +375,9 @@ export interface ToolbarRef {
 }
 
 /**
- * Toolbar component displaying triggers, blocks, and tools in a single scrollable
- * view with three collapsible sections. Each section is independently expandable
- * and its state is persisted across reloads.
+ * Every block a workflow can hold, in one scrolling list under a search: triggers, core blocks,
+ * the organization's custom blocks, integrations, then the blocks that need access. Each section
+ * folds on its own, and what is folded is remembered across reloads.
  *
  * @param props - Component props
  * @param props.isActive - Whether the toolbar tab is currently active
@@ -473,6 +454,7 @@ export const Toolbar = memo(
     const expandedSections = useToolbarStore((state) => state.expandedSections)
     const setSectionExpanded = useToolbarStore((state) => state.setSectionExpanded)
 
+    const [restrictedOpen, setRestrictedOpen] = useState(true)
     const [isSearchActive, setIsSearchActive] = useState(false)
     const [searchQuery, setSearchQuery] = useState('')
     /** Leaving the tab clears the search, so the next visit opens on the full palette. */
@@ -636,6 +618,15 @@ export const Toolbar = memo(
       tools: isSearching ? filteredTools.length > 0 : expandedSections.tools,
     }
 
+    const isRestrictedOpen = isSearching || restrictedOpen
+    const hasMatches =
+      filteredTriggers.length +
+        filteredBlocks.length +
+        filteredCustomBlocks.length +
+        filteredTools.length +
+        filteredRestrictedItems.length >
+      0
+
     const handleSectionToggle = useCallback(
       (key: ToolbarSectionKey) => {
         if (isSearching) return
@@ -643,6 +634,10 @@ export const Toolbar = memo(
       },
       [isSearching, expandedSections, setSectionExpanded]
     )
+
+    const handleRestrictedToggle = (open: boolean) => {
+      if (!isSearching) setRestrictedOpen(open)
+    }
 
     const focusSearch = useCallback(() => {
       setIsSearchActive(true)
@@ -825,21 +820,19 @@ export const Toolbar = memo(
         data-search-active={isSearchActive ? 'true' : 'false'}
         className={styles.root}
       >
-        <div className={styles.header}>
-          <div
-            ref={searchRef}
-            className={styles.search}
-            onFocus={handleSearchFocus}
-            onBlur={handleSearchBlur}
-          >
-            <SearchField
-              variant='quiet'
-              label='Search toolbar'
-              placeholder='Search blocks…'
-              value={searchQuery}
-              onValueChange={setSearchQuery}
-            />
-          </div>
+        <div
+          ref={searchRef}
+          className={styles.search}
+          onFocus={handleSearchFocus}
+          onBlur={handleSearchBlur}
+        >
+          <SearchField
+            variant='quiet'
+            label='Search blocks'
+            placeholder='Search blocks…'
+            value={searchQuery}
+            onValueChange={setSearchQuery}
+          />
         </div>
 
         {requestedBlock && workspaceId && (
@@ -860,7 +853,6 @@ export const Toolbar = memo(
         <div ref={listEdges} className={styles.list}>
           <ToolbarSection
             label='Triggers'
-            tooltip='Events that start a workflow'
             sectionKey='triggers'
             items={filteredTriggers}
             isTrigger={true}
@@ -888,7 +880,6 @@ export const Toolbar = memo(
           {allCustomBlocks.length > 0 && (
             <ToolbarSection
               label='Custom blocks'
-              tooltip='Workflows published as blocks in your organization'
               sectionKey='customBlocks'
               items={filteredCustomBlocks}
               isTrigger={false}
@@ -915,28 +906,29 @@ export const Toolbar = memo(
             onViewDocumentation={handleViewDocumentation}
           />
           {filteredRestrictedItems.length > 0 && (
-            <Collapsible
+            <Section
               label='Access required'
-              initiallyOpen
-              actions={
-                <SectionInfo description='Ask your organization admin for access to these blocks' />
-              }
+              collapse={{ open: isRestrictedOpen, onOpenChange: handleRestrictedToggle }}
+              empty={NO_MATCH}
             >
-              <div className={styles.items}>
-                {filteredRestrictedItems.map((item, index) => (
-                  <ToolbarItem
-                    key={`${item.section}-${item.type}`}
-                    item={item}
-                    isTrigger={item.section === 'triggers'}
-                    onDragStart={handleDragStart}
-                    onClick={handleRequestItemClick}
-                    onAddToCanvas={handleContextMenuAddToCanvas}
-                    onViewDocumentation={handleViewDocumentation}
-                    itemRef={getRestrictedRefCallback(index)}
-                  />
-                ))}
-              </div>
-            </Collapsible>
+              {filteredRestrictedItems.map((item, index) => (
+                <ToolbarItem
+                  key={`${item.section}-${item.type}`}
+                  item={item}
+                  isTrigger={item.section === 'triggers'}
+                  onDragStart={handleDragStart}
+                  onClick={handleRequestItemClick}
+                  onAddToCanvas={handleContextMenuAddToCanvas}
+                  onViewDocumentation={handleViewDocumentation}
+                  itemRef={getRestrictedRefCallback(index)}
+                />
+              ))}
+            </Section>
+          )}
+          {isSearching && !hasMatches && (
+            <div className={styles.empty}>
+              <EmptyState title={NO_MATCH} />
+            </div>
           )}
         </div>
       </div>

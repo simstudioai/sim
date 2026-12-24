@@ -1,7 +1,7 @@
 .selector {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-field-label-gap);
+  gap: var(--gap-icon);
   inline-size: 100%;
   min-inline-size: 0;
 }
@@ -14,10 +14,10 @@
 }
 
 .picker[data-search-match] {
-  box-shadow: 0 0 0 var(--spacing-stroke-focus) var(--status-warning);
+  box-shadow: 0 0 0 var(--stroke-focus) var(--color-warning);
 }
 
 .note {
   margin: 0;
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }

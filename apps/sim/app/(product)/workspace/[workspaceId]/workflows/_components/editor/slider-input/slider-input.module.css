@@ -1,14 +1,14 @@
 .row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--spacing-40);
+  grid-template-columns: minmax(0, 1fr) var(--width-xs);
   align-items: center;
-  gap: var(--spacing-12);
-  min-block-size: var(--spacing-app-chip);
+  gap: var(--gap-form);
+  min-block-size: var(--size-control);
 }
 
 .range {
   inline-size: 100%;
-  accent-color: var(--ui-ink);
+  accent-color: var(--color-text);
   cursor: pointer;
 }
 
@@ -18,7 +18,7 @@
 }
 
 .value {
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
   text-align: end;
 }

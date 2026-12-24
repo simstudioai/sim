@@ -3,7 +3,7 @@
   flex: 1;
   min-block-size: 0;
   min-inline-size: 0;
-  border-block-start: var(--spacing-stroke-hairline) solid var(--ui-border);
+  border-block-start: var(--stroke-border) solid var(--color-subtle);
 }
 .stage {
   display: flex;

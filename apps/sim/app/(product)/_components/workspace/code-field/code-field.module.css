@@ -3,37 +3,29 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   min-inline-size: 0;
-  min-block-size: calc(var(--leading-base) * 5 + 2 * var(--gap-icon));
+  min-block-size: calc(5 * var(--leading-sm) + 2 * var(--padding-control));
   border: var(--stroke-border) solid var(--color-subtle);
   border-radius: var(--radius-control);
   background: var(--color-background);
   color: var(--color-text);
 }
 
-.field:not([data-disabled]):hover {
-  border-color: var(--color-subtle);
-}
-
 .field[data-invalid] {
   border-color: var(--color-destructive);
 }
 
-/* The gutter is as wide as its widest number. */
+/* The numbers start where every field's text does, as wide as the widest one, and the code follows
+ * by its own inset, as text follows an icon. */
 .gutter {
   display: flex;
   flex-direction: column;
   inline-size: max-content;
-  min-inline-size: var(--leading-base);
-  padding-block: var(--gap-icon);
-  border-inline-end: var(--stroke-border) solid var(--color-subtle);
+  padding-block: var(--padding-control);
+  padding-inline-start: var(--padding-control);
   color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
   text-align: end;
   user-select: none;
-}
-
-.lineNumber {
-  padding-inline-end: var(--gap-icon);
 }
 
 .lineNumber[data-active] {
@@ -75,18 +67,17 @@
 
 .placeholder {
   position: absolute;
-  inset-inline-end: var(--gap-icon);
+  inset-block-start: var(--padding-control);
+  inset-inline: var(--padding-control);
   white-space: pre-wrap;
-  inset-block-start: var(--gap-icon);
-  inset-inline-start: var(--gap-icon);
   color: var(--color-text-muted);
   pointer-events: none;
 }
 
 .actions {
   position: absolute;
-  inset-block-start: var(--inset-control-nested);
-  inset-inline-end: var(--inset-control-nested);
+  inset-block-start: calc(var(--inset-control-nested) - var(--stroke-border));
+  inset-inline-end: calc(var(--inset-control-nested) - var(--stroke-border));
   z-index: var(--layer-raised);
   display: flex;
   align-items: center;

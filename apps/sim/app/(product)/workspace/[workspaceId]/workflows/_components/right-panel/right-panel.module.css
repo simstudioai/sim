@@ -1,18 +1,21 @@
+/* Registry tokens (packages/emcn/src/styles/system.css). The panel keeps one text edge,
+ * `--padding-dialog` in, as every side panel does: its tabs, search and rows are controls that sit
+ * `--padding-control` in, so their own inset lands their text on it. */
 .panel {
   position: relative;
   display: flex;
   flex: none;
   flex-direction: column;
   min-block-size: 0;
-  border-inline-start: var(--spacing-stroke-hairline) solid var(--ui-border);
-  background: var(--ui-canvas);
+  border-inline-start: var(--stroke-border) solid var(--color-subtle);
+  background: var(--color-background);
 }
 .tabs {
   display: flex;
   flex: none;
   align-items: center;
-  gap: var(--ui-list-gap);
-  padding: var(--spacing-12) var(--spacing-8) var(--spacing-8);
+  gap: var(--gap-item);
+  padding: var(--padding-control);
 }
 .pane {
   display: flex;
@@ -32,6 +35,6 @@
     flex: 1;
     min-inline-size: 100%;
     border-inline-start: none;
-    border-block-start: var(--spacing-stroke-hairline) solid var(--ui-border);
+    border-block-start: var(--stroke-border) solid var(--color-subtle);
   }
 }

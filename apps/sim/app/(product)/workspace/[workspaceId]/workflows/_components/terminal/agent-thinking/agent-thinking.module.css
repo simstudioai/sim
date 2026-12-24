@@ -1,20 +1,21 @@
 .thinking {
   flex: none;
-  padding: var(--spacing-12) var(--spacing-12) var(--spacing-12) var(--spacing-20);
-  border-block-end: var(--spacing-stroke-hairline) solid var(--ui-divider);
+  padding: var(--padding-control) var(--padding-control) var(--padding-control)
+    var(--padding-dialog);
+  border-block-end: var(--stroke-border) solid var(--color-subtle);
 }
 
 .body {
-  max-block-size: var(--spacing-154);
+  max-block-size: var(--width-md);
   overflow-y: auto;
   overscroll-behavior: none;
-  padding-inline-start: var(--spacing-12);
-  border-inline-start: var(--spacing-stroke-hairline) solid var(--ui-divider);
-  color: var(--ui-secondary);
+  padding-inline-start: var(--padding-control);
+  border-inline-start: var(--stroke-border) solid var(--color-subtle);
+  color: var(--color-text-muted);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
 
 .body[data-streaming] {
-  color: var(--ui-ink);
+  color: var(--color-text);
 }

@@ -104,24 +104,18 @@ export function CodeField({
 
   useEffect(() => {
     if (!lineNumbers) return
-    const content = contentRef.current
-    const pre = content?.querySelector('pre')
-    if (!content || !pre) return
+    const pre = contentRef.current?.querySelector('pre')
+    if (!pre) return
+    // An empty copy of the painted code beside it, so each line wraps in the same type and width.
     const measure = () => {
-      const computed = window.getComputedStyle(pre)
-      const lineHeight = Number.parseFloat(computed.lineHeight) || 1
-      const probe = document.createElement('div')
+      const lineHeight = Number.parseFloat(window.getComputedStyle(pre).lineHeight) || 1
+      const probe = pre.cloneNode(false) as HTMLPreElement
       Object.assign(probe.style, {
         position: 'absolute',
         visibility: 'hidden',
         width: `${pre.clientWidth}px`,
-        font: computed.font,
-        padding: computed.padding,
-        whiteSpace: 'pre-wrap',
-        overflowWrap: 'break-word',
-        boxSizing: 'border-box',
       })
-      document.body.appendChild(probe)
+      pre.after(probe)
       const units = value.split('\n').map((line) => {
         const row = document.createElement('div')
         row.textContent = line || ' '
@@ -130,12 +124,12 @@ export function CodeField({
         probe.removeChild(row)
         return Math.max(1, Math.round(height / lineHeight))
       })
-      document.body.removeChild(probe)
+      probe.remove()
       setLineUnits(units)
     }
     measure()
     const observer = new ResizeObserver(measure)
-    observer.observe(content)
+    observer.observe(pre)
     return () => observer.disconnect()
   }, [value, lineNumbers])
 

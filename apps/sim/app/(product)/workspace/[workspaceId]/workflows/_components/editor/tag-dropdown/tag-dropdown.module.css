@@ -1,20 +1,20 @@
 .section + .section {
-  padding-block-start: var(--ui-list-gap);
+  padding-block-start: var(--gap-item);
 }
 
 .headingLabel {
   display: inline-flex;
   align-items: center;
-  gap: var(--ui-row-gap);
+  gap: var(--gap-icon);
 }
 
 .type {
   flex: none;
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }
 
 .chevron {
   display: inline-flex;
   flex: none;
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
 }

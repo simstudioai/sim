@@ -32,7 +32,7 @@ const ITERATIONS_CONFIG = {
 
 const BATCH_SIZE_CONFIG = {
   id: WORKFLOW_SEARCH_SUBFLOW_FIELD_IDS.batchSize,
-  title: 'Parallel Batch Size',
+  title: 'Batch size (1 to 20)',
   type: 'short-input',
   connectionDroppable: false,
 } as const satisfies SubBlockConfig
@@ -127,10 +127,10 @@ export function SubflowEditor({
   }
 
   const configLabel = config.isCountMode
-    ? `${kindLabel} Iterations`
+    ? ITERATIONS_CONFIG.title
     : config.isConditionMode
-      ? 'While Condition'
-      : `${config.kind === 'loop' ? 'Collection' : 'Parallel'} Items`
+      ? 'While condition'
+      : 'Items'
 
   return (
     <div ref={bodyRef} className={styles.body}>
@@ -153,26 +153,21 @@ export function SubflowEditor({
           data-workflow-search-subblock-id={configFieldId}
           data-workflow-search-canonical-id={configFieldId}
         >
-          <span className={styles.label} data-type='T059'>
+          <span className={styles.label} data-type='T043'>
             {configLabel}
           </span>
           {config.isCountMode ? (
-            <>
-              <ShortInput
-                blockId={currentBlockId}
-                subBlockId={ITERATIONS_CONFIG.id}
-                config={ITERATIONS_CONFIG}
-                value={iterations.value}
-                onChange={iterations.onChange}
-                onBlur={iterations.onBlur}
-                disabled={!userCanEdit}
-                allowReferences={false}
-                workflowSearchTargetKind='subflow'
-              />
-              <span className={styles.hint} data-type='T052'>
-                Enter a whole number greater than 0.
-              </span>
-            </>
+            <ShortInput
+              blockId={currentBlockId}
+              subBlockId={ITERATIONS_CONFIG.id}
+              config={ITERATIONS_CONFIG}
+              value={iterations.value}
+              onChange={iterations.onChange}
+              onBlur={iterations.onBlur}
+              disabled={!userCanEdit}
+              allowReferences={false}
+              workflowSearchTargetKind='subflow'
+            />
           ) : (
             <CodeField
               label={configLabel}
@@ -206,8 +201,8 @@ export function SubflowEditor({
             data-workflow-search-subblock-id={WORKFLOW_SEARCH_SUBFLOW_FIELD_IDS.batchSize}
             data-workflow-search-canonical-id={WORKFLOW_SEARCH_SUBFLOW_FIELD_IDS.batchSize}
           >
-            <span className={styles.label} data-type='T059'>
-              Parallel Batch Size
+            <span className={styles.label} data-type='T043'>
+              {BATCH_SIZE_CONFIG.title}
             </span>
             <ShortInput
               blockId={currentBlockId}
@@ -220,9 +215,6 @@ export function SubflowEditor({
               allowReferences={false}
               workflowSearchTargetKind='subflow'
             />
-            <span className={styles.hint} data-type='T052'>
-              Run 1 to 20 parallel branches at a time.
-            </span>
           </div>
         )}
       </div>

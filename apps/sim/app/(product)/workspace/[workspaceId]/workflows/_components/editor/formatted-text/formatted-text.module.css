@@ -1,9 +1,9 @@
 .reference {
-  color: var(--status-info);
+  color: var(--color-accent);
 }
 
 .searchMatch {
-  border-radius: var(--radius-2);
-  background: var(--status-warning-soft);
+  border-radius: var(--radius-control-sm);
+  background: var(--color-warning-soft);
   color: inherit;
 }

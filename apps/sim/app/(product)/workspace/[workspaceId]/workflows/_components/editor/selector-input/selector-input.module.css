@@ -1,7 +1,7 @@
 .field {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-field-label-gap);
+  gap: var(--gap-icon);
   inline-size: 100%;
   min-inline-size: 0;
   border-radius: var(--radius-control);
@@ -10,7 +10,7 @@
 .pickerRow {
   display: flex;
   align-items: center;
-  gap: var(--ui-action-gap);
+  gap: var(--gap-item);
   inline-size: 100%;
   min-inline-size: 0;
   border-radius: var(--radius-control);
@@ -25,5 +25,5 @@
 
 .field[data-search-match],
 .pickerRow[data-search-match] {
-  box-shadow: 0 0 0 var(--spacing-stroke-focus) var(--status-warning);
+  box-shadow: 0 0 0 var(--stroke-focus) var(--color-warning);
 }

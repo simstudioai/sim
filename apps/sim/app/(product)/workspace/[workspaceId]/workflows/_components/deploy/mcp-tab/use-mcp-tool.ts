@@ -195,13 +195,6 @@ export function useMcpTool({
   const hasServerChanges = !sameSelection(selectedServerIds, savedServerIds)
   const hasChanges = hasServerChanges || (hasToolChanges && selectedServerIds.length > 0)
   const canSave = hasChanges && Boolean(toolName.trim()) && !toolNameError
-  const saveDisabledReason =
-    toolName.trim() &&
-    !toolNameError &&
-    selectedServerIds.length === 0 &&
-    savedServerIds.length === 0
-      ? 'Select a server to save this tool'
-      : null
 
   const markPending = (serverId: string, pending: boolean) =>
     setPendingServers((current) => {
@@ -335,7 +328,6 @@ export function useMcpTool({
     saveErrors,
     submitting,
     canSave,
-    saveDisabledReason,
     save,
   }
 }

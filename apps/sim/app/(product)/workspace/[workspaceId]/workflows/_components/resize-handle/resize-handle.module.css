@@ -1,22 +1,22 @@
 .handle {
   position: absolute;
-  z-index: 2;
+  z-index: var(--layer-raised);
   outline: none;
 }
 /* Focus paints only for the keyboard: the strip the arrow keys move. */
 .handle:focus-visible {
-  background: var(--ui-hover);
+  background: var(--color-subtle);
 }
 .handle[data-edge="inline-start"] {
   inset-block: 0;
-  inset-inline-start: calc(-1 * var(--spacing-4));
-  inline-size: var(--spacing-8);
+  inset-inline-start: calc(-1 * var(--padding-control) / 2);
+  inline-size: var(--padding-control);
   cursor: ew-resize;
 }
 .handle[data-edge="block-start"] {
-  inset-block-start: calc(-1 * var(--spacing-4));
+  inset-block-start: calc(-1 * var(--padding-control) / 2);
   inset-inline: 0;
-  block-size: var(--spacing-8);
+  block-size: var(--padding-control);
   cursor: ns-resize;
 }
 /* The editor stacks its side-by-side surfaces below 48rem, leaving nothing to resize sideways. */

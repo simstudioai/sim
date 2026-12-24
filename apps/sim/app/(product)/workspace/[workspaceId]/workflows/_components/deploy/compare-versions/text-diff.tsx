@@ -124,7 +124,7 @@ export function InlineDiff({ oldText, newText }: InlineDiffProps) {
   // Whitespace counts, so a value that differs only by a space still shows where.
   const parts = useMemo(() => diffWordsWithSpace(oldText, newText), [oldText, newText])
   return (
-    <span className={styles.inlineDiff} data-type='T060'>
+    <span className={styles.inlineDiff} data-type='T043'>
       {parts.map((part, index) => (
         <span key={index} data-kind={part.added ? 'added' : part.removed ? 'removed' : undefined}>
           {part.value}

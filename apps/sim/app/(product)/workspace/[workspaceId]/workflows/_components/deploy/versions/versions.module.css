@@ -1,13 +1,18 @@
+/* The column headers stand a control tall; pulled up so their text starts where a field's label does. */
+.table {
+  min-inline-size: 0;
+  margin-block-start: calc((var(--leading-base) - var(--size-control)) / 2);
+}
 /* A version's cell: its number, then its name or the field renaming it, then its state. */
 .version {
   display: flex;
   align-items: center;
-  gap: var(--ui-row-gap);
+  gap: var(--gap-icon);
   min-inline-size: 0;
 }
 .number {
   flex: none;
-  color: var(--ui-secondary);
+  color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
 }
 .rename {

@@ -160,14 +160,14 @@ export function MessagesInput({
               </span>
               {!isReadOnly && (
                 <span className={styles.actions}>
+                  <Button
+                    label='Add message below'
+                    iconLeft='I074'
+                    size='sm'
+                    onClick={() => addMessageAfter(index)}
+                  />
                   {rows.messages.length > 1 && (
                     <>
-                      <Button
-                        label='Delete message'
-                        iconLeft='trash'
-                        size='sm'
-                        onClick={() => deleteMessage(index)}
-                      />
                       <Button
                         label='Move message up'
                         iconLeft='I023'
@@ -182,14 +182,14 @@ export function MessagesInput({
                         disabled={index === rows.messages.length - 1}
                         onClick={() => moveMessage(index, 1)}
                       />
+                      <Button
+                        label='Delete message'
+                        iconLeft='trash'
+                        size='sm'
+                        onClick={() => deleteMessage(index)}
+                      />
                     </>
                   )}
-                  <Button
-                    label='Add message below'
-                    iconLeft='I074'
-                    size='sm'
-                    onClick={() => addMessageAfter(index)}
-                  />
                 </span>
               )}
             </div>

@@ -6,39 +6,31 @@
   min-inline-size: 0;
 }
 
-.header {
-  display: flex;
-  flex: none;
-  align-items: center;
-  min-block-size: var(--spacing-40);
-  padding-inline: var(--spacing-9);
-  border-block-end: var(--spacing-stroke-default) solid var(--ui-divider);
-}
-
 .search {
-  flex: 1;
+  flex: none;
   min-inline-size: 0;
+  padding-inline: var(--padding-control);
 }
 
+/* The first heading sits a section's gap beneath the search, and scrolls under the list's fade. */
 .list {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: var(--ui-product-section-gap);
+  gap: var(--gap-section);
   min-block-size: 0;
-  padding: var(--ui-row-inset) var(--ui-row-inset) var(--spacing-12);
+  padding: var(--gap-section) var(--padding-control) var(--padding-control);
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: none;
 }
 
-.items {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ui-list-gap);
-}
-
 .tile {
   display: inline-flex;
   flex: none;
+}
+
+/* A search that finds nothing says so on the rows' text edge. */
+.empty {
+  padding-inline: var(--padding-control);
 }

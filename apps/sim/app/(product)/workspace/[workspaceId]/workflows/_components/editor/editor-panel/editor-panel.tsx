@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@sim/emcn/button'
-import { Collapsible } from '@sim/emcn/collapsible'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { Icon } from '@sim/emcn/icon'
 import { OverflowText } from '@sim/emcn/overflow-text'
@@ -15,14 +14,11 @@ import { BlockTile } from '@/app/(product)/_components/workspace/workflows/canva
 import {
   type BlockRetryConfig,
   buildCanonicalIndex,
-  evaluateSubBlockCondition,
   getBlock,
   getCanonicalSubBlocksForSurface,
-  hasAdvancedValues,
   isCanonicalPair,
   isMcpRuntimeReference,
   isRetryEligibleBlock,
-  isStandaloneAdvancedMode,
   isWorkflowBlockAncestorLocked,
   isWorkflowBlockProtected,
   isWorkflowEffectivelyLocked,
@@ -31,7 +27,6 @@ import {
   type SubBlockConfig,
   useCollaborativeWorkflow,
   useCurrentWorkflow,
-  useEditorBlockProperties,
   useEditorSubblockLayout,
   useFolderMap,
   usePanelEditorSearchStore,
@@ -77,9 +72,8 @@ function subBlockKey(blockId: string, subBlock: SubBlockConfig, state: SubBlockV
 }
 
 /**
- * The selected block's configuration: its name (renamable), lock, docs, then every field its
- * configuration shows for the current mode, the additional fields behind a disclosure and the
- * block's retry policy. A loop or parallel shows its iteration settings instead.
+ * The selected block's configuration: its name (renamable), lock and docs, then every field it has
+ * and its retry policy in one scrolling list. A loop or parallel shows its iteration settings instead.
  */
 export function EditorPanel() {
   const { currentBlockId, registerRenameCallback, clearCurrentBlock } = usePanelEditorStore(
@@ -139,7 +133,9 @@ export function EditorPanel() {
     : false
   const canEditBlock = userPermissions.canEdit && !workflowLocked && !isLocked
 
-  const { advancedMode, triggerMode } = useEditorBlockProperties(currentBlockId)
+  const triggerMode = useWorkflowStore((state) =>
+    Boolean(currentBlockId && state.blocks[currentBlockId]?.triggerMode)
+  )
 
   const blockSubBlockValues = useStoreWithEqualityFn(
     useSubBlockStore,
@@ -162,70 +158,13 @@ export function EditorPanel() {
     [subBlocksForCanonical]
   )
   const canonicalModeOverrides = currentBlock?.data?.canonicalModes
-  const activeSearchTargetNeedsAdvanced = useMemo(() => {
-    if (!activeSearchTarget || activeSearchTarget.blockId !== currentBlockId) return false
-    return subBlocksForCanonical.some(
-      (subBlock) =>
-        subBlock.mode === 'advanced' &&
-        (activeSearchTarget.subBlockId === subBlock.id ||
-          activeSearchTarget.canonicalSubBlockId === (subBlock.canonicalParamId ?? subBlock.id))
-    )
-  }, [activeSearchTarget, currentBlockId, subBlocksForCanonical])
-  const advancedValuesPresent = useMemo(
-    () => hasAdvancedValues(subBlocksForCanonical, blockSubBlockValues, canonicalIndex),
-    [subBlocksForCanonical, blockSubBlockValues, canonicalIndex]
-  )
-
-  /**
-   * View state only: `block.advancedMode` also decides which member of a canonical pair
-   * serializes, so opening the disclosure must not write it. Seeded from the stored flag so a
-   * block saved with it on still opens expanded.
-   */
-  const [additionalFieldsExpanded, setAdditionalFieldsExpanded] = useState(advancedMode)
-  const [seededFor, setSeededFor] = useState({ advancedMode, currentBlockId })
-  if (seededFor.advancedMode !== advancedMode || seededFor.currentBlockId !== currentBlockId) {
-    setSeededFor({ advancedMode, currentBlockId })
-    setAdditionalFieldsExpanded(advancedMode)
-  }
-
-  const displayAdvancedOptions = canEditBlock
-    ? additionalFieldsExpanded || activeSearchTargetNeedsAdvanced
-    : additionalFieldsExpanded || advancedValuesPresent || activeSearchTargetNeedsAdvanced
-
-  const hasAdvancedOnlyFields = useMemo(
-    () =>
-      subBlocksForCanonical.some(
-        (subBlock) =>
-          isStandaloneAdvancedMode(subBlock.mode) &&
-          !canonicalIndex.canonicalIdBySubBlockId[subBlock.id] &&
-          (!subBlock.condition ||
-            evaluateSubBlockCondition(subBlock.condition, blockSubBlockValues))
-      ),
-    [subBlocksForCanonical, canonicalIndex.canonicalIdBySubBlockId, blockSubBlockValues]
-  )
-
   const { subBlocks, stateToUse: subBlockState } = useEditorSubblockLayout(
     blockConfig ?? null,
     currentBlockId,
-    displayAdvancedOptions,
     triggerMode,
     activeWorkflowId,
     blockSubBlockValues
   )
-
-  const { regularSubBlocks, advancedOnlySubBlocks } = useMemo(() => {
-    const regular: SubBlockConfig[] = []
-    const advancedOnly: SubBlockConfig[] = []
-    for (const subBlock of subBlocks) {
-      if (
-        isStandaloneAdvancedMode(subBlock.mode) &&
-        !canonicalIndex.canonicalIdBySubBlockId[subBlock.id]
-      )
-        advancedOnly.push(subBlock)
-      else regular.push(subBlock)
-    }
-    return { regularSubBlocks: regular, advancedOnlySubBlocks: advancedOnly }
-  }, [subBlocks, canonicalIndex.canonicalIdBySubBlockId])
 
   const {
     collaborativeSetBlockCanonicalMode,
@@ -240,9 +179,6 @@ export function EditorPanel() {
     category: blockConfig?.category,
     triggerMode,
   })
-  const showRetrySettings = supportsRetry && displayAdvancedOptions
-  const hasAdditionalFields = hasAdvancedOnlyFields || supportsRetry
-
   const handleChangeRetry = useCallback(
     (retry: BlockRetryConfig) => {
       if (currentBlockId) collaborativeSetBlockRetry(currentBlockId, retry)
@@ -370,6 +306,14 @@ export function EditorPanel() {
   }
 
   if (isNoteBlock) return null
+  if (!currentBlockId || !currentBlock)
+    return (
+      <section className={styles.panel} aria-label='Block editor'>
+        <div className={styles.empty}>
+          <EmptyState title='Select a block to edit' />
+        </div>
+      </section>
+    )
 
   const lockLabel = isAncestorLocked
     ? 'Container is locked'
@@ -382,14 +326,12 @@ export function EditorPanel() {
       <section className={styles.panel} aria-label='Block editor'>
         <header className={styles.header}>
           <div className={styles.identity}>
-            {currentBlock && (blockConfig || subflow) && (
-              <BlockTile blockType={currentBlock.type} size='lg' />
-            )}
+            {(blockConfig || subflow) && <BlockTile blockType={currentBlock.type} size='md' />}
             {isRenaming ? (
               <input
                 ref={nameInputRef}
                 className={styles.nameInput}
-                data-type='T059'
+                data-type='T043'
                 aria-label='Block name'
                 value={editedName}
                 onChange={(event) => setEditedName(event.target.value)}
@@ -402,7 +344,7 @@ export function EditorPanel() {
             ) : (
               <h2
                 className={styles.title}
-                data-type='T059'
+                data-type='T043'
                 onDoubleClick={handleStartRename}
                 onMouseDown={(event) => {
                   if (event.detail === 2) event.preventDefault()
@@ -420,13 +362,10 @@ export function EditorPanel() {
           </div>
           <div className={styles.headerActions}>
             {isLocked &&
-              currentBlock &&
-              currentBlockId &&
               (userPermissions.canAdmin && currentBlock.locked && !isAncestorLocked ? (
                 <Button
                   label='Unlock block'
                   iconLeft='unlock'
-                  size='sm'
                   onClick={() => collaborativeBatchToggleLocked([currentBlockId])}
                 />
               ) : (
@@ -436,24 +375,17 @@ export function EditorPanel() {
                   </span>
                 </Tooltip>
               ))}
-            {currentBlock && (
-              <Button
-                label={isRenaming ? 'Save name' : 'Rename block'}
-                iconLeft={isRenaming ? 'I072' : 'I036'}
-                size='sm'
-                disabled={!canEditBlock}
-                onClick={isRenaming ? handleSaveRename : handleStartRename}
-              />
-            )}
-            <Button label='Open docs' iconLeft='I082' size='sm' onClick={handleOpenDocs} />
+            <Button
+              label={isRenaming ? 'Save name' : 'Rename block'}
+              iconLeft={isRenaming ? 'I072' : 'I036'}
+              disabled={!canEditBlock}
+              onClick={isRenaming ? handleSaveRename : handleStartRename}
+            />
+            <Button label='Open docs' iconLeft='I082' onClick={handleOpenDocs} />
           </div>
         </header>
 
-        {!currentBlockId || !currentBlock ? (
-          <div className={styles.emptyFrame}>
-            <EmptyState title='Select a block to edit' />
-          </div>
-        ) : subflow ? (
+        {subflow ? (
           <SubflowEditor
             currentBlock={currentBlock}
             currentBlockId={currentBlockId}
@@ -465,13 +397,11 @@ export function EditorPanel() {
             {isWorkflowBlock && childWorkflowId && (
               <WorkflowBlockPreview workspaceId={workspaceId} workflowId={childWorkflowId} />
             )}
-            {subBlocks.length === 0 && !isWorkflowBlock ? (
-              <div className={styles.emptyFrame}>
-                <EmptyState title='This block has no settings' />
-              </div>
+            {subBlocks.length === 0 && !supportsRetry && !isWorkflowBlock ? (
+              <EmptyState title='This block has no settings' />
             ) : (
               <div className={styles.fields}>
-                {regularSubBlocks.map((subBlock) => (
+                {subBlocks.map((subBlock) => (
                   <div
                     key={subBlockKey(currentBlockId, subBlock, subBlockState)}
                     className={styles.field}
@@ -488,44 +418,13 @@ export function EditorPanel() {
                     />
                   </div>
                 ))}
-                {hasAdditionalFields && (canEditBlock || displayAdvancedOptions) && (
-                  <div className={styles.field}>
-                    <Collapsible
-                      label='Additional fields'
-                      chevron
-                      open={displayAdvancedOptions}
-                      onOpenChange={() => {
-                        if (canEditBlock) setAdditionalFieldsExpanded((expanded) => !expanded)
-                      }}
-                    >
-                      <div className={styles.additional}>
-                        {advancedOnlySubBlocks.map((subBlock) => (
-                          <div
-                            key={subBlockKey(currentBlockId, subBlock, subBlockState)}
-                            className={styles.field}
-                            data-tight={subBlock.hideDividerBefore || undefined}
-                          >
-                            <SubBlock
-                              blockId={currentBlockId}
-                              config={subBlock}
-                              isPreview={false}
-                              subBlockValues={subBlockState}
-                              disabled={!canEditBlock}
-                              allowExpandInPreview={false}
-                            />
-                          </div>
-                        ))}
-                        {showRetrySettings && (
-                          <RetrySettings
-                            blockId={currentBlockId}
-                            retry={currentBlock.retry}
-                            disabled={!canEditBlock}
-                            onChange={handleChangeRetry}
-                          />
-                        )}
-                      </div>
-                    </Collapsible>
-                  </div>
+                {supportsRetry && (
+                  <RetrySettings
+                    blockId={currentBlockId}
+                    retry={currentBlock.retry}
+                    disabled={!canEditBlock}
+                    onChange={handleChangeRetry}
+                  />
                 )}
               </div>
             )}

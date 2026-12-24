@@ -115,18 +115,6 @@ const HELPER_COPY_OWNERS: ReasonedAllowlist = {
       `${PRODUCT_ROUTES}workspace/[workspaceId]/knowledge/_components/create-base-modal/create-base-modal.tsx#Chunking strategy`,
       `${PRODUCT_ROUTES}workspace/[workspaceId]/knowledge/_components/create-base-modal/create-base-modal.tsx#Custom separators`,
       `${PRODUCT_ROUTES}workspace/[workspaceId]/knowledge/_components/create-base-modal/create-base-modal.tsx#Overlap (tokens)`,
-      `${PRODUCT_ROUTES}workspace/[workspaceId]/workflows/_components/deploy/api-tab/api-info-modal.tsx#Access`,
-      `${PRODUCT_ROUTES}workspace/[workspaceId]/workflows/_components/deploy/api-tab/api-tab.tsx#Endpoint`,
-      `${PRODUCT_ROUTES}workspace/[workspaceId]/workflows/_components/deploy/api-tab/api-tab.tsx#Status endpoint`,
-      `${PRODUCT_ROUTES}workspace/[workspaceId]/workflows/_components/deploy/api-tab/api-tab.tsx#Usage limits`,
-      `${PRODUCT_ROUTES}workspace/[workspaceId]/workflows/_components/deploy/chat-tab/chat-tab.tsx#{form.authType === 'email' ? 'Allowed emails' : 'Allowed SSO emails'}`,
-      `${PRODUCT_ROUTES}workspace/[workspaceId]/workflows/_components/deploy/chat-tab/chat-tab.tsx#IdentifierField`,
-      `${PRODUCT_ROUTES}workspace/[workspaceId]/workflows/_components/deploy/chat-tab/chat-tab.tsx#Password`,
-      `${PRODUCT_ROUTES}workspace/[workspaceId]/workflows/_components/deploy/chat-tab/chat-tab.tsx#URL`,
-      `${PRODUCT_ROUTES}workspace/[workspaceId]/workflows/_components/deploy/mcp-tab/mcp-tab.tsx#ParameterDescriptions`,
-      `${PRODUCT_ROUTES}workspace/[workspaceId]/workflows/_components/deploy/mcp-tab/mcp-tab.tsx#Servers`,
-      `${PRODUCT_ROUTES}workspace/[workspaceId]/workflows/_components/deploy/mcp-tab/mcp-tab.tsx#Tool name`,
-      `${PRODUCT_ROUTES}workspace/[workspaceId]/workflows/_components/deploy/parameter-descriptions/parameter-descriptions.tsx#Parameters`,
     ]
   ),
   ...granted(
@@ -143,6 +131,8 @@ const HELPER_COPY_OWNERS: ReasonedAllowlist = {
       `${PRODUCT_ROUTES}_lib/data/search-mcp/clients.ts#\`In \${label}, add a custom MCP connector with this URL, then sign in to Sim\``,
     ]
   ),
+  [`${PRODUCT_ROUTES}workspace/[workspaceId]/workflows/_components/deploy/api-tab/api-info-modal.tsx#Access`]:
+    'A security exposure: a public API answers anyone and bills this workspace, shown only while Public is chosen',
   [`${PRODUCT_ROUTES}_components/invite-modal/invite-modal.tsx#Email addresses`]:
     'Why invites are blocked, or the seat warning when invites exceed the open seats',
   [`${PRODUCT_ROUTES}_components/service-account-modal/google-service-account-modal.tsx#{field.label}`]:

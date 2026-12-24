@@ -3,7 +3,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  inline-size: var(--spacing-24);
-  block-size: var(--spacing-24);
-  color: var(--ui-secondary);
+  inline-size: var(--size-control-sm);
+  block-size: var(--size-control-sm);
+  color: var(--color-text-muted);
 }

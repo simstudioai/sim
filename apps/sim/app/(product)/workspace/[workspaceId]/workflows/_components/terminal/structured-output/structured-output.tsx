@@ -256,14 +256,14 @@ interface NodeHeaderProps {
 function NodeHeader({ name, type, isExpanded, isError, summary, onToggle }: NodeHeaderProps) {
   return (
     <button type='button' className={styles.header} aria-expanded={isExpanded} onClick={onToggle}>
-      <span className={styles.key} data-error={isError || undefined} data-type='T060'>
+      <span className={styles.key} data-error={isError || undefined} data-type='T043'>
         {name}
       </span>
       <span data-type='T052'>
         <StatusText label={type} intent={isError ? 'danger' : 'neutral'} />
       </span>
       {!isExpanded && summary && (
-        <span className={styles.summary} data-type='T060'>
+        <span className={styles.summary} data-type='T043'>
           {summary}
         </span>
       )}
@@ -330,7 +330,7 @@ const StructuredNode = memo(function StructuredNode({
               className={styles.value}
               data-error={isError || undefined}
               data-wrap={wrapText || undefined}
-              data-type='T060'
+              data-type='T043'
             >
               {searchContext
                 ? renderHighlightedSegments(
@@ -343,7 +343,7 @@ const StructuredNode = memo(function StructuredNode({
                 : formatPrimitive(displayValue)}
             </div>
           ) : isEmptyValue ? (
-            <div className={styles.empty} data-type='T060'>
+            <div className={styles.empty} data-type='T043'>
               {Array.isArray(value) ? '[]' : '{}'}
             </div>
           ) : (
@@ -501,7 +501,10 @@ function countVisibleRows(data: unknown, expandedPaths: Set<string>, isError: bo
 /** Indents a flattened row by its depth, as the nested tree's rules would have. */
 function indent(depth: number) {
   return (element: HTMLDivElement | null) => {
-    element?.style.setProperty('padding-inline-start', `calc(var(--spacing-12) * ${depth})`)
+    element?.style.setProperty(
+      'padding-inline-start',
+      `calc(${depth} * (2 * var(--padding-control) + var(--stroke-border)))`
+    )
   }
 }
 
@@ -537,7 +540,7 @@ function VirtualizedRow({
   if (row.type === 'empty') {
     return (
       <div ref={indent(row.depth)}>
-        <div className={styles.empty} data-type='T060'>
+        <div className={styles.empty} data-type='T043'>
           {row.displayText}
         </div>
       </div>
@@ -549,7 +552,7 @@ function VirtualizedRow({
         className={styles.value}
         data-error={row.isError || undefined}
         data-wrap={wrapText || undefined}
-        data-type='T060'
+        data-type='T043'
       >
         {renderHighlightedSegments(
           row.displayText,
@@ -722,7 +725,7 @@ export const StructuredOutput = memo(function StructuredOutput({
     return (
       <div ref={setRefs} className={styles.tree}>
         <div className={styles.header}>
-          <span className={styles.key} data-type='T060'>
+          <span className={styles.key} data-type='T043'>
             running
           </span>
           <span data-type='T052'>
@@ -736,7 +739,7 @@ export const StructuredOutput = memo(function StructuredOutput({
   if (rootEntries.length === 0 && !isError) {
     return (
       <div ref={setRefs} className={styles.tree}>
-        <span className={styles.empty} data-type='T060'>
+        <span className={styles.empty} data-type='T043'>
           null
         </span>
       </div>

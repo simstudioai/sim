@@ -1,11 +1,11 @@
 .text {
-  padding: var(--spacing-12);
+  padding: var(--padding-control);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
-  border: var(--spacing-stroke-default) solid var(--ui-border);
+  border: var(--stroke-border) solid var(--color-subtle);
   border-radius: var(--radius-control);
-  background: var(--control-muted-fill);
-  color: var(--ui-secondary);
+  background: var(--color-subtle);
+  color: var(--color-text-muted);
 }
 
 .rich {
@@ -13,23 +13,23 @@
 }
 
 .rich a {
-  color: var(--status-info);
+  color: var(--color-accent);
   text-decoration: underline;
-  text-underline-offset: var(--spacing-2);
+  text-underline-offset: var(--gap-item);
 }
 
 .rich code {
-  padding: 0 var(--spacing-4);
-  border-radius: var(--radius-2);
-  background: var(--ui-hover);
+  padding: 0 var(--gap-item);
+  border-radius: var(--radius-control-sm);
+  background: var(--color-subtle);
   font-family: var(--font-mono);
 }
 
 .rich strong {
-  color: var(--ui-ink);
+  color: var(--color-text);
 }
 
 .rich ul {
-  margin-inline-start: var(--spacing-20);
+  margin-inline-start: var(--padding-dialog);
   list-style: disc;
 }

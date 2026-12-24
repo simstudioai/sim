@@ -72,7 +72,7 @@ export function ItemCard({
         </span>
       )}
       {mark}
-      <span className={styles.name} data-type='T060'>
+      <span className={styles.name} data-type='T043'>
         {name}
       </span>
     </>

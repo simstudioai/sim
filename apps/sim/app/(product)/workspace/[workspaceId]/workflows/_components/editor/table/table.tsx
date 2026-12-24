@@ -1,6 +1,6 @@
 'use client'
 
-import { type KeyboardEvent, useEffect, useMemo, useRef } from 'react'
+import { type KeyboardEvent, useMemo, useRef } from 'react'
 import { Button } from '@sim/emcn/button'
 import {
   useAccessibleReferencePrefixes,
@@ -68,12 +68,7 @@ export function Table({
   const readOnly = isPreview || disabled
   const value: unknown = isPreview ? previewValue : storeValue
   const rows = useMemo(() => normalizeTableRows(value, columns), [value, columns])
-
-  useEffect(() => {
-    if (!isPreview && !disabled && (!Array.isArray(storeValue) || storeValue.length === 0)) {
-      setStoreValue([createEmptyTableRow(columns)])
-    }
-  }, [isPreview, disabled, storeValue, setStoreValue, columns])
+  const removable = !readOnly && rows.length > 1
 
   const updateCell = (rowIndex: number, column: string, next: string) => {
     if (readOnly) return
@@ -85,7 +80,7 @@ export function Table({
   }
 
   const deleteRow = (rowIndex: number) => {
-    if (readOnly || rows.length === 1) return
+    if (!removable) return
     setStoreValue(rows.filter((_, index) => index !== rowIndex))
   }
 
@@ -121,7 +116,7 @@ export function Table({
             })}
           </span>
         ))}
-        {!readOnly && <span className={styles.action} />}
+        {removable && <span className={styles.action} />}
       </div>
       {rows.map((row, rowIndex) => (
         <div key={row.id} className={styles.row}>
@@ -157,16 +152,14 @@ export function Table({
               </div>
             )
           })}
-          {!readOnly && (
+          {removable && (
             <span className={styles.action}>
-              {rows.length > 1 && (
-                <Button
-                  label='Delete row'
-                  aria-label={`Delete row ${rowIndex + 1}`}
-                  iconLeft='trash'
-                  onClick={() => deleteRow(rowIndex)}
-                />
-              )}
+              <Button
+                label='Delete row'
+                aria-label={`Delete row ${rowIndex + 1}`}
+                iconLeft='trash'
+                onClick={() => deleteRow(rowIndex)}
+              />
             </span>
           )}
         </div>

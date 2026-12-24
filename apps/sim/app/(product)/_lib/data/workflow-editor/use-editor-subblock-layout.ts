@@ -1,11 +1,14 @@
 import { useCallback, useMemo } from 'react'
 import { evaluateSubBlockCondition } from '@sim/workflow-code/catalog/canonical-index'
+import { partition } from 'es-toolkit'
 import {
   buildCanonicalIndexForSurface,
   buildSubBlockValues,
+  canonicalPairOf,
+  isStandaloneAdvancedMode,
   isSubBlockFeatureEnabled,
   isSubBlockHidden,
-  isSubBlockVisibleForMode,
+  isSubBlockShownInEditor,
   isSubBlockVisibleForTriggerMode,
   isToolInputOnlySubBlock,
   withCanonicalModes,
@@ -19,12 +22,11 @@ import { useWorkflowStore } from '@/stores/workflows/workflow/store'
 const NO_SUB_BLOCKS: SubBlockConfig[] = []
 
 /**
- * Custom hook for computing subblock layout in the editor panel.
- * Determines which subblocks should be visible based on mode, conditions, and feature flags.
+ * The fields the editor panel shows for a block, in one list: every field its mode, conditions,
+ * permissions and feature flags allow, the ones a block marks advanced after the ones it does not.
  *
  * @param config - The block configuration containing subblock definitions, `null` with no block
  * @param blockId - The ID of the current block being edited, `null` with no block
- * @param displayAdvancedMode - Whether advanced mode is enabled for this block
  * @param displayTriggerMode - Whether trigger mode is enabled for this block
  * @param activeWorkflowId - The active workflow ID
  * @param blockSubBlockValues - Current subblock values from the store
@@ -33,7 +35,6 @@ const NO_SUB_BLOCKS: SubBlockConfig[] = []
 export function useEditorSubblockLayout(
   config: BlockConfig | null,
   blockId: string | null,
-  displayAdvancedMode: boolean,
   displayTriggerMode: boolean,
   activeWorkflowId: string | null,
   blockSubBlockValues: Record<string, unknown>
@@ -81,7 +82,6 @@ export function useEditorSubblockLayout(
     })
 
     const canonicalIndex = buildCanonicalIndexForSurface(config.subBlocks || [], displayTriggerMode)
-    const effectiveAdvanced = displayAdvancedMode
     const canonicalModeOverrides = blockData?.canonicalModes
     const rawValues = withCanonicalModes(buildSubBlockValues(stateToUse), canonicalModeOverrides)
 
@@ -107,15 +107,7 @@ export function useEditorSubblockLayout(
         return false
       }
 
-      if (
-        !isSubBlockVisibleForMode(
-          block,
-          effectiveAdvanced,
-          canonicalIndex,
-          rawValues,
-          canonicalModeOverrides
-        )
-      ) {
+      if (!isSubBlockShownInEditor(block, canonicalIndex, rawValues, canonicalModeOverrides)) {
         return false
       }
 
@@ -125,11 +117,15 @@ export function useEditorSubblockLayout(
       return evaluateSubBlockCondition(block.condition, rawValues)
     })
 
-    return { subBlocks: visibleSubBlocks, stateToUse }
+    const [advanced, regular] = partition(
+      visibleSubBlocks,
+      (block) => isStandaloneAdvancedMode(block.mode) && !canonicalPairOf(block, canonicalIndex)
+    )
+
+    return { subBlocks: [...regular, ...advanced], stateToUse }
   }, [
     config,
     blockId,
-    displayAdvancedMode,
     displayTriggerMode,
     blockSubBlockValues,
     activeWorkflowId,

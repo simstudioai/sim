@@ -45,7 +45,7 @@ async function expectToolbarSearchFocused(page: Page) {
     'aria-selected',
     'true'
   )
-  await expect(panel.getByRole('searchbox', { name: 'Search toolbar' })).toBeFocused()
+  await expect(panel.getByRole('searchbox', { name: 'Search blocks' })).toBeFocused()
 }
 
 test('Add block in the canvas menu opens the Toolbar tab with its search focused', async ({

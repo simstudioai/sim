@@ -72,7 +72,7 @@ export function FilterBuilder({
     return (
       <RuleList
         action={
-          <Button size='sm' iconLeft='I074' onClick={addRule}>
+          <Button iconLeft='I074' onClick={addRule}>
             Add filter condition
           </Button>
         }

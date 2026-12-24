@@ -20,9 +20,9 @@ Name the container **Process Tasks** and distribute a task array. The inner API 
 | --- | --- |
 | **Parallel Count** | Run a configured number of copies of the contained flow. |
 | **Parallel Each** | Distribute an array or object across instances. |
-| **Parallel Batch Size** | Concurrent branches, from 1 to 20; default 20. |
+| **Batch size** | Concurrent branches, from 1 to 20; default 20. |
 
-Counts or collections larger than Parallel Batch Size run in serial batches. Lower Parallel Batch Size for rate-limited APIs. A Wait within each branch spaces that branch's work, but does not impose a global request rate across all branches or runs.
+Counts or collections larger than the batch size run in serial batches. Lower the batch size for rate-limited APIs. A Wait within each branch spaces that branch's work, but does not impose a global request rate across all branches or runs.
 
 ## References and outputs
 

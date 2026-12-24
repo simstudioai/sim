@@ -286,7 +286,7 @@ function DeployDialog({
         return { start: undeployAction }
       case 'api':
         return {
-          confirmLabel: 'Generate API key',
+          confirmLabel: 'Create API key',
           confirmDisabled: createKeyDisabled,
           start: {
             label: 'Edit API info',
@@ -317,9 +317,17 @@ function DeployDialog({
           },
         }
       case 'mcp':
-        if (!isDeployed || mcpTool.loadError || mcpTool.servers.length === 0) return {}
+        if (!isDeployed || mcpTool.loadError || mcpTool.isLoading) return {}
+        if (mcpTool.servers.length === 0)
+          return {
+            confirmLabel: 'Create MCP server',
+            onConfirm: () => {
+              setCreatingServer(true)
+              return false
+            },
+          }
         return {
-          confirmLabel: mcpTool.submitting ? 'Saving…' : 'Save tool',
+          confirmLabel: mcpTool.submitting ? 'Saving…' : 'Save',
           confirmDisabled: mcpTool.submitting || !mcpTool.canSave,
           start: {
             label: 'Manage',
@@ -422,7 +430,6 @@ function DeployDialog({
                     isLoadingDeployedState={isAwaitingSnapshot}
                     hasDeployedState={deployedState !== null}
                     tool={mcpTool}
-                    onCreateServer={() => setCreatingServer(true)}
                   />
                 )}
                 {entry.id === 'chat' && chatInfo.isError && (

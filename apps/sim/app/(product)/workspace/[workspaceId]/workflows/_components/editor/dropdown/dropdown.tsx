@@ -72,8 +72,10 @@ interface DropdownProps {
   config: SubBlockConfig
   /** Static options, a function of the block's values, or absent when `selectorKey` supplies them. */
   options?: DropdownOptionsSource
-  /** Chosen when the field holds nothing. */
+  /** Stands in when the field holds nothing. */
   defaultValue?: string
+  /** Stores the default in an empty field. Without it the default only shows as the placeholder. */
+  savesDefault: boolean
   placeholder?: string
   isPreview?: boolean
   previewValue?: unknown
@@ -86,8 +88,6 @@ interface DropdownProps {
   /** Fields whose change refetches the options. */
   dependsOn?: SubBlockConfig['dependsOn']
   searchable?: boolean
-  /** Show labels as written instead of in lowercase. */
-  preserveLabelCase?: boolean
 }
 
 function OptionMark({ icon: OptionIcon }: { icon: ComponentType<{ className?: string }> }) {
@@ -101,7 +101,7 @@ function OptionMark({ icon: OptionIcon }: { icon: ComponentType<{ className?: st
 /**
  * A fixed choice, or several, from static options, a function of the block's values, or a
  * registered selector (searched and paged on the provider, refetched when a dependency changes).
- * It fills itself with a default, hides operations the viewer's permission group denies, and keeps a
+ * It stores or shows a default, hides operations the viewer's permission group denies, and keeps a
  * removed resource removable in a multi-select. The Response block's `dataMode` carries its body
  * across a switch.
  */
@@ -111,6 +111,7 @@ export const Dropdown = memo(function Dropdown({
   config,
   options,
   defaultValue,
+  savesDefault,
   placeholder = 'Select an option…',
   isPreview = false,
   previewValue,
@@ -120,7 +121,6 @@ export const Dropdown = memo(function Dropdown({
   selectorExcludeSelf,
   dependsOn,
   searchable = false,
-  preserveLabelCase = false,
 }: DropdownProps) {
   const activeSearchTarget = useActiveSearchTarget()
   const { getDeniedOperations, resolveDefaultOperation, isPermissionLoading } = useOperationAccess()
@@ -239,13 +239,12 @@ export const Dropdown = memo(function Dropdown({
   }, [isOperation, blockConfig, allOptions, getDeniedOperations])
 
   const choices = useMemo((): DropdownChoice[] => {
-    const toLabel = (raw: string) => (preserveLabelCase ? raw : raw.toLowerCase())
     return allOptions.map((option) => {
       if (typeof option === 'string')
-        return { value: option, label: toLabel(option), hidden: deniedOperationIds.has(option) }
+        return { value: option, label: option, hidden: deniedOperationIds.has(option) }
       return {
         value: option.id,
-        label: toLabel(option.label),
+        label: option.label,
         icon: option.icon,
         hidden: Boolean(
           option.hidden ||
@@ -255,13 +254,7 @@ export const Dropdown = memo(function Dropdown({
         ),
       }
     })
-  }, [
-    allOptions,
-    deniedOperationIds,
-    preserveLabelCase,
-    hideOrganizationOperations,
-    hiddenByCondition,
-  ])
+  }, [allOptions, deniedOperationIds, hideOrganizationOperations, hiddenByCondition])
 
   const choiceByValue = useMemo(
     () => new Map(choices.map((choice) => [choice.value, choice])),
@@ -283,10 +276,10 @@ export const Dropdown = memo(function Dropdown({
   }, [defaultValue, choices, multiSelect, isOperation, blockConfig, resolveDefaultOperation])
 
   useEffect(() => {
-    if (multiSelect || defaultOptionValue === undefined) return
+    if (multiSelect || !savesDefault || defaultOptionValue === undefined) return
     if (storeValue === null || storeValue === undefined || storeValue === '')
       setStoreValue(defaultOptionValue)
-  }, [storeValue, defaultOptionValue, setStoreValue, multiSelect])
+  }, [storeValue, defaultOptionValue, setStoreValue, multiSelect, savesDefault])
 
   const handleOpenChange = useCallback(
     (open: boolean) => {
@@ -297,6 +290,8 @@ export const Dropdown = memo(function Dropdown({
 
   const fieldDisabled = isPreview || disabled || (isOperation && isPermissionLoading)
   const label = config.title || placeholder || subBlockId
+  const unsavedDefault =
+    savesDefault || defaultValue === undefined ? undefined : choiceByValue.get(defaultValue)?.label
   const searchMatch = isWorkflowSearchTargetForField({
     activeSearchTarget,
     blockId,
@@ -384,7 +379,7 @@ export const Dropdown = memo(function Dropdown({
             search.reset()
           }}
           onOpenChange={handleOpenChange}
-          placeholder={placeholder}
+          placeholder={unsavedDefault ?? placeholder}
           searchLabel='Search…'
           search={pickerSearch}
           disabled={fieldDisabled}
@@ -400,7 +395,7 @@ export const Dropdown = memo(function Dropdown({
           label={label}
           options={selectOptions}
           value={singleValue ?? ''}
-          placeholder={placeholder}
+          placeholder={unsavedDefault ?? placeholder}
           onValueChange={(next) => {
             if (!fieldDisabled) setStoreValue(next)
           }}

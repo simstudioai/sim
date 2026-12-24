@@ -1,27 +1,27 @@
 .preview {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-field-label-gap);
-  margin-block-end: var(--spacing-field-stack);
+  gap: var(--gap-icon);
+  margin-block-end: var(--gap-form);
 }
 
 .label {
-  color: var(--ui-ink);
+  color: var(--color-text);
 }
 
 .frame {
   position: relative;
-  block-size: calc(2 * var(--spacing-80));
+  block-size: var(--width-md);
   overflow: hidden;
-  border: var(--spacing-stroke-default) solid var(--ui-border);
+  border: var(--stroke-border) solid var(--color-subtle);
   border-radius: var(--radius-control);
-  background: var(--ui-canvas);
+  background: var(--color-background);
 }
 
 .open {
   position: absolute;
-  inset-block-end: var(--spacing-6);
-  inset-inline-end: var(--spacing-6);
+  inset-block-end: var(--inset-control-nested);
+  inset-inline-end: var(--inset-control-nested);
   z-index: 1;
 }
 

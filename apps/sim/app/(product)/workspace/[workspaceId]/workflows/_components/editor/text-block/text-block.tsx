@@ -15,12 +15,12 @@ export function TextBlock({ blockId, subBlockId, content }: TextBlockProps) {
       <div
         id={id}
         className={`${styles.text} ${styles.rich}`}
-        data-type='T060'
+        data-type='T043'
         dangerouslySetInnerHTML={{ __html: content }}
       />
     )
   return (
-    <div id={id} className={styles.text} data-type='T060'>
+    <div id={id} className={styles.text} data-type='T043'>
       {content}
     </div>
   )
