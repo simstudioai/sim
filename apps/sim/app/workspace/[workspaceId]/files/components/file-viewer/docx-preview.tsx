@@ -122,8 +122,8 @@ export const DocxPreview = memo(function DocxPreview({
               <PreviewError label='document' error={error} />
             </div>
           )}
-          {/* The padding `usePagedView` measures from. */}
-          <div className='mx-auto w-max p-6'>
+          {/* The padding `usePagedView` measures from: the page gutter at the sides. */}
+          <div className='mx-auto w-max px-4 py-6 md:px-page-inline'>
             {/* Holds only what docx-preview rendered, so the overrides are for its own stylesheet. */}
             <div
               ref={contentRef}

@@ -85,7 +85,7 @@ interface FileFindBarProps {
   replace?: FindBarProps['replace']
 }
 
-/** The shared find bar over an open file, while its find is open. */
+/** The shared find bar over an open file, on the page gutter, while its find is open. */
 export function FileFindBar({ find, replace }: FileFindBarProps) {
   if (!find.isOpen) return null
   return (
@@ -105,6 +105,7 @@ export function FileFindBar({ find, replace }: FileFindBarProps) {
       isLoading={find.isStale}
       inputRef={find.inputRef}
       replace={replace}
+      onGutter
     />
   )
 }

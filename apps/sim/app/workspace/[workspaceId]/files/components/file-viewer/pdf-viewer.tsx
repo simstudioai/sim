@@ -182,8 +182,8 @@ export const PdfViewerCore = memo(function PdfViewerCore({
               />
             </div>
           )}
-          {/* The padding `usePagedView` measures from. */}
-          <div className='mx-auto w-max p-6'>
+          {/* The padding `usePagedView` measures from: the page gutter at the sides. */}
+          <div className='mx-auto w-max px-4 py-6 md:px-page-inline'>
             <div ref={contentRef} className='relative'>
               <ReactPdfDocument
                 file={file}

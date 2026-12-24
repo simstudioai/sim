@@ -10,7 +10,7 @@ import {
   zoomPreviewOut,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-zoom'
 
-/** Space the caller leaves around the scaled content on every side, in CSS px. */
+/** Space the caller leaves above and below the scaled content, in CSS px. */
 const PAGED_VIEW_PADDING = 24
 /** How much of the space above a page stays in view when the reader jumps to it. */
 const PAGE_JUMP_MARGIN = 16
@@ -27,7 +27,8 @@ interface UsePagedViewProps {
  * Zoom, page jumps and the page counter for a document laid out as one column of pages.
  *
  * The caller renders a scroll container (`scrollRef`) holding a positioned content element
- * (`contentRef`) with {@link PAGED_VIEW_PADDING} around it, and marks each page with `data-page`.
+ * (`contentRef`) inside a wrapper padded {@link PAGED_VIEW_PADDING} above and below and by the
+ * page gutter at the sides (read from the wrapper), and marks each page with `data-page`.
  * The content is sized once and scaled as a whole with CSS `zoom`, so neither zooming nor resizing
  * the panel lays a page out again. Page positions are read in the content's own unscaled
  * coordinates, which browsers agree on, unlike client rects under `zoom`.
@@ -44,6 +45,12 @@ export function usePagedView({ pageCount, contentWidth, pagesVersion }: UsePaged
   const [zoom, setZoom] = useState(1)
   const [fitScale, setFitScale] = useState(0)
   const [currentPage, setCurrentPage] = useState(1)
+
+  /** The wrapper's side padding: the page gutter, so a page starts on the page's text edge. */
+  function inlinePadding() {
+    const wrapper = contentRef.current?.parentElement
+    return wrapper ? Number.parseFloat(getComputedStyle(wrapper).paddingLeft) || 0 : 0
+  }
 
   function pageElements() {
     return Array.from(contentRef.current?.querySelectorAll<HTMLElement>('[data-page]') ?? [])
@@ -80,8 +87,9 @@ export function usePagedView({ pageCount, contentWidth, pagesVersion }: UsePaged
     const previous = scaleRef.current
     const next = fitScaleRef.current * zoomRef.current
     /** Content narrower than the viewport is centered. */
+    const inline = inlinePadding()
     const contentLeft = (scale: number) =>
-      Math.max(PAGED_VIEW_PADDING, (scroll.clientWidth - contentWidth * scale) / 2)
+      Math.max(inline, (scroll.clientWidth - contentWidth * scale) / 2)
     const left = scroll.scrollLeft + anchorX - contentLeft(previous)
     const top = scroll.scrollTop + anchorY - PAGED_VIEW_PADDING
 
@@ -120,7 +128,7 @@ export function usePagedView({ pageCount, contentWidth, pagesVersion }: UsePaged
     /** A jump belongs to the pages it was made in. */
     jumpRef.current = null
     const fitToPanel = () => {
-      const width = scroll.clientWidth - 2 * PAGED_VIEW_PADDING
+      const width = scroll.clientWidth - 2 * inlinePadding()
       /** A hidden panel measures zero; the reader's place has to survive it. */
       if (width <= 0) return
       fitScaleRef.current = width / contentWidth

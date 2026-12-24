@@ -2033,7 +2033,7 @@ function minimalPdf(lines: readonly string[]): Buffer {
   return Buffer.from(body, 'latin1')
 }
 
-/** A Word document of one paragraph per line, the parts a .docx needs and nothing else. */
+/** A Word document of one paragraph per line on a Letter page with Word's default 1in margins. */
 async function minimalDocx(lines: readonly string[]): Promise<Buffer> {
   const zip = new JSZip()
   zip.file(
@@ -2047,7 +2047,7 @@ async function minimalDocx(lines: readonly string[]): Promise<Buffer> {
   const paragraphs = lines.map((line) => `<w:p><w:r><w:t>${line}</w:t></w:r></w:p>`).join('')
   zip.file(
     'word/document.xml',
-    `<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${paragraphs}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr></w:body></w:document>`
+    `<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${paragraphs}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>`
   )
   return zip.generateAsync({ type: 'nodebuffer' })
 }
