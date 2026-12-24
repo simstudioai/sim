@@ -498,7 +498,7 @@ async function run() {
         const alice = people.find((person) => person.memberId === aliceMemberId)
         assert(alice, 'Alice must be in the chart')
         const manager = people.find((person) => person.memberId === alice.managerId) ?? null
-        return { ...alice, manager }
+        return { title: alice.title, manager }
       }
       const enterprise = 'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User'
       const [membership] =

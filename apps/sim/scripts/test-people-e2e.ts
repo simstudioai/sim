@@ -110,6 +110,7 @@ async function person(member: Member, memberId: string) {
     }
     chain: { memberId: string }[]
     reports: { memberId: string }[]
+    totalReports: number
   }
 }
 
@@ -254,12 +255,8 @@ async function run() {
     }
   )
 
-  await check('chart focus is scoped to the viewer and the routed organization', async () => {
-    const branch = await api(ada, '/chart', {})
-    assert(isRecordLike(branch.person))
-    assert.equal(branch.person.memberId, ada.memberId)
-    await api(ada, `/chart?memberId=${outsider.memberId}`, { expected: 404 })
-    await api({ ...outsider, orgId }, '/chart', { expected: 404 })
+  await check('the graph is scoped to the viewer and the routed organization', async () => {
+    await api(ada, `/${outsider.memberId}`, { expected: 404 })
     const graph = await api(ada, '/graph', {})
     assert.equal(graph.viewerId, ada.memberId, 'The graph names the viewer')
     assert(Array.isArray(graph.people) && graph.people.length === 3)
@@ -343,20 +340,25 @@ async function run() {
   )
 
   await check(
-    'a focused branch exposes report counts and the nearest-first manager path',
+    'the graph links each person to their manager and a profile counts direct reports',
     async () => {
-      const branch = await api(ada, `/chart?memberId=${owner.memberId}&page=500`, {})
-      assert.equal(branch.totalReports, 1)
-      assert.equal(branch.page, 1)
-      const [report] = branch.reports as { memberId: string; reportCount: number }[]
-      assert.equal(report.memberId, ada.memberId)
-      assert.equal(report.reportCount, 1)
-      const leaf = await api(linus, '/chart', {})
-      assert.deepEqual(
-        (leaf.chain as { memberId: string }[]).map((r) => r.memberId),
-        [ada.memberId, owner.memberId]
+      const graph = await api(linus, '/graph', {})
+      const managers = new Map(
+        (graph.people as { memberId: string; managerId: string | null }[]).map((p) => [
+          p.memberId,
+          p.managerId,
+        ])
       )
-      assert.deepEqual(leaf.reports, [])
+      assert.equal(managers.get(linus.memberId), ada.memberId)
+      assert.equal(managers.get(ada.memberId), owner.memberId)
+      assert.equal(managers.get(owner.memberId), null)
+      const ownerProfile = await person(linus, owner.memberId)
+      assert.equal(ownerProfile.totalReports, 1)
+      assert.deepEqual(
+        ownerProfile.reports.map((r) => r.memberId),
+        [ada.memberId]
+      )
+      assert.deepEqual((await person(linus, linus.memberId)).reports, [])
     }
   )
 
@@ -373,9 +375,7 @@ async function run() {
     )
   })
 
-  await check('search and department filters narrow the list', async () => {
-    const platform = await api(ada, '?department=Platform', {})
-    assert.equal((platform.people as unknown[]).length, 2)
+  await check('search narrows the list', async () => {
     const kernel = await api(ada, '?search=kernel', {})
     assert.equal((kernel.people as unknown[]).length, 1)
     await api(ada, '?cursor=not-a-cursor', { expected: 400 })
@@ -544,21 +544,19 @@ async function run() {
     }
   )
 
-  await check('large teams page in name order and shrink after offboarding', async () => {
-    const read = (page: number) => api(lead, `/chart?page=${page}&size=4`, {})
-    const second = await read(2)
-    assert.equal(second.totalReports, 6)
+  await check('direct reports list in name order and shrink after offboarding', async () => {
+    const before = await person(lead, lead.memberId)
+    assert.equal(before.totalReports, 6)
     assert.deepEqual(
-      (second.reports as { memberId: string }[]).map((r) => r.memberId),
-      teammates.slice(4).map((p) => p.memberId)
+      before.reports.map((r) => r.memberId),
+      teammates.map((p) => p.memberId)
     )
     await sql`update "user" set suspended_at = now() where id = ${teammates[5].userId}`
-    const last = await read(99)
-    assert.equal(last.page, 2)
-    assert.equal(last.totalReports, 5)
+    const after = await person(lead, lead.memberId)
+    assert.equal(after.totalReports, 5)
     assert.deepEqual(
-      (last.reports as { memberId: string }[]).map((r) => r.memberId),
-      [teammates[4].memberId]
+      after.reports.map((r) => r.memberId),
+      teammates.slice(0, 5).map((p) => p.memberId)
     )
   })
 

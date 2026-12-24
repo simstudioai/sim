@@ -771,7 +771,9 @@ try {
       try {
         await page.goto(detailUrl)
         await expect(
-          page.getByText('Connections are paused by your organization', { exact: true })
+          page
+            .getByText('Connections are paused by your organization', { exact: true })
+            .filter({ visible: true })
         ).toBeVisible()
         await expect(connect).toBeDisabled()
         await capture('integration-paused-empty')
