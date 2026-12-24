@@ -4,7 +4,10 @@ import { useMemo } from 'react'
 import { useParams } from 'next/navigation'
 import { ResourceLoadError } from '@/components/resource-states'
 import { type SecretRowAccess, SecretsEditor } from '@/components/secrets/secrets-editor'
-import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
+import {
+  canMutateWorkspaceSettingsSection,
+  workspaceRoleCapabilities,
+} from '@/components/settings/navigation'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import {
   getUserFacingErrorMessage,
@@ -37,12 +40,12 @@ export function SecretsManager() {
     enabled: Boolean(workspaceId),
   })
   const credentials = readableData(credentialsQuery)
-  const { userPermissions: permission } = useUserPermissionsContext()
-  const isAdmin = permission === 'admin'
-  const canCreate = canMutateWorkspaceSettingsSection('secrets', {
-    canEdit: isAdmin || permission === 'write',
-    canAdmin: isAdmin,
-  })
+  const permissions = useUserPermissionsContext()
+  const isAdmin = permissions.hasAdminRole
+  const canCreate = canMutateWorkspaceSettingsSection(
+    'secrets',
+    workspaceRoleCapabilities(permissions)
+  )
   const readBlocked = isBlockingQueryError(personal) || isBlockingQueryError(workspace)
   const personalVariables = readableData(personal)
   const workspaceVariables = readableData(workspace)?.workspace

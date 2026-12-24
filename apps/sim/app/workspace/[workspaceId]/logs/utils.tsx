@@ -12,8 +12,6 @@ import {
   Webhook,
   Workflow,
 } from '@sim/emcn/icons'
-import { formatRelativeTime } from '@sim/utils/formatting'
-import { format } from 'date-fns'
 import { getIntegrationMetadata } from '@/lib/logs/get-trigger-options'
 import { DELETED_WORKFLOW_LABEL } from '@/lib/workflows/labels'
 import {
@@ -207,9 +205,3 @@ export function parseDuration(log: LogWithDuration): number | null {
 
   return Number.isFinite(durationCandidate) ? durationCandidate : null
 }
-
-/** A log time as the compact `MMM d HH:mm:ss` stamp and as a relative time. */
-export const formatDate = (dateString: string) => ({
-  compact: format(new Date(dateString), 'MMM d HH:mm:ss'),
-  relative: formatRelativeTime(dateString),
-})

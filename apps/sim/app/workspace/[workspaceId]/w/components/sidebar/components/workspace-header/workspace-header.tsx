@@ -730,10 +730,13 @@ function WorkspaceHeaderImpl({
                       New workspace
                     </DropdownMenuItem>
                   </DisabledReasonTooltip>
-                  {userPermissions.canAdmin && (
-                    <DisabledReasonTooltip reason={inviteDisabledReason}>
+                  {userPermissions.hasAdminRole && (
+                    <DisabledReasonTooltip
+                      reason={userPermissions.editPausedReason ?? inviteDisabledReason}
+                    >
                       <DropdownMenuItem
                         size='lg'
+                        disabled={Boolean(userPermissions.editPausedReason)}
                         onSelect={() => {
                           setIsWorkspaceMenuOpen(false)
                           if (isInvitationsDisabled) {
@@ -830,7 +833,7 @@ function WorkspaceHeaderImpl({
         workspaceName={activeWorkspace?.name || 'Workspace'}
         inviteDisabledReason={inviteDisabledReason}
         organizationId={activeWorkspaceFull?.organizationId ?? null}
-        canInvite={userPermissions.canAdmin}
+        canInvite={userPermissions.hasAdminRole}
       />
       <ViewInvitationsModal open={isViewInvitationsOpen} onOpenChange={setIsViewInvitationsOpen} />
       <DeleteModal
