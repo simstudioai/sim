@@ -54,8 +54,8 @@ export interface HomeWidgetChoices {
  * viewer's own connected accounts, so each shows only where they have one, or may connect one
  * here. A widget whose read is refused (403/404), though the viewer looked eligible, drops out.
  * Nothing is offered before hydration, when the browser's stored choices are not yet known, or
- * while `onHome` is false (a chat, Assistant, or a mode kept mounted behind another), so a view
- * that shows no widgets never reads usage tracking or the accounts inventory.
+ * while `onHome` is false (a chat, Search results, or a mode kept mounted behind another), so a
+ * view that shows no widgets never reads usage tracking or the accounts inventory.
  */
 export function useHomeWidgetChoices(onHome: boolean): HomeWidgetChoices {
   const { organization, viewer, settingsFeatures } = useOrganizationContext()

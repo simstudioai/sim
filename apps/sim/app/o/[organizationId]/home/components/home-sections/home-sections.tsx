@@ -22,7 +22,7 @@ const HomeWidgets = dynamic(
 interface HomeSectionsProps {
   /** Workspace Home lists its workspace's chats in Recents. */
   workspaceId?: string
-  /** The widgets this view shows; none in Assistant or outside an organization. */
+  /** The widgets this view shows; none outside an organization. */
   widgets?: HomeWidgetChoices
   /** The Chrome new tab: its extension's origins for Most visited, and chats open in place. */
   newTab?: { origins: readonly string[]; onOpenChat: (chatId: string) => void }
