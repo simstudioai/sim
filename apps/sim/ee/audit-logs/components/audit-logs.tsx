@@ -1,6 +1,6 @@
 'use client'
 
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useMemo, useState } from 'react'
 import {
   Badge,
   Button,
@@ -48,8 +48,6 @@ import { useDebounce } from '@/hooks/use-debounce'
 import type { TimeRange } from '@/stores/logs/filters/types'
 
 const logger = createLogger('AuditLogs')
-
-const REFRESH_SPINNER_DURATION_MS = 1000
 
 /** Trimmed to the most commonly used granularities so the menu fits without scrolling. */
 const TIME_RANGE_OPTIONS: ComboboxOption[] = [
@@ -309,17 +307,7 @@ export function AuditLogs({ organizationId }: AuditLogsProps) {
 
   const [searchTerm, setSearchTerm] = useSettingsSearch()
   const debouncedSearch = useDebounce(searchTerm, SEARCH_DEBOUNCE_MS).trim()
-  const [isVisuallyRefreshing, setIsVisuallyRefreshing] = useState(false)
-  const refreshTimersRef = useRef<Set<number> | null>(null)
-  refreshTimersRef.current ??= new Set<number>()
-  const refreshTimers = refreshTimersRef.current
   const [isExporting, setIsExporting] = useState(false)
-
-  useEffect(() => {
-    return () => {
-      for (const timerId of refreshTimers) window.clearTimeout(timerId)
-    }
-  }, [refreshTimers])
 
   /*
     Not memoized: this object is only ever hashed, never compared by identity — React
@@ -397,12 +385,6 @@ export function AuditLogs({ organizationId }: AuditLogsProps) {
   )
 
   const handleRefresh = () => {
-    setIsVisuallyRefreshing(true)
-    const timerId = window.setTimeout(() => {
-      setIsVisuallyRefreshing(false)
-      refreshTimers.delete(timerId)
-    }, REFRESH_SPINNER_DURATION_MS)
-    refreshTimers.add(timerId)
     const pending: Promise<unknown>[] = []
     /*
       `refetch` ignores `enabled`, so this has to repeat the gate. While the scope is
@@ -543,10 +525,9 @@ export function AuditLogs({ organizationId }: AuditLogsProps) {
               variant='quiet'
               size='icon'
               onClick={handleRefresh}
-              disabled={isVisuallyRefreshing}
               aria-label='Refresh audit logs'
             >
-              <RefreshCw animate={isVisuallyRefreshing} className='size-4' />
+              <RefreshCw className='size-4' />
             </Button>
           </>
         ),

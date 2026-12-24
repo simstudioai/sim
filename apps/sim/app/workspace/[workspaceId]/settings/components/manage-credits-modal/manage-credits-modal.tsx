@@ -8,7 +8,6 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  Info,
 } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import type { MemberCreditLimit } from '@/lib/billing/application/usage-limit-validation'
@@ -143,12 +142,7 @@ export function ManageCreditsModal({
         <ChipModalField
           type='input'
           inputMode='numeric'
-          title={
-            <span className='inline-flex items-center gap-1.5'>
-              Credit limit
-              <Info side='top'>{'Maximum credits per billing period. 1,000 credits = $5.'}</Info>
-            </span>
-          }
+          title='Credit limit'
           value={draft}
           onChange={(value) => {
             hasEditedRef.current = true
@@ -157,7 +151,8 @@ export function ManageCreditsModal({
           placeholder={
             defaultLimit === null || hasNoCapOverride ? 'No limit' : 'Organization default'
           }
-          hint={
+          hint={[
+            'Most credits per billing period; 1,000 credits is $5',
             isOwner
               ? 'A limit on the owner also stops scheduled and automated runs. Leave blank for no limit'
               : hasNoCapOverride
@@ -168,8 +163,10 @@ export function ManageCreditsModal({
                   ? defaultLabel
                   : defaultLimit === null
                     ? 'Leave blank for no limit'
-                    : 'Leave blank to use the organization default'
-          }
+                    : 'Leave blank to use the organization default',
+          ]
+            .filter(Boolean)
+            .join('. ')}
           disabled={isLoading || isSaving}
         />
         <ChipModalError>{error}</ChipModalError>

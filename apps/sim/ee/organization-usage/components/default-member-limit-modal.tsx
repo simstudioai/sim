@@ -8,7 +8,6 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  Info,
 } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import {
@@ -152,20 +151,11 @@ function DefaultMemberLimitForm({
         <ChipModalField
           type='input'
           inputMode='numeric'
-          title={
-            <span className='inline-flex items-center gap-1.5'>
-              Credit limit
-              <Info side='top'>
-                {
-                  'Maximum credits per billing period for each member without their own limit, except the owner. 1,000 credits = $5.'
-                }
-              </Info>
-            </span>
-          }
+          title='Credit limit'
           value={draft}
           onChange={setDraft}
           placeholder='No limit'
-          hint='Leave blank for no default'
+          hint='Most credits per billing period for each member without their own limit, except the owner; 1,000 credits is $5. Leave blank for no default'
           disabled={isLoading || isSaving}
         />
         <ChipModalError>{error ?? loadError}</ChipModalError>
