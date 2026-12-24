@@ -1444,6 +1444,8 @@ export const settings = pgTable('settings', {
   autoFocusOnClick: boolean('auto_focus_on_click').notNull().default(true),
 
   timezone: text('timezone'),
+  /** How long Sim's Assistant answers run: `default` or `concise`. */
+  responseLength: text('response_length').notNull().default('default'),
 
   /**
    * Copilot auto-allowed integration tools - array of tool IDs that can run without confirmation

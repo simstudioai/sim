@@ -17,6 +17,7 @@ const defaultUserSettings = {
   autoFocusOnClick: true,
   copilotAutoAllowedTools: [] as string[],
   timezone: null,
+  responseLength: 'default',
   lastActiveWorkspaceId: null,
 }
 
@@ -36,6 +37,7 @@ const defaultUserSettings = {
  */
 export const usersQueriesMockFns = {
   mockGetUserSettings: vi.fn(),
+  mockGetAssistantPerson: vi.fn(),
   mockGetUserEmailById: vi.fn(),
   mockGetUserEmailsByIds: vi.fn(),
   mockFindUserEmailsByIds: vi.fn(),
@@ -61,6 +63,7 @@ export const usersQueriesMockFns = {
 export const usersQueriesMock = {
   defaultUserSettings,
   getUserSettings: usersQueriesMockFns.mockGetUserSettings,
+  getAssistantPerson: usersQueriesMockFns.mockGetAssistantPerson,
   getUserEmailById: usersQueriesMockFns.mockGetUserEmailById,
   getUserEmailsByIds: usersQueriesMockFns.mockGetUserEmailsByIds,
   findUserEmailsByIds: usersQueriesMockFns.mockFindUserEmailsByIds,

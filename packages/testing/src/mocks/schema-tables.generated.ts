@@ -314,6 +314,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'showActionBar',
     'autoFocusOnClick',
     'timezone',
+    'responseLength',
     'copilotAutoAllowedTools',
     'lastActiveWorkspaceId',
     'updatedAt',

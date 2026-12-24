@@ -1,4 +1,4 @@
-import { organization } from '@sim/db/schema'
+import { organization, user } from '@sim/db/schema'
 import { envFlagsMockFns, resetEnvFlagsMock, workflowsUtilsMock } from '@sim/testing'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { billingPlanHelpersMock } from '@sim/testing/mocks/billing-plan-helpers.mock'
@@ -845,6 +845,49 @@ describe('Assistant payload', () => {
     expect(payload).not.toHaveProperty('context')
     expect(payload).not.toHaveProperty('workspaceId')
     expect(mockTrackChatUpload).not.toHaveBeenCalled()
+  })
+
+  describe('the person asking', () => {
+    const personContext = async (
+      overrides: Partial<Parameters<typeof buildCopilotRequestPayload>[0]> = {}
+    ) => {
+      const payload = await buildCopilotRequestPayload({
+        message: 'Who owns the launch?',
+        userId: 'user-1',
+        userIsActing: true,
+        userMessageId: '5f0c1f5e-3b1c-4a53-9a55-2f6a1d0f7c11',
+        organizationId: 'org-1',
+        mode: 'assistant',
+        model: '',
+        ...overrides,
+      })
+      expect(ChatPayloadSchema.safeParse(payload).success).toBe(true)
+      return payload.context?.find((context) => context.type === 'person')?.content
+    }
+
+    beforeEach(() => resetDbChainMock())
+
+    it.each([
+      ['concise', 'concise'],
+      ['default', 'default'],
+      [null, 'default'],
+    ])('tells Assistant their name and saved length %s as %s', async (saved, sent) => {
+      queueTableRows(user, [{ name: 'Ada Lovelace', responseLength: saved }])
+      expect(JSON.parse((await personContext()) ?? 'null')).toEqual({
+        name: 'Ada Lovelace',
+        responseLength: sent,
+      })
+    })
+
+    it('names no one when the account is not the one asking', async () => {
+      queueTableRows(user, [{ name: 'Ada Lovelace', responseLength: 'concise' }])
+      expect(await personContext({ userIsActing: false })).toBeUndefined()
+    })
+
+    it('leaves Build chats as they are', async () => {
+      queueTableRows(user, [{ name: 'Ada Lovelace', responseLength: 'concise' }])
+      expect(await personContext({ mode: 'agent' })).toBeUndefined()
+    })
   })
 
   it('forwards organization scope without workspace, integration, or desktop authority', async () => {

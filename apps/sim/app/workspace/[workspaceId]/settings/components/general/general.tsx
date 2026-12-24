@@ -26,6 +26,7 @@ import dynamic from 'next/dynamic'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { useQueryState } from 'nuqs'
+import type { ResponseLength } from '@/lib/api/contracts/user'
 import { useSession } from '@/lib/auth/client'
 import { signOutAndRedirect } from '@/lib/auth/sign-out'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
@@ -81,6 +82,11 @@ const TIMEZONE_OPTIONS = getTimezoneOptions()
  * pills. Wide enough for the longest common timezone label.
  */
 const DROPDOWN_TRIGGER_CLASS = 'w-full shrink-0 md:w-[240px]'
+
+const RESPONSE_LENGTH_OPTIONS: { label: string; value: ResponseLength }[] = [
+  { label: 'Default', value: 'default' },
+  { label: 'Concise', value: 'concise' },
+]
 
 /**
  * Extracts initials from a user's name.
@@ -241,6 +247,12 @@ export function General() {
       key: 'timezone',
       value: timezone,
     })
+  }
+
+  const handleResponseLengthChange = async (value: string) => {
+    if (value !== settings?.responseLength && !updateSetting.isPending) {
+      await updateSetting.mutateAsync({ key: 'responseLength', value: value as ResponseLength })
+    }
   }
 
   const handleAutoConnectChange = async (checked: boolean) => {
@@ -472,6 +484,39 @@ export function General() {
                   onChange={handleTimezoneChange}
                   placeholder='Select timezone'
                   options={timezonePicker.options}
+                />
+              </div>
+            </div>
+
+            <div className='flex flex-col gap-2 md:flex-row md:items-center md:justify-between'>
+              <div className='flex items-center gap-1.5'>
+                <Label>Response length</Label>
+                <Tooltip.Root>
+                  <Tooltip.Trigger asChild>
+                    <button
+                      type='button'
+                      aria-label='About response length'
+                      className='inline-flex cursor-default text-[var(--text-muted)]'
+                    >
+                      <CircleInfo className='size-[14px]' />
+                    </button>
+                  </Tooltip.Trigger>
+                  <Tooltip.Content side='bottom' align='start'>
+                    <p>
+                      Concise keeps answers to a few sentences. Default leaves the length up to Sim.
+                    </p>
+                  </Tooltip.Content>
+                </Tooltip.Root>
+              </div>
+              <div className={DROPDOWN_TRIGGER_CLASS}>
+                <ChipSelect
+                  aria-label='Response length'
+                  align='start'
+                  fullWidth
+                  dropdownWidth='trigger'
+                  value={settings?.responseLength}
+                  onChange={handleResponseLengthChange}
+                  options={RESPONSE_LENGTH_OPTIONS}
                 />
               </div>
             </div>

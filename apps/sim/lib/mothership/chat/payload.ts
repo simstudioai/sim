@@ -50,6 +50,7 @@ import { listOrganizationSecretNames } from '@/lib/organization-secrets/applicat
 import { capabilityDeniedBy } from '@/lib/permission-groups/capability-assertions'
 import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
 import { trackChatUpload } from '@/lib/uploads/contexts/workspace/file-manager'
+import { getAssistantPerson } from '@/lib/users/queries'
 import { isHiddenFromDisplay } from '@/blocks/types'
 import { deriveHostedApiKeySupport } from '@/tools/hosted-api-key'
 import { getToolMetadata } from '@/tools/metadata'
@@ -524,6 +525,15 @@ export async function buildCopilotRequestPayload(params: BuildPayloadParams): Pr
             'Mount only needed names with the secrets argument of run_code or run_function. Read values from environment variables for curl or code. Generic Secrets are available in Build and Plan. In organization chats these names take precedence over same-named workspace secrets.',
         }),
       })
+  }
+
+  /**
+   * The worker keeps the last person it was sent for the rest of the chat, so `default` is sent too:
+   * it is what undoes an earlier `concise`. A turn nobody is asking for themselves names no one.
+   */
+  if (isAssistant && params.userIsActing) {
+    const person = await getAssistantPerson(userId)
+    if (person) allContexts.push({ type: 'person', content: JSON.stringify(person) })
   }
 
   /** Assistant sends its trusted mode and prepared context; Build may include authorized workspace inventory. */
