@@ -4,9 +4,11 @@ import { useState } from 'react'
 import { Badge, ChipConfirmModal, EmptyLine, Switch, toast } from '@sim/emcn'
 import { Play, Zap } from '@sim/emcn/icons'
 import { formatDateTime } from '@sim/utils/formatting'
+import { QueryLoadError } from '@/components/resource-states'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { toastError } from '@/lib/api/client/error-toast'
+import { readableData } from '@/lib/api/client/errors'
 import type { DataDrain } from '@/lib/api/contracts/data-drains'
 import { formatFileSize } from '@/lib/uploads/utils/file'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
@@ -76,14 +78,10 @@ export function DataDrainDetail({ organizationId, drain, onBack }: DataDrainDeta
   const deleteDrain = useDeleteDataDrain()
   const runDrain = useRunDataDrainNow()
   const testDrain = useTestDataDrain()
-  const {
-    data: runs,
-    isPending: runsPending,
-    isPlaceholderData: runsArePlaceholder,
-  } = useDataDrainRuns(organizationId, drain.id, RECENT_RUN_LIMIT)
+  const runsQuery = useDataDrainRuns(organizationId, drain.id, RECENT_RUN_LIMIT)
   // Defensive: the runs query keeps previous data, which would read as another
   // drain's history if this view ever renders without a per-drain key.
-  const runsLoading = runsPending || runsArePlaceholder
+  const runs = runsQuery.isPlaceholderData ? undefined : readableData(runsQuery)
 
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
 
@@ -175,10 +173,13 @@ export function DataDrainDetail({ organizationId, drain, onBack }: DataDrainDeta
             ))}
           </SettingsSection>
 
-          {!runsLoading && (
+          {runsQuery.error && (
+            <QueryLoadError query={runsQuery} fallback="Couldn't load recent runs" />
+          )}
+          {runs && (
             <SettingsSection label='Recent runs'>
               <ActivityLog
-                entries={(runs ?? []).map((run) => ({
+                entries={runs.map((run) => ({
                   id: run.id,
                   timestamp: formatDateTime(new Date(run.startedAt)),
                   event: (
