@@ -84,7 +84,7 @@ export function PasswordsView({
                 {
                   label: 'Delete all',
                   icon: Trash,
-                  variant: 'destructive' as const,
+                  destructive: true,
                   onSelect: () => setConfirmingDeleteAll(true),
                 },
               ]

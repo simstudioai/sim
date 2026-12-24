@@ -148,7 +148,7 @@ export function OrganizationSearchSlack() {
                           }),
                       },
                       toggleEnabledAction(
-                        installation.enabled ? 'Disable' : 'Enable',
+                        { enable: !installation.enabled },
                         () =>
                           configure.mutate(
                             {

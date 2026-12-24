@@ -142,7 +142,7 @@ function SessionPolicyForm({ organizationId, initialData }: SessionPolicyFormPro
       id: 'revoke-sessions',
       label: 'Sign out all members',
       icon: LogOut,
-      variant: 'destructive' as const,
+      destructive: true,
       onSelect: () => setShowRevokeConfirm(true),
     },
     ...saveDiscardActions({
@@ -209,7 +209,7 @@ export function SessionPolicySettings({ organizationId }: SessionPolicySettingsP
             id: 'revoke-sessions',
             label: 'Sign out all members',
             icon: LogOut,
-            variant: 'destructive',
+            destructive: true,
             disabled: true,
             onSelect: () => undefined,
           },

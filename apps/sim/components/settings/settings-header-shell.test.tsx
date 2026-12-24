@@ -70,7 +70,7 @@ describe('SettingsHeaderShell action routing', () => {
     const onDelete = vi.fn()
 
     renderHeader([
-      { id: 'delete', label: 'Delete', icon: Trash, onSelect: onDelete },
+      { label: 'Delete', icon: Trash, destructive: true, onSelect: onDelete },
       ...saveDiscardActions({ dirty: true, saving: false, onSave, onDiscard }),
     ])
 
@@ -91,7 +91,7 @@ describe('SettingsHeaderShell action routing', () => {
     const onDelete = vi.fn()
 
     renderHeader([
-      { id: 'delete', label: 'Delete', icon: Trash, onSelect: onDelete },
+      { label: 'Delete', icon: Trash, destructive: true, onSelect: onDelete },
       ...saveDiscardActions({ dirty: false, saving: false, onSave, onDiscard: vi.fn() }),
     ])
 

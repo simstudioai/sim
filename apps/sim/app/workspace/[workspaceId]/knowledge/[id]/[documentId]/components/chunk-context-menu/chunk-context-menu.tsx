@@ -2,7 +2,7 @@
 
 import { PositionedMenu } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
-import { selectionToggleActionLabel } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
+import { selectionToggle } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
 import {
   copyIdAction,
   deleteAction,
@@ -59,7 +59,7 @@ export function ChunkContextMenu({
   disabledCount = 0,
   editPausedReason,
 }: ChunkContextMenuProps) {
-  const toggleLabel = selectionToggleActionLabel({
+  const toggle = selectionToggle({
     selectedCount,
     enabledCount,
     disabledCount,
@@ -80,7 +80,7 @@ export function ChunkContextMenu({
               single && onOpenInNewTab && openInNewTabAction(onOpenInNewTab),
               single && onCopyContent && copyIdAction(onCopyContent, 'Copy content'),
               single && onEdit && (readOnly ? openAction(onEdit, 'View') : editAction(onEdit)),
-              onToggleEnabled && toggleEnabledAction(toggleLabel, onToggleEnabled, paused),
+              onToggleEnabled && toggleEnabledAction(toggle, onToggleEnabled, paused),
               onDelete && deleteAction(onDelete, { count: selectedCount, ...paused }),
             ]
           : [

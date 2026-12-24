@@ -290,7 +290,7 @@ export function ConnectedCredentialDetail({
             id: 'delete',
             label: 'Disconnect',
             icon: Unlink,
-            variant: 'destructive',
+            destructive: true,
             onSelect: () => setShowDeleteConfirmDialog(true),
             disabled: deleteCredential.isPending,
           },

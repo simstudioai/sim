@@ -43,21 +43,25 @@ const COLLAPSED_DESKTOP_TOP_LEVEL_INSET =
 /**
  * The one contract for a header action, on a settings page or a resource page: every action
  * renders as a {@link SettingsActionChip}, so consumers describe intent through these fields and
- * the action row looks identical everywhere. Every action is the same quiet chip: `variant` only
- * ranks it in {@link orderHeaderActions} (`primary` before Delete, `destructive` last) and never
- * paints a fill; a destructive action (`variant: 'destructive'` or `id: 'delete'`) turns red on hover.
+ * the action row looks identical everywhere. Every action is the same quiet chip: `variant` and
+ * `destructive` only rank it in {@link orderHeaderActions} (`primary` before Delete, a destructive
+ * action last) and never paint a fill; a `destructive` action (as `deleteAction` builds) turns red
+ * on hover.
  */
-export type SettingsAction = Pick<MenuAction, 'label' | 'disabled' | 'disabledReason'> & {
-  variant?: 'primary' | 'destructive'
+export type SettingsAction = Pick<
+  MenuAction,
+  'label' | 'disabled' | 'disabledReason' | 'destructive'
+> & {
+  variant?: 'primary'
   onSelect: () => void
   /** Runs on hover or focus, to start loading what `onSelect` opens before the press. */
   onPrefetch?: () => void
 } & (
     | {
         /**
-         * Stable render identity, and the action's slot in the row: `'delete'` and `'discard'` are
-         * ordered by {@link orderHeaderActions} rather than by where the caller listed them. Falls
-         * back to `label`, which remounts the chip whenever the label flips (Save → Saving…).
+         * Stable render identity. Falls back to `label`, which remounts the chip whenever the label
+         * flips (Save → Saving…). `'discard'` is ordered by {@link orderHeaderActions} rather than
+         * by where the caller listed it.
          */
         id?: string
         /** The verb's mark (`sim-styling.md` → "One mark per verb"). */
@@ -145,6 +149,7 @@ function computeSignature(config: SettingsHeaderConfig | null): string {
       // must still re-render — the sort key cannot be wider than the signature.
       action.id ?? '',
       action.variant ?? '',
+      action.destructive ?? false,
       action.disabled ?? false,
       action.icon ? 1 : 0,
       action.disabledReason ?? '',
@@ -230,7 +235,7 @@ export function SettingsActionChip({
       onFocus={onPrefetch}
       disabled={action.disabled}
       disabledReason={action.disabledReason}
-      destructiveHover={isDestructiveAction(action)}
+      destructiveHover={action.destructive}
     >
       {action.label}
     </Chip>
@@ -260,7 +265,7 @@ export function SettingsActionChips({ actions }: { actions: SettingsAction[] }) 
  * `[secondary actions] → [Discard] → [Save] → [Delete]`.
  *
  * The main action (Save, or whatever is ranked `primary`) follows the quiet ones, and a
- * destructive action (`id: 'delete'` or `variant: 'destructive'`) always comes last, after the
+ * `destructive` action always comes last, after the
  * main one, so it is never the nearest target to a habitual click on Save.
  *
  * The shell enforces it rather than trusting callsites. Ranking is stable, so an action's
@@ -270,16 +275,11 @@ export function SettingsActionChips({ actions }: { actions: SettingsAction[] }) 
  * `actions[index]` on a live ref to dodge stale closures, so a reordered render
  * must not renumber them.
  */
-/** A removing verb: `variant: 'destructive'`, or one built by `deleteAction` (`id: 'delete'`). */
-function isDestructiveAction(action: SettingsAction): boolean {
-  return action.id === 'delete' || action.variant === 'destructive'
-}
-
 export function orderHeaderActions(
   actions: SettingsAction[] | undefined
 ): { action: SettingsAction; index: number }[] {
   const rank = (action: SettingsAction) => {
-    if (isDestructiveAction(action)) return 3
+    if (action.destructive) return 3
     if (action.variant === 'primary') return 2
     if (action.id === 'discard') return 1
     return 0

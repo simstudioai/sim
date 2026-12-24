@@ -252,7 +252,7 @@ export function Forks() {
                   {
                     label: 'Undo last sync',
                     icon: Undo,
-                    variant: 'destructive',
+                    destructive: true,
                     onSelect: () => setConfirmRollbackOpen(true),
                     disabled: rollback.isPending || paused.disabled,
                     disabledReason: editPausedReason,

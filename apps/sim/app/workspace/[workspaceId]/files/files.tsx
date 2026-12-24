@@ -1347,7 +1347,7 @@ function FilesContent() {
               id: 'delete',
               label: 'Delete',
               icon: Trash,
-              variant: 'destructive' as const,
+              destructive: true,
               onSelect: handleDeleteSelected,
               ...editPaused,
             },
@@ -1856,7 +1856,7 @@ function FilesContent() {
               id: 'delete',
               label: 'Delete',
               icon: Trash,
-              variant: 'destructive',
+              destructive: true,
               onSelect: () => {
                 setDeleteTarget({
                   fileIds: [],

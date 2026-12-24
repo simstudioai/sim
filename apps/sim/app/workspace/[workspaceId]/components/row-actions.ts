@@ -181,14 +181,14 @@ export function lockAction(onSelect: Select, locked: boolean, state?: ActionStat
 
 /** Enable or Disable (`Enable 3 items`): `Circle` to enable, `Ban` to disable. */
 export function toggleEnabledAction(
-  label: string,
+  { enable, label = enable ? 'Enable' : 'Disable' }: { enable: boolean; label?: string },
   onSelect: Select,
   state?: ActionState
 ): MenuCommand {
   return {
     id: 'toggle-enabled',
     label,
-    icon: label.startsWith('Enable') ? Circle : Ban,
+    icon: enable ? Circle : Ban,
     onSelect,
     ...state,
   }

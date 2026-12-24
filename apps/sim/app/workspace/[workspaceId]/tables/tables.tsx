@@ -626,7 +626,7 @@ function TablesContent() {
         id: 'delete',
         label: 'Delete',
         icon: Trash,
-        variant: 'destructive',
+        destructive: true,
         /**
          * The only way to delete the folder you are inside — its own row is not in the list.
          * This is what makes the step-out in `handleDeleteFolder` reachable.
