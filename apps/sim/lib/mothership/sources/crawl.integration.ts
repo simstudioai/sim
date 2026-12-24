@@ -1370,7 +1370,9 @@ describe('refreshing documents', () => {
     const [ada, bob, cy] = [await addConfluence(), await addConfluence(), await addConfluence()]
     const page = confluence.add({ id: 'plans', readers: [ada.credentialId] })
     await list(ada, bob, cy)
-    await refresh()
+    /** A page seen for the first time is saved at once, not after the wait. */
+    await refreshDueItems(Date.now() + 60_000)
+    expect(Object.keys(memory.readableBy(ada.token))).toEqual(['plans'])
     memory.requests = []
     page.readers.push(bob.credentialId)
     await list(bob)

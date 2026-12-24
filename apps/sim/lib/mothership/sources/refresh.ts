@@ -77,15 +77,6 @@ function linkTargets(link: DocumentLink): Named[] {
           workspace: link.workspace,
         },
       ]
-    case 'jira':
-      return [
-        {
-          provider: SOURCE_PROVIDERS.jira,
-          tenant: link.host,
-          type: 'issue',
-          externalId: link.reference.id,
-        },
-      ]
     case 'confluence':
       return link.reference.kind === 'page'
         ? [
@@ -238,7 +229,7 @@ async function readAs(
 
 /**
  * Has the crawler look again, soon, at a copy it keeps of what an account could not open or may not
- * keep now, such as a deleted issue or a Jira issue just given a security level, so that it goes.
+ * keep now, such as a deleted issue or a page someone was taken off, so that it goes.
  * Only one the account was seen to reach is looked at, so a person asking about what they never
  * could see leaves nothing behind.
  */

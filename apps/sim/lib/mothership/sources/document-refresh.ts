@@ -199,7 +199,7 @@ export async function takeOutUnsettledCopies(batch: Batch, rows: SourceItemRow[]
 
 /**
  * Lets go of what is on record of a source's documents once it keeps only places. The memory is
- * told nothing: it takes no document of such a source, and lets go of any it holds itself.
+ * told nothing, since it refuses any document item of such a source.
  */
 function dropDocuments(rows: SourceItemRow[]): Promise<void> {
   return finishItems(rows, null, GONE)

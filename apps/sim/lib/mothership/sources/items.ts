@@ -257,9 +257,10 @@ export async function recordNodes(
 }
 
 /**
- * Records that an account can see some items; those it could not before become due. A document that
- * takes its place's access is left out, being covered by what is recorded of the place. Returns
- * how many the account could not see before.
+ * Records that an account can see some items; those it could not before become due after a short
+ * wait, so that people joining together are passed on as one change. A document that takes its
+ * place's access is left out, being covered by what is recorded of the place. Returns how many the
+ * account could not see before.
  */
 export async function observeItems(
   tx: DbOrTx,
