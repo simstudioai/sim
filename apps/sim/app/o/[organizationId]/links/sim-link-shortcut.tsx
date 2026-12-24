@@ -1,12 +1,15 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
-import { Chip, DropdownMenuItem, toast, useCopyToClipboard } from '@sim/emcn'
+import { Chip, type MenuAction, toast, useCopyToClipboard } from '@sim/emcn'
 import { Check, Link, Plus } from '@sim/emcn/icons'
 import { simLinkUrl } from '@/lib/navigation/paths'
 import { suggestSimLinkName } from '@/lib/sim-links/validation'
 import { SimLinkModal } from '@/app/o/[organizationId]/links/sim-link-modal'
-import { useSimLinkOrganizationId } from '@/app/o/[organizationId]/links/sim-link-organization-provider'
+import {
+  useOpenSimLinkForm,
+  useSimLinkOrganizationId,
+} from '@/app/o/[organizationId]/links/sim-link-organization-provider'
 import { useSimLinksForUrl } from '@/hooks/queries/sim-links'
 
 interface SimLinkCreator {
@@ -40,8 +43,8 @@ function useNestedSimLinkCreator(url: string, title: string): SimLinkCreator {
 }
 
 /** The first link that already opens `url`, and a copy of its address. */
-function useExistingSimLink(organizationId: string, url: string) {
-  const { data, isPending, isError } = useSimLinksForUrl(organizationId, url)
+function useExistingSimLink(organizationId: string, url: string, enabled = true) {
+  const { data, isPending, isError } = useSimLinksForUrl(organizationId, url, enabled)
   const { copied, copy } = useCopyToClipboard()
   const existing = data?.at(0)
   const copyExisting = async () => {
@@ -60,31 +63,40 @@ interface SimLinkShortcutProps {
 }
 
 /**
- * The Sim link entry of an actions menu: copies the link that already opens this address, so a
+ * The Sim link row of an actions menu: copies the link that already opens this address, so a
  * menu never offers a duplicate, or offers to create one. It looks up when the menu opens, and
  * offers nothing when the lookup fails rather than risk a duplicate.
  */
-export function SimLinkMenuItem({ organizationId, url, onCreate }: SimLinkShortcutProps) {
-  const { existing, isPending, isError, copyExisting } = useExistingSimLink(organizationId, url)
-  if (isError) return null
-  if (existing) {
-    return (
-      <DropdownMenuItem
-        onSelect={async () => {
-          if (await copyExisting()) toast.success('Link copied')
-        }}
-      >
-        <Link />
-        Copy sim/{existing.name}
-      </DropdownMenuItem>
-    )
-  }
-  return (
-    <DropdownMenuItem disabled={isPending} onSelect={onCreate}>
-      <Plus />
-      Create link
-    </DropdownMenuItem>
+export function useSimLinkMenuAction(
+  url: string,
+  title: string,
+  enabled: boolean
+): MenuAction | null {
+  const organizationId = useSimLinkOrganizationId()
+  const openSimLinkForm = useOpenSimLinkForm()
+  const { existing, isPending, isError, copyExisting } = useExistingSimLink(
+    organizationId ?? '',
+    url,
+    enabled
   )
+  if (!organizationId || isError) return null
+  if (existing) {
+    return {
+      id: 'sim-link',
+      label: `Copy sim/${existing.name}`,
+      icon: Link,
+      onSelect: () => {
+        void copyExisting().then((done) => done && toast.success('Link copied'))
+      },
+    }
+  }
+  return {
+    id: 'sim-link',
+    label: 'Create link',
+    icon: Plus,
+    disabled: isPending,
+    onSelect: () => openSimLinkForm(url, title),
+  }
 }
 
 function ShortcutChip({ organizationId, url, onCreate }: SimLinkShortcutProps) {
