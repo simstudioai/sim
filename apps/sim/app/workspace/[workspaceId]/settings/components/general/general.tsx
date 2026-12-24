@@ -1,22 +1,25 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { ANONYMOUS_USER_ID } from '@sim/auth/principal'
 import {
   Avatar,
-  Button,
   Chip,
   ChipConfirmModal,
   ChipDropdown,
-  ChipInput,
   ChipLink,
+  ChipModal,
+  ChipModalBody,
   ChipModalError,
+  ChipModalField,
+  ChipModalFooter,
+  ChipModalHeader,
   cn,
   OverflowText,
   Spinner,
   Switch,
 } from '@sim/emcn'
-import { ArrowUpRight, Camera, Check, LogOut, Pencil, Trash } from '@sim/emcn/icons'
+import { ArrowUpRight, Camera, LogOut, Pencil, Trash } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getBrowserTimezone, getTimezoneOptions } from '@sim/utils/timezone'
 import dynamic from 'next/dynamic'
@@ -26,6 +29,7 @@ import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
+import { toastError } from '@/lib/api/client/error-toast'
 import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import { useSession } from '@/lib/auth/client'
 import { signOutAndRedirect } from '@/lib/auth/sign-out'
@@ -109,15 +113,7 @@ export function General() {
 
   const isAuthDisabled = session?.user?.id === ANONYMOUS_USER_ID
 
-  const [name, setName] = useState(profile?.name || '')
-  const [isEditingName, setIsEditingName] = useState(false)
-  const inputRef = useRef<HTMLInputElement>(null)
-  const prevProfileNameRef = useRef<string | undefined>(profile?.name)
-
-  if (profile?.name && profile.name !== prevProfileNameRef.current) {
-    prevProfileNameRef.current = profile.name
-    setName(profile.name)
-  }
+  const [showNameModal, setShowNameModal] = useState(false)
 
   const subview = useSettingsSubview({ idParam: 'view' })
   const [showResetPasswordModal, setShowResetPasswordModal] = useState(false)
@@ -157,53 +153,6 @@ export function General() {
     },
   })
 
-  useEffect(() => {
-    if (isEditingName && inputRef.current) {
-      inputRef.current.focus()
-      inputRef.current.select()
-    }
-  }, [isEditingName])
-
-  const handleUpdateName = async () => {
-    const trimmedName = name.trim()
-
-    if (!trimmedName) {
-      return
-    }
-
-    if (trimmedName === profile?.name) {
-      setIsEditingName(false)
-      return
-    }
-
-    try {
-      await updateProfile.mutateAsync({ name: trimmedName })
-      setIsEditingName(false)
-    } catch (error) {
-      logger.error('Error updating name:', error)
-      setName(profile?.name || '')
-    }
-  }
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter') {
-      e.preventDefault()
-      handleUpdateName()
-    } else if (e.key === 'Escape') {
-      e.preventDefault()
-      handleCancelEdit()
-    }
-  }
-
-  const handleCancelEdit = () => {
-    setIsEditingName(false)
-    setName(profile?.name || '')
-  }
-
-  const handleInputBlur = () => {
-    handleUpdateName()
-  }
-
   const handleResetPasswordConfirm = () => {
     if (!profile?.email) return
 
@@ -227,30 +176,37 @@ export function General() {
     )
   }
 
-  const handleThemeChange = async (value: string) => {
-    await updateSetting.mutateAsync({ key: 'theme', value: value as 'system' | 'light' | 'dark' })
+  const handleThemeChange = (value: string) => {
+    updateSetting.mutate(
+      { key: 'theme', value: value as 'system' | 'light' | 'dark' },
+      { onError: (error) => toastError("Couldn't save your theme", error) }
+    )
   }
 
-  const handleTimezoneChange = async (value: string) => {
+  const handleTimezoneChange = (value: string) => {
     const timezone = timezonePreferenceFromPickerValue(value)
     if (timezone === undefined) return
-    await updateSetting.mutateAsync({
-      key: 'timezone',
-      value: timezone,
-    })
+    updateSetting.mutate(
+      { key: 'timezone', value: timezone },
+      { onError: (error) => toastError("Couldn't save your time zone", error) }
+    )
   }
 
-  const handleAutoConnectChange = async (checked: boolean) => {
-    if (checked !== settings?.autoConnect && !updateSetting.isPending) {
-      await updateSetting.mutateAsync({ key: 'autoConnect', value: checked })
-    }
+  const handleAutoConnectChange = (checked: boolean) => {
+    if (checked === settings?.autoConnect || updateSetting.isPending) return
+    updateSetting.mutate(
+      { key: 'autoConnect', value: checked },
+      { onError: (error) => toastError("Couldn't save auto-connect", error) }
+    )
   }
 
-  const handleSnapToGridChange = async (value: string) => {
+  const handleSnapToGridChange = (value: string) => {
     const newValue = Number.parseInt(value, 10)
-    if (newValue !== settings?.snapToGridSize && !updateSetting.isPending) {
-      await updateSetting.mutateAsync({ key: 'snapToGridSize', value: newValue })
-    }
+    if (newValue === settings?.snapToGridSize || updateSetting.isPending) return
+    updateSetting.mutate(
+      { key: 'snapToGridSize', value: newValue },
+      { onError: (error) => toastError("Couldn't save snap to grid", error) }
+    )
   }
 
   const imageUrl = profilePictureUrl || profile?.image
@@ -348,47 +304,18 @@ export function General() {
           </SettingsRow>
 
           <SettingsRow label='Name'>
-            {isEditingName ? (
-              <ChipInput
-                ref={inputRef}
-                aria-label='Your name'
-                className='w-60'
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                onKeyDown={handleKeyDown}
-                onBlur={handleInputBlur}
-                maxLength={100}
-                disabled={updateProfile.isPending}
-                autoComplete='off'
-                autoCorrect='off'
-                autoCapitalize='off'
-                spellCheck='false'
-                endAdornment={
-                  <Button
-                    variant='ghost'
-                    size='icon-sm'
-                    onClick={handleUpdateName}
-                    disabled={updateProfile.isPending}
-                    aria-label='Save name'
-                  >
-                    <Check className='size-3.5' />
-                  </Button>
-                }
-              />
-            ) : (
-              <Chip
-                variant='border-shadow'
-                rightIcon={Pencil}
-                aria-label={`Edit name: ${profile?.name ?? ''}`}
-                onClick={() => setIsEditingName(true)}
-              >
-                {profile?.name ? (
-                  <span className='block max-w-60 truncate'>{profile.name}</span>
-                ) : (
-                  <span className='text-[var(--text-muted)]'>Add name</span>
-                )}
-              </Chip>
-            )}
+            <Chip
+              variant='border-shadow'
+              rightIcon={Pencil}
+              aria-label={`Edit name: ${profile?.name ?? ''}`}
+              onClick={() => setShowNameModal(true)}
+            >
+              {profile?.name ? (
+                <span className='block max-w-60 truncate'>{profile.name}</span>
+              ) : (
+                <span className='text-[var(--text-muted)]'>Add name</span>
+              )}
+            </Chip>
           </SettingsRow>
 
           <SettingsRow label='Email'>
@@ -548,11 +475,86 @@ export function General() {
         </ChipModalError>
       </ChipConfirmModal>
 
+      <EditNameModal
+        open={showNameModal}
+        onOpenChange={setShowNameModal}
+        initialName={profile?.name ?? ''}
+      />
+
       <DeleteAccountModal
         open={showDeleteAccountModal}
         onOpenChange={setShowDeleteAccountModal}
         email={profile?.email || ''}
       />
     </>
+  )
+}
+
+interface EditNameModalProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  initialName: string
+}
+
+/** Edits the signed-in person's display name; a failed save keeps the dialog open with the error. */
+function EditNameModal({ open, onOpenChange, initialName }: EditNameModalProps) {
+  const updateProfile = useUpdateUserProfile()
+  const [name, setName] = useState(initialName)
+  const [error, setError] = useState<string | null>(null)
+  // Seed on each open: the modal stays mounted between opens.
+  const [prevOpen, setPrevOpen] = useState(open)
+  if (prevOpen !== open) {
+    setPrevOpen(open)
+    if (open) {
+      setName(initialName)
+      setError(null)
+    }
+  }
+
+  const trimmed = name.trim()
+  const close = () => onOpenChange(false)
+
+  const handleSave = () => {
+    if (!trimmed || updateProfile.isPending) return
+    if (trimmed === initialName) {
+      close()
+      return
+    }
+    setError(null)
+    updateProfile.mutate(
+      { name: trimmed },
+      {
+        onSuccess: close,
+        onError: (err) => setError(getUserFacingErrorMessage(err, "Couldn't save your name")),
+      }
+    )
+  }
+
+  return (
+    <ChipModal open={open} onOpenChange={onOpenChange} srTitle='Edit name'>
+      <ChipModalHeader onClose={close}>Edit name</ChipModalHeader>
+      <ChipModalBody>
+        <ChipModalField
+          type='input'
+          title='Name'
+          value={name}
+          onChange={setName}
+          maxLength={100}
+          autoComplete='off'
+          disabled={updateProfile.isPending}
+          required
+        />
+        <ChipModalError>{error}</ChipModalError>
+      </ChipModalBody>
+      <ChipModalFooter
+        onCancel={close}
+        cancelDisabled={updateProfile.isPending}
+        primaryAction={{
+          label: updateProfile.isPending ? 'Saving…' : 'Save',
+          onClick: handleSave,
+          disabled: !trimmed || updateProfile.isPending,
+        }}
+      />
+    </ChipModal>
   )
 }
