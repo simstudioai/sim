@@ -1,4 +1,5 @@
 import { toRecord } from '@sim/utils/object'
+import { parseRetryAfter } from '@sim/utils/retry'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { validateJiraCloudId } from '@/lib/core/security/input-validation'
 import { MAX_JSON_API_RESPONSE_BYTES } from '@/lib/core/security/input-validation.server'
@@ -128,7 +129,10 @@ export async function throwConfluenceResponseError(
   })
   throw new ConfluenceOperationError(
     parseAtlassianErrorMessage(response.status, response.statusText, errorText),
-    response.status
+    response.status,
+    undefined,
+    parseRetryAfter(response.headers.get('retry-after'), Number.POSITIVE_INFINITY) ?? undefined,
+    response.headers.get('ratelimit-reason') || undefined
   )
 }
 

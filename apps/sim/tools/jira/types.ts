@@ -1920,6 +1920,7 @@ export interface JiraListProjectsParams {
   accessToken: string
   domain: string
   query?: string
+  action?: 'view' | 'browse'
   startAt?: number
   maxResults?: number
   cloudId?: string

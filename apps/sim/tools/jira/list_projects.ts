@@ -27,6 +27,7 @@ function buildSearchUrl(cloudId: string, params: JiraListProjectsParams): string
   // `lead` is not returned by default on project/search — expand it so the lead outputs populate.
   queryParams.append('expand', 'lead')
   if (params.query) queryParams.append('query', params.query)
+  if (params.action) queryParams.append('action', params.action)
   if (params.startAt !== undefined) queryParams.append('startAt', String(params.startAt))
   if (params.maxResults !== undefined) queryParams.append('maxResults', String(params.maxResults))
   const queryString = queryParams.toString()
@@ -65,6 +66,13 @@ export const jiraListProjectsTool: ToolConfig<JiraListProjectsParams, JiraListPr
       required: false,
       visibility: 'user-or-llm',
       description: 'Filter projects by partial name or key match',
+    },
+    action: {
+      type: 'string',
+      required: false,
+      visibility: 'hidden',
+      description:
+        'Only projects the user can browse ("browse"), or also those they only administer ("view", the default)',
     },
     startAt: {
       type: 'number',

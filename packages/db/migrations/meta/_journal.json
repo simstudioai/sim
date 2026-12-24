@@ -3809,6 +3809,13 @@
       "when": 1798010017617,
       "tag": "0544_oauth_rotation_cap",
       "breakpoints": true
+    },
+    {
+      "idx": 545,
+      "version": "7",
+      "when": 1798070866266,
+      "tag": "0545_assistant_sources",
+      "breakpoints": true
     }
   ]
 }

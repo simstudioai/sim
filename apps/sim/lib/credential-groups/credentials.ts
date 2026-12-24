@@ -91,6 +91,37 @@ export function isManagedCredentialGroupBindingLive(
   )
 }
 
+/**
+ * {@link isManagedCredentialGroupBindingLive} in SQL, for a query that asks it of many `credential`
+ * rows at once, so that a crawler and the readers it serves agree on which connections count. The
+ * credential must also sit where {@link loadManagedCredentialGroupBinding} requires: under a group
+ * of its own workspace or organization, and, for an organization's, bound to its owner's
+ * enrollment. With `orNeedsReauth`, a credential waiting only to be authorized again counts too.
+ */
+export function isManagedCredentialLive({ orNeedsReauth = false } = {}): SQL {
+  return sql`(${credential.type} = 'managed_oauth'
+    AND ${inArray(credential.managedOauthStatus, orNeedsReauth ? ['active', 'needs_reauth'] : ['active'])}
+    AND EXISTS (
+      SELECT 1 FROM ${credentialGroupEnrollment}
+      JOIN ${credentialGroup} ON ${credentialGroup.id} = ${credentialGroupEnrollment.credentialGroupId}
+      WHERE ${credentialGroupEnrollment.id} = ${credential.credentialGroupEnrollmentId}
+        AND ${inArray(credentialGroupEnrollment.status, [...LIVE_ENROLLMENT_STATUSES])}
+        AND ${credentialGroup.status} = 'active'
+        AND EXISTS (
+          SELECT 1 FROM jsonb_array_elements(${credentialGroup.options}) AS option
+          WHERE option->>'id' = ${credential.credentialGroupOptionId}
+            AND option->>'status' = 'active'
+        )
+        AND (
+          (${credential.workspaceId} = ${credentialGroup.workspaceId}
+            AND ${credential.organizationId} IS NULL AND ${credentialGroup.organizationId} IS NULL)
+          OR (${credential.organizationId} = ${credentialGroup.organizationId}
+            AND ${credential.workspaceId} IS NULL AND ${credentialGroup.workspaceId} IS NULL
+            AND ${credentialGroupEnrollment.userId} = ${credential.createdBy})
+        )
+    ))`
+}
+
 export interface CredentialGroupEnrollmentAccess {
   enrollmentId: string
   email: string
