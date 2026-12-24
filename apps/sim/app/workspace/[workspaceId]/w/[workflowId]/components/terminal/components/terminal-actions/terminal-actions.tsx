@@ -44,11 +44,11 @@ export const TerminalActions = memo(function TerminalActions({
         <Tooltip.Root>
           <Tooltip.Trigger asChild>
             <Button
-              variant='ghost'
+              variant='quiet'
+              size='icon-sm'
+              destructiveHover
               onClick={onClear}
               aria-label='Clear console'
-              iconPadding='md'
-              className='-m-1.5'
             >
               <Trash className='size-3.5' />
             </Button>
