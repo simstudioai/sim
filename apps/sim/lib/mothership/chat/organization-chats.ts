@@ -25,7 +25,8 @@ import { MOTHERSHIP_CHAT_DEFAULT_MODEL } from '@/lib/mothership/constants'
 import { isPlanModeEnabled } from '@/lib/mothership/feature-flags'
 import { selectedMemorySpaceForNewChat } from '@/lib/mothership/memory/spaces'
 import { ORGANIZATION_SECRETS_AUDIENCE } from '@/lib/organization-secrets/application/operations'
-import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
+import { isCapabilityRefused } from '@/lib/permission-groups/capability-assertions'
+import { getUserPermissionAccessForOrganization } from '@/lib/permission-groups/resolve.server'
 import { canCreateOrganizationWorkspace } from '@/lib/workspaces/policy'
 
 const organizationChatOperations = {
@@ -67,13 +68,19 @@ interface OrganizationChatInput {
 }
 
 export async function requireOrganizationBuildPermission(
-  context: Pick<OrganizationMembershipContext, 'organizationId' | 'userId' | 'role' | 'seatClass'>
+  context: Pick<
+    OrganizationMembershipContext,
+    'organizationId' | 'userId' | 'role' | 'seatClass' | 'grants'
+  >
 ) {
-  const config = await getUserPermissionConfigForOrganization(
+  const access = await getUserPermissionAccessForOrganization(
     context.organizationId,
-    context.userId
+    context.grants ? context.userId : null
   )
-  if (!canCreateOrganizationWorkspace(context.role, context.seatClass, config))
+  if (
+    !canCreateOrganizationWorkspace(context.role, context.seatClass, access.config) ||
+    isCapabilityRefused('workspace.create', access)
+  )
     throw new OrchestrationError(
       'forbidden',
       'Build requires permission to create organization workspaces'

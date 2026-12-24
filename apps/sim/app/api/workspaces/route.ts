@@ -170,12 +170,32 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
       userId: session.user.id,
       sessionId: session.session.id,
     }
-    const creationPolicy = await withExemptionAudit(
+    const { creationPolicy, newWorkspace } = await withExemptionAudit(
       { principal, operation: organizationWorkspaceOperations.create },
-      () => getWorkspaceCreationPolicy({ userId: session.user.id, activeOrganizationId })
+      async () => {
+        const creationPolicy = await getWorkspaceCreationPolicy({
+          userId: session.user.id,
+          grants: true,
+          activeOrganizationId,
+        })
+        if (!creationPolicy.canCreate) return { creationPolicy, newWorkspace: null }
+        const newWorkspace = await createWorkspace({
+          userId: session.user.id,
+          grants: true,
+          name,
+          skipDefaultWorkflow,
+          organizationId: creationPolicy.organizationId,
+          workspaceMode: creationPolicy.workspaceMode,
+          billedAccountUserId: creationPolicy.billedAccountUserId,
+          observedOrganizationId: creationPolicy.observedOrganizationId,
+          governingPermissionGroupOrganizationId:
+            creationPolicy.governingPermissionGroupOrganizationId,
+        })
+        return { creationPolicy, newWorkspace }
+      }
     )
 
-    if (!creationPolicy.canCreate) {
+    if (!newWorkspace) {
       /**
        * The preflight refusal and the revocation-race refusal are the same
        * decision reached at two moments, so they must be the same body. Without
@@ -193,17 +213,6 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
         { status: creationPolicy.status }
       )
     }
-
-    const newWorkspace = await createWorkspace({
-      userId: session.user.id,
-      name,
-      skipDefaultWorkflow,
-      organizationId: creationPolicy.organizationId,
-      workspaceMode: creationPolicy.workspaceMode,
-      billedAccountUserId: creationPolicy.billedAccountUserId,
-      observedOrganizationId: creationPolicy.observedOrganizationId,
-      governingPermissionGroupOrganizationId: creationPolicy.governingPermissionGroupOrganizationId,
-    })
 
     captureServerEvent(
       session.user.id,
@@ -288,6 +297,7 @@ async function createDefaultWorkspace(
 ) {
   return createWorkspace({
     userId,
+    grants: true,
     name: defaultWorkspaceName(userName),
     organizationId: creationPolicy.organizationId,
     workspaceMode: creationPolicy.workspaceMode,

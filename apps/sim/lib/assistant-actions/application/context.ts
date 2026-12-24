@@ -30,7 +30,7 @@ import { acquirePermissionGroupOrgReadLock } from '@/lib/permission-groups/locks
 
 /** The same visible operation catalog governs settings and execution admission. */
 export async function loadAssistantAccountPolicyContext(
-  scope: AssistantToolPermissionScope,
+  scope: AssistantToolPermissionScope & { grants: boolean },
   executor: DbOrTx = db
 ) {
   const account = await loadAssistantAccount(scope, executor)
@@ -40,9 +40,9 @@ export async function loadAssistantAccountPolicyContext(
     ({ config: tool }) =>
       tool.oauth && providerIdsForService(tool.oauth.provider).includes(account.providerId)
   )
-  const config = catalog.config
-  const canAutoApprove = !capabilityDeniedBy('copilot.tool_auto_approval', config)
-  return { account, tools, canAutoApprove }
+  const { access } = catalog
+  const canAutoApprove = !capabilityDeniedBy('copilot.tool_auto_approval', access.config)
+  return { account, tools, access, canAutoApprove }
 }
 
 /** A transaction retains the chat lock until its decision or claim commits, before locking the run. */
@@ -101,7 +101,7 @@ export async function requireAssistantRun(
 }
 
 export async function resolveAssistantActionPolicy(
-  scope: AssistantToolPermissionScope,
+  scope: AssistantToolPermissionScope & { grants: boolean },
   input: { toolId: string; args: Record<string, unknown> },
   executor: DbOrTx = db
 ) {

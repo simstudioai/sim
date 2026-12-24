@@ -104,7 +104,7 @@ A known API key that is refused records `api_key.rejected`. Failed checks on dep
 
 Permission groups [do not restrict organization owners and Admins](/platform/enterprise/access-control#owners-and-admins). When one of them does something a group would have blocked, Sim records `access.exemption_used`. The entry names the person, the group (`resourceId` and `resourceName`), and the restriction (`metadata.restriction`), such as `invitations.send`, `tool:slack_message`, `search_api`, or `model:` followed by the model. It also names the operation, tool, or workflow run it happened in.
 
-Opening a page, previewing a file, or listing workspaces that a group would have hidden records nothing, and neither does an action no group blocks. Connecting an OAuth app is recorded, and so is each request the app makes, but not the token refreshes in between.
+Opening a page, previewing a file, or listing workspaces that a group would have hidden records nothing, and neither does an action no group blocks. Connecting an OAuth app is recorded, and so is each request the app makes, but not the token refreshes in between. Choosing a restricted model or tool while Chat edits a workflow is not recorded; running the workflow is.
 
 ### Tool runs
 

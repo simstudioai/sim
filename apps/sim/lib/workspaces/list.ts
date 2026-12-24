@@ -121,7 +121,9 @@ export async function listWorkspacesForViewer(params: {
 
   /** Workspace pins ride along here; see `pinnedResourceTypeSchema` for why. */
   const [creationPolicy, workspaces, userSettings, workspacePins, recentIds] = await Promise.all([
-    withoutExemptionListener(() => getWorkspaceCreationPolicy({ userId, activeOrganizationId })),
+    withoutExemptionListener(() =>
+      getWorkspaceCreationPolicy({ userId, grants: true, activeOrganizationId })
+    ),
     listAccessibleWorkspaceRowsForUser(userId, scope, undefined, {
       omitDerivedMemberWorkspaces: true,
     }).then((rows) => buildWorkspacesWithInviteFlags(rows, userId)),

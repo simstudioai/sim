@@ -261,8 +261,10 @@ async function validateMcpAuth(
       auth,
       workspaceId,
       capability,
-      // Pages get servers and tools as they load. Starting a sign-in is a GET too, but needs write.
-      request.method === 'GET' && permissionLevel === 'read'
+      // Pages get servers and tools as they load. Someone asks for a sign-in or a refresh.
+      request.method === 'GET' &&
+        permissionLevel === 'read' &&
+        request.nextUrl.searchParams.get('refresh') !== 'true'
     )
     if (capabilityFailure) {
       return { success: false, errorResponse: capabilityFailure }

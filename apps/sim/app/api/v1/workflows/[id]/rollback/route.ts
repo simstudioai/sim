@@ -11,7 +11,9 @@ import { parseOptionalJsonBody, parseRequest } from '@/lib/api/server'
 import { OrchestrationError, statusForOrchestrationError } from '@/lib/core/orchestration/types'
 import { generateRequestId } from '@/lib/core/utils/request'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
+import { withNamedAttempt } from '@/lib/permission-groups/exemption-audit'
 import { withWebhookTriggerAdmission } from '@/lib/workflows/application/deployments'
+import { workflowOperations } from '@/lib/workflows/application/operations'
 import { performActivateVersion } from '@/lib/workflows/orchestration'
 import { findPreviousDeploymentVersion } from '@/lib/workflows/persistence/utils'
 import { createApiResponse, getUserLimits } from '@/app/api/v1/logs/meta'
@@ -83,18 +85,20 @@ export const POST = withRouteHandler(
       logger.info(`Rolling back workflow ${id} to version ${version} via v1 API`, { userId })
 
       const principal = requireRateLimitPrincipal(rateLimit)
-      const result = await withWebhookTriggerAdmission(
-        principal,
-        { workflowId: id, workspaceId: target.workspaceId },
-        (admitVersion) =>
-          performActivateVersion({
-            workflowId: id,
-            version,
-            userId,
-            auditActor: resolvePrincipalAuditAttribution(principal),
-            requestId,
-            admitVersion,
-          })
+      const result = await withNamedAttempt(workflowOperations.activateVersion.id, () =>
+        withWebhookTriggerAdmission(
+          principal,
+          { workflowId: id, workspaceId: target.workspaceId },
+          (admitVersion) =>
+            performActivateVersion({
+              workflowId: id,
+              version,
+              userId,
+              auditActor: resolvePrincipalAuditAttribution(principal),
+              requestId,
+              admitVersion,
+            })
+        )
       )
 
       if (!result.success) {

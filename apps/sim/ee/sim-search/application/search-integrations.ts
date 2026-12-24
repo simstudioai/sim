@@ -44,6 +44,7 @@ import {
 import { supportsLiveSearchMode } from '@/lib/knowledge/search/live-provider-catalog'
 import { GITHUB_INSTALLATION_PROVIDER_ID } from '@/lib/oauth/github-installation-types'
 import { requireCapabilityAllowed } from '@/lib/permission-groups/capability-assertions'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { getUserPermissionAccessForOrganization } from '@/lib/permission-groups/resolve.server'
 import { getConnectorMeta } from '@/connectors/registry'
 import {
@@ -219,11 +220,12 @@ export const approveSearchIntegration = defineAuthorizedKnowledgeUseCase({
     const mcpProvider = input.approved ? liveSearchMcpConnector(input.connectorType) : null
     if (memberProvider || mcpProvider) {
       /** permission-group-enforced: integrations.manage — adding sign-in is part of this explicit source action. */
+      const userId = resolvePrincipalSubjectUserId(principal)
       requireCapabilityAllowed(
         'integrations.manage',
         await getUserPermissionAccessForOrganization(
           context.organizationId,
-          resolvePrincipalSubjectUserId(principal) ?? null
+          userId && principalHoldsGrants(principal, userId) ? userId : null
         )
       )
       if (

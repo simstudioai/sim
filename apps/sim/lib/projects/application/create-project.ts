@@ -39,6 +39,7 @@ export const createProject: OperationUseCase<
       const { organizationId, name, initialEnvironment } = input
       const policy = await getWorkspaceCreationPolicy({
         userId: principal.userId,
+        grants: true,
         activeOrganizationId: organizationId,
         pinOrganization: true,
       })
@@ -61,6 +62,7 @@ export const createProject: OperationUseCase<
         created = await db.transaction((tx) =>
           createWorkspaceWithProjectInTransaction(tx, {
             userId: principal.userId,
+            grants: true,
             name: initialEnvironment.name,
             projectName: name,
             organizationId,

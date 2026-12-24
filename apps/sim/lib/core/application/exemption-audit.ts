@@ -7,17 +7,17 @@ import { withExemptionListener } from '@/lib/permission-groups/exemption-use.ser
 /**
  * Runs an attempt at `operation`, recording each permission group restriction the caller's admin
  * exemption lets it past. A page asking for what a group hides records nothing, as its refusal
- * would not.
+ * would not. Made as part of another attempt, such as sending to a chat it first reads, a page's
+ * read counts toward that attempt.
  */
 export function withExemptionAudit<T>(
   { principal, operation }: { principal: Principal; operation: ApplicationOperation },
   run: () => T
 ): T {
+  if (isPageRead(principal, operation)) return run()
   const attempt = { operation: operation.id, actor: namedCaller(principal).actor }
   return withExemptionListener(
-    (use) => {
-      if (!isPageRead(principal, operation)) recordExemptionUse(use, { attempt })
-    },
+    (use) => recordExemptionUse(use, { attempt }),
     run,
     JSON.stringify(attempt)
   )

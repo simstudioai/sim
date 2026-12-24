@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { runOutsideTransactionContext } from '@sim/db'
 import { createLogger } from '@sim/logger'
 import { clientNetwork, createClientIpResolver } from '@sim/security/ip'
 import {
@@ -235,8 +236,9 @@ function repeatParams(entry: TrackedEntry): AuditLogParams {
   }
 }
 
+/** A gate may decide inside a transaction, which the entry must neither join nor hold up. */
 function write(params: AuditLogParams, ambient: AuditRequestContext): void {
-  insertDeferredAuditEntry(params, ambient).catch((error) => {
+  runOutsideTransactionContext(() => insertDeferredAuditEntry(params, ambient)).catch((error) => {
     logger.error('Failed to record an access entry', { error, action: params.action })
   })
 }

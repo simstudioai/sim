@@ -84,6 +84,7 @@ import {
 } from '@/lib/core/utils/stream-limits'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { parseCallChain, SIM_VIA_HEADER } from '@/lib/execution/call-chain'
+import { mcpServerOperations } from '@/lib/mcp/application/operations'
 import {
   recordPublicServeRefusal,
   recordServeRefusal,
@@ -686,7 +687,7 @@ async function authorizeMcpServeRequest(
    */
   const isUserCredential = isUserCredentialPrincipal(principal)
   if (isUserCredential) {
-    const refusal = await withNamedAttempt('mcp_servers.call', () =>
+    const refusal = await withNamedAttempt(mcpServerOperations.serveWorkflowDeployment.id, () =>
       userCredentialRefusalError(principal, {
         workspaceId: server.workspaceId,
         workspaceOrganizationId: server.workspaceOrganizationId,

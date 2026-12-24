@@ -101,7 +101,9 @@ async function applyDecision(
           isWorkspaceCapabilityWithheld(userId, workspaceId, 'copilot.tool_auto_approval', {
             /** An always-allow in a chat a stand-in turn ran in counts no grants, as its turns do. */
             grants: !standIn,
-            ...(decision === 'always_allow' ? { attempt: 'chat.tools.always_allow' } : {}),
+            ...(decision === 'always_allow' || decision === 'allow_chat'
+              ? { attempt: `chat.tools.${decision}` }
+              : {}),
           })
         )
         .catch((err) => {

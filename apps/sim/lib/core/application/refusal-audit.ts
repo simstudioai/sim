@@ -5,7 +5,7 @@ import { organization } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { eq } from 'drizzle-orm'
 import { getMemberOrganizationId } from '@/lib/auth/security-policy'
-import { isPageRead, namedCaller } from '@/lib/core/application/audited-caller'
+import { isAppRead, namedCaller } from '@/lib/core/application/audited-caller'
 import { type ForbiddenDetailCode, ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import type { ApplicationOperation } from '@/lib/core/application/operation'
 import { OrganizationApiKeyNotPermittedError } from '@/lib/core/application/organization-api-key-authorization'
@@ -79,7 +79,7 @@ function isHiddenFeatureRead({ error, principal, operation }: OperationRefusal):
   return (
     error instanceof ForbiddenOperationError &&
     error.detailCode === 'PERMISSION_GROUP_CAPABILITY_BLOCKED' &&
-    isPageRead(principal, operation)
+    isAppRead(principal, operation)
   )
 }
 

@@ -58,4 +58,5 @@ export const permissionGroupScopeMock = {
 export function resetPermissionGroupScopeMock(): void {
   permissionGroupScopeMockFns.mockResolvePermissionGroupConfig.mockReset()
   permissionGroupScopeMockFns.mockResolvePermissionGroupConfig.mockResolvedValue(null)
+  permissionGroupScopeMockFns.mockResolvePermissionGroupAccess.mockReset()
 }

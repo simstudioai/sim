@@ -28,11 +28,22 @@ import { toRecord } from '@sim/utils/object'
 import { and, eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/lib/core/config/env-flags', () => ({ ...envFlagsMock, isAccessControlEnabled: true }))
+vi.hoisted(() => {
+  process.env.GOOGLE_CLIENT_ID = 'exemption-integration-client'
+  process.env.GOOGLE_CLIENT_SECRET = 'exemption-integration-secret'
+})
+vi.mock('@/lib/core/config/env-flags', () => ({
+  ...envFlagsMock,
+  isAccessControlEnabled: true,
+  isCredentialGroupsEnabled: true,
+  isForkingEnabled: true,
+}))
 
 import { readEffectiveAccess } from '@/lib/access-grants/effective-access'
 import { personalKeyScopesRefusal } from '@/lib/api-key/application/personal-key-scopes'
+import { loadAssistantIntegrationTools } from '@/lib/assistant-actions/catalog'
 import { isPageRead } from '@/lib/core/application/audited-caller'
+import { markCopilotWorkspaceInvocation } from '@/lib/core/application/copilot-workspace-invocation'
 import { withExemptionAudit } from '@/lib/core/application/exemption-audit'
 import { requireOrganizationSubjectMembership } from '@/lib/core/application/organization-authorization'
 import { withWorkspaceInvocationScope } from '@/lib/core/application/workspace-invocation-scope'
@@ -40,6 +51,15 @@ import { resendWorkspaceInvitation } from '@/lib/invitations/application/manage-
 import { sendInvitationBatch } from '@/lib/invitations/application/send-invitation-batch'
 import { logOperations } from '@/lib/logs/application/operations'
 import { createScopedCliTransport } from '@/lib/mothership/agent-cli/scoped-transport'
+import {
+  createCopilotChatPrincipal,
+  createTrustedOrganizationCopilotPrincipal,
+} from '@/lib/mothership/auth/application-delegation'
+import { openableConversationModes } from '@/lib/mothership/chat/openable-modes'
+import {
+  authorizeOrganizationChat,
+  createOrganizationChat,
+} from '@/lib/mothership/chat/organization-chats'
 import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 import { readUserPermissionConfig } from '@/lib/permission-groups/application/read-user-config'
 import {
@@ -47,7 +67,7 @@ import {
   isWorkspaceCapabilityWithheld,
 } from '@/lib/permission-groups/capability-assertions'
 import { resolvePermissionGroupAccess } from '@/lib/permission-groups/config-scope.server'
-import { recordExemptionUse } from '@/lib/permission-groups/exemption-audit'
+import { recordExemptionUse, withNamedAttempt } from '@/lib/permission-groups/exemption-audit'
 import { withExemptionListener } from '@/lib/permission-groups/exemption-use.server'
 import {
   getEntitledOrganizationPermissionConfig,
@@ -57,6 +77,8 @@ import {
   resolveUserPermissionConfigsForWorkspaces,
   resolveVerifiedUserAccessControlContext,
 } from '@/lib/permission-groups/resolve.server'
+import { updateCurrentUserPreferences } from '@/lib/users/application/preferences'
+import { getCurrentUserSettingsUseCase } from '@/lib/users/application/read-current-user'
 import { workflowOperations } from '@/lib/workflows/application/operations'
 import { updateWorkflowPublicApi } from '@/lib/workflows/application/update-workflow-deployment-settings'
 import { findWithheldBlockType } from '@/lib/workflows/persistence/block-access-guard'
@@ -68,6 +90,8 @@ import {
   WorkspaceCreationCapabilityWithheldError,
 } from '@/lib/workspaces/policy'
 import '@/app/api/v2/workspaces/[workspaceId]/invitations/route'
+import { approveSearchIntegration } from '@/ee/sim-search/application/search-integrations'
+import { previewWorkspaceFork } from '@/ee/workspace-forking/application/create-and-sync'
 import { DAGExecutor } from '@/executor/execution/executor'
 import type { SerializedWorkflow } from '@/serializer/types'
 import { executeTool } from '@/tools'
@@ -92,6 +116,8 @@ const DEFAULT_RESTRICTIONS = {
   disableInvitations: true,
   disableWorkspaceCreation: true,
   hideApiKeysTab: true,
+  hideIntegrationsTab: true,
+  disableBrowserTelemetry: true,
 }
 /** One rule of each shape a group holds: a capability, an allowlist and a denylist. */
 const WORKSPACE_RESTRICTIONS = {
@@ -309,6 +335,7 @@ describe('organization admins under a group that restricts members', () => {
   })
 
   afterAll(async () => {
+    await db.delete(auditLog).where(inArray(auditLog.actorId, userIds))
     await db.delete(invitation).where(eq(invitation.organizationId, organizationId))
     await deleteWorkspaceFixture(db, inArray(workspace.ownerId, userIds))
     await db.delete(project).where(inArray(project.ownerId, userIds))
@@ -591,13 +618,13 @@ describe('organization admins under a group that restricts members', () => {
     )
     await withExemptionAudit(
       { principal: session(adminId), operation: organizationWorkspaceOperations.list },
-      () => getWorkspaceCreationPolicy({ userId: adminId })
+      () => getWorkspaceCreationPolicy({ userId: adminId, grants: true })
     )
     expect(await exemptionEntries(adminId, 'workspace.create')).toEqual([])
 
     await withExemptionAudit(
       { principal: session(adminId), operation: organizationWorkspaceOperations.create },
-      () => getWorkspaceCreationPolicy({ userId: adminId })
+      () => getWorkspaceCreationPolicy({ userId: adminId, grants: true })
     )
     await vi.waitFor(async () =>
       expect(await exemptionEntries(adminId, 'workspace.create')).toMatchObject([
@@ -651,33 +678,59 @@ describe('organization admins under a group that restricts members', () => {
   })
 
   it('creates an organization workspace for an admin and refuses a member', async () => {
-    const policy = await getWorkspaceCreationPolicy({ userId: adminId })
+    const policy = await getWorkspaceCreationPolicy({ userId: adminId, grants: true })
     expect(policy).toMatchObject({ canCreate: true, organizationId })
-    const created = await createWorkspace({ ...policy, userId: adminId, name: 'Admin workspace' })
+    const created = await createWorkspace({
+      ...policy,
+      userId: adminId,
+      grants: true,
+      name: 'Admin workspace',
+    })
     expect(created.organizationId).toBe(organizationId)
 
-    expect(await getWorkspaceCreationPolicy({ userId: workspaceAdminId })).toMatchObject({
+    expect(
+      await getWorkspaceCreationPolicy({ userId: workspaceAdminId, grants: true })
+    ).toMatchObject({
       canCreate: false,
       blockedReasonCode: 'permission-group-denied',
     })
     await expect(
-      createWorkspace({ ...policy, userId: workspaceAdminId, name: 'Member workspace' })
+      createWorkspace({
+        ...policy,
+        userId: workspaceAdminId,
+        grants: true,
+        name: 'Member workspace',
+      })
     ).rejects.toBeInstanceOf(WorkspaceCreationCapabilityWithheldError)
   })
 
   it('creates a personal workspace for an organization admin and refuses a member', async () => {
-    const policy = await getWorkspaceCreationPolicy({ userId: adminId, pinOrganization: true })
+    const policy = await getWorkspaceCreationPolicy({
+      userId: adminId,
+      grants: true,
+      pinOrganization: true,
+    })
     expect(policy).toMatchObject({ canCreate: true, workspaceMode: 'personal' })
-    const created = await createWorkspace({ ...policy, userId: adminId, name: 'Admin personal' })
+    const created = await createWorkspace({
+      ...policy,
+      userId: adminId,
+      grants: true,
+      name: 'Admin personal',
+    })
     expect(created.organizationId).toBeNull()
 
     expect(
-      await getWorkspaceCreationPolicy({ userId: workspaceAdminId, pinOrganization: true })
+      await getWorkspaceCreationPolicy({
+        userId: workspaceAdminId,
+        grants: true,
+        pinOrganization: true,
+      })
     ).toMatchObject({ canCreate: false, blockedReasonCode: 'permission-group-denied' })
     await expect(
       createWorkspace({
         ...policy,
         userId: workspaceAdminId,
+        grants: true,
         billedAccountUserId: workspaceAdminId,
         name: 'Member personal',
       })
@@ -685,5 +738,125 @@ describe('organization admins under a group that restricts members', () => {
     expect(
       await db.select().from(workspace).where(eq(workspace.ownerId, workspaceAdminId))
     ).toEqual([])
+  })
+
+  it.each<[string, string, (userIsActing: boolean) => Promise<unknown>]>([
+    [
+      'turn browser telemetry back on',
+      'Browser telemetry is not available',
+      (userIsActing) =>
+        updateCurrentUserPreferences.execute({
+          principal: createCopilotChatPrincipal(
+            { userId: adminId, userIsActing, workspaceId, chatId: generateId() },
+            'sim:settings'
+          ),
+          input: { telemetryEnabled: true },
+        }),
+    ],
+    [
+      'add member sign-in to a Search source',
+      'Managing integrations is not available',
+      (userIsActing) =>
+        approveSearchIntegration.execute({
+          principal: createTrustedOrganizationCopilotPrincipal(
+            {
+              userId: adminId,
+              userIsActing,
+              organizationId,
+              chatId: generateId(),
+              delegationId: generateId(),
+            },
+            { audience: 'sim:knowledge', ttlMs: 60_000 }
+          ),
+          input: { organizationId, connectorType: 'gmail', approved: true },
+        }),
+    ],
+    [
+      'fork a workspace',
+      'does not allow creating workspaces',
+      (userIsActing) => {
+        const principal = createCopilotChatPrincipal(
+          { userId: adminId, userIsActing, workspaceId, chatId: generateId() },
+          'sim:workspaces'
+        )
+        markCopilotWorkspaceInvocation(principal, { ...NO_SECRET_AUTHORITY, userIsActing })
+        return previewWorkspaceFork.execute({ principal, input: { workspaceId } })
+      },
+    ],
+  ])(
+    'lets an admin %s from Chat, but not a turn that stands in for them',
+    async (_, refusal, attempt) => {
+      await expect(attempt(false)).rejects.toMatchObject({
+        code: 'forbidden',
+        message: expect.stringContaining(refusal),
+      })
+      await attempt(true)
+    }
+  )
+
+  it('shows a turn that stands in for an admin only what the group allows', async () => {
+    const readFromChat = async (userIsActing: boolean) => {
+      const [settings, modes, catalog] = await Promise.all([
+        getCurrentUserSettingsUseCase.execute({
+          principal: createCopilotChatPrincipal(
+            { userId: adminId, userIsActing, workspaceId, chatId: generateId() },
+            'sim:settings'
+          ),
+          input: {},
+        }),
+        openableConversationModes({
+          organizationId,
+          userId: adminId,
+          role: 'admin',
+          seatClass: 'platform',
+          grants: userIsActing,
+        }),
+        loadAssistantIntegrationTools({ organizationId, userId: adminId, grants: userIsActing }),
+      ])
+      return {
+        telemetryManaged: settings.telemetryManagedByOrganization,
+        canBuild: modes.organization.includes('agent'),
+        catalogRestricted: catalog.access.config?.hideIntegrationsTab ?? false,
+      }
+    }
+    expect(await readFromChat(false)).toEqual({
+      telemetryManaged: true,
+      canBuild: false,
+      catalogRestricted: true,
+    })
+    expect(await readFromChat(true)).toEqual({
+      telemetryManaged: false,
+      canBuild: true,
+      catalogRestricted: false,
+    })
+  })
+
+  it('records the Build chat an admin starts or sends to, but not a question or a preview', async () => {
+    const chat = { principal: session(adminId), input: { organizationId, mode: 'agent' as const } }
+    const buildOperations = async () =>
+      (await exemptionEntries(adminId, 'workspace.create')).map(
+        ({ metadata }) => toRecord(metadata).operation
+      )
+    const before = await buildOperations()
+
+    await withNamedAttempt('fixture.openable_modes', () =>
+      openableConversationModes({
+        organizationId,
+        userId: adminId,
+        role: 'admin',
+        seatClass: 'platform',
+        grants: true,
+      })
+    )
+    await authorizeOrganizationChat.execute(chat)
+    await previewWorkspaceFork.execute({ principal: session(adminId), input: { workspaceId } })
+    await withNamedAttempt('fixture.send', () => authorizeOrganizationChat.execute(chat))
+    await createOrganizationChat.execute(chat)
+
+    await vi.waitFor(async () =>
+      expect((await buildOperations()).sort()).toEqual(
+        [...before, 'fixture.send', 'organization.chats.create'].sort()
+      )
+    )
   })
 })

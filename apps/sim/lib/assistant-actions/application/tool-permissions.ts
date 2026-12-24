@@ -16,6 +16,7 @@ import {
 } from '@/lib/core/application/authorized-organization-use-case'
 import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { isCapabilityRefused } from '@/lib/permission-groups/capability-assertions'
 import { acquirePermissionGroupOrgReadLock } from '@/lib/permission-groups/locks'
 import { getToolMetadata } from '@/tools/metadata'
 
@@ -31,11 +32,12 @@ export const readOrganizationToolPermissions = defineAuthorizedOrganizationUseCa
     context,
   }: {
     input: AccountInput
-    context: { organizationId: string; userId: string }
+    context: { organizationId: string; userId: string; grants: boolean }
   }) {
     const scope = {
       organizationId: context.organizationId,
       userId: context.userId,
+      grants: context.grants,
       credentialId: input.credentialId,
     }
     const { account, tools, canAutoApprove } = await loadAssistantAccountPolicyContext(scope)
@@ -82,6 +84,7 @@ export const updateOrganizationToolPermissions = defineAuthorizedOrganizationUse
     const scope = {
       organizationId: context.organizationId,
       userId: context.userId,
+      grants: context.grants,
       credentialId: input.credentialId,
     }
     return db.transaction(async (tx) => {
@@ -97,7 +100,7 @@ export const updateOrganizationToolPermissions = defineAuthorizedOrganizationUse
         input,
         { executor: tx, forUpdate: true }
       )
-      const { account, tools, canAutoApprove } = await loadAssistantAccountPolicyContext(scope, tx)
+      const { account, tools, access } = await loadAssistantAccountPolicyContext(scope, tx)
       const permissions = await loadAssistantToolPermissions(scope, tx)
       if (permissions.revision !== input.revision)
         throw new OrchestrationError('conflict', 'Tool permissions changed. Refresh and try again.')
@@ -107,7 +110,7 @@ export const updateOrganizationToolPermissions = defineAuthorizedOrganizationUse
           'forbidden',
           'Reconnect this account before allowing tools automatically.'
         )
-      if (change.policy === 'allow' && !canAutoApprove)
+      if (change.policy === 'allow' && isCapabilityRefused('copilot.tool_auto_approval', access))
         throw new OrchestrationError('forbidden', 'Your organization requires tool approval.')
       const next = {
         ...permissions,

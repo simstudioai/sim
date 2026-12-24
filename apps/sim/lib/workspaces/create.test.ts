@@ -137,6 +137,7 @@ describe('createDefaultPersonalWorkspaceInTransaction', () => {
     expect(mockResolveGoverningPermissionGroupOrganization).not.toHaveBeenCalled()
     expect(mockLockWorkspaceCreationContext).toHaveBeenCalledWith(tx, {
       userId: 'user-1',
+      grants: true,
       organizationId: null,
       observedOrganizationId: null,
       governingPermissionGroupOrganizationId: null,
