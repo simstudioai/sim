@@ -1479,7 +1479,6 @@ try {
     'Sources and resource actions preserve their real destinations',
     async () => {
       await frame().getByRole('button', { name: '1 source', exact: true }).click()
-      await frame().getByRole('button', { name: 'View all sources' }).click()
       const dialog = frame().getByRole('dialog', { name: 'Cited sources' })
       await expect(dialog).toBeVisible()
       await screenshot('sources')

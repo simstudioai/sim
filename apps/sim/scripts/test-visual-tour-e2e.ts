@@ -4117,12 +4117,9 @@ function buildStressQueues(
       area: 'state',
       page: 'rename-knowledge-base-inline',
       path: `${ws}/knowledge`,
-      ready: shows('Support playbook'),
+      ready: rowsReady,
       act: async (page) => {
-        await page
-          .getByRole('row')
-          .filter({ hasText: 'Support playbook' })
-          .click({ button: 'right' })
+        await rightClickFirstRow(page)
         await chooseMenuItem(page, 'Rename')
         const field = page.locator('input[maxlength="100"]')
         await expect(field).toBeVisible()
