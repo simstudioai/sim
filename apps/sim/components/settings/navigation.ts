@@ -137,7 +137,7 @@ export type UnifiedNavigationSection =
  * Browser page and Desktop's Terminal section are where those toggles are
  * flipped back on.
  */
-export type DesktopSettingsSurface = 'settings' | 'browser'
+type DesktopSettingsSurface = 'settings' | 'browser'
 
 export interface UnifiedSettingsNavigationItem {
   id: UnifiedSettingsSection
