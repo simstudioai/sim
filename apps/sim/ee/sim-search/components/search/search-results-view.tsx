@@ -3,6 +3,10 @@ import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import type { SearchResource } from '@/lib/mothership/generated/resources'
 import { OrganizationLanding } from '@/app/o/[organizationId]/components/organization-landing'
 import { HomeSections } from '@/app/o/[organizationId]/home/components/home-sections'
+import {
+  CustomizeHomeMenu,
+  useHomeWidgetChoices,
+} from '@/app/o/[organizationId]/home/components/home-widgets'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { KnowledgeSearchResults } from '@/app/workspace/[workspaceId]/home/components/knowledge-search-results'
 import { SourceOpenSurfaceProvider } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-history-context'
@@ -35,11 +39,17 @@ export function SearchResultsView({
   onClearSearch,
 }: SearchResultsViewProps) {
   const { organization } = useOrganizationContext()
+  const hasQuery = Boolean(query.trim())
+  const widgetChoices = useHomeWidgetChoices(!hasQuery)
   return (
     <SourceOpenSurfaceProvider surface='search'>
-      <OrganizationLanding firstName={firstName} header={header}>
+      <OrganizationLanding
+        firstName={firstName}
+        header={header}
+        action={hasQuery ? undefined : <CustomizeHomeMenu choices={widgetChoices} />}
+      >
         {composer}
-        {query.trim() ? (
+        {hasQuery ? (
           <div className='mt-4'>
             <KnowledgeSearchResults
               scope={{ kind: 'organization', organizationId: organization.id }}
@@ -51,7 +61,7 @@ export function SearchResultsView({
             />
           </div>
         ) : (
-          <HomeSections />
+          <HomeSections widgets={widgetChoices} />
         )}
       </OrganizationLanding>
     </SourceOpenSurfaceProvider>

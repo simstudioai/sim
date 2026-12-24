@@ -342,9 +342,7 @@ function OrganizationConversationContent({
   const { sendMessage } = chat
   const { mutate: markRead } = useMarkMothershipChatRead({ organizationId: organization.id })
   const firstName = userName?.split(' ')[0] ?? ''
-  const widgetChoices = useHomeWidgetChoices(
-    active && !hasChat && !compact && requestMode !== 'assistant'
-  )
+  const widgetChoices = useHomeWidgetChoices(active && !hasChat && !compact)
 
   useEffect(() => {
     if (active && chat.resolvedChatId && !chat.isSending) markRead(chat.resolvedChatId)
@@ -574,9 +572,7 @@ function OrganizationConversationContent({
           }
           firstName={firstName || undefined}
           header={header}
-          action={
-            requestMode !== 'assistant' ? <CustomizeHomeMenu choices={widgetChoices} /> : undefined
-          }
+          action={<CustomizeHomeMenu choices={widgetChoices} />}
         >
           {composer}
           {active && (
