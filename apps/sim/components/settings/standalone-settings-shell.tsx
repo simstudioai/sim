@@ -127,7 +127,8 @@ export function StandaloneSettingsShell(props: StandaloneSettingsShellProps) {
           >
             {sidebar}
           </aside>
-          <div className='flex min-w-0 flex-1 flex-col'>
+          {/* Below lg the settings bar names the page, so the shell's breadcrumb steps aside. */}
+          <div data-navigation-bar='' className='flex min-w-0 flex-1 flex-col'>
             {plane === 'account' ? (
               <SettingsMobileNavigation
                 activeSection={accountSection}

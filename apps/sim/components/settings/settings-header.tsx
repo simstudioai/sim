@@ -323,7 +323,8 @@ export function SettingsHeaderShell({ meta, divider = true, children }: Settings
           PAGE_HEADER_BAR,
           divider && 'border-b border-[var(--border)]',
           !back && COLLAPSED_DESKTOP_TOP_LEVEL_INSET,
-          // The workspace navigation bar names the page wherever it shows, so the crumb steps aside.
+          // A navigation bar (the workspace's, or a standalone settings shell's below lg) names the
+          // page wherever it shows, so the crumb steps aside.
           !back && 'max-md:hidden max-lg:[[data-navigation-bar]_&]:hidden'
         )}
       >
