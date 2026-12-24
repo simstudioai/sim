@@ -18,7 +18,6 @@ export const sectionConfig: { key: NavigationSection; title: string }[] = [
   { key: 'workspace', title: 'Workspace' },
   { key: 'tools', title: 'Tools' },
   { key: 'enterprise', title: 'Enterprise' },
-  { key: 'organization', title: 'Organization' },
   { key: 'platform', title: 'Platform' },
 ]
 
