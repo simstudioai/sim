@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { ActivityRow, EmptyLine } from '@sim/emcn'
 import { useQueryStates } from 'nuqs'
 import { DetailsPage } from '@/components/details-header/details-header'
+import { EmptyState } from '@/components/empty-state/empty-state'
 import { QueryLoadError, ResourceNoResults } from '@/components/resource-states'
 import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import {
@@ -132,7 +133,7 @@ export function LiveMemberIntegrations({
           <>
             {errors}
             {policies.isPending || policies.isError || inventory.isPending ? null : (
-              <EmptyLine>Integration not found</EmptyLine>
+              <EmptyState inset='none' title='Integration not found' />
             )}
           </>
         )}

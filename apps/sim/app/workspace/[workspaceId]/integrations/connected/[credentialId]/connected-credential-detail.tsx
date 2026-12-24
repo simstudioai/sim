@@ -8,7 +8,6 @@ import {
   ChipModalField,
   ChipTextarea,
   cn,
-  EmptyLine,
   OverflowText,
   scrollFadeAttributes,
   scrollFadeClass,
@@ -19,9 +18,11 @@ import { createLogger } from '@sim/logger'
 import { formatDateTime } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
 import { DetailsPage } from '@/components/details-header/details-header'
+import { EmptyState } from '@/components/empty-state/empty-state'
 import { QueryLoadError } from '@/components/resource-states'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import type { SettingsAction } from '@/components/settings/settings-header'
+import { SettingsSection } from '@/components/settings/settings-section'
 import { toastError } from '@/lib/api/client/error-toast'
 import { readableData } from '@/lib/api/client/errors'
 import type { CredentialWorkflowUsage } from '@/lib/api/contracts/credentials'
@@ -31,7 +32,6 @@ import { ConnectOAuthModal } from '@/app/workspace/[workspaceId]/components/conn
 import {
   AddPeopleModal,
   CredentialMembersSection,
-  DetailSection,
   useCredentialDetailForm,
 } from '@/app/workspace/[workspaceId]/components/credential-detail'
 import { shareAction } from '@/app/workspace/[workspaceId]/components/row-actions'
@@ -319,7 +319,7 @@ export function ConnectedCredentialDetail({
   if (!credential) {
     return (
       <DetailsPage {...header}>
-        <EmptyLine>Credential not found</EmptyLine>
+        <EmptyState inset='none' title='Credential not found' />
       </DetailsPage>
     )
   }
@@ -341,15 +341,15 @@ export function ConnectedCredentialDetail({
         {loadError}
 
         {!credential.needsReconnect && credential.missingScopes?.length ? (
-          <DetailSection title='Permissions'>
+          <SettingsSection label='Permissions'>
             <span className='text-sm text-[var(--text-muted)]'>
               Some newer actions need permissions this connection doesn't have.{' '}
               {isAdmin ? 'Reconnect to grant them.' : 'Ask a credential admin to reconnect it.'}
             </span>
-          </DetailSection>
+          </SettingsSection>
         ) : null}
 
-        <DetailSection title='Details'>
+        <SettingsSection label='Details'>
           <SettingsField label='Credential ID' htmlFor='credential-id'>
             <ChipCopyInput
               id='credential-id'
@@ -389,7 +389,7 @@ export function ConnectedCredentialDetail({
               {`${formatDateTime(new Date(credential.expiresAt), 'UTC')} · ${expiryLabel}`}
             </SettingsField>
           )}
-        </DetailSection>
+        </SettingsSection>
 
         {credential.type !== 'personal_token' && (
           <CredentialMembersSection

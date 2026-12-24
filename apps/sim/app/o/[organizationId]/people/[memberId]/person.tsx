@@ -79,7 +79,10 @@ export function Person({ organizationId, memberId }: PersonProps) {
       )}
       {!data ? (
         notFound || refused ? (
-          <EmptyState inset='none' title='This profile is unavailable' />
+          <EmptyState
+            inset='none'
+            title={notFound ? 'Profile not found' : 'This profile is unavailable'}
+          />
         ) : (
           !query.error && <LoadingStatus>Loading person…</LoadingStatus>
         )
