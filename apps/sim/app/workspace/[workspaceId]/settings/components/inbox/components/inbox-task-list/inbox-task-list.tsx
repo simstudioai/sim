@@ -15,7 +15,7 @@ import {
 } from '@/app/workspace/[workspaceId]/settings/components/inbox/search-params'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
-import { useInboxTasks } from '@/hooks/queries/inbox'
+import { useInboxConfig, useInboxTasks } from '@/hooks/queries/inbox'
 
 const STATUS_BADGES: Record<
   string,
@@ -37,6 +37,7 @@ export function InboxTaskList() {
     inboxTaskUrlKeys
   )
 
+  const { data: config } = useInboxConfig(workspaceId)
   const tasksQuery = useInboxTasks(workspaceId, { status: statusFilter })
   const { isLoading, error, isFetching, refetch } = tasksQuery
   const loadBlocked = isBlockingQueryError(tasksQuery)
@@ -68,7 +69,14 @@ export function InboxTaskList() {
       {!tasksData ? null : filteredTasks.length === 0 && isFiltered ? (
         <EmptyLine>No matching tasks</EmptyLine>
       ) : (
-        <SettingsList title='Tasks' empty='No email tasks yet'>
+        <SettingsList
+          title='Tasks'
+          empty={
+            config?.address
+              ? `No email tasks yet; email ${config.address} to start one`
+              : 'No email tasks yet'
+          }
+        >
           {filteredTasks.map((task) => {
             const statusBadge = STATUS_BADGES[task.status] || STATUS_BADGES.received
             const chatHref =
