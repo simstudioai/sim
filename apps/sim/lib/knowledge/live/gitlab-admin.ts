@@ -1035,6 +1035,19 @@ const REFUSED_GROUP_SEARCH = new LRUCache<string, { query: string } | true>({
   ttl: 60 * 60 * 1000,
 })
 
+/** Words and basic punctuation only: no quotes, wildcards, grouping or other syntax characters. */
+const PLAIN_QUERY = /^[\p{L}\p{M}\p{N}\s'’_.,?!-]*$/u
+/** GitLab's word operators (`AND`, `OR`, `NOT`) and a term excluded with a leading `-`. */
+const QUERY_OPERATOR = /(?:^|\s)(?:AND|OR|NOT)(?:\s|$)|(?:^|\s)-\S/u
+
+/**
+ * A non-empty native query with no search syntax. GitLab may refuse a query with operators or
+ * syntax characters for its own syntax, so only a plain query's refusal counts toward
+ * `REFUSED_GROUP_SEARCH`.
+ */
+const isPlainQuery = (query: string) =>
+  query.trim() !== '' && PLAIN_QUERY.test(query) && !QUERY_OPERATOR.test(query)
+
 /** Collections whose group search only advanced search answers; any other refusal is the query's. */
 const ADVANCED_GROUP_SEARCH_KINDS: ReadonlySet<GitLabSearchKind> = new Set([
   'code',
@@ -1905,9 +1918,9 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
       if (fill.length) recordSearchProviderSignal('gitlab.rows_filled', fill.length)
     }
     // A collection answered on the same page shows the query reached GitLab; a second query's
-    // refusal confirms the backend's. Person searches are left out: their commit search is refused
-    // for the filter, not the backend.
-    if (answered.size && !person) {
+    // refusal confirms the backend's. Person searches and queries with search syntax are left out:
+    // GitLab refuses those for the filter or the syntax, not the backend.
+    if (answered.size && !person && isPlainQuery(nativeText(search))) {
       const query = sha256Hex(nativeText(search))
       for (const kind of refused) {
         const seen = REFUSED_GROUP_SEARCH.get(refusedKey(kind))

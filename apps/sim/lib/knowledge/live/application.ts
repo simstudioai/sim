@@ -1525,11 +1525,7 @@ async function readReferencedDocument(
   return { documentId: input.documentId, reference, ...read }
 }
 
-/**
- * Accounts one link read tries until one of them reads the document, in listing order. When
- * administrator GitLab sources imported the linked project, the reader's own GitLab accounts come
- * first, then those sources, then the rest.
- */
+/** The most accounts one link read tries before giving up. */
 const MAX_LINK_ACCOUNTS = 5
 
 /**
@@ -1537,7 +1533,9 @@ const MAX_LINK_ACCOUNTS = 5
  * it. The link only selects a location: each account resolves it within its own grant, and the
  * read crosses the same verification as a read by document ID, so a link never reaches a
  * document the reader's search could not return. The result is named by the document ID a search
- * of that account mints, so a continuation reads by ID.
+ * of that account mints, so a continuation reads by ID. Accounts are tried in listing order; when
+ * administrator GitLab sources imported the linked project, the reader's own GitLab accounts come
+ * first, then those sources, then the rest.
  */
 async function readLinkedDocument(
   input: LiveReadInput,
