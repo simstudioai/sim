@@ -380,8 +380,8 @@ export function snapshotMatchesHost(
  *
  * Transient overlays use a replacement below the shared dropdown layer,
  * where opening them is pixel-neutral. Full-screen modals use the same exact
- * replacement below `--z-modal`, allowing the real modal scrim to tint and
- * backdrop-blur it exactly like the rest of Sim. Both share a lease and reuse
+ * replacement below `--z-modal`, allowing the real modal scrim to tint it
+ * exactly like the rest of Sim. Both share a lease and reuse
  * a frame while its tab and geometry remain valid.
  */
 export function useBrowserPanelOcclusion(
