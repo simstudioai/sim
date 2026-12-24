@@ -115,27 +115,25 @@ async function retagPlace(
     if (!stale.length) return true
     const outcomes = new Map<string, SourceOutcome>()
     const failed: string[] = []
-    await together(
-      batch,
-      stale,
-      async (rows) => {
-        const answered = await retag(
-          place.organizationId,
-          rows,
-          observers,
-          batch.observedAt,
-          batch.signal
-        )
-        for (const [id, outcome] of answered) outcomes.set(id, outcome)
-      },
-      (row, error) => {
-        logger.warn('A document could not be given its place access', {
-          itemId: row.id,
-          error: describeError(error),
-        })
-        failed.push(row.id)
-      }
-    )
+    try {
+      await together(
+        batch,
+        stale,
+        async (rows) => {
+          for (const [id, outcome] of await retag(batch, rows, observers)) outcomes.set(id, outcome)
+        },
+        (row, error) => {
+          logger.warn('A document could not be given its place access', {
+            itemId: row.id,
+            error: describeError(error),
+          })
+          failed.push(row.id)
+        }
+      )
+    } finally {
+      /** Each is put off by itself, also when the memory turned out to be down. */
+      await requestItems(failed, new Date())
+    }
     /** No worker holds these, so each is asked for by when its answer says, and not finished. */
     const groups = new Map<Settled, SourceItemRow[]>()
     for (const row of stale) {
@@ -151,7 +149,6 @@ async function retagPlace(
         changes
       )
     }
-    await requestItems(failed, new Date())
     after = stale[stale.length - 1].id
     if (Date.now() > batch.stopAt) return false
   }

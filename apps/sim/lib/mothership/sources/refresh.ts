@@ -329,7 +329,7 @@ async function save(
   }
   try {
     const observers = (await loadObservers(provider, [row])).get(itemId) ?? []
-    const saved = await saveDocument(provider, row, document, observers, observedAt, signal)
+    const saved = await saveDocument(provider, row, document, observers, observedAt, { signal })
     /** Something newer was already there, so the crawler reads it again rather than take this. */
     if (saved?.outcomes.includes('stale')) {
       const { next, changes } = afterAnswer('stale', { next: null, changes: {} })

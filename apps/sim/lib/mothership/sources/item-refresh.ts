@@ -34,6 +34,7 @@ import {
   DocumentsOffError,
   failureOf,
   HOUR_MS,
+  isOutage,
   isStop,
   MemoryFailedError,
   MINUTE_MS,
@@ -161,7 +162,6 @@ async function refreshBatch(
     try {
       if (row.isDocument) await refreshDocument(batch, row)
       else await refreshPlace(batch, row)
-      batch.run.memoryFailures = 0
     } catch (error) {
       if (error instanceof DocumentsOffError && row.isDocument) {
         batch.run.isDocumentsOff = true
@@ -169,7 +169,14 @@ async function refreshBatch(
         left.delete(row)
         continue
       }
-      if (isStop(batch, error)) throw error
+      if (isStop(batch, error)) {
+        /** The one that showed the memory is down is put off, so it does not lead the next claim. */
+        if (isOutage(batch, error)) {
+          await postpone(row, failureOf(error), {})
+          left.delete(row)
+        }
+        throw error
+      }
       const refusal = error instanceof SourceCallError ? error : undefined
       if (refusal?.kind === 'rate_limited') {
         const until = new Date(Date.now() + (refusal.retryAfterMs ?? MINUTE_MS))

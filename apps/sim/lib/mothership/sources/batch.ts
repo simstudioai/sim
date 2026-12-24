@@ -86,9 +86,10 @@ export class DocumentsOffError extends SourcePausedError {
 
 /** The memory failed a request, by an outage, a timeout or a lost answer, rather than refusing it. */
 export class MemoryFailedError extends SourcePausedError {
-  constructor() {
+  constructor(cause: unknown) {
     super('The memory failed a request')
     this.name = 'MemoryFailedError'
+    this.cause = cause
   }
 }
 
@@ -117,6 +118,12 @@ export interface Batch {
 
 export const observersOf = (batch: Batch, row: SourceItemRow) => batch.observers.get(row.id) ?? []
 
+/** What a delivery is made for: the run whose count of the memory's failures an answer clears. */
+export interface DeliveryContext {
+  signal?: AbortSignal
+  run?: Batch['run']
+}
+
 /**
  * Sends items to the memory, in as many requests as their encoded size takes. Only a refusal of what
  * was sent is thrown as the items' own; a refusal of the caller or a service without the route
@@ -125,7 +132,7 @@ export const observersOf = (batch: Batch, row: SourceItemRow) => batch.observers
 export async function deliver(
   organizationId: string,
   items: SourceItem[],
-  signal?: AbortSignal
+  { signal, run }: DeliveryContext = {}
 ): Promise<Map<string, SourceOutcome>> {
   const outcomes = new Map<string, SourceOutcome>()
   for (const request of inRequests(items)) {
@@ -139,9 +146,11 @@ export async function deliver(
             })
           throw new SourcePausedError()
         }
-        throw new MemoryFailedError()
+        throw new MemoryFailedError(error)
       }
     )
+    /** The memory answered, so whatever failed before was not an outage. */
+    if (run) run.memoryFailures = 0
     if ([...answered.values()].includes('off')) throw new DocumentsOffError()
     for (const [itemId, outcome] of answered) outcomes.set(itemId, outcome)
   }
@@ -226,12 +235,12 @@ export const GONE = {
  * goes and answers as missing, to be saved again.
  */
 export async function retag(
-  organizationId: string,
+  batch: Batch,
   rows: SourceItemRow[],
-  observers: readonly SourceObserver[],
-  observedAt: string,
-  signal?: AbortSignal
+  observers: readonly SourceObserver[]
 ): Promise<Map<string, SourceOutcome>> {
+  const { organizationId } = rows[0]
+  const { observedAt } = batch
   const access = accessOf(observers)
   const outcomes = await deliver(
     organizationId,
@@ -242,14 +251,14 @@ export async function retag(
       access,
       observedAt,
     })),
-    signal
+    batch
   )
   const refused = rows.filter((row) => outcomes.get(row.id) === 'refused')
   if (refused.length) {
     await deliver(
       organizationId,
       refused.map((row) => removalOf(row, observedAt)),
-      signal
+      batch
     )
     /** A save the memory refuses too keeps its parts on record, and their removal goes again. */
     for (const row of refused) outcomes.set(row.id, 'missing')
@@ -279,7 +288,10 @@ const putOffClaimed: PutOff = async (row, error) => {
   await postpone(row, failureOf(error), {})
 }
 
-/** Settles one item, putting it off when that fails for reasons of its own. */
+/**
+ * Settles one item, putting it off when that fails for reasons of its own. The one that shows the
+ * memory is down is put off too, so that it does not lead the next claim and stop it again.
+ */
 export async function alone(
   batch: Batch,
   row: SourceItemRow,
@@ -288,12 +300,16 @@ export async function alone(
 ): Promise<void> {
   try {
     await work()
-    batch.run.memoryFailures = 0
   } catch (error) {
-    if (isStop(batch, error)) throw error
-    await putOff(row, error)
+    const stops = isStop(batch, error)
+    if (!stops || isOutage(batch, error)) await putOff(row, error)
+    if (stops) throw error
   }
 }
+
+/** Whether a failure that stops a batch was the memory failing, not the batch being called off. */
+export const isOutage = (batch: Batch, error: unknown) =>
+  error instanceof MemoryFailedError && !batch.signal?.aborted
 
 /**
  * Settles items in one request, then one at a time if that fails, so that one the memory cannot take
@@ -308,7 +324,6 @@ export async function together(
   if (rows.length > 1) {
     try {
       await work(rows)
-      batch.run.memoryFailures = 0
       return
     } catch (error) {
       if (!(error instanceof MemoryFailedError) && isStop(batch, error)) throw error
@@ -389,6 +404,8 @@ async function openOnce(batch: Batch, observer: SourceObserver): Promise<SourceS
 interface ItemFailure {
   kind: string
   isOwn: boolean
+  /** What the memory said when it failed, for the log. */
+  cause?: ReturnType<typeof describeError>
 }
 
 /**
@@ -396,7 +413,8 @@ interface ItemFailure {
  * counts towards giving up on it.
  */
 export function failureOf(error: unknown): ItemFailure {
-  if (error instanceof MemoryFailedError) return { kind: 'unavailable', isOwn: false }
+  if (error instanceof MemoryFailedError)
+    return { kind: 'unavailable', isOwn: false, cause: describeError(error.cause) }
   if (error instanceof SourceCallError) return { kind: error.kind, isOwn: error.isRefusal }
   if (error instanceof SourceDeliveryError) return { kind: 'rejected', isOwn: true }
   return { kind: 'failed', isOwn: true }
@@ -408,7 +426,7 @@ export function failureOf(error: unknown): ItemFailure {
  */
 export async function postpone(
   row: SourceItemRow,
-  { kind, isOwn }: ItemFailure,
+  { kind, isOwn, cause }: ItemFailure,
   changes: ItemChanges
 ): Promise<void> {
   const attempts = row.attempts + 1
@@ -421,6 +439,7 @@ export async function postpone(
     attempts,
     refusals,
     givenUp,
+    ...(cause && { cause }),
   })
   const wait = givenUp
     ? row.isDocument

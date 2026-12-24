@@ -11,7 +11,8 @@ import {
   outboxEvent,
 } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
-import { eq, sql } from 'drizzle-orm'
+import { compareStrings } from '@sim/utils/string'
+import { asc, eq, sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.hoisted(() => {
@@ -991,6 +992,31 @@ describe('refreshing documents', () => {
       expect(memory.readableBy(token)).toEqual({ x: 'x 2', y: 'y 2' })
   })
 
+  it('takes out the other copies whose readers changed when the memory fails one of them, while the provider asks to wait', async () => {
+    const [ada, bob] = [await addConfluence(), await addConfluence()]
+    const pages = ['x', 'y'].map((id) =>
+      confluence.add({ id, readers: [ada.credentialId, bob.credentialId], text: `${id} 1` })
+    )
+    await list(ada, bob)
+    await refresh()
+    for (const page of pages) {
+      confluence.change(page, `${page.id} 2`)
+      page.readers = [ada.credentialId]
+    }
+    confluence.refuse = ({ url }) =>
+      /\/pages\/[xy]$/.test(url.pathname)
+        ? Response.json(
+            { message: 'Rate limited' },
+            { status: 429, headers: { 'Retry-After': '120' } }
+          )
+        : undefined
+    memory.reject = (item) =>
+      item.action === 'remove' && item.externalId === 'x' ? 503 : undefined
+    await list(ada, bob, bob)
+    await refreshDueItems(Date.now() + 60_000)
+    expect(Object.keys(memory.readableBy(bob.token))).toEqual(['x'])
+  })
+
   it("spends none of an item's attempts while the memory turns every request away", async () => {
     const [ada, bob] = [await addConfluence(), await addConfluence()]
     const page = confluence.add({ id: 'x', readers: [ada.credentialId, bob.credentialId] })
@@ -1179,6 +1205,88 @@ describe('refreshing documents', () => {
       expect(p0.refreshAt?.getTime()).toBeGreaterThan(Date.now())
     }
   )
+
+  it('stops for an outage once the memory fails a few documents in a row, though places that need no memory come between them', async () => {
+    const ada = await addLinear()
+    for (const team of ['t0', 't1', 't2', 't3']) {
+      linear.addTeam({ id: team, name: team })
+      for (const title of ['a', 'b']) linear.addIssue({ team, title })
+    }
+    await list(ada)
+    await refresh()
+    await passInterval()
+    /** Every issue needs reading, and places that the memory has nothing to do for come between them. */
+    const rows = Object.values(await items(organizationId)).sort((a, b) =>
+      a.isDocument === b.isDocument ? compareStrings(a.id, b.id) : a.isDocument ? -1 : 1
+    )
+    const documents = rows.filter(({ isDocument }) => isDocument)
+    const places = rows.filter(({ isDocument }) => !isDocument)
+    for (const [n, row] of documents.entries())
+      await db
+        .update(assistantSourceItem)
+        .set({ version: 'changed', refreshAt: new Date(2 * n) })
+        .where(eq(assistantSourceItem.id, row.id))
+    for (const [n, row] of places.entries())
+      await db
+        .update(assistantSourceItem)
+        .set({ refreshAt: new Date(2 * n + 1) })
+        .where(eq(assistantSourceItem.id, row.id))
+    memory.status = 503
+    await refreshDueItems(Date.now() + 60_000)
+    const putOff = Object.values(await items(organizationId)).filter(
+      ({ isDocument, attempts }) => isDocument && attempts > 0
+    )
+    expect(putOff.length).toBeLessThanOrEqual(3)
+  })
+
+  it('goes on with the rest of a source whose place the memory fails several documents of in a row', async () => {
+    const [ada, bob] = [await addLinear(), await addLinear()]
+    const deals = linear.addTeam({
+      id: 'deals',
+      name: 'Deals',
+      members: [ada.credentialId, bob.credentialId],
+    })
+    const failing = ['a', 'b', 'c', 'd', 'e'].map((title) =>
+      linear.addIssue({ team: 'deals', title })
+    )
+    linear.addTeam({ id: 'other', name: 'Other', members: [ada.credentialId] })
+    const other = linear.addIssue({ team: 'other', title: 'x', description: 'Version 1' })
+    await list(ada, bob)
+    await refresh()
+    deals.members = [ada.credentialId]
+    await list(bob, bob)
+    /** The memory fails the first three of the team's issues, in the order a retag takes them. */
+    const inOrder = await db
+      .select({ externalId: assistantSourceItem.externalId })
+      .from(assistantSourceItem)
+      .where(eq(assistantSourceItem.parentExternalId, 'deals'))
+      .orderBy(asc(assistantSourceItem.id))
+    const poisoned = new Set(inOrder.slice(0, 3).map(({ externalId }) => externalId))
+    expect(inOrder).toHaveLength(failing.length)
+    memory.reject = (item) =>
+      item.action === 'retag' && poisoned.has(item.externalId) ? 503 : undefined
+    linear.change(other, { description: 'Version 2' })
+    await db
+      .update(assistantSourceItem)
+      .set({
+        refreshAt: sql`CASE WHEN ${assistantSourceItem.externalId} = 'deals'
+          THEN ${new Date(0).toISOString()}::timestamp
+          ELSE ${new Date(1000).toISOString()}::timestamp END`,
+      })
+      .where(sql`${assistantSourceItem.externalId} IN ('deals', ${other.id})`)
+    await db
+      .update(assistantSourceItem)
+      .set({ version: 'changed' })
+      .where(eq(assistantSourceItem.externalId, other.id))
+    await refreshDueItems(Date.now() + 60_000)
+    /** The team is put off rather than lead the next claim, and those issues are asked for alone. */
+    const after = await items(organizationId)
+    expect(after.deals.refreshAt?.getTime()).toBeGreaterThan(Date.now())
+    for (const id of poisoned)
+      expect(after[id].refreshAt?.getTime()).toBeLessThanOrEqual(Date.now())
+    for (let run = 0; run < 2; run++) await refreshDueItems(Date.now() + 60_000)
+    expect(memory.readableBy(ada.token)[other.id]).toContain('Version 2')
+  })
 
   it("gives the rest of a team's issues their new access while the memory fails one of them", async () => {
     const [ada, bob] = [await addLinear(), await addLinear()]

@@ -16,9 +16,11 @@ import {
   borrow,
   DAY_MS,
   deliver,
+  type DeliveryContext,
   finishAnswered,
   GONE,
   HOUR_MS,
+  isOutage,
   isRefusalOfItems,
   isStop,
   isTakenBack,
@@ -98,7 +100,7 @@ export async function passOnAccess(
     else settled.push(row)
   }
   await finishItems(settled, rereadOf, CLEARED)
-  await together(batch, lost, (rows) => removeDocuments(rows, batch.observedAt, batch.signal))
+  await together(batch, lost, (rows) => removeDocuments(batch, rows))
   for (const row of leftOver)
     await alone(batch, row, async () =>
       finishAnswered([row], await takeOutLeftParts(batch, row), leftPartsTaken)
@@ -106,13 +108,7 @@ export async function passOnAccess(
   for (const row of retagged)
     await alone(batch, row, async () => {
       const observers = observersOf(batch, row)
-      const outcomes = await retag(
-        row.organizationId,
-        [row],
-        observers,
-        batch.observedAt,
-        batch.signal
-      )
+      const outcomes = await retag(batch, [row], observers)
       await finishAnswered([row], outcomes, {
         next: rereadOf,
         changes: { deliveredAccess: accessHash(observers), ...CLEARED },
@@ -123,7 +119,7 @@ export async function passOnAccess(
 
 /** Takes away what a refused save left. */
 const takeOutLeftParts = (batch: Batch, row: SourceItemRow) =>
-  deliver(row.organizationId, [removalOf(row, batch.observedAt)], batch.signal)
+  deliver(row.organizationId, [removalOf(row, batch.observedAt)], batch)
 
 /**
  * Keeps what the memory holds of a document right while it cannot be read: who may open it is
@@ -135,7 +131,7 @@ export async function passOnAccessAlone(batch: Batch, row: SourceItemRow): Promi
   const observers = observersOf(batch, row)
   if (!row.deliveredParts || !observers.length || row.deliveredAccess === accessHash(observers))
     return {}
-  const outcomes = await retag(row.organizationId, [row], observers, batch.observedAt, batch.signal)
+  const outcomes = await retag(batch, [row], observers)
   return afterAnswer(outcomes.get(row.id), {
     next: null,
     changes: { deliveredAccess: accessHash(observers) },
@@ -149,16 +145,20 @@ export async function passOnAccessAlone(batch: Batch, row: SourceItemRow): Promi
  */
 export async function waitForDocuments(batch: Batch, row: SourceItemRow): Promise<void> {
   let changes: ItemChanges = {}
+  let stop: unknown
   try {
     changes =
       row.deliveredParts && row.deliveredVersion !== row.version
         ? await takeOutOldCopy(batch, row)
         : await passOnAccessAlone(batch, row)
-    batch.run.memoryFailures = 0
   } catch (error) {
-    if (isStop(batch, error)) throw error
+    if (isStop(batch, error)) {
+      if (!isOutage(batch, error)) throw error
+      stop = error
+    }
   }
   await finishItems([row], new Date(Date.now() + DOCUMENTS_OFF_MS), changes)
+  if (stop) throw stop
 }
 
 /** Removes the memory's copy of a document that changed since, to be saved anew. */
@@ -166,7 +166,7 @@ async function takeOutOldCopy(batch: Batch, row: SourceItemRow): Promise<ItemCha
   const outcomes = await deliver(
     row.organizationId,
     [removalOf(row, new Date().toISOString())],
-    batch.signal
+    batch
   )
   /** Not taken out, it is still the memory's, and is tried again when reading next waits. */
   return isTakenBack(outcomes.get(row.id)) ? UNDELIVERED : {}
@@ -183,19 +183,25 @@ export async function takeOutUnsettledCopies(batch: Batch, rows: SourceItemRow[]
       row.deliveredParts > 0 &&
       row.deliveredAccess !== accessHash(observersOf(batch, row))
   )
-  if (!unsettled.length) return
   const observedAt = new Date().toISOString()
-  const outcomes = await deliver(
-    unsettled[0].organizationId,
-    unsettled.map((row) => removalOf(row, observedAt)),
-    batch.signal
-  ).catch((error: unknown) => {
-    if (isStop(batch, error)) throw error
-    logger.warn('Copies whose readers changed were not taken out', { error: describeError(error) })
-    return new Map<string, SourceOutcome>()
-  })
-  for (const row of unsettled)
-    if (isTakenBack(outcomes.get(row.id))) await recordChanges(row, UNDELIVERED)
+  await together(
+    batch,
+    unsettled,
+    async (rows) => {
+      const outcomes = await deliver(
+        rows[0].organizationId,
+        rows.map((row) => removalOf(row, observedAt)),
+        batch
+      )
+      for (const row of rows)
+        if (isTakenBack(outcomes.get(row.id))) await recordChanges(row, UNDELIVERED)
+    },
+    (row, error) =>
+      logger.warn('A copy whose readers changed was not taken out', {
+        itemId: row.id,
+        error: describeError(error),
+      })
+  )
 }
 
 /**
@@ -206,17 +212,13 @@ function dropDocuments(rows: SourceItemRow[]): Promise<void> {
   return finishItems(rows, null, GONE)
 }
 
-async function removeDocuments(
-  rows: SourceItemRow[],
-  observedAt: string,
-  signal?: AbortSignal
-): Promise<void> {
+async function removeDocuments(batch: Batch, rows: SourceItemRow[]): Promise<void> {
   const delivered = rows.filter((row) => row.deliveredParts)
   const outcomes = delivered.length
     ? await deliver(
         delivered[0].organizationId,
-        delivered.map((row) => removalOf(row, observedAt)),
-        signal
+        delivered.map((row) => removalOf(row, batch.observedAt)),
+        batch
       )
     : new Map<string, SourceOutcome>()
   await finishAnswered(rows, outcomes, { next: null, changes: GONE })
@@ -224,15 +226,15 @@ async function removeDocuments(
 
 /** Reads a document that changed once, with a connection that can, and saves it. */
 export async function refreshDocument(batch: Batch, row: SourceItemRow): Promise<void> {
-  const { provider, observedAt, signal } = batch
+  const { provider, observedAt } = batch
   if (!keepsDocuments(provider)) return dropDocuments([row])
   const read = await borrow(batch, row, (session) => provider.read(session, row))
-  if (!read) return removeDocuments([row], observedAt, signal)
+  if (!read) return removeDocuments(batch, [row])
   const { answer } = read
   /** A document that moved is under its new id from now on. */
   if (answer && answer.node.externalId !== row.externalId) {
     await recordNodes(db, { organizationId: row.organizationId, provider }, [answer.node])
-    return removeDocuments([row], observedAt, signal)
+    return removeDocuments(batch, [row])
   }
   /** One that moved to another place takes that place's access, which is loaded when it is next due. */
   const parent = answer?.node.parent
@@ -245,11 +247,11 @@ export async function refreshDocument(batch: Batch, row: SourceItemRow): Promise
     return finishItems([row], new Date())
   }
   const observers = observersOf(batch, row)
-  const saved = answer && (await saveDocument(provider, row, answer, observers, observedAt, signal))
+  const saved = answer && (await saveDocument(provider, row, answer, observers, observedAt, batch))
   if (!saved) {
     /** What may not be kept is remembered as seen, so it is not read again until it changes. */
     const outcomes = row.deliveredParts
-      ? await deliver(row.organizationId, [removalOf(row, observedAt)], signal)
+      ? await deliver(row.organizationId, [removalOf(row, observedAt)], batch)
       : new Map<string, SourceOutcome>()
     return finishAnswered([row], outcomes, {
       next: null,
@@ -285,7 +287,7 @@ export async function saveDocument(
   { node, content, url, activeAt }: SourceDocument,
   observers: readonly SourceObserver[],
   observedAt: string,
-  signal?: AbortSignal
+  context: DeliveryContext = {}
 ): Promise<SavedDocument | null> {
   if (!keepsDocuments(provider)) return null
   const parts = partsOf(content)
@@ -333,7 +335,7 @@ export async function saveDocument(
     await keepParts(sql`greatest(${assistantSourceItem.deliveredParts}, ${parts.length})`)
   const outcomes: SourceOutcome[] = []
   for (const [index, request] of inRequests(items).entries()) {
-    const answered = await deliver(row.organizationId, request, signal).catch(
+    const answered = await deliver(row.organizationId, request, context).catch(
       async (error: unknown) => {
         /** Refused outright, the first request left nothing there to take away. */
         if (index === 0 && isRaised && isRefusalOfItems(error)) await keepParts(row.deliveredParts)
@@ -365,7 +367,7 @@ export async function saveDocument(
         ...partId(externalId, index + 1),
         observedAt: removedAt,
       })),
-      signal
+      context
     )
     isLeft = [...removed.values()].some((outcome) => !isTakenBack(outcome))
   }
