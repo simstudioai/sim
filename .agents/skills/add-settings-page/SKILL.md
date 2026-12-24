@@ -18,7 +18,7 @@ Key paths:
 
 1. Follow "Adding a page" in the rule (navigation entry, `SECTION_MODULES`, the `effectiveSection` case).
 2. Build the body inside `SettingsPanel` per "Page shape", with copy per `.claude/rules/sim-ui-copy.md`.
-3. Editable state: `saveDiscardActions()` and `useSettingsUnsavedGuard` before any early return. A list that opens a detail: `useSettingsSubview`.
+3. Editable state: `saveDiscardActions()` and `useSettingsUnsavedGuard` before any early return. A list that opens a detail: `useSettingsSubview`, its keys constants in the feature's `search-params.ts`.
 4. Verify with the local gate in the root `CLAUDE.md`.
 
 ## Mode B: audit pages

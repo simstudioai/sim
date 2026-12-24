@@ -84,7 +84,7 @@ Check at 320px and 390px with touch, then desktop and fullscreen. Use `Chip`/`Ch
 
 ## Also flag
 
-- Raw `<button>`/`<input>`, or legacy `Input`/`Textarea`, where a chip component fits
+- Raw `<button>`/`<input>`, or legacy `Input`/`Textarea`/`Combobox` outside the workflow canvas (`check:source-conventions` `legacy-field`), where a chip component fits
 - Hand-rolled field rows inside a `ChipModalBody` instead of `ChipModalField`
 - Imports from emcn subpaths instead of the barrel (icons come from `@sim/emcn/icons`)
 - Template-literal `className` instead of `cn()`
