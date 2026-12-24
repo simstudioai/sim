@@ -1525,7 +1525,8 @@ async function seedRecords(tx: postgres.TransactionSql) {
 /**
  * A row on each list the rest of the fixture leaves empty: one of every kind of deleted item and a
  * deleted organization chat, a connected MCP server and one awaiting authorization, a published MCP
- * server with two workflows, two sandboxes, a fork, a skill, a Slack connection and a custom block.
+ * server with two workflows, two sandboxes, a fork, a skill, a Slack connection, four apps approved
+ * for Search and a custom block.
  * Sandboxes build nothing under CI's runtime strategy, {@link routeMcpDiscovery} answers for the
  * connected server, and the Slack token is never used, so nothing here leaves the app.
  */
@@ -1594,6 +1595,11 @@ async function seedSettingsLists(tx: postgres.TransactionSql) {
       ${slackAccountId}, ${ownerId})`
   await tx`insert into credential_member (id, credential_id, user_id, role, status, joined_at)
     values (${generateId()}, ${slackCredentialId}, ${ownerId}, 'admin', 'active', now())`
+
+  // Organization › Connect lists only the apps the organization approved for Search.
+  await tx`insert into organization_search_integration (organization_id, connector_type, approved)
+    values (${organizationId}, 'google_drive', true), (${organizationId}, 'gmail', true),
+           (${organizationId}, 'slack', true), (${organizationId}, 'github', true)`
 
   await tx`insert into custom_block (id, organization_id, workflow_id, type, name, description, created_by)
     values (${generateId()}, ${organizationId}, ${workflowIds[0]},
@@ -2727,7 +2733,12 @@ function buildSteps(editorWorkflowId: string | undefined) {
       path: `${org}/search/chat/${organizationAssistantChatId}`,
       ready: chatReady,
     },
-    { area: 'org', page: 'connections', path: `${org}/integrations` },
+    {
+      area: 'org',
+      page: 'connections',
+      path: `${org}/integrations`,
+      ready: shows('Google Drive'),
+    },
     {
       area: 'org',
       page: 'secrets',
@@ -3127,6 +3138,34 @@ function buildSteps(editorWorkflowId: string | undefined) {
       state: 'empty',
       path: `${ws}/skills/${generateId()}`,
       ready: shows('Skill not found'),
+    },
+    {
+      area: 'workspace',
+      page: 'skill-new',
+      state: 'data',
+      path: `${ws}/skills/new`,
+      ready: shows('New skill'),
+    },
+    {
+      area: 'workspace',
+      page: 'connected-account',
+      state: 'empty',
+      path: `${ws}/integrations/connected/${generateId()}`,
+      ready: shows('Credential not found'),
+    },
+    {
+      area: 'org',
+      page: 'integration',
+      state: 'data',
+      path: `${org}/integrations?integration=source:google_drive`,
+      ready: shows('Google Drive'),
+    },
+    {
+      area: 'org',
+      page: 'integration',
+      state: 'empty',
+      path: `${org}/integrations?integration=source:not-an-app`,
+      ready: shows('Integration not found'),
     },
     {
       area: 'org',
