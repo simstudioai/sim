@@ -2120,6 +2120,25 @@ describe('authorized live retrieval', () => {
           id: '7',
         })
       })
+      it('stops waiting for the source lookup once the caller cancels', async () => {
+        mocks.holding.mockReturnValue(new Promise(() => {}))
+        const cancel = new AbortController()
+        const reading = readLiveDocument.execute({
+          principal,
+          input: {
+            workspaceId: 'workspace',
+            documentId: link,
+            limit: 3,
+            resultSecretRegistry: new ResolvedSecretTraceRegistry([]),
+            signal: cancel.signal,
+          },
+        })
+        reading.catch(() => {})
+        await vi.waitFor(() => expect(mocks.holding).toHaveBeenCalled())
+        cancel.abort(new Error('cancelled'))
+        await expect(reading).rejects.toThrow('cancelled')
+        expect(mocks.resolveAccount).not.toHaveBeenCalled()
+      })
       it('tries the first sources in listing order when none imported the project', async () => {
         await expect(read(link)).rejects.toThrow('None of the first 5 of your 8')
         expect(opened()).toEqual(['s1', 's2', 's3', 's4', 's5'])
