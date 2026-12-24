@@ -608,9 +608,6 @@ export function useCancelInvitation() {
         query: {},
       })
     },
-    onError: (error) => {
-      toastError("Couldn't revoke invitation", error)
-    },
     onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({
         queryKey: organizationKeys.detail(variables.orgId),
@@ -643,9 +640,6 @@ export function useResendInvitation() {
       return requestJson(resendInvitationContract, {
         params: { id: invitationId },
       })
-    },
-    onError: (error) => {
-      toastError("Couldn't resend invitation", error)
     },
     onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({

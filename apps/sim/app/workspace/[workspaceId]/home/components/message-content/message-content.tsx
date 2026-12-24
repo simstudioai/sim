@@ -10,7 +10,15 @@ import {
   useRef,
   useState,
 } from 'react'
-import { Chip, cn, Tooltip } from '@sim/emcn'
+import {
+  Chip,
+  cn,
+  Popover,
+  POPOVER_ANIMATION_CLASSES,
+  PopoverContent,
+  PopoverTrigger,
+  Tooltip,
+} from '@sim/emcn'
 import { BookOpen, CircleStop } from '@sim/emcn/icons'
 import { isPlainRecord } from '@sim/utils/object'
 import { useAssistantActionLayout } from '@/components/assistant-actions'
@@ -40,7 +48,11 @@ import {
   type TurnLiveIndicators,
 } from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/lane-activity'
 import { THINKING_LABEL } from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/tool-activity-group'
-import type { CredentialSubmissionPayload } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags'
+import { SourceCard } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-card'
+import type {
+  CredentialSubmissionPayload,
+  SourceTagData,
+} from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags'
 import { WatchActivity } from '@/app/workspace/[workspaceId]/home/components/message-content/components/watch-activity/watch-activity'
 import { collectMessageSources } from '@/app/workspace/[workspaceId]/home/components/message-content/message-sources'
 import { resolveMessageCitations } from '@/app/workspace/[workspaceId]/home/components/message-content/resolve-citations'
@@ -58,6 +70,55 @@ import { AgentGroup, ChatContent, Options } from './components'
 import { deriveMessagePhase, isToolDone, type MessagePhase } from './utils'
 
 const FILE_SUBAGENT_ID = 'file'
+interface MessageSourcesProps {
+  sources: readonly SourceTagData[]
+  /** Opens the chat's Sources tab; surfaces without a resource panel leave it out. */
+  onViewAll?: () => void
+}
+
+/** The reply's cited documents behind one chip in its action row, on every chat surface. */
+function MessageSources({ sources, onViewAll }: MessageSourcesProps) {
+  const [open, setOpen] = useState(false)
+  const label = `${sources.length} ${sources.length === 1 ? 'source' : 'sources'}`
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <Tooltip.Root>
+        <Tooltip.Trigger asChild>
+          <PopoverTrigger asChild>
+            <Chip size='sm' leftIcon={BookOpen} aria-label={label}>
+              {sources.length}
+            </Chip>
+          </PopoverTrigger>
+        </Tooltip.Trigger>
+        <Tooltip.Content side='top'>{label}</Tooltip.Content>
+      </Tooltip.Root>
+      <PopoverContent
+        side='top'
+        align='start'
+        sideOffset={4}
+        maxHeight={360}
+        border
+        className={cn('w-105', POPOVER_ANIMATION_CLASSES)}
+      >
+        {sources.map((source) => (
+          <SourceCard key={source.url} source={source} />
+        ))}
+        {onViewAll && (
+          <Chip
+            leftIcon={BookOpen}
+            onClick={() => {
+              setOpen(false)
+              onViewAll()
+            }}
+          >
+            View all sources
+          </Chip>
+        )}
+      </PopoverContent>
+    </Popover>
+  )
+}
+
 /** Quiet period before the shimmer takes the slot back from streamed output. */
 const STREAM_IDLE_DELAY_MS = 1_500
 /**
@@ -1108,24 +1169,16 @@ function MessageContentInner({
         !trailingStreamActivity &&
         !hasActivityIndicator))
 
-  const sourcesLabel = `${sources.length} ${sources.length === 1 ? 'source' : 'sources'}`
   const actionsRow = (
     <div className='-ml-1.5 flex items-center gap-0.5'>
       {actions}
-      {sources.length > 0 && messageId && onViewSources && (
-        <Tooltip.Root>
-          <Tooltip.Trigger asChild>
-            <Chip
-              size='sm'
-              leftIcon={BookOpen}
-              aria-label={sourcesLabel}
-              onClick={() => onViewSources(messageId, imageRequestId)}
-            >
-              {sources.length}
-            </Chip>
-          </Tooltip.Trigger>
-          <Tooltip.Content side='top'>{sourcesLabel}</Tooltip.Content>
-        </Tooltip.Root>
+      {sources.length > 0 && (
+        <MessageSources
+          sources={sources}
+          onViewAll={
+            messageId && onViewSources ? () => onViewSources(messageId, imageRequestId) : undefined
+          }
+        />
       )}
     </div>
   )

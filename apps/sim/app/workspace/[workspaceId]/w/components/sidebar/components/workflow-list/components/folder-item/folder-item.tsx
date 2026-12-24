@@ -381,11 +381,10 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
     (e: React.MouseEvent) => {
       e.preventDefault()
       e.stopPropagation()
-      if (!effectiveLocked) {
-        handleStartEdit()
-      }
+      if (effectiveLocked || !hasEditRole || editPausedReason) return
+      handleStartEdit()
     },
-    [effectiveLocked, handleStartEdit]
+    [effectiveLocked, hasEditRole, editPausedReason, handleStartEdit]
   )
 
   const handleFolderSelect = useCallback(
