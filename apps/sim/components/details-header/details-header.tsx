@@ -62,10 +62,11 @@ export function DetailsHeader({ backHref, onBack, subject, tabs }: DetailsHeader
             detail={subject.detail}
             actions={
               hasActions ? (
-                <>
+                // Chips carry their own inset; pulling the cluster out lands their ink on the content edge.
+                <span className='flex flex-wrap items-center justify-end gap-2 md:-mr-2'>
                   {subject.controls}
                   {subject.actions && <SettingsActionChips actions={subject.actions} />}
-                </>
+                </span>
               ) : undefined
             }
           />
