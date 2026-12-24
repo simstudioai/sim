@@ -1140,6 +1140,7 @@ export const resumeQueue = pgTable(
       table.queuedAt
     ),
     newExecutionIdx: index('resume_queue_new_execution_idx').on(table.newExecutionId),
+    pausedExecutionIdx: index('resume_queue_paused_execution_idx').on(table.pausedExecutionId),
   })
 )
 
@@ -1525,6 +1526,12 @@ export const workflowSchedule = pgTable(
       workflowBlockUnique: uniqueIndex('workflow_schedule_workflow_block_deployment_unique')
         .on(table.workflowId, table.blockId, table.deploymentVersionId)
         .where(sql`${table.archivedAt} IS NULL`),
+      deploymentVersionIdx: index('workflow_schedule_deployment_version_idx').on(
+        table.deploymentVersionId
+      ),
+      deploymentOperationIdx: index('workflow_schedule_deployment_operation_idx').on(
+        table.deploymentOperationId
+      ),
       workflowDeploymentIdx: index('workflow_schedule_workflow_deployment_idx').on(
         table.workflowId,
         table.deploymentVersionId
@@ -1649,6 +1656,7 @@ export const webhook = pgTable(
       pathIdx: uniqueIndex('path_deployment_unique')
         .on(table.path, table.deploymentVersionId)
         .where(sql`${table.archivedAt} IS NULL`),
+      deploymentVersionIdx: index('webhook_deployment_version_idx').on(table.deploymentVersionId),
       workflowDeploymentIdx: index('webhook_workflow_deployment_idx').on(
         table.workflowId,
         table.deploymentVersionId
@@ -4303,6 +4311,11 @@ export const changelogChange = pgTable(
       table.releaseId,
       table.position
     ),
+    workflowIdx: index('changelog_change_workflow_idx').on(table.workflowId),
+    deploymentVersionIdx: index('changelog_change_deployment_version_idx').on(
+      table.deploymentVersionId
+    ),
+    chatIdx: index('changelog_change_chat_idx').on(table.chatId),
   })
 )
 
@@ -6663,6 +6676,9 @@ export const workflowDeploymentOperation = pgTable(
       table.workflowId,
       table.status
     ),
+    previousActiveVersionIdx: index('workflow_deployment_operation_prev_active_version_idx').on(
+      table.previousActiveVersionId
+    ),
     deploymentVersionIdx: index('workflow_deployment_operation_deployment_version_idx').on(
       table.deploymentVersionId
     ),
@@ -8779,6 +8795,7 @@ export const pendingCredentialDraft = pgTable(
       sql`num_nonnulls(${table.workspaceId}, ${table.organizationId}) = 1`
     ),
     organizationIdIdx: index('pending_draft_organization_id_idx').on(table.organizationId),
+    credentialIdIdx: index('pending_draft_credential_id_idx').on(table.credentialId),
     uniqueOrganizationDraft: uniqueIndex('pending_draft_user_provider_org').on(
       table.userId,
       table.providerId,
@@ -10387,6 +10404,7 @@ export const mothershipInboxTask = pgTable(
     wsStatusIdx: index('inbox_task_ws_status_idx').on(table.workspaceId, table.status),
     responseMsgIdIdx: index('inbox_task_response_msg_id_idx').on(table.responseMessageId),
     emailMsgIdIdx: index('inbox_task_email_msg_id_idx').on(table.emailMessageId),
+    chatIdIdx: index('inbox_task_chat_id_idx').on(table.chatId),
   })
 )
 
