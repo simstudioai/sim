@@ -32,7 +32,6 @@ export interface UseLogFilters {
 
   setTimeRange: (timeRange: TimeRange) => void
   setDateRange: (startDate: string | undefined, endDate: string | undefined) => void
-  clearDateRange: () => void
   setLevel: (level: LogLevel) => void
   setWorkflowIds: (workflowIds: string[]) => void
   toggleWorkflowId: (workflowId: string) => void
@@ -73,10 +72,6 @@ export function useLogFilters(): UseLogFilters {
     },
     [setFilters]
   )
-
-  const clearDateRange = useCallback(() => {
-    setFilters({ timeRange: DEFAULT_TIME_RANGE, startDate: null, endDate: null })
-  }, [setFilters])
 
   const setLevel = useCallback((level: LogLevel) => setFilters({ level }), [setFilters])
 
@@ -167,7 +162,6 @@ export function useLogFilters(): UseLogFilters {
       searchQuery: filters.search,
       setTimeRange,
       setDateRange,
-      clearDateRange,
       setLevel,
       setWorkflowIds,
       toggleWorkflowId,
@@ -182,7 +176,6 @@ export function useLogFilters(): UseLogFilters {
       filters,
       setTimeRange,
       setDateRange,
-      clearDateRange,
       setLevel,
       setWorkflowIds,
       toggleWorkflowId,
