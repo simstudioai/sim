@@ -13,7 +13,7 @@ export async function GitHubStarsLink() {
       target='_blank'
       rel='noopener noreferrer'
       className='hidden items-center gap-2 text-sm text-[var(--text-muted)] transition-colors md:flex hover-hover:text-[var(--text-primary)]'
-      aria-label={`GitHub repository - ${starCount} stars`}
+      aria-label={`GitHub repository, ${starCount} stars`}
     >
       <GithubIcon className='size-4' aria-hidden='true' />
       <span>{starCount}</span>

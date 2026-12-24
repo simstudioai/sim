@@ -21,7 +21,7 @@ interface SettingsRepairDeps {
 function describeProblem(problem: SettingsLoadProblem): string {
   switch (problem.kind) {
     case 'read-error':
-      return 'Sim could not open its settings file. It was left unchanged, and Sim will try again the next time it starts.'
+      return "Sim couldn't open its settings file. It was left unchanged, and Sim will try again the next time it starts."
     case 'unparseable':
       return 'The settings file is not valid settings JSON.'
     case 'invalid-origin':
@@ -53,7 +53,7 @@ export async function offerSettingsRepair(deps: SettingsRepairDeps): Promise<voi
   if (problem.kind === 'read-error') {
     const { response } = await show({
       type: 'warning',
-      title: 'Sim could not read its settings',
+      title: "Couldn't read Sim's settings",
       message,
       detail: deps.config.filePath,
       buttons: ['OK', 'Show File'],
@@ -66,7 +66,7 @@ export async function offerSettingsRepair(deps: SettingsRepairDeps): Promise<voi
 
   const { response } = await show({
     type: 'warning',
-    title: 'Sim could not use its settings',
+    title: "Couldn't use Sim's settings",
     message,
     detail: `${deps.config.filePath}\n\n${describeReset(deps.defaultOrigin)}`,
     buttons: ['Not Now', 'Show File', 'Reset Settings'],

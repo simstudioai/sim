@@ -32,8 +32,8 @@ import {
 
 /** A hand-edit's trailing comma: read fine, but not JSON. */
 const CORRUPT_SETTINGS = '{\n  "origin": "https://example.com",\n}\n'
-const UNUSABLE = 'Sim could not use its settings'
-const UNREADABLE = 'Sim could not read its settings'
+const UNUSABLE = "Couldn't use Sim's settings"
+const UNREADABLE = "Couldn't read Sim's settings"
 const DAY_MS = 24 * 60 * 60 * 1000
 
 const settingsPath = (userData: string) => join(userData, 'settings.json')
