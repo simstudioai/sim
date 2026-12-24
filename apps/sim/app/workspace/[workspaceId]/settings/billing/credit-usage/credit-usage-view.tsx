@@ -15,6 +15,7 @@ import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { UsageLogPeriod } from '@/lib/api/contracts/user'
 import { formatApportionedCreditCost, formatCreditsLabel } from '@/lib/billing/credits/conversion'
 import { BILLING_USAGE_LOG_SOURCE_LABELS } from '@/lib/billing/usage-sources'
+import { saveBlob } from '@/lib/uploads/client/download'
 import { DateRangeFilter } from '@/app/workspace/[workspaceId]/components/date-range-filter'
 import {
   creditUsageParsers,
@@ -68,15 +69,10 @@ export function CreditUsageView({ backHref = '/account/settings/billing' }: Cred
       toast.info('Export cut short', { description: 'Narrow the date range to get everything' })
     }
 
-    const blob = await response.blob()
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `credit-usage-${period}-${new Date().toISOString().slice(0, 10)}.csv`
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-    URL.revokeObjectURL(url)
+    saveBlob(
+      await response.blob(),
+      `credit-usage-${period}-${new Date().toISOString().slice(0, 10)}.csv`
+    )
   }
 
   const usageLogs = useUsageLogs({

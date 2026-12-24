@@ -50,6 +50,7 @@ import {
   type MothershipSendMessageDetail,
 } from '@/lib/mothership/events'
 import { captureEvent } from '@/lib/posthog/client'
+import { saveBlob } from '@/lib/uploads/client/download'
 import { generateWorkflowJson } from '@/lib/workflows/operations/import-export'
 import { ConversationListItem } from '@/app/workspace/[workspaceId]/components/conversation-list-item'
 import { useResourceRouter } from '@/app/workspace/[workspaceId]/components/resource/resource-navigation'
@@ -560,25 +561,6 @@ export const Panel = memo(function Panel() {
   ]
 
   /**
-   * Downloads a file with the given content
-   */
-  const downloadFile = useCallback((content: string, filename: string, mimeType: string) => {
-    try {
-      const blob = new Blob([content], { type: mimeType })
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = filename
-      document.body.appendChild(a)
-      a.click()
-      document.body.removeChild(a)
-      URL.revokeObjectURL(url)
-    } catch (error) {
-      logger.error('Failed to download file:', error)
-    }
-  }, [])
-
-  /**
    * Handles auto-layout of workflow blocks
    */
   const handleAutoLayout = useCallback(async () => {
@@ -637,7 +619,7 @@ export const Panel = memo(function Panel() {
       })
 
       const filename = `${currentWorkflow.name.replace(/[^a-z0-9]/gi, '-')}.json`
-      downloadFile(jsonContent, filename, 'application/json')
+      saveBlob(new Blob([jsonContent], { type: 'application/json' }), filename)
       logger.info('Workflow exported as JSON')
     } catch (error) {
       logger.error('Failed to export workflow as JSON:', error)
@@ -646,7 +628,7 @@ export const Panel = memo(function Panel() {
       setIsExporting(false)
       setIsMenuOpen(false)
     }
-  }, [currentWorkflow, activeWorkflowId, downloadFile])
+  }, [currentWorkflow, activeWorkflowId])
 
   /** Downloads the draft as one TypeScript file, function code inline. */
   const handleDownloadSource = useCallback(async () => {
@@ -659,7 +641,10 @@ export const Panel = memo(function Panel() {
         query: { functionCode: 'inline' },
       })
       const filename = `${currentWorkflow.name.replace(/[^a-z0-9]/gi, '-')}.ts`
-      downloadFile(data.files[SOURCE_ENTRY_FILE] ?? '', filename, 'text/typescript')
+      saveBlob(
+        new Blob([data.files[SOURCE_ENTRY_FILE] ?? ''], { type: 'text/typescript' }),
+        filename
+      )
     } catch (error) {
       logger.error('Failed to download workflow source', { error })
       toastError("Couldn't download code", error)
@@ -667,7 +652,7 @@ export const Panel = memo(function Panel() {
       setIsExporting(false)
       setIsMenuOpen(false)
     }
-  }, [currentWorkflow, activeWorkflowId, downloadFile])
+  }, [currentWorkflow, activeWorkflowId])
 
   /**
    * An editor run sends the draft, which the server accepts only from someone who can edit, so
