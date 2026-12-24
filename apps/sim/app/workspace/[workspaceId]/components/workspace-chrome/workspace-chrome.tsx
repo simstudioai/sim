@@ -411,7 +411,8 @@ export function WorkspaceChrome({
             aria-controls={navigationId}
             onClick={handleSidebarToggle}
           />
-          {(isMobile || isTablet) && !mobileNavigationOpen && !onChat && <PageTitle />}
+          {/* From tablet width up the page shows its own title or trail, so only a phone's bar names it. */}
+          {isMobile && !mobileNavigationOpen && !onChat && <PageTitle />}
         </div>
       )}
       <div
