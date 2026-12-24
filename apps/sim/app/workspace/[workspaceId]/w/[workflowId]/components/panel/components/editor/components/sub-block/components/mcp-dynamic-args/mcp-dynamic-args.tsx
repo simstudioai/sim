@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { Combobox, FieldDivider, Label, Slider, Switch } from '@sim/emcn'
+import { Combobox, EmptyLine, FieldDivider, Label, Slider, Switch } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { LoadingStatus } from '@/components/ui'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
@@ -477,9 +477,7 @@ export function McpDynamicArgs({
   }
 
   if (!selectedTool) {
-    return (
-      <p className='text-sm text-[var(--text-muted)]'>Select a tool to configure its parameters</p>
-    )
+    return <EmptyLine>No tool selected</EmptyLine>
   }
 
   if (selectedTool && !cachedSchema && !selectedToolConfig && isLoading) {

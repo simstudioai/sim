@@ -131,9 +131,7 @@ export function InputMapping({
   }, [activeSearchTarget, collapsedFields, subBlockId])
 
   if (!selectedWorkflowId) {
-    return (
-      <p className='text-sm text-[var(--text-muted)]'>Select a workflow to configure its inputs</p>
-    )
+    return <EmptyLine>No workflow selected</EmptyLine>
   }
 
   if (isLoading) {

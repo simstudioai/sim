@@ -464,9 +464,7 @@ function MetaRow({ label, value }: { label: string; value: string }) {
  */
 const TraceDetailPane = memo(function TraceDetailPane({ span }: { span: TraceSpan | null }) {
   if (!span) {
-    return (
-      <p className='px-3 py-2 text-sm text-[var(--text-muted)]'>Select a step to see details</p>
-    )
+    return <EmptyLine className='px-3'>No step selected</EmptyLine>
   }
 
   const duration = span.duration || parseTime(span.endTime) - parseTime(span.startTime)

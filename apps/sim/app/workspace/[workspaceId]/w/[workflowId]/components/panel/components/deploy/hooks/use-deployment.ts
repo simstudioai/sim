@@ -85,7 +85,7 @@ export function useDeployment({ workflowId, isDeployed, deployReadiness }: UseDe
         if (!syncedActiveWorkflow) {
           if (useWorkflowRegistry.getState().activeWorkflowId === workflowId) {
             logger.warn('Workflow deployed, but local draft sync was deferred', { workflowId })
-            toast({ message: 'Workflow deployed. Refresh if the status looks out of date.' })
+            toast({ message: 'Workflow deployed, refresh if its status looks out of date' })
           }
           return { success: true, shouldOpenModal: false }
         }
@@ -97,7 +97,7 @@ export function useDeployment({ workflowId, isDeployed, deployReadiness }: UseDe
           workflowId,
           error: toError(error).message,
         })
-        toast({ message: 'Workflow deployed. Refresh if the status looks out of date.' })
+        toast({ message: 'Workflow deployed, refresh if its status looks out of date' })
       }
 
       return { success: true, shouldOpenModal: true }
