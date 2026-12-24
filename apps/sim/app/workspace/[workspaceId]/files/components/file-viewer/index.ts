@@ -8,3 +8,4 @@ export {
 export { resolveFileCategory } from './file-category'
 export { FileControlsProvider, FileControlsSlot, useHasFileControls } from './file-controls'
 export { FileViewer } from './file-viewer'
+export { previewModeOptions } from './preview-mode-options'

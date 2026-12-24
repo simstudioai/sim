@@ -8,8 +8,6 @@ import {
   ChipDropdown,
   type ChipDropdownOption,
   ChipSwitch,
-  Columns2,
-  Eye,
   Folder,
   FolderPlus,
   Pencil,
@@ -117,6 +115,7 @@ import {
   FileControlsProvider,
   FileControlsSlot,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-controls'
+import { previewModeOptions } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-mode-options'
 import { FileDocAvatars } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/collaboration/file-doc-avatars'
 import { FileDocRoomProvider } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/collaboration/file-doc-room-context'
 import { FilesListContextMenu } from '@/app/workspace/[workspaceId]/files/components/files-list-context-menu'
@@ -1702,7 +1701,7 @@ function FilesContent() {
     onOpen: handleFindOpen,
   })
 
-  const previewModeOptions = useMemo(() => {
+  const viewModeOptions = useMemo(() => {
     if (!selectedFile) return null
     // A large CSV renders as a read-only streamed preview (no editor), so it gets neither the
     // edit/split/preview switch nor autosave — just like a non-editable file.
@@ -1714,13 +1713,8 @@ function FilesContent() {
     // A Sim page is locked to its rendered view — no code view to switch to.
     const isSimPage = selectedFile.type === SIM_PAGE_CONTENT_TYPE
     if (!canPreview || isInlineMarkdown || isSimPage) return null
-    const options: { value: PreviewMode; label: string; icon: typeof Eye }[] = [
-      { value: 'editor', label: 'Edit', icon: Pencil },
-      ...(canEditText ? [{ value: 'split' as const, label: 'Split', icon: Columns2 }] : []),
-      { value: 'preview', label: 'Preview', icon: Eye },
-    ]
-    return options
-  }, [selectedFile])
+    return previewModeOptions({ canEdit: hasEditRole, split: canEditText })
+  }, [selectedFile, hasEditRole])
 
   const listRenameRef = useRef(listRename)
   listRenameRef.current = listRename
@@ -2175,10 +2169,10 @@ function FilesContent() {
               />
               <Resource.Options
                 aside={
-                  previewModeOptions ? (
+                  viewModeOptions ? (
                     <ChipSwitch
                       aria-label='View mode'
-                      options={previewModeOptions}
+                      options={viewModeOptions}
                       value={previewMode}
                       onChange={setPreviewMode}
                     />
