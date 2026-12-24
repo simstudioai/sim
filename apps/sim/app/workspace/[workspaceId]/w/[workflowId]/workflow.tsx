@@ -5046,8 +5046,9 @@ const WorkflowContent = React.memo(
               {!isWorkflowReady && (
                 <div className='absolute inset-0 z-5 flex items-center justify-center bg-[var(--bg)]'>
                   {workflowLoadError ? (
+                    /* A retry swaps this branch for the spinner, and a failed one raises it again. */
                     <ResourceLoadError
-                      message="Couldn't load workflow"
+                      message={workflowLoadError}
                       isRetrying={false}
                       onRetry={() => {
                         setActiveWorkflow(workflowIdParam).catch((error) => {
@@ -5182,11 +5183,7 @@ const WorkflowContent = React.memo(
                         <FocusBlockDeepLink onTarget={setDeepLinkBlockId} />
                       </Suspense>
                       <WorkflowControls
-                        canEdit={
-                          userPermissions.hasEditRole &&
-                          !currentWorkflow.isSnapshotView &&
-                          !workflowReadOnly
-                        }
+                        canEdit={roleCanEdit}
                         pausedReason={userPermissions.editPausedReason}
                       />
 
