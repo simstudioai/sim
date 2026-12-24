@@ -5,9 +5,9 @@ import type { ResourceColumn } from '@/app/workspace/[workspaceId]/components/re
 export const SIM_LINK_COLUMNS = [
   { id: 'name', header: 'Name' },
   { id: 'destination', header: 'Destination', widthMultiplier: 2, dropOrder: 5 },
-  { id: 'description', header: 'Description', widthMultiplier: 1.4, dropOrder: 2 },
-  { id: 'owner', header: 'Created by', dropOrder: 1 },
-  { id: 'access', header: 'Access', dropOrder: 3 },
+  { id: 'description', header: 'Description', widthMultiplier: 1.4, dropOrder: 1 },
+  { id: 'owner', header: 'Created by', dropOrder: 3 },
+  { id: 'access', header: 'Access', dropOrder: 2 },
   { id: 'updated', header: 'Updated', dropOrder: 4 },
 ] as const satisfies readonly ResourceColumn[]
 
