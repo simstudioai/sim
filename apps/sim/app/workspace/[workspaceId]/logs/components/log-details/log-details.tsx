@@ -9,7 +9,16 @@ import {
   useMemo,
   useRef,
 } from 'react'
-import { Button, ChipSwitch, cn, CopyButton, DetailsPanel, focusRingClass, Redo } from '@sim/emcn'
+import {
+  Button,
+  ChipSwitch,
+  cn,
+  CopyButton,
+  DetailsPanel,
+  focusRingClass,
+  isOverlayOpen,
+  Redo,
+} from '@sim/emcn'
 import { ArrowUpRight, ChevronUp, Workflow, Wrench, X } from '@sim/emcn/icons'
 import { formatDuration } from '@sim/utils/formatting'
 import Link from 'next/link'
@@ -511,43 +520,21 @@ export const LogDetails = memo(function LogDetails({
   editPausedReason,
   onActiveTabChange,
 }: LogDetailsProps) {
-  const activeTabRef = useRef<LogDetailsTab>('overview')
-
-  const handleActiveTabChange = useCallback(
-    (tab: LogDetailsTab) => {
-      activeTabRef.current = tab
-      onActiveTabChange?.(tab)
-    },
-    [onActiveTabChange]
-  )
-
   const { width, resize } = useLogDetailsResize()
 
+  /**
+   * Escape closes the panel unless something above it (a menu, a dialog, a field's own Escape)
+   * takes the key. The logs list owns the arrow keys, so the panel never moves the selection.
+   */
   useEffect(() => {
+    if (!isOpen) return
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
-        onClose()
-      }
-
-      if (!isOpen) return
-
-      // Trace tab owns arrow keys for span navigation.
-      if (activeTabRef.current === 'trace') return
-
-      if (e.key === 'ArrowUp' && hasPrev && onNavigatePrev) {
-        e.preventDefault()
-        onNavigatePrev()
-      }
-
-      if (e.key === 'ArrowDown' && hasNext && onNavigateNext) {
-        e.preventDefault()
-        onNavigateNext()
-      }
+      if (e.key !== 'Escape' || e.defaultPrevented || isOverlayOpen()) return
+      onClose()
     }
-
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isOpen, onClose, hasPrev, hasNext, onNavigatePrev, onNavigateNext])
+  }, [isOpen, onClose])
 
   return (
     <DetailsPanel
@@ -600,7 +587,7 @@ export const LogDetails = memo(function LogDetails({
                 </Button>
               </>
             }
-            onActiveTabChange={handleActiveTabChange}
+            onActiveTabChange={onActiveTabChange}
           />
         </div>
       )}
