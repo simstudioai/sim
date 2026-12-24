@@ -142,6 +142,27 @@ store.subscribe(state => { globalThis.pageState = state.sessions[scope]?.pageSta
         .toMatchObject({ url: `${site}/truncated`, title: 'truncated', loading: false })
       expect(await issue()).toBeNull()
     })
+
+    await test.step('a navigation started while the error page is still loading replaces it', async () => {
+      // The next load starts in the same task that reports the failure, before the error page stops loading.
+      await app.evaluate(
+        ({ webContents }, { from, to }) => {
+          const tab = webContents
+            .getAllWebContents()
+            .find((contents) => !contents.isDestroyed() && contents.getURL() === from)
+          if (!tab) throw new Error(`No tab shows ${from}`)
+          tab.once('did-fail-provisional-load', () =>
+            queueMicrotask(() => void tab.loadURL(to).catch(() => undefined))
+          )
+        },
+        { from: `${site}/truncated`, to: `${site}/second` }
+      )
+      await navigate(`${site}/broken`)
+      await expect
+        .poll(pageState)
+        .toMatchObject({ url: `${site}/second`, title: 'second', loading: false })
+      expect(await issue()).toBeNull()
+    })
   } finally {
     await server.close()
   }
