@@ -68,10 +68,7 @@ import type {
   ResourceColumn,
   ResourceRow,
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
-import {
-  EMPTY_CELL_PLACEHOLDER,
-  Resource,
-} from '@/app/workspace/[workspaceId]/components/resource/resource'
+import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { resourceListState } from '@/app/workspace/[workspaceId]/components/resource/resource-list-state'
 import { selectionLabel } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
 import { useResourceRowSelection } from '@/app/workspace/[workspaceId]/components/resource/use-resource-row-selection'
@@ -491,8 +488,8 @@ function TablesContent() {
           return folderRow(item.folder, {
             pinned,
             cells: {
-              columns: { label: EMPTY_CELL_PLACEHOLDER },
-              rows: { label: EMPTY_CELL_PLACEHOLDER },
+              columns: { label: null },
+              rows: { label: null },
               created: timeCell(item.folder.createdAt),
               owner: ownerCell(item.folder.userId, membersById),
               updated: timeCell(item.folder.updatedAt),

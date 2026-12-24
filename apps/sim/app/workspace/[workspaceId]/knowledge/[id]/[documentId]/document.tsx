@@ -38,10 +38,7 @@ import type {
   ResourceRow,
   SelectableConfig,
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
-import {
-  EMPTY_CELL_PLACEHOLDER,
-  Resource,
-} from '@/app/workspace/[workspaceId]/components/resource/resource'
+import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { resourceListState } from '@/app/workspace/[workspaceId]/components/resource/resource-list-state'
 import { copyWithToast } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { SearchHighlight } from '@/app/workspace/[workspaceId]/components/search-highlight/search-highlight'
@@ -1007,9 +1004,9 @@ export function Document({
                 </div>
               ),
             },
-            index: { label: EMPTY_CELL_PLACEHOLDER },
-            tokens: { label: EMPTY_CELL_PLACEHOLDER },
-            status: { label: EMPTY_CELL_PLACEHOLDER },
+            index: { label: null },
+            tokens: { label: null },
+            status: { label: null },
           },
         },
       ]

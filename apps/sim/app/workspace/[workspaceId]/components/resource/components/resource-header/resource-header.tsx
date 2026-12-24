@@ -186,7 +186,7 @@ export const ResourceHeader = memo(function ResourceHeader({
           className={cn(
             HEADER_ACTION_CLUSTER,
             'ml-auto max-w-full shrink-0',
-            showTrailActions && '-mr-2'
+            showTrailActions && 'md:-mr-2'
           )}
         >
           {showTrailActions &&
