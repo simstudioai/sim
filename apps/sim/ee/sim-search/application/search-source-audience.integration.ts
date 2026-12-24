@@ -608,48 +608,64 @@ describe('Search source audience', () => {
     })
   })
 
-  it('hides documents left in the Search index from a person the source is withheld from', async () => {
-    const [baseId, connectorId, documentId] = [generateId(), generateId(), generateId()]
-    await db.insert(knowledgeBase).values({
-      id: baseId,
-      userId: adminId,
-      organizationId,
-      name: 'Leftover index',
-      isSearchIndex: true,
-    })
-    await db.insert(knowledgeConnector).values({
-      id: connectorId,
-      knowledgeBaseId: baseId,
-      connectorType: 'jira',
-      sourceConfig: {},
-      accessMode: 'admin',
-    })
-    await db.insert(document).values({
-      id: documentId,
-      knowledgeBaseId: baseId,
-      connectorId,
-      filename: 'leftover.txt',
-      fileUrl: 'https://example.test/leftover',
-      fileSize: 1,
-      mimeType: 'text/plain',
-      acl: ['pub'],
-      aclVerifiedAt: new Date(),
-    })
-    const readable = async () => {
-      const access = await createKnowledgeAccessProvider(memberSession, { organizationId }).get()
-      return db
-        .select({ id: document.id })
-        .from(document)
-        .where(and(eq(document.id, documentId), knowledgeAccessCondition(access)))
+  it.each([
+    ['the organization', { organizationId }],
+    ['a workspace', { workspaceId }],
+  ])(
+    'hides documents left in the Search index of %s from a person the source is withheld from',
+    async (_, owner) => {
+      const [baseId, connectorId, documentId] = [generateId(), generateId(), generateId()]
+      await db.insert(knowledgeBase).values({
+        id: baseId,
+        userId: adminId,
+        ...owner,
+        name: 'Leftover index',
+        isSearchIndex: true,
+      })
+      await db.insert(knowledgeConnector).values({
+        id: connectorId,
+        knowledgeBaseId: baseId,
+        connectorType: 'jira',
+        sourceConfig: {},
+        accessMode: 'admin',
+      })
+      await db.insert(document).values({
+        id: documentId,
+        knowledgeBaseId: baseId,
+        connectorId,
+        filename: 'leftover.txt',
+        fileUrl: 'https://example.test/leftover',
+        fileSize: 1,
+        mimeType: 'text/plain',
+        acl: ['pub'],
+        aclVerifiedAt: new Date(),
+      })
+      await db.insert(permissions).values({
+        id: generateId(),
+        userId: memberId,
+        entityType: 'workspace',
+        entityId: workspaceId,
+        permissionType: 'read',
+      })
+      const readable = async () => {
+        const access = await createKnowledgeAccessProvider(memberSession, owner).get()
+        return db
+          .select({ id: document.id })
+          .from(document)
+          .where(and(eq(document.id, documentId), knowledgeAccessCondition(access)))
+      }
+      try {
+        expect(await readable()).toHaveLength(1)
+        await setAudience('jira', 'granted')
+        expect(await readable()).toEqual([])
+        await grant()
+        expect(await readable()).toHaveLength(1)
+      } finally {
+        await db.delete(knowledgeBase).where(eq(knowledgeBase.id, baseId))
+        await db
+          .delete(permissions)
+          .where(and(eq(permissions.userId, memberId), eq(permissions.entityId, workspaceId)))
+      }
     }
-    try {
-      expect(await readable()).toHaveLength(1)
-      await setAudience('jira', 'granted')
-      expect(await readable()).toEqual([])
-      await grant()
-      expect(await readable()).toHaveLength(1)
-    } finally {
-      await db.delete(knowledgeBase).where(eq(knowledgeBase.id, baseId))
-    }
-  })
+  )
 })
