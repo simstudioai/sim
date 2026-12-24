@@ -401,7 +401,10 @@ export function useOrganizationInvitationActions(organizationId: string) {
         pendingLabel: 'Revoking…',
         onClick: () =>
           pending &&
-          cancelInvitation.mutateAsync({ invitationId: pending.invitationId, orgId: organizationId }),
+          cancelInvitation.mutateAsync({
+            invitationId: pending.invitationId,
+            orgId: organizationId,
+          }),
       }}
     />
   )

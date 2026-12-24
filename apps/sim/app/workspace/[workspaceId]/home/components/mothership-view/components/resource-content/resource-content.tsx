@@ -660,7 +660,7 @@ function EmbeddedFileActions({
   downloadSourceRef,
 }: EmbeddedFileActionsProps) {
   const router = useRouter()
-  const { canEdit } = useUserPermissionsContext()
+  const { hasEditRole, editPausedReason } = useUserPermissionsContext()
   const [isShareOpen, setIsShareOpen] = useState(false)
   const { file } = useEmbeddedWorkspaceFile(workspaceId, fileId, filePath)
   const canShare = useCanOpenFileShare(workspaceId, file?.id)
@@ -693,9 +693,14 @@ function EmbeddedFileActions({
       >
         <Download className={RESOURCE_TAB_ICON_CLASS} />
       </TabStripAction>
-      {file && !isUpload && canEdit && canShare && (
+      {file && !isUpload && hasEditRole && canShare && (
         <>
-          <TabStripAction onClick={() => setIsShareOpen(true)} aria-label='Share file'>
+          <TabStripAction
+            onClick={() => setIsShareOpen(true)}
+            disabled={Boolean(editPausedReason)}
+            disabledReason={editPausedReason}
+            aria-label='Share file'
+          >
             <Share className={RESOURCE_TAB_ICON_CLASS} />
           </TabStripAction>
           {isShareOpen && (

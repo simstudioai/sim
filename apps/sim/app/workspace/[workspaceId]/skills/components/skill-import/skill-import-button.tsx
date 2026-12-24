@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react'
 import { Chip, Spinner, toast } from '@sim/emcn'
 import { Upload } from '@sim/emcn/icons'
-import { getErrorMessage } from '@sim/utils/errors'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import {
   type ParsedSkill,
   readSkillFile,
@@ -30,7 +30,7 @@ export function SkillImportButton({ onImport, disabled = false }: SkillImportBut
       onImport(await readSkillFile(file))
     } catch (error) {
       toast.error("Couldn't import skill", {
-        description: getErrorMessage(error, 'Try a .md or .zip file'),
+        description: getUserFacingErrorMessage(error, 'Try a .md or .zip file'),
       })
     } finally {
       setImporting(false)

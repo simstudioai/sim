@@ -71,7 +71,7 @@ export function SettingsSidebar({
   const requestableFeatureKeys = accessRequests.requestableFeatureKeys
   const forkingAvailable = useForkingAvailable(workspaceId)
   const { userPermissions } = useWorkspacePermissionsContext()
-  const canAdminWorkspace = userPermissions.canAdmin
+  const canAdminWorkspace = userPermissions.hasAdminRole
 
   const userId = session?.user?.id
 

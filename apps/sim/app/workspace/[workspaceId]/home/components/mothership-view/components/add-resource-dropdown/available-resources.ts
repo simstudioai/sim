@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
+import { formatRelativeTime } from '@sim/utils/formatting'
 import { noop } from '@sim/utils/helpers'
 import { isBrowserAgentAvailable } from '@/lib/browser-agent/transport'
+import { formatDayTime } from '@/lib/core/utils/date-display'
 import { subscribeDesktopPreferences } from '@/lib/desktop'
 import { isIntegrationUsable } from '@/lib/integrations/access'
 import { isTerminalAvailable } from '@/lib/terminal/transport'
@@ -10,7 +12,6 @@ import {
   getResourceConfig,
 } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-registry'
 import type { MothershipResourceType } from '@/app/workspace/[workspaceId]/home/types'
-import { formatDate } from '@/app/workspace/[workspaceId]/logs/utils'
 import { useFeatureFlag } from '@/app/workspace/[workspaceId]/providers/feature-flags-provider'
 import { listIntegrationsByPopularity } from '@/blocks/integration-matcher'
 import { useWorkspaceDashboard } from '@/hooks/queries/dashboards'
@@ -362,14 +363,13 @@ export function useAvailableResources(
         type: 'log' as const,
         items: logs.map((log) => {
           const workflowName = log.workflow?.name ?? log.workflowId ?? 'Unknown'
-          const when = formatDate(log.createdAt)
           return {
             id: log.id,
-            name: `${workflowName} · ${when.compact}`,
+            name: `${workflowName} · ${formatDayTime(log.createdAt)}`,
             mentionFamily: getResourceConfig('log').label,
             executionId: log.executionId ?? undefined,
             workflowName,
-            time: when.relative,
+            time: formatRelativeTime(log.createdAt),
             status: log.status,
           }
         }),

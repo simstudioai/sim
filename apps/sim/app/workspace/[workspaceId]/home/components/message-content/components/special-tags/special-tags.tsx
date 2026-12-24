@@ -2162,20 +2162,28 @@ function SecretInputDisplay({ data, divided = false, onSaved }: CredentialContro
   const savePersonal = useSavePersonalEnvironment()
   const personalQuery = usePersonalEnvironment({ enabled: scope === 'personal' })
   const personalEnv = personalQuery.data
-  const { canEdit } = useUserPermissionsContext()
+  const { hasEditRole, editPausedReason } = useUserPermissionsContext()
   const attachDescriptions = useWorkspaceSecretDescriptions(useMemo(() => [data], [data]))
 
   // Setting a workspace var needs write/admin (same gate as the secrets manager);
   // personal vars are the user's own, so any member may set them.
   const canManage =
-    scope === 'organization' ? Boolean(organizationSecretInput) : scope === 'personal' || canEdit
+    scope === 'organization'
+      ? Boolean(organizationSecretInput)
+      : scope === 'personal' || hasEditRole
+  const pausedReason = scope === 'workspace' ? editPausedReason : undefined
 
   const isSaving =
     upsertWorkspace.isPending || savePersonal.isPending || organizationSecretInput?.isSaving
   // Personal saves replace the whole map, so block until existing vars are loaded.
   const personalReady = scope !== 'personal' || personalEnv !== undefined
   const canSave =
-    canManage && secretName.length > 0 && value.trim().length > 0 && !isSaving && personalReady
+    canManage &&
+    !pausedReason &&
+    secretName.length > 0 &&
+    value.trim().length > 0 &&
+    !isSaving &&
+    personalReady
 
   const handleSave = async () => {
     if (!canSave) return
@@ -2253,7 +2261,7 @@ function SecretInputDisplay({ data, divided = false, onSaved }: CredentialContro
               />
             </button>
           </Tooltip.Trigger>
-          <Tooltip.Content>{isSaving ? 'Saving' : 'Save'}</Tooltip.Content>
+          <Tooltip.Content>{pausedReason ?? (isSaving ? 'Saving' : 'Save')}</Tooltip.Content>
         </Tooltip.Root>
       }
     />
@@ -2452,7 +2460,7 @@ function ServiceAccountConnectDisplay({
   onConnected,
 }: CredentialControlProps) {
   const workspaceId = useCredentialWorkspaceId()
-  const { canEdit } = useUserPermissionsContext()
+  const { hasEditRole, editPausedReason } = useUserPermissionsContext()
   const [open, setOpen] = useState(false)
   const [locallyConnected, setLocallyConnected] = useState(false)
 
@@ -2477,7 +2485,7 @@ function ServiceAccountConnectDisplay({
   // members, and honour the provider's own preview gate (custom Slack bots
   // ride the slack_v2 flag) so chat can't surface what the integrations page
   // deliberately hides.
-  if (!target || target.hidden || !canEdit || !workspaceId) return null
+  if (!target || target.hidden || !hasEditRole || !workspaceId) return null
 
   const label = reconnectCredentialId
     ? `Reconnect ${reconnectCredential?.displayName ?? target.serviceName}`
@@ -2491,7 +2499,7 @@ function ServiceAccountConnectDisplay({
         onClick={() => {
           if (!connected) setOpen(true)
         }}
-        disabled={connected}
+        disabled={connected || Boolean(editPausedReason)}
         className={cn(
           embedded ? INTERACTION_CARD_ROW_CLASSES : INTERACTION_CARD_BUTTON_CLASSES,
           embedded && divided && 'mt-0.5',
@@ -2537,7 +2545,7 @@ function CredentialLinkDisplay({
   divided = false,
   onConnected,
 }: CredentialControlProps) {
-  const { canEdit } = useUserPermissionsContext()
+  const { hasEditRole, editPausedReason } = useUserPermissionsContext()
   const integrationName = getCredentialProviderDisplayName(data.provider ?? '')
   const {
     reconnectCredentialId,
@@ -2557,7 +2565,7 @@ function CredentialLinkDisplay({
   const { data: reconnectCredential } = useWorkspaceCredential(reconnectCredentialId)
 
   // Connecting a credential mutates the workspace — hide it from read-only members.
-  if (!data.provider || !canEdit) return null
+  if (!data.provider || !hasEditRole) return null
   // The connect link value comes from the streamed model output, so only
   // render it as a clickable link when it resolves to a real http(s) URL.
   if (!data.value || !isSafeHttpUrl(data.value)) return null
@@ -2587,8 +2595,11 @@ function CredentialLinkDisplay({
       href={data.value}
       target='_blank'
       rel='noopener noreferrer'
-      onClick={onConnectClick}
-      aria-disabled={!isReady || connectedFromAttempt}
+      onClick={(event) => {
+        if (editPausedReason) event.preventDefault()
+        else onConnectClick(event)
+      }}
+      aria-disabled={!isReady || connectedFromAttempt || Boolean(editPausedReason)}
       className={cn(
         embedded ? INTERACTION_CARD_ROW_CLASSES : INTERACTION_CARD_BUTTON_CLASSES,
         embedded && divided && 'mt-0.5',
@@ -2614,9 +2625,9 @@ function PersonalCredentialLinkDisplay({
   onConnected,
 }: CredentialControlProps) {
   const workspaceId = useCredentialWorkspaceId()
-  const { canEdit } = useUserPermissionsContext()
+  const { hasEditRole, editPausedReason } = useUserPermissionsContext()
   const { isCapabilityAllowed } = usePermissionConfig()
-  const canAddToken = canEdit && isCapabilityAllowed('credentials.personal')
+  const canAddToken = hasEditRole && isCapabilityAllowed('credentials.personal')
   const [tokenModalOpen, setTokenModalOpen] = useState(false)
   const provider = data.provider?.trim() ?? ''
   const name = getCredentialProviderDisplayName(provider)
@@ -2647,7 +2658,8 @@ function PersonalCredentialLinkDisplay({
         disabled={
           (!connection.isReady && !connection.hasMetadataError) ||
           connected ||
-          connection.isStarting
+          connection.isStarting ||
+          (provider.toLowerCase() === 'gitlab' && Boolean(editPausedReason))
         }
         onClick={() => {
           if (connection.hasMetadataError) {
@@ -2747,43 +2759,43 @@ const CREDENTIAL_CARD_TYPES: ReadonlySet<CredentialTagType> = new Set([
 
 function isCredentialCardItemVisible(
   item: CredentialItemData,
-  canEdit: boolean,
+  hasEditRole: boolean,
   requestMode?: 'agent' | 'assistant' | 'plan'
 ): boolean {
   if (requestMode === 'assistant')
     return (
       item.type === 'link' &&
       Boolean(item.provider?.trim()) &&
-      (item.provider?.trim().toLowerCase() !== 'gitlab' || canEdit)
+      (item.provider?.trim().toLowerCase() !== 'gitlab' || hasEditRole)
     )
   if (item.type === 'sim_key') return false
   if (item.type === 'secret_input')
-    return item.scope === 'personal' || item.scope === 'organization' || canEdit
+    return item.scope === 'personal' || item.scope === 'organization' || hasEditRole
   if (item.type === 'link') {
-    return canEdit && Boolean(item.provider) && Boolean(item.value && isSafeHttpUrl(item.value))
+    return hasEditRole && Boolean(item.provider) && Boolean(item.value && isSafeHttpUrl(item.value))
   }
   // A provider with no service-account setup, or one whose setup is hidden, renders
   // no control, and a card made only of such rows would offer a Submit with nothing
   // to connect. Callers read `useCustomBlockOverlayVersion()` so this re-runs when
   // the block overlay changes.
   if (item.type === 'service_account') {
-    if (!canEdit || !item.provider) return false
+    if (!hasEditRole || !item.provider) return false
     const match = resolveServiceAccountIntegration(item.provider)
     return match !== null && !isServiceAccountSetupHidden(match.serviceAccountProviderId)
   }
-  return canEdit
+  return hasEditRole
 }
 
 /** Whether a terminal credential tag produces the shared question-style card. */
 export function credentialTagHasVisibleCard(
   data: CredentialTagData,
-  canEdit: boolean,
+  hasEditRole: boolean,
   requestMode?: 'agent' | 'assistant' | 'plan'
 ): boolean {
   return (
     data.length > 0 &&
     data.every((item) => CREDENTIAL_CARD_TYPES.has(item.type)) &&
-    data.some((item) => isCredentialCardItemVisible(item, canEdit, requestMode))
+    data.some((item) => isCredentialCardItemVisible(item, hasEditRole, requestMode))
   )
 }
 
@@ -2926,7 +2938,7 @@ function CredentialInputCard({
   const workspaceId = useCredentialWorkspaceId()
   const { organizationId } = useParams<{ organizationId?: string }>()
   const { data: session } = useSession()
-  const { canEdit } = useUserPermissionsContext()
+  const { hasEditRole, editPausedReason } = useUserPermissionsContext()
   useCustomBlockOverlayVersion()
   const upsertWorkspace = useUpsertWorkspaceEnvironment()
   const savePersonal = useSavePersonalEnvironment()
@@ -3052,7 +3064,7 @@ function CredentialInputCard({
   }
   const visibleRows = indexedRows.filter(
     ({ item }) =>
-      isCredentialCardItemVisible(item, canEdit, requestMode) &&
+      isCredentialCardItemVisible(item, hasEditRole, requestMode) &&
       (item.type !== 'secret_input' ||
         item.scope !== 'organization' ||
         organizationSecretInput ||
@@ -3066,6 +3078,10 @@ function CredentialInputCard({
     ({ item }) => item.type === 'link' || item.type === 'service_account'
   )
   const secretRows = visibleRows.filter(({ item }) => item.type === 'secret_input')
+  // Workspace secrets wait out a lost connection; personal and Generic secrets are not the workspace's.
+  const workspaceSecretsPaused =
+    Boolean(editPausedReason) &&
+    secretRows.some(({ item }) => (item.scope ?? 'workspace') === 'workspace')
   const title =
     integrationRows.length > 0 && secretRows.length > 0
       ? 'Set up credentials'
@@ -3110,7 +3126,10 @@ function CredentialInputCard({
           key={`${item.type}-${item.name ?? dataIndex}-${dataIndex}`}
           data={item}
           embedded
-          disabled={isSubmitting}
+          disabled={
+            isSubmitting ||
+            (Boolean(editPausedReason) && (item.scope ?? 'workspace') === 'workspace')
+          }
           divided={integrationRows.length > 0 || index > 0}
           secretValue={
             item.type === 'secret_input' ? (secretDrafts[secretIndex ?? -1] ?? '') : undefined
@@ -3283,7 +3302,7 @@ function CredentialInputCard({
         {needsContinuation && onContinue && (
           <InteractionCardActionRow
             label='Submit'
-            disabled={isSubmitting}
+            disabled={isSubmitting || workspaceSecretsPaused}
             onClick={() => void handleSubmit()}
           />
         )}

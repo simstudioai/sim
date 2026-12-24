@@ -12,7 +12,10 @@ import {
   type WorkspaceRoleSource,
 } from '@/components/permissions'
 import { QueryLoadError } from '@/components/resource-states'
-import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
+import {
+  canMutateWorkspaceSettingsSection,
+  workspaceRoleCapabilities,
+} from '@/components/settings/navigation'
 import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import type { RowAction } from '@/components/settings/settings-row-actions'
@@ -26,6 +29,7 @@ import {
   copyWithToast,
   deleteAction,
 } from '@/app/workspace/[workspaceId]/components/row-actions'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { MemberRow } from '@/app/workspace/[workspaceId]/settings/components/member-row'
 import {
   useWorkspaceInvitationActions,
@@ -107,10 +111,11 @@ export function Teammates() {
   const updatePermissions = useUpdateWorkspacePermissions()
 
   const viewer = permissions?.viewer
-  const canManage = canMutateWorkspaceSettingsSection('teammates', {
-    canEdit: viewer?.permissionType === 'write' || viewer?.permissionType === 'admin',
-    canAdmin: Boolean(viewer?.isAdmin),
-  })
+  const workspacePermissions = useUserPermissionsContext()
+  const canManage = canMutateWorkspaceSettingsSection(
+    'teammates',
+    workspaceRoleCapabilities(workspacePermissions)
+  )
 
   const activeWorkspace = workspaces?.find((workspace) => workspace.id === workspaceId)
   const invitationActions = useWorkspaceInvitationActions(activeWorkspace?.organizationId ?? null)

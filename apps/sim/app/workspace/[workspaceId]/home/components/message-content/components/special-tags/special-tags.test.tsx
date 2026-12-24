@@ -160,7 +160,7 @@ describe('CredentialDisplay link tag', () => {
     mockCredentialHost.mockImplementation(({ children }: { children: ReactNode }) => children)
     window.localStorage.clear()
     window.history.replaceState({}, '', '/workspace/workspace-1/chat/chat-1')
-    mockUseUserPermissionsContext.mockReturnValue({ canEdit: true })
+    mockUseUserPermissionsContext.mockReturnValue({ hasEditRole: true })
     mockUseWorkspaceCredential.mockReturnValue({ data: null })
     mockUseWorkspaceCredentials.mockReturnValue({
       data: [],
@@ -187,7 +187,7 @@ describe('CredentialDisplay link tag', () => {
         organization: { id: 'org', name: 'Example' },
         viewer: { isAdmin: true },
       } as never)
-      mockUseUserPermissionsContext.mockReturnValue({ canEdit: false })
+      mockUseUserPermissionsContext.mockReturnValue({ hasEditRole: false })
       queryClient = new QueryClient({
         defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
       })
@@ -470,7 +470,7 @@ describe('CredentialDisplay link tag', () => {
   })
 
   it('renders nothing when the user cannot edit, regardless of URL safety', () => {
-    mockUseUserPermissionsContext.mockReturnValue({ canEdit: false })
+    mockUseUserPermissionsContext.mockReturnValue({ hasEditRole: false })
     const { container, root } = renderCredentialLink({
       type: 'link',
       provider: 'github',
@@ -483,7 +483,7 @@ describe('CredentialDisplay link tag', () => {
   })
 
   it('keeps canonical secret indexes when permission filtering hides a workspace row', async () => {
-    mockUseUserPermissionsContext.mockReturnValue({ canEdit: false })
+    mockUseUserPermissionsContext.mockReturnValue({ hasEditRole: false })
     const container = document.createElement('div')
     const root = createRoot(container)
     const onOptionSelect = vi.fn()

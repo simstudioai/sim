@@ -477,36 +477,31 @@ export function Editor() {
             )}
           </div>
           <div className='flex shrink-0 items-center gap-0.5'>
-            {/* Locked indicator - clickable to unlock if user has admin permissions, block is locked directly, and not locked by an ancestor */}
-            {isLocked && currentBlock && (
-              <Tooltip.Root>
-                <Tooltip.Trigger asChild>
-                  {userPermissions.canAdmin && currentBlock.locked && !isAncestorLocked ? (
-                    <Button
-                      variant='quiet'
-                      size='icon-sm'
-                      onClick={() => collaborativeBatchToggleLocked([currentBlock.id])}
-                      aria-label='Unlock block'
-                    >
-                      <Unlock className='size-3.5 text-[var(--text-muted)]' />
-                    </Button>
-                  ) : (
+            {isLocked &&
+              currentBlock &&
+              (userPermissions.hasAdminRole && currentBlock.locked && !isAncestorLocked ? (
+                <Button
+                  variant='quiet'
+                  size='icon-sm'
+                  onClick={() => collaborativeBatchToggleLocked([currentBlock.id])}
+                  disabled={Boolean(userPermissions.editPausedReason)}
+                  disabledReason={userPermissions.editPausedReason}
+                  aria-label='Unlock block'
+                >
+                  <Unlock className='size-3.5 text-[var(--text-muted)]' />
+                </Button>
+              ) : (
+                <Tooltip.Root>
+                  <Tooltip.Trigger asChild>
                     <div className='flex items-center justify-center'>
                       <Lock className='size-3.5 text-[var(--text-muted)]' />
                     </div>
-                  )}
-                </Tooltip.Trigger>
-                <Tooltip.Content side='top'>
-                  <p>
-                    {isAncestorLocked
-                      ? 'Container is locked'
-                      : userPermissions.canAdmin && currentBlock.locked
-                        ? 'Unlock block'
-                        : 'Block is locked'}
-                  </p>
-                </Tooltip.Content>
-              </Tooltip.Root>
-            )}
+                  </Tooltip.Trigger>
+                  <Tooltip.Content side='top'>
+                    <p>{isAncestorLocked ? 'Container is locked' : 'Block is locked'}</p>
+                  </Tooltip.Content>
+                </Tooltip.Root>
+              ))}
             {/* Rename button */}
             {currentBlock && userPermissions.hasEditRole && !workflowLocked && (
               <Button

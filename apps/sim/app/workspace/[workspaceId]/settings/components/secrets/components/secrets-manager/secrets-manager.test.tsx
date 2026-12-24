@@ -24,7 +24,7 @@ vi.mock(
   async () => (await import('@sim/testing/mocks/next-navigation.mock')).nextNavigationMock
 )
 vi.mock('@/app/workspace/[workspaceId]/providers/workspace-permissions-context', () => ({
-  useUserPermissionsContext: () => ({ userPermissions: 'admin' }),
+  useUserPermissionsContext: () => ({ hasEditRole: true, hasAdminRole: true }),
 }))
 
 let root: Root

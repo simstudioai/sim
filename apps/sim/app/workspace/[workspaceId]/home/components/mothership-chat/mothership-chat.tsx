@@ -408,7 +408,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow({
   const hasActionReview = useHasAssistantActionReview()
   useCustomBlockOverlayVersion()
   const permissions = useOptionalWorkspacePermissionsContext()
-  const canEdit = permissions?.userPermissions.canEdit ?? false
+  const hasEditRole = permissions?.userPermissions.hasEditRole ?? false
   const blocks = message.contentBlocks ?? EMPTY_BLOCKS
   const hasAnyBlocks = blocks.length > 0
   const trimmedContent = message.content?.trim() ?? ''
@@ -438,7 +438,11 @@ const AssistantMessageRow = memo(function AssistantMessageRow({
   const endsWithCredential = trimmedContent.endsWith('</credential>')
   const trailingCredentials = endsWithCredential ? parseLastCredentialTag(trimmedContent) : null
   const showsCredentialCard = trailingCredentials
-    ? credentialTagHasVisibleCard(trailingCredentials, canEdit, message.requestMode ?? requestMode)
+    ? credentialTagHasVisibleCard(
+        trailingCredentials,
+        hasEditRole,
+        message.requestMode ?? requestMode
+      )
     : false
   const questionTag = endsWithQuestion
     ? trimmedContent.slice(trimmedContent.lastIndexOf('<question>'))
