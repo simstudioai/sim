@@ -11,14 +11,14 @@ import {
 } from '@sim/emcn'
 import type { OrganizationUsageCalendar } from '@/lib/api/contracts/organization-usage'
 import { formatApportionedCreditCost } from '@/lib/billing/credits/conversion'
-import { USAGE_PALETTE_CLASS } from '@/ee/organization-usage/constants'
 
+/** Every source's credits, so the theme's blue rather than one source's color; four steps to full ink. */
 const LEVEL_CLASSES = [
   'bg-[var(--surface-active)]',
-  'bg-[color-mix(in_srgb,var(--usage-workflow)_25%,var(--surface-2))]',
-  'bg-[color-mix(in_srgb,var(--usage-workflow)_50%,var(--surface-2))]',
-  'bg-[color-mix(in_srgb,var(--usage-workflow)_75%,var(--surface-2))]',
-  'bg-[var(--usage-workflow)]',
+  'bg-[color-mix(in_srgb,var(--brand-blue)_25%,var(--surface-2))]',
+  'bg-[color-mix(in_srgb,var(--brand-blue)_50%,var(--surface-2))]',
+  'bg-[color-mix(in_srgb,var(--brand-blue)_75%,var(--surface-2))]',
+  'bg-[var(--brand-blue)]',
 ] as const
 const WEEKDAY_LABELS = ['Mon', '', 'Wed', '', 'Fri', '', 'Sun'] as const
 const ARROW_OFFSETS: Record<string, number> = {
@@ -69,7 +69,7 @@ export function UsageHeatmap({ days }: UsageHeatmapProps) {
   })
 
   return (
-    <div className={cn('flex min-w-0 flex-col gap-3', USAGE_PALETTE_CLASS)}>
+    <div className='flex min-w-0 flex-col gap-3'>
       <div
         ref={scrollRef}
         className={cn('overflow-x-auto pb-1', scrollFadeXClass)}

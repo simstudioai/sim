@@ -103,7 +103,7 @@ export function PasswordsView({
         {filtered.length === 0 && credentials.length > 0 ? (
           <EmptyLine>No matching passwords</EmptyLine>
         ) : (
-          <SettingsList layout='columns' empty='No saved passwords yet'>
+          <SettingsList empty='No saved passwords yet'>
             {filtered.map((credential) => (
               <ActivityRow
                 key={credential.id}

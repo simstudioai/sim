@@ -119,7 +119,7 @@ export function CustomTools() {
       {!data || isLoading ? null : showNoResults ? (
         <EmptyLine>No matching tools</EmptyLine>
       ) : (
-        <SettingsList title='Tools' empty='No custom tools yet'>
+        <SettingsList empty='No custom tools yet'>
           {filteredTools.map((tool) => (
             <ActivityRow
               key={tool.id}

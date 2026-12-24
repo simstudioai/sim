@@ -21,8 +21,6 @@ interface SettingsListProps {
    * actions stay, rows still on screen stay below it, and the empty line never shows with it.
    */
   status?: ReactNode
-  /** `columns` lays the rows in two once the column is wide enough. */
-  layout?: 'list' | 'columns'
   /**
    * `ActivityRow`s: a selectable one that opens its record (no trailing arrow or menu; its
    * actions live on the record), or a read-only one holding the record's buttons on its right.
@@ -36,18 +34,11 @@ interface SettingsListProps {
  * flat and its hover reaches 8px past the column (see `@/components/settings/settings-frame`).
  * A setting (a switch, a select, a field) stays in a `SettingsSection`.
  */
-export function SettingsList({
-  title,
-  empty,
-  actions,
-  status,
-  layout = 'list',
-  children,
-}: SettingsListProps) {
+export function SettingsList({ title, empty, actions, status, children }: SettingsListProps) {
   const headingId = useId()
   const hasRows = Children.toArray(children).length > 0
   const body = hasRows ? (
-    <ul className={sectionItemsClass(layout)}>{children}</ul>
+    <ul className={sectionItemsClass()}>{children}</ul>
   ) : empty != null && status == null ? (
     <EmptyLine
       inset='row'

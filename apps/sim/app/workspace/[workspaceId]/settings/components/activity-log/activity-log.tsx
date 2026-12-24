@@ -2,12 +2,12 @@
 
 import { type ReactNode, useState } from 'react'
 import { activityListClass, cn } from '@sim/emcn'
-import { ChevronDown } from '@sim/emcn/icons'
 import { FloatingOverflowText } from '@/app/workspace/[workspaceId]/components/resource/components/floating-overflow-text'
 
 /**
  * One row of an activity/audit log. `details`, when present, renders inside the
- * expandable box below the row; omit it to make the row non-expandable.
+ * box a click on the row opens below it (no chevron: the row's hover and `aria-expanded`
+ * say it opens); omit it to make the row non-expandable.
  */
 export interface ActivityLogEntry {
   id: string
@@ -57,14 +57,6 @@ function ActivityLogRow({ entry }: { entry: ActivityLogEntry }) {
         </span>
       </span>
       <span className='flex max-w-[45%] shrink-0 items-center justify-end'>{entry.event}</span>
-      {expandable && (
-        <ChevronDown
-          className={cn(
-            'size-3.5 shrink-0 text-[var(--text-icon)] transition-transform',
-            expanded && 'rotate-180'
-          )}
-        />
-      )}
     </>
   )
 
