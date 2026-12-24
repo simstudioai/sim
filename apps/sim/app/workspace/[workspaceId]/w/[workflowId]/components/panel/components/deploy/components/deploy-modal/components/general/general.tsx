@@ -343,7 +343,6 @@ export function GeneralDeploy({
           srTitle='Workflow preview'
           aria-describedby={expandedPreviewDescriptionId}
           size='full'
-          className='h-[90vh] [&>div]:h-full'
         >
           <ChipModalHeader onClose={() => setShowExpandedPreview(false)}>
             {previewMode === 'selected' && selectedVersionInfo

@@ -34,7 +34,6 @@ export function WorkflowVersionPreview({
       srTitle='Workflow preview'
       aria-describedby={descriptionId}
       size='full'
-      className='h-[90vh] [&>div]:h-full'
     >
       <ChipModalHeader onClose={onClose}>{title}</ChipModalHeader>
       <ChipModalBody fullBleed>
