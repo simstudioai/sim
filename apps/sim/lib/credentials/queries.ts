@@ -124,7 +124,7 @@ export function credentialMembershipJoin(userId: string) {
   )
 }
 
-/** Shared types other than OAuth: what direct use allows through a workspace admin's derived role. */
+/** Shared types other than OAuth: what a workspace admin's derived role allows for direct use. */
 const DIRECT_ADMIN_USABLE_TYPES = SHARED_CREDENTIAL_TYPES.filter((type) => type !== 'oauth')
 
 /**

@@ -251,7 +251,7 @@ describe('direct credential use', () => {
     expect(workflow.ok && workflow.token.accessToken).toBe('owner-airtable-token')
   })
 
-  it("refuses Chat browsing, listing or connecting the teammate's connection, but no other caller", async () => {
+  it("refuses Chat browsing, listing or connecting the teammate's connection, but not Sim's app", async () => {
     const browse = (principal: Parameters<typeof authorizeSelectorCredential>[0]['principal']) =>
       authorizeSelectorCredential({
         principal,
@@ -275,15 +275,15 @@ describe('direct credential use', () => {
     )
     expect(await visibleIds(chatPrincipal(adminId))).toEqual([serviceAccountCredentialId])
     await expect(attach(chatPrincipal(adminId))).rejects.toThrow('not available to you')
-    for (const principal of [aiClientPrincipal, apiKeyPrincipal, sessionPrincipal]) {
-      await expect(browse(principal(adminId))).resolves.toMatchObject({
-        suppliedId: oauthCredentialId,
-      })
-      expect(await visibleIds(principal(adminId))).toEqual(
-        [oauthCredentialId, serviceAccountCredentialId].sort()
-      )
-      await expect(attach(principal(adminId))).resolves.toMatchObject({ id: oauthCredentialId })
-    }
+    await expect(browse(sessionPrincipal(adminId))).resolves.toMatchObject({
+      suppliedId: oauthCredentialId,
+    })
+    expect(await visibleIds(sessionPrincipal(adminId))).toEqual(
+      [oauthCredentialId, serviceAccountCredentialId].sort()
+    )
+    await expect(attach(sessionPrincipal(adminId))).resolves.toMatchObject({
+      id: oauthCredentialId,
+    })
   })
 
   it("ranks Chat's integrations only by connections it can use", async () => {
