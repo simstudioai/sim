@@ -1735,7 +1735,7 @@ describe('refreshing documents', () => {
     expect((await items(organizationId)).eng.progress?.run).toEqual(run)
   })
 
-  it('gives an issue that moved to another team the access of that team', async () => {
+  it('gives an issue that moved to another team the access of that team, and takes out its copy meanwhile', async () => {
     const [ada, bob] = [
       await bind(await addPerson(organizationId), 'linear'),
       await bind(await addPerson(organizationId), 'linear'),
@@ -1756,15 +1756,20 @@ describe('refreshing documents', () => {
       labels: { nodes: [] },
     }
     const last = { hasNextPage: false, endCursor: null }
+    /** The run's time is up once the read that finds the move is answered. */
+    let endsRunOnMove = false
     providers.on('api.linear.app', ({ body, token }) => {
       const query = String(body.query)
       const mine = Object.keys(teams).filter((id) => teams[id].includes(token))
       if (/comments\s*\(/.test(query))
         return { data: { issue: { comments: { nodes: [], pageInfo: last } } } }
-      if (/issue\s*\(\s*id/.test(query))
-        return mine.includes(issue.team.id)
-          ? { data: { issue } }
-          : { errors: [{ message: 'Entity not found: Issue' }] }
+      if (/issue\s*\(\s*id/.test(query)) {
+        if (!mine.includes(issue.team.id))
+          return { errors: [{ message: 'Entity not found: Issue' }] }
+        if (endsRunOnMove) vi.setSystemTime(Date.now() + 2 * 60_000)
+        endsRunOnMove = false
+        return { data: { issue } }
+      }
       if (/issues\s*\(/.test(query)) {
         const isThere = JSON.stringify(body).includes(`"${issue.team.id}"`)
         return {
@@ -1791,7 +1796,18 @@ describe('refreshing documents', () => {
       .update(assistantSourceItem)
       .set({ refreshAt: new Date(0), version: 'moved' })
       .where(eq(assistantSourceItem.externalId, issue.id))
-    await refresh()
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() })
+    try {
+      endsRunOnMove = true
+      await refresh()
+      /** While reading it under its new team waits for the next run, nobody keeps its old copy. */
+      expect(memory.readableBy(bob.token)).toEqual({})
+      expect(memory.readableBy(ada.token)).toEqual({})
+      vi.setSystemTime(Date.now() + 1000)
+      await refresh()
+    } finally {
+      vi.useRealTimers()
+    }
     expect(memory.readableBy(bob.token)).toEqual({})
     expect(Object.keys(memory.readableBy(ada.token))).toEqual([issue.id])
   })

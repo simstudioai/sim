@@ -229,15 +229,20 @@ export async function refreshDocument(batch: Batch, row: SourceItemRow): Promise
     await recordNodes(db, { organizationId: row.organizationId, provider }, [answer.node])
     return removeDocuments(batch, [row])
   }
-  /** One that moved to another place takes that place's access, which is loaded when it is next due. */
+  /**
+   * One that moved to another place takes that place's access, which is loaded when it is next due.
+   * Its copy goes first, as reading it again can wait, and someone who could see it only in its old
+   * place must not keep it meanwhile.
+   */
   const parent = answer?.node.parent
   if (
     inheritsAccess(provider) &&
     parent &&
     (parent.type !== row.parentType || parent.externalId !== row.parentExternalId)
   ) {
+    const changes = row.deliveredParts ? await takeOutOldCopy(batch, row) : {}
     await recordNodes(db, { organizationId: row.organizationId, provider }, [answer.node])
-    return finishItems([row], new Date())
+    return finishItems([row], new Date(), changes)
   }
   const observers = observersOf(batch, row)
   const saved = answer && (await saveDocument(provider, row, answer, observers, observedAt, batch))
