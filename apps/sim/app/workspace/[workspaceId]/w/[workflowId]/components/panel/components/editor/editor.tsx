@@ -5,26 +5,15 @@ import {
   Button,
   Chip,
   cn,
-  DashedDividerLine,
   FieldDivider,
   focusRingClass,
-  focusRingOutsetClass,
   Label,
   OverflowText,
   PanelResizer,
   Spinner,
   Tooltip,
 } from '@sim/emcn'
-import {
-  ArrowUpRight,
-  BookOpen,
-  Check,
-  ChevronDown,
-  ChevronUp,
-  Lock,
-  Pencil,
-  Unlock,
-} from '@sim/emcn/icons'
+import { ArrowUpRight, BookOpen, Check, ChevronUp, Lock, Pencil, Unlock } from '@sim/emcn/icons'
 import {
   buildCanonicalIndex,
   evaluateSubBlockCondition,
@@ -50,6 +39,7 @@ import {
 } from '@/lib/workflows/subblocks/visibility'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
+import { DisclosureToggle } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/disclosure-toggle'
 import {
   ConnectionBlocks,
   RetrySettings,
@@ -727,36 +717,16 @@ export function Editor() {
                     })}
 
                     {hasAdditionalFields && canEditBlock && (
-                      <div className='flex items-center gap-2.5 px-0.5 pt-3.5 pb-3'>
-                        <DashedDividerLine className='flex-1' />
-                        <button
-                          type='button'
-                          onClick={handleToggleAdditionalFields}
-                          className={cn(
-                            'flex items-center gap-1.5 rounded-sm text-control whitespace-nowrap text-[var(--text-muted)] hover-hover:text-[var(--text-primary)]',
-                            focusRingOutsetClass
-                          )}
-                        >
-                          {displayAdvancedOptions
-                            ? 'Hide additional fields'
-                            : 'Show additional fields'}
-                          <ChevronDown
-                            className={cn(
-                              'size-3.5 transition-transform duration-200',
-                              displayAdvancedOptions && 'rotate-180'
-                            )}
-                          />
-                        </button>
-                        <DashedDividerLine className='flex-1' />
-                      </div>
+                      <DisclosureToggle
+                        label='Additional fields'
+                        expanded={displayAdvancedOptions}
+                        onToggle={handleToggleAdditionalFields}
+                        className='mx-0.5 mt-3.5 mb-3'
+                      />
                     )}
                     {hasAdditionalFields && !canEditBlock && displayAdvancedOptions && (
-                      <div className='flex items-center gap-2.5 px-0.5 pt-3.5 pb-3'>
-                        <DashedDividerLine className='flex-1' />
-                        <span className='text-control whitespace-nowrap text-[var(--text-muted)]'>
-                          Additional fields
-                        </span>
-                        <DashedDividerLine className='flex-1' />
+                      <div className='px-0.5 pt-3.5 pb-3 text-control text-[var(--text-muted)]'>
+                        Additional fields
                       </div>
                     )}
 
