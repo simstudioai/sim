@@ -66,7 +66,7 @@ export interface PermissionConfigResult {
   /**
    * Whether inviting people to this workspace is withheld: only when no invitation could succeed.
    * Where the viewer's group requires approval, invitations become requests. No group governs an
-   * organization owner or admin, so theirs are always sent.
+   * organization owner or admin, so theirs never do.
    */
   isWorkspaceInvitationsDisabled: boolean
   isPublicApiDisabled: boolean

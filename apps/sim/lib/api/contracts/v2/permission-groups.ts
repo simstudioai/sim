@@ -48,7 +48,7 @@ const v2PermissionGroupSchema = z
     workspaceIds: z
       .array(z.string())
       .describe(
-        'Workspaces governed by a non-default group; it governs everyone in them except organization owners and admins. A workspace belongs to at most one non-default group. Empty for the default group and for a group that targets none.'
+        'Workspaces governed by a non-default group; it governs everyone in them except organization owners and admins acting for themselves. A workspace belongs to at most one non-default group. Empty for the default group and for a group that targets none.'
       ),
     createdBy: z.string().describe('User who created the group.'),
     createdAt: v2TimestampSchema.describe('When the group was created.'),

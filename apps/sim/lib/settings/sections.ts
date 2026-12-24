@@ -63,7 +63,7 @@ export const settingsSections: Record<MothershipSettingsScope, readonly Settings
       label: 'Permission groups',
       uiSection: 'access-control',
       guidance:
-        'A workspace follows the one non-default group that lists it, else the default group, else no restrictions. A group governs everyone in its workspaces except organization owners and Admins acting for themselves, and names no people: to give someone more, use a grant. A workspace can be in one non-default group, so move it by removing it from the other group first. Updating workspaceIds replaces the whole list, so read the group’s workspaces first and send every one to keep. Creating personal API keys, Search API, and signing in to OAuth apps or the CLI follow the default group plus grants that apply everywhere; using those credentials in a workspace is also checked against that workspace’s group and the person’s grants there.',
+        'A workspace follows the one non-default group that lists it, else the default group, else no restrictions. A group governs everyone in its workspaces except organization owners and Admins acting for themselves, and names no people: to give someone more, use a grant. A workspace can be in one non-default group, so move it by removing it from the other group first. Updating workspaceIds replaces the whole list, so read the group’s workspaces first and send every one to keep. For everyone else, creating personal API keys, Search API, and signing in to OAuth apps or the CLI follow the default group plus grants that apply everywhere; using those credentials in a workspace is also checked against that workspace’s group and the person’s grants there.',
     },
     {
       id: 'grants',

@@ -67,6 +67,7 @@ beforeEach(() => {
       config: DEFAULT_PERMISSION_GROUP_CONFIG,
     },
     [],
+    false,
   ])
 })
 

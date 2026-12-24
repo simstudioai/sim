@@ -75,7 +75,7 @@ export const permissionGroupOpenApiRoutes = [
       applicationOperation: permissionGroupOperations.create,
       operationId: 'createPermissionGroup',
       summary: 'Create permission group',
-      description: `Create a permission group. A non-default group requires a workspaceIds list, which may be empty, and governs everyone in the workspaces it names except organization owners and admins. Creating a default group demotes the previous default to an inactive group until it is assigned workspaces. A workspace another non-default group already lists returns a conflict. ${AUTHORITY}`,
+      description: `Create a permission group. A non-default group requires a workspaceIds list, which may be empty, and governs everyone in the workspaces it names except organization owners and admins acting for themselves. Creating a default group demotes the previous default to an inactive group until it is assigned workspaces. A workspace another non-default group already lists returns a conflict. ${AUTHORITY}`,
       tags: ['Permission Groups'],
       errors: RESOURCE_CONFLICT_ERRORS,
       success: {

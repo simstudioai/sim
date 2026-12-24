@@ -64,7 +64,9 @@ export const permissionGroupsResolveMockFns = {
     async (..._args: unknown[]): Promise<unknown> => null
   ),
   mockLoadGroupAndGrants: vi.fn(
-    async (..._args: unknown[]): Promise<[group: unknown, grantItems: unknown[]]> => [null, []]
+    async (
+      ..._args: unknown[]
+    ): Promise<[group: unknown, grantItems: unknown[], exempt: boolean]> => [null, [], false]
   ),
   mockResolvePersonalKeyAccess: vi.fn(
     async (

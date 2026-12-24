@@ -135,10 +135,10 @@ Chat leaves restricted blocks out of what it builds. A step that uses a restrict
 
 ### Owners and Admins
 
-No permission group restricts an organization owner or **Admin** in their own organization. They can use every model, block, tool, and platform feature, including **Search API**, in the app, in Chat, through their own API keys and OAuth apps, and in workflows they run themselves.
+No permission group restricts an organization owner or **Admin** in their own organization. They can use every model, block, tool, and platform feature, including **Search API**, in the app, in Chat and Chat tasks they scheduled, through their own API keys and OAuth apps, and in workflows they run themselves.
 
 - Only the organization role counts. A workspace **Admin** who is an organization **Member** or an external member follows the workspace's group.
-- Runs started by a schedule, webhook, workspace API key, or public chat follow the group, even when they run under an owner's or Admin's name. A workflow that works when an Admin runs it can still fail on a schedule.
+- Workflow runs started by a schedule, webhook, workspace API key, or public chat follow the group, even when they run under an owner's or Admin's name. A workflow that works when an Admin runs it can still fail on a schedule.
 - `ALLOWED_INTEGRATIONS` and other instance-wide settings still apply to them.
 
 ## Grants

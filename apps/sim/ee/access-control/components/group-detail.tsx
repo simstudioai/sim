@@ -657,7 +657,7 @@ export function GroupDetail({
                     {viewingGroup.workspaces.length > 0
                       ? `Everyone in ${viewingGroup.workspaces.length} workspace${
                           viewingGroup.workspaces.length === 1 ? '' : 's'
-                        } except organization owners and admins`
+                        } except organization owners and admins acting for themselves`
                       : 'No one until you select workspaces'}
                   </span>
                   <WorkspaceSelect

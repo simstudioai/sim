@@ -31,8 +31,9 @@ export function governedSubjectUserId(
  *
  * - A session, personal API key or OAuth token is its person.
  * - A Copilot principal counts only when it was minted for its subject's own turn
- *   (`userIsActing`), never for a turn a schedule, webhook, workspace API key or public chat
- *   started under their identity.
+ *   (`userIsActing`), which a Chat task they scheduled is (`lib/mothership/jobs/dispatch.ts`), and
+ *   never for a turn a workflow's schedule, webhook, workspace API key or public chat started under
+ *   their identity.
  * - A workflow executor principal, workspace or organization, counts as its run's own gate decided
  *   (`ExecutorGovernedSubject` in `@sim/auth/principal`); one bound without that decision counts
  *   only when the principal that started its run does.

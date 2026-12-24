@@ -208,6 +208,7 @@ beforeEach(() => {
   permissionGroupsResolveMockFns.mockLoadGroupAndGrants.mockImplementation(async () => [
     await mocks.group(),
     [],
+    false,
   ])
   mocks.authorize.mockResolvedValue({
     actor: { kind: 'user', userId: 'admin' },
