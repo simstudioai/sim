@@ -224,6 +224,8 @@ interface UserMessageRowProps {
   contexts?: ChatMessageContext[]
   attachments?: ChatMessageAttachment[]
   rowClassName: string
+  /** The gap below a turn; a message with text takes it as its Copy lane instead. */
+  rowGapClassName: string
   bubbleClassName: string
   attachmentWidthClassName: string
   /** Index of each loaded message by id, to tell whether a quote's source can be shown. */
@@ -314,6 +316,7 @@ const UserMessageRow = memo(function UserMessageRow({
   contexts,
   attachments,
   rowClassName,
+  rowGapClassName,
   bubbleClassName,
   attachmentWidthClassName,
   messageIndexById,
@@ -322,7 +325,7 @@ const UserMessageRow = memo(function UserMessageRow({
   const hasAttachments = Boolean(attachments?.length)
   const quotes = contexts?.filter(isSentQuote) ?? []
   return (
-    <div className={rowClassName}>
+    <div className={cn(rowClassName, !content && rowGapClassName)}>
       {quotes.map((quote) => {
         const canShowSource = messageIndexById.has(quote.sourceMessageId)
         return (
@@ -350,18 +353,17 @@ const UserMessageRow = memo(function UserMessageRow({
           className={attachmentWidthClassName}
         />
       )}
-      {/* Copy sits beside the bubble, not under it, so a question takes no more room below it
-          than an answer's actions do and turns stay evenly spaced. */}
-      <div className='flex w-full items-end justify-end gap-1'>
-        {content && (
-          <div className='flex shrink-0 opacity-0 transition-opacity group-hover/user:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100'>
-            <MessageCopyButton getContent={() => content} />
-          </div>
-        )}
-        <div className={cn(bubbleClassName, 'min-w-0')} data-chat-find-content>
-          <UserMessageContent content={content} contexts={contexts} />
-        </div>
+      <div className={bubbleClassName} data-chat-find-content>
+        <UserMessageContent content={content} contexts={contexts} />
       </div>
+      {/* Copy sits in the gap under the bubble rather than adding to it: its 16px lane plus the
+          row's 8px gap is the turn gap, so the space below a question matches the space below an
+          answer's actions. The button overflows the lane, invisible until hover or focus. */}
+      {content && (
+        <div className='flex h-4 items-center opacity-0 transition-opacity group-hover/user:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100'>
+          <MessageCopyButton getContent={() => content} />
+        </div>
+      )}
     </div>
   )
 })
@@ -1195,7 +1197,8 @@ export function MothershipChat({
                             content={msg.content}
                             contexts={msg.contexts}
                             attachments={msg.attachments}
-                            rowClassName={cn(styles.userRow, styles.rowGap)}
+                            rowClassName={styles.userRow}
+                            rowGapClassName={styles.rowGap}
                             bubbleClassName={styles.userBubble}
                             attachmentWidthClassName={styles.attachmentWidth}
                             messageIndexById={messageIndexById}
