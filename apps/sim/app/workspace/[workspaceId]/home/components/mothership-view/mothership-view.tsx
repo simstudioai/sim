@@ -108,7 +108,7 @@ interface MothershipViewProps {
   activityResourceIds?: ReadonlySet<string>
   isCollapsed: boolean
   isExpanded: boolean
-  onToggleExpanded: () => void
+  onToggleExpanded?: () => void
   onClose: () => void
   className?: string
   previewSession?: FilePreviewSession | null
