@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from 'react'
 import { ActivityRow, Chip, toast } from '@sim/emcn'
-import { Check, Plus } from '@sim/emcn/icons'
+import { Plus } from '@sim/emcn/icons'
 import { AgentSkillsIcon } from '@/components/icons'
 import { toastError } from '@/lib/api/client/error-toast'
 import { captureEvent } from '@/lib/posthog/client'
@@ -37,12 +37,9 @@ function SkillRow({ skill, added, pending, disabled, canAdd, onAdd }: SkillRowPr
       leading={<AgentSkillsIcon />}
       title={skill.name}
       detail={skill.description}
+      textMetadata={added ? 'Added' : undefined}
       actions={
-        added ? (
-          <Chip leftIcon={Check} disabled>
-            Added
-          </Chip>
-        ) : canAdd ? (
+        !added && canAdd ? (
           <Chip
             leftIcon={Plus}
             onClick={onAdd}

@@ -1,14 +1,10 @@
 'use client'
 
-import { type ComponentType, useMemo, useRef, useState } from 'react'
+import { type ComponentType, useMemo, useRef } from 'react'
 import { ActivityRow, EmptyLine } from '@sim/emcn'
 import { useParams } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
-import {
-  PermissionAccessBoundary,
-  useWorkspaceAccessRequestFeatures,
-} from '@/components/access-requests/permission-access-boundary'
-import { RequestAccessModal } from '@/components/access-requests/request-access-action'
+import { PermissionAccessBoundary } from '@/components/access-requests/permission-access-boundary'
 import { QueryLoadError, ResourceNoResults } from '@/components/resource-states'
 import { readableData } from '@/lib/api/client/errors'
 import {
@@ -49,9 +45,8 @@ interface IntegrationItemProps {
   description?: string | null
   icon: ComponentType<{ className?: string }>
   unavailable?: boolean
+  /** The viewer's policy restricts it; its page asks for access. */
   restricted?: boolean
-  /** Set for an integration the viewer's policy restricts but lets them request. */
-  onRequestAccess?: () => void
 }
 
 function IntegrationItem({
@@ -62,21 +57,16 @@ function IntegrationItem({
   icon: Icon,
   unavailable = false,
   restricted = false,
-  onRequestAccess,
 }: IntegrationItemProps) {
-  const row = {
-    leading: <BrandIcon icon={Icon} />,
-    title: name,
-    detail: unavailable
-      ? 'Unavailable in this deployment. Ask your admin'
-      : description || undefined,
-    textMetadata: restricted ? 'Restricted' : undefined,
-    disabled: unavailable,
-  } as const
-  return onRequestAccess ? (
-    <ActivityRow {...row} onOpen={onRequestAccess} aria-label={`Request access to ${name}`} />
-  ) : (
-    <ActivityRow {...row} href={`/workspace/${workspaceId}/integrations/${slug}`} />
+  return (
+    <ActivityRow
+      leading={<BrandIcon icon={Icon} />}
+      title={name}
+      detail={unavailable ? 'Unavailable in this deployment' : description || undefined}
+      textMetadata={restricted ? 'Restricted' : undefined}
+      disabled={unavailable}
+      href={`/workspace/${workspaceId}/integrations/${slug}`}
+    />
   )
 }
 
@@ -145,8 +135,6 @@ function IntegrationsContent() {
     availabilityError,
     refetchAvailability,
   } = useIntegrationAccess(workspaceId)
-  const accessRequestsEnabled = useWorkspaceAccessRequestFeatures().data?.enabled === true
-  const [requestedIntegration, setRequestedIntegration] = useState<Integration | null>(null)
 
   const [{ category: urlCategory, search: urlSearchTerm }, setIntegrationFilters] = useQueryStates(
     integrationsParsers,
@@ -218,7 +206,7 @@ function IntegrationsContent() {
 
   /**
    * Usable and unconfigured integrations are listed, the latter as unavailable;
-   * a requestable one stays listed as a locked row while requests are paused.
+   * a requestable one stays listed as Restricted and its page asks for access.
    * Nothing is listed until the access policy has loaded.
    */
   const listedIntegrations = useMemo(
@@ -271,15 +259,6 @@ function IntegrationsContent() {
   return (
     <Resource>
       <IntegrationTabsHeader active='integrations' workspaceId={workspaceId} />
-      {requestedIntegration && accessRequestsEnabled && (
-        <RequestAccessModal
-          key={requestedIntegration.type}
-          scope={{ kind: 'workspace', workspaceId }}
-          target={{ kind: 'integration', id: requestedIntegration.type }}
-          label={requestedIntegration.name}
-          onClose={() => setRequestedIntegration(null)}
-        />
-      )}
       <Resource.Options
         search={{
           value: urlSearchTerm,
@@ -336,11 +315,6 @@ function IntegrationsContent() {
                   icon={Icon}
                   unavailable={access === 'unconfigured'}
                   restricted={access === 'requestable'}
-                  onRequestAccess={
-                    access === 'requestable' && accessRequestsEnabled
-                      ? () => setRequestedIntegration(integration)
-                      : undefined
-                  }
                 />
               )
             })}
