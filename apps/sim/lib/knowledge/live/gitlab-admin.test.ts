@@ -1127,7 +1127,11 @@ describe('administrator-managed GitLab group search with CSV permissions', () =>
      * GitLab answering every group search with nothing but refusing the group wiki search with
      * `wikiStatus`, or every group search with a 400 when `badQuery`; a project's wiki holds a page.
      */
-    const gitlab = async ({ wikiStatus = 400, badQuery = false } = {}) => {
+    const gitlab = async ({
+      wikiStatus = 400,
+      badQuery = false,
+      refusedScope = 'wiki_blobs',
+    } = {}) => {
       const actual = await vi.importActual<typeof import('@/lib/knowledge/live/gitlab')>(
         '@/lib/knowledge/live/gitlab'
       )
@@ -1142,7 +1146,7 @@ describe('administrator-managed GitLab group search with CSV permissions', () =>
           searched.push(`${path}:${scope}`)
           if (path.startsWith('/api/v4/groups/')) {
             if (badQuery) throw new NativeSearchError('unavailable', 'Refused', undefined, 400)
-            if (scope === 'wiki_blobs')
+            if (scope === refusedScope)
               throw new NativeSearchError('unavailable', 'Refused', undefined, wikiStatus)
             return []
           }
@@ -1177,6 +1181,13 @@ describe('administrator-managed GitLab group search with CSV permissions', () =>
       expect(searched).toContain('/api/v4/projects/42/search:wiki_blobs')
       expect(ids(next)).toEqual(ids(first))
       expect(next.message).toContain('Some scopes require project-by-project search')
+    })
+    it('asks the group again for issues, which basic search answers, so their refusal is the query’s', async () => {
+      await gitlab({ refusedScope: 'issues' })
+      await search()
+      searched.length = 0
+      await search()
+      expect(searched).toContain('/api/v4/groups/7/search:issues')
     })
     it('asks the group again when no other collection answered, since the query may be at fault', async () => {
       await gitlab({ badQuery: true })

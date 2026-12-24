@@ -974,6 +974,13 @@ const MOVED_GROUPS = new LRUCache<string, true>({ max: 10_000, ttl: 10 * 60 * 10
  */
 const REFUSED_GROUP_SEARCH = new LRUCache<string, true>({ max: 1000, ttl: 60 * 60 * 1000 })
 
+/** Collections whose group search only advanced search answers; any other refusal is the query's. */
+const ADVANCED_GROUP_SEARCH_KINDS: ReadonlySet<GitLabSearchKind> = new Set([
+  'code',
+  'wiki',
+  'commits',
+])
+
 /** A project of a group source's imported catalog, with the source it belongs to. */
 type GroupProject = GitLabGroupScope['projects'][number] & { member: GroupMember }
 
@@ -1710,7 +1717,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
           position.mode === 'group' &&
           (error.httpStatus === 400 || error.httpStatus === 422)
         ) {
-          refused.add(kind)
+          if (ADVANCED_GROUP_SEARCH_KINDS.has(kind)) refused.add(kind)
           position.mode = 'project'
           position.cursor = undefined
           position.skip = undefined
