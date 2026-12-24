@@ -26,6 +26,7 @@ import {
   isNull,
   lt,
   lte,
+  ne,
   notInArray,
   or,
   type SQL,
@@ -751,6 +752,38 @@ export async function requestHeldDocuments(place: SourceItemRow, access: string)
         sql`${item.deliveredAccess} IS DISTINCT FROM ${access}`
       )
     )
+}
+
+/**
+ * Asks for each of a place's documents the memory holds with other access than the place's, so that
+ * each is retagged in its own claim, a part at a time however many there are.
+ */
+export async function requestUnmatchedDocuments(
+  place: SourceItemRow,
+  access: string
+): Promise<void> {
+  for (let after = ''; ;) {
+    const some = await db
+      .select({ id: item.id })
+      .from(item)
+      .where(
+        and(
+          documentsIn(place),
+          gt(item.id, after),
+          gt(item.deliveredParts, 0),
+          ne(item.status, 'gone'),
+          sql`${item.deliveredAccess} IS DISTINCT FROM ${access}`
+        )
+      )
+      .orderBy(asc(item.id))
+      .limit(POSTPONED_AT_ONCE)
+    if (!some.length) return
+    await requestItems(
+      some.map(({ id }) => id),
+      new Date()
+    )
+    after = some[some.length - 1].id
+  }
 }
 
 /**

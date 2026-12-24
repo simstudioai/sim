@@ -138,7 +138,11 @@ export async function deliver(
   for (const request of inRequests(items)) {
     const answered = await deliverSourceItems(organizationId, request, signal).catch(
       (error: unknown) => {
-        if (isRefusalOfItems(error)) throw error
+        if (isRefusalOfItems(error)) {
+          /** It answered, if only to refuse what was sent. */
+          if (run) run.memoryFailures = 0
+          throw error
+        }
         if (error instanceof SourceDeliveryError && (error.status < 500 || error.isUnavailable)) {
           if (!error.isUnavailable)
             logger.error('The memory refused a delivery whatever it held', {
@@ -414,7 +418,7 @@ interface ItemFailure {
   kind: string
   isOwn: boolean
   /** What the memory said when it failed, for the log. */
-  cause?: ReturnType<typeof describeError>
+  cause?: Record<string, unknown>
 }
 
 /**
@@ -423,7 +427,14 @@ interface ItemFailure {
  */
 export function failureOf(error: unknown): ItemFailure {
   if (error instanceof MemoryFailedError)
-    return { kind: 'unavailable', isOwn: false, cause: describeError(error.cause) }
+    return {
+      kind: 'unavailable',
+      isOwn: false,
+      cause: {
+        ...describeError(error.cause),
+        ...(error.cause instanceof SourceDeliveryError && { status: error.cause.status }),
+      },
+    }
   if (error instanceof SourceCallError) return { kind: error.kind, isOwn: error.isRefusal }
   if (error instanceof SourceDeliveryError) return { kind: 'rejected', isOwn: true }
   return { kind: 'failed', isOwn: true }
@@ -431,7 +442,8 @@ export function failureOf(error: unknown): ItemFailure {
 
 /**
  * Puts an item off after it could not be read or taken, a little longer each time. Only refusals of
- * the item count towards giving it up, so an outage in between neither adds to them nor clears them.
+ * the item, and failures of the crawler's own, count towards giving it up, so an outage in between
+ * neither adds to them nor clears them.
  */
 export async function postpone(
   row: SourceItemRow,

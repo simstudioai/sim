@@ -11,6 +11,7 @@ import {
   DAY_MS,
   GONE,
   HOUR_MS,
+  isOutage,
   MAX_DISCOVERY_MS,
   MINUTE_MS,
   observersOf,
@@ -25,9 +26,11 @@ import {
   finishItems,
   type ItemChanges,
   makeDocumentsDue,
+  recordChanges,
   recordNodes,
   requestHeldDocuments,
   requestItems,
+  requestUnmatchedDocuments,
   saveProgress,
   type SourceItemRow,
   type SourceObserver,
@@ -80,7 +83,9 @@ export async function refreshPlace(batch: Batch, row: SourceItemRow): Promise<vo
 /**
  * Gives every document in a place the place's access. One that cannot be given it keeps what is on
  * record and is asked for, to be put off by itself, so it holds up neither the rest of the place nor
- * its listing. False when the time ran out first.
+ * its listing. Should the memory turn out to be down, every document not yet given the access is
+ * handed to its own claim, and the place takes it as passed on, so that the same few failing ones
+ * do not stop it again each time. False when the time ran out first.
  */
 async function retagPlace(
   batch: Batch,
@@ -115,6 +120,7 @@ async function retagPlace(
     if (!stale.length) return true
     const outcomes = new Map<string, SourceOutcome>()
     const failed: string[] = []
+    let stopped: unknown
     try {
       await together(
         batch,
@@ -131,10 +137,10 @@ async function retagPlace(
           failed.push(row.id)
         }
       )
-    } finally {
-      /** Each is put off by itself, also when the memory turned out to be down. */
-      await requestItems(failed, new Date())
+    } catch (error) {
+      stopped = error
     }
+    await requestItems(failed, new Date())
     /** No worker holds these, so each is asked for by when its answer says, and not finished. */
     const groups = new Map<Settled, SourceItemRow[]>()
     for (const row of stale) {
@@ -149,6 +155,13 @@ async function retagPlace(
         by,
         changes
       )
+    }
+    if (stopped !== undefined) {
+      if (isOutage(batch, stopped)) {
+        await requestUnmatchedDocuments(place, hash)
+        await recordChanges(place, { deliveredAccess: hash })
+      }
+      throw stopped
     }
     after = stale[stale.length - 1].id
     if (Date.now() > batch.stopAt) return false

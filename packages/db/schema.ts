@@ -11992,7 +11992,8 @@ export const assistantSourceItem = pgTable(
     progress: jsonb('progress').$type<AssistantSourceProgress>(),
     /**
      * What the assistant's memory last took: the version, a hash of the access, and its parts. For a
-     * place, the access that every document in it has been given.
+     * place, the access every document in it has been given, or been handed to be given in its own
+     * claim.
      */
     deliveredVersion: text('delivered_version'),
     deliveredAccess: text('delivered_access'),

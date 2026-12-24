@@ -11,6 +11,7 @@ import {
   accessOf,
   addressOf,
   afterAnswer,
+  alone,
   type Batch,
   borrow,
   DAY_MS,
@@ -19,9 +20,7 @@ import {
   finishAnswered,
   GONE,
   HOUR_MS,
-  isOutage,
   isRefusalOfItems,
-  isStop,
   isTakenBack,
   observersOf,
   REFUSED_RETRY_MS,
@@ -146,21 +145,13 @@ export async function passOnAccessAlone(batch: Batch, row: SourceItemRow): Promi
  * shown what it no longer says, and otherwise its access is passed on.
  */
 export async function waitForDocuments(batch: Batch, row: SourceItemRow): Promise<void> {
-  let changes: ItemChanges = {}
-  let stop: unknown
-  try {
-    changes =
+  await alone(batch, row, async () => {
+    const changes =
       row.deliveredParts && row.deliveredVersion !== row.version
         ? await takeOutOldCopy(batch, row)
         : await passOnAccessAlone(batch, row)
-  } catch (error) {
-    if (isStop(batch, error)) {
-      if (!isOutage(batch, error)) throw error
-      stop = error
-    }
-  }
-  await finishItems([row], new Date(Date.now() + DOCUMENTS_OFF_MS), changes)
-  if (stop) throw stop
+    await finishItems([row], new Date(Date.now() + DOCUMENTS_OFF_MS), changes)
+  })
 }
 
 /** Removes the memory's copy of a document that changed since, to be saved anew. */

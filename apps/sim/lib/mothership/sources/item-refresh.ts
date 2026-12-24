@@ -15,16 +15,19 @@
  * once, by the least recently used account that can, and saved. Everything a batch delivers says it
  * was observed when the batch loaded its observers, so a withdrawal sent meanwhile wins.
  *
- * **Answers.** When an item is looked at again after a `stale`, `refused` or `missing` answer, and
- * what is recorded of it, is decided by `afterAnswer` in `batch.ts`; a refused save or retag also
- * has its copy taken away. `off` stops reading for an hour while retags and removals go on.
+ * **Answers.** When an item is looked at again after a `stale` answer, a `refused` removal or
+ * retag, or a `missing` one, and what is recorded of it, is decided by `afterAnswer` in `batch.ts`;
+ * a refused retag also has its copy taken away. A refused save is remembered as seen, with what the
+ * memory holds of it taken away, and is read again once it changes. `off` stops reading for an hour
+ * while retags and removals go on.
  *
- * **Failures.** A refusal of one item backs it off and, after 8 refusals in a row, gives a document
- * up for 28 days and a place for 12 hours. An outage, a timeout or a connection to authorize again
- * only backs it off, for at most 6 hours. One item the memory fails is put off by itself; 3 in a row
- * without an answer between them stop the source's run, and the item that showed it is put off too.
- * A rate limit stops the run where accounts share the allowance; otherwise that account is passed
- * over until its limit lifts, and the run goes on.
+ * **Failures.** A refusal of one item, or a failure of the crawler's own, backs it off and, after 8
+ * in a row, gives a document up for 28 days and a place for 12 hours. An outage, a timeout or a
+ * connection to authorize again only backs it off, for at most 6 hours. One item the memory fails
+ * is put off by itself; 3 in a row with no answer from the memory between them stop the source's
+ * run, and the item that showed it is put off too. A place that showed it hands what it had not
+ * retagged to its documents' own claims. A rate limit stops the run where accounts share the
+ * allowance; otherwise that account is passed over until its limit lifts, and the run goes on.
  */
 import { createLogger } from '@sim/logger'
 import { mapSettledWithConcurrency } from '@sim/utils/concurrency'
@@ -67,6 +70,11 @@ import { sharesAllowance, SourceCallError } from '@/lib/mothership/sources/types
 const logger = createLogger('AssistantItemRefresh')
 
 const CLAIM_SIZE = 40
+/**
+ * Failures in a row of a place's listing taken up from a saved page before it starts over, where
+ * the provider gave no status that says the page itself was refused.
+ */
+const START_OVER_AFTER = 3
 const SOURCES_AT_ONCE = 4
 /** The most sources one run looks among for what is due. */
 const MAX_SOURCES_A_RUN = 1000
@@ -185,9 +193,12 @@ async function refreshBatch(
         const until = new Date(Date.now() + (refusal.retryAfterMs ?? MINUTE_MS))
         const isShared = sharesAllowance(batch.provider)
         if (isShared) batch.run.waitUntil = until
-        await takeOutUnsettledCopies(batch, isShared ? [...left] : [row])
-        await finishItems([row], until)
-        left.delete(row)
+        try {
+          await takeOutUnsettledCopies(batch, isShared ? [...left] : [row])
+        } finally {
+          await finishItems([row], until)
+          left.delete(row)
+        }
         if (isShared) throw new SourcePausedError()
         continue
       }
@@ -197,18 +208,25 @@ async function refreshBatch(
           itemId: row.id,
           error: describeError(error),
         })
-      /** Who can open a document is passed on even so, unless the memory is what failed. */
+      /**
+       * Who can open a document is passed on even so, unless the memory is what failed; should that
+       * show the memory is down, the item is still put off before the batch stops.
+       */
+      let stopped: unknown
       const changes = !row.isDocument
-        ? refusal?.isRefusal
+        ? refusal && (refusal.isRefusal || row.attempts + 1 >= START_OVER_AFTER)
           ? startOver(row)
           : {}
         : error instanceof MemoryFailedError
           ? {}
           : await passOnAccessAlone(batch, row).catch((passing: unknown) => {
-              if (isStop(batch, passing)) throw passing
+              if (isStop(batch, passing)) stopped = passing
               return {}
             })
       await postpone(row, failure, changes)
+      left.delete(row)
+      if (stopped !== undefined) throw stopped
+      continue
     }
     left.delete(row)
   }

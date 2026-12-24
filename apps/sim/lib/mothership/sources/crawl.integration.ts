@@ -1286,7 +1286,64 @@ describe('refreshing documents', () => {
       expect(after[id].refreshAt?.getTime()).toBeLessThanOrEqual(Date.now())
     for (let run = 0; run < 2; run++) await refreshDueItems(Date.now() + 60_000)
     expect(memory.readableBy(ada.token)[other.id]).toContain('Version 2')
+    /** Bob loses every issue the memory takes the change of, and only those it fails stay his. */
+    expect(Object.keys(memory.readableBy(bob.token)).sort()).toEqual([...poisoned].sort())
   })
+
+  it('puts off the document that shows the memory is down, as well as those before it', async () => {
+    const [ada, bob] = [await addConfluence(), await addConfluence()]
+    const pages = ['x', 'y', 'z'].map((id) =>
+      confluence.add({ id, readers: [ada.credentialId, bob.credentialId] })
+    )
+    await list(ada, bob)
+    await refresh()
+    for (const page of pages) page.readers = [ada.credentialId]
+    await list(bob, bob)
+    memory.status = 503
+    await refreshDueItems(Date.now() + 60_000)
+    const documents = Object.values(await items(organizationId)).filter(
+      ({ isDocument }) => isDocument
+    )
+    expect(documents.map(({ attempts }) => attempts)).toEqual([1, 1, 1])
+  })
+
+  it.each([
+    ['its provider asks to wait', 429],
+    ['reading it fails', 500],
+  ] as const)(
+    'puts off a document that shows the memory is down while %s',
+    async (_while, status) => {
+      const ada = await addLinear()
+      linear.addTeam({ id: 'eng', name: 'Engineering' })
+      const issues = ['a', 'b', 'c'].map((title) => linear.addIssue({ team: 'eng', title }))
+      await list(ada)
+      await refresh()
+      /** Two lose a reader first, and then the third, which also changed, cannot be read. */
+      const [last] = issues.slice(-1)
+      await db
+        .update(assistantSourceItem)
+        .set({
+          deliveredAccess: 'before',
+          version: sql`CASE WHEN ${assistantSourceItem.externalId} = ${last.id}
+            THEN 'changed' ELSE ${assistantSourceItem.version} END`,
+          refreshAt: new Date(0),
+        })
+        .where(eq(assistantSourceItem.isDocument, true))
+      memory.status = 503
+      linear.refuse = ({ body }) =>
+        JSON.stringify(body.variables ?? {}).includes(last.id) &&
+        /issue\s*\(\s*id/.test(String(body.query))
+          ? Response.json(
+              { errors: [{ message: status === 429 ? 'Rate limit exceeded' : 'Unavailable' }] },
+              { status, headers: status === 429 ? { 'Retry-After': '1800' } : {} }
+            )
+          : undefined
+      await refreshDueItems(Date.now() + 60_000)
+      const row = (await items(organizationId))[last.id]
+      if (status === 429) expect(row.refreshAt?.getTime()).toBeGreaterThan(Date.now() + 1500_000)
+      else expect(row.attempts).toBe(1)
+    }
+  )
 
   it('gives several pages their new readers in one request, each its own', async () => {
     const [ada, bob, cy] = [await addConfluence(), await addConfluence(), await addConfluence()]
@@ -1572,6 +1629,29 @@ describe('refreshing documents', () => {
         : undefined
     await refresh()
     await refresh()
+    expect(Object.keys(memory.readableBy(ada.token))).toEqual([issue.id])
+  })
+
+  it('starts a listing over after a few failures of the page it saved, though the provider gives no status', async () => {
+    const ada = await addLinear()
+    linear.addTeam({ id: 'eng', name: 'Engineering' })
+    await list(ada)
+    await refresh()
+    const issue = linear.addIssue({ team: 'eng', title: 'New' })
+    await db
+      .update(assistantSourceItem)
+      .set({
+        refreshAt: new Date(0),
+        progress: sql`jsonb_set(${assistantSourceItem.progress} - 'nextAt', '{run}',
+          ${JSON.stringify({ startedAt: new Date().toISOString(), cursor: 'dead' })}::jsonb)`,
+      })
+      .where(eq(assistantSourceItem.externalId, 'eng'))
+    /** As Linear answers a query it cannot run: 200, with the error in the body. */
+    linear.refuse = ({ body }) =>
+      JSON.stringify(body.variables ?? {}).includes('"dead"')
+        ? Response.json({ errors: [{ message: 'Invalid cursor' }] })
+        : undefined
+    for (let run = 0; run < 4; run++) await refresh()
     expect(Object.keys(memory.readableBy(ada.token))).toEqual([issue.id])
   })
 
