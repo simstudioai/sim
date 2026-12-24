@@ -398,7 +398,10 @@ export function WorkspaceChrome({
           className={cn(
             'flex shrink-0 items-center gap-1 px-2',
             tabletSidebarOpen ? 'md:hidden' : 'lg:hidden',
-            navigationOverChat ? 'absolute top-0 left-0 z-10' : 'bg-[var(--surface-1)]'
+            // Over a chat it takes the chat bar's height, so its toggle centres with the bar's.
+            navigationOverChat
+              ? 'absolute top-0 left-0 z-10 h-12 max-md:h-11'
+              : 'bg-[var(--surface-1)]'
           )}
         >
           <Chip

@@ -796,7 +796,7 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
         }
       }}
       {...toastAvoidProps}
-      className='relative z-10 mx-auto w-full max-w-thread cursor-text rounded-composer border border-[var(--border)] bg-[var(--surface-popup)] p-3 shadow-ambient max-md:px-2.5 max-md:py-2'
+      className='relative z-10 mx-auto w-full max-w-thread cursor-text rounded-composer border border-[var(--border)] bg-[var(--surface-popup)] p-3 shadow-ambient max-md:px-2.5 max-md:py-2 forced-colors:focus-within:border-[color:Highlight]'
       aria-busy={preparingSubmission || undefined}
       inert={preparingSubmission}
       onDragEnter={handleDragEnter}

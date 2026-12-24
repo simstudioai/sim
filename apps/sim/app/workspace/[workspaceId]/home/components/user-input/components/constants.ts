@@ -42,12 +42,13 @@ const PROMPT_FIELD_CLASSES = cn(
 /**
  * The textarea grows to its full content height (`h-auto`, no internal scroll);
  * the shared scroller clips and scrolls it. PromptEditor makes the text
- * transparent when its mention overlay paints the visible content.
+ * transparent when its mention overlay paints the visible content. The composer's
+ * frame is the field's box, so forced colors draws no second outline inside it.
  */
 export const TEXTAREA_BASE_CLASSES = cn(
   PROMPT_FIELD_CLASSES,
   'block h-auto resize-none overflow-hidden',
-  'text-[var(--text-primary)] caret-[var(--text-primary)] outline-hidden',
+  'text-[var(--text-primary)] caret-[var(--text-primary)] outline-hidden forced-colors:outline-none',
   'placeholder:text-[var(--text-muted)]',
   'focus-visible:ring-0 focus-visible:ring-offset-0'
 )

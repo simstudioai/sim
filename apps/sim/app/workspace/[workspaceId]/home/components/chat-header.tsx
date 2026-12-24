@@ -14,13 +14,14 @@ interface ChatHeaderProps {
 
 /**
  * Every chat's top bar, workspace and organization alike: the chat's name in a button's regular
- * type, fading into a tooltip when it runs long, then New. The panel toggle overlays its end.
+ * type and inset, so it starts where a breadcrumb's contents do, fading into a tooltip when it runs
+ * long, then New. The panel toggle overlays its end.
  */
 export function ChatHeader({ owner, chatId, onNew, newPending = false }: ChatHeaderProps) {
   const name = useMothershipChatName(owner, chatId)
   return (
     <>
-      <h1 className='flex min-h-5 min-w-0 flex-1 text-sm text-[var(--text-primary)]'>
+      <h1 className='flex min-h-5 min-w-0 flex-1 px-2 text-sm text-[var(--text-primary)]'>
         {name && <OverflowText label={name} />}
       </h1>
       {onNew && (

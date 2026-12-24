@@ -350,14 +350,18 @@ const UserMessageRow = memo(function UserMessageRow({
           className={attachmentWidthClassName}
         />
       )}
-      <div className={bubbleClassName} data-chat-find-content>
-        <UserMessageContent content={content} contexts={contexts} />
-      </div>
-      {content && (
-        <div className='flex opacity-0 transition-opacity group-hover/user:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100'>
-          <MessageCopyButton getContent={() => content} />
+      {/* Copy sits beside the bubble, not under it, so a question takes no more room below it
+          than an answer's actions do and turns stay evenly spaced. */}
+      <div className='flex w-full items-end justify-end gap-1'>
+        {content && (
+          <div className='flex shrink-0 opacity-0 transition-opacity group-hover/user:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100'>
+            <MessageCopyButton getContent={() => content} />
+          </div>
+        )}
+        <div className={cn(bubbleClassName, 'min-w-0')} data-chat-find-content>
+          <UserMessageContent content={content} contexts={contexts} />
         </div>
-      )}
+      </div>
     </div>
   )
 })
