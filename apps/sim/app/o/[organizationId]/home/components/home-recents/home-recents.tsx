@@ -15,10 +15,9 @@ import {
   useScrollEdges,
 } from '@sim/emcn'
 import { MessageSquareText, X } from '@sim/emcn/icons'
-import { externalLinkHostname } from '@/components/chat/source-link'
 import { ResourceLoadError } from '@/components/resource-states'
 import { toastError } from '@/lib/api/client/error-toast'
-import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import type { ViewedSearchSource } from '@/lib/api/contracts/knowledge/search-history'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { useOptionalOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
@@ -40,22 +39,28 @@ const RECENT_CLASS = 'max-w-60 shrink-0'
 /** A source as the history returns it: when it was last opened. */
 type VisitedSource = ViewedSearchSource & { viewedAt: string }
 
-/** One chip's sources: the newest, and every address that reads the same from the same place. */
+/** One chip's sources: the newest, and every message from the same place. */
 interface RecentSource {
   source: VisitedSource
   label: string
   urls: string[]
 }
 
+/** Chat connectors title each message by its channel or space, so a title names a place. */
+const PLACE_TITLED_CONNECTORS = new Set(['slack', 'discord', 'microsoft_teams', 'google_chat'])
+
 /**
- * The history keeps sources newest first, one per address. Sources that would read the same from
- * the same place, such as several messages in one channel, are one chip at its latest visit.
+ * The history keeps sources newest first, one per address. Messages from one channel are one chip
+ * at its latest visit; any other document keeps its own chip, even when its title matches another.
  */
 function groupSources(sources: readonly VisitedSource[]): RecentSource[] {
   const groups = new Map<string, RecentSource>()
   for (const source of sources) {
     const label = sourceLabel(source)
-    const key = `${source.connectorType ?? externalLinkHostname(source.url)}\0${label.toLowerCase()}`
+    const key =
+      source.connectorType && PLACE_TITLED_CONNECTORS.has(source.connectorType)
+        ? `${source.connectorType}\0${label.toLowerCase()}`
+        : source.url
     const existing = groups.get(key)
     if (existing) existing.urls.push(source.url)
     else groups.set(key, { source, label, urls: [source.url] })
@@ -84,7 +89,7 @@ function RecentSourceLink({ recent, onRemove }: RecentSourceLinkProps) {
         <span
           className={cn(
             chipIconSlotClass,
-            'group-focus-within/recent:invisible pointer-coarse:invisible hover-hover:group-hover/recent:invisible'
+            'group-focus-within/recent:invisible group-hover/recent:invisible pointer-coarse:invisible'
           )}
         >
           <SourceIcon source={recent.source} />
@@ -96,7 +101,7 @@ function RecentSourceLink({ recent, onRemove }: RecentSourceLinkProps) {
         size='icon-sm'
         aria-label={`Remove ${recent.label} from Recents`}
         onClick={onRemove}
-        className='absolute top-1/2 left-1 -translate-y-1/2 opacity-0 group-focus-within/recent:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 hover-hover:group-hover/recent:opacity-100'
+        className='absolute top-1/2 left-1 -translate-y-1/2 opacity-0 group-focus-within/recent:opacity-100 group-hover/recent:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100'
       >
         <X aria-hidden className='size-3.5' />
       </Button>
@@ -120,7 +125,7 @@ interface HomeRecentsProps {
  * scrolling row under the composer. That is the documents they opened from Search, where they can
  * search the organization, and their chats. Hovering a document's mark turns it into the × that
  * takes it off. Its header holds the place until both reads settle, so the empty line never
- * flashes and nothing below it moves; a read that leaves nothing to show stands in for the row.
+ * flashes and nothing below it moves; a failed read raises its notice over what the other loaded.
  */
 export function HomeRecents({ workspaceId, onOpenChat }: HomeRecentsProps) {
   const organization = useOptionalOrganizationContext()
@@ -130,15 +135,18 @@ export function HomeRecents({ workspaceId, onOpenChat }: HomeRecentsProps) {
   const history = useSearchHistory(searchOrganizationId, userId)
   const remove = useRemoveSearchHistorySources(searchOrganizationId, userId)
   const workspaceChats = useMothershipChats(workspaceId, { enabled: Boolean(workspaceId) })
+  // Organization chats need the Agent; a Search-only member still sees the documents they opened.
   const organizationChats = useOrganizationMothershipChats(organizationId ?? '', 'active', {
-    enabled: !workspaceId && Boolean(organizationId),
+    enabled: !workspaceId && Boolean(organizationId) && Boolean(organization?.mothershipAvailable),
   })
   const chats = workspaceId ? workspaceChats : organizationChats
+  const chatsEnabled =
+    Boolean(workspaceId) || Boolean(organizationId && organization?.mothershipAvailable)
   // The row mounts only once the reads settle, so the fade watches the element itself, not a ref
   // that was still empty when the hook first ran.
   const [row, setRow] = useState<HTMLDivElement | null>(null)
   const edges = useScrollEdges(row, { axis: 'x' })
-  const reads = searchOrganizationId ? [history, chats] : [chats]
+  const reads = [...(searchOrganizationId ? [history] : []), ...(chatsEnabled ? [chats] : [])]
   // Recents keeps its place from the first paint, its row blank until both reads settle, so the
   // sections under it never move.
   if (reads.some((query) => query.isPending)) {
@@ -151,26 +159,24 @@ export function HomeRecents({ workspaceId, onOpenChat }: HomeRecentsProps) {
     )
   }
   const failed = reads.find((query) => query.error)
-  // A read that left nothing to show stands in for the whole row, never above half of it.
-  const blocked = reads.some(isBlockingQueryError)
-  // A refused revalidation may mean access was revoked, so cached private history is dropped too.
+  // Each read stands on its own: one that fails or is refused drops only its own items, and a
+  // refused revalidation drops its cached data too, since access may have been revoked.
   const sources = (searchOrganizationId && readableData(history)?.sources) || []
-  const recents: Recent[] = blocked
-    ? []
-    : [
-        ...groupSources(sources).map((recent): Recent => ({
-          kind: 'source',
-          at: Date.parse(recent.source.viewedAt),
-          recent,
-        })),
-        ...(readableData(chats) ?? []).map((chat): Recent => ({
-          kind: 'chat',
-          at: chat.updatedAt.getTime(),
-          chat,
-        })),
-      ]
-        .sort((a, b) => b.at - a.at)
-        .slice(0, RECENTS_LIMIT)
+  const chatList = (chatsEnabled && readableData(chats)) || []
+  const recents: Recent[] = [
+    ...groupSources(sources).map((recent): Recent => ({
+      kind: 'source',
+      at: Date.parse(recent.source.viewedAt),
+      recent,
+    })),
+    ...chatList.map((chat): Recent => ({
+      kind: 'chat',
+      at: chat.updatedAt.getTime(),
+      chat,
+    })),
+  ]
+    .sort((a, b) => b.at - a.at)
+    .slice(0, RECENTS_LIMIT)
   const chatHref = (chat: MothershipChatMetadata) => {
     if (workspaceId)
       return `/workspace/${encodeURIComponent(workspaceId)}/chat/${encodeURIComponent(chat.id)}`
