@@ -24,7 +24,6 @@ import {
   authorizeCredentialUseForAuth,
   NOT_A_CONNECTION_MEMBER,
 } from '@/lib/auth/credential-access'
-import { runWorkflowOutsideContentDelivery } from '@/lib/core/application'
 import { bindCredentialKey } from '@/lib/credentials/application/credential-keys'
 import { listCredentialsVisibleTo } from '@/lib/credentials/application/list-workspace-credentials'
 import { getAccessibleOAuthCredentials } from '@/lib/credentials/environment'
@@ -32,7 +31,6 @@ import { executeLlmProviderOperation } from '@/lib/internal/llm/operations'
 import { requireConnectorCredential } from '@/lib/knowledge/application/connector-credential'
 import { resolveCredentialAccessToken } from '@/lib/oauth/token-resolution'
 import { authorizeSelectorCredential } from '@/lib/selectors/server/credentials'
-import { SelectorConnectionUnavailableError } from '@/lib/selectors/server/errors'
 import { createSelectorProtectedValues } from '@/lib/selectors/server/protected-values'
 import { TOOL_EXECUTION_DELEGATION_AUDIENCE } from '@/lib/tool-execution/application/authorization'
 import { executeToolForCaller } from '@/lib/tool-execution/application/execute-tool'
@@ -40,11 +38,10 @@ import { resolveExecutorCredentialToken } from '@/executor/utils/credential-toke
 import { executeTool } from '@/tools'
 
 /**
- * A person's OAuth connection is used directly (a tool call, browsing a service's options,
- * connecting a knowledge base) only by its credential members: a workspace admin's derived
- * credential admin role manages the connection but does not let them act through it from Chat,
- * an outside AI client or an API key. Sim's own app, workflows, and every non-OAuth credential
- * keep the derived admin rule.
+ * A person's OAuth connection is used directly (a tool or model call outside a workflow, from Chat
+ * or the tool API) only by its credential members: a workspace admin's derived credential admin
+ * role manages the connection and sets it up in workflows, but does not let them act through it.
+ * Setting it up, workflows, and every non-OAuth credential keep the derived admin rule.
  */
 const ownerId = generateId()
 const adminId = generateId()
@@ -62,7 +59,7 @@ const aiClientPrincipal = (userId: string) =>
 const apiKeyPrincipal = (userId: string) => createPersonalApiKeyPrincipal({ userId })
 const sessionPrincipal = (userId: string) => createSessionPrincipal({ userId })
 
-/** Every caller that uses connections only directly. */
+/** Callers outside Sim's own app. */
 const directCallers = [
   ['Chat', chatPrincipal],
   ['an outside AI client', aiClientPrincipal],
@@ -251,27 +248,6 @@ describe('direct credential use', () => {
     ).rejects.toThrow(NOT_A_CONNECTION_MEMBER)
   })
 
-  it("refuses browsing a service's options with the connection, except in Sim's own app", async () => {
-    const browse = (principal: Parameters<typeof authorizeSelectorCredential>[0]['principal']) =>
-      authorizeSelectorCredential({
-        principal,
-        context: { oauthCredential: oauthCredentialId },
-        scope: { kind: 'workspace', workspaceId },
-        workspaceId,
-        policy: { kind: 'stored', field: 'oauthCredential', serviceIds: ['airtable'] },
-        protectedValues: createSelectorProtectedValues(),
-        references: new Map(),
-      })
-    for (const [, principal] of directCallers) {
-      await expect(browse(principal(adminId))).rejects.toBeInstanceOf(
-        SelectorConnectionUnavailableError
-      )
-    }
-    await expect(browse(sessionPrincipal(adminId))).resolves.toMatchObject({
-      suppliedId: oauthCredentialId,
-    })
-  })
-
   it("still resolves the teammate's token for the admin in a workflow", async () => {
     const workflow = await resolveCredentialAccessToken({
       requestId: 'workflow-use',
@@ -282,11 +258,33 @@ describe('direct credential use', () => {
     expect(workflow.ok && workflow.token.accessToken).toBe('owner-airtable-token')
   })
 
-  it("lists the teammate's connection to every caller, so an API key can still bind it into a workflow", async () => {
+  it('keeps the admin rule for setting the connection up, from every caller', async () => {
+    const browse = (principal: Parameters<typeof authorizeSelectorCredential>[0]['principal']) =>
+      authorizeSelectorCredential({
+        principal,
+        context: { oauthCredential: oauthCredentialId },
+        scope: { kind: 'workspace', workspaceId },
+        workspaceId,
+        policy: { kind: 'stored', field: 'oauthCredential', serviceIds: ['airtable'] },
+        protectedValues: createSelectorProtectedValues(),
+        references: new Map(),
+      })
+    const attach = (principal: Principal) =>
+      requireConnectorCredential({
+        principal,
+        credentialId: oauthCredentialId,
+        scope: { kind: 'workspace', workspaceId },
+        actingUserId: adminId,
+        requestId: 'direct-use',
+      })
     for (const [, principal] of [...directCallers, ['Sim', sessionPrincipal] as const]) {
       expect(await visibleIds(principal(adminId))).toEqual(
         [oauthCredentialId, serviceAccountCredentialId].sort()
       )
+      await expect(browse(principal(adminId))).resolves.toMatchObject({
+        suppliedId: oauthCredentialId,
+      })
+      await expect(attach(principal(adminId))).resolves.toMatchObject({ id: oauthCredentialId })
     }
     await expect(
       bindCredentialKey.execute({
@@ -301,26 +299,6 @@ describe('direct credential use', () => {
       (await getAccessibleOAuthCredentials(workspaceId, userId)).map((row) => row.id).sort()
     expect(await usableIds(adminId)).toEqual([serviceAccountCredentialId])
     expect(await usableIds(ownerId)).toEqual([oauthCredentialId, serviceAccountCredentialId].sort())
-  })
-
-  it("refuses a direct caller attaching the teammate's connection to a knowledge connector, outside a workflow run", async () => {
-    const attach = (principal: Principal) =>
-      requireConnectorCredential({
-        principal,
-        credentialId: oauthCredentialId,
-        scope: { kind: 'workspace', workspaceId },
-        actingUserId: adminId,
-        requestId: 'direct-use',
-      })
-    for (const [, principal] of directCallers) {
-      await expect(attach(principal(adminId))).rejects.toThrow('not available to you')
-    }
-    await expect(attach(sessionPrincipal(adminId))).resolves.toMatchObject({
-      id: oauthCredentialId,
-    })
-    await expect(
-      runWorkflowOutsideContentDelivery(() => attach(apiKeyPrincipal(adminId)))
-    ).resolves.toMatchObject({ id: oauthCredentialId })
   })
 
   it("names the direct caller's kind in the audit entry for the token it used", async () => {

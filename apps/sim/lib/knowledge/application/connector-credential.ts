@@ -5,12 +5,7 @@ import {
   resourceScopeFromOwner,
   sameResourceScope,
 } from '@/lib/core/resource-scope'
-import {
-  canUseCredential,
-  canUseCredentialDirectly,
-  getCredentialActorContext,
-  usesCredentialsDirectly,
-} from '@/lib/credentials/access'
+import { canUseCredential, getCredentialActorContext } from '@/lib/credentials/access'
 import { authorizeOrganizationCredentialUse } from '@/lib/credentials/application/organization-credentials'
 import type { CredentialRow } from '@/lib/credentials/queries'
 
@@ -33,13 +28,10 @@ export async function requireConnectorCredential(input: {
   }
 
   const access = await getCredentialActorContext(input.credentialId, input.actingUserId)
-  const canUse = usesCredentialsDirectly(input.principal)
-    ? canUseCredentialDirectly
-    : canUseCredential
   if (
     !access.credential ||
     !sameResourceScope(resourceScopeFromOwner(access.credential), input.scope) ||
-    !canUse(access)
+    !canUseCredential(access)
   ) {
     throw new OrchestrationError(
       'validation',

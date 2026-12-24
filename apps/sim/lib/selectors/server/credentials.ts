@@ -6,7 +6,6 @@ import {
   authorizeCredentialUseForAuth,
   type CredentialAccessResult,
 } from '@/lib/auth/credential-access'
-import { usesCredentialsDirectly } from '@/lib/credentials/access'
 import {
   authorizeOrganizationCredentialUse,
   resolveOrganizationCredentialTokenBundle,
@@ -164,7 +163,6 @@ export async function authorizeSelectorCredential(input: {
       credentialId: suppliedId,
       ...(input.scope.kind === 'workflow' ? { workflowId: input.scope.workflowId } : {}),
       ...(input.scope.kind === 'workspace' ? { workspaceId: input.workspaceId } : {}),
-      direct: usesCredentialsDirectly(input.principal),
     }
   )
   if (!access.ok || access.workspaceId !== input.workspaceId) {

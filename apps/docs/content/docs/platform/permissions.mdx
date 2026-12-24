@@ -125,12 +125,7 @@ Shared OAuth connections, service accounts, and workspace secrets have two crede
 
 Creators administer their credentials. Workspace Admins inherit Admin access to every shared credential; those inherited roles cannot be demoted in the credential's member list. Read and Write workspace members need an active credential grant to use a shared credential. Pending or revoked grants do not authorize use.
 
-Only its credential members use an OAuth connection directly. An OAuth connection is someone's own login, so a workspace Admin's inherited role lets them manage it, or add themselves as a member, but not act through it. Direct use means:
-
-- Running a tool with it through the API, from any caller.
-- Chat (including a **Sim Chat** block), the CLI, an AI client connected to Sim, or a personal API key calling a tool, browsing a service's options, or connecting or editing a knowledge base connector with it.
-
-Admins still see every shared connection in lists and can use any of them when they set up workflows, in Sim or through the API. Workflows, including ones Chat builds or runs, use their connections under the roles above. Service accounts and workspace secrets follow the roles above everywhere.
+Only its credential members can run tools with an OAuth connection outside a workflow: from Chat (including a **Sim Chat** block), the CLI, an AI client connected to Sim, or the API. An OAuth connection is someone's own login, so a workspace Admin's inherited role lets them manage it, add themselves as a member, or set it up in workflows and knowledge bases, but not act through it directly. Workflows, including ones Chat builds or runs, use their connections under the roles above. Service accounts and workspace secrets follow the roles above everywhere.
 
 For workspace secrets, Admin authority also allows revealing the value. A Credential Member can reveal it only when **Show value in logs and Chat** is enabled. Personal secrets do not inherit workspace Admin access. Among values a run may use, a workspace secret takes precedence over a personal secret with the same name; an inaccessible workspace value does not shadow an authorized personal value.
 
