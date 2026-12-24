@@ -542,9 +542,7 @@ export function McpServerFormModal({
       })
 
       if (!connectionResult.success && !connectionResult.authRequired) {
-        setSubmitError(
-          connectionResult.error || 'Connection test failed. Check the URL and try again.'
-        )
+        setSubmitError(connectionResult.error || "Couldn't connect to this URL")
         return
       }
 
@@ -606,9 +604,7 @@ export function McpServerFormModal({
       })
 
       if (!connectionResult.success && !connectionResult.authRequired) {
-        setSubmitError(
-          connectionResult.error || 'Connection test failed. Check the URL and try again.'
-        )
+        setSubmitError(connectionResult.error || "Couldn't connect to this URL")
         return
       }
 
