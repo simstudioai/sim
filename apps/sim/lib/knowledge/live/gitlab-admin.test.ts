@@ -74,13 +74,15 @@ const grant = groupToken({
   groupId: 'repository',
 })!
 const client = { json: vi.fn(), text: vi.fn(), bytes: vi.fn() }
+/** Counts tests, giving each its own organization so no group search refusal carries over. */
+let testIndex = 0
 const session = (
   config: Record<string, unknown> = source.config,
   emptyRetryUntil?: number,
   signal = AbortSignal.timeout(5000)
 ) =>
   createAdminGitLabSession({
-    owner: { organizationId: 'org' },
+    owner: { organizationId: `org-${testIndex}` },
     userId: 'reader',
     source: { ...source, config },
     token: 'admin-token',
@@ -103,6 +105,7 @@ const signalsOf = async <T>(run: () => Promise<T>) => {
 const file = { id: 'src/a.ts', container: '42', kind: 'code', revision: 'main' }
 
 beforeEach(() => {
+  testIndex += 1
   vi.resetAllMocks()
   knowledgeAccessScopeMockFns.mockCreateUserKnowledgeAccessProvider.mockImplementation(() => ({
     get: mocks.access,
@@ -1114,6 +1117,136 @@ describe('administrator-managed GitLab group search with CSV permissions', () =>
       return { documents: [] }
     })
     await expect(groupSearch()).rejects.toThrow('Slow down.')
+  })
+  describe('a collection whose group search GitLab refuses', () => {
+    /** Each search request's path and scope, in order. */
+    const searched: string[] = []
+    const groupWikiSearches = () =>
+      searched.filter((request) => request === '/api/v4/groups/7/search:wiki_blobs').length
+    /**
+     * GitLab answering every group search with nothing but refusing the group wiki search with
+     * `wikiStatus`, or every group search with a 400 when `badQuery`; a project's wiki holds a page.
+     */
+    const gitlab = async ({
+      wikiStatus = 400,
+      badQuery = false,
+      refusedScope = 'wiki_blobs',
+    } = {}) => {
+      const actual = await vi.importActual<typeof import('@/lib/knowledge/live/gitlab')>(
+        '@/lib/knowledge/live/gitlab'
+      )
+      mocks.search.mockImplementation(actual.searchGitLab)
+      searched.length = 0
+      client.json.mockImplementation(
+        async (path: string, options?: { query?: Record<string, string> }) => {
+          if (path === '/api/v4/groups/7') return { id: 7, full_path: 'team' }
+          if (path === '/api/v4/user') return tokenUser
+          if (!path.endsWith('/search')) return project
+          const scope = options?.query?.scope ?? ''
+          searched.push(`${path}:${scope}`)
+          if (path.startsWith('/api/v4/groups/')) {
+            if (badQuery) throw new NativeSearchError('unavailable', 'Refused', undefined, 400)
+            if (scope === refusedScope)
+              throw new NativeSearchError('unavailable', 'Refused', undefined, wikiStatus)
+            return []
+          }
+          return scope === 'wiki_blobs'
+            ? [{ project_id: 42, path: 'ops.md', filename: 'ops.md', data: 'atlas' }]
+            : []
+        }
+      )
+    }
+    const search = async (owner = { organizationId: `org-${testIndex}` }, query = 'atlas') =>
+      (
+        await createAdminGitLabSession({
+          owner,
+          userId: 'reader',
+          source: { ...source, config: groupConfig },
+          token: 'admin-token',
+          client,
+          signal: AbortSignal.timeout(5000),
+        })
+      ).search({ query, limit: 10, scopes: [] })
+    /** Two different questions, which a refusal of the backend's survives and a query's does not. */
+    const twoQuestions = async (owner?: { organizationId: string }) => {
+      await search(owner, 'atlas').catch(() => {})
+      await search(owner, 'orbit').catch(() => {})
+      searched.length = 0
+    }
+    const ids = (page: { documents: { kind?: string; id: string }[] }) =>
+      page.documents.map(({ kind, id }) => `${kind}:${id}`)
+
+    it('searches it project by project once a second question confirms it, finding the same results', async () => {
+      await gitlab()
+      const first = await search()
+      expect(groupWikiSearches()).toBe(1)
+      expect(ids(first)).toEqual(['wiki:ops.md'])
+      searched.length = 0
+      await search(undefined, 'orbit')
+      expect(groupWikiSearches()).toBe(1)
+      searched.length = 0
+      const next = await search()
+      expect(groupWikiSearches()).toBe(0)
+      expect(searched).toContain('/api/v4/projects/42/search:wiki_blobs')
+      expect(ids(next)).toEqual(ids(first))
+      expect(next.message).toContain('Some scopes require project-by-project search')
+    })
+    it('counts the query GitLab was sent, not the question around it', async () => {
+      await gitlab()
+      const sent = (question: string) =>
+        createAdminGitLabSession({
+          owner: { organizationId: `org-${testIndex}` },
+          userId: 'reader',
+          source: { ...source, config: groupConfig },
+          token: 'admin-token',
+          client,
+          signal: AbortSignal.timeout(5000),
+        }).then((session) =>
+          session.search({
+            query: question,
+            limit: 10,
+            scopes: [],
+            native: { provider: 'gitlab', query: 'atlas' },
+          })
+        )
+      await sent('first question')
+      await sent('second question')
+      searched.length = 0
+      await search()
+      expect(groupWikiSearches()).toBe(1)
+    })
+    it('asks the group again when only one question was refused, since that query may be at fault', async () => {
+      await gitlab()
+      await search()
+      await search()
+      searched.length = 0
+      await search()
+      expect(groupWikiSearches()).toBe(1)
+    })
+    it('asks the group again for issues, which basic search answers, so their refusal is the query’s', async () => {
+      await gitlab({ refusedScope: 'issues' })
+      await twoQuestions()
+      await search()
+      expect(searched).toContain('/api/v4/groups/7/search:issues')
+    })
+    it('asks the group again when no other collection answered, since the query may be at fault', async () => {
+      await gitlab({ badQuery: true })
+      await twoQuestions()
+      await search()
+      expect(groupWikiSearches()).toBe(1)
+    })
+    it.each([500, 429])('asks the group again after a %i', async (wikiStatus) => {
+      await gitlab({ wikiStatus })
+      await twoQuestions()
+      await search().catch(() => {})
+      expect(groupWikiSearches()).toBe(1)
+    })
+    it('asks the group again for another backend', async () => {
+      await gitlab()
+      await twoQuestions()
+      await search({ organizationId: `other-${testIndex}` })
+      expect(groupWikiSearches()).toBe(1)
+    })
   })
   describe('when no result holds every word', () => {
     const question = 'rotate the billing credentials runbook'
