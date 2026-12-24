@@ -705,6 +705,232 @@ describe('ascii-ellipsis', () => {
   })
 })
 
+describe('raw-colour', () => {
+  const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/files/files.tsx'
+
+  it('flags raw colours in arbitrary values and stock palette classes, behind variants too', () => {
+    const source = [
+      "const a = 'flex bg-[#fafafa] p-2'",
+      "const b = 'hover:text-[rgb(0,0,0)]'",
+      "const c = 'shadow-[inset_0_0_0_1px_#C3C3C3]'",
+      "const d = '[&_svg]:fill-[#000] [color:#fff]'",
+      "const e = cn('ring-2 ring-blue-500/50', active && 'md:text-gray-500!')",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'raw-colour')).toEqual([
+      'bg-[#fafafa]',
+      'hover:text-[rgb(0,0,0)]',
+      'shadow-[inset_0_0_0_1px_#C3C3C3]',
+      '[&_svg]:fill-[#000]',
+      '[color:#fff]',
+      'ring-blue-500/50',
+      'md:text-gray-500!',
+    ])
+  })
+
+  it('leaves tokens, black and white, ids and non-UI modules alone', () => {
+    const source = [
+      "const a = 'bg-[var(--surface-tint)] text-[var(--text-muted)] bg-black/50 text-white'",
+      "const b = 'grid-cols-[1fr_auto] w-[300px]'",
+      "const href = '#section-2'",
+      "const brand = '#33C482'",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'raw-colour')).toEqual([])
+    expect(hits('apps/sim/lib/x/colours.ts', "const a = 'bg-[#fff]'", 'raw-colour')).toEqual([])
+    expect(
+      hits('packages/emcn/src/components/badge/badge.tsx', "const a = 'bg-[#fff]'", 'raw-colour')
+    ).toEqual([])
+  })
+})
+
+describe('size-shorthand', () => {
+  const COMPONENT = 'apps/sim/components/ui/thing.tsx'
+
+  it('flags equal height and width under the same variants', () => {
+    const source = [
+      "const a = 'flex h-4 shrink-0 w-4'",
+      "const b = 'h-full min-h-0 w-full'",
+      "const c = '[&_[role=slider]]:h-4 [&_[role=slider]]:w-4'",
+      "const d = 'h-[30px] w-[30px]'",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'size-shorthand')).toEqual([
+      'h-4 w-4 → size-4',
+      'h-full w-full → size-full',
+      '[&_[role=slider]]:h-4 [&_[role=slider]]:w-4 → [&_[role=slider]]:size-4',
+      'h-[30px] w-[30px] → size-[30px]',
+    ])
+  })
+
+  it('leaves different values, different variants, viewport units and min/max sizes alone', () => {
+    const source = [
+      "const a = 'h-4 w-5'",
+      "const b = 'md:h-4 w-4'",
+      "const c = 'h-screen w-screen'",
+      "const d = 'min-h-full w-full'",
+      "const e = 'size-4'",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'size-shorthand')).toEqual([])
+  })
+})
+
+describe('overlay-z-index', () => {
+  const COMPONENT = 'apps/sim/components/ui/overlay.tsx'
+
+  it('flags a raw z-index on a fixed layer', () => {
+    const source = "const a = 'fixed inset-0 z-50'\nconst b = 'md:fixed z-[60]'"
+    expect(hits(COMPONENT, source, 'overlay-z-index')).toEqual(['z-50', 'z-[60]'])
+  })
+
+  it('leaves layer tokens and in-flow stacking alone', () => {
+    const source = [
+      "const a = 'fixed inset-0 z-[var(--z-modal)]'",
+      "const b = 'absolute top-0 z-10'",
+      "const c = 'relative z-30'",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'overlay-z-index')).toEqual([])
+  })
+})
+
+describe('native-title', () => {
+  it('flags title= on a DOM element, in the app and in emcn', () => {
+    const source = "const a = <div title={name}>{name}</div>\nconst b = <h2 title='x'>x</h2>"
+    expect(hits('apps/sim/components/ui/row.tsx', source, 'native-title')).toEqual([
+      '<div>',
+      '<h2>',
+    ])
+    expect(hits('packages/emcn/src/components/x/x.tsx', source, 'native-title')).toHaveLength(2)
+  })
+
+  it('leaves component props and elements whose title is their name alone', () => {
+    const source = [
+      "const a = <ChipModalHeader title='Delete key' />",
+      "const b = <iframe title='Preview' src={src} />",
+      "const c = <abbr title='Single sign-on'>SSO</abbr>",
+      'const d = <svg><title>Logo</title></svg>',
+    ].join('\n')
+    expect(hits('apps/sim/components/ui/row.tsx', source, 'native-title')).toEqual([])
+  })
+})
+
+describe('icon-only-label', () => {
+  const COMPONENT = 'apps/sim/components/ui/toolbar.tsx'
+
+  it('flags icon-only buttons and chips with no accessible name', () => {
+    const source = [
+      "const a = <Button variant='quiet' size='icon'><X /></Button>",
+      "const b = <Button size={'icon-sm'}><X /></Button>",
+      'const c = <Chip iconOnly leftIcon={X} />',
+      "const d = <ChipLink iconOnly href='/x' leftIcon={X} />",
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'icon-only-label')).toEqual([1, 2, 3, 4])
+  })
+
+  it('leaves labelled, spread, text-sized and iconOnly={false} controls alone', () => {
+    const source = [
+      "const a = <Button size='icon' aria-label='Close'><X /></Button>",
+      "const b = <Button size='icon' {...props}><X /></Button>",
+      "const c = <Button size='sm'>Save</Button>",
+      'const d = <Chip iconOnly={false}>Save</Chip>',
+      "const e = <Chip iconOnly aria-labelledby='x' leftIcon={X} />",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'icon-only-label')).toEqual([])
+  })
+})
+
+describe('toast-error-helper', () => {
+  const HOOK = 'apps/sim/hooks/queries/things.ts'
+
+  it("flags a hand-rolled toastError and a caught error's raw message", () => {
+    const source = [
+      "toast.error(\"Couldn't save\", { description: getUserFacingErrorMessage(error, '') })",
+      "toast.error(\"Couldn't save\", { description: getUserFacingErrorMessage(err, '') || undefined })",
+      'toast.error("Couldn\'t save", { description: error.message, duration: 5000 })',
+      'toast.error("Couldn\'t save", { description: saveError.message })',
+    ].join('\n')
+    expect(lines(HOOK, source, 'toast-error-helper')).toEqual([1, 2, 3, 4])
+  })
+
+  it('leaves a fallback, domain messages, toastError and the helper itself alone', () => {
+    const source = [
+      "toast.error(\"Couldn't save\", { description: getUserFacingErrorMessage(error, 'Try again') })",
+      'toast.error("Couldn\'t paste", { description: validation.message })',
+      'toastError("Couldn\'t save", error)',
+    ].join('\n')
+    expect(hits(HOOK, source, 'toast-error-helper')).toEqual([])
+    const helper =
+      "toast.error(title, { ...options, description: getUserFacingErrorMessage(error, '') })"
+    expect(hits('apps/sim/lib/api/client/error-toast.ts', helper, 'toast-error-helper')).toEqual([])
+  })
+})
+
+describe('ui-copy', () => {
+  const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/files/files.tsx'
+
+  it("flags error toast titles that do not open Couldn't, in every branch, anywhere in apps/sim", () => {
+    const source = [
+      "toast.error('Failed to save')",
+      "toastError('Something went wrong', error)",
+      "toast.error(partial ? \"Couldn't move some items\" : 'Move failed')",
+      'toast.error(`Error: ${message}`)',
+    ].join('\n')
+    expect(lines('apps/sim/hooks/queries/things.ts', source, 'ui-copy')).toEqual([1, 2, 3, 4])
+  })
+
+  it('flags failure wording, Enter and bare Search placeholders, question titles and Copied!', () => {
+    const source = [
+      "const a = <QueryLoadError fallback='Failed to load keys' />",
+      "const b = { label: 'Could not connect' }",
+      'const c = <p>Unable to reach the server</p>',
+      "const d = <ChipInput placeholder='Enter your name' />",
+      "const e = <SearchField placeholder='Search…' />",
+      "const f = { placeholder: 'Search tables' }",
+      "const g = <ChipConfirmModal title='Delete this key?' />",
+      'const h = <span>Copied!</span>',
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'ui-copy')).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
+  })
+
+  it('leaves the documented forms, log and error text, and non-UI modules alone', () => {
+    const source = [
+      'toastError("Couldn\'t rename chat", error)',
+      "toast.error(`Couldn't copy ${what}`)",
+      'toast.error(failure)',
+      "const a = <SearchField placeholder='Search tables…' />",
+      "const b = <ChipInput placeholder='you@company.com' />",
+      "logger.error('Failed to load keys', { error })",
+      "throw new Error('Could not parse')",
+      "const c = <ChipModalHeader title='Delete key' />",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'ui-copy')).toEqual([])
+    expect(hits('apps/sim/lib/x/y.ts', "const a = { label: 'Failed to x' }", 'ui-copy')).toEqual([])
+  })
+})
+
+describe('clipboard-direct', () => {
+  it('flags navigator.clipboard writes in apps/sim', () => {
+    const source = [
+      'await navigator.clipboard.writeText(id)',
+      'void navigator.clipboard.write([item])',
+    ].join('\n')
+    expect(lines('apps/sim/components/ui/copy.tsx', source, 'clipboard-direct')).toEqual([1, 2])
+  })
+
+  it('leaves reads, the emcn helper, scripts and tests alone', () => {
+    const write = 'await navigator.clipboard.writeText(id)'
+    expect(
+      hits(
+        'apps/sim/components/ui/paste.tsx',
+        'await navigator.clipboard.readText()',
+        'clipboard-direct'
+      )
+    ).toEqual([])
+    expect(
+      hits('packages/emcn/src/hooks/use-copy-to-clipboard.ts', write, 'clipboard-direct')
+    ).toEqual([])
+    expect(hits('apps/sim/scripts/test-people-e2e.ts', write, 'clipboard-direct')).toEqual([])
+    expect(hits('apps/sim/components/ui/copy.test.tsx', write, 'clipboard-direct')).toEqual([])
+  })
+})
+
 describe('baseline ratchet', () => {
   const EMPTY: CurrentCounts = {
     'relative-import': {},
@@ -720,6 +946,14 @@ describe('baseline ratchet', () => {
     'workspace-query-fanout': {},
     'inline-props': {},
     'ascii-ellipsis': {},
+    'raw-colour': {},
+    'size-shorthand': {},
+    'overlay-z-index': {},
+    'native-title': {},
+    'icon-only-label': {},
+    'toast-error-helper': {},
+    'ui-copy': {},
+    'clipboard-direct': {},
   }
   const counts = (partial: Partial<CurrentCounts>): CurrentCounts => ({ ...EMPTY, ...partial })
   const BASELINE: Baseline = { ...EMPTY, 'relative-import': { 'a.ts': 2, 'b.ts': 1 } }
@@ -821,7 +1055,7 @@ describe('baseline ratchet', () => {
   it('rejects an --init-rule that names no rule', () => {
     expect(nextBaseline(BASELINE, EMPTY, ['no-such-rule'])).toEqual({
       errors: [
-        '--init-rule no-such-rule: not a rule in this script (relative-import, text-size-literal, static-inline-style, api-db-import, bare-route-handler, log-message-tag, lru-cache-ceiling, v2-raw-response, non-barrel-reexport, route-audit, workspace-query-fanout, inline-props, ascii-ellipsis)',
+        '--init-rule no-such-rule: not a rule in this script (relative-import, text-size-literal, static-inline-style, api-db-import, bare-route-handler, log-message-tag, lru-cache-ceiling, v2-raw-response, non-barrel-reexport, route-audit, workspace-query-fanout, inline-props, ascii-ellipsis, raw-colour, size-shorthand, overlay-z-index, native-title, icon-only-label, toast-error-helper, ui-copy, clipboard-direct)',
       ],
     })
   })
