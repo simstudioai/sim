@@ -419,8 +419,8 @@ interface ResourceTableProps {
    */
   overlay?: ReactNode
   /**
-   * Sanctioned empty slot: one muted line where the first row would be, on the content edge
-   * (an empty list draws no select-all, so there is no checkbox lane to clear), rendered below
+   * Sanctioned empty slot: one muted line where the first row would be, under the first column's
+   * header (past the checkbox lane when the list is selectable), rendered below
    * the column headers when `rows` is empty. It never replaces the table region or the
    * headers — the chrome guarantee holds. Pass the copy
    * ("No tables yet"), a `ResourceNoResults`, or a `ResourceLoadError`.
@@ -658,7 +658,15 @@ const ResourceTable = memo(function ResourceTable({
                 ))}
           </div>
         </div>
-        {showEmptyState ? <EmptyLine inset='page'>{emptyState}</EmptyLine> : null}
+        {showEmptyState ? (
+          <EmptyLine
+            inset='page'
+            // Under the first column's header, past the checkbox lane (16px track + 16px gap).
+            className={cn(hasCheckbox && 'pl-12 md:pl-[calc(var(--spacing-page-inline)+2rem)]')}
+          >
+            {emptyState}
+          </EmptyLine>
+        ) : null}
         {hasMore && (
           <div ref={loadMoreRef} className='flex items-center justify-center py-3'>
             {isLoadingMore && <Spinner />}
