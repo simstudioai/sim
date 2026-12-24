@@ -1156,7 +1156,7 @@ describe('administrator-managed GitLab group search with CSV permissions', () =>
         }
       )
     }
-    const search = async (owner = { organizationId: `org-${testIndex}` }) =>
+    const search = async (owner = { organizationId: `org-${testIndex}` }, query = 'atlas') =>
       (
         await createAdminGitLabSession({
           owner,
@@ -1166,15 +1166,24 @@ describe('administrator-managed GitLab group search with CSV permissions', () =>
           client,
           signal: AbortSignal.timeout(5000),
         })
-      ).search({ query: 'atlas', limit: 10, scopes: [] })
+      ).search({ query, limit: 10, scopes: [] })
+    /** Two different questions, which a refusal of the backend's survives and a query's does not. */
+    const twoQuestions = async (owner?: { organizationId: string }) => {
+      await search(owner, 'atlas').catch(() => {})
+      await search(owner, 'orbit').catch(() => {})
+      searched.length = 0
+    }
     const ids = (page: { documents: { kind?: string; id: string }[] }) =>
       page.documents.map(({ kind, id }) => `${kind}:${id}`)
 
-    it('searches it project by project from the next search on, finding the same results', async () => {
+    it('searches it project by project once a second question confirms it, finding the same results', async () => {
       await gitlab()
       const first = await search()
       expect(groupWikiSearches()).toBe(1)
       expect(ids(first)).toEqual(['wiki:ops.md'])
+      searched.length = 0
+      await search(undefined, 'orbit')
+      expect(groupWikiSearches()).toBe(1)
       searched.length = 0
       const next = await search()
       expect(groupWikiSearches()).toBe(0)
@@ -1182,31 +1191,35 @@ describe('administrator-managed GitLab group search with CSV permissions', () =>
       expect(ids(next)).toEqual(ids(first))
       expect(next.message).toContain('Some scopes require project-by-project search')
     })
-    it('asks the group again for issues, which basic search answers, so their refusal is the query’s', async () => {
-      await gitlab({ refusedScope: 'issues' })
+    it('asks the group again when only one question was refused, since that query may be at fault', async () => {
+      await gitlab()
+      await search()
       await search()
       searched.length = 0
+      await search()
+      expect(groupWikiSearches()).toBe(1)
+    })
+    it('asks the group again for issues, which basic search answers, so their refusal is the query’s', async () => {
+      await gitlab({ refusedScope: 'issues' })
+      await twoQuestions()
       await search()
       expect(searched).toContain('/api/v4/groups/7/search:issues')
     })
     it('asks the group again when no other collection answered, since the query may be at fault', async () => {
       await gitlab({ badQuery: true })
-      await search()
-      searched.length = 0
+      await twoQuestions()
       await search()
       expect(groupWikiSearches()).toBe(1)
     })
     it.each([500, 429])('asks the group again after a %i', async (wikiStatus) => {
       await gitlab({ wikiStatus })
-      await search().catch(() => {})
-      searched.length = 0
+      await twoQuestions()
       await search().catch(() => {})
       expect(groupWikiSearches()).toBe(1)
     })
     it('asks the group again for another backend', async () => {
       await gitlab()
-      await search()
-      searched.length = 0
+      await twoQuestions()
       await search({ organizationId: `other-${testIndex}` })
       expect(groupWikiSearches()).toBe(1)
     })

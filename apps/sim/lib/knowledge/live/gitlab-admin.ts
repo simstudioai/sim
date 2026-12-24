@@ -968,11 +968,16 @@ const MOVED_GROUPS = new LRUCache<string, true>({ max: 10_000, ttl: 10 * 60 * 10
  * Collections whose group search a GitLab backend refused in the last hour, keyed
  * `${backend}:${kind}`. Group search of wikis, commits and code needs advanced search, so without
  * it every search would spend a refused request against the token's search rate limit before
- * searching the collection project by project; a remembered collection starts there instead. Once
- * an instance turns advanced search on, its group searches of these collections resume within the
- * hour, as with the fork option in `gitlab.ts`.
+ * searching the collection project by project; a confirmed collection starts there instead. A
+ * refusal is confirmed by a second, different query: the first records that query's hash, so one
+ * query GitLab rejects for itself is never taken for the backend's. Once an instance turns
+ * advanced search on, its group searches of these collections resume within the hour, as with the
+ * fork option in `gitlab.ts`.
  */
-const REFUSED_GROUP_SEARCH = new LRUCache<string, true>({ max: 1000, ttl: 60 * 60 * 1000 })
+const REFUSED_GROUP_SEARCH = new LRUCache<string, { query: string } | true>({
+  max: 1000,
+  ttl: 60 * 60 * 1000,
+})
 
 /** Collections whose group search only advanced search answers; any other refusal is the query's. */
 const ADVANCED_GROUP_SEARCH_KINDS: ReadonlySet<GitLabSearchKind> = new Set([
@@ -1621,7 +1626,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
         capped: false,
         positions: kinds.map((kind) => ({
           mode:
-            fallback(kind) || (!person && REFUSED_GROUP_SEARCH.has(refusedKey(kind)))
+            fallback(kind) || (!person && REFUSED_GROUP_SEARCH.get(refusedKey(kind)) === true)
               ? 'project'
               : 'group',
           projectIndex: 0,
@@ -1768,10 +1773,18 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
       failures.push(...errors.map(failureMessage))
       documents.push(...interleaveByRank(pages))
     }
-    // A collection answered on the same page shows the refusal was the backend's, not the query's.
-    // Person searches are left out: their commit search is refused for the filter, not the backend.
-    if (answered.size && !person)
-      for (const kind of refused) REFUSED_GROUP_SEARCH.set(refusedKey(kind), true)
+    // A collection answered on the same page shows the query reached GitLab; a second query's
+    // refusal confirms the backend's. Person searches are left out: their commit search is refused
+    // for the filter, not the backend.
+    if (answered.size && !person) {
+      const query = sha256Hex(search.query)
+      for (const kind of refused) {
+        const seen = REFUSED_GROUP_SEARCH.get(refusedKey(kind))
+        if (seen === undefined) REFUSED_GROUP_SEARCH.set(refusedKey(kind), { query })
+        else if (seen !== true && seen.query !== query)
+          REFUSED_GROUP_SEARCH.set(refusedKey(kind), true)
+      }
+    }
     // A rate limit or deadline with nothing found is the page's answer; otherwise it is partial.
     if (stopped !== undefined && !documents.length) throw stopped
     // Refused collections had their project searches first; only then is a failure the page's answer.

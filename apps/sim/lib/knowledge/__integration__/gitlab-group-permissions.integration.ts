@@ -633,15 +633,13 @@ describe('GitLab group Search permission boundary', () => {
       'issues'
     )
     // A refused fork option is left out for an hour, so the backend that accepts it goes first.
-    // Collections whose group search was refused beside an answered one start project by project
-    // on later searches, so their project results can share the page with the group's code.
     for (const backend of ['exact', 'advanced'] as const) {
       groupCode = backend
       try {
         const code = await search(ids.aliceId, undefined, undefined, 20, connector.id, 'all')
-        expect(code.results.map((row) => decodeLiveReference(row.documentId).kind)).toContain(
-          'code'
-        )
+        expect(code.results.map((row) => decodeLiveReference(row.documentId).kind)).toEqual([
+          'code',
+        ])
       } finally {
         groupCode = undefined
       }
