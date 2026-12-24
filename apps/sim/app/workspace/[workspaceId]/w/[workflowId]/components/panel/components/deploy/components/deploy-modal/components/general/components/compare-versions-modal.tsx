@@ -90,7 +90,7 @@ export function CompareVersionsModal({
   const isLoading =
     (base.kind === 'version' && baseQuery.isLoading) ||
     (target.kind === 'version' && targetQuery.isLoading)
-  const loadError = baseQuery.error ?? targetQuery.error
+  const failedRead = [baseQuery, targetQuery].find((query) => query.isError)
 
   return (
     <WorkflowComparisonModal
@@ -119,7 +119,7 @@ export function CompareVersionsModal({
       baseState={baseState}
       targetState={targetState}
       isLoading={isLoading}
-      error={loadError}
+      failedRead={failedRead}
       comparisonKey={`${sideToValue(base)}:${sideToValue(target)}`}
     />
   )

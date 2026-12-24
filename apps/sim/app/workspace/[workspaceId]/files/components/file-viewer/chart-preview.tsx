@@ -2,9 +2,9 @@
 
 import { useMemo } from 'react'
 import { cn } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
 import { toRecord } from '@sim/utils/object'
 import { EChartsView } from '@/components/charts/echarts-view'
+import { QueryLoadError } from '@/components/resource-states'
 import { buildChartRenderOption, horizontalBarChartHeight } from '@/lib/charts/option'
 import {
   CHART_ROWS_DEFAULT,
@@ -48,17 +48,19 @@ export function ChartPreview({ content, workspaceId, isStreaming = false }: Char
   }, [spec, tableSource, rowsQuery.data, tableQuery.data])
 
   if (parseError && isStreaming) return <PreviewLoadingFrame className='h-full flex-1' />
-  const error =
-    parseError ??
-    (tableSource && (rowsQuery.isError || tableQuery.isError)
-      ? getErrorMessage(rowsQuery.error ?? tableQuery.error, "Couldn't read table")
-      : null)
-  if (error)
+  const failedRead = tableSource
+    ? [rowsQuery, tableQuery].find((query) => query.isError)
+    : undefined
+  if (parseError || failedRead)
     return (
       <div className='min-h-0 flex-1 overflow-auto p-6'>
-        <p role='alert' className='mb-3 text-caption text-[var(--text-error)]'>
-          {error}
-        </p>
+        {parseError ? (
+          <p role='alert' className='mb-3 text-caption text-[var(--text-error)]'>
+            {parseError}
+          </p>
+        ) : (
+          failedRead && <QueryLoadError query={failedRead} fallback="Couldn't read table" />
+        )}
         <pre className='overflow-auto font-mono text-control whitespace-pre-wrap text-[var(--text-primary)]'>
           {content}
         </pre>

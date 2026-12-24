@@ -3618,7 +3618,9 @@ try {
               frame().getByText('This workspace is unavailable', { exact: true })
             ).toBeVisible()
           else
-            await expect(frame().getByText("Couldn't check access", { exact: true })).toBeVisible()
+            await expect(
+              frame().getByRole('button', { name: 'Try again', exact: true })
+            ).toBeVisible()
           await expect(frame().getByRole('textbox', { name: 'Message', exact: true })).toHaveCount(
             0
           )
@@ -3641,7 +3643,7 @@ try {
     })
     try {
       await navigate(`${base.origin}/extension/${alphaId}`)
-      await expect(frame().getByText("Couldn't check access", { exact: true })).toBeVisible()
+      await expect(frame().getByRole('button', { name: 'Try again', exact: true })).toBeVisible()
       await expect(frame().getByRole('textbox', { name: 'Message', exact: true })).toHaveCount(0)
       await screenshot('permission-policy-initial-outage')
     } finally {
