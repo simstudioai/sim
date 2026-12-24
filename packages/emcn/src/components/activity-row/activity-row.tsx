@@ -7,7 +7,7 @@ import { focusRingClass } from '../chip/chrome'
 import { OverflowText } from '../overflow-text/overflow-text'
 
 interface ActivityRowBaseProps {
-  /** The mark on the title's line, an icon or a logo: 24px, or 16px at `regular` and `compact` density. */
+  /** The mark centered on the title's line: an icon or a logo, a bare 16px mark at every density. */
   leading?: ReactNode
   /** A string fades when clipped; a node renders as given, on one line. */
   title: ReactNode
@@ -19,10 +19,9 @@ interface ActivityRowBaseProps {
   disabled?: boolean
   /**
    * `comfortable` (the default) for a list of resources (a settings list, a gallery of
-   * sources): a 56px row, its title 13/18 regular over a 12/18 detail, and its `leading` a 24px
-   * mark in a 32px slot. `regular` for lines of activity: a 13/18 medium title over a 12/16
-   * detail and a 16px mark. `compact` is the resource row on one 40px line, for a dense list of
-   * toggles.
+   * sources): a 56px row, its title 13/18 regular over a 12/18 detail. `regular` for lines of
+   * activity: a 13/18 medium title over a 12/16 detail. `compact` is the resource row on one 40px
+   * line, for a dense list of toggles.
    * @default 'comfortable'
    */
   density?: 'regular' | 'comfortable' | 'compact'
@@ -128,12 +127,8 @@ export function ActivityRow({
         {leading != null && (
           <span
             className={cn(
-              'flex shrink-0 items-center justify-center text-[var(--text-icon)]',
-              density === 'comfortable'
-                ? 'size-8 [&>img]:size-6 [&>svg]:size-6'
-                : density === 'compact'
-                  ? 'h-4.5 min-w-4 [&>img]:size-4 [&>svg]:size-4'
-                  : 'h-5 min-w-4 [&>img]:size-4 [&>svg]:size-4'
+              'flex min-w-4 shrink-0 items-center justify-center text-[var(--text-icon)] [&>img]:size-4 [&>svg]:size-4',
+              resource ? 'h-4.5' : 'h-5'
             )}
           >
             {leading}

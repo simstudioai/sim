@@ -35,15 +35,7 @@ export function KeyRow({
   expiresAt,
 }: KeyRowProps) {
   const caption = formatKeyCaption({ createdAt, lastUsed, expiresAt })
-  const keyLine = (
-    <span className='flex min-w-0 items-center gap-1'>
-      {displayKey && <span className='shrink-0 whitespace-nowrap'>{displayKey}</span>}
-      <span className='min-w-0 truncate'>
-        {displayKey && '\u00b7 '}
-        {caption}
-      </span>
-    </span>
-  )
+  const keyLine = displayKey ? `${displayKey} \u00b7 ${caption}` : caption
   return (
     <ActivityRow
       readOnly
