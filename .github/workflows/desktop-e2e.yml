@@ -20,7 +20,6 @@ on:
       - 'apps/sim/stores/chat-panel/**'
       - 'apps/sim/stores/constants.ts'
       - 'apps/sim/lib/browser-agent/transport.ts'
-      - 'apps/sim/lib/core/utils/separator-keys.ts'
       - 'apps/sim/scripts/fixtures/chat-panel.tsx'
       - 'apps/sim/scripts/fixtures/browser-visual.tsx'
       - 'apps/sim/app/workspace/**/resource-registry/browser-tab-icon.tsx'
