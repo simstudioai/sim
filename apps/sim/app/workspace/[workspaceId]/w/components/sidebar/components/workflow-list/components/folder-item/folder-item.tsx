@@ -78,10 +78,10 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
     onMoveSelection,
   } = useSidebarListContext()
   const router = useRouter()
-  const updateFolderMutation = useUpdateFolder()
+  const { mutate: updateFolder, mutateAsync: updateFolderAsync } = useUpdateFolder()
   const createWorkflowMutation = useCreateWorkflow()
   const createWorkflowMutate = createWorkflowMutation.mutate
-  const createFolderMutation = useCreateFolder()
+  const { mutateAsync: createFolder, isPending: isCreatingFolder } = useCreateFolder()
   const { hasEditRole, hasAdminRole, editPausedReason } = useUserPermissionsContext()
   const selectedFolders = useFolderStore((state) => state.selectedFolders)
   const isSelected = selectedFolders.has(folder.id)
@@ -191,7 +191,7 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
        * `use-folder-operations`, which already names through this helper.
        */
       const name = await generateSubfolderName(workspaceId, folder.id)
-      const result = await createFolderMutation.mutateAsync({
+      const result = await createFolder({
         workspaceId,
         name,
         parentId: folder.id,
@@ -207,7 +207,7 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
       logger.error('Failed to create folder:', error)
       toastError("Couldn't create folder", error)
     }
-  }, [createFolderMutation, workspaceId, folder.id, effectiveLocked, expandFolder])
+  }, [createFolder, workspaceId, folder.id, effectiveLocked, expandFolder])
 
   const handleCopyId = useCallback(() => copyRecordId(folder.id), [folder.id])
 
@@ -225,12 +225,12 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
 
   const handleToggleLock = useCallback(() => {
     if (inheritedFolderLocked) return
-    updateFolderMutation.mutate({
+    updateFolder({
       workspaceId,
       id: folder.id,
       updates: { locked: !folder.locked },
     })
-  }, [folder.id, folder.locked, inheritedFolderLocked, updateFolderMutation, workspaceId])
+  }, [folder.id, folder.locked, inheritedFolderLocked, updateFolder, workspaceId])
 
   const onDragStart = useCallback(
     (e: React.DragEvent) => {
@@ -367,7 +367,7 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
     submitRename,
     handleKeyDown: handleRenameKeyDown,
   } = useInlineRename({
-    onSave: (id, name) => updateFolderMutation.mutateAsync({ workspaceId, id, updates: { name } }),
+    onSave: (id, name) => updateFolderAsync({ workspaceId, id, updates: { name } }),
   })
   const isEditing = editingId !== null
   const handleStartEdit = useCallback(
@@ -629,7 +629,7 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
         showExport
         disableRename={effectiveLocked}
         disableCreate={effectiveLocked || createWorkflowMutation.isPending}
-        disableCreateFolder={effectiveLocked || createFolderMutation.isPending}
+        disableCreateFolder={effectiveLocked || isCreatingFolder}
         disableDuplicate={isDuplicatingSelection || !hasExportableContent || !canDuplicateSelection}
         disableExport={isExporting || !hasExportableContent}
         showDelete={hasEditRole}

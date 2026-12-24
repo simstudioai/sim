@@ -73,7 +73,7 @@ export const WorkflowItem = memo(function WorkflowItem({
     onMoveSelection,
   } = useSidebarListContext()
   const selectedWorkflows = useFolderStore((state) => state.selectedWorkflows)
-  const updateWorkflowMutation = useUpdateWorkflow()
+  const { mutate: updateWorkflow, mutateAsync: updateWorkflowAsync } = useUpdateWorkflow()
   const { hasEditRole, hasAdminRole, editPausedReason } = useUserPermissionsContext()
   const isSelected = selectedWorkflows.has(workflow.id)
 
@@ -191,12 +191,12 @@ export const WorkflowItem = memo(function WorkflowItem({
 
   const handleToggleLock = useCallback(() => {
     if (inheritedFolderLocked) return
-    updateWorkflowMutation.mutate({
+    updateWorkflow({
       workspaceId,
       workflowId: workflow.id,
       metadata: { locked: !workflow.locked },
     })
-  }, [updateWorkflowMutation, workflow.id, workflow.locked, inheritedFolderLocked, workspaceId])
+  }, [updateWorkflow, workflow.id, workflow.locked, inheritedFolderLocked, workspaceId])
 
   const isEditingRef = useRef(false)
   const dragGhostRef = useRef<HTMLElement | null>(null)
@@ -316,7 +316,7 @@ export const WorkflowItem = memo(function WorkflowItem({
     handleKeyDown,
   } = useInlineRename({
     onSave: (workflowId, name) =>
-      updateWorkflowMutation.mutateAsync({ workspaceId, workflowId, metadata: { name } }),
+      updateWorkflowAsync({ workspaceId, workflowId, metadata: { name } }),
   })
   const isEditing = editingId !== null
   const handleStartEdit = useCallback(
