@@ -78,7 +78,7 @@ export const DetailsPanel = forwardRef<HTMLDivElement, DetailsPanelProps>(
           inert={!open || props.inert}
           className={cn(
             'absolute top-0 right-0 bottom-0 z-[var(--z-dropdown)] w-full overflow-hidden border-l bg-[var(--bg)] transition-transform duration-200 ease-out motion-reduce:transition-none md:w-[var(--details-panel-width)]',
-            open ? 'translate-x-0 shadow-overlay' : 'translate-x-full',
+            open ? 'translate-x-0' : 'translate-x-full',
             className
           )}
           style={{ ...panelStyle, ...widthStyle }}

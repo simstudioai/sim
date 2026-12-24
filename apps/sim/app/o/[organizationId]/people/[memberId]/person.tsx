@@ -79,6 +79,7 @@ export function Person({ organizationId, memberId }: PersonProps) {
           <PersonDetails person={data.person} managerHref={profileHref} />
           <Section
             label='Direct reports'
+            bleed
             empty='No direct reports'
             actions={
               data.totalReports > data.reports.length && (

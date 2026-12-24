@@ -1,9 +1,10 @@
 'use client'
 
 import { Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import { EmptyLine } from '@sim/emcn'
+import { activityListClass, ActivityRow, Avatar, EmptyLine } from '@sim/emcn'
 import { RefreshCw, Upload, Users } from '@sim/emcn/icons'
 import dynamic from 'next/dynamic'
+import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { QueryLoadError } from '@/components/resource-states'
 import type { SettingsAction } from '@/components/settings/settings-header'
@@ -24,7 +25,8 @@ import {
 } from '@/app/o/[organizationId]/people/search-params'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
-import { usePeopleGraph } from '@/hooks/queries/people'
+import { usePeople, usePeopleGraph } from '@/hooks/queries/people'
+import { useIsMobile } from '@/hooks/use-is-mobile'
 
 const DirectorySyncModal = dynamic(() =>
   import('@/app/o/[organizationId]/people/directory-sync-modal').then(
@@ -42,24 +44,33 @@ interface PeopleProps {
  * People: the whole organization as one chart, opening on the viewer with their card open, as if
  * they had picked themself. Someone with no place in the chart opens on its top levels with no
  * card. Picking someone, by a click, a card's link or Enter in the search, does the same for them;
- * closing the card picks no one. The search lights everyone who matches and flies to the best match.
+ * closing the card picks no one. The search lights everyone who matches and flies to the best match;
+ * over a chart cut short, it lists the server's matches instead, so anyone further down is found.
+ * A phone opens on the chart with no card.
  */
 export function People({ organizationId }: PeopleProps) {
   const { viewer } = useOrganizationContext()
+  const router = useRouter()
   const routes = organizationRoutes(organizationId)
   const [{ focus, search, panel }, setView] = useQueryStates(peopleParsers, peopleUrlKeys)
   const [importOpen, setImportOpen] = useState(false)
   const graph = usePeopleGraph(organizationId)
   const data = readableData(graph)
-  const people = data?.people
+  // Someone with no name goes by their address, in the chart, its search and the card alike.
+  const people = useMemo(
+    () => data?.people.map((person) => (person.name ? person : { ...person, name: person.email })),
+    [data]
+  )
   const tree = useMemo(() => (people ? buildPeopleTree(people) : undefined), [people])
   const chart = useRef<PeopleWebHandle>(null)
   const card = useRef<HTMLDivElement>(null)
 
   // Until the viewer puts their own card away, arriving with no one named picks them, written
-  // into the URL in place so picking someone else and Back return to them.
+  // into the URL in place so picking someone else and Back return to them. A phone opens on the
+  // chart, since the card would cover it.
+  const isMobile = useIsMobile()
   const [putAway, setPutAway] = useState(false)
-  const viewerFocus = !focus && !putAway ? data?.viewerId : undefined
+  const viewerFocus = !focus && !putAway && !isMobile ? data?.viewerId : undefined
   useEffect(() => {
     if (viewerFocus) void setView({ focus: viewerFocus })
   }, [viewerFocus, setView])
@@ -67,11 +78,15 @@ export function People({ organizationId }: PeopleProps) {
   /** Who is picked; -1 for no one, or for someone the graph doesn't hold. */
   const focusIndex = (picked ? tree?.indexOf.get(picked) : undefined) ?? -1
 
-  const query = useDeferredValue(search)
+  const query = useDeferredValue(search).trim()
   const matches = useMemo(
-    () => (people && query.trim() ? searchPeopleWeb(people, query) : NO_MATCHES),
+    () => (people && query ? searchPeopleWeb(people, query) : NO_MATCHES),
     [people, query]
   )
+  // A chart cut short can't hold everyone, so its search asks the server, which finds anyone.
+  const searchesServer = Boolean(data?.truncated && query)
+  const found = usePeople(organizationId, query, { enabled: searchesServer })
+  const serverMatches = searchesServer ? found.data?.pages[0]?.people : undefined
 
   const pick = (memberId: string) =>
     void setView({ focus: memberId, search: null }, { history: 'push' })
@@ -83,6 +98,13 @@ export function People({ organizationId }: PeopleProps) {
     void setView({ focus: null }, { history: 'push' })
   }
   const pickFirstMatch = () => {
+    if (searchesServer) {
+      const first = serverMatches?.[0]
+      if (!first) return
+      if (tree?.indexOf.has(first.memberId)) pick(first.memberId)
+      else router.push(profileHref(first.memberId))
+      return
+    }
     const best = matches[0]
     if (best === undefined || !people) return
     if (best === focusIndex) {
@@ -120,9 +142,10 @@ export function People({ organizationId }: PeopleProps) {
           placeholder: 'Search people…',
         }}
         aside={
-          search.trim() &&
-          people && (
-            <span role='status' className='text-sm whitespace-nowrap text-[var(--text-muted)]'>
+          query &&
+          people &&
+          !searchesServer && (
+            <span role='status' className='sr-only'>
               {matches.length
                 ? `${matches.length.toLocaleString()} ${matches.length === 1 ? 'person' : 'people'}`
                 : 'No matching people'}
@@ -134,11 +157,44 @@ export function People({ organizationId }: PeopleProps) {
       {graph.error && <QueryLoadError query={graph} fallback="Couldn't load people" />}
       {data?.truncated && (
         <p className='shrink-0 px-4 pb-2 text-sm text-[var(--text-muted)] md:px-page-inline'>
-          Showing the top {PEOPLE_GRAPH_MAX_PEOPLE.toLocaleString()} people by reporting level;
-          people further down aren't in the chart or its search
+          The chart shows the top {PEOPLE_GRAPH_MAX_PEOPLE.toLocaleString()} people by reporting
+          level; search finds everyone
         </p>
       )}
-      {people && tree ? (
+      {searchesServer ? (
+        <div className='min-h-0 flex-1 overflow-y-auto px-4 pb-4 md:px-page-inline'>
+          {found.error ? (
+            <QueryLoadError query={found} fallback="Couldn't search people" />
+          ) : serverMatches?.length === 0 ? (
+            <EmptyLine>No matching people</EmptyLine>
+          ) : serverMatches ? (
+            <ul className={activityListClass}>
+              {serverMatches.map((person) => (
+                <ActivityRow
+                  key={person.memberId}
+                  href={
+                    tree?.indexOf.has(person.memberId)
+                      ? pickHref(person.memberId)
+                      : profileHref(person.memberId)
+                  }
+                  leading={
+                    <Avatar
+                      size='sm'
+                      name={person.name || person.email}
+                      src={person.image}
+                      aria-hidden
+                    />
+                  }
+                  title={person.name || person.email}
+                  detail={person.title || person.email}
+                />
+              ))}
+            </ul>
+          ) : (
+            <LoadingStatus>Searching people…</LoadingStatus>
+          )}
+        </div>
+      ) : people && tree ? (
         people.length ? (
           <div className='relative flex min-h-0 flex-1'>
             {/* The card comes first so its box is in place when the chart frames people clear of it. */}

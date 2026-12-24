@@ -62,7 +62,7 @@ const LEGIBLE_ZOOM = 0.75
 const PEOPLE_ZOOM = 0.55
 /** The most people drawn as elements at once; past it, those farthest from the centre stay dots. */
 const MAX_PEOPLE = 240
-/** Reports and matches drawn as people whatever the zoom, so a focus always reads. */
+/** Reports drawn as people whatever the zoom, so a focus always reads. */
 const MAX_NAMED = 60
 /** The room kept around a framed team, for its names. */
 const MARGIN = WIDTH_SM
@@ -252,10 +252,11 @@ function createWebView(
     context.stroke()
 
     // Who is drawn as an element, placed as a map places its labels: the person picked and the
-    // person walked to, then matches, then the anchors, then, zoomed in with no search, everyone in
-    // view nearest the centre first. Someone whose avatar would land on an avatar or a name already
-    // placed stays a dot, and a name with no room stays quiet until its person is hovered or
-    // focused. A lead's name sits under their avatar; a list row's beside it.
+    // person walked to, then matches, then the anchors, then, zoomed in, everyone in view nearest
+    // the centre first. Someone whose avatar would land on an avatar or a name already placed stays
+    // a dot, and a name with no room stays quiet until its person is hovered or focused; a match
+    // zoomed in enough to read is never either. A lead's name sits under their avatar; a list
+    // row's beside it.
     const screenX = (index: number) => (x[index] - camera.x) * zoom + width / 2
     const screenY = (index: number) => (y[index] - camera.y) * zoom + height / 2
     const marks: number[] = []
@@ -282,8 +283,9 @@ function createWebView(
       const centerY = screenY(index)
       const half = (focused && !row ? FOCUS_MARK : MARK) / 2
       const mark = [centerX - half, centerY - half, centerX + half, centerY + half] as const
-      if (!focused && index !== walkTarget && (hits(marks, ...mark) || hits(labels, ...mark)))
-        return
+      // A match close enough to read is always drawn, so a search never leaves its matches as dots.
+      const kept = focused || index === walkTarget || (matched.has(index) && zoom >= PEOPLE_ZOOM)
+      if (!kept && (hits(marks, ...mark) || hits(labels, ...mark))) return
       named[index] = 1
       next.push(index)
       marks.push(...mark)
@@ -306,14 +308,14 @@ function createWebView(
           (layout.folded[index] ? GAP_ITEM + NAME_LEADING : 0)
         box = [centerX - reach, labelTop, centerX + reach, labelTop + labelHeight]
       }
-      if (!focused && (hits(labels, ...box) || hits(marks, ...box))) quiet[index] = 1
+      if (!kept && (hits(labels, ...box) || hits(marks, ...box))) quiet[index] = 1
       else labels.push(...box)
     }
     name(focusIndex)
     name(walkTarget)
-    for (const index of matches.slice(0, MAX_NAMED)) if (inView(index, MARGIN)) name(index)
+    for (const index of matches) if (inView(index, MARGIN)) name(index)
     for (const index of anchors) if (inView(index, MARGIN)) name(index)
-    if (zoom >= PEOPLE_ZOOM && !matches.length) {
+    if (zoom >= PEOPLE_ZOOM) {
       const distance = (index: number) => (x[index] - camera.x) ** 2 + (y[index] - camera.y) ** 2
       const near: number[] = []
       for (let index = 0; index < count; index++)
@@ -756,7 +758,8 @@ interface PersonNodeProps {
   row: boolean
   /** People folded under this lead, shown as a headcount. */
   hidden: number
-  lit: boolean
+  /** A search match, highlighted. */
+  matched: boolean
   nodeRef: RefCallback<HTMLButtonElement>
   onSelect: (memberId: string) => void
   onWalk: (key: string, index: number) => boolean
@@ -769,7 +772,7 @@ const PersonNode = memo(function PersonNode({
   focused,
   row,
   hidden,
-  lit,
+  matched,
   nodeRef,
   onSelect,
   onWalk,
@@ -813,9 +816,12 @@ const PersonNode = memo(function PersonNode({
       >
         <span
           className={cn(
-            'flex max-w-full min-w-0 justify-center rounded-md bg-[var(--bg)] group-hover:text-[var(--text-primary)]',
+            'flex max-w-full min-w-0 justify-center rounded-md group-hover:text-[var(--text-primary)]',
             focused ? 'text-sm' : 'text-caption',
-            lit ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'
+            focused || matched ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]',
+            matched
+              ? '-mx-1 px-1 [background:linear-gradient(var(--selection-muted),var(--selection-muted)),var(--bg)]'
+              : 'bg-[var(--bg)]'
           )}
         >
           <OverflowText label={person.name} focusTarget='nearest-interactive' />
@@ -963,7 +969,7 @@ export function PeopleWeb({
             focused={index === focusIndex}
             row={layout.listed[index] === 1}
             hidden={layout.folded[index]}
-            lit={index === focusIndex || state.matched.has(index)}
+            matched={state.matched.has(index)}
             nodeRef={attacherOf(index)}
             onSelect={onSelect}
             onWalk={walk}
