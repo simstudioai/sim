@@ -32,12 +32,5 @@ export {
 } from './controls'
 export { AuthIcon } from './icons'
 export type { AuthButtonProps, AuthLinkButtonProps } from './primitives'
-export {
-  AuthButton,
-  AuthLabel,
-  AuthLinkButton,
-  AuthLoader,
-  AuthTag,
-  AuthTextLink,
-} from './primitives'
+export { AuthButton, AuthLabel, AuthLinkButton, AuthTag, AuthTextLink } from './primitives'
 export { AuthGithubIcon, AuthGoogleIcon, AuthMicrosoftIcon } from './provider-icons'
