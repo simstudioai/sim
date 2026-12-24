@@ -1,0 +1,236 @@
+/**
+ * Disconnecting everyone's accounts while removing a Search source, against real Postgres: which
+ * accounts belong to a source, and that nothing else is touched.
+ */
+import type { SessionPrincipal } from '@sim/auth/principal'
+import { db } from '@sim/db'
+import { auditLog, credential, mcpServers, member, user } from '@sim/db/schema'
+import { generateId } from '@sim/utils/id'
+import { and, eq, inArray } from 'drizzle-orm'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+
+vi.hoisted(() => {
+  Object.assign(process.env, {
+    JIRA_CLIENT_ID: 'source-accounts-fixture-client',
+    JIRA_CLIENT_SECRET: 'source-accounts-fixture-client-secret',
+    GOOGLE_CLIENT_ID: 'source-accounts-google-fixture-client',
+    GOOGLE_CLIENT_SECRET: 'source-accounts-google-fixture-secret',
+    SALESFORCE_CLIENT_ID: 'source-accounts-salesforce-fixture-client',
+    SALESFORCE_CLIENT_SECRET: 'source-accounts-salesforce-fixture-secret',
+    HUBSPOT_MCP_CLIENT_ID: 'fixture-shared-client',
+    HUBSPOT_MCP_CLIENT_SECRET: 'fixture-shared-secret',
+  })
+})
+
+import {
+  credentialId,
+  enrollmentId,
+  groupId,
+  jiraCredentialId,
+  organizationId,
+  otherCredentialId,
+  otherOrganizationId,
+  ownerId as memberId,
+  principal as memberSession,
+  registerToolPermissionsFixture,
+  secondCredentialId,
+} from '@/lib/assistant-actions/tool-permissions.test-helpers'
+import { createManagedMcpConnector } from '@/lib/credential-groups/managed-mcp-service'
+import {
+  approveSearchIntegration,
+  readSearchIntegrationAccounts,
+} from '@/ee/sim-search/application/search-integrations'
+
+registerToolPermissionsFixture()
+
+const adminId = generateId()
+const admin: SessionPrincipal = { kind: 'session', userId: adminId, sessionId: generateId() }
+const gmailIds = [credentialId, secondCredentialId, otherCredentialId]
+
+const people = async (connectorType: string) =>
+  (
+    await readSearchIntegrationAccounts.execute({
+      principal: admin,
+      input: { organizationId, connectorType },
+    })
+  ).people
+
+const remove = (connectorType: string, disconnectAccounts?: boolean) =>
+  approveSearchIntegration.execute({
+    principal: admin,
+    input: { organizationId, connectorType, approved: false, disconnectAccounts },
+  })
+
+const statuses = async (ids: string[]) =>
+  Object.fromEntries(
+    (
+      await db
+        .select({ id: credential.id, status: credential.managedOauthStatus })
+        .from(credential)
+        .where(inArray(credential.id, ids))
+    ).map((row) => [row.id, row.status])
+  )
+
+const savedAccount = async (providerId: string, createdBy: string, organization: string) => {
+  const id = generateId()
+  await db.insert(credential).values({
+    id,
+    organizationId: organization,
+    createdBy,
+    type: 'service_account',
+    providerId,
+    displayName: 'Saved account fixture',
+    encryptedServiceAccountKey: 'fixture',
+  })
+  return id
+}
+
+const exists = async (id: string) =>
+  (await db.select({ id: credential.id }).from(credential).where(eq(credential.id, id))).length > 0
+
+describe('Search source accounts', () => {
+  beforeAll(async () => {
+    const now = new Date()
+    await db.insert(user).values({
+      id: adminId,
+      name: 'Source accounts admin',
+      email: `${adminId}@example.test`,
+      emailVerified: true,
+      createdAt: now,
+      updatedAt: now,
+    })
+    await db
+      .insert(member)
+      .values({ id: generateId(), userId: adminId, organizationId, role: 'owner' })
+  })
+
+  afterEach(async () => {
+    await db
+      .update(credential)
+      .set({ managedOauthStatus: 'active', revokedAt: null })
+      .where(inArray(credential.id, [...gmailIds, jiraCredentialId]))
+    await db.delete(credential).where(eq(credential.type, 'service_account'))
+    await db.delete(auditLog).where(eq(auditLog.actorId, adminId))
+  })
+
+  afterAll(async () => {
+    await db.delete(user).where(eq(user.id, adminId))
+  })
+
+  it('counts people once, includes accounts waiting to reconnect, and leaves out disconnected ones', async () => {
+    expect(await people('gmail')).toBe(2)
+    await db
+      .update(credential)
+      .set({ managedOauthStatus: 'needs_reauth' })
+      .where(eq(credential.id, otherCredentialId))
+    expect(await people('gmail')).toBe(2)
+    await db
+      .update(credential)
+      .set({ managedOauthStatus: 'revoked', revokedAt: new Date() })
+      .where(eq(credential.id, otherCredentialId))
+    expect(await people('gmail')).toBe(1)
+    expect(await people('gitlab')).toBe(0)
+  })
+
+  it('keeps every account connected unless the admin asks to disconnect them', async () => {
+    await remove('jira')
+    expect(await statuses([jiraCredentialId])).toEqual({ [jiraCredentialId]: 'active' })
+  })
+
+  it("disconnects everyone's accounts for the source and no other, and records it", async () => {
+    await db
+      .update(credential)
+      .set({ managedOauthStatus: 'needs_reauth' })
+      .where(eq(credential.id, otherCredentialId))
+    await remove('gmail', true)
+
+    expect(await statuses([...gmailIds, jiraCredentialId])).toEqual({
+      [credentialId]: 'revoked',
+      [secondCredentialId]: 'revoked',
+      [otherCredentialId]: 'revoked',
+      [jiraCredentialId]: 'active',
+    })
+    expect(await people('gmail')).toBe(0)
+    await expect
+      .poll(() =>
+        db
+          .select({ metadata: auditLog.metadata })
+          .from(auditLog)
+          .where(and(eq(auditLog.actorId, adminId), eq(auditLog.action, 'credential.updated')))
+      )
+      .toEqual([
+        {
+          metadata: expect.objectContaining({
+            connectorType: 'gmail',
+            people: 2,
+            credentialIds: expect.arrayContaining(gmailIds),
+          }),
+        },
+      ])
+  })
+
+  it('disconnects accounts connected through an MCP server', async () => {
+    const { mcpServer } = await createManagedMcpConnector({
+      organizationId,
+      credentialGroupId: groupId,
+      userId: adminId,
+      input: { connectorId: 'hubspot' },
+    })
+    const [server] = await db
+      .select({ version: mcpServers.oauthConfigVersion })
+      .from(mcpServers)
+      .where(eq(mcpServers.id, mcpServer.id))
+    const id = `mcp-cg-${generateId()}`
+    await db.insert(credential).values({
+      id,
+      organizationId,
+      type: 'managed_mcp',
+      displayName: 'HubSpot fixture',
+      grantedAt: new Date(),
+      mcpTools: [],
+      credentialGroupEnrollmentId: enrollmentId,
+      mcpServerId: mcpServer.id,
+      mcpOauthConfigVersion: server.version,
+      managedOauthStatus: 'active',
+      encryptedOauthTokenSet: 'fixture',
+    })
+    expect(await people('hubspot')).toBe(1)
+    expect(await people('notion')).toBe(0)
+
+    await remove('notion', true)
+    expect(await statuses([id])).toEqual({ [id]: 'active' })
+    await remove('hubspot', true)
+    expect(await statuses([id])).toEqual({ [id]: 'revoked' })
+  })
+
+  it("deletes members' saved accounts, but not a shared connection or another organization's", async () => {
+    const jama = await savedAccount('jama-service-account', memberId, organizationId)
+    const elsewhere = await savedAccount('jama-service-account', memberId, otherOrganizationId)
+    const shared = await savedAccount('coda-service-account', adminId, organizationId)
+    expect(await people('jama')).toBe(1)
+    expect(await people('coda')).toBe(0)
+
+    await remove('jama', true)
+    await remove('coda', true)
+
+    expect(await exists(jama)).toBe(false)
+    expect(await exists(elsewhere)).toBe(true)
+    expect(await exists(shared)).toBe(true)
+  })
+
+  it('refuses members, and refuses to disconnect accounts for a source that stays on', async () => {
+    await expect(
+      readSearchIntegrationAccounts.execute({
+        principal: memberSession,
+        input: { organizationId, connectorType: 'gmail' },
+      })
+    ).rejects.toMatchObject({ code: 'forbidden' })
+    await expect(
+      approveSearchIntegration.execute({
+        principal: admin,
+        input: { organizationId, connectorType: 'jira', approved: true, disconnectAccounts: true },
+      })
+    ).rejects.toMatchObject({ code: 'validation' })
+    expect(await statuses([jiraCredentialId])).toEqual({ [jiraCredentialId]: 'active' })
+  })
+})

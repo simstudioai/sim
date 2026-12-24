@@ -1,0 +1,111 @@
+import { db } from '@sim/db'
+import { credential, credentialGroupEnrollment, mcpServers } from '@sim/db/schema'
+import { and, asc, eq, inArray, isNull, or, type SQL, sql } from 'drizzle-orm'
+import type { DbTransaction } from '@/lib/db/types'
+import {
+  liveSearchMcpConnector,
+  liveSearchSavedMemberProvider,
+} from '@/lib/knowledge/live/source-catalog'
+import {
+  LIVE_SEARCH_PROVIDER_CATALOG,
+  type LiveSearchProviderId,
+} from '@/lib/knowledge/search/live-provider-catalog'
+
+/**
+ * The accounts members connected to the organization for one source, including ones waiting to be
+ * reconnected. A saved credential counts only where its provider always stands for one person: for
+ * any other provider it may be a connection the whole organization shares.
+ */
+function connectedAccounts(organizationId: string, source: LiveSearchProviderId): SQL | undefined {
+  const mcpConnector = liveSearchMcpConnector(source)
+  const savedProvider = liveSearchSavedMemberProvider(source)
+  const connected = inArray(credential.managedOauthStatus, ['active', 'needs_reauth'])
+  return and(
+    eq(credential.organizationId, organizationId),
+    isNull(credential.revokedAt),
+    or(
+      and(
+        eq(credential.type, 'managed_oauth'),
+        inArray(credential.providerId, [
+          ...LIVE_SEARCH_PROVIDER_CATALOG[source].credentialProviderIds,
+        ]),
+        connected
+      ),
+      mcpConnector
+        ? and(
+            eq(credential.type, 'managed_mcp'),
+            eq(mcpServers.managedConnectorId, mcpConnector),
+            connected
+          )
+        : undefined,
+      savedProvider
+        ? and(eq(credential.type, 'service_account'), eq(credential.providerId, savedProvider))
+        : undefined
+    )
+  )
+}
+
+/** An enrollment is one person, whether or not they have a Sim account yet. */
+const accountPerson = sql<string>`coalesce(${credentialGroupEnrollment.id}, ${credential.createdBy})`
+
+/** How many people have an account connected for a source. */
+export async function countSourceAccountPeople(
+  organizationId: string,
+  source: LiveSearchProviderId
+): Promise<number> {
+  const [row] = await db
+    .select({ people: sql<number>`count(distinct ${accountPerson})`.mapWith(Number) })
+    .from(credential)
+    .leftJoin(
+      credentialGroupEnrollment,
+      eq(credentialGroupEnrollment.id, credential.credentialGroupEnrollmentId)
+    )
+    .leftJoin(mcpServers, eq(mcpServers.id, credential.mcpServerId))
+    .where(connectedAccounts(organizationId, source))
+  return row.people
+}
+
+export interface DisconnectedSourceAccounts {
+  people: number
+  credentialIds: string[]
+  /** Accounts whose pooled MCP connections the caller closes once the transaction commits. */
+  mcpCredentialIds: string[]
+}
+
+/**
+ * Disconnects every account connected for a source, as each owner's own Disconnect would: a saved
+ * credential is deleted and any other is revoked. People may connect again afterwards, so their
+ * open invitation links are left alone.
+ */
+export async function disconnectSourceAccounts(
+  tx: DbTransaction,
+  organizationId: string,
+  source: LiveSearchProviderId
+): Promise<DisconnectedSourceAccounts> {
+  const accounts = await tx
+    .select({ id: credential.id, type: credential.type, person: accountPerson })
+    .from(credential)
+    .leftJoin(
+      credentialGroupEnrollment,
+      eq(credentialGroupEnrollment.id, credential.credentialGroupEnrollmentId)
+    )
+    .leftJoin(mcpServers, eq(mcpServers.id, credential.mcpServerId))
+    .where(connectedAccounts(organizationId, source))
+    .orderBy(asc(credential.id))
+    .for('update', { of: credential })
+  const saved = accounts.filter((row) => row.type === 'service_account').map((row) => row.id)
+  const managed = accounts.filter((row) => row.type !== 'service_account').map((row) => row.id)
+  if (managed.length) {
+    const now = new Date()
+    await tx
+      .update(credential)
+      .set({ managedOauthStatus: 'revoked', revokedAt: now, updatedAt: now })
+      .where(inArray(credential.id, managed))
+  }
+  if (saved.length) await tx.delete(credential).where(inArray(credential.id, saved))
+  return {
+    people: new Set(accounts.map((row) => row.person)).size,
+    credentialIds: accounts.map((row) => row.id),
+    mcpCredentialIds: accounts.filter((row) => row.type === 'managed_mcp').map((row) => row.id),
+  }
+}

@@ -861,6 +861,15 @@ export const knowledgeOperations = {
     }),
     { organizationDelegation: 'allow' }
   ),
+  readSearchIntegrationAccounts: defineKnowledgeOperation(
+    defineWorkspaceOperation({
+      id: 'knowledge.search.integrations.accounts.read',
+      minimumRole: 'admin',
+      workspaceApiKey: 'deny',
+      capability: 'knowledge.use',
+      principalKinds: ['session'],
+    })
+  ),
   approveSearchIntegration: defineKnowledgeOperation(
     defineWorkspaceOperation({
       id: 'knowledge.search.integrations.approve',
