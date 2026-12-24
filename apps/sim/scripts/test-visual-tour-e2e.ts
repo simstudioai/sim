@@ -165,6 +165,8 @@ const FORK_NAME = 'Northwind operations staging'
 const SKILL_NAME = 'triage-ticket'
 /** The workspace's Slack connection, listed under Integrations → Connected. */
 const SLACK_CONNECTION_NAME = 'Northwind Slack'
+/** The viewer's own Google Drive account on Organization › Connect. */
+const ORGANIZATION_DRIVE_ACCOUNT = 'avery.chen@northwind-drive.test'
 const CUSTOM_BLOCK_NAME = 'Enrich account'
 const publicChatIdentifier = `visual-tour-${generateId()}`
 const publicChatWelcome = 'Hi, I can answer questions about Northwind orders.'
@@ -1523,6 +1525,45 @@ async function seedRecords(tx: postgres.TransactionSql) {
 }
 
 /**
+ * The organization's connected-accounts setup with a Google Drive option, and the viewer's own
+ * Drive account through it, so Organization › Connect has a Connected section and Google Drive's
+ * detail lists an account under its brand mark. The token set is a placeholder: only status and
+ * name are read, and nothing calls Google.
+ */
+async function seedOrganizationDriveAccount(tx: postgres.TransactionSql) {
+  const groupId = generateId()
+  const enrollmentId = generateId()
+  const option = {
+    id: 'google-drive',
+    provider: 'google-drive',
+    label: 'Google Drive',
+    authorizationAppId: 'visual-tour',
+    requiredScopes: ['https://www.googleapis.com/auth/drive.readonly'],
+    scopeVersion: 1,
+    required: false,
+    status: 'active',
+  }
+  await tx`insert into credential_group (id, organization_id, public_id, name, options, created_by)
+    values (${groupId}, ${organizationId}, ${generateId()}, 'Connected accounts',
+      ${tx.json([option])}, ${ownerId})`
+  await tx`insert into resource_policy (id, organization_id, resource_type, resource_id, document)
+    values (${generateId()}, ${organizationId}, 'credential_group', ${groupId},
+      ${tx.json({ version: 2, resource: { type: 'credential_group', id: groupId }, statements: [] })})`
+  await tx`insert into credential_group_enrollment (id, credential_group_id, email, user_id, status,
+      invitation_expires_at, invited_at, completed_at)
+    values (${enrollmentId}, ${groupId}, ${`avery.chen@${fixtureDomain}`}, ${ownerId}, 'completed',
+      now() + interval '30 days', now(), now())`
+  await tx`insert into credential (id, organization_id, type, display_name, provider_id,
+      authorization_app_id, provider_subject_id, managed_oauth_status, granted_scopes,
+      encrypted_oauth_token_set, granted_at, credential_group_enrollment_id,
+      credential_group_option_id, managed_oauth_scope_version, created_by)
+    values (${generateId()}, ${organizationId}, 'managed_oauth', ${ORGANIZATION_DRIVE_ACCOUNT},
+      ${getCredentialGroupProviderId('google-drive')}, ${option.authorizationAppId},
+      ${generateId()}, 'active', ${option.requiredScopes}, 'visual-tour-not-a-token-set', now(),
+      ${enrollmentId}, ${option.id}, ${option.scopeVersion}, ${ownerId})`
+}
+
+/**
  * A row on each list the rest of the fixture leaves empty: one of every kind of deleted item and a
  * deleted organization chat, a connected MCP server and one awaiting authorization, a published MCP
  * server with two workflows, two sandboxes, a fork, a skill, a Slack connection, four apps approved
@@ -1600,6 +1641,7 @@ async function seedSettingsLists(tx: postgres.TransactionSql) {
   await tx`insert into organization_search_integration (organization_id, connector_type, approved)
     values (${organizationId}, 'google_drive', true), (${organizationId}, 'gmail', true),
            (${organizationId}, 'slack', true), (${organizationId}, 'github', true)`
+  await seedOrganizationDriveAccount(tx)
 
   await tx`insert into custom_block (id, organization_id, workflow_id, type, name, description, created_by)
     values (${generateId()}, ${organizationId}, ${workflowIds[0]},
@@ -2745,7 +2787,7 @@ function buildSteps(editorWorkflowId: string | undefined) {
       area: 'org',
       page: 'connections',
       path: `${org}/integrations`,
-      ready: shows('Google Drive'),
+      ready: shows('1 account'),
     },
     {
       area: 'org',
@@ -3166,7 +3208,7 @@ function buildSteps(editorWorkflowId: string | undefined) {
       page: 'integration',
       state: 'data',
       path: `${org}/integrations?integration=source:google_drive`,
-      ready: shows('Google Drive'),
+      ready: shows(ORGANIZATION_DRIVE_ACCOUNT),
     },
     {
       area: 'org',
