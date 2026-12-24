@@ -261,9 +261,7 @@ function EnrichmentDetailsContent({
                       style={{ background: bgColor }}
                     >
                       {ProviderIcon && (
-                        <ProviderIcon
-                          className={cn('size-[11px]', getTileIconColorClass(bgColor))}
-                        />
+                        <ProviderIcon className={cn('size-3', getTileIconColorClass(bgColor))} />
                       )}
                     </div>
                     <span className='min-w-0 flex-1 truncate text-caption text-[var(--text-muted)]'>

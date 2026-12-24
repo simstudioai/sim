@@ -29,4 +29,4 @@ export const CELL_CONTENT =
 /** Inset shared by every full-cell overlay, so the tints and the selection
  *  outline can't drift apart on a border-geometry change. */
 export const CELL_OVERLAY_INSET = 'pointer-events-none absolute -top-px -right-px -bottom-px'
-export const SELECTION_OVERLAY = `${CELL_OVERLAY_INSET} z-5 border-[2px] border-[var(--selection)]`
+export const SELECTION_OVERLAY = `${CELL_OVERLAY_INSET} z-5 border-2 border-[var(--selection)]`
