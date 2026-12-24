@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { cn } from '@sim/emcn'
+import { HomeHeaderRow } from '@/app/o/[organizationId]/components/organization-landing'
 import { RESOURCE_HEADER_CLASSES } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-tabs/resource-tab-controls'
 
 interface HomeFallbackProps {
@@ -16,7 +17,7 @@ interface HomeFallbackProps {
 export function HomeFallback({ header }: HomeFallbackProps) {
   return (
     <div className={cn('h-full bg-[var(--bg)]', header && RESOURCE_HEADER_CLASSES.layout)}>
-      {header && <div className={RESOURCE_HEADER_CLASSES.content}>{header}</div>}
+      {header && <HomeHeaderRow>{header}</HomeHeaderRow>}
     </div>
   )
 }
