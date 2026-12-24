@@ -12,20 +12,18 @@ import {
   OverflowText,
   Tooltip,
 } from '@sim/emcn'
-import { PanelLeft, Settings, UserPlus } from '@sim/emcn/icons'
+import { Settings, UserPlus } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { IdentityTile } from '@/components/identity-tile/identity-tile'
 import { getOrganizationSettingsHref } from '@/components/settings/navigation'
 import { SettingsGuardedLink } from '@/components/settings/settings-guarded-link'
 import { toastError } from '@/lib/api/client/error-toast'
 import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
-import { formatShortcut } from '@/lib/core/utils/platform'
 import type { OrganizationSurfaceContext } from '@/lib/organizations/surface'
 import { LOGO_ACCEPT_ATTRIBUTE } from '@/lib/uploads/client/logo-file'
 import { InviteModal } from '@/app/workspace/[workspaceId]/components/invite-modal'
+import { SidebarExpandChip } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-expand-chip'
 import { SidebarRenameRow } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-rename-row'
-import { SidebarTooltip } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-tooltip'
-import { SIDEBAR_RAIL_CHIP_CLASS } from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
 import { holdRowFocus } from '@/app/workspace/[workspaceId]/w/components/sidebar/utils'
 import { useRenameOrganization } from '@/hooks/queries/organization'
 import { useUploadOrganizationLogo } from '@/hooks/queries/organization-logo'
@@ -81,27 +79,10 @@ export function OrganizationHeader({
   if (isCollapsed) {
     return (
       <div className='min-w-0 flex-1'>
-        <SidebarTooltip label='Expand sidebar' enabled shortcut={formatShortcut('B')}>
-          <Chip
-            aria-label='Expand sidebar'
-            onClick={onExpandSidebar}
-            fullWidth
-            className={SIDEBAR_RAIL_CHIP_CLASS}
-            leftAdornment={
-              <div className='relative flex size-4 shrink-0 items-center justify-center'>
-                <IdentityTile
-                  initial={initial}
-                  logoUrl={organization.logo}
-                  className='group-hover:invisible'
-                />
-                <PanelLeft
-                  aria-hidden
-                  className='pointer-events-none invisible absolute inset-0 m-auto size-4 rotate-180 text-[var(--text-icon)] group-hover:visible'
-                />
-              </div>
-            }
-          />
-        </SidebarTooltip>
+        <SidebarExpandChip
+          identity={{ initial, logoUrl: organization.logo }}
+          onExpand={onExpandSidebar}
+        />
       </div>
     )
   }
