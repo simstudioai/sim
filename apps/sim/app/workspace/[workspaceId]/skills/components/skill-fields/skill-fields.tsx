@@ -2,7 +2,7 @@
 
 import { chipFieldSurfaceClass, ChipInput, ChipTextarea, cn } from '@sim/emcn'
 import dynamic from 'next/dynamic'
-import { SettingsField } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
+import { SettingsField } from '@/components/settings/settings-field'
 import type { SkillDraftState } from '@/app/workspace/[workspaceId]/skills/components/skill-fields/use-skill-draft'
 
 const RichMarkdownField = dynamic(
