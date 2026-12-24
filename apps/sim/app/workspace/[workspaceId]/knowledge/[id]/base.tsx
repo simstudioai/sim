@@ -939,7 +939,7 @@ export function KnowledgeBase({
               id: 'delete',
               label: 'Delete',
               icon: Trash,
-              variant: 'destructive' as const,
+              destructive: true,
               onSelect: () => setShowDeleteDialog(true),
               ...editPaused,
             },

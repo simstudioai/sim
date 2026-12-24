@@ -247,6 +247,7 @@ export function TeamManagement({
                   id: 'delete',
                   label: 'Leave organization',
                   icon: LogOut,
+                  destructive: true,
                   onSelect: handleLeave,
                 },
               ]

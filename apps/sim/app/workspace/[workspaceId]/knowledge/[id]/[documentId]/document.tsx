@@ -635,7 +635,7 @@ export function Document({
               id: 'delete',
               label: 'Delete',
               icon: Trash,
-              variant: 'destructive' as const,
+              destructive: true,
               onSelect: handleShowDeleteDoc,
             },
           ].map((action) => ({

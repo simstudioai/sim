@@ -2,7 +2,7 @@
 
 import { PositionedMenu } from '@sim/emcn'
 import { RefreshCw, Upload } from '@sim/emcn/icons'
-import { selectionToggleActionLabel } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
+import { selectionToggle } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
 import {
   copyIdAction,
   deleteAction,
@@ -70,7 +70,7 @@ export function DocumentContextMenu({
   hasExactToggleCount = true,
   editPausedReason,
 }: DocumentContextMenuProps) {
-  const toggleLabel = selectionToggleActionLabel({
+  const toggle = selectionToggle({
     selectedCount,
     enabledCount,
     disabledCount,
@@ -97,7 +97,7 @@ export function DocumentContextMenu({
               single && onRename && renameAction(onRename, paused),
               single && onViewTags && tagsAction(onViewTags, paused),
               onToggleEnabled &&
-                toggleEnabledAction(toggleLabel, onToggleEnabled, {
+                toggleEnabledAction(toggle, onToggleEnabled, {
                   disabled: paused.disabled || isProcessing || isPending,
                   disabledReason: editPausedReason ?? PROCESSING_REASON,
                 }),

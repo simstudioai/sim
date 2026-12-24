@@ -1387,7 +1387,7 @@ export function Table({
               id: 'delete',
               label: 'Delete',
               icon: Trash,
-              variant: 'destructive' as const,
+              destructive: true,
               onSelect: onRequestDeleteTable,
               disabled: Boolean(deleteDisabledReason),
               disabledReason: deleteDisabledReason,

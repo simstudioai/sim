@@ -1285,7 +1285,7 @@ function KnowledgeContent() {
         id: 'delete',
         label: 'Delete',
         icon: Trash,
-        variant: 'destructive',
+        destructive: true,
         disabled: Boolean(deleteDisabledReason),
         disabledReason: deleteDisabledReason,
         onSelect: () => setFolderPendingDelete(folder),

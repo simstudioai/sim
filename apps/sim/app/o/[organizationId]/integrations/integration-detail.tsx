@@ -172,7 +172,7 @@ export function IntegrationDetail({
       id: 'delete',
       label: 'Disconnect',
       icon: Unlink,
-      variant: 'destructive',
+      destructive: true,
       disabled: connectionPending,
       disabledReason: pendingReason,
       onSelect: () => setDisconnecting(true),
