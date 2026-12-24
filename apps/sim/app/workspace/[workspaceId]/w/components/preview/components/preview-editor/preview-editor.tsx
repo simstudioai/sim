@@ -872,9 +872,7 @@ function PreviewEditorContent({
                         <FieldDivider
                           subblockMarker
                           className={
-                            visibleSubBlocks[index + 1]?.hideDividerBefore
-                              ? '[&>div]:invisible'
-                              : undefined
+                            visibleSubBlocks[index + 1]?.hideDividerBefore ? 'pt-2 pb-0' : undefined
                           }
                         />
                       )}
