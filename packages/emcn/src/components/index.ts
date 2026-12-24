@@ -90,6 +90,7 @@ export {
 export {
   type MenuAction,
   MenuActionItems,
+  type MenuActions,
   type MenuCommand,
   type MenuIcon,
   RowActionsMenu,

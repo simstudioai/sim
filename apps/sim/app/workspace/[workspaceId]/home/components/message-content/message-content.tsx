@@ -10,8 +10,8 @@ import {
   useRef,
   useState,
 } from 'react'
-import { cn } from '@sim/emcn'
-import { CircleStop } from '@sim/emcn/icons'
+import { Chip, cn, Tooltip } from '@sim/emcn'
+import { BookOpen, CircleStop } from '@sim/emcn/icons'
 import { isPlainRecord } from '@sim/utils/object'
 import { useAssistantActionLayout } from '@/components/assistant-actions'
 import { WorkingIndicator } from '@/components/chat/working-indicator'
@@ -54,7 +54,7 @@ import type {
 import { SUBAGENT_LABELS } from '@/app/workspace/[workspaceId]/home/types'
 import { useCustomBlockOverlayVersion } from '@/blocks/custom/client-overlay'
 import type { AgentGroupItem } from './components'
-import { AgentGroup, ChatContent, MessageSources, Options } from './components'
+import { AgentGroup, ChatContent, Options } from './components'
 import { deriveMessagePhase, isToolDone, type MessagePhase } from './utils'
 
 const FILE_SUBAGENT_ID = 'file'
@@ -1108,16 +1108,24 @@ function MessageContentInner({
         !trailingStreamActivity &&
         !hasActivityIndicator))
 
+  const sourcesLabel = `${sources.length} ${sources.length === 1 ? 'source' : 'sources'}`
   const actionsRow = (
     <div className='-ml-1.5 flex items-center gap-0.5'>
       {actions}
-      {sources.length > 0 && (
-        <MessageSources
-          sources={sources}
-          onViewAll={
-            messageId && onViewSources ? () => onViewSources(messageId, imageRequestId) : undefined
-          }
-        />
+      {sources.length > 0 && messageId && onViewSources && (
+        <Tooltip.Root>
+          <Tooltip.Trigger asChild>
+            <Chip
+              size='sm'
+              leftIcon={BookOpen}
+              aria-label={sourcesLabel}
+              onClick={() => onViewSources(messageId, imageRequestId)}
+            >
+              {sources.length}
+            </Chip>
+          </Tooltip.Trigger>
+          <Tooltip.Content side='top'>{sourcesLabel}</Tooltip.Content>
+        </Tooltip.Root>
       )}
     </div>
   )

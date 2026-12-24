@@ -1,27 +1,26 @@
 'use client'
 
-import { type ReactNode, type RefObject, useRef } from 'react'
+import { type ReactNode, useState } from 'react'
 import {
-  Button,
-  chipGeometryClass,
   chipHoverSurfaceClass,
   chipIconSlotClass,
   chipRadiusClass,
   cn,
-  DropdownMenuItem,
   focusRingOutsetClass,
+  type MenuActions,
   OverflowText,
   PositionedMenu,
+  RowActionsMenu,
 } from '@sim/emcn'
-import { ArrowUpRight, Link as LinkIcon, MoreHorizontal, Sparkles } from '@sim/emcn/icons'
+import { Sparkles } from '@sim/emcn/icons'
 import { formatDate } from '@sim/utils/formatting'
 import { findTermMatches, queryTerms } from '@/lib/knowledge/search/snippet'
+import { useSimLinkMenuAction } from '@/app/o/[organizationId]/links/sim-link-shortcut'
 import {
-  useOpenSimLinkForm,
-  useSimLinkOrganizationId,
-} from '@/app/o/[organizationId]/links/sim-link-organization-provider'
-import { SimLinkMenuItem } from '@/app/o/[organizationId]/links/sim-link-shortcut'
-import { copyWithToast } from '@/app/workspace/[workspaceId]/components/row-actions'
+  copyLinkAction,
+  copyWithToast,
+  openInNewTabAction,
+} from '@/app/workspace/[workspaceId]/components/row-actions'
 import {
   SourceIcon,
   sourceLabel,
@@ -67,113 +66,55 @@ function parseUpdatedAt(value: string | undefined): Date | null {
   return Number.isNaN(date.getTime()) ? null : date
 }
 
-interface SourceMenuProps {
-  source: SourceTagData
-  onSummarize?: (source: SourceTagData) => void
-  position: { x: number; y: number }
-  onClose: () => void
-  /** Where focus goes back to when the menu closes with nowhere else to land. */
-  returnFocusTo: RefObject<HTMLAnchorElement | null>
-}
-
-/**
- * The row's verbs, opened by its ⋯ button, a right-click, the context-menu key or Shift+F10 on
- * the row.
- */
-function SourceMenu({ source, onSummarize, position, onClose, returnFocusTo }: SourceMenuProps) {
-  const simLinkOrganizationId = useSimLinkOrganizationId()
-  const openSimLinkForm = useOpenSimLinkForm()
-  return (
-    <PositionedMenu
-      open
-      position={position}
-      onClose={onClose}
-      onCloseAutoFocus={(event) => {
-        event.preventDefault()
-        if (document.activeElement === document.body) returnFocusTo.current?.focus()
-      }}
-    >
-      <DropdownMenuItem onSelect={() => window.open(source.url, '_blank', 'noopener,noreferrer')}>
-        <ArrowUpRight />
-        Open in new tab
-      </DropdownMenuItem>
-      <DropdownMenuItem onSelect={() => void copyWithToast(source.url, 'link')}>
-        <LinkIcon />
-        Copy link
-      </DropdownMenuItem>
-      {simLinkOrganizationId && (
-        <SimLinkMenuItem
-          organizationId={simLinkOrganizationId}
-          url={source.url}
-          onCreate={() => openSimLinkForm(source.url, sourceLabel(source))}
-        />
-      )}
-      {onSummarize && (
-        <DropdownMenuItem onSelect={() => onSummarize(source)}>
-          <Sparkles />
-          Summarize
-        </DropdownMenuItem>
-      )}
-    </PositionedMenu>
-  )
-}
-
 interface SourceCardProps {
   source: SourceTagData
   /** The query the document was found for; its terms are bolded in the snippet. */
   query?: string
   /** Offers a Summarize action that asks the agent about this document. */
   onSummarize?: (source: SourceTagData) => void
-  /**
-   * One line per document: the mark, the title, and where it lives, with no
-   * snippet. For a list under a reply whose prose already cites each claim.
-   */
-  dense?: boolean
 }
 
 /** Source results share the same document identity and actions across search and cited evidence. */
-export function SourceCard({ source, query, onSummarize, dense = false }: SourceCardProps) {
+export function SourceCard({ source, query, onSummarize }: SourceCardProps) {
   const navigate = useSourceNavigation(source)
   const menu = useContextMenu()
-  const linkRef = useRef<HTMLAnchorElement>(null)
-  // The menu closes on the press outside it, so a press on ⋯ while it is open must not reopen it.
-  const openAtPress = useRef(false)
+  const [moreOpen, setMoreOpen] = useState(false)
+  const simLinkAction = useSimLinkMenuAction(
+    source.url,
+    sourceLabel(source),
+    moreOpen || menu.isOpen
+  )
+  const actions: MenuActions = [
+    openInNewTabAction(() => window.open(source.url, '_blank', 'noopener,noreferrer')),
+    copyLinkAction(() => void copyWithToast(source.url, 'link')),
+    simLinkAction,
+    onSummarize && {
+      id: 'summarize',
+      label: 'Summarize',
+      icon: Sparkles,
+      onSelect: () => onSummarize(source),
+    },
+  ]
   const menuTriggers = {
     onContextMenu: menu.handleContextMenu,
     onKeyDown: menu.handleContextMenuKey,
   }
   // Shown on hover and focus, and always on touch, where neither reaches it.
   const moreButton = (
-    <Button
-      variant='quiet'
-      size='icon-sm'
-      aria-label={`Actions for ${sourceLabel(source)}`}
-      aria-haspopup='menu'
-      aria-expanded={menu.isOpen}
-      onPointerDown={() => {
-        openAtPress.current = menu.isOpen
-      }}
-      onClick={(event) => {
-        if (openAtPress.current || menu.isOpen) {
-          openAtPress.current = false
-          menu.closeMenu()
-          return
-        }
-        const bounds = event.currentTarget.getBoundingClientRect()
-        menu.openMenuAt({ x: bounds.left, y: bounds.bottom })
-      }}
-      className='shrink-0 opacity-0 group-focus-within/source:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100 hover-hover:group-hover/source:opacity-100'
-    >
-      <MoreHorizontal aria-hidden className='size-4' />
-    </Button>
+    <span className='shrink-0 opacity-0 group-focus-within/source:opacity-100 group-hover/source:opacity-100 has-aria-expanded:opacity-100 pointer-coarse:opacity-100'>
+      <RowActionsMenu
+        label={`Actions for ${sourceLabel(source)}`}
+        actions={actions}
+        onOpenChange={setMoreOpen}
+      />
+    </span>
   )
   const sourceMenu = menu.isOpen && (
-    <SourceMenu
-      source={source}
-      onSummarize={onSummarize}
+    <PositionedMenu
+      open={menu.isOpen}
       position={menu.position}
       onClose={menu.closeMenu}
-      returnFocusTo={linkRef}
+      actions={actions}
     />
   )
   const updatedAt = parseUpdatedAt(source.updatedAt)
@@ -183,49 +124,6 @@ export function SourceCard({ source, query, onSummarize, dense = false }: Source
     updatedAt ? formatDate(updatedAt) : null,
   ].filter((part): part is string => Boolean(part))
 
-  if (dense) {
-    return (
-      <div className='py-1'>
-        <div
-          {...menuTriggers}
-          className={cn(
-            chipGeometryClass,
-            chipHoverSurfaceClass,
-            'group/source flex transition-colors focus-within:bg-[var(--surface-hover)]'
-          )}
-        >
-          <span className={chipIconSlotClass}>
-            <SourceIcon source={source} />
-          </span>
-          <a
-            ref={linkRef}
-            href={source.url}
-            target='_blank'
-            rel='noopener noreferrer'
-            data-source-link=''
-            onClick={navigate}
-            onAuxClick={navigate}
-            className={cn(
-              'min-w-0 flex-1 rounded-sm text-sm text-[var(--text-primary)] no-underline',
-              focusRingOutsetClass
-            )}
-          >
-            <OverflowText
-              label={source.title?.trim() || sourceLabel(source)}
-              focusTarget='nearest-interactive'
-            />
-          </a>
-          <OverflowText
-            label={meta.join(' · ')}
-            className='max-w-[40%] shrink-0 text-caption leading-4.5 text-[var(--text-muted)]'
-          />
-          {moreButton}
-        </div>
-        {sourceMenu}
-      </div>
-    )
-  }
-
   return (
     <div {...menuTriggers} className={SOURCE_ROW_CLASSES}>
       <div className='flex min-w-0 flex-1 flex-col gap-1'>
@@ -234,7 +132,6 @@ export function SourceCard({ source, query, onSummarize, dense = false }: Source
             <SourceIcon source={source} />
           </span>
           <a
-            ref={linkRef}
             href={source.url}
             target='_blank'
             rel='noopener noreferrer'

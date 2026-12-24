@@ -266,12 +266,19 @@ interface RowActionsMenuProps {
    * after the menu has let go of focus, and calls `event.preventDefault()` so its field keeps it.
    */
   onCloseAutoFocus?: (event: Event) => void
+  /** Runs as the menu opens and closes, for a row that loads a command only while it is open. */
+  onOpenChange?: (open: boolean) => void
 }
 
 /** The one trailing `⋯` menu: {@link RowActionsTrigger} over {@link MenuActionItems}, end-aligned. */
-export function RowActionsMenu({ label, actions, onCloseAutoFocus }: RowActionsMenuProps) {
+export function RowActionsMenu({
+  label,
+  actions,
+  onCloseAutoFocus,
+  onOpenChange,
+}: RowActionsMenuProps) {
   return (
-    <DropdownMenu>
+    <DropdownMenu onOpenChange={onOpenChange}>
       <DropdownMenuTrigger asChild>
         <RowActionsTrigger aria-label={label} />
       </DropdownMenuTrigger>
