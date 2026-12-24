@@ -2460,7 +2460,7 @@
   "apps/sim/lib/mcp/connection-manager.test.ts": 0.12,
   "apps/sim/lib/mcp/connection-pool.test.ts": 0.04,
   "apps/sim/lib/mcp/domain-check.test.ts": 0.1,
-  "apps/sim/lib/mcp/error-diagnostics.test.ts": 0.02,
+  "apps/sim/lib/core/errors/diagnostics.test.ts": 0.02,
   "apps/sim/lib/mcp/middleware.test.ts": 0.13,
   "apps/sim/lib/mcp/oauth/auth.test.ts": 0.17,
   "apps/sim/lib/mcp/oauth/client-metadata.test.ts": 0.17,

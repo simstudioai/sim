@@ -1,10 +1,10 @@
 import { createLogger } from '@sim/logger'
-import { toError } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
 import { managementToolContracts } from '@/lib/api/contracts/mothership-management-tools'
 import { openResourceOutputSchema } from '@/lib/api/contracts/mothership-resource-tools'
 import { OAUTH_API_READ_SCOPE } from '@/lib/auth/oauth-provider'
 import { withDelegatedApiScopes } from '@/lib/core/application/delegated-api-scopes'
+import { getSafeErrorDiagnostics } from '@/lib/core/errors/diagnostics'
 import { messageForCopilotApplicationError } from '@/lib/mothership/application/errors'
 import { runHoldsGrants } from '@/lib/mothership/auth/run-authority'
 import { projectToolErrorMessageForCopilot } from '@/lib/mothership/request/tools/resolved-secret-result'
@@ -71,17 +71,14 @@ export function createServerToolHandler(toolId: string): ToolHandler {
           : {}),
       }
     } catch (error) {
-      const caughtError = toError(error)
-      // The generic projection below records the swallowed cause on the active
-      // span itself (messageForCopilotApplicationError) so Tempo carries it.
-      logger.error(
-        'Server tool execution failed',
-        {
-          toolId,
-          abortSignalAborted: context.abortSignal?.aborted ?? false,
-        },
-        caughtError
-      )
+      // The log names the error's class only: its message can carry the caller's input. The
+      // generic projection below records the cause on the active span itself
+      // (messageForCopilotApplicationError).
+      logger.error('Server tool execution failed', {
+        toolId,
+        error: getSafeErrorDiagnostics(error),
+        abortSignalAborted: context.abortSignal?.aborted ?? false,
+      })
       const safeMessage = projectToolErrorMessageForCopilot(
         messageForCopilotApplicationError(error),
         context.resolvedSecretTraceRegistry,
