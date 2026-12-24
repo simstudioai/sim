@@ -11,8 +11,8 @@ import {
 } from 'react'
 import {
   Chip,
-  ChipCombobox,
   ChipDropdown,
+  type ChipDropdownOption,
   cn,
   type ComboboxOption,
   Library,
@@ -43,10 +43,12 @@ import {
 } from '@/lib/logs/search-suggestions'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { DateRangeFilter } from '@/app/workspace/[workspaceId]/components/date-range-filter'
-import type {
-  FilterTag,
-  SearchConfig,
-  SortConfig,
+import {
+  type FilterTag,
+  ResourceFilterPanel,
+  ResourceFilterSection,
+  type SearchConfig,
+  type SortConfig,
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
 import { STATUS_TONE_COLOR } from '@/app/workspace/[workspaceId]/components/resource/components/status-text'
 import { timeCell } from '@/app/workspace/[workspaceId]/components/resource/components/time-cell'
@@ -1136,16 +1138,19 @@ function LogsFilterPanel({ searchQuery, onSearchQueryChange }: LogsFilterPanelPr
   const { data: folders = {} } = useFolderMap(workspaceId)
   const folderList = Object.values(folders).filter((f) => f.workspaceId === workspaceId)
 
-  const folderOptions: ComboboxOption[] = folderList.map((f) => ({ value: f.id, label: f.name }))
+  const folderOptions: ChipDropdownOption[] = folderList.map((f) => ({
+    value: f.id,
+    label: f.name,
+  }))
 
   const folderDisplayLabel =
     folderIds.length === 0
-      ? 'Folder'
+      ? 'All folders'
       : folderIds.length === 1
         ? folderList.find((f) => f.id === folderIds[0])?.name || '1 selected'
         : `${folderIds.length} folders`
 
-  const triggerOptions: ComboboxOption[] = useMemo(
+  const triggerOptions: ChipDropdownOption[] = useMemo(
     () =>
       getTriggerOptions().map((t) => ({
         value: t.value,
@@ -1157,7 +1162,7 @@ function LogsFilterPanel({ searchQuery, onSearchQueryChange }: LogsFilterPanelPr
 
   const triggerDisplayLabel =
     triggers.length === 0
-      ? 'Trigger'
+      ? 'All triggers'
       : triggers.length === 1
         ? triggerOptions.find((t) => t.value === triggers[0])?.label || '1 selected'
         : `${triggers.length} triggers`
@@ -1177,49 +1182,43 @@ function LogsFilterPanel({ searchQuery, onSearchQueryChange }: LogsFilterPanelPr
   }
 
   return (
-    <div className='flex w-[240px] flex-col gap-4 p-3'>
-      <div className='flex flex-col gap-2'>
-        <span className='text-sm text-[var(--text-muted)]'>Folder</span>
-        <ChipCombobox
+    <ResourceFilterPanel>
+      <ResourceFilterSection label='Folder'>
+        <ChipDropdown
+          aria-label='Folder'
           options={folderOptions}
-          multiSelect
-          multiSelectValues={folderIds}
-          onMultiSelectChange={setFolderIds}
-          placeholder='All folders'
-          overlayLabel={folderDisplayLabel}
-          overlayContent={folderDisplayLabel}
+          multiple
+          value={folderIds}
+          onChange={setFolderIds}
+          displayLabel={folderDisplayLabel}
+          allLabel='All folders'
           searchable
           searchPlaceholder='Search folders…'
-          showAllOption
-          allOptionLabel='All folders'
-          className='w-full'
+          align='start'
+          fullWidth
         />
-      </div>
-
-      <div className='flex flex-col gap-2'>
-        <span className='text-sm text-[var(--text-muted)]'>Trigger</span>
-        <ChipCombobox
+      </ResourceFilterSection>
+      <ResourceFilterSection label='Trigger'>
+        <ChipDropdown
+          aria-label='Trigger'
           options={triggerOptions}
-          multiSelect
-          multiSelectValues={triggers}
-          onMultiSelectChange={setTriggers}
-          placeholder='All triggers'
-          overlayLabel={triggerDisplayLabel}
-          overlayContent={triggerDisplayLabel}
+          multiple
+          value={triggers}
+          onChange={setTriggers}
+          displayLabel={triggerDisplayLabel}
+          allLabel='All triggers'
           searchable
           searchPlaceholder='Search triggers…'
-          showAllOption
-          allOptionLabel='All triggers'
-          className='w-full'
+          align='start'
+          fullWidth
         />
-      </div>
-
+      </ResourceFilterSection>
       {filtersActive && (
         <Chip fullWidth className='justify-center' onClick={handleClearFilters}>
           Clear filters
         </Chip>
       )}
-    </div>
+    </ResourceFilterPanel>
   )
 }
 
