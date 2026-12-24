@@ -1572,7 +1572,11 @@ async function readLinkedDocument(
   })
   const holding =
     matching.length > 1 && linkedProjects.length
-      ? await waitWithAbort(adminGitLabAccountsHolding(matching, linkedProjects), signal)
+      ? await waitWithAbort(adminGitLabAccountsHolding(matching, linkedProjects), signal).catch(
+          (error: unknown) => {
+            throw input.signal?.aborted ? error : liveReadFailure(error, 'gitlab', signal)
+          }
+        )
       : new Set<string>()
   /** The reader's own GitLab accounts stay ahead of the sources moved forward. */
   const personal = (account: LiveAccount) =>

@@ -12,7 +12,7 @@ import {
 } from '@sim/testing/mocks/knowledge-contexts.mock'
 import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   accounts: vi.fn(),
@@ -2137,6 +2137,30 @@ describe('authorized live retrieval', () => {
         await vi.waitFor(() => expect(mocks.holding).toHaveBeenCalled())
         cancel.abort(new Error('cancelled'))
         await expect(reading).rejects.toThrow('cancelled')
+        expect(mocks.resolveAccount).not.toHaveBeenCalled()
+      })
+      it('fails as retryable when the source lookup outlasts the read deadline', async () => {
+        vi.useFakeTimers()
+        vi.spyOn(AbortSignal, 'timeout').mockImplementation((milliseconds) => {
+          const controller = new AbortController()
+          setTimeout(
+            () => controller.abort(new DOMException('deadline', 'TimeoutError')),
+            milliseconds
+          )
+          return controller.signal
+        })
+        onTestFinished(() => {
+          vi.mocked(AbortSignal.timeout).mockRestore()
+          vi.useRealTimers()
+        })
+        mocks.holding.mockReturnValue(new Promise(() => {}))
+        const reading = read(link)
+        const rejected = expect(reading).rejects.toMatchObject({
+          retryable: true,
+          message: expect.stringContaining('took too long'),
+        })
+        await vi.advanceTimersByTimeAsync(15_000)
+        await rejected
         expect(mocks.resolveAccount).not.toHaveBeenCalled()
       })
       it('tries the first sources in listing order when none imported the project', async () => {
