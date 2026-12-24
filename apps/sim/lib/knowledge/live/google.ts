@@ -2,6 +2,7 @@ import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { toArray } from '@sim/utils/object'
 import { compareStrings, truncate } from '@sim/utils/string'
 import { zonedWallClockToUtc } from '@sim/utils/timezone'
+import { LRUCache } from 'lru-cache'
 import { collaboratorNames, oldestInstant } from '@/lib/knowledge/live/activity-page'
 import { dateSortDirection, hasDateBounds, nativeText } from '@/lib/knowledge/live/dates'
 import { readDiscussionSection } from '@/lib/knowledge/live/discussion'
@@ -936,6 +937,19 @@ function eventStartTime(document: NativeDocument): number {
  */
 const CALENDAR_RETRY_LIMIT = 4
 
+/** The calendars an account's last calendar list named, and which of them is its primary. */
+interface ListedCalendars {
+  ids: string[]
+  primaryId: string | undefined
+}
+
+/**
+ * The calendars each connection listed in the last few minutes, by connection ID, so its next
+ * search can start reading them while the current list loads. A hint only: results come only
+ * from calendars the current list names.
+ */
+const RECENT_CALENDARS = new LRUCache<string, ListedCalendars>({ max: 10_000, ttl: 5 * 60_000 })
+
 export async function searchCalendar(
   client: NativeClient,
   input: NativeSearchInput
@@ -958,119 +972,181 @@ export async function searchCalendar(
           ).toLowerCase())()
       : undefined
   primaryAddress?.catch(() => {})
-  const calendars = input.native?.project
-    ? { items: [{ id: input.native.project }] }
-    : object(
-        await client.json('/calendar/v3/users/me/calendarList', {
+  const select = <Row extends Record<string, unknown>>(items: Row[]) =>
+    items
+      .filter(
+        (row) =>
+          !input.policy ||
+          permitsResources(input.policy, [
+            string(row.id),
+            ...(row.primary === true ? ['primary'] : []),
+          ])
+      )
+      .filter((row) => !onlyPrimary || row.primary === true)
+      .slice(0, 20)
+      .sort((left, right) => Number(right.primary === true) - Number(left.primary === true))
+  const chronological = hasDateBounds(input.filters) || Boolean(dateSortDirection(input.filters))
+  const text = nativeText(input)
+  /** Another person's email narrows the provider search to events they are invited to. */
+  const personWords = input.involving === 'me' ? '' : input.involving
+  const searchOne = async (calendarId: string, words: string, early?: AbortSignal) => {
+    const q = [words, personWords].filter(Boolean).join(' ')
+    try {
+      return object(
+        await client.json(`/calendar/v3/calendars/${segment(calendarId)}/events`, {
+          query: {
+            ...(q ? { q } : {}),
+            ...(input.filters?.startDate
+              ? {
+                  timeMin: new Date(
+                    Math.floor(Date.parse(input.filters.startDate) / 1000) * 1000 - 1000
+                  ).toISOString(),
+                }
+              : {}),
+            ...(input.filters?.endDate
+              ? {
+                  timeMax: new Date(
+                    Math.ceil(Date.parse(input.filters.endDate) / 1000) * 1000
+                  ).toISOString(),
+                }
+              : {}),
+            ...(input.filters?.modifiedAfter ? { updatedMin: input.filters.modifiedAfter } : {}),
+            ...(chronological ? { singleEvents: 'true', orderBy: 'startTime' } : {}),
+            maxResults: String(input.limit),
+            showDeleted: 'false',
+            ...(input.native?.cursor && oneCalendar ? { pageToken: input.native.cursor } : {}),
+          },
+          ...(early ? { signal: early, uncharged: true } : {}),
+        })
+      )
+    } catch (error) {
+      if (input.native?.project) throw error
+      return null
+    }
+  }
+  /**
+   * The first searches of the calendars the connection listed recently start before the current
+   * list arrives, uncharged. Those the current list still names are charged in its order, as
+   * today's requests would be, so the budget sees exactly the same spend; the rest are cancelled
+   * without ever counting. At most 20 start, one per calendar the recent list allows, and only
+   * while the budget could charge them all. A policy naming `primary` starts none, since the
+   * recent list's primary may no longer be the account's.
+   */
+  const policyNamesPrimary = [
+    ...(input.policy?.included ?? []),
+    ...(input.policy?.excluded ?? []),
+  ].includes('primary')
+  const recent =
+    client.charge &&
+    client.remaining &&
+    input.accountId &&
+    !input.native?.project &&
+    !policyNamesPrimary
+      ? RECENT_CALENDARS.get(input.accountId)
+      : undefined
+  const unused = new AbortController()
+  try {
+    const listing = input.native?.project
+      ? undefined
+      : client.json('/calendar/v3/users/me/calendarList', {
           query: { maxResults: '20' },
           memo: true,
         })
-      )
-  const rows = array(calendars.items)
-    .filter(
-      (row) =>
-        !input.policy ||
-        permitsResources(input.policy, [
-          string(row.id),
-          ...(row.primary === true ? ['primary'] : []),
-        ])
+    const recentRows = select(
+      recent?.ids.map((id) => ({ id, primary: id === recent.primaryId })) ?? []
     )
-    .filter((row) => !onlyPrimary || row.primary === true)
-    .slice(0, 20)
-    .sort((left, right) => Number(right.primary === true) - Number(left.primary === true))
-  const chronological = hasDateBounds(input.filters) || Boolean(dateSortDirection(input.filters))
-  const person = primaryAddress ? await primaryAddress : input.involving
-  if (input.involving && !person?.includes('@'))
-    throw new NativeSearchError('unavailable', 'Calendar did not return your account address.')
-  const text = nativeText(input)
-  /**
-   * Every listed calendar (at most 20) is searched at once. Calendar rate-limits requests per user
-   * and per calendar over time, not concurrent ones, and each request reads a different calendar,
-   * so this sends the same requests sooner.
-   */
-  const searchEach = async (listed: typeof rows, words: string) => {
-    /** Another person's email narrows the provider search to events they are invited to. */
-    const q = [words, input.involving === 'me' ? '' : input.involving].filter(Boolean).join(' ')
-    const pages = await mapWithConcurrency(listed, 20, async (row) => {
-      const calendarId = string(row.id)
+    const affordable = recentRows.length <= (client.remaining?.() ?? 0)
+    const started = new Map(
+      (affordable ? recentRows : []).map(
+        ({ id }) => [id, searchOne(id, text, unused.signal)] as const
+      )
+    )
+    const calendars = listing ? object(await listing) : { items: [{ id: input.native?.project }] }
+    const listed = array(calendars.items)
+    if (input.accountId && listing)
+      RECENT_CALENDARS.set(input.accountId, {
+        ids: listed.map((row) => string(row.id)),
+        primaryId: string(listed.find((row) => row.primary === true)?.id) || undefined,
+      })
+    const rows = select(listed)
+    const person = primaryAddress ? await primaryAddress : input.involving
+    if (input.involving && !person?.includes('@'))
+      throw new NativeSearchError('unavailable', 'Calendar did not return your account address.')
+    /** An early search now used as today's request: charged here, or refused as that request would be. */
+    const used = (page: Promise<Record<string, unknown> | null>) => {
       try {
-        const data = object(
-          await client.json(`/calendar/v3/calendars/${segment(calendarId)}/events`, {
-            query: {
-              ...(q ? { q } : {}),
-              ...(input.filters?.startDate
-                ? {
-                    timeMin: new Date(
-                      Math.floor(Date.parse(input.filters.startDate) / 1000) * 1000 - 1000
-                    ).toISOString(),
-                  }
-                : {}),
-              ...(input.filters?.endDate
-                ? {
-                    timeMax: new Date(
-                      Math.ceil(Date.parse(input.filters.endDate) / 1000) * 1000
-                    ).toISOString(),
-                  }
-                : {}),
-              ...(input.filters?.modifiedAfter ? { updatedMin: input.filters.modifiedAfter } : {}),
-              ...(chronological ? { singleEvents: 'true', orderBy: 'startTime' } : {}),
-              maxResults: String(input.limit),
-              showDeleted: 'false',
-              ...(input.native?.cursor && oneCalendar ? { pageToken: input.native.cursor } : {}),
-            },
-          })
-        )
-        return { data, calendarId, timeZone: string(data.timeZone) || string(row.timeZone) }
-      } catch (error) {
-        if (input.native?.project) throw error
+        client.charge?.()
+        return page
+      } catch {
         return null
       }
-    })
-    return pages.filter((page) => page !== null)
-  }
-  let searched = await searchEach(rows, text)
-  const eventsOf = ({ data }: (typeof searched)[number]) =>
-    array(data.items).filter((event) => event.status !== 'cancelled' && attendedBy(event, person))
-  /**
-   * Calendar requires every word, `when` and `the` included, so a plain question that found nothing
-   * is searched once more without them. Never sooner: `on call` without `on` finds every call.
-   */
-  const keywords = input.native ? text : withoutStopwords(text)
-  const foundNothing = searched.every((page) => !eventsOf(page).length && !page.data.nextPageToken)
-  let reworded = false
-  let retryCutShort = false
-  if (keywords !== text && searched.length && foundNothing) {
-    const retried = rows.slice(0, CALENDAR_RETRY_LIMIT)
-    const again = await searchEach(retried, keywords)
-    reworded = again.some((page) => eventsOf(page).length > 0)
-    retryCutShort =
-      again.length < retried.length || again.some(({ data }) => Boolean(data.nextPageToken))
-    if (reworded) searched = again
-  }
-  if (rows.length > 0 && searched.length === 0)
-    throw new NativeSearchError(
-      'unavailable',
-      'None of the calendars could be searched. Check calendar permissions.'
+    }
+    /**
+     * Every listed calendar (at most 20) is searched at once. Calendar rate-limits requests per user
+     * and per calendar over time, not concurrent ones, and each request reads a different calendar,
+     * so this sends the same requests sooner.
+     */
+    const searchEach = async (
+      calendars: typeof rows,
+      words: string,
+      early?: ReadonlyMap<string, Promise<Record<string, unknown> | null>>
+    ) => {
+      const pages = await mapWithConcurrency(calendars, 20, async (row) => {
+        const calendarId = string(row.id)
+        const started = early?.get(calendarId)
+        const data = await (started ? used(started) : searchOne(calendarId, words))
+        return data && { data, calendarId, timeZone: string(data.timeZone) || string(row.timeZone) }
+      })
+      return pages.filter((page) => page !== null)
+    }
+    let searched = await searchEach(rows, text, started)
+    const eventsOf = ({ data }: (typeof searched)[number]) =>
+      array(data.items).filter((event) => event.status !== 'cancelled' && attendedBy(event, person))
+    /**
+     * Calendar requires every word, `when` and `the` included, so a plain question that found nothing
+     * is searched once more without them. Never sooner: `on call` without `on` finds every call.
+     */
+    const keywords = input.native ? text : withoutStopwords(text)
+    const foundNothing = searched.every(
+      (page) => !eventsOf(page).length && !page.data.nextPageToken
     )
-  const perCalendar = searched.map((page) => {
-    const { calendarId, timeZone } = page
-    return eventsOf(page).map((event) => ({
-      ...eventDocument(event, calendarId, input.policy?.includeAttendees, timeZone),
-      dedupeKey: calendarOccurrenceKey(event),
-    }))
-  })
-  const documents = chronological
-    ? perCalendar.flat().sort((left, right) => eventStartTime(left) - eventStartTime(right))
-    : interleaveByRank(perCalendar)
-  /** A page token continues the words it was issued for, which a reworded search's caller lacks. */
-  const single = oneCalendar && !reworded ? searched[0] : undefined
-  return {
-    documents,
-    partial: Boolean(calendars.nextPageToken) || searched.length < rows.length || retryCutShort,
-    hasMore: searched.some(({ data }) => Boolean(data.nextPageToken)),
-    nextCursor: single ? string(single.data.nextPageToken) || undefined : undefined,
-    message:
-      'Calendar supports text and date-only searches across up to 20 calendars. startDate/endDate filter scheduled starts; recurring events expand within the window. sourceDate is scheduled start and sourceModifiedAt is last edit. Use project = calendar ID to paginate; reverse ordering is limited to the fetched page.',
+    let reworded = false
+    let retryCutShort = false
+    if (keywords !== text && searched.length && foundNothing) {
+      const retried = rows.slice(0, CALENDAR_RETRY_LIMIT)
+      const again = await searchEach(retried, keywords)
+      reworded = again.some((page) => eventsOf(page).length > 0)
+      retryCutShort =
+        again.length < retried.length || again.some(({ data }) => Boolean(data.nextPageToken))
+      if (reworded) searched = again
+    }
+    if (rows.length > 0 && searched.length === 0)
+      throw new NativeSearchError(
+        'unavailable',
+        'None of the calendars could be searched. Check calendar permissions.'
+      )
+    const perCalendar = searched.map((page) => {
+      const { calendarId, timeZone } = page
+      return eventsOf(page).map((event) => ({
+        ...eventDocument(event, calendarId, input.policy?.includeAttendees, timeZone),
+        dedupeKey: calendarOccurrenceKey(event),
+      }))
+    })
+    const documents = chronological
+      ? perCalendar.flat().sort((left, right) => eventStartTime(left) - eventStartTime(right))
+      : interleaveByRank(perCalendar)
+    /** A page token continues the words it was issued for, which a reworded search's caller lacks. */
+    const single = oneCalendar && !reworded ? searched[0] : undefined
+    return {
+      documents,
+      partial: Boolean(calendars.nextPageToken) || searched.length < rows.length || retryCutShort,
+      hasMore: searched.some(({ data }) => Boolean(data.nextPageToken)),
+      nextCursor: single ? string(single.data.nextPageToken) || undefined : undefined,
+      message:
+        'Calendar supports text and date-only searches across up to 20 calendars. startDate/endDate filter scheduled starts; recurring events expand within the window. sourceDate is scheduled start and sourceModifiedAt is last edit. Use project = calendar ID to paginate; reverse ordering is limited to the fetched page.',
+    }
+  } finally {
+    unused.abort()
   }
 }
 
