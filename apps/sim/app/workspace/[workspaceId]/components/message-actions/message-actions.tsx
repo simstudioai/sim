@@ -10,6 +10,7 @@ import {
   ChipModalHeader,
   type ClipboardContent,
   cn,
+  CopyButton,
   Split,
   ThumbsDown,
   ThumbsUp,
@@ -17,7 +18,6 @@ import {
   useCopyToClipboard,
 } from '@sim/emcn'
 import { useParams, useRouter } from 'next/navigation'
-import { MessageCopyButton } from '@/components/chat/message-copy-button'
 import { isApiClientError } from '@/lib/api/client/errors'
 import { isLiveAssistantMessageId } from '@/lib/mothership/chat/live-message-id'
 import { organizationRoutes } from '@/lib/navigation/paths'
@@ -152,7 +152,14 @@ export const MessageActions = memo(function MessageActions({
   return (
     <>
       <div className='flex items-center gap-1'>
-        {canCopyContent && <MessageCopyButton getContent={getClipboardContent} />}
+        {canCopyContent && (
+          <CopyButton
+            value={getClipboardContent}
+            label='Copy message'
+            size='md'
+            className={BUTTON_CLASS}
+          />
+        )}
         {canSubmitFeedback && (
           <>
             <Button
@@ -218,7 +225,12 @@ export const MessageActions = memo(function MessageActions({
           onCancel={() => handleModalClose(false)}
           secondaryActions={
             pendingFeedback === 'down' && requestId
-              ? [{ label: copiedRequestId ? 'Copied' : 'Copy ID', onClick: copyRequestId }]
+              ? [
+                  {
+                    label: copiedRequestId ? 'Copied' : 'Copy ID',
+                    onClick: () => void copyRequestId(),
+                  },
+                ]
               : undefined
           }
           primaryAction={{

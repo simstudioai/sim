@@ -1,12 +1,13 @@
 'use client'
 
 import type { MouseEvent } from 'react'
-import { useCopyToClipboard } from '../../hooks/use-copy-to-clipboard'
+import { type ClipboardContent, useCopyToClipboard } from '../../hooks/use-copy-to-clipboard'
 import { Check, Duplicate } from '../../icons'
 import { Button } from '../button/button'
 
 interface CopyButtonProps {
-  value: string
+  /** What a click copies, or a function read at click time; nothing is copied when it returns null. */
+  value: ClipboardContent | (() => ClipboardContent | null)
   /** Names what is copied, in the tooltip and accessible label. @default 'Copy' */
   label?: string
   /**
@@ -14,14 +15,19 @@ interface CopyButtonProps {
    * viewer). @default 'quiet'
    */
   variant?: 'quiet' | 'default'
+  /**
+   * `md` is the 28px button beside a chat message's other actions (Good, Bad, Fork).
+   * @default 'sm'
+   */
+  size?: 'sm' | 'md'
   disabled?: boolean
   /** Layout only. */
   className?: string
 }
 
 /**
- * The one icon copy button: the round 24px icon button showing the copy mark, then a check once
- * the value is on the clipboard, with a `label` / `Copied` tooltip. A field's trailing copy
+ * The one icon copy button: the round 24px (28px `md`) icon button showing the copy mark, then a
+ * check once the value is on the clipboard, with a `label` / `Copied` tooltip. A field's trailing copy
  * (`ChipCopyInput`, `SecretReveal`, a password field) is this button. A button that says what it
  * copies in words (`Copy link`) is a labelled `Chip` with the same marks.
  *
@@ -31,26 +37,29 @@ export function CopyButton({
   value,
   label = 'Copy',
   variant = 'quiet',
+  size = 'sm',
   disabled,
   className,
 }: CopyButtonProps) {
   const { copied, copy } = useCopyToClipboard()
   const text = copied ? 'Copied' : label
+  const iconClass = size === 'md' ? 'size-4' : 'size-3.5'
 
   return (
     <Button
       type='button'
       variant={variant}
-      size='icon-sm'
+      size={size === 'md' ? 'icon' : 'icon-sm'}
       aria-label={text}
       disabled={disabled}
       className={className}
       onClick={(event: MouseEvent) => {
         event.stopPropagation()
-        void copy(value)
+        const content = typeof value === 'function' ? value() : value
+        if (content) void copy(content)
       }}
     >
-      {copied ? <Check className='size-3.5' /> : <Duplicate className='size-3.5' />}
+      {copied ? <Check className={iconClass} /> : <Duplicate className={iconClass} />}
     </Button>
   )
 }
