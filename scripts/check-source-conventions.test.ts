@@ -1394,8 +1394,9 @@ describe('ui-copy product wording', () => {
       'const d = <p>Are you sure you want to leave</p>',
       "const e = <Chip label='Welcome!' />",
       'const f = <DropdownMenuItem onSelect={open}>See details</DropdownMenuItem>',
+      'const g = <Chip leftIcon={Plus}>Create new table</Chip>',
     ].join('\n')
-    expect(lines(COMPONENT, source, 'ui-copy')).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
+    expect(lines(COMPONENT, source, 'ui-copy')).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9])
   })
 
   it('leaves the documented forms, code, and email templates alone', () => {
