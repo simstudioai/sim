@@ -1,14 +1,13 @@
 'use client'
 
 import { memo } from 'react'
-import { cn } from '@sim/emcn'
+import { cn, CopyButton } from '@sim/emcn'
 import {
   AgentStreamThinkingChrome,
   AgentStreamToolCallsChrome,
 } from '@/components/agent-stream/agent-stream-chrome'
 import type { AgentStreamToolCall } from '@/components/agent-stream/tool-call-lifecycle'
 import { ChatMarkdown } from '@/components/chat/chat-markdown'
-import { MessageCopyButton } from '@/components/chat/message-copy-button'
 import { THREAD_USER_BUBBLE_CLASS } from '@/components/chat/thread-classes'
 import {
   ChatFileDownload,
@@ -114,7 +113,7 @@ export const ClientChatMessage = memo(function ClientChatMessage({
 
   const content =
     message.type === 'user' ? (
-      <div className='flex flex-col items-end gap-2 pb-6' data-message-id={message.id}>
+      <div className='group/user flex flex-col items-end gap-2 pb-6' data-message-id={message.id}>
         {message.attachments && (
           <ChatMessageAttachments
             attachments={toMessageAttachments(message.attachments)}
@@ -131,6 +130,16 @@ export const ClientChatMessage = memo(function ClientChatMessage({
                 <span>{message.content as string}</span>
               )}
             </div>
+          </div>
+        )}
+        {hasContent && !isJsonObject && (
+          <div className='flex h-4 items-center opacity-0 transition-opacity group-hover/user:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100'>
+            <CopyButton
+              value={message.content as string}
+              label='Copy message'
+              size='md'
+              className='pointer-coarse:size-11'
+            />
           </div>
         )}
       </div>
@@ -182,7 +191,12 @@ export const ClientChatMessage = memo(function ClientChatMessage({
         {message.type === 'assistant' && !isJsonObject && !message.isInitialMessage && (
           <div className='flex items-start gap-1'>
             {!message.isStreaming && hasContent && (
-              <MessageCopyButton getContent={() => (cleanTextContent as string) || null} />
+              <CopyButton
+                value={() => (cleanTextContent as string) || null}
+                label='Copy message'
+                size='md'
+                className='pointer-coarse:size-11'
+              />
             )}
             {!message.isStreaming && message.files && message.files.length > 1 && (
               <ChatFileDownloadAll files={message.files} />

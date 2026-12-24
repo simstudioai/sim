@@ -16,6 +16,7 @@ import {
   Chip,
   type ClipboardContent,
   cn,
+  CopyButton,
   focusRingOutsetClass,
   overflowFadeSizeClass,
   scrollFadeAttributes,
@@ -31,7 +32,6 @@ import {
   AssistantActionReviewMessage,
   useHasAssistantActionReview,
 } from '@/components/assistant-actions'
-import { MessageCopyButton } from '@/components/chat/message-copy-button'
 import { THREAD_USER_BUBBLE_CLASS } from '@/components/chat/thread-classes'
 import { ResourceLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui/loading-status'
@@ -361,7 +361,12 @@ const UserMessageRow = memo(function UserMessageRow({
           answer's actions. The button overflows the lane, invisible until hover or focus. */}
       {content && (
         <div className='flex h-4 items-center opacity-0 transition-opacity group-hover/user:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100'>
-          <MessageCopyButton getContent={() => content} />
+          <CopyButton
+            value={content}
+            label='Copy message'
+            size='md'
+            className='pointer-coarse:size-11'
+          />
         </div>
       )}
     </div>
