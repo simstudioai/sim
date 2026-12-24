@@ -180,9 +180,10 @@ export const ResourceOptions = memo(function ResourceOptions({
       className='@container/options shrink-0 px-4 pb-4 first:pt-2.5 md:px-page-inline'
     >
       <div className='flex flex-wrap items-center gap-x-2 gap-y-2 @4xl/options:flex-nowrap'>
-        {/* On a phone a bar with page actions gives the search its own row, so the field keeps
-            its placeholder rather than squeezing beside every control. */}
-        {search && <SearchSection search={search} ownRow={hasEnd} />}
+        {/* One wrap rule on a narrow bar: the search keeps Filter and Sort on its row, and the
+            page's actions and an aside wrap to the rows below, so the field keeps its
+            placeholder and the filters sit in one place on every page. */}
+        {search && <SearchSection search={search} />}
         {/* What is applied leads the bar, after the search. A rule chip removes its rule; the
             compound chip opens the filter panel. */}
         {hasChips && (
@@ -212,7 +213,12 @@ export const ResourceOptions = memo(function ResourceOptions({
           </div>
         )}
         {selection && (
-          <div className='flex min-w-0 items-center empty:hidden @4xl/options:shrink-0'>
+          <div
+            className={cn(
+              'flex min-w-0 items-center empty:hidden @4xl/options:shrink-0',
+              search && '@max-lg/options:order-last @max-lg/options:basis-full'
+            )}
+          >
             {selection}
           </div>
         )}
@@ -311,7 +317,12 @@ export const ResourceOptions = memo(function ResourceOptions({
           </div>
         )}
         {hasEnd && (
-          <div className='-mr-2 ml-auto flex shrink-0 items-center gap-1'>
+          <div
+            className={cn(
+              '-mr-2 ml-auto flex shrink-0 items-center gap-1',
+              search && '@max-lg/options:basis-full @max-lg/options:justify-end'
+            )}
+          >
             {trailing}
             {orderHeaderActions(actions).map(({ action }) => (
               <SettingsActionChip key={action.id ?? action.label} action={action} mobileIconOnly />
@@ -325,16 +336,13 @@ export const ResourceOptions = memo(function ResourceOptions({
 
 interface SearchSectionProps {
   search: SearchConfig
-  /** Takes the whole row on a narrow bar. */
-  ownRow: boolean
 }
 
-const SearchSection = memo(function SearchSection({ search, ownRow }: SearchSectionProps) {
+const SearchSection = memo(function SearchSection({ search }: SearchSectionProps) {
   return (
     <div
       className={cn(
         'relative flex min-w-0 flex-1 max-md:pointer-coarse:min-h-11',
-        ownRow && '@max-lg/options:basis-full',
         chipGeometryClass,
         chipFieldSurfaceClass
       )}
