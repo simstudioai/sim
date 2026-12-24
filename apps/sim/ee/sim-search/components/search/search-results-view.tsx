@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
+import { OrganizationLanding } from '@/components/home'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import type { SearchResource } from '@/lib/mothership/generated/resources'
-import { OrganizationLanding } from '@/app/o/[organizationId]/components/organization-landing'
 import { HomeSections } from '@/app/o/[organizationId]/home/components/home-sections'
 import {
   CustomizeHomeMenu,

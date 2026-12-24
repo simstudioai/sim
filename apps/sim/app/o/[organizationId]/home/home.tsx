@@ -14,6 +14,7 @@ import { Blimp, Plus, Search, Sparkles } from '@sim/emcn/icons'
 import { generateId } from '@sim/utils/id'
 import { usePathname, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
+import { HomeFallback } from '@/components/home'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import { BrowserStorage } from '@/lib/core/utils/browser-storage'
 import {
@@ -31,7 +32,6 @@ import {
   serializeOrganizationHome,
 } from '@/app/o/[organizationId]/home/search-params'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
-import { HomeFallback } from '@/app/workspace/[workspaceId]/home/home-fallback'
 import { useMothershipDraftsStore } from '@/stores/mothership-drafts/store'
 
 const SearchMode = lazy(() =>

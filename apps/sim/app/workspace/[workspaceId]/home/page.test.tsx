@@ -13,7 +13,7 @@ vi.mock('@/lib/organizations/surface', () => ({
   getOrganizationSurfaceContext: mockGetSurfaceContext,
 }))
 vi.mock('@/app/workspace/[workspaceId]/home/home', () => ({ Home: () => null }))
-vi.mock('@/app/workspace/[workspaceId]/home/home-fallback', () => ({ HomeFallback: () => null }))
+vi.mock('@/components/home', () => ({ HomeFallback: () => null }))
 
 import HomePage from '@/app/workspace/[workspaceId]/home/page'
 
