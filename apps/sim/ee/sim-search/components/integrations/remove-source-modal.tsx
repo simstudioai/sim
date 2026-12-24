@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useState } from 'react'
-import { Checkbox, ChipConfirmModal, ChipModalError } from '@sim/emcn'
+import { Checkbox, ChipConfirmModal, ChipModalError, ChipModalField } from '@sim/emcn'
 import { LIVE_SEARCH_SOURCE_TYPES } from '@/lib/knowledge/live/source-catalog'
 import {
   LIVE_SEARCH_PROVIDER_CATALOG,
@@ -71,19 +71,21 @@ export function RemoveSourceModal({ organizationId, type, onClose }: RemoveSourc
       }}
     >
       {offersDisconnect && (
-        <div className='flex items-start gap-2 px-2 text-sm text-[var(--text-body)]'>
-          <Checkbox
-            id={disconnectId}
-            className='mt-0.5'
-            checked={disconnectAccounts}
-            disabled={remove.isPending}
-            onCheckedChange={(checked) => setDisconnectAccounts(checked === true)}
-          />
-          <label htmlFor={disconnectId}>
-            Also disconnect their accounts. Chat and workflows will stop using them too, and
-            they&apos;ll need to reconnect to get them back.
-          </label>
-        </div>
+        <ChipModalField type='custom' title='Accounts'>
+          <div className='flex items-start gap-2'>
+            <Checkbox
+              id={disconnectId}
+              className='mt-0.5'
+              checked={disconnectAccounts}
+              disabled={remove.isPending}
+              onCheckedChange={(checked) => setDisconnectAccounts(checked === true)}
+            />
+            <label htmlFor={disconnectId}>
+              Also disconnect their accounts. Chat and workflows will stop using them too, and
+              they&apos;ll need to reconnect to get them back.
+            </label>
+          </div>
+        </ChipModalField>
       )}
       <ChipModalError>
         {remove.error?.message ??

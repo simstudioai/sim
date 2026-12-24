@@ -57,13 +57,15 @@ export function useUpdateSearchIntegration() {
       (await requestJson(updateSearchIntegrationContract, { body })).data,
     onSuccess: async (_data, { organizationId, disconnectAccounts }) => {
       await Promise.all([
-        disconnectAccounts
-          ? invalidateDisconnectedAccounts(queryClient, organizationId)
-          : resetOrganizationSearchAccess(queryClient, organizationId),
         queryClient.invalidateQueries({ queryKey: searchIntegrationKeys.list(organizationId) }),
-        queryClient.invalidateQueries({
-          queryKey: organizationAccountsKeys.detail(organizationId),
-        }),
+        ...(disconnectAccounts
+          ? [invalidateDisconnectedAccounts(queryClient, organizationId)]
+          : [
+              resetOrganizationSearchAccess(queryClient, organizationId),
+              queryClient.invalidateQueries({
+                queryKey: organizationAccountsKeys.detail(organizationId),
+              }),
+            ]),
       ])
       router.refresh()
     },
