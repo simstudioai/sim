@@ -14,14 +14,13 @@ import {
 } from 'react'
 import {
   Chip,
-  ChipLink,
   cn,
   type MenuAction,
   type MenuIcon,
   pageHeadingClassName,
   SearchField,
 } from '@sim/emcn'
-import { ArrowLeft, ArrowUpRight } from '@sim/emcn/icons'
+import { ArrowLeft } from '@sim/emcn/icons'
 import { HEADER_ACTION_CLUSTER, PAGE_HEADER_BAR } from '@/components/page-header-bar'
 import {
   SETTINGS_COLUMN_CLASS,
@@ -93,7 +92,6 @@ export interface SettingsHeaderConfig {
    * Data only, never prose about the page.
    */
   meta?: string
-  docsLink?: string
   back?: SettingsBackAction
   actions?: SettingsAction[]
   search?: SettingsHeaderSearch
@@ -108,7 +106,6 @@ export interface SettingsHeaderConfig {
  */
 export interface SettingsHeaderMeta {
   title: string
-  docsLink?: string
 }
 
 const EMPTY_CONFIG: SettingsHeaderConfig = {}
@@ -141,7 +138,6 @@ function computeSignature(config: SettingsHeaderConfig | null): string {
   return JSON.stringify({
     title: config.title ?? '',
     meta: config.meta ?? '',
-    docsLink: config.docsLink ?? '',
     back: config.back ? 1 : null,
     actions: config.actions?.map((action) => [
       action.label,
@@ -316,7 +312,7 @@ export function SettingsHeaderShell({ meta, divider = true, children }: Settings
    * heading at all, which is how a surface that renders its own heading opts out.
    */
   const config: SettingsHeaderConfig = registered ?? meta ?? EMPTY_CONFIG
-  const { title, meta: dataLine, docsLink, back, actions, search, scrollContainerRef } = config
+  const { title, meta: dataLine, back, actions, search, scrollContainerRef } = config
   const [searchTrailingSlot, setSearchTrailingSlot] = useState<HTMLDivElement | null>(null)
   const [tabsSlot, setTabsSlot] = useState<HTMLDivElement | null>(null)
 
@@ -359,7 +355,7 @@ export function SettingsHeaderShell({ meta, divider = true, children }: Settings
         className='min-h-0 flex-1 overflow-y-auto px-4 pb-[env(safe-area-inset-bottom)] md:[scrollbar-gutter:stable_both-edges] md:px-page-inline'
       >
         <div className={SETTINGS_COLUMN_CLASS} {...SETTINGS_FRAME_ATTRIBUTE}>
-          {(title || dataLine || docsLink || (actions?.length ?? 0) > 0) && (
+          {(title || dataLine || (actions?.length ?? 0) > 0) && (
             <div
               className={cn(
                 'flex flex-wrap justify-between gap-x-4 gap-y-2',
@@ -374,16 +370,6 @@ export function SettingsHeaderShell({ meta, divider = true, children }: Settings
                 )}
               </div>
               <div className={cn(HEADER_ACTION_CLUSTER, 'ml-auto gap-0.5 empty:hidden')}>
-                {docsLink && (
-                  <ChipLink
-                    href={docsLink}
-                    target='_blank'
-                    rel='noopener noreferrer'
-                    leftIcon={ArrowUpRight}
-                  >
-                    Docs
-                  </ChipLink>
-                )}
                 {orderHeaderActions(actions).map(({ action, index }) => (
                   <SettingsActionChip
                     key={action.id ?? action.label}

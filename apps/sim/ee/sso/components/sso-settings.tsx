@@ -28,12 +28,6 @@ const SETTINGS_TABS = [
   { value: 'provisioning', label: 'Provisioning' },
 ] as const
 
-const DOCS_LINKS = {
-  'sign-in': 'https://docs.sim.ai/platform/enterprise/sso',
-  domains: 'https://docs.sim.ai/platform/enterprise/verified-domains',
-  provisioning: 'https://docs.sim.ai/platform/enterprise/scim',
-} as const
-
 interface SSOProps {
   organizationId: string
 }
@@ -126,32 +120,34 @@ function OrganizationSsoSettings({ organizationId }: SSOProps) {
     )
   }
 
+  const tabs = (
+    <ChipTabs
+      options={SETTINGS_TABS.filter(
+        (entry) => entry.value !== 'provisioning' || provisioningAvailable
+      )}
+      value={tab}
+      onChange={(value) => void setParams({ tab: value })}
+      aria-label='Single sign-on views'
+    />
+  )
+
   return (
     <div className='flex flex-col gap-6'>
       {billing.error != null && (
         <QueryLoadError query={billing} fallback="Couldn't refresh organization access" />
       )}
-      <ChipTabs
-        options={SETTINGS_TABS.filter(
-          (entry) => entry.value !== 'provisioning' || provisioningAvailable
-        )}
-        value={tab}
-        onChange={(value) => void setParams({ tab: value })}
-        aria-label='Single sign-on views'
-      />
-
       <div hidden={tab !== 'sign-in'}>
         {providers.error && (
           <QueryLoadError query={providers} fallback="Couldn't load single sign-on settings" />
         )}
         {!providersData ? (
-          tab === 'sign-in' && <SettingsPanel docsLink={DOCS_LINKS['sign-in']} />
+          tab === 'sign-in' && <SettingsPanel tabs={tabs} />
         ) : signInView === 'list' ? (
           <div className='flex flex-col gap-6'>
             <SsoProviderList
               providers={providerList}
               active={tab === 'sign-in'}
-              docsLink={DOCS_LINKS['sign-in']}
+              tabs={tabs}
               onAdd={providerView.create}
               onOpen={providerView.open}
             />
@@ -163,6 +159,7 @@ function OrganizationSsoSettings({ organizationId }: SSOProps) {
             organizationId={organizationId}
             existingProvider={selectedProvider}
             active={tab === 'sign-in'}
+            tabs={tabs}
             onOpenDomains={() => void setParams({ tab: 'domains' })}
             onSaved={providerView.showCreated}
             onBack={providerList.length > 0 ? showList : undefined}
@@ -213,13 +210,13 @@ function OrganizationSsoSettings({ organizationId }: SSOProps) {
       </div>
 
       <div hidden={tab !== 'domains'}>
-        {tab === 'domains' && <SettingsPanel docsLink={DOCS_LINKS.domains} />}
+        {tab === 'domains' && <SettingsPanel tabs={tabs} />}
         <VerifiedDomainsSection organizationId={organizationId} active={tab === 'domains'} />
       </div>
 
       {provisioningAvailable && (
         <div hidden={tab !== 'provisioning'}>
-          {tab === 'provisioning' && <SettingsPanel docsLink={DOCS_LINKS.provisioning} />}
+          {tab === 'provisioning' && <SettingsPanel tabs={tabs} />}
           <ScimSection
             active={tab === 'provisioning'}
             organizationId={organizationId}

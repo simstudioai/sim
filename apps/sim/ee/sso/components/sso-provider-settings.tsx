@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import {
   Button,
   Chip,
@@ -294,6 +294,8 @@ interface SsoProviderSettingsProps {
   organizationId: string
   existingProvider?: SsoProviderView
   active: boolean
+  /** The page's view tabs, on the page itself and not on a provider's detail. */
+  tabs?: ReactNode
   onOpenDomains: () => void
   /** Called with the provider id once a create or update is saved. */
   onSaved?: (providerId: string) => void
@@ -312,6 +314,7 @@ export function SsoProviderSettings({
   organizationId,
   existingProvider,
   active,
+  tabs,
   onOpenDomains,
   onSaved,
   onBack,
@@ -565,7 +568,7 @@ export function SsoProviderSettings({
               actions={ownerActions}
             />
           ) : (
-            <SettingsPanel actions={ownerActions} />
+            <SettingsPanel tabs={tabs} actions={ownerActions} />
           ))}
         <p role='alert' className='text-caption text-[var(--text-error)]'>
           Couldn't read this provider's saved configuration. Delete it and add it again.
@@ -627,7 +630,7 @@ export function SsoProviderSettings({
             actions={formActions}
           />
         ) : (
-          <SettingsPanel actions={formActions} />
+          <SettingsPanel tabs={tabs} actions={formActions} />
         ))}
 
       <fieldset disabled={configureSSOMutation.isPending} className='flex min-w-0 flex-col gap-6'>

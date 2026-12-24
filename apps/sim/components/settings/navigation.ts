@@ -97,7 +97,6 @@ export interface SettingsNavigationItem<Section extends string = string> {
   label: string
   icon: ComponentType<{ className?: string }>
   group: string
-  docsLink?: string
 }
 
 export type UnifiedSettingsSection =
@@ -156,7 +155,6 @@ export interface UnifiedSettingsNavigationItem {
   requiresDesktopSurface?: DesktopSettingsSurface
   allowNonOrgAdmin?: boolean
   showWhenLocked?: boolean
-  docsLink?: string
   /**
    * The organization-scoped counterpart of this section. Declaring it marks the
    * section without a workspace projection as acting on the host organization, which
@@ -171,7 +169,7 @@ export interface UnifiedSettingsNavigationItem {
 
 interface UnifiedSettingsProjection extends Omit<
   UnifiedSettingsNavigationItem,
-  'label' | 'icon' | 'section' | 'docsLink'
+  'label' | 'icon' | 'section'
 > {
   group: UnifiedNavigationSection
 }
@@ -198,7 +196,6 @@ interface SettingsPlaneProjections {
 interface SettingsSectionRegistryEntry {
   label: string
   icon: ComponentType<{ className?: string }>
-  docsLink?: string
   /** Omit for sections that exist only on a standalone plane. */
   unified?: UnifiedSettingsProjection
   planes?: SettingsPlaneProjections
@@ -618,7 +615,6 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
   {
     label: 'Single sign-on',
     icon: LogIn,
-    docsLink: 'https://docs.sim.ai/platform/enterprise/sso',
     unified: {
       id: 'sso',
       group: 'organization',
@@ -707,7 +703,7 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
  * known segment and redirect to Preferences rather than answer 404.
  */
 export function buildUnifiedSettingsCatalog(): UnifiedSettingsNavigationItem[] {
-  return SETTINGS_SECTION_REGISTRY.flatMap(({ label, icon, docsLink, unified }) => {
+  return SETTINGS_SECTION_REGISTRY.flatMap(({ label, icon, unified }) => {
     if (!unified) return []
     const { group, ...item } = unified
     return [
@@ -716,7 +712,6 @@ export function buildUnifiedSettingsCatalog(): UnifiedSettingsNavigationItem[] {
         label,
         icon,
         section: group,
-        ...(docsLink ? { docsLink } : {}),
       },
     ]
   })
@@ -740,7 +735,6 @@ function buildPlaneSettingsItems<Section extends string>(
       label: projection.label ?? entry.label,
       icon: entry.icon,
       group: projection.group,
-      ...(entry.docsLink ? { docsLink: entry.docsLink } : {}),
     }))
 }
 
@@ -823,7 +817,7 @@ const ORGANIZATION_ONLY_SECTION_ITEMS: Partial<
   workspaces: { label: 'Workspaces', icon: Workspaces },
   grants: { label: 'Grants', icon: Hand },
   'api-keys': { label: 'API keys', icon: TerminalWindow },
-  'search-mcp': { label: 'Search MCP', docsLink: 'https://docs.sim.ai/search/mcp', icon: Server },
+  'search-mcp': { label: 'Search MCP', icon: Server },
   'glean-import': { label: 'Import', icon: Download },
   'search-slack': { label: 'Sim Search in Slack', icon: MessageSquareText },
 }
@@ -1119,16 +1113,16 @@ export function resolveWorkspaceNavigation({
  * instead of each one restating the mapping.
  */
 export function toSettingsHeaderMeta(
-  item: Pick<SettingsNavigationItem, 'label' | 'docsLink'>
+  item: Pick<SettingsNavigationItem, 'label'>
 ): SettingsHeaderMeta {
-  return { title: item.label, docsLink: item.docsLink }
+  return { title: item.label }
 }
 
 export function getSettingsSectionMeta(
   plane: ProjectedSettingsPlane,
   section: string
-): Pick<SettingsNavigationItem, 'label' | 'docsLink'> | null {
+): Pick<SettingsNavigationItem, 'label'> | null {
   const catalog = plane === 'account' ? ACCOUNT_SETTINGS_ITEMS : SELFHOST_SETTINGS_ITEMS
   const item = catalog.find((candidate) => candidate.id === section)
-  return item ? { label: item.label, docsLink: item.docsLink } : null
+  return item ? { label: item.label } : null
 }
