@@ -905,6 +905,7 @@ describe('ui-copy', () => {
       "logger.error('Failed to load keys', { error })",
       "throw new Error('Could not parse')",
       "const c = <ChipModalHeader title='Delete key' />",
+      "const f = <ChipInput placeholder='Search or enter a URL' />",
     ].join('\n')
     expect(hits(COMPONENT, source, 'ui-copy')).toEqual([])
     expect(hits('apps/sim/lib/x/y.ts', "const a = { label: 'Failed to x' }", 'ui-copy')).toEqual([])

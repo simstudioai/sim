@@ -1408,13 +1408,14 @@ export function BrowserSession({
                     )}
                     {suggestion.kind === 'site' && suggestion.name ? (
                       <div className='flex min-w-0 flex-1 items-center gap-1.5'>
-                        <span className='min-w-0 flex-1 truncate'>{suggestion.name}</span>
-                        <span className='max-w-[45%] shrink-0 truncate text-[var(--text-muted)]'>
-                          — {suggestion.hostname}
-                        </span>
+                        <OverflowText label={suggestion.name} className='min-w-0 flex-1' />
+                        <OverflowText
+                          label={suggestion.hostname}
+                          className='max-w-[45%] shrink-0 text-[var(--text-muted)]'
+                        />
                       </div>
                     ) : suggestion.kind === 'site' ? (
-                      <span className='truncate'>{suggestion.hostname}</span>
+                      <OverflowText label={suggestion.hostname} className='min-w-0 flex-1' />
                     ) : null}
                   </div>
                 </PopoverItem>
