@@ -66,7 +66,11 @@ export async function refreshStoredOAuth(
       }
     } catch (error) {
       if (error instanceof OAuthTokenError && error.oauthError === 'invalid_grant') {
-        writeCredentialsProfile(profile.authProfile, null)
+        // The request can outlast a stale lock that another process reclaimed and wrote a new
+        // login under, so only the login this request presented is cleared.
+        const latest = readStoredOAuth(readCredentialsProfile(profile.authProfile))
+        if (latest?.loginId === current.loginId && latest.refreshToken === current.refreshToken)
+          writeCredentialsProfile(profile.authProfile, null)
         throw new SimApiError(
           `Your Sim login expired, was revoked, or detected refresh-token reuse. Run sim login --profile ${profile.authProfile}.`,
           401,

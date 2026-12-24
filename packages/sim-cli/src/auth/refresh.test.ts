@@ -139,6 +139,28 @@ describe('refreshStoredOAuth', () => {
       expect(fetchMock).toHaveBeenCalledTimes(1)
     })
 
+    it('leaves a login another process wrote while the rejected refresh was in flight', async () => {
+      const replacement = {
+        accessToken: 'new-access',
+        refreshToken: 'new-refresh',
+        expiresAt: 2,
+        ...OAUTH_CONTEXT,
+      }
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => {
+          // A process that reclaimed a stale lock logs in again before this rejection arrives.
+          writeCredentialsProfile('default', { kind: 'oauth', oauth: replacement })
+          return reply(400, { error: 'invalid_grant' })
+        })
+      )
+
+      await expect(
+        refreshStoredOAuth(PROFILE, { ...current, ...OAUTH_CONTEXT })
+      ).rejects.toMatchObject({ code: 'AUTH_REQUIRED' })
+      expect(readStoredCredential('default')).toEqual({ kind: 'oauth', oauth: replacement })
+    })
+
     it.each([
       [
         'an unreachable server',
