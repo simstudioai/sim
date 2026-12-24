@@ -801,5 +801,26 @@
     "apps/sim/ee/organization-usage/components/usage-heatmap.tsx": 2,
     "apps/sim/ee/organization-usage/components/workspace-budget-meter.tsx": 1,
     "apps/sim/ee/sim-search/components/settings/organization-search-apps.tsx": 1
-  }
+  },
+  "native-dialog": {},
+  "loading-state": {},
+  "modal-error": {
+    "apps/sim/app/workspace/[workspaceId]/w/components/workflow-diff/workflow-comparison-modal.tsx": 1
+  },
+  "chip-chrome": {
+    "apps/sim/app/workspace/[workspaceId]/home/components/message-content/components/special-tags/special-tags.tsx": 1,
+    "apps/sim/app/workspace/[workspaceId]/knowledge/[id]/[documentId]/components/document-tags-modal/document-tags-modal.tsx": 1,
+    "apps/sim/app/workspace/[workspaceId]/settings/secrets/[credentialId]/components/secret-usage-panel/secret-usage-panel.tsx": 1,
+    "apps/sim/app/workspace/[workspaceId]/upgrade/components/comparison-table/comparison-table.tsx": 1
+  },
+  "native-control": {
+    "apps/sim/app/(auth)/two-factor/two-factor-form.tsx": 1,
+    "apps/sim/app/o/[organizationId]/meetings/[meetingId]/summary-markdown.tsx": 1
+  },
+  "hover-open": {},
+  "action-icon": {
+    "apps/sim/app/workspace/[workspaceId]/knowledge/[id]/base.tsx": 1,
+    "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/panel/panel.tsx": 1
+  },
+  "destructive-item": {}
 }
