@@ -1,9 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { ChipSwitch } from '@sim/emcn'
+import { ChipSwitch, toast } from '@sim/emcn'
 import { PlayOutline } from '@sim/emcn/icons'
-import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import { ResourceLoadError } from '@/components/resource-states'
@@ -93,7 +92,7 @@ export function useTestRunAction({ workspaceId, name, running }: TestRunActionIn
   return {
     id: 'run',
     icon: PlayOutline,
-    label: busy ? 'Running…' : unsaved ? 'Unsaved' : 'Run',
+    label: busy ? 'Running…' : 'Run',
     disabled: busy || unsaved,
     disabledReason: !busy && unsaved ? 'Save the test to run it' : undefined,
     onSelect: () =>
@@ -118,16 +117,22 @@ interface TestViewProps extends TestTarget {
  * A test file shown the way an HTML file is: its source, its results as the preview, or both
  * side by side. The results are what the file declared at its last save. Shared by the test page
  * and its resource tab in Chat. Every save is checked on the server; a refused save keeps the
- * edit and says why above the editor.
+ * edit and says why in a notification that stays until a save lands.
  */
 export function TestView({ workspaceId, name, previewMode }: TestViewProps) {
   const canEdit = useUserPermissionsContext().canEdit === true
   const query = useWorkflowTest(workspaceId, name)
   const refreshTest = useRefreshWorkflowTest(workspaceId, name)
-  const [saveError, setSaveError] = useState<string | null>(null)
   const setUnsaved = useTestRunSelectionStore((state) => state.setUnsaved)
   const testKey = testRunSelectionKey(workspaceId, name)
-  useEffect(() => () => setUnsaved(testKey, false), [setUnsaved, testKey])
+  const saveErrorId = `test-save:${testKey}`
+  useEffect(
+    () => () => {
+      setUnsaved(testKey, false)
+      toast.dismiss(saveErrorId)
+    },
+    [setUnsaved, testKey, saveErrorId]
+  )
   const detail = query.data
   const file = useWorkspaceFileRecord(workspaceId, detail?.test.fileId ?? '', {
     enabled: Boolean(detail),
@@ -148,15 +153,6 @@ export function TestView({ workspaceId, name, previewMode }: TestViewProps) {
   return (
     <div className='relative flex min-h-0 flex-1 flex-col'>
       {loadError}
-      {saveError && previewMode !== 'preview' && (
-        <div
-          role='alert'
-          className='border-b border-[var(--border)] px-5 py-2.5 text-sm text-[var(--text-error)]'
-        >
-          <span className='text-[var(--text-primary)]'>Not saved: </span>
-          <span className='font-mono text-caption whitespace-pre-wrap'>{saveError}</span>
-        </div>
-      )}
       <FileViewer
         key={file.data.id}
         file={file.data}
@@ -168,11 +164,11 @@ export function TestView({ workspaceId, name, previewMode }: TestViewProps) {
         enableFind
         onDirtyChange={(dirty) => setUnsaved(testKey, dirty)}
         onSaveError={(saveFailure) =>
-          setSaveError(getErrorMessage(saveFailure, "Couldn't save test"))
+          toastError("Couldn't save test", saveFailure, { id: saveErrorId, duration: 0 })
         }
         onSaveStatusChange={(status) => {
           if (status !== 'saved') return
-          setSaveError(null)
+          toast.dismiss(saveErrorId)
           refreshTest()
         }}
       />
