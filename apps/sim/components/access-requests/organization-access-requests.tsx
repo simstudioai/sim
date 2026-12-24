@@ -8,6 +8,7 @@ import { AccessRequestReview } from '@/components/access-requests/access-request
 import {
   accessRequestUrlOptions,
   accessReviewSearchParams,
+  organizationAccessRequestIdParam,
 } from '@/components/access-requests/search-params'
 import { ACCESS_REQUEST_STATUS_LABELS } from '@/components/access-requests/status'
 import { QueryLoadError } from '@/components/resource-states'
@@ -54,7 +55,7 @@ export function OrganizationAccessRequests({
   const [params, setParams] = useQueryStates(accessReviewSearchParams, {
     ...accessRequestUrlOptions,
   })
-  const requestView = useSettingsSubview({ idParam: 'request-id' })
+  const requestView = useSettingsSubview({ idParam: organizationAccessRequestIdParam.key })
   const searchTerm = params['request-search']
   const setSearchTerm = useDebouncedSearchSetter((value, options) =>
     setParams({ 'request-search': value }, options)

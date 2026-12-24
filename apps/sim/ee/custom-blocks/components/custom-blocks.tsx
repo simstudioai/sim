@@ -14,7 +14,10 @@ import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
 import { readableData } from '@/lib/api/client/errors'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
-import { customBlockIdParam } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
+import {
+  customBlockCreateParam,
+  customBlockIdParam,
+} from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { getCustomBlockIcon } from '@/blocks/custom/custom-block-icon'
 import { CustomBlockDetail } from '@/ee/custom-blocks/components/custom-block-detail'
@@ -54,7 +57,7 @@ export function CustomBlocks() {
   const [searchTerm, setSearchTerm] = useSettingsSearch()
   const subview = useSettingsSubview({
     idParam: customBlockIdParam.key,
-    createParam: 'createBlock',
+    createParam: customBlockCreateParam.key,
   })
   const isCreating = subview.creating && canCreate
 

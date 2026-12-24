@@ -45,6 +45,10 @@ import {
   type PiiStagePolicy,
   type PiiStages,
 } from '@/lib/guardrails/pii-entities'
+import {
+  retentionPolicyCreateParam,
+  retentionPolicyIdParam,
+} from '@/app/o/[organizationId]/settings/components/search-params'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { SettingsUpgradeNotice } from '@/app/workspace/[workspaceId]/settings/components/settings-upgrade-notice'
 import {
@@ -779,7 +783,10 @@ function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetenti
   const [overrides, setOverrides] = useState<RetentionOverride[]>(
     () => data.configured.retentionOverrides ?? []
   )
-  const policyView = useSettingsSubview({ idParam: 'policy', createParam: 'createPolicy' })
+  const policyView = useSettingsSubview({
+    idParam: retentionPolicyIdParam.key,
+    createParam: retentionPolicyCreateParam.key,
+  })
   const [draftEdit, setDraftEdit] = useState<EditingPolicy | null>(null)
 
   const overrideWorkspaceIds = Array.from(

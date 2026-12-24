@@ -17,6 +17,9 @@ export const organizationWorkspacesParsers = {
   kind: parseAsStringLiteral(RETIRED_WORKSPACE_REPORT_KINDS).withDefault('workflow'),
 } as const
 
+/** The sub-view key of the open retired workspace report (`useSettingsSubview`). */
+export const retiredReportParam = { key: 'report' } as const
+
 /** Group/search view-state: clean URLs, no back-stack churn. */
 export const organizationWorkspacesUrlKeys = {
   history: 'replace',

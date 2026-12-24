@@ -61,6 +61,10 @@ export const accessReviewSearchParams = {
   ] as const).withDefault('pending'),
 } as const
 
+/** The open request's sub-view key (`useSettingsSubview`) in workspace settings and in the organization's. */
+export const workspaceAccessRequestIdParam = { key: 'requestId' } as const
+export const organizationAccessRequestIdParam = { key: 'request-id' } as const
+
 export const accessRequestUrlOptions = { history: 'replace', clearOnDefault: true } as const
 
 export const accessRequestEntrySearchParams = {

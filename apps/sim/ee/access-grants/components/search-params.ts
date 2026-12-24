@@ -4,7 +4,7 @@ import { createParser } from 'nuqs/server'
 export const GRANT_ID_PARAM = 'grant'
 
 /** The URL key of the new-grant editor. */
-export const CREATE_GRANT_PARAM = 'createGrant'
+export const CREATE_GRANT_PARAM = 'create-grant'
 
 /** The legacy `grant` value that opened the editor for a new grant; old links still use it. */
 export const NEW_GRANT = 'new'

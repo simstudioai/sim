@@ -1,5 +1,11 @@
 import { createLogger } from '@sim/logger'
-import { type UseQueryResult, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+  type UseQueryResult,
+} from '@tanstack/react-query'
 import { toastError } from '@/lib/api/client/error-toast'
 import { ApiClientError } from '@/lib/api/client/errors'
 import { contractUrl, requestJson } from '@/lib/api/client/request'

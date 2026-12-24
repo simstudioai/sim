@@ -10,7 +10,10 @@ import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { ListedDataDrain } from '@/lib/api/contracts/data-drains'
-import { dataDrainIdParam } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
+import {
+  dataDrainCreateParam,
+  dataDrainIdParam,
+} from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { DataDrainCreate } from '@/ee/data-drains/components/data-drain-create'
 import { DataDrainDetail } from '@/ee/data-drains/components/data-drain-detail'
@@ -40,7 +43,7 @@ export function DataDrainsSettings({ organizationId }: DataDrainsSettingsProps) 
   const [searchTerm, setSearchTerm] = useSettingsSearch()
   const drainView = useSettingsSubview({
     idParam: dataDrainIdParam.key,
-    createParam: 'createDrain',
+    createParam: dataDrainCreateParam.key,
   })
   const selectedDrainId = drainView.id
 
