@@ -1,7 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { Badge, Chip, OverflowText, Spinner } from '@sim/emcn'
+import { ActivityRow, Badge, Chip, Spinner } from '@sim/emcn'
 import { RefreshCw } from '@sim/emcn/icons'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsSection } from '@/components/settings/settings-section'
@@ -21,11 +21,16 @@ import {
   MESSAGES_MISSING,
 } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
 import { DestinationCard } from '@/app/o/[organizationId]/settings/components/glean-import/destination-card'
-import { GleanSourceLink } from '@/app/o/[organizationId]/settings/components/glean-import/glean-source-link'
+import { gleanSourceAction } from '@/app/o/[organizationId]/settings/components/glean-import/glean-source-action'
 import {
   blockedReason,
   sectionsOf,
 } from '@/app/o/[organizationId]/settings/components/glean-import/screen'
+import {
+  type RowAction,
+  SettingsRowActions,
+} from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
+import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import { isRunGoing, useGleanImportItems } from '@/hooks/queries/glean-import'
 
@@ -103,37 +108,42 @@ function ProblemItems({
   }
   return (
     <>
-      {items.map((item) => (
-        <li
-          key={item.id}
-          className='flex items-start gap-x-3 gap-y-1 py-1.5 text-sm max-sm:flex-wrap'
-        >
-          <Badge variant={problem.variant} className='mt-0.5 w-[58px] justify-center'>
-            {problem.label}
-          </Badge>
-          <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
-            <OverflowText label={item.title || 'Untitled'} className='text-[var(--text-primary)]' />
-            <span className='text-caption text-pretty text-[var(--text-muted)]'>
-              {'reason' in problem ? problem.reason : describeOutcome(item, filter === KEPT.filter)}
-            </span>
-          </div>
-          <div className='flex shrink-0 items-center gap-1 empty:hidden max-sm:w-full max-sm:pl-[62px]'>
-            <GleanSourceLink item={item} />
-            {/* A tick shows before the server has worked out what it changes. */}
-            {item.selected && item.retryable && onRetry && (
-              <Chip
-                variant='border-shadow'
-                leftIcon={RefreshCw}
-                onClick={() => onRetry(item.id)}
-                disabled={!canRetry}
-                aria-label={`Try again: ${item.title || 'Untitled'}`}
-              >
-                Try again
-              </Chip>
-            )}
-          </div>
-        </li>
-      ))}
+      {items.map((item) => {
+        const title = item.title || 'Untitled'
+        const source = gleanSourceAction(item)
+        /** A tick shows before the server has worked out what it changes. */
+        const retry = item.selected && item.retryable ? onRetry : null
+        const actions: RowAction[] = [
+          ...(retry
+            ? [
+                {
+                  label: 'Try again',
+                  icon: RefreshCw,
+                  primary: true,
+                  onSelect: () => retry(item.id),
+                  disabled: !canRetry,
+                },
+              ]
+            : []),
+          ...(source ? [{ ...source, primary: !retry }] : []),
+        ]
+        return (
+          <ActivityRow
+            key={item.id}
+            readOnly
+            title={title}
+            detail={
+              <span className='text-pretty'>
+                {'reason' in problem
+                  ? problem.reason
+                  : describeOutcome(item, filter === KEPT.filter)}
+              </span>
+            }
+            textMetadata={<Badge variant={problem.variant}>{problem.label}</Badge>}
+            actions={actions.length > 0 && <SettingsRowActions actions={actions} subject={title} />}
+          />
+        )
+      })}
       {list.isError && !list.isFetchNextPageError && (
         <li>
           <QueryLoadError query={list} fallback="Couldn't refresh these items" />
@@ -263,43 +273,39 @@ export function ReportView({
       />
 
       {toLookAt.map(({ problem, rows }) => (
-        <SettingsSection
+        <SettingsList
           key={problem.filter}
-          label={problem.heading}
-          action={retryAllOn === problem.filter && retryAll}
+          title={problem.heading}
+          actions={retryAllOn === problem.filter && retryAll}
         >
-          <ul className='flex flex-col'>
-            {rows.map((section) => (
-              <ProblemItems
-                key={section}
-                organizationId={organizationId}
-                section={section}
-                problem={problem}
-                asOf={asOf}
-                onRetry={problem === UNFINISHED && onRetry ? (id) => onRetry([id]) : null}
-                canRetry={canRetry}
-              />
-            ))}
-          </ul>
-        </SettingsSection>
+          {rows.map((section) => (
+            <ProblemItems
+              key={section}
+              organizationId={organizationId}
+              section={section}
+              problem={problem}
+              asOf={asOf}
+              onRetry={problem === UNFINISHED && onRetry ? (id) => onRetry([id]) : null}
+              canRetry={canRetry}
+            />
+          ))}
+        </SettingsList>
       ))}
 
       {problems.length > 0 && (
-        <SettingsSection label="Didn't come over" action={retryAllOn === 'problems' && retryAll}>
-          <ul className='flex flex-col'>
-            {problems.map(({ section, problem }) => (
-              <ProblemItems
-                key={`${section}-${problem.filter}`}
-                organizationId={organizationId}
-                section={section}
-                problem={problem}
-                asOf={asOf}
-                onRetry={onRetry && ((id) => onRetry([id]))}
-                canRetry={canRetry}
-              />
-            ))}
-          </ul>
-        </SettingsSection>
+        <SettingsList title="Didn't come over" actions={retryAllOn === 'problems' && retryAll}>
+          {problems.map(({ section, problem }) => (
+            <ProblemItems
+              key={`${section}-${problem.filter}`}
+              organizationId={organizationId}
+              section={section}
+              problem={problem}
+              asOf={asOf}
+              onRetry={onRetry && ((id) => onRetry([id]))}
+              canRetry={canRetry}
+            />
+          ))}
+        </SettingsList>
       )}
 
       <KeepImporting organizationId={organizationId} state={state} report={report} />
