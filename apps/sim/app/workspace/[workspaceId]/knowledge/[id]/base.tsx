@@ -21,16 +21,7 @@ import {
   Tooltip,
   useFloatingTooltip,
 } from '@sim/emcn'
-import {
-  FileText,
-  OperatorGlyph,
-  Pencil,
-  Plus,
-  TagIcon,
-  Trash,
-  Upload,
-  X,
-} from '@sim/emcn/icons'
+import { FileText, OperatorGlyph, Pencil, Plus, TagIcon, Trash, Upload, X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { formatCount, formatDate } from '@sim/utils/formatting'
@@ -42,9 +33,9 @@ import { EmptyState } from '@/components/empty-state/empty-state'
 import { getDocumentIcon } from '@/components/icons/document-icons'
 import { ResourceLoadError, ResourceNoResults } from '@/components/resource-states'
 import type { SettingsAction } from '@/components/settings/settings-header'
+import { toastError } from '@/lib/api/client/error-toast'
 import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import type { BulkDocumentFilter } from '@/lib/api/contracts/knowledge'
-import { toastError } from '@/lib/api/client/error-toast'
 import { ALL_TAG_SLOTS, type AllTagSlot, getFieldTypeForSlot } from '@/lib/knowledge/constants'
 import {
   type DocumentSortField,
