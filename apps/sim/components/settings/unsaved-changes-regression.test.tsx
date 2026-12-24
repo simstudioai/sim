@@ -254,17 +254,13 @@ function click(text: string) {
   act(() => button.click())
 }
 
-/** Opens a user row's actions menu and picks Impersonate (a no-op while that item is disabled). */
-function impersonateFromMenu(email: string) {
-  const trigger = container.querySelector<HTMLButtonElement>(`[aria-label="Actions for ${email}"]`)
-  if (!trigger) throw new Error('Impersonation rows did not load')
-  act(() => trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
-  const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((node) =>
-    ['Impersonate', 'Switching…'].includes(node.textContent?.trim() ?? '')
+/** Presses a user row's visible Impersonate button (a no-op while it is disabled). */
+function impersonate(email: string) {
+  const button = container.querySelector<HTMLButtonElement>(
+    `[aria-label="Impersonate for ${email}"], [aria-label="Switching… for ${email}"]`
   )
-  if (!item) throw new Error('Missing Impersonate action')
-  act(() => item.click())
-  act(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+  if (!button) throw new Error('Impersonation rows did not load')
+  act(() => button.click())
 }
 
 function expectLeave(allowed: boolean) {
@@ -641,27 +637,26 @@ function seedSuperUserMode(superUserModeEnabled: boolean) {
 it('offers workflow import only with Super admin mode on, the condition its API enforces', async () => {
   seedSuperUserMode(false)
   await render(<Admin />)
-  expect(container.querySelector('input[placeholder="Source workflow ID"]')).toBeNull()
+  expect(container.querySelector('#import-source-workflow')).toBeNull()
   await act(async () => {
     seedSuperUserMode(true)
     await vi.advanceTimersByTimeAsync(0)
   })
-  expect(container.querySelector('input[placeholder="Source workflow ID"]')).not.toBeNull()
+  expect(container.querySelector('#import-source-workflow')).not.toBeNull()
 })
 
-it.each(['Source workflow ID', 'Target workspace ID'])(
-  'protects a partial admin import draft in %s',
-  async (placeholder) => {
-    seedSuperUserMode(true)
-    await render(<Admin />)
-    const selector = `input[placeholder="${placeholder}"]`
-    expectLeave(true)
-    edit(selector, 'draft-id')
-    expectLeave(false)
-    edit(selector, '')
-    expectLeave(true)
-  }
-)
+it.each([
+  ['Source workflow ID', '#import-source-workflow'],
+  ['Target workspace ID', '#import-target-workspace'],
+])('protects a partial admin import draft in %s', async (_label, selector) => {
+  seedSuperUserMode(true)
+  await render(<Admin />)
+  expectLeave(true)
+  edit(selector, 'draft-id')
+  expectLeave(false)
+  edit(selector, '')
+  expectLeave(true)
+})
 
 function seedScim() {
   const shape = getDeploymentShape()
@@ -866,7 +861,7 @@ it.each(['request', 'cleanup', 'reopened-request', 'reopened-cleanup', 'failed',
       await vi.advanceTimersByTimeAsync(10)
       await flushMicrotasks()
     })
-    impersonateFromMenu('a@example.com')
+    impersonate('a@example.com')
     await act(async () => {
       await vi.advanceTimersByTimeAsync(10)
     })
@@ -900,7 +895,7 @@ it.each(['request', 'cleanup', 'reopened-request', 'reopened-cleanup', 'failed',
         })
       }
     }
-    impersonateFromMenu('b@example.com')
+    impersonate('b@example.com')
     await act(async () => {
       await vi.advanceTimersByTimeAsync(10)
     })
