@@ -83,12 +83,17 @@ export function FindButton({ onOpen }: FindButtonProps) {
 interface FileFindBarProps {
   find: FindController
   replace?: FindBarProps['replace']
+  /**
+   * Rendered as the first child of a paged preview's scroller: the bar pins to the scroller's top
+   * and measures its gutter inside the scrollbar, so it lands on the first page's top-right corner.
+   */
+  inScroller?: boolean
 }
 
 /** The shared find bar over an open file, on the page gutter, while its find is open. */
-export function FileFindBar({ find, replace }: FileFindBarProps) {
+export function FileFindBar({ find, replace, inScroller = false }: FileFindBarProps) {
   if (!find.isOpen) return null
-  return (
+  const bar = (
     <FindBar
       ariaLabel='Find in document'
       query={find.query}
@@ -108,4 +113,5 @@ export function FileFindBar({ find, replace }: FileFindBarProps) {
       onGutter
     />
   )
+  return inScroller ? <div className='sticky top-0 z-[var(--z-dropdown)] h-0'>{bar}</div> : bar
 }
