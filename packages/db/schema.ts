@@ -6951,13 +6951,20 @@ export const mcpServers = pgTable(
       table.enabled
     ),
     credentialGroupIdx: index('mcp_servers_credential_group_idx').on(table.credentialGroupId),
-    credentialGroupManagedConnectorUnique: uniqueIndex(
-      'mcp_servers_credential_group_managed_connector_unique'
+    /** Built-in connectors only: an organization can add any number of `custom` servers. */
+    credentialGroupBuiltInConnectorUnique: uniqueIndex(
+      'mcp_servers_credential_group_built_in_connector_unique'
     )
       .on(table.credentialGroupId, table.managedConnectorId)
       .where(
-        sql`${table.credentialGroupId} IS NOT NULL AND ${table.managedConnectorId} IS NOT NULL AND ${table.deletedAt} IS NULL`
+        sql`${table.credentialGroupId} IS NOT NULL AND ${table.managedConnectorId} IS NOT NULL AND ${table.managedConnectorId} <> 'custom' AND ${table.deletedAt} IS NULL`
       ),
+    /** What `organization_mcp_source` references, so a source cannot name another owner's server. */
+    identityUnique: unique('mcp_servers_id_organization_connector_unique').on(
+      table.id,
+      table.organizationId,
+      table.managedConnectorId
+    ),
     credentialGroupManagedConnectorCheck: check(
       'mcp_servers_credential_group_managed_connector_check',
       sql`${table.credentialGroupId} IS NULL OR ${table.managedConnectorId} IS NOT NULL`
@@ -6971,6 +6978,109 @@ export const mcpServers = pgTable(
     workspaceDeletedIdx: index('mcp_servers_workspace_deleted_partial_idx')
       .on(table.workspaceId, table.deletedAt)
       .where(sql`${table.deletedAt} IS NOT NULL`),
+  })
+)
+
+/**
+ * What an organization decided about one of its own MCP servers. The foreign key covers the owner
+ * and connector as well as the id, so a source can never point at a built-in connector's server or
+ * another organization's.
+ */
+export const organizationMcpSource = pgTable(
+  'organization_mcp_source',
+  {
+    id: text('id').primaryKey(),
+    mcpServerId: text('mcp_server_id').notNull(),
+    organizationId: text('organization_id').notNull(),
+    managedConnectorId: text('managed_connector_id').notNull().default('custom'),
+    /** The authorization server an admin confirmed; client secrets are only ever sent there. */
+    authorizationServer: text('authorization_server'),
+    /** Null until an admin finishes setup, and no call runs before then. */
+    setupCompletedAt: timestamp('setup_completed_at'),
+    /** The inputs and result fields Search relies on; compared with the live tool on each call. */
+    searchSetup: jsonb('search_setup').$type<Record<string, unknown>>(),
+    searchSetupRevision: integer('search_setup_revision').notNull().default(0),
+    searchSetupBrokenAt: timestamp('search_setup_broken_at'),
+    searchSetupBrokenReason: text('search_setup_broken_reason').$type<
+      'input_rejected' | 'result_fields_missing'
+    >(),
+    /** Source of `organization_mcp_tool.revision`, so no two decisions share a value. */
+    lastToolRevision: integer('last_tool_revision').notNull().default(0),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    serverUnique: uniqueIndex('organization_mcp_source_server_unique').on(table.mcpServerId),
+    organizationIdx: index('organization_mcp_source_organization_idx').on(table.organizationId),
+    serverFk: foreignKey({
+      name: 'organization_mcp_source_server_fk',
+      columns: [table.mcpServerId, table.organizationId, table.managedConnectorId],
+      foreignColumns: [mcpServers.id, mcpServers.organizationId, mcpServers.managedConnectorId],
+    }).onDelete('cascade'),
+    connectorCheck: check(
+      'organization_mcp_source_connector_check',
+      sql`${table.managedConnectorId} = 'custom'`
+    ),
+    setupCheck: check(
+      'organization_mcp_source_setup_check',
+      sql`${table.setupCompletedAt} IS NULL OR ${table.authorizationServer} IS NOT NULL`
+    ),
+    searchSetupCheck: check(
+      'organization_mcp_source_search_setup_check',
+      sql`${table.searchSetupRevision} >= 0 AND (${table.searchSetup} IS NULL OR ${table.searchSetupRevision} > 0)`
+    ),
+    brokenCheck: check(
+      'organization_mcp_source_broken_check',
+      sql`(${table.searchSetupBrokenAt} IS NULL) = (${table.searchSetupBrokenReason} IS NULL) AND (${table.searchSetupBrokenAt} IS NULL OR ${table.searchSetup} IS NOT NULL) AND (${table.searchSetupBrokenReason} IS NULL OR ${table.searchSetupBrokenReason} IN ('input_rejected', 'result_fields_missing'))`
+    ),
+    toolRevisionCheck: check(
+      'organization_mcp_source_tool_revision_check',
+      sql`${table.lastToolRevision} >= 0`
+    ),
+  })
+)
+
+/**
+ * An admin's decision about one tool of a custom source. A tool with no row, or a row whose
+ * `effect` is null, has not been sorted and allows nothing.
+ */
+export const organizationMcpTool = pgTable(
+  'organization_mcp_tool',
+  {
+    sourceId: text('source_id')
+      .notNull()
+      .references(() => organizationMcpSource.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    effect: text('effect').$type<'read' | 'write'>(),
+    defaultPolicy: text('default_policy').$type<'allow' | 'ask' | 'block'>(),
+    /** Changes whenever an admin changes the decision, which returns saved Allows to Ask. */
+    revision: integer('revision').notNull().default(0),
+    /** Description and both schemas as the admin saw them, to notice a changed write tool. */
+    definitionHash: text('definition_hash'),
+    /** What the server said when the admin decided; null when it said nothing. */
+    declaredReadOnly: boolean('declared_read_only'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.sourceId, table.name] }),
+    revisionUnique: uniqueIndex('organization_mcp_tool_revision_unique')
+      .on(table.sourceId, table.revision)
+      .where(sql`${table.revision} > 0`),
+    /** The MCP limit, which also keeps the tool's settings key within its contract. */
+    nameCheck: check(
+      'organization_mcp_tool_name_check',
+      sql`char_length(${table.name}) BETWEEN 1 AND 128`
+    ),
+    valuesCheck: check(
+      'organization_mcp_tool_values_check',
+      sql`(${table.effect} IS NULL OR ${table.effect} IN ('read', 'write')) AND (${table.defaultPolicy} IS NULL OR ${table.defaultPolicy} IN ('allow', 'ask', 'block'))`
+    ),
+    /** A decision is stored whole or not at all. */
+    sortedCheck: check(
+      'organization_mcp_tool_sorted_check',
+      sql`${table.revision} >= 0 AND num_nonnulls(${table.effect}, ${table.defaultPolicy}, ${table.definitionHash}) = CASE WHEN ${table.revision} > 0 THEN 3 ELSE 0 END`
+    ),
   })
 )
 
@@ -8108,6 +8218,11 @@ export interface ManagedMcpToolSnapshot {
   inputSchema: Record<string, unknown>
   /** Absent when the tool declares no output schema, and on snapshots taken before it was kept. */
   outputSchema?: Record<string, unknown>
+  /**
+   * False when the server says the tool can write, true when it says it only reads. Absent when it
+   * says neither, and on snapshots taken before it was kept.
+   */
+  declaredReadOnly?: boolean
 }
 
 export const credential = pgTable(
@@ -8705,7 +8820,17 @@ export const assistantToolPermission = pgTable(
     readPolicy: text('read_policy').$type<'allow' | 'ask' | 'block'>().notNull().default('allow'),
     writePolicy: text('write_policy').$type<'allow' | 'ask' | 'block'>().notNull().default('ask'),
     overrides: jsonb('overrides')
-      .$type<Record<string, { version: number; policy: 'allow' | 'ask' | 'block' }>>()
+      .$type<
+        Record<
+          string,
+          {
+            version: number
+            policy: 'allow' | 'ask' | 'block'
+            /** Custom sources only: the write tool's definition an Allow was given for. */
+            definitionHash?: string
+          }
+        >
+      >()
       .notNull()
       .default({}),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),

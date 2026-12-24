@@ -26,6 +26,7 @@ import {
 import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { moreUsableAccount } from '@/lib/credential-groups/account-rules'
+import { builtInMcpServerCondition } from '@/lib/credential-groups/built-in-mcp-servers'
 import {
   isEnrollmentRequestExpired,
   isEnrollmentRevoked,
@@ -488,6 +489,7 @@ async function getInvitationContext(
         and(
           resourceScopeCondition(mcpServers, scope),
           eq(mcpServers.credentialGroupId, groupId),
+          builtInMcpServerCondition(),
           eq(mcpServers.authType, 'oauth'),
           eq(mcpServers.enabled, true),
           isNull(mcpServers.deletedAt)
@@ -815,6 +817,7 @@ export async function listCredentialGroupEnrollments(
           and(
             resourceScopeCondition(mcpServers, scope),
             eq(mcpServers.credentialGroupId, groupId),
+            builtInMcpServerCondition(),
             eq(mcpServers.authType, 'oauth'),
             eq(mcpServers.enabled, true),
             isNull(mcpServers.deletedAt)
@@ -1251,6 +1254,7 @@ async function buildPublicCredentialGroupEnrollment(
         and(
           resourceScopeCondition(mcpServers, resourceScopeFromOwner(row)),
           eq(mcpServers.credentialGroupId, row.groupId),
+          builtInMcpServerCondition(),
           eq(mcpServers.authType, 'oauth'),
           eq(mcpServers.enabled, true),
           isNull(mcpServers.deletedAt)
@@ -1558,6 +1562,7 @@ async function credentialGroupMcpOAuthContextFromRow(
         eq(mcpServers.id, mcpServerId),
         resourceScopeCondition(mcpServers, resourceScopeFromOwner(row)),
         eq(mcpServers.credentialGroupId, row.groupId),
+        builtInMcpServerCondition(),
         eq(mcpServers.authType, 'oauth'),
         eq(mcpServers.enabled, true),
         isNull(mcpServers.deletedAt)

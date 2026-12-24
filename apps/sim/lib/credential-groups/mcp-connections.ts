@@ -3,6 +3,7 @@ import { credential, credentialGroup, credentialGroupEnrollment, mcpServers } fr
 import { and, asc, eq, gt, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
 import { resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
+import { builtInMcpServerCondition } from '@/lib/credential-groups/built-in-mcp-servers'
 import { getManagedMcpConnector } from '@/lib/credential-groups/managed-mcp-connectors'
 
 export const MAX_CREDENTIAL_GROUP_MCP_CONNECTION_PAGE_SIZE = 100
@@ -82,6 +83,7 @@ export async function listCredentialGroupMcpConnectionReferences({
       eq(mcpServers.enabled, true),
       isNull(mcpServers.deletedAt),
       sql`${mcpServers.credentialGroupId} = ${credentialGroup.id}`,
+      builtInMcpServerCondition(),
       email ? eq(credentialGroupEnrollment.email, email) : undefined,
       mcpServerId ? eq(mcpServers.id, mcpServerId) : undefined,
       connectorId ? eq(mcpServers.managedConnectorId, connectorId) : undefined

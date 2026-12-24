@@ -1,7 +1,10 @@
 import { z } from 'zod'
 import { organizationIdSchema } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
-import { ASSISTANT_REVIEW_FIELD_MAX_CHARS } from '@/lib/assistant-actions/limits'
+import {
+  ASSISTANT_REVIEW_FIELD_MAX_CHARS,
+  ASSISTANT_TOOL_DESCRIPTION_MAX_CHARS,
+} from '@/lib/assistant-actions/limits'
 
 const policySchema = z.enum(['allow', 'ask', 'block'])
 const toolIdSchema = z.string().min(1).max(256)
@@ -35,7 +38,7 @@ export const readAssistantToolPermissionsContract = defineRouteContract({
           z.object({
             toolId: toolIdSchema,
             name: z.string().min(1).max(512),
-            description: z.string().max(20_000),
+            description: z.string().max(ASSISTANT_TOOL_DESCRIPTION_MAX_CHARS),
             effect: z.enum(['read', 'write']),
             version: z.number().int().positive(),
             policy: policySchema,
