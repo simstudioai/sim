@@ -212,11 +212,18 @@ describe('Assistant retrieval tools', () => {
       level: 'error',
     },
     {
-      name: 'a search the asker is not permitted at info',
+      name: 'a search refused for arguments the asker can fix at info',
       tool: searchWorkspaceServerTool,
       input: { query: 'orion' },
-      failure: new OrchestrationError('forbidden', 'not allowed'),
+      failure: new OrchestrationError('validation', 'too many queries'),
       level: 'info',
+    },
+    {
+      name: 'a search the organization has disabled at error',
+      tool: searchWorkspaceServerTool,
+      input: { query: 'orion' },
+      failure: new OrchestrationError('forbidden', 'Search is not enabled for this organization'),
+      level: 'error',
     },
     {
       name: 'a search failing on Sim’s own fault at error',
