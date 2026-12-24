@@ -1,7 +1,16 @@
 'use client'
 
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { ActivityRow, Badge, Chip, ChipConfirmModal, cn, EmptyLine, Tooltip } from '@sim/emcn'
+import {
+  ActivityRow,
+  Badge,
+  Chip,
+  ChipConfirmModal,
+  cn,
+  EmptyLine,
+  toast,
+  Tooltip,
+} from '@sim/emcn'
 import { Eye, EyeOff, Plus, RefreshCw } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -30,7 +39,6 @@ import type { McpTransport } from '@/lib/mcp/types'
 import { deleteAction, editAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { mcpServerIdParam } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
-import { getRefreshActionState } from '@/app/workspace/[workspaceId]/settings/components/mcp/refresh-action-state'
 import { getServerToolsLabel } from '@/app/workspace/[workspaceId]/settings/components/mcp/server-tools-label'
 import { SettingsRowActions } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import {
@@ -303,8 +311,15 @@ export function MCP() {
   const handleRefreshServer = async (serverId: string) => {
     try {
       const result = await refreshServerMutation.mutateAsync({ workspaceId, serverId })
-      logger.info(
-        `Refreshed MCP server: ${serverId}, workflows updated: ${result.workflowsUpdated}`
+      logger.info('Refreshed MCP server', { serverId, workflowsUpdated: result.workflowsUpdated })
+      if (result.status !== 'connected') {
+        toast.error("Couldn't connect to MCP server")
+        return
+      }
+      toast.success(
+        result.workflowsUpdated
+          ? `Tools refreshed in ${result.workflowsUpdated} workflow${result.workflowsUpdated === 1 ? '' : 's'}`
+          : 'Tools refreshed'
       )
 
       const activeWorkflowId = useWorkflowRegistry.getState().activeWorkflowId
@@ -331,13 +346,6 @@ export function MCP() {
       toastError("Couldn't refresh MCP server", error)
     }
   }
-
-  useEffect(() => {
-    if (!refreshServerMutation.isSuccess && !refreshServerMutation.isError) return
-    const timeout = window.setTimeout(() => refreshServerMutation.reset(), 3000)
-    return () => window.clearTimeout(timeout)
-    // mutation object is unstable; status flags are the triggers
-  }, [refreshServerMutation.isSuccess, refreshServerMutation.isError])
 
   const editingServer = editingServerId
     ? (servers.find((s) => s.id === editingServerId) as McpServer | undefined)
@@ -418,12 +426,8 @@ export function MCP() {
   if (selectedServer) {
     const { server, tools } = selectedServer
     const transportLabel = formatTransportLabel(server.transport || 'http')
-    const isCurrentRefresh = refreshServerMutation.variables?.serverId === server.id
-    const refreshAction = getRefreshActionState({
-      mutationStatus: isCurrentRefresh ? refreshServerMutation.status : 'idle',
-      connectionStatus: isCurrentRefresh ? refreshServerMutation.data?.status : undefined,
-      workflowsUpdated: isCurrentRefresh ? refreshServerMutation.data?.workflowsUpdated : undefined,
-    })
+    const refreshing =
+      refreshServerMutation.isPending && refreshServerMutation.variables?.serverId === server.id
 
     return (
       <SettingsPanel
@@ -433,11 +437,10 @@ export function MCP() {
           canEdit && !server.managedConnectorId
             ? [
                 {
-                  label: refreshAction.label,
+                  label: refreshing ? 'Refreshing…' : 'Refresh tools',
                   icon: RefreshCw,
-                  textTone: refreshAction.textTone,
                   onSelect: () => handleRefreshServer(server.id),
-                  disabled: refreshAction.disabled || paused.disabled,
+                  disabled: refreshing || paused.disabled,
                   disabledReason: editPausedReason,
                 },
                 editAction(() => setEditingServerId(server.id), paused),
