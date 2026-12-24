@@ -94,10 +94,7 @@ export function TwoFactorSettings() {
     <>
       <SettingsRow label='Two-factor authentication' description={enabled ? 'On' : undefined}>
         {passwordAccount.isError && passwordUnknown ? (
-          <QueryLoadError
-            query={passwordAccount}
-            fallback="Couldn't load your sign-in methods. Try again."
-          />
+          <QueryLoadError query={passwordAccount} fallback="Couldn't load your sign-in methods" />
         ) : enabled ? (
           <>
             {policyFailed ? (
@@ -219,7 +216,7 @@ function SetupModal({ enrollment, startSetup, onClose }: SetupModalProps) {
               disabled={busy}
               error={
                 startSetup.error
-                  ? describeTwoFactorError(startSetup.error, "Couldn't start setup. Try again.")
+                  ? describeTwoFactorError(startSetup.error, "Couldn't start setup. Try again")
                   : undefined
               }
             />
@@ -310,7 +307,7 @@ function ConfirmNewSecret({
             disabled={busy}
             error={
               confirmSetup.error
-                ? describeTwoFactorError(confirmSetup.error, "Couldn't verify the code. Try again.")
+                ? describeTwoFactorError(confirmSetup.error, "Couldn't verify the code. Try again")
                 : undefined
             }
           />
@@ -395,9 +392,9 @@ const STEP_UP_PENDING_LABELS: Record<StepUpAction, string> = {
 }
 
 const STEP_UP_FAILURES: Record<StepUpAction, string> = {
-  regenerate: "Couldn't regenerate backup codes. Try again.",
-  replace: "Couldn't change your authenticator app. Try again.",
-  disable: "Couldn't turn off two-factor authentication. Try again.",
+  regenerate: "Couldn't regenerate backup codes. Try again",
+  replace: "Couldn't change your authenticator app. Try again",
+  disable: "Couldn't turn off two-factor authentication. Try again",
 }
 
 interface StepUpModalProps {

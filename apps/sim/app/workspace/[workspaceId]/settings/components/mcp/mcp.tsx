@@ -218,7 +218,7 @@ export function MCP() {
   const domainPolicyUnavailable =
     isServerFormOpen && (allowedMcpDomainsPending || allowedMcpDomainsFailed)
   const domainPolicyError = allowedMcpDomainsFailed
-    ? "Couldn't load the MCP domain policy. Try again before saving this server."
+    ? "Couldn't load the MCP domain policy. Try again before saving this server"
     : undefined
   const { connectingServers: connectingOauthServers, startOauthForServer } = useMcpOauthPopup({
     workspaceId,

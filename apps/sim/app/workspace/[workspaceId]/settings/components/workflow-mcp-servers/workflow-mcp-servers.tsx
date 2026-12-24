@@ -659,7 +659,7 @@ function ServerDetailView({
                       <p className='text-caption text-[var(--text-error)]'>
                         {getUserFacingErrorMessage(
                           addToWorkspaceMutation.error,
-                          "Couldn't add server. Try again."
+                          "Couldn't add server. Try again"
                         )}
                       </p>
                     )}
@@ -795,7 +795,7 @@ function ServerDetailView({
               {addToolMutation.isError
                 ? getUserFacingErrorMessage(
                     addToolMutation.error,
-                    "Couldn't add workflow. Try again."
+                    "Couldn't add workflow. Try again"
                   )
                 : null}
             </ChipModalError>

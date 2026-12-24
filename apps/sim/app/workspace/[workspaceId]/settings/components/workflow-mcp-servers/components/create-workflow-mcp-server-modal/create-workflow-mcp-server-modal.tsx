@@ -121,7 +121,7 @@ export function CreateWorkflowMcpServerModal({
           label: 'Create',
           pendingLabel: 'Creating…',
           onClick: createServer,
-          errorFallback: "Couldn't create server. Try again.",
+          errorFallback: "Couldn't create server. Try again",
           disabled: !isFormValid,
         }}
       />

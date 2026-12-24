@@ -152,7 +152,7 @@ export function ForkWorkspaceModal({
           })
           onOpenChange(false)
         },
-        onError: (err) => setError(err.message || "Couldn't fork workspace. Try again."),
+        onError: (err) => setError(err.message || "Couldn't fork workspace. Try again"),
       }
     )
   }

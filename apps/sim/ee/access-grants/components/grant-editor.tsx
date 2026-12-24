@@ -392,7 +392,7 @@ function GrantForm({
         )
     } catch (error) {
       logger.error('Failed to add people to access grant', error)
-      setAddPeopleError(getErrorMessage(error, "Couldn't add people. Try again."))
+      setAddPeopleError(getErrorMessage(error, "Couldn't add people. Try again"))
     }
   }
 

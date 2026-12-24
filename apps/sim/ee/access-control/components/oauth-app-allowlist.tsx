@@ -56,7 +56,7 @@ export function OAuthAppAllowlist({
 
   const update = (next: string[]) => {
     if (next.length === 0) {
-      setError('Allow at least one app. To block every app, set OAuth App Access to Unavailable.')
+      setError('Allow at least one app. To block every app, set OAuth App Access to Unavailable')
       return
     }
     setError(null)

@@ -88,7 +88,7 @@ export function DeleteAccountModal({ open, onOpenChange, email }: DeleteAccountM
 
   const errorMessage =
     deleteAccount.error?.message ??
-    (planError ? "Couldn't check whether this account can be deleted. Try again." : null)
+    (planError ? "Couldn't check whether this account can be deleted. Try again" : null)
 
   return (
     <ChipConfirmModal

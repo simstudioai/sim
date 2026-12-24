@@ -123,7 +123,7 @@ export function SandboxCreateModal({
         setSystemPackageIssues(lineIssues.field === 'systemPackages' ? lineIssues.issues : [])
         return
       }
-      setError(getErrorMessage(caught, "Couldn't create sandbox. Try again."))
+      setError(getErrorMessage(caught, "Couldn't create sandbox. Try again"))
     }
   }
 

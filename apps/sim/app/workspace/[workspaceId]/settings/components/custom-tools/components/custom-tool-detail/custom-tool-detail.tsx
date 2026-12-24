@@ -185,7 +185,7 @@ export function CustomToolDetail({
       }
     } catch (error) {
       logger.error('Failed to save custom tool', error)
-      const message = getErrorMessage(error, "Couldn't save tool. Try again.")
+      const message = getErrorMessage(error, "Couldn't save tool. Try again")
       setSchemaError(
         message.includes('Cannot change function name') ? FUNCTION_NAME_LOCKED : message
       )

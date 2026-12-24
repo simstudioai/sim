@@ -95,7 +95,7 @@ export function CreateKeyModal({
       setSecret(created)
       onOpenChange(false)
     } catch (createError) {
-      setError(getErrorMessage(createError, `Couldn't create ${noun}. Try again.`))
+      setError(getErrorMessage(createError, `Couldn't create ${noun}. Try again`))
     } finally {
       setPending(false)
     }
