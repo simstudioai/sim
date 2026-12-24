@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react'
 import {
   type DesktopPreferenceKey,
-  type DesktopPreferences,
   MEETING_SHORTCUTS,
   type MeetingShortcut,
   type MeetingShortcutAction,
@@ -11,8 +10,7 @@ import {
   type QuickChatShortcut,
 } from '@sim/desktop-bridge'
 import { Switch, toast } from '@sim/emcn'
-import { usePathname, useRouter } from 'next/navigation'
-import { ResourceLoadError } from '@/components/resource-states'
+import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { getDesktopBridge, getDesktopPlatform, getDesktopShellVersion } from '@/lib/desktop'
@@ -22,6 +20,7 @@ import { ShortcutRow } from '@/app/workspace/[workspaceId]/settings/components/d
 import { TerminalSettings } from '@/app/workspace/[workspaceId]/settings/components/desktop/terminal-settings'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { useDesktopPreferenceMutation } from '@/hooks/use-desktop-preference-mutation'
+import { useDesktopPreferences } from '@/hooks/use-desktop-preferences'
 import { useDesktopUpdateState } from '@/hooks/use-desktop-update-state'
 
 const MEETING_SHORTCUT_ROWS: {
@@ -42,35 +41,20 @@ const MEETING_SHORTCUT_ROWS: {
 ]
 
 export function Desktop() {
-  const pathname = usePathname()
-  const router = useRouter()
-  const [preferences, setPreferences] = useState<DesktopPreferences | null>(null)
+  const desktopPreferences = useDesktopPreferences()
+  const { preferences, setPreferences } = desktopPreferences
   const [pendingPreference, setPendingPreference] = useState<DesktopPreferenceKey | null>(null)
   /** Whether Sim runs chats on this device in the background; only then can sleep matter. */
   const [runsInBackground, setRunsInBackground] = useState(false)
-  /** Bumped by Try again to re-run the read; `loadFailed` holds the page on its error state. */
-  const [loadAttempt, setLoadAttempt] = useState(0)
-  const [loadFailed, setLoadFailed] = useState(false)
   const updateState = useDesktopUpdateState()
   const shellVersion = getDesktopShellVersion()
 
   useEffect(() => {
-    const bridge = getDesktopBridge()
-    if (!bridge) {
-      // Every settings surface keeps General beside this section (reached as /desktop or /terminal).
-      router.replace(pathname.replace(/\/[^/]+$/, '/general'))
-      return
-    }
-    void bridge.settings
-      .getPreferences()
-      .then(setPreferences)
-      .catch(() => setLoadFailed(true))
-    void bridge.desktopExecutor
-      ?.getDevice()
+    void getDesktopBridge()
+      ?.desktopExecutor?.getDevice()
       .then((device) => setRunsInBackground(device !== null))
       .catch(() => setRunsInBackground(false))
-    return bridge.settings.onFullFileAccessChanged?.(setPreferences)
-  }, [router, pathname, loadAttempt])
+  }, [])
 
   const updatePreference = async (key: DesktopPreferenceKey, value: boolean) => {
     const settings = getDesktopBridge()?.settings
@@ -121,16 +105,9 @@ export function Desktop() {
     )
 
   if (!preferences) {
-    return loadFailed ? (
+    return desktopPreferences.error ? (
       <SettingsPanel>
-        <ResourceLoadError
-          message="Couldn't load desktop settings"
-          isRetrying={false}
-          onRetry={() => {
-            setLoadFailed(false)
-            setLoadAttempt((attempt) => attempt + 1)
-          }}
-        />
+        <QueryLoadError query={desktopPreferences} fallback="Couldn't load desktop settings" />
       </SettingsPanel>
     ) : null
   }

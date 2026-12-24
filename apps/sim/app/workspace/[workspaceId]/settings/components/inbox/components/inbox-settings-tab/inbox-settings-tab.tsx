@@ -18,7 +18,7 @@ import {
 } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { useParams } from 'next/navigation'
-import { ResourceLoadError } from '@/components/resource-states'
+import { QueryLoadError } from '@/components/resource-states'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
@@ -48,12 +48,6 @@ export function InboxSettingsTab() {
 
   const { data: config } = useInboxConfig(workspaceId)
   const senders = useInboxSenders(workspaceId)
-  const {
-    isLoading: sendersLoading,
-    error: sendersError,
-    isFetching: sendersFetching,
-    refetch: refetchSenders,
-  } = senders
   const sendersData = readableData(senders)
   const updateAddress = useUpdateInboxAddress()
   const updateSecretPolicy = useUpdateInboxSecretPolicy()
@@ -131,17 +125,13 @@ export function InboxSettingsTab() {
         </SettingsSection>
       )}
 
-      {!sendersLoading && (
+      {!senders.isLoading && (
         <SettingsList
           title='Allowed senders'
           empty={sendersData ? 'No allowed senders yet' : undefined}
           status={
-            sendersError ? (
-              <ResourceLoadError
-                message={getUserFacingErrorMessage(sendersError, "Couldn't load allowed senders")}
-                isRetrying={sendersFetching}
-                onRetry={() => void refetchSenders()}
-              />
+            senders.error ? (
+              <QueryLoadError query={senders} fallback="Couldn't load allowed senders" />
             ) : undefined
           }
           actions={

@@ -2,12 +2,11 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { BROWSER_DATA_KINDS, type BrowserDataKind } from '@sim/browser-protocol'
-import type { BrowserCredentialMetadata, DesktopPreferences } from '@sim/desktop-bridge'
+import type { BrowserCredentialMetadata } from '@sim/desktop-bridge'
 import { Chip, ChipConfirmModal, OverflowText, Switch, toast } from '@sim/emcn'
-import { FolderOpen, KeySquare, Trash } from '@sim/emcn/icons'
-import { useParams, useRouter } from 'next/navigation'
+import { FolderOpen, Trash } from '@sim/emcn/icons'
 import { useQueryState } from 'nuqs'
-import { ResourceLoadError } from '@/components/resource-states'
+import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
@@ -15,6 +14,7 @@ import { getDesktopBridge } from '@/lib/desktop'
 import { PasswordsView } from '@/app/workspace/[workspaceId]/settings/components/browser/components/passwords-view/passwords-view'
 import { SettingsRow } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
 import { useDesktopPreferenceMutation } from '@/hooks/use-desktop-preference-mutation'
+import { useDesktopPreferences } from '@/hooks/use-desktop-preferences'
 
 interface DataRow {
   kind: BrowserDataKind
@@ -60,14 +60,9 @@ const DATA_ROWS: DataRow[] = [
 ]
 
 export function Browser() {
-  const params = useParams()
-  const router = useRouter()
-  const workspaceId = params.workspaceId as string
-  const [preferences, setPreferences] = useState<DesktopPreferences | null>(null)
+  const desktopPreferences = useDesktopPreferences()
+  const { preferences, setPreferences } = desktopPreferences
   const [credentials, setCredentials] = useState<BrowserCredentialMetadata[]>([])
-  /** Bumped by Try again to re-run the read; `loadFailed` holds the page on its error state. */
-  const [loadAttempt, setLoadAttempt] = useState(0)
-  const [loadFailed, setLoadFailed] = useState(false)
   /** The desktop app deep-links `?browserView=passwords` and `?browserImport=1`; keep both keys. */
   const passwordsSubview = useSettingsSubview({ idParam: 'browserView' })
   const [importParam, setImportParam] = useQueryState('browserImport')
@@ -101,15 +96,8 @@ export function Browser() {
   }, [])
 
   useEffect(() => {
-    const bridge = getDesktopBridge()
-    if (!bridge) {
-      router.replace(`/workspace/${workspaceId}/settings/general`)
-      return
-    }
-    void Promise.all([bridge.settings.getPreferences(), refreshCredentials()])
-      .then(([next]) => setPreferences(next))
-      .catch(() => setLoadFailed(true))
-  }, [refreshCredentials, router, workspaceId, loadAttempt])
+    void refreshCredentials()
+  }, [refreshCredentials])
 
   const { pending: togglePending, mutate: setEnabled } = useDesktopPreferenceMutation(
     (bridge, enabled: boolean) => bridge.settings.setPreference('browserEnabled', enabled),
@@ -142,15 +130,8 @@ export function Browser() {
   if (!preferences) {
     return (
       <SettingsPanel>
-        {loadFailed && (
-          <ResourceLoadError
-            message="Couldn't load browser settings"
-            isRetrying={false}
-            onRetry={() => {
-              setLoadFailed(false)
-              setLoadAttempt((attempt) => attempt + 1)
-            }}
-          />
+        {desktopPreferences.error && (
+          <QueryLoadError query={desktopPreferences} fallback="Couldn't load browser settings" />
         )}
       </SettingsPanel>
     )
@@ -230,11 +211,7 @@ export function Browser() {
           </SettingsRow>
 
           <SettingsRow label='Saved passwords'>
-            <Chip
-              variant='border-shadow'
-              leftIcon={KeySquare}
-              onClick={() => passwordsSubview.open(PASSWORDS_VIEW)}
-            >
+            <Chip variant='border-shadow' onClick={() => passwordsSubview.open(PASSWORDS_VIEW)}>
               Manage
             </Chip>
           </SettingsRow>
