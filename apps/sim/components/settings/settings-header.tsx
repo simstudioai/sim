@@ -44,8 +44,9 @@ const COLLAPSED_DESKTOP_TOP_LEVEL_INSET =
 /**
  * The one contract for a header action, on a settings page or a resource page: every action
  * renders as a {@link SettingsActionChip}, so consumers describe intent through these fields and
- * the action row looks identical everywhere. Omit `variant` for the quiet chip; use
- * `primary`/`destructive` for emphasis.
+ * the action row looks identical everywhere. Every action is the same quiet chip: `variant` only
+ * ranks it in {@link orderHeaderActions} (`primary` before Delete, `destructive` last) and never
+ * paints a fill; `destructive` turns red on hover.
  */
 export type SettingsAction = Pick<MenuAction, 'label' | 'disabled' | 'disabledReason'> & {
   textTone?: 'error'
