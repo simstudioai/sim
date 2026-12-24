@@ -14,8 +14,8 @@ import { EmptyState } from '@/components/empty-state/empty-state'
 import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
 import { readableData } from '@/lib/api/client/errors'
+import { formatDayTimeRange } from '@/lib/core/utils/date-display'
 import { organizationRoutes } from '@/lib/navigation/paths'
-import { formatEventTime } from '@/app/o/[organizationId]/meetings/format'
 import { useLinkCalendarEvent, useMeetingCalendarEvents } from '@/hooks/queries/meetings'
 
 const TITLE = 'Link calendar event'
@@ -82,7 +82,7 @@ export function LinkEventModal({ organizationId, meetingId, onClose }: LinkEvent
                   key={`${event.calendarId} ${event.eventId}`}
                   title={title}
                   detail={[
-                    linking ? 'Linking…' : formatEventTime(event),
+                    linking ? 'Linking…' : formatDayTimeRange(event.startsAt, event.endsAt),
                     calendars.length > 1 && event.account,
                   ]
                     .filter(Boolean)

@@ -378,6 +378,9 @@ const PopoverContent = React.forwardRef<
       const handleKeyDown = (e: KeyboardEvent) => {
         const content = contentRef.current
         if (!content) return
+        // Another open menu, such as a row's `⋯` opened from inside this popover, owns its own keys.
+        const target = e.target instanceof Element ? e.target : null
+        if (target && !content.contains(target) && target.closest('[role="menu"]')) return
 
         const activeElement = document.activeElement
         const isInputFocused =

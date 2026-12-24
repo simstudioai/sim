@@ -106,6 +106,8 @@ export const getPeopleGraphContract = defineRouteContract({
       viewerId: z.string().nullable(),
       /** More people exist than {@link PEOPLE_GRAPH_MAX_PEOPLE}; the deepest levels were left out. */
       truncated: z.boolean(),
+      /** Someone's searched text was too long and was shortened, so only a server search can match all of it. */
+      textCut: z.boolean(),
     }),
   },
 })

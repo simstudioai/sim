@@ -3347,10 +3347,8 @@ function buildSteps(editorWorkflowId: string | undefined) {
         state: 'data',
         path: `${ws}/logs?executionId=${tracedExecutionId}&tab=trace`,
         ready: async (page) => {
-          await logDetailsOpen(page)
-          await expect(
-            logDetails(page).getByRole('treeitem').filter({ hasText: 'Route to queue' })
-          ).toBeVisible({ timeout: 60_000 })
+          await expect(logDetails(page)).toBeVisible({ timeout: 60_000 })
+          await expect(logDetails(page)).toContainText('Score ticket', { timeout: 60_000 })
         },
       },
       {

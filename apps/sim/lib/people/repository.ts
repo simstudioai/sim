@@ -802,7 +802,10 @@ export async function getChartBranch(
 
 /** The deepest reporting chain a graph read follows; anyone further down is listed after it. */
 const MAX_GRAPH_DEPTH = 64
-/** A graph node's text is cut to this length, and a longer image link is dropped, so a full graph stays small. */
+/**
+ * A graph node's text is cut to this length, and a longer image link is dropped, so a full graph
+ * stays small. A graph with cut text says so, and its search asks the server, which reads it whole.
+ */
 const GRAPH_TEXT_MAX_LENGTH = 120
 const GRAPH_IMAGE_MAX_LENGTH = 1024
 /** The longest valid email address (RFC 5321), so a malformed stored address can't bloat the graph. */
@@ -820,7 +823,7 @@ export async function getPeopleGraph(
   organizationId: string,
   viewerUserId: string
 ): Promise<PeopleGraph> {
-  const rows = await db.execute<PeopleGraphPerson & { viewer: boolean }>(sql`
+  const rows = await db.execute<PeopleGraphPerson & { viewer: boolean; cut: boolean }>(sql`
     WITH RECURSIVE ${identityRelations(organizationId)},
     graph_links AS MATERIALIZED (
       SELECT DISTINCT ON (l.id) l.id, l.member_id, l.directory_id, l.manager_id, l.sort_name
@@ -844,17 +847,20 @@ export async function getPeopleGraph(
       left(p.department, ${GRAPH_TEXT_MAX_LENGTH}) AS department,
       left(p.location, ${GRAPH_TEXT_MAX_LENGTH}) AS location,
       CASE WHEN length(p.image) <= ${GRAPH_IMAGE_MAX_LENGTH} THEN p.image END AS image,
-      coalesce(p.user_id = ${viewerUserId}, false) AS viewer
+      coalesce(p.user_id = ${viewerUserId}, false) AS viewer,
+      coalesce(greatest(length(p.name), length(p.title), length(p.department), length(p.location)) > ${GRAPH_TEXT_MAX_LENGTH}
+        OR length(p.email) > ${GRAPH_EMAIL_MAX_LENGTH}, false) AS cut
     FROM people p ORDER BY p.depth NULLS LAST, p.sort_name, p.id
   `)
   const kept = rows.slice(0, PEOPLE_GRAPH_MAX_PEOPLE)
   const ids = new Set(kept.map((person) => person.memberId))
   return {
-    people: kept.map(({ viewer, managerId, ...person }) => ({
+    people: kept.map(({ viewer, cut, managerId, ...person }) => ({
       ...person,
       managerId: managerId && ids.has(managerId) ? managerId : null,
     })),
     truncated: rows.length > PEOPLE_GRAPH_MAX_PEOPLE,
+    textCut: kept.some((person) => person.cut),
     viewerId: kept.find((person) => person.viewer)?.memberId ?? null,
   }
 }

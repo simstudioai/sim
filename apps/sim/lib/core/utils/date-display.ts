@@ -44,14 +44,25 @@ export function formatDateShort(dateStr: string): string {
 
 const timeFormat = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' })
 
+/** `6:00 PM`. */
+function formatTime(iso: string): string {
+  return timeFormat.format(new Date(iso))
+}
+
 /** `Dec 31 6:00 PM`: {@link formatDay} and the time, for rows that need the minute (runs). */
 export function formatDayTime(iso: string): string {
-  return `${formatDay(iso)} ${timeFormat.format(new Date(iso))}`
+  return `${formatDay(iso)} ${formatTime(iso)}`
+}
+
+/** `Dec 8 10:00 AM – 10:30 AM`, or both days when the span crosses midnight. */
+export function formatDayTimeRange(startIso: string, endIso: string): string {
+  const sameDay = new Date(startIso).toDateString() === new Date(endIso).toDateString()
+  return `${formatDayTime(startIso)} – ${sameDay ? formatTime(endIso) : formatDayTime(endIso)}`
 }
 
 /** `today at 6:00 AM`, or the day and time. */
 export function formatMoment(iso: string): string {
   const date = new Date(iso)
   const day = date.toDateString() === new Date().toDateString() ? 'today' : formatDay(iso)
-  return `${day} at ${timeFormat.format(date)}`
+  return `${day} at ${formatTime(iso)}`
 }

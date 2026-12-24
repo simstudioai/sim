@@ -11,7 +11,7 @@ import {
   OverflowText,
 } from '@sim/emcn'
 import type { Meeting } from '@/lib/api/contracts/meetings'
-import { formatEventTime } from '@/app/o/[organizationId]/meetings/format'
+import { formatDayTimeRange } from '@/lib/core/utils/date-display'
 import { useUnlinkCalendarEvent } from '@/hooks/queries/meetings'
 
 interface EventModalProps {
@@ -37,7 +37,9 @@ export function EventModal({ organizationId, meeting, onClose }: EventModalProps
       <ChipModalBody>
         {calendarEvent && (
           <ChipModalField type='custom' title='Time'>
-            <p className='text-sm text-[var(--text-primary)]'>{formatEventTime(calendarEvent)}</p>
+            <p className='text-sm text-[var(--text-primary)]'>
+              {formatDayTimeRange(calendarEvent.startsAt, calendarEvent.endsAt)}
+            </p>
           </ChipModalField>
         )}
         {attendees.length > 0 && (

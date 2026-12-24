@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { ChipConfirmModal, toast } from '@sim/emcn'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 
 interface SaveConflictNoticeProps {
   fileId: string
@@ -43,9 +43,7 @@ export function SaveConflictNotice({
   const discard = () => {
     reloadLatestContent().catch((error) => {
       setConfirming(false)
-      toast.error("Couldn't reload file", {
-        description: getUserFacingErrorMessage(error, 'Your draft is unchanged'),
-      })
+      toastError("Couldn't reload file", error)
     })
   }
 

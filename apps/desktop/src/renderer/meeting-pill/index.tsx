@@ -140,6 +140,7 @@ const container = document.getElementById('root')
 if (!container || !pill) throw new Error('Pill host is unavailable')
 document.documentElement.style.background = 'transparent'
 document.body.style.background = 'transparent'
-void Promise.all([initializeShellPage(), pill.getView()]).then(([, initialView]) => {
+initializeShellPage()
+void pill.getView().then((initialView) => {
   createRoot(container).render(<Pill api={pill} initialView={initialView} />)
 })

@@ -88,8 +88,8 @@ export function People({ organizationId }: PeopleProps) {
     () => (people && query ? searchPeopleWeb(people, query) : NO_MATCHES),
     [people, query]
   )
-  // A chart cut short can't hold everyone, so its search asks the server, which finds anyone.
-  const searchesServer = Boolean(data?.truncated && query)
+  // A chart cut short can't hold everyone, or all of their text, so its search asks the server.
+  const searchesServer = Boolean((data?.truncated || data?.textCut) && query)
   const found = usePeople(organizationId, query, { enabled: searchesServer })
   const serverMatches = searchesServer
     ? found.data?.pages.flatMap((page) => page.people)
