@@ -5,6 +5,7 @@ import {
   mothershipOrganizationChatsMockFns,
 } from '@sim/testing/mocks/mothership-organization-chats.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 
 const hoisted = vi.hoisted(() => ({
   search: vi.fn(),
@@ -26,6 +27,7 @@ vi.mock('@/lib/knowledge/live/application', () => ({
   },
 }))
 
+import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
 import { collectRetrievalCitationEvidence } from '@/lib/mothership/chat/citation-evidence'
 import { compactRetrievalCitations } from '@/lib/mothership/chat/retrieval-citations'
@@ -179,6 +181,37 @@ describe('Assistant retrieval tools', () => {
       })
     }
   )
+
+  it.each([
+    {
+      name: 'a link no connected account reaches at info',
+      input: { documentId: 'doc' },
+      failure: new OrchestrationError('not_found', 'unreachable'),
+      level: 'info',
+    },
+    { name: 'invalid tool arguments at info', input: {}, failure: undefined, level: 'info' },
+    {
+      name: 'a fault of Sim’s own at error',
+      input: { documentId: 'doc' },
+      failure: new OrchestrationError('internal', 'broken'),
+      level: 'error',
+    },
+    {
+      name: 'stored data Sim cannot parse at error',
+      input: { documentId: 'doc' },
+      failure: new z.ZodError([]),
+      level: 'error',
+    },
+  ] as const)('logs a failed read of $name', async ({ input, failure, level }) => {
+    const logger = getMockLogger('WorkspaceSearchTool')
+    if (failure) mocks.read.mockRejectedValueOnce(failure)
+    expect(await readDocumentServerTool.execute(input, context)).toMatchObject({ success: false })
+    expect(logger[level]).toHaveBeenCalledWith('Document read failed', expect.anything())
+    expect(logger[level === 'info' ? 'error' : 'info']).not.toHaveBeenCalledWith(
+      'Document read failed',
+      expect.anything()
+    )
+  })
 
   it('rejects a removed member or another private chat before reading documents', async () => {
     mocks.authorizeChat.mockRejectedValueOnce(new Error('Conversation not found'))

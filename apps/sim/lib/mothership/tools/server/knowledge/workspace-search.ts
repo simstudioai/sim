@@ -5,6 +5,8 @@ import {
   searchWorkspaceInputSchema,
 } from '@/lib/api/contracts/mothership-assistant-tools'
 import { getValidationErrorMessage } from '@/lib/api/server/validation'
+import { logFailureOnce, markFailureKind } from '@/lib/core/errors/failure-log'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { EmbeddingConfigurationError } from '@/lib/embeddings/configuration-error'
 import { connectorDisplayName } from '@/lib/knowledge/connectors/search-connectors'
 import { readLiveDocument, searchLiveKnowledge } from '@/lib/knowledge/live/application'
@@ -129,6 +131,19 @@ export const searchWorkspaceServerTool: BaseServerTool = {
   },
 }
 
+/**
+ * Attributes a read refused for a link, account, permission or argument the asker can fix to
+ * them, so it logs at info. A {@link LiveReadError} stays unattributed: it also covers Sim's own
+ * outbound admission and errors no provider status explains.
+ */
+function attributeReadFailure(error: unknown): unknown {
+  return error instanceof OrchestrationError &&
+    error.code !== 'internal' &&
+    error.code !== 'unavailable'
+    ? markFailureKind(error, 'user')
+    : error
+}
+
 export const readDocumentServerTool: BaseServerTool = {
   name: 'read_document',
   inputSchema: readDocumentInputSchema,
@@ -143,7 +158,10 @@ export const readDocumentServerTool: BaseServerTool = {
       async () => {
         try {
           const scope = requireCopilotKnowledgeScope(context)
-          const input = readDocumentInputSchema.parse(raw)
+          const parsed = readDocumentInputSchema.safeParse(raw)
+          /** Only the tool's own arguments are the asker's; a stored policy failing to parse is Sim's. */
+          if (!parsed.success) throw markFailureKind(parsed.error, 'user')
+          const input = parsed.data
           const registry = context?.resolvedSecretTraceRegistry
           if (!registry) throw new Error('Knowledge result provenance is unavailable')
           /** A pasted link names no document ID until it resolves, so only the selected scope filters it. */
@@ -176,7 +194,9 @@ export const readDocumentServerTool: BaseServerTool = {
             },
           }
         } catch (error) {
-          logger.error('Document read failed', { error })
+          logFailureOnce(logger, 'Document read failed', attributeReadFailure(error), {
+            metadata: { error },
+          })
           if (error instanceof LiveReadError)
             return {
               success: false,
