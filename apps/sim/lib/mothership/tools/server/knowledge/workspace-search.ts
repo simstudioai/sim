@@ -6,7 +6,6 @@ import {
 } from '@/lib/api/contracts/mothership-assistant-tools'
 import { getValidationErrorMessage } from '@/lib/api/server/validation'
 import { logFailureOnce, markFailureKind } from '@/lib/core/errors/failure-log'
-import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { EmbeddingConfigurationError } from '@/lib/embeddings/configuration-error'
 import { connectorDisplayName } from '@/lib/knowledge/connectors/search-connectors'
 import { readLiveDocument, searchLiveKnowledge } from '@/lib/knowledge/live/application'
@@ -23,6 +22,7 @@ import {
   requireCopilotKnowledgeScope,
 } from '@/lib/mothership/application/execute-knowledge-use-case'
 import type { BaseServerTool, ServerToolContext } from '@/lib/mothership/tools/server/base-tool'
+import { attributeKnowledgeFailure } from '@/lib/mothership/tools/server/knowledge/failure'
 import { projectResolvedSecretModelContent } from '@/executor/utils/resolved-secret-content-projection'
 
 const logger = createLogger('WorkspaceSearchTool')
@@ -36,19 +36,6 @@ function parseToolInput<T extends z.ZodType>(schema: T, raw: unknown): z.output<
   const parsed = schema.safeParse(raw)
   if (!parsed.success) throw markFailureKind(parsed.error, 'user')
   return parsed.data
-}
-
-/**
- * Attributes a refusal the asker can fix (a link, account, permission or argument Search cannot
- * use) to them, so it logs at info. A {@link LiveReadError}, deadline or anything else stays
- * unattributed: those also cover Sim's own admission, budget and unexplained errors.
- */
-function attributeKnowledgeFailure(error: unknown): unknown {
-  return error instanceof OrchestrationError &&
-    error.code !== 'internal' &&
-    error.code !== 'unavailable'
-    ? markFailureKind(error, 'user')
-    : error
 }
 
 export const searchWorkspaceServerTool: BaseServerTool = {

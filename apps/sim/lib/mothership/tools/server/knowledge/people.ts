@@ -2,9 +2,11 @@ import { createLogger } from '@sim/logger'
 import { z } from 'zod'
 import { searchPeopleInputSchema } from '@/lib/api/contracts/mothership-assistant-tools'
 import { getValidationErrorMessage } from '@/lib/api/server/validation'
+import { logFailureOnce } from '@/lib/core/errors/failure-log'
 import { messageForCopilotApplicationError } from '@/lib/mothership/application/errors'
 import { executeCopilotPeopleRead } from '@/lib/mothership/application/execute-people-use-case'
 import type { BaseServerTool, ServerToolContext } from '@/lib/mothership/tools/server/base-tool'
+import { attributeKnowledgeFailure } from '@/lib/mothership/tools/server/knowledge/failure'
 import { searchDirectoryPeople } from '@/lib/people/directory-lookup'
 
 const logger = createLogger('SearchPeopleTool')
@@ -34,7 +36,9 @@ export const searchPeopleServerTool: BaseServerTool = {
           success: false,
           message: getValidationErrorMessage(error, 'Invalid people lookup arguments'),
         }
-      logger.error('People lookup failed', { error })
+      logFailureOnce(logger, 'People lookup failed', attributeKnowledgeFailure(error), {
+        metadata: { error },
+      })
       return {
         success: false,
         message: messageForCopilotApplicationError(error, 'People lookup failed'),
