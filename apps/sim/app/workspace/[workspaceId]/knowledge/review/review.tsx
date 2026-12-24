@@ -1,7 +1,7 @@
 'use client'
 
 import { ActivityRow, EmptyLine, type MenuIcon } from '@sim/emcn'
-import { Check, Database, Trash, Undo } from '@sim/emcn/icons'
+import { Check, Trash, Undo } from '@sim/emcn/icons'
 import { formatDate } from '@sim/utils/formatting'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsSection } from '@/components/settings/settings-section'
@@ -34,7 +34,7 @@ export function DocumentReview({ workspaceId }: DocumentReviewProps) {
 
   return (
     <Resource>
-      <Resource.Header icon={Database} title='Unused documents' />
+      <Resource.Header title='Unused documents' />
       <Resource.Body width='page' className='gap-8'>
         <ReviewSection
           title='Awaiting review'

@@ -122,7 +122,7 @@ export function Tests({ workspaceId }: TestsProps) {
 
   return (
     <Resource>
-      <Resource.Header icon={ShieldCheck} title='Tests' />
+      <Resource.Header title='Tests' />
       <Resource.Options
         search={searchConfig}
         sort={sortConfig}

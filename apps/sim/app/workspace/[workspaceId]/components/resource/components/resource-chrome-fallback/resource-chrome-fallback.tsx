@@ -1,6 +1,6 @@
 'use client'
 
-import type { ComponentType, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import type { MenuIcon } from '@sim/emcn'
 import { noop } from '@sim/utils/helpers'
 import type { SettingsAction } from '@/components/settings/settings-header'
@@ -23,8 +23,6 @@ export type ChromeActionSpec = Pick<SettingsAction, 'label' | 'variant'> & {
 }
 
 interface ResourceChromeFallbackProps {
-  /** Title-mode icon (list pages) or breadcrumb-root icon (detail pages). */
-  icon?: ComponentType<{ className?: string }>
   /** Title-mode label. Omit when `breadcrumbs` is supplied. */
   title?: string
   /**
@@ -55,14 +53,13 @@ interface ResourceChromeFallbackProps {
 
 /**
  * Route-transition fallback rendered by each resource route's `loading.tsx`. It
- * paints the REAL resource chrome — the header (icon/title or breadcrumbs), the options bar
+ * paints the REAL resource chrome — the header (title or breadcrumbs), the options bar
  * (search, the Filter/Sort chips and the page's exact action chips),
  * and the table's column headers — with an empty body (or, without a table, the loading spinner)
  * and no-op handlers, so a navigation never shows a blank frame or a skeleton. Only the breadcrumb leaf
  * and the row data are unknown at load; everything else matches the loaded page.
  */
 export function ResourceChromeFallback({
-  icon,
   title,
   breadcrumbs,
   columns,
@@ -78,7 +75,7 @@ export function ResourceChromeFallback({
   const { hasEditRole } = useUserPermissionsContext()
   return (
     <Resource>
-      <Resource.Header icon={icon} title={title} breadcrumbs={breadcrumbs} tabs={tabs} />
+      <Resource.Header title={title} breadcrumbs={breadcrumbs} tabs={tabs} />
       <Resource.Options
         search={
           searchPlaceholder !== undefined

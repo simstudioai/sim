@@ -1,6 +1,6 @@
 'use client'
 
-import { File as FilesIcon, FolderPlus, Plus, Upload } from '@sim/emcn'
+import { FolderPlus, Plus, Upload } from '@sim/emcn'
 import {
   type ChromeActionSpec,
   ResourceChromeFallback,
@@ -16,7 +16,6 @@ const ACTIONS: ChromeActionSpec[] = [
 export default function FilesLoading() {
   return (
     <ResourceChromeFallback
-      icon={FilesIcon}
       title='Files'
       columns={FILE_COLUMNS}
       actions={ACTIONS}

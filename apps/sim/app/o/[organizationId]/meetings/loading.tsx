@@ -21,7 +21,6 @@ export default function MeetingsLoading() {
   return (
     <div inert aria-busy className='contents'>
       <ResourceChromeFallback
-        icon={Mic}
         title='Meetings'
         tabs={
           <ChipTabs

@@ -894,7 +894,6 @@ export function KnowledgeBase({
     () =>
       folderBreadcrumbItems({
         rootLabel: FOLDERED_RESOURCE_HEADERS.knowledge_base.rootLabel,
-        rootIcon: FOLDERED_RESOURCE_HEADERS.knowledge_base.rootIcon,
         breadcrumbs: folderChain,
         onNavigate: handleNavigateToFolder,
         trailing: [
@@ -1256,13 +1255,7 @@ export function KnowledgeBase({
   return (
     <>
       <Resource onContextMenu={handleEmptyContextMenu}>
-        {!embedded && (
-          <Resource.Header
-            icon={FOLDERED_RESOURCE_HEADERS.knowledge_base.rootIcon}
-            breadcrumbs={breadcrumbs}
-            trailActions={trailActions}
-          />
-        )}
+        {!embedded && <Resource.Header breadcrumbs={breadcrumbs} trailActions={trailActions} />}
         <Resource.Options
           inert={!knowledgeBase}
           search={{

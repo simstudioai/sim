@@ -1,6 +1,5 @@
 'use client'
 
-import { File as FileIcon } from '@sim/emcn/icons'
 import { noop } from '@sim/utils/helpers'
 import { FOLDERED_RESOURCE_HEADERS } from '@/app/workspace/[workspaceId]/components/folders/foldered-resources'
 import { ResourceChromeFallback } from '@/app/workspace/[workspaceId]/components/resource/components/resource-chrome-fallback'
@@ -15,7 +14,7 @@ const FILES_HEADER = FOLDERED_RESOURCE_HEADERS.file
  * the page paint the same two crumbs and only the label changes.
  */
 const BREADCRUMBS: BreadcrumbItem[] = [
-  { label: FILES_HEADER.rootLabel, icon: FileIcon, onClick: noop },
+  { label: FILES_HEADER.rootLabel, onClick: noop },
   { label: '…' },
 ]
 
@@ -33,7 +32,6 @@ const BREADCRUMBS: BreadcrumbItem[] = [
 export default function FilesFileLoading() {
   return (
     <ResourceChromeFallback
-      icon={FileIcon}
       breadcrumbs={BREADCRUMBS}
       loadingLabel='Loading file…'
       optionsTrailing={PENDING_DOWNLOAD_CHIP}

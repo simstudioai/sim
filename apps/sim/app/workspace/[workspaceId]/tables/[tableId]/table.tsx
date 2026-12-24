@@ -1328,7 +1328,6 @@ export function Table({
     (): BreadcrumbItem[] =>
       folderBreadcrumbItems({
         rootLabel: FOLDERED_RESOURCE_HEADERS.table.rootLabel,
-        rootIcon: FOLDERED_RESOURCE_HEADERS.table.rootIcon,
         breadcrumbs: folderChain,
         onNavigate: handleNavigateToFolder,
         trailing: [
@@ -1613,13 +1612,7 @@ export function Table({
 
   return (
     <Resource>
-      {!embedded && (
-        <Resource.Header
-          icon={FOLDERED_RESOURCE_HEADERS.table.rootIcon}
-          breadcrumbs={breadcrumbs}
-          trailActions={trailActions}
-        />
-      )}
+      {!embedded && <Resource.Header breadcrumbs={breadcrumbs} trailActions={trailActions} />}
       {viewsError && tableAvailable && (
         <ResourceLoadError
           message={getUserFacingErrorMessage(viewsError, "Couldn't load views")}

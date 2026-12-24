@@ -2,7 +2,7 @@
 
 import { Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { activityListClass, ActivityRow, Avatar, EmptyLine } from '@sim/emcn'
-import { RefreshCw, Upload, Users } from '@sim/emcn/icons'
+import { RefreshCw, Upload } from '@sim/emcn/icons'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
@@ -134,7 +134,7 @@ export function People({ organizationId }: PeopleProps) {
 
   return (
     <Resource>
-      <Resource.Header icon={Users} title='People' />
+      <Resource.Header title='People' />
       <Resource.Options
         search={{
           value: search,

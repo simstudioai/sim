@@ -1,7 +1,7 @@
 'use client'
 
 import { Plus, Upload } from '@sim/emcn'
-import { FolderPlus, Table as TableIcon } from '@sim/emcn/icons'
+import { FolderPlus } from '@sim/emcn/icons'
 import {
   type ChromeActionSpec,
   ResourceChromeFallback,
@@ -17,7 +17,6 @@ const ACTIONS: ChromeActionSpec[] = [
 export default function TablesLoading() {
   return (
     <ResourceChromeFallback
-      icon={TableIcon}
       title='Tables'
       columns={TABLE_COLUMNS}
       actions={ACTIONS}

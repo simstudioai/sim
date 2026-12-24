@@ -15,7 +15,6 @@ import {
   type ChipDropdownOption,
   cn,
   type ComboboxOption,
-  Library,
   MENU_STYLES,
   OverflowText,
   toast,
@@ -963,7 +962,7 @@ export default function Logs() {
   return (
     <>
       <Resource>
-        <Resource.Header icon={Library} title='Logs' />
+        <Resource.Header title='Logs' />
         <Resource.Options
           search={searchConfig}
           aside={<LogsScopeControls />}

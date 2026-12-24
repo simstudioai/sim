@@ -1,4 +1,3 @@
-import type { ElementType } from 'react'
 import { folderAncestorChain } from '@/lib/folders/tree'
 import type {
   BreadcrumbEditing,
@@ -38,7 +37,6 @@ export function breadcrumbFolderChain<T extends BreadcrumbFolder>(
 interface FolderBreadcrumbItemsBase {
   /** Root crumb label — the page's own name ("Knowledge bases", "Tables"). */
   rootLabel: string
-  rootIcon?: ElementType
   /** Root-first ancestor chain, from {@link folderAncestorChain}. */
   breadcrumbs: BreadcrumbFolder[]
   /** Called with the folder to open, or `null` for the workspace root. */
@@ -89,16 +87,16 @@ const PENDING_CRUMB: BreadcrumbItem = { label: '…' }
  * (`Tables / Reports / Q3`).
  *
  * A plain builder rather than a component: `Resource.Header` already owns every piece of
- * breadcrumb chrome — the root-crumb "Path" popover, segment width allocation, overflow
+ * breadcrumb chrome — the "…" fold of a deep trail, segment width allocation, overflow
  * tooltips, and the rule that a single-element trail renders as a plain page title. A sibling
  * crumb component would have to fork all of it, which is what this directory exists to prevent.
  */
 export function folderBreadcrumbItems(options: FolderBreadcrumbItemsOptions): BreadcrumbItem[] {
-  const { rootLabel, rootIcon, breadcrumbs, onNavigate } = options
+  const { rootLabel, breadcrumbs, onNavigate } = options
   const trailing = options.trailing ?? NO_TRAILING_CRUMBS
 
   const items: BreadcrumbItem[] = [
-    { label: rootLabel, icon: rootIcon, folderId: null, onClick: () => onNavigate(null) },
+    { label: rootLabel, folderId: null, onClick: () => onNavigate(null) },
   ]
   if (options.pending) return [...items, PENDING_CRUMB]
 

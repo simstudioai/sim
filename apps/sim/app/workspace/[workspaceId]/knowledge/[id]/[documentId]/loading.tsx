@@ -1,6 +1,6 @@
 'use client'
 
-import { FileText, Plus } from '@sim/emcn/icons'
+import { Plus } from '@sim/emcn/icons'
 import { noop } from '@sim/utils/helpers'
 import { FOLDERED_RESOURCE_HEADERS } from '@/app/workspace/[workspaceId]/components/folders/foldered-resources'
 import {
@@ -15,7 +15,7 @@ const KNOWLEDGE_HEADER = FOLDERED_RESOURCE_HEADERS.knowledge_base
 const ACTIONS: ChromeActionSpec[] = [{ label: 'New chunk', icon: Plus }]
 
 const BREADCRUMBS: BreadcrumbItem[] = [
-  { label: KNOWLEDGE_HEADER.rootLabel, icon: KNOWLEDGE_HEADER.rootIcon, onClick: noop },
+  { label: KNOWLEDGE_HEADER.rootLabel, onClick: noop },
   { label: '…' },
   { label: '…' },
 ]
@@ -23,7 +23,6 @@ const BREADCRUMBS: BreadcrumbItem[] = [
 export default function DocumentLoading() {
   return (
     <ResourceChromeFallback
-      icon={FileText}
       breadcrumbs={BREADCRUMBS}
       columns={CHUNK_COLUMNS}
       actions={ACTIONS}

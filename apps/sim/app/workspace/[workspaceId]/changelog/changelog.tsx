@@ -2,7 +2,6 @@
 
 import { useState } from 'react'
 import { EmptyLine, useScrollEdges } from '@sim/emcn'
-import { Rss } from '@sim/emcn/icons'
 import { PermissionAccessBoundary } from '@/components/access-requests/permission-access-boundary'
 import { QueryLoadError } from '@/components/resource-states'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
@@ -44,7 +43,7 @@ function ChangelogContent({ workspaceId }: ChangelogProps) {
 
   return (
     <Resource>
-      <Resource.Header icon={Rss} title='Changelog' />
+      <Resource.Header title='Changelog' />
       {query.error && (loadBlocked || !query.isFetchNextPageError) && (
         <QueryLoadError query={query} fallback="Couldn't load the changelog" />
       )}
