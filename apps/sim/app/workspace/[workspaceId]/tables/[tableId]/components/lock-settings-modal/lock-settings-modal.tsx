@@ -8,9 +8,9 @@ import {
   ChipModalFooter,
   ChipModalHeader,
   ChipSwitch,
-  Tooltip,
+  Info,
 } from '@sim/emcn'
-import { CircleInfo, Lock } from '@sim/emcn/icons'
+import { Lock } from '@sim/emcn/icons'
 import type { TableLocks } from '@/lib/table/types'
 import { LOCK_FIELDS } from '@/app/workspace/[workspaceId]/tables/[tableId]/lock-copy'
 import { useUpdateTableLocks } from '@/hooks/queries/tables'
@@ -98,20 +98,7 @@ export function LockSettingsModal({
             title={
               <span className='inline-flex items-center gap-1.5'>
                 {field.label}
-                <Tooltip.Root>
-                  {/* Not `asChild`: the hint is each row's only explanation, so
-                      the trigger must be a focusable button for keyboard users. */}
-                  <Tooltip.Trigger
-                    type='button'
-                    aria-label={`About ${field.label.toLowerCase()}`}
-                    className='inline-flex cursor-help'
-                  >
-                    <CircleInfo className='size-3.5 text-[var(--text-icon)]' />
-                  </Tooltip.Trigger>
-                  <Tooltip.Content>
-                    <p>{field.hint}</p>
-                  </Tooltip.Content>
-                </Tooltip.Root>
+                <Info label={`About ${field.label.toLowerCase()}`}>{field.hint}</Info>
               </span>
             }
           >

@@ -1,7 +1,15 @@
 'use client'
 
-import { Button, ChipDropdown, ChipInput, ChipModalField, ChipTextarea, Tooltip } from '@sim/emcn'
-import { ArrowLeftRight, CircleInfo } from '@sim/emcn/icons'
+import {
+  Button,
+  ChipDropdown,
+  ChipInput,
+  ChipModalField,
+  ChipTextarea,
+  Info,
+  Tooltip,
+} from '@sim/emcn'
+import { ArrowLeftRight } from '@sim/emcn/icons'
 import type { ConnectorAccessMode } from '@/lib/api/contracts/knowledge/connectors'
 import type { ResourceScope } from '@/lib/core/resource-scope'
 import type {
@@ -107,21 +115,7 @@ export function ConnectorConfigFields({
                       <span className='ml-0.5'>*</span>
                     )}
                   </span>
-                  {description && (
-                    <Tooltip.Root>
-                      <Tooltip.Trigger asChild>
-                        <Button
-                          type='button'
-                          variant='ghost'
-                          size='icon-sm'
-                          aria-label={`About ${title}`}
-                        >
-                          <CircleInfo className='size-3.5' />
-                        </Button>
-                      </Tooltip.Trigger>
-                      <Tooltip.Content side='top'>{description}</Tooltip.Content>
-                    </Tooltip.Root>
-                  )}
+                  {description && <Info label={`About ${title}`}>{description}</Info>}
                 </span>
                 {hasCanonicalPair && canonicalId && (
                   <Tooltip.Root>
