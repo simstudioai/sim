@@ -895,7 +895,7 @@ try {
     }
     await page.waitForLoadState()
     await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible()
-    await page.getByRole('link', { name: 'Return home', exact: true }).click()
+    await page.getByRole('link', { name: 'Back to Sim', exact: true }).click()
     await expect(page).toHaveURL(`${baseUrl.origin}${root}/home`)
     await expect(page.getByRole('textbox', { name: 'Message' })).toBeVisible()
   })

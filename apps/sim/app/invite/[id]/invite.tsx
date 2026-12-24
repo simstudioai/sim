@@ -477,7 +477,7 @@ export default function Invite({ registrationDisabled }: InviteProps) {
         <InviteStatusCard
           title="You've been invited"
           description={prompt.description}
-          actions={[...prompt.actions, { label: 'Return home', onClick: returnHome }]}
+          actions={[...prompt.actions, { label: 'Back to Sim', onClick: returnHome }]}
         />
       </InviteLayout>
     )
@@ -506,7 +506,7 @@ export default function Invite({ registrationDisabled }: InviteProps) {
                 onClick: () =>
                   signOutAndRedirect(router.push, inviteAuthLink('/login', callbackUrl)),
               },
-              { label: 'Return home', onClick: returnHome },
+              { label: 'Back to Sim', onClick: returnHome },
             ]}
           />
         </InviteLayout>
@@ -524,7 +524,7 @@ export default function Invite({ registrationDisabled }: InviteProps) {
                 label: 'Verify email',
                 onClick: () => router.push(buildVerifyEmailPath(callbackUrl)),
               },
-              { label: 'Return home', onClick: returnHome },
+              { label: 'Back to Sim', onClick: returnHome },
             ]}
           />
         </InviteLayout>
@@ -539,7 +539,7 @@ export default function Invite({ registrationDisabled }: InviteProps) {
             description={error.message}
             actions={[
               { label: 'Open Sim', onClick: () => router.push(APP_ENTRY_PATH) },
-              { label: 'Return home', onClick: returnHome },
+              { label: 'Back to Sim', onClick: returnHome },
             ]}
           />
         </InviteLayout>
@@ -565,7 +565,7 @@ export default function Invite({ registrationDisabled }: InviteProps) {
                       onClick: () => router.push(inviteAuthLink('/signup', callbackUrl)),
                     },
                   ]),
-              { label: 'Return home', onClick: returnHome },
+              { label: 'Back to Sim', onClick: returnHome },
             ]}
           />
         </InviteLayout>
@@ -579,7 +579,7 @@ export default function Invite({ registrationDisabled }: InviteProps) {
     if (error.canOpenApp) {
       actions.push({ label: 'Open Sim', onClick: () => router.push(APP_ENTRY_PATH) })
     }
-    actions.push({ label: 'Return home', onClick: returnHome })
+    actions.push({ label: 'Back to Sim', onClick: returnHome })
 
     return (
       <InviteLayout>
@@ -613,7 +613,7 @@ export default function Invite({ registrationDisabled }: InviteProps) {
         <InviteStatusCard
           title='Welcome'
           description={`${acceptanceSummary ?? `You joined ${displayName}.`} Redirecting…`}
-          actions={[{ label: 'Return home', onClick: returnHome }]}
+          actions={[{ label: 'Back to Sim', onClick: returnHome }]}
         />
       </InviteLayout>
     )
@@ -657,7 +657,7 @@ export default function Invite({ registrationDisabled }: InviteProps) {
                 },
               ]
             : []),
-          { label: 'Return home', onClick: returnHome },
+          { label: 'Back to Sim', onClick: returnHome },
         ]}
       />
     </InviteLayout>

@@ -49,7 +49,7 @@ export default async function SlackCompletePage({ searchParams }: SlackCompleteP
               : APP_ENTRY_PATH
         }
       >
-        {signInRequired ? 'Sign in to Sim' : 'Return to Sim'}
+        {signInRequired ? 'Sign in to Sim' : 'Back to Sim'}
       </ChipLink>
     </DesktopHandoffShell>
   )

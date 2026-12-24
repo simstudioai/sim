@@ -54,9 +54,17 @@ function isConnected(entry: MemberIntegration) {
 }
 
 /** A connected app's second line: who holds the access, or how many accounts the member has. */
+/** Account count, then what still needs doing ("1 account · Reconnect needed"), like Available rows. */
 function connectedDetail(entry: MemberIntegration) {
   if (entry.managed) return 'Organization managed'
-  return entry.accounts.length === 1 ? '1 account' : `${entry.accounts.length} accounts`
+  const count = entry.accounts.length === 1 ? '1 account' : `${entry.accounts.length} accounts`
+  const status =
+    !entry.ready && entry.availability
+      ? entry.availability
+      : needsReconnect(entry)
+        ? 'Reconnect needed'
+        : undefined
+  return status ? `${count} · ${status}` : count
 }
 
 function needsReconnect(entry: MemberIntegration) {
@@ -193,13 +201,12 @@ export function LiveMemberIntegrations({
   const loaded = !status && accounts && !policies.isPending && !secrets.isPending
   const filtered = Boolean(query) || !isAllCategories
   const isEmpty = !connected.length && !available.length && !secretsRow
-  const row = (entry: MemberIntegration, detail: string | undefined, metadata?: string) => (
+  const row = (entry: MemberIntegration, detail: string | undefined) => (
     <ActivityRow
       key={entry.id}
       leading={<BrandIcon icon={entry.icon} />}
       title={entry.name}
       detail={detail}
-      textMetadata={metadata}
       href={href(entry.id)}
     />
   )
@@ -226,17 +233,7 @@ export function LiveMemberIntegrations({
             {(connected.length > 0 || (secretsRow && secretsConnected)) && (
               <IntegrationSection label='Connected'>
                 {secretsConnected && secretsRow}
-                {connected.map((entry) =>
-                  row(
-                    entry,
-                    connectedDetail(entry),
-                    !entry.managed && !entry.ready && entry.availability
-                      ? entry.availability
-                      : needsReconnect(entry)
-                        ? 'Reconnect needed'
-                        : undefined
-                  )
-                )}
+                {connected.map((entry) => row(entry, connectedDetail(entry)))}
               </IntegrationSection>
             )}
             {(available.length > 0 || (secretsRow && !secretsConnected)) && (

@@ -44,7 +44,7 @@ function UnsubscribeContent() {
         <AuthHeader title='Invalid unsubscribe link' description={error} />
         <div className='au:mt-[var(--auth-group-gap)] au:w-full'>
           <AuthLinkButton variant='primary' href='/' fullWidth>
-            Return home
+            Back to Sim
           </AuthLinkButton>
         </div>
       </InviteLayout>

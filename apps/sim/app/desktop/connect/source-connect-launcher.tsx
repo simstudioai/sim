@@ -36,7 +36,7 @@ export function SourceConnectLauncher({ requestId, state, port }: SourceConnectL
             )
           }
         >
-          Return to Sim
+          Back to Sim
         </Chip>
       )}
     </DesktopHandoffShell>

@@ -23,7 +23,7 @@ export default function WorkspaceNotFound() {
         </Chip>
       )}
       <ChipLink href={homeHref} variant='primary'>
-        Return home
+        Back to Sim
       </ChipLink>
     </ErrorShell>
   )

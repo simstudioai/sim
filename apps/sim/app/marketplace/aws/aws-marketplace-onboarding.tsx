@@ -161,7 +161,7 @@ export function AwsMarketplaceOnboarding({
   const linkLicense = useLinkAwsMarketplaceLicense()
   const registerToAccount = useRegisterAwsMarketplaceLicenseToAccount()
   const supportContact = <SupportContact />
-  const returnHome = { label: 'Return home', onClick: () => router.push('/') }
+  const returnHome = { label: 'Back to Sim', onClick: () => router.push('/') }
 
   /** A revoked session's cookie would send `/login` straight to the app, losing the way back. */
   const goToAuth = async (path: '/login' | '/signup') => {
