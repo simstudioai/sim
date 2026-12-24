@@ -211,6 +211,11 @@ export interface SandboxCommandResult {
   timedOut?: boolean
   /** The provider ended execution for an infrastructure reason, not a user-process outcome. */
   providerFailure?: 'provider_limit'
+  /**
+   * What the run left in `outputDirectory`, as the launcher reported it. Absent when no directory
+   * was requested or the launcher could not report it, and the caller then lists it itself.
+   */
+  outputListing?: SandboxDirectoryEntry[]
 }
 
 /**
@@ -238,6 +243,11 @@ export interface SandboxCodeResult {
   timedOut?: boolean
   /** The provider ended execution for an infrastructure reason, not a user-program outcome. */
   providerFailure?: 'provider_limit'
+  /**
+   * What the run left in `outputDirectory`, as the launcher reported it. Absent when no directory
+   * was requested or the launcher could not report it, and the caller then lists it itself.
+   */
+  outputListing?: SandboxDirectoryEntry[]
 }
 
 /** Expected digests of a session's deployment CLI artifacts, keyed by sandbox path. */
@@ -262,6 +272,11 @@ export interface RunCommandOptions {
    * rejects with `SessionCliStaleError` and runs nothing.
    */
   verifyCli?: SessionCliVerification
+  /**
+   * Only on a handle with {@link SandboxHandle.createsOutputDirectoryAtLaunch}: the directory to
+   * create before the command starts, reported back as `outputListing` when it exits.
+   */
+  outputDirectory?: string
   onStdout?: (chunk: string) => void
   onStderr?: (chunk: string) => void
 }
@@ -283,6 +298,12 @@ export interface SandboxHandle {
    */
   readonly verifiesCliAtLaunch?: boolean
   /**
+   * Commands this handle launches accept `outputDirectory`: they create it before the command
+   * starts, so the caller writes no sentinel, and usually report its listing on exit, so the
+   * caller lists it only when the report is missing.
+   */
+  readonly createsOutputDirectoryAtLaunch?: boolean
+  /**
    * Runs code in the language fixed at {@link SandboxProvider.create} time.
    * Language is bound at creation rather than per call because Daytona applies it
    * as a sandbox label (`code-toolbox-language`) and silently ignores a per-call
@@ -299,6 +320,7 @@ export interface SandboxHandle {
       maxOutputBytes?: number
       signal?: AbortSignal
       verifyCli?: SessionCliVerification
+      outputDirectory?: string
     }
   ): Promise<SandboxCodeResult>
   runCommand(command: string, options: RunCommandOptions): Promise<SandboxCommandResult>

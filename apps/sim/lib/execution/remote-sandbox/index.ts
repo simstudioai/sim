@@ -741,21 +741,24 @@ async function listOutputDirectoryFiles(
   sandbox: SandboxHandle,
   outputSandboxDir: string,
   declaredPaths: ReadonlySet<string>,
-  signal: AbortSignal
+  signal: AbortSignal,
+  reported: SandboxDirectoryEntry[] | undefined
 ): Promise<SandboxDirectoryEntry[]> {
-  let listed: SandboxDirectoryEntry[]
-  try {
-    listed = await sandbox.listFiles(outputSandboxDir, { depth: SANDBOX_OUTPUT_DIR_MAX_DEPTH })
-  } catch (error) {
-    // The directory is created before user code runs, so the only way it can be
-    // missing now is that the code removed it. Providers report that as a raw
-    // `lstat ... no such file or directory`, which reads like a Sim fault; say
-    // what actually happened instead. Anything else propagates untouched rather
-    // than being flattened into "produced nothing".
-    if (/not_?found|no such file|ENOENT/i.test(getErrorMessage(error))) {
-      throw new SandboxOutputDirectoryMissingError(outputSandboxDir)
+  let listed = reported
+  if (!listed) {
+    try {
+      listed = await sandbox.listFiles(outputSandboxDir, { depth: SANDBOX_OUTPUT_DIR_MAX_DEPTH })
+    } catch (error) {
+      // The directory is created before user code runs, so the only way it can be
+      // missing now is that the code removed it. Providers report that as a raw
+      // `lstat ... no such file or directory`, which reads like a Sim fault; say
+      // what actually happened instead. Anything else propagates untouched rather
+      // than being flattened into "produced nothing".
+      if (/not_?found|no such file|ENOENT/i.test(getErrorMessage(error))) {
+        throw new SandboxOutputDirectoryMissingError(outputSandboxDir)
+      }
+      throw error
     }
-    throw error
   }
   const entries = listed.filter((entry) => entry.relativePath !== SANDBOX_OUTPUT_DIR_SENTINEL)
   remainingSandboxBudgetMs(signal)
@@ -790,22 +793,37 @@ async function listOutputDirectoryFiles(
  * Owned here rather than by the caller's runtime prologue because
  * `outputSandboxDir` is this layer's contract: a caller that asks for a harvest
  * must not also have to know it is responsible for creating the directory, or
- * the first write in their code is ENOENT.
+ * the first write in their code is ENOENT. A handle whose launch creates the
+ * directory is handed it as the run's `outputDirectory` instead.
  */
 async function ensureSandboxOutputDir(
   sandbox: SandboxHandle,
   outputSandboxDir: string | undefined,
   signal: AbortSignal
 ): Promise<void> {
-  if (!outputSandboxDir) return
+  if (!outputSandboxDir || sandbox.createsOutputDirectoryAtLaunch) return
   await sandbox.writeFile(`${outputSandboxDir}/${SANDBOX_OUTPUT_DIR_SENTINEL}`, '')
   remainingSandboxBudgetMs(signal)
 }
 
+/** The run option that has a launch-creating handle make the output directory itself. */
+function launchOutputDirectory(
+  sandbox: SandboxHandle,
+  outputSandboxDir: string | undefined
+): { outputDirectory?: string } {
+  return outputSandboxDir && sandbox.createsOutputDirectoryAtLaunch
+    ? { outputDirectory: outputSandboxDir }
+    : {}
+}
+
+/**
+ * Reads back what the run exported. `reportedListing` is the output directory's listing as the
+ * run's launcher reported it; without one the directory is listed here.
+ */
 async function collectExportedFiles(
   sandbox: SandboxHandle,
   req: { outputSandboxPath?: string; outputSandboxPaths?: string[]; outputSandboxDir?: string },
-  options: { signal: AbortSignal }
+  options: { signal: AbortSignal; reportedListing: SandboxDirectoryEntry[] | undefined }
 ): Promise<{
   exportedFiles?: Record<string, string>
   exportedFileContent?: string
@@ -830,7 +848,13 @@ async function collectExportedFiles(
   // would reject a single output larger than half the ceiling as oversized.
   const declaredPaths = new Set(readablePaths)
   const discovered = req.outputSandboxDir
-    ? await listOutputDirectoryFiles(sandbox, req.outputSandboxDir, declaredPaths, options.signal)
+    ? await listOutputDirectoryFiles(
+        sandbox,
+        req.outputSandboxDir,
+        declaredPaths,
+        options.signal,
+        options.reportedListing
+      )
     : []
   for (const entry of discovered) {
     totalOutputBytes += entry.size
@@ -1106,6 +1130,7 @@ async function executeInSandboxWithinBudget(
             maxOutputBytes: MAX_SANDBOX_PROCESS_OUTPUT_BYTES,
             signal,
             ...(hasExecutionEnvironment ? { envs: executionEnvironment } : {}),
+            ...launchOutputDirectory(sandbox, req.outputSandboxDir),
             verifyCli,
           })
         }
@@ -1180,7 +1205,7 @@ async function executeInSandboxWithinBudget(
       const { exportedFiles, exportedFileContent, collectedFiles } = await collectExportedFiles(
         sandbox,
         req,
-        { signal }
+        { signal, reportedListing: execution.outputListing }
       )
       endCollect()
       throwIfAborted(signal)
@@ -1334,6 +1359,7 @@ async function executeShellInSandboxWithinBudget(
             signal,
             rootUser: !lease.session,
             atMostOnce: true,
+            ...launchOutputDirectory(sandbox, req.outputSandboxDir),
             verifyCli,
           })
         }
@@ -1393,7 +1419,7 @@ async function executeShellInSandboxWithinBudget(
       const { exportedFiles, exportedFileContent, collectedFiles } = await collectExportedFiles(
         sandbox,
         req,
-        { signal }
+        { signal, reportedListing: result.outputListing }
       )
       endCollect()
       throwIfAborted(signal)
