@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
-import { cn, focusRingClass, OverflowText, Section } from '@sim/emcn'
+import { ActivityRow, cn, Section } from '@sim/emcn'
 import { Circle, CircleCheck } from '@sim/emcn/icons'
 import { SettingsGuardedLink } from '@/components/settings/settings-guarded-link'
 import { useSettingsNavigationTarget } from '@/components/settings/settings-navigation-provider'
@@ -153,7 +153,7 @@ function useStartSteps(): StartStep[] | null {
 /**
  * The organization's onboarding steps, under Home's composer while any is still to do. Nothing
  * shows until the steps are read, so a finished organization never flashes them. Each step is a
- * 30px row: the row hover tint, its mark and a one-line label, muted and announced once done.
+ * compact row: its mark and a one-line label, muted and announced once done.
  */
 export function GetStarted() {
   const steps = useStartSteps()
@@ -166,33 +166,30 @@ export function GetStarted() {
         {steps.map((step) => {
           const Mark = step.complete ? CircleCheck : Circle
           return (
-            <SettingsGuardedLink
+            <ActivityRow
               key={step.id}
-              href={step.href}
-              target={target}
-              rel={target === '_blank' ? 'noopener noreferrer' : undefined}
-              className={cn(
-                'flex min-h-11 items-center gap-2 rounded-lg px-2 text-left transition-colors md:h-7.5 md:min-h-0 hover-hover:bg-[var(--surface-hover)]',
-                focusRingClass
-              )}
-            >
-              <Mark
-                aria-hidden
-                className={cn(
-                  'size-4 shrink-0',
-                  step.complete ? 'text-[var(--brand-blue)]' : 'text-[var(--text-icon)]'
-                )}
-              />
-              <OverflowText
-                label={step.label}
-                className={cn(
-                  'flex-1 text-sm',
-                  step.complete ? 'text-[var(--text-muted)]' : 'text-[var(--text-primary)]'
-                )}
-                focusTarget='nearest-interactive'
-              />
-              {step.complete && <span className='sr-only'> (done)</span>}
-            </SettingsGuardedLink>
+              density='compact'
+              leading={
+                <Mark aria-hidden className={cn(step.complete && 'text-[var(--brand-blue)]')} />
+              }
+              title={
+                step.complete ? (
+                  <span className='text-[var(--text-muted)]'>
+                    {step.label}
+                    <span className='sr-only'> (done)</span>
+                  </span>
+                ) : (
+                  step.label
+                )
+              }
+              render={
+                <SettingsGuardedLink
+                  href={step.href}
+                  target={target}
+                  rel={target === '_blank' ? 'noopener noreferrer' : undefined}
+                />
+              }
+            />
           )
         })}
       </Section>
