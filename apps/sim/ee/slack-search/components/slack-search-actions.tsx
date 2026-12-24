@@ -1,6 +1,8 @@
 'use client'
 
 import { Chip, ChipLink } from '@sim/emcn'
+import { QueryLoadError } from '@/components/resource-states'
+import { toastError } from '@/lib/api/client/error-toast'
 import {
   useRetrySlackSearchOnboarding,
   useSlackSearchOnboarding,
@@ -19,11 +21,7 @@ export function SlackSearchActions({ organizationId, token, userId }: SlackSearc
   const retry = useRetrySlackSearchOnboarding(userId)
   if (status.isPending) return null
   if (status.isError)
-    return (
-      <p role='alert' className='text-caption text-[var(--text-error)]'>
-        {status.error.message}
-      </p>
-    )
+    return <QueryLoadError query={status} fallback="Couldn't check the Slack connection" />
   const data = status.data
   if (!('organizationId' in data) || data.organizationId !== organizationId)
     return <ChipLink href={slackSearchOnboardingPath(token)}>Finish Slack setup</ChipLink>
@@ -32,7 +30,15 @@ export function SlackSearchActions({ organizationId, token, userId }: SlackSearc
     <div className='flex flex-wrap items-center gap-1.5'>
       {!retried &&
         (data.status === 'ready' ? (
-          <Chip disabled={retry.isPending} onClick={() => retry.mutate({ token })}>
+          <Chip
+            disabled={retry.isPending}
+            onClick={() =>
+              retry.mutate(
+                { token },
+                { onError: (error) => toastError("Couldn't retry the question in Slack", error) }
+              )
+            }
+          >
             {retry.isPending ? 'Queuing…' : 'Retry question in Slack'}
           </Chip>
         ) : (
@@ -43,11 +49,6 @@ export function SlackSearchActions({ organizationId, token, userId }: SlackSearc
       <ChipLink href={data.slackUrl} referrerPolicy='no-referrer'>
         Return to Slack
       </ChipLink>
-      {retry.isError && (
-        <p role='alert' className='text-caption text-[var(--text-error)]'>
-          {retry.error.message}
-        </p>
-      )}
     </div>
   )
 }

@@ -1,6 +1,7 @@
 'use client'
 
 import { ActivityRow, Chip } from '@sim/emcn'
+import { toastError } from '@/lib/api/client/error-toast'
 import type { ViewerConnectorMembership } from '@/lib/api/contracts/knowledge/connectors'
 import { useStartConnectorMemberEnrollment } from '@/hooks/queries/kb/connectors'
 
@@ -32,8 +33,7 @@ export function ConnectorMemberEnrollment({
   const { title, action } = MEMBERSHIP_STATES[membership]
 
   return (
-    <>
-      <ActivityRow
+    <ActivityRow
         readOnly
         flush
         title={title}
@@ -42,7 +42,10 @@ export function ConnectorMemberEnrollment({
             <Chip
               disabled={enrollment.isPending}
               onClick={() =>
-                enrollment.mutate({ knowledgeBaseId, connectorId, directOAuth: isSearchIndex })
+                enrollment.mutate(
+                  { knowledgeBaseId, connectorId, directOAuth: isSearchIndex },
+                  { onError: (error) => toastError("Couldn't connect your account", error) }
+                )
               }
             >
               {action}
@@ -50,11 +53,5 @@ export function ConnectorMemberEnrollment({
           ) : undefined
         }
       />
-      {enrollment.error && (
-        <p role='alert' className='text-caption text-[var(--text-error)]'>
-          {enrollment.error.message}
-        </p>
-      )}
-    </>
   )
 }

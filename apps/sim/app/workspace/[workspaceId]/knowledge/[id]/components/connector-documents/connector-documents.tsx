@@ -5,6 +5,7 @@ import { Ban, RefreshCw, Undo } from '@sim/emcn/icons'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
 import { SettingsRowActions } from '@/components/settings/settings-row-actions'
+import { toastError } from '@/lib/api/client/error-toast'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { ConnectorDocumentFilter } from '@/lib/api/contracts/knowledge/connectors'
 import { getDocumentIndexingStatus } from '@/lib/knowledge/documents/types'
@@ -47,7 +48,6 @@ export function ConnectorDocuments({
   const excludeMutation = useExcludeConnectorDocument()
   const restoreMutation = useRestoreConnectorDocument()
   const retryMutation = useUpdateDocument()
-  const mutationError = excludeMutation.error ?? restoreMutation.error ?? retryMutation.error
   const isRecoveryPending =
     excludeMutation.isPending || restoreMutation.isPending || retryMutation.isPending
   const documents = (data?.pages.flatMap((page) => page.documents) ?? []).filter((document) =>
@@ -60,15 +60,8 @@ export function ConnectorDocuments({
   const visibleDocumentCount = counts[filter]
   const hasMoreVisibleDocuments = Boolean(hasNextPage && documents.length < visibleDocumentCount)
 
-  function resetRecoveryErrors() {
-    excludeMutation.reset()
-    restoreMutation.reset()
-    retryMutation.reset()
-  }
-
   return (
-    <>
-      <div className='flex flex-col gap-4'>
+    <div className='flex flex-col gap-4'>
         {showToolbar && (
           <div className='flex items-center gap-2'>
             {searchControl && (
@@ -134,14 +127,18 @@ export function ConnectorDocuments({
                               icon: RefreshCw,
                               primary: true,
                               disabled: isRecoveryPending,
-                              onSelect: () => {
-                                resetRecoveryErrors()
-                                retryMutation.mutate({
-                                  knowledgeBaseId,
-                                  documentId: doc.id,
-                                  updates: { retryProcessing: true },
-                                })
-                              },
+                              onSelect: () =>
+                                retryMutation.mutate(
+                                  {
+                                    knowledgeBaseId,
+                                    documentId: doc.id,
+                                    updates: { retryProcessing: true },
+                                  },
+                                  {
+                                    onError: (error) =>
+                                      toastError("Couldn't retry indexing", error),
+                                  }
+                                ),
                             },
                           ]
                         : []),
@@ -152,9 +149,19 @@ export function ConnectorDocuments({
                         primary: doc.userExcluded,
                         disabled: isRecoveryPending,
                         onSelect: () => {
-                          resetRecoveryErrors()
                           const mutation = doc.userExcluded ? restoreMutation : excludeMutation
-                          mutation.mutate({ knowledgeBaseId, connectorId, documentIds: [doc.id] })
+                          mutation.mutate(
+                            { knowledgeBaseId, connectorId, documentIds: [doc.id] },
+                            {
+                              onError: (error) =>
+                                toastError(
+                                  doc.userExcluded
+                                    ? "Couldn't restore the document"
+                                    : "Couldn't exclude the document",
+                                  error
+                                ),
+                            }
+                          )
                         },
                       },
                     ]}
@@ -173,11 +180,5 @@ export function ConnectorDocuments({
           />
         </div>
       </div>
-      {mutationError && (
-        <p role='alert' className='py-4 text-center text-sm text-[var(--text-error)]'>
-          {mutationError.message}
-        </p>
-      )}
-    </>
   )
 }
