@@ -1,23 +1,16 @@
 'use client'
 
-import dynamic from 'next/dynamic'
 import { GetStarted } from '@/app/o/[organizationId]/home/components/get-started/get-started'
 import { HomeRecents } from '@/app/o/[organizationId]/home/components/home-recents'
-import type { HomeWidgetChoices } from '@/app/o/[organizationId]/home/components/home-widgets'
+import {
+  type HomeWidgetChoices,
+  HomeWidgets,
+} from '@/app/o/[organizationId]/home/components/home-widgets'
 import {
   ChromeMostVisited,
   DesktopRecentlyVisited,
 } from '@/app/o/[organizationId]/home/components/most-visited'
 import { useOptionalOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
-
-/**
- * The widgets, loaded on demand so workspace Home outside an organization never downloads them.
- * Get started is eager: it sits above Recents, and a late chunk would push Recents down.
- */
-const HomeWidgets = dynamic(
-  () => import('@/app/o/[organizationId]/home/components/home-widgets').then((m) => m.HomeWidgets),
-  { loading: () => null }
-)
 
 interface HomeSectionsProps {
   /** Workspace Home lists its workspace's chats in Recents. */
