@@ -58,6 +58,7 @@ assert(
   'Invalid viewport width'
 )
 
+// Twenty readable (79px+) columns outgrow a 1440px page, so the table scrolls even on the full-width public view.
 const columns = [
   'Option',
   'Run used',
@@ -71,13 +72,20 @@ const columns = [
   'Calls per query',
   'Median time',
   'Under thirty seconds',
+  'Retries',
+  'Timeouts',
+  'Tokens in',
+  'Tokens out',
+  'Cache hits',
+  'Tool calls',
+  'Reviewer notes',
   'Estimated cost',
 ]
 const wideTable = [
   `| ${columns.join(' | ')} |`,
   `| ${columns.map(() => '---').join(' | ')} |`,
-  '| Option Alpha | Median of three runs per question | 91.5 | 97.9 | 2.86 | 2.94 | 3.00 | 3.00 | 2.94 | 2.6 | 26.4 s | Eight of twelve | $0.205 |',
-  '| Option Beta | Single run | 91.4 | 98.7 | 2.83 | 2.91 | 2.99 | 2.95 | 2.90 | 3.5 | 33 s | Six of twelve | $0.242 |',
+  '| Option Alpha | Median of three runs per question | 91.5 | 97.9 | 2.86 | 2.94 | 3.00 | 3.00 | 2.94 | 2.6 | 26.4 s | Eight of twelve | 0 | 1 | 4.1k | 820 | 62% | 3 | Stable across runs | $0.205 |',
+  '| Option Beta | Single run | 91.4 | 98.7 | 2.83 | 2.91 | 2.99 | 2.95 | 2.90 | 3.5 | 33 s | Six of twelve | 1 | 0 | 3.8k | 790 | 58% | 4 | One slow outlier | $0.242 |',
 ].join('\n')
 const source = [
   '---\ntitle: Markdown layout proof\n---',
