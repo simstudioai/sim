@@ -9,6 +9,7 @@ import {
   ChipModalFooter,
   ChipModalHeader,
   ChipSwitch,
+  OverflowText,
   Spinner,
   toast,
   Tooltip,
@@ -863,12 +864,10 @@ function GeneralFooter({
         attemptErrorMessage={attemptErrorMessage}
       />
       {blockedMessage && (
-        <div
-          className='max-w-[300px] truncate text-caption text-[var(--text-muted)]'
-          title={blockedMessage}
-        >
-          {blockedMessage}
-        </div>
+        <OverflowText
+          label={blockedMessage}
+          className='max-w-[300px] text-caption text-[var(--text-muted)]'
+        />
       )}
     </div>
   )

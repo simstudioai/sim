@@ -135,7 +135,7 @@ export function EChartsView({
         ref={containerRef}
         role='img'
         aria-label={label}
-        className='h-full min-h-55 w-full [&_canvas]:tracking-normal'
+        className='size-full min-h-55 [&_canvas]:tracking-normal'
       />
       {!current && (
         <div className='absolute inset-0 grid place-items-center bg-[var(--bg)]'>

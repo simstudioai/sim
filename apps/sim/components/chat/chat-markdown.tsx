@@ -195,7 +195,7 @@ export const CHAT_MARKDOWN_COMPONENTS = {
             src={src}
             alt={alt ?? ''}
             loading='lazy'
-            className='block h-auto max-h-[360px] w-auto max-w-full rounded-lg border border-[var(--border)] object-contain'
+            className='block size-auto max-h-[360px] max-w-full rounded-lg border border-[var(--border)] object-contain'
           />
         </button>
       </Lightbox>

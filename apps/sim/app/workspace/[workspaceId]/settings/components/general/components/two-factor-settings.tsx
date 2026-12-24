@@ -298,7 +298,7 @@ function ConfirmNewSecret({
           <ChipModalField
             type='input'
             title='Authentication code'
-            placeholder='Enter 6-digit code'
+            placeholder='123456'
             value={code}
             onChange={(value) => {
               setCode(normalizeTotpCode(value))
