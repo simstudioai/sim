@@ -266,7 +266,7 @@ export function BlockMenu({
         userCanEdit && {
           label: 'Delete',
           icon: Trash,
-          shortcut: '⌫',
+          shortcut: formatShortcut('Delete', { primary: false }),
           destructive: true,
           ...editState,
           onSelect: run(onDelete),
