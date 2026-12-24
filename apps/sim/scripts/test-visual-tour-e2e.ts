@@ -4061,6 +4061,15 @@ function buildStressQueues(
   const states: Step[] = [
     {
       area: 'state',
+      page: 'dialog-edit-name',
+      path: `${ws}/settings/general`,
+      act: async (page) => {
+        await page.getByRole('button', { name: /^Edit name: / }).click()
+        await expect(page.getByRole('dialog', { name: 'Edit name' })).toBeVisible()
+      },
+    },
+    {
+      area: 'state',
       page: 'dialog-create-api-key',
       path: `${ws}/settings/apikeys`,
       ready: shows(workspaceKeyName),
