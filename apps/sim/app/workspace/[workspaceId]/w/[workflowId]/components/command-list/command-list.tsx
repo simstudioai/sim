@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback } from 'react'
-import { Button, cn, focusRingClass, handleKeyboardActivation, Library } from '@sim/emcn'
+import { cn, focusRingClass, handleKeyboardActivation, Library } from '@sim/emcn'
 import { Search } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import Image from 'next/image'
@@ -209,13 +209,12 @@ export function CommandList() {
               {/* Right side: Keyboard Shortcut */}
               <div className='flex items-center gap-1'>
                 {keys.map((key) => (
-                  <Button
+                  <kbd
                     key={key}
-                    className='min-w-6.5 py-0.75 text-caption group-hover:-translate-y-0.5 group-hover:text-[var(--text-primary)] group-hover:shadow-kbd hover-hover:translate-y-0 hover-hover:text-[var(--text-tertiary)] hover-hover:shadow-kbd-sm'
-                    variant='3d'
+                    className='inline-flex h-8 min-w-6.5 items-center justify-center rounded-lg border-t border-r border-l border-[var(--border)] px-2.5 py-0.75 font-sans text-caption text-[var(--text-tertiary)] shadow-[0_2px_0_0_var(--border)] transition-[transform,box-shadow,color] group-hover:-translate-y-0.5 group-hover:text-[var(--text-primary)] group-hover:shadow-kbd hover-hover:translate-y-0 hover-hover:text-[var(--text-tertiary)] hover-hover:shadow-kbd-sm'
                   >
                     {key}
-                  </Button>
+                  </kbd>
                 ))}
               </div>
             </div>

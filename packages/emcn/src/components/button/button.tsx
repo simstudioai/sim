@@ -46,7 +46,6 @@ const buttonVariants = cva(
         default:
           'border border-[var(--border-control)] bg-[var(--surface-2)] text-[var(--text-primary)] shadow-subtle hover-hover:bg-[var(--surface-hover)]',
         active: `border border-[var(--border-control)] bg-[var(--surface-active)] text-[var(--text-primary)] shadow-subtle ${forcedColorsSelectedClass}`,
-        '3d': 'border-t border-r border-l border-[var(--border)] text-[var(--text-tertiary)] shadow-[0_2px_0_0_var(--border)] transition-[transform,box-shadow,color] hover-hover:-translate-y-0.5 hover-hover:text-[var(--text-primary)] hover-hover:shadow-[0_4px_0_0_var(--border)]',
         primary: `bg-[var(--surface-primary)] text-[var(--text-inverse)] ${focusRingOnFillClass} hover-hover:bg-[var(--surface-primary-hover)] ${forcedColorsEdgeClass}`,
         ghost: 'text-[var(--text-secondary)] hover-hover:text-[var(--text-primary)]',
         subtle: 'text-[var(--text-body)] hover-hover:bg-[var(--surface-hover)]',

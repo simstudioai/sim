@@ -69,7 +69,6 @@ export function ReplacementControls({
         <div className='flex shrink-0 gap-1.5 max-md:ml-auto'>
           <Button
             className='max-md:pointer-coarse:min-h-11'
-            variant='default'
             disabled={disabled || isApplying || !canReplaceActive}
             disabledReason={disabled ? disabledReason : undefined}
             onClick={onReplaceActive}
