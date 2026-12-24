@@ -236,9 +236,11 @@ export const ResourceOptions = memo(function ResourceOptions({
                 {aside}
               </div>
             )}
+            {/* `empty:hidden`: with no Filter or Sort, a host's own controls (a file's Find) start
+                the bar on its edge rather than one gap in. */}
             <div
               className={cn(
-                'flex min-w-0 flex-wrap items-center gap-1 @4xl/options:flex-nowrap',
+                'flex min-w-0 flex-wrap items-center gap-1 empty:hidden @4xl/options:flex-nowrap',
                 search && '@max-4xl/options:contents'
               )}
             >

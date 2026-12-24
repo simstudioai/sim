@@ -160,7 +160,6 @@ export const PdfViewerCore = memo(function PdfViewerCore({
       {pageCount > 0 && <PreviewToolbar onFind={enableFind ? find.open : undefined} {...toolbar} />}
 
       <div className='relative flex min-h-0 flex-1 flex-col'>
-        <FileFindBar find={find} />
         <div
           ref={scrollRef}
           className={cn(
@@ -168,6 +167,7 @@ export const PdfViewerCore = memo(function PdfViewerCore({
             DOCUMENT_FIND_HIGHLIGHT_CLASS
           )}
         >
+          <FileFindBar find={find} inScroller />
           {!pages && !loadError && !passwordRequest && PREVIEW_LOADING_OVERLAY}
           {loadError && (
             <div className='absolute inset-0 flex'>

@@ -107,7 +107,6 @@ export const DocxPreview = memo(function DocxPreview({
         <PreviewToolbar onFind={enableFind ? find.open : undefined} {...toolbar} />
       )}
       <div className='relative flex min-h-0 flex-1 flex-col'>
-        <FileFindBar find={find} />
         {/* Paint containment stops a file's fixed positioning from drawing over the app. */}
         <div
           ref={scrollRef}
@@ -116,6 +115,7 @@ export const DocxPreview = memo(function DocxPreview({
             DOCUMENT_FIND_HIGHLIGHT_CLASS
           )}
         >
+          <FileFindBar find={find} inScroller />
           {!shown && !error && PREVIEW_LOADING_OVERLAY}
           {error !== null && (
             <div className='absolute inset-0 flex'>
