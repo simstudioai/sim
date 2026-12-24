@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { cn, focusRingOutsetClass } from '@sim/emcn'
+import { cn, focusRingOutsetClass, OverflowText } from '@sim/emcn'
 import Link from 'next/link'
 import type { Person } from '@/lib/api/contracts/people'
 
@@ -35,7 +35,7 @@ function describeStartDate(startDate: string): string {
 }
 
 const linkClass = cn(
-  'rounded-sm break-all text-[var(--text-primary)] hover-hover:underline',
+  'rounded-sm break-words text-[var(--text-primary)] hover-hover:underline',
   focusRingOutsetClass
 )
 
@@ -56,8 +56,9 @@ export function PersonDetails({ person, managerHref }: PersonDetailsProps) {
   }
   add(
     'Email',
-    <a className={linkClass} href={`mailto:${person.email}`}>
-      {person.email}
+    // An address never breaks mid-word: it fades where it runs out of room, its whole on hover.
+    <a className={cn(linkClass, 'flex min-w-0')} href={`mailto:${person.email}`}>
+      <OverflowText label={person.email} focusTarget='nearest-interactive' />
     </a>
   )
   add('Department', person.department)
