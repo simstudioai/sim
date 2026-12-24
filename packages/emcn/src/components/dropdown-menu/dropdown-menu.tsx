@@ -26,7 +26,7 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { chipGeometryClass, focusRingClass, forcedColorsSelectedClass } from '#chip-chrome'
 import { MENU_STYLES } from '#menu-styles'
 import { OverlayPresence } from '../../hooks/use-overlay-presence'
-import { Check, ChevronRight, Circle, Search } from '../../icons'
+import { Check, ChevronRight, Circle, Minus, Search } from '../../icons'
 import { cn } from '../../lib/cn'
 import { InsideModalContext } from '../modal/modal'
 import { OverflowText, type OverflowTextProps } from '../overflow-text/overflow-text'
@@ -472,7 +472,7 @@ const DropdownMenuCheckboxItem = React.forwardRef<
   >
     <span className='absolute left-2 flex size-4 items-center justify-center'>
       <DropdownMenuPrimitive.ItemIndicator>
-        <Check className='size-4' />
+        {checked === 'indeterminate' ? <Minus className='size-4' /> : <Check className='size-4' />}
       </DropdownMenuPrimitive.ItemIndicator>
     </span>
     {withOverflowLabel(children)}

@@ -6,12 +6,12 @@ import {
   Chip,
   cn,
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuItemLabel,
   DropdownMenuTrigger,
 } from '@sim/emcn'
-import { Check, Columns3, Workflow } from '@sim/emcn/icons'
+import { Columns3, Workflow } from '@sim/emcn/icons'
 import type { ColumnDefinition, WorkflowGroup } from '@/lib/table'
 import { getColumnId } from '@/lib/table/column-keys'
 import { columnTypeById } from '@/lib/table/column-types'
@@ -173,18 +173,14 @@ function ColumnToggleRow({
   onToggle,
 }: ColumnToggleRowProps) {
   return (
-    <DropdownMenuItem
-      role='menuitemcheckbox'
-      aria-checked={partial ? 'mixed' : visible}
-      onSelect={(event) => {
-        event.preventDefault()
-        onToggle(!visible)
-      }}
-      className={cn(indented && 'pl-8')}
+    <DropdownMenuCheckboxItem
+      checked={partial ? 'indeterminate' : visible}
+      onSelect={(event) => event.preventDefault()}
+      onCheckedChange={(next) => onToggle(next === true)}
+      className={cn(indented && 'pl-14')}
     >
       <Icon className='size-4 shrink-0 text-[var(--text-icon)]' />
       <DropdownMenuItemLabel label={label} className='text-left' />
-      {(visible || partial) && <Check className={cn('ml-auto!', partial && 'opacity-60')} />}
-    </DropdownMenuItem>
+    </DropdownMenuCheckboxItem>
   )
 }
