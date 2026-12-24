@@ -217,7 +217,7 @@ export function KeylessTrustFields({
         <ChipModalError>
           {isApiClientError(setup.error) && setup.error.message
             ? setup.error.message
-            : "Couldn't start a keyless connection. Try again."}
+            : "Couldn't start a keyless connection. Try again"}
         </ChipModalError>
       )}
       {setup.trust && (

@@ -387,7 +387,7 @@ function SnowflakeAccountForm({
                 {...aria}
                 readOnly
                 value={createUserStatement}
-                className='min-h-[140px] font-mono text-caption'
+                className='min-h-35 font-mono text-caption'
                 spellCheck={false}
               />
             )}
