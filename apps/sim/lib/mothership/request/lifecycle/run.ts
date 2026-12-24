@@ -288,7 +288,7 @@ function segmentedAnswerContent(context: StreamingContext): string {
   const text = context.accumulatedContent
   let joined = ''
   let start = 0
-  for (const end of [...context.answerBreaks, text.length]) {
+  for (const end of [...context.answerBreaks.values(), text.length]) {
     const segment = text.slice(start, end)
     start = Math.max(start, end)
     if (!segment.trim()) continue

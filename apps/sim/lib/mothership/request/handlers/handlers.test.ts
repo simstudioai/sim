@@ -121,7 +121,7 @@ describe('sse-handlers tool lifecycle', () => {
       messageId: 'msg-1',
       accumulatedContent: '',
       finalAssistantContent: '',
-      answerBreaks: [],
+      answerBreaks: new Map(),
       sawMainToolCall: false,
       contentBlocks: [],
       toolCalls: new Map(),
@@ -742,7 +742,7 @@ describe('sse-handlers tool lifecycle', () => {
     expect(context.finalAssistantContent).toBe('Final answer only.')
   })
 
-  it('records an answer break at every main-lane tool call, hidden or replayed', async () => {
+  it('records one answer break per main-lane tool call, hidden or replayed, at its first frame', async () => {
     const text = (chunk: string) =>
       sseHandlers.text(
         {
@@ -776,10 +776,12 @@ describe('sse-handlers tool lifecycle', () => {
     await call('tool-hidden', 'search_integration_tools')
     await text('B.')
     await call('tool-replayed', ReadTool.id, true)
-    await text('C.')
+    await text('Hel')
+    await call('tool-replayed', ReadTool.id, true)
+    await text('lo.')
 
     expect(context.contentBlocks.some((block) => block.toolCall?.id === 'tool-hidden')).toBe(false)
-    expect(context.answerBreaks).toEqual([2, 4])
+    expect([...context.answerBreaks.values()]).toEqual([2, 4])
   })
 
   describe('the deadline a frame names', () => {

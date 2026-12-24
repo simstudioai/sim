@@ -200,7 +200,7 @@ export async function agentCalls(
     messageId: generateId(),
     accumulatedContent: '',
     finalAssistantContent: '',
-    answerBreaks: [],
+    answerBreaks: new Map(),
     sawMainToolCall: false,
     contentBlocks: [],
     toolCalls: new Map(),

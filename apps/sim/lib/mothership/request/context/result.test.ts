@@ -12,7 +12,7 @@ function makeContext(): StreamingContext {
     messageId: 'msg-1',
     accumulatedContent: '',
     finalAssistantContent: '',
-    answerBreaks: [],
+    answerBreaks: new Map(),
     sawMainToolCall: false,
     contentBlocks: [],
     toolCalls: new Map(),

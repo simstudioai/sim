@@ -2096,7 +2096,10 @@ describe('runCopilotLifecycle', () => {
     }
 
     function callTool(context: StreamingContext) {
-      context.answerBreaks.push(context.accumulatedContent.length)
+      context.answerBreaks.set(
+        `tool-${context.answerBreaks.size}`,
+        context.accumulatedContent.length
+      )
     }
 
     function runInteractive() {
