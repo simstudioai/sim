@@ -856,6 +856,12 @@ const ANY_TERM_MAX_PROJECTS = 5
  */
 const MAX_PROJECT_CHECKS = 5
 
+/** A granted row a collection's search confirmed beyond its share, and where its page resumes after it. */
+interface SurplusRow {
+  document: NativeDocument
+  resume?: number
+}
+
 /**
  * What a page leaves out: groups that could not be searched, and results that went unchecked.
  * It also counts the projects the page opened toward {@link MAX_PROJECT_CHECKS}.
@@ -1297,6 +1303,9 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
    * returns and keeps are counted under the search's own pass: the query as written, or any word.
    * With a `window`, it reads GitLab's rows from `skip` on and keeps the first `keep` the viewer
    * may see, in GitLab's order; `resume` is where the rest of GitLab's page begins, if any remains.
+   * `surplus` holds the granted rows after those, in GitLab's order, that the kept rows' own checks
+   * already confirmed, each with where GitLab's page resumes once it is shown. It stops at the
+   * first granted row those checks did not cover, so a later page reads that row again.
    */
   const searchCollection = async (
     client: NativeClient,
@@ -1306,8 +1315,9 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     pass: 'all_terms' | 'any_term',
     person?: GitLabPerson,
     window?: { keep: number; skip: number }
-  ): Promise<NativePage & { resume?: number }> => {
+  ): Promise<NativePage & { resume?: number; surplus?: SurplusRow[] }> => {
     const result = await searchGitLab(client, query, { ...searchScope, person })
+    const rows = result.documents
     recordSearchProviderSignal(
       pass === 'any_term' ? 'gitlab.any_term_rows_returned' : 'gitlab.rows_returned',
       result.documents.length
@@ -1315,21 +1325,24 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     const byId = new Set(result.documents.map((document) => document.container))
     const candidates = [...byId].flatMap((id) => (id && projectsById.get(id)) || [])
     let permitted = await permittedProjects(candidates)
+    const grantedById = groupBy(permitted, (project) => String(project.id))
+    /** Whether the viewer may see the row through a granted project, before any GitLab check. */
+    const grantedRow = (document: NativeDocument) => {
+      if (!maySee(document)) return false
+      const path = urlProjectPath(document)
+      return Boolean(
+        grantedById
+          .get(document.container ?? '')
+          ?.some(
+            (project) => path === undefined || gitLabProjectInGroup(path, project.member.group)
+          )
+      )
+    }
     let resume: number | undefined
     if (window) {
-      const grantedById = groupBy(permitted, (project) => String(project.id))
       const kept: NativeDocument[] = []
       for (const [index, document] of result.documents.entries()) {
-        if (index < window.skip || !maySee(document)) continue
-        const path = urlProjectPath(document)
-        if (
-          !grantedById
-            .get(document.container ?? '')
-            ?.some(
-              (project) => path === undefined || gitLabProjectInGroup(path, project.member.group)
-            )
-        )
-          continue
+        if (index < window.skip || !grantedRow(document)) continue
         kept.push(document)
         if (kept.length === window.keep) {
           if (index + 1 < result.documents.length) resume = index + 1
@@ -1371,6 +1384,8 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
         ?.find((project) => path === undefined || gitLabProjectInGroup(path, project.member.group))
       if (owner) placed.set(document, owner)
     }
+    /** Projects opened to confirm results without a current path, under the source that opened each. */
+    const opened = new Map<string, GroupProject>()
     if (combined) {
       /**
        * Results without a current path are kept only from projects that still open where they
@@ -1393,7 +1408,6 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
           return true
         }
       )
-      const opened = new Map<string, GroupProject>()
       await Promise.all(
         ids.map(async (id) => {
           for (const project of allowed.get(id) ?? []) {
@@ -1429,7 +1443,40 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
       pass === 'any_term' ? 'gitlab.any_term_rows_granted' : 'gitlab.rows_granted',
       result.documents.length
     )
-    for (const document of result.documents) {
+    const confirmed: Array<{ document: NativeDocument; index: number }> = []
+    /** The first granted row the kept rows' checks did not cover. */
+    let unconfirmed: number | undefined
+    if (resume !== undefined) {
+      const checked = new Set(owners)
+      for (const [index, document] of rows.entries()) {
+        if (index < resume || !grantedRow(document)) continue
+        const id = document.container ?? ''
+        const path = urlProjectPath(document)
+        const granting = grantedById.get(id) ?? []
+        // Only the kept rows' checks are reused: a project they opened, or groups they asked about.
+        const project =
+          path === undefined
+            ? opened.get(id)
+            : granting.every((granted) => checked.has(granted.member))
+              ? granting.find(
+                  (granted) =>
+                    matching.has(granted.member) && gitLabProjectInGroup(path, granted.member.group)
+                )
+              : undefined
+        if (!project) {
+          unconfirmed = index
+          break
+        }
+        placed.set(document, project)
+        confirmed.push({ document, index })
+      }
+    }
+    // Rows the viewer may not see are passed over, as between kept rows.
+    const surplus = confirmed.map(({ document }, at): SurplusRow => ({
+      document,
+      resume: confirmed[at + 1]?.index ?? unconfirmed,
+    }))
+    for (const document of [...result.documents, ...surplus.map(({ document }) => document)]) {
       const project = placed.get(document)
       if (!project) continue
       if (!document.url)
@@ -1441,7 +1488,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
         )
       if (combined) document.accountId = `${PREFIX}${project.member.source.id}`
     }
-    return resume === undefined ? result : { ...result, resume }
+    return resume === undefined ? result : { ...result, resume, surplus }
   }
   /**
    * The documents the reader may open, checked as results are, each project opened once. A project
@@ -1648,11 +1695,38 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     /** Each collection's page size; cursors issued before shares existed read a full page each. */
     const share = cursor.collectionPageSize ?? search.limit
     const fetchSize = cursor.fetchSize ?? share
+    /**
+     * Moves a collection's position past the rows its page used: to `resume` within GitLab's page
+     * while rows remain there, else to GitLab's next page, or the next project.
+     */
+    const advance = (index: number, result: NativePage, resume: number | undefined) => {
+      const position = cursor.positions[index]
+      if (!position) return
+      if (resume !== undefined) {
+        position.skip = resume
+        return
+      }
+      position.skip = undefined
+      cursor.capped ||= Boolean(result.hasMore && !result.nextCursor)
+      if (result.nextCursor) position.cursor = result.nextCursor
+      else if (position.mode === 'project') {
+        position.projectIndex += 1
+        position.cursor = undefined
+      } else cursor.positions[index] = null
+    }
+    /** One collection's rows for the page, and the confirmed rows it can add after them. */
+    interface Collected {
+      documents: NativeDocument[]
+      surplus: SurplusRow[]
+      /** Advances the collection past the first `count` surplus rows, once the page shows them. */
+      use?: (count: number) => void
+    }
+    const nothing: Collected = { documents: [], surplus: [] }
     /** Searches one collection's next page and advances its position past what it read. */
-    const step = async (index: number): Promise<NativeDocument[]> => {
+    const step = async (index: number): Promise<Collected> => {
       const position = cursor.positions[index]
       const kind = kinds[index]
-      if (!position || !kind) return []
+      if (!position || !kind) return nothing
       const query: NativeSearchInput = {
         ...search,
         limit: share,
@@ -1665,7 +1739,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
         },
       }
       try {
-        let result: NativePage & { resume?: number }
+        let result: NativePage & { resume?: number; surplus?: SurplusRow[] }
         if (position.mode === 'group') {
           result = await searchCollection(
             client,
@@ -1682,7 +1756,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
           const project = permitted[position.projectIndex]
           if (!project) {
             cursor.positions[index] = null
-            return []
+            return nothing
           }
           result = await (
             await openOwned(await grantedOwners(project))
@@ -1701,20 +1775,16 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
         }
         partial ||= Boolean(result.partial)
         // Rows left on GitLab's page are read from that same page next.
-        if (result.resume !== undefined) position.skip = result.resume
-        else {
-          position.skip = undefined
-          cursor.capped ||= Boolean(result.hasMore && !result.nextCursor)
-          if (result.nextCursor) position.cursor = result.nextCursor
-          else if (position.mode === 'project') {
-            position.projectIndex += 1
-            position.cursor = undefined
-          } else cursor.positions[index] = null
-        }
+        advance(index, result, result.resume)
         searched = true
         const visible = result.documents.filter(maySee)
         recordSearchProviderSignal('gitlab.rows_visible', visible.length)
-        return visible
+        const surplus = result.surplus ?? []
+        return {
+          documents: visible,
+          surplus,
+          use: (count) => advance(index, result, surplus[count - 1]?.resume),
+        }
       } catch (error) {
         input.signal.throwIfAborted()
         if (
@@ -1728,7 +1798,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
           position.skip = undefined
           // A refused group search searched nothing, so it leaves its attempt to a project.
           attempts -= 1
-          return []
+          return nothing
         }
         if (isTransientGroupError(error)) throw error
         if (position.mode === 'group' || isReconnect(error)) {
@@ -1740,7 +1810,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
         failures.push(failureMessage(error))
         position.projectIndex += 1
         position.cursor = undefined
-        return []
+        return nothing
       }
     }
     // Each round searches the remaining collections at once, starting after the last one searched,
@@ -1771,7 +1841,17 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
       if (failed.length) cursor.skipped = true
       partial ||= errors.length > failed.length
       failures.push(...errors.map(failureMessage))
-      documents.push(...interleaveByRank(pages))
+      documents.push(...interleaveByRank(pages.map((page) => page.documents)))
+      // Slots a refused or short collection left empty take the others' confirmed rows, in turn.
+      const fill = interleaveByRank(
+        pages.map((page) => page.surplus.map((row) => ({ page, document: row.document })))
+      ).slice(0, Math.max(0, search.limit - documents.length))
+      for (const page of pages) {
+        const count = fill.filter((row) => row.page === page).length
+        if (count) page.use?.(count)
+      }
+      documents.push(...fill.map(({ document }) => document))
+      if (fill.length) recordSearchProviderSignal('gitlab.rows_filled', fill.length)
     }
     // A collection answered on the same page shows the query reached GitLab; a second query's
     // refusal confirms the backend's. Person searches are left out: their commit search is refused

@@ -273,6 +273,8 @@ type SearchProviderSignal =
   | 'gitlab.rows_granted'
   /** Of those, rows the viewer may see: no confidential or source-filtered issues. Group searches only. */
   | 'gitlab.rows_visible'
+  /** Rows a GitLab page took beyond a collection's share, from rows its search already fetched and checked. */
+  | 'gitlab.rows_filled'
   /** Rows a GitLab session's page returned, before the search verifies them. */
   | 'gitlab.rows_page'
   /** Group sources a combined GitLab search covered. */
