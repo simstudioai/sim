@@ -127,11 +127,42 @@
  *   `Search {noun}…`, a `title` that ends in `?`, and `Copied!`. Also in UI modules: a toast title
  *   (`toast…(`, `toastError(`) that ends in `.`; JSX text that opens `Select a/an/the ` (a
  *   nothing-picked line reads `No {noun} selected`) or reads `No … found` (`No matching {noun}`);
- *   and `will be` in a `ChipConfirmModal`'s `text` (a confirm body is present tense).
+ *   and `will be` in a `ChipConfirmModal`'s `text` (a confirm body is present tense). Product copy
+ *   (UI modules outside the email templates) also never ends in `!`, says `successfully`, opens
+ *   `Are you sure`, reads `Go back`, labels a command `See …` (a copy prop, or the text of a chip, button, link or menu row; it is `View …`), or titles a
+ *   confirm `Delete selected` (it names the item or the count), in a copy prop, JSX text or a
+ *   toast title.
  * - `clipboard-direct`: an `apps/sim` module (outside `scripts/`) writes with
  *   `navigator.clipboard.writeText`/`write` instead of emcn's `writeTextToClipboard` /
  *   `useCopyToClipboard`, which own the Safari deferred-content path and the fallback. Reading
  *   (`readText`) is not counted.
+ * - `native-dialog` (`emcn-components.md`): `window.confirm/alert/prompt(…)` (also through
+ *   `globalThis` or `self`), or a bare `confirm(…)`/`alert(…)`/`prompt(…)` in a file that binds no
+ *   such name, anywhere in `apps/sim` outside `scripts/`, and in emcn. A mutation named `confirm`
+ *   is a local binding and is not counted.
+ * - `loading-state` (`sim-styling.md` "The sanctioned forms"; no skeletons): an `animate-pulse`
+ *   class, a JSX element whose name ends in `Skeleton`, or a DOM element whose own text opens
+ *   `Loading` and is not `sr-only`. Loading is one `LoadingStatus` line or a `Spinner`.
+ * - `modal-error` (`emcn-components.md` "ChipModal"): inside a `ChipModal`, `ChipModalBody` or
+ *   `ChipConfirmModal` written in the same file, a DOM element with `role='alert'` in error ink
+ *   (`text-[var(--text-error)]`). The dialog's error line is `ChipModalError`.
+ * - `chip-chrome` (`emcn-components.md` "Chip"): a `Chip`/`ChipLink` (by its imported name)
+ *   whose `className` sets a font weight or an outer margin; `m*-auto` aligns it in its row and
+ *   is not counted.
+ * - `native-control` (`sim-styling.md` "The sanctioned forms"): a JSX `<select>`, or an `<input>`
+ *   whose literal `type` is one emcn draws (`checkbox`, `radio`, `date`, `time`, `range`, `color`, …).
+ *   emcn's own source implements them and is not in scope.
+ * - `hover-open` (`sim-styling.md` "States"): an inline `onMouseEnter`/`onPointerEnter` (or `…Over`)
+ *   handler that calls `set…Open(true)`, `setOpen(true)` or `onOpenChange(true)`. Menus and
+ *   popovers open on click; a handler declared elsewhere is left to review.
+ * - `action-icon` (`sim-ui-copy.md` "Action verbs", the `row-actions` builders): a command whose
+ *   visible label and icon are both literal and whose verb has one mark ({@link VERB_ICONS}): a
+ *   menu action object (`label` + `icon` beside `onSelect`, `href` or `children`) or an element
+ *   whose own text is the label and whose `icon`/`leftIcon` prop or one emcn icon child is the mark.
+ *   Icon-only controls are not read.
+ * - `destructive-item` (`emcn-components.md` "DropdownMenu"): a `DropdownMenuItem` whose text
+ *   opens `Delete`/`Remove` without `variant='destructive'`, or a spread-free menu action object
+ *   (`label` beside `onSelect`) reading so without `destructive` or `variant`.
  *
  * Existing hits are counted per rule and file in `scripts/check-source-conventions.baseline.json`.
  * A file whose count rises, or that gains its first hit, fails. A count that drops also fails until
@@ -180,6 +211,14 @@ const RULES = [
   'menu-width',
   'info-hint',
   'locale-format',
+  'native-dialog',
+  'loading-state',
+  'modal-error',
+  'chip-chrome',
+  'native-control',
+  'hover-open',
+  'action-icon',
+  'destructive-item',
 ] as const
 
 export type Rule = (typeof RULES)[number]
@@ -243,7 +282,7 @@ const HOW_TO_FIX: Record<Rule, string> = {
   'clipboard-direct':
     'Write through `writeTextToClipboard` (or `useCopyToClipboard`) from `@sim/emcn`, which handles the deferred-content Safari path and the HTTP fallback; for a copy with a toast, `copyWithToast` in `…/components/row-actions` (.claude/rules/sim-ui-copy.md "Toast").',
   'ui-copy':
-    "Reword per .claude/rules/sim-ui-copy.md: an error toast's title and every failure read `Couldn't <verb> <noun>` (never `Failed to` / `Could not`); a search placeholder is `Search {noun}…`, a picker's is `Select {noun}` (no article, never `Choose`), and no placeholder says `Enter X`; a title is a statement, not a question; a done label is `Copied`; a toast title has no trailing period; a nothing-picked line reads `No {noun} selected` and a no-match line `No matching {noun}`; a confirm body is present tense (`is deleted`, never `will be deleted`).",
+    "Reword per .claude/rules/sim-ui-copy.md: an error toast's title and every failure read `Couldn't <verb> <noun>` (never `Failed to` / `Could not`); a success reads `<Noun> <past participle>` (never `successfully`, never `!`); a confirm states the consequence (never `Are you sure`) and its title names the item (`deleteTitle`), never `Delete selected`; a way back is `Back` and a look is `View …`, never `Go back` / `See …`; a search placeholder is `Search {noun}…`, a picker's is `Select {noun}` (no article, never `Choose`), and no placeholder says `Enter X`; a title is a statement, not a question; a done label is `Copied`; a toast title has no trailing period; a nothing-picked line reads `No {noun} selected` and a no-match line `No matching {noun}`; a confirm body is present tense (`is deleted`, never `will be deleted`).",
   'hover-reveal':
     'Reveal on the row\'s hover with plain `group-hover/x:` (and `group-focus-within/x:`); `hover-hover:group-hover…` also needs the hidden element itself hovered, so it never shows (.claude/rules/sim-styling.md "States").',
   'hover-scale':
@@ -258,6 +297,22 @@ const HOW_TO_FIX: Record<Rule, string> = {
     'Help beside a label is emcn `<Info>{text}</Info>` (or the field\'s `hint`), never a hand-built `Tooltip` around a `CircleInfo` icon (.claude/rules/sim-ui-copy.md "Tooltip").',
   'locale-format':
     'Format through the shared helpers: `formatDate`, `formatDay`, `formatRelativeTime`, `formatDateTime`, `formatCount`, `formatDuration` (`@sim/utils/formatting`) or `@/lib/core/utils/date-display`, never `toLocale*String`, `Intl.DateTimeFormat` or `date-fns` in a component (.claude/rules/sim-ui-copy.md "Wording").',
+  'native-dialog':
+    "Ask through emcn `ChipConfirmModal` (a confirm), `ChipModal` (a typed answer) or a toast (a notice); the browser's `confirm`/`alert`/`prompt` block the page and ignore the theme (.claude/rules/emcn-components.md).",
+  'loading-state':
+    'Show loading as one `LoadingStatus` line (`@/components/resource-states`), a `Spinner`, or the shared `ResourceChromeFallback`, never a skeleton or `animate-pulse` placeholder; an unworded busy region keeps its text in `sr-only` (.claude/rules/sim-styling.md "The sanctioned forms").',
+  'modal-error':
+    "Render the dialog's error with emcn `ChipModalError` (or return the rejected promise from `confirm.onClick` / `primaryAction.onClick`, which shows it above the buttons), never a hand-built `role='alert'` line (.claude/rules/emcn-components.md \"ChipModal\").",
+  'chip-chrome':
+    "A chip owns its type and spacing: drop the font weight, and space chips with the parent's `gap` (or `edge='start'` to line a bare text chip up with the content edge), never a margin on the chip (.claude/rules/emcn-components.md \"Chip\").",
+  'native-control':
+    'Use the emcn control: `Checkbox`/`CheckboxRow` for a checkbox, `ChipSwitch` for a choice of a few values, `ChipDropdown` for a select, `ChipDatePicker`/`ChipTimePicker` for a date or time, `Slider` for a range (.claude/rules/sim-styling.md "The sanctioned forms").',
+  'hover-open':
+    'Open menus, popovers and panels on click (`DropdownMenu`, `Popover`); hover only shows a `Tooltip`. The chat source preview is the one hover card (.claude/rules/sim-styling.md "States").',
+  'action-icon':
+    'Give the verb its one mark, the one the `…/components/row-actions` builders use: Delete → `Trash`, Rename/Edit → `Pencil`, Copy link → `Link`, Copy/Duplicate → `Duplicate`, Share → `Share`, Open in new tab → `ArrowUpRight`, Download/Export → `Download`, Pin/Unpin → `Pin`/`PinOff`, Move to → `FolderInput`, New folder → `FolderPlus`, Retry → `RefreshCw`, Invite → `UserPlus`, Disconnect → `Unlink`, Upload → `Upload`; or build it with the row-actions builder (.claude/rules/sim-ui-copy.md "Action verbs").',
+  'destructive-item':
+    'Mark the Delete/Remove row destructive: `variant=\'destructive\'` on a `DropdownMenuItem`, `destructive: true` on a menu action (or build it with `deleteAction(fn, { label })` from `…/components/row-actions`), never a hand-coloured className (.claude/rules/emcn-components.md "DropdownMenu").',
 }
 
 const HTTP_VERBS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'])
@@ -1008,7 +1063,6 @@ function findUnboundedLruCaches(file: string, program: Node): Violation[] {
 
 const V2_RESPONSE_HELPERS = 'apps/sim/app/api/v2/lib/response.ts'
 
-/** `NextResponse.json(…)`, `Response.json(…)` and `new NextResponse(…)`. */
 /**
  * A `new Response(…)` body that is no body, a string, or `JSON.stringify(…)`: a hand-built JSON or
  * empty reply. Anything else (a stream, a buffer) is a binary body the v2 helpers don't cover.
@@ -1238,7 +1292,6 @@ function findInlineProps(file: string, program: Node): Violation[] {
   return violations
 }
 
-/** Unit, integration and live tests, plus fixtures: they bind real boundaries on purpose. */
 /** The one module that may build an error toast from `getUserFacingErrorMessage` by hand. */
 const ERROR_TOAST_HELPER = 'apps/sim/lib/api/client/error-toast.ts'
 /** emcn's own source, held to the same chrome rules as the app's UI modules. */
@@ -1337,18 +1390,30 @@ function findSizePairs(file: string, program: Node): Violation[] {
   return violations
 }
 
+/**
+ * A raw `z-N` in a class list that also says `fixed`: one string, or every string of one
+ * `className` attribute, so `cn('fixed inset-0', 'z-50')` counts as one list.
+ */
 function findOverlayZIndexes(file: string, program: Node): Violation[] {
   const violations: Violation[] = []
-  for (const { text, line } of stringChunks(program)) {
-    const tokens = classTokens(text, line)
-    if (!tokens.some(({ token }) => utilityOf(token) === 'fixed')) continue
-    for (const { token, line: tokenLine } of tokens) {
-      if (RAW_Z_INDEX.test(utilityOf(token))) {
-        violations.push({ rule: 'overlay-z-index', file, line: tokenLine, detail: token })
-      }
+  const seen = new Set<string>()
+  const check = (chunks: Array<{ text: string; line: number }>) => {
+    const tokens = chunks.flatMap(({ text, line }) => classTokens(text, line))
+    if (!tokens.some(({ token }) => utilityOf(token) === 'fixed')) return
+    for (const { token, line } of tokens) {
+      const key = `${line}:${token}`
+      if (!RAW_Z_INDEX.test(utilityOf(token)) || seen.has(key)) continue
+      seen.add(key)
+      violations.push({ rule: 'overlay-z-index', file, line, detail: token })
     }
   }
-  return violations
+  walk(program, (node) => {
+    if (node.type === 'JSXAttribute' && jsxAttributeName(node) === 'className') {
+      check(stringChunks(node))
+    }
+  })
+  for (const chunk of stringChunks(program)) check([chunk])
+  return violations.sort((a, b) => a.line - b.line)
 }
 
 function jsxAttributeName(attribute: Node): string | undefined {
@@ -1364,6 +1429,14 @@ function jsxAttributeText(attribute: Node): string | undefined {
   if (value.type === 'StringLiteral') return value.value as string
   if (value.type === 'JSXExpressionContainer') return stringValue(value.expression)
   return undefined
+}
+
+/** Every literal a JSX attribute can take: its text, or each literal branch of a conditional. */
+function jsxAttributeTexts(attribute: Node): string[] {
+  const text = jsxAttributeText(attribute)
+  if (text !== undefined) return [text]
+  const value = attribute.value as Node | null
+  return value?.type === 'JSXExpressionContainer' ? titleStarts(value.expression as Node) : []
 }
 
 function findNativeTitles(file: string, program: Node): Violation[] {
@@ -1402,7 +1475,7 @@ function findUnlabelledIconControls(file: string, program: Node): Violation[] {
     const iconSized =
       name.name === 'Button' &&
       size !== undefined &&
-      /^icon(?:-sm)?$/.test(jsxAttributeText(size) ?? '')
+      jsxAttributeTexts(size).some((text) => /^icon(?:-sm)?$/.test(text))
     const iconOnly = byName.get('iconOnly')
     const iconOnlyChip =
       (name.name === 'Chip' || name.name === 'ChipLink') &&
@@ -1513,6 +1586,18 @@ function titleStarts(node: Node | undefined): string[] {
 }
 
 const OMNIBOX_PLACEHOLDER = 'Search or enter a URL'
+/** Elements whose own text is a command's label, where `See …` reads `View …`. */
+const COMMAND_ELEMENTS = new Set([
+  'Chip',
+  'ChipLink',
+  'Button',
+  'Link',
+  'DropdownMenuItem',
+  'button',
+  'a',
+])
+/** Transactional email templates: their copy follows `constitution.md`, not the product rules. */
+const EMAIL_TEMPLATES = 'apps/sim/components/emails/'
 const TOAST_METHODS = new Set(['success', 'error', 'info', 'warning', 'message', 'loading'])
 
 /** `toast(…)`, `toast.success(…)` and the other `toast.<kind>(…)`, or `toastError(…)`. */
@@ -1571,6 +1656,7 @@ function containsElement(root: Node, matches: (name: string) => boolean): boolea
 
 function findUiCopy(file: string, program: Node, uiModule: boolean): Violation[] {
   const violations: Violation[] = []
+  const productCopy = uiModule && !file.startsWith(EMAIL_TEMPLATES)
   const flag = (node: Node, detail: string) =>
     violations.push({ rule: 'ui-copy', file, line: lineOf(node), detail })
   const checkCopy = (node: Node, prop: string, text: string) => {
@@ -1589,11 +1675,34 @@ function findUiCopy(file: string, program: Node, uiModule: boolean): Violation[]
       flag(node, `placeholder '${text}' → Search {noun}…`)
     }
     if (prop === 'title' && text.trimEnd().endsWith('?')) flag(node, `title '${text}'`)
+    if (!productCopy) return
+    checkWording(node, text)
+    if (/^(?:label|aria-label|title)$/.test(prop) && /^See [a-z]/.test(text)) {
+      flag(node, `${prop} '${text}' → View …`)
+    }
+    if (prop === 'title' && /^Delete selected\b/.test(text)) {
+      flag(node, `title '${text}' → Delete {name} / Delete N {nouns}`)
+    }
+  }
+  /** Wording no product copy uses, in any copy prop, JSX text or toast title. */
+  const checkWording = (node: Node, text: string) => {
+    if (/!$/.test(text.trimEnd()) && !/\bCopied!$/.test(text.trimEnd())) {
+      flag(node, `'${text}' → no exclamation mark`)
+    }
+    if (/\bsuccessfully\b/i.test(text)) flag(node, `'${text}' → <Noun> <past participle>`)
+    if (/^Are you sure\b/.test(text)) flag(node, `'${text}' → state the consequence`)
+    if (/^Go back$/.test(text)) flag(node, `'${text}' → Back`)
   }
   walk(program, (node) => {
     if (isToastCall(node)) {
-      for (const end of titleEnds((node.arguments as Node[])[0])) {
+      const title = (node.arguments as Node[])[0]
+      for (const end of titleEnds(title)) {
         if (end.endsWith('.')) flag(node, `toast '${end}' → no trailing period`)
+      }
+      if (productCopy) {
+        for (const text of new Set([...titleStarts(title), ...titleEnds(title)])) {
+          checkWording(node, text)
+        }
       }
     }
     if (isErrorToastCall(node)) {
@@ -1618,6 +1727,14 @@ function findUiCopy(file: string, program: Node, uiModule: boolean): Violation[]
           flag(part, `confirm '${literal}' → present tense`)
       })
     }
+    if (
+      productCopy &&
+      node.type === 'JSXElement' &&
+      COMMAND_ELEMENTS.has(jsxElementName(node) ?? '') &&
+      /^See [a-z]/.test(ownText(node))
+    ) {
+      flag(node, `'${ownText(node)}' → View …`)
+    }
     if (node.type === 'JSXAttribute') {
       const prop = jsxAttributeName(node)
       const text = jsxAttributeText(node)
@@ -1632,6 +1749,7 @@ function findUiCopy(file: string, program: Node, uiModule: boolean): Violation[]
       if (/\bCopied!/.test(text)) flag(node, `'${text}' → Copied`)
       if (/^Select (?:an?|the) /.test(text)) flag(node, `'${text}' → No {noun} selected`)
       if (/^No .+ found\b/.test(text)) flag(node, `'${text}' → No matching {noun}`)
+      if (productCopy) checkWording(node, text)
     } else if (node.type === 'StringLiteral' && /^Copied!$/.test(node.value as string)) {
       flag(node, "'Copied!' → Copied")
     }
@@ -1642,12 +1760,13 @@ function findUiCopy(file: string, program: Node, uiModule: boolean): Violation[]
 function findDirectClipboardWrites(file: string, program: Node): Violation[] {
   const violations: Violation[] = []
   walk(program, (node) => {
-    if (node.type !== 'MemberExpression' || node.computed) return
+    if (!isMemberExpression(node) || node.computed) return
     const method = (node.property as Node).name
     if (method !== 'writeText' && method !== 'write') return
     const object = unwrap(node.object as Node)
     if (
-      object?.type === 'MemberExpression' &&
+      object &&
+      isMemberExpression(object) &&
       !object.computed &&
       (object.object as Node).type === 'Identifier' &&
       (object.object as Node).name === 'navigator' &&
@@ -1760,6 +1879,403 @@ function findLocaleFormatting(file: string, program: Node): Violation[] {
   return violations
 }
 
+/** Each local name an `import` binds, with its module and the name it was exported under. */
+function importBindings(program: Node): Map<string, { source: string; imported: string }> {
+  const bindings = new Map<string, { source: string; imported: string }>()
+  for (const statement of program.body as Node[]) {
+    if (statement.type !== 'ImportDeclaration') continue
+    const source = stringValue(statement.source) ?? ''
+    for (const specifier of statement.specifiers as Node[]) {
+      const imported =
+        specifier.type === 'ImportSpecifier'
+          ? (((specifier.imported as Node).name as string | undefined) ??
+            stringValue(specifier.imported))
+          : undefined
+      bindings.set((specifier.local as Node).name as string, {
+        source,
+        imported: imported ?? '*',
+      })
+    }
+  }
+  return bindings
+}
+
+/**
+ * Every name the file binds anywhere (imports, declarations, parameters, catch clauses). It
+ * over-counts (an object pattern's keys too), which only ever spares a call from a finding.
+ */
+function boundNames(program: Node): Set<string> {
+  const names = new Set<string>()
+  const collect = (pattern: unknown) =>
+    walk(pattern, (node) => {
+      if (node.type === 'Identifier') names.add(node.name as string)
+    })
+  walk(program, (node) => {
+    if (node.type === 'VariableDeclarator') collect(node.id)
+    else if (node.type === 'CatchClause') collect(node.param)
+    else if (FUNCTION_NODES.has(node.type)) {
+      collect(node.params)
+      if (node.id) collect(node.id)
+    } else if (
+      node.type === 'ImportSpecifier' ||
+      node.type === 'ImportDefaultSpecifier' ||
+      node.type === 'ImportNamespaceSpecifier'
+    ) {
+      collect(node.local)
+    } else if (node.type === 'ClassDeclaration' && node.id) collect(node.id)
+  })
+  return names
+}
+
+const NATIVE_DIALOGS = new Set(['alert', 'confirm', 'prompt'])
+const GLOBAL_OBJECTS = new Set(['window', 'globalThis', 'self'])
+
+/** `window.confirm(…)`, `alert(…)` and the other browser dialogs, unless the file binds the name. */
+function findNativeDialogs(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  let bound: Set<string> | undefined
+  walk(program, (node) => {
+    if (!isCallExpression(node)) return
+    const callee = unwrap(node.callee as Node)
+    if (!callee) return
+    let name: string | undefined
+    if (callee.type === 'Identifier' && NATIVE_DIALOGS.has(callee.name as string)) {
+      bound ??= boundNames(program)
+      if (!bound.has(callee.name as string)) name = callee.name as string
+    } else if (isMemberExpression(callee) && !callee.computed) {
+      const object = unwrap(callee.object as Node)
+      const method = (callee.property as Node).name as string
+      if (
+        object?.type === 'Identifier' &&
+        GLOBAL_OBJECTS.has(object.name as string) &&
+        NATIVE_DIALOGS.has(method)
+      ) {
+        name = `${object.name}.${method}`
+      }
+    }
+    if (name) violations.push({ rule: 'native-dialog', file, line: lineOf(node), detail: name })
+  })
+  return violations
+}
+
+/** The literal class text of a JSX element's `className`, every string of it joined. */
+function classNameText(element: Node): string {
+  const attribute = ((element.openingElement as Node).attributes as Node[]).find(
+    (candidate) => jsxAttributeName(candidate) === 'className'
+  )
+  return attribute
+    ? stringChunks(attribute)
+        .map(({ text }) => text)
+        .join(' ')
+    : ''
+}
+
+/** The trimmed text of an element's own `JSXText` children, joined. */
+function ownText(element: Node): string {
+  return (element.children as Node[])
+    .filter((child) => child.type === 'JSXText')
+    .map((child) => (child.value as string).trim())
+    .filter(Boolean)
+    .join(' ')
+}
+
+/** A skeleton (`animate-pulse`, a `…Skeleton` element) or a bare `Loading…` line in a DOM element. */
+function findLoadingStates(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  for (const { text, line } of stringChunks(program)) {
+    for (const { token, line: tokenLine } of classTokens(text, line)) {
+      if (utilityOf(token) === 'animate-pulse') {
+        violations.push({ rule: 'loading-state', file, line: tokenLine, detail: token })
+      }
+    }
+  }
+  walk(program, (node) => {
+    if (node.type !== 'JSXElement') return
+    const name = jsxElementName(node)
+    if (!name) return
+    if (/Skeleton$/.test(name)) {
+      violations.push({ rule: 'loading-state', file, line: lineOf(node), detail: `<${name}>` })
+    } else if (
+      /^[a-z]/.test(name) &&
+      /^Loading\b/.test(ownText(node)) &&
+      !/(?:^|\s)sr-only(?:\s|$)/.test(classNameText(node))
+    ) {
+      violations.push({
+        rule: 'loading-state',
+        file,
+        line: lineOf(node),
+        detail: `<${name}>${ownText(node)}`,
+      })
+    }
+  })
+  return violations.sort((a, b) => a.line - b.line)
+}
+
+/** Dialog parts whose own error line is `ChipModalError`. */
+const MODAL_ELEMENTS = new Set(['ChipModal', 'ChipModalBody', 'ChipConfirmModal'])
+
+/** A hand-built `role='alert'` error line in error ink inside a dialog. */
+function findModalErrors(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  const seen = new Set<Node>()
+  walk(program, (modal) => {
+    if (modal.type !== 'JSXElement' || !MODAL_ELEMENTS.has(jsxElementName(modal) ?? '')) return
+    walk(modal.children, (node) => {
+      if (node.type !== 'JSXElement' || seen.has(node)) return
+      const name = jsxElementName(node)
+      if (!name || !/^[a-z]/.test(name)) return
+      const attributes = (node.openingElement as Node).attributes as Node[]
+      const role = attributes.find((attribute) => jsxAttributeName(attribute) === 'role')
+      if (!role || jsxAttributeText(role) !== 'alert') return
+      if (!classNameText(node).includes('text-[var(--text-error)]')) return
+      seen.add(node)
+      violations.push({ rule: 'modal-error', file, line: lineOf(node), detail: `<${name}>` })
+    })
+  })
+  return violations.sort((a, b) => a.line - b.line)
+}
+
+const CHIP_COMPONENTS = new Set(['Chip', 'ChipLink'])
+const CHIP_WEIGHT = /^font-(?:medium|semibold|bold)$/
+/** An outer margin; `auto` margins align a chip in its row and are layout, not spacing. */
+const CHIP_MARGIN = /^-?m[trblxyse]?-(?!auto$)/
+
+/** A `Chip`/`ChipLink` whose `className` sets a font weight or an outer margin. */
+function findChipChrome(file: string, program: Node): Violation[] {
+  const imports = importBindings(program)
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (node.type !== 'JSXElement') return
+    const name = jsxElementName(node)
+    if (!name || !CHIP_COMPONENTS.has(imports.get(name)?.imported ?? '')) return
+    const attribute = ((node.openingElement as Node).attributes as Node[]).find(
+      (candidate) => jsxAttributeName(candidate) === 'className'
+    )
+    if (!attribute) return
+    for (const { text, line } of stringChunks(attribute)) {
+      for (const { token, line: tokenLine } of classTokens(text, line)) {
+        const utility = utilityOf(token)
+        if (CHIP_WEIGHT.test(utility) || CHIP_MARGIN.test(utility)) {
+          violations.push({
+            rule: 'chip-chrome',
+            file,
+            line: tokenLine,
+            detail: `<${name}> ${token}`,
+          })
+        }
+      }
+    }
+  })
+  return violations
+}
+
+/** Native input types emcn draws itself: `Checkbox`, `ChipDatePicker`, `ChipTimePicker`, `Slider`, … */
+const NATIVE_INPUT_TYPES = new Set([
+  'checkbox',
+  'radio',
+  'date',
+  'time',
+  'datetime-local',
+  'month',
+  'week',
+  'range',
+  'color',
+])
+
+/** A native `<select>`, or an `<input>` whose literal `type` emcn has a control for. */
+function findNativeControls(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (node.type !== 'JSXOpeningElement') return
+    const name = node.name as Node
+    if (name.type !== 'JSXIdentifier') return
+    if (name.name === 'select') {
+      violations.push({ rule: 'native-control', file, line: lineOf(node), detail: '<select>' })
+      return
+    }
+    if (name.name !== 'input') return
+    const type = (node.attributes as Node[]).find(
+      (attribute) => jsxAttributeName(attribute) === 'type'
+    )
+    const value = type ? jsxAttributeText(type) : undefined
+    if (value && NATIVE_INPUT_TYPES.has(value)) {
+      violations.push({
+        rule: 'native-control',
+        file,
+        line: lineOf(node),
+        detail: `<input type='${value}'>`,
+      })
+    }
+  })
+  return violations
+}
+
+const HOVER_HANDLERS = new Set(['onMouseEnter', 'onMouseOver', 'onPointerEnter', 'onPointerOver'])
+const OPEN_SETTER = /^(?:set[A-Z]\w*Open|setOpen|onOpenChange)$/
+
+/** A hover handler written inline that opens something: `onMouseEnter={() => setMenuOpen(true)}`. */
+function findHoverOpens(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (node.type !== 'JSXAttribute' || !HOVER_HANDLERS.has(jsxAttributeName(node) ?? '')) return
+    let opens = false
+    walk(node.value, (part) => {
+      if (opens || !isCallExpression(part)) return
+      const callee = unwrap(part.callee as Node)
+      const name = callee ? boundName(callee) : undefined
+      const first = unwrap((part.arguments as Node[])[0])
+      opens =
+        name !== undefined &&
+        OPEN_SETTER.test(name) &&
+        first?.type === 'BooleanLiteral' &&
+        first.value === true
+    })
+    if (opens) {
+      violations.push({
+        rule: 'hover-open',
+        file,
+        line: lineOf(node),
+        detail: jsxAttributeName(node) ?? '',
+      })
+    }
+  })
+  return violations
+}
+
+/**
+ * The one mark per verb (`sim-ui-copy.md` "Action verbs", the `row-actions` builders), keyed by
+ * the label it opens. Checked first to last; the first pattern that matches a label decides.
+ */
+const VERB_ICONS: Array<{ label: RegExp; icons: readonly string[] }> = [
+  { label: /^Delete\b/, icons: ['Trash'] },
+  { label: /^(?:Rename|Edit)\b/, icons: ['Pencil'] },
+  { label: /^Copy\b.*\blink$/, icons: ['Link'] },
+  { label: /^(?:Copy|Duplicate)\b/, icons: ['Duplicate'] },
+  { label: /^Share$/, icons: ['Share'] },
+  { label: /^Open in new tab$/, icons: ['ArrowUpRight'] },
+  { label: /^(?:Download|Export)\b/, icons: ['Download'] },
+  { label: /^Pin$/, icons: ['Pin'] },
+  { label: /^Unpin$/, icons: ['PinOff'] },
+  { label: /^Move to\b/, icons: ['FolderInput'] },
+  { label: /^New folder$/, icons: ['FolderPlus'] },
+  { label: /^Retry\b/, icons: ['RefreshCw'] },
+  { label: /^Invite\b/, icons: ['UserPlus'] },
+  { label: /^Disconnect\b/, icons: ['Unlink'] },
+  { label: /^Upload\b/, icons: ['Upload', 'ImageUp'] },
+]
+
+/** The mark a verb's label must carry, or undefined when the label names no mapped verb. */
+function expectedIcons(label: string): readonly string[] | undefined {
+  return VERB_ICONS.find((entry) => entry.label.test(label))?.icons
+}
+
+/**
+ * A command whose visible label and icon are both written out where the label's verb has one
+ * mark: a menu action object (`label` and `icon` beside `onSelect`, `href` or `children`), or an
+ * element whose own text is the label and whose `icon`/`leftIcon` prop or single emcn icon child
+ * is the mark. An icon-only control (a toolbar button whose `label` is its tooltip) is not read:
+ * there the mark tells apart commands that share a verb (`Delete row`, `Delete column`). The icon
+ * is compared by the name it was imported under, so an alias does not hide it.
+ */
+function findActionIcons(file: string, program: Node): Violation[] {
+  const imports = importBindings(program)
+  const violations: Violation[] = []
+  const check = (node: Node, label: string | undefined, local: string | undefined) => {
+    if (!label || !local) return
+    const icons = expectedIcons(label)
+    const icon = imports.get(local)?.imported ?? local
+    if (icons && !icons.includes(icon)) {
+      violations.push({
+        rule: 'action-icon',
+        file,
+        line: lineOf(node),
+        detail: `'${label}' with ${icon} → ${icons.join(' or ')}`,
+      })
+    }
+  }
+  walk(program, (node) => {
+    if (node.type === 'ObjectExpression') {
+      let label: string | undefined
+      let icon: string | undefined
+      let command = false
+      for (const property of node.properties as Node[]) {
+        const key =
+          property.type === 'ObjectProperty' || property.type === 'ObjectMethod'
+            ? propertyKeyName(property)
+            : undefined
+        if (key === 'onSelect' || key === 'href' || key === 'children') command = true
+        if (property.type !== 'ObjectProperty') continue
+        const value = unwrap(property.value as Node)
+        if (key === 'label') label = stringValue(value)
+        if (key === 'icon' && value?.type === 'Identifier') icon = value.name as string
+      }
+      if (command) check(node, label, icon)
+      return
+    }
+    if (node.type !== 'JSXElement') return
+    const attributes = (node.openingElement as Node).attributes as Node[]
+    const label = ownText(node) || undefined
+    if (!label) return
+    const iconAttribute = attributes.find((attribute) =>
+      ['icon', 'leftIcon', 'leadingIcon'].includes(jsxAttributeName(attribute) ?? '')
+    )
+    const iconContainer = iconAttribute?.value as Node | null | undefined
+    const iconValue =
+      iconContainer?.type === 'JSXExpressionContainer'
+        ? unwrap(iconContainer.expression as Node)
+        : undefined
+    if (iconValue?.type === 'Identifier') {
+      check(node, label, iconValue.name as string)
+      return
+    }
+    const childIcons = (node.children as Node[]).filter((child) => {
+      if (child.type !== 'JSXElement' || (child.children as Node[]).length > 0) return false
+      const name = jsxElementName(child)
+      return name !== undefined && imports.get(name)?.source === '@sim/emcn/icons'
+    })
+    if (childIcons.length === 1) check(node, label, jsxElementName(childIcons[0]))
+  })
+  return violations
+}
+
+/** Delete and Remove commands: the menu row paints them with `destructive`, never by hand. */
+const DESTRUCTIVE_LABEL = /^(?:Delete|Remove)\b/
+
+/**
+ * A `DropdownMenuItem` reading `Delete…`/`Remove…` without `variant='destructive'`, or a menu
+ * action object (`label` beside `onSelect`) reading so without `destructive` or `variant`.
+ */
+function findDestructiveItems(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (node.type === 'JSXElement' && jsxElementName(node) === 'DropdownMenuItem') {
+      const text = ownText(node)
+      if (!DESTRUCTIVE_LABEL.test(text)) return
+      const variant = ((node.openingElement as Node).attributes as Node[]).find(
+        (attribute) => jsxAttributeName(attribute) === 'variant'
+      )
+      if (variant && !jsxAttributeTexts(variant).every((value) => value !== 'destructive')) return
+      violations.push({ rule: 'destructive-item', file, line: lineOf(node), detail: text })
+    } else if (node.type === 'ObjectExpression') {
+      const keys = new Map<string, Node>()
+      for (const property of node.properties as Node[]) {
+        if (property.type === 'SpreadElement') return
+        const key =
+          property.type === 'ObjectProperty' || property.type === 'ObjectMethod'
+            ? propertyKeyName(property)
+            : undefined
+        if (key) keys.set(key, property)
+      }
+      const label = stringValue(unwrap(keys.get('label')?.value as Node | undefined))
+      if (!label || !DESTRUCTIVE_LABEL.test(label) || !keys.has('onSelect')) return
+      if (keys.has('destructive') || keys.has('variant')) return
+      violations.push({ rule: 'destructive-item', file, line: lineOf(node), detail: label })
+    }
+  })
+  return violations
+}
+
+/** Unit, integration and live tests, plus fixtures: they bind real boundaries on purpose. */
 function isTestFile(file: string): boolean {
   return /\.(?:test|spec|integration)\.tsx?$/.test(file) || file.includes('/__fixtures__/')
 }
@@ -1815,7 +2331,7 @@ export function findViolations(file: string, source: string): Violation[] {
   const wantsCopy =
     (inSim && !test && !isApi && /\btoast(?:Error)?\b/.test(source)) ||
     (uiModule &&
-      /Failed to |Could not |placeholder|Copied!|title|Select (?:an?|the) |No .+ found|will be/.test(
+      /Failed to |Could not |placeholder|Copied!|title|Select (?:an?|the) |No .+ found|will be|![\s'"`<]|[Ss]uccessfully|Are you sure|\bSee [a-z]|Go back/.test(
         source
       ))
   const wantsClassTokens =
@@ -1826,7 +2342,31 @@ export function findViolations(file: string, source: string): Violation[] {
     /<label\b|Tooltip\.Trigger|TooltipTrigger|<DropdownMenuContent/.test(source)
   const wantsLocale =
     uiModule && /toLocale(?:Date|Time)?String|Intl\.DateTimeFormat|['"]date-fns/.test(source)
+  const wantsDialog =
+    ((inSim && !file.startsWith('apps/sim/scripts/')) || chromeModule) &&
+    !test &&
+    /\b(?:alert|confirm|prompt)\s*\(/.test(source)
+  const wantsLoading = chromeModule && /animate-pulse|Skeleton|Loading/.test(source)
+  const wantsModalError =
+    uiModule &&
+    file.endsWith('.tsx') &&
+    /role=/.test(source) &&
+    /Chip(?:Confirm)?Modal/.test(source)
+  const wantsChipChrome = uiModule && file.endsWith('.tsx') && /<Chip(?:Link)?\b/.test(source)
+  const wantsNativeControl = uiModule && file.endsWith('.tsx') && /<(?:select|input)\b/.test(source)
+  const wantsHoverOpen =
+    uiModule && file.endsWith('.tsx') && /on(?:Mouse|Pointer)(?:Enter|Over)=/.test(source)
+  const wantsActionIcon = chromeModule && /\bicon|@sim\/emcn\/icons/.test(source)
+  const wantsDestructive = chromeModule && /\b(?:Delete|Remove)\b/.test(source)
   if (!(
+    wantsDialog ||
+    wantsLoading ||
+    wantsModalError ||
+    wantsChipChrome ||
+    wantsNativeControl ||
+    wantsHoverOpen ||
+    wantsActionIcon ||
+    wantsDestructive ||
     wantsRelative ||
     wantsTextSize ||
     wantsStyle ||
@@ -1881,6 +2421,14 @@ export function findViolations(file: string, source: string): Violation[] {
     ...(wantsClassTokens ? findClassTokenRules(file, program) : []),
     ...(wantsParts ? findHandBuiltParts(file, program) : []),
     ...(wantsLocale ? findLocaleFormatting(file, program) : []),
+    ...(wantsDialog ? findNativeDialogs(file, program) : []),
+    ...(wantsLoading ? findLoadingStates(file, program) : []),
+    ...(wantsModalError ? findModalErrors(file, program) : []),
+    ...(wantsChipChrome ? findChipChrome(file, program) : []),
+    ...(wantsNativeControl ? findNativeControls(file, program) : []),
+    ...(wantsHoverOpen ? findHoverOpens(file, program) : []),
+    ...(wantsActionIcon ? findActionIcons(file, program) : []),
+    ...(wantsDestructive ? findDestructiveItems(file, program) : []),
   ]
 }
 

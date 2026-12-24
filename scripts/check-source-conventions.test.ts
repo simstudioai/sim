@@ -780,6 +780,13 @@ describe('overlay-z-index', () => {
     expect(hits(COMPONENT, source, 'overlay-z-index')).toEqual(['z-50', 'z-[60]'])
   })
 
+  it('reads every string of one className as one list', () => {
+    const source = "const a = <div className={cn('fixed inset-0', open && 'z-50')} />"
+    expect(hits(COMPONENT, source, 'overlay-z-index')).toEqual(['z-50'])
+    const apart = "const a = <div className='fixed' />\nconst b = <div className='z-10' />"
+    expect(hits(COMPONENT, apart, 'overlay-z-index')).toEqual([])
+  })
+
   it('leaves layer tokens and in-flow stacking alone', () => {
     const source = [
       "const a = 'fixed inset-0 z-[var(--z-modal)]'",
@@ -835,8 +842,9 @@ describe('icon-only-label', () => {
       "const b = <Button size={'icon-sm'}><X /></Button>",
       'const c = <Chip iconOnly leftIcon={X} />',
       "const d = <ChipLink iconOnly href='/x' leftIcon={X} />",
+      "const e = <Button size={compact ? 'icon-sm' : 'icon'}><X /></Button>",
     ].join('\n')
-    expect(lines(COMPONENT, source, 'icon-only-label')).toEqual([1, 2, 3, 4])
+    expect(lines(COMPONENT, source, 'icon-only-label')).toEqual([1, 2, 3, 4, 5])
   })
 
   it('leaves labelled, spread, text-sized and iconOnly={false} controls alone', () => {
@@ -1126,8 +1134,9 @@ describe('clipboard-direct', () => {
     const source = [
       'await navigator.clipboard.writeText(id)',
       'void navigator.clipboard.write([item])',
+      'await navigator.clipboard?.writeText(id)',
     ].join('\n')
-    expect(lines('apps/sim/components/ui/copy.tsx', source, 'clipboard-direct')).toEqual([1, 2])
+    expect(lines('apps/sim/components/ui/copy.tsx', source, 'clipboard-direct')).toEqual([1, 2, 3])
   })
 
   it('leaves reads, the emcn helper, scripts and tests alone', () => {
@@ -1144,6 +1153,268 @@ describe('clipboard-direct', () => {
     ).toEqual([])
     expect(hits('apps/sim/scripts/test-people-e2e.ts', write, 'clipboard-direct')).toEqual([])
     expect(hits('apps/sim/components/ui/copy.test.tsx', write, 'clipboard-direct')).toEqual([])
+  })
+})
+
+describe('native-dialog', () => {
+  const COMPONENT = 'apps/sim/components/ui/delete.tsx'
+
+  it('flags the browser dialogs, through window or bare', () => {
+    const source = [
+      "if (window.confirm('Delete?')) remove()",
+      "globalThis.alert('Saved')",
+      "const name = prompt('Name')",
+      "alert('Done')",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'native-dialog')).toEqual([
+      'window.confirm',
+      'globalThis.alert',
+      'prompt',
+      'alert',
+    ])
+    expect(hits('apps/sim/hooks/use-delete.ts', "window.confirm('x')", 'native-dialog')).toEqual([
+      'window.confirm',
+    ])
+  })
+
+  it('leaves a local binding named like one, scripts and tests alone', () => {
+    const source = [
+      'const { mutate: confirm } = useConfirmSetup()',
+      'confirm({ id })',
+      'function run(prompt: string) { return prompt.trim() }',
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'native-dialog')).toEqual([])
+    expect(hits('apps/sim/scripts/seed.ts', "confirm('Seed?')", 'native-dialog')).toEqual([])
+    expect(hits('apps/sim/components/ui/delete.test.tsx', "alert('x')", 'native-dialog')).toEqual(
+      []
+    )
+  })
+})
+
+describe('loading-state', () => {
+  const COMPONENT = 'apps/sim/components/ui/list.tsx'
+
+  it('flags pulse placeholders, skeleton elements and a bare Loading line', () => {
+    const source = [
+      "const a = <div className='h-4 w-24 animate-pulse rounded bg-[var(--surface-4)]' />",
+      'const b = <TableSkeleton rows={3} />',
+      'const c = <div className="text-sm">Loading tables…</div>',
+      'const d = <p>Loading</p>',
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'loading-state')).toEqual([1, 2, 3, 4])
+  })
+
+  it('leaves LoadingStatus, sr-only text and other copy alone', () => {
+    const source = [
+      'const a = <LoadingStatus>Loading tables…</LoadingStatus>',
+      "const b = <span className='sr-only'>Loading</span>",
+      "const c = <ResourceLoading label='Loading file…' />",
+      'const d = <p>Loaded 3 tables</p>',
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'loading-state')).toEqual([])
+  })
+})
+
+describe('modal-error', () => {
+  const COMPONENT = 'apps/sim/components/ui/remove-dialog.tsx'
+
+  it('flags a hand-built error alert inside a dialog, however deep', () => {
+    const source = [
+      'const a = <ChipConfirmModal open>',
+      "  <p role='alert' className='px-2 text-caption text-[var(--text-error)]'>{error}</p>",
+      '</ChipConfirmModal>',
+      'const b = <ChipModal open><ChipModalBody><div><span role="alert"',
+      '  className={cn("text-[var(--text-error)]", wide && "px-4")}>{error}</span></div>',
+      '</ChipModalBody></ChipModal>',
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'modal-error')).toEqual([2, 4])
+  })
+
+  it('leaves ChipModalError, error ink without the alert role, and pages alone', () => {
+    const source = [
+      'const a = <ChipModal open><ChipModalError>{error}</ChipModalError></ChipModal>',
+      "const b = <ChipModal open><span className='text-[var(--text-error)]'>{name}</span></ChipModal>",
+      "const c = <p role='alert' className='text-[var(--text-error)]'>{error}</p>",
+      "const d = <ChipModal open><p role='alert' className='text-[var(--text-muted)]'>x</p></ChipModal>",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'modal-error')).toEqual([])
+  })
+})
+
+describe('chip-chrome', () => {
+  const COMPONENT = 'apps/sim/components/ui/actions.tsx'
+  const IMPORT = "import { Chip, ChipLink as Link } from '@sim/emcn'\n"
+
+  it('flags a font weight or an outer margin on a chip, through an alias', () => {
+    const source = [
+      "const a = <Chip className='font-medium'>Save</Chip>",
+      "const b = <Link href='/x' className={cn('mt-2', active && '-ml-2')}>Open</Link>",
+    ].join('\n')
+    expect(hits(COMPONENT, IMPORT + source, 'chip-chrome')).toEqual([
+      '<Chip> font-medium',
+      '<Link> mt-2',
+      '<Link> -ml-2',
+    ])
+  })
+
+  it('leaves auto margins, padding, other components and an unimported Chip alone', () => {
+    const source = [
+      "const a = <Chip className='ml-auto justify-center'>Save</Chip>",
+      "const b = <Badge className='font-medium mt-2'>New</Badge>",
+    ].join('\n')
+    expect(hits(COMPONENT, IMPORT + source, 'chip-chrome')).toEqual([])
+    expect(hits(COMPONENT, "const a = <Chip className='mt-2' />", 'chip-chrome')).toEqual([])
+  })
+})
+
+describe('native-control', () => {
+  const COMPONENT = 'apps/sim/components/ui/form.tsx'
+
+  it('flags a native select and the input types emcn draws', () => {
+    const source = [
+      'const a = <select value={v}><option>a</option></select>',
+      "const b = <input type='checkbox' checked={on} />",
+      'const c = <input type={"date"} />',
+      "const d = <input type='range' min={0} />",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'native-control')).toEqual([
+      '<select>',
+      "<input type='checkbox'>",
+      "<input type='date'>",
+      "<input type='range'>",
+    ])
+  })
+
+  it('leaves text and file inputs, emcn controls and emcn itself alone', () => {
+    const source = [
+      "const a = <input type='file' hidden />",
+      "const b = <input type='text' />",
+      'const c = <Checkbox checked={on} />',
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'native-control')).toEqual([])
+    expect(
+      hits(
+        'packages/emcn/src/components/checkbox/checkbox.tsx',
+        "const a = <input type='checkbox' />",
+        'native-control'
+      )
+    ).toEqual([])
+  })
+})
+
+describe('hover-open', () => {
+  const COMPONENT = 'apps/sim/components/ui/menu-trigger.tsx'
+
+  it('flags an inline hover handler that opens something', () => {
+    const source = [
+      'const a = <div onMouseEnter={() => setMenuOpen(true)} />',
+      'const b = <div onPointerEnter={() => { clear(); setOpen(true) }} />',
+      'const c = <div onMouseOver={() => props.onOpenChange(true)} />',
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'hover-open')).toEqual([1, 2, 3])
+  })
+
+  it('leaves closing, prefetching, click opens and named handlers alone', () => {
+    const source = [
+      'const a = <div onMouseEnter={() => prefetch(id)} />',
+      'const b = <div onMouseLeave={() => setOpen(true)} />',
+      'const c = <div onPointerEnter={() => setMenuOpen(false)} />',
+      'const d = <div onClick={() => setOpen(true)} onMouseEnter={handleEnter} />',
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'hover-open')).toEqual([])
+  })
+})
+
+describe('action-icon', () => {
+  const COMPONENT = 'apps/sim/components/ui/row-menu.tsx'
+  const IMPORT = "import { Copy as CopyIcon, Pencil, Trash, X } from '@sim/emcn/icons'\n"
+
+  it('flags a verb with another mark in a menu action, an icon prop and a menu row', () => {
+    const source = [
+      "const a = [{ label: 'Delete', icon: X, onSelect: remove }]",
+      "const b = { label: 'Copy link', icon: CopyIcon, href: url }",
+      'const c = <Chip leftIcon={Trash}>Rename</Chip>',
+      'const d = <DropdownMenuItem onSelect={go}><Pencil />Download</DropdownMenuItem>',
+    ].join('\n')
+    expect(hits(COMPONENT, IMPORT + source, 'action-icon')).toEqual([
+      "'Delete' with X → Trash",
+      "'Copy link' with Copy → Link",
+      "'Rename' with Trash → Pencil",
+      "'Download' with Pencil → Download",
+    ])
+  })
+
+  it('leaves the canonical marks, unmapped verbs, icon-only controls and non-commands alone', () => {
+    const source = [
+      "const a = [{ label: 'Delete', icon: Trash, onSelect: remove }]",
+      "const b = { label: 'Remove', icon: X, onSelect: remove }",
+      "const c = <ToolbarButton icon={X} label='Delete row' onClick={remove} />",
+      "const d = { label: 'Delete', icon: X }",
+      "const e = { label: pinned ? 'Unpin' : 'Pin', icon: X, onSelect: pin }",
+    ].join('\n')
+    expect(hits(COMPONENT, IMPORT + source, 'action-icon')).toEqual([])
+  })
+})
+
+describe('destructive-item', () => {
+  const COMPONENT = 'apps/sim/components/ui/row-menu.tsx'
+
+  it('flags a Delete or Remove row that is not marked destructive', () => {
+    const source = [
+      'const a = <DropdownMenuItem onSelect={remove}>Delete</DropdownMenuItem>',
+      "const b = <DropdownMenuItem variant={x ? 'default' : 'quiet'}>Remove member</DropdownMenuItem>",
+      "const c = [{ label: 'Remove', icon: X, onSelect: remove }]",
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'destructive-item')).toEqual([1, 2, 3])
+  })
+
+  it('leaves marked rows, spread objects and other labels alone', () => {
+    const source = [
+      "const a = <DropdownMenuItem variant='destructive'>Delete</DropdownMenuItem>",
+      "const b = [{ label: 'Delete', icon: Trash, destructive: true, onSelect: remove }]",
+      "const c = [{ label: 'Remove', variant: 'destructive', icon: X, onSelect: remove }]",
+      "const d = { label: 'Delete', onSelect: remove, ...state }",
+      "const e = { label: 'Delete', value: 'delete' }",
+      'const f = <DropdownMenuItem>Rename</DropdownMenuItem>',
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'destructive-item')).toEqual([])
+  })
+})
+
+describe('ui-copy product wording', () => {
+  const COMPONENT = 'apps/sim/components/ui/notice.tsx'
+
+  it('flags exclamation marks, successfully, Are you sure, Go back, See and Delete selected', () => {
+    const source = [
+      "toast.success('Saved!')",
+      'toast.success(`Successfully saved ${name}`)',
+      "const a = <ChipModal title='Delete selected' />",
+      "const b = <Chip aria-label='Go back' />",
+      "const c = { label: 'See all', onSelect: open }",
+      'const d = <p>Are you sure you want to leave</p>',
+      "const e = <Chip label='Welcome!' />",
+      'const f = <DropdownMenuItem onSelect={open}>See details</DropdownMenuItem>',
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'ui-copy')).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
+  })
+
+  it('leaves the documented forms, code, and email templates alone', () => {
+    const source = [
+      "toast.success('Workflow saved')",
+      "const a = <ChipModal title='Delete 3 tables' />",
+      "const b = <Chip aria-label='Back' />",
+      "const c = { label: 'View all', onSelect: open }",
+      'const d = <p>{count !== 1 ? "items" : "item"}</p>',
+      'const e = <Info>See the setup guide for scopes</Info>',
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'ui-copy')).toEqual([])
+    expect(
+      hits(
+        'apps/sim/components/emails/welcome.tsx',
+        'const a = <Text>Welcome aboard!</Text>',
+        'ui-copy'
+      )
+    ).toEqual([])
   })
 })
 
@@ -1177,6 +1448,14 @@ describe('baseline ratchet', () => {
     'menu-width': {},
     'info-hint': {},
     'locale-format': {},
+    'native-dialog': {},
+    'loading-state': {},
+    'modal-error': {},
+    'chip-chrome': {},
+    'native-control': {},
+    'hover-open': {},
+    'action-icon': {},
+    'destructive-item': {},
   }
   const counts = (partial: Partial<CurrentCounts>): CurrentCounts => ({ ...EMPTY, ...partial })
   const BASELINE: Baseline = { ...EMPTY, 'relative-import': { 'a.ts': 2, 'b.ts': 1 } }
@@ -1275,11 +1554,12 @@ describe('baseline ratchet', () => {
     )
   })
 
-  it('rejects an --init-rule that names no rule', () => {
-    expect(nextBaseline(BASELINE, EMPTY, ['no-such-rule'])).toEqual({
-      errors: [
-        '--init-rule no-such-rule: not a rule in this script (relative-import, text-size-literal, static-inline-style, api-db-import, bare-route-handler, log-message-tag, lru-cache-ceiling, v2-raw-response, non-barrel-reexport, route-audit, workspace-query-fanout, inline-props, ascii-ellipsis, raw-colour, size-shorthand, overlay-z-index, native-title, icon-only-label, toast-error-helper, ui-copy, clipboard-direct, hover-reveal, hover-scale, arbitrary-radius-shadow, checkbox-row, menu-width, info-hint, locale-format)',
-      ],
+  it('rejects an --init-rule that names no rule, listing the rules it knows', () => {
+    const result = nextBaseline(BASELINE, EMPTY, ['no-such-rule'])
+    expect(result).toEqual({
+      errors: [expect.stringMatching(/^--init-rule no-such-rule: not a rule in this script \(/)],
     })
+    const [error] = 'errors' in result ? result.errors : []
+    for (const rule of Object.keys(EMPTY)) expect(error).toContain(rule)
   })
 })
