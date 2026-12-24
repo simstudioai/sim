@@ -14,17 +14,15 @@ interface OrganizationLandingProps {
   children: ReactNode
 }
 
-/**
- * Home's one frame, for every mode, for Search results and for workspace Home: the top bar, then the header over a
- * full-width composer, top-aligned in the page column. The greeting sits 12px under the top bar,
- * or 68px down without one, where workspace Home's does. On desktop the greeting insets 8px from
- * the composer's edge, the same inset as every row's label below it.
- */
+interface HomeHeaderRowProps {
+  children: ReactNode
+}
+
 /**
  * Home's top bar row. From desktop width its tabs and New line up with the column under it: the
  * same page inset as the column, and the same centred width.
  */
-export function HomeHeaderRow({ children }: { children: ReactNode }) {
+export function HomeHeaderRow({ children }: HomeHeaderRowProps) {
   return (
     <div
       className={cn(
@@ -37,6 +35,12 @@ export function HomeHeaderRow({ children }: { children: ReactNode }) {
   )
 }
 
+/**
+ * Home's one frame, for every mode, for Search results and for workspace Home: the top bar, then the header over a
+ * full-width composer, top-aligned in the page column. The greeting sits 12px under the top bar,
+ * or 68px down without one, where workspace Home's does. On desktop the greeting insets 8px from
+ * the composer's edge, the same inset as every row's label below it.
+ */
 export function OrganizationLanding({
   heading,
   firstName,
