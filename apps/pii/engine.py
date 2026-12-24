@@ -48,7 +48,7 @@ from presidio_analyzer.predefined_recognizers import (
     UkNinoRecognizer,
 )
 from presidio_anonymizer import AnonymizerEngine
-from presidio_anonymizer.entities import OperatorConfig
+from presidio_anonymizer.entities import OperatorConfig, OperatorResult
 from spacy.tokenizer import Tokenizer
 from spacy.tokens import Doc
 
@@ -269,14 +269,26 @@ def _recognizer_results(spans: list[Span]) -> list[RecognizerResult]:
     ]
 
 
-def _anonymize(text: str, spans: list[Span], operators: dict[str, OperatorConfig] | None) -> str:
-    """`text` masked a piece at a time (see piecewise.split)."""
-    return "".join(
-        anonymizer.anonymize(
+def _anonymize(
+    text: str, spans: list[Span], operators: dict[str, OperatorConfig] | None
+) -> list[tuple[str, list[OperatorResult]]]:
+    """`text` anonymized a piece at a time (see piecewise.split): each piece's masked
+    text and what was replaced in it, listed from its end back. A piece without spans
+    stays as it is."""
+    masked: list[tuple[str, list[OperatorResult]]] = []
+    for piece, piece_spans in piecewise.split(text, spans):
+        if not piece_spans:
+            masked.append((piece, []))
+            continue
+        result = anonymizer.anonymize(
             text=piece, analyzer_results=_recognizer_results(piece_spans), operators=operators
-        ).text
-        for piece, piece_spans in piecewise.split(text, spans)
-    )
+        )
+        masked.append((result.text, result.items))
+    return masked
+
+
+def _masked_text(text: str, spans: list[Span], operators: dict[str, OperatorConfig] | None) -> str:
+    return "".join(piece for piece, _ in _anonymize(text, spans, operators))
 
 
 class _MatchBudget:
@@ -462,7 +474,7 @@ def mask_texts(
     )
     built = build_operators(operators)
     masked = [
-        _anonymize(text, [result.to_dict() for result in found], built) if found else text
+        _masked_text(text, [result.to_dict() for result in found], built) if found else text
         for text, found in zip(texts, results)
     ]
     return masked, sum(map(len, results))
@@ -520,7 +532,7 @@ def anonymize_texts(
 ) -> list[str]:
     """Masked text for each (text, spans) pair."""
     built = build_operators(operators)
-    return [_anonymize(text, spans, built) for text, spans in items]
+    return [_masked_text(text, spans, built) for text, spans in items]
 
 
 def anonymize_with_items(
@@ -530,17 +542,11 @@ def anonymize_with_items(
 ) -> dict[str, Any]:
     """/anonymize: mask one text from caller-supplied spans, a piece at a time (see
     piecewise.split), with what was replaced at its place in the masked text."""
-    built = build_operators(operators)
-    results = [
-        anonymizer.anonymize(
-            text=piece, analyzer_results=_recognizer_results(piece_spans), operators=built
-        )
-        for piece, piece_spans in piecewise.split(text, spans)
-    ]
-    offsets = accumulate((len(result.text) for result in results), initial=0)
-    placed = list(zip(results, offsets))
+    pieces = _anonymize(text, spans, build_operators(operators))
+    offsets = accumulate((len(piece) for piece, _ in pieces), initial=0)
+    placed = list(zip(pieces, offsets))
     return {
-        "text": "".join(result.text for result in results),
+        "text": "".join(piece for piece, _ in pieces),
         # The anonymizer lists what it replaced from the end of its text back.
         "items": [
             {
@@ -550,7 +556,7 @@ def anonymize_with_items(
                 "end": item.end + offset,
                 "text": item.text,
             }
-            for result, offset in reversed(placed)
-            for item in result.items
+            for (_, items), offset in reversed(placed)
+            for item in items
         ],
     }
