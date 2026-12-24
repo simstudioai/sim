@@ -95,7 +95,7 @@ export function DocumentContextMenu({
               single && onOpenSource && openAction(onOpenSource, 'Open source'),
               single && onCopyId && copyIdAction(onCopyId),
               single && onRename && renameAction(onRename, paused),
-              single && onViewTags && tagsAction(onViewTags),
+              single && onViewTags && tagsAction(onViewTags, paused),
               onToggleEnabled &&
                 toggleEnabledAction(toggleLabel, onToggleEnabled, {
                   disabled: paused.disabled || isProcessing || isPending,

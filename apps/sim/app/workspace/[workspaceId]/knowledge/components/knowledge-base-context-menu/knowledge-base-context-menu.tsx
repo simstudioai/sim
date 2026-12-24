@@ -69,7 +69,7 @@ export const KnowledgeBaseContextMenu = memo(function KnowledgeBaseContextMenu({
         single && onCopyId && copyIdAction(onCopyId),
         single && onExport && exportAction(onExport),
         single && onRename && renameAction(onRename, paused),
-        single && onViewTags && tagsAction(onViewTags),
+        single && onViewTags && tagsAction(onViewTags, paused),
         moveToAction(moveOptions, onMove, { count: selectedCount, ...paused }),
         onDelete && deleteAction(onDelete, { count: selectedCount, ...paused }),
       ]}
