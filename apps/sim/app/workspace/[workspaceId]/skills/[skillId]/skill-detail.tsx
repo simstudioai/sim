@@ -1,20 +1,19 @@
 'use client'
 
 import { useState } from 'react'
-import { ChipConfirmModal, toast } from '@sim/emcn'
+import { ChipConfirmModal, EmptyLine, toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
 import { DetailsPage } from '@/components/details-header/details-header'
 import { AgentSkillsIcon } from '@/components/icons'
 import { AddPeopleModal } from '@/components/permissions'
-import { ResourceLoadError } from '@/components/resource-states'
+import { QueryLoadError } from '@/components/resource-states'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { UnsavedChangesModal } from '@/components/unsaved-changes-modal/unsaved-changes-modal'
 import { toastError } from '@/lib/api/client/error-toast'
-import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import { useUnsavedChangesGuard } from '@/app/workspace/[workspaceId]/components/credential-detail'
-import { ErrorShell } from '@/app/workspace/[workspaceId]/components/error'
 import { deleteAction, shareAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { SkillEditorsCard } from '@/app/workspace/[workspaceId]/skills/[skillId]/components/skill-editors-card'
 import {
@@ -46,13 +45,7 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
   const skillsHref = `/workspace/${workspaceId}/skills`
 
   const skillsQuery = useSkills(workspaceId)
-  const {
-    isPending,
-    isPlaceholderData,
-    error: skillsError,
-    isFetching: isSkillsFetching,
-    refetch: refetchSkills,
-  } = skillsQuery
+  const { isPending, isPlaceholderData } = skillsQuery
   const skills = readableData(skillsQuery) ?? []
   // `keepPreviousData` carries the old cache entry across a workspace-id change,
   // so another workspace's list can read as success with no match — treat that as
@@ -193,19 +186,21 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
     return <DetailsPage {...header} />
   }
 
-  const loadError = skillsError && (
-    <ResourceLoadError
-      message={getUserFacingErrorMessage(skillsError, "Couldn't load skill")}
-      isRetrying={isSkillsFetching}
-      onRetry={() => void refetchSkills()}
-    />
+  const loadError = skillsQuery.error && (
+    <QueryLoadError query={skillsQuery} fallback="Couldn't load skill" />
   )
 
   if (!skill && loadError) {
     return <DetailsPage {...header}>{loadError}</DetailsPage>
   }
 
-  if (!skill) return <ErrorShell title='Skill not found' />
+  if (!skill) {
+    return (
+      <DetailsPage {...header}>
+        <EmptyLine>Skill not found</EmptyLine>
+      </DetailsPage>
+    )
+  }
 
   const readOnly = !canEdit
   const lockReason = isBuiltin

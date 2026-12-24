@@ -11,7 +11,7 @@ import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { UnsavedChangesModal } from '@/components/unsaved-changes-modal/unsaved-changes-modal'
 import { toastError } from '@/lib/api/client/error-toast'
 import { useUnsavedChangesGuard } from '@/app/workspace/[workspaceId]/components/credential-detail/hooks/use-unsaved-changes-guard'
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { useWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
 import {
   type SkillFieldErrors,
   SkillFields,
@@ -24,6 +24,7 @@ import {
   validateSkillName,
 } from '@/app/workspace/[workspaceId]/skills/components/utils'
 import { useCreateSkill } from '@/hooks/queries/skills'
+import { useUserPermissions } from '@/hooks/use-user-permissions'
 
 const logger = createLogger('SkillCreate')
 
@@ -39,9 +40,11 @@ interface SkillCreateProps {
 export function SkillCreate({ workspaceId }: SkillCreateProps) {
   const router = useRouter()
   const skillsHref = `/workspace/${workspaceId}/skills`
-  /** The list hides New skill from read-only members; a direct link gets the reason, not a form that fails. */
-  // Skills save over HTTP, so a paused workflow connection doesn't hold their commands: the role alone hides them.
-  const { hasEditRole } = useUserPermissionsContext()
+  /**
+   * The list hides New skill from read-only members; a direct link gets the reason, not a form that
+   * fails. Read from the host context like the list: skills save over HTTP, so the role alone decides.
+   */
+  const { canEdit: hasEditRole } = useUserPermissions(useWorkspaceHostContext().viewer.permission)
 
   const createSkill = useCreateSkill()
 
