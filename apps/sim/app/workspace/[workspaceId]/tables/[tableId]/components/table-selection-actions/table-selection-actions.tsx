@@ -2,9 +2,9 @@
 
 import { Eye, PlayOutline, RefreshCw, Square } from '@sim/emcn/icons'
 import { formatCount } from '@sim/utils/formatting'
-import { ResourceActionBar } from '@/app/workspace/[workspaceId]/components/resource/components/action-bar'
+import { ResourceSelectionActions } from '@/app/workspace/[workspaceId]/components/resource/components/selection-actions'
 
-interface TableActionBarProps {
+interface TableSelectionActionsProps {
   /** Number of (row × group) cells the run/stop buttons would target. Drives
    *  the bar's leading label ("N cells"). */
   selectedCellCount: number
@@ -35,24 +35,14 @@ interface TableActionBarProps {
   isLoading?: boolean
   /** Why the run commands can't run right now (editing paused); they stay, disabled with it. */
   runPausedReason?: string
-  /** Additional className for the floating wrapper — used to lift the bar
-   *  above bottom-anchored UI like a pagination row. */
-  className?: string
 }
 
 /**
- * Floating action bar shown at the bottom of the table when one or more
- * workflow cells are highlighted. Play / Refresh visibility is data-driven:
- * Play appears when there's anything empty/failed in the selection; Refresh
- * appears when there's anything already completed; both when the selection is
- * mixed.
- *
- * The shared selection bar, `contained` inside the table's container (not the
- * viewport) so it scopes to the table's bounds — important for embedded mode,
- * where the table sits inside a panel and a viewport bar would land centered on
- * the whole viewport instead of the panel.
+ * The run commands for highlighted workflow cells, in the control bar's selection group. Play /
+ * Refresh visibility is data-driven: Play appears when there's anything empty/failed in the
+ * selection; Refresh appears when there's anything already completed; both when it is mixed.
  */
-export function TableActionBar({
+export function TableSelectionActions({
   selectedCellCount,
   runningCount,
   hasWorkflowColumns,
@@ -64,8 +54,7 @@ export function TableActionBar({
   onViewExecution,
   isLoading = false,
   runPausedReason,
-  className,
-}: TableActionBarProps) {
+}: TableSelectionActionsProps) {
   const paused = { disabled: Boolean(runPausedReason), disabledReason: runPausedReason }
   const visible =
     hasWorkflowColumns &&
@@ -83,16 +72,9 @@ export function TableActionBar({
     selectedCellCount === 1 ? 'Re-run cell' : `Re-run ${formatCount(selectedCellCount)} cells`
 
   return (
-    <ResourceActionBar
-      contained
-      className={className}
+    <ResourceSelectionActions
       selectedCount={visible ? selectedCellCount : 0}
       isLoading={isLoading}
-      label={
-        selectedCellCount === 1
-          ? 'Selected 1 workflow cell'
-          : `Selected ${formatCount(selectedCellCount)} workflow cells`
-      }
       actions={[
         ...(showPlay
           ? [{ id: 'run', icon: PlayOutline, label: playLabel, onClick: onPlay, ...paused }]

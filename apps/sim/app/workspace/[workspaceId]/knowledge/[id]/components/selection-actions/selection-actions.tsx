@@ -2,10 +2,10 @@
 
 import { cn, focusRingOutsetClass } from '@sim/emcn'
 import { Ban, Circle } from '@sim/emcn/icons'
-import { ResourceActionBar } from '@/app/workspace/[workspaceId]/components/resource/components/action-bar'
+import { ResourceSelectionActions } from '@/app/workspace/[workspaceId]/components/resource/components/selection-actions'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 
-interface ActionBarProps {
+interface KnowledgeSelectionActionsProps {
   selectedCount: number
   onEnable?: () => void
   onDisable?: () => void
@@ -13,7 +13,6 @@ interface ActionBarProps {
   enabledCount?: number
   disabledCount?: number
   isLoading?: boolean
-  className?: string
   totalCount?: number
   isAllPageSelected?: boolean
   isAllSelected?: boolean
@@ -21,7 +20,7 @@ interface ActionBarProps {
   onClearSelectAll?: () => void
 }
 
-export function ActionBar({
+export function KnowledgeSelectionActions({
   selectedCount,
   onEnable,
   onDisable,
@@ -29,13 +28,12 @@ export function ActionBar({
   enabledCount = 0,
   disabledCount = 0,
   isLoading = false,
-  className,
   totalCount = 0,
   isAllPageSelected = false,
   isAllSelected = false,
   onSelectAll,
   onClearSelectAll,
-}: ActionBarProps) {
+}: KnowledgeSelectionActionsProps) {
   const { hasEditRole, editPausedReason } = useUserPermissionsContext()
   const paused = { disabled: Boolean(editPausedReason), disabledReason: editPausedReason }
   const showSelectAllOption =
@@ -43,8 +41,7 @@ export function ActionBar({
   const count = isAllSelected ? totalCount : selectedCount
 
   return (
-    <ResourceActionBar
-      className={className}
+    <ResourceSelectionActions
       selectedCount={count}
       isLoading={isLoading}
       label={

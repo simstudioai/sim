@@ -78,7 +78,6 @@ import {
   splitFolderedRowIds,
   useFolderRowDragDrop,
 } from '@/app/workspace/[workspaceId]/components/folders'
-import { ResourceActionBar } from '@/app/workspace/[workspaceId]/components/resource/components/action-bar'
 import { ownerCell } from '@/app/workspace/[workspaceId]/components/resource/components/owner-cell'
 import type { BreadcrumbItem } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
 import type {
@@ -90,6 +89,7 @@ import {
   ResourceFilterPanel,
   ResourceFilterSection,
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
+import { ResourceSelectionActions } from '@/app/workspace/[workspaceId]/components/resource/components/selection-actions'
 import { timeCell } from '@/app/workspace/[workspaceId]/components/resource/components/time-cell'
 import type {
   ResourceColumn,
@@ -125,6 +125,7 @@ import {
   ShareModal,
   useCanOpenFileShare,
 } from '@/app/workspace/[workspaceId]/files/components/share-modal'
+import { FILE_COLUMNS } from '@/app/workspace/[workspaceId]/files/file-columns'
 import { useWorkspaceFilesRoom } from '@/app/workspace/[workspaceId]/files/hooks/use-workspace-files-room'
 import { mergeFileListEntries } from '@/app/workspace/[workspaceId]/files/list-entries'
 import FilesLoading from '@/app/workspace/[workspaceId]/files/loading'
@@ -234,21 +235,12 @@ const FILES_SEARCH_DEBOUNCE_MS = 200 as const
 /** Failed uploads a batch's error toast names before summing up the rest. */
 const MAX_LISTED_UPLOAD_FAILURES = 3
 
-const COLUMNS: ResourceColumn[] = [
-  { id: 'name', header: 'Name', widthMultiplier: 1.15 },
-  { id: 'size', header: 'Size', widthMultiplier: 0.85, dropOrder: 5 },
-  { id: 'type', header: 'Type', widthMultiplier: 1.0, dropOrder: 3 },
-  { id: 'created', header: 'Created', dropOrder: 1 },
-  { id: 'owner', header: 'Owner', dropOrder: 2 },
-  { id: 'updated', header: 'Last updated', dropOrder: 6 },
-]
-
 /**
  * Deliberately absent from {@link filesSortParams}, so the location column is not offered in
  * the sort menu — those columns are a URL contract, and ordering by path is not worth
  * persisting in a shared link before anyone asks for it.
  */
-const SEARCH_COLUMNS: ResourceColumn[] = [...COLUMNS, FOLDER_LOCATION_COLUMN]
+const SEARCH_COLUMNS: ResourceColumn[] = [...FILE_COLUMNS, FOLDER_LOCATION_COLUMN]
 
 const EMPTY_WORKSPACE_FILES: WorkspaceFileRecord[] = []
 
@@ -2280,10 +2272,23 @@ function FilesContent() {
           sort={sortConfig}
           filterTags={filterTags}
           filter={filterConfig}
+          selection={
+            <ResourceSelectionActions
+              selectedCount={selectedRowIds.size}
+              onDownload={
+                canDownloadArchive || isSingleFileSelected ? handleBulkDownload : undefined
+              }
+              onMove={hasEditRole ? handleContextMenuMove : undefined}
+              moveOptions={hasEditRole ? contextMenuMoveOptions : undefined}
+              onDelete={hasEditRole ? handleBulkDelete : undefined}
+              editPausedReason={editPausedReason}
+              isLoading={bulkArchiveItems.isPending || moveItems.isPending || isDownloadingArchive}
+            />
+          }
           actions={pageActions}
         />
         <Resource.Table
-          columns={isSearching ? SEARCH_COLUMNS : COLUMNS}
+          columns={isSearching ? SEARCH_COLUMNS : FILE_COLUMNS}
           rows={displayRows}
           apiRef={tableApiRef}
           virtualized
@@ -2332,19 +2337,6 @@ function FilesContent() {
                   inputRef={findInputRef}
                 />
               )}
-              <ResourceActionBar
-                selectedCount={selectedRowIds.size}
-                onDownload={
-                  canDownloadArchive || isSingleFileSelected ? handleBulkDownload : undefined
-                }
-                onMove={hasEditRole ? handleContextMenuMove : undefined}
-                moveOptions={hasEditRole ? contextMenuMoveOptions : undefined}
-                onDelete={hasEditRole ? handleBulkDelete : undefined}
-                editPausedReason={editPausedReason}
-                isLoading={
-                  bulkArchiveItems.isPending || moveItems.isPending || isDownloadingArchive
-                }
-              />
               {isDraggingOver ? (
                 <div className='pointer-events-none absolute inset-0 z-[var(--z-dropdown)] flex flex-col items-center justify-center gap-2 border border-dashed border-[var(--brand-blue)] bg-[var(--surface-popup)] transition-colors'>
                   <Upload className='size-5 text-[var(--brand-blue)]' />

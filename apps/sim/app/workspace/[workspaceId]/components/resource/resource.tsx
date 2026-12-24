@@ -51,7 +51,7 @@ export interface ResourceColumn {
    * order drop together. A column without one never drops, and neither does the first.
    */
   dropOrder?: number
-  /** `end` right-aligns the header and cells; Logs uses it for its duration, cost and date. */
+  /** `end` right-aligns the header and cells in tabular figures: every number column (sizes, counts, tokens, cost, duration). */
   align?: 'end'
 }
 
@@ -197,14 +197,16 @@ const NO_DROPPED_COLUMNS: readonly string[] = []
 const GRID_ROW_CLASS = 'grid gap-x-4 px-2'
 
 /**
- * At touch widths a row with a menu ends in a 44px ⋯ lane. The table sets this track only under
- * the media query (see {@link ROW_ACTIONS_LANE_CLASS}), so on desktop the template has no lane.
+ * A row with a menu ends in a ⋯ lane on every row at every width: 32px with a pointer, 44px at
+ * touch widths. The table sets the wider track only under the media query (see
+ * {@link ROW_ACTIONS_LANE_CLASS}).
  */
-const ROW_ACTIONS_TRACK = 'var(--resource-row-actions-track,)'
+const ROW_ACTIONS_TRACK = 'var(--resource-row-actions-track,2rem)'
 const ROW_ACTIONS_LANE_CLASS =
   'max-md:[--resource-row-actions-track:2.75rem] pointer-coarse:[--resource-row-actions-track:2.75rem]'
-const ROW_ACTIONS_LANE_WIDTH = 44
-const ROW_ACTIONS_LANE_QUERY = '(width < 768px), (pointer: coarse)'
+const ROW_ACTIONS_LANE_WIDTH = 32
+const ROW_ACTIONS_TOUCH_LANE_WIDTH = 44
+const ROW_ACTIONS_TOUCH_LANE_QUERY = '(width < 768px), (pointer: coarse)'
 
 /**
  * Builds the shared CSS grid track list for the header and every body row from
@@ -229,10 +231,10 @@ function buildGridTemplateColumns(
   return tracks.join(' ')
 }
 
-/** The lanes a row has besides its columns: the leading checkbox and the trailing ⋯. */
+/** The lanes a row has besides its columns: the leading checkbox and the trailing ⋯ (its width). */
 interface RowLanes {
   checkbox: boolean
-  actions: boolean
+  actions: number
 }
 
 /** The width a row needs for `columns` at their floors, with its gaps, inset and lanes. */
@@ -242,7 +244,7 @@ function floorRowWidth(columns: readonly ResourceColumn[], lanes: RowLanes, rem:
     TABLE_FIRST_COLUMN_FLOOR +
     (columns.length - 1) * TABLE_COLUMN_FLOOR +
     (lanes.checkbox ? CHECKBOX_COLUMN_WIDTH : 0) +
-    (lanes.actions ? ROW_ACTIONS_LANE_WIDTH : 0)
+    lanes.actions
   return floors + (tracks - 1) * TABLE_COLUMN_GAP_REM * rem + 2 * TABLE_ROW_INSET_REM * rem
 }
 
@@ -293,7 +295,11 @@ function useVisibleColumns(
         Number.parseFloat(tableStyle.paddingLeft) + Number.parseFloat(tableStyle.paddingRight)
       const lanes = {
         checkbox: hasCheckbox,
-        actions: hasRowActions && window.matchMedia(ROW_ACTIONS_LANE_QUERY).matches,
+        actions: !hasRowActions
+          ? 0
+          : window.matchMedia(ROW_ACTIONS_TOUCH_LANE_QUERY).matches
+            ? ROW_ACTIONS_TOUCH_LANE_WIDTH
+            : ROW_ACTIONS_LANE_WIDTH,
       }
       const next = droppedColumnIds(columns, lanes, width - inset, rem)
       setDropped((current) => (current.join(' ') === next.join(' ') ? current : next))
@@ -603,6 +609,7 @@ const ResourceTable = memo(function ResourceTable({
                   <span className='min-w-0 truncate'>{col.header}</span>
                 </div>
               ))}
+              {hasRowActions && <div role='columnheader' aria-label='Actions' />}
             </div>
           </div>
           <div
@@ -1009,7 +1016,7 @@ const DataRow = memo(function DataRow({
             role='cell'
             className={cn(
               'flex min-h-11 min-w-0 items-center gap-1 md:min-h-10 md:py-2.5 pointer-coarse:py-0',
-              col.align === 'end' && 'justify-end'
+              col.align === 'end' && 'justify-end tabular-nums'
             )}
           >
             <CellContent
@@ -1025,15 +1032,25 @@ const DataRow = memo(function DataRow({
         )
       })}
       {onRowContextMenu && (
-        <div role='cell' className='hidden items-center max-md:flex pointer-coarse:flex'>
+        <div role='cell' className='flex items-center justify-end'>
           <Chip
             leftIcon={MoreHorizontal}
             mobileIconOnly
             aria-label={rowName ? `Actions for ${rowName}` : 'Row actions'}
-            className='size-11 justify-center'
+            className='size-8 justify-center max-md:size-11 pointer-coarse:size-11'
             onClick={(event) => {
               event.stopPropagation()
-              onRowContextMenu(event, row.id)
+              // Raised as the row's own contextmenu, anchored under the ⋯, so a press, a key and
+              // a right-click all open the one menu through the same handler.
+              const bounds = event.currentTarget.getBoundingClientRect()
+              event.currentTarget.dispatchEvent(
+                new MouseEvent('contextmenu', {
+                  bubbles: true,
+                  cancelable: true,
+                  clientX: bounds.left,
+                  clientY: bounds.bottom,
+                })
+              )
             }}
           />
         </div>

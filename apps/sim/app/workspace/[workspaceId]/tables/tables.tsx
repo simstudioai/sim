@@ -52,7 +52,6 @@ import {
   useFolderRowDragDrop,
 } from '@/app/workspace/[workspaceId]/components/folders'
 import { reportBulkOutcome } from '@/app/workspace/[workspaceId]/components/resource/bulk-outcome'
-import { ResourceActionBar } from '@/app/workspace/[workspaceId]/components/resource/components/action-bar'
 import { ownerCell } from '@/app/workspace/[workspaceId]/components/resource/components/owner-cell'
 import type {
   FilterTag,
@@ -63,6 +62,7 @@ import {
   ResourceFilterPanel,
   ResourceFilterSection,
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
+import { ResourceSelectionActions } from '@/app/workspace/[workspaceId]/components/resource/components/selection-actions'
 import { timeCell } from '@/app/workspace/[workspaceId]/components/resource/components/time-cell'
 import type {
   ResourceColumn,
@@ -93,6 +93,7 @@ import {
   tablesSortParams,
   tablesUrlKeys,
 } from '@/app/workspace/[workspaceId]/tables/search-params'
+import { TABLE_COLUMNS } from '@/app/workspace/[workspaceId]/tables/table-columns'
 import { useCreateFolder, useDeleteFolderMutation, useUpdateFolder } from '@/hooks/queries/folders'
 import { usePinItem, usePinnedIds, useUnpinItem } from '@/hooks/queries/pinned-items'
 import {
@@ -122,16 +123,7 @@ import { useImportTrayStore } from '@/stores/table/import-tray/store'
 
 const logger = createLogger('Tables')
 
-const COLUMNS: ResourceColumn[] = [
-  { id: 'name', header: 'Name' },
-  { id: 'columns', header: 'Columns', dropOrder: 3 },
-  { id: 'rows', header: 'Rows', dropOrder: 5 },
-  { id: 'created', header: 'Created', dropOrder: 1 },
-  { id: 'owner', header: 'Owner', dropOrder: 2 },
-  { id: 'updated', header: 'Last updated', dropOrder: 6 },
-]
-
-const SEARCH_COLUMNS: ResourceColumn[] = [...COLUMNS, FOLDER_LOCATION_COLUMN]
+const SEARCH_COLUMNS: ResourceColumn[] = [...TABLE_COLUMNS, FOLDER_LOCATION_COLUMN]
 
 /** This list's private drag MIME, so a drag started on another list is never mistaken for one
  *  of these rows. */
@@ -1336,9 +1328,9 @@ function TablesContent() {
     [workspaceId]
   )
 
-  const actionBar = useMemo(
+  const selectionActions = useMemo(
     () => (
-      <ResourceActionBar
+      <ResourceSelectionActions
         selectedCount={selectedRowIds.size}
         onMove={hasEditRole ? handleBulkMove : undefined}
         moveOptions={hasEditRole ? bulkMoveOptions : undefined}
@@ -1390,6 +1382,7 @@ function TablesContent() {
           filterTags={filterTags}
           filter={filterConfig}
           aside={importProgress}
+          selection={selectionActions}
           actions={pageActions}
         />
         {error && (
@@ -1407,7 +1400,7 @@ function TablesContent() {
         ) : null}
         <Resource.Table
           virtualized
-          columns={isSearching ? SEARCH_COLUMNS : COLUMNS}
+          columns={isSearching ? SEARCH_COLUMNS : TABLE_COLUMNS}
           rows={rows}
           emptyState={
             listState === 'empty' ? (
@@ -1429,7 +1422,6 @@ function TablesContent() {
           rowDragDrop={rowDragDropConfig}
           onRowClick={handleRowClick}
           onRowContextMenu={handleRowContextMenu}
-          overlay={actionBar}
         />
       </Resource>
 

@@ -1,4 +1,4 @@
-export { ActionBar } from './action-bar'
+export { KnowledgeSelectionActions } from './selection-actions'
 export { AddConnectorModal } from './add-connector-modal'
 export { AddDocumentsModal } from './add-documents-modal'
 export { BaseTagsModal } from './base-tags-modal'

@@ -2,7 +2,6 @@ export { ActivityRow, activityListClass, isAbsoluteHref } from './activity-row/a
 export { Avatar, AvatarFallback, AvatarImage } from './avatar/avatar'
 export { Badge, badgeVariants } from './badge/badge'
 export { Banner } from './banner/banner'
-export { BulkActionButton } from './bulk-action-button/bulk-action-button'
 export { Button } from './button/button'
 export { Checkbox, checkboxIconVariants, checkboxVariants } from './checkbox/checkbox'
 export { CheckboxRow } from './checkbox-row/checkbox-row'

@@ -34,7 +34,6 @@ import {
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
 import type {
   PaginationConfig,
-  ResourceColumn,
   ResourceRow,
   SelectableConfig,
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
@@ -45,6 +44,7 @@ import {
 import { resourceListState } from '@/app/workspace/[workspaceId]/components/resource/resource-list-state'
 import { copyWithToast } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { SearchHighlight } from '@/app/workspace/[workspaceId]/components/search-highlight/search-highlight'
+import { CHUNK_COLUMNS } from '@/app/workspace/[workspaceId]/knowledge/[id]/[documentId]/chunk-columns'
 import {
   ChunkContextMenu,
   DeleteChunkModal,
@@ -55,7 +55,7 @@ import {
   documentParsers,
   documentUrlKeys,
 } from '@/app/workspace/[workspaceId]/knowledge/[id]/[documentId]/search-params'
-import { ActionBar } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/action-bar'
+import { KnowledgeSelectionActions } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/selection-actions'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import { useDocument, useDocumentChunks, useKnowledgeBase } from '@/hooks/kb/use-knowledge'
 import {
@@ -131,13 +131,6 @@ function truncateContent(content: string, maxLength = 150, searchQuery = ''): st
 
   return truncate(content, maxLength)
 }
-
-const CHUNK_COLUMNS: ResourceColumn[] = [
-  { id: 'content', header: 'Content' },
-  { id: 'index', header: 'Index', widthMultiplier: 0.6, dropOrder: 1 },
-  { id: 'tokens', header: 'Tokens', widthMultiplier: 0.6, dropOrder: 2 },
-  { id: 'status', header: 'Status', widthMultiplier: 0.75 },
-]
 
 /** Stable identity for the error branch's empty row set. */
 const EMPTY_CHUNK_ROWS: ResourceRow[] = []
@@ -1320,6 +1313,17 @@ export function Document({
           sort={sortConfig}
           filterTags={filterTags}
           filter={{ content: filterContent }}
+          selection={
+            <KnowledgeSelectionActions
+              selectedCount={selectedChunks.size}
+              onEnable={disabledCount > 0 && !isConnectorDocument ? handleBulkEnable : undefined}
+              onDisable={enabledCount > 0 && !isConnectorDocument ? handleBulkDisable : undefined}
+              onDelete={!isConnectorDocument ? handleBulkDelete : undefined}
+              enabledCount={enabledCount}
+              disabledCount={disabledCount}
+              isLoading={isBulkOperating}
+            />
+          }
           actions={userPermissions.hasEditRole ? [newChunkAction] : undefined}
         />
         {loadErrors}
@@ -1366,17 +1370,6 @@ export function Document({
         documentId={documentId}
         isOpen={chunkToDelete !== null}
         onClose={handleCloseDeleteModal}
-      />
-
-      <ActionBar
-        className={tablePagination ? 'bottom-[max(72px,env(safe-area-inset-bottom))]' : undefined}
-        selectedCount={selectedChunks.size}
-        onEnable={disabledCount > 0 && !isConnectorDocument ? handleBulkEnable : undefined}
-        onDisable={enabledCount > 0 && !isConnectorDocument ? handleBulkDisable : undefined}
-        onDelete={!isConnectorDocument ? handleBulkDelete : undefined}
-        enabledCount={enabledCount}
-        disabledCount={disabledCount}
-        isLoading={isBulkOperating}
       />
 
       <ChipConfirmModal
