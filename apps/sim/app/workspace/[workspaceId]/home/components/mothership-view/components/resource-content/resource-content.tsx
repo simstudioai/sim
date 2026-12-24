@@ -4,7 +4,6 @@ import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState
 import { ActivityRow, Chip, PlayOutline, Section, TabStripAction, toast } from '@sim/emcn'
 import { ArrowUpRight, Download, Share, Square, Workflow as WorkflowIcon } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { DashboardResource } from '@/components/dashboards/dashboard-resource'
 import { EmptyState } from '@/components/empty-state/empty-state'
@@ -63,11 +62,8 @@ import { useFolders } from '@/hooks/queries/folders'
 import { useLogByExecutionId, useLogDetail } from '@/hooks/queries/logs'
 import { useProjectFile } from '@/hooks/queries/projects'
 import { exportTable } from '@/hooks/queries/tables'
-import { fetchWorkflowEnvelope } from '@/hooks/queries/utils/fetch-workflow-envelope'
-import { workflowKeys } from '@/hooks/queries/utils/workflow-keys'
-import { mapWorkflow } from '@/hooks/queries/utils/workflow-list-query'
 import { useWorkflowTest } from '@/hooks/queries/workflow-tests'
-import { useWorkflows, WORKFLOW_STATE_STALE_TIME } from '@/hooks/queries/workflows'
+import { useWorkflowDetailIntoList, useWorkflows } from '@/hooks/queries/workflows'
 import {
   createProjectFileContentSource,
   createWorkspaceFileContentSource,
@@ -77,7 +73,6 @@ import { useSettingsNavigation } from '@/hooks/use-settings-navigation'
 import { useExecutionStore } from '@/stores/execution/store'
 import { useTableViewPinStore } from '@/stores/table/view-pin/store'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
-import type { WorkflowMetadata } from '@/stores/workflows/registry/types'
 
 const Workflow = lazy(() => import('@/app/workspace/[workspaceId]/w/[workflowId]/workflow'))
 
@@ -740,32 +735,11 @@ function EmbeddedWorkflow({ workspaceId, workflowId }: EmbeddedWorkflowProps) {
   )
 }
 
-/**
- * Subscribe to canonical detail only while inventory is missing. A disabled observer on the
- * canvas hydration query can cancel the registry's imperative fetch when StrictMode detaches it.
- */
+/** Shown only while the workspace's workflow list is missing this workflow. */
 function ResolveEmbeddedWorkflow({ workspaceId, workflowId }: EmbeddedWorkflowProps) {
-  const queryClient = useQueryClient()
   const openInternalLink = useOpenInternalLink()
-  const canonicalQuery = useQuery({
-    queryKey: workflowKeys.state(workflowId),
-    queryFn: ({ signal }) => fetchWorkflowEnvelope(workflowId, signal),
-    staleTime: WORKFLOW_STATE_STALE_TIME,
-  })
+  const canonicalQuery = useWorkflowDetailIntoList(workspaceId, workflowId)
   const canonical = readableData(canonicalQuery)
-  useEffect(() => {
-    if (!canonical || canonical.workspaceId !== workspaceId || canonical.archivedAt) return
-    /** Only the authorized detail can seed missing sidebar metadata, including its real folder. */
-    const metadata = mapWorkflow({
-      ...canonical,
-      createdAt: canonical.createdAt.toISOString(),
-      updatedAt: canonical.updatedAt.toISOString(),
-      archivedAt: null,
-    })
-    queryClient.setQueryData<WorkflowMetadata[]>(workflowKeys.list(workspaceId), (current = []) =>
-      current.some((workflow) => workflow.id === workflowId) ? current : [...current, metadata]
-    )
-  }, [canonical, queryClient, workflowId, workspaceId])
 
   if (canonicalQuery.isPending) return WORKFLOW_LOADING
 

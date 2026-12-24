@@ -1,5 +1,5 @@
 import { createLogger } from '@sim/logger'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { type UseQueryResult, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toastError } from '@/lib/api/client/error-toast'
 import { ApiClientError } from '@/lib/api/client/errors'
 import { contractUrl, requestJson } from '@/lib/api/client/request'
@@ -85,7 +85,7 @@ export type {
   TagUsageData,
 }
 
-export const KNOWLEDGE_BASE_DETAIL_STALE_TIME = 60 * 1000
+const KNOWLEDGE_BASE_DETAIL_STALE_TIME = 60 * 1000
 const KNOWLEDGE_DOCUMENT_DETAIL_STALE_TIME = 60 * 1000
 const KNOWLEDGE_DOCUMENT_LIST_STALE_TIME = 60 * 1000
 const KNOWLEDGE_CHUNK_LIST_STALE_TIME = 60 * 1000
@@ -261,6 +261,22 @@ export function useKnowledgeBaseQuery(knowledgeBaseId?: string) {
     queryFn: ({ signal }) => fetchKnowledgeBase(knowledgeBaseId as string, signal),
     enabled: Boolean(knowledgeBaseId),
     staleTime: KNOWLEDGE_BASE_DETAIL_STALE_TIME,
+  })
+}
+
+const loadedKnowledgeBases = (results: UseQueryResult<KnowledgeBaseData>[]) =>
+  results.flatMap((result) => (result.data ? [result.data] : []))
+
+/** The knowledge bases with these ids that have loaded, one shared detail read per id. */
+export function useKnowledgeBaseQueries(knowledgeBaseIds: string[]) {
+  return useQueries({
+    queries: knowledgeBaseIds.map((knowledgeBaseId) => ({
+      queryKey: knowledgeKeys.detail(knowledgeBaseId),
+      queryFn: ({ signal }: { signal: AbortSignal }) => fetchKnowledgeBase(knowledgeBaseId, signal),
+      enabled: Boolean(knowledgeBaseId),
+      staleTime: KNOWLEDGE_BASE_DETAIL_STALE_TIME,
+    })),
+    combine: loadedKnowledgeBases,
   })
 }
 

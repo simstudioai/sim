@@ -3,7 +3,6 @@
 import { useCallback, useMemo } from 'react'
 import { Badge, Combobox, type ComboboxOption } from '@sim/emcn'
 import { X } from '@sim/emcn/icons'
-import { useQueries } from '@tanstack/react-query'
 import { PackageSearchIcon } from '@/components/icons'
 import type { KnowledgeBaseData } from '@/lib/knowledge/types'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
@@ -14,9 +13,8 @@ import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflow
 import type { SubBlockConfig } from '@/blocks/types'
 import { useKnowledgeBasesList } from '@/hooks/kb/use-knowledge'
 import { useFolderMap } from '@/hooks/queries/folders'
-import { fetchKnowledgeBase, KNOWLEDGE_BASE_DETAIL_STALE_TIME } from '@/hooks/queries/kb/knowledge'
+import { useKnowledgeBaseQueries } from '@/hooks/queries/kb/knowledge'
 import { collectDuplicateNames, disambiguateLabelByFolder } from '@/hooks/queries/utils/folder-tree'
-import { knowledgeKeys } from '@/hooks/queries/utils/knowledge-keys'
 
 interface KnowledgeBaseSelectorProps {
   blockId: string
@@ -68,30 +66,14 @@ export function KnowledgeBaseSelector({
     return []
   }, [value])
 
-  /**
-   * Convert knowledge bases to combobox options format
-   */
-  const selectedKnowledgeBaseQueries = useQueries({
-    queries: selectedIds.map((selectedId) => ({
-      queryKey: knowledgeKeys.detail(selectedId),
-      queryFn: ({ signal }: { signal: AbortSignal }) => fetchKnowledgeBase(selectedId, signal),
-      enabled: Boolean(selectedId),
-      staleTime: KNOWLEDGE_BASE_DETAIL_STALE_TIME,
-    })),
-  })
+  const selectedDetails = useKnowledgeBaseQueries(selectedIds)
 
   const combinedKnowledgeBases = useMemo<KnowledgeBaseData[]>(() => {
     const merged = new Map<string, KnowledgeBaseData>()
     knowledgeBases.forEach((kb) => merged.set(kb.id, kb))
-
-    selectedKnowledgeBaseQueries.forEach((query) => {
-      if (query.data) {
-        merged.set(query.data.id, query.data)
-      }
-    })
-
+    selectedDetails.forEach((kb) => merged.set(kb.id, kb))
     return Array.from(merged.values())
-  }, [knowledgeBases, selectedKnowledgeBaseQueries])
+  }, [knowledgeBases, selectedDetails])
 
   /**
    * Display names, with the folder path appended when two knowledge bases share
