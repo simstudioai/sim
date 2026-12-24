@@ -73,17 +73,16 @@ export const AddRowButton = React.memo(function AddRowButton({
 }: AddRowButtonProps) {
   const Icon = blockedReason ? Lock : Plus
   return (
-    <div className='px-2 py-[7px]'>
+    <div className='px-0.5 py-[5px]'>
       <Button
-        variant='ghost'
+        variant='quiet'
         size='sm'
-        className='h-5 gap-2 p-0 text-[var(--text-primary)]'
         disabled={Boolean(blockedReason ?? pausedReason)}
         disabledReason={blockedReason ?? pausedReason}
         onClick={onClick}
       >
-        <Icon className='size-3.5 shrink-0 text-[var(--text-icon)]' />
-        <span className='text-control'>New row</span>
+        <Icon className='size-3.5 shrink-0' />
+        New row
       </Button>
     </div>
   )

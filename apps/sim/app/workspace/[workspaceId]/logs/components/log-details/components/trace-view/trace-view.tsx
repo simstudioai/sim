@@ -46,7 +46,7 @@ const DEFAULT_TREE_PANE_WIDTH = 240
 const MIN_TREE_PANE_WIDTH = 200
 const MAX_TREE_PANE_WIDTH = 600
 const INDENT_PX = 12
-const ROW_BASE_PADDING_LEFT = 14
+const ROW_BASE_PADDING_LEFT = 8
 const MIN_BAR_PCT = 0.5
 
 interface TraceViewProps {
@@ -304,14 +304,15 @@ const TraceTreeRow = memo(function TraceTreeRow({
       >
         {canExpand ? (
           <Button
-            type='button'
-            variant='ghost'
-            className='size-3.5 shrink-0 p-0 text-[var(--text-muted)] hover-hover:bg-[var(--surface-hover)]'
+            variant='quiet'
+            size='icon-sm'
+            className='-my-1'
             onClick={(e) => {
               e.stopPropagation()
               onToggleExpand(id)
             }}
             aria-label={isExpanded ? 'Collapse' : 'Expand'}
+            aria-expanded={isExpanded}
           >
             <ChevronDown
               className={cn(
@@ -321,7 +322,7 @@ const TraceTreeRow = memo(function TraceTreeRow({
             />
           </Button>
         ) : (
-          <div className='size-3.5 shrink-0' />
+          <div className='w-6 shrink-0' />
         )}
         {!isIterationType(span.type) && (
           <BlockTile
