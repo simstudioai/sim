@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useMemo, useState } from 'react'
-import { ChipConfirmModal, EmptyLine, toast } from '@sim/emcn'
+import { ChipConfirmModal, EmptyLine } from '@sim/emcn'
 import { UserPlus } from '@sim/emcn/icons'
 import { formatDate } from '@sim/utils/formatting'
 import { useQueryClient } from '@tanstack/react-query'
@@ -19,7 +19,11 @@ import type { WorkspacePermission } from '@/lib/api/contracts/workspaces'
 import { buildUpgradeHref } from '@/lib/billing/upgrade-reasons'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { InviteModal } from '@/app/workspace/[workspaceId]/components/invite-modal'
-import { copyLinkAction, deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
+import {
+  copyLinkAction,
+  copyWithToast,
+  deleteAction,
+} from '@/app/workspace/[workspaceId]/components/row-actions'
 import { MemberRow } from '@/app/workspace/[workspaceId]/settings/components/member-row'
 import type { RowAction } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsList } from '@/app/workspace/[workspaceId]/settings/components/settings-list'
@@ -72,10 +76,10 @@ function withExternalLabel(status: string, isExternal: boolean | undefined): str
 const nameCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 
 function copyInviteLink(invitationId: string, token: string) {
-  void navigator.clipboard.writeText(
-    `${window.location.origin}/invite/${invitationId}?token=${token}`
+  void copyWithToast(
+    `${window.location.origin}/invite/${invitationId}?token=${token}`,
+    'invite link'
   )
-  toast.success('Invite link copied')
 }
 
 export function Teammates() {

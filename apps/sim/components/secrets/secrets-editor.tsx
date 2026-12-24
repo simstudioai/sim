@@ -18,7 +18,11 @@ import {
   readPendingCredentialCreateRequest,
 } from '@/lib/credentials/client-state'
 import type { SecretChanges } from '@/lib/organization-secrets/validation'
-import { copyIdAction, deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
+import {
+  copyIdAction,
+  copyWithToast,
+  deleteAction,
+} from '@/app/workspace/[workspaceId]/components/row-actions'
 import {
   LOCKED_SECRET_FIELD,
   SecretValueField,
@@ -41,10 +45,9 @@ const NAME_CELL = 'font-mono @max-[32.5rem]/section:col-span-2 @max-[32.5rem]/se
 const ROW_MESSAGE = 'col-span-full -mt-1 text-caption leading-tight text-[var(--text-error)]'
 const MAX_ENV_PASTE_ROWS = 10_000
 
-/** Copies a secret's name and confirms with a toast. */
+/** Copies a secret's name and toasts the outcome. */
 function copyName(key: string) {
-  void navigator.clipboard.writeText(key)
-  toast.success('Name copied')
+  void copyWithToast(key, 'name')
 }
 
 interface SecretRowMenuProps {

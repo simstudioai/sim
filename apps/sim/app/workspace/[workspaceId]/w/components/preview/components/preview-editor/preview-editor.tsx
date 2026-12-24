@@ -31,6 +31,7 @@ import {
   isSubBlockVisibleForMode,
   isToolInputOnlySubBlock,
 } from '@/lib/workflows/subblocks/visibility'
+import { copyWithToast } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import { SubBlock } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components'
 import { EDITOR_SECTION_HEADER_CLASS } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/utils'
@@ -566,9 +567,7 @@ function PreviewEditorContent({
   )
 
   const handleCopy = useCallback(() => {
-    if (contextMenuContent) {
-      navigator.clipboard.writeText(contextMenuContent)
-    }
+    if (contextMenuContent) void copyWithToast(contextMenuContent, 'value')
   }, [contextMenuContent])
 
   const handleConnectionsResizeMouseDown = useCallback(
