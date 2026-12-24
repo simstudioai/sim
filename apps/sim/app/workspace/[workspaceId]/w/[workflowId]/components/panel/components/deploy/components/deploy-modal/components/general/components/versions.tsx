@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Button, cn, EmptyLine, OverflowText, RowActionsMenu, Tooltip } from '@sim/emcn'
+import { cn, EmptyLine, OverflowText, RowActionsMenu } from '@sim/emcn'
 import { Columns2, FileText, Pencil, RefreshCw, SendToBack } from '@sim/emcn/icons'
 import { formatRelativeTime } from '@sim/utils/formatting'
 import { LoadingStatus } from '@/components/ui/loading-status'
@@ -19,7 +19,7 @@ const COLUMN_WIDTHS = {
   VERSION: 'w-[180px]',
   DEPLOYED_BY: 'w-[140px]',
   TIMESTAMP: 'flex-1',
-  ACTIONS: 'w-[56px]',
+  ACTIONS: 'w-6',
 } as const
 
 interface VersionsProps {
@@ -159,9 +159,7 @@ export function Versions({
               tabIndex={0}
               className={cn(
                 'flex h-[36px] cursor-pointer items-center px-4 transition-colors duration-100',
-                isSelected
-                  ? 'bg-[color-mix(in_srgb,var(--brand-blue)_10%,transparent)] hover-hover:bg-[color-mix(in_srgb,var(--brand-blue)_15%,transparent)]'
-                  : 'hover-hover:bg-[var(--surface-hover)]'
+                isSelected ? 'bg-[var(--surface-active)]' : 'hover-hover:bg-[var(--surface-hover)]'
               )}
               onClick={() => handleRowClick(v.version)}
               onKeyDown={(e) => {
@@ -226,34 +224,11 @@ export function Versions({
                 className={cn(
                   COLUMN_WIDTHS.ACTIONS,
                   COLUMN_BASE_CLASS,
-                  'flex items-center justify-end gap-0.5'
+                  'flex items-center justify-end'
                 )}
                 role='presentation'
                 onClick={(e) => e.stopPropagation()}
               >
-                <Tooltip.Root>
-                  <Tooltip.Trigger asChild>
-                    <Button
-                      aria-label={v.description ? 'Edit description' : 'Add description'}
-                      variant='ghost'
-                      size='icon-sm'
-                      className={cn(
-                        !v.description &&
-                          'text-[var(--text-icon)] hover-hover:text-[var(--text-muted)]'
-                      )}
-                      onClick={() => setDescriptionModalVersion(v.version)}
-                    >
-                      <FileText className='size-3.5' />
-                    </Button>
-                  </Tooltip.Trigger>
-                  <Tooltip.Content side='top' className='max-w-[240px]'>
-                    {v.description ? (
-                      <p className='line-clamp-3 text-caption'>{v.description}</p>
-                    ) : (
-                      <p className='text-caption'>Add description</p>
-                    )}
-                  </Tooltip.Content>
-                </Tooltip.Root>
                 <RowActionsMenu
                   label={`Actions for ${formatVersionLabel(v.version, v.name)}`}
                   actions={() => [
