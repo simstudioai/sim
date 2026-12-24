@@ -9,7 +9,7 @@ import {
   AuthTag,
   AuthTextLink,
 } from '@sim/auth-ui'
-import { formatDate } from '@sim/utils/formatting'
+import { formatCount, formatDate } from '@sim/utils/formatting'
 import { SIM_SUPPORT_EMAIL } from '@sim/utils/site'
 import { useRouter } from 'next/navigation'
 import { LoadingStatus } from '@/components/ui/loading-status'
@@ -366,7 +366,10 @@ function ClaimCard({
     { label: 'AWS account', value: license.awsAccount },
     { label: 'Signed in as', value: signedInAs },
     { label: 'Plan', value: license.dimension ?? 'Not specified' },
-    { label: 'Quantity', value: license.quantity?.toLocaleString() ?? 'Not specified' },
+    {
+      label: 'Quantity',
+      value: license.quantity == null ? 'Not specified' : formatCount(license.quantity),
+    },
     {
       label: 'Expires',
       value: license.expiresAt ? formatDate(new Date(license.expiresAt)) : 'No expiry',

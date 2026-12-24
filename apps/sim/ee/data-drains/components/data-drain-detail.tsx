@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { Badge, ChipConfirmModal, EmptyLine, Switch, toast } from '@sim/emcn'
 import { Play, Zap } from '@sim/emcn/icons'
-import { formatDateTime } from '@sim/utils/formatting'
+import { formatCount, formatDateTime } from '@sim/utils/formatting'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsField } from '@/components/settings/settings-field'
 import type { SettingsAction } from '@/components/settings/settings-header'
@@ -186,7 +186,7 @@ export function DataDrainDetail({ organizationId, drain, onBack }: DataDrainDeta
                     </Badge>
                   ),
                   description: RUN_TRIGGER_LABELS[run.trigger],
-                  actor: `${run.rowsExported.toLocaleString()} rows · ${formatFileSize(run.bytesWritten)}`,
+                  actor: `${formatCount(run.rowsExported)} rows · ${formatFileSize(run.bytesWritten)}`,
                   details: run.error ? (
                     <span className='break-words text-[var(--text-error)]'>{run.error}</span>
                   ) : undefined,

@@ -1,7 +1,7 @@
 'use client'
 
 import { Badge } from '@sim/emcn'
-import { formatDate } from '@sim/utils/formatting'
+import { formatCount, formatDate } from '@sim/utils/formatting'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
@@ -49,7 +49,7 @@ export function AwsMarketplaceSubscriptionSection({
             },
             {
               label: 'Quantity',
-              value: license.quantity?.toLocaleString() ?? 'Not specified',
+              value: license.quantity == null ? 'Not specified' : formatCount(license.quantity),
             },
             {
               label: 'Expires',

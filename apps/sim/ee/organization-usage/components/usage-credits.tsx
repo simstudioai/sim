@@ -11,6 +11,7 @@ import {
   cn,
   formatChartCompactNumber,
 } from '@sim/emcn'
+import { formatCount } from '@sim/utils/formatting'
 import { ResourceLoadError } from '@/components/resource-states'
 import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import type { OrganizationUsageOverview } from '@/lib/api/contracts/organization-usage'
@@ -126,7 +127,7 @@ export function UsageCredits({
       <div className='flex flex-col gap-1.5'>
         <div className='flex h-7 items-baseline gap-2 whitespace-nowrap'>
           <span className='text-md text-[var(--text-primary)] tabular-nums'>
-            {current ? used.toLocaleString() : '—'}
+            {current ? formatCount(used) : '—'}
           </span>
           <span className='text-caption text-[var(--text-muted)]'>
             {used === 1 ? 'credit' : 'credits'}
@@ -162,7 +163,7 @@ export function UsageCredits({
               />
             </div>
             <span className='text-caption text-[var(--text-muted)] tabular-nums'>
-              {`${Math.round((used / limit) * 100)}% of ${limit.toLocaleString()}`}
+              {`${Math.round((used / limit) * 100)}% of ${formatCount(limit)}`}
             </span>
           </div>
         )}

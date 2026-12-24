@@ -16,6 +16,7 @@ import {
   permissionSatisfies,
   type PermissionType,
 } from '@sim/platform-authz/predicates'
+import { formatCount } from '@sim/utils/formatting'
 import { EndDateField } from '@/components/access-grants/end-date-field'
 import { PolicyChanges } from '@/components/access-requests/policy-changes'
 import { ACCESS_REQUEST_STATUS_LABELS } from '@/components/access-requests/status'
@@ -323,14 +324,14 @@ export function AccessRequestReview({
                     <p className='text-sm text-[var(--text-primary)] tabular-nums'>
                       {workspaceBudget.currentLimitCredits === null
                         ? 'No budget'
-                        : `${workspaceBudget.currentLimitCredits.toLocaleString()} credits · ${workspaceBudget.creditsUsed.toLocaleString()} used this month`}
+                        : `${formatCount(workspaceBudget.currentLimitCredits)} credits · ${formatCount(workspaceBudget.creditsUsed)} used this month`}
                     </p>
                   </ChipModalField>
                   {data.request.status === 'fulfilled' &&
                     workspaceBudget.appliedLimitCredits !== null && (
                       <ChipModalField type='custom' title='New monthly budget'>
                         <p className='text-sm text-[var(--text-primary)] tabular-nums'>
-                          {`${workspaceBudget.appliedLimitCredits.toLocaleString()} credits`}
+                          {`${formatCount(workspaceBudget.appliedLimitCredits)} credits`}
                         </p>
                       </ChipModalField>
                     )}

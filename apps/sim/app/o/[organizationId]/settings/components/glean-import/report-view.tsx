@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react'
 import { ActivityRow, Badge, Chip, Spinner } from '@sim/emcn'
 import { RefreshCw } from '@sim/emcn/icons'
+import { formatCount } from '@sim/utils/formatting'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
@@ -256,7 +257,7 @@ export function ReportView({
             <p className='text-caption text-pretty text-[var(--text-primary)]' role='status'>
               {notSynced === 1
                 ? "1 selected item hasn't come over yet. Sync to bring it in."
-                : `${notSynced.toLocaleString()} selected items haven't come over yet. Sync to bring them in.`}
+                : `${formatCount(notSynced)} selected items haven't come over yet. Sync to bring them in.`}
             </p>
           )}
         </div>

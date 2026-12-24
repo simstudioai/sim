@@ -1,6 +1,7 @@
 'use client'
 
 import { ActivityRow, cn, EmptyLine } from '@sim/emcn'
+import { formatCount } from '@sim/utils/formatting'
 import { format } from 'date-fns'
 import { QueryLoadError } from '@/components/resource-states'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
@@ -11,6 +12,7 @@ import type {
   MemberSyncLogData,
   SyncLogData,
 } from '@/lib/api/contracts/knowledge/connectors'
+import { countLabel } from '@/lib/core/utils/count-label'
 import {
   CONNECTOR_SYNC_STALE_LOCK_TTL_MS,
   MEMBER_SYNC_STALE_LOCK_TTL_MS,
@@ -138,11 +140,11 @@ function SyncHistory({ logs, isLoading }: SyncHistoryProps) {
           ? 'continuing'
           : getSyncLogState(log, CONNECTOR_SYNC_STALE_LOCK_TTL_MS, now)
         const changes = [
-          log.docsAdded > 0 && `${log.docsAdded.toLocaleString()} added`,
-          log.docsUpdated > 0 && `${log.docsUpdated.toLocaleString()} updated`,
-          log.docsDeleted > 0 && `${log.docsDeleted.toLocaleString()} deleted`,
-          log.docsFailed > 0 && `${log.docsFailed.toLocaleString()} failed`,
-          log.docsSkipped > 0 && `${log.docsSkipped.toLocaleString()} skipped`,
+          log.docsAdded > 0 && `${formatCount(log.docsAdded)} added`,
+          log.docsUpdated > 0 && `${formatCount(log.docsUpdated)} updated`,
+          log.docsDeleted > 0 && `${formatCount(log.docsDeleted)} deleted`,
+          log.docsFailed > 0 && `${formatCount(log.docsFailed)} failed`,
+          log.docsSkipped > 0 && `${formatCount(log.docsSkipped)} skipped`,
         ]
           .filter(Boolean)
           .join(' · ')
@@ -181,10 +183,8 @@ function MemberSyncHistory({ logs, members, isLoading }: MemberSyncHistoryProps)
   const accountWarnings = [
     members &&
       members.suspended > 0 &&
-      `${members.suspended.toLocaleString()} ${members.suspended === 1 ? 'account needs' : 'accounts need'} reconnecting`,
-    members &&
-      members.stale > 0 &&
-      `${members.stale.toLocaleString()} ${members.stale === 1 ? 'account' : 'accounts'} not synced recently`,
+      `${countLabel(members.suspended, 'account needs', 'accounts need')} reconnecting`,
+    members && members.stale > 0 && `${countLabel(members.stale, 'account')} not synced recently`,
   ]
     .filter(Boolean)
     .join(' · ')
@@ -206,22 +206,21 @@ function MemberSyncHistory({ logs, members, isLoading }: MemberSyncHistoryProps)
             ? 'continuing'
             : getSyncLogState(log, MEMBER_SYNC_STALE_LOCK_TTL_MS, now)
           const changes = [
-            log.docsAdded > 0 && `${log.docsAdded.toLocaleString()} added`,
-            log.docsUpdated > 0 && `${log.docsUpdated.toLocaleString()} updated`,
+            log.docsAdded > 0 && `${formatCount(log.docsAdded)} added`,
+            log.docsUpdated > 0 && `${formatCount(log.docsUpdated)} updated`,
             log.docsTombstoned + log.docsPurged > 0 &&
-              `${(log.docsTombstoned + log.docsPurged).toLocaleString()} deleted`,
-            (log.docsFailed ?? 0) > 0 && `${(log.docsFailed ?? 0).toLocaleString()} failed`,
+              `${formatCount(log.docsTombstoned + log.docsPurged)} deleted`,
+            (log.docsFailed ?? 0) > 0 && `${formatCount(log.docsFailed ?? 0)} failed`,
             (log.processingDispatchFailed ?? 0) > 0 &&
-              `${(log.processingDispatchFailed ?? 0).toLocaleString()} failed to queue`,
+              `${formatCount(log.processingDispatchFailed ?? 0)} failed to queue`,
           ]
             .filter(Boolean)
             .join(' · ')
           const description = [
             changes || (continuing || log.errorMessage ? undefined : 'No changes'),
-            log.membersFailed > 0 &&
-              `${log.membersFailed.toLocaleString()} ${log.membersFailed === 1 ? 'account' : 'accounts'} failed`,
+            log.membersFailed > 0 && `${countLabel(log.membersFailed, 'account')} failed`,
             log.membersIncomplete > 0 &&
-              `${log.membersIncomplete.toLocaleString()} ${log.membersIncomplete === 1 ? 'account' : 'accounts'} incomplete`,
+              `${countLabel(log.membersIncomplete, 'account')} incomplete`,
           ]
             .filter(Boolean)
             .join(' · ')

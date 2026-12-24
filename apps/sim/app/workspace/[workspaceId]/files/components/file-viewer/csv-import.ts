@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef } from 'react'
 import { toast } from '@sim/emcn'
+import { formatCount } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 import { useImportFileAsTable } from '@/hooks/queries/tables'
@@ -70,7 +71,7 @@ export function useCsvTruncationImport(
   useEffect(() => {
     if (readOnly || !canImport || shownRows === null || notifiedIdRef.current === file.id) return
     notifiedIdRef.current = file.id
-    toast.warning(`Showing the first ${shownRows.toLocaleString()} rows`, {
+    toast.warning(`Showing the first ${formatCount(shownRows)} rows`, {
       action: { label: 'Import as a table', onClick: importAsTable },
     })
   }, [readOnly, shownRows, file.id, canImport, importAsTable])

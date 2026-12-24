@@ -11,6 +11,7 @@ import {
   VARIABLE_OPERATIONS,
   WORKFLOW_OPERATIONS,
 } from '@sim/realtime-protocol/constants'
+import { formatCount } from '@sim/utils/formatting'
 import { generateId } from '@sim/utils/id'
 import type { BlockRetryConfig } from '@sim/workflow-types/workflow'
 import {
@@ -2194,7 +2195,7 @@ export function useCollaborativeWorkflow() {
         validEdges.length > MAX_WORKFLOW_EDGES
       ) {
         toast.error("Couldn't paste", {
-          description: `A workflow can hold up to ${MAX_WORKFLOW_BLOCKS.toLocaleString()} blocks, and one paste up to ${MAX_WORKFLOW_EDGES.toLocaleString()} connections`,
+          description: `A workflow can hold up to ${formatCount(MAX_WORKFLOW_BLOCKS)} blocks, and one paste up to ${formatCount(MAX_WORKFLOW_EDGES)} connections`,
         })
         return false
       }

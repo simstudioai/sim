@@ -19,6 +19,7 @@ import {
   cn,
   disclosureChevronClass,
 } from '@sim/emcn'
+import { formatCount } from '@sim/utils/formatting'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { isUserFileDisplayMetadata } from '@/lib/core/utils/user-file'
 import {
@@ -109,7 +110,7 @@ function getLargeArrayManifestDisplayValue(manifest: LargeArrayManifest): unknow
   const remainingCount = manifest.totalCount - preview.length
   return [
     ...preview,
-    `[… ${remainingCount.toLocaleString()} more item${remainingCount === 1 ? '' : 's'}]`,
+    `[… ${formatCount(remainingCount)} more item${remainingCount === 1 ? '' : 's'}]`,
   ]
 }
 

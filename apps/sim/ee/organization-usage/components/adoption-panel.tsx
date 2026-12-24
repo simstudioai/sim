@@ -21,6 +21,7 @@ import {
   TableRow,
   useScrollEdges,
 } from '@sim/emcn'
+import { formatCount } from '@sim/utils/formatting'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
 import { SettingsSection } from '@/components/settings/settings-section'
@@ -76,7 +77,7 @@ function breakdownLabel(dimension: AdoptionBreakdownDimension, label: string): s
 }
 
 function count(value: number | undefined): string | undefined {
-  return value?.toLocaleString()
+  return value === undefined ? undefined : formatCount(value)
 }
 
 interface AdoptionPanelProps {
@@ -190,10 +191,10 @@ export function AdoptionPanel({ organizationId }: AdoptionPanelProps) {
                       <TableRow key={row.surface}>
                         <TableCell>{ADOPTION_SURFACE_LABELS[row.surface]}</TableCell>
                         <TableCell className='text-right tabular-nums'>
-                          {row.activeMembers.toLocaleString()}
+                          {formatCount(row.activeMembers)}
                         </TableCell>
                         <TableCell className='text-right tabular-nums'>
-                          {row.uses.toLocaleString()}
+                          {formatCount(row.uses)}
                         </TableCell>
                       </TableRow>
                     ))}
@@ -320,11 +321,11 @@ function AdoptionMembersTable({ rows }: AdoptionMembersTableProps) {
                 <OverflowText label={row.department ?? '—'} className='text-sm' />
               </TableCell>
               <TableCell className='text-right tabular-nums'>
-                {row.daysActive.toLocaleString()}
+                {formatCount(row.daysActive)}
               </TableCell>
               {ADOPTION_SURFACES.map((surface) => (
                 <TableCell key={surface} className='text-right tabular-nums'>
-                  {row.uses[surface].toLocaleString()}
+                  {formatCount(row.uses[surface])}
                 </TableCell>
               ))}
               <TableCell className='text-right whitespace-nowrap tabular-nums'>
@@ -375,11 +376,9 @@ function AdoptionBreakdownTable({ rows, dimension }: AdoptionBreakdownTableProps
                 />
               </TableCell>
               <TableCell className='text-right tabular-nums'>
-                {row.activeMembers.toLocaleString()}
+                {formatCount(row.activeMembers)}
               </TableCell>
-              <TableCell className='text-right tabular-nums'>
-                {row.total.toLocaleString()}
-              </TableCell>
+              <TableCell className='text-right tabular-nums'>{formatCount(row.total)}</TableCell>
               {isMcp && (
                 <TableCell className='text-right tabular-nums'>
                   {formatPercent(row.total ? (row.failed ?? 0) / row.total : null)}

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react'
 import { useToast } from '@sim/emcn'
+import { formatCount } from '@sim/utils/formatting'
 import { assessTextPaste, formatPasteLimit, PASTE_LIMITS } from '@sim/utils/paste'
 import { readSelectionContextFromClipboard } from '@/lib/mothership/chat/selection-clipboard'
 
@@ -95,7 +96,7 @@ export function PasteAdmissionGuard() {
       event.stopImmediatePropagation()
       const limit =
         rejection.reason === 'pasted-characters'
-          ? `${rejection.limit.toLocaleString()} characters`
+          ? `${formatCount(rejection.limit)} characters`
           : formatPasteLimit(rejection.limit)
       notifyRef.current.warning('Paste is too large for this editor', {
         description: `This editor supports up to ${limit}.`,

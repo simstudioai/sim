@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { Chip, ChipLink, Spinner } from '@sim/emcn'
+import { formatCount } from '@sim/utils/formatting'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
@@ -64,7 +65,7 @@ function GoLinksRow({ organizationId, state, onOpenOwnImport }: GoLinksRowProps)
 
   const detail = () => {
     if (adding) {
-      const progress = `${adding.done.toLocaleString()} of ${adding.total.toLocaleString()}`
+      const progress = `${formatCount(adding.done)} of ${formatCount(adding.total)}`
       return adding.status === 'paused'
         ? `Stopped at ${progress}. It carries on when importing is turned on again.`
         : `${adding.total > 0 ? `Adding ${progress}` : 'Starting'}. You can leave this page.`

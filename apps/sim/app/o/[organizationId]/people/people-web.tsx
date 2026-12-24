@@ -13,6 +13,7 @@ import {
   useState,
 } from 'react'
 import { Avatar, cn, focusRingOutsetClass, OverflowText } from '@sim/emcn'
+import { formatCount } from '@sim/utils/formatting'
 import type { PeopleGraph } from '@/lib/api/contracts/people'
 import {
   layoutPeopleChart,
@@ -25,7 +26,7 @@ import {
 type GraphPerson = PeopleGraph['people'][number]
 
 /** What a folded team's lead shows under their name. */
-const headcount = (hidden: number) => `${hidden.toLocaleString()} people`
+const headcount = (hidden: number) => `${formatCount(hidden)} people`
 
 /** An avatar's width (`Avatar size='sm'`), and the person picked's larger one (`md`). */
 const MARK = 24

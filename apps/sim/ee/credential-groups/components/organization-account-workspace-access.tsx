@@ -3,6 +3,7 @@
 import { type ReactNode, useState } from 'react'
 import { ActivityRow, EmptyLine, toast } from '@sim/emcn'
 import { Plus, Workspaces } from '@sim/emcn/icons'
+import { formatCount } from '@sim/utils/formatting'
 import { useQueryState } from 'nuqs'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsList } from '@/components/settings/settings-list'
@@ -135,7 +136,7 @@ function WorkspaceAccessForm({ organizationId, access, search, tabs }: Workspace
           variant: 'primary',
           disabled: update.isPending || atGrantLimit,
           disabledReason: atGrantLimit
-            ? `Access is limited to ${ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT.toLocaleString('en-US')} workspaces. Remove one to add another.`
+            ? `Access is limited to ${formatCount(ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT)} workspaces. Remove one to add another.`
             : undefined,
           onSelect: () => {
             update.reset()

@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { ActivityRow, ChipConfirmModal, OverflowText, toast } from '@sim/emcn'
-import { formatRelativeTime } from '@sim/utils/formatting'
+import { formatCount, formatRelativeTime } from '@sim/utils/formatting'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsRowActions } from '@/components/settings/settings-row-actions'
@@ -113,7 +113,7 @@ export function OrganizationSearchApps({ organizationId }: OrganizationSearchApp
           </SettingsList>
           {data.truncated && (
             <p className='text-caption text-[var(--text-muted)]'>
-              {`Showing apps from the ${ORGANIZATION_SEARCH_APP_CLIENTS_MAX.toLocaleString('en-US')} most recently used connections. Some apps or members may be missing.`}
+              {`Showing apps from the ${formatCount(ORGANIZATION_SEARCH_APP_CLIENTS_MAX)} most recently used connections. Some apps or members may be missing.`}
             </p>
           )}
         </>

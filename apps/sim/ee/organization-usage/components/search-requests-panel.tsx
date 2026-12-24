@@ -12,6 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from '@sim/emcn'
+import { formatCount } from '@sim/utils/formatting'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { readableData } from '@/lib/api/client/errors'
@@ -110,10 +111,10 @@ export function SearchRequestsPanel({ organizationId }: SearchRequestsPanelProps
                       />
                     </TableCell>
                     <TableCell className='text-right tabular-nums'>
-                      {row.requests.toLocaleString('en-US')}
+                      {formatCount(row.requests)}
                     </TableCell>
                     <TableCell className='text-right tabular-nums'>
-                      {row.succeeded.toLocaleString('en-US')}
+                      {formatCount(row.succeeded)}
                     </TableCell>
                   </TableRow>
                 ))}

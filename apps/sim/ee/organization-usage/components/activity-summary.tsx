@@ -11,6 +11,7 @@ import {
   DashboardMetric,
   formatChartLatency,
 } from '@sim/emcn'
+import { formatCount } from '@sim/utils/formatting'
 import { ResourceLoadError } from '@/components/resource-states'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
@@ -97,16 +98,16 @@ export function ActivitySummary({
   const metrics = [
     {
       label: 'Workflow runs',
-      value: totals?.workflowRuns.toLocaleString(),
+      value: totals && formatCount(totals.workflowRuns),
       description: 'Retained executions, grouped by start date',
     },
     {
       label: 'Chat runs',
-      value: totals?.chatRuns.toLocaleString(),
+      value: totals && formatCount(totals.chatRuns),
     },
     {
       label: 'Chat members',
-      value: totals?.chatMembers.toLocaleString(),
+      value: totals && formatCount(totals.chatMembers),
     },
     {
       label: 'Failure rate',

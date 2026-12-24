@@ -18,7 +18,7 @@ import {
   toast,
 } from '@sim/emcn'
 import { Workflow } from '@sim/emcn/icons'
-import { formatCount, formatDuration } from '@sim/utils/formatting'
+import { formatDuration } from '@sim/utils/formatting'
 import { useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'next/navigation'
 import { useQueryState } from 'nuqs'
@@ -28,6 +28,7 @@ import { toastError } from '@/lib/api/client/error-toast'
 import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import type { WorkflowLogRow, WorkflowLogSummary } from '@/lib/api/contracts/logs'
 import { dollarsToCredits } from '@/lib/billing/credits/conversion'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { hasActiveFilters } from '@/lib/logs/filters'
 import { getTriggerOptions } from '@/lib/logs/get-trigger-options'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
@@ -643,10 +644,7 @@ export default function Logs() {
 
         const costCredits =
           typeof log.cost?.total === 'number' ? dollarsToCredits(log.cost.total) : null
-        const costText =
-          costCredits !== null
-            ? `${formatCount(costCredits)} ${costCredits === 1 ? 'credit' : 'credits'}`
-            : null
+        const costText = costCredits !== null ? countLabel(costCredits, 'credit') : null
 
         return {
           id: log.id,

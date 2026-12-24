@@ -1,5 +1,5 @@
 import { Badge } from '@sim/emcn'
-import { formatDate } from '@sim/utils/formatting'
+import { formatCount, formatDate } from '@sim/utils/formatting'
 import type { WorkspaceBudgetData } from '@/lib/api/contracts/workspace-budgets'
 import { formatCreditsLabel } from '@/lib/billing/credits/conversion'
 import { SegmentedMeter } from '@/app/workspace/[workspaceId]/settings/components/segmented-meter'
@@ -19,7 +19,7 @@ export function WorkspaceBudgetMeter({ budget }: WorkspaceBudgetMeterProps) {
     <div className='flex flex-col gap-1.5'>
       <div className='flex flex-wrap items-baseline gap-x-2 gap-y-1'>
         <span className='text-sm whitespace-nowrap text-[var(--text-primary)] tabular-nums'>
-          {`${creditsUsed.toLocaleString()} of ${formatCreditsLabel(creditLimit)}`}
+          {`${formatCount(creditsUsed)} of ${formatCreditsLabel(creditLimit)}`}
         </span>
         {reached && <Badge variant='red'>Budget reached</Badge>}
       </div>

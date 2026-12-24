@@ -29,7 +29,11 @@ import { LoadingStatus } from '@/components/ui/loading-status'
 import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { WorkflowLogRow } from '@/lib/api/contracts/logs'
 import { BASE_EXECUTION_CHARGE } from '@/lib/billing/constants'
-import { apportionCredits, dollarsToCredits } from '@/lib/billing/credits/conversion'
+import {
+  apportionCredits,
+  dollarsToCredits,
+  formatCreditsLabel,
+} from '@/lib/billing/credits/conversion'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { MothershipHandoffStorage } from '@/lib/core/utils/browser-storage'
 import { formatDayTime } from '@/lib/core/utils/date-display'
@@ -64,7 +68,7 @@ import type { ChatContext } from '@/stores/panel'
  */
 function creditLabel(credits: number, dollars: number): string {
   if (credits <= 0) return dollars > 0 ? '<1 credit' : '0 credits'
-  return `${credits.toLocaleString()} ${credits === 1 ? 'credit' : 'credits'}`
+  return formatCreditsLabel(credits)
 }
 
 /** The run a log's files download through, once it has finished and still names a workflow. */

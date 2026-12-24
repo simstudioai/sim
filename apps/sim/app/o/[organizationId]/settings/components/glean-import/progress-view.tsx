@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { cn, Spinner } from '@sim/emcn'
 import { CircleCheck } from '@sim/emcn/icons'
+import { formatCount } from '@sim/utils/formatting'
 import { SettingsSection } from '@/components/settings/settings-section'
 import type { GleanImportReport, GleanImportRun } from '@/lib/api/contracts/glean-import'
 import { countLabel } from '@/lib/core/utils/count-label'
@@ -69,7 +70,7 @@ export function ScanningView({ run, sections, account }: ScanningViewProps) {
       <ProgressRows
         rows={sections.map((section) => ({
           label: SECTION_COPY[section].label,
-          value: found(section) > 0 ? `${found(section).toLocaleString()} found` : 'None yet',
+          value: found(section) > 0 ? `${formatCount(found(section))} found` : 'None yet',
           state: !isPaused && found(section) > 0 ? 'going' : 'waiting',
         }))}
       />
@@ -106,7 +107,7 @@ export function ImportingView({ run, sections, report, account }: ImportingViewP
     <SettingsSection label='Importing from Glean' actions={account}>
       <div className='flex flex-col gap-3'>
         <p className='text-sm text-pretty text-[var(--text-primary)]'>
-          {done.toLocaleString()} of {countLabel(total, 'item')}. You can leave this page.
+          {formatCount(done)} of {countLabel(total, 'item')}. You can leave this page.
         </p>
         <div
           role='progressbar'
@@ -128,7 +129,7 @@ export function ImportingView({ run, sections, report, account }: ImportingViewP
           value:
             row.done === 0 && row !== current
               ? 'Waiting'
-              : `${row.done.toLocaleString()} of ${row.total.toLocaleString()}${row.missed > 0 ? `, ${row.missed.toLocaleString()} didn't come over` : ''}`,
+              : `${formatCount(row.done)} of ${formatCount(row.total)}${row.missed > 0 ? `, ${formatCount(row.missed)} didn't come over` : ''}`,
           state:
             row.done === row.total ? 'done' : row === current && !isPaused ? 'going' : 'waiting',
         }))}

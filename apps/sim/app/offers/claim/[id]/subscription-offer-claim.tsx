@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Checkbox, OverflowText } from '@sim/emcn'
+import { formatCount } from '@sim/utils/formatting'
 import { SIM_SUPPORT_EMAIL } from '@sim/utils/site'
 import { useQueryClient } from '@tanstack/react-query'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
@@ -110,12 +111,12 @@ function OfferSummary({ details, selected, onToggle, error }: OfferSummaryProps)
         )}
         <span className='au:mt-2 au:flex au:justify-between au:gap-4'>
           <span>Seats</span>
-          <strong>{details.seats.toLocaleString()}</strong>
+          <strong>{formatCount(details.seats)}</strong>
         </span>
         {details.invitationCount > 0 && (
           <span className='au:mt-2 au:flex au:justify-between au:gap-4'>
             <span>People invited after activation</span>
-            <strong>{details.invitationCount.toLocaleString()}</strong>
+            <strong>{formatCount(details.invitationCount)}</strong>
           </span>
         )}
       </span>

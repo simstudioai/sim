@@ -11,6 +11,7 @@ import {
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { formatCount } from '@sim/utils/formatting'
 import { KNOWLEDGE_BASE_DESCRIPTION_MAX_LENGTH } from '@/lib/knowledge/constants'
 import type { ChunkingConfig } from '@/lib/knowledge/types'
 
@@ -105,7 +106,7 @@ export const EditKnowledgeBaseModal = memo(function EditKnowledgeBaseModal({
                 >
                   <p className='text-caption text-[var(--text-muted)]'>{label}</p>
                   <p className='text-sm text-[var(--text-primary)]'>
-                    {value.toLocaleString()}
+                    {formatCount(value)}
                     <span className='ml-0.5 text-caption text-[var(--text-muted)]'>
                       {value === 1 ? unit : `${unit}s`}
                     </span>

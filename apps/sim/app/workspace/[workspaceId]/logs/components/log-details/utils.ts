@@ -122,7 +122,7 @@ export function formatTps(
   if (typeof outputTokens !== 'number' || !(outputTokens > 0)) return undefined
   if (!(durationMs > 0)) return undefined
   const tps = Math.round(outputTokens / (durationMs / 1000))
-  return tps > 0 ? `${tps.toLocaleString('en-US')} tok/s` : undefined
+  return tps > 0 ? `${formatCount(tps)} tok/s` : undefined
 }
 
 export function getDisplayName(span: TraceSpan): string {

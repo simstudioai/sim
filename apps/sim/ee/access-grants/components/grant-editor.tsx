@@ -24,6 +24,7 @@ import {
 import { Calendar, Plus, Users } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { formatCount } from '@sim/utils/formatting'
 import { EndDateField } from '@/components/access-grants/end-date-field'
 import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
@@ -363,7 +364,7 @@ function GrantForm({
       : new Set([...staged.map((person) => person.userId), ...members.map((m) => m.userId)]).size
     if (total > MAX_ACCESS_GRANT_MEMBERS_PER_CALL) {
       setAddPeopleError(
-        `Add at most ${MAX_ACCESS_GRANT_MEMBERS_PER_CALL.toLocaleString()} people at a time`
+        `Add at most ${formatCount(MAX_ACCESS_GRANT_MEMBERS_PER_CALL)} people at a time`
       )
       return
     }

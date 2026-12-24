@@ -2,6 +2,7 @@
 
 import { type ReactNode, useState } from 'react'
 import { ActivityRow, CheckboxRow, OverflowText, SearchField } from '@sim/emcn'
+import { formatCount } from '@sim/utils/formatting'
 import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
 
@@ -53,7 +54,7 @@ export function LinkTable({ rows, onTick, endLabel, isReadOnly = false }: LinkTa
   const tickable = found.filter(({ isTicked }) => isTicked !== null)
   const ticked = tickable.filter(({ isTicked }) => isTicked).length
   const isAll = tickable.length > 0 && ticked === tickable.length
-  const count = tickable.length.toLocaleString()
+  const count = formatCount(tickable.length)
 
   return (
     <>

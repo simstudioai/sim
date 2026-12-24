@@ -241,7 +241,7 @@ function getDocumentTags(doc: DocumentData, definitions: TagDefinition[]): TagVa
     } else if (fieldType === 'boolean') {
       value = raw ? 'Yes' : 'No'
     } else if (fieldType === 'number' && typeof raw === 'number') {
-      value = raw.toLocaleString()
+      value = formatCount(raw)
     } else {
       value = String(raw)
     }

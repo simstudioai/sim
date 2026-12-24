@@ -1,3 +1,4 @@
+import { formatCount } from '@sim/utils/formatting'
 import { isValidEmailSyntax, normalizeEmail } from '@sim/utils/string'
 import { parse } from 'csv-parse/browser/esm/sync'
 import {
@@ -85,7 +86,7 @@ export function parseGitLabCsvPart(
         }
         recordCount++
         if (recordCount > limits.rows)
-          reject(`The file must contain at most ${limits.rows.toLocaleString('en-US')} rows.`)
+          reject(`The file must contain at most ${formatCount(limits.rows)} rows.`)
         const id = kind === 'userMapping' ? record[0] : record[1]
         if (compact) {
           const ids = id.split(' ', MAX_PROJECT_READERS + 1)

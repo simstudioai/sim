@@ -1,4 +1,5 @@
 import { Text } from '@react-email/components'
+import { formatCount } from '@sim/utils/formatting'
 import { baseStyles } from '@/components/emails/_styles'
 import { EmailButton, EmailLayout } from '@/components/emails/components'
 import { dollarsToCredits } from '@/lib/billing/credits/conversion'
@@ -66,8 +67,8 @@ export function UsageLimitReachedEmail({
     <EmailLayout preview={copy.preview} recipientName={userName} showUnsubscribe={true}>
       <Text style={baseStyles.paragraph}>{copy.status}</Text>
       <Text style={baseStyles.paragraph}>
-        Usage is at {dollarsToCredits(currentUsage).toLocaleString()} of{' '}
-        {dollarsToCredits(limit).toLocaleString()} credits.{copy.remedy && ` ${copy.remedy}`}
+        Usage is at {formatCount(dollarsToCredits(currentUsage))} of{' '}
+        {formatCount(dollarsToCredits(limit))} credits.{copy.remedy && ` ${copy.remedy}`}
       </Text>
       <EmailButton href={ctaLink}>{copy.action}</EmailButton>
     </EmailLayout>
