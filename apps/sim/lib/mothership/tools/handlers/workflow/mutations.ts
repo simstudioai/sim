@@ -207,7 +207,9 @@ function buildExecutionError(
       settledPhase(error.executionResult.status)
     )
   }
-  logger.error('Copilot workflow execution command failed', { error })
+  logger.error('Copilot workflow execution command failed', {
+    error: getSafeErrorDiagnostics(error),
+  })
   /**
    * Only failures raised after dispatch carry the id, so its absence is the positive
    * statement that nothing was created rather than an admission of not knowing.
@@ -517,7 +519,9 @@ export async function executeGenerateApiKey(
     try {
       PlatformEvents.apiKeyGenerated({ userId: context.userId, keyName: result.key.name })
     } catch (error) {
-      logger.warn('Failed to capture Copilot API key analytics', { error })
+      logger.warn('Failed to capture Copilot API key analytics', {
+        error: getSafeErrorDiagnostics(error),
+      })
     }
 
     return {
@@ -531,7 +535,7 @@ export async function executeGenerateApiKey(
       },
     }
   } catch (error) {
-    logger.error('Copilot API key creation failed', { error })
+    logger.error('Copilot API key creation failed', { error: getSafeErrorDiagnostics(error) })
     return {
       success: false,
       error: messageForCopilotApplicationError(error, 'Failed to create API key'),

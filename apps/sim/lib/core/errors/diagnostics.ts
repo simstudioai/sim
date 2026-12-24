@@ -1,4 +1,5 @@
 import { describeError, findCause } from '@sim/utils/errors'
+import { isRecordLike } from '@sim/utils/object'
 import { sanitizeForLogging } from '@/lib/core/security/redaction'
 
 const MAX_DIAGNOSTIC_FIELD_LENGTH = 100
@@ -11,14 +12,17 @@ export interface SafeErrorDiagnostics {
   status: string | undefined
 }
 
+const isNumber = (value: unknown) => typeof value === 'number' && Number.isFinite(value)
+
 /**
- * The first finite number at `key` along the error's cause chain, as text. Numeric codes (a
- * JSON-RPC error code, an HTTP status) carry no content, and `describeError` keeps only string ones.
+ * The first finite number at `key` along the error's cause chain, outermost first, as text. Numeric
+ * codes (a JSON-RPC error code, an HTTP status) carry no content, and `describeError` keeps only
+ * string ones, from the deepest cause.
  */
 function numericField(error: unknown, key: 'code' | 'status' | 'statusCode'): string | undefined {
-  const isNumber = (value: unknown) => typeof value === 'number' && Number.isFinite(value)
-  const link = findCause(error, (value): value is Record<string, unknown> =>
-    isNumber((value as Record<string, unknown>)[key])
+  const link = findCause(
+    error,
+    (value): value is Record<string, unknown> => isRecordLike(value) && isNumber(value[key])
   )
   return link ? String(link[key]) : undefined
 }

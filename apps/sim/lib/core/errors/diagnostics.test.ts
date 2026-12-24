@@ -10,6 +10,7 @@ describe('getSafeErrorDiagnostics', () => {
       errno: `api_key: "${secret}"`,
       syscall: `Bearer ${secret}`,
       sessionId: secret,
+      status: 503,
     })
 
     const diagnostics = getSafeErrorDiagnostics(error)
@@ -19,7 +20,7 @@ describe('getSafeErrorDiagnostics', () => {
       code: expect.any(String),
       errno: expect.any(String),
       syscall: expect.any(String),
-      status: undefined,
+      status: '503',
     })
     expect(diagnostics).not.toHaveProperty('message')
     expect(diagnostics).not.toHaveProperty('causeChain')
@@ -45,6 +46,9 @@ describe('getSafeErrorDiagnostics', () => {
       cause: Object.assign(new Error('Unauthorized'), { status: 401 }),
     })
     expect(getSafeErrorDiagnostics(http).status).toBe('401')
+    expect(getSafeErrorDiagnostics(Object.assign(new Error('x'), { statusCode: 502 })).status).toBe(
+      '502'
+    )
     expect(
       getSafeErrorDiagnostics(Object.assign(new Error('x'), { code: Number.NaN })).code
     ).toBeUndefined()
