@@ -222,6 +222,7 @@ export function Forks() {
           id: 'delete',
           label: 'Disconnect',
           icon: Unlink,
+          destructive: true,
           onSelect: () => setConfirmUnlink({ id: parent.id, name: parent.name }),
           ...paused,
         },

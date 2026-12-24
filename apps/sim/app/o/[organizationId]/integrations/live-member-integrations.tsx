@@ -7,6 +7,7 @@ import { DetailsPage } from '@/components/details-header/details-header'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import { QueryLoadError, ResourceNoResults } from '@/components/resource-states'
 import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
+import { countLabel } from '@/lib/core/utils/count-label'
 import {
   type MemberIntegration,
   memberIntegrationEntries,
@@ -53,18 +54,18 @@ function isConnected(entry: MemberIntegration) {
   return entry.accounts.length > 0 || entry.managed === true
 }
 
-/** A connected app's second line: who holds the access, or how many accounts the member has. */
-/** Account count, then what still needs doing ("1 account · Reconnect needed"), like Available rows. */
+/** Who holds the access, then what still needs doing ("1 account · Reconnect needed"), like Available rows. */
 function connectedDetail(entry: MemberIntegration) {
-  if (entry.managed) return 'Organization managed'
-  const count = entry.accounts.length === 1 ? '1 account' : `${entry.accounts.length} accounts`
+  const holder = entry.managed
+    ? 'Organization managed'
+    : countLabel(entry.accounts.length, 'account')
   const status =
     !entry.ready && entry.availability
       ? entry.availability
       : needsReconnect(entry)
         ? 'Reconnect needed'
         : undefined
-  return status ? `${count} · ${status}` : count
+  return status ? `${holder} · ${status}` : holder
 }
 
 function needsReconnect(entry: MemberIntegration) {

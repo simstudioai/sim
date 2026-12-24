@@ -922,12 +922,11 @@ function FilesContent() {
     visibleRowIds,
     isKeyboardBlocked: () =>
       Boolean(fileIdFromRoute) ||
-      !canEdit ||
       listRename.editingId !== null ||
       showDeleteConfirm ||
       Boolean(extractTargetId) ||
       Boolean(shareFileId),
-    onDeleteSelected: () => handleBulkDelete(),
+    onDeleteSelected: canEdit ? () => handleBulkDelete() : undefined,
   })
 
   const { folderIds: selectedFolderIds, resourceIds: selectedFileIds } = useMemo(

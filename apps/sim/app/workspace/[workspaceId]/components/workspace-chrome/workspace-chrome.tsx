@@ -522,7 +522,6 @@ export function WorkspaceChrome({
                affordance; when it isn't (expanded, or web), the tooltip behaves
                exactly as before. Stable across a hover, so no remount mid-gesture. */
             enabled={!peekEnabled}
-            side='bottom'
             shortcut={formatShortcut('B')}
           >
             <button
