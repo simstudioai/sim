@@ -187,7 +187,7 @@ export async function openLiveAccountSession(
     return createManagedSearchMcpClient(owner, userId, account.id, provider, signal, {
       searches: input.searches,
       // Their arguments don't depend on the advertised schemas, and their adapters check every field used.
-      callWhileListing: provider === 'lucid' || provider === 'zoom',
+      callWhileListing: provider === 'hex' || provider === 'lucid' || provider === 'zoom',
     })
   }
   const memberPolicy = livePolicyFor(input.policies, provider)
