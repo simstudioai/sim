@@ -102,7 +102,7 @@
  *   and in UI modules, a copy prop (`title`, `label`, `description`, `fallback`, `disabledReason`,
  *   `placeholder`, `aria-label`, as a JSX attribute or object key) or JSX text that opens
  *   `Failed to` / `Could not` / `Unable to`, a placeholder that opens `Enter `, `Select a `,
- *   `Select an ` or `Choose ` (a picker reads `Select {noun}`), or opens `Search` without being
+ *   `Select an `, `Select the ` or `Choose ` (a picker reads `Select {noun}`), or opens `Search` without being
  *   `Search {noun}…`, a `title` that ends in `?`, and `Copied!`.
  * - `clipboard-direct`: an `apps/sim` module (outside `scripts/`) writes with
  *   `navigator.clipboard.writeText`/`write` instead of emcn's `writeTextToClipboard` /
@@ -1470,7 +1470,7 @@ function findUiCopy(file: string, program: Node, uiModule: boolean): Violation[]
   const checkCopy = (node: Node, prop: string, text: string) => {
     if (FAILURE_WORDING.test(text)) flag(node, `${prop} '${text}' → Couldn't …`)
     if (prop === 'placeholder' && /^Enter /.test(text)) flag(node, `placeholder '${text}'`)
-    if (prop === 'placeholder' && /^(?:Select an? |Choose )/.test(text)) {
+    if (prop === 'placeholder' && /^(?:Select (?:an?|the) |Choose )/.test(text)) {
       flag(node, `placeholder '${text}' → Select {noun}`)
     }
     if (prop === 'placeholder' && /^Search\b/.test(text) && !/^Search \S.*…$/.test(text)) {

@@ -888,8 +888,9 @@ describe('ui-copy', () => {
       "const i = <ChipCombobox placeholder='Select a workflow' />",
       "const j = { placeholder: 'Select an option' }",
       "const k = <ChipDropdown placeholder='Choose a region' />",
+      "const l = <ChipModalField placeholder='Select the Slack workspace' />",
     ].join('\n')
-    expect(lines(COMPONENT, source, 'ui-copy')).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
+    expect(lines(COMPONENT, source, 'ui-copy')).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
   })
 
   it('leaves the documented forms, log and error text, and non-UI modules alone', () => {
