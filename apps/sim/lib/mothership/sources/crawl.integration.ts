@@ -77,11 +77,16 @@ vi.mock('@/lib/core/rate-limiter/provider-capacity', async (importOriginal) => {
   }
 })
 
+import { processOutboxEventById } from '@/lib/core/outbox/service'
 import type { SourceItem } from '@/lib/mothership/generated/memory-sources'
-import { listDueAccounts } from '@/lib/mothership/sources/access-sync'
+import { listDueAccounts, syncAccountAccess } from '@/lib/mothership/sources/access-sync'
 import { sweepAccounts, withdrawAccount } from '@/lib/mothership/sources/accounts'
 import { FakeConfluence } from '@/lib/mothership/sources/confluence.test-helpers'
-import { enqueueSourceDelivery, inRequests } from '@/lib/mothership/sources/delivery'
+import {
+  enqueueSourceDelivery,
+  inRequests,
+  sourceDeliveryOutboxHandlers,
+} from '@/lib/mothership/sources/delivery'
 import { saveDocument } from '@/lib/mothership/sources/document-refresh'
 import { FakeDrive } from '@/lib/mothership/sources/drive.test-helpers'
 import {
@@ -759,6 +764,34 @@ describe('vouching for an account', () => {
     await list(ada)
     expect(memory.freshUntil(ada.token)).toBe(await vouchable(ada))
     expect(memory.placesOf(ada.token)).toEqual(['#general'])
+  })
+
+  it('vouches nothing by a listing from before a withdrawal, delivered once the account is listed again', async () => {
+    const ada = await addSlack()
+    slack.add({ id: 'C1', name: 'general' })
+    await list(ada)
+    /** A listing whose delivery still waits when the account is withdrawn. */
+    await db
+      .update(assistantSourceAccount)
+      .set({ nextSyncAt: new Date(0) })
+      .where(eq(assistantSourceAccount.id, ada.accountId))
+    await syncAccountAccess(ada.accountId)
+    const [row] = await db
+      .select()
+      .from(assistantSourceAccount)
+      .where(eq(assistantSourceAccount.id, ada.accountId))
+    await db.transaction((tx) => withdrawAccount(tx, row, 'paused'))
+    const [forget] = await db
+      .select({ id: outboxEvent.id })
+      .from(outboxEvent)
+      .where(sql`${outboxEvent.payload} ->> 'kind' = 'forget'`)
+    await processOutboxEventById(forget.id, sourceDeliveryOutboxHandlers)
+    const sent = memory.requests.length
+    await list(ada)
+    const vouched = memory.requests
+      .slice(sent)
+      .flatMap(({ items }) => items.flatMap((item) => (item.action === 'fresh' ? item.until : [])))
+    expect(vouched).toEqual([await vouchable(ada)])
   })
 })
 
@@ -2398,7 +2431,7 @@ describe('delivering to the memory service', () => {
     expect(memory.readableBy(ada.token)).toEqual({})
   })
 
-  it('keeps the parts a worker that took a document over saved, when a late save is refused', async () => {
+  it('keeps the parts another worker counted when a save is refused, whichever of them holds the document', async () => {
     const ada = await addLinear()
     linear.addTeam({ id: 'eng', name: 'Engineering' })
     const issue = linear.addIssue({ team: 'eng', title: 'Lunch', description: 'Friday?' })
@@ -2408,14 +2441,15 @@ describe('delivering to the memory service', () => {
       .select({ id: assistantSourceItem.id })
       .from(assistantSourceItem)
       .where(eq(assistantSourceItem.externalId, issue.id))
-    /** One worker's hold runs out while it reads, and another takes the issue over and saves it. */
+    /** One worker's hold runs out while it reads, another takes the issue over, and three parts are counted. */
     const late = await claimItem(id)
     if (!late) throw new Error('The issue could not be claimed')
     await db
       .update(assistantSourceItem)
       .set({ leaseExpiresAt: new Date(0) })
       .where(eq(assistantSourceItem.id, id))
-    expect(await claimItem(id)).toBeDefined()
+    const current = await claimItem(id)
+    if (!current) throw new Error('The issue could not be taken over')
     await db
       .update(assistantSourceItem)
       .set({ deliveredParts: 3 })
@@ -2435,14 +2469,22 @@ describe('delivering to the memory service', () => {
       content: 'Friday? '.repeat(20_000),
       activeAt: new Date(0),
     }
+    const partsOnRecord = async () => {
+      const [after] = await db
+        .select({ deliveredParts: assistantSourceItem.deliveredParts })
+        .from(assistantSourceItem)
+        .where(eq(assistantSourceItem.id, id))
+      return after.deliveredParts
+    }
     await expect(
       saveDocument(provider, late, longer, observers, new Date().toISOString())
     ).rejects.toMatchObject({ status: 400 })
-    const [after] = await db
-      .select({ deliveredParts: assistantSourceItem.deliveredParts })
-      .from(assistantSourceItem)
-      .where(eq(assistantSourceItem.id, id))
-    expect(after.deliveredParts).toBe(3)
+    expect(await partsOnRecord()).toBe(3)
+    /** Nor does the worker holding it put back over parts the late worker counted meanwhile. */
+    await expect(
+      saveDocument(provider, current, longer, observers, new Date().toISOString())
+    ).rejects.toMatchObject({ status: 400 })
+    expect(await partsOnRecord()).toBe(3)
   })
 
   it('sends again what the memory left out of its answer', async () => {

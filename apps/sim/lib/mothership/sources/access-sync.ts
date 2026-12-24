@@ -122,8 +122,10 @@ const CLOSE_TO_LAPSING_MS = 6 * HOUR_MS
 /**
  * Logs how close the accounts are to their evidence running out, past which what only they reach is
  * shown to nobody: how many still count, how many of those run out within
- * {@link CLOSE_TO_LAPSING_MS}, how many ran out, how many wait for their first listing, and the least
- * time any that counts has left. One listed as often as it should be never comes close.
+ * {@link CLOSE_TO_LAPSING_MS}, how many ran out, how many have not begun their first listing, and
+ * the least time any that counts has left. One part-way through its first listing counts already,
+ * though nothing vouches for it until that listing ends. One listed as often as it should be never
+ * comes close.
  */
 export async function reportFreshness(): Promise<void> {
   const now = Date.now()

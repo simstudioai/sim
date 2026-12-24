@@ -4,7 +4,7 @@ import { createLogger } from '@sim/logger'
 import { describeError } from '@sim/utils/errors'
 import { randomInt } from '@sim/utils/random'
 import { sanitizeForJsonb, truncateAtCodePoint } from '@sim/utils/string'
-import { eq, sql } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import type { SourceItem } from '@/lib/mothership/generated/memory-sources'
 import {
   accessHash,
@@ -341,10 +341,20 @@ export async function saveDocument(
       async (error: unknown) => {
         /**
          * Refused outright, the first request left nothing there to take away. Put back only while
-         * this worker holds the item: one that took it over since may have saved parts of its own.
+         * this worker holds the item and the count is its own: another worker may have counted
+         * parts of its own since, one that took the item over or one whose hold ran out.
          */
         if (index === 0 && isRaised && isRefusalOfItems(error))
-          await recordChanges(row, { deliveredParts: row.deliveredParts })
+          await db
+            .update(assistantSourceItem)
+            .set({ deliveredParts: row.deliveredParts })
+            .where(
+              and(
+                eq(assistantSourceItem.id, row.id),
+                eq(assistantSourceItem.leaseToken, row.leaseToken ?? ''),
+                eq(assistantSourceItem.deliveredParts, parts.length)
+              )
+            )
         throw error
       }
     )

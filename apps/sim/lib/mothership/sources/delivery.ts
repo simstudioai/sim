@@ -393,8 +393,8 @@ const nodeOf = (place: Place) => ({
  * Tells the assistant it may rely on what the account was listed to have for as long as that
  * listing's evidence lasts, so the account stops counting by itself when its listings do, and holds
  * back no other. A `fresh` carries no time to be put in order by, so it goes only while this listing
- * is still the account's latest confirmation: withdrawn since, the account's forget takes back what
- * it vouched for, and only a listing after that may vouch for it again.
+ * is still the account's latest confirmation: a delivery from before the account was withdrawn, or
+ * listed again, vouches for nothing.
  */
 async function vouchFor(
   {
