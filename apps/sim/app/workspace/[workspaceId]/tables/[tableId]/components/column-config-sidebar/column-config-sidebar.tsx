@@ -308,7 +308,6 @@ function ColumnConfigBody({
                   )}
                   value={typeInput}
                   onChange={setTypeInput}
-                  placeholder='Select type'
                   align='start'
                   fullWidth
                 />

@@ -348,7 +348,7 @@ export function BaseTagsModal({ open, onOpenChange, knowledgeBaseId }: BaseTagsM
                     flush
                     error={
                       !hasAvailableSlots(createTagForm.fieldType)
-                        ? 'Tag limit reached for this type. Select another type.'
+                        ? 'Tag limit reached for this type. Select another type'
                         : undefined
                     }
                   >
@@ -364,7 +364,6 @@ export function BaseTagsModal({ open, onOpenChange, knowledgeBaseId }: BaseTagsM
                         onChange={(value) =>
                           setCreateTagForm({ ...createTagForm, fieldType: value })
                         }
-                        placeholder='Select type'
                       />
                     )}
                   </ChipModalField>

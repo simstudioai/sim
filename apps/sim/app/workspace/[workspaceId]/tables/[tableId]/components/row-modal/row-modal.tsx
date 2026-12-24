@@ -417,7 +417,6 @@ function ColumnField({ column, value, timeZone, onChange }: ColumnFieldProps) {
             const [day, time] = picked.split('T')
             onChange(valueFromParts(day, time ?? null))
           }}
-          placeholder='Select date'
           fullWidth
         />
       </ChipModalField>

@@ -3765,13 +3765,13 @@ function buildStressQueues(
     },
     {
       area: 'state',
-      page: 'dialog-edit-knowledge-base',
+      page: 'dialog-rename-knowledge-base',
       path: `${ws}/knowledge`,
       ready: rowsReady,
       act: async (page) => {
         await rightClickFirstRow(page)
         await chooseMenuItem(page, 'Rename')
-        await expect(page.getByRole('dialog', { name: 'Edit knowledge base' })).toBeVisible()
+        await expect(page.getByRole('dialog', { name: 'Rename knowledge base' })).toBeVisible()
       },
     },
     {

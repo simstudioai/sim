@@ -101,7 +101,7 @@ export const EditKnowledgeBaseModal = memo(function EditKnowledgeBaseModal({
       onOpenChange(false)
     } catch (err) {
       logger.error('Error updating knowledge base:', err)
-      setError(getErrorMessage(err, "Couldn't save knowledge base. Try again."))
+      setError(getErrorMessage(err, "Couldn't save knowledge base"))
     } finally {
       setIsSubmitting(false)
     }
@@ -111,8 +111,8 @@ export const EditKnowledgeBaseModal = memo(function EditKnowledgeBaseModal({
   const isDirty = name !== initialName || description !== initialDescription
 
   return (
-    <ChipModal open={open} onOpenChange={onOpenChange} srTitle='Edit knowledge base'>
-      <ChipModalHeader onClose={() => onOpenChange(false)}>Edit knowledge base</ChipModalHeader>
+    <ChipModal open={open} onOpenChange={onOpenChange} srTitle='Rename knowledge base'>
+      <ChipModalHeader onClose={() => onOpenChange(false)}>Rename knowledge base</ChipModalHeader>
       <ChipModalBody>
         <ChipModalField
           type='input'

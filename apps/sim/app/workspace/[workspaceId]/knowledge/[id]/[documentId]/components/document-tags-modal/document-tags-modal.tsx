@@ -461,7 +461,6 @@ export function DocumentTagsModal({
                 align='start'
                 fullWidth
                 onChange={(value) => setEditTagForm({ ...editTagForm, value })}
-                placeholder='Select value'
               />
             ) : editTagForm.fieldType === 'number' ? (
               <ChipInput
@@ -480,7 +479,6 @@ export function DocumentTagsModal({
               <ChipDatePicker
                 value={editTagForm.value || undefined}
                 onChange={(value) => setEditTagForm({ ...editTagForm, value })}
-                placeholder='Select date'
                 fullWidth
               />
             ) : (
@@ -496,7 +494,7 @@ export function DocumentTagsModal({
 
         {creating && tagLimitReached && (
           <Badge variant='amber' dot className='max-w-full'>
-            Tag limit reached. You can only use existing tags.
+            Tag limit reached. You can only use existing tags
           </Badge>
         )}
 
