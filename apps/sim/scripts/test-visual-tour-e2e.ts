@@ -63,8 +63,10 @@ import { requestOnOwnConnection } from '@/scripts/e2e-api-request'
  * The pages tour also captures every list page empty, as the owner of an organization and a
  * workspace with nothing in them, and the record pages (a knowledge base, a document with and
  * without chunks, a table without rows, a Files folder with and without a file, a meeting),
- * account settings, and the Desktop and Browser settings in a lane that opens every page as Sim
- * Desktop does. Captures are named `<area>-<page>-<state>-<theme>-<width>`.
+ * account settings, the Desktop and Browser settings in a lane that opens every page as Sim
+ * Desktop does, and the workflow editor's states (a block in the Editor tab, the block and canvas
+ * menus, Variables, the test chat, the deploy dialog, the terminal after a run, and the canvas and
+ * its panel on a phone). Captures are named `<area>-<page>-<state>-<theme>-<width>`.
  *
  * VISUAL_TOUR_E2E_BUDGET_MS (default 9 minutes, 10 for the stress tour) bounds the tour; pages past
  * it are skipped, which fails the run for a required page.
@@ -2330,6 +2332,101 @@ function inState(state: string, steps: Step[]): Step[] {
 }
 
 /**
+ * The workflow editor's states on the seeded three-block workflow: a block in the Editor tab, the
+ * block and canvas menus, Variables, the test chat, the deploy dialog and the terminal after a run,
+ * with a phone pass over the canvas and its panel. Nothing without the seeded workflow.
+ */
+function workflowEditorSteps(editorWorkflowId: string | undefined): {
+  desktop: Step[]
+  phone: Step[]
+} {
+  if (!editorWorkflowId) return { desktop: [], phone: [] }
+  const path = `${ws}/w/${editorWorkflowId}`
+  const panel = (page: Page) =>
+    page.getByRole('complementary', { name: 'Workflow panel', exact: true })
+  const block = (page: Page) =>
+    page.locator('.react-flow__node').filter({ hasText: 'Score ticket' })
+  const ready = async (page: Page) => {
+    await expect(panel(page)).toBeVisible({ timeout: 90_000 })
+    await expect(block(page)).toBeVisible({ timeout: 60_000 })
+  }
+  const menuOpen = (page: Page) =>
+    expect(page.getByRole('menu').filter({ visible: true }).first()).toBeVisible()
+  const step = (page: string, act: Step['act'], extra: Partial<Step> = {}): Step => ({
+    area: 'workspace',
+    page,
+    state: 'data',
+    path,
+    ready,
+    act,
+    ...extra,
+  })
+  return {
+    desktop: [
+      step('workflow-editor-block', async (page) => {
+        await block(page).click()
+        await expect(panel(page).getByRole('radio', { name: 'Editor', exact: true })).toBeChecked()
+      }),
+      step('workflow-editor-block-menu', async (page) => {
+        await block(page).click({ button: 'right' })
+        await menuOpen(page)
+      }),
+      step('workflow-editor-canvas-menu', async (page) => {
+        await page
+          .locator('.react-flow__pane')
+          .click({ button: 'right', position: { x: 24, y: 24 } })
+        await menuOpen(page)
+      }),
+      step('workflow-editor-variables', async (page) => {
+        await panel(page).getByRole('button', { name: 'Open variables', exact: true }).click()
+        await expect(page.getByRole('button', { name: 'Close variables panel' })).toBeVisible()
+      }),
+      step('workflow-editor-deploy', async (page) => {
+        await panel(page).getByRole('button', { name: 'Deploy', exact: true }).click()
+        await expect(page.getByRole('dialog').filter({ visible: true }).first()).toBeVisible()
+      }),
+      // Late: a run writes a log the other lanes' Logs captures could pick up.
+      step(
+        'workflow-editor-terminal',
+        async (page) => {
+          await panel(page).getByRole('button', { name: 'Run', exact: true }).click()
+          await expect(page.getByRole('button', { name: 'Clear console' })).toBeVisible({
+            timeout: 60_000,
+          })
+        },
+        // The run depends on the deployment's code sandbox; a failed run still shows its logs.
+        { optional: true, expectedServerErrors: /\/api\/workflows\/[^/]+\/execute/ }
+      ),
+      // After the run: the open test chat persists into the steps after it.
+      step('workflow-editor-test-chat', async (page) => {
+        await panel(page).getByRole('button', { name: 'Open test chat', exact: true }).click()
+        await expect(page.getByRole('dialog', { name: 'Chat', exact: true })).toBeVisible()
+      }),
+    ],
+    phone: [
+      {
+        area: 'workspace',
+        page: 'workflow-editor-canvas',
+        state: 'data',
+        path,
+        ready: (page) => expect(block(page)).toBeVisible({ timeout: 90_000 }),
+      },
+      {
+        area: 'workspace',
+        page: 'workflow-editor-panel',
+        state: 'data',
+        path,
+        ready: (page) => expect(block(page)).toBeVisible({ timeout: 90_000 }),
+        act: async (page) => {
+          await page.getByRole('button', { name: 'Workflow', exact: true }).click()
+          await expect(panel(page)).toBeInViewport()
+        },
+      },
+    ],
+  }
+}
+
+/**
  * Every workspace and organization list page in a workspace and organization with nothing in
  * them, as their owner sees them. Where the empty line is certain, the capture waits for it.
  */
@@ -2726,6 +2823,8 @@ function buildSteps(editorWorkflowId: string | undefined) {
     },
   ]
 
+  const editorStates = workflowEditorSteps(editorWorkflowId)
+
   /** Record pages, account settings and the pages the first tour missed, with their data. */
   const records: Step[] = [
     {
@@ -2822,6 +2921,7 @@ function buildSteps(editorWorkflowId: string | undefined) {
     workspace[1],
     { area: 'settings', page: 'general', path: `${ws}/settings/general` },
     organization[0],
+    ...editorStates.phone,
   ]
 
   const signedOut: Step[] = [
@@ -2922,6 +3022,7 @@ function buildSteps(editorWorkflowId: string | undefined) {
     signedOut,
     standalone,
     desktop,
+    editor: editorStates.desktop,
   }
 }
 
@@ -3828,6 +3929,7 @@ async function runPagesTour(
       (async () => {
         await runSteps({ theme, width: 1440, cookie }, steps.settings)
         await runSteps({ theme, width: 1440, cookie, desktop: true }, steps.desktop)
+        await runSteps({ theme, width: 1440, cookie }, steps.editor)
       })(),
       (async () => {
         await runSteps({ theme, width: 1440, cookie: emptyOwnerCookie }, steps.empty)
