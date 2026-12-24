@@ -293,36 +293,37 @@ export function UsageMonitoring({
             disabled: isExporting,
           },
         ]}
-      >
-        <div className='flex flex-wrap items-center justify-between gap-2'>
-          <div className='max-w-full overflow-x-auto'>
-            <ChipTabs
-              aria-label='Insights views'
-              options={TABS}
-              value={tab}
-              onChange={(value) =>
-                void setState({
-                  tab: value,
-                  workspace: null,
-                  expanded: null,
-                })
-              }
+        tabs={
+          <div className='flex flex-wrap items-center justify-between gap-2'>
+            <div className='max-w-full overflow-x-auto'>
+              <ChipTabs
+                aria-label='Insights views'
+                options={TABS}
+                value={tab}
+                onChange={(value) =>
+                  void setState({
+                    tab: value,
+                    workspace: null,
+                    expanded: null,
+                  })
+                }
+              />
+            </div>
+            {/** Calendar-day bounds stay date-only; the server makes the end exclusive. */}
+            <DateRangeFilter
+              options={PERIOD_OPTIONS}
+              customValue='custom'
+              value={preset}
+              variant='ghost'
+              startDate={startDate ?? undefined}
+              endDate={endDate ?? undefined}
+              align='end'
+              onPresetChange={handlePeriodChange}
+              onRangeChange={handleDateRangeApply}
             />
           </div>
-          {/** Calendar-day bounds stay date-only; the server makes the end exclusive. */}
-          <DateRangeFilter
-            options={PERIOD_OPTIONS}
-            customValue='custom'
-            value={preset}
-            variant='ghost'
-            startDate={startDate ?? undefined}
-            endDate={endDate ?? undefined}
-            align='end'
-            onPresetChange={handlePeriodChange}
-            onRangeChange={handleDateRangeApply}
-          />
-        </div>
-
+        }
+      >
         {isOverview ? (
           <>
             {!overview.isLoading && (

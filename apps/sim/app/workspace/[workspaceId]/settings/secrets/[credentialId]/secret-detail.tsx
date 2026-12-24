@@ -207,14 +207,16 @@ export function SecretDetail({ workspaceId, credentialId }: SecretDetailProps) {
           },
         }}
         title={`${credential.envKey || credential.displayName} usage`}
+        tabs={
+          <ChipTabs
+            aria-label='Secret usage views'
+            options={SECRET_USAGE_TABS}
+            value={usageTab}
+            onChange={(value) => void setUsageTab(value)}
+          />
+        }
       >
         {loadErrorState}
-        <ChipTabs
-          aria-label='Secret usage views'
-          options={SECRET_USAGE_TABS}
-          value={usageTab}
-          onChange={(value) => void setUsageTab(value)}
-        />
         {usageTab === 'references' ? (
           <SecretReferencesPanel
             workspaceId={workspaceId}
