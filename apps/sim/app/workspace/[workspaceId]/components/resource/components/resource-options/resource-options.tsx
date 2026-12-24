@@ -131,12 +131,6 @@ interface ResourceOptionsProps {
    */
   actions?: SettingsAction[]
   /**
-   * The bar's own page gutter and spacing. Off inside a reading column, whose gutter and gap
-   * already place it.
-   * @default true
-   */
-  inset?: boolean
-  /**
    * Holds the bar still but unusable while the record it works on is still being read, so it
    * paints from the first frame without acting on nothing.
    */
@@ -152,7 +146,6 @@ export const ResourceOptions = memo(function ResourceOptions({
   asideEnd,
   trailing,
   actions,
-  inset = true,
   inert = false,
 }: ResourceOptionsProps) {
   /**
@@ -176,10 +169,7 @@ export const ResourceOptions = memo(function ResourceOptions({
   return (
     <div
       inert={inert}
-      className={cn(
-        '@container/options shrink-0',
-        inset && 'px-4 pb-4 first:pt-2.5 md:px-page-inline'
-      )}
+      className='@container/options shrink-0 px-4 pb-4 first:pt-2.5 md:px-page-inline'
     >
       <div className='flex flex-wrap items-center gap-x-2 gap-y-2 @4xl/options:flex-nowrap'>
         {/* On a phone a bar with page actions gives the search its own row, so the field keeps
