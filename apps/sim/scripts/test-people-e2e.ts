@@ -748,9 +748,10 @@ async function run() {
             .addCookies([
               { name: 'better-auth.session_token', value: lead.cookie, url: baseUrl.origin },
             ])
+          // A phone opens on the viewer, framed to read, with no card covering the chart.
           await mobile.goto(new URL(path, baseUrl).href, { waitUntil: 'domcontentloaded' })
-          await cardShows(mobile, 'Maya Chen')
-          await cardOf(mobile).getByRole('button', { name: 'Close' }).tap()
+          await expect(inChart(mobile, 'Maya Chen')).toBeVisible()
+          await expect(cardOf(mobile)).toHaveCount(0)
           for (const width of [390, 320]) {
             await mobile.setViewportSize({ width, height: 844 })
             await expect(inChart(mobile, 'Maya Chen')).toBeVisible()

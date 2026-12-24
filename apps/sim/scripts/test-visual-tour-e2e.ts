@@ -3505,7 +3505,16 @@ function buildStressQueues(
       path: `${ws}/settings/secrets`,
       ready: shows('SERVICE_TOKEN_001'),
     },
-    { area: 'org', page: 'people', path: `${org}/people`, ready: shows('Teammate 006') },
+    // A phone opens on the viewer's own team, so the ready check is anyone drawn in the chart.
+    {
+      area: 'org',
+      page: 'people',
+      path: `${org}/people`,
+      ready: (page) =>
+        expect(
+          page.getByRole('region', { name: 'Org chart' }).getByRole('button').first()
+        ).toBeVisible(),
+    },
     {
       area: 'org',
       page: 'people-search',
