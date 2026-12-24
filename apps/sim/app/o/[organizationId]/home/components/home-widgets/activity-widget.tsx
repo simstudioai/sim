@@ -63,7 +63,7 @@ export function ActivityWidget({ organizationId }: ActivityWidgetProps) {
           variant='ghost'
           align='end'
           matchTriggerWidth={false}
-          aria-label='Range'
+          aria-label='Time range'
           options={RANGE_OPTIONS}
           value={String(range)}
           onChange={(value) => {
