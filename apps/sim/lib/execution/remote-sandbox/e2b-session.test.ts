@@ -653,6 +653,54 @@ describe('E2B session recovery', () => {
       stderr: 'slow frame\n',
     })
   })
+  it('creates the output directory through the launcher and returns the listing its receipt carries', async () => {
+    const sandbox = await sessionSandbox('created')
+    if (!sandbox) throw new Error('Missing sandbox')
+    runCommand.mockResolvedValueOnce({
+      pid: 1,
+      wait: async () => ({ stdout: 'done', stderr: '', exitCode: 0 }),
+    })
+    stopCommand.mockResolvedValueOnce({
+      stdout: JSON.stringify({ settled: true, outputs: [['report.csv', 'f', 1]] }),
+      stderr: '',
+      exitCode: 0,
+    })
+    const result = await sandbox.runCommand('work', {
+      timeoutMs: 1000,
+      outputDirectory: '/tmp/sim/outputs/call-x',
+    })
+    expect(runCommand.mock.calls[0]?.[0]).toContain(
+      ` '${Buffer.from('/tmp/sim/outputs/call-x').toString('base64')}'`
+    )
+    expect(result).toMatchObject({ stdout: 'done', exitCode: 0 })
+    expect(result.outputListing).toEqual([
+      {
+        path: '/tmp/sim/outputs/call-x/report.csv',
+        relativePath: 'report.csv',
+        kind: 'file',
+        size: 1,
+      },
+    ])
+    expect(writeFile).not.toHaveBeenCalled()
+  })
+
+  it('fails a command whose launcher could not create its output directory', async () => {
+    const sandbox = await sessionSandbox('created')
+    if (!sandbox) throw new Error('Missing sandbox')
+    runCommand.mockResolvedValueOnce({
+      pid: 1,
+      wait: async () => ({ stdout: '', stderr: '', exitCode: 125 }),
+    })
+    stopCommand.mockResolvedValueOnce({
+      stdout: '{"settled": true, "cli": null, "output": "failed"}',
+      stderr: '',
+      exitCode: 0,
+    })
+    await expect(
+      sandbox.runCommand('work', { timeoutMs: 1000, outputDirectory: '/tmp/sim/outputs/call-x' })
+    ).rejects.toThrow('Failed to create the sandbox output directory')
+  })
+
   describe('when an abort lands before E2B replies', () => {
     /** Streams one chunk, then the abort lands while the command waits on E2B. */
     function abortWhileWaiting(controller: AbortController, reason: Error): void {

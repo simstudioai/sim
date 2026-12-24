@@ -1,3 +1,4 @@
+import { OUTPUT_LISTING_PYTHON } from '@/lib/execution/remote-sandbox/output-listing'
 import { SESSION_CLI_CHECK_SCRIPT } from '@/lib/execution/remote-sandbox/session-cli'
 import type { SessionCliVerification } from '@/lib/execution/remote-sandbox/types'
 
@@ -21,6 +22,11 @@ export interface SessionProcessIdentity {
  * namespace while it runs; the closed tombstone is re-read before the command starts. The isolated
  * interpreter ignores the user's environment and site packages, which the user can edit. A
  * mismatch starts nothing and is reported on the Stop receipt.
+ *
+ * Given an output directory (see `output-listing.ts`), PID 1 creates it as the command's user before
+ * starting the command; a failure starts nothing. Once the command exits, PID 1 kills whatever the
+ * command left running in its namespace, as its own exit would, so nothing writes after the
+ * listing it then records; the Stop receipt reports both.
  */
 const PROCESS_RUNTIME = `import base64, contextlib, fcntl, json, os, pathlib, pwd, re, select, signal, subprocess, sys, tempfile
 CLI_CHECK = base64.b64decode('${Buffer.from(SESSION_CLI_CHECK_SCRIPT).toString('base64')}').decode()
@@ -57,7 +63,7 @@ def locked():
 
 def start_ticks(status):
     return status.rsplit(')', 1)[1].split()[19]
-
+${OUTPUT_LISTING_PYTHON}
 if action == 'run':
     descriptor = os.pidfd_open(os.getpid())
     try:
@@ -75,7 +81,8 @@ if action == 'run':
 elif action == 'init':
     if os.getpid() != 1:
         raise RuntimeError('Command requires its own PID namespace')
-    parent_proc = int(sys.argv[6])
+    outputs = None if sys.argv[6] == '-' else base64.b64decode(sys.argv[6]).decode()
+    parent_proc = int(sys.argv[7])
     with locked() as state:
         if state.get('closed'):
             sys.exit(125)
@@ -106,11 +113,17 @@ elif action == 'init':
             checked = None
         if checked != 0:
             refusal = 'stale' if checked == 10 else 'failed'
+    output_failed = bool(outputs and not refusal and not make_output_directory(
+        outputs, entering(pwd.getpwnam(sys.argv[4]))))
     with locked() as state:
         if state.get('closed'):
             sys.exit(125)
         if refusal:
             state['cli'] = refusal
+            save(state)
+            sys.exit(125)
+        if output_failed:
+            state['output'] = 'failed'
             save(state)
             sys.exit(125)
         owner = pwd.getpwnam(sys.argv[4])
@@ -123,6 +136,22 @@ elif action == 'init':
             child.returncode = os.waitstatus_to_exitcode(waited_status)
             break
     status = child.returncode
+    listed = None
+    if outputs:
+        try:
+            os.kill(-1, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        while True:
+            try:
+                os.waitpid(-1, 0)
+            except ChildProcessError:
+                break
+        listed = list_outputs(outputs)
+    if listed is not None:
+        with locked() as state:
+            state['outputs'] = listed
+            save(state)
     sys.exit(status if status >= 0 else 128 - status)
 elif action == 'stop':
     with locked() as state:
@@ -152,7 +181,8 @@ elif action == 'stop':
                             raise RuntimeError('Command namespace exit is unconfirmed')
                 finally:
                     os.close(descriptor)
-    print(json.dumps({'settled': True, 'cli': state.get('cli')}))
+    print(json.dumps({'settled': True, 'cli': state.get('cli'), 'output': state.get('output'),
+        'outputs': state.get('outputs')}))
 else:
     raise ValueError('Invalid command action')
 `
@@ -171,10 +201,12 @@ export function sessionProcessCommand(
   identity: string,
   command: string,
   rootUser = false,
-  verifyCli?: SessionCliVerification
+  verifyCli?: SessionCliVerification,
+  outputDirectory?: string
 ): string {
   const verification = verifyCli ? Buffer.from(JSON.stringify(verifyCli)).toString('base64') : '-'
-  return `${PROCESS_LAUNCHER} run ${commandIdentity(identity)} '${Buffer.from(command).toString('base64')}' ${rootUser ? 'root' : 'user'} '${verification}'`
+  const outputs = outputDirectory ? Buffer.from(outputDirectory).toString('base64') : '-'
+  return `${PROCESS_LAUNCHER} run ${commandIdentity(identity)} '${Buffer.from(command).toString('base64')}' ${rootUser ? 'root' : 'user'} '${verification}' '${outputs}'`
 }
 
 /** Safe before launch as well as after a lost launch reply: the tombstone prevents future work. */
