@@ -1478,6 +1478,8 @@ function TablesContent() {
         onMove={hasEditRole ? handleMoveTableFromMenu : undefined}
         moveOptions={hasEditRole ? activeMoveOptions : undefined}
         editPausedReason={editPausedReason}
+        locks={activeTable?.locks}
+        rowCount={activeTable?.rowCount}
         selectedCount={selectedRowIds.size}
       />
 
