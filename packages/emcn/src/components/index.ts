@@ -108,6 +108,7 @@ export { Input } from './input/input'
 export { Label } from './label/label'
 export { Lightbox } from './lightbox/lightbox'
 export {
+  modalScrimClass,
   NATIVE_SURFACE_OCCLUSION_PREPARE_EVENT,
   type NativeSurfaceOcclusionPrepareDetail,
   useInsideModal,

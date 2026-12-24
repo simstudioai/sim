@@ -15,6 +15,7 @@ import {
 import {
   Button,
   cn,
+  modalScrimClass,
   Spinner,
   toast,
   useNativeSurfaceOcclusionReady,
@@ -282,6 +283,7 @@ function SearchModalContent({
           name: 'Secrets',
           icon: Key,
           href: `/workspace/${workspaceId}/settings/secrets`,
+          hidden: permissionConfig.hideSecretsTab,
         },
         { id: 'help', name: 'Help', icon: HelpCircle, onClick: openHelpModal },
         { id: 'settings', name: 'Settings', icon: Settings, onClick: navigateToSettings },
@@ -293,6 +295,7 @@ function SearchModalContent({
       openHelpModal,
       navigateToSettings,
       permissionConfig.hideIntegrationsTab,
+      permissionConfig.hideSecretsTab,
     ]
   )
 
@@ -1514,7 +1517,8 @@ export function SearchDialog({
     <>
       <div
         className={cn(
-          'fixed inset-0 z-[var(--z-modal)] bg-[var(--scrim)] transition-opacity duration-100',
+          modalScrimClass,
+          'transition-opacity duration-100',
           visuallyOpen ? 'opacity-100' : 'opacity-0'
         )}
         onClick={() => onOpenChange(false)}
@@ -1529,7 +1533,7 @@ export function SearchDialog({
         aria-hidden={!visuallyOpen}
         aria-label='Search'
         className={cn(
-          'fixed top-[15%] z-[var(--z-modal)] w-[calc(100%-32px)] max-w-chat -translate-x-1/2 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface-popup)] shadow-medium',
+          'fixed top-[15%] z-[var(--z-modal)] w-[calc(100%-32px)] max-w-chat -translate-x-1/2 overflow-hidden rounded-2xl border border-[var(--border-control)] bg-[var(--surface-popup)] shadow-overlay',
           visuallyOpen ? 'visible opacity-100' : 'invisible opacity-0'
         )}
         style={{
