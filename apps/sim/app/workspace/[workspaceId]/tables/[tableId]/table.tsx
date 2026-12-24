@@ -1408,15 +1408,16 @@ export function Table({
   const insertLocked = tableData?.locks.insertLocked ?? false
   const pageActions = useMemo(
     (): SettingsAction[] =>
-      hasEditRole && tableAvailable
+      hasEditRole
         ? [
             {
               label: 'Import CSV',
               icon: Upload,
               onSelect: onRequestImportCsv,
-              // An import always inserts, so the insert lock disables it outright rather than
-              // letting the dialog run to a server-side 423.
-              disabled: Boolean(editPausedReason) || insertLocked,
+              // Drawn while the table loads (the bar is inert), so Export never shifts when it
+              // arrives. An import always inserts, so the insert lock disables it outright rather
+              // than letting the dialog run to a server-side 423.
+              disabled: !tableAvailable || Boolean(editPausedReason) || insertLocked,
               disabledReason: editPausedReason ?? (insertLocked ? LOCK_TOOLTIPS.insert : undefined),
             },
           ]
@@ -1434,12 +1435,12 @@ export function Table({
             icon: Download,
             onSelect: () => void handleExportCsv(),
             disabled: rowCount === 0 || rowsBlocked,
-            disabledReason: rowCount === 0 ? 'No rows to export' : undefined,
+            disabledReason: tableAvailable && rowCount === 0 ? 'No rows to export' : undefined,
           }}
           mobileIconOnly
         />
       ) : undefined,
-    [canExport, handleExportCsv, rowCount, rowsBlocked]
+    [canExport, handleExportCsv, rowCount, rowsBlocked, tableAvailable]
   )
 
   const filterTags = useMemo(
