@@ -1,10 +1,5 @@
 export { AddPeopleModal, type AddPeopleTarget } from './add-people-modal'
-export {
-  MEMBER_ROLE_OPTIONS,
-  type MemberRole,
-  type OrgRole,
-  SKILL_EDITOR_ROLE_OPTIONS,
-} from './member-role-options'
+export { MEMBER_ROLE_OPTIONS, type MemberRole, type OrgRole } from './member-role-options'
 export { PERMISSION_OPTIONS } from './permission-options'
 export {
   credentialRoleLockReason,

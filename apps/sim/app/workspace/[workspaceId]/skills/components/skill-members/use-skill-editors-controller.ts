@@ -3,6 +3,7 @@
 import { useCallback, useMemo } from 'react'
 import { createLogger } from '@sim/logger'
 import type { AddPeopleTarget } from '@/components/permissions'
+import type { LoadErrorQuery } from '@/components/resource-states'
 import { toastError } from '@/lib/api/client/error-toast'
 import { readableData } from '@/lib/api/client/errors'
 import type { SkillEditor } from '@/lib/api/contracts'
@@ -15,10 +16,8 @@ const NO_EDITORS: SkillEditor[] = []
 export interface SkillEditorsController {
   editors: SkillEditor[]
   editorsLoading: boolean
-  /** The roster read's last failure; the roster stays on screen unless the read was refused. */
-  editorsError: unknown
-  editorsFetching: boolean
-  refetchEditors: () => void
+  /** The roster read, for its load notice; the roster stays on screen unless the read was refused. */
+  editorsQuery: LoadErrorQuery
   /** Lowercased emails already on the roster (incl. workspace admins) — feeds the Add People modal. */
   existingEditorEmails: Set<string>
   addEditor: (target: AddPeopleTarget) => Promise<unknown>
@@ -44,7 +43,6 @@ export function useSkillEditorsController({
   enabled = true,
 }: UseSkillEditorsControllerParams): SkillEditorsController {
   const membersQuery = useSkillMembers(skillId, { enabled })
-  const { isPending: editorsLoading, error, isFetching: editorsFetching, refetch } = membersQuery
   const data = readableData(membersQuery)
   const editors = data ?? NO_EDITORS
   const { mutateAsync: upsertEditorAsync } = useUpsertSkillMember()
@@ -74,10 +72,8 @@ export function useSkillEditorsController({
 
   return {
     editors,
-    editorsLoading,
-    editorsError: error,
-    editorsFetching,
-    refetchEditors: () => void refetch(),
+    editorsLoading: membersQuery.isPending,
+    editorsQuery: membersQuery,
     existingEditorEmails,
     addEditor,
     removeEditor,
