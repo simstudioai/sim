@@ -150,7 +150,7 @@ function IntegrationBlockDetailContent({ integration, workspaceId }: Integration
   const router = useRouter()
   const [connectMode, setConnectMode] = useQueryState(connectParam.key, connectParam.parser)
   const Icon = blockTypeToIconMap[integration.type]
-  const matchingTemplates = getTemplatesForBlock(integration.type)
+  const matchingTemplates = templatesForPage(integration.type)
   const suggestedSkills = getSuggestedSkillsForBlock(integration.type)
   const oauthService = resolveOAuthServiceForIntegration(integration)
   const {
@@ -409,6 +409,25 @@ function templateIntegrationIcon(template: OwnedBlockTemplate, pageType: string)
     (type) => stripVersionSuffix(type) !== pageBase && blockTypeToIconMap[type]
   )
   return blockTypeToIconMap[other ?? pageType]
+}
+
+/**
+ * The templates an integration's page lists: its own first, then others that bring at most one other
+ * app beside it, so a page leads with what it is about rather than every workflow that mentions it.
+ */
+function templatesForPage(pageType: string): OwnedBlockTemplate[] {
+  const pageBase = stripVersionSuffix(pageType)
+  const own: OwnedBlockTemplate[] = []
+  const shared: OwnedBlockTemplate[] = []
+  for (const template of getTemplatesForBlock(pageType)) {
+    const apps = new Set(
+      [template.ownerType, ...(template.alsoIntegrations ?? [])].map(stripVersionSuffix)
+    )
+    if (apps.size > 2) continue
+    if (stripVersionSuffix(template.ownerType) === pageBase) own.push(template)
+    else shared.push(template)
+  }
+  return [...own, ...shared]
 }
 
 function TemplatesSection({ integration, templates, workspaceId }: TemplatesSectionProps) {

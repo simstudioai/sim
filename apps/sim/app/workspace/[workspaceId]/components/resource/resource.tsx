@@ -39,10 +39,6 @@ import { FloatingOverflowText } from '@/app/workspace/[workspaceId]/components/r
 import type { BreadcrumbDropConfig } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
 import { ResourceHeader } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
 import { ResourceOptions } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
-import {
-  READING_COLUMN_CLASS,
-  READING_SCROLL_BODY_CLASS,
-} from '@/app/workspace/[workspaceId]/components/resource/reading-column'
 import { SearchHighlight } from '@/app/workspace/[workspaceId]/components/search-highlight/search-highlight'
 import { useLoadMoreSentinel } from '@/hooks/use-load-more-sentinel'
 
@@ -1052,7 +1048,6 @@ const RESOURCE_SCROLL_BODY_CLASS =
 const RESOURCE_BODY_WIDTH_CLASS = {
   full: '',
   page: 'mx-auto max-w-page',
-  reading: READING_COLUMN_CLASS,
 } as const
 
 interface ResourceBodyProps {
@@ -1060,9 +1055,7 @@ interface ResourceBodyProps {
   /** Lays the body out as a column with this gap, e.g. `gap-8` between a list and its notice. */
   className?: string
   /**
-   * `full` spans the page gutter; `page` centres a detail page's column at `max-w-page`;
-   * `reading` centres the 768px reading column and reserves the scrollbar lane on both edges, as
-   * the header does.
+   * `full` spans the page gutter; `page` centres a detail page's column at `max-w-page`.
    */
   width?: keyof typeof RESOURCE_BODY_WIDTH_CLASS
   /** The scrolling element, for a page that restores or measures its scroll. */
@@ -1090,11 +1083,7 @@ function ResourceBody({
     <div
       ref={ref}
       data-scroll-region=''
-      className={cn(
-        width === 'reading' ? READING_SCROLL_BODY_CLASS : RESOURCE_SCROLL_BODY_CLASS,
-        scrollEdges && scrollFadeClass,
-        scrollClassName
-      )}
+      className={cn(RESOURCE_SCROLL_BODY_CLASS, scrollEdges && scrollFadeClass, scrollClassName)}
       {...(scrollEdges ? scrollFadeAttributes(scrollEdges) : undefined)}
     >
       <div

@@ -20,7 +20,6 @@ import {
 import { isIntegrationPermitted } from '@/lib/integrations/access'
 import { IntegrationTabsHeader } from '@/app/workspace/[workspaceId]/components/integration-tabs-header'
 import { ResourceOptions } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
-import { READING_OPTIONS_CLASS } from '@/app/workspace/[workspaceId]/components/resource/reading-column'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import {
   integrationCategoryFilter,
@@ -289,8 +288,8 @@ function IntegrationsContent() {
           onClose={() => setRequestedIntegration(null)}
         />
       )}
-      <Resource.Body width='reading' ref={scrollContainerRef} className='gap-6 pt-4'>
-        <div className={READING_OPTIONS_CLASS}>
+      <Resource.Body ref={scrollContainerRef} className='gap-6 pt-4'>
+        <div className='sticky top-0 z-10 bg-[var(--bg)]'>
           <ResourceOptions
             inset={false}
             search={{

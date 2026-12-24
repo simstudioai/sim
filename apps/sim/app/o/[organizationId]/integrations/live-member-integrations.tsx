@@ -21,7 +21,6 @@ import {
   genericSecretSourceDetail,
   GenericSecretSourceRow,
 } from '@/app/o/[organizationId]/settings/components/integrations/generic-secret-source'
-import { READING_FRAME_CLASS } from '@/app/workspace/[workspaceId]/components/resource/reading-column'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import {
   integrationCategoryFilter,
@@ -214,21 +213,19 @@ export function LiveMemberIntegrations({
   )
   return (
     <Resource>
-      <div className={READING_FRAME_CLASS}>
-        <Resource.Header reading title='Connect' />
-        <Resource.Options
-          search={{
-            value: navigationSearch,
-            onChange: onSearchChange,
-            onClearAll: onClearFilters,
-            placeholder: 'Search integrations…',
-          }}
-          filter={categoryFilter.filter}
-          filterTags={categoryFilter.filterTags}
-          trailing={action}
-        />
-      </div>
-      <Resource.Body width='reading' className='gap-8'>
+      <Resource.Header title='Connect' />
+      <Resource.Options
+        search={{
+          value: navigationSearch,
+          onChange: onSearchChange,
+          onClearAll: onClearFilters,
+          placeholder: 'Search integrations…',
+        }}
+        filter={categoryFilter.filter}
+        filterTags={categoryFilter.filterTags}
+        trailing={action}
+      />
+      <Resource.Body className='gap-8'>
         {intro}
         {errors}
         {status}
