@@ -82,6 +82,7 @@ import { listDueAccounts } from '@/lib/mothership/sources/access-sync'
 import { sweepAccounts, withdrawAccount } from '@/lib/mothership/sources/accounts'
 import { FakeConfluence } from '@/lib/mothership/sources/confluence.test-helpers'
 import { enqueueSourceDelivery, inRequests } from '@/lib/mothership/sources/delivery'
+import { saveDocument } from '@/lib/mothership/sources/document-refresh'
 import { FakeDrive } from '@/lib/mothership/sources/drive.test-helpers'
 import {
   addOrganization,
@@ -101,7 +102,9 @@ import {
 } from '@/lib/mothership/sources/fixtures.test-helpers'
 import { refreshDueItems } from '@/lib/mothership/sources/item-refresh'
 import {
+  claimItem,
   listDueSources,
+  loadObservers,
   makeItemDue,
   makeItemReadAgain,
   observeItems,
@@ -2393,6 +2396,53 @@ describe('delivering to the memory service', () => {
     expect(Object.keys(memory.readableBy(grace.token))).toEqual(['other'])
     /** Nobody is shown the old copy of what changed, which is saved anew once documents are on. */
     expect(memory.readableBy(ada.token)).toEqual({})
+  })
+
+  it('keeps the parts a worker that took a document over saved, when a late save is refused', async () => {
+    const ada = await addLinear()
+    linear.addTeam({ id: 'eng', name: 'Engineering' })
+    const issue = linear.addIssue({ team: 'eng', title: 'Lunch', description: 'Friday?' })
+    await list(ada)
+    await refresh()
+    const [{ id }] = await db
+      .select({ id: assistantSourceItem.id })
+      .from(assistantSourceItem)
+      .where(eq(assistantSourceItem.externalId, issue.id))
+    /** One worker's hold runs out while it reads, and another takes the issue over and saves it. */
+    const late = await claimItem(id)
+    if (!late) throw new Error('The issue could not be claimed')
+    await db
+      .update(assistantSourceItem)
+      .set({ leaseExpiresAt: new Date(0) })
+      .where(eq(assistantSourceItem.id, id))
+    expect(await claimItem(id)).toBeDefined()
+    await db
+      .update(assistantSourceItem)
+      .set({ deliveredParts: 3 })
+      .where(eq(assistantSourceItem.id, id))
+    const provider = SOURCE_PROVIDERS.linear
+    const observers = (await loadObservers(provider, [late])).get(id) ?? []
+    memory.reject = () => 400
+    const longer = {
+      node: {
+        type: late.type,
+        externalId: late.externalId,
+        tenant: late.tenant,
+        name: 'Lunch',
+        version: 'late',
+        document: true,
+      },
+      content: 'Friday? '.repeat(20_000),
+      activeAt: new Date(0),
+    }
+    await expect(
+      saveDocument(provider, late, longer, observers, new Date().toISOString())
+    ).rejects.toMatchObject({ status: 400 })
+    const [after] = await db
+      .select({ deliveredParts: assistantSourceItem.deliveredParts })
+      .from(assistantSourceItem)
+      .where(eq(assistantSourceItem.id, id))
+    expect(after.deliveredParts).toBe(3)
   })
 
   it('sends again what the memory left out of its answer', async () => {

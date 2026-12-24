@@ -4,7 +4,7 @@ import { createLogger } from '@sim/logger'
 import { describeError } from '@sim/utils/errors'
 import { randomInt } from '@sim/utils/random'
 import { sanitizeForJsonb, truncateAtCodePoint } from '@sim/utils/string'
-import { eq, type SQL, sql } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import type { SourceItem } from '@/lib/mothership/generated/memory-sources'
 import {
   accessHash,
@@ -324,19 +324,27 @@ export async function saveDocument(
     })
   /**
    * The memory may hold what is sent before its answer is back, or when none comes: kept on record
-   * first, so that the document's removal goes when it does, whatever became of this save.
+   * first, so that the document's removal goes when it does, whatever became of this save. It is
+   * raised whoever holds the item now, as it only grows, so what a late worker sends counts too.
    */
   const isRaised = parts.length > row.deliveredParts
-  const keepParts = (deliveredParts: SQL | number) =>
-    db.update(assistantSourceItem).set({ deliveredParts }).where(eq(assistantSourceItem.id, row.id))
   if (isRaised)
-    await keepParts(sql`greatest(${assistantSourceItem.deliveredParts}, ${parts.length})`)
+    await db
+      .update(assistantSourceItem)
+      .set({
+        deliveredParts: sql`greatest(${assistantSourceItem.deliveredParts}, ${parts.length})`,
+      })
+      .where(eq(assistantSourceItem.id, row.id))
   const outcomes: SourceOutcome[] = []
   for (const [index, request] of inRequests(items).entries()) {
     const answered = await deliver(row.organizationId, request, context).catch(
       async (error: unknown) => {
-        /** Refused outright, the first request left nothing there to take away. */
-        if (index === 0 && isRaised && isRefusalOfItems(error)) await keepParts(row.deliveredParts)
+        /**
+         * Refused outright, the first request left nothing there to take away. Put back only while
+         * this worker holds the item: one that took it over since may have saved parts of its own.
+         */
+        if (index === 0 && isRaised && isRefusalOfItems(error))
+          await recordChanges(row, { deliveredParts: row.deliveredParts })
         throw error
       }
     )
