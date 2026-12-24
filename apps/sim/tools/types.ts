@@ -127,6 +127,11 @@ export interface ToolResponse {
   statusCode?: number
   /** How long the provider that refused a call asked to be left alone, from its rate-limit headers. */
   retryAfterMs?: number
+  /**
+   * Which of its limits a provider said the refused call went over, from its `RateLimit-Reason`
+   * header, as Atlassian names an app's quota apart from a site's.
+   */
+  rateLimitReason?: string
   resources?: MothershipResource[] // Resources to auto-open/show in UI
   largeValueKeys?: string[]
   fileKeys?: string[]

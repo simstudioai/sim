@@ -1422,11 +1422,23 @@ function createTransformedErrorFromErrorInfo(errorInfo?: ErrorInfo, extractorId?
   return transformed
 }
 
-/** Keeps the wait a rate-limited provider asked for, which {@link ToolResponse} then carries. */
-function withRetryAfter(failure: Error, headers: HeaderReader): Error {
-  const retryAfterMs = resolveRetryDelayMs(headers)
-  return retryAfterMs === undefined ? failure : Object.assign(failure, { retryAfterMs })
+/**
+ * Keeps what a rate-limited provider said, the wait it asked for and the limit it named, which
+ * {@link ToolResponse} then carries.
+ */
+function withRateLimit(failure: Error, headers: HeaderReader): Error {
+  return Object.assign(
+    failure,
+    filterUndefined({
+      retryAfterMs: resolveRetryDelayMs(headers),
+      rateLimitReason: headers.get('ratelimit-reason') || undefined,
+    })
+  )
 }
+
+/** The limit a rate-limited provider named, where {@link withRateLimit} kept one. */
+const rateLimitReasonOf = (error: unknown) =>
+  toStringOrNull(toRecord(error).rateLimitReason) ?? undefined
 
 /**
  * Store declared file outputs using the trusted workflow or Copilot context.
@@ -2978,7 +2990,10 @@ async function executeToolImplementation(
       }),
       error: errorMessage,
       ...(responseData?.retryable === false ? { retryable: false } : {}),
-      ...filterUndefined({ retryAfterMs: getRetryAfterMs(error) }),
+      ...filterUndefined({
+        retryAfterMs: getRetryAfterMs(error),
+        rateLimitReason: rateLimitReasonOf(error),
+      }),
       // Sim's own status (hosted-key 429/503) survives the flattening from a
       // thrown error into a result object; an upstream provider's status stays
       // on `output` where it cannot be mistaken for ours.
@@ -3420,7 +3435,7 @@ async function executeDeclaredInternalOperation({
     } catch {
       errorData = errorText
     }
-    throw withRetryAfter(
+    throw withRateLimit(
       createInternalOperationFailure(
         { status: response.status, statusText: response.statusText, data: errorData },
         tool.errorExtractor
@@ -3773,7 +3788,7 @@ async function executeToolRequest(
         data: errorData,
       }
 
-      const errorToTransform = withRetryAfter(
+      const errorToTransform = withRateLimit(
         createExternalHttpFailure(errorInfo, tool.errorExtractor),
         response.headers
       )

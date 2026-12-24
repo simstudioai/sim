@@ -78,6 +78,11 @@ export interface SourceBudget {
   scope: 'app' | 'tenant' | 'account'
   name: string
   requestsPerMinute: number
+  /**
+   * For every customer's allowance, how the provider names it when a call goes over it. Being every
+   * customer's, it is held back only by a refusal that names it, never by one for another limit.
+   */
+  overLimit?: RegExp
 }
 
 /** The document a read tool returned, at a version. Without a tenant, it is in the account's own. */
@@ -179,16 +184,23 @@ export class SourceCallError extends Error {
   readonly retryAfterMs?: number
   /** The provider's HTTP status, where it answered with one. */
   readonly status?: number
+  /** Which of its limits the provider said a call went over, where it said. */
+  readonly rateLimitReason?: string
 
   constructor(
     readonly kind: SourceFailure,
     message: string,
-    { retryAfterMs, status }: { retryAfterMs?: number; status?: number } = {}
+    {
+      retryAfterMs,
+      status,
+      rateLimitReason,
+    }: { retryAfterMs?: number; status?: number; rateLimitReason?: string } = {}
   ) {
     super(message)
     this.name = 'SourceCallError'
     this.retryAfterMs = retryAfterMs
     this.status = status
+    this.rateLimitReason = rateLimitReason
   }
 
   /**

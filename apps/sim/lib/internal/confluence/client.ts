@@ -131,7 +131,8 @@ export async function throwConfluenceResponseError(
     parseAtlassianErrorMessage(response.status, response.statusText, errorText),
     response.status,
     undefined,
-    parseRetryAfter(response.headers.get('retry-after'), Number.POSITIVE_INFINITY) ?? undefined
+    parseRetryAfter(response.headers.get('retry-after'), Number.POSITIVE_INFINITY) ?? undefined,
+    response.headers.get('ratelimit-reason') || undefined
   )
 }
 

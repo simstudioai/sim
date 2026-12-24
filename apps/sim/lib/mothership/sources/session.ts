@@ -38,6 +38,7 @@ interface ProviderRefusal {
   message: string
   data?: unknown
   retryAfterMs?: number
+  rateLimitReason?: string
 }
 
 const RATE_LIMITED = /rate.?limit|abuse detection|too many requests/i
@@ -53,7 +54,7 @@ const MAX_PROVIDER_WAIT_MS = 6 * 60 * 60_000
  * that is ruled out before either counts as evidence that the account cannot see the item.
  */
 export function refused(
-  { status, message, data, retryAfterMs }: ProviderRefusal,
+  { status, message, data, retryAfterMs, rateLimitReason }: ProviderRefusal,
   goneMessage?: RegExp
 ): SourceCallError {
   const said = `${message} ${JSON.stringify(data ?? '')}`
@@ -61,6 +62,7 @@ export function refused(
     return new SourceCallError('rate_limited', message, {
       retryAfterMs:
         retryAfterMs === undefined ? undefined : Math.min(retryAfterMs, MAX_PROVIDER_WAIT_MS),
+      rateLimitReason,
     })
   /** A connection missing a scope is reconnected, not taken as unable to see one item. */
   if (status === 401 || (status === 403 && SCOPE_MISSING.test(said)))
@@ -140,13 +142,14 @@ export async function openSourceSession(
       if (!provider.tools.includes(toolId))
         throw new Error(`The ${provider.name} source may not call ${toolId}`)
       const deadlineAt = Date.now() + ADMISSION_WAIT_MS + CALL_TIMEOUT_MS
-      const leases: ProviderCapacityLease[] = []
+      const leases: Array<{ budget: SourceBudget; lease: ProviderCapacityLease }> = []
       let failure: SourceCallError | undefined
       let succeeded = false
       try {
-        for (const budget of provider.budgets) leases.push(await admit(budget, tenant, deadlineAt))
+        for (const budget of provider.budgets)
+          leases.push({ budget, lease: await admit(budget, tenant, deadlineAt) })
         const { executeTool } = await import('@/tools')
-        const { success, output, error, retryAfterMs } = await executeTool(
+        const { success, output, error, retryAfterMs, rateLimitReason } = await executeTool(
           toolId,
           { ...params, accessToken, apiKey: accessToken },
           {
@@ -172,18 +175,21 @@ export async function openSourceSession(
             message: error ?? 'The provider did not answer',
             data: output.data,
             retryAfterMs,
+            rateLimitReason,
           },
           provider.goneMessage
         )
         throw failure
       } finally {
-        const outcome = succeeded
-          ? 'success'
-          : failure?.kind === 'rate_limited'
-            ? 'rate_limit'
-            : 'failure'
+        const outcomeOf = ({ overLimit }: SourceBudget) =>
+          succeeded
+            ? 'success'
+            : failure?.kind === 'rate_limited' &&
+                (!overLimit || overLimit.test(failure.rateLimitReason ?? ''))
+              ? 'rate_limit'
+              : 'failure'
         await Promise.allSettled(
-          leases.map((lease) => lease.settle(outcome, failure?.retryAfterMs))
+          leases.map(({ budget, lease }) => lease.settle(outcomeOf(budget), failure?.retryAfterMs))
         )
       }
     },

@@ -24,6 +24,8 @@ vi.hoisted(() => {
 const service = vi.hoisted(() => ({ url: '' }))
 const capacity = vi.hoisted(() => ({
   isReal: false,
+  /** A budget that admits nobody, as one whose allowance is spent. */
+  busy: undefined as string | undefined,
   leases: [] as Array<{
     providerId: string
     scope: string
@@ -51,6 +53,14 @@ vi.mock('@/lib/core/rate-limiter/provider-capacity', async (importOriginal) => {
       input: Parameters<typeof actual.acquireProviderCapacity>[0]
     ) => {
       if (capacity.isReal) return actual.acquireProviderCapacity(input)
+      if (input.providerId === capacity.busy) {
+        const { ProviderCapacityDeferredError } =
+          await import('@/lib/core/rate-limiter/provider-capacity-error')
+        throw new ProviderCapacityDeferredError('admission_timeout', {
+          providerId: input.providerId,
+          retryAfterMs: 5000,
+        })
+      }
       const lease: (typeof capacity.leases)[number] = {
         providerId: input.providerId,
         scope: input.scope,
@@ -125,6 +135,7 @@ beforeEach(async () => {
   await forgetEverything()
   memory.reset()
   capacity.isReal = false
+  capacity.busy = undefined
   capacity.leases = []
   providers = new FakeProviders()
   slack = new FakeSlack(providers)
@@ -2413,6 +2424,64 @@ describe('provider limits', () => {
       1
     )
   })
+
+  const atlassianSession = async (key: 'jira' | 'confluence') => {
+    const person = await addPerson(organizationId)
+    const { credentialId, token } = await bind(person, key)
+    return openSourceSession(SOURCE_PROVIDERS[key], {
+      organizationId,
+      userId: person.userId,
+      credentialId,
+      accountToken: token,
+    })
+  }
+  const atlassianCall = {
+    domain: 'acme.atlassian.net',
+    cloudId: '11111111-1111-4111-8111-111111111111',
+  }
+
+  it("wait for a busy Atlassian site's allowance without holding a share of the app's", async () => {
+    const session = await atlassianSession('jira')
+    capacity.busy = 'source-jira-jira'
+    await expect(
+      session.call('jira_list_projects', atlassianCall, 'acme.atlassian.net')
+    ).rejects.toMatchObject({ kind: 'rate_limited' })
+    expect(capacity.leases.map(({ providerId }) => providerId)).toEqual([])
+  })
+
+  it.each([
+    ['jira', 'jira-quota-tenant-based', 'failure'],
+    ['jira', 'no reason', 'failure'],
+    ['jira', 'jira-quota-global-based', 'rate_limit'],
+    ['confluence', 'conf-tenant-based', 'failure'],
+    ['confluence', 'conf-global-based', 'rate_limit'],
+  ] as const)(
+    "hold back the app's Atlassian allowance only for a limit Atlassian says is the app's (%s, %s)",
+    async (key, said, appOutcome) => {
+      const toolId = key === 'jira' ? 'jira_list_projects' : 'confluence_list_spaces'
+      const reason = said === 'no reason' ? undefined : said
+      const session = await atlassianSession(key)
+      providers.on('api.atlassian.com', () =>
+        Response.json(
+          { errorMessages: ['Rate limit exceeded'], message: 'Rate limit exceeded' },
+          {
+            status: 429,
+            headers: { 'Retry-After': '30', ...(reason && { 'RateLimit-Reason': reason }) },
+          }
+        )
+      )
+      await expect(session.call(toolId, atlassianCall, 'acme.atlassian.net')).rejects.toMatchObject(
+        { kind: 'rate_limited' }
+      )
+      const outcomes = Object.fromEntries(
+        capacity.leases.map(({ providerId, outcome }) => [providerId, outcome])
+      )
+      expect(outcomes).toEqual({
+        [`source-${key}-${key}`]: 'rate_limit',
+        'source-atlassian': appOutcome,
+      })
+    }
+  )
 
   it('hold back the next call to a provider that asked for a pause', async () => {
     capacity.isReal = true

@@ -21,12 +21,15 @@ type Product = 'Jira' | 'Confluence'
 
 /**
  * Atlassian counts calls against one hourly pool of 65,000 points for every customer of an app, at
- * a point or two a call, so the crawler keeps to a share of it as well as to one for each site.
+ * a point or two a call, so the crawler keeps to a share of it as well as to one for each site. The
+ * site's comes first, so that a busy site waits without holding a share of everyone's. A refusal
+ * holds back everyone's only when Atlassian names that pool in its `RateLimit-Reason`
+ * (`jira-quota-global-based`, `conf-global-based`), not a site's quota or a burst.
  */
 export function atlassianBudgets(name: string): readonly SourceBudget[] {
   return [
-    { scope: 'app', name: 'atlassian', requestsPerMinute: 200 },
     { scope: 'tenant', name, requestsPerMinute: 60 },
+    { scope: 'app', name: 'atlassian', requestsPerMinute: 200, overLimit: /global/i },
   ]
 }
 

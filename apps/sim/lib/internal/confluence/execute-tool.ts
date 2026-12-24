@@ -150,9 +150,12 @@ async function executeSchemaOperation<T>(
       error instanceof ConfluenceOperationError
         ? {
             status: error.status,
-            ...(error.retryAfterMs !== undefined && {
-              headers: { 'Retry-After': String(Math.ceil(error.retryAfterMs / 1000)) },
-            }),
+            headers: {
+              ...(error.retryAfterMs !== undefined && {
+                'Retry-After': String(Math.ceil(error.retryAfterMs / 1000)),
+              }),
+              ...(error.rateLimitReason && { 'RateLimit-Reason': error.rateLimitReason }),
+            },
           }
         : { status: 500 }
     )
