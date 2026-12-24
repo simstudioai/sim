@@ -74,6 +74,7 @@ export const linearGetIssueTool: ToolConfig<LinearGetIssueParams, LinearGetIssue
             completedAt
             canceledAt
             archivedAt
+            trashed
             state {
               id
               name
@@ -141,6 +142,7 @@ export const linearGetIssueTool: ToolConfig<LinearGetIssueParams, LinearGetIssue
           completedAt: issue.completedAt,
           canceledAt: issue.canceledAt,
           archivedAt: issue.archivedAt,
+          trashed: issue.trashed ?? false,
           state: issue.state,
           assignee: issue.assignee,
           teamId: issue.team?.id,
@@ -162,7 +164,10 @@ export const linearGetIssueTool: ToolConfig<LinearGetIssueParams, LinearGetIssue
     issue: {
       type: 'object',
       description: 'The issue with full details',
-      properties: ISSUE_EXTENDED_OUTPUT_PROPERTIES,
+      properties: {
+        ...ISSUE_EXTENDED_OUTPUT_PROPERTIES,
+        trashed: { type: 'boolean', description: 'Whether the issue is in the trash' },
+      },
     },
   },
 }

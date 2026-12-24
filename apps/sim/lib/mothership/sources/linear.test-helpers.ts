@@ -20,6 +20,8 @@ export interface FakeIssue {
   comments: Array<{ author: string; body: string }>
   /** The connections a private team shares this one issue with, outside the team. */
   sharedWith?: string[]
+  /** Deleted, and in Linear's trash, which lists it nowhere but answers for it by id. */
+  trashed?: boolean
 }
 
 /** A Linear workspace that shows each person what Linear would: their teams, and those teams' issues. */
@@ -97,14 +99,22 @@ export class FakeLinear {
     if (/issue\s*\(\s*id/.test(query)) {
       if (!named) return missing
       this.readsBy.push(token)
-      return { data: { issue: this.shown(named) } }
+      return {
+        data: {
+          issue: {
+            ...this.shown(named),
+            /** Only what was asked for. */
+            ...(/\btrashed\b/.test(query) && { trashed: named.trashed === true }),
+          },
+        },
+      }
     }
     if (/issues\s*\(/.test(query))
       return {
         data: {
           issues: {
             nodes: visible
-              .filter(({ team }) => sent.includes(`"${team}"`))
+              .filter(({ team, trashed }) => sent.includes(`"${team}"`) && !trashed)
               .map((issue) => this.shown(issue)),
             pageInfo: last,
           },

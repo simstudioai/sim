@@ -4,6 +4,7 @@ import { MAX_READ_CHARACTERS } from '@/lib/mothership/sources/content'
 import { versionOf } from '@/lib/mothership/sources/providers/version'
 import {
   GLOBAL_TENANT,
+  SourceCallError,
   type SourceNode,
   type SourceProvider,
   type SourceToolRead,
@@ -105,6 +106,8 @@ export const linearSource: SourceProvider = {
       issueId: externalId,
     })
     const issue = toRecord(output.issue)
+    /** Linear keeps a deleted issue in its trash for a while, where it may still be read by id. */
+    if (issue.trashed === true) throw new SourceCallError('gone', 'The issue is in the trash')
     const node = issueNode(issue)
     if (!node) return null
     const comments: string[] = []

@@ -1441,6 +1441,19 @@ describe('refreshing documents', () => {
     })
   })
 
+  it('takes away a Linear issue that was deleted, though Linear still answers for it from its trash', async () => {
+    const ada = await addLinear()
+    linear.addTeam({ id: 'eng', name: 'Engineering' })
+    const issue = linear.addIssue({ team: 'eng', title: 'Plan' })
+    await list(ada)
+    await refresh()
+    expect(Object.keys(memory.readableBy(ada.token))).toEqual([issue.id])
+    linear.change(issue, { trashed: true })
+    await makeItemReadAgain((await items(organizationId))[issue.id].id)
+    await refresh()
+    expect(memory.readableBy(ada.token)).toEqual({})
+  })
+
   it('reads a Confluence page again within four weeks, so a copy the memory lost comes back', async () => {
     const ada = await addConfluence()
     confluence.add({ id: 'plans', readers: [ada.credentialId] })
