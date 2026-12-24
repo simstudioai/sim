@@ -1,16 +1,9 @@
 'use client'
 
-import type { ReactNode } from 'react'
-import { chipFieldSurfaceClass, ChipInput, ChipTextarea, cn, Tooltip } from '@sim/emcn'
+import { chipFieldSurfaceClass, ChipInput, ChipTextarea, cn } from '@sim/emcn'
 import dynamic from 'next/dynamic'
-import { DetailSection } from '@/app/workspace/[workspaceId]/components/credential-detail/components/detail-section'
-import {
-  SKILL_CONTENT_PLACEHOLDER,
-  SKILL_DESCRIPTION_MAX_LENGTH,
-  SKILL_DESCRIPTION_PLACEHOLDER,
-  SKILL_NAME_HINT,
-  SKILL_NAME_PLACEHOLDER,
-} from '@/app/workspace/[workspaceId]/skills/components/skill-copy'
+import { SettingsField } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
+import type { SkillDraftState } from '@/app/workspace/[workspaceId]/skills/components/skill-fields/use-skill-draft'
 
 const RichMarkdownField = dynamic(
   () =>
@@ -23,144 +16,81 @@ const RichMarkdownField = dynamic(
   }
 )
 
-export interface SkillFieldErrors {
-  name?: string
-  description?: string
-  content?: string
-}
+/** Mirrors `skillDescriptionSchema` in the contract. */
+const SKILL_DESCRIPTION_MAX_LENGTH = 1024
 
 interface SkillFieldsProps {
-  name: string
-  description: string
-  content: string
-  onNameChange: (value: string) => void
-  onDescriptionChange: (value: string) => void
-  onContentChange: (value: string) => void
-  errors: SkillFieldErrors
-  /** Remounts the seed-once rich editor when content is set programmatically. */
-  contentKey: string | number
+  skill: SkillDraftState
   workspaceId: string
+  /** Keys the seed-once Content editor to the skill it edits. */
+  contentKeyPrefix?: string
   disabled?: boolean
-  /**
-   * Why the fields are locked (built-in skill, or viewer is not an editor).
-   * Renders a tooltip explaining it — a disabled control swallows hover, so each
-   * field is wrapped rather than the control itself.
-   */
-  lockReason?: string | null
-  /** Intercepts a full SKILL.md paste into Content. */
-  onPasteText?: (text: string) => boolean
-}
-
-interface FieldLockTooltipProps {
-  reason: string | null | undefined
-  children: ReactNode
-}
-
-function FieldLockTooltip({ reason, children }: FieldLockTooltipProps) {
-  if (!reason) return <>{children}</>
-  return (
-    <Tooltip.Root>
-      <Tooltip.Trigger asChild>
-        <div>{children}</div>
-      </Tooltip.Trigger>
-      <Tooltip.Content>{reason}</Tooltip.Content>
-    </Tooltip.Root>
-  )
+  /** Why the skill can't be edited; shown under Name in place of its format hint. */
+  readOnlyReason?: string | null
+  /** Caps Content's height where the fields sit in a dialog. */
+  contentMaxHeight?: number
 }
 
 /**
- * The hint-or-error line under a field. Renders nothing when there is neither,
- * so a field without a message reserves no space.
- */
-function FieldMessage({ error, hint }: { error?: string; hint?: string }) {
-  const message = error ?? hint
-  if (!message) return null
-  return (
-    <p
-      className={cn(
-        'mt-2 text-caption',
-        error ? 'text-[var(--text-error)]' : 'text-[var(--text-muted)]'
-      )}
-    >
-      {message}
-    </p>
-  )
-}
-
-/**
- * The Name / Description / Content trio as the full-page skill surfaces render
- * it — `DetailSection` rows with the error line beneath each field. Shared by
- * the create and detail pages so the copy, sizing, and error treatment cannot
- * drift between them. The canvas modal frames the same fields with
- * `ChipModalField` (required inside a `ChipModalBody`) and shares the copy
- * constants instead.
+ * A skill's Name, Description and Content, as the create and detail pages and the canvas dialog
+ * all edit them. Pasting a full SKILL.md into Content fills every field from its frontmatter.
  */
 export function SkillFields({
-  name,
-  description,
-  content,
-  onNameChange,
-  onDescriptionChange,
-  onContentChange,
-  errors,
-  contentKey,
+  skill,
   workspaceId,
+  contentKeyPrefix = 'new',
   disabled = false,
-  lockReason,
-  onPasteText,
+  readOnlyReason,
+  contentMaxHeight,
 }: SkillFieldsProps) {
+  const { draft, errors, contentSeed, edit, pasteContent } = skill
   return (
     <>
-      <DetailSection title='Name'>
-        <FieldLockTooltip reason={lockReason}>
-          <ChipInput
-            id='skill-name'
-            value={name}
-            onChange={(event) => onNameChange(event.target.value)}
-            placeholder={SKILL_NAME_PLACEHOLDER}
-            autoComplete='off'
-            data-lpignore='true'
-            disabled={disabled}
-            error={!!errors.name}
-          />
-        </FieldLockTooltip>
-        <FieldMessage error={errors.name} hint={disabled ? undefined : SKILL_NAME_HINT} />
-      </DetailSection>
-
-      <DetailSection title='Description'>
-        <FieldLockTooltip reason={lockReason}>
-          <ChipTextarea
-            id='skill-description'
-            rows={3}
-            value={description}
-            onChange={(event) => onDescriptionChange(event.target.value)}
-            placeholder={SKILL_DESCRIPTION_PLACEHOLDER}
-            maxLength={SKILL_DESCRIPTION_MAX_LENGTH}
-            autoComplete='off'
-            data-lpignore='true'
-            disabled={disabled}
-            error={!!errors.description}
-          />
-        </FieldLockTooltip>
-        <FieldMessage error={errors.description} />
-      </DetailSection>
-
-      <DetailSection title='Content'>
-        <FieldLockTooltip reason={lockReason}>
-          <RichMarkdownField
-            key={contentKey}
-            value={content}
-            onChange={onContentChange}
-            placeholder={SKILL_CONTENT_PLACEHOLDER}
-            minHeight={260}
-            disabled={disabled}
-            error={!!errors.content}
-            workspaceId={workspaceId}
-            onPasteText={onPasteText}
-          />
-        </FieldLockTooltip>
-        <FieldMessage error={errors.content} />
-      </DetailSection>
+      <SettingsField
+        label='Name'
+        htmlFor='skill-name'
+        error={errors.name}
+        hint={readOnlyReason ?? (disabled ? undefined : 'Lowercase letters, numbers, and hyphens')}
+      >
+        <ChipInput
+          id='skill-name'
+          value={draft.name}
+          onChange={(event) => edit('name', event.target.value)}
+          placeholder='my-skill-name'
+          autoComplete='off'
+          data-lpignore='true'
+          disabled={disabled}
+          error={!!errors.name}
+        />
+      </SettingsField>
+      <SettingsField label='Description' htmlFor='skill-description' error={errors.description}>
+        <ChipTextarea
+          id='skill-description'
+          rows={3}
+          value={draft.description}
+          onChange={(event) => edit('description', event.target.value)}
+          placeholder='What this skill does and when to use it…'
+          maxLength={SKILL_DESCRIPTION_MAX_LENGTH}
+          autoComplete='off'
+          data-lpignore='true'
+          disabled={disabled}
+          error={!!errors.description}
+        />
+      </SettingsField>
+      <SettingsField label='Content' error={errors.content}>
+        <RichMarkdownField
+          key={`${contentKeyPrefix}:${contentSeed}`}
+          value={draft.content}
+          onChange={(value) => edit('content', value)}
+          placeholder='Skill instructions in markdown…'
+          minHeight={260}
+          maxHeight={contentMaxHeight}
+          disabled={disabled}
+          error={!!errors.content}
+          workspaceId={workspaceId}
+          onPasteText={pasteContent}
+        />
+      </SettingsField>
     </>
   )
 }

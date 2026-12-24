@@ -1,28 +1,21 @@
 'use client'
 
-import { useState } from 'react'
-import { EmptyLine, toast } from '@sim/emcn'
+import { toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
 import { DetailsPage } from '@/components/details-header/details-header'
+import { EmptyState } from '@/components/empty-state/empty-state'
 import { AgentSkillsIcon } from '@/components/icons'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
+import { SettingsSection } from '@/components/settings/settings-section'
 import { UnsavedChangesModal } from '@/components/unsaved-changes-modal/unsaved-changes-modal'
-import { toastError } from '@/lib/api/client/error-toast'
 import { useUnsavedChangesGuard } from '@/app/workspace/[workspaceId]/components/credential-detail/hooks/use-unsaved-changes-guard'
 import { useWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
 import {
-  type SkillFieldErrors,
   SkillFields,
+  useSkillDraft,
 } from '@/app/workspace/[workspaceId]/skills/components/skill-fields'
 import { SkillImportButton } from '@/app/workspace/[workspaceId]/skills/components/skill-import'
-import {
-  isSkillNameConflictError,
-  type ParsedSkill,
-  parseSkillMarkdown,
-  validateSkillName,
-} from '@/app/workspace/[workspaceId]/skills/components/utils'
 import { useCreateSkill } from '@/hooks/queries/skills'
 import { useUserPermissions } from '@/hooks/use-user-permissions'
 
@@ -34,7 +27,7 @@ interface SkillCreateProps {
 
 /**
  * Full-page skill creation, mirroring the skill detail surface: Back, the new skill with its
- * commands (Import, Discard, Create), and the editable Name / Description / Content sections.
+ * commands (Import, Discard, Create), and the editable Details.
  * Importing a SKILL.md prefills all three fields in place.
  */
 export function SkillCreate({ workspaceId }: SkillCreateProps) {
@@ -47,71 +40,26 @@ export function SkillCreate({ workspaceId }: SkillCreateProps) {
   const { canEdit: hasEditRole } = useUserPermissions(useWorkspaceHostContext().viewer.permission)
 
   const createSkill = useCreateSkill()
+  const skill = useSkillDraft()
+  const { draft } = skill
 
-  const [nameDraft, setNameDraft] = useState('')
-  const [descriptionDraft, setDescriptionDraft] = useState('')
-  const [contentDraft, setContentDraft] = useState('')
-  /** Bumped to remount the seed-once rich Content editor on programmatic sets. */
-  const [contentSeed, setContentSeed] = useState(0)
-  const [errors, setErrors] = useState<SkillFieldErrors>({})
-
-  const isDirty = !!nameDraft.trim() || !!descriptionDraft.trim() || !!contentDraft.trim()
+  const isDirty = !!draft.name.trim() || !!draft.description.trim() || !!draft.content.trim()
 
   const guard = useUnsavedChangesGuard({ isDirty, backHref: skillsHref })
 
   const handleCreate = async () => {
-    if (createSkill.isPending) return
-
-    const newErrors: SkillFieldErrors = {}
-    const nameError = validateSkillName(nameDraft)
-    if (nameError) newErrors.name = nameError
-    if (!descriptionDraft.trim()) newErrors.description = 'Description is required'
-    if (!contentDraft.trim()) newErrors.content = 'Content is required'
-    if (Object.keys(newErrors).length > 0) {
-      setErrors(newErrors)
-      return
-    }
-
+    if (createSkill.isPending || !skill.validate()) return
     try {
-      const { created } = await createSkill.mutateAsync({
-        workspaceId,
-        skill: { name: nameDraft, description: descriptionDraft, content: contentDraft },
-      })
-      setErrors({})
-      toast.success(`"${nameDraft}" created`)
+      const { created } = await createSkill.mutateAsync({ workspaceId, skill: draft })
+      toast.success(`"${draft.name}" created`)
       // Detach the guard so its Back trap can't fire mid-navigation; `replace` then
       // consumes the seeded entry rather than stacking another.
       guard.release()
       router.replace(created ? `${skillsHref}/${created.id}` : skillsHref)
     } catch (error) {
-      if (isSkillNameConflictError(error)) {
-        setErrors({ name: getErrorMessage(error, 'This skill name is already taken') })
-      } else {
-        toastError("Couldn't create skill", error)
-      }
+      skill.failSave(error, "Couldn't create skill")
       logger.error('Failed to create skill', error)
     }
-  }
-
-  /** Applies a full skill shape to all three drafts and remounts the Content editor. */
-  const seedDrafts = (source: Pick<ParsedSkill, 'name' | 'description' | 'content'>) => {
-    setNameDraft(source.name)
-    setDescriptionDraft(source.description)
-    setContentDraft(source.content)
-    setErrors({})
-    setContentSeed((seed) => seed + 1)
-  }
-
-  /**
-   * Pasting a full SKILL.md destructures it into the fields. Gated on a real
-   * YAML `name:` key so a stray `---` or heading-only snippet pastes as
-   * ordinary content instead of silently overwriting all three fields.
-   */
-  const handleContentPaste = (text: string): boolean => {
-    const parsed = parseSkillMarkdown(text)
-    if (!parsed.nameFromFrontmatter) return false
-    seedDrafts(parsed)
-    return true
   }
 
   const header = { backHref: skillsHref, onBack: guard.handleBackClick }
@@ -119,12 +67,10 @@ export function SkillCreate({ workspaceId }: SkillCreateProps) {
   if (!hasEditRole) {
     return (
       <DetailsPage {...header}>
-        <EmptyLine>Creating skills needs write access. Ask your admin</EmptyLine>
+        <EmptyState inset='none' title='Creating skills needs write access. Ask your admin' />
       </DetailsPage>
     )
   }
-
-  const handleDiscard = () => seedDrafts({ name: '', description: '', content: '' })
 
   return (
     <>
@@ -133,38 +79,19 @@ export function SkillCreate({ workspaceId }: SkillCreateProps) {
         subject={{
           title: 'New skill',
           leading: <AgentSkillsIcon />,
-          controls: <SkillImportButton onImport={seedDrafts} disabled={createSkill.isPending} />,
+          controls: <SkillImportButton onImport={skill.seed} disabled={createSkill.isPending} />,
           actions: saveDiscardActions({
             dirty: isDirty,
             saving: createSkill.isPending,
             onSave: handleCreate,
-            onDiscard: handleDiscard,
+            onDiscard: () => skill.seed(),
             creating: true,
           }),
         }}
       >
-        <SkillFields
-          name={nameDraft}
-          description={descriptionDraft}
-          content={contentDraft}
-          onNameChange={(value) => {
-            setNameDraft(value)
-            if (errors.name) setErrors((prev) => ({ ...prev, name: undefined }))
-          }}
-          onDescriptionChange={(value) => {
-            setDescriptionDraft(value)
-            if (errors.description) setErrors((prev) => ({ ...prev, description: undefined }))
-          }}
-          onContentChange={(value) => {
-            setContentDraft(value)
-            if (errors.content) setErrors((prev) => ({ ...prev, content: undefined }))
-          }}
-          errors={errors}
-          contentKey={contentSeed}
-          workspaceId={workspaceId}
-          disabled={createSkill.isPending}
-          onPasteText={handleContentPaste}
-        />
+        <SettingsSection label='Details'>
+          <SkillFields skill={skill} workspaceId={workspaceId} disabled={createSkill.isPending} />
+        </SettingsSection>
       </DetailsPage>
 
       <UnsavedChangesModal
