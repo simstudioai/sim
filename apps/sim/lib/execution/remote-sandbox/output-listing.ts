@@ -27,27 +27,57 @@ const OUTPUT_LISTING_MAX_SCANNED = 4096
 const OUTPUT_LISTING_MAX_BYTES = 64 * 1024
 
 /**
- * Python run by the session launcher. `make_output_directory` runs as the command's user, so the
- * directory and any missing parents get the owner the provider's file API would give them.
- * `list_outputs` mirrors the provider listing: regular files and directories only, never following
- * a symlink (each directory is opened with `O_NOFOLLOW` relative to its parent), down to
+ * Python run by the session launcher, which defines `locked` and `save` for its state file.
+ *
+ * Both filesystem steps run in a child that has dropped to the command's user (`enter`), never as
+ * root, so they see exactly what the provider's file API would: `make_output_directory` gives the
+ * directory and any missing parents that user as owner, and the walk can read nothing that user
+ * cannot, even if earlier code in the workbench swapped a parent for a symlink.
+ *
+ * The walk mirrors the provider listing: regular files and directories only, never following a
+ * symlink (each directory is opened with `O_NOFOLLOW` relative to its parent), down to
  * {@link SANDBOX_OUTPUT_DIR_MAX_DEPTH} path segments, so a directory at that depth still reaches the
- * harvest's truncation check. It returns None whenever it cannot report the whole directory.
+ * harvest's truncation check. `list_outputs` returns None whenever it cannot report the whole
+ * directory, and `record_outputs` saves the listing for the Stop receipt without ever failing the
+ * command whose exit status the launcher still has to report.
  */
 export const OUTPUT_LISTING_PYTHON = `
-def make_output_directory(directory, enter):
+def as_user(enter, work):
+    reader, writer = os.pipe()
     pid = os.fork()
     if pid == 0:
         code = 1
         try:
+            os.close(reader)
             enter()
-            os.makedirs(directory, 0o755, exist_ok=True)
+            output = work()
+            while output:
+                output = output[os.write(writer, output):]
             code = 0
         finally:
             os._exit(code)
-    return os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]) == 0
+    os.close(writer)
+    chunks = []
+    size = 0
+    with os.fdopen(reader, 'rb') as source:
+        while size <= ${OUTPUT_LISTING_MAX_BYTES}:
+            chunk = source.read(65536)
+            if not chunk:
+                break
+            chunks.append(chunk)
+            size += len(chunk)
+        if size > ${OUTPUT_LISTING_MAX_BYTES}:
+            os.kill(pid, signal.SIGKILL)
+    succeeded = os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]) == 0
+    return b''.join(chunks) if succeeded and size <= ${OUTPUT_LISTING_MAX_BYTES} else None
 
-def list_outputs(directory):
+def make_output_directory(directory, enter):
+    try:
+        return as_user(enter, lambda: os.makedirs(directory, 0o755, exist_ok=True) or b'') is not None
+    except Exception:
+        return False
+
+def walk_outputs(directory):
     entries = []
     scanned = [0]
     def visit(fd, prefix, depth):
@@ -73,15 +103,31 @@ def list_outputs(directory):
                         visit(child, name + '/', depth + 1)
                     finally:
                         os.close(child)
+    root = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
-        root = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-        try:
-            visit(root, '', 1)
-        finally:
-            os.close(root)
-    except Exception:
+        visit(root, '', 1)
+    finally:
+        os.close(root)
+    return json.dumps(entries).encode()
+
+def list_outputs(directory, enter):
+    output = as_user(enter, lambda: walk_outputs(directory))
+    try:
+        listed = json.loads(output) if output else None
+    except ValueError:
         return None
-    return entries if len(json.dumps(entries)) <= ${OUTPUT_LISTING_MAX_BYTES} else None
+    return listed if isinstance(listed, list) else None
+
+def record_outputs(directory, enter):
+    try:
+        listed = list_outputs(directory, enter)
+        if listed is None:
+            return
+        with locked() as state:
+            state['outputs'] = listed
+            save(state)
+    except Exception:
+        pass
 `
 
 function isListedEntry(value: unknown): value is [string, 'f' | 'd', number] {

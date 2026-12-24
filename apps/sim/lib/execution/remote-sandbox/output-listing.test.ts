@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
@@ -12,11 +12,15 @@ import { SANDBOX_OUTPUT_DIR_MAX_DEPTH } from '@/lib/execution/remote-sandbox/pat
 
 const exec = promisify(execFile)
 
-/** Runs the launcher's real listing code and returns what it would record on the Stop receipt. */
-async function listOutputs(directory: string): Promise<unknown> {
+/**
+ * Runs the launcher's real listing code and returns what it would record on the Stop receipt.
+ * `enter` is the Python that drops to the command's user; a test cannot change user, so the
+ * default stays the current one.
+ */
+async function listOutputs(directory: string, enter = 'lambda: None'): Promise<unknown> {
   const { stdout } = await exec('python3', [
     '-c',
-    `import json, os, sys\n${OUTPUT_LISTING_PYTHON}\nprint(json.dumps(list_outputs(sys.argv[1])))`,
+    `import json, os, signal, sys\n${OUTPUT_LISTING_PYTHON}\nprint(json.dumps(list_outputs(sys.argv[1], ${enter})))`,
     directory,
   ])
   return JSON.parse(stdout)
@@ -94,6 +98,52 @@ describe('launcher output listing', () => {
       await rm(directory, { force: true })
       await rm(outside, { recursive: true, force: true })
     }
+  })
+
+  it('lists nothing unless the walk could first drop to the command user', async () => {
+    await writeFile(join(directory, 'report.csv'), 'a,b\n')
+    const refuse = '(lambda: (_ for _ in ()).throw(PermissionError("setuid refused")))'
+    expect(await listOutputs(directory, refuse)).toBeNull()
+  })
+
+  it('reports nothing when the command user cannot read a subdirectory, as the provider listing failed', async () => {
+    await mkdir(join(directory, 'locked'))
+    await writeFile(join(directory, 'locked', 'hidden.txt'), 'x')
+    await chmod(join(directory, 'locked'), 0o000)
+    try {
+      expect(await listOutputs(directory)).toBeNull()
+    } finally {
+      await chmod(join(directory, 'locked'), 0o755)
+    }
+  })
+
+  it('reports nothing for a listing larger than the receipt allows', async () => {
+    await Promise.all(
+      Array.from({ length: 250 }, (_, i) =>
+        writeFile(join(directory, `${String(i).padStart(3, '0')}${'x'.repeat(250)}`), '')
+      )
+    )
+    expect(await listOutputs(directory)).toBeNull()
+  })
+
+  it('keeps the command exit status when saving the listing fails', async () => {
+    await writeFile(join(directory, 'report.csv'), 'a,b\n')
+    const script = [
+      'import contextlib, json, os, signal, sys',
+      OUTPUT_LISTING_PYTHON,
+      '@contextlib.contextmanager',
+      'def locked():',
+      '    yield {}',
+      'def save(state):',
+      '    raise OSError(28, "No space left on device")',
+      'record_outputs(sys.argv[1], lambda: None)',
+      'sys.exit(7)',
+    ].join('\n')
+    const exited = await exec('python3', ['-c', script, directory]).then(
+      () => 0,
+      (error: { code?: number }) => error.code
+    )
+    expect(exited).toBe(7)
   })
 
   it.each([

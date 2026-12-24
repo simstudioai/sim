@@ -136,7 +136,6 @@ elif action == 'init':
             child.returncode = os.waitstatus_to_exitcode(waited_status)
             break
     status = child.returncode
-    listed = None
     if outputs:
         try:
             os.kill(-1, signal.SIGKILL)
@@ -147,11 +146,7 @@ elif action == 'init':
                 os.waitpid(-1, 0)
             except ChildProcessError:
                 break
-        listed = list_outputs(outputs)
-    if listed is not None:
-        with locked() as state:
-            state['outputs'] = listed
-            save(state)
+        record_outputs(outputs, entering(owner))
     sys.exit(status if status >= 0 else 128 - status)
 elif action == 'stop':
     with locked() as state:

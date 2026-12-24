@@ -684,6 +684,19 @@ describe('E2B session recovery', () => {
     expect(writeFile).not.toHaveBeenCalled()
   })
 
+  it('refuses a root session command an output directory, which it would leave root-owned', async () => {
+    const sandbox = await sessionSandbox('created')
+    if (!sandbox) throw new Error('Missing sandbox')
+    await expect(
+      sandbox.runCommand('work', {
+        timeoutMs: 1000,
+        rootUser: true,
+        outputDirectory: '/tmp/sim/outputs/call-root',
+      })
+    ).rejects.toThrow('Only an ordinary-user session command creates its output directory')
+    expect(runCommand).not.toHaveBeenCalled()
+  })
+
   it('fails a command whose launcher could not create its output directory', async () => {
     const sandbox = await sessionSandbox('created')
     if (!sandbox) throw new Error('Missing sandbox')

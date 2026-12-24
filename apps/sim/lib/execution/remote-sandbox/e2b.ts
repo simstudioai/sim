@@ -551,8 +551,10 @@ class E2BSandboxHandle implements SandboxHandle {
     operation: 'code' | 'command',
     onReceipt: (receipt: SessionCommandReceipt) => void
   ): Promise<SandboxCommandResult> {
-    if (options.outputDirectory && this.sessionKey === undefined) {
-      throw new Error('Only a session command creates its output directory at launch')
+    // The launcher creates the directory as the command's user; a root command would leave it
+    // root-owned, where the provider's file API, reading as the ordinary user, may not reach it.
+    if (options.outputDirectory && (this.sessionKey === undefined || options.rootUser)) {
+      throw new Error('Only an ordinary-user session command creates its output directory')
     }
     if (this.sessionKey !== undefined) options.signal?.throwIfAborted()
     let commandDeadlineAtMs: number | undefined
