@@ -1,10 +1,11 @@
 'use client'
 
 import { useState } from 'react'
-import { ActivityRow, Avatar, ChipLink, EmptyLine, Section } from '@sim/emcn'
+import { ActivityRow, Avatar, ChipLink, Section } from '@sim/emcn'
 import { Eye, Settings, Users } from '@sim/emcn/icons'
 import { useQueryStates } from 'nuqs'
 import { DetailsPage } from '@/components/details-header/details-header'
+import { EmptyState } from '@/components/empty-state/empty-state'
 import { QueryLoadError } from '@/components/resource-states'
 import { isApiClientError, readableData } from '@/lib/api/client/errors'
 import { organizationRoutes } from '@/lib/navigation/paths'
@@ -43,8 +44,15 @@ export function Person({ organizationId, memberId }: PersonProps) {
       backHref={serializePeopleView(routes.people, { focus: focus || memberId, search })}
       subject={
         data && {
-          title: data.person.name,
-          leading: <Avatar size='sm' name={data.person.name} src={data.person.image} aria-hidden />,
+          title: data.person.name || data.person.email,
+          leading: (
+            <Avatar
+              size='sm'
+              name={data.person.name || data.person.email}
+              src={data.person.image}
+              aria-hidden
+            />
+          ),
           detail: data.person.title || data.person.email,
           controls: (
             <>
@@ -69,11 +77,7 @@ export function Person({ organizationId, memberId }: PersonProps) {
         <QueryLoadError query={query} fallback="Couldn't load this person" />
       )}
       {!data ? (
-        notFound ? (
-          <EmptyLine>Member not found</EmptyLine>
-        ) : (
-          refused && <EmptyLine>This profile is unavailable</EmptyLine>
-        )
+        (notFound || refused) && <EmptyState inset='none' title='This profile is unavailable' />
       ) : (
         <>
           <PersonDetails person={data.person} managerHref={profileHref} />
@@ -92,9 +96,16 @@ export function Person({ organizationId, memberId }: PersonProps) {
             {data.reports.map((report) => (
               <ActivityRow
                 key={report.memberId}
-                leading={<Avatar size='sm' name={report.name} src={report.image} aria-hidden />}
-                title={report.name}
-                detail={report.title ?? report.email}
+                leading={
+                  <Avatar
+                    size='sm'
+                    name={report.name || report.email}
+                    src={report.image}
+                    aria-hidden
+                  />
+                }
+                title={report.name || report.email}
+                detail={report.title || report.email}
                 href={profileHref(report.memberId)}
               />
             ))}
