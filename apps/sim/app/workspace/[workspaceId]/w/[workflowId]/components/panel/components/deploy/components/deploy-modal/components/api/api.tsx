@@ -490,8 +490,13 @@ console.log(limits);`
   )
 }
 
+interface ExampleHeaderProps {
+  label: string
+  children?: ReactNode
+}
+
 /** A code example's title line, with its copy and option controls on the right. */
-function ExampleHeader({ label, children }: { label: string; children?: ReactNode }) {
+function ExampleHeader({ label, children }: ExampleHeaderProps) {
   return (
     <div className='mb-2 flex items-center justify-between'>
       <Label className='block pl-0.5 text-control font-medium'>{label}</Label>

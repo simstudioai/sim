@@ -639,7 +639,7 @@ export function WorkflowSidebarBody({
             searchPlaceholder='Search workflows…'
           />
           {showValidation && !selectedWorkflowId && (
-            <FieldError className='pl-0.5'>Select a workflow</FieldError>
+            <FieldError className='pl-0.5'>No workflow selected</FieldError>
           )}
         </div>
 
