@@ -708,10 +708,8 @@
   "locale-format": {
     "apps/sim/app/o/[organizationId]/home/components/home-widgets/calendar-timeline.tsx": 2,
     "apps/sim/app/o/[organizationId]/home/components/home-widgets/calendar-widget.tsx": 1,
-    "apps/sim/app/o/[organizationId]/meetings/format.ts": 1,
     "apps/sim/app/o/[organizationId]/people/directory-sync-modal.tsx": 1,
     "apps/sim/app/o/[organizationId]/people/directory-sync-warnings.tsx": 1,
-    "apps/sim/app/o/[organizationId]/people/person-details.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/changelog/components/release-entry/release-entry.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/home/components/message-content/components/page-context.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/home/components/message-content/components/watch-activity/watch-activity.tsx": 1,

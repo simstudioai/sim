@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { cn, focusRingOutsetClass, OverflowText } from '@sim/emcn'
+import { formatDate } from '@sim/utils/formatting'
 import Link from 'next/link'
 import type { Person } from '@/lib/api/contracts/people'
 
@@ -8,11 +9,6 @@ const SOURCE_NAMES = {
   okta: 'Okta',
   entra: 'Microsoft Entra ID',
 } as const
-
-const START_DATE_FORMAT = new Intl.DateTimeFormat(undefined, {
-  dateStyle: 'medium',
-  timeZone: 'UTC',
-})
 
 /** `2024-01-31` as a calendar date, with how long ago it was: "Jan 31, 2024 · 2 yrs". */
 function describeStartDate(startDate: string): string {
@@ -31,7 +27,8 @@ function describeStartDate(startDate: string): string {
         : months < 12
           ? `${months} mo`
           : `${Math.floor(months / 12)} yr${months >= 24 ? 's' : ''}`
-  return `${START_DATE_FORMAT.format(start)} · ${tenure}`
+  // Read as local midnight, so the calendar date reads the same in every time zone.
+  return `${formatDate(new Date(`${startDate}T00:00:00`))} · ${tenure}`
 }
 
 const linkClass = cn(

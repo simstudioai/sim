@@ -86,9 +86,8 @@ function ShellDialog({ configuration }: ShellDialogProps) {
 
 const container = document.getElementById('root')
 if (!container || !shellWindow) throw new Error('Dialog host is unavailable')
-void Promise.all([initializeShellPage(), shellWindow.getDialogConfiguration()]).then(
-  ([, configuration]) => {
-    document.title = configuration.title
-    createRoot(container).render(<ShellDialog configuration={configuration} />)
-  }
-)
+initializeShellPage()
+void shellWindow.getDialogConfiguration().then((configuration) => {
+  document.title = configuration.title
+  createRoot(container).render(<ShellDialog configuration={configuration} />)
+})

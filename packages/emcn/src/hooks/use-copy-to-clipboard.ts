@@ -41,7 +41,8 @@ const COPIED_RESET_MS = 1500
  * feedback (Copy → Check for 1.5s, the same everywhere).
  *
  * Each `copy()` call resets the timer so back-to-back copies don't stack
- * timeouts; the timer is cleared on unmount.
+ * timeouts, and a failed copy clears `copied` so the flag always reflects the
+ * latest attempt; the timer is cleared on unmount.
  *
  * @example
  *   const { copied, copy } = useCopyToClipboard()
@@ -54,13 +55,14 @@ export function useCopyToClipboard(): UseCopyToClipboardReturn {
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const copy = useCallback(async (content: ClipboardContent): Promise<boolean> => {
+    if (timerRef.current) clearTimeout(timerRef.current)
     try {
       await writeTextToClipboard(content)
       setCopied(true)
-      if (timerRef.current) clearTimeout(timerRef.current)
       timerRef.current = setTimeout(() => setCopied(false), COPIED_RESET_MS)
       return true
     } catch {
+      setCopied(false)
       return false
     }
   }, [])

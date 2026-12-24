@@ -12,7 +12,10 @@ import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
 import { getDesktopBridge } from '@/lib/desktop'
-import { browserViewParam } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
+import {
+  browserPasswordParam,
+  browserViewParam,
+} from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
 import { PasswordsView } from '@/app/workspace/[workspaceId]/settings/components/browser/components/passwords-view/passwords-view'
 import { useDesktopPreferenceMutation } from '@/hooks/use-desktop-preference-mutation'
 import { useDesktopPreferences } from '@/hooks/use-desktop-preferences'
@@ -67,7 +70,7 @@ export function Browser() {
   /** The desktop app deep-links `?browserView=passwords` and `?browserImport=1`; keep both keys. */
   const passwordsSubview = useSettingsSubview({ idParam: browserViewParam.key })
   const [importParam, setImportParam] = useQueryState('browserImport')
-  const [passwordParam] = useQueryState('password')
+  const [passwordParam, setPasswordParam] = useQueryState(browserPasswordParam.key)
   const openImport = importParam === '1'
   const showPasswords =
     passwordsSubview.id === PASSWORDS_VIEW || openImport || passwordParam !== null
@@ -145,12 +148,14 @@ export function Browser() {
         initialImportOpen={openImport}
         onChange={setCredentials}
         onBack={() => {
-          if (importParam === null) {
+          if (importParam === null && passwordParam === null) {
             passwordsSubview.close()
             return
           }
+          // A deep link's import, or a stale password the list fell back from, leaves with it.
           passwordsSubview.close({ history: 'replace' })
           void setImportParam(null)
+          void setPasswordParam(null)
         }}
         onImported={refreshCredentials}
       />

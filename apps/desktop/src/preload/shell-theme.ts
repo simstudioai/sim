@@ -4,7 +4,7 @@ import type { ShellTheme, ShellThemeApi } from '@/shared/shell'
 /** A read-only appearance bridge, also available on the main window's offline page. */
 export function exposeShellTheme(): void {
   const api: ShellThemeApi = {
-    get: () => ipcRenderer.invoke('shell:get-theme'),
+    get: () => ipcRenderer.sendSync('shell:get-theme') ?? undefined,
     onChange: (callback) => {
       const listener = (_event: unknown, theme: ShellTheme | undefined) => callback(theme)
       ipcRenderer.on('shell:theme-changed', listener)

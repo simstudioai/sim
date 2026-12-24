@@ -356,6 +356,7 @@ function CredentialPicker({
 
 const container = document.getElementById('root')
 if (!container || !api) throw new Error('Credential picker unavailable')
-void Promise.all([initializeShellPage(), api.configuration()]).then(([, configuration]) => {
+initializeShellPage()
+void api.configuration().then((configuration) => {
   createRoot(container).render(<CredentialPicker configuration={configuration} api={api} />)
 })

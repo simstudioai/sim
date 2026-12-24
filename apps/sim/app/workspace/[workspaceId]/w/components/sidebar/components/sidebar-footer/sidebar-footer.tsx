@@ -175,7 +175,10 @@ export function SidebarFooter({
       className='size-4 shrink-0 rounded-full object-cover'
     />
   ) : (
-    <div className='flex size-4 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-4)] text-micro leading-none font-medium text-[var(--text-muted)]'>
+    <div
+      aria-hidden
+      className='flex size-4 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-4)] text-micro leading-none font-medium text-[var(--text-muted)]'
+    >
       {name.charAt(0).toUpperCase()}
     </div>
   )

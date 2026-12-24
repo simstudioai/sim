@@ -29,20 +29,20 @@ export function setShellTheme(next: ShellTheme | undefined): void {
   }
 }
 
-/** Only bundled top-level pages can read the shell's appearance. */
+/**
+ * Only bundled top-level pages can read the shell's appearance. The read is synchronous so a
+ * page applies Sim's theme before its first paint; any other sender reads no theme.
+ */
 export function attachShellTheme(win: BrowserWindow): void {
   windows.add(win)
   win.on('closed', () => windows.delete(win))
-  win.webContents.ipc.handle('shell:get-theme', (event) => {
-    if (
-      win.isDestroyed() ||
-      event.sender !== win.webContents ||
-      event.senderFrame !== win.webContents.mainFrame ||
-      !isShellPage(event.senderFrame.url)
-    ) {
-      throw new Error('Untrusted shell theme sender')
-    }
-    return theme
+  win.webContents.ipc.on('shell:get-theme', (event) => {
+    const trusted =
+      !win.isDestroyed() &&
+      event.sender === win.webContents &&
+      event.senderFrame === win.webContents.mainFrame &&
+      isShellPage(event.senderFrame.url)
+    event.returnValue = trusted ? (theme ?? null) : null
   })
 }
 

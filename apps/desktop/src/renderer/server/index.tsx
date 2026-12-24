@@ -8,7 +8,7 @@ if (!container || !shellWindow) throw new Error('Server modal host is unavailabl
 const server = shellWindow.server
 const root = createRoot(container)
 
-void initializeShellPage()
+initializeShellPage()
 
 async function renderServerModal() {
   try {
