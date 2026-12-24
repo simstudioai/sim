@@ -20,7 +20,7 @@ import {
   seedDeploymentShape,
 } from '@/lib/core/config/deployment-shape'
 import { useCredentialDetailForm } from '@/app/workspace/[workspaceId]/components/credential-detail/hooks/use-credential-detail-form'
-import * as workspacePermissions from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import * as workspacePermissions from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { Admin } from '@/app/workspace/[workspaceId]/settings/components/admin/admin'
 import { UsageLimitField } from '@/app/workspace/[workspaceId]/settings/components/billing/components/usage-limit-field/usage-limit-field'
 import { Sandboxes } from '@/app/workspace/[workspaceId]/settings/components/sandboxes/sandboxes'

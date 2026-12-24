@@ -89,7 +89,7 @@ import type {
   QueuedMessage,
   WorkspaceResourceRef,
 } from '@/app/workspace/[workspaceId]/home/types'
-import { useOptionalWorkspacePermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { useOptionalWorkspacePermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { useCustomBlockOverlayVersion } from '@/blocks/custom/client-overlay'
 import { COMPOSER_PROMPT_PLACEHOLDER } from '@/hooks/use-animated-placeholder'
 import { useAutoScroll } from '@/hooks/use-auto-scroll'

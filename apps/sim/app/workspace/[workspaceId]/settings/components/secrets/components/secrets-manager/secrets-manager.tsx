@@ -12,7 +12,7 @@ import {
   isBlockingQueryError,
   readableData,
 } from '@/lib/api/client/errors'
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { useWorkspaceCredentials } from '@/hooks/queries/credentials'
 import {

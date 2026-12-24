@@ -24,7 +24,7 @@ vi.mock('@/components/settings/navigation', () => ({
   canMutateWorkspaceSettingsSection: () => true,
   workspaceRoleCapabilities: () => ({ canEdit: true, canAdmin: true }),
 }))
-vi.mock('@/app/workspace/[workspaceId]/providers/workspace-permissions-provider', () => ({
+vi.mock('@/app/workspace/[workspaceId]/providers/workspace-permissions-context', () => ({
   useUserPermissionsContext: () => ({}),
 }))
 vi.mock('@/components/settings/use-settings-subview', () => ({

@@ -16,7 +16,7 @@ import {
 } from '@/lib/api/contracts/recently-deleted'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { folderedResourceListHref } from '@/app/workspace/[workspaceId]/components/folders'
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import {
   DeletedItemsList,
   type DeletedResource,

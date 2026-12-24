@@ -50,7 +50,7 @@ import { useWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers
 import {
   useUserPermissionsContext,
   useWorkspacePermissionsContext,
-} from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+} from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { Table } from '@/app/workspace/[workspaceId]/tables/[tableId]/table'
 import {
   TestsFeatureGate,

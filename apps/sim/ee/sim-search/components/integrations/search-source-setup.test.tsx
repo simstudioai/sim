@@ -128,7 +128,7 @@ vi.mock('@/app/workspace/[workspaceId]/providers/workspace-host-provider', () =>
   useWorkspaceHostContext: () => ({ ownerBilling: {}, features: mocks.features }),
   useOptionalWorkspaceHostContext: () => ({ ownerBilling: {}, features: mocks.features }),
 }))
-vi.mock('@/app/workspace/[workspaceId]/providers/workspace-permissions-provider', () => ({
+vi.mock('@/app/workspace/[workspaceId]/providers/workspace-permissions-context', () => ({
   useUserPermissionsContext: () => ({ canAdmin: mocks.canAdmin }),
 }))
 vi.mock('@/app/workspace/[workspaceId]/knowledge/[id]/hooks/use-connector-scope', () => ({

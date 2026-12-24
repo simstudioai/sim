@@ -41,7 +41,7 @@ import { toastError } from '@/lib/api/client/error-toast'
 import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { deleteAction, editAction } from '@/app/workspace/[workspaceId]/components/row-actions'
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import {
   mcpServerIdParam,
   serverTabParam,

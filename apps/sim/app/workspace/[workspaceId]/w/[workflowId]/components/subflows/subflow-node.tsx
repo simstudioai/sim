@@ -2,7 +2,7 @@ import { memo, useMemo } from 'react'
 import { type SubflowNodeData, SubflowNodeView } from '@sim/workflow-renderer'
 import { type Node, type NodeProps, useReactFlow } from '@xyflow/react'
 import { hasDiffStatus } from '@/lib/workflows/diff/types'
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { ActionBar } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/action-bar/action-bar'
 import {
   useCurrentWorkflow,

@@ -1,4 +1,4 @@
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 
 /**
  * A card row's Add and Delete controls: left out of a preview and for a viewer whose role can't

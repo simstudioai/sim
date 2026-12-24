@@ -10,7 +10,7 @@ import {
   Resource,
   type ResourceColumn,
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 
 /**
  * The static visual shape of a control-bar action chip. The loading fallback only

@@ -5,7 +5,7 @@ import { type ResourceScope, resourceScopeFromOwner } from '@/lib/core/resource-
 import { useOptionalOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { hasWorkspaceMaxConnectorAccess } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connector-entitlements'
 import { useOptionalWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
-import { useOptionalWorkspacePermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { useOptionalWorkspacePermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 
 /** Shared connector UI reads the permissions of its actual resource owner. */
 export function useConnectorScope(explicitScope?: ResourceScope) {

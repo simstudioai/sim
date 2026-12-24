@@ -13,7 +13,7 @@ import {
 } from '@/app/workspace/[workspaceId]/changelog/components'
 import ChangelogLoading from '@/app/workspace/[workspaceId]/changelog/loading'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import { useChangelogReleases } from '@/hooks/queries/changelog'
 

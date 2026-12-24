@@ -37,7 +37,7 @@ import type {
   MothershipResource,
   MothershipResourceType,
 } from '@/app/workspace/[workspaceId]/home/types'
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { useWorkspaceFileRecord } from '@/hooks/queries/workspace-files'
 import { useWorkspaceHostContextQuery } from '@/hooks/queries/workspace-host'
 import { useUserPermissions } from '@/hooks/use-user-permissions'
