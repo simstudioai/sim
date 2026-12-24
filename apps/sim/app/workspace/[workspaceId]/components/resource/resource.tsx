@@ -580,17 +580,19 @@ const ResourceTable = memo(function ResourceTable({
             <div role='row' className={GRID_ROW_CLASS} style={{ gridTemplateColumns }}>
               {hasCheckbox && (
                 <div role='columnheader' className='flex h-8 items-center max-md:h-11'>
-                  {withDisabledReason(
-                    <Checkbox
-                      size='sm'
-                      checked={rows.length > 0 && selectable.isAllSelected}
-                      onCheckedChange={handleSelectAll}
-                      disabled={selectable.disabled || rows.length === 0}
-                      aria-label='Select all'
-                      className='max-md:before:inset-[-15px]'
-                    />,
-                    selectable.disabled ? selectable.disabledReason : undefined
-                  )}
+                  {/* An empty list has nothing to select, so it draws no select-all. */}
+                  {rows.length > 0 &&
+                    withDisabledReason(
+                      <Checkbox
+                        size='sm'
+                        checked={selectable.isAllSelected}
+                        onCheckedChange={handleSelectAll}
+                        disabled={selectable.disabled}
+                        aria-label='Select all'
+                        className='max-md:before:inset-[-15px]'
+                      />,
+                      selectable.disabled ? selectable.disabledReason : undefined
+                    )}
                 </div>
               )}
               {visibleColumns.map((col) => (

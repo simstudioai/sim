@@ -182,7 +182,9 @@ export const ResourceOptions = memo(function ResourceOptions({
       )}
     >
       <div className='flex flex-wrap items-center gap-x-2 gap-y-2 @4xl/options:flex-nowrap'>
-        {search && <SearchSection search={search} />}
+        {/* On a phone a bar with page actions gives the search its own row, so the field keeps
+            its placeholder rather than squeezing beside every control. */}
+        {search && <SearchSection search={search} ownRow={hasEnd} />}
         {/* What is applied leads the bar, after the search. A rule chip removes its rule; the
             compound chip opens the filter panel. */}
         {hasChips && (
@@ -229,7 +231,9 @@ export const ResourceOptions = memo(function ResourceOptions({
               <div
                 className={cn(
                   'flex min-w-0 flex-wrap items-center gap-1.5 empty:hidden @4xl/options:flex-nowrap',
-                  search && '@max-4xl/options:order-last @max-4xl/options:basis-full'
+                  // On its own row its first chip's label lands on the search's edge.
+                  search &&
+                    '@max-4xl/options:order-last @max-4xl/options:-ml-2 @max-4xl/options:basis-full'
                 )}
               >
                 {aside}
@@ -318,13 +322,16 @@ export const ResourceOptions = memo(function ResourceOptions({
 
 interface SearchSectionProps {
   search: SearchConfig
+  /** Takes the whole row on a narrow bar. */
+  ownRow: boolean
 }
 
-const SearchSection = memo(function SearchSection({ search }: SearchSectionProps) {
+const SearchSection = memo(function SearchSection({ search, ownRow }: SearchSectionProps) {
   return (
     <div
       className={cn(
         'relative flex min-w-0 flex-1 max-md:pointer-coarse:min-h-11',
+        ownRow && '@max-lg/options:basis-full',
         chipGeometryClass,
         chipFieldSurfaceClass
       )}

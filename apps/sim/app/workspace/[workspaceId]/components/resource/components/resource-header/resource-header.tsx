@@ -163,12 +163,19 @@ export const ResourceHeader = memo(function ResourceHeader({
         className={cn(
           PAGE_HEADER_BAR,
           'justify-between gap-x-2',
-          reading && 'md:px-page-inline',
+          // A trail shares the control bar's edges: the gutter, with its first crumb and last
+          // command pulled out by their padding so their text lands on the page's text edge.
+          (reading || hasBreadcrumbs) && 'md:px-page-inline',
           // A phone's top bar names the page, so a root page's empty bar leaves no blank row.
           !hasBreadcrumbs && 'max-md:hidden'
         )}
       >
-        <div className='flex min-w-0 flex-1 items-center gap-1 overflow-hidden'>
+        <div
+          className={cn(
+            'flex min-w-0 flex-1 items-center gap-1 overflow-hidden',
+            hasBreadcrumbs && '-ml-2'
+          )}
+        >
           {hasBreadcrumbs && (
             <nav aria-label='Location' className='flex min-w-0 items-center gap-0.5'>
               {trail.map((crumb, i) => {
@@ -217,7 +224,13 @@ export const ResourceHeader = memo(function ResourceHeader({
             </nav>
           )}
         </div>
-        <div className={cn(HEADER_ACTION_CLUSTER, 'ml-auto max-w-full shrink-0')}>
+        <div
+          className={cn(
+            HEADER_ACTION_CLUSTER,
+            'ml-auto max-w-full shrink-0',
+            showTrailActions && '-mr-2'
+          )}
+        >
           {showTrailActions &&
             orderHeaderActions(trailActions).map(({ action }) => (
               <SettingsActionChip key={action.id ?? action.label} action={action} mobileIconOnly />
