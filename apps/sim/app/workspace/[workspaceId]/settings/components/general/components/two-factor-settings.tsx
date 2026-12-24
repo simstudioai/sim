@@ -13,7 +13,7 @@ import {
   CopyButton,
   toast,
 } from '@sim/emcn'
-import { Ban, KeySquare, Phone, RefreshCw } from '@sim/emcn/icons'
+import { Ban, KeySquare, Phone } from '@sim/emcn/icons'
 import { QueryLoadError } from '@/components/resource-states'
 import {
   BACKUP_CODES_HINT,
@@ -98,13 +98,10 @@ export function TwoFactorSettings() {
         ) : enabled ? (
           <>
             {policyFailed ? (
-              <Chip
-                variant='border-shadow'
-                leftIcon={RefreshCw}
-                onClick={() => void policy.refetch()}
-              >
-                {policy.isFetching ? 'Retrying…' : 'Try again'}
-              </Chip>
+              <QueryLoadError
+                query={policy}
+                fallback="Couldn't load your organization's two-factor policy"
+              />
             ) : requiredByOrganization ? (
               <span className='text-caption text-[var(--text-muted)]'>
                 Required by your organization

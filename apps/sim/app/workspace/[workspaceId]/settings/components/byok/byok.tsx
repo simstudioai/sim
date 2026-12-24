@@ -55,18 +55,14 @@ import { MiniMaxIcon } from '@/components/icons/minimax'
 import { NebiusIcon } from '@/components/icons/nebius'
 import { QwenIcon } from '@/components/icons/qwen'
 import { ThinkingMachinesIcon } from '@/components/icons/thinking-machines'
-import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
+import { QueryLoadError } from '@/components/resource-states'
 import {
   canMutateWorkspaceSettingsSection,
   workspaceRoleCapabilities,
 } from '@/components/settings/navigation'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsSection } from '@/components/settings/settings-section'
-import {
-  getUserFacingErrorMessage,
-  isBlockingQueryError,
-  readableData,
-} from '@/lib/api/client/errors'
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import { type BYOKProviderId, maxByokKeysForProvider } from '@/lib/api/contracts/byok-keys'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { SITE_URL } from '@/lib/core/utils/urls'
@@ -475,7 +471,6 @@ export function BYOK() {
   const isLoading = isOrganizationScope
     ? organizationKeys.isLoading
     : workspaceKeys.isLoading || isPermissionLoading
-  const keysError = isOrganizationScope ? organizationKeys.error : workspaceKeys.error
   const isSaving = isOrganizationScope
     ? upsertOrganizationKey.isPending
     : upsertWorkspaceKey.isPending
@@ -559,11 +554,10 @@ export function BYOK() {
       )
     : PROVIDER_SECTIONS
 
-  const scopeNotice = isOrganizationScope
-    ? organizationKeysData?.entitled === false
+  const scopeNotice =
+    isOrganizationScope && organizationKeysData?.entitled === false
       ? 'Organization keys need an active organization plan. Without one, they are not used and can only be deleted'
-      : 'Used by every workspace without its own key'
-    : undefined
+      : undefined
 
   const keyUsageDescription = isOrganizationScope
     ? (providerId: string) =>
@@ -603,12 +597,8 @@ export function BYOK() {
           fallback="Couldn't load which keys come from your organization"
         />
       )}
-      {keysError && (
-        <ResourceLoadError
-          message={getUserFacingErrorMessage(keysError, "Couldn't load provider keys")}
-          isRetrying={activeQuery.isFetching}
-          onRetry={() => void activeQuery.refetch()}
-        />
+      {activeQuery.error && (
+        <QueryLoadError query={activeQuery} fallback="Couldn't load provider keys" />
       )}
       {!keysBlocked && (
         <BYOKKeyManager
