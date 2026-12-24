@@ -30,12 +30,13 @@ interface HomeSectionsProps {
  */
 export function HomeSections({ workspaceId, widgets, newTab }: HomeSectionsProps) {
   const organization = useOptionalOrganizationContext()
+  // Rows and labels carry an 8px inset; pulling the column out lands their ink on the composer's edge.
   return (
-    <>
+    <div className='-mx-2'>
       {organization && <GetStarted />}
       <HomeRecents workspaceId={workspaceId} onOpenChat={newTab?.onOpenChat} />
       {newTab ? <ChromeMostVisited origins={newTab.origins} /> : <DesktopRecentlyVisited />}
       {widgets && <HomeWidgets choices={widgets} />}
-    </>
+    </div>
   )
 }

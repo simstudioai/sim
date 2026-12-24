@@ -27,9 +27,10 @@ export function HomeHeader({ heading, firstName, action }: HomeHeaderProps) {
   const greeting = hydrated ? greetingAt(new Date().getHours()) : ''
   const title = heading ?? (greeting && firstName ? `${greeting}, ${firstName}` : greeting)
   return (
-    <header className='mb-7 flex items-start justify-between gap-2 px-2'>
+    <header className='mb-7 flex items-start justify-between gap-2'>
       <h1 className={cn(pageHeadingClassName, 'min-h-8 min-w-0')}>{title}</h1>
-      {action && <div className='flex shrink-0 items-center'>{action}</div>}
+      {/* The control overhangs the content edge by its own inset, as rows below do. */}
+      {action && <div className='-mr-2 flex shrink-0 items-center'>{action}</div>}
     </header>
   )
 }

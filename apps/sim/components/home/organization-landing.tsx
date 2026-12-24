@@ -39,8 +39,8 @@ export function HomeHeaderRow({ children }: HomeHeaderRowProps) {
  * Home's one frame, for every mode, for Search results and for workspace Home: the top bar, then the header over a
  * full-width composer, top-aligned in the page column. The greeting sits at one height with or
  * without the top bar: 56px down on a phone (the 44px bar plus 12px) and 68px from desktop width
- * (the 48px bar plus 20px), where workspace Home's does. On desktop the greeting insets 8px from
- * the composer's edge, the same inset as every row's label below it.
+ * (the 48px bar plus 20px), where workspace Home's does. The greeting, the composer and the
+ * sections' labels share one content edge; rows below overhang it by their own inset.
  */
 export function OrganizationLanding({
   heading,
