@@ -170,6 +170,18 @@ export function RetiredWorkspaceReport({
       <SettingsPanel
         back={{ onSelect: onClose }}
         title={workspace?.name ?? 'Retired workspace'}
+        tabs={
+          !notFound &&
+          !reportBlocked &&
+          !unrecorded && (
+            <ChipTabs
+              aria-label='Kind of item'
+              value={kind}
+              onChange={onKindChange}
+              options={KIND_OPTIONS}
+            />
+          )
+        }
         meta={
           workspace
             ? [
@@ -213,12 +225,6 @@ export function RetiredWorkspaceReport({
           <EmptyLine>There's no record of what this workspace held</EmptyLine>
         ) : (
           <>
-            <ChipTabs
-              aria-label='Kind of item'
-              value={kind}
-              onChange={onKindChange}
-              options={KIND_OPTIONS}
-            />
             {itemsBlocked ? (
               <QueryLoadError
                 query={{ error, isFetching, refetch }}
@@ -232,10 +238,7 @@ export function RetiredWorkspaceReport({
                     fallback="Couldn't refresh items"
                   />
                 )}
-                <SettingsList
-                  title={KIND_LABELS[kind]}
-                  empty={`No ${KIND_LABELS[kind].toLowerCase()}`}
-                >
+                <SettingsList empty={`No ${KIND_LABELS[kind].toLowerCase()}`}>
                   {rows.map((item) => (
                     <ActivityRow
                       key={item.id}

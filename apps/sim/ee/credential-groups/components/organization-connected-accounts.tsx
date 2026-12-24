@@ -63,19 +63,21 @@ export function OrganizationConnectedAccounts({
         <SettingsList empty='No credential groups yet' />
       </SettingsPanel>
     )
+  const tabs = (
+    <ChipTabs
+      aria-label='Credential groups views'
+      value={tab}
+      onChange={(value) => void setView({ tab: value })}
+      options={[
+        { value: 'providers', label: 'Integrations' },
+        { value: 'people', label: 'People' },
+        { value: 'workspace-access', label: 'Access' },
+      ]}
+    />
+  )
   return (
-    <div className='flex flex-col gap-6'>
+    <>
       {errorState}
-      <ChipTabs
-        aria-label='Credential groups views'
-        value={tab}
-        onChange={(value) => void setView({ tab: value })}
-        options={[
-          { value: 'providers', label: 'Integrations' },
-          { value: 'people', label: 'People' },
-          { value: 'workspace-access', label: 'Access' },
-        ]}
-      />
       {tab === 'providers' && (
         <OrganizationAccountProviders
           organizationId={organizationId}
@@ -83,12 +85,15 @@ export function OrganizationConnectedAccounts({
           availableProviders={data.availableProviders}
           availableMcpConnectors={data.availableMcpConnectors}
           needsReconnectCounts={data.needsReconnectCounts}
+          tabs={tabs}
         />
       )}
-      {tab === 'people' && <OrganizationAccountPeople organizationId={organizationId} />}
-      {tab === 'workspace-access' && (
-        <OrganizationAccountWorkspaceAccess organizationId={organizationId} />
+      {tab === 'people' && (
+        <OrganizationAccountPeople organizationId={organizationId} tabs={tabs} />
       )}
-    </div>
+      {tab === 'workspace-access' && (
+        <OrganizationAccountWorkspaceAccess organizationId={organizationId} tabs={tabs} />
+      )}
+    </>
   )
 }

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { ActivityRow, EmptyLine, toast } from '@sim/emcn'
 import { Plus, Workspaces } from '@sim/emcn/icons'
 import { useQueryState } from 'nuqs'
@@ -26,10 +26,13 @@ type GrantEditor =
 
 interface OrganizationAccountWorkspaceAccessProps {
   organizationId: string
+  /** The page's view tabs, drawn under its title. */
+  tabs?: ReactNode
 }
 
 export function OrganizationAccountWorkspaceAccess({
   organizationId,
+  tabs,
 }: OrganizationAccountWorkspaceAccessProps) {
   const access = useOrganizationAccountWorkspaceAccess(organizationId)
   const [searchTerm, setSearchParam] = useQueryState(credentialGroupWorkspaceSearchParam.key, {
@@ -52,10 +55,15 @@ export function OrganizationAccountWorkspaceAccess({
           organizationId={organizationId}
           access={data}
           search={search}
+          tabs={tabs}
         />
       </>
     )
-  return <SettingsPanel search={search}>{errorState}</SettingsPanel>
+  return (
+    <SettingsPanel search={search} tabs={tabs}>
+      {errorState}
+    </SettingsPanel>
+  )
 }
 
 interface WorkspaceAccessFormProps extends OrganizationAccountWorkspaceAccessProps {
@@ -63,7 +71,7 @@ interface WorkspaceAccessFormProps extends OrganizationAccountWorkspaceAccessPro
   search: { value: string; onChange: (value: string) => void; placeholder: string }
 }
 
-function WorkspaceAccessForm({ organizationId, access, search }: WorkspaceAccessFormProps) {
+function WorkspaceAccessForm({ organizationId, access, search, tabs }: WorkspaceAccessFormProps) {
   const searchTerm = search.value
   const update = useUpdateOrganizationAccountWorkspaceAccess()
   const [editor, setEditor] = useState<GrantEditor | null>(null)
@@ -118,6 +126,7 @@ function WorkspaceAccessForm({ organizationId, access, search }: WorkspaceAccess
 
   return (
     <SettingsPanel
+      tabs={tabs}
       search={search}
       actions={[
         {
