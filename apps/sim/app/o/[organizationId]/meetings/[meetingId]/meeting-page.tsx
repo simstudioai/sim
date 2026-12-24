@@ -284,7 +284,8 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
             className={cn(scrollFadeClass, 'min-h-0 flex-1 overflow-y-auto')}
             {...scrollFadeAttributes(contentEdges)}
           >
-            <div className='mx-auto flex min-h-full w-full max-w-chat flex-col p-6'>
+            {/* The body starts on the subject's edge, as a details page's does, at a reading measure. */}
+            <div className='flex min-h-full w-full max-w-chat flex-col px-4 pt-4 pb-page-block md:px-page-inline'>
               <MeetingEvent organizationId={organizationId} meeting={meeting} />
               {shownTab === 'notes' ? (
                 <MeetingDocument
