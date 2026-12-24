@@ -316,7 +316,8 @@ export const Panel = memo(function Panel() {
 
   const currentWorkflow = activeWorkflowId ? workflows[activeWorkflowId] : null
   const workflowLocked = isWorkflowEffectivelyLocked(currentWorkflow, folders)
-  const canMutateWorkflow = userPermissions.canEdit && !workflowLocked
+  /** Role-gated: offline editors keep the commands, disabled with `editPausedReason`. */
+  const canEditWorkflow = userPermissions.hasEditRole && !workflowLocked
   const autoLayoutBlockedReason =
     userPermissions.editPausedReason ??
     (hasLockedBlocks
@@ -580,7 +581,7 @@ export const Panel = memo(function Panel() {
    * Handles auto-layout of workflow blocks
    */
   const handleAutoLayout = useCallback(async () => {
-    if (isExecuting || !canMutateWorkflow || isAutoLayouting) {
+    if (isExecuting || !canEditWorkflow || autoLayoutBlockedReason || isAutoLayouting) {
       return
     }
 
@@ -593,7 +594,13 @@ export const Panel = memo(function Panel() {
     } finally {
       setIsAutoLayouting(false)
     }
-  }, [isExecuting, canMutateWorkflow, isAutoLayouting, autoLayoutWithFitView])
+  }, [
+    isExecuting,
+    canEditWorkflow,
+    autoLayoutBlockedReason,
+    isAutoLayouting,
+    autoLayoutWithFitView,
+  ])
 
   /**
    * Handles exporting workflow as JSON
@@ -1031,7 +1038,8 @@ export const Panel = memo(function Panel() {
               <Toolbar
                 ref={toolbarRef}
                 isActive={activeTab === 'toolbar'}
-                canAddBlocks={canMutateWorkflow}
+                canAddBlocks={canEditWorkflow}
+                addPausedReason={userPermissions.editPausedReason}
               />
             </div>
           </div>
@@ -1041,7 +1049,7 @@ export const Panel = memo(function Panel() {
       </aside>
 
       {/* Floating Variables Modal */}
-      <Variables readOnly={!canMutateWorkflow} />
+      <Variables canEdit={canEditWorkflow} pausedReason={userPermissions.editPausedReason} />
     </>
   )
 })
