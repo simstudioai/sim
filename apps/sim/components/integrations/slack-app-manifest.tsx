@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Chip, ChipLink, Code, useCopyToClipboard } from '@sim/emcn'
+import { Chip, ChipLink, Code, FieldError, useCopyToClipboard } from '@sim/emcn'
 import { Check, Duplicate } from '@sim/emcn/icons'
 
 interface SlackAppManifestProps {
@@ -61,9 +61,7 @@ function SlackManifestUpdate({ manifest, disabled }: Omit<SlackAppManifestProps,
         )}
       </div>
       {copyFailed && (
-        <p role='alert' className='text-caption text-[var(--text-error)]'>
-          Couldn't copy manifest. Allow clipboard access and try again.
-        </p>
+        <FieldError>Couldn't copy manifest. Allow clipboard access and try again.</FieldError>
       )}
       <details>
         <summary className='cursor-pointer text-caption text-[var(--text-muted)]'>

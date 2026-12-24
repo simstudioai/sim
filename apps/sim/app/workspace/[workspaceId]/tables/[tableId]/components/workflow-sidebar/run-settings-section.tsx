@@ -1,6 +1,6 @@
 'use client'
 
-import { ChipCombobox, Label } from '@sim/emcn'
+import { ChipCombobox, FieldError, Label } from '@sim/emcn'
 import type { ColumnDefinition } from '@/lib/table'
 import { getColumnId } from '@/lib/table/column-keys'
 
@@ -50,7 +50,7 @@ export function RunSettingsSection({
           </span>
         }
       />
-      {error && <p className='pl-0.5 text-caption text-[var(--text-error)]'>{error}</p>}
+      <FieldError className='pl-0.5'>{error}</FieldError>
     </div>
   )
 }

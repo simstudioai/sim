@@ -1,7 +1,7 @@
 'use client'
 
 import { type ReactNode, useCallback, useRef, useState } from 'react'
-import { ChipModal, ChipModalHeader, cn, toast } from '@sim/emcn'
+import { ChipModal, ChipModalHeader, cn, FieldError, toast } from '@sim/emcn'
 import { generateId } from '@sim/utils/id'
 import { useQueryClient } from '@tanstack/react-query'
 import { useQueryState, useQueryStates } from 'nuqs'
@@ -136,15 +136,9 @@ export function ExtensionChat({ workspaceId, workspaceName, loadError }: Extensi
           appHref={appHref}
         />
         {loadError && <div className='px-3 pt-2'>{loadError}</div>}
-        {chat.error && (
-          <p role='alert' className='px-3 py-2 text-caption text-[var(--text-error)]'>
-            {chat.error}
-          </p>
-        )}
+        {chat.error && <FieldError className='px-3 py-2'>{chat.error}</FieldError>}
         {composer.captureError && (
-          <p role='alert' className='px-3 py-2 text-caption text-[var(--text-error)]'>
-            {composer.captureError}
-          </p>
+          <FieldError className='px-3 py-2'>{composer.captureError}</FieldError>
         )}
         {!selectedChatId && chat.messages.length === 0 && (
           <div className='flex flex-1 items-center justify-center px-5'>

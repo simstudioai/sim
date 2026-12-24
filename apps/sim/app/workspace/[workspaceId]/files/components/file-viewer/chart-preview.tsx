@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo } from 'react'
-import { cn } from '@sim/emcn'
+import { cn, FieldError } from '@sim/emcn'
 import { toRecord } from '@sim/utils/object'
 import { EChartsView } from '@/components/charts/echarts-view'
 import { QueryLoadError } from '@/components/resource-states'
@@ -55,9 +55,7 @@ export function ChartPreview({ content, workspaceId, isStreaming = false }: Char
     return (
       <div className='min-h-0 flex-1 overflow-auto p-6'>
         {parseError ? (
-          <p role='alert' className='mb-3 text-caption text-[var(--text-error)]'>
-            {parseError}
-          </p>
+          <FieldError className='mb-3'>{parseError}</FieldError>
         ) : (
           failedRead && <QueryLoadError query={failedRead} fallback="Couldn't read table" />
         )}

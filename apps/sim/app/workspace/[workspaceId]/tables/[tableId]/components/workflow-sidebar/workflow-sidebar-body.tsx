@@ -7,6 +7,7 @@ import {
   ChipInput,
   type ComboboxOptionGroup,
   FieldDivider,
+  FieldError,
   Label,
   Spinner,
   Switch,
@@ -38,7 +39,6 @@ import { normalizeInputFormatValue } from '@/lib/workflows/input-format'
 import { TriggerUtils } from '@/lib/workflows/triggers/triggers'
 import type { InputFormatField } from '@/lib/workflows/types'
 import {
-  FieldError,
   RequiredLabel,
   SidebarHeader,
 } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/sidebar-fields'
@@ -556,10 +556,10 @@ export function WorkflowSidebarBody({
                 }
               />
               {showValidation && !columnNameInput.trim() && (
-                <FieldError message='Column name is required' />
+                <FieldError className='pl-0.5'>Column name is required</FieldError>
               )}
               {nameError && !(showValidation && !columnNameInput.trim()) && (
-                <FieldError message={nameError} />
+                <FieldError className='pl-0.5'>{nameError}</FieldError>
               )}
             </div>
             <FieldDivider />
@@ -638,7 +638,9 @@ export function WorkflowSidebarBody({
             searchable
             searchPlaceholder='Search workflows…'
           />
-          {showValidation && !selectedWorkflowId && <FieldError message='Select a workflow' />}
+          {showValidation && !selectedWorkflowId && (
+            <FieldError className='pl-0.5'>Select a workflow</FieldError>
+          )}
         </div>
 
         <FieldDivider />
@@ -676,9 +678,9 @@ export function WorkflowSidebarBody({
                 })}
           />
           {showValidation && selectedWorkflowId && selectedOutputs.length === 0 && (
-            <FieldError
-              message={isEditOutputMode ? 'Select an output' : 'Select at least one output column'}
-            />
+            <FieldError className='pl-0.5'>
+              {isEditOutputMode ? 'Select an output' : 'Select at least one output column'}
+            </FieldError>
           )}
         </div>
 

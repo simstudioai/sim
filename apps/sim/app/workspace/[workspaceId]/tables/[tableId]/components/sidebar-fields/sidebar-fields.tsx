@@ -23,13 +23,6 @@ export function RequiredLabel({
   )
 }
 
-/**
- * Inline validation error rendered under a sidebar field.
- */
-export function FieldError({ message }: { message: string }) {
-  return <p className='pl-0.5 text-caption text-[var(--text-error)]'>{message}</p>
-}
-
 interface SidebarHeaderProps {
   title: string
   onClose: () => void

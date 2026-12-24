@@ -131,6 +131,7 @@ vi.mock('@sim/emcn', () => ({
   }) => <textarea value={value ?? ''} onChange={onChange} />,
   Expandable: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
   ExpandableContent: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  FieldError: ({ children }: { children?: ReactNode }) => <p role='alert'>{children}</p>,
   Label: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
   Switch: () => <button type='button'>Switch</button>,
   cn: (...values: unknown[]) => values.filter(Boolean).join(' '),

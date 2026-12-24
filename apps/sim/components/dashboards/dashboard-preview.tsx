@@ -1,7 +1,7 @@
 'use client'
 
 import { Suspense, useMemo } from 'react'
-import { pageHeadingClassName } from '@sim/emcn'
+import { FieldError, pageHeadingClassName } from '@sim/emcn'
 import { useQueryStates } from 'nuqs'
 import { DashboardControls } from '@/components/dashboards/dashboard-controls'
 import { DashboardInteractionContext } from '@/components/dashboards/dashboard-interactions'
@@ -56,11 +56,7 @@ function DashboardView({ spec, workspaceId, dashboardId }: DashboardViewProps) {
         </div>
         <DashboardControls {...time.controls} />
       </header>
-      {time.inputError && (
-        <p role='alert' className='text-caption text-[var(--text-error)]'>
-          {time.inputError}
-        </p>
-      )}
+      {time.inputError && <FieldError>{time.inputError}</FieldError>}
       {time.rangeError ? (
         <p role='status' className='text-caption text-[var(--text-muted)]'>
           {time.rangeError}

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ChipLink, OverflowText } from '@sim/emcn'
+import { ChipLink, FieldError, OverflowText } from '@sim/emcn'
 import { generateId } from '@sim/utils/id'
 import { useQueryState } from 'nuqs'
 import { isApiClientError } from '@/lib/api/client/errors'
@@ -249,9 +249,7 @@ function ExtensionOrganizationConversation({
                 appHref={appHref}
               />
               {composer.captureError && (
-                <p role='alert' className='px-3 py-2 text-caption text-[var(--text-error)]'>
-                  {composer.captureError}
-                </p>
+                <FieldError className='px-3 py-2'>{composer.captureError}</FieldError>
               )}
             </>
           ),

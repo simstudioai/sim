@@ -16,6 +16,7 @@ import {
   ChipModalHeader,
   ChipTextarea,
   EmptyLine,
+  FieldError,
   Label,
   SearchField,
   Switch,
@@ -480,11 +481,7 @@ function GrantForm({
               onChange={(event) => update({ name: event.target.value })}
               maxLength={ACCESS_GRANT_NAME_MAX_LENGTH}
             />
-            {draft.name !== '' && !name && (
-              <p role='alert' className='text-caption text-[var(--text-error)]'>
-                Name is required
-              </p>
-            )}
+            {draft.name !== '' && !name && <FieldError>Name is required</FieldError>}
           </div>
           <div className='flex flex-col gap-2'>
             <Label htmlFor='grant-reason' className='leading-5'>

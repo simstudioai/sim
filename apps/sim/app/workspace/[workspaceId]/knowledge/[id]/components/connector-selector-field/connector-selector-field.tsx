@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ChipCombobox, type ChipModalFieldAria, type ComboboxOption } from '@sim/emcn'
+import { ChipCombobox, type ChipModalFieldAria, type ComboboxOption, FieldError } from '@sim/emcn'
 import { isEqual } from 'es-toolkit'
 import { useParams } from 'next/navigation'
 import { type ResourceScope, resourceScopeFromOwner } from '@/lib/core/resource-scope'
@@ -302,9 +302,7 @@ export function ConnectorSelectorField({
           onRetry={() => void refetch()}
         />
         {bulkError && isEqual(bulkError.context, context) && (
-          <p role='alert' className='text-caption text-[var(--text-error)]'>
-            {bulkError.message}
-          </p>
+          <FieldError>{bulkError.message}</FieldError>
         )}
       </div>
     )

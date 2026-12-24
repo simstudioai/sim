@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useState } from 'react'
-import { ChipDropdown, TagInput } from '@sim/emcn'
+import { ChipDropdown, FieldError, TagInput } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import { type McpOperationPolicy, normalizeMcpOperationPolicy } from '@/lib/mcp/operation-policy'
 
@@ -79,11 +79,7 @@ export function McpOperationPolicyEditor({
             }
             onInputChange={() => setError(null)}
           />
-          {error && (
-            <p role='alert' className='text-caption text-[var(--text-error)]'>
-              {error}
-            </p>
-          )}
+          {error && <FieldError>{error}</FieldError>}
         </div>
       )}
       {policy.mode === 'allow' && (

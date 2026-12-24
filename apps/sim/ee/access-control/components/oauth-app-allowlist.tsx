@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useState } from 'react'
-import { CheckboxRow, ChipDropdown, TagInput } from '@sim/emcn'
+import { CheckboxRow, ChipDropdown, FieldError, TagInput } from '@sim/emcn'
 import {
   COMMAND_LINE_APP_IDS,
   isCommandLineAppId,
@@ -137,11 +137,7 @@ export function OAuthAppAllowlist({
             onRemove={(origin) => update(value.filter((entry) => entry !== origin))}
             onInputChange={() => setError(null)}
           />
-          {error && !disabled && (
-            <p role='alert' className='text-caption text-[var(--text-error)]'>
-              {error}
-            </p>
-          )}
+          {error && !disabled && <FieldError>{error}</FieldError>}
           {personalApiKeysAllowed && (
             <p className='text-caption text-[var(--text-muted)]'>
               Members can still connect other apps with a personal API key. To prevent this, set
