@@ -1501,7 +1501,7 @@ export const Sidebar = memo(function Sidebar({
                       labelClassName='sidebar-collapse-hide'
                       empty={null}
                       collapse={sectionCollapse('Workspace')}
-                      className={cn(SIDEBAR_SECTION_GAP_CLASS, 'shrink-0')}
+                      className='shrink-0'
                     >
                       <div className={cn(SIDEBAR_ITEM_GAP_CLASS, 'flex flex-col px-2')}>
                         {workspaceNavItems.map((item) => {
@@ -1798,16 +1798,6 @@ export const Sidebar = memo(function Sidebar({
                   </div>
                 </div>
 
-                <SidebarFooter
-                  isCollapsed={isCollapsed}
-                  showCollapsedTooltips={showCollapsedTooltips}
-                  accountSettingsHref={getSettingsHref({ section: 'general' })}
-                  onOpenAccountSettings={() => handleOpenSettings('general')}
-                  onOpenDocs={handleOpenDocs}
-                  onJoinSlack={handleOpenSlackCommunity}
-                  onContactSupport={handleOpenHelpFromMenu}
-                />
-
                 <NavItemContextMenu
                   isOpen={isNavContextMenuOpen}
                   position={navContextMenuPosition}
@@ -1853,6 +1843,15 @@ export const Sidebar = memo(function Sidebar({
                 />
               </>
             )}
+            <SidebarFooter
+              isCollapsed={isCollapsed}
+              showCollapsedTooltips={showCollapsedTooltips}
+              accountSettingsHref={getSettingsHref({ section: 'general' })}
+              onOpenAccountSettings={() => handleOpenSettings('general')}
+              onOpenDocs={handleOpenDocs}
+              onJoinSlack={handleOpenSlackCommunity}
+              onContactSupport={handleOpenHelpFromMenu}
+            />
           </div>
         </aside>
 

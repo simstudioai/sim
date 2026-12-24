@@ -3,7 +3,6 @@
 import { memo, type ReactElement, useEffect, useRef, useState } from 'react'
 import {
   Chip,
-  ChipChevronDown,
   ChipConfirmModal,
   chipContentLabelClass,
   chipGeometryClass,
@@ -511,7 +510,6 @@ function WorkspaceHeaderImpl({
                   alt={activeWorkspaceFull.name || 'Workspace logo'}
                 />
               }
-              rightAdornment={activeWorkspace?.name ? <ChipChevronDown /> : undefined}
             >
               {activeWorkspace?.name}
             </Chip>
@@ -813,14 +811,11 @@ function WorkspaceHeaderImpl({
             <span aria-hidden className='size-4 shrink-0' />
           )}
           {!isCollapsed && activeWorkspace?.name && (
-            <>
-              <OverflowText
-                label={activeWorkspace.name}
-                className={cn('flex-1', chipContentLabelClass)}
-                focusTarget='nearest-interactive'
-              />
-              <ChipChevronDown />
-            </>
+            <OverflowText
+              label={activeWorkspace.name}
+              className={cn('flex-1', chipContentLabelClass)}
+              focusTarget='nearest-interactive'
+            />
           )}
         </button>
       )}
