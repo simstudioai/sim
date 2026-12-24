@@ -4,8 +4,8 @@ import {
   Chip,
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuTrigger,
   OverflowText,
   Tooltip,
@@ -78,16 +78,18 @@ export function EffortSelector({ plan = false }: EffortSelectorProps) {
         <Tooltip.Content>Reasoning effort: {effortLabel}</Tooltip.Content>
       </Tooltip.Root>
       <DropdownMenuContent side='top' align='start'>
-        <DropdownMenuRadioGroup aria-label='Reasoning effort'>
+        <DropdownMenuRadioGroup
+          aria-label='Reasoning effort'
+          value={effort}
+          onValueChange={(value) => {
+            const choice = options.find((option) => option.value === value)
+            if (choice) setEffort(choice.value)
+          }}
+        >
           {options.map((option) => (
-            <DropdownMenuItem
-              key={option.value}
-              role='menuitemradio'
-              aria-checked={effort === option.value}
-              onSelect={() => setEffort(option.value)}
-            >
+            <DropdownMenuRadioItem key={option.value} value={option.value}>
               {option.label}
-            </DropdownMenuItem>
+            </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
