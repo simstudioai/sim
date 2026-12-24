@@ -46,7 +46,7 @@ interface PeopleProps {
  * card. Picking someone, by a click, a card's link or Enter in the search, does the same for them;
  * closing the card picks no one. The search lights everyone who matches and flies to the best match;
  * over a chart cut short, it lists the server's matches instead, so anyone further down is found.
- * A phone opens on the chart with no card.
+ * A phone opens on the viewer at a size that reads, with no card, since the card would cover it.
  */
 export function People({ organizationId }: PeopleProps) {
   const { viewer } = useOrganizationContext()
@@ -63,11 +63,11 @@ export function People({ organizationId }: PeopleProps) {
   )
   const tree = useMemo(() => (people ? buildPeopleTree(people) : undefined), [people])
   const chart = useRef<PeopleWebHandle>(null)
-  const card = useRef<HTMLDivElement>(null)
+  const card = useRef<HTMLElement>(null)
 
   // Until the viewer puts their own card away, arriving with no one named picks them, written
-  // into the URL in place so picking someone else and Back return to them. A phone opens on the
-  // chart, since the card would cover it.
+  // into the URL in place so picking someone else and Back return to them. A phone only frames
+  // them (`homeIndex`), since the card would cover the chart.
   const isMobile = useIsMobile()
   const [putAway, setPutAway] = useState(false)
   const viewerFocus = !focus && !putAway && !isMobile ? data?.viewerId : undefined
@@ -77,6 +77,9 @@ export function People({ organizationId }: PeopleProps) {
   const picked = focus || viewerFocus
   /** Who is picked; -1 for no one, or for someone the graph doesn't hold. */
   const focusIndex = (picked ? tree?.indexOf.get(picked) : undefined) ?? -1
+  /** Where the chart rests with no one picked: on a phone, the viewer at a size that reads. */
+  const homeIndex =
+    (isMobile && data?.viewerId ? tree?.indexOf.get(data.viewerId) : undefined) ?? -1
 
   const query = useDeferredValue(search).trim()
   const matches = useMemo(
@@ -145,7 +148,10 @@ export function People({ organizationId }: PeopleProps) {
           query &&
           people &&
           !searchesServer && (
-            <span role='status' className='sr-only'>
+            <span
+              role='status'
+              className='text-sm whitespace-nowrap text-[var(--text-muted)] @max-4xl/options:sr-only'
+            >
               {matches.length
                 ? `${matches.length.toLocaleString()} ${matches.length === 1 ? 'person' : 'people'}`
                 : 'No matching people'}
@@ -196,21 +202,25 @@ export function People({ organizationId }: PeopleProps) {
         </div>
       ) : people && tree ? (
         people.length ? (
-          <div className='relative flex min-h-0 flex-1'>
-            {/* The card comes first so its box is in place when the chart frames people clear of it. */}
-            <PersonCard
-              ref={card}
-              organizationId={organizationId}
-              person={people[focusIndex]}
-              pickHref={pickHref}
-              profileHref={profileHref}
-              onClose={close}
-            />
+          <div className='@container/stage relative flex min-h-0 flex-1'>
+            {/* The card comes first so its box is in place when the chart frames people clear of
+                it; it still sits at the chart's end. */}
+            {people[focusIndex] && (
+              <PersonCard
+                ref={card}
+                organizationId={organizationId}
+                person={people[focusIndex]}
+                pickHref={pickHref}
+                profileHref={profileHref}
+                onClose={close}
+              />
+            )}
             <PeopleWeb
               ref={chart}
               people={people}
               tree={tree}
               focusIndex={focusIndex}
+              homeIndex={homeIndex}
               matches={matches}
               onSelect={pick}
               cover={card}

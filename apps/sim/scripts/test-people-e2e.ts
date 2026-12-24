@@ -586,8 +586,11 @@ async function run() {
         const expect = browserExpect.configure({ timeout: 60_000 })
         await Promise.all([seedBrowserWorkspace(lead), seedBrowserWorkspace(outsider)])
         const felix = teammates[3]
+        // The one searched for is named in letters no hex address suffix holds, so the search
+        // (which reads addresses too) finds them alone.
         for (let n = 1; n <= 51; n++) {
-          const crew = await seedMember(teamOrg, 'member', `Crew ${String(n).padStart(2, '0')}`)
+          const label = n === 51 ? 'Crew Omega' : `Crew ${String(n).padStart(2, '0')}`
+          const crew = await seedMember(teamOrg, 'member', label)
           await sql`insert into member_profile (member_id, manager_member_id)
           values (${crew.memberId}, ${felix.memberId})`
         }
@@ -665,11 +668,14 @@ async function run() {
           direct.searchParams.set('search', `${prefix}😀legacy`)
           await page.goto(direct.href)
           await expect(search).toHaveValue(prefix)
-          await search.fill('Crew 51')
+          await search.fill('Crew Omega')
           await expect(page.getByRole('status').filter({ hasText: '1 person' })).toBeAttached()
-          await expect(inChart(page, 'Crew 51'), 'A match in a folded team is drawn').toBeVisible()
+          await expect(
+            inChart(page, 'Crew Omega'),
+            'A match in a folded team is drawn'
+          ).toBeVisible()
           await search.press('Enter')
-          await cardShows(page, 'Crew 51')
+          await cardShows(page, 'Crew Omega')
           await expect(search).toHaveValue('')
 
           // The card's manager link moves the card; its Open goes to the profile, whose Back returns.

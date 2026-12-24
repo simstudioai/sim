@@ -1,31 +1,31 @@
 'use client'
 
 import type { Ref } from 'react'
-import { ActivityRow, Avatar, Chip, ChipLink, DetailsPanel, OverflowText, Section } from '@sim/emcn'
+import { ActivityRow, Avatar, Chip, ChipLink, OverflowText, Section } from '@sim/emcn'
 import { ArrowUpRight, X } from '@sim/emcn/icons'
 import { QueryLoadError } from '@/components/resource-states'
 import { readableData } from '@/lib/api/client/errors'
 import type { PeopleGraph } from '@/lib/api/contracts/people'
 import { PersonDetails } from '@/app/o/[organizationId]/people/person-details'
-import { useLogDetailsResize } from '@/app/workspace/[workspaceId]/logs/hooks'
 import { usePerson } from '@/hooks/queries/people'
 
 interface PersonCardProps {
   organizationId: string
   /** The person picked, from the chart, so their name and title show before their details. */
-  person: PeopleGraph['people'][number] | undefined
+  person: PeopleGraph['people'][number]
   /** A link that picks someone in the chart. */
   pickHref: (memberId: string) => string
   /** The person's full profile, where an admin edits them. */
   profileHref: (memberId: string) => string
   onClose: () => void
-  /** The card's box while it is open, for the chart to frame people clear of it. */
-  ref: Ref<HTMLDivElement>
+  /** The card's box, for the chart to frame people clear of it where it floats over the chart. */
+  ref: Ref<HTMLElement>
 }
 
 /**
- * The person picked, in a panel at the chart's end: who they are, their details and their direct
- * reports, each of whom the card can move to. It closes with its X or Escape, which picks no one.
+ * The person picked, in a bordered card inset at the chart's end: who they are, their details and
+ * their direct reports, each of whom the card can move to. It slides in from the end and closes
+ * with its X or Escape, which picks no one. On a narrow stage it floats over the chart's end.
  */
 export function PersonCard({
   organizationId,
@@ -35,58 +35,47 @@ export function PersonCard({
   onClose,
   ref,
 }: PersonCardProps) {
-  const { width, resize } = useLogDetailsResize()
   return (
-    <DetailsPanel
-      ref={person ? ref : undefined}
-      open={Boolean(person)}
-      width={width}
-      resize={{ ...resize, label: 'Resize person details panel' }}
+    <aside
+      ref={ref}
       aria-label='Person details'
-      className='flex flex-col'
+      className='order-last mr-4 mb-4 flex min-h-0 w-[354px] flex-none flex-col rounded-lg border border-[var(--border)] bg-[var(--surface-2)] motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-right-4 md:mr-page-inline @max-[640px]/stage:absolute @max-[640px]/stage:inset-y-0 @max-[640px]/stage:right-0 @max-[640px]/stage:z-10 @max-[640px]/stage:max-w-[calc(100%-2rem)] @max-[640px]/stage:shadow-medium'
       onKeyDown={(event) => {
         if (event.key === 'Escape') onClose()
       }}
     >
-      {person && (
-        <>
-          <div className='flex items-center gap-2 px-4 pt-4 pb-3'>
-            <Avatar size='md' name={person.name} src={person.image} aria-hidden />
-            <div className='flex min-w-0 flex-1 flex-col'>
-              <h2 className='flex min-w-0 text-sm text-[var(--text-primary)]'>
-                <OverflowText label={person.name} />
-              </h2>
-              {person.title && (
-                <OverflowText
-                  label={person.title}
-                  className='text-caption text-[var(--text-muted)]'
-                />
-              )}
-            </div>
-            <ChipLink
-              href={profileHref(person.memberId)}
-              iconOnly
-              size='sm'
-              leftIcon={ArrowUpRight}
-              aria-label='Open profile'
-            />
-            <Chip
-              iconOnly
-              size='sm'
-              leftIcon={X}
-              aria-label={`Close ${person.name}'s details`}
-              onClick={onClose}
-            />
-          </div>
-          <CardBody
-            key={person.memberId}
-            organizationId={organizationId}
-            memberId={person.memberId}
-            pickHref={pickHref}
-          />
-        </>
-      )}
-    </DetailsPanel>
+      <div className='flex items-center gap-2 p-4'>
+        <Avatar size='md' name={person.name} src={person.image} aria-hidden />
+        <div className='flex min-w-0 flex-1 flex-col'>
+          <h2 className='flex min-w-0 text-sm text-[var(--text-primary)]'>
+            <OverflowText label={person.name} />
+          </h2>
+          {person.title && (
+            <OverflowText label={person.title} className='text-caption text-[var(--text-muted)]' />
+          )}
+        </div>
+        <ChipLink
+          href={profileHref(person.memberId)}
+          iconOnly
+          size='sm'
+          leftIcon={ArrowUpRight}
+          aria-label='Open profile'
+        />
+        <Chip
+          iconOnly
+          size='sm'
+          leftIcon={X}
+          aria-label={`Close ${person.name}'s details`}
+          onClick={onClose}
+        />
+      </div>
+      <CardBody
+        key={person.memberId}
+        organizationId={organizationId}
+        memberId={person.memberId}
+        pickHref={pickHref}
+      />
+    </aside>
   )
 }
 
@@ -111,8 +100,15 @@ function CardBody({ organizationId, memberId, pickHref }: CardBodyProps) {
               <ActivityRow
                 key={report.memberId}
                 href={pickHref(report.memberId)}
-                leading={<Avatar size='sm' name={report.name} src={report.image} aria-hidden />}
-                title={report.name}
+                leading={
+                  <Avatar
+                    size='sm'
+                    name={report.name || report.email}
+                    src={report.image}
+                    aria-hidden
+                  />
+                }
+                title={report.name || report.email}
                 detail={report.title || report.email}
               />
             ))}

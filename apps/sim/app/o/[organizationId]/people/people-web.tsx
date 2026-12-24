@@ -53,6 +53,12 @@ const GEOMETRY: PeopleChartGeometry = {
   rowReach: MARK / 2 + GAP_ICON + WIDTH_MD,
   gap: 32,
 }
+/**
+ * The chart runs on past what the page shows, so it fades out over the one overflow band
+ * (`--overflow-fade-size`, as clipped text and scroll edges fade) on all four sides.
+ */
+const CHART_FADE_CLASS =
+  '[mask-composite:intersect] [mask-image:linear-gradient(to_right,transparent,black_var(--overflow-fade-size,16px),black_calc(100%_-_var(--overflow-fade-size,16px)),transparent),linear-gradient(to_bottom,transparent,black_var(--overflow-fade-size,16px),black_calc(100%_-_var(--overflow-fade-size,16px)),transparent)]'
 const MAX_ZOOM = 1.5
 /** The farthest out the camera goes, for an organization of thousands. */
 const MIN_ZOOM = 0.04
@@ -112,6 +118,8 @@ interface WebState {
   tree: PeopleTree
   layout: PeopleChartLayout
   focusIndex: number
+  /** Where the chart rests with no one picked: someone to frame, or -1 for the opening. */
+  homeIndex: number
   matches: readonly number[]
   matched: ReadonlySet<number>
   /** The person picked and everyone above them; empty with no one picked. */
@@ -644,9 +652,10 @@ function createWebView(
     update(next: WebState) {
       const previous = state
       state = next
+      const rest = next.focusIndex >= 0 ? next.focusIndex : next.homeIndex
       if (!previous) {
-        aim = { index: next.focusIndex, keepZoom: false }
-        camera = framing(next.focusIndex, false)
+        aim = { index: rest, keepZoom: false }
+        camera = framing(rest, false)
         schedule()
         return
       }
@@ -689,9 +698,12 @@ function createWebView(
         head(next.focusIndex, false)
       } else if (next.matches[0] !== undefined && previous.matches[0] !== next.matches[0])
         head(next.matches[0], true)
-      else if (next.focusIndex < 0 && (previous.focusIndex >= 0 || !kept))
-        // No one picked any more: back to the chart's opening.
-        head(-1, false)
+      else if (
+        next.focusIndex < 0 &&
+        (previous.focusIndex >= 0 || !kept || previous.homeIndex !== next.homeIndex)
+      )
+        // No one picked any more: back to where the chart rests.
+        head(next.homeIndex, false)
       else if (relaid && aim) {
         // The chart reflowed under the camera: frame its aim again, finishing a flight cut short.
         if (flying) head(aim.index, aim.keepZoom)
@@ -741,6 +753,9 @@ interface PeopleWebProps {
   people: readonly GraphPerson[]
   tree: PeopleTree
   focusIndex: number
+  /** Where the chart rests with no one picked: someone it frames at a size that reads, or -1 for
+   * the whole chart's opening. */
+  homeIndex: number
   /** Search matches, best first; empty with no search. The chart lights them and frames the first. */
   matches: readonly number[]
   /** Picks someone, opening their card. */
@@ -818,10 +833,8 @@ const PersonNode = memo(function PersonNode({
           className={cn(
             'flex max-w-full min-w-0 justify-center rounded-md group-hover:text-[var(--text-primary)]',
             focused ? 'text-sm' : 'text-caption',
-            focused || matched ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]',
-            matched
-              ? '-mx-1 px-1 [background:linear-gradient(var(--selection-muted),var(--selection-muted)),var(--bg)]'
-              : 'bg-[var(--bg)]'
+            'bg-[var(--bg)]',
+            focused || matched ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'
           )}
         >
           <OverflowText label={person.name} focusTarget='nearest-interactive' />
@@ -852,6 +865,7 @@ export function PeopleWeb({
   people,
   tree,
   focusIndex,
+  homeIndex,
   matches,
   onSelect,
   cover,
@@ -868,11 +882,11 @@ export function PeopleWeb({
   const firstMatch = matches[0] ?? -1
   const layout = useMemo(() => {
     const opened = new Set<number>()
-    for (const start of [focusIndex, firstMatch])
+    for (const start of [focusIndex, homeIndex, firstMatch])
       for (let node = start; node !== -1 && !opened.has(node); node = tree.parent[node])
         opened.add(node)
     return layoutPeopleChart(tree, GEOMETRY, opened, reach)
-  }, [tree, focusIndex, firstMatch, reach])
+  }, [tree, focusIndex, homeIndex, firstMatch, reach])
 
   const state = useMemo<WebState>(() => {
     const path = new Set<number>()
@@ -882,18 +896,21 @@ export function PeopleWeb({
     const anchors =
       focusIndex >= 0
         ? [tree.parent[focusIndex], ...reportsOf(tree, focusIndex)]
-        : [...tops, ...tops.flatMap((top) => Array.from(reportsOf(tree, top)))]
+        : homeIndex >= 0
+          ? [homeIndex, tree.parent[homeIndex], ...reportsOf(tree, homeIndex)]
+          : [...tops, ...tops.flatMap((top) => Array.from(reportsOf(tree, top)))]
     return {
       people,
       tree,
       layout,
       focusIndex,
+      homeIndex,
       matches,
       matched: new Set(matches),
       path,
       anchors: anchors.slice(0, MAX_NAMED),
     }
-  }, [people, tree, layout, focusIndex, matches])
+  }, [people, tree, layout, focusIndex, homeIndex, matches])
 
   useLayoutEffect(() => {
     if (!viewport.current || !canvas.current) return
@@ -958,7 +975,10 @@ export function PeopleWeb({
     <section aria-label='Org chart' className='flex min-h-0 flex-1'>
       <div
         ref={viewport}
-        className='relative min-w-0 flex-1 cursor-grab touch-none overflow-hidden select-none active:cursor-grabbing'
+        className={cn(
+          'relative min-w-0 flex-1 cursor-grab touch-none overflow-hidden select-none active:cursor-grabbing',
+          CHART_FADE_CLASS
+        )}
       >
         <canvas ref={canvas} className='absolute inset-0 size-full' />
         {placed.map((index) => (
