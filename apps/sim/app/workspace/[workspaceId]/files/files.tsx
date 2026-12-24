@@ -920,7 +920,13 @@ function FilesContent() {
     clearSelection,
   } = useResourceRowSelection({
     visibleRowIds,
-    isKeyboardBlocked: () => Boolean(fileIdFromRoute) || listRename.editingId !== null,
+    isKeyboardBlocked: () =>
+      Boolean(fileIdFromRoute) ||
+      !canEdit ||
+      listRename.editingId !== null ||
+      showDeleteConfirm ||
+      Boolean(extractTargetId) ||
+      Boolean(shareFileId),
     onDeleteSelected: () => handleBulkDelete(),
   })
 
@@ -1630,49 +1636,6 @@ function FilesContent() {
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [handleSave])
-
-  const selectedRowIdsRef = useRef(selectedRowIds)
-  selectedRowIdsRef.current = selectedRowIds
-  const visibleRowIdsRef = useRef(visibleRowIds)
-  visibleRowIdsRef.current = visibleRowIds
-  const listRenameActiveRef = useRef(listRename.editingId)
-  listRenameActiveRef.current = listRename.editingId
-  const handleBulkDeleteRef = useRef(handleBulkDelete)
-  handleBulkDeleteRef.current = handleBulkDelete
-
-  useEffect(() => {
-    const handleListKeyDown = (e: KeyboardEvent) => {
-      if (fileIdFromRouteRef.current) return
-      const active = document.activeElement
-      if (
-        active &&
-        (active.tagName === 'INPUT' ||
-          active.tagName === 'TEXTAREA' ||
-          (active as HTMLElement).isContentEditable)
-      )
-        return
-      if (listRenameActiveRef.current) return
-
-      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedRowIdsRef.current.size > 0) {
-        e.preventDefault()
-        handleBulkDeleteRef.current()
-        return
-      }
-
-      if (e.key === 'Escape' && selectedRowIdsRef.current.size > 0) {
-        e.preventDefault()
-        clearSelection()
-        return
-      }
-
-      if ((e.metaKey || e.ctrlKey) && e.key === 'a' && visibleRowIdsRef.current.length > 0) {
-        e.preventDefault()
-        replaceSelection(visibleRowIdsRef.current)
-      }
-    }
-    window.addEventListener('keydown', handleListKeyDown)
-    return () => window.removeEventListener('keydown', handleListKeyDown)
-  }, [])
 
   /**
    * Overrides the browser's Cmd/Ctrl+F with the in-list find while the list is

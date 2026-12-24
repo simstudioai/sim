@@ -390,10 +390,10 @@ export const WorkflowItem = memo(function WorkflowItem({
     (e: React.MouseEvent) => {
       e.preventDefault()
       e.stopPropagation()
-      if (effectiveLocked) return
+      if (effectiveLocked || !hasEditRole || editPausedReason) return
       handleStartEdit()
     },
-    [handleStartEdit, effectiveLocked]
+    [handleStartEdit, effectiveLocked, hasEditRole, editPausedReason]
   )
 
   const handleWorkflowSelect = useCallback(

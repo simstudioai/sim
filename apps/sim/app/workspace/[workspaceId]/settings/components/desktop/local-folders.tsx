@@ -1,13 +1,13 @@
 'use client'
 
 import type { LocalFilesystemMount, LocalFilesystemRequest } from '@sim/desktop-bridge'
-import { ActivityRow, Chip, toast } from '@sim/emcn'
-import { Plus } from '@sim/emcn/icons'
+import { ActivityRow, Chip, type MenuCommand, toast } from '@sim/emcn'
+import { Plus, X } from '@sim/emcn/icons'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import { readableData } from '@/lib/api/client/errors'
-import { deleteAction, openAction } from '@/app/workspace/[workspaceId]/components/row-actions'
+import { openAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useAllowedFolderAction, useAllowedFolders } from '@/hooks/queries/desktop-local-folders'
 
 /** The folders Sim may read on this computer: add one, show one in the file manager, or forget it. */
@@ -26,11 +26,14 @@ export function LocalFolders() {
       onError: () => toast.error(failure),
     })
 
-  const forget = (folder: LocalFilesystemMount) =>
-    deleteAction(
-      () => run({ operation: 'forget_mount', uri: folder.uri }, "Couldn't forget the folder"),
-      { label: 'Forget', disabled: pending }
-    )
+  /** Not destructive: forgetting withdraws Sim's access, and Add folder grants it again. */
+  const forget = (folder: LocalFilesystemMount): MenuCommand => ({
+    label: 'Forget',
+    icon: X,
+    disabled: pending,
+    onSelect: () =>
+      run({ operation: 'forget_mount', uri: folder.uri }, "Couldn't forget the folder"),
+  })
 
   if (!folders) {
     return error ? (

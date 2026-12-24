@@ -328,7 +328,7 @@ export function CellRender({ kind, isEditing }: CellRenderProps): React.ReactEle
     case 'cancelled':
       return (
         <Wrap isEditing={isEditing}>
-          <StatusTooltip tip='Stopped before finishing'>
+          <StatusTooltip tip='Stopped before finishing. Re-run to try again'>
             <RunStatusText status='cancelled' />
           </StatusTooltip>
         </Wrap>
@@ -337,7 +337,9 @@ export function CellRender({ kind, isEditing }: CellRenderProps): React.ReactEle
     case 'queued':
       return (
         <Wrap isEditing={isEditing}>
-          <StatusText tone='settled'>Queued</StatusText>
+          <StatusTooltip tip='Waiting for its turn to run'>
+            <StatusText tone='settled'>Queued</StatusText>
+          </StatusTooltip>
         </Wrap>
       )
 
@@ -446,14 +448,18 @@ export function CellRender({ kind, isEditing }: CellRenderProps): React.ReactEle
     case 'not-found':
       return (
         <Wrap isEditing={isEditing}>
-          <StatusText tone='settled'>Not found</StatusText>
+          <StatusTooltip tip='No match found for this row'>
+            <StatusText tone='settled'>Not found</StatusText>
+          </StatusTooltip>
         </Wrap>
       )
 
     case 'no-output':
       return (
         <Wrap isEditing={isEditing}>
-          <StatusText tone='settled'>No output</StatusText>
+          <StatusTooltip tip='Finished with no value for this cell'>
+            <StatusText tone='settled'>No output</StatusText>
+          </StatusTooltip>
         </Wrap>
       )
 

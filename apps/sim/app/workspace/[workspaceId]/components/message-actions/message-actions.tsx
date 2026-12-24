@@ -23,7 +23,7 @@ import {
   toast,
 } from '@sim/emcn'
 import { useParams, useRouter } from 'next/navigation'
-import { isApiClientError } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 import { isLiveAssistantMessageId } from '@/lib/mothership/chat/live-message-id'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { useChatSurface } from '@/app/workspace/[workspaceId]/home/components/chat-surface-context'
@@ -51,9 +51,6 @@ const RATING_OPTIONS = [
   { value: 'good', label: 'Good response', icon: ThumbsUp },
   { value: 'bad', label: 'Bad response', icon: ThumbsDown },
 ] as const
-
-/** Fork refusals whose message tells the person what to do: the response is unfinished, or the chat is too long. */
-const FORK_REFUSAL_STATUSES = new Set([409, 413])
 
 export const MessageActions = memo(function MessageActions({
   content,
@@ -94,18 +91,12 @@ export const MessageActions = memo(function MessageActions({
   const handleSubmitFeedback = () => {
     if (!pendingFeedback || !chatId || !userQuery) return
     setRating(pendingFeedback)
-    const text = feedbackText.trim()
-    if (!text) {
-      setPendingFeedback(null)
-      setFeedbackText('')
-      return
-    }
     submitFeedback.mutate({
       chatId,
       userQuery,
       agentResponse: content,
       isPositiveFeedback: pendingFeedback === 'good',
-      feedback: text,
+      feedback: feedbackText.trim() || undefined,
     })
     setPendingFeedback(null)
     setFeedbackText('')
@@ -136,12 +127,7 @@ export const MessageActions = memo(function MessageActions({
         router.push(`/workspace/${params.workspaceId}/chat/${result.id}`)
       }
     } catch (error) {
-      toast.error("Couldn't fork chat", {
-        description:
-          isApiClientError(error) && FORK_REFUSAL_STATUSES.has(error.status)
-            ? error.message
-            : undefined,
-      })
+      toastError("Couldn't fork chat", error)
     }
   }
 

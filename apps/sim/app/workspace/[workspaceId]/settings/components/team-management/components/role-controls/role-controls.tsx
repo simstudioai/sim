@@ -379,6 +379,7 @@ export function useOrganizationInvitationActions(organizationId: string) {
       onSelect: () =>
         resendInvitation.mutateAsync({ invitationId, orgId: organizationId }).catch((error) => {
           logger.error('Failed to resend invitation', { error })
+          toastError("Couldn't resend invite", error)
         }),
     },
     deleteAction(() => setPending({ invitationId, email }), { label: 'Revoke invite' }),
@@ -387,7 +388,7 @@ export function useOrganizationInvitationActions(organizationId: string) {
     <ChipConfirmModal
       open={pending !== null}
       onOpenChange={(open) => {
-        if (!open && !cancelInvitation.isPending) setPending(null)
+        if (!open) setPending(null)
       }}
       title='Revoke invite'
       text={[
@@ -397,17 +398,10 @@ export function useOrganizationInvitationActions(organizationId: string) {
       ]}
       confirm={{
         label: 'Revoke',
-        pending: cancelInvitation.isPending,
         pendingLabel: 'Revoking…',
-        onClick: () => {
-          if (!pending) return
-          cancelInvitation
-            .mutateAsync({ invitationId: pending.invitationId, orgId: organizationId })
-            .then(() => setPending(null))
-            .catch((error) => {
-              logger.error('Failed to revoke invitation', { error })
-            })
-        },
+        onClick: () =>
+          pending &&
+          cancelInvitation.mutateAsync({ invitationId: pending.invitationId, orgId: organizationId }),
       }}
     />
   )

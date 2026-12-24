@@ -138,7 +138,9 @@ export function CredentialMembersSection({
                   options={MEMBER_ROLE_OPTIONS}
                   editable={isAdmin && !actionDisabled}
                   lockReason={lockReason}
-                  pending={upsertMember.isPending}
+                  pending={
+                    upsertMember.isPending && upsertMember.variables?.userId === member.userId
+                  }
                   onChange={(role) => handleChangeMemberRole(member.userId, role as MemberRole)}
                   aria-label={`Role of ${member.userEmail ?? member.userName ?? member.userId}`}
                 />
