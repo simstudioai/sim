@@ -37,7 +37,7 @@ async function loadEffort(chatId: string) {
 
 /** What the next turn of this chat runs at when the send names no effort. */
 async function nextTurnEffort(chatId: string) {
-  return resolveMothershipEffort((await loadEffort(chatId)) ?? undefined)
+  return resolveMothershipEffort(await loadEffort(chatId))
 }
 
 beforeAll(async () => {
